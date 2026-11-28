@@ -275,9 +275,11 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	let lost = false;
 	let ready = false;
 	const report = (e: unknown) => opts.onError?.(e);
+	let refused: unknown;
 	const end = () => {
 		if (ended) return;
 		ended = true;
+		if (!ready) return;
 		stop();
 		opts.onEnded?.(lost);
 	};
@@ -343,6 +345,8 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	}
 	ydoc.on('update', onUpdate);
 
+	let unsubscribe: (() => void) | undefined;
+	let beat: ReturnType<typeof setTimeout> | undefined;
 	let binding: DocumentBinding | undefined;
 	binding = bindDocument({
 		doc,
@@ -354,9 +358,17 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		},
 		onError: (e) => {
 			report(e);
-			if (e instanceof Diverged) end();
+			if (!(e instanceof Diverged)) return;
+			refused ??= e;
+			end();
 		}
 	});
+	const abandon = () => {
+		stop();
+		doc.free();
+		throw refused ?? new Error('the session closed while joining');
+	};
+	if (ended) abandon();
 
 	let pulling: Promise<void> | undefined;
 	let again = false;
@@ -381,9 +393,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		})().finally(() => (pulling = undefined));
 		return pulling;
 	};
-	const unsubscribe = log.subscribe(() => void pull());
-
-	let beat: ReturnType<typeof setTimeout> | undefined;
+	unsubscribe = log.subscribe(() => void pull());
 	const heartbeat = () => {
 		if (ended) return;
 		log
@@ -394,11 +404,12 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	};
 	heartbeat();
 	await pull();
+	if (ended) abandon();
 	ready = true;
 	const bound = binding;
 
 	function stop() {
-		unsubscribe();
+		unsubscribe?.();
 		clearTimeout(timer);
 		clearTimeout(beat);
 		ydoc.off('update', onUpdate);

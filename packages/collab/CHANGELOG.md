@@ -6,6 +6,8 @@
 
 A binding reads `quill.schema` once rather than per card on every push and pull, and `localLog` reads its stored updates on an append only when the log has grown past `compactAt`.
 
+A join whose first pull diverges rejects with `Diverged`, where it rejected with a `ReferenceError`, and frees the Document and Y.Doc it made; `onEnded` is not called for it.
+
 ## v0.6.0 - 2026-11-24
 
 **Breaking: the package exports the session and nothing under it.** The entry carries `joinSession`, `localLog`, `QuillMismatch` and the types they name; `bindDocument`, `cardOps`, `seedDocument`, `init`, `writeFrom`, `changesSince`, `projectDocument`, `deltaOf`, `readLog`, `writeLog`, `readVersion`, `saveVersion`, `restoreVersion`, `Diverged` and `Unwritable` are gone from it, with the `BindDocumentOpts`, `Change`, `ForkOpts`, `WriteFromOpts`, `Written`, `LogRead`, `LogWrite`, `ReadLogOpts`, `RestoreVersionOpts`, `Revision`, `VersionOpts` and `WriteLogOpts` types. `checkServerStore` stays on `/conformance`.
