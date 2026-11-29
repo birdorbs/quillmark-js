@@ -197,7 +197,9 @@
 			const opened = await ready.open(at.quill, at.doc);
 			if (open !== at) return opened.free();
 			session = opened;
-			words = (await ready.supportedFormats(at.quill)).includes('docx');
+			const formats = await ready.supportedFormats(at.quill);
+			if (open !== at) return;
+			words = formats.includes('docx');
 			thrown = [];
 			void facesFor(ready, at.quill).then((faces) => {
 				if (open === at) fonts = faces;

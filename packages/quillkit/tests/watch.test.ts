@@ -22,6 +22,9 @@ describe('the watch filter', () => {
 		expect(within('/c/out', '/c/quills/memo/1.0.0/Quill.yaml')).toBe(false);
 		// A sibling whose name merely starts the same is outside it.
 		expect(within('/c/out', '/c/outside/x')).toBe(false);
+		// A name that merely starts with two dots is inside; the parent is not.
+		expect(within('/c/out', '/c/out/..name')).toBe(true);
+		expect(within('/c/out', '/c')).toBe(false);
 	});
 });
 

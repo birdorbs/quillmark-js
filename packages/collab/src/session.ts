@@ -225,8 +225,11 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		probe.free();
 		throw new QuillMismatch(ref);
 	}
-	if (!opened) opened = await log.open(seedDocument(probe, quill), quillOf(quill));
-	probe.free();
+	try {
+		if (!opened) opened = await log.open(seedDocument(probe, quill), quillOf(quill));
+	} finally {
+		probe.free();
+	}
 	if (opened.quill !== quillOf(quill)) throw new QuillMismatch(opened.quill);
 	const epoch = opened.epoch;
 	const read = await log.since(epoch);
