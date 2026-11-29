@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.7.0 - 2026-11-29
+
 **Breaking: `@quillmark/wasm` 0.142 or later.** The peer floor moves from 0.140 because a binding reads a card's `$id` with `doc.cardId`, where it serialized the card.
 
 **Breaking: `SessionLog` drops `checkpoint`, `checkpoints`, `keepVersion` and `versions`, and `Session` drops `snapshot` and `apply`.** They served the server-side writes from a revision and named versions, which no release exported and nothing called; that code is gone, with the `Checkpoint` and `Version` types. `checkServerStore` no longer checks a store for checkpoints or versions, and a store may drop the four methods. `AppendOpts` drops `after` and `key`, and `Appended` drops `'moved'` and `'duplicate'`, which only those writes used; `checkServerStore` no longer checks a conditional or keyed append.
