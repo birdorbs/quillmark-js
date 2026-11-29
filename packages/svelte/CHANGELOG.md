@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.43.0 - 2026-11-29
+
 **Breaking: `@quillmark/wasm` 0.142 or later.** The peer floor moves from 0.140 because the editor reads a card's `$id` with `doc.cardId`, where it serialized the card; 0.142 also resolves an unquoted YAML value by the 1.2 core schema and merges no `<<` keys.
 
 ## v0.42.0 - 2026-11-24
