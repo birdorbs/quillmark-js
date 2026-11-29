@@ -52,6 +52,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The pack landing whole is quiver's** (quiver/INVARIANTS §"The generation lands whole"). What is left here is the trigger: watcher bursts collapse to one repack, the outputs are filtered out of the watch so it does not repack forever, and the queue survives a failed pack, since a quiver mid-edit is invalid as often as not.
 
+**Each target serves from its own work directory**, so `serve studio` and `serve app` run side by side on one quiver. Rejected: one directory shared by every target, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
+
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
 ### The deploy layout
