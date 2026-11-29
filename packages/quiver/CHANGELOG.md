@@ -6,7 +6,7 @@
 
 ## v0.40.0 - 2026-11-29
 
-**`build` writes no `latest.json`.** The file held the format alone, so a reader of format 1 refused the artifact with the upgrade named; that reader now meets a missing file. A host rule naming `latest.json` under a built quiver names nothing.
+**Breaking: `build` writes no `latest.json`.** The file held the format alone, so a reader of format 1 refused the artifact with the upgrade named; that reader now meets a missing file. A host rule naming `latest.json` under a built quiver names nothing.
 
 ## v0.39.0 - 2026-10-29
 
