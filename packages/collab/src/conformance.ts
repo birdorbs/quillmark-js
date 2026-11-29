@@ -100,15 +100,11 @@ export async function checkServerStore(opts: ServerStoreOpts): Promise<string[]>
 		if ((await log.since(epoch))?.count !== 0) return 'an update by client id 0 is in the log';
 	});
 
-	await check('a conditional and a keyed append hold', async (room) => {
+	await check('an append to an ended session is refused as closed', async (room) => {
 		const log = opts.store(room, ann);
 		const { epoch } = await log.open(seed, QUILL);
-		if ((await log.append(epoch, editUpdate(1), { after: 1 })) !== 'moved')
-			return 'an append after the wrong count was not refused as moved';
-		if ((await log.append(epoch, editUpdate(1), { after: 0, key: 'k' })) !== 'appended')
-			return 'an append after the right count was not kept';
-		if ((await log.append(epoch, editUpdate(2), { key: 'k' })) !== 'duplicate')
-			return 'a repeated key was not refused as duplicate';
+		if ((await log.append(epoch, editUpdate(1))) !== 'appended')
+			return 'an append to the open session was not kept';
 		await log.end(epoch);
 		if ((await log.append(epoch, editUpdate(3))) !== 'closed')
 			return 'an append to an ended session was not refused as closed';

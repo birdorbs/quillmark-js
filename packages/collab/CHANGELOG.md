@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**Breaking: `SessionLog` drops `checkpoint`, `checkpoints`, `keepVersion` and `versions`, and `Session` drops `snapshot` and `apply`.** They served the server-side writes from a revision and named versions, which no release exported and nothing called; that code is gone, with the `Checkpoint` and `Version` types. `checkServerStore` no longer checks a store for checkpoints or versions, and a store may drop the four methods.
+**Breaking: `SessionLog` drops `checkpoint`, `checkpoints`, `keepVersion` and `versions`, and `Session` drops `snapshot` and `apply`.** They served the server-side writes from a revision and named versions, which no release exported and nothing called; that code is gone, with the `Checkpoint` and `Version` types. `checkServerStore` no longer checks a store for checkpoints or versions, and a store may drop the four methods. `AppendOpts` drops `after` and `key`, and `Appended` drops `'moved'` and `'duplicate'`, which only those writes used; `checkServerStore` no longer checks a conditional or keyed append.
 
 A binding reads `quill.schema` once rather than per card on every push and pull, and `localLog` reads its stored updates on an append only when the log has grown past `compactAt`.
 

@@ -40,7 +40,6 @@ export function localLog(opts: LocalLogOpts): Required<SessionLog> {
 		touched: `${prefix}touched`,
 		log: (epoch: string) => `${prefix}log:${epoch}:`,
 		count: (epoch: string) => `${prefix}count:${epoch}`,
-		once: (epoch: string, k: string) => `${prefix}key:${epoch}:${encodeURIComponent(k)}`,
 		present: (epoch: string) => `${prefix}present:${epoch}`
 	};
 	const tab = randomId();
@@ -116,17 +115,13 @@ export function localLog(opts: LocalLogOpts): Required<SessionLog> {
 			storage.removeItem(key.open);
 			storage.removeItem(key.count(epoch));
 			storage.removeItem(key.present(epoch));
-			for (const k of [...entries(epoch), ...keysUnder(key.once(epoch, ''))]) storage.removeItem(k);
+			for (const k of entries(epoch)) storage.removeItem(k);
 		},
-		async append(epoch, update, append = {}) {
+		async append(epoch, update) {
 			if (!isOpen(epoch)) return 'closed';
-			if (append.key !== undefined && storage.getItem(key.once(epoch, append.key)) !== null)
-				return 'duplicate';
 			const at = count(epoch) + 1;
-			if (append.after !== undefined && append.after !== at - 1) return 'moved';
 			write(epoch, at, at, update);
 			storage.setItem(key.count(epoch), String(at));
-			if (append.key !== undefined) storage.setItem(key.once(epoch, append.key), String(at));
 			touch();
 			const compactAt = opts.compactAt ?? 100;
 			const all = entries(epoch).length > compactAt ? stored(epoch) : [];

@@ -154,8 +154,8 @@ async function serve(args: string[]): Promise<void> {
 	const port = portOf(parsed, PORTS.serve);
 	const root = resolve('.');
 	// Under the quiver's `node_modules`, which is both out of the way and already excluded
-	// from the watch.
-	const work = join(root, 'node_modules', '.quillkit');
+	// from the watch, and one per target (INVARIANTS §"The local loop").
+	const work = join(root, 'node_modules', '.quillkit', target);
 	const out = join(work, 'quiver');
 	const stage = join(work, 'app');
 	const client = CLIENTS[target];

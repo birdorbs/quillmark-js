@@ -8,7 +8,7 @@ const MAX = 1 << 12;
 
 interface Room {
 	opened?: Opened;
-	entries: { update: Uint8Array; author: string; key?: string }[];
+	entries: { update: Uint8Array; author: string }[];
 	touched: number;
 	present: Map<number, number>;
 }
@@ -38,15 +38,12 @@ function memoryStore() {
 				room.entries = [];
 				room.present.clear();
 			},
-			async append(epoch, update, opts = {}): Promise<Appended> {
+			async append(epoch, update): Promise<Appended> {
 				if (caller.role !== 'writer') throw new Error('readers do not append');
 				if (update.length > MAX) throw new Error('update too large');
 				if (byClientZero(update)) throw new Error('client id 0 is the seed');
 				if (!isOpen(epoch)) return 'closed';
-				if (opts.key !== undefined && room.entries.some((e) => e.key === opts.key))
-					return 'duplicate';
-				if (opts.after !== undefined && opts.after !== room.entries.length) return 'moved';
-				room.entries.push({ update, author: caller.id, key: opts.key });
+				room.entries.push({ update, author: caller.id });
 				return 'appended';
 			},
 			async touch(epoch, client) {
