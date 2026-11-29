@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.28.0 - 2026-11-29
+
 **Breaking: quillkit runs `@quillmark/wasm` 0.142.0.** A quill's `Quill.yaml` and documents resolve unquoted values by the YAML 1.2 core schema and a `<<` merge key fails to load.
 
 **Studio and the app boot sooner.** The quiver, and the app's document store, open while the core downloads rather than after it.
