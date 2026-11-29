@@ -2,7 +2,7 @@
  *  containment four refusals turn on (a watcher's own output, a server's mount, an out
  *  that owns its input, and an author file reaching out of its quiver). */
 
-import { isAbsolute, relative } from 'node:path';
+import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -19,5 +19,5 @@ export const STARTER = fileURLToPath(new URL('../starter/', import.meta.url));
 /** True when `at` is `abs` or an ancestor of it. */
 export function within(at: string, abs: string): boolean {
 	const rel = relative(at, abs);
-	return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
