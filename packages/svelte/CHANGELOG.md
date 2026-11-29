@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: `@quillmark/wasm` 0.142 or later.** The peer floor moves from 0.140 because the editor reads a card's `$id` with `doc.cardId`, where it serialized the card; 0.142 also resolves an unquoted YAML value by the 1.2 core schema and merges no `<<` keys.
+
 ## v0.42.0 - 2026-11-24
 
 **Breaking: the entries export only what a consumer builds with.** `/visual` no longer exports `createField` or its `CreateFieldOpts` and `FieldController` types; `/core` and the root no longer export `fieldPathForAddr` or `addrForFieldPath`; and `/preview` and `/visual` no longer export `DEFAULT_PREVIEW_STRINGS` or `DEFAULT_VISUAL_STRINGS`. A surface's `strings` stays partial, its unset keys the package's English, and a host holding an `Addr` names its place with the Document's `pathFor`.
