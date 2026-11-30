@@ -24,20 +24,10 @@ Then stay. For each change the person asks for: edit, render, and rerun the comp
 
 ## Principles
 
-The schema:
-
 1. A field is what differs between two documents. Fixed text is the plate's. A value fixed for one office is a field with a default.
 2. The blank document is a page someone may print. Nothing prints that the writer did not type or a default did not supply, and a label prints only with content under it.
 3. Declare only what the examples or the style guide show.
 4. The main prose is the body, never a field.
-5. Use the narrowest type the form can enforce.
-6. Order and group fields by the writer's task. What everyone fills comes first.
-7. Describe each field for the person, or model, filling it: what to type, one example, when to leave it blank.
-
-The plate:
-
-8. Measure the source, then measure the render. Never judge spacing by eye.
-9. Count vertical space in lines of body text.
-10. Print every value so it stays click-to-edit.
-11. Carry every font the plate names, and say what was substituted.
-12. Keep the plate one readable file.
+5. Order and group fields by the writer's task. What everyone fills comes first.
+6. Describe each field for the person, or model, filling it: what to type, one example, when to leave it blank.
+7. Measure the source, then measure the render. Never judge spacing by eye.
