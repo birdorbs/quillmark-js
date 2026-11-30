@@ -1,32 +1,21 @@
 <!--
-  The reference split-pane shell, and the page the site is named for. One
-  consumer-owned LiveSession drives both surfaces over one seeded document:
-    • <VisualEditor> (left): the edit surface; commits land on `doc`.
+  The split-pane shell, and the page the site is named for: the layer's first consumer and
+  its hardest, review and collaboration together (svelte/INVARIANTS §"The playground"). One
+  runtime for the page (`createRuntime`) opens each document in a workspace, and the
+  workspace drives both surfaces over it:
+    • <VisualEditor> (left): the edit surface; commits land on `ws.doc`.
     • <Preview>      (right): a pure view of the session; never mutates it.
 
-  It wires the glue the primitives push outward (svelte/INVARIANTS §"The playground"), all
-  through the public API; no reach-through:
+  What the workspace does, the route does not: the session's open behind the editor, the
+  debounced recompile, the merged diagnostics, the caret bridge both ways, the review
+  projection and its map, the backend trap, and teardown in order. The runtime runs the open
+  race, so a pick during a pick lands the later one, and frees each document a loader hands
+  it. The route keeps what is its own around them:
 
-    edit ─► (debounced) session.update(doc) ─► preview.refresh(change)
-                                            └► diagnostics = session.warnings
-    preview click ─► onPick(at) ─► editor.setCaret(at)          (preview→editor)
-                                      └► shown = 1                (reveal, narrow)
-    editor caret  ─► onCaretMove(at)  ─► preview.focusPosition(at) (editor→preview)
-    editor focus  ─► onActiveLeafChange ─► preview.endFollow()     (editor→preview)
-
-  Recompile is fed by `onChange` alone, which covers all three lanes: a prose
-  commit, a scalar/array write, a card operation. A structure op applies at once
-  (one per gesture, and the stack moved); prose and field edits debounce, since
-  they arrive per keystroke. `onCaretMove` drives the preview's caret and nothing
-  else: it fires on a bare arrow key, so a recompile hung off it would recompile
-  on every one.
-
-  The editor needs no session: the shell stands on `doc` and `quill` as soon as the quill
-  resolves, and the session opens behind it, once the render build has loaded, over the
-  document as it stands by then. The preview track waits on its own. A document the engine
-  refuses reaches no session either: the band says what refused, the card the refusal
-  named draws in its recovery shell, and the edit that retypes or removes it tries the
-  open again.
+    edit ─► ws.editor.onChange ─► the strip's lane
+    preview click ─► ws.preview.onPick ─► shown = 1             (reveal, narrow)
+    editor caret  ─► ws.editor.onCaretMove ─► the strip's focus
+    compile ─► preview.refresh(change) ─► the strip's dirty pages
 
   Under the preset's threshold the split shows one track and the switch band says
   which, so the bridge's preview→editor hop reveals the editor as well as placing
@@ -37,65 +26,47 @@
   The strip above the panes reads the bridge's outcomes back out (last-hit,
   active-addr, last-focus, last-change, the change lane, and the last recovered
   error), so a round-trip that lands nowhere shows there, as does a failure the
-  surfaces recovered from. `inject-diagnostics` stands in for a live
-  render-error feed: a real consumer derives external diagnostics from
-  `session.warnings` (wired here, `[]` for the reference quill) plus render errors.
+  surfaces recovered from. `inject-diagnostics` stands in for a live render-error
+  feed, the host's own diagnostics the workspace merges beside the compile's.
 
   Under a finger the readouts go and the controls stay: a column that wraps an address
   over three lines spends a third of the body on what is read by comparison, and what
   is being driven there is the surfaces. `?stats` is the way back, the hand that wants
   an address on a phone being the only reader they have.
 
-  Beside them is the one lane the canvas paint does not run: `session.render` writes
-  the document out as a file, and the strip says what it cost or what refused it.
+  Beside them is the one lane the canvas paint does not run: `ws.render` writes the
+  document in hand out as a file, never a proposal still open, and the strip says what it
+  cost or what refused it.
 
   `?collab=<room>` opens the document as a live session over `localStorage`, so every tab
-  on the room edits one document (README §Routes):
+  on the room edits one document (README §Routes). The room's document is the one the
+  loader hands the runtime, with a `free` that leaves the room before it goes:
 
     edit ─► live.push(change.op) ─► editor.applyExternal(path)   (a minted island id)
-    remote ─► editor.applyCardOps / refresh / applyExternal(path, delta) ─► recompile
+    remote ─► editor.applyCardOps / refresh / applyExternal(path, delta) ─► ws.wrote()
 
   Which quill is a control, since the answer changes what both surfaces are: picking
-  tears the shell down and stands it back up. `examples` is whether an open stands on the
-  quill's example document rather than its seed, said in the URL as `?examples=off`
-  where it does not. The seed variants are query flags with no chrome, read once per
-  open, for the branches a quill on disk reaches none of (README
-  §Routes).
+  opens another document. `examples` is whether an open stands on the quill's example
+  document rather than its seed, said in the URL as `?examples=off` where it does not.
+  The seed variants are query flags with no chrome, read once per open, for the branches
+  a quill on disk reaches none of (README §Routes).
 
   `?review` stands another writer's answer over the opened document (`reviewer.ts`): the list
-  `proposalsBetween` makes of it, set once as `review` and cleared once, on Keep.
+  `proposalsBetween` makes of it, set once as `review` and cleared once, on Keep. While items
+  are open the workspace paints their projection, and the document stays as it is.
 
     seed ─► answer on a copy ─► proposalsBetween(quill, doc, copy) ─► review = items
-    onReviewDrawn ─► the bar's count, from `open`
+    onReviewDrawn ─► the bar's count, and ws.editor.onReviewDrawn
     bar ─► stepReview / answerReview('all', …) ─► onReview per item, the list untouched
     Keep ─► review = []
     ⌘Z ─► the newest answers taken back ─► onReview reopen
     the answer card, the review keys ─► the editor's own, on the current item
-
-  While items are open, the preview paints the page as it would read with all of them taken,
-  and the document stays as it is: the recompile compiles a copy the editor writes the open
-  items into, freed once compiled, and both bridge hops go through the projection's map, a
-  pick on a proposed card or paragraph making that item the current change.
-
-    recompile ─► copy = doc.clone() ─► editor.projectReview(copy) ─► session.update(copy) ─► free
-    onReviewDrawn ─► recompile (an answer, the list set, the list cleared)
-    preview click ─► projection.toLive(at) ─► editor.setCaret / editor.revealReview(id)
-    editor caret  ─► projection.toProjection(at) ─► preview.focusPosition
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import type {
-		Engine,
-		Quill,
-		Document,
-		LiveSession,
-		ChangeSet,
-		Diagnostic,
-		FontFace,
-		OutputFormat
-	} from '@quillmark/wasm';
+	import type { ChangeSet, Diagnostic, Document, FontFace } from '@quillmark/wasm';
 	import type {
 		ActiveLeaf,
 		CardOp,
@@ -103,43 +74,51 @@
 		EditorChange,
 		EditorError,
 		Landing,
+		Loaded,
 		Place,
 		ReviewDrawn,
 		ReviewItem,
-		ReviewProjection
+		ReviewProjection,
+		Runtime,
+		Workspace,
+		WorkspacePreview
 	} from '@quillmark/svelte';
-	import { Preview } from '@quillmark/svelte';
+	import { patchEditorExt, Preview, saveFile } from '@quillmark/svelte';
 	import type { Delta, RemoteChange, Session } from '@quillmark/collab';
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
-	import { DEFAULT_FIXTURE, fixtureNames, loadFixtureTree } from '../fixture';
+	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from '../fixture';
 	import { seedReview } from './reviewer';
 
-	type Status = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
 	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
 
-	let status = $state<Status>({ phase: 'loading' });
+	/** What an open made beside the document, read when its workspace comes on screen. */
+	interface Opened {
+		/** The quill it opened on, which a room may have named in the picked one's place. */
+		name: string;
+		from: 'example' | 'seed';
+		room?: { name: string; session: Session };
+		review?: ReviewItem[];
+	}
+
 	let VisualEditor = $state<VisualEditorComponent | undefined>();
+	let rt: Runtime | undefined;
+	const opens = new WeakMap<Document, Opened>();
+
+	let ws = $state.raw<Workspace | undefined>();
+	let now = $state.raw<Workspace['state'] | undefined>();
+	// Whether an open is in flight, and what the last one that failed said.
+	let opening = $state(true);
+	let failed = $state<string | undefined>();
 
 	// Which quill the shell is over, and every one the served quiver holds — the pack's
 	// call rather than this route's.
 	let fixtures = $state<string[]>([]);
 	let fixture = $state(DEFAULT_FIXTURE);
-	// Inert while an open is in flight: a second pick mid-open would race it.
-	let opening = $state(true);
 
-	let session: LiveSession | undefined = $state();
-	let quillHandle: Quill | undefined = $state();
-	let docHandle: Document | undefined = $state();
-	// Held so the recovery loop can try the open again; the surfaces never read it.
-	let engineHandle: Engine | undefined;
-	// One download for every open; a failed one is dropped so the next open asks again.
-	let suite: Promise<Uint8Array[]> | undefined;
 	// The faces the suite offers the editor's picker.
 	let fonts = $state<FontFace[]>([]);
-	// What the engine refused the document with, and why there is no session to paint from.
-	let refused = $state<string | undefined>();
 
-	// Surface handles for the imperative bridge hops.
+	// Surface handles the workspace and the route's own controls reach.
 	let editorRef:
 		| {
 				setCaret(at: Landing): Promise<void>;
@@ -152,6 +131,19 @@
 				projectReview(target: Document): ReviewProjection;
 		  }
 		| undefined = $state();
+	let previewRef: ReturnType<typeof Preview> | undefined = $state();
+
+	// The preview as the workspace reaches it, the strip reading each compile's change on the
+	// way through.
+	const previewHop = (): WorkspacePreview | undefined =>
+		previewRef && {
+			refresh: (change) => {
+				lastChange = change;
+				previewRef?.refresh(change);
+			},
+			focusPosition: (at) => previewRef?.focusPosition(at),
+			endFollow: () => previewRef?.endFollow()
+		};
 
 	// The list `?review` hands the editor, and the item the editor says is under the reader's
 	// attention.
@@ -160,16 +152,11 @@
 	// What the editor draws of the list: the bar counts and walks this, not the list itself, so
 	// its count and the page agree.
 	let reviewDrawn = $state<ReviewDrawn | undefined>();
-	// The open items the preview last compiled into its copy, and the map between the document's
-	// places and the copy's. The map holds until the next recompile, as both documents do.
-	const SAME: ReviewProjection = { ids: [], toProjection: (at) => at, toLive: (at) => at };
-	let projection: ReviewProjection = SAME;
-	let previewing = $state(0);
+	const previewing = $derived(now?.review === 'shown' ? (reviewDrawn?.open.length ?? 0) : 0);
 
 	// The live session under `?collab=`, and what the strip says of it.
 	let live: Session | undefined;
 	let room = $state('none');
-	let previewRef: ReturnType<typeof Preview> | undefined = $state();
 
 	// Which of the split's two tracks is showing. It is read only under the preset's
 	// threshold, where one shows at a time; above it the attribute is inert and the
@@ -181,24 +168,8 @@
 	// so the stylesheet owns which pointer that is and the markup holds no second one.
 	let stats = $state(false);
 
-	// External diagnostics fed to the editor = live `session.warnings` + any
-	// injected render-error stand-ins (recomputed on every recompile).
+	// The render-error stand-in, merged into the editor's diagnostics at each compile.
 	let injected = $state<Diagnostic[]>([]);
-	let externalDiagnostics = $state<Diagnostic[]>([]);
-	function syncDiagnostics(): void {
-		// A warning of the copy names its place there.
-		const warnings = (session?.warnings ?? []).flatMap((d) => {
-			if (!d.path) return [d];
-			const path = projection.toLive(d.path);
-			return typeof path === 'string' ? [{ ...d, path }] : [];
-		});
-		externalDiagnostics = [...warnings, ...injected];
-	}
-
-	// What this quill's backend emits, probed once per open off its descriptor: the
-	// download is drawn only where a document leaves as one file (`pdf`; the raster
-	// formats emit one artifact per page).
-	let formats = $state<OutputFormat[]>([]);
 
 	// Bridge observability: what the strip reads.
 	let lastHit = $state<Landing | undefined>();
@@ -226,97 +197,125 @@
 		lastEmit = 'none';
 		lastOpened = 'none';
 		injected = [];
-		syncDiagnostics();
 	}
 
-	// The handles the open in force made, newest first.
-	let toFree: Array<{ free(): void }> = [];
-	// Which open is in force. One that lands after a later one started frees what it
-	// made and assigns nothing, so a pick during a pick leaves no session behind.
-	let generation = 0;
-
-	// ── Debounced recompile ─────────────────────────────────────────────────────
-	// One session, many edit sources → one apply per settled burst. The timer is
-	// cleared on unmount so a pending recompile never touches a freed session.
-	let recompileTimer: ReturnType<typeof setTimeout> | undefined;
-	function scheduleRecompile(): void {
-		if (recompileTimer != null) clearTimeout(recompileTimer);
-		recompileTimer = setTimeout(() => void recompileNow(), 120);
+	// The workspace on screen changed: what the route reads of it follows.
+	function took(next: Workspace | undefined): void {
+		ws = next;
+		now = next?.state;
+		const at = next && opens.get(next.doc);
+		live = at?.room?.session;
+		room = at?.room ? `${at.room.name} · ${at.room.session.epoch}` : 'none';
+		reviewItems = at?.review;
+		reviewDrawn = undefined;
+		reviewFocus = 'none';
+		fonts = [];
+		resetBridge();
+		if (!next || !at) return;
+		fixture = at.name;
+		lastOpened = at.from;
+		void rt?.fontFaces(next.quill).then((faces) => {
+			if (rt?.workspace === next) fonts = faces;
+		});
 	}
-	async function recompileNow(): Promise<void> {
-		recompileTimer = undefined;
-		if (!docHandle) return;
-		if (!session) return reopen();
+
+	/**
+	 * The document an open of `name` lands: the quill's example where `examples` holds and it
+	 * ships one, else its seed, with the seed variants the URL asks for, or a room's document
+	 * once it has one, under the quill it names.
+	 */
+	async function load(name: string): Promise<Loaded> {
+		const params = new URLSearchParams(window.location.search);
+		const quill = await rt!.quill(name);
+		const example = examples ? quill.exampleDocument() : undefined;
+		const doc = example ?? quill.seedDocument();
+		const from = example ? 'example' : 'seed';
+		let handed = false;
 		try {
-			const change = compile(session, docHandle);
-			lastChange = change;
-			previewRef?.refresh(change);
-			syncDiagnostics();
-		} catch (e) {
-			// A failed recompile keeps the last-good preview (the session is
-			// transactional); surface it without crashing the shell.
-			console.error('[playground] recompile failed', e);
-		}
-	}
-
-	// The document as the preview paints it: with the open items taken where there are any, in a
-	// copy only this compile reads.
-	function compile(session: LiveSession, doc: Document): ChangeSet {
-		if (!reviewDrawn?.open.length || !editorRef) {
-			projection = SAME;
-			previewing = 0;
-			return session.update(doc);
-		}
-		const copy = doc.clone();
-		try {
-			const projected = editorRef.projectReview(copy);
-			const change = session.update(projected.ids.length ? copy : doc);
-			projection = projected.ids.length ? projected : SAME;
-			previewing = projection.ids.length;
-			return change;
+			// The seed variants. `?foreign` holds a card whose kind the schema cannot
+			// project: `doc.unchecked.insertCard` is schema-agnostic where the Quill-bound
+			// writer would reject it, and the engine renders past it with a warning, so the
+			// seed reaches the recovery shell over a preview that leaves the card out.
+			// `?tips` seeds the guidance channel a quill or consumer supplies
+			// (`$ext`, not schema), through `patchEditorExt`, so a consumer seeding one key
+			// does not replace the map.
+			if (params.has('foreign')) {
+				doc.unchecked.insertCard({ kind: 'legacy_kind', body: 'Trapped legacy body.' });
+			}
+			if (params.has('tips')) {
+				const { MAIN_CARD_ADDR } = await import('@quillmark/wasm');
+				patchEditorExt(doc, MAIN_CARD_ADDR, {
+					tips: [
+						'Press **Tab** to move on.',
+						'Run `npm run dev` for the playground.',
+						'Last one — dismissing clears the channel.'
+					]
+				});
+			}
+			// A room's save is its document once it has one, under the quill it names; this
+			// open's document is what an empty room starts from.
+			const roomName = params.get('collab');
+			if (!roomName) {
+				// A room's document is every tab's, and the items are this page's alone.
+				const review = params.has('review') ? seedReview(doc, quill).items : undefined;
+				opens.set(doc, { name, from, review });
+				handed = true;
+				return { quill, doc };
+			}
+			const { joinSession, localLog, QuillMismatch } = await import('@quillmark/collab');
+			let session: Session;
+			try {
+				session = await joinSession({
+					log: localLog({ room: roomName }),
+					quill,
+					initial: () => doc.clone(),
+					onRemote: (change) => handleRemote(session, change),
+					onError: (e) => (lastError = `collab: ${e instanceof Error ? e.message : String(e)}`),
+					onEnded: (lost) => {
+						if (lost) lastError = 'collab: the session ended before the last edit reached it';
+						if (live === session) void rejoin();
+					}
+				});
+			} catch (e) {
+				const named = e instanceof QuillMismatch ? e.quillRef.split('@')[0] : undefined;
+				if (!named || named === name || !fixtures.includes(named)) throw e;
+				return load(named);
+			}
+			opens.set(session.doc, { name, from, room: { name: roomName, session } });
+			return {
+				quill,
+				doc: session.doc,
+				free: () => void session.leave().finally(() => session.doc.free())
+			};
 		} finally {
-			copy.free();
+			if (!handed) doc.free();
 		}
 	}
 
-	// Which open in force has a session attempt in flight, so an edit landing during it
-	// starts no second one. An edit landing during the load is in the document the attempt
-	// reads; one landing after that read is `missed`, and recompiled once the session installs.
-	let attaching: number | undefined;
-	let missed = false;
-
-	// The session behind the editor. The load comes first because `engine.open` reads the
-	// document before its own load, and an open awaited from the start compiles the
-	// document as it stood when the shell did. A refused open is tried again by the edit
-	// that answers it; the session it lands joins the handles this open owns.
-	async function reopen(): Promise<void> {
-		const engine = engineHandle;
-		const quill = quillHandle;
-		const doc = docHandle;
-		if (!engine || !quill || !doc) return;
-		if (attaching === generation) {
-			missed = true;
-			return;
-		}
-		const mine = (attaching = generation);
-		let opened: LiveSession;
+	/** Open `name` in a workspace that replaces the one on screen. */
+	async function open(name: string): Promise<void> {
+		if (!rt) return;
+		opening = true;
 		try {
-			await engine.load(quill);
-			if (mine !== generation) return;
-			missed = false;
-			opened = await engine.open(quill, doc);
+			const outcome = await rt.open(() => load(name), {
+				editor: () => editorRef,
+				preview: previewHop,
+				diagnostics: () => injected,
+				onState: () => (now = rt?.workspace?.state)
+			});
+			if (outcome === 'superseded') return;
+			failed = undefined;
 		} catch (e) {
-			if (mine === generation) refused = e instanceof Error ? e.message : String(e);
-			return;
-		} finally {
-			if (attaching === mine) attaching = undefined;
+			failed = e instanceof Error ? e.message : String(e);
+			await rt.close();
 		}
-		if (mine !== generation) return opened.free();
-		toFree.unshift(opened);
-		session = opened;
-		refused = undefined;
-		syncDiagnostics();
-		if (missed || reviewDrawn?.open.length) scheduleRecompile();
+		opening = false;
+	}
+
+	// The room closed under this page: the open starts over, rejoining from the save.
+	async function rejoin(): Promise<void> {
+		await rt?.close();
+		await open(fixture);
 	}
 
 	// ── Bridge: preview → editor ────────────────────────────────────────────────
@@ -330,49 +329,38 @@
 	// moves in that same flush.
 	function handlePick(at: Landing): void {
 		lastHit = at;
-		const live = projection.toLive(at);
-		if (!live) return;
 		shown = 1;
-		if ('review' in live) void editorRef?.revealReview(live.review);
-		else editorRef?.setCaret(live);
+		ws?.preview.onPick(at);
 	}
 
 	// ── Bridge: editor → preview ────────────────────────────────────────────────
-	// The arrival half of the bridge: a form control reports its focus and no caret, so
-	// this is what ends the follow; a prose leaf restarts it with its next caret.
-	function handleActiveLeaf(active: ActiveLeaf): void {
-		previewRef?.endFollow();
+	function handleActiveLeaf(active?: ActiveLeaf): void {
+		ws?.editor.onActiveLeafChange(active);
 		activeAddr = JSON.stringify(active);
 	}
-	// The editor already speaks the preview's address grammar, so this hop is a
-	// pass-through; the strip readout is the only reason it is a function at all.
 	function handleCaretMove(at: Place): void {
-		const shownAt = projection.toProjection(at);
-		if (shownAt) previewRef?.focusPosition(shownAt);
+		ws?.editor.onCaretMove(at);
 		lastFocus = JSON.stringify(at);
 	}
-	// Every edit, whichever lane it came down. A structure op recompiles at once:
-	// it happens once per gesture, and a card that appears after a delay reads as
-	// lag.
 	function handleChange(change: EditorChange): void {
 		lastChangeSource = change.source;
 		if (live) {
 			const doc = live.doc;
 			for (const addr of live.push(change.op)) editorRef?.applyExternal(doc.pathFor(addr));
 		}
-		if (change.source === 'structure') void recompileNow();
-		else scheduleRecompile();
+		ws?.editor.onChange(change);
 	}
-	// Another tab's edit, already in the document: the editor re-reads what it moved.
-	function handleRemote(change: RemoteChange): void {
-		if (!live) return;
-		const doc = live.doc;
+	// Another tab's edit, already in the document: the editor re-reads what it moved, and the
+	// workspace hears the document was written.
+	function handleRemote(session: Session, change: RemoteChange): void {
+		if (live !== session) return;
+		const doc = session.doc;
 		if (change.cards.length) editorRef?.applyCardOps(change.cards);
 		if (change.fields.length) editorRef?.refresh();
 		for (const { addr, delta } of change.content)
 			editorRef?.applyExternal(doc.pathFor(addr), delta);
 		lastChangeSource = 'remote';
-		scheduleRecompile();
+		ws?.wrote();
 	}
 	// The review bar, built from the public verbs alone: the reference a host copies.
 	function stepReview(dir: 1 | -1): void {
@@ -390,41 +378,29 @@
 	}
 
 	// The render lane, which the preview's canvas paint does not run: a page that paints
-	// can still fail to emit, and the PDF spine is where that shows. Synchronous over the
-	// compiled snapshot — no second compile — so the file is the page beside it.
+	// can still fail to emit, and the PDF spine is where that shows. The file is the
+	// document in hand, a pending edit compiled first, so an open proposal is never in it.
 	//
 	// The outcome is read back out on the strip like every other hop, since a harness that
 	// hands over a file and says nothing about it is one instrument short.
-	function download(): void {
-		if (!session) return;
+	async function download(): Promise<void> {
+		const at = ws;
+		if (!at) return;
 		try {
-			// Clocked here rather than read off the result: the emit is a synchronous call
-			// on a session this turn owns, so the wall time around it is the render's.
 			const started = performance.now();
-			const result = session.render({ format: 'pdf' });
+			const artifact = await at.render('pdf');
 			const elapsedMs = performance.now() - started;
-			const artifact = result.artifacts[0];
-			if (!artifact) throw new Error(`${quillHandle?.backendId ?? 'the backend'} emitted no PDF`);
-			// The bytes cross as `Uint8Array<ArrayBufferLike>`, where `BlobPart` takes an
-			// `ArrayBuffer`-backed view alone; WebAssembly memory is one.
-			const url = URL.createObjectURL(
-				new Blob([artifact.bytes as BlobPart], { type: artifact.mimeType })
-			);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = `${fixture}.pdf`;
-			// Revoked on the same turn: `click` dispatches synchronously, and the browser
-			// has taken the URL by the time it returns.
-			a.click();
-			URL.revokeObjectURL(url);
+			if (!artifact)
+				throw new Error(at.state.refused[0]?.message ?? 'the document does not compile');
+			saveFile(artifact.bytes, `${fixture}.pdf`, artifact.mimeType);
 			lastEmit = `${artifact.bytes.length} B in ${Math.round(elapsedMs)} ms`;
 		} catch (e) {
 			lastEmit = `failed: ${e instanceof Error ? e.message : String(e)}`;
 		}
 	}
 
-	// A toggle, not a trip: the stand-in is re-appended on every recompile, so a one-way
-	// press would pin it to `main.title` for the life of the open.
+	// A toggle, not a trip: the stand-in is merged at every compile, so a one-way press
+	// would pin it to `main.title` for the life of the open.
 	function toggleDiagnostics(): void {
 		injected = injected.length
 			? []
@@ -435,7 +411,7 @@
 						path: 'main.title'
 					}
 				];
-		syncDiagnostics();
+		ws?.wrote(true);
 	}
 
 	// Either way the open starts over: an example is a whole document, and a written one
@@ -449,198 +425,42 @@
 		return open(fixture);
 	}
 
-	/**
-	 * Tear the shell down and stand it back up over `name`, so one session is live at a
-	 * time, on the quill's example where `examples` holds and it ships one, else its seed.
-	 *
-	 * The surfaces come down before their handles do: the ready phase is what mounts
-	 * them, so a loading phase and a flush is the teardown. The handles go before the
-	 * next open allocates.
-	 */
-	async function open(name: string): Promise<void> {
-		const mine = ++generation;
-		opening = true;
-		status = { phase: 'loading' };
-		if (recompileTimer != null) {
-			clearTimeout(recompileTimer);
-			recompileTimer = undefined;
-		}
-		session = undefined;
-		quillHandle = undefined;
-		docHandle = undefined;
-		engineHandle = undefined;
-		live = undefined;
-		room = 'none';
-		reviewItems = undefined;
-		reviewDrawn = undefined;
-		reviewFocus = 'none';
-		projection = SAME;
-		previewing = 0;
-		fonts = [];
-		refused = undefined;
-		editorRef = undefined;
-		previewRef = undefined;
-		resetBridge();
-		await tick();
-		for (const h of toFree) h.free();
-		toFree = [];
-
-		// Handles created so far, newest first; freed in reverse creation order on a
-		// stale open and on a throw after `quill`/`doc` already exist.
-		const created: Array<{ free(): void }> = [];
-		try {
-			// Dynamic: the WASM binary and VisualEditor's ProseMirror stack are the
-			// route's heaviest payload and nothing before paint needs them, so they load
-			// after mount. `init` instantiates the core and resolves to `Quill`, which the
-			// artifact exports nowhere statically. The fixture load awaits the same
-			// memoized gate to materialize its quill. The font suite downloads beside them,
-			// as an app's does, and only the engine waits on it.
-			const library = (suite ??= loadSuite());
-			library.catch(() => {
-				if (suite === library) suite = undefined;
-			});
-			const [{ Engine, MAIN_CARD_ADDR }, surfaces] = await Promise.all([
-				import('@quillmark/wasm'),
-				import('@quillmark/svelte')
-			]);
-			const { Quill } = await surfaces.init();
-			fixtures = await fixtureNames();
-			const params = new URLSearchParams(window.location.search);
-			// Chrome rather than a seed, so it rides no document and outlives a pick.
-			stats = params.has('stats');
-			const quill = Quill.fromTree(await loadFixtureTree(name));
-			created.unshift(quill);
-			const example = examples ? quill.exampleDocument() : undefined;
-			const doc = example ?? quill.seedDocument();
-			created.unshift(doc);
-			// The seed variants. `?foreign` holds a card whose kind the schema cannot
-			// project: `doc.unchecked.insertCard` is schema-agnostic where the Quill-bound
-			// writer would reject it, and the engine renders past it with a warning, so the
-			// seed reaches the recovery shell over a preview that leaves the card out.
-			// `?tips` seeds the guidance channel a quill or consumer supplies
-			// (`$ext`, not schema), through `patchEditorExt`, so a consumer seeding one key
-			// does not replace the map.
-			if (params.has('foreign')) {
-				doc.unchecked.insertCard({ kind: 'legacy_kind', body: 'Trapped legacy body.' });
-			}
-			if (params.has('tips')) {
-				surfaces.patchEditorExt(doc, MAIN_CARD_ADDR, {
-					tips: [
-						'Press **Tab** to move on.',
-						'Run `npm run dev` for the playground.',
-						'Last one — dismissing clears the channel.'
-					]
-				});
-			}
-			// A room's save is its document once it has one, under the quill it names; this
-			// open's document is what an empty room starts from.
-			const roomName = params.get('collab');
-			let joined: Session | undefined;
-			if (roomName) {
-				const { joinSession, localLog, QuillMismatch } = await import('@quillmark/collab');
-				let session: Session;
-				try {
-					session = await joinSession({
-						log: localLog({ room: roomName }),
-						quill,
-						initial: () => doc.clone(),
-						onRemote: handleRemote,
-						onError: (e) => (lastError = `collab: ${e instanceof Error ? e.message : String(e)}`),
-						onEnded: (lost) => {
-							if (lost) lastError = 'collab: the session ended before the last edit reached it';
-							if (mine === generation) void open(fixture);
-						}
-					});
-				} catch (e) {
-					const named = e instanceof QuillMismatch ? e.quillRef.split('@')[0] : undefined;
-					if (!named || named === name || !fixtures.includes(named)) throw e;
-					for (const h of created) h.free();
-					if (mine === generation) {
-						fixture = named;
-						void open(named);
-					}
-					return;
-				}
-				joined = session;
-				created.unshift({ free: () => void session.leave().finally(() => session.doc.free()) });
-			}
-			if (mine !== generation) {
-				for (const h of created) h.free();
-				return;
-			}
-			if (joined) {
-				live = joined;
-				room = `${roomName} · ${joined.epoch}`;
-			} else if (params.has('review')) {
-				// A room's document is every tab's, and the items are this page's alone.
-				const { items } = seedReview(doc, quill);
-				reviewItems = items;
-			}
-			// The editor binds `doc` and `quill` alone, so it lands here, ahead of the font
-			// suite and the render build; the engine and the session follow behind it.
-			VisualEditor = surfaces.VisualEditor;
-			quillHandle = quill;
-			docHandle = joined?.doc ?? doc;
-			syncDiagnostics();
-			lastOpened = example ? 'example' : 'seed';
-			toFree = created;
-			status = { phase: 'ready' };
-
-			// Built over `@quillmark/fonts`, as an app's is: a quill's own fonts set its plate
-			// and never a mark, so the suite's reach text only through the editor's picker. A
-			// suite that never lands leaves the editor up and names why there is no paint.
-			let engine: Engine;
-			let emits: OutputFormat[];
-			try {
-				engine = new Engine({ fonts: await library });
-				// Always free: it answers off the backend descriptor without loading the
-				// binary or cloning the quill.
-				emits = await engine.supportedFormats(quill);
-			} catch (e) {
-				if (mine === generation) refused = e instanceof Error ? e.message : String(e);
-				return;
-			}
-			if (mine !== generation) return;
-			formats = emits;
-			engineHandle = engine;
-			void reopen();
-			// Behind the editor, as the session is: listing the faces loads the render build. A
-			// refused library rejects the session's open with the same error, which the band
-			// words, so this rejection has nothing to add.
-			engine.fontFaces(quill).then(
-				(faces) => {
-					if (mine === generation) fonts = faces;
-				},
-				() => {}
-			);
-		} catch (e) {
-			for (const h of created) h.free();
-			if (mine === generation)
-				status = { phase: 'error', message: e instanceof Error ? e.message : String(e) };
-		} finally {
-			if (mine === generation) opening = false;
-		}
-	}
-
 	function pick(name: string): void {
 		fixture = name;
 		void open(name);
 	}
 
 	onMount(() => {
-		examples = new URLSearchParams(window.location.search).get('examples') !== 'off';
-		void open(fixture);
+		const params = new URLSearchParams(window.location.search);
+		examples = params.get('examples') !== 'off';
+		// Chrome rather than a seed, so it rides no document and outlives a pick.
+		stats = params.has('stats');
+		let gone = false;
+		(async () => {
+			// Dynamic: VisualEditor's ProseMirror stack is the route's heaviest payload and
+			// nothing before paint needs it. The font suite downloads beside it, as an app's
+			// does, and only the engine waits on it.
+			try {
+				const surfaces = await import('@quillmark/svelte');
+				fixtures = await fixtureNames();
+				if (gone) return;
+				VisualEditor = surfaces.VisualEditor;
+				rt = surfaces.createRuntime({
+					quills: { getQuill: fixtureQuill },
+					fonts: loadSuite(),
+					unmounted: tick,
+					onWorkspace: took
+				});
+			} catch (e) {
+				failed = e instanceof Error ? e.message : String(e);
+				opening = false;
+				return;
+			}
+			await open(fixture);
+		})();
 		return () => {
-			// Bumped rather than flagged: it is the same guard an open in flight already
-			// reads, so an unmount mid-open frees what that open made and lands nothing.
-			generation++;
-			if (recompileTimer != null) clearTimeout(recompileTimer);
-			for (const h of toFree) h.free();
-			toFree = [];
-			session = undefined;
-			quillHandle = undefined;
-			docHandle = undefined;
-			engineHandle = undefined;
+			gone = true;
+			void rt?.dispose();
 		};
 	});
 </script>
@@ -655,14 +475,16 @@
 	     since the running head names it and marks it current, and an open session says
 	     the rest by painting the page. So the band is gone at rest and the panes have
 	     the room (README §Routes). -->
-	{#if status.phase === 'loading'}
+	{#if opening}
 		<p data-testid="status" class="qm-status phase">Opening…</p>
-	{:else if status.phase === 'error'}
-		<p data-testid="status" class="qm-status qm-status-error phase">Error: {status.message}</p>
-	{:else if refused}
+	{:else if failed}
+		<p data-testid="status" class="qm-status qm-status-error phase">Error: {failed}</p>
+	{:else if now && !now.session && now.status === 'refused'}
 		<!-- The paint is what is missing, not the route, so the band names what the engine
 		     would not take. -->
-		<p data-testid="refused" class="qm-status qm-status-error phase">Refused: {refused}</p>
+		<p data-testid="refused" class="qm-status qm-status-error phase">
+			Refused: {now.refused[0]?.message}
+		</p>
 	{/if}
 
 	<!-- The bridge, read back out: each hop's last outcome, so a round-trip that lands
@@ -769,12 +591,12 @@
 				<!-- The document out as the file a reader keeps. Drawn where the backend writes
 				     one, so a quill whose backend emits no PDF stands no control that cannot
 				     be pressed. -->
-				{#if formats.includes('pdf')}
+				{#if now?.formats.includes('pdf')}
 					<button
 						class="qm-control"
 						type="button"
 						data-testid="download-doc"
-						disabled={opening || !session}
+						disabled={opening || !now.session}
 						onclick={download}>Download PDF</button
 					>
 				{/if}
@@ -847,7 +669,7 @@
 		</div>
 	{/if}
 
-	{#if status.phase === 'ready'}
+	{#if ws && now}
 		<!-- Drawn only under the preset's threshold, where the split shows one track.
 		     The pair reads as one choice, so the pressed state is the whole of what
 		     says which: `.qm-control` already carries it. -->
@@ -868,40 +690,47 @@
 			>
 		</div>
 
-		<div class="qm-split shell" data-qm-show={shown}>
-			<section class="qm-frame" aria-label="Visual editor">
-				{#if VisualEditor && docHandle && quillHandle}
-					<VisualEditor
-						class="qm-pane"
-						bind:this={editorRef}
-						doc={docHandle}
-						quill={quillHandle}
-						onActiveLeafChange={handleActiveLeaf}
-						onCaretMove={handleCaretMove}
-						onChange={handleChange}
-						onError={handleError}
-						diagnostics={externalDiagnostics}
-						review={reviewItems}
-						onReviewFocus={(id) => {
-							reviewFocus = id ?? 'none';
-						}}
-						onReviewDrawn={(drawn) => {
-							reviewDrawn = drawn;
-							scheduleRecompile();
-						}}
-						{fonts}
-						{fontLabels}
-					/>
-				{/if}
-			</section>
-			<section class="qm-frame" aria-label="Live preview">
-				{#if session}
-					<Preview bind:this={previewRef} {session} onPick={handlePick} />
-				{:else if !refused}
-					<p data-testid="preview-status" class="qm-status phase">Loading the preview…</p>
-				{/if}
-			</section>
-		</div>
+		{#key ws}
+			<div class="qm-split shell" data-qm-show={shown}>
+				<section class="qm-frame" aria-label="Visual editor">
+					{#if VisualEditor}
+						<VisualEditor
+							class="qm-pane"
+							bind:this={editorRef}
+							doc={ws.doc}
+							quill={ws.quill}
+							onActiveLeafChange={handleActiveLeaf}
+							onCaretMove={handleCaretMove}
+							onChange={handleChange}
+							onError={handleError}
+							diagnostics={now.diagnostics}
+							review={reviewItems}
+							onReviewFocus={(id) => {
+								reviewFocus = id ?? 'none';
+							}}
+							onReviewDrawn={(drawn) => {
+								reviewDrawn = drawn;
+								ws?.editor.onReviewDrawn(drawn);
+							}}
+							{fonts}
+							{fontLabels}
+						/>
+					{/if}
+				</section>
+				<section class="qm-frame" aria-label="Live preview">
+					{#if now.session}
+						<Preview
+							bind:this={previewRef}
+							session={now.session}
+							onPick={handlePick}
+							onError={ws.preview.onError}
+						/>
+					{:else if now.status !== 'refused'}
+						<p data-testid="preview-status" class="qm-status phase">Loading the preview…</p>
+					{/if}
+				</section>
+			</div>
+		{/key}
 	{/if}
 </main>
 

@@ -411,7 +411,7 @@ Both editor→preview hops or neither. A control reports its focus and no caret 
 
 A pick carries a caret where the compile tracks the content under the point, and the field alone where it tracks only the placement — a scalar the plate prints without tracking. `setCaret` takes both: an absent `pos` reveals and focuses the field, which is the whole of what a click on plate-placed ink can mean. The address may name an array element (`main.keywords[0]`), which lands on that row.
 
-A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground app's split-pane route is the reference wiring of the surfaces by hand: one session, both bridge directions, the preview following edits, and diagnostics routed inline.
+A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground's split-pane route takes both directions from the workspace, through a review projection and under a collaboration room; its landing page mounts the surfaces on their own verbs, with no workspace under them.
 
 ## Errors
 
