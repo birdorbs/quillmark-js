@@ -6,7 +6,7 @@ The rules a change to `@quillmark/collab` must keep, the reason behind each, and
 
 Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to a shared Yjs state in both directions. A session is one stretch of live editing over the saved Document, carried by a log of Y updates. The saved Document (`doc.toStored()`) stays the record; the Y state lasts one session.
 
-**Every merge is this package's.** Quillmark core is single-writer and refuses a write whose base has moved (`edit::stale_base`), so concurrent writers merge here, in Y, and the Document takes the merged value through `replace`. Rejected: a merge in core, which would need a history core does not keep.
+**Every merge is this package's.** quillmark core is single-writer and refuses a write whose base has moved (`edit::stale_base`), so concurrent writers merge here, in Y, and the Document takes the merged value through `replace`. Rejected: a merge in core, which would need a history core does not keep.
 
 **The entry exports the session and nothing under it.** `joinSession`, `localLog`, `QuillMismatch` and the types their signatures name are the package's surface, with `checkServerStore` on `/conformance`. The binding stays in its module, which the tests import: an export is a promise every release keeps, and it has no consumer outside the package. One joins the entry with the consumer that needs it.
 
