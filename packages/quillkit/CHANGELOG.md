@@ -10,7 +10,9 @@
 
 The app's **Download Word** button follows the document on screen: a quick switch between documents no longer shows the previous quill's button. `serve` and the watcher read a file or directory whose name starts with two dots, such as `..notes`, as inside its root, where they refused it as outside.
 
-**Studio's editor comes up before the page.** A quill's form mounts while its session opens, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
+**Studio's editor comes up before the page.** A quill's form mounts while its session opens, and before the font suite has loaded, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
+
+**A switch keeps the document on screen until the next one stands.** Picking another quill in studio, or another document in the app, emptied the panes while it loaded; the form and page in hand now stay until the next form replaces them. A font suite that does not load leaves studio's form up with the strip over the page saying why, where it failed the boot.
 
 ## v0.27.0 - 2026-11-24
 

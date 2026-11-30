@@ -96,7 +96,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### A client, and what serves it
 
-**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit serve`'s. The quill is borrowed from the quiver's cache, so studio frees the document, its workspace the session, and nothing else.
+**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit serve`'s. The quill is borrowed from the quiver's cache, the document is the runtime's and the session its workspace's, so studio frees nothing.
 
 **Nothing in the client is importable**, so studio's wasm never lands in an importer's process, which is the thing the artifact's single-copy rule exists to prevent.
 
@@ -104,7 +104,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 **The bundle names what it carries.** A browser resolves nothing, so the build stamps the versions of the wasm and each bundled sibling (`scripts/carried.mjs`), and the head states the wasm version that painted the page.
 
-**The bridge is the workspace's; the shell's shape is not.** The session's open, the debounced recompile, the merged diagnostics and the caret bridge are `@quillmark/svelte`'s `createWorkspace`, the policy a third-party shell takes too; the bands and the split are the preset's classes on studio's elements, the same import a third-party consumer makes.
+**The bridge is the workspace's; the shell's shape is not.** The session's open, the debounced recompile, the merged diagnostics and the caret bridge are `@quillmark/svelte`'s `createWorkspace`, and the boot (the core, the engine over `@quillmark/fonts`, the editor's font faces) and the race between overlapping opens are its `createRuntime`, one per client for the life of the tab: the policy a third-party shell takes too. A repack swaps the quiver the runtime's quill source reads, not the runtime, so the engine and the suite outlive it. The bands and the split are the preset's classes on studio's elements, the same import a third-party consumer makes.
 
 ### The document is the blueprint's
 

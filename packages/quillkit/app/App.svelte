@@ -14,25 +14,16 @@
 	import { onMount, tick } from 'svelte';
 	import type {
 		Artifact,
-		CoreSurface,
 		Diagnostic,
 		Document,
-		Engine,
 		FontFace,
 		OutputFormat,
 		Quill
 	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import {
-		beginPrint,
-		createWorkspace,
-		init,
-		Preview,
-		saveFile,
-		VisualEditor
-	} from '@quillmark/svelte';
+	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
+	import { beginPrint, createRuntime, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
 	import type { EditorChange, Landing, Workspace, WorkspaceState } from '@quillmark/svelte';
-	import { engineOverSuite, facesFor, fontLabels } from '../client/engine';
 	import { openQuiver } from '../client/quiver';
 	import Choose from './Choose.svelte';
 	import Drawer from './Drawer.svelte';
@@ -65,33 +56,36 @@
 	/** The wasm compiled into this bundle, which is the release the footer names. */
 	const QUILLMARK = __CARRIED__['@quillmark/wasm'];
 
-	/** The document on screen and what it was opened on. */
-	interface Open {
+	/** What a document was opened as. */
+	interface Opened {
 		id: string;
 		ref: string;
 		/** The title the quill gives a document nobody has answered. */
 		label: string;
-		quill: Quill;
-		doc: Document;
 		standing: Standing;
 		/** Whether this browser holds it yet: a fresh document is kept from its first edit. */
 		kept: boolean;
+		/** What landing the document stranded, until its first edit. */
+		stranded: Diagnostic[];
+	}
+
+	/** The document on screen, and the workspace over it. */
+	interface Open extends Opened {
 		ws: Workspace;
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
-	let core: CoreSurface | undefined;
 	let quiver: Quiver | undefined;
-	/** Built over the suite at boot; the first open awaits it. */
-	let engine: Promise<Engine> | undefined;
 	let store: Store | undefined;
+	/** What each document was opened as, read when its workspace comes on screen. */
+	const opened = new WeakMap<Document, Opened>();
 
 	let booted = $state.raw(false);
 	let failed = $state.raw<string | undefined>();
 	let open = $state.raw<Open | undefined>();
 	/** The workspace's state over the document on screen. */
 	let live = $state.raw<WorkspaceState | undefined>();
-	/** The faces the suite offers the form's font picker, once a session has loaded them. */
+	/** The faces the suite offers the form's font picker, once the engine has listed them. */
 	let fonts = $state.raw<FontFace[]>([]);
 	/** A document that would not open, kept as its record. */
 	let unopenable = $state.raw<DocRecord | undefined>();
@@ -101,8 +95,6 @@
 	let choosing = $state.raw(false);
 	let keeps = $state.raw(false);
 
-	/** What landing the document stranded, until its first edit. */
-	let stranded = $state.raw<Diagnostic[]>([]);
 	/** Why the last download or print did not happen. */
 	let refusal = $state.raw<string | undefined>();
 	let downloading = $state.raw(false);
@@ -128,51 +120,49 @@
 	});
 
 	// ── Opening ─────────────────────────────────────────────────────────────────
-	/** The open in progress: an open loads a quill and a backend, which is long enough for a
-	 *  second press to land inside one, and the loser drops what it built. */
-	let turn = 0;
-
-	/** Take down what is mounted, the surfaces first. */
-	async function unmount(): Promise<void> {
-		flushSave();
-		const was = open;
-		open = undefined;
-		live = undefined;
-		unopenable = undefined;
-		stranded = [];
-		refusal = undefined;
-		await was?.ws.dispose(tick);
-		was?.doc.free();
-	}
-
-	/** Mount `next`, its session opening behind it. */
-	function mount(next: Omit<Open, 'standing' | 'ws'>, landed: Diagnostic[]): void {
-		stranded = landed;
-		choosing = false;
-		shown = 1;
-		const ws = createWorkspace({
-			engine: engine!,
-			quill: next.quill,
-			doc: next.doc,
-			editor: () => editorRef,
-			preview: () => previewRef,
-			diagnostics: () => stranded,
-			onState: (state) => {
-				if (open?.ws !== ws) return;
-				if (state.session && !live?.session) loadFaces(open);
-				live = state;
-			}
-		});
-		open = { ...next, standing: standing(next.ref, app, quiver!), ws };
-		live = ws.state;
-	}
-
-	function loadFaces(at: Open): void {
-		void engine!
-			.then((ready) => facesFor(ready, at.quill))
-			.then((faces) => {
-				if (open === at) fonts = faces;
+	/** The quiver is in hand before any open, so the source reads it as it stands. */
+	const rt = createRuntime({
+		quills: { getQuill: (ref) => quiver!.getQuill(ref) },
+		fonts: loadSuite(),
+		unmounted: tick,
+		onWorkspace: (ws) => {
+			// The document going is saved while it still stands.
+			flushSave();
+			open = ws && { ...opened.get(ws.doc)!, ws };
+			live = ws?.state;
+			if (!ws) return;
+			unopenable = undefined;
+			refusal = undefined;
+			choosing = false;
+			shown = 1;
+			void rt.fontFaces(ws.quill).then((faces) => {
+				if (rt.workspace === ws) fonts = faces;
 			});
+		}
+	});
+
+	/** Open the document `make` lands in the quill at `ref`, as `as` says it was opened. */
+	function openOn(
+		ref: string,
+		as: Pick<Opened, 'id' | 'label' | 'kept'>,
+		make: (quill: Quill) => { doc: Document; stranded: Diagnostic[] }
+	): Promise<'opened' | 'kept' | 'superseded'> {
+		let next: Opened | undefined;
+		return rt.open(
+			async () => {
+				const quill = await rt.quill(ref);
+				const { doc, stranded } = make(quill);
+				next = { ...as, ref, standing: standing(ref, app, quiver!), stranded };
+				opened.set(doc, next);
+				return { quill, doc };
+			},
+			{
+				editor: () => editorRef,
+				preview: () => previewRef,
+				diagnostics: () => next?.stranded ?? [],
+				onState: () => (live = rt.workspace?.state)
+			}
+		);
 	}
 
 	/** What a reader is told when the app itself will not come up. What went wrong is the
@@ -184,9 +174,11 @@
 
 	/** A document that would not open, shown as its record, which still downloads. */
 	function standAsRecord(record: DocRecord): void {
+		void rt.close();
 		unopenable = record;
 		gone = standing(record.quill, app, quiver!) === 'missing';
 		choosing = false;
+		refusal = undefined;
 	}
 
 	const labelOf = (ref: string): string =>
@@ -195,61 +187,55 @@
 	/** A blank document on `pin`. Kept from its first edit, so a visit that fills nothing in
 	 *  leaves nothing behind. */
 	async function begin(pin: AppQuill): Promise<void> {
-		const mine = ++turn;
-		await unmount();
 		void store?.setOpened(undefined);
 		try {
-			const quill = await quiver!.getQuill(pin.ref);
-			if (mine !== turn) return;
-			const doc = quill.seedDocument();
-			mount({ id: newId(), ref: pin.ref, label: pin.title, quill, doc, kept: false }, []);
+			await openOn(pin.ref, { id: newId(), label: pin.title, kept: false }, (quill) => ({
+				doc: quill.seedDocument(),
+				stranded: []
+			}));
 		} catch (err) {
-			if (mine === turn) fail(err);
+			fail(err);
 		}
 	}
 
 	/** A kept document, on the pin it was made on. One that will not open stands as its
 	 *  record, with its markdown and the latest form offered. */
 	async function resume(record: DocRecord): Promise<void> {
-		const mine = ++turn;
-		await unmount();
 		void store?.setOpened(record.id);
 		if (standing(record.quill, app, quiver!) === 'missing') return standAsRecord(record);
 		try {
-			const quill = await quiver!.getQuill(record.quill);
-			if (mine !== turn) return;
-			const { doc, stranded: landed } = land(core!, quill, record.quill, record.markdown);
-			mount(
-				{ id: record.id, ref: record.quill, label: labelOf(record.quill), quill, doc, kept: true },
-				landed
+			const core = await rt.core;
+			await openOn(
+				record.quill,
+				{ id: record.id, label: labelOf(record.quill), kept: true },
+				(quill) => land(core, quill, record.quill, record.markdown)
 			);
 		} catch (err) {
-			if (mine === turn) {
-				console.error(err);
-				standAsRecord(record);
-			}
+			console.error(err);
+			standAsRecord(record);
 		}
 	}
 
 	/** Back to the start: the one quill's blank form, or the landing over several. */
 	async function fresh(): Promise<void> {
 		if (app.quills.length === 1) return begin(app.quills[0]!);
-		++turn;
-		await unmount();
+		unopenable = undefined;
 		void store?.setOpened(undefined);
 		choosing = true;
+		await rt.close();
 	}
 
 	// ── Saving ──────────────────────────────────────────────────────────────────
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function recordOf(at: Pick<Open, 'id' | 'ref' | 'label' | 'quill' | 'doc'>): DocRecord {
+	function recordOf(at: Open): DocRecord {
+		const { doc, quill } = at.ws;
 		return {
 			id: at.id,
-			title: titleOf(at.doc.main, at.quill.schema.main.fields, at.label),
+			title: titleOf(doc.main, quill.schema.main.fields, at.label),
 			quill: at.ref,
 			edited: Date.now(),
-			markdown: at.doc.toMarkdown()
+			markdown: doc.toMarkdown()
 		};
 	}
 
@@ -272,7 +258,7 @@
 
 	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
-		if (stranded.length) stranded = [];
+		if (open?.stranded.length) open.stranded = [];
 		refusal = undefined;
 		scheduleSave();
 		open?.ws.editor.onChange(change);
@@ -348,21 +334,19 @@
 		const record = current();
 		const latest = record && latestFor(record.quill, app);
 		if (!record || !latest) return;
-		const mine = ++turn;
-		await unmount();
 		try {
-			const quill = await quiver!.getQuill(latest.ref);
-			if (mine !== turn) return;
-			const { doc, stranded: landed } = land(core!, quill, latest.ref, record.markdown);
-			const next = { id: record.id, ref: latest.ref, label: latest.title, quill, doc, kept: true };
-			void store?.put(recordOf(next));
+			const core = await rt.core;
+			const outcome = await openOn(
+				latest.ref,
+				{ id: record.id, label: latest.title, kept: true },
+				(quill) => land(core, quill, latest.ref, record.markdown)
+			);
+			if (outcome === 'superseded' || open?.id !== record.id) return;
+			void store?.put(recordOf(open));
 			void store?.setOpened(record.id);
-			mount(next, landed);
 		} catch (err) {
-			if (mine === turn) {
-				console.error(err);
-				standAsRecord(record);
-			}
+			console.error(err);
+			standAsRecord(record);
 		}
 	}
 
@@ -396,13 +380,9 @@
 	onMount(() => {
 		let cancelled = false;
 		(async () => {
-			engine = engineOverSuite();
-			// Awaited by the first open, which says what refused it; held here so a suite
-			// that fails before then is not reported as unhandled.
-			engine.catch(() => {});
 			try {
-				[core, quiver, store] = await Promise.all([
-					init(),
+				[, quiver, store] = await Promise.all([
+					rt.core,
 					openQuiver(),
 					openStore(new URL('.', document.baseURI).href)
 				]);
@@ -420,9 +400,7 @@
 		return () => {
 			cancelled = true;
 			flushSave();
-			const at = open;
-			open = undefined;
-			if (at) void at.ws.dispose().then(() => at.doc.free());
+			void rt.dispose();
 		};
 	});
 </script>
@@ -526,37 +504,39 @@
 					onclick={() => (shown = 2)}>{s.page}</button
 				>
 			</div>
-			<div class="qm-split panes" data-qm-show={shown}>
-				<section class="pane" aria-label={s.form}>
-					<VisualEditor
-						class="qm-pane"
-						bind:this={editorRef}
-						doc={open.doc}
-						quill={open.quill}
-						diagnostics={live?.diagnostics ?? []}
-						onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-						onCaretMove={open.ws.editor.onCaretMove}
-						onChange={handleChange}
-						{fonts}
-						{fontLabels}
-						strings={app.strings?.editor}
-					/>
-				</section>
-				<section class="pane paint" aria-label={s.page}>
-					{#if strip}
-						<p class="stalled" data-testid="stalled" role="status">{strip}</p>
-					{/if}
-					{#if live?.session}
-						<Preview
-							bind:this={previewRef}
-							session={live.session}
-							onPick={handlePick}
-							onError={open.ws.preview.onError}
-							strings={app.strings?.preview}
+			{#key open.ws}
+				<div class="qm-split panes" data-qm-show={shown}>
+					<section class="pane" aria-label={s.form}>
+						<VisualEditor
+							class="qm-pane"
+							bind:this={editorRef}
+							doc={open.ws.doc}
+							quill={open.ws.quill}
+							diagnostics={live?.diagnostics ?? []}
+							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+							onCaretMove={open.ws.editor.onCaretMove}
+							onChange={handleChange}
+							{fonts}
+							{fontLabels}
+							strings={app.strings?.editor}
 						/>
-					{/if}
-				</section>
-			</div>
+					</section>
+					<section class="pane paint" aria-label={s.page}>
+						{#if strip}
+							<p class="stalled" data-testid="stalled" role="status">{strip}</p>
+						{/if}
+						{#if live?.session}
+							<Preview
+								bind:this={previewRef}
+								session={live.session}
+								onPick={handlePick}
+								onError={open.ws.preview.onError}
+								strings={app.strings?.preview}
+							/>
+						{/if}
+					</section>
+				</div>
+			{/key}
 		{/if}
 	</main>
 
