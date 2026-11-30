@@ -114,15 +114,12 @@ export interface Workspace {
 	 *  current, the open in flight included. */
 	flush(): Promise<void>;
 	/**
-	 * A file, once the pending compile has run and the open in flight landed. `of: 'document'`,
-	 * the default, is the document in hand, never an unaccepted proposal; `of: 'preview'` is what
-	 * the preview shows. `undefined` where that does not compile, which `state` says why, or the
-	 * workspace is disposed or trapped. A render the engine refuses throws.
+	 * The document in hand as a file, never an unaccepted proposal, once the pending compile has
+	 * run and the open in flight landed. `undefined` where the document does not compile, which
+	 * `state` says why, or the workspace is disposed or trapped. A render the engine refuses
+	 * throws.
 	 */
-	render(
-		format: OutputFormat,
-		opts?: { of?: 'document' | 'preview' }
-	): Promise<Artifact | undefined>;
+	render(format: OutputFormat): Promise<Artifact | undefined>;
 	/**
 	 * Cancel the pending compile, hand `onState` a state with no session, await `unmounted` so the
 	 * host's surfaces go first, then free the session this workspace opened. Every call after is a
@@ -421,11 +418,11 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		},
 		wrote,
 		flush,
-		async render(format, { of = 'document' } = {}) {
+		async render(format) {
 			if (disposed) return undefined;
 			await flush();
 			if (disposed || struck() || !session) return undefined;
-			if (of === 'document' && review === 'shown') return renderDocument(session, format);
+			if (review === 'shown') return renderDocument(session, format);
 			if (refused.length) return undefined;
 			return renderOf(session, format);
 		},
