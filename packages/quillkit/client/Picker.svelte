@@ -17,7 +17,7 @@
 	interface Props {
 		catalog: Catalog;
 		picked: { name: string; version: string } | undefined;
-		/** Inert while an open is in flight. */
+		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
 	}

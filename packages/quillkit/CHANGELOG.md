@@ -8,9 +8,7 @@
 
 **The package carries what an agent needs to build a quill from example documents**, under `skill/`: the commands for each step, a `Quill.yaml` and a `plate.typ` reference, and two scripts. `intake.mjs` reads a PDF's fonts, margins, lines and images with their positions, and `compare.mjs` reports how far a render sits from its source, line by line. Both need `pdfjs-dist`, installed with `npm install --no-save pdfjs-dist`. The `quillmark` Claude Code plugin in this repository drives them.
 
-**Studio's editor comes up before the page.** A quill's form mounts while its session opens, and before the font suite has loaded, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
-
-**A switch keeps the document on screen until the next one stands.** Picking another quill in studio, or another document in the app, emptied the panes while it loaded; the form and page in hand now stay until the next form replaces them. A font suite that does not load leaves studio's form up with the strip over the page saying why, where it failed the boot.
+**Studio's editor comes up before the page.** A quill's form mounts while its session opens, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
 
 ## v0.28.0 - 2026-11-29
 

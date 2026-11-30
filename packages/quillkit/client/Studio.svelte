@@ -2,11 +2,11 @@
   Studio, whole: a quiver's quills worked live. Pick a quill, edit, watch it paint,
   read what it will not do.
 
-  One document under two surfaces, and the workspace the runtime opens it in
-  (`createRuntime`): the editor (left) commits to the workspace's `doc`, the preview
-  (right) paints the session and never mutates it. What is studio's own is around them:
-  under the threshold a click on the page reveals the editor before the caret lands, and
-  the strip over the paint says what refused.
+  One document under two surfaces, and the workspace that joins them over the session it
+  opens (`createWorkspace`): the editor (left) commits to `open.doc`, the preview (right)
+  paints the session and never mutates it. What is studio's own is around them: under the
+  threshold a click on the page reveals the editor before the caret lands, and the strip
+  over the paint says what refused.
 
   A document the engine refuses reaches no session, and the editor needs none: it mounts
   on the quill and the document alone, drawing the card the refusal named, while the
@@ -16,7 +16,6 @@
   server and over `quillkit serve`'s event stream otherwise, and is answered by
   minting a fresh `Quiver`: a repack writes a new `quiver.json`, and the quill cache
   lives as long as the quiver does, so the quiver is dropped rather than invalidated.
-  The runtime stays: its quill source is whichever quiver is in hand.
   The document crosses (INVARIANTS §"The document survives the quill"), which is what
   makes an edit to a schema an edit to the thing the author is holding.
 
@@ -29,10 +28,9 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { Diagnostic, Document, FontFace } from '@quillmark/wasm';
+	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
-	import { createRuntime, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, init, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
@@ -45,7 +43,8 @@
 	import { examplesOn, sayExamples } from './examples';
 	import { askedRef, sayRef } from './link';
 	import { catalogOf, followRepacks, openQuiver, type Catalog } from './quiver';
-	import { landIn, type Landed } from './open';
+	import { openRef, type Opened } from './open';
+	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
 
 	/** The dev server's signal that a repack landed. */
@@ -60,14 +59,14 @@
 		| { kind: 'failed'; message: string };
 
 	/** The document on screen, and the workspace over it. */
-	interface Mounted extends Landed {
+	interface Mounted extends Opened {
 		ws: Workspace;
 	}
 
-	/** The quiver in hand, which a repack replaces; held, not tracked. */
+	// Held, not tracked: nothing in the markup reads them.
+	let engine: Engine | undefined;
 	let quiver: Quiver | undefined;
-	/** What each document was landed as, read when its workspace comes on screen. */
-	const landings = new WeakMap<Document, Landed>();
+	let core: CoreSurface | undefined;
 
 	let phase = $state.raw<Phase>({ kind: 'booting' });
 	let catalog = $state.raw<Catalog | undefined>();
@@ -87,6 +86,8 @@
 	/** What a surface last reported: an edit the store does not hold, a page that would not
 	 *  paint. It reaches the strip, not the editor, and holds until the next edit lands. */
 	let surfaced = $state.raw<EditorError | undefined>();
+	/** What the last carry stranded; dropped at the first edit. */
+	let carried = $state.raw<Diagnostic[]>([]);
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
@@ -132,73 +133,74 @@
 	/** Whether an open is in flight: the picker is inert while one is. */
 	const busy = $derived(phase.kind === 'booting' || phase.kind === 'opening');
 
-	/** One runtime for the tab. Its quill source is the quiver in hand, so a repack swaps the
-	 *  quiver under it and keeps the core, the engine and the suite. */
-	const rt = createRuntime({
-		quills: { getQuill: (ref) => quiver!.getQuill(ref) },
-		fonts: loadSuite(),
-		unmounted: tick,
-		onWorkspace: (ws) => {
-			open = ws && { ...landings.get(ws.doc)!, ws };
-			live = ws?.state;
-			if (!ws) return;
-			void rt.fontFaces(ws.quill).then((faces) => {
-				if (rt.workspace === ws) fonts = faces;
-			});
-		}
-	});
+	/** The open in progress; the loser of two overlapping opens drops what it built. */
+	let turn = 0;
+
+	function loadFaces(from: Engine, quill: Quill, mine: number): void {
+		void facesFor(from, quill).then((faces) => {
+			if (mine === turn) fonts = faces;
+		});
+	}
 
 	/** Take in what the workspace over the document on screen reports. */
-	function track(state: WorkspaceState): void {
+	function track(state: WorkspaceState, at: Mounted, mine: number): void {
 		const had = live?.session;
 		live = state;
 		thrown = [];
 		writes = state.formats.includes('pdf');
 		words = state.formats.includes('docx');
-		if (state.session && !had) phase = { kind: 'ready' };
-		else if (!state.session && state.status === 'refused')
+		if (state.session && !had) {
+			phase = { kind: 'ready' };
+			loadFaces(engine!, at.quill, mine);
+		} else if (!state.session && state.status === 'refused') {
 			// Failed with the surfaces up: the head says the state, and the strip over the
 			// preview says what the engine would not take.
 			phase = { kind: 'failed', message: state.refused[0]!.message };
+		}
 	}
 
-	/** Replace what is mounted with `ref`, over `carry` when the document should cross. */
+	/**
+	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
+	 * surfaces go before the old workspace frees its session, and the old document after.
+	 */
 	async function mount(ref: string, carry?: string): Promise<void> {
+		if (!engine || !quiver) return;
+		const from = engine;
+		const mine = ++turn;
 		phase = { kind: 'opening', ref };
+		const previous = open;
+		open = undefined;
+		live = undefined;
+		await previous?.ws.dispose(tick);
+		previous?.doc.free();
 		surfaced = undefined;
 		unemitted = [];
-		let landed: Landed | undefined;
 		try {
-			const outcome = await rt.open(
-				async () => {
-					const quill = await rt.quill(ref);
-					landed = landIn(quill, ref, carry, examples);
-					landings.set(landed.doc, landed);
-					return { quill, doc: landed.doc };
-				},
-				{
-					editor: () => editorRef,
-					preview: () => previewRef,
-					diagnostics: () => [...(landed?.carry.stranded ?? []), ...unemitted],
-					onState: () => {
-						if (rt.workspace) track(rt.workspace.state);
-					}
-				}
-			);
-			if (outcome === 'superseded') return;
+			const next = await openRef(quiver, ref, carry, examples);
+			if (mine !== turn) return next.doc.free();
 			held = undefined;
-			// A kept workspace reports nothing new, so what it holds settles the phase here.
-			const state = rt.workspace?.state;
-			if (outcome !== 'kept' || !state) return;
-			if (state.session) phase = { kind: 'ready' };
-			else if (state.status === 'refused')
-				phase = { kind: 'failed', message: state.refused[0]!.message };
+			thrown = [];
+			carried = next.carry.stranded;
+			const ws = createWorkspace({
+				engine: from,
+				quill: next.quill,
+				doc: next.doc,
+				editor: () => editorRef,
+				preview: () => previewRef,
+				diagnostics: () => [...carried, ...unemitted],
+				onState: (state) => {
+					if (open?.ws === ws) track(state, open, mine);
+				}
+			});
+			open = { ...next, ws };
+			live = ws.state;
 		} catch (err) {
+			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
 			// why. The document waits it out as text.
-			void rt.close();
 			held = carry;
 			thrown = diagnosticsOf(err);
+			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
 		}
 	}
@@ -213,7 +215,7 @@
 	const carrying = $derived(open !== undefined || held !== undefined);
 
 	function openSource(): void {
-		sourceText = open ? open.ws.doc.toMarkdown() : held;
+		sourceText = open ? open.doc.toMarkdown() : held;
 	}
 
 	/**
@@ -226,7 +228,7 @@
 		let probe: Document | undefined;
 		try {
 			// Quill-free, so the ref is read before anything is opened against it.
-			probe = (await rt.core).Document.parse(text);
+			probe = core!.Document.parse(text);
 			asked = probe.quillRef;
 		} catch (err) {
 			return messageOf(err);
@@ -277,7 +279,7 @@
 		const was = unemitted;
 		try {
 			const [artifact] = session.render({ format }).artifacts;
-			if (!artifact) throw new Error(`${at.ws.quill.backendId} emitted no ${format}`);
+			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
 			saveFile(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
 		} catch (err) {
@@ -330,7 +332,7 @@
 	 */
 	async function reload(): Promise<void> {
 		repacked = true;
-		const carry = open ? open.ws.doc.toMarkdown() : held;
+		const carry = open ? open.doc.toMarkdown() : held;
 		let next: Catalog;
 		try {
 			quiver = await openQuiver();
@@ -360,7 +362,7 @@
 		// The carry's diagnostics describe the document as it arrived; an edit makes
 		// them history, and the schema producer speaks for it from here. The last emit's
 		// refusal goes with them, being about the document that was in hand when it ran.
-		if (open?.carry.stranded.length) open.carry.stranded = [];
+		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
 		open?.ws.editor.onChange(change);
@@ -387,15 +389,23 @@
 	onMount(() => {
 		let cancelled = false;
 		(async () => {
+			// The suite downloads beside the core and the quiver, and the engine is built over
+			// it before the first open.
+			const built = engineOverSuite();
+			built.catch(() => {});
 			try {
-				// The quiver needs no core to open, and awaits the same memoized gate to
-				// materialize a quill.
-				[, quiver] = await Promise.all([rt.core, openQuiver()]);
+				// `init` instantiates the core and latches the surface the editor's codec
+				// reads synchronously. The quiver needs no core to open, and awaits the
+				// same memoized gate to materialize a quill.
+				[core, quiver] = await Promise.all([init(), openQuiver()]);
 				const next = catalogOf(quiver);
 				catalog = next;
 				const at = firstOpen(quiver, next);
 				if (!at) throw new Error(`quiver "${next.name}" holds no quills`);
 				if (cancelled) return;
+				const ready = await built;
+				if (cancelled) return;
+				engine = ready;
 				await pick(at.name, at.version);
 			} catch (err) {
 				if (!cancelled) {
@@ -415,7 +425,9 @@
 			cancelled = true;
 			hot?.off(REPACKED, reload);
 			unfollow?.();
-			void rt.dispose();
+			const at = open;
+			open = undefined;
+			if (at) void at.ws.dispose().then(() => at.doc.free());
 		};
 	});
 </script>
@@ -493,9 +505,10 @@
 	</header>
 
 	{#if open}
-		<!-- Both surfaces bind their handles once, on mount, so a new workspace arrives as a
-		     remount of the split rather than as a prop swap the preview would refuse to
-		     rebind; the runtime frees what the old one held after the tick it unmounts in. -->
+		<!-- Both surfaces bind their handles once, on mount: `mount()` clears `open`
+		     and waits a tick before freeing anything, so a new session arrives as a
+		     remount of this block rather than as a prop swap the preview would
+		     refuse to rebind. -->
 		<div class="body">
 			<!-- Drawn only under the preset's threshold, where the split shows one track.
 			     Full-bleed and shallow like the head, since it is chrome between two bands
@@ -517,49 +530,47 @@
 				>
 			</div>
 
-			{#key open.ws}
-				<div class="qm-split panes" data-qm-show={shown}>
-					<section class="pane" aria-label="Editor">
-						<VisualEditor
-							class="qm-pane"
-							bind:this={editorRef}
-							doc={open.ws.doc}
-							quill={open.ws.quill}
-							diagnostics={live?.diagnostics ?? []}
-							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-							onCaretMove={open.ws.editor.onCaretMove}
-							onChange={handleChange}
-							onError={handleSurfaceError}
-							{fonts}
-							{fontLabels}
-						/>
-					</section>
-					<section class="pane paint" aria-label="Preview">
-						{#if halt}
-							<!-- A document that reaches no paint is a state of the paint, not a row under
+			<div class="qm-split panes" data-qm-show={shown}>
+				<section class="pane" aria-label="Editor">
+					<VisualEditor
+						class="qm-pane"
+						bind:this={editorRef}
+						doc={open.doc}
+						quill={open.quill}
+						diagnostics={live?.diagnostics ?? []}
+						onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+						onCaretMove={open.ws.editor.onCaretMove}
+						onChange={handleChange}
+						onError={handleSurfaceError}
+						{fonts}
+						{fontLabels}
+					/>
+				</section>
+				<section class="pane paint" aria-label="Preview">
+					{#if halt}
+						<!-- A document that reaches no paint is a state of the paint, not a row under
 						     it: the failure at the surface it is about, carrying the place to open
 						     (INVARIANTS §"The errors"). The label says which it stands over: a stale
 						     paint, none, a paint an editor error may have left behind the editor, or
 						     a paint that is whole and would not be written out. -->
-							<div class="stalled" data-testid="stalled" role="status">
-								<span class="qm-status qm-status-error">{halt.said}</span>
-								{#if halt.at}
-									<span class="qm-readout at">{halt.at}</span>
-								{/if}
-								<span class="what">{halt.message}</span>
-							</div>
-						{/if}
-						{#if live?.session}
-							<Preview
-								bind:this={previewRef}
-								session={live.session}
-								onPick={handlePick}
-								onError={handlePreviewError}
-							/>
-						{/if}
-					</section>
-				</div>
-			{/key}
+						<div class="stalled" data-testid="stalled" role="status">
+							<span class="qm-status qm-status-error">{halt.said}</span>
+							{#if halt.at}
+								<span class="qm-readout at">{halt.at}</span>
+							{/if}
+							<span class="what">{halt.message}</span>
+						</div>
+					{/if}
+					{#if live?.session}
+						<Preview
+							bind:this={previewRef}
+							session={live.session}
+							onPick={handlePick}
+							onError={handlePreviewError}
+						/>
+					{/if}
+				</section>
+			</div>
 		</div>
 	{:else}
 		<!-- No quill materialized, so there is no schema to draw a document against: the room

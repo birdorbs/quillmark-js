@@ -1,5 +1,7 @@
-// The document studio opens in a quill, and how it got there: what a repack replaces.
+// One quill and one document: what studio mounts the surfaces and the workspace over, and
+// what a repack replaces.
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
+import type { Quiver } from '@quillmark/quiver';
 import { messageOf } from './notes';
 
 /** How the document got here, and what the landing cost. */
@@ -10,20 +12,23 @@ interface Carry {
 	 *  `reseeded`: the previous document was refused, so the seed stands in. */
 	how: 'seeded' | 'example' | 'carried' | 'reseeded';
 	/** The `conform::*` diagnostics for the values the schema in hand will not take,
-	 *  or the one refusal that dropped the document or the example. Emptied at the first
-	 *  edit. */
+	 *  or the one refusal that dropped the document or the example. */
 	stranded: Diagnostic[];
 }
 
-export interface Landed {
+export interface Opened {
 	/** Canonical ref, `name@x.y.z`. */
 	ref: string;
+	/** Borrowed from the quiver, never freed here: `getQuill` hands every caller one quill per
+	 *  ref for the quiver's lifetime, and dropping the quiver drops the last reference. */
+	quill: Quill;
+	/** Studio's own, freed when the document leaves the screen. */
 	doc: Document;
 	carry: Carry;
 }
 
 /**
- * Land `carry` in `quill`, opened as `ref`: the canonical markdown of the document the
+ * Open `ref` from `quiver`, over `carry`: the canonical markdown of the document the
  * surfaces were holding, or `undefined` for a fresh document: the quill's example
  * where `examples` holds and the quill ships one, else the seed.
  *
@@ -35,12 +40,14 @@ export interface Landed {
  * diagnostic: conform keeps the card whole, `quill.validate` names it, and the session
  * open refuses the document.
  */
-export function landIn(
-	quill: Quill,
+export async function openRef(
+	quiver: Quiver,
 	ref: string,
 	carry: string | undefined,
 	examples: boolean
-): Landed {
+): Promise<Opened> {
+	const quill = await quiver.getQuill(ref);
+
 	let doc: Document | undefined;
 	let landed: Carry = { how: 'seeded', stranded: [] };
 	if (carry !== undefined) {
@@ -60,5 +67,5 @@ export function landIn(
 	}
 	doc ??= quill.seedDocument();
 
-	return { ref, doc, carry: landed };
+	return { ref, quill, doc, carry: landed };
 }
