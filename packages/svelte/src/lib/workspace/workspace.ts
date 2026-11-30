@@ -18,6 +18,8 @@ import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
 import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
 import { backendTrapped, isBackendTrap, latch } from './trap.js';
 
+const SETTLE_MS = 120;
+
 /** The editor verbs the workspace calls: a mounted `<VisualEditor>` carries them. */
 export interface WorkspaceEditor {
 	setCaret(at: Landing): unknown;
@@ -52,9 +54,6 @@ export interface WorkspaceOptions {
 	 *  change. Re-read on the next one, so a host whose list changes outside an edit calls
 	 *  `wrote(true)`. */
 	diagnostics?: () => readonly Diagnostic[];
-	/** The milliseconds a prose or field edit waits for the next before it compiles. Default
-	 *  120. */
-	debounce?: number;
 	/** Called with the new state on every change. Not called at creation: read `state` then. */
 	onState?: (state: WorkspaceState) => void;
 }
@@ -165,7 +164,6 @@ const SAME: ReviewProjection = { ids: [], toProjection: (at) => at, toLive: (at)
 
 export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	const { quill, doc } = opts;
-	const debounce = opts.debounce ?? 120;
 
 	let session: LiveSession | undefined;
 	let refused: Diagnostic[] = [];
@@ -329,7 +327,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		if (structural) void compile();
 		else {
 			clearTimeout(timer);
-			timer = setTimeout(() => void compile(), debounce);
+			timer = setTimeout(() => void compile(), SETTLE_MS);
 		}
 	}
 

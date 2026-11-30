@@ -222,7 +222,7 @@ describe('the handles', () => {
 
 describe('the recompile', () => {
 	it('compiles a structure edit at once and debounces prose and field edits', async () => {
-		const { ws, settled, preview } = open({ debounce: 120 });
+		const { ws, settled, preview } = open();
 		await settled();
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -235,15 +235,6 @@ describe('the recompile', () => {
 		expect(preview.refresh).toHaveBeenCalledOnce();
 		vi.advanceTimersByTime(1);
 		expect(preview.refresh).toHaveBeenCalledTimes(2);
-	});
-
-	it('takes the debounce as an option', async () => {
-		const { ws, settled, preview } = open({ debounce: 10 });
-		await settled();
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		ws.editor.onChange(prose);
-		vi.advanceTimersByTime(10);
-		expect(preview.refresh).toHaveBeenCalledOnce();
 	});
 
 	it('keeps the last good compile when one is refused, and recovers on the next', async () => {
@@ -412,7 +403,7 @@ describe('the teardown', () => {
 
 describe("the host's writes", () => {
 	it('compile at once when structural, and debounce as a keystroke otherwise', async () => {
-		const { ws, settled, preview } = open({ debounce: 120 });
+		const { ws, settled, preview } = open();
 		await settled();
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
