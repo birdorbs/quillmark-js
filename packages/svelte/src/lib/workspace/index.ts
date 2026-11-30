@@ -11,7 +11,3 @@ export type {
 	WorkspaceState,
 	WorkspaceStatus
 } from './workspace.js';
-
-// The browser door a shell prints a file through.
-export { beginPrint } from './print.js';
-export type { Printing } from './print.js';
