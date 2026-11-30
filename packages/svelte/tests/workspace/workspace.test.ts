@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Diagnostic, type Document, type LiveSession } from '@quillmark/wasm';
 import {
-	backendTrapped,
 	createWorkspace,
 	type WorkspaceOptions,
 	type WorkspaceState,
@@ -577,7 +576,6 @@ describe('a backend trap', () => {
 		ws.editor.onChange(structure);
 		expect(ws.state.status).toBe('trapped');
 		expect(states.at(-1)?.session).toBeUndefined();
-		expect(backendTrapped()).toBe(true);
 		expect(session.free).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(session.free).toHaveBeenCalledOnce());
 

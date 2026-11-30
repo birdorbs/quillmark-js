@@ -16,11 +16,11 @@ npm install @quillmark/svelte
 
 A page imports from the root. `/preview` imports less where less is the point, and the preset is a stylesheet.
 
-| Import                      | What it is                                                                                                                                                                                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` with `beginPrint` for a shell. |
-| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                     |
-| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                      |
+| Import                      | What it is                                                                                                                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` for a shell. |
+| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                   |
+| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                    |
 
 Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
@@ -112,16 +112,9 @@ A host that opens several documents keys this shell on the document and guards i
 
 `ws.editor` and `ws.preview` are handler objects: spread them, or call one from a handler of the shell's own, as one that also saves each edit does with `onChange={(change) => { save(); ws.editor.onChange(change); }}`. The surfaces are read through getters because a preview mounts only once a session stands, so its ref arrives late. `onState` hands over a new `state` on every change: the `session` to mount the preview over, `diagnostics` for the editor, `formats` the backend emits, `review`, which is `none`, `shown` (the preview compiles the open review's projection) or `failed` (the projection did not compile, so the preview shows the document), and `status`, which is `opening`, `ready`, `refused` (the engine refused the last open or compile with `refused`; a session that stands still paints its last good compile, and the next edit after a refused open opens again), `paint-failed` (until the next edit) or `trapped`. `diagnostics` takes the shell's own as a getter, merged once each at every compile.
 
-`trapped` is terminal: the render build trapped (`runtime::backend_trapped`), so its state is undefined, the session is dropped for the preview to unmount and then freed, and nothing compiles or opens again until the page reloads; editing continues, on the core build. The render build is one per process, so a workspace created after a trap starts `trapped`, and `backendTrapped()` says whether one has happened.
+`trapped` is terminal: the render build trapped (`runtime::backend_trapped`), so its state is undefined, the session is dropped for the preview to unmount and then freed, and nothing compiles or opens again until the page reloads; editing continues, on the core build. The render build is one per process, so a workspace created after a trap starts `trapped`.
 
-`ws.wrote(structural)` is the door for a write the shell made to the document itself: `true` compiles at once, as a card operation does, and otherwise the compile debounces as a keystroke's. `ws.flush()` runs a pending compile now and resolves once the page is current, for a shell that marks the page. `ws.render(format)` compiles a pending edit, waits on the open, and resolves `undefined` where the document does not compile, so a download is the document in hand, never a proposal the reader has not accepted, even while the preview shows one. `ws.doc` and `ws.quill` are the handles the editor mounts over. `ws.dispose(unmounted)` hands `onState` a state with no session, awaits `unmounted` so the surfaces go first, then frees the session. `beginPrint()`, called on the press itself so a fallback tab is not a blocked popup, prints the PDF once it is rendered:
-
-```ts
-const printing = beginPrint();
-const pdf = await ws.render('pdf');
-if (!pdf) printing.cancel();
-else if (!printing.print(pdf.bytes)) refusal = 'This browser blocked printing.';
-```
+`ws.wrote(structural)` is the door for a write the shell made to the document itself: `true` compiles at once, as a card operation does, and otherwise the compile debounces as a keystroke's. `ws.flush()` runs a pending compile now and resolves once the page is current, for a shell that marks the page. `ws.render(format)` compiles a pending edit, waits on the open, and resolves `undefined` where the document does not compile, so a download is the document in hand, never a proposal the reader has not accepted, even while the preview shows one. `ws.doc` and `ws.quill` are the handles the editor mounts over. `ws.dispose(unmounted)` hands `onState` a state with no session, awaits `unmounted` so the surfaces go first, then frees the session.
 
 Storage, choosing the quill, switching documents, the review list and collaboration stay the shell's.
 
@@ -422,11 +415,64 @@ This is not the diagnostics channel. A `Diagnostic` is about the **document** an
 el.textContent = doc.toMarkdown();
 ```
 
-## Theming
+## Customizing
 
-The surfaces carry the behavior against a neutral, overridable visual baseline: a set of `--qm-*` CSS custom properties you override on any ancestor. See [`THEMING.md`](THEMING.md).
+What you can change about quillmark's editor and preview without forking either, and what is closed on purpose. How the surfaces look, from the ten `--qm-*` dials to the opt-in preset, is [`THEMING.md`](THEMING.md); this section says which depth a change belongs to and where each depth stops.
 
-What you can change without forking, at each depth from configuring the quillkit app to a shell of your own, and what is closed and why: [`CUSTOMIZING.md`](CUSTOMIZING.md).
+### The two depths
+
+Start at the shallowest one that holds your change.
+
+|                                 | You write                          | You can change                                                          |
+| ------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
+| **Theme and word the surfaces** | props and CSS in your own page     | how `<VisualEditor>` and `<Preview>` look and what they say             |
+| **Write your own shell**        | a Svelte file on `createWorkspace` | what the page does: its actions, its storage, where documents come from |
+
+#### Theme and word the surfaces
+
+In a page of your own you mount `<VisualEditor>` and `<Preview>` yourself and reach everything below.
+
+| Handle                                  | What it changes                                                                                                                                                             |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the ten `--qm-*` dials                  | colour, type, corner and spacing across both surfaces ([THEMING §"The dials"](THEMING.md#the-dials))                                                                        |
+| `color-scheme`                          | light or dark, read off your page or set on one mount with `style` ([THEMING §"The surface follows your colour scheme"](THEMING.md#the-surface-follows-your-colour-scheme)) |
+| `.qm-editor`, `.qm-preview`, `.qm-pane` | placing and sizing each surface from your own stylesheet; `class` and `style` props land on the same root                                                                   |
+| `[data-qm-card="<kind>"]`               | the cards of one kind, `main` for the main card ([THEMING §"What a stylesheet may aim at"](THEMING.md#what-a-stylesheet-may-aim-at))                                        |
+| `strings`, on each surface              | every word it says, keyed and partial, the value-inserting ones included ([§Wording](#wording))                                                                             |
+| `formatDiagnostic`                      | the text of a validation or edit diagnostic under its field                                                                                                                 |
+| `enumOptionAllowed`, `enumDisallowed`   | which options of an enum a deployment offers, and whether a refused one is hidden or greyed                                                                                 |
+| `fonts`, `fontLabels`                   | the font families the format popover offers, and the names it shows them by ([§Fonts](#fonts))                                                                              |
+| the quill's `ui` hints                  | layout from the schema: `ui.compact` to share a row, `ui.layout: table` for an array, `ui.blank_title` for an enum's blank                                                  |
+| `review`                                | another writer's proposals, drawn where each sits and answered on the page ([§Review](#review))                                                                             |
+
+#### Write your own shell
+
+Any change of behaviour, rather than of look or wording, is a shell of your own: a submit button, saving to your server, sign-in, a document opened prefilled. `createWorkspace` is the glue between the two surfaces packaged, so the shell is a short file of your wiring that takes each npm release as it comes rather than a copy of ours that drifts ([§"A shell on the workspace"](#a-shell-on-the-workspace)).
+
+The shell holds the `Document`, so where it comes from and where it goes is yours: parse it from markdown your server sends, seed it from the quill, write it back on every `onChange` or on a press. Storage, choosing the quill, switching documents, the review list and collaboration are the shell's.
+
+### What is closed, and why
+
+Closed means no prop or promised class reaches it. Each is closed for the reason beside it.
+
+| Closed                                           | Why                                                                                                                                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the DOM and classes inside a surface             | a class contract over the interior would freeze the DOM the surfaces are free to re-cut; the dials and the root classes already reach what a restyle wants                                                            |
+| the control drawn for each field type            | per-control render slots are declined: they would hand reconciliation to your code                                                                                                                                    |
+| what the slash menu and the format popover offer | the slash menu offers the constructs the caret can make, each asked whether it would fire there, and its pointer door is declined; the format popover's buttons are fixed and the fonts it offers are yours (`fonts`) |
+| the icons                                        | a closed set drawn against one frame, so no glyph strokes differently from its neighbours; a glyph takes its control's colour, which the dials reach                                                                  |
+| keyboard shortcuts                               | each binding and the shortcut list are read off one table, so a list and a key cannot drift; `editorShortcuts()` and `REVIEW_KEYS` read them, and nothing rebinds them                                                |
+| the undo model                                   | undo is per prose field and per list, never one stack for the document, and a removed card has its own step back                                                                                                      |
+| image authoring                                  | declined: there is no asset story                                                                                                                                                                                     |
+| touch-first editing                              | declined: touch is not a target, and neither is an accessory bar                                                                                                                                                      |
+
+The reasons are recorded with the designs they rejected in [this package's INVARIANTS](prose/INVARIANTS.md). Each package's exported names are held against a committed snapshot, `api.json`, which `check:api` compares on every build of this repository, so nothing becomes open or closed by an export appearing, vanishing or moving between entries without a reviewed diff.
+
+### When something you need is missing
+
+A dial appears when a real consumer needs one, and every dial is one more thing a reader has to hold. So before forking, [open an issue](https://github.com/birdorbs/quillmark-js/issues) describing what you are building and what stopped you: the need, not the patch.
+
+Meanwhile the supported escape route is a custom shell on the published packages, not a fork: a shell takes each release as an npm update, where a fork takes one only by a merge.
 
 ## Development
 

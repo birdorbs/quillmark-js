@@ -3,10 +3,9 @@
    surface sits on; this is what it is mounted in, a tool where `.qm-page` is a document.
 
    Every selector here computes at specificity zero, as the surfaces' own do: a host's
-   rule on the same element wins whatever order the sheets land in, and an app whose
-   stylesheet someone else writes (quillkit's app client, under an author's `app.css`)
-   needs no knowledge of which of these the client happened to set. `check:style` holds
-   the rank. This file mints nothing. */
+   rule on the same element wins whatever order the sheets land in, and a stylesheet
+   someone other than the app's author writes needs no knowledge of which of these the
+   app happened to set. `check:style` holds the rank. This file mints nothing. */
 
 /* Pinned to the viewport rather than sized to it: a page-height box still leaves the
    root scroller counting the overflow its panes clip, and a wheel over the chrome drags

@@ -1,17 +1,13 @@
 /**
  * `check`, the gate: every quill's seed renders, and so does its example document where it
  * declares one, through the wasm every deployed client renders through (INVARIANTS §"One pin").
- * With an `App.yaml` or an `app.css` beside the quiver, the app they describe resolves too.
  *
  * The only door onto the verdict: other runners spawn the bin rather than rebuild the loop.
  */
 
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import { loadSuite } from '@quillmark/fonts/node';
 import { fromDir } from '@quillmark/quiver/node';
-import { APP_CSS, APP_YAML, prepareApp } from './app-files.js';
 
 interface Verdict {
 	pass: number;
@@ -43,10 +39,7 @@ interface Covered {
 	warnings: string[];
 }
 
-export async function gate(
-	root: string,
-	{ drafts, strict }: { drafts: boolean; strict: boolean }
-): Promise<Verdict> {
+export async function gate(root: string, { strict }: { strict: boolean }): Promise<Verdict> {
 	// Loaded here rather than at the top of the bin: `check` is the verb that renders.
 	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
 	const { formatDiagnostic } = await init();
@@ -132,15 +125,6 @@ export async function gate(
 			});
 		}
 	}
-
-	if ([APP_YAML, APP_CSS].some((name) => existsSync(join(root, name))))
-		await tally('app', async () => {
-			const { app, warnings } = await prepareApp(root, quiver, drafts);
-			return {
-				what: app.quills.map((q) => q.ref).join(', '),
-				warnings: warnings.map((said) => `[WARN] ${said}`)
-			};
-		});
 
 	return verdict;
 }

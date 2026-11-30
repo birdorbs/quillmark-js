@@ -30,15 +30,14 @@ npx quillkit render <name> design/<name>/fixtures/<doc>.md -o design/<name>/comp
 # compare lines and images: exits 0 inside the tolerance, 1 outside
 node node_modules/quillkit/skill/scripts/compare.mjs <source.pdf> <render.pdf> --tolerance 1
 
-npx quillkit check --strict     # the gate
-npx quillkit serve app --open   # the form its writers fill in
+npx quillkit check --strict   # the gate
+npx quillkit serve --open     # studio: the form beside the page it prints
 ```
 
-## Finishing the app
+## Finishing the quiver
 
 - `init` lays a starter quill, `quills/letter/`; delete it unless the person asked for it.
-- Set `name` and `description` in `Quiver.yaml` to what the person's office calls this set of forms, or give the app its own `title` and `description` in `App.yaml`.
-- Offer an `icon.svg` (else `icon.png`) and an `app.css` beside `Quiver.yaml`: quillkit's README, [The app](../README.md#the-app), has both.
+- Set `name` and `description` in `Quiver.yaml` to what the person's office calls this set of forms.
 
 ## Reading a comparison
 

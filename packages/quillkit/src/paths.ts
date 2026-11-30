@@ -1,17 +1,16 @@
-/** The paths this package knows: the two clients and the starter it ships, and the
- *  containment four refusals turn on (a watcher's own output, a server's mount, an out
- *  that owns its input, and an author file reaching out of its quiver). */
+/** The paths this package knows: the client and the starter it ships, and the containment
+ *  three refusals turn on (a watcher's own output, a server's mount, and an out that owns
+ *  its input). */
 
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The clients a target lays: each `vite build`'s output, beside the compiled bin in the one
- * `dist` the tarball carries. Anchored at the package root, since `src/paths.ts` and
+ * The client the studio target lays: `vite build`'s output, beside the compiled bin in the
+ * one `dist` the tarball carries. Anchored at the package root, since `src/paths.ts` and
  * `dist/paths.js` each sit one level under it.
  */
 export const STUDIO = fileURLToPath(new URL('../dist/client/', import.meta.url));
-export const APP = fileURLToPath(new URL('../dist/app/', import.meta.url));
 
 /** The quiver `init` copies. */
 export const STARTER = fileURLToPath(new URL('../starter/', import.meta.url));

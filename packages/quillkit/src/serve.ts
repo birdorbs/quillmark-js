@@ -1,8 +1,8 @@
 /**
  * The static server `serve` runs the loop over and `preview` serves a deploy with. It
- * composes its roots (the client, the packed quiver, an app's staged files) and reads them
- * per request, so a repack needs no word to it; a loop's server adds a stream that tells
- * an open page one landed.
+ * composes its roots (the client and the packed quiver) and reads them per request, so a
+ * repack needs no word to it; a loop's server adds a stream that tells an open page one
+ * landed.
  *
  * Written rather than borrowed because `.wasm` must be served as `application/wasm` and a
  * path escaping its root must be refused.
@@ -14,9 +14,8 @@ import { extname, resolve } from 'node:path';
 import { within } from './paths.js';
 
 /**
- * What the roots hold: the clients `vite build` emits, a packed quiver's `quiver.json` and
- * `.quill` bundles, and an app's `app.json` and the author's files `app.css` names.
- * Anything unlisted is `application/octet-stream`.
+ * What the roots hold: the client `vite build` emits and a packed quiver's `quiver.json`
+ * and `.quill` bundles. Anything unlisted is `application/octet-stream`.
  *
  * `.wasm` is load-bearing: `WebAssembly.instantiateStreaming` refuses any other type.
  */
@@ -41,8 +40,7 @@ const TYPES: Record<string, string> = {
 };
 
 export interface Mount {
-	/** URL prefix, leading slash and no trailing one. `''` is the root mount. Two mounts may
-	 *  share one, and the first listed that holds the file answers. */
+	/** URL prefix, leading slash and no trailing one. `''` is the root mount. */
 	prefix: string;
 	root: string;
 }
@@ -118,8 +116,7 @@ function cacheFor(caching: Caching, path: string): string {
 
 /** What each request resolves against, the mounts' order settled once. */
 function fileResolver(mounts: Mount[]): (url: string) => Served | null {
-	// Longest prefix first, so `/quiver/…` reaches the pack rather than the client. The sort
-	// is stable, so mounts sharing a prefix keep the order they were listed in.
+	// Longest prefix first, so `/quiver/…` reaches the pack rather than the client.
 	const ordered = [...mounts]
 		.sort((a, b) => b.prefix.length - a.prefix.length)
 		.map((m) => ({ prefix: m.prefix, root: resolve(m.root) }));

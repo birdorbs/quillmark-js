@@ -114,25 +114,6 @@ describe('the event stream', () => {
 	});
 });
 
-describe('roots under one prefix', () => {
-	it('answers from the first root holding the file', async () => {
-		// `dev app` serves the client and the app's staged files both at the root.
-		const client = await temp.dir();
-		const staged = await temp.dir();
-		await writeFile(join(client, 'index.html'), 'client');
-		await writeFile(join(staged, 'index.html'), 'staged');
-		await writeFile(join(staged, 'app.json'), '{}');
-		const mounts: Mount[] = [
-			{ prefix: '', root: client },
-			{ prefix: '', root: staged }
-		];
-
-		expect(fileFor(mounts, '/')).toBe(join(client, 'index.html'));
-		expect(fileFor(mounts, '/app.json')).toBe(join(staged, 'app.json'));
-		expect(fileFor(mounts, '/nope.json')).toBeNull();
-	});
-});
-
 describe("a host's cache rules", () => {
 	it('serves the bundle immutable and revalidates everything else', async () => {
 		// The four rules a deploy's host owes it, two of which are headers: what `preview`
