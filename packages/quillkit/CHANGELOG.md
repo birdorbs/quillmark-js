@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.29.0 - 2026-11-30
+
 **The package carries what an agent needs to build a quill from example documents**, under `skill/`: the commands for each step, a `Quill.yaml` and a `plate.typ` reference, and two scripts. `intake.mjs` reads a PDF's fonts, margins, lines and images with their positions, and `compare.mjs` reports how far a render sits from its source, line by line. Both need `pdfjs-dist`, installed with `npm install --no-save pdfjs-dist`. The `quillmark` Claude Code plugin in this repository drives them.
 
 ## v0.28.0 - 2026-11-29
