@@ -1,6 +1,6 @@
 {
 	"name": "quillkit",
-	"version": "0.27.0",
+	"version": "0.28.0",
 	"description": "The quill author's toolchain: start a quiver, gate it, and build it into a studio for its authors or a standalone app for the people filling it in. Carries the wasm, the quiver and both clients.",
 	"type": "module",
 	"license": "Apache-2.0",
@@ -27,6 +27,7 @@
 	"files": [
 		"dist",
 		"starter",
+		"skill",
 		"NOTICE"
 	],
 	"exports": {},
@@ -43,14 +44,15 @@
 	},
 	"dependencies": {
 		"@quillmark/fonts": "0.2.1",
-		"@quillmark/quiver": "0.39.0",
-		"@quillmark/wasm": "0.141.0",
+		"@quillmark/quiver": "0.40.0",
+		"@quillmark/wasm": "0.142.0",
 		"yaml": "^2.8.3"
 	},
 	"devDependencies": {
 		"@quillmark/svelte": "*",
 		"@sveltejs/vite-plugin-svelte": "^7.3.0",
 		"@types/node": "^24.19.1",
+		"pdfjs-dist": "^6.5.438",
 		"publint": "^0.3.25",
 		"svelte": "^5.54.0",
 		"svelte-check": "^4.7.6",

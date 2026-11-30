@@ -6,13 +6,21 @@
 
 **`App.yaml` sets the app's language and its wording.** `lang:` is a BCP 47 tag the page declares on `<html lang>`, `en` by default, and `strings:` rewords the app in three groups, each partial: `app` for the app's own buttons and messages, `editor` for the form and `preview` for the page, a key left out keeping its English. A value is plain text, and a key whose English inserts a value, such as the editor's `reviewPosition`, is refused, as is a group or a key the app does not have, by `check` and `build app` before anything is cleared. `app.json` carries `lang` and `strings`, and an app built by an earlier release boots as before.
 
-**Studio and the app boot sooner.** The quiver, and the app's document store, open while the core downloads rather than after it.
-
-The app's **Download Word** button follows the document on screen: a quick switch between documents no longer shows the previous quill's button. `serve` and the watcher read a file or directory whose name starts with two dots, such as `..notes`, as inside its root, where they refused it as outside.
+**The package carries what an agent needs to build a quill from example documents**, under `skill/`: the commands for each step, a `Quill.yaml` and a `plate.typ` reference, and two scripts. `intake.mjs` reads a PDF's fonts, margins, lines and images with their positions, and `compare.mjs` reports how far a render sits from its source, line by line. Both need `pdfjs-dist`, installed with `npm install --no-save pdfjs-dist`. The `quillmark` Claude Code plugin in this repository drives them.
 
 **Studio's editor comes up before the page.** A quill's form mounts while its session opens, and before the font suite has loaded, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
 
 **A switch keeps the document on screen until the next one stands.** Picking another quill in studio, or another document in the app, emptied the panes while it loaded; the form and page in hand now stay until the next form replaces them. A font suite that does not load leaves studio's form up with the strip over the page saying why, where it failed the boot.
+
+## v0.28.0 - 2026-11-29
+
+**Breaking: quillkit runs `@quillmark/wasm` 0.142.0.** A quill's `Quill.yaml` and documents resolve unquoted values by the YAML 1.2 core schema and a `<<` merge key fails to load.
+
+**Studio and the app boot sooner.** The quiver, and the app's document store, open while the core downloads rather than after it.
+
+**`serve` packs each target into its own directory**, `node_modules/.quillkit/<target>`, so `serve studio` and `serve app` on one quiver no longer break each other's repacks with `pack failed: ... ENOENT`.
+
+The app's **Download Word** button follows the document on screen: a quick switch between documents no longer shows the previous quill's button. `serve` and the watcher read a file or directory whose name starts with two dots, such as `..notes`, as inside its root, where they refused it as outside.
 
 ## v0.27.0 - 2026-11-24
 

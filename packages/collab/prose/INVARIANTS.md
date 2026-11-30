@@ -47,7 +47,7 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 **Ending is decided by the lease and the save, never by a disconnect**, which a stateless store cannot see.
 
-**A server store holds what a browser cannot be trusted to.** It sets an entry's `author` from the caller's identity, refuses appends from readers, bounds update size and refuses client id 0, with the append, its epoch check, count and key in one transaction. `checkServerStore` (`@quillmark/collab/conformance`) checks a store against the protocol. `localLog` has no transactions, so two tabs opening at once each write a session and the later stands.
+**A server store holds what a browser cannot be trusted to.** It sets an entry's `author` from the caller's identity, refuses appends from readers, bounds update size and refuses client id 0, with the append, its epoch check and count in one transaction. `checkServerStore` (`@quillmark/collab/conformance`) checks a store against the protocol. `localLog` has no transactions, so two tabs opening at once each write a session and the later stands.
 
 ## Host rules
 

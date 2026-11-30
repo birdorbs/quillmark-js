@@ -17,6 +17,8 @@ A package whose JS a consumer imports peers `@quillmark/wasm` and never depends 
 
 What a consumer can change without forking, and what is closed: [`packages/svelte/CUSTOMIZING.md`](packages/svelte/CUSTOMIZING.md).
 
+[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents. Install it with `/plugin install quillmark --marketplace birdorbs/quillmark-js`. It carries the method alone: every command and reference it follows ships inside `quillkit`, so they match the release a quiver pins ([quillkit's README](packages/quillkit/README.md#building-a-quill-with-claude-code)).
+
 ## Development
 
 ```sh

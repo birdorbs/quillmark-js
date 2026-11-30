@@ -37,17 +37,12 @@ export interface Opened {
 	quill: string;
 }
 
-/** How an append went: kept, refused because the epoch is no longer open, refused because the
- *  log moved past `after`, or a repeat of an entry already kept under its `key`. */
-export type Appended = 'appended' | 'closed' | 'moved' | 'duplicate';
+/** How an append went: kept, or refused because the epoch is no longer open. */
+export type Appended = 'appended' | 'closed';
 
 export interface AppendOpts {
 	/** Who the entry is by. A server store sets it from the caller, whatever is passed. */
 	author?: string;
-	/** Append only when the epoch holds exactly this many entries, in the same transaction. */
-	after?: number;
-	/** Append only once under this key, for a writer that may retry. */
-	key?: string;
 }
 
 /** Where a room keeps its saved Document and its session's log. */
@@ -302,7 +297,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 					await new Promise((r) => setTimeout(r, delays[attempt]));
 				}
 			}
-			if (appended === 'appended' || appended === 'duplicate') continue;
+			if (appended === 'appended') continue;
 			lost = true;
 			end();
 			return;

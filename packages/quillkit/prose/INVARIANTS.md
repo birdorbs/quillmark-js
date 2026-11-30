@@ -26,6 +26,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check` and the app target instantiate the wasm in Node; the packer instantiates nothing.
 
+**What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, and the Claude Code plugin names only that directory. A plugin is installed once on a machine while quillkit is pinned per quiver, so a verb or a schema key written into the plugin would be wrong for every quiver on another release. The scripts' PDF reader is the author's to install: carried, it would add its weight to every quiver, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the quiver and misses the older one.
+
 ### The gate
 
 **`check` is what an author is blocked on; `serve` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
@@ -51,6 +53,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 **The pack always includes drafts**, since a quill under `0.1.0` is the likeliest thing on an author's screen.
 
 **The pack landing whole is quiver's** (quiver/INVARIANTS §"The generation lands whole"). What is left here is the trigger: watcher bursts collapse to one repack, the outputs are filtered out of the watch so it does not repack forever, and the queue survives a failed pack, since a quiver mid-edit is invalid as often as not.
+
+**Each target serves from its own work directory**, so `serve studio` and `serve app` run side by side on one quiver. Rejected: one directory shared by every target, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
 
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
