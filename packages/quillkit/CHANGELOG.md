@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.30.1 - 2026-11-30
+
 **The carried `@quillmark/wasm` is 0.142.1.** A render build that traps stays trapped, so studio's preview stops at the first trap instead of compiling on a broken build.
 
 ## v0.30.0 - 2026-11-30
