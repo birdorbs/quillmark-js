@@ -6,15 +6,17 @@ Commands, two reference pages and two PDF-measuring scripts, matched to the quil
 
 | Path                      | Holds                                                                                |
 | ------------------------- | ------------------------------------------------------------------------------------ |
-| `quills/<name>/0.1.0/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
+| `quills/<name>/0.0.1/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
 | `design/<name>/source/`   | the example documents                                                                |
 | `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
 | `design/<name>/compare/`  | renders                                                                              |
 
+A version below `0.1.0` is a draft: `serve` and `check` include it, and `build` leaves it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
+
 ## Commands
 
 ```sh
-npm install --no-save pdfjs-dist   # once; the scripts need it
+npm install --no-save pdfjs-dist@6   # the scripts need it; a later npm install removes it, and their error says to run this again
 
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillkit/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
@@ -31,6 +33,12 @@ node node_modules/quillkit/skill/scripts/compare.mjs <source.pdf> <render.pdf> -
 npx quillkit check --strict     # the gate
 npx quillkit serve app --open   # the form its writers fill in
 ```
+
+## Finishing the app
+
+- `init` lays a starter quill, `quills/letter/`; delete it unless the person asked for it.
+- Set `name` and `description` in `Quiver.yaml` to what the person's office calls this set of forms, or give the app its own `title` and `description` in `App.yaml`.
+- Offer an `icon.svg` (else `icon.png`) and an `app.css` beside `Quiver.yaml`: quillkit's README, [The app](../README.md#the-app), has both.
 
 ## Reading a comparison
 

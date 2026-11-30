@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`skill/` starts a new quill as a draft and finishes the app it opens.** A quill is built at `quills/<name>/0.0.1/`, which `serve` and `check` include and `build` leaves out without `--drafts`, and is promoted to `0.1.0` when the person signs off. Before the app opens, the starter `letter` quill goes unless it was asked for, `Quiver.yaml` or `App.yaml` takes the office's name for the forms, and an `icon.svg` and an `app.css` are offered. The scripts' `pdfjs-dist` installs as `pdfjs-dist@6`, the major they are tested against.
+
 ## v0.29.0 - 2026-11-30
 
 **The package carries what an agent needs to build a quill from example documents**, under `skill/`: the commands for each step, a `Quill.yaml` and a `plate.typ` reference, and two scripts. `intake.mjs` reads a PDF's fonts, margins, lines and images with their positions, and `compare.mjs` reports how far a render sits from its source, line by line. Both need `pdfjs-dist`, installed with `npm install --no-save pdfjs-dist`. The `quillmark` Claude Code plugin in this repository drives them.
