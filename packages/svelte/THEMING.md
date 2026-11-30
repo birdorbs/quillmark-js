@@ -10,7 +10,7 @@ There are three depths to that. An app mounting into an unstyled page stops at t
 | **Make it yours** | ten custom properties | the whole surface rescaled and recolored to your brand  |
 | **Match ours**    | one CSS import        | the page around the surface, drawn the way we draw ours |
 
-Theming is one part of what you can change without forking: [CUSTOMIZING.md](CUSTOMIZING.md) maps the rest, and what is closed.
+Theming is one part of what you can change without forking: [README §Customizing](README.md#customizing) maps the rest, and what is closed.
 
 ## Drop it in
 
