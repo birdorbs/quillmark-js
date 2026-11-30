@@ -1,5 +1,5 @@
 // The render build is one instance per process, so a trap in it is one latch for every
-// workspace in the process. `unlatch` is the tests' door and is not exported from the root.
+// workspace in the process. `unlatch` is the tests' door.
 import { isQuillmarkError } from '@quillmark/wasm';
 
 export const TRAPPED = 'runtime::backend_trapped';

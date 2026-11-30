@@ -2,7 +2,6 @@
 // bridge over the two surfaces, an opt-in layer the root re-exports. Neither surface imports it
 // (`check:deps`).
 export { createWorkspace } from './workspace.js';
-export { backendTrapped } from './trap.js';
 export type {
 	Workspace,
 	WorkspaceEditor,

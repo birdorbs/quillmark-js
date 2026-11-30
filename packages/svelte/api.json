@@ -47,7 +47,6 @@
 		"WorkspacePreview": "type",
 		"WorkspaceState": "type",
 		"WorkspaceStatus": "type",
-		"backendTrapped": "value",
 		"createPreview": "value",
 		"createWorkspace": "value",
 		"editorShortcuts": "value",
