@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Studio says when the render engine has stopped.** After a render build traps, the strip over the preview says the engine stopped and the page needs a reload, where the preview went blank without a word, and a trap during an open no longer leaves the picker waiting on it.
+
 **A studio download keeps its file readable until the browser has saved it.** The link it clicks is in the page for the click, and the file's address is let go a task later, since a browser can read the file after the click returns.
 
 ## v0.30.1 - 2026-11-30
