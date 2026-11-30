@@ -3,9 +3,6 @@
 // (`check:deps`).
 export { createWorkspace } from './workspace.js';
 export { backendTrapped } from './trap.js';
-// What lives as long as the app: the boot, and the open race above one workspace a document.
-export { createRuntime } from './runtime.js';
-export type { Loaded, Runtime, RuntimeOptions } from './runtime.js';
 export type {
 	Workspace,
 	WorkspaceEditor,
