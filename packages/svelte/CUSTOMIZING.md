@@ -8,7 +8,7 @@ Start at the shallowest one that holds your change.
 
 |                                 | You write                          | You can change                                                          |
 | ------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
-| **Configure the quillkit app**  | files beside your quiver, no code  | the app's name, language, wording, icon and look                        |
+| **Configure the quillkit app**  | files beside your quiver, no code  | the app's name, icon and look                                           |
 | **Theme and word the surfaces** | props and CSS in your own page     | how `<VisualEditor>` and `<Preview>` look and what they say             |
 | **Write your own shell**        | a Svelte file on `createWorkspace` | what the page does: its actions, its storage, where documents come from |
 
@@ -16,11 +16,11 @@ Start at the shallowest one that holds your change.
 
 `quillkit build app` turns a quiver into a standalone app for the people filling its forms in. You configure it with files found by name beside `Quiver.yaml`, all optional ([quillkit's README](../quillkit/README.md#the-app)):
 
-| File                     | What it sets                                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `App.yaml`               | `title` and `description`; `lang`, the page's BCP 47 language; `strings`, the app's, the form's and the page's wording as plain text, in three partial groups |
-| `icon.svg` or `icon.png` | the icon in the header and on the tab                                                                                                                         |
-| `app.css`                | the look: the `--qm-*` dials, the surface roots, the app chrome classes and `[data-qm-card="<kind>"]`, linked after the app's own styles                      |
+| File                     | What it sets                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `App.yaml`               | `title` and `description`                                                                                                                |
+| `icon.svg` or `icon.png` | the icon in the header and on the tab                                                                                                    |
+| `app.css`                | the look: the `--qm-*` dials, the surface roots, the app chrome classes and `[data-qm-card="<kind>"]`, linked after the app's own styles |
 
 Which forms appear is whatever the quiver holds: every quill in it, at its latest version, drafts only under `--drafts`. A different set of forms is a different quiver.
 
@@ -67,7 +67,7 @@ Closed means no prop, promised class or file reaches it. Each is closed for the 
 | in the quillkit app: the actions offered                 | `App.yaml` holds what the app says, not what it does: keys that compose into behaviour are a program, and a program belongs in a real language, the custom shell                                                      |
 | in the quillkit app: the layout                          | where the app puts its parts is its client's; `app.css` restyles the chrome through the promised classes, and anything past them is warned, since a release may re-cut it                                             |
 | in the quillkit app: the version a new document opens on | the latest the quiver holds, at `0.1.0` or above unless built with `--drafts`; a document reopens on the version it was made on and offers an update, so a release never moves a half-filled form under its reader    |
-| in the quillkit app: value-inserting strings             | `App.yaml` is plain text, and setting a key that inserts a value would take a template language; a shell sets every key                                                                                               |
+| in the quillkit app: the wording and the language        | English and fixed: plain text in `App.yaml` cannot set a string that inserts a value, so a translation there stays part English; a shell sets every string through `strings`                                          |
 
 The reasons are recorded with the designs they rejected in [this package's INVARIANTS](prose/INVARIANTS.md) and [quillkit's](../quillkit/prose/INVARIANTS.md). Each package's exported names are held against a committed snapshot, `api.json`, which `check:api` compares on every build of this repository, so nothing becomes open or closed by an export appearing, vanishing or moving between entries without a reviewed diff.
 

@@ -52,7 +52,7 @@
 
 	let { app }: Props = $props();
 
-	const s = $derived({ ...DEFAULT_APP_STRINGS, ...app.strings?.app });
+	const s = DEFAULT_APP_STRINGS;
 
 	/** One save per settled burst, which a reader closing the tab mid-burst still gets. */
 	const SAVE_MS = 400;
@@ -533,7 +533,6 @@
 						onChange={handleChange}
 						{fonts}
 						{fontLabels}
-						strings={app.strings?.editor}
 					/>
 				</section>
 				<section class="pane paint" aria-label={s.page}>
@@ -546,7 +545,6 @@
 							session={live.session}
 							onPick={handlePick}
 							onError={open.ws.preview.onError}
-							strings={app.strings?.preview}
 						/>
 					{/if}
 				</section>

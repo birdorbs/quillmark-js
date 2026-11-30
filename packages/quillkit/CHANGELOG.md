@@ -4,8 +4,6 @@
 
 ## Unreleased
 
-**`App.yaml` sets the app's language and its wording.** `lang:` is a BCP 47 tag the page declares on `<html lang>`, `en` by default, and `strings:` rewords the app in three groups, each partial: `app` for the app's own buttons and messages, `editor` for the form and `preview` for the page, a key left out keeping its English. A value is plain text, and a key whose English inserts a value, such as the editor's `reviewPosition`, is refused, as is a group or a key the app does not have, by `check` and `build app` before anything is cleared. `app.json` carries `lang` and `strings`, and an app built by an earlier release boots as before.
-
 **The package carries what an agent needs to build a quill from example documents**, under `skill/`: the commands for each step, a `Quill.yaml` and a `plate.typ` reference, and two scripts. `intake.mjs` reads a PDF's fonts, margins, lines and images with their positions, and `compare.mjs` reports how far a render sits from its source, line by line. Both need `pdfjs-dist`, installed with `npm install --no-save pdfjs-dist`. The `quillmark` Claude Code plugin in this repository drives them.
 
 **Studio's editor comes up before the page.** A quill's form mounts while its session opens, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.

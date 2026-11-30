@@ -1,7 +1,5 @@
 // What the app keeps of a document, and the readings it takes off one (INVARIANTS §Documents).
 // Free of the browser and of the wasm, so the suite reads earlier records without either.
-import type { PreviewStringsInput, VisualStringsInput } from '@quillmark/svelte';
-import type { AppStringsInput } from './strings';
 
 /** One quill the app opens, as `app.json` names it. */
 export interface AppQuill {
@@ -16,10 +14,6 @@ export interface AppConfig {
 	description?: string;
 	icon?: string;
 	css?: string;
-	/** A BCP 47 tag; `en` where an earlier build wrote none. */
-	lang?: string;
-	/** `App.yaml`'s wording, each group partial. */
-	strings?: { app?: AppStringsInput; editor?: VisualStringsInput; preview?: PreviewStringsInput };
 	quills: AppQuill[];
 }
 
