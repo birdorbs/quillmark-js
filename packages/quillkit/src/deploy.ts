@@ -1,25 +1,22 @@
 /**
  * `build`: a target laid out for a static host. Every target lays the whole packed quiver
- * at `quiver/`; `studio` and `app` lay their client at the root beside it, which is where
- * each client looks (`document.baseURI`), and `app` lays `app.json` and the author's files
- * too (INVARIANTS §"The deploy layout").
+ * at `quiver/`; `studio` lays its client at the root beside it, which is where the client
+ * looks (`document.baseURI`) (INVARIANTS §"The deploy layout").
  */
 
 import { existsSync } from 'node:fs';
 import { cp, mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { build as pack, fromDir } from '@quillmark/quiver/node';
-import { prepareApp, writeApp } from './app-files.js';
-import { APP, STUDIO, within } from './paths.js';
+import { build as pack } from '@quillmark/quiver/node';
+import { STUDIO, within } from './paths.js';
 
-export const TARGETS = ['quiver', 'studio', 'app'] as const;
+export const TARGETS = ['quiver', 'studio'] as const;
 export type Target = (typeof TARGETS)[number];
 
 /** The client each target lays at the root; the quiver target lays none. */
 export const CLIENTS: Record<Target, string | undefined> = {
 	quiver: undefined,
-	studio: STUDIO,
-	app: APP
+	studio: STUDIO
 };
 
 /** What every verb takes where no target is named. */
@@ -71,19 +68,17 @@ export function assertClient(dist: string): void {
 		);
 }
 
-/** Returns the deploy's root, resolved, and what the build has to say about it. */
+/** Returns the deploy's root, resolved. */
 export async function layOut({
 	target,
 	root,
 	out,
 	drafts = false,
 	client = CLIENTS[target]
-}: LayOptions): Promise<{ at: string; warnings: string[] }> {
+}: LayOptions): Promise<string> {
 	assertSafeOut(root, out);
 	if (client !== undefined) assertClient(client);
 	const at = resolve(out);
-	const prepared =
-		target === 'app' ? await prepareApp(root, await fromDir(root), drafts) : undefined;
 	// Packed beside the out and moved in after the clear, so a quiver the packer refuses
 	// leaves the last deploy standing.
 	const packed = `${at}.quiver`;
@@ -94,9 +89,8 @@ export async function layOut({
 		await mkdir(at, { recursive: true });
 		if (client !== undefined) await cp(client, at, { recursive: true });
 		await rename(packed, join(at, 'quiver'));
-		if (prepared) await writeApp(prepared, root, at);
 	} finally {
 		await rm(packed, { recursive: true, force: true });
 	}
-	return { at, warnings: prepared?.warnings ?? [] };
+	return at;
 }

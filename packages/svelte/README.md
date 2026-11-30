@@ -426,7 +426,7 @@ el.textContent = doc.toMarkdown();
 
 The surfaces carry the behavior against a neutral, overridable visual baseline: a set of `--qm-*` CSS custom properties you override on any ancestor. See [`THEMING.md`](THEMING.md).
 
-What you can change without forking, at each depth from configuring the quillkit app to a shell of your own, and what is closed and why: [`CUSTOMIZING.md`](CUSTOMIZING.md).
+What you can change without forking, at each depth from theming the surfaces to a shell of your own, and what is closed and why: [`CUSTOMIZING.md`](CUSTOMIZING.md).
 
 ## Development
 

@@ -2,14 +2,14 @@
 
 The JavaScript tier downstream of the [`@quillmark/wasm`](https://github.com/birdorbs/quillmark) artifact.
 
-| Package                                |                                                                                                                             |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [`@quillmark/svelte`](packages/svelte) | Editing, live-preview and source surfaces over a session.                                                                   |
-| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                                 |
-| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.                    |
-| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.                      |
-| [`quillkit`](packages/quillkit)        | The quill author's toolchain: one bin over start, gate, look at, build and preview, and the studio and app clients it lays. |
-| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                                |
+| Package                                |                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [`@quillmark/svelte`](packages/svelte) | Editing, live-preview and source surfaces over a session.                                                          |
+| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                        |
+| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.           |
+| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.             |
+| [`quillkit`](packages/quillkit)        | The quill author's toolchain: one bin over start, gate, look at, build and preview, and the studio client it lays. |
+| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                       |
 
 A quill author types one name, `quillkit`, and pins one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
 
@@ -46,7 +46,7 @@ Everything runs against the reference quill, [`fixtures/quills/showcase/1.0.0`](
 
 ## Invariants
 
-The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillkit`'s](packages/quillkit/prose/INVARIANTS.md) (the tool and both clients). Work that is not settled lives in GitHub issues.
+The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillkit`'s](packages/quillkit/prose/INVARIANTS.md) (the tool and its studio client). Work that is not settled lives in GitHub issues.
 
 ## License
 

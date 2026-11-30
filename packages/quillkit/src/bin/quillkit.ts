@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The quill author's toolchain, one bin over the whole lifecycle: verbs are its steps and a
- * verb's argument is a target, `quiver`, `studio` or `app`, studio where none is named
+ * verb's argument is a target, `quiver` or `studio`, studio where none is named
  * (INVARIANTS §"Verbs and targets"). `usage()` below is the spelling of every verb and its
  * flags. The quiver is the working directory.
  */
@@ -9,8 +9,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { build as pack, fromDir } from '@quillmark/quiver/node';
-import { APP_JSON, prepareApp, writeApp } from '../app-files.js';
+import { build as pack } from '@quillmark/quiver/node';
 import { CLIENTS, assertClient, layOut, targetOf, type Target } from '../deploy.js';
 import { gate, message } from '../gate.js';
 import { layStarter } from '../init.js';
@@ -121,11 +120,8 @@ async function init(args: string[]): Promise<void> {
 }
 
 async function check(args: string[]): Promise<void> {
-	const { switches } = parse('check', args, { switches: ['--drafts', '--strict'], words: 0 });
-	const { pass, fail } = await gate(resolve('.'), {
-		drafts: switches.has('--drafts'),
-		strict: switches.has('--strict')
-	});
+	const { switches } = parse('check', args, { switches: ['--strict'], words: 0 });
+	const { pass, fail } = await gate(resolve('.'), { strict: switches.has('--strict') });
 	console.log(`\n${pass}/${pass + fail} passed`);
 	if (fail > 0) process.exit(1);
 }
@@ -133,13 +129,12 @@ async function check(args: string[]): Promise<void> {
 async function build(args: string[]): Promise<void> {
 	const parsed = parse('build', args, { values: ['--out'], switches: ['--drafts'], words: 1 });
 	const target = targetOf(parsed.words[0], 'build');
-	const { at, warnings } = await layOut({
+	const at = await layOut({
 		target,
 		root: resolve('.'),
 		out: parsed.values.get('--out') ?? 'dist',
 		drafts: parsed.switches.has('--drafts')
 	});
-	for (const said of warnings) console.error(`warn  ${said}`);
 	console.log(`quillkit build ${target}: ${at}`);
 }
 
@@ -157,26 +152,17 @@ async function serve(args: string[]): Promise<void> {
 	// from the watch, and one per target (INVARIANTS §"The local loop").
 	const work = join(root, 'node_modules', '.quillkit', target);
 	const out = join(work, 'quiver');
-	const stage = join(work, 'app');
 	const client = CLIENTS[target];
 	if (client !== undefined) assertClient(client);
 
-	const generation = async (): Promise<void> => {
-		await pack(root, out, { drafts: true });
-		if (target !== 'app') return;
-		const prepared = await prepareApp(root, await fromDir(root), true);
-		for (const said of prepared.warnings) console.error(`warn  ${said}`);
-		await writeApp(prepared, root, stage);
-	};
-	const repack = serialize(generation);
+	const repack = serialize(() => pack(root, out, { drafts: true }));
 	// Before the server, so the first request finds a whole generation rather than an empty
 	// directory.
 	await repack();
 
 	const mounts: Mount[] = [
 		{ prefix: '/quiver', root: out },
-		...(client === undefined ? [] : [{ prefix: '', root: client }]),
-		...(target === 'app' ? [{ prefix: '', root: stage }] : [])
+		...(client === undefined ? [] : [{ prefix: '', root: client }])
 	];
 	// Studio is the one client that follows a repack, so no other target streams one.
 	const events = target === 'studio' ? new EventStream() : undefined;
@@ -250,7 +236,6 @@ async function render(args: string[]): Promise<void> {
 
 /** The target a deploy was built for, read off what its build left at the root. */
 function builtTarget(dir: string): Target {
-	if (existsSync(join(dir, APP_JSON))) return 'app';
 	if (existsSync(join(dir, 'index.html'))) return 'studio';
 	if (existsSync(join(dir, 'quiver', 'quiver.json'))) return 'quiver';
 	throw new Error(`${dir} holds no build: run \`quillkit build\` first`);
@@ -283,14 +268,14 @@ function usage(print: (text: string) => void = console.error): void {
 		[
 			'Usage:',
 			'  quillkit init  [<dir>]',
-			'  quillkit check [-D|--drafts] [--strict]',
+			'  quillkit check [--strict]',
 			'  quillkit render <quill> [--seed|--example|<doc.md>] [--png|--docx] [-o|--out <dir>]',
-			'  quillkit build [quiver|studio|app] [-o|--out <dir>] [-D|--drafts]',
-			'  quillkit serve [quiver|studio|app] [-p|--port <n>] [--open]',
+			'  quillkit build [quiver|studio] [-o|--out <dir>] [-D|--drafts]',
+			'  quillkit serve [quiver|studio] [-p|--port <n>] [--open]',
 			'  quillkit preview [-o|--out <dir>] [-p|--port <n>] [--open]',
 			'',
 			'The target is studio where none is named; preview serves whichever build is in --out.',
-			'check renders every version; --drafts admits drafts to the app it resolves and to a build.',
+			'check renders every version, drafts included; --drafts admits them to a build.',
 			'check prints the warnings a pass carries, and fails on them under --strict.',
 			'render writes a PDF, a Word file under --docx, or one PNG per page under --png, into --out, the working directory by default.'
 		].join('\n')

@@ -29,7 +29,7 @@ Left out on purpose: Carlito and the Source families, whose licences reserve the
 
 ## Where the library belongs
 
-**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, a quill's own fonts set its plate and travel in its bundle, and `App.yaml` names no font. Studio, the app, the playground and `quillkit check` all build their engine over this suite, so the gate renders as the clients do.
+**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. Studio, the playground and `quillkit check` all build their engine over this suite, so the gate renders as the clients do.
 
 **The suite sits on the path to the first page, never to the form.** The engine reads its whole library when it first loads a Typst backend, so a client starts `loadSuite()` at boot beside the core and the quiver, and the form mounts without waiting on it.
 

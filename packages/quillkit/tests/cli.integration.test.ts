@@ -3,12 +3,12 @@
  *
  * Every other test in this package imports `src/`, which is what makes this one worth
  * its seconds: what an author reaches is a linked bin, and nothing that imports a module
- * proves one works. It pins what the tool carries (the packer, the engine and both clients,
+ * proves one works. It pins what the tool carries (the packer, the engine and the client,
  * resolved out of its own dependencies and nothing beside the quiver) and a real render of
  * every quill's seed and example, that last being what a gate for quills is.
  *
- * It runs against `dist/`, so it needs the package built: every half, since the verbs that
- * serve reach for a client. The root `npm run build` does that in an order `tsc` here
+ * It runs against `dist/`, so it needs the package built: both halves, since the verbs that
+ * serve reach for the client. The root `npm run build` does that in an order `tsc` here
  * depends on, which is what CI runs before it tests.
  */
 
@@ -19,7 +19,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { APP_JSON, APP_YAML } from '../src/app-files.js';
 import { DEFAULT_TARGET, TARGETS } from '../src/deploy.js';
 import { scratch } from './helpers/collection.js';
 
@@ -85,7 +84,7 @@ describe('quillkit check', () => {
 		'gates the reference quiver end-to-end',
 		async () => {
 			// A non-zero exit rejects, carrying the gate's own output as the failure.
-			const { stdout } = await run(process.execPath, [BIN, 'check', '--drafts'], {
+			const { stdout } = await run(process.execPath, [BIN, 'check'], {
 				cwd: await temp.collection()
 			});
 
@@ -116,24 +115,6 @@ describe('quillkit check', () => {
 
 			const failure = await refused(['check', '--strict'], source);
 			expect(failure.message).toContain('FAIL  showcase@1.0.0 — warnings under --strict');
-		},
-		RENDER_MS
-	);
-
-	it(
-		'gates the app App.yaml describes, with the drafts under --drafts',
-		async () => {
-			const source = await temp.collection();
-			await writeFile(join(source, APP_YAML), 'quills: [showcase]\n');
-
-			const failure = await refused(['check'], source);
-			expect(failure.message).toMatch(new RegExp(`FAIL {2}app — .*unknown key "quills"`));
-
-			await writeFile(join(source, APP_YAML), 'title: Forms\n');
-			const { stdout } = await run(process.execPath, [BIN, 'check'], { cwd: source });
-			expect(stdout).toContain('pass  app (showcase@1.0.0)');
-			const drafts = await run(process.execPath, [BIN, 'check', '-D'], { cwd: source });
-			expect(drafts.stdout).toContain('pass  app (showcase@1.0.0, usaf_memo@0.0.0)');
 		},
 		RENDER_MS
 	);
@@ -198,7 +179,7 @@ describe('quillkit check, on what a quill says', () => {
 
 describe('quillkit init', () => {
 	it(
-		'lays a quiver that needs only quillkit, passes the gate and builds into an app',
+		'lays a quiver that needs only quillkit, passes the gate and builds',
 		async () => {
 			const at = join(await temp.dir(), 'fresh');
 			await run(process.execPath, [BIN, 'init', at]);
@@ -207,15 +188,16 @@ describe('quillkit init', () => {
 			const own = JSON.parse(await readFile(MANIFEST, 'utf8'));
 			expect(Object.keys(pkg.devDependencies)).toEqual([own.name]);
 			expect(pkg.dependencies).toBeUndefined();
-			expect(Object.values(pkg.scripts).join('\n')).toMatch(/quillkit build app/);
+			expect(Object.values(pkg.scripts)).toContain('quillkit build');
 
 			const { stdout } = await run(process.execPath, [BIN, 'check'], { cwd: at });
 			expect(stdout).toContain('pass  letter@0.1.0 (seed, example)');
 
-			const built = await run(process.execPath, [BIN, 'build', 'app'], { cwd: at });
-			expect(built.stderr).not.toMatch(/^warn/m);
-			const app = JSON.parse(await readFile(join(at, 'dist', APP_JSON), 'utf8'));
-			expect(app.quills.map((q: { ref: string }) => q.ref)).toEqual(['letter@0.1.0']);
+			await run(process.execPath, [BIN, 'build'], { cwd: at });
+			const { quills } = JSON.parse(
+				await readFile(join(at, 'dist', 'quiver', 'quiver.json'), 'utf8')
+			) as { quills: { name: string; version: string }[] };
+			expect(quills.map((q) => `${q.name}@${q.version}`)).toEqual(['letter@0.1.0']);
 		},
 		RENDER_MS
 	);
@@ -348,27 +330,12 @@ describe('quillkit serve', () => {
 		const index = await fetch(url);
 		expect(index.status).toBe(200);
 		expect(index.headers.get('content-type')).toContain('text/html');
-		expect(await fetch(new URL(APP_JSON, url)).then((r) => r.status)).toBe(404);
 
 		const catalog = await fetch(new URL('quiver/quiver.json', url));
 		expect(catalog.status).toBe(200);
 		const { quills } = (await catalog.json()) as { quills: { version: string }[] };
 		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor.
 		expect(quills.map((q) => q.version)).toContain('0.0.0');
-	}, 60_000);
-
-	it('serves the app over the same quiver, with the app.json the quiver resolves to', async () => {
-		const url = await serving(['serve', 'app'], await temp.collection());
-
-		expect((await fetch(url)).status).toBe(200);
-		const app = await fetch(new URL(APP_JSON, url));
-		expect(app.status).toBe(200);
-		const { quills } = (await app.json()) as { quills: { ref: string }[] };
-		const catalog = (await fetch(new URL('quiver/quiver.json', url)).then((r) => r.json())) as {
-			quills: { name: string; version: string }[];
-		};
-		for (const { ref } of quills)
-			expect(catalog.quills.map((q) => `${q.name}@${q.version}`)).toContain(ref);
 	}, 60_000);
 
 	it('serves on where --open finds no browser to open', async () => {
@@ -381,12 +348,11 @@ describe('quillkit serve', () => {
 describe('quillkit preview', () => {
 	it('serves the build in dist as a static host does, whichever target it is', async () => {
 		const source = await temp.collection();
-		await run(process.execPath, [BIN, 'build', 'app', '-D'], { cwd: source });
+		await run(process.execPath, [BIN, 'build', '-D'], { cwd: source });
 		const url = await serving(['preview'], source);
 
 		const index = await fetch(url);
 		expect(index.status).toBe(200);
-		expect((await fetch(new URL(APP_JSON, url))).status).toBe(200);
 		const asset = /assets\/[^"]+\.js/.exec(await index.text())?.[0];
 		expect(asset).toBeDefined();
 
@@ -411,7 +377,7 @@ describe('quillkit preview', () => {
 		expect((await refused(['preview'], source)).message).toMatch(
 			/holds no build: run `quillkit build`/
 		);
-		expect((await refused(['preview', 'app'], source)).message).toMatch(/takes no argument/);
+		expect((await refused(['preview', 'studio'], source)).message).toMatch(/takes no argument/);
 	});
 });
 
@@ -433,7 +399,8 @@ describe('how a flag is spelled', () => {
 		// wrong tree.
 		for (const args of [
 			['check', '--quiver', '.'],
-			['build', 'app', '--port', '1'],
+			['check', '--drafts'],
+			['build', 'studio', '--port', '1'],
 			['serve', '-D'],
 			['serve', '-o', 'dist'],
 			['preview', '--drafts']
@@ -445,7 +412,7 @@ describe('how a flag is spelled', () => {
 describe('the bin asked for help', () => {
 	it('prints usage and succeeds, with or without a verb', async () => {
 		const at = await temp.dir();
-		for (const args of [['--help'], ['help'], ['check', '--help'], ['build', 'app', '-h']]) {
+		for (const args of [['--help'], ['help'], ['check', '--help'], ['build', 'studio', '-h']]) {
 			const { stdout } = await run(process.execPath, [BIN, ...args], { cwd: at });
 			expect(stdout, args.join(' ')).toMatch(/Usage:/);
 		}

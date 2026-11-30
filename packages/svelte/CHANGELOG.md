@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: the preset no longer draws an app's chrome.** `.qm-app-header`, `.qm-app-title`, `.qm-app-footer` and `.qm-app-primary` are removed from `@quillmark/svelte/preset`, with their section of `THEMING.md`; a page that wore them styles its own bands, which read `--qmh-*` like the rest of the preset. `CUSTOMIZING.md` names two depths, theming and wording the surfaces and writing a shell on `createWorkspace`, now that quillkit builds no app.
+
 ## v0.44.0 - 2026-11-30
 
 **Breaking: the root exports everything, and `/visual` and `/core` are removed.** `@quillmark/svelte` exports everything a page mounts: `VisualEditor`, `Preview` and `createPreview`, every review and wording export `/visual` carried, and `init` with the address and error types `/core` carried, so a page writes one import. An import from `@quillmark/svelte/visual` or `@quillmark/svelte/core` moves to `@quillmark/svelte`, or to `@quillmark/svelte/preview` on a page that only displays a document, which now exports `init` and the address and error types too. The root carries the surfaces' stylesheets, so a worker or a server that imported `init` from `/core` or the root, and mounts no surface, imports `init` from `@quillmark/wasm` instead. `/preset` is unchanged.

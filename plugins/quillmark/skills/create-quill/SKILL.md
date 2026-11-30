@@ -18,7 +18,7 @@ If the example is a fillable PDF form, say this skill does not build those, poin
 5. **Write the schema** in a draft version, `quills/<name>/0.0.1/`, with the first example's content as each field's example. A field that example leaves blank gets none.
 6. **Write the plate, then loop**: render the example document, compare it with the first example, fix. Stop inside 1 pt or after five rounds.
 7. **Stress it.** Render the blank document, a minimal document, a maximal one that runs to a second page, and each further example, compared with its source. Look at every page.
-8. **Gate, then open the app.** Remove the starter `letter` quill if `init` laid it and the person did not ask for it, name the quiver what their office calls it, and offer an icon and a stylesheet. Report what matches, what is substituted and what you guessed.
+8. **Gate, then open studio.** Remove the starter `letter` quill if `init` laid it and the person did not ask for it, name the quiver in `Quiver.yaml` what their office calls it, and open the quill in studio. Report what matches, what is substituted and what you guessed.
 
 Then stay. For each change the person asks for: edit, render, and rerun the comparison and every stress document before calling it done. When the person signs off, promote the draft to `0.1.0`, and every fixture's `$quill:` ref with it; only then offer to set up a deploy. Once documents exist on a released quill, a schema change is a new version directory.
 

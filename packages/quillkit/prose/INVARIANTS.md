@@ -1,6 +1,6 @@
 # quillkit invariants
 
-The rules a change to `quillkit` must keep, the reason behind each, and the designs already weighed and rejected: the bin, and the two clients it lays, studio and the app. The verbs, their flags, the deploy layout and what a host owes it are the [README](../README.md). A rule belongs here only if a capable reader of the code would plausibly break it, and a change that breaks one updates this page in the same commit, with the new reason.
+The rules a change to `quillkit` must keep, the reason behind each, and the designs already weighed and rejected: the bin, and the client it lays, studio. The verbs, their flags, the deploy layout and what a host owes it are the [README](../README.md). A rule belongs here only if a capable reader of the code would plausibly break it, and a change that breaks one updates this page in the same commit, with the new reason.
 
 ## The tool
 
@@ -10,7 +10,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The quiver is the working directory.** No verb takes a path to it, so a `scripts` entry and a terminal mean the same tree. A verb refuses a flag it does not take rather than read it as absent.
 
-**Every verb's default target is studio**, the client a quiver's own authors judge it in; a pipeline deploying the app names `app`.
+**The targets are `studio` and `quiver`, and studio is every verb's default**: the client a quiver's own authors judge it in, and the packed quiver alone. Rejected: an `app` target, a form site configured per quiver, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
 
 **`render` takes a quill, not a target**, and renders through the engine and font suite `check` builds, so a page it writes is a page the gate rendered.
 
@@ -20,11 +20,11 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### One pin
 
-**The runtime dependencies are `@quillmark/wasm`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and both clients are built against the same three, so what the gate renders, what `serve` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
+**The runtime dependencies are `@quillmark/wasm`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `serve` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
 
-**Exact, because the clients are bundled.** A range would let an install pair this bin with a wasm or quiver its clients were not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
+**Exact, because the client is bundled.** A range would let an install pair this bin with a wasm or quiver its client was not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
 
-**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check` and the app target instantiate the wasm in Node; the packer instantiates nothing.
+**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check` and `render` instantiate the wasm in Node; the packer instantiates nothing.
 
 **What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, and the Claude Code plugin names only that directory. A plugin is installed once on a machine while quillkit is pinned per quiver, so a verb or a schema key written into the plugin would be wrong for every quiver on another release. The scripts' PDF reader is the author's to install: carried, it would add its weight to every quiver, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the quiver and misses the older one.
 
@@ -36,15 +36,13 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **What an author wrote is held to every diagnostic.** A quill's example document fails on any diagnostic `quill.validate` raises, warnings included, since every value in it is the author's to fix. The render's own warnings and the quill's load warnings fail it only under `--strict`.
 
-**The app resolves too.** With an `App.yaml` or `app.css` present, the gate runs what `build app` runs before writing, so a bad app fails the gate as it would fail the deploy.
-
 **One door.** An author on another test runner spawns the bin and gates what CI gates. Rejected: a second entry onto the verdict, which would be a second answer under one name.
 
 ### Where a quiver comes from
 
 **The starter is a quiver the suite gates**, so a scaffold that stops rendering fails CI before it fails an author on their first command.
 
-**One shape, no options.** The quill is the smallest one worth reading, since the first thing an author does is rename and delete. It ships no font and declares `CC0-1.0`, so its first `build app` raises no licensing warning.
+**One shape, no options.** The quill is the smallest one worth reading, since the first thing an author does is rename and delete. It ships no font and declares `CC0-1.0`, so nothing in it is a licensing question until the author names their own.
 
 **`init` refuses rather than merges.** A starter entry already in the directory fails the verb before anything is written; an existing `package.json` is left alone.
 
@@ -54,7 +52,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The pack landing whole is quiver's** (quiver/INVARIANTS §"The generation lands whole"). What is left here is the trigger: watcher bursts collapse to one repack, the outputs are filtered out of the watch so it does not repack forever, and the queue survives a failed pack, since a quiver mid-edit is invalid as often as not.
 
-**Each target serves from its own work directory**, so `serve studio` and `serve app` run side by side on one quiver. Rejected: one directory shared by every target, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
+**Each target serves from its own work directory**, so `serve studio` and `serve quiver` run side by side on one quiver. Rejected: one directory shared by every target, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
 
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
@@ -62,25 +60,11 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The verb is the whole encapsulation**, so there is no workflow beside it: a consumer's scripts, this repository's CI and a Pages job all reach the layout by running it.
 
-**What can refuse is read before anything is cleared**, so a bad `App.yaml` or a refused quill leaves the last deploy standing. An `--out` holding the quiver or the working directory is refused.
+**What can refuse is read before anything is cleared**, so a refused quill leaves the last deploy standing. An `--out` holding the quiver or the working directory is refused.
 
 **What the layout cannot assert is the host's, and it is four rules**: `assets/*` immutable, no edge cache on `quiver/quiver.json`, a missing path answered as a 404, and https. `preview` serves a build under the first three, so a deploy is looked at locally under the rules it will meet.
 
 **The gate is the recipe's, not `build`'s.** `build` compiles nothing, so a quill whose plate does not compile builds cleanly; every documented recipe runs `check` first.
-
-### The app target
-
-**Convention over configuration.** Everything the app target reads is found by name beside `Quiver.yaml`, none of it required, and `build app` resolves it into `app.json`, which is all the client reads at boot.
-
-**The quills are the quiver's.** The app opens every quill the pack holds at its latest version, so a different set of forms is a different quiver.
-
-**Behaviour is the custom shell's, not a file beside `Quiver.yaml`.** Rejected: an `app.js` there exporting actions, a document store and a starting document, which would make three interfaces of a bundled client public before any consumer has asked for one, where a shell on `createWorkspace` already takes each release. It is the shape to build once a real deployment needs behaviour without leaving `quillkit build app`.
-
-**`App.yaml` holds what the app is called, as flat text, and an unknown key is refused.** Its name and its description, and nothing that changes what the app says, does or how it looks. Rejected: a look in it, which would be a second theming system; a quill list, which would be a second way to say what the quiver says; `lang` and `strings` keys, since plain text cannot set a string that inserts a value, so a translated app stayed part English, and each settable key became a contract a rename breaks, where a custom shell sets every string through the surfaces' `strings` prop; and placeholders or an action list in YAML, since keys that compose into behaviour are a program, and a program belongs in a real language, which is the custom shell.
-
-**`app.css` lands last, and its files with it**, so a rule of equal rank is the author's. A `url()` naming a file outside the quiver is refused, and a selector aiming at anything the theming contract does not promise (THEMING §"What a stylesheet may aim at") is warned.
-
-**A quill without a licence is warned, not refused.** An app hands its plate and fonts to every reader, which is a licensing question the author answers in `Quill.yaml`.
 
 ## Studio
 
@@ -143,41 +127,3 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 ### The door rule
 
 **Quiver owns the authored source layout and every door onto it; a door moves bytes into the layout and does not know what the bytes mean.** A door that must parse a `Quill.yaml` is studio's, and quillkit's job is to hang it. No write door exists yet: designing a protocol before there is an editor to shape it is how the wrong one gets built.
-
-## The app
-
-The client a quiver's readers reach: someone with a form to fill in, who has never heard of a quill.
-
-**Nothing on the app names a quill, a ref, a version, a file or a line**, since a reader can act on none of them. The surfaces and the workspace that bridges them are studio's too; the difference is everything around them.
-
-### Boot
-
-**The first paint is the author's look.** The mount waits on the author's `app.css`, linked after the client's own sheets.
-
-**The form mounts on the core alone**; the render build and the font suite load behind it, so the page follows the form rather than holding it back.
-
-### Documents
-
-**A document is kept from its first edit**, saved after each settled burst and when the tab hides, so nothing typed is lost to a debounce. A blank form a reader looked at and left leaves nothing behind.
-
-**What is kept is markdown**, for the reason studio's doors take it (§"The document has doors"), with the canonical ref it was made on. The record carries a shape version, and the suite holds records as shipped releases wrote them (`tests/app/fixtures/`), each of which must still open.
-
-**One database per app**, keyed by the app's base URL, so two apps on one origin never read each other's documents. A store the browser refuses leaves the app working on the document in hand and saying it keeps nothing.
-
-**The drawer says the documents are saved in this browser only**, since a reader who expects an account is owed being told there is none.
-
-### Download
-
-**The file is the document in hand.** A press flushes a settling keystroke, waits on an open in flight, and writes from the session the page is painted from. A document that does not render is refused rather than written from the last good page.
-
-### Print
-
-**A print is the download's file, handed to the print dialog**, so what prints is the PDF a reader would download, never the canvas the page paints. Where the browser prints a PDF from a hidden frame it does; where it cannot (no inline PDF viewer, as on a phone, or Safari, whose frame prints blank) the PDF opens in a tab whose viewer prints it. That tab is opened on the press, before the render's await, since a tab opened after it is a blocked popup.
-
-### Retired pins
-
-**A document reopens on the ref it was made on**, so a quiver that moves a quill to a new version does not move a reader's half-filled form under them. A pin the pack still holds opens on it with an update offered; a pin the pack no longer holds stands as its record, downloadable as markdown.
-
-**An update offers the markdown first.** Moving to the latest version conforms the document and can strand answers, so the dialog's first action is the download. A pin that fails to open, or an update that fails, leaves the record as it was.
-
-**Not offline.** There is no service worker; what outlives the tab is the documents. Typst plates are what the app is built and checked over, so acroform quills are not promised.

@@ -46,17 +46,13 @@ jobs:
           tar -xzf "$RUNNER_TEMP"/pack/*.tgz -C "$RUNNER_TEMP/tool" --strip-components=1
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/tool/node_modules"
           cd fixtures
-          for target in studio app; do
-            node "$RUNNER_TEMP/tool/dist/bin/quillkit.js" build "$target" --drafts --out "$RUNNER_TEMP/$target"
-            test -f "$RUNNER_TEMP/$target/index.html" \
-              || { echo "::error::the tarball laid no $target client at the deploy root"; exit 1; }
-            test -f "$RUNNER_TEMP/$target/quiver/quiver.json" \
-              || { echo "::error::the tarball laid no quiver under the $target deploy"; exit 1; }
-          done
-          test -f "$RUNNER_TEMP/app/app.json" \
-            || { echo "::error::the tarball laid no app.json beside the app"; exit 1; }
+          node "$RUNNER_TEMP/tool/dist/bin/quillkit.js" build studio --drafts --out "$RUNNER_TEMP/studio"
+          test -f "$RUNNER_TEMP/studio/index.html" \
+            || { echo "::error::the tarball laid no studio client at the deploy root"; exit 1; }
+          test -f "$RUNNER_TEMP/studio/quiver/quiver.json" \
+            || { echo "::error::the tarball laid no quiver under the studio deploy"; exit 1; }
           cd "$GITHUB_WORKSPACE"
-          node scripts/check-style.mjs --built "$RUNNER_TEMP/studio" "$RUNNER_TEMP/app"
+          node scripts/check-style.mjs --built "$RUNNER_TEMP/studio"
 
   test:
     runs-on: ubuntu-latest

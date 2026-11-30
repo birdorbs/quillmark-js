@@ -13,9 +13,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
-import { APP_JSON, RESERVED } from '../src/app-files.js';
-import { APP, STUDIO } from '../src/paths.js';
+import { STUDIO } from '../src/paths.js';
 import { CLIENTS, TARGETS, assertClient, assertSafeOut, layOut } from '../src/deploy.js';
 import { scratch } from './helpers/collection.js';
 
@@ -62,18 +60,6 @@ describe('the targets', () => {
 		expect(existsSync(join(out, 'assets', 'index.js'))).toBe(true);
 		// Where the client looks: `new URL('quiver/', document.baseURI)`.
 		expect((await packed(out)).length).toBeGreaterThan(0);
-		expect(existsSync(join(out, APP_JSON))).toBe(false);
-	});
-
-	it('lays app.json beside the client for the app, naming the quills the pack holds', async () => {
-		const root = await temp.collection();
-		const out = join(await temp.dir(), 'dist');
-		await layOut({ target: 'app', root, out, client: await stubClient() });
-
-		const app = JSON.parse(await readFile(join(out, APP_JSON), 'utf8'));
-		const refs = await packed(out);
-		expect(app.quills.length).toBeGreaterThan(0);
-		for (const { ref } of app.quills) expect(refs).toContain(ref);
 	});
 
 	it('packs the draft space only when asked', async () => {
@@ -86,66 +72,6 @@ describe('the targets', () => {
 
 		expect(await refs()).not.toContain('usaf_memo@0.0.0');
 		expect(await refs(true)).toContain('usaf_memo@0.0.0');
-	});
-});
-
-describe('the app target', () => {
-	it('takes its icon by name, and writes nothing into the quiver', async () => {
-		const root = await temp.collection();
-		await writeFile(join(root, 'icon.svg'), '<svg/>');
-		const before = await readdir(root);
-		const out = join(await temp.dir(), 'dist');
-		await layOut({ target: 'app', root, out, client: await stubClient() });
-
-		const app = JSON.parse(await readFile(join(out, APP_JSON), 'utf8'));
-		expect(app.icon).toBe('icon.svg');
-		expect(existsSync(join(out, 'icon.svg'))).toBe(true);
-		expect(await readdir(root)).toEqual(before);
-	});
-
-	it('copies the author files app.css names, and refuses one outside the quiver', async () => {
-		const root = await temp.collection();
-		await mkdir(join(root, 'fonts'), { recursive: true });
-		await writeFile(join(root, 'fonts', 'brand.woff2'), 'font');
-		await writeFile(
-			join(root, 'app.css'),
-			"@font-face { font-family: Brand; src: url('fonts/brand.woff2'); }\n"
-		);
-		const out = join(await temp.dir(), 'dist');
-		await layOut({ target: 'app', root, out, client: await stubClient() });
-
-		expect(existsSync(join(out, 'app.css'))).toBe(true);
-		expect(existsSync(join(out, 'fonts', 'brand.woff2'))).toBe(true);
-
-		await writeFile(join(root, 'app.css'), "body { background: url('../elsewhere.png'); }\n");
-		await expect(layOut({ target: 'app', root, out, client: await stubClient() })).rejects.toThrow(
-			/outside the quiver/
-		);
-		// Refused before the clear, so the last deploy stands.
-		expect(existsSync(join(out, 'app.css'))).toBe(true);
-	});
-
-	it('warns on a selector the theming contract does not promise, and on a quill with no licence', async () => {
-		const root = await temp.collection();
-		await writeFile(join(root, 'app.css'), '.qm-app-header { color: red } .qm-bar { gap: 0 }\n');
-		const out = join(await temp.dir(), 'dist');
-		const { warnings } = await layOut({ target: 'app', root, out, client: await stubClient() });
-
-		expect(warnings.some((w) => w.includes('.qm-bar'))).toBe(true);
-		expect(warnings.some((w) => w.includes('.qm-app-header'))).toBe(false);
-
-		const { quills } = JSON.parse(await readFile(join(out, APP_JSON), 'utf8'));
-		const unlicensed: string[] = [];
-		for (const { ref } of quills as { ref: string }[]) {
-			const [name, version] = ref.split('@');
-			const yaml = parse(
-				await readFile(join(root, 'quills', name!, version!, 'Quill.yaml'), 'utf8')
-			);
-			if (!yaml.quill.license) unlicensed.push(ref);
-		}
-		expect(warnings.filter((w) => w.includes('declares no license')).length).toBe(
-			unlicensed.length
-		);
 	});
 });
 
@@ -176,11 +102,6 @@ describe('owning the output', () => {
 		await expect(
 			layOut({ target: 'studio', root: out, out, client: await stubClient() })
 		).rejects.toThrow(/Refusing to build/);
-		const root = await temp.collection();
-		await writeFile(join(root, 'App.yaml'), 'colour: blue\n');
-		await expect(layOut({ target: 'app', root, out, client: await stubClient() })).rejects.toThrow(
-			/unknown key "colour"/
-		);
 		expect(existsSync(join(out, 'keep.txt'))).toBe(true);
 	});
 
@@ -221,23 +142,17 @@ describe('owning the output', () => {
 	});
 });
 
-describe('the clients this package carries', () => {
-	// The one place the real clients are the subject. `vite build` writes each beside the
+describe('the client this package carries', () => {
+	// The one place the real client is the subject. `vite build` writes it beside the
 	// compiled bin, which `npm run build` does and the gate runs before the suite.
-	it('are built, and carry no quiver', async () => {
-		for (const at of [STUDIO, APP]) {
-			expect(
-				existsSync(join(at, 'index.html')),
-				`no client at ${at}: run \`npm run build -w packages/quillkit\``
-			).toBe(true);
-			// Built, not the tree it is built from: source names `/main.ts`, and a build
-			// rewrites it to the emitted bundle.
-			expect(await readFile(join(at, 'index.html'), 'utf8')).not.toContain('/main.ts');
-			expect(() => assertClient(at)).not.toThrow();
-		}
-	});
-
-	it('leave every name an author file could take free, but the ones the app reserves', async () => {
-		for (const entry of await readdir(APP)) expect(RESERVED).toContain(entry);
+	it('is built, and carries no quiver', async () => {
+		expect(
+			existsSync(join(STUDIO, 'index.html')),
+			`no client at ${STUDIO}: run \`npm run build -w packages/quillkit\``
+		).toBe(true);
+		// Built, not the tree it is built from: source names `/main.ts`, and a build
+		// rewrites it to the emitted bundle.
+		expect(await readFile(join(STUDIO, 'index.html'), 'utf8')).not.toContain('/main.ts');
+		expect(() => assertClient(STUDIO)).not.toThrow();
 	});
 });

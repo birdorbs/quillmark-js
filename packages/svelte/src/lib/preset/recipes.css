@@ -1,7 +1,6 @@
 /*
  * The endorsed look: the rules a host draws around a mounted surface, as classes it puts on its
- * own elements. The shell is `shell.css` and an app's chrome `app.css`; the rungs in `scale.css`
- * are the invisible half. This file mints nothing; `check:style` runs its axes here.
+ * own elements. The shell is `shell.css`; the rungs in `scale.css` are the invisible half. This file mints nothing; `check:style` runs its axes here.
  *
  * These are host classes: they land on the consumer's DOM, never on a mounted root, so they freeze
  * nothing about the surfaces' interior.

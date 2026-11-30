@@ -109,7 +109,7 @@ describe('the reference samples', () => {
 			const { root } = await laid();
 			const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 			vi.spyOn(console, 'log').mockImplementation(() => {});
-			const verdict = await gate(root, { drafts: true, strict: true });
+			const verdict = await gate(root, { strict: true });
 			expect(verdict, said.mock.calls.flat().join('\n')).toEqual({ pass: 1, fail: 0 });
 		},
 		RENDER_MS

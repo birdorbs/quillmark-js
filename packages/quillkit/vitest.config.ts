@@ -1,7 +1,6 @@
 // Node, no environment shim. `tests/` is the bin's half, run against quivers
-// `helpers/collection.ts` copies out of the workspace's reference quiver; `tests/app/` is
-// the app client's readings that need no browser. What a browser has to show is
-// `deploy.browser.test.ts`'s, over a deploy the built bin lays.
+// `helpers/collection.ts` copies out of the workspace's reference quiver. What a browser has
+// to show is `deploy.browser.test.ts`'s, over a deploy the built bin lays.
 //
 // `cli.integration.test.ts` spawns the built bin, so the suite needs `dist/`, and the
 // gate builds before it tests. There is no `prepare` to build it at install time: `tsc`
