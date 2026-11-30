@@ -1177,6 +1177,7 @@
 					</div>
 					{#if open.has(id)}
 						<ObjectField
+							hung
 							bind:this={objEls[id]}
 							value={(arr[k] ?? {}) as Record<string, unknown>}
 							properties={items?.properties}
@@ -1628,6 +1629,10 @@
 	.qm-array-row > .qm-row-handle {
 		align-items: start;
 	}
+	/* A record's head starts inside the row's vertical, and the pill stands outside it. */
+	.qm-element-head > .qm-row-handle {
+		margin-inline-end: var(--_qm-vertical-width);
+	}
 	.qm-array-row > .qm-row-handle > .qm-row-handle-bar {
 		margin-block-start: calc((var(--_qm-box-line) - var(--_qm-tap-min)) / 2);
 	}
@@ -1683,16 +1688,19 @@
 	 drift toward. */
 	.qm-element {
 		row-gap: var(--_qm-space);
+		border-inline-start: var(--_qm-vertical-width) solid transparent;
+		transition: border-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-element.open {
 		margin-block: var(--_qm-space);
+		border-inline-start-color: var(--_qm-border);
 	}
-	/* No inline distance: the subform's vertical hangs at the row's edge, under the
-	 summary that unfolded it, as a variant's cells hang at the discriminant's and a
-	 matrix's columns at the tick's. Every vertical hangs at the edge of the control it
-	 unfolds from, so a step in is one nesting distance wherever it is read, the
-	 `--_qm-nest` the subform keeps from its own stroke (INVARIANTS §"A plane is a
-	 tone"); a second rung here read as a deeper level than the object the row holds. */
+	/* The vertical is the row's, as a section's is its group's (`Card.svelte`): what it
+	 marks is the record, which is its summary and the subform under it, and a stroke
+	 starting under a summary set in from it reads as the list's. Transparent on a closed
+	 row rather than absent, so a toggle moves no text. It stands at the row's edge, and
+	 the subform keeps `--_qm-nest` from it (INVARIANTS §"A plane is a tone"); a second
+	 rung here read as a deeper level than the object the row holds. */
 	/* The slabs measure the head, not the row: an open element is the head plus
 	 everything it unfolded, and the controls belong to the line they sit on rather than
 	 to all of that. Positioned, so `.qm-row-actions` anchors here. */
@@ -1705,11 +1713,13 @@
 	 a thing you open, where a box with a fill and an edge is a thing you type into, which
 	 is what every well beside it is. Only the chevron turns between the two states, so
 	 the words, the chevron and the slab stay where the pointer left them. It carries
-	 `.qm-control-box` for the recipe's inline inset and type, so its words stand on the
-	 column the wells' text does, and gives up the box's fill, edge and block padding. */
+	 `.qm-control-box` for the recipe's type, and gives up the box's fill, edge and
+	 padding: with no box drawn, the box's inset is a step in from nothing, so the
+	 chevron rides the row's vertical at the rung a section header's rides its own. */
 	.qm-element-summary {
 		min-height: var(--_qm-tap-min);
 		padding-block: 0;
+		padding-inline-start: var(--_qm-space);
 		background: transparent;
 		box-shadow: none;
 		display: flex;

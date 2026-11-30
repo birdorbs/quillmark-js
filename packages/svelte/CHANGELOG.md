@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**An open record's vertical runs past its summary.** A list record draws its nesting line on the row, over the summary and the subform under it, where it started under the summary and read as the list's; the summary's chevron stands one rung off the line, open or closed, as a section header's does, so the record's fields are unmoved and its title is 7px nearer the row's edge.
+
 ## v0.46.0 - 2026-11-30
 
 **Breaking: `@quillmark/wasm` 0.142.1 or later, which latches a backend trap.** The engine now rejects every call into a build that trapped with that trap, so the workspace keeps no latch of its own: one standing, one created after the trap, and one whose host caught the trap outside it, in its own `engine.render` for example, each end `trapped` at their next call into the build.
