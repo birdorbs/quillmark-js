@@ -93,8 +93,13 @@ const session = await new Engine().open(quill, doc);
 		const a = document.createElement('a');
 		a.href = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: file.mimeType }));
 		a.download = 'document.pdf';
+		document.body.append(a);
 		a.click();
-		URL.revokeObjectURL(a.href);
+		// The browser may read the file after `click` returns.
+		setTimeout(() => {
+			a.remove();
+			URL.revokeObjectURL(a.href);
+		});
 	}
 </script>
 

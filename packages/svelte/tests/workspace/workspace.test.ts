@@ -200,6 +200,34 @@ describe('the open', () => {
 		expect(ws.state.refused).toEqual([]);
 	});
 
+	it('waits for the next edit after an open refused under an open review', async () => {
+		let opens = 0;
+		const counted = {
+			supportedFormats: (q: typeof quill) => engine.supportedFormats(q),
+			// Past a handful, the open never lands, so a loop of opens stalls rather than hangs.
+			open: (q: typeof quill, d: Document) =>
+				++opens > 5 ? new Promise<never>(() => {}) : engine.open(q, d)
+		} as unknown as Engine;
+		const { ws, doc, settled, until } = open(
+			{ engine: counted },
+			(doc) => setPages(doc, LIMIT + 1),
+			proposing(3)
+		);
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		await settled();
+		const refusedAfter = opens;
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(opens).toBe(refusedAfter);
+		expect(opens).toBeLessThan(3);
+		expect(ws.state.status).toBe('refused');
+
+		setPages(doc, 1);
+		ws.editor.onChange(structure);
+		await until((state) => state.session !== undefined);
+		expect(ws.state.review).toBe('shown');
+		expect(ws.state.session?.pageCount).toBe(3);
+	});
+
 	it('frees what an open lands after a dispose', async () => {
 		const watched = watchedEngine();
 		const { ws } = open({ engine: watched.engine });
@@ -378,6 +406,17 @@ describe('the teardown', () => {
 		expect(preview.refresh).not.toHaveBeenCalled();
 		expect(() => doc.toMarkdown()).not.toThrow();
 		expect(() => quill.seedDocument().free()).not.toThrow();
+	});
+
+	it('tolerates a free the build refuses', async () => {
+		const watched = watchedEngine();
+		const { ws, settled } = open({ engine: watched.engine });
+		await settled();
+		watched.opened[0]!.free = vi.fn(() => {
+			throw trapError();
+		});
+		await expect(ws.dispose()).resolves.toBeUndefined();
+		expect(watched.opened[0]!.free).toHaveBeenCalledOnce();
 	});
 
 	it('ignores every call after it', async () => {

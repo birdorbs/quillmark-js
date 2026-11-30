@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**A workspace whose open is refused under an open review waits for the next edit.** It opened again at once, without end, while the editor held an open review and the engine refused the document, which froze the page.
+
+**`ws.dispose()` resolves where the build refuses the session's free.** A build that trapped may refuse it, and the dispose rejected, so a host that freed its document after the dispose never did.
+
 **An open record's vertical runs past its summary.** A list record draws its nesting line on the row, over the summary and the subform under it, where it started under the summary and read as the list's; the summary's chevron stands one rung off the line, open or closed, as a section header's does, so the record's fields are unmoved and its title is 7px nearer the row's edge.
 
 ## v0.46.0 - 2026-11-30
