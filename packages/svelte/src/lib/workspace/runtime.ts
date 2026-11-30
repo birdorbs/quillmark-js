@@ -29,9 +29,6 @@ export interface RuntimeOptions {
 export interface Loaded {
 	quill: Quill;
 	doc: Document;
-	/** Frees the document in the runtime's stead, where that takes more than `doc.free()`: a
-	 *  collaboration session's document leaves its room first. */
-	free?: () => void;
 }
 
 export interface Runtime {
@@ -55,9 +52,9 @@ export interface Runtime {
 	 * its document freed. A load that throws rejects with its error while it is the latest, and
 	 * leaves the current workspace standing.
 	 *
-	 * The document is the runtime's from the moment `load` returns it, freed, through the
-	 * loader's `free` where it hands one, when a later open replaces it, on `close` and on
-	 * `dispose`. A bare `createWorkspace` borrows its document instead.
+	 * The document is the runtime's from the moment `load` returns it, freed when a later open
+	 * replaces it, on `close` and on `dispose`. A bare `createWorkspace` borrows its document
+	 * instead.
 	 */
 	open(
 		load: () => Loaded | Promise<Loaded>,
@@ -73,7 +70,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
 	const core = init();
 	core.catch(() => {});
 	let engine: Promise<Engine> | undefined;
-	let current: { ws: Workspace; loaded: Loaded } | undefined;
+	let current: { ws: Workspace; doc: Document } | undefined;
 	let turn = 0;
 	let disposed = false;
 
@@ -82,15 +79,13 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
 			.then(() => opts.fonts)
 			.then((fonts) => (fonts ? new Engine({ fonts }) : new Engine())));
 
-	const release = (loaded: Loaded): void => (loaded.free ? loaded.free() : loaded.doc.free());
-
 	async function swap(next: typeof current): Promise<void> {
 		const previous = current;
 		current = next;
 		opts.onWorkspace?.(next?.ws);
 		if (!previous) return;
 		await previous.ws.dispose(opts.unmounted);
-		release(previous.loaded);
+		previous.doc.free();
 	}
 
 	return {
@@ -124,11 +119,11 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
 				return 'superseded';
 			}
 			if (!latest()) {
-				release(loaded);
+				loaded.doc.free();
 				return 'superseded';
 			}
-			if (current && current.ws.quill === loaded.quill && current.ws.doc.equals(loaded.doc)) {
-				release(loaded);
+			if (current && current.ws.quill === loaded.quill && current.doc.equals(loaded.doc)) {
+				loaded.doc.free();
 				return 'kept';
 			}
 			const ws = createWorkspace({
@@ -137,7 +132,7 @@ export function createRuntime(opts: RuntimeOptions): Runtime {
 				quill: loaded.quill,
 				doc: loaded.doc
 			});
-			await swap({ ws, loaded });
+			await swap({ ws, doc: loaded.doc });
 			return 'opened';
 		},
 		async close() {

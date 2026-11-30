@@ -170,37 +170,6 @@ describe('the open', () => {
 		expect(freed(old)).toBe(true);
 	});
 
-	it("frees through the loader's own free where it hands one, in every path", async () => {
-		const { rt } = runtime();
-		const freeing = (doc: Document) => vi.fn(() => doc.free());
-
-		const replaced = titled('a');
-		const first = freeing(replaced);
-		await rt.open(() => ({ quill, doc: replaced, free: first }), surfaces);
-
-		const echo = replaced.clone();
-		const kept = freeing(echo);
-		expect(await rt.open(() => ({ quill, doc: echo, free: kept }), surfaces)).toBe('kept');
-		expect(kept).toHaveBeenCalledOnce();
-
-		const slow = deferred();
-		const lost = rt.open(slow.load, surfaces);
-		await slow.ran();
-		const next = titled('b');
-		const closing = freeing(next);
-		expect(await rt.open(() => ({ quill, doc: next, free: closing }), surfaces)).toBe('opened');
-		expect(first).toHaveBeenCalledOnce();
-		const late = titled('c');
-		const superseded = freeing(late);
-		slow.resolve({ quill, doc: late, free: superseded });
-		expect(await lost).toBe('superseded');
-		expect(superseded).toHaveBeenCalledOnce();
-
-		await rt.close();
-		expect(closing).toHaveBeenCalledOnce();
-		for (const doc of [replaced, echo, next, late]) expect(freed(doc)).toBe(true);
-	});
-
 	it("rejects with a loader's error and leaves the current workspace standing", async () => {
 		const { rt } = runtime();
 		await rt.open(() => ({ quill, doc: titled('a') }), surfaces);
