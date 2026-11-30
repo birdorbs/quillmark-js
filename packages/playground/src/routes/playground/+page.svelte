@@ -1,16 +1,17 @@
 <!--
   The split-pane shell, and the page the site is named for: the layer's first consumer and
-  its hardest, review and collaboration together (svelte/INVARIANTS §"The playground"). One
-  runtime for the page (`createRuntime`) opens each document in a workspace, and the
-  workspace drives both surfaces over it:
+  its hardest, review and collaboration together (svelte/INVARIANTS §"The playground"). Each
+  document the route opens stands in a workspace (`createWorkspace`), and the workspace
+  drives both surfaces over it:
     • <VisualEditor> (left): the edit surface; commits land on `ws.doc`.
     • <Preview>      (right): a pure view of the session; never mutates it.
 
   What the workspace does, the route does not: the session's open behind the editor, the
   debounced recompile, the merged diagnostics, the caret bridge both ways, the review
-  projection and its map, the backend trap, and teardown in order. The runtime runs the open
-  race, so a pick during a pick lands the later one, and frees each document a loader hands
-  it. The route keeps what is its own around them:
+  projection and its map, and the backend trap. The route keeps what is its own around
+  them: the engine, the opens, each guarded by a generation so a pick during a pick lands
+  the later one and frees what the earlier made, and the teardown, which unmounts the
+  surfaces, disposes the workspace and then frees the document. And the bridge's readouts:
 
     edit ─► ws.editor.onChange ─► the strip's lane
     preview click ─► ws.preview.onPick ─► shown = 1             (reveal, narrow)
@@ -40,13 +41,13 @@
 
   `?collab=<room>` opens the document as a live session over `localStorage`, so every tab
   on the room edits one document (README §Routes). The room's document is the one the
-  loader hands the runtime, with a `free` that leaves the room before it goes:
+  workspace stands on, and its teardown leaves the room before the document goes:
 
     edit ─► live.push(change.op) ─► editor.applyExternal(path)   (a minted island id)
     remote ─► editor.applyCardOps / refresh / applyExternal(path, delta) ─► ws.wrote()
 
   Which quill is a control, since the answer changes what both surfaces are: picking
-  opens another document. `examples` is whether an open stands on the quill's example
+  tears the shell down and stands it back up. `examples` is whether an open stands on the quill's example
   document rather than its seed, said in the URL as `?examples=off` where it does not.
   The seed variants are query flags with no chrome, read once per open, for the branches
   a quill on disk reaches none of (README §Routes).
@@ -66,7 +67,7 @@
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { ChangeSet, Diagnostic, Document, FontFace } from '@quillmark/wasm';
+	import type { ChangeSet, Diagnostic, Document, Engine, FontFace, Quill } from '@quillmark/wasm';
 	import type {
 		ActiveLeaf,
 		CardOp,
@@ -74,41 +75,62 @@
 		EditorChange,
 		EditorError,
 		Landing,
-		Loaded,
 		Place,
 		ReviewDrawn,
 		ReviewItem,
 		ReviewProjection,
-		Runtime,
 		Workspace,
 		WorkspacePreview
 	} from '@quillmark/svelte';
-	import { patchEditorExt, Preview, saveFile } from '@quillmark/svelte';
+	import { patchEditorExt, Preview } from '@quillmark/svelte';
 	import type { Delta, RemoteChange, Session } from '@quillmark/collab';
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from '../fixture';
 	import { seedReview } from './reviewer';
 
 	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
+	type Surfaces = typeof import('@quillmark/svelte');
 
-	/** What an open made beside the document, read when its workspace comes on screen. */
+	/** What an open made: the document, how to free it, and what stands beside it. */
 	interface Opened {
 		/** The quill it opened on, which a room may have named in the picked one's place. */
 		name: string;
+		/** Borrowed from the quiver, which holds it for the page. */
+		quill: Quill;
+		doc: Document;
 		from: 'example' | 'seed';
 		room?: { name: string; session: Session };
 		review?: ReviewItem[];
+		/** Frees the document, leaving its room first where it has one. */
+		free(): void;
 	}
 
 	let VisualEditor = $state<VisualEditorComponent | undefined>();
-	let rt: Runtime | undefined;
-	const opens = new WeakMap<Document, Opened>();
+	let surfaces: Surfaces | undefined;
 
 	let ws = $state.raw<Workspace | undefined>();
 	let now = $state.raw<Workspace['state'] | undefined>();
+	// The open whose workspace is on screen, which the teardown frees.
+	let held: { ws: Workspace; opened: Opened } | undefined;
+	// Which open is in force. One that lands after a later one started frees what it made
+	// and assigns nothing, so a pick during a pick leaves no document behind.
+	let generation = 0;
 	// Whether an open is in flight, and what the last one that failed said.
 	let opening = $state(true);
 	let failed = $state<string | undefined>();
+
+	// Built once over the suite, as an app's is; a suite that never lands is dropped so the
+	// next open asks again, and the workspace's open says why there is no paint.
+	let engine: Promise<Engine> | undefined;
+	function engineOf(core: Promise<unknown>): Promise<Engine> {
+		const built = (engine ??= Promise.all([core, loadSuite(), import('@quillmark/wasm')]).then(
+			([, fonts, { Engine }]) => new Engine({ fonts })
+		));
+		built.catch(() => {
+			if (engine === built) engine = undefined;
+		});
+		return built;
+	}
 
 	// Which quill the shell is over, and every one the served quiver holds — the pack's
 	// call rather than this route's.
@@ -199,34 +221,39 @@
 		injected = [];
 	}
 
-	// The workspace on screen changed: what the route reads of it follows.
-	function took(next: Workspace | undefined): void {
-		ws = next;
-		now = next?.state;
-		const at = next && opens.get(next.doc);
-		live = at?.room?.session;
-		room = at?.room ? `${at.room.name} · ${at.room.session.epoch}` : 'none';
-		reviewItems = at?.review;
+	/**
+	 * The surfaces come down before their handles do: dropping the workspace unmounts them,
+	 * the dispose awaits that turn before it frees the session, and the document goes last.
+	 */
+	async function teardown(): Promise<void> {
+		const was = held;
+		held = undefined;
+		ws = undefined;
+		now = undefined;
+		live = undefined;
+		room = 'none';
+		reviewItems = undefined;
 		reviewDrawn = undefined;
 		reviewFocus = 'none';
 		fonts = [];
+		editorRef = undefined;
+		previewRef = undefined;
 		resetBridge();
-		if (!next || !at) return;
-		fixture = at.name;
-		lastOpened = at.from;
-		void rt?.fontFaces(next.quill).then((faces) => {
-			if (rt?.workspace === next) fonts = faces;
-		});
+		if (!was) return;
+		await was.ws.dispose(tick);
+		was.opened.free();
 	}
 
 	/**
 	 * The document an open of `name` lands: the quill's example where `examples` holds and it
 	 * ships one, else its seed, with the seed variants the URL asks for, or a room's document
-	 * once it has one, under the quill it names.
+	 * once it has one, under the quill it names. `undefined`, with what it made freed, where a
+	 * later open started meanwhile.
 	 */
-	async function load(name: string): Promise<Loaded> {
+	async function load(name: string, mine: number): Promise<Opened | undefined> {
 		const params = new URLSearchParams(window.location.search);
-		const quill = await rt!.quill(name);
+		const quill = await fixtureQuill(name);
+		if (mine !== generation) return undefined;
 		const example = examples ? quill.exampleDocument() : undefined;
 		const doc = example ?? quill.seedDocument();
 		const from = example ? 'example' : 'seed';
@@ -252,15 +279,15 @@
 					]
 				});
 			}
+			if (mine !== generation) return undefined;
 			// A room's save is its document once it has one, under the quill it names; this
 			// open's document is what an empty room starts from.
 			const roomName = params.get('collab');
 			if (!roomName) {
 				// A room's document is every tab's, and the items are this page's alone.
 				const review = params.has('review') ? seedReview(doc, quill).items : undefined;
-				opens.set(doc, { name, from, review });
 				handed = true;
-				return { quill, doc };
+				return { name, quill, doc, from, review, free: () => doc.free() };
 			}
 			const { joinSession, localLog, QuillMismatch } = await import('@quillmark/collab');
 			let session: Session;
@@ -273,49 +300,79 @@
 					onError: (e) => (lastError = `collab: ${e instanceof Error ? e.message : String(e)}`),
 					onEnded: (lost) => {
 						if (lost) lastError = 'collab: the session ended before the last edit reached it';
-						if (live === session) void rejoin();
+						if (live === session) void open(fixture);
 					}
 				});
 			} catch (e) {
 				const named = e instanceof QuillMismatch ? e.quillRef.split('@')[0] : undefined;
 				if (!named || named === name || !fixtures.includes(named)) throw e;
-				return load(named);
+				return load(named, mine);
 			}
-			opens.set(session.doc, { name, from, room: { name: roomName, session } });
-			return {
+			const opened: Opened = {
+				name,
 				quill,
 				doc: session.doc,
+				from,
+				room: { name: roomName, session },
 				free: () => void session.leave().finally(() => session.doc.free())
 			};
+			if (mine === generation) return opened;
+			opened.free();
+			return undefined;
 		} finally {
 			if (!handed) doc.free();
 		}
 	}
 
-	/** Open `name` in a workspace that replaces the one on screen. */
+	/**
+	 * Tear the shell down and stand it back up over `name`, so one session is live at a time:
+	 * the editor lands over the document as soon as it does, and the workspace opens the
+	 * session behind it.
+	 */
 	async function open(name: string): Promise<void> {
-		if (!rt) return;
+		const mine = ++generation;
 		opening = true;
+		failed = undefined;
+		await teardown();
+		const at = surfaces;
+		if (!at || mine !== generation) return;
 		try {
-			const outcome = await rt.open(() => load(name), {
+			const opened = await load(name, mine);
+			if (!opened || mine !== generation) return;
+			const next = at.createWorkspace({
+				engine: engineOf(at.init()),
+				quill: opened.quill,
+				doc: opened.doc,
 				editor: () => editorRef,
 				preview: previewHop,
 				diagnostics: () => injected,
-				onState: () => (now = rt?.workspace?.state)
+				onState: (state) => {
+					if (ws === next) now = state;
+				}
 			});
-			if (outcome === 'superseded') return;
-			failed = undefined;
+			held = { ws: next, opened };
+			ws = next;
+			now = next.state;
+			live = opened.room?.session;
+			room = opened.room ? `${opened.room.name} · ${opened.room.session.epoch}` : 'none';
+			reviewItems = opened.review;
+			fixture = opened.name;
+			lastOpened = opened.from;
+			// Behind the editor, as the session is: listing the faces loads the render build. A
+			// refused library refuses the session's open too, whose band says why.
+			void engineOf(at.init())
+				.then((built) => built.fontFaces(next.quill))
+				.then(
+					(faces) => {
+						if (ws === next) fonts = faces;
+					},
+					() => {}
+				);
 		} catch (e) {
-			failed = e instanceof Error ? e.message : String(e);
-			await rt.close();
+			if (mine === generation) failed = e instanceof Error ? e.message : String(e);
+		} finally {
+			if (mine === generation) opening = false;
 		}
-		opening = false;
-	}
-
-	// The room closed under this page: the open starts over, rejoining from the save.
-	async function rejoin(): Promise<void> {
-		await rt?.close();
-		await open(fixture);
 	}
 
 	// ── Bridge: preview → editor ────────────────────────────────────────────────
@@ -392,7 +449,16 @@
 			const elapsedMs = performance.now() - started;
 			if (!artifact)
 				throw new Error(at.state.refused[0]?.message ?? 'the document does not compile');
-			saveFile(artifact.bytes, `${fixture}.pdf`, artifact.mimeType);
+			// `BlobPart` takes an `ArrayBuffer`-backed view; wasm output is one. Revoked on the
+			// same turn: `click` dispatches synchronously.
+			const url = URL.createObjectURL(
+				new Blob([artifact.bytes as BlobPart], { type: artifact.mimeType })
+			);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `${fixture}.pdf`;
+			a.click();
+			URL.revokeObjectURL(url);
 			lastEmit = `${artifact.bytes.length} B in ${Math.round(elapsedMs)} ms`;
 		} catch (e) {
 			lastEmit = `failed: ${e instanceof Error ? e.message : String(e)}`;
@@ -435,22 +501,17 @@
 		examples = params.get('examples') !== 'off';
 		// Chrome rather than a seed, so it rides no document and outlives a pick.
 		stats = params.has('stats');
-		let gone = false;
+		const mine = generation;
 		(async () => {
 			// Dynamic: VisualEditor's ProseMirror stack is the route's heaviest payload and
-			// nothing before paint needs it. The font suite downloads beside it, as an app's
-			// does, and only the engine waits on it.
+			// nothing before paint needs it. The font suite downloads beside the render build,
+			// as an app's does, and only the engine waits on it.
 			try {
-				const surfaces = await import('@quillmark/svelte');
+				const loaded = await import('@quillmark/svelte');
 				fixtures = await fixtureNames();
-				if (gone) return;
-				VisualEditor = surfaces.VisualEditor;
-				rt = surfaces.createRuntime({
-					quills: { getQuill: fixtureQuill },
-					fonts: loadSuite(),
-					unmounted: tick,
-					onWorkspace: took
-				});
+				if (mine !== generation) return;
+				surfaces = loaded;
+				VisualEditor = loaded.VisualEditor;
 			} catch (e) {
 				failed = e instanceof Error ? e.message : String(e);
 				opening = false;
@@ -459,8 +520,10 @@
 			await open(fixture);
 		})();
 		return () => {
-			gone = true;
-			void rt?.dispose();
+			// Bumped rather than flagged: it is the same guard an open in flight already
+			// reads, so an unmount mid-open frees what that open made and lands nothing.
+			generation++;
+			void teardown();
 		};
 	});
 </script>

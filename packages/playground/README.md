@@ -1,11 +1,11 @@
 # playground
 
-The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the reference consumer of the runtime and the workspace, the manual harness for what a unit test cannot reach, and the project's Pages site. The rules it keeps are svelte/INVARIANTS §"The playground".
+The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the reference consumer of the workspace, the manual harness for what a unit test cannot reach, and the project's Pages site. The rules it keeps are svelte/INVARIANTS §"The playground".
 
 ## Routes
 
 - **`/`**: the landing page and quickstart, each surface mounted beside the steps that reach it, wired on the surfaces' own verbs with no workspace under them.
-- **`/playground`**: the split-pane shell and the harness, on `createRuntime` and the workspace it opens each document in, with the quill picker, the diagnostic injector and a download of the document in hand.
+- **`/playground`**: the split-pane shell and the harness, on a workspace for each document it opens, with the quill picker, the diagnostic injector and a download of the document in hand.
 
 Harness flags on `/playground`: `?examples=off` opens on the seed rather than the example document, `?tips` supplies a guidance channel, `?foreign` adds a card whose kind the schema cannot project, `?review` stands a reviewer's answer over the showcase's example, as the list `proposalsBetween` makes of it for the editor to draw, with the preview painting the page as it would read with every open item taken, and `?collab=<room>` opens the document as a live session over `localStorage`, every tab of the origin on the same room editing one document.
 
