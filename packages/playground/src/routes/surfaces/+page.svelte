@@ -81,7 +81,7 @@
 	});
 </script>
 
-<svelte:head><title>Surfaces · quillmark playground</title></svelte:head>
+<svelte:head><title>Surfaces · Quillmark playground</title></svelte:head>
 
 <main class="pg-width surfaces">
 	<!-- The boundary's phase, and only while there is one: at rest the painted page says

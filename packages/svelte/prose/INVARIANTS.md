@@ -68,7 +68,7 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 ### Structure mirrors the schema
 
-**The layout is a projection of `quill.schema` joined against the live payload**, and the editor performs that join itself; quillmark has no projection for an editing surface.
+**The layout is a projection of `quill.schema` joined against the live payload**, and the editor performs that join itself; Quillmark has no projection for an editing surface.
 
 **A body and a `richtext` field are one kind of leaf**, differing only in address, so there is one field list with controls chosen by type and no metadata-vs-body mode.
 
