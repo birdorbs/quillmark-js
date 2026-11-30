@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.45.0 - 2026-11-30
+
 **Breaking: the preset no longer draws an app's chrome.** `.qm-app-header`, `.qm-app-title`, `.qm-app-footer` and `.qm-app-primary` are removed from `@quillmark/svelte/preset`, with their section of `THEMING.md`; a page that wore them styles its own bands, which read `--qmh-*` like the rest of the preset.
 
 **Breaking: `beginPrint` and `Printing` are removed.** A shell that printed through them prints the bytes of `ws.render('pdf')` from a frame or tab of its own.
