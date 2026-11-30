@@ -359,7 +359,7 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **Guard a reopen with `doc.equals`.** An autosave whose store echoes the saved text back would otherwise reparse and remount on its own output, dropping the caret mid-keystroke.
 
-**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does.
+**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does, and `createRuntime` runs the race between opens.
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 
@@ -369,11 +369,15 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 ## The workspace
 
-`createWorkspace` packages the glue §Hosting describes as one policy over one document. What it does is the [README](../README.md#a-shell-on-the-workspace)'s.
+`createWorkspace` packages the glue §Hosting describes as one policy over one document, and `createRuntime` what lives as long as the app above it: the boot and the sequence of opens. What they do is the [README](../README.md#a-shell-on-the-workspace)'s.
 
 **A layer over the surfaces, never under them.** It calls their public verbs and handlers alone, and neither `visual/` nor `preview/` imports it (`check:deps`), so a host wiring the surfaces by hand carries none of it and every surface contract holds without it. It is exported from the root alone, since a page that only displays a document has no edit to compile.
 
 **One workspace is one document.** Its session, its pending compile and its diagnostics belong to one `doc` over one `quill`, so a different document or quill is a dispose and a new workspace. Rejected: a document swap inside it, which would run the open race §Hosting guards against inside a module that cannot see which document the host now holds.
+
+**The open race is run once, by a sequencer above the workspace.** `createRuntime`'s `open` is told which document the host holds by the act of calling it: the latest call wins, a load that lands after a later `open` or a `close` frees its document, and one equal to the current document over the same quill is freed and the workspace kept (§Hosting "Guard a reopen with `doc.equals`"). Weighed and adopted beside the rejection above, since a token counter every host wrote for itself is mechanism, not policy. On a swap, the host hears the new workspace before the previous one is disposed with `unmounted` and its document freed, the order §"Teardown and the swap" holds. Rejected: the runtime owning storage too, which is the policy that varies most between hosts, from browser storage to a server's record.
+
+**The runtime owns a loader's document; a bare workspace borrows one.** A load that loses the race has no other owner, since the host never saw it, so the runtime frees each document a loader hands it: on arrival if superseded or equal, when a later open replaces it, on `close` and on `dispose`. A host creating a workspace itself holds its document and frees it after the dispose. The quill is borrowed by both.
 
 **The review projection is inside it.** While the editor draws open items, every compile clones the document, has the editor's `projectReview` write the open proposals into the clone, compiles the clone if it wrote anything, and frees it in every path; a clone that does not compile gives way to the document, so a proposal never puts the preview into its refused state, a change to the open items compiles at once since an answer changes the page with no edit landing, and both bridge hops go through the projection's map. `render` reads the document unless asked for the preview, so no file carries a proposal the reader has not accepted. It is here because §Review's "The preview shows a review from a projection, never from the document" is a rule of this package with one correct implementation, which every host previewing a review would otherwise write again; what the review lists stays the host's.
 
@@ -385,7 +389,7 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **Its handlers are objects a host spreads or calls from its own.** Rejected: a prop spread that takes the surfaces' handlers over whole, under which a host with an `onChange` of its own, a save on each edit, could not add one.
 
-**Storage, quill resolution, document switching and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns.
+**Storage, quill resolution and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns: the runtime borrows quills from the host's source and runs the loader the host writes.
 
 **It ships in this package.** Rejected: a package of its own. It calls the surfaces' verbs and co-evolves with them, the cost §Packaging already weighs against a split.
 

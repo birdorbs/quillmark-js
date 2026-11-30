@@ -16,11 +16,11 @@ npm install @quillmark/svelte
 
 A page imports from the root. `/preview` imports less where less is the point, and the preset is a stylesheet.
 
-| Import                      | What it is                                                                                                                                                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` with `saveFile` and `beginPrint` for a shell. |
-| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                                    |
-| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                                     |
+| Import                      | What it is                                                                                                                                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createRuntime` and `createWorkspace` with `saveFile` and `beginPrint` for a shell. |
+| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                                                        |
+| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                                                         |
 
 Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
@@ -52,56 +52,77 @@ const session = await new Engine().open(quill, doc);
 
 ## A shell on the workspace
 
-`createWorkspace` is the glue a shell over the two surfaces writes, packaged as one opt-in policy: it opens the session behind the editor, compiles each edit (a structure op at once, prose and field edits once `debounce` ms pass without another, 120 by default), merges the diagnostics for the editor, compiles an open review's projection for the preview ([Review](#review)), bridges the caret both ways, latches a backend trap, and tears down in order. The surfaces keep their own contracts under it, and a shell that wants another policy wires them itself ([Recompiling](#recompiling), [The caret bridge](#the-caret-bridge)). One workspace is one document, and it frees only the session it opened. This is the whole of a shell:
+`createWorkspace` is the glue a shell over the two surfaces writes, packaged as one opt-in policy: it opens the session behind the editor, compiles each edit (a structure op at once, prose and field edits once `debounce` ms pass without another, 120 by default), merges the diagnostics for the editor, compiles an open review's projection for the preview ([Review](#review)), bridges the caret both ways, latches a backend trap, and tears down in order. The surfaces keep their own contracts under it, and a shell that wants another policy wires them itself ([Recompiling](#recompiling), [The caret bridge](#the-caret-bridge)). One workspace is one document, and it frees only the session it opened.
+
+`createRuntime` is what lives as long as the app: the core, an engine over the shell's fonts, the quill source, and the opens, sequenced so the latest call wins. This is the whole of a shell:
 
 ```svelte
 <script lang="ts">
-	import { onDestroy, tick, untrack } from 'svelte';
-	import type { Document, Engine, Quill } from '@quillmark/wasm';
-	import { createWorkspace, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
+	import { onDestroy, tick } from 'svelte';
+	import type { Quiver } from '@quillmark/quiver';
+	import {
+		createRuntime,
+		Preview,
+		saveFile,
+		VisualEditor,
+		type Workspace
+	} from '@quillmark/svelte';
 
-	interface Props {
-		engine: Engine | Promise<Engine>;
-		quill: Quill;
-		/** Handed over: the shell frees it once the workspace has freed its session. */
-		doc: Document;
-	}
-
-	const { engine, quill, doc }: Props = $props();
+	const { quiver, stored }: { quiver: Quiver; stored: string } = $props();
 
 	let editor = $state.raw<ReturnType<typeof VisualEditor>>();
 	let preview = $state.raw<ReturnType<typeof Preview>>();
+	let ws = $state.raw<Workspace>();
+	let now = $state.raw<Workspace['state']>();
 
-	// One workspace per document: a parent swaps documents with `{#key doc}`.
-	const ws = untrack(() =>
-		createWorkspace({
-			engine,
-			quill,
-			doc,
-			editor: () => editor,
-			preview: () => preview,
-			onState: (next) => (now = next)
-		})
-	);
-	let now = $state.raw(ws.state);
+	const rt = createRuntime({
+		quills: quiver,
+		unmounted: tick,
+		onWorkspace: (next) => ((ws = next), (now = next?.state))
+	});
 
-	onDestroy(() => void ws.dispose(tick).then(() => doc.free()));
+	$effect(() => {
+		const markdown = stored;
+		void rt.open(
+			async () => {
+				const doc = (await rt.core).Document.parse(markdown);
+				return { quill: await rt.quill(doc.quillRef), doc };
+			},
+			{ editor: () => editor, preview: () => preview, onState: () => (now = rt.workspace?.state) }
+		);
+	});
+
+	onDestroy(() => void rt.dispose());
 
 	async function download(): Promise<void> {
-		const file = await ws.render('pdf');
+		const file = await ws?.render('pdf');
 		if (file) saveFile(file.bytes, 'document.pdf', file.mimeType);
 	}
 </script>
 
-<button type="button" onclick={download}>Download PDF</button>
-{#if now.status === 'refused'}
-	<p role="alert">{now.refused[0]?.message}</p>
-{/if}
-<VisualEditor bind:this={editor} {doc} {quill} diagnostics={now.diagnostics} {...ws.editor} />
-{#if now.session}
-	<Preview bind:this={preview} session={now.session} {...ws.preview} />
+{#if ws && now}
+	<button type="button" onclick={download}>Download PDF</button>
+	{#if now.status === 'refused'}
+		<p role="alert">{now.refused[0]?.message}</p>
+	{/if}
+	{#key ws}
+		<VisualEditor
+			bind:this={editor}
+			doc={ws.doc}
+			quill={ws.quill}
+			diagnostics={now.diagnostics}
+			{...ws.editor}
+		/>
+		{#if now.session}
+			<Preview bind:this={preview} session={now.session} {...ws.preview} />
+		{/if}
+	{/key}
 {/if}
 ```
+
+`rt.open(load, options)` runs `load` once the core stands and resolves `opened`, `kept` or `superseded`: a load that lands after a later `open` or a `close` is superseded and its document freed, and a document equal to the one on screen over the same quill is freed and the workspace kept, so an autosave echo never remounts the editor. On `opened`, `onWorkspace` hears the new workspace first, and the previous one is disposed and its document freed once `unmounted` resolves, so the surfaces leave before any handle under them goes. **The runtime owns the document a loader returns**, freeing it when a later open replaces it, on `close()` and on `dispose()`; the quill is borrowed. A loader that throws rejects `open` and leaves the current workspace standing. `rt.engine` is built once, on first need, over `fonts` (`loadSuite()` from `@quillmark/fonts`), and `rt.fontFaces(quill)` lists the faces for the editor's `fonts` prop, `[]` where they cannot be read.
+
+A shell with one document and a lifetime of its own creates the workspace itself, `createWorkspace({ engine, quill, doc, editor: () => editor, preview: () => preview, onState })`, and frees the document after `await ws.dispose(tick)`: a bare workspace borrows its document, where the runtime owns one, since the loser of a race has no other owner.
 
 `ws.editor` and `ws.preview` are handler objects: spread them, or call one from a handler of the shell's own, as one that also saves each edit does with `onChange={(change) => { save(); ws.editor.onChange(change); }}`. The surfaces are read through getters because a preview mounts only once a session stands, so its ref arrives late. `onState` hands over a new `state` on every change: the `session` to mount the preview over, `diagnostics` for the editor, `formats` the backend emits, `review`, which is `none`, `shown` (the preview compiles the open review's projection) or `failed` (the projection did not compile, so the preview shows the document), and `status`, which is `opening`, `ready`, `refused` (the engine refused the last open or compile with `refused`; a session that stands still paints its last good compile, and the next edit after a refused open opens again), `paint-failed` (until the next edit) or `trapped`. `diagnostics` takes the shell's own as a getter, merged once each at every compile.
 
@@ -116,7 +137,7 @@ if (!pdf) printing.cancel();
 else if (!printing.print(pdf.bytes)) refusal = 'This browser blocked printing.';
 ```
 
-Storage, choosing the quill, switching documents, the review list and collaboration stay the shell's.
+Storage, choosing the quill, the review list and collaboration stay the shell's.
 
 ## The quill resolves from the document
 
