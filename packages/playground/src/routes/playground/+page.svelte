@@ -505,10 +505,11 @@
 		(async () => {
 			// Dynamic: VisualEditor's ProseMirror stack is the route's heaviest payload and
 			// nothing before paint needs it. The font suite downloads beside the render build,
-			// as an app's does, and only the engine waits on it.
+			// as an app's does, and only the engine waits on it. The core instantiates before the
+			// first open, whose seed variants and review read it.
 			try {
 				const loaded = await import('@quillmark/svelte');
-				fixtures = await fixtureNames();
+				[fixtures] = await Promise.all([fixtureNames(), loaded.init()]);
 				if (mine !== generation) return;
 				surfaces = loaded;
 				VisualEditor = loaded.VisualEditor;
