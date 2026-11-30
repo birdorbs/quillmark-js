@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.30.0 - 2026-11-30
+
 **Breaking: the `app` target is removed.** quillkit no longer reads `App.yaml`, `app.css` or `icon.svg`/`icon.png`, and `serve app` and `build app` are refused as an unknown target; `check` no longer resolves an app, so it takes no `--drafts`, and `init` writes `quillkit build` as the `build` script. A deployment that used the app stays on quillkit 0.29, or moves to a custom shell on `@quillmark/svelte`'s `createWorkspace` over a quiver `build quiver` lays.
 
 **`skill/` starts a new quill as a draft and ends in studio.** A quill is built at `quills/<name>/0.0.1/`, which `serve` and `check` include and `build` leaves out without `--drafts`, and is promoted to `0.1.0` when the person signs off. Before studio opens, the starter `letter` quill goes unless it was asked for, and `Quiver.yaml` takes the office's name for the forms. The scripts' `pdfjs-dist` installs as `pdfjs-dist@6`, the major they are tested against.
