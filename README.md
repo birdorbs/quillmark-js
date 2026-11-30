@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JavaScript tier downstream of the [`@quillmark/wasm`](https://github.com/birdorbs/quillmark) artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). quillmark is maintained by [birdorbs](https://birdorbs.com/).
+The JavaScript tier downstream of the [`@quillmark/wasm`](https://github.com/birdorbs/quillmark) artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
 | Package                                |                                                                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
