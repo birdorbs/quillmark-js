@@ -1,6 +1,6 @@
 ---
 name: create-quill
-description: Turn one to three example documents, and an optional style guide, into a Quillmark quill, a form that prints that document. Use when asked to build, generate or scaffold a quill, or to make an office document fillable.
+description: Turn one to three example documents, and an optional style guide, into a quillmark quill, a form that prints that document. Use when asked to build, generate or scaffold a quill, or to make an office document fillable.
 ---
 
 # Create a quill
