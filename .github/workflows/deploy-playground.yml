@@ -53,10 +53,12 @@ jobs:
 
       - name: SPA route shells
         # adapter-static emits only the index.html shell (prerender is off), and the
-        # client router resolves the route. Pages answers /playground with a 200 from
-        # playground.html, the form Kit's links take under its default trailingSlash
-        # ('never'); any other path gets the same shell as 404.html, with a 404.
+        # client router resolves the route. Pages answers /surfaces and /playground
+        # (which redirects to /) with a 200 from a shell of their name, the form Kit's
+        # links take under its default trailingSlash ('never'); any other path gets the
+        # same shell as 404.html, with a 404.
         run: |
+          cp packages/playground/build/index.html packages/playground/build/surfaces.html
           cp packages/playground/build/index.html packages/playground/build/playground.html
           cp packages/playground/build/index.html packages/playground/build/404.html
 

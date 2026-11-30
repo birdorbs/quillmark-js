@@ -391,17 +391,17 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 ## The playground
 
-`packages/playground` is the reference consumer of the workspace and of the surfaces under it, the manual harness for what unit tests cannot reach, and the project's landing page. How to reach it from source is its [README](../../playground/README.md).
+`packages/playground` is the reference consumer of the workspace and of the surfaces under it, the manual harness for what unit tests cannot reach, and the tool play.quillmark.dev opens on. How to reach it from source is its [README](../../playground/README.md).
 
 **The playground consumes only the published entries**, so a needed internal is an API gap to fix.
 
 **It stays a harness, not a product**: no auth, no multi-doc management, and no persistence but a `?collab=` room's.
 
-**Its split-pane route is on the workspace, and its landing page on the surfaces.** The split-pane route is the layer's first consumer and its hardest, review and collaboration together, because a reference wiring hosts are told to copy is how each host came to write its own glue; what the route cannot say through the workspace is a gap fixed in the layer. The landing page mounts the surfaces on their own verbs and hooks with no workspace under them, the hand-wired reference, which keeps the surfaces usable without the layer. Either way the editor emits places and the preview emits hits and the shell or the workspace joins them, so neither surface imports the other. Rejected: the whole playground on the surfaces, as the working model a shell whose policy differs copies, since each shell that copied it wrote the glue the workspace packages again.
+**Its split-pane route is on the workspace, and its `/surfaces` route on the surfaces.** The split-pane route is the layer's first consumer and its hardest, review and collaboration together, because a reference wiring hosts are told to copy is how each host came to write its own glue; what the route cannot say through the workspace is a gap fixed in the layer. The `/surfaces` route mounts the surfaces on their own verbs and hooks with no workspace under them, the hand-wired reference, which keeps the surfaces usable without the layer. Either way the editor emits places and the preview emits hits and the shell or the workspace joins them, so neither surface imports the other. Rejected: the whole playground on the surfaces, as the working model a shell whose policy differs copies, since each shell that copied it wrote the glue the workspace packages again.
 
 **It draws with the preset, the import a third-party consumer makes**, so it looks like the endorsed version by construction. An app scale may not restate a name the preset defines, and two app scales may not mint one concept at two values; a rung two app scales have to keep agreeing on belongs in the preset.
 
-**The front page mounts what it describes**, over a session opened exactly as a consumer's is, so nothing on it claims a capability the mounted surface is not already showing. What only a hand driving the harness needs is a query flag rather than chrome.
+**The front page is the tool**, since quillmark.dev carries the quickstart and the pitch; a route here mounts a surface over a session opened exactly as a consumer's is, and claims nothing in prose. Rejected: a landing page of its own, which repeats the site and costs every visitor a click to reach what they came for. What only a hand driving the harness needs is a query flag rather than chrome.
 
 **A harness flag lives in the URL, not the browser**, so a link in a report reproduces the document it was copied from.
 

@@ -4,10 +4,12 @@ The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the r
 
 ## Routes
 
-- **`/`**: the landing page and quickstart, each surface mounted beside the steps that reach it, wired on the surfaces' own verbs with no workspace under them.
-- **`/playground`**: the split-pane shell and the harness, on a workspace for each document it opens, with the quill picker, the diagnostic injector and a download of the document in hand.
+- **`/`**: the split-pane shell and the harness, on a workspace for each document it opens, with the quill picker, the diagnostic injector and a download of the document in hand. `/playground`, its earlier address, redirects here with its flags.
+- **`/surfaces`**: the preview and the visual editor wired on their own verbs with no workspace under them, each over its own document, with the preview's last hit read back. Reached by its address; no chrome links it.
 
-Harness flags on `/playground`: `?examples=off` opens on the seed rather than the example document, `?tips` supplies a guidance channel, `?foreign` adds a card whose kind the schema cannot project, `?review` stands a reviewer's answer over the showcase's example, as the list `proposalsBetween` makes of it for the editor to draw, with the preview painting the page as it would read with every open item taken, and `?collab=<room>` opens the document as a live session over `localStorage`, every tab of the origin on the same room editing one document.
+The quickstart lives on quillmark.dev, so the playground has no landing page: its head carries the site's mark and faces, and links back to the docs.
+
+Harness flags on `/`: `?examples=off` opens on the seed rather than the example document, `?tips` supplies a guidance channel, `?foreign` adds a card whose kind the schema cannot project, `?review` stands a reviewer's answer over the showcase's example, as the list `proposalsBetween` makes of it for the editor to draw, with the preview painting the page as it would read with every open item taken, and `?collab=<room>` opens the document as a live session over `localStorage`, every tab of the origin on the same room editing one document.
 
 ## Reaching it from source
 
