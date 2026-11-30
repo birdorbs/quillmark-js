@@ -1,8 +1,8 @@
 # @quillmark/svelte
 
-Editor + live-preview components for [Quillmark](https://github.com/birdorbs/quillmark) WASM consumers. A WYSIWYG **VisualEditor**, and a canvas **Preview** that paints the compiled document and round-trips clicks to the editor, over one `@quillmark/wasm` session. Vanilla-TS cores with thin Svelte 5 wrappers.
+Editor + live-preview components for [quillmark](https://github.com/birdorbs/quillmark) WASM consumers. A WYSIWYG **VisualEditor**, and a canvas **Preview** that paints the compiled document and round-trips clicks to the editor, over one `@quillmark/wasm` session. Vanilla-TS cores with thin Svelte 5 wrappers.
 
-Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 ## Install
 
@@ -41,7 +41,7 @@ const quill = Quill.fromTree(tree); // tree: Map<string, Uint8Array> of the quil
 const doc = quill.seedDocument();
 
 // An EXISTING document: parsed back from what you stored.
-const doc = Document.parse(markdown); // canonical Quillmark markdown
+const doc = Document.parse(markdown); // canonical quillmark markdown
 const doc = Document.fromStored(json); // the versioned storage DTO (`doc.toStored()`)
 
 const session = await new Engine().open(quill, doc);
@@ -347,7 +347,7 @@ const engine = new Engine({ fonts: [carlito] });
 <VisualEditor {doc} {quill} {fonts} />
 ```
 
-[`@quillmark/fonts`](../fonts) is the library every Quillmark client builds its engine over, so a family a document names sets the same way in each; a host's own files go after it. `fontFaces` loads the render build, as `open` does, so mount the editor first and let the faces arrive behind it. A family the document already sets edits with no library at all, and the picker offers it so it can be cleared.
+[`@quillmark/fonts`](../fonts) is the library every quillmark client builds its engine over, so a family a document names sets the same way in each; a host's own files go after it. `fontFaces` loads the render build, as `open` does, so mount the editor first and let the faces arrive behind it. A family the document already sets edits with no library at all, and the picker offers it so it can be cleared.
 
 ### Recompiling
 
@@ -416,7 +416,7 @@ This is not the diagnostics channel. A `Diagnostic` is about the **document** an
 
 ## Canonical markdown
 
-`doc.toMarkdown()` returns the document's canonical Quillmark markdown, which re-parses to an equal `Document`. A read-only mirror is that call in a `<pre>`, re-run after each edit lands, so it needs no surface from this package:
+`doc.toMarkdown()` returns the document's canonical quillmark markdown, which re-parses to an equal `Document`. A read-only mirror is that call in a `<pre>`, re-run after each edit lands, so it needs no surface from this package:
 
 ```ts
 el.textContent = doc.toMarkdown();
