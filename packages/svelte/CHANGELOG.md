@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: the root exports everything, and `/visual` and `/core` are removed.** `@quillmark/svelte` exports everything a page mounts: `VisualEditor`, `Preview` and `createPreview`, every review and wording export `/visual` carried, and `init` with the address and error types `/core` carried, so a page writes one import. An import from `@quillmark/svelte/visual` or `@quillmark/svelte/core` moves to `@quillmark/svelte`, or to `@quillmark/svelte/preview` on a page that only displays a document, which now exports `init` and the address and error types too. The root carries the surfaces' stylesheets, so a worker or a server that imported `init` from `/core` or the root, and mounts no surface, imports `init` from `@quillmark/wasm` instead. `/preset` is unchanged.
+
 ## v0.42.0 - 2026-11-24
 
 **Breaking: the entries export only what a consumer builds with.** `/visual` no longer exports `createField` or its `CreateFieldOpts` and `FieldController` types; `/core` and the root no longer export `fieldPathForAddr` or `addrForFieldPath`; and `/preview` and `/visual` no longer export `DEFAULT_PREVIEW_STRINGS` or `DEFAULT_VISUAL_STRINGS`. A surface's `strings` stays partial, its unset keys the package's English, and a host holding an `Addr` names its place with the Document's `pathFor`.

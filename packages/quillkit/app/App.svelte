@@ -28,11 +28,8 @@
 		Quill
 	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { init } from '@quillmark/svelte/core';
-	import type { EditorError, Landing, Place } from '@quillmark/svelte/core';
-	import { Preview } from '@quillmark/svelte/preview';
-	import { VisualEditor } from '@quillmark/svelte/visual';
-	import type { EditorChange } from '@quillmark/svelte/visual';
+	import { init, Preview, VisualEditor } from '@quillmark/svelte';
+	import type { EditorChange, EditorError, Landing, Place } from '@quillmark/svelte';
 	import { engineOverSuite, facesFor, fontLabels } from '../client/engine';
 	import { collect, diagnosticsOf } from '../client/notes';
 	import { openQuiver } from '../client/quiver';

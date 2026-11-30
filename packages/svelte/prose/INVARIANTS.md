@@ -4,21 +4,23 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## Core vs chrome
 
-**The core carries the substance and the chrome stays thin.** A vanilla TS core with no UI framework holds the WASM boundary, the codec and its ProseMirror integration, and the preview's paint loop, and its `.d.ts` depend on no framework. The Svelte chrome is components and `.svelte.ts` modules over it. A second binding would be a re-export of `/core`, not a rewrite.
+**The core carries the substance and the chrome stays thin.** A vanilla TS core with no UI framework holds the WASM boundary, the codec and its ProseMirror integration, and the preview's paint loop, and its `.d.ts` depend on no framework. The Svelte chrome is components and `.svelte.ts` modules over it. A second binding would be a re-export of `core/`, not a rewrite.
 
 **The chrome is Svelte 5 throughout.** Every component compiles in runes mode, and where Svelte 5 names a successor to a Svelte 4 idiom, the code writes the successor. The compiler refuses half of the old forms and `check:svelte` the rest; the framework-free core is outside the rule and keeps its own listeners.
 
 ## Packaging
 
-**One package with subpath exports.** Rejected: separate packages. The one thing a split would buy, a preview-only consumer not pulling ProseMirror, is what separate module roots already give, and the surfaces share a substrate that co-evolves, so independent versions would be cost with no payer.
+**One package with subpath exports.** Rejected: separate packages. The one thing a split would buy, a preview-only consumer not pulling ProseMirror, is what `/preview`'s own module root already gives, and the surfaces share a substrate that co-evolves, so independent versions would be cost with no payer.
 
-**A subpath is a promise**, so it carries a surface a consumer builds with, not a wrapper over one public call.
+**The root is the front door**: everything a page mounts, both surfaces, `init` and the types they share, so a page writes one import. It reaches the surfaces' stylesheets, so it is no entry for a worker or a server; code there mounts no surface and calls `@quillmark/wasm`'s `init` directly.
 
-**`/core` declares what more than one surface speaks, and nothing more**: the address vocabulary and the error channel. Declaring either per subpath would force an import across a boundary the package keeps closed, or a structural copy that drifts.
+**A subpath is a promise**, so it exists only where importing less changes what runs: `/preview` where a page ships no ProseMirror, `/preset` for the page around a surface. The package's internal layering is not one, and neither is a wrapper over one public call. Rejected: a subpath per surface (`/visual`), which had a newcomer write three imports for one page and promised nothing the root does not. Rejected: a sheet-free `/core` for a worker or a server. It carried `init` and types only, and `init` here is a memoized pass-through to `@quillmark/wasm`'s that latches the surface for the package's synchronous internals: code that mounts no surface needs no latch and types are erased, so the entry promised nothing the peer does not.
+
+**`core/` declares what more than one surface speaks, and nothing more**: the address vocabulary, the error channel and the `init` gate. Declaring any per surface would force an import across a boundary the package keeps closed, or a structural copy that drifts, so the root and `/preview` both re-export them from `core/`.
 
 **The `@quillmark/wasm` API is not re-exported.** Package code and consumers import it from the peer directly, so every symbol has one import path (`check:deps`).
 
-**`/preview` imports nothing editor-side.** Its audience (a viewer, a share page, a CI screenshot) is not editing, and bundle weight is what makes the subpath claim true. `check:deps` holds the edge.
+**`/preview` imports nothing editor-side, and stands alone.** Its audience (a viewer, a share page, a CI screenshot) is not editing, and a subpath guarantees what tree-shaking the root only hopes: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches. It exports `init` and the shared types beside the surface, since a page that needed the root to open its session would pull the editor after all. `check:deps` holds the edge, the root among what it forbids.
 
 ## Styling
 
@@ -369,7 +371,7 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 `packages/playground` is the reference wiring for the glue the primitives push outward, the manual harness for what unit tests cannot reach, and the project's landing page. How to reach it from source is its [README](../../playground/README.md).
 
-**The playground consumes only the published subpaths**, so a needed internal is an API gap to fix.
+**The playground consumes only the published entries**, so a needed internal is an API gap to fix.
 
 **It stays a harness, not a product**: no auth, no multi-doc management, and no persistence but a `?collab=` room's.
 

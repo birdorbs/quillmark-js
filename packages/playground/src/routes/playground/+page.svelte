@@ -96,23 +96,26 @@
 		FontFace,
 		OutputFormat
 	} from '@quillmark/wasm';
-	import type { Landing, Place, EditorError, DocPath } from '@quillmark/svelte/core';
 	import type {
 		ActiveLeaf,
 		CardOp,
+		DocPath,
 		EditorChange,
+		EditorError,
+		Landing,
+		Place,
 		ReviewDrawn,
 		ReviewItem,
 		ReviewProjection
-	} from '@quillmark/svelte/visual';
+	} from '@quillmark/svelte';
+	import { Preview } from '@quillmark/svelte';
 	import type { Delta, RemoteChange, Session } from '@quillmark/collab';
-	import { Preview } from '@quillmark/svelte/preview';
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, loadFixtureTree } from '../fixture';
 	import { seedReview } from './reviewer';
 
 	type Status = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
-	type VisualEditorComponent = typeof import('@quillmark/svelte/visual').VisualEditor;
+	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
 
 	let status = $state<Status>({ phase: 'loading' });
 	let VisualEditor = $state<VisualEditorComponent | undefined>();
@@ -496,12 +499,11 @@
 			library.catch(() => {
 				if (suite === library) suite = undefined;
 			});
-			const [{ Engine, MAIN_CARD_ADDR }, { init }, visual] = await Promise.all([
+			const [{ Engine, MAIN_CARD_ADDR }, surfaces] = await Promise.all([
 				import('@quillmark/wasm'),
-				import('@quillmark/svelte/core'),
-				import('@quillmark/svelte/visual')
+				import('@quillmark/svelte')
 			]);
-			const { Quill } = await init();
+			const { Quill } = await surfaces.init();
 			fixtures = await fixtureNames();
 			const params = new URLSearchParams(window.location.search);
 			// Chrome rather than a seed, so it rides no document and outlives a pick.
@@ -522,7 +524,7 @@
 				doc.unchecked.insertCard({ kind: 'legacy_kind', body: 'Trapped legacy body.' });
 			}
 			if (params.has('tips')) {
-				visual.patchEditorExt(doc, MAIN_CARD_ADDR, {
+				surfaces.patchEditorExt(doc, MAIN_CARD_ADDR, {
 					tips: [
 						'Press **Tab** to move on.',
 						'Run `npm run dev` for the playground.',
@@ -576,7 +578,7 @@
 			}
 			// The editor binds `doc` and `quill` alone, so it lands here, ahead of the font
 			// suite and the render build; the engine and the session follow behind it.
-			VisualEditor = visual.VisualEditor;
+			VisualEditor = surfaces.VisualEditor;
 			quillHandle = quill;
 			docHandle = joined?.doc ?? doc;
 			syncDiagnostics();

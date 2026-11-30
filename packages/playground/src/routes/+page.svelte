@@ -12,14 +12,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { Preview } from '@quillmark/svelte/preview';
+	import { Preview, type Landing } from '@quillmark/svelte/preview';
 	import type { Document, LiveSession, Quill } from '@quillmark/wasm';
-	import type { Landing } from '@quillmark/svelte/core';
 	import { loadFixtureTree } from './fixture';
 	import { INSTALL, OPEN_SESSION, PREVIEW, VISUAL } from './samples';
 
 	type Status = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
-	type VisualEditorComponent = typeof import('@quillmark/svelte/visual').VisualEditor;
+	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
 
 	let status = $state<Status>({ phase: 'loading' });
 	let VisualEditor = $state<VisualEditorComponent | undefined>();
@@ -42,12 +41,11 @@
 				// instantiates the core and resolves to `Quill`, which the artifact exports
 				// nowhere statically; the fixture load awaits the same memoized gate to
 				// materialize its quill.
-				const [{ Engine }, { init }, visual] = await Promise.all([
+				const [{ Engine }, surfaces] = await Promise.all([
 					import('@quillmark/wasm'),
-					import('@quillmark/svelte/core'),
-					import('@quillmark/svelte/visual')
+					import('@quillmark/svelte')
 				]);
-				const { Quill } = await init();
+				const { Quill } = await surfaces.init();
 				const quill = Quill.fromTree(await loadFixtureTree());
 				created.unshift(quill);
 				// The quill's example, filled where a seed is blank; the seed where it ships none.
@@ -64,7 +62,7 @@
 					return;
 				}
 				toFree = created;
-				VisualEditor = visual.VisualEditor;
+				VisualEditor = surfaces.VisualEditor;
 				session = openedSession;
 				quillHandle = quill;
 				editDoc = doc;
