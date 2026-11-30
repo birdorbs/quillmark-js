@@ -1,0 +1,14 @@
+{
+	"name": "quillmark",
+	"description": "Tools for building Quillmark quills.",
+	"owner": {
+		"name": "Quillmark Contributors"
+	},
+	"plugins": [
+		{
+			"name": "quillmark",
+			"source": "./plugins/quillmark",
+			"description": "Build a Quillmark quill from example documents."
+		}
+	]
+}

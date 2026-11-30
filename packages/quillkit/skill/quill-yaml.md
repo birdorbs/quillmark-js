@@ -1,0 +1,102 @@
+# Quill.yaml
+
+Only what a first quill needs. The full reference is <https://quillmark.dev/quills/quill-yaml-reference/>.
+
+```yaml
+quill:
+  name: office_letter # snake_case, and the directory's name
+  version: 0.1.0 # the directory's version
+  backend: typst
+  description: An official letter on unit letterhead
+  license: CC0-1.0
+
+schema:
+  main:
+    description: Write the letter as plain paragraphs.
+    body:
+      example: |
+        Welcome to the squadron.
+    fields:
+      letter: # a top-level object is a group in the form
+        type: object
+        title: Letter
+        properties:
+          recipient:
+            type: text
+            shape: lines
+            example: |-
+              Major John B. Smith
+              456th Example Group
+            description: The recipient's name and address, one line each.
+          date:
+            type: date
+            default: today
+            description: Leave as today to date the letter when it prints.
+          attachments:
+            type: array
+            items: { type: text }
+            example: [Newcomer Guide]
+            description: Each attachment's title. Leave empty for none.
+      sender:
+        type: object
+        title: From
+        properties:
+          signature_block:
+            type: text
+            shape: lines
+            example: JANE A. DOE, Col, USAF
+            description: Your name in capitals, then your grade and service.
+
+  postscript: # a card kind: a repeatable part with a body
+    title: P.S.
+    body:
+      example: |
+        The diagrams follow.
+```
+
+## Types
+
+| Type                     | Holds                                                 | Blank in the plate     |
+| ------------------------ | ----------------------------------------------------- | ---------------------- |
+| `text`                   | literal text                                          | `""`                   |
+| `richtext`               | text where `*x*` formats                              | `""`                   |
+| `enum` + `values:`       | one stored id; never list `""`                        | `""`                   |
+| `date`                   | `YYYY-MM-DD` or `today`                               | `none`                 |
+| `integer`, `number`      | a number                                              | `0`                    |
+| `boolean`                |                                                       | `false`                |
+| `array` + `items:`       | a list; `items` of `object` is a table of rows        | `()`                   |
+| `object` + `properties:` | a group; takes no `default:` or `example:` of its own | its properties' blanks |
+
+`shape:` on `text` and `richtext`: `line` (default), `lines` (an address, a signature block), and on `richtext` only, `blocks` (paragraphs and lists). `type: integer?` makes any type optional, blank `none`.
+
+## Rules that bite
+
+- Nothing is required. An unanswered field renders its `default:`, else its blank.
+- `default:` is what prints when nobody answers. `example:` is a made-up value and never prints outside the example document. Give a field an `example:` unless the first source document leaves it blank; the example document is what the comparison renders.
+- Field order is form order. Ungrouped fields go before every `object`.
+- `body` is not a field name: the document's prose is the Markdown body.
+- A repeated record is an `array` of `object`. A card kind is for a repeated part with prose of its own.
+- `ui: { compact: true }` sets a short `text` field beside its neighbours.
+
+## A document
+
+Card fences are `~~~`, never backticks.
+
+```text
+~~~
+$quill: office_letter@0.1
+letter:
+  recipient: |-
+    Major John B. Smith
+    456th Example Group
+  attachments: [Newcomer Guide]
+~~~
+
+Welcome to the squadron.
+
+~~~
+$kind: postscript
+~~~
+
+The diagrams follow.
+```

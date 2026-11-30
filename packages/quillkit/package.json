@@ -27,6 +27,7 @@
 	"files": [
 		"dist",
 		"starter",
+		"skill",
 		"NOTICE"
 	],
 	"exports": {},
@@ -51,6 +52,7 @@
 		"@quillmark/svelte": "*",
 		"@sveltejs/vite-plugin-svelte": "^7.3.0",
 		"@types/node": "^24.19.1",
+		"pdfjs-dist": "^6.5.438",
 		"publint": "^0.3.25",
 		"svelte": "^5.54.0",
 		"svelte-check": "^4.7.6",
