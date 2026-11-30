@@ -415,6 +415,8 @@ el.textContent = doc.toMarkdown();
 
 The surfaces carry the behavior against a neutral, overridable visual baseline: a set of `--qm-*` CSS custom properties you override on any ancestor. See [`THEMING.md`](THEMING.md).
 
+What you can change without forking, at each depth from configuring the quillkit app to a shell of your own, and what is closed and why: [`CUSTOMIZING.md`](CUSTOMIZING.md).
+
 ## Development
 
 This package is one workspace of [`quillmark-js`](../..); the gates are the root's, and the rules a change must keep live in [`prose/INVARIANTS.md`](prose/INVARIANTS.md).

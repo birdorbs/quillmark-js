@@ -8,6 +8,8 @@
 
 **`createWorkspace` packages the glue a shell writes over the two surfaces.** `createWorkspace({ engine, quill, doc, editor, preview })` opens the session behind the editor, compiles a structure edit at once and a prose or field edit once `debounce` ms pass without another (120 by default), merges the diagnostics for the editor's `diagnostics` prop with any of the host's own, bridges the caret both ways through the handler objects `ws.editor` and `ws.preview`, writes the document in hand as a file with `ws.render(format)`, and with `ws.dispose(unmounted)` frees the session it opened once the surfaces have unmounted. It frees neither the quill nor the document. It is opt-in: `<VisualEditor>`, `<Preview>` and `createPreview` are unchanged. Beside it, `saveFile(content, name, type)` hands bytes or text to the browser as a download, and `beginPrint()`, called on the press, prints a PDF once it is rendered, from a hidden frame or, where the browser cannot print one there, a tab.
 
+**`CUSTOMIZING.md` ships with the package.** It says what a consumer can change without forking, from configuring the quillkit app through theming and wording the surfaces to a shell on `createWorkspace`, and what is closed and why.
+
 ## v0.42.0 - 2026-11-24
 
 **Breaking: the entries export only what a consumer builds with.** `/visual` no longer exports `createField` or its `CreateFieldOpts` and `FieldController` types; `/core` and the root no longer export `fieldPathForAddr` or `addrForFieldPath`; and `/preview` and `/visual` no longer export `DEFAULT_PREVIEW_STRINGS` or `DEFAULT_VISUAL_STRINGS`. A surface's `strings` stays partial, its unset keys the package's English, and a host holding an `Addr` names its place with the Document's `pathFor`.

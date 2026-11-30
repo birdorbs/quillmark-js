@@ -143,6 +143,8 @@ strings:
 
 What it may aim at is the theming contract: the `--qm-*` dials, `.qm-editor`, `.qm-preview` and `.qm-pane`, the app chrome (`.qm-app-header`, `.qm-app-title`, `.qm-app-footer`, `.qm-app-primary`), and `[data-qm-card="<kind>"]` on each card of a document ([THEMING.md](../svelte/THEMING.md)). `build app` warns on any other `.qm-*` class or `data-qm-*` attribute, since a release may move it, and on a quill that declares no `license` in its `Quill.yaml`, since an app hands its plate and fonts to every reader.
 
+What you can change without code, in a page of your own and only in a custom shell, and what is closed, is [CUSTOMIZING.md](../svelte/CUSTOMIZING.md).
+
 **A document reopens on the version it was made on.** When a release moves a quill to a new version, a document made on the old one still opens on it, as long as the quiver still holds that version, and offers **Update to the latest form** with its markdown offered first. Keep a released version in the quiver for as long as documents made on it should open.
 
 ## Shipping it

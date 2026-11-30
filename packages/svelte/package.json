@@ -46,6 +46,7 @@
 	"files": [
 		"dist",
 		"THEMING.md",
+		"CUSTOMIZING.md",
 		"NOTICE"
 	],
 	"sideEffects": true,
