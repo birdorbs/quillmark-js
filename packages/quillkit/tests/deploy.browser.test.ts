@@ -21,8 +21,6 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
-import { stringify } from 'yaml';
-import { APP_YAML } from '../src/app-files.js';
 import { createStaticServer, listen } from '../src/serve.js';
 import { scratch } from './helpers/collection.js';
 import { load, type Viewport } from '../../../scripts/browser.mjs';
@@ -42,15 +40,6 @@ const APP_PREFIX = '/quillmark-js/app';
 /** Both sides of the preset's threshold: two tracks abreast, then one. */
 const WIDE: Viewport = { width: 1440, height: 900 };
 const NARROW: Viewport = { width: 700, height: 900 };
-
-/** What the app's `App.yaml` says, which the page must say in its place. */
-const WORDING = {
-	lang: 'fr',
-	strings: {
-		app: { downloadPdf: 'Télécharger le PDF' },
-		editor: { cardDelete: 'Supprimer la carte' }
-	}
-};
 
 /** A pack, a browser start and a wasm load. */
 const LOAD_MS = 120_000;
@@ -199,8 +188,7 @@ const SURVEY = `(async () => {
  * What the app is asked: its landing over a quiver of several quills, then the first quill's
  * document once a card is picked, the form and the page each mounted and the tracks laid
  * against the viewport. Under the preset's threshold one track shows at a time, and the page
- * is the one the switch brings up. The page's language and the two strings `App.yaml` set are
- * read off what it draws.
+ * is the one the switch brings up.
  */
 const APP_SURVEY = `(async () => {
 	const deadline = Date.now() + 60000;
@@ -226,7 +214,6 @@ const APP_SURVEY = `(async () => {
 	);
 	page?.click();
 	const preview = await until(() => document.querySelector('.qm-preview canvas'));
-	const named = [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label'));
 	const shell = document.querySelector('.qm-workspace');
 	const split = document.querySelector('.qm-split');
 	return {
@@ -237,9 +224,6 @@ const APP_SURVEY = `(async () => {
 		download: document.querySelector('.qm-app-primary') !== null,
 		print: document.querySelector('[data-testid="print"]') !== null,
 		word: document.querySelector('[data-testid="download-word"]') !== null,
-		lang: document.documentElement.lang,
-		downloadText: document.querySelector('[data-testid="download"]')?.textContent.trim() ?? null,
-		cardDeleteNamed: named.some((name) => name.startsWith(${JSON.stringify(WORDING.strings.editor.cardDelete)})),
 		viewport: window.innerWidth,
 		scrollWidth: document.documentElement.scrollWidth,
 		shellWidth: width(shell),
@@ -275,10 +259,6 @@ interface AppSurvey {
 	download: boolean;
 	print: boolean;
 	word: boolean;
-	lang: string;
-	downloadText: string | null;
-	/** Whether a control's accessible name opens with the editor string `App.yaml` set. */
-	cardDeleteNamed: boolean;
 	viewport: number;
 	scrollWidth: number;
 	shellWidth: number | null;
@@ -308,7 +288,6 @@ beforeAll(async () => {
 	await run(process.execPath, [BIN, 'build', 'studio', '--out', site, '--drafts'], {
 		cwd: collection
 	});
-	await writeFile(join(collection, APP_YAML), stringify(WORDING));
 	await run(process.execPath, [BIN, 'build', 'app', '--out', app, '--drafts'], {
 		cwd: collection
 	});
@@ -423,15 +402,6 @@ describe('the built app, served under a subpath', () => {
 			expect(page.download, where).toBe(true);
 			expect(page.print, where).toBe(true);
 			expect(page.word, `a Typst quill downloads as Word ${where}`).toBe(true);
-		}
-	});
-
-	it("declares App.yaml's language and says its wording", () => {
-		for (const page of apps) {
-			const where = `at ${page.viewport}px`;
-			expect(page.lang, where).toBe(WORDING.lang);
-			expect(page.downloadText, where).toBe(WORDING.strings.app.downloadPdf);
-			expect(page.cardDeleteNamed, where).toBe(true);
 		}
 	});
 

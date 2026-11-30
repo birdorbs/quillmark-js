@@ -9,7 +9,7 @@ import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { isDraft, type Quiver } from '@quillmark/quiver/node';
-import { SETTABLE, within } from './paths.js';
+import { within } from './paths.js';
 
 export const APP_YAML = 'App.yaml';
 export const APP_CSS = 'app.css';
@@ -33,71 +33,16 @@ const HOOK = 'data-qm-card';
 /** The top-level names a deploy's client and quiver occupy, so no author file lands on one. */
 export const RESERVED = ['index.html', 'assets', 'quiver', APP_JSON];
 
-type Strings = Record<string, Record<string, string>>;
-
 interface AppYaml {
 	title?: string;
 	description?: string;
-	lang?: string;
-	strings?: Strings;
 }
 
-const KEYS = ['title', 'description', 'lang', 'strings'];
-const TEXT = ['title', 'description'];
-/** The language a page declares where `App.yaml` names none. */
-const LANG = 'en';
-
-/** Each `strings:` group's keys, as the app's build read them off its English tables. */
-type Settable = Record<string, { plain: string[]; valued: string[] }>;
-
+const KEYS = ['title', 'description'];
 const isText = (value: unknown): value is string =>
 	typeof value === 'string' && value.trim() !== '';
 const isMapping = (value: unknown): value is Record<string, unknown> =>
 	value !== null && typeof value === 'object' && !Array.isArray(value);
-
-function canonical(tag: string): string | undefined {
-	try {
-		return Intl.getCanonicalLocales(tag)[0];
-	} catch {
-		return undefined;
-	}
-}
-
-function readLang(value: unknown): string {
-	const tag = isText(value) ? canonical(value) : undefined;
-	if (tag === undefined)
-		throw new Error(`${APP_YAML}: "lang" is a BCP 47 language tag, such as en or fr-CA`);
-	return tag;
-}
-
-function readStrings(value: unknown): Strings {
-	const settable = JSON.parse(readFileSync(SETTABLE, 'utf8')) as Settable;
-	const groups = Object.keys(settable);
-	if (!isMapping(value))
-		throw new Error(`${APP_YAML}: "strings" is a mapping of the groups ${groups.join(', ')}`);
-	const out: Strings = {};
-	for (const [group, table] of Object.entries(value)) {
-		const keys = settable[group];
-		if (keys === undefined)
-			throw new Error(
-				`${APP_YAML}: unknown group "strings.${group}"; the groups are ${groups.join(', ')}`
-			);
-		if (table == null) continue;
-		if (!isMapping(table))
-			throw new Error(`${APP_YAML}: "strings.${group}" is a mapping of keys to text`);
-		for (const [key, text] of Object.entries(table)) {
-			const at = `strings.${group}.${key}`;
-			if (keys.valued.includes(key))
-				throw new Error(
-					`${APP_YAML}: "${at}" takes a value, so it is set only from a custom shell on createWorkspace`
-				);
-			if (!keys.plain.includes(key)) throw new Error(`${APP_YAML}: unknown key "${at}"`);
-			if (!isText(text)) throw new Error(`${APP_YAML}: "${at}" is a string`);
-		}
-		out[group] = table as Record<string, string>;
-	}
-	return out;
-}
 
 /** `App.yaml` at `root`, checked, or undefined where there is none. */
 export function readAppYaml(root: string): AppYaml | undefined {
@@ -114,14 +59,12 @@ export function readAppYaml(root: string): AppYaml | undefined {
 	for (const key of Object.keys(doc))
 		if (!KEYS.includes(key))
 			throw new Error(`${APP_YAML}: unknown key "${key}"; the keys are ${KEYS.join(', ')}`);
-	for (const key of TEXT)
+	for (const key of KEYS)
 		if (doc[key] !== undefined && !isText(doc[key]))
 			throw new Error(`${APP_YAML}: "${key}" is a string`);
 	return {
 		...(doc.title !== undefined ? { title: doc.title as string } : {}),
-		...(doc.description !== undefined ? { description: doc.description as string } : {}),
-		...(doc.lang !== undefined ? { lang: readLang(doc.lang) } : {}),
-		...(doc.strings != null ? { strings: readStrings(doc.strings) } : {})
+		...(doc.description !== undefined ? { description: doc.description as string } : {})
 	};
 }
 
@@ -198,8 +141,6 @@ interface AppJson {
 	description?: string;
 	icon?: string;
 	css?: string;
-	lang: string;
-	strings?: Strings;
 	quills: AppQuill[];
 }
 
@@ -260,8 +201,6 @@ export async function prepareApp(root: string, quiver: Quiver, drafts: boolean):
 			...(description ? { description: description.trim() } : {}),
 			...(icon ? { icon } : {}),
 			...(css ? { css } : {}),
-			lang: yaml.lang ?? LANG,
-			...(yaml.strings && Object.keys(yaml.strings).length ? { strings: yaml.strings } : {}),
 			quills
 		},
 		files: [...new Set(files)],

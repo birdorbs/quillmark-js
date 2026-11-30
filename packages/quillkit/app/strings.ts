@@ -1,5 +1,4 @@
-// Every word the app says, keyed, so an author rewords or translates it from `App.yaml`
-// (`strings.app`). A key that inserts a value is a function, and `App.yaml` cannot set it.
+// Every word the app says, keyed in one table.
 
 export interface AppStrings {
 	cantLoad: string;
@@ -79,5 +78,3 @@ export const DEFAULT_APP_STRINGS: AppStrings = {
 	update: 'Update',
 	fileUntitled: 'document'
 };
-
-export type AppStringsInput = Partial<AppStrings>;

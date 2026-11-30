@@ -12,8 +12,6 @@ import { fileURLToPath } from 'node:url';
  */
 export const STUDIO = fileURLToPath(new URL('../dist/client/', import.meta.url));
 export const APP = fileURLToPath(new URL('../dist/app/', import.meta.url));
-/** The `strings:` keys `App.yaml` may set, written beside the clients by the app's build. */
-export const SETTABLE = fileURLToPath(new URL('../dist/strings.json', import.meta.url));
 
 /** The quiver `init` copies. */
 export const STARTER = fileURLToPath(new URL('../starter/', import.meta.url));
