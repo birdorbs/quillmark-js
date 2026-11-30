@@ -241,6 +241,16 @@ That takes whatever quillkit is current, where a `package.json` would pin it.
 
 A deployed quiver is frozen at a commit, so the repack loop is the local one, over a working tree.
 
+## Building a quill with Claude Code
+
+The `quillmark` plugin turns one to three example documents into a quill, and opens it as an app:
+
+```
+/plugin install quillmark --marketplace birdorbs/quillmark-js
+```
+
+Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:create-quill`. The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), so they match the quillkit your quiver pins.
+
 ## Refusals
 
 `build` clears what it writes, so an `--out` that is, or contains, your quiver or the working directory is refused rather than deleted. Everything that can refuse, a bad `App.yaml` above all, is read before the clear, so a refused build leaves the last one standing.

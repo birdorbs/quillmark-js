@@ -26,6 +26,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check` and the app target instantiate the wasm in Node; the packer instantiates nothing.
 
+**What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, and the Claude Code plugin names only that directory. A plugin is installed once on a machine while quillkit is pinned per quiver, so a verb or a schema key written into the plugin would be wrong for every quiver on another release. The scripts' PDF reader is the author's to install: carried, it would add its weight to every quiver, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the quiver and misses the older one.
+
 ### The gate
 
 **`check` is what an author is blocked on; `serve` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
