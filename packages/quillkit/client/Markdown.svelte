@@ -11,7 +11,7 @@
   tone and the plate's box, the preset carrying no dialog.
 -->
 <script lang="ts">
-	import { saveFile } from '@quillmark/svelte';
+	import { save } from './save';
 
 	interface Props {
 		/** The document as it stands: its canonical markdown, or the text a failed open
@@ -49,7 +49,7 @@
 	/** The text in the panel, named by the document's ref: what is on screen rather than
 	 *  what the document holds, an edit here being what a reader is about to apply. */
 	function download(): void {
-		saveFile(draft, `${ref}.md`, 'text/markdown');
+		save(draft, `${ref}.md`, 'text/markdown');
 	}
 
 	async function readFile(input: HTMLInputElement): Promise<void> {

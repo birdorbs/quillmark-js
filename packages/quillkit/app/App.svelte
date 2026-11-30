@@ -23,17 +23,11 @@
 		Quill
 	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import {
-		beginPrint,
-		createWorkspace,
-		init,
-		Preview,
-		saveFile,
-		VisualEditor
-	} from '@quillmark/svelte';
+	import { beginPrint, createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type { EditorChange, Landing, Workspace, WorkspaceState } from '@quillmark/svelte';
 	import { engineOverSuite, facesFor, fontLabels } from '../client/engine';
 	import { openQuiver } from '../client/quiver';
+	import { save } from '../client/save';
 	import Choose from './Choose.svelte';
 	import Drawer from './Drawer.svelte';
 	import Update from './Update.svelte';
@@ -307,7 +301,7 @@
 		try {
 			const file = await fileOf(at, format);
 			if (file)
-				saveFile(file.bytes, fileName(recordOf(at).title, format, s.fileUntitled), file.mimeType);
+				save(file.bytes, fileName(recordOf(at).title, format, s.fileUntitled), file.mimeType);
 		} catch {
 			refusal = s.cantRender;
 		} finally {
@@ -333,7 +327,7 @@
 	}
 
 	function downloadMarkdown(record: DocRecord): void {
-		saveFile(record.markdown, fileName(record.title, 'md', s.fileUntitled), 'text/markdown');
+		save(record.markdown, fileName(record.title, 'md', s.fileUntitled), 'text/markdown');
 	}
 
 	/** The document on screen as a record, whether or not this browser keeps it yet. */

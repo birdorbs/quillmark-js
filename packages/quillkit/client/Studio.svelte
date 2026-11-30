@@ -30,7 +30,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { createWorkspace, init, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
@@ -46,6 +46,7 @@
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
+	import { save } from './save';
 
 	/** The dev server's signal that a repack landed. */
 	const REPACKED = 'studio:quiver-repacked';
@@ -281,7 +282,7 @@
 			const [artifact] = session.render({ format }).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
-			saveFile(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
+			save(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
 		} catch (err) {
 			unemitted = diagnosticsOf(err);
 		}
