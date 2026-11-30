@@ -5,7 +5,7 @@
 
 import { readFile } from 'node:fs/promises';
 
-const INSTALL = 'npm install --no-save pdfjs-dist';
+const INSTALL = 'npm install --no-save pdfjs-dist@6';
 
 async function pdfjs() {
 	try {

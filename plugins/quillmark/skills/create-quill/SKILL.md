@@ -7,7 +7,7 @@ description: Turn one to three example documents, and an optional style guide, i
 
 A quill is a document format: a schema of fields, and a Typst plate that prints them. Build one from the person's examples, then keep adjusting it with them.
 
-If the example is a fillable PDF form, say this skill does not cover those, and stop.
+If the example is a fillable PDF form, say this skill does not build those, point the person to Quillmark's acroform backend, which fills an existing form's fields (<https://quillmark.dev/quills/acroform-backend/>), and stop.
 
 ## Steps
 
@@ -15,12 +15,12 @@ If the example is a fillable PDF form, say this skill does not cover those, and 
 2. **Take in the examples.** Get each as a PDF, measure it, and look at every page.
 3. **Sort the content** into fixed text, fields, repeating parts and the body. What differs between two examples is a field.
 4. **Ask once**, in one message, only what no example shows: which parts are optional, which values are the same for every document from this office, and how the writer enters what could be typed two ways.
-5. **Write the schema**, with the first example's content as each field's example. A field that example leaves blank gets none.
+5. **Write the schema** in a draft version, `quills/<name>/0.0.1/`, with the first example's content as each field's example. A field that example leaves blank gets none.
 6. **Write the plate, then loop**: render the example document, compare it with the first example, fix. Stop inside 1 pt or after five rounds.
 7. **Stress it.** Render the blank document, a minimal document, a maximal one that runs to a second page, and each further example, compared with its source. Look at every page.
-8. **Gate, then open the app.** Report what matches, what is substituted and what you guessed. Offer to set up a deploy.
+8. **Gate, then open the app.** Remove the starter `letter` quill if `init` laid it and the person did not ask for it, name the quiver what their office calls it, and offer an icon and a stylesheet. Report what matches, what is substituted and what you guessed.
 
-Then stay. For each change the person asks for: edit, render, and rerun the comparison and every stress document before calling it done. Once documents exist on a quill, a schema change is a new version directory.
+Then stay. For each change the person asks for: edit, render, and rerun the comparison and every stress document before calling it done. When the person signs off, promote the draft to `0.1.0`, and every fixture's `$quill:` ref with it; only then offer to set up a deploy. Once documents exist on a released quill, a schema change is a new version directory.
 
 ## Principles
 
