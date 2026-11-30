@@ -286,7 +286,7 @@
 			unemitted = diagnosticsOf(err);
 		}
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
-		if (was.length || unemitted.length) void at.ws.recompile();
+		if (was.length || unemitted.length) at.ws.wrote(true);
 	}
 
 	/** A pick is a different document, so nothing crosses. */

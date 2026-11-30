@@ -1,15 +1,18 @@
 // The workspace over a real engine, with each surface a plain object carrying the verbs the
-// workspace calls. The quill's plate refuses a page count over its limit, so one document is
-// either compiled or refused by a single field write.
+// workspace calls. The quill's plate prints as many pages as its field says and refuses a count
+// over its limit, so one field write says which document a session compiled, or refuses it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Diagnostic, type Document, type LiveSession } from '@quillmark/wasm';
 import {
+	backendTrapped,
 	createWorkspace,
 	type WorkspaceOptions,
 	type WorkspaceState,
 	type Workspace
 } from '$lib/workspace';
-import type { EditorError } from '$lib/core';
+import { TRAPPED, unlatch } from '$lib/workspace/trap.js';
+import type { DocPath, EditorError, Landing } from '$lib/core';
+import type { ReviewDrawn, ReviewProjection } from '$lib/visual';
 import { core } from '../helpers/fixtures.js';
 
 const LIMIT = 50;
@@ -37,8 +40,12 @@ schema:
 			'plate.typ',
 			bytes(`#import "@local/quillmark-helper:0.2.0" as qm
 #set page(width: 200pt, height: 200pt)
-#if qm.data.at("pages", default: 1) > ${LIMIT} { panic("past the limit") }
-#qm.data.at("pages", default: 1)
+#let n = qm.data.at("pages", default: 1)
+#if n > ${LIMIT} { panic("past the limit") }
+#for i in range(n) {
+  if i > 0 { pagebreak() }
+  [#(i + 1)]
+}
 `)
 		]
 	])
@@ -57,6 +64,7 @@ afterEach(async () => {
 		doc.free();
 	}
 	held = [];
+	unlatch();
 });
 
 function setPages(doc: Document, pages: number): void {
@@ -80,18 +88,55 @@ function watchedEngine(read?: (doc: Document) => void): { engine: Engine; opened
 	return { engine: watched, opened };
 }
 
-function surfaces() {
+/** What the engine throws when its render build traps. */
+const trapError = (): Error =>
+	Object.assign(new Error('trapped'), {
+		diagnostics: [{ severity: 'error', code: TRAPPED, message: 'trapped' }]
+	});
+
+/** A trap past the preview's paint, as its `onError` reports one. */
+const paintTrap = (): EditorError => ({
+	code: 'paint-failed',
+	severity: 'error',
+	message: 'trapped',
+	cause: trapError()
+});
+
+/** The sessions' page counts are the documents' `pages`, so a PDF's page tree says which
+ *  document it is. */
+const pagesOf = (pdf: Uint8Array): number =>
+	Number(/\/Count (\d+)/.exec(new TextDecoder('latin1').decode(pdf))?.[1]);
+
+const drawn = (...open: string[]): ReviewDrawn => ({ open, outdated: [], undrawn: [] });
+
+/** A review that writes `pages` into the copy, as one open proposal. */
+function proposing(pages: number, map: Partial<ReviewProjection> = {}) {
+	return (target: Document): ReviewProjection => {
+		setPages(target, pages);
+		return { ids: ['proposal'], toProjection: (at) => at, toLive: (at) => at, ...map };
+	};
+}
+
+function surfaces(project?: (target: Document) => ReviewProjection) {
 	return {
-		editor: { setCaret: vi.fn() },
+		editor: {
+			setCaret: vi.fn(),
+			revealReview: vi.fn(),
+			...(project && { projectReview: vi.fn(project) })
+		},
 		preview: { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn() }
 	};
 }
 
 /** A workspace over a fresh seed, its surfaces mounted, and a way to wait for a state. */
-function open(over: Partial<WorkspaceOptions> = {}, seed?: (doc: Document) => void) {
+function open(
+	over: Partial<WorkspaceOptions> = {},
+	seed?: (doc: Document) => void,
+	project?: (target: Document) => ReviewProjection
+) {
 	const doc = quill.seedDocument();
 	seed?.(doc);
-	const s = surfaces();
+	const s = surfaces(project);
 	const waiting: { until: (state: WorkspaceState) => boolean; resolve: () => void }[] = [];
 	const states: WorkspaceState[] = [];
 	const ws = createWorkspace({
@@ -167,6 +212,14 @@ describe('the open', () => {
 	});
 });
 
+describe('the handles', () => {
+	it('are the ones it was handed, for the editor to mount over', () => {
+		const { ws, doc } = open();
+		expect(ws.doc).toBe(doc);
+		expect(ws.quill).toBe(quill);
+	});
+});
+
 describe('the recompile', () => {
 	it('compiles a structure edit at once and debounces prose and field edits', async () => {
 		const { ws, settled, preview } = open({ debounce: 120 });
@@ -205,7 +258,7 @@ describe('the recompile', () => {
 		expect(preview.refresh).not.toHaveBeenCalled();
 
 		setPages(doc, 2);
-		await ws.recompile();
+		ws.wrote(true);
 		expect(ws.state.status).toBe('ready');
 		expect(ws.state.refused).toEqual([]);
 		expect(preview.refresh).toHaveBeenCalledOnce();
@@ -222,7 +275,7 @@ describe('the diagnostics', () => {
 		expect(ws.state.diagnostics.filter((d) => d.message === note.message)).toHaveLength(1);
 
 		extra = [];
-		await ws.recompile();
+		ws.wrote(true);
 		expect(ws.state.diagnostics.filter((d) => d.message === note.message)).toHaveLength(0);
 	});
 
@@ -230,7 +283,7 @@ describe('the diagnostics', () => {
 		const { ws, doc, settled } = open();
 		await settled();
 		doc.unchecked.storeField('pages', 'many');
-		await ws.recompile();
+		ws.wrote(true);
 		expect(ws.state.diagnostics).toEqual(expect.arrayContaining(quill.validate(doc)));
 		expect(quill.validate(doc).length).toBeGreaterThan(0);
 	});
@@ -347,11 +400,256 @@ describe('the teardown', () => {
 		ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
 		ws.preview.onPick({ field: 'main.pages' });
 		ws.preview.onError({ code: 'paint-failed', severity: 'error', message: 'no page' });
-		await ws.recompile();
+		ws.wrote(true);
+		await ws.flush();
 		await ws.dispose();
 		expect(states).toHaveLength(seen);
 		expect(editor.setCaret).not.toHaveBeenCalled();
 		expect(preview.refresh).not.toHaveBeenCalled();
 		expect(preview.focusPosition).not.toHaveBeenCalled();
+	});
+});
+
+describe("the host's writes", () => {
+	it('compile at once when structural, and debounce as a keystroke otherwise', async () => {
+		const { ws, settled, preview } = open({ debounce: 120 });
+		await settled();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		ws.wrote(true);
+		expect(preview.refresh).toHaveBeenCalledOnce();
+		ws.wrote();
+		vi.advanceTimersByTime(119);
+		expect(preview.refresh).toHaveBeenCalledOnce();
+		vi.advanceTimersByTime(1);
+		expect(preview.refresh).toHaveBeenCalledTimes(2);
+	});
+
+	it('run now on a flush, which with nothing pending compiles nothing', async () => {
+		const { ws, doc, settled, preview } = open();
+		await settled();
+		await ws.flush();
+		expect(preview.refresh).not.toHaveBeenCalled();
+
+		setPages(doc, 2);
+		ws.wrote();
+		await ws.flush();
+		expect(preview.refresh).toHaveBeenCalledOnce();
+		expect(ws.state.session?.pageCount).toBe(2);
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		vi.advanceTimersByTime(1000);
+		expect(preview.refresh).toHaveBeenCalledOnce();
+	});
+
+	it('flush once the open in flight has landed', async () => {
+		const { ws } = open();
+		await ws.flush();
+		expect(ws.state.status).toBe('ready');
+	});
+});
+
+describe('the review projection', () => {
+	const PROPOSED = 3;
+
+	it('is what the preview compiles while items are open, the document untouched', async () => {
+		const { ws, doc, settled, editor, preview } = open({}, undefined, proposing(PROPOSED));
+		await settled();
+		const before = doc.clone();
+
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		expect(ws.state.review).toBe('shown');
+		expect(ws.state.status).toBe('ready');
+		expect(ws.state.session?.pageCount).toBe(PROPOSED);
+		expect(preview.refresh).toHaveBeenCalledOnce();
+		expect(doc.equals(before)).toBe(true);
+
+		const copy = editor.projectReview!.mock.calls[0]![0];
+		expect(copy).not.toBe(doc);
+		expect(() => copy.toMarkdown()).toThrow();
+		before.free();
+	});
+
+	it('compiles nothing for a report that opens or answers nothing', async () => {
+		const { ws, settled, preview } = open({}, undefined, proposing(PROPOSED));
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		expect(preview.refresh).toHaveBeenCalledOnce();
+	});
+
+	it('falls back to the document where the projection does not compile', async () => {
+		const { ws, settled, editor } = open({}, (doc) => setPages(doc, 2), proposing(LIMIT + 1));
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		expect(ws.state.review).toBe('failed');
+		expect(ws.state.status).toBe('ready');
+		expect(ws.state.session?.pageCount).toBe(2);
+		expect(() => editor.projectReview!.mock.calls[0]![0].toMarkdown()).toThrow();
+	});
+
+	it('gives way to the document on the last answer', async () => {
+		const { ws, settled, preview } = open({}, undefined, proposing(PROPOSED));
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		ws.editor.onReviewDrawn(drawn());
+		expect(ws.state.review).toBe('none');
+		expect(ws.state.session?.pageCount).toBe(1);
+		expect(preview.refresh).toHaveBeenCalledTimes(2);
+	});
+
+	it('is the first compile of a session that opens under an open review', async () => {
+		const { ws, until } = open({}, undefined, proposing(PROPOSED));
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		await until((state) => state.session !== undefined);
+		expect(ws.state.review).toBe('shown');
+		expect(ws.state.session?.pageCount).toBe(PROPOSED);
+	});
+
+	it('is the document alone for an editor that projects nothing', async () => {
+		const { ws, settled, preview } = open();
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		expect(ws.state.review).toBe('none');
+		expect(preview.refresh).not.toHaveBeenCalled();
+	});
+
+	it('carries both bridge hops through its map', async () => {
+		const added = { field: 'cards.added' };
+		const { ws, settled, editor, preview } = open(
+			{},
+			undefined,
+			proposing(PROPOSED, {
+				toProjection: <T extends DocPath | Landing>(at: T): T =>
+					typeof at === 'string' ? at : ({ ...(at as Landing), pos: (at.pos ?? 0) + 1 } as T),
+				toLive: (at) =>
+					typeof at !== 'string' && at.field === added.field ? { review: 'proposal' } : at
+			})
+		);
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+
+		ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
+		expect(preview.focusPosition).toHaveBeenCalledWith({ field: 'main.pages', pos: 1 });
+
+		ws.preview.onPick(added);
+		expect(editor.revealReview).toHaveBeenCalledWith('proposal');
+		expect(editor.setCaret).not.toHaveBeenCalled();
+
+		ws.preview.onPick({ field: 'main.pages', pos: 2 });
+		expect(editor.setCaret).toHaveBeenCalledWith({ field: 'main.pages', pos: 2 });
+	});
+});
+
+describe('the file of each kind', () => {
+	const PROPOSED = 3;
+
+	it('is the document, or what the preview shows, while a projection is shown', async () => {
+		const { ws, settled, preview } = open({}, undefined, proposing(PROPOSED));
+		await settled();
+		ws.editor.onReviewDrawn(drawn('proposal'));
+
+		const document = await ws.render('pdf');
+		expect(pagesOf(document!.bytes)).toBe(1);
+		expect(ws.state.session?.pageCount).toBe(PROPOSED);
+		expect(ws.state.review).toBe('shown');
+		expect(preview.refresh).toHaveBeenCalledTimes(2);
+
+		const shown = await ws.render('pdf', { of: 'preview' });
+		expect(pagesOf(shown!.bytes)).toBe(PROPOSED);
+	});
+
+	it('is the same file of either kind with nothing open', async () => {
+		const { ws, settled } = open({}, (doc) => setPages(doc, 2));
+		await settled();
+		expect(pagesOf((await ws.render('pdf'))!.bytes)).toBe(2);
+		expect(pagesOf((await ws.render('pdf', { of: 'preview' }))!.bytes)).toBe(2);
+	});
+
+	it('is refused for a document that does not compile, the projection still painted', async () => {
+		const { ws, doc, settled } = open({}, undefined, proposing(PROPOSED));
+		await settled();
+		setPages(doc, LIMIT + 1);
+		ws.editor.onReviewDrawn(drawn('proposal'));
+		expect(ws.state.review).toBe('shown');
+
+		expect(await ws.render('pdf')).toBeUndefined();
+		expect(ws.state.status).toBe('refused');
+		expect(ws.state.session?.pageCount).toBe(PROPOSED);
+	});
+});
+
+describe('a backend trap', () => {
+	async function trappable() {
+		const watched = watchedEngine();
+		const opened = open({ engine: watched.engine });
+		await opened.settled();
+		return { ...opened, session: watched.opened[0]! };
+	}
+
+	it('from a compile ends the session, frees it after the surfaces go, and compiles no more', async () => {
+		const { ws, session, states, preview } = await trappable();
+		session.update = vi.fn(() => {
+			throw trapError();
+		});
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		ws.editor.onChange(structure);
+		expect(ws.state.status).toBe('trapped');
+		expect(states.at(-1)?.session).toBeUndefined();
+		expect(backendTrapped()).toBe(true);
+		expect(session.free).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(session.free).toHaveBeenCalledOnce());
+
+		ws.editor.onChange(structure);
+		ws.wrote(true);
+		expect(session.update).toHaveBeenCalledOnce();
+		expect(preview.refresh).not.toHaveBeenCalled();
+		expect(await ws.render('pdf')).toBeUndefined();
+		logged.mockRestore();
+	});
+
+	it('from a paint cancels the pending compile and tolerates a free that throws', async () => {
+		const { ws, session, preview } = await trappable();
+		session.free = vi.fn(() => {
+			throw trapError();
+		});
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+		ws.editor.onChange(prose);
+		ws.preview.onError(paintTrap());
+		expect(ws.state.status).toBe('trapped');
+		expect(() => vi.runAllTimers()).not.toThrow();
+		expect(session.free).toHaveBeenCalledOnce();
+		expect(preview.refresh).not.toHaveBeenCalled();
+		logged.mockRestore();
+	});
+
+	it('holds for the process: a workspace after it opens nothing', async () => {
+		const first = await trappable();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		first.ws.preview.onError(paintTrap());
+		logged.mockRestore();
+
+		const watched = watchedEngine();
+		const open_ = vi.spyOn(watched.engine, 'open');
+		const { ws } = open({ engine: watched.engine });
+		expect(ws.state.status).toBe('trapped');
+		ws.editor.onChange(structure);
+		expect(await ws.render('pdf')).toBeUndefined();
+		expect(open_).not.toHaveBeenCalled();
+	});
+
+	it('is taken up by a workspace that stood before it, at its next compile', async () => {
+		const first = await trappable();
+		const second = await trappable();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		first.ws.preview.onError(paintTrap());
+		logged.mockRestore();
+
+		second.ws.editor.onChange(structure);
+		expect(second.ws.state.status).toBe('trapped');
+		expect(second.ws.state.session).toBeUndefined();
+		await vi.waitFor(() => expect(second.session.free).toHaveBeenCalledOnce());
 	});
 });

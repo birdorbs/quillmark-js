@@ -4,7 +4,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## Core vs chrome
 
-**The core carries the substance and the chrome stays thin.** A vanilla TS core with no UI framework holds the WASM boundary, the codec and its ProseMirror integration, and the preview's paint loop, and its `.d.ts` depend on no framework. The Svelte chrome is components and `.svelte.ts` modules over it. A second binding would be a re-export of `core/`, not a rewrite.
+**The boundary, the codec, the preview and the workspace are framework-free; the editor is Svelte.** `core/` holds the WASM init gate, the address vocabulary, the error channel, and the codec with its ProseMirror integration and the table island, and imports no framework but in `rebind.svelte.ts`, the remount guard; `preview/` is the `createPreview` controller with its paint loop, viewport, wash and click bridge, under a `<Preview>` that only binds it; `workspace/` reaches the surfaces through structural interfaces. Their `.d.ts` depend on no framework. `visual/` is the editor's structure in Svelte: the card and field components, `VisualEditorInner.svelte` the largest of them, the review and undo state as runes (`review.svelte.ts`, `undo.svelte.ts`), and its pickers and popovers on `bits-ui`, a Svelte-only library; its plain modules (`proposals.ts`, `structure.ts`, the review types) are data over `core/`. So a second binding re-exports the preview and the workspace and rewrites the editor, for which there is no framework-free controller.
 
 **The chrome is Svelte 5 throughout.** Every component compiles in runes mode, and where Svelte 5 names a successor to a Svelte 4 idiom, the code writes the successor. The compiler refuses half of the old forms and `check:svelte` the rest; the framework-free core is outside the rule and keeps its own listeners.
 
@@ -375,13 +375,17 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **One workspace is one document.** Its session, its pending compile and its diagnostics belong to one `doc` over one `quill`, so a different document or quill is a dispose and a new workspace. Rejected: a document swap inside it, which would run the open race §Hosting guards against inside a module that cannot see which document the host now holds.
 
+**The review projection is inside it.** While the editor draws open items, every compile clones the document, has the editor's `projectReview` write the open proposals into the clone, compiles the clone if it wrote anything, and frees it in every path; a clone that does not compile gives way to the document, so a proposal never puts the preview into its refused state, a change to the open items compiles at once since an answer changes the page with no edit landing, and both bridge hops go through the projection's map. `render` reads the document unless asked for the preview, so no file carries a proposal the reader has not accepted. It is here because §Review's "The preview shows a review from a projection, never from the document" is a rule of this package with one correct implementation, which every host previewing a review would otherwise write again; what the review lists stays the host's.
+
+**A backend trap is terminal, for the process.** A compile, open, render or paint that fails with `runtime::backend_trapped` leaves the render build's state undefined, so the workspace cancels its pending compile, hands `onState` a state with no session, frees the session once the surfaces have had a turn to unmount (a free the build refuses is swallowed), and never compiles or opens again; editing continues, on the core build. The render build is one instance per process, so the latch is module state (`backendTrapped()`): a workspace created after it starts `trapped` and opens nothing, and one standing takes it up at its next compile. Rejected: a latch per workspace, under which the next document opens a session on the build that trapped.
+
 **It frees only what it opened.** The session is its own, freed after the host's surfaces have unmounted; the quill and the document are the host's, and a quill from `getQuill` is borrowed. A dispose during the open frees what the open lands.
 
 **The surfaces are reached through getters, read at each call.** A preview mounts only once a session stands, so its ref arrives after the workspace exists. Rejected: an `attach()` call, which every host would repeat each time a surface remounts.
 
 **Its handlers are objects a host spreads or calls from its own.** Rejected: a prop spread that takes the surfaces' handlers over whole, under which a host with an `onChange` of its own, a save on each edit, could not add one.
 
-**Storage, quill resolution, document switching, review projection and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns.
+**Storage, quill resolution, document switching and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns.
 
 **It ships in this package.** Rejected: a package of its own. It calls the surfaces' verbs and co-evolves with them, the cost §Packaging already weighs against a split.
 
