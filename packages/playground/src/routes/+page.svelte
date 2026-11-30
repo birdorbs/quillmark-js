@@ -532,7 +532,7 @@
 <!-- A reload rejoins from the save, so the save goes before the page does. -->
 <svelte:window onpagehide={() => void live?.save()} />
 
-<svelte:head><title>quillmark playground</title></svelte:head>
+<svelte:head><title>Quillmark playground</title></svelte:head>
 
 <main class="pg-width page">
 	<!-- The boundary's phase, and only while it is one: the route carries no title,

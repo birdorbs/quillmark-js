@@ -35,7 +35,7 @@
 				<span class="wordmark">quillmark</span>
 				<span class="tool">playground</span>
 			</a>
-			<nav class="nav" aria-label="quillmark">
+			<nav class="nav" aria-label="Quillmark">
 				<a class="nav-link" href="https://quillmark.dev/">Docs</a>
 				<a class="nav-link" href="https://github.com/birdorbs/quillmark-js">GitHub</a>
 			</nav>
