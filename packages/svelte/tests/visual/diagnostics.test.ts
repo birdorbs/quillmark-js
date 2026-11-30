@@ -1,6 +1,6 @@
 // diagnostics.ts routing/merge; pure logic, no Document. VisualEditor's
 // `$derived.by` glue is the thin part; the math it feeds on is here. The path→key
-// walk itself is `/core`'s `nearestAddrForFieldPath` and is tested there.
+// walk itself is `core/`'s `nearestAddrForFieldPath` and is tested there.
 import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
 import {

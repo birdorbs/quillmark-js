@@ -1,6 +1,3 @@
-// The print door: the PDF the download writes, handed to the browser's print dialog
-// (INVARIANTS §"Print").
-
 /** A print begun on a press, finished once the PDF is in hand. */
 export interface Printing {
 	/** Print `pdf`. Returns false where the browser refused every way in. */
@@ -30,9 +27,9 @@ function blobOf(pdf: Uint8Array): string {
 }
 
 /**
- * Begin a print on the press itself. The tab a fallback prints from is opened here, while
- * the press still counts as one, since a tab opened after the render's await is a popup
- * the browser blocks.
+ * Begin a print on the press itself, then hand the PDF to `print` once it is rendered, or call
+ * `cancel` where there is none. The tab a fallback prints from is opened here, while the press
+ * still counts as one, since a tab opened after the render's await is a popup the browser blocks.
  */
 export function beginPrint(): Printing {
 	const tab = framePrints() ? null : window.open('', '_blank');

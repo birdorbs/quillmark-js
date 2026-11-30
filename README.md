@@ -15,6 +15,8 @@ A quill author types one name, `quillkit`, and pins one: the tool carries the lo
 
 A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
+What a consumer can change without forking, and what is closed: [`packages/svelte/CUSTOMIZING.md`](packages/svelte/CUSTOMIZING.md).
+
 [`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents. Install it with `/plugin install quillmark --marketplace birdorbs/quillmark-js`. It carries the method alone: every command and reference it follows ships inside `quillkit`, so they match the release a quiver pins ([quillkit's README](packages/quillkit/README.md#building-a-quill-with-claude-code)).
 
 ## Development

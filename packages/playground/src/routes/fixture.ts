@@ -2,6 +2,7 @@
 // `packages/playground/scripts/build-quiver.mjs` (svelte/INVARIANTS §"Every quill comes from a quiver"). One `Quiver`
 // serves the page, so routes share its quill cache across client-side navigation.
 import { Quiver } from '@quillmark/quiver';
+import type { Quill } from '@quillmark/wasm';
 import { resolve } from '$app/paths';
 
 /** The quill a route opens unless it is asked for another. */
@@ -23,13 +24,19 @@ export async function fixtureNames(): Promise<string[]> {
 	return (await quiver()).quillNames();
 }
 
+/** A fixture quill from the quiver, borrowed: the quiver holds it unfreed for the page, so a
+ *  route never frees it. A bare name takes the newest version. */
+export async function fixtureQuill(name: string = DEFAULT_FIXTURE): Promise<Quill> {
+	return (await quiver()).getQuill(name);
+}
+
 /**
  * A fixture quill's file tree, from the quiver: the `Map` `Quill.fromTree` accepts,
  * keyed `"/"`-joined relative to the quill root. A bare name takes the newest version.
  *
- * A tree rather than the `Quill` `getQuill` hands back, because a route frees the
- * handles it opens and the quiver's cached quill is not a route's to free: it is
- * held unfreed for the page. The cost is one materialization the caller discards.
+ * A tree rather than the `Quill` `getQuill` hands back, for a route that frees the
+ * handles it opens, since the quiver's cached quill is not a route's to free. The cost is
+ * one materialization the caller discards.
  */
 export async function loadFixtureTree(
 	name: string = DEFAULT_FIXTURE

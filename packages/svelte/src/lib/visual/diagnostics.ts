@@ -32,7 +32,7 @@
 import type { Diagnostic, PathStep } from '@quillmark/wasm';
 import { nearestAddrForFieldPath, nestedAddrForFieldPath } from '../core/address.js';
 
-/** A field's routing address, and `/core`'s `Addr` structurally: an `Addr` is a
+/** A field's routing address, and `core/`'s `Addr` structurally: an `Addr` is a
  * positional `FieldKey`, so `nearestAddrForFieldPath` is the path→key walk and
  * routing carries no second copy of the grammar. `card` is `undefined` for the main
  * card; a composable card slot is a stable session id (the editor's own bookkeeping)

@@ -144,7 +144,7 @@ export interface TableViewDeps {
 
 /**
  * The grip's glyph as path data: this chrome's own set, since it is built without Svelte and
- * `/core` reaches no surface module. Same 24×24 frame as `visual/icons/nodes.ts`, off an earlier
+ * `core/` reaches no surface module. Same 24×24 frame as `visual/icons/nodes.ts`, off an earlier
  * release; `NOTICE` carries both notices. The dots are zero-length strokes under a round cap.
  */
 const GRIP: Record<Axis, string[]> = {

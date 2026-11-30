@@ -1,6 +1,6 @@
 // The one address vocabulary the surfaces speak in public: canonical `DocPath` strings for places,
-// `Addr` (from `@quillmark/wasm`) for the document verbs. Declared here because both `/preview` and
-// `/visual` name a place in their hooks, and a type declared twice is drift with nothing to catch
+// `Addr` (from `@quillmark/wasm`) for the document verbs. Declared here because both the preview and
+// the editor name a place in their hooks, and a type declared twice is drift with nothing to catch
 // it.
 //
 // Paths for places, indexes for structure ops. The grammar is the boundary's, reached through

@@ -8,7 +8,7 @@ import {
 	type Proposed,
 	type ReviewItem,
 	type ReviewLabel
-} from '@quillmark/svelte/visual';
+} from '@quillmark/svelte';
 
 /** The answer's review: the opened document is the one its writer read. */
 export function seedReview(doc: Document, quill: Quill): Proposed {

@@ -4,21 +4,23 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## Core vs chrome
 
-**The core carries the substance and the chrome stays thin.** A vanilla TS core with no UI framework holds the WASM boundary, the codec and its ProseMirror integration, and the preview's paint loop, and its `.d.ts` depend on no framework. The Svelte chrome is components and `.svelte.ts` modules over it. A second binding would be a re-export of `/core`, not a rewrite.
+**The boundary, the codec, the preview and the workspace are framework-free; the editor is Svelte.** `core/` holds the WASM init gate, the address vocabulary, the error channel, and the codec with its ProseMirror integration and the table island, and imports no framework but in `rebind.svelte.ts`, the remount guard; `preview/` is the `createPreview` controller with its paint loop, viewport, wash and click bridge, under a `<Preview>` that only binds it; `workspace/` reaches the surfaces through structural interfaces. Their `.d.ts` depend on no framework. `visual/` is the editor's structure in Svelte: the card and field components, `VisualEditorInner.svelte` the largest of them, the review and undo state as runes (`review.svelte.ts`, `undo.svelte.ts`), and its pickers and popovers on `bits-ui`, a Svelte-only library; its plain modules (`proposals.ts`, `structure.ts`, the review types) are data over `core/`. So a second binding re-exports the preview and the workspace and rewrites the editor, for which there is no framework-free controller.
 
 **The chrome is Svelte 5 throughout.** Every component compiles in runes mode, and where Svelte 5 names a successor to a Svelte 4 idiom, the code writes the successor. The compiler refuses half of the old forms and `check:svelte` the rest; the framework-free core is outside the rule and keeps its own listeners.
 
 ## Packaging
 
-**One package with subpath exports.** Rejected: separate packages. The one thing a split would buy, a preview-only consumer not pulling ProseMirror, is what separate module roots already give, and the surfaces share a substrate that co-evolves, so independent versions would be cost with no payer.
+**One package with subpath exports.** Rejected: separate packages. The one thing a split would buy, a preview-only consumer not pulling ProseMirror, is what `/preview`'s own module root already gives, and the surfaces share a substrate that co-evolves, so independent versions would be cost with no payer.
 
-**A subpath is a promise**, so it carries a surface a consumer builds with, not a wrapper over one public call.
+**The root is the front door**: everything a page mounts, both surfaces, `init` and the types they share, so a page writes one import. It reaches the surfaces' stylesheets, so it is no entry for a worker or a server; code there mounts no surface and calls `@quillmark/wasm`'s `init` directly.
 
-**`/core` declares what more than one surface speaks, and nothing more**: the address vocabulary and the error channel. Declaring either per subpath would force an import across a boundary the package keeps closed, or a structural copy that drifts.
+**A subpath is a promise**, so it exists only where importing less changes what runs: `/preview` where a page ships no ProseMirror, `/preset` for the page around a surface. The package's internal layering is not one, and neither is a wrapper over one public call. Rejected: a subpath per surface (`/visual`), which had a newcomer write three imports for one page and promised nothing the root does not. Rejected: a sheet-free `/core` for a worker or a server. It carried `init` and types only, and `init` here is a memoized pass-through to `@quillmark/wasm`'s that latches the surface for the package's synchronous internals: code that mounts no surface needs no latch and types are erased, so the entry promised nothing the peer does not.
+
+**`core/` declares what more than one surface speaks, and nothing more**: the address vocabulary, the error channel and the `init` gate. Declaring any per surface would force an import across a boundary the package keeps closed, or a structural copy that drifts, so the root and `/preview` both re-export them from `core/`.
 
 **The `@quillmark/wasm` API is not re-exported.** Package code and consumers import it from the peer directly, so every symbol has one import path (`check:deps`).
 
-**`/preview` imports nothing editor-side.** Its audience (a viewer, a share page, a CI screenshot) is not editing, and bundle weight is what makes the subpath claim true. `check:deps` holds the edge.
+**`/preview` imports nothing editor-side, and stands alone.** Its audience (a viewer, a share page, a CI screenshot) is not editing, and a subpath guarantees what tree-shaking the root only hopes: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches. It exports `init` and the shared types beside the surface, since a page that needed the root to open its session would pull the editor after all. `check:deps` holds the edge, the root among what it forbids.
 
 ## Styling
 
@@ -357,23 +359,45 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **Guard a reopen with `doc.equals`.** An autosave whose store echoes the saved text back would otherwise reparse and remount on its own output, dropping the caret mid-keystroke.
 
-**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it.
+**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does.
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 
-**`session.update` is transactional**: a document that cannot compile leaves the last good compile painted, so a host shows the failure beside the preview, not instead of it.
+**`session.update` is transactional**: a document that cannot compile leaves the last good compile painted, so a host shows the failure beside the preview, not instead of it. The workspace's `refused` status keeps the session it has for that reason.
 
 **A field is addressable only where the compile placed something it can name**, which is the quill's decision, not the editor's. A bridge that reaches too little is answered in the quill.
 
+## The workspace
+
+`createWorkspace` packages the glue §Hosting describes as one policy over one document. What it does is the [README](../README.md#a-shell-on-the-workspace)'s.
+
+**A layer over the surfaces, never under them.** It calls their public verbs and handlers alone, and neither `visual/` nor `preview/` imports it (`check:deps`), so a host wiring the surfaces by hand carries none of it and every surface contract holds without it. It is exported from the root alone, since a page that only displays a document has no edit to compile.
+
+**One workspace is one document.** Its session, its pending compile and its diagnostics belong to one `doc` over one `quill`, so a different document or quill is a dispose and a new workspace. Rejected: a document swap inside it, which would run the open race §Hosting guards against inside a module that cannot see which document the host now holds. Rejected too: a sequencer and boot above it, which ran that race once for the app; three shells moved onto one kept their own bookkeeping around it and shed about a dozen lines each, and it needed a second ownership rule and an escape hatch for a room's document. So the open race stays a counter in the host.
+
+**The review projection is inside it.** While the editor draws open items, every compile clones the document, has the editor's `projectReview` write the open proposals into the clone, compiles the clone if it wrote anything, and frees it in every path; a clone that does not compile gives way to the document, so a proposal never puts the preview into its refused state, a change to the open items compiles at once since an answer changes the page with no edit landing, and both bridge hops go through the projection's map. `render` reads the document alone, so no file carries a proposal the reader has not accepted. It is here because §Review's "The preview shows a review from a projection, never from the document" is a rule of this package with one correct implementation, which every host previewing a review would otherwise write again; what the review lists stays the host's.
+
+**A backend trap is terminal, for the process.** A compile, open, render or paint that fails with `runtime::backend_trapped` leaves the render build's state undefined, so the workspace cancels its pending compile, hands `onState` a state with no session, frees the session once the surfaces have had a turn to unmount (a free the build refuses is swallowed), and never compiles or opens again; editing continues, on the core build. The render build is one instance per process, so the latch is module state (`backendTrapped()`): a workspace created after it starts `trapped` and opens nothing, and one standing takes it up at its next compile. Rejected: a latch per workspace, under which the next document opens a session on the build that trapped.
+
+**It frees only what it opened.** The session is its own, freed after the host's surfaces have unmounted; the quill and the document are the host's, and a quill from `getQuill` is borrowed. A dispose during the open frees what the open lands.
+
+**The surfaces are reached through getters, read at each call.** A preview mounts only once a session stands, so its ref arrives after the workspace exists. Rejected: an `attach()` call, which every host would repeat each time a surface remounts.
+
+**Its handlers are objects a host spreads or calls from its own.** Rejected: a prop spread that takes the surfaces' handlers over whole, under which a host with an `onChange` of its own, a save on each edit, could not add one.
+
+**Storage, quill resolution, document switching and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns.
+
+**It ships in this package.** Rejected: a package of its own. It calls the surfaces' verbs and co-evolves with them, the cost §Packaging already weighs against a split.
+
 ## The playground
 
-`packages/playground` is the reference wiring for the glue the primitives push outward, the manual harness for what unit tests cannot reach, and the project's landing page. How to reach it from source is its [README](../../playground/README.md).
+`packages/playground` is the reference consumer of the workspace and of the surfaces under it, the manual harness for what unit tests cannot reach, and the project's landing page. How to reach it from source is its [README](../../playground/README.md).
 
-**The playground consumes only the published subpaths**, so a needed internal is an API gap to fix.
+**The playground consumes only the published entries**, so a needed internal is an API gap to fix.
 
 **It stays a harness, not a product**: no auth, no multi-doc management, and no persistence but a `?collab=` room's.
 
-**The bridge between the panes is consumer-layer glue.** The editor emits places and the preview emits hits, and the shell joins them, so neither surface imports the other.
+**Its split-pane route is on the workspace, and its landing page on the surfaces.** The split-pane route is the layer's first consumer and its hardest, review and collaboration together, because a reference wiring hosts are told to copy is how each host came to write its own glue; what the route cannot say through the workspace is a gap fixed in the layer. The landing page mounts the surfaces on their own verbs and hooks with no workspace under them, the hand-wired reference, which keeps the surfaces usable without the layer. Either way the editor emits places and the preview emits hits and the shell or the workspace joins them, so neither surface imports the other. Rejected: the whole playground on the surfaces, as the working model a shell whose policy differs copies, since each shell that copied it wrote the glue the workspace packages again.
 
 **It draws with the preset, the import a third-party consumer makes**, so it looks like the endorsed version by construction. An app scale may not restate a name the preset defines, and two app scales may not mint one concept at two values; a rung two app scales have to keep agreeing on belongs in the preset.
 

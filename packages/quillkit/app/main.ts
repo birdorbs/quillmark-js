@@ -3,7 +3,8 @@ import { mount } from 'svelte';
 import '@quillmark/svelte/preset';
 import './chrome.css';
 import App from './App.svelte';
-import { CANT_LOAD, loadApp } from './config';
+import { loadApp } from './config';
+import { DEFAULT_APP_STRINGS } from './strings';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('app: #app mount point missing from index.html');
@@ -14,7 +15,7 @@ loadApp().then(
 		const said = document.createElement('p');
 		said.className = 'qm-status qm-status-error';
 		said.setAttribute('role', 'alert');
-		said.textContent = CANT_LOAD;
+		said.textContent = DEFAULT_APP_STRINGS.cantLoad;
 		target.append(said);
 		console.error(err);
 	}

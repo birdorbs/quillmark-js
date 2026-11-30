@@ -23,11 +23,12 @@
 //      package with no importable entry is a bundled terminal: nothing imports it, so the
 //      copy it bundles meets no other.
 //
-//   3. `/preview` stays free of editor weight, which is what makes the subpath claim ("a
-//      bundler pulls only what the imported entry reaches") true for the one surface whose
-//      audience is not editing. Held at the subpath's edge rather than by walking the graph:
-//      preview reaches its own directory and the shared modules in `core/`, and one relative
-//      hop further — `../core/codec` — pulls all of ProseMirror.
+//   3. `/preview` stays free of editor weight, which is what makes the subpath claim (a page
+//      that only displays a document ships no ProseMirror) true, where tree-shaking the root
+//      only hopes, the package carrying `sideEffects: true`. Held at the subpath's edge rather
+//      than by walking the graph: preview reaches its own directory and the shared modules in
+//      `core/`, never the root, and one relative hop further — `../core/codec` — pulls all of
+//      ProseMirror.
 //
 //   4. The lock's platforms. The lock resolves every platform an optional dependency
 //      offers, not the one that wrote it: a lock missing `@rolldown/binding-darwin-arm64`
@@ -35,19 +36,18 @@
 //      one platform and the lock is platform-free data, so this is the only place the
 //      breach is visible before a contributor's install fails.
 //
-//   5. The substrate entries carry no sheet. `/core` and the root are reached where there is
-//      no document, a worker's `init` or a server's, and a dev server serves a side-effect
-//      stylesheet (or a component's `<style>`) as a module that writes into one. A built
-//      consumer extracts the sheet, so only the source graph shows the breach.
-//
-//   6. A terminal carries what it was developed against. A bundled terminal's runtime
+//   5. A terminal carries what it was developed against. A bundled terminal's runtime
 //      `dependencies` on the artifact or on a sibling are exact: the root pin for the
 //      artifact, the sibling's own version for a sibling. A range there would let an install
 //      run the bin on a release its bundled clients were not built with, so what it renders
 //      locally and what a deploy renders could differ (quillkit/INVARIANTS §"One pin").
+//
+//   6. The workspace is a layer over the surfaces, never under them: `visual/` and `preview/`
+//      reach nothing in `workspace/`, so a host wiring the primitives by hand carries none of
+//      it (svelte/INVARIANTS §"The workspace").
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 
 /** The graph. An edge absent from this table is a violation; an edge in it is optional. */
@@ -184,17 +184,17 @@ for (const { dir, json } of PACKAGES) {
 
 const LIB = join(ROOT, 'packages', 'svelte', 'src', 'lib');
 const SELF = '@quillmark/svelte';
-/** The subpaths a viewer may reach. Every other subpath svelte exports is editor-side and
- *  forbidden, derived rather than listed so a new editing surface is forbidden the moment
- *  it is exported. */
-const NEUTRAL = new Set(['.', './core', './preview']);
+/** The entries a viewer may reach. Every other entry svelte exports, the root among them,
+ *  is editor-side and forbidden, derived rather than listed so a new editing entry is
+ *  forbidden the moment it is exported. */
+const NEUTRAL = new Set(['./preview']);
 const svelteExports = PACKAGES.find((p) => p.json.name === SELF)?.json.exports ?? {};
 const editorSide = Object.keys(svelteExports)
 	.filter((k) => !NEUTRAL.has(k))
-	.map((k) => k.replace(/^\.\//, ''));
-/** ProseMirror is the weight itself; the editing subpaths are editor-side whether or not
+	.map((k) => (k === '.' ? `${SELF}$` : `${SELF}/${k.replace(/^\.\//, '')}(/|$)`));
+/** ProseMirror is the weight itself; the editor-side entries are forbidden whether or not
  *  they carry weight of their own. */
-const FORBIDDEN = new RegExp(`^(prosemirror-|${SELF}/(${editorSide.join('|')}))`);
+const FORBIDDEN = new RegExp(`^(prosemirror-|${editorSide.join('|')})`);
 /** What preview may reach by relative path: its own directory, and a module directly in
  *  `core/`. `../core/codec/…` is one hop further and pulls all of ProseMirror. */
 const REACHES = /^\.\/|^\.\.\/core\/[\w.-]+$/;
@@ -226,38 +226,7 @@ for (const [path, entry] of Object.entries(lock.packages ?? {}))
 			);
 	}
 
-// ── 5. The substrate entries ────────────────────────────────────────────────────
-
-/** A relative specifier's source file: `./x.js` is authored as `x.ts`. */
-const sourceOf = (from, spec) => {
-	const target = resolve(dirname(from), spec);
-	return [target, target.replace(/\.js$/, '.ts')].find((p) => existsSync(p)) ?? null;
-};
-
-const SUBSTRATE = [join(LIB, 'index.ts'), join(LIB, 'core', 'index.ts')];
-const reached = new Set();
-for (const entry of SUBSTRATE) {
-	const queue = [entry];
-	while (queue.length) {
-		const file = queue.pop();
-		if (reached.has(file)) continue;
-		reached.add(file);
-		if (/\.(css|svelte)$/.test(file)) {
-			fail(
-				`${relative(ROOT, file)}: reached from ${relative(ROOT, entry)} — a substrate entry carries no sheet`
-			);
-			continue;
-		}
-		for (const spec of specifiersOf(file)) {
-			if (!spec.startsWith('.')) continue;
-			const next = sourceOf(file, spec);
-			if (next) queue.push(next);
-			else fail(`${relative(ROOT, file)}: imports "${spec}", which resolves to no source`);
-		}
-	}
-}
-
-// ── 6. A terminal's pins ────────────────────────────────────────────────────────
+// ── 5. A terminal's pins ────────────────────────────────────────────────────────
 
 const versions = Object.fromEntries(PACKAGES.map(({ json }) => [json.name, json.version]));
 let pinned = 0;
@@ -274,8 +243,20 @@ for (const { dir, json } of PACKAGES) {
 	}
 }
 
+// ── 6. The workspace layer ──────────────────────────────────────────────────────
+
+const LAYER = /(^|\/)workspace(\/|$)/;
+let surfaces = 0;
+for (const dir of ['visual', 'preview'])
+	for (const file of sources(join(LIB, dir))) {
+		surfaces++;
+		for (const spec of specifiersOf(file))
+			if (spec.startsWith('.') && LAYER.test(spec))
+				fail(`${relative(ROOT, file)}: imports "${spec}" — a surface never imports the workspace`);
+	}
+
 report(
 	'Dependency law check',
 	errors,
-	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, /preview holds ${held} modules, the substrate entries reach ${reached.size}, lock resolves ${optionals} optionals, ${pinned} terminal pins exact.`
+	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, /preview holds ${held} modules, lock resolves ${optionals} optionals, ${pinned} terminal pins exact, ${surfaces} surface modules clear of the workspace.`
 );
