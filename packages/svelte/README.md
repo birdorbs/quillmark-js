@@ -16,11 +16,11 @@ npm install @quillmark/svelte
 
 A page imports from the root. `/preview` imports less where less is the point, and the preset is a stylesheet.
 
-| Import                      | What it is                                                                                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, and the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share. |
-| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.    |
-| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                     |
+| Import                      | What it is                                                                                                                                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` with `saveFile` and `beginPrint` for a shell. |
+| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                                    |
+| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                                     |
 
 Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
@@ -49,6 +49,72 @@ const session = await new Engine().open(quill, doc);
 ```
 
 `<VisualEditor>` needs no session, and the first `open` loads the render build, so a host that mounts the editor over `doc` and `quill` first shows it without waiting on that load. The session opens behind it: `await engine.load(quill)`, then `engine.open(quill, doc)`, so its first compile reads what was typed meanwhile ([INVARIANTS.md](prose/INVARIANTS.md#hosting)).
+
+## A shell on the workspace
+
+`createWorkspace` is the glue a shell over the two surfaces writes, packaged as one opt-in policy: it opens the session behind the editor, compiles each edit (a structure op at once, prose and field edits once `debounce` ms pass without another, 120 by default), merges the diagnostics for the editor, bridges the caret both ways, and tears down in order. The surfaces keep their own contracts under it, and a shell that wants another policy wires them itself ([Recompiling](#recompiling), [The caret bridge](#the-caret-bridge)). One workspace is one document, and it frees only the session it opened. This is the whole of a shell:
+
+```svelte
+<script lang="ts">
+	import { onDestroy, tick, untrack } from 'svelte';
+	import type { Document, Engine, Quill } from '@quillmark/wasm';
+	import { createWorkspace, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
+
+	interface Props {
+		engine: Engine | Promise<Engine>;
+		quill: Quill;
+		/** Handed over: the shell frees it once the workspace has freed its session. */
+		doc: Document;
+	}
+
+	const { engine, quill, doc }: Props = $props();
+
+	let editor = $state.raw<ReturnType<typeof VisualEditor>>();
+	let preview = $state.raw<ReturnType<typeof Preview>>();
+
+	// One workspace per document: a parent swaps documents with `{#key doc}`.
+	const ws = untrack(() =>
+		createWorkspace({
+			engine,
+			quill,
+			doc,
+			editor: () => editor,
+			preview: () => preview,
+			onState: (next) => (now = next)
+		})
+	);
+	let now = $state.raw(ws.state);
+
+	onDestroy(() => void ws.dispose(tick).then(() => doc.free()));
+
+	async function download(): Promise<void> {
+		const file = await ws.render('pdf');
+		if (file) saveFile(file.bytes, 'document.pdf', file.mimeType);
+	}
+</script>
+
+<button type="button" onclick={download}>Download PDF</button>
+{#if now.status === 'refused'}
+	<p role="alert">{now.refused[0]?.message}</p>
+{/if}
+<VisualEditor bind:this={editor} {doc} {quill} diagnostics={now.diagnostics} {...ws.editor} />
+{#if now.session}
+	<Preview bind:this={preview} session={now.session} {...ws.preview} />
+{/if}
+```
+
+`ws.editor` and `ws.preview` are handler objects: spread them, or call one from a handler of the shell's own, as one that also saves each edit does with `onChange={(change) => { save(); ws.editor.onChange(change); }}`. The surfaces are read through getters because a preview mounts only once a session stands, so its ref arrives late. `onState` hands over a new `state` on every change: the `session` to mount the preview over, `diagnostics` for the editor, `formats` the backend emits, and `status`, which is `opening`, `ready`, `refused` (the engine refused the last open or compile with `refused`; a session that stands still paints its last good compile, and the next edit after a refused open opens again) or `paint-failed` (until the next edit). `diagnostics` takes the shell's own as a getter, merged once each at every compile.
+
+`ws.recompile()` compiles a write the shell made to the document itself. `ws.render(format)` compiles a pending edit, waits on the open, and resolves `undefined` where the document does not compile, so a download is the document in hand. `ws.dispose(unmounted)` hands `onState` a state with no session, awaits `unmounted` so the surfaces go first, then frees the session. `saveFile(content, name, type)` hands bytes or text to the browser as a download; `beginPrint()`, called on the press itself so a fallback tab is not a blocked popup, prints the PDF once it is rendered:
+
+```ts
+const printing = beginPrint();
+const pdf = await ws.render('pdf');
+if (!pdf) printing.cancel();
+else if (!printing.print(pdf.bytes)) refusal = 'This browser blocked printing.';
+```
+
+Storage, choosing the quill, switching documents, review and collaboration stay the shell's.
 
 ## The quill resolves from the document
 
@@ -274,7 +340,7 @@ const engine = new Engine({ fonts: [carlito] });
 
 ### Recompiling
 
-`onChange` is the signal to recompile, and it covers **all three lanes**: a prose keystroke, a scalar write, a card operation. `onCaretMove` is a _selection_ signal, not a change signal: it fires on a bare arrow key, so a recompile hung off it recompiles on every one.
+`createWorkspace` is the packaged form of what follows ([A shell on the workspace](#a-shell-on-the-workspace)). `onChange` is the signal to recompile, and it covers **all three lanes**: a prose keystroke, a scalar write, a card operation. `onCaretMove` is a _selection_ signal, not a change signal: it fires on a bare arrow key, so a recompile hung off it recompiles on every one.
 
 ```ts
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -300,11 +366,11 @@ function recompileNow() {
 
 `session.warnings` is a **getter on a handle Svelte does not track**: pull it per apply, or the editor shows the previous compile's errors.
 
-The schedule is host policy, so the package ships no scheduler. Obligations: an edit of your own (an import, an undo, a direct `doc` write) recompiles by the same calls, since nothing polls the document; a compile re-reads the diagnostics; and teardown clears the timer **before** freeing the handles.
+The surfaces ship no scheduler: the schedule is host policy, and [the workspace](#a-shell-on-the-workspace) is one such policy, packaged, with the debounce as its `debounce` option. A host wiring the surfaces itself keeps three obligations: an edit of your own (an import, an undo, a direct `doc` write) recompiles by the same calls, since nothing polls the document; a compile re-reads the diagnostics; and teardown clears the timer **before** freeing the handles.
 
 ## The caret bridge
 
-The bridge lives at the **consumer** layer and is opt-in; the editor is unaware of the preview, the preview unaware of the editor. Both hops are pass-throughs: the two surfaces already speak one address grammar, the canonical `DocPath`.
+`createWorkspace` wires both directions as `ws.editor` and `ws.preview` ([A shell on the workspace](#a-shell-on-the-workspace)). The bridge lives at the **consumer** layer and is opt-in; the editor is unaware of the preview, the preview unaware of the editor. Both hops are pass-throughs: the two surfaces already speak one address grammar, the canonical `DocPath`.
 
 ```ts
 // preview → editor: a click resolved to an address lands in the field it names.
@@ -320,7 +386,7 @@ Both editor→preview hops or neither. A control reports its focus and no caret 
 
 A pick carries a caret where the compile tracks the content under the point, and the field alone where it tracks only the placement — a scalar the plate prints without tracking. `setCaret` takes both: an absent `pos` reveals and focuses the field, which is the whole of what a click on plate-placed ink can mean. The address may name an array element (`main.keywords[0]`), which lands on that row.
 
-A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground app's split-pane route is the full reference shell: one session, both bridge directions, the preview following edits, and diagnostics routed inline.
+A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground app's split-pane route is the reference wiring of the surfaces by hand: one session, both bridge directions, the preview following edits, and diagnostics routed inline.
 
 ## Errors
 

@@ -359,13 +359,31 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **Guard a reopen with `doc.equals`.** An autosave whose store echoes the saved text back would otherwise reparse and remount on its own output, dropping the caret mid-keystroke.
 
-**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it.
+**The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does.
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 
-**`session.update` is transactional**: a document that cannot compile leaves the last good compile painted, so a host shows the failure beside the preview, not instead of it.
+**`session.update` is transactional**: a document that cannot compile leaves the last good compile painted, so a host shows the failure beside the preview, not instead of it. The workspace's `refused` status keeps the session it has for that reason.
 
 **A field is addressable only where the compile placed something it can name**, which is the quill's decision, not the editor's. A bridge that reaches too little is answered in the quill.
+
+## The workspace
+
+`createWorkspace` packages the glue §Hosting describes as one policy over one document. What it does is the [README](../README.md#a-shell-on-the-workspace)'s.
+
+**A layer over the surfaces, never under them.** It calls their public verbs and handlers alone, and neither `visual/` nor `preview/` imports it (`check:deps`), so a host wiring the surfaces by hand carries none of it and every surface contract holds without it. It is exported from the root alone, since a page that only displays a document has no edit to compile.
+
+**One workspace is one document.** Its session, its pending compile and its diagnostics belong to one `doc` over one `quill`, so a different document or quill is a dispose and a new workspace. Rejected: a document swap inside it, which would run the open race §Hosting guards against inside a module that cannot see which document the host now holds.
+
+**It frees only what it opened.** The session is its own, freed after the host's surfaces have unmounted; the quill and the document are the host's, and a quill from `getQuill` is borrowed. A dispose during the open frees what the open lands.
+
+**The surfaces are reached through getters, read at each call.** A preview mounts only once a session stands, so its ref arrives after the workspace exists. Rejected: an `attach()` call, which every host would repeat each time a surface remounts.
+
+**Its handlers are objects a host spreads or calls from its own.** Rejected: a prop spread that takes the surfaces' handlers over whole, under which a host with an `onChange` of its own, a save on each edit, could not add one.
+
+**Storage, quill resolution, document switching, review projection and collaboration are outside it.** Each is a policy that varies by host, and an option for one would be a second door onto what the host already owns.
+
+**It ships in this package.** Rejected: a package of its own. It calls the surfaces' verbs and co-evolves with them, the cost §Packaging already weighs against a split.
 
 ## The playground
 
@@ -375,7 +393,7 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **It stays a harness, not a product**: no auth, no multi-doc management, and no persistence but a `?collab=` room's.
 
-**The bridge between the panes is consumer-layer glue.** The editor emits places and the preview emits hits, and the shell joins them, so neither surface imports the other.
+**It stays on the surfaces, not the workspace.** It is the reference wiring of the primitives the workspace packages, so a shell whose policy differs has a working model to copy, and it drives what the workspace leaves out: collaboration and review projection. The editor emits places and the preview emits hits, and the shell joins them, so neither surface imports the other.
 
 **It draws with the preset, the import a third-party consumer makes**, so it looks like the endorsed version by construction. An app scale may not restate a name the preset defines, and two app scales may not mint one concept at two values; a rung two app scales have to keep agreeing on belongs in the preset.
 

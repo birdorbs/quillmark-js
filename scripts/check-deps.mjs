@@ -2,7 +2,7 @@
 // away, so the separation is held by a gate rather than by distance. Zero deps; run via
 // `npm run check:deps`.
 //
-// Five rules:
+// Six rules:
 //
 //   1. The graph. `@quillmark/wasm` is external and above everything; `svelte` and `quiver`
 //      are siblings at one tier with no edge between them, in either direction; and a node
@@ -41,6 +41,10 @@
 //      artifact, the sibling's own version for a sibling. A range there would let an install
 //      run the bin on a release its bundled clients were not built with, so what it renders
 //      locally and what a deploy renders could differ (quillkit/INVARIANTS §"One pin").
+//
+//   6. The workspace is a layer over the surfaces, never under them: `visual/` and `preview/`
+//      reach nothing in `workspace/`, so a host wiring the primitives by hand carries none of
+//      it (svelte/INVARIANTS §"The workspace").
 
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -239,8 +243,20 @@ for (const { dir, json } of PACKAGES) {
 	}
 }
 
+// ── 6. The workspace layer ──────────────────────────────────────────────────────
+
+const LAYER = /(^|\/)workspace(\/|$)/;
+let surfaces = 0;
+for (const dir of ['visual', 'preview'])
+	for (const file of sources(join(LIB, dir))) {
+		surfaces++;
+		for (const spec of specifiersOf(file))
+			if (spec.startsWith('.') && LAYER.test(spec))
+				fail(`${relative(ROOT, file)}: imports "${spec}" — a surface never imports the workspace`);
+	}
+
 report(
 	'Dependency law check',
 	errors,
-	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, /preview holds ${held} modules, lock resolves ${optionals} optionals, ${pinned} terminal pins exact.`
+	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, /preview holds ${held} modules, lock resolves ${optionals} optionals, ${pinned} terminal pins exact, ${surfaces} surface modules clear of the workspace.`
 );
