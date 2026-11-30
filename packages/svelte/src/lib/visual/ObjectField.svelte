@@ -32,6 +32,8 @@
  `bare` is the table's row: the same cells with no labels and no figure of their own,
  laid onto the tracks the table's header names ({@link ArrayField}). `flat` is a
  panel's object: the cells keep their labels and lose the figure, the panel being it.
+ `hung` is a list record's: the rung without the stroke, which the row draws over its
+ summary as well.
 -->
 <script lang="ts">
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
@@ -116,6 +118,9 @@
 		/** A panel's object: no vertical and no rung, the properties at the depth of the
 		 * panel's field list. */
 		flat?: boolean;
+		/** A list record's subform: the rung in, and no vertical, the row's own running
+		 * past its summary and this. */
+		hung?: boolean;
 		/** A card-level object, or one nested in it: its properties are placed as a
 		 * card's fields are (`placeFields`), so moving a field into a group leaves its row
 		 * as it was. Unset,
@@ -151,6 +156,7 @@
 		onCommit,
 		bare = false,
 		flat = false,
+		hung = false,
 		placed = false,
 		onCellKey,
 		diagnostics,
@@ -316,7 +322,7 @@
 
 <div
 	bind:this={rootEl}
-	class={['qm-object', { 'qm-object-bare': bare, 'qm-object-flat': flat }]}
+	class={['qm-object', { 'qm-object-bare': bare, 'qm-object-flat': flat, 'qm-object-hung': hung }]}
 	role="group"
 	aria-labelledby={labelledBy}
 	aria-describedby={describedBy}
@@ -595,9 +601,12 @@
 		container-type: inline-size;
 	}
 	.qm-object:not(.qm-object-bare, .qm-object-flat) {
-		border-inline-start: var(--_qm-vertical-width) solid var(--_qm-border);
 		padding-inline-start: var(--_qm-nest);
 		padding-block: var(--_qm-space);
+	}
+	/* A list record's vertical is its row's (`ArrayField`), which holds the summary too. */
+	.qm-object:not(.qm-object-bare, .qm-object-flat, .qm-object-hung) {
+		border-inline-start: var(--_qm-vertical-width) solid var(--_qm-border);
 	}
 	/* The tracks are this subform's own count over its own width (`.qm-tracks`); the
 	   edges are not the section's: the inset is the nesting, and a cell lining up with the
