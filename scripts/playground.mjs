@@ -45,7 +45,7 @@ const flag = (name, fallback) => {
 };
 
 const port = Number(flag('--port', 5173));
-const route = flag('--route', '/playground');
+const route = flag('--route', '/');
 const viewport = { width: Number(flag('--width', 1440)), height: Number(flag('--height', 900)) };
 const probe = flag('--probe', undefined);
 if (args.includes('--probe') && (probe === undefined || probe.startsWith('--')))
