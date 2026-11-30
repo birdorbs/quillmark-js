@@ -3,7 +3,9 @@
  * How far a render sits from its source, line by line. Lines pair by their text, so a line
  * the render wraps differently, drops or adds is named rather than shifting every pairing
  * after it. The offset every line shares is reported apart from what is left once it is
- * taken out: the first is one margin to move, the second is spacing to fix.
+ * taken out: the first is one margin to move, the second is spacing to fix. Images pair by
+ * page and nearest corner. A line that starts in place and ends elsewhere is listed and does
+ * not fail: another producer's kerning moves an end by more than a point.
  *
  * Usage: node compare.mjs <source.pdf> <render.pdf> [--tolerance <pt>] [--json]
  * Exits 0 inside the tolerance, 1 outside it, 2 when a file cannot be read.
@@ -70,6 +72,7 @@ const rows = pairs.map(({ source: from, render: to }) => ({
 	dx: round(to.x - from.x),
 	dy: round(to.y - from.y),
 	dsize: round(to.size - from.size),
+	dwidth: round(to.right - to.x - (from.right - from.x)),
 	font: from.font === to.font ? null : { source: from.font, render: to.font }
 }));
 const off = (row) =>
@@ -78,17 +81,56 @@ const off = (row) =>
 	Math.abs(row.dy) > tolerance ||
 	row.dsize !== 0;
 const outside = rows.filter(off);
+const wider = rows.filter((row) => !off(row) && Math.abs(row.dwidth) > tolerance);
+
+const drawn = (pdf) =>
+	pdf.pages.flatMap((page) => page.images.map((image) => ({ ...image, page: page.number })));
+const renderImages = drawn(render);
+const images = drawn(source).map((image) => {
+	const nearest = renderImages
+		.filter((other) => other.page === image.page)
+		.sort(
+			(a, b) => Math.hypot(a.x - image.x, a.y - image.y) - Math.hypot(b.x - image.x, b.y - image.y)
+		)[0];
+	if (!nearest) return { ...image, missing: true };
+	renderImages.splice(renderImages.indexOf(nearest), 1);
+	return {
+		...image,
+		dx: round(nearest.x - image.x),
+		dy: round(nearest.y - image.y),
+		dwidth: round(nearest.width - image.width),
+		dheight: round(nearest.height - image.height)
+	};
+});
+const imagesOff = images.filter(
+	(image) =>
+		image.missing ||
+		[image.dx, image.dy, image.dwidth, image.dheight].some((d) => Math.abs(d) > tolerance)
+);
+
 const pageCount = { source: source.pages.length, render: render.pages.length };
 const within =
 	outside.length === 0 &&
 	onlySource.length === 0 &&
 	onlyRender.length === 0 &&
+	imagesOff.length === 0 &&
+	renderImages.length === 0 &&
 	pageCount.source === pageCount.render;
 
 if (json) {
 	console.log(
 		JSON.stringify(
-			{ within, tolerance, pageCount, shift, rows, onlySource, onlyRender },
+			{
+				within,
+				tolerance,
+				pageCount,
+				shift,
+				rows,
+				onlySource,
+				onlyRender,
+				images,
+				onlyRenderImages: renderImages
+			},
 			null,
 			'\t'
 		)
@@ -133,6 +175,21 @@ for (const row of rows)
 if (fonts.size > 0) {
 	console.log('\nFonts that differ:');
 	for (const [change, count] of fonts) console.log(`  ${change}  (${count} lines)`);
+}
+
+if (wider.length > 0) {
+	console.log('\nSame start, different width (word spacing, tracking or a collapsed space):');
+	for (const row of wider) console.log(`  ${signed(row.dwidth).padEnd(8)} ${clip(row.text)}`);
+}
+
+if (imagesOff.length > 0 || renderImages.length > 0) {
+	console.log('\nImages (dx, dy, dwidth, dheight):');
+	for (const image of imagesOff)
+		console.log(
+			`  p${image.page}  x ${image.x}  y ${image.y}  ${image.missing ? 'not in the render' : [image.dx, image.dy, image.dwidth, image.dheight].map(signed).join(', ')}`
+		);
+	for (const image of renderImages)
+		console.log(`  p${image.page}  x ${image.x}  y ${image.y}  only in the render`);
 }
 
 const list = (title, lines) => {

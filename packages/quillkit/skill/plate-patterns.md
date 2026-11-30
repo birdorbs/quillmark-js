@@ -12,6 +12,9 @@ Typst, plus one helper. Compute with `qm.data.x`, print with `qm.ink(..)`, so ev
 #set text(size: 12pt)
 #set par(leading: 0.5em, spacing: line-height + 0.5em, first-line-indent: (amount: 0.5in, all: true))
 
+// A running head from the second page on.
+#set page(header: context if here().page() > 1 { qm.ink(letter, "subject") })
+
 #let flush(body) = { set par(first-line-indent: 0pt); body }
 #let gap(lines) = v(line-height * lines)
 
@@ -45,7 +48,11 @@ Typst, plus one helper. Compute with `qm.data.x`, print with `qm.ink(..)`, so ev
 - The plate renders the blank document. Guard each value by its blank: `!= ""` for text and enums, `!= none` for dates, `.len() > 0` for arrays.
 - An enum stores an id. Map each id to its words, and test `!= ""` first: an `else` would print a choice nobody made.
 - `text` and `richtext` arrive as content. To compare or transform one, read `qm.str(value)`.
-- `$body`, `$cards`, `$kind` and `$path` are read with `.at("$key", default: ..)`.
+- `$body`, `$cards`, `$kind` and `$path` are read with `.at("$key", default: ..)`. `$path` is a dictionary's address prefix, separator included.
+- `qm.ink(dict, key)` prints one value. A list, or a value the plate transforms, prints through `qm.region(dict.at("$path") + key, content)`.
+- `$body` is content: a sequence whose `.children` are text, spaces, `parbreak`, and `enum.item` or `list.item` with a `.body`, nested for nested lists. A plate that numbers or indents paragraphs itself walks them, and each piece it prints stays click-to-edit.
+- Typst sets a run of typed spaces as one. Where the source keeps two, swap the first of two adjacent space children (`[ ].func()`) for `sym.space.nobreak`.
+- `context`, `measure` and `here().position()` work, for layout that depends on what fits.
 - Count vertical space in lines of the body text, from the source's own baseline steps.
 - An image needs `alt:`, or `check --strict` fails.
 

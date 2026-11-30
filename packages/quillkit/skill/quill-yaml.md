@@ -72,7 +72,7 @@ schema:
 ## Rules that bite
 
 - Nothing is required. An unanswered field renders its `default:`, else its blank.
-- `default:` is what prints when nobody answers. `example:` is a made-up value and never prints outside the example document. Give every field an `example:`.
+- `default:` is what prints when nobody answers. `example:` is a made-up value and never prints outside the example document. Give a field an `example:` unless the first source document leaves it blank; the example document is what the comparison renders.
 - Field order is form order. Ungrouped fields go before every `object`.
 - `body` is not a field name: the document's prose is the Markdown body.
 - A repeated record is an `array` of `object`. A card kind is for a repeated part with prose of its own.
