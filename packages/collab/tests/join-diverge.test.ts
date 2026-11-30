@@ -31,7 +31,7 @@ it('a join whose first pull diverges rejects with Diverged, frees what it made, 
 			onEnded,
 			onError: () => {}
 		});
-	(await join()).leave();
+	await (await join()).leave();
 	const log = mk();
 	const cur = (await log.current())!;
 	const read = (await log.since(cur.epoch))!;
