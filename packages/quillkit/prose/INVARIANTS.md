@@ -96,7 +96,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### A client, and what serves it
 
-**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit serve`'s. The quill is borrowed from the quiver's cache, so studio frees the session and the document and nothing else.
+**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit serve`'s. The quill is borrowed from the quiver's cache, so studio frees the document, its workspace the session, and nothing else.
 
 **Nothing in the client is importable**, so studio's wasm never lands in an importer's process, which is the thing the artifact's single-copy rule exists to prevent.
 
@@ -104,7 +104,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 **The bundle names what it carries.** A browser resolves nothing, so the build stamps the versions of the wasm and each bundled sibling (`scripts/carried.mjs`), and the head states the wasm version that painted the page.
 
-**The bridge is studio's own; the shell's shape is not.** The caret bridge and the debounced recompile are consumer-layer by design; the bands and the split are the preset's classes on studio's elements, the same import a third-party consumer makes.
+**The bridge is the workspace's; the shell's shape is not.** The session's open, the debounced recompile, the merged diagnostics and the caret bridge are `@quillmark/svelte`'s `createWorkspace`, the policy a third-party shell takes too; the bands and the split are the preset's classes on studio's elements, the same import a third-party consumer makes.
 
 ### The document is the blueprint's
 
@@ -142,7 +142,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 The client a quiver's readers reach: someone with a form to fill in, who has never heard of a quill.
 
-**Nothing on the app names a quill, a ref, a version, a file or a line**, since a reader can act on none of them. The surfaces and the bridge are studio's; the difference is everything around them.
+**Nothing on the app names a quill, a ref, a version, a file or a line**, since a reader can act on none of them. The surfaces and the workspace that bridges them are studio's too; the difference is everything around them.
 
 ### Boot
 

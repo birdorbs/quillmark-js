@@ -2,20 +2,11 @@
   Studio, whole: a quiver's quills worked live. Pick a quill, edit, watch it paint,
   read what it will not do.
 
-  One consumer-owned `LiveSession` over one document, under two surfaces:
-    • <VisualEditor> (left): the edit surface; commits land on `open.doc`.
-    • <Preview>     (right): a pure view of the session; never mutates it.
-
-  The bridge is studio's own: consumer-layer by design, and rewritten here rather than
-  shared with the playground, whose chrome shows its instruments where studio's hides
-  them.
-
-    edit ─► (debounced) session.update(doc) ─► preview.refresh(change)
-                                            └► diagnostics = every producer, merged,
-    preview click ─► onPick(at) ─► editor.setCaret(at)
-                                      └► shown = 1   (reveal, under the threshold)
-    editor caret  ─► onCaretMove(at)  ─► preview.focusPosition(at)
-    editor focus  ─► onActiveLeafChange ─► preview.endFollow()
+  One document under two surfaces, and the workspace that joins them over the session it
+  opens (`createWorkspace`): the editor (left) commits to `open.doc`, the preview (right)
+  paints the session and never mutates it. What is studio's own is around them: under the
+  threshold a click on the page reveals the editor before the caret lands, and the strip
+  over the paint says what refused.
 
   A document the engine refuses reaches no session, and the editor needs none: it mounts
   on the quill and the document alone, drawing the card the refusal named, while the
@@ -37,24 +28,27 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { CoreSurface, Diagnostic, Document, Engine, FontFace, Quill } from '@quillmark/wasm';
+	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { init, Preview, VisualEditor } from '@quillmark/svelte';
-	import type { EditorChange, EditorError, Landing, Place } from '@quillmark/svelte';
+	import { createWorkspace, init, Preview, saveFile, VisualEditor } from '@quillmark/svelte';
+	import type {
+		EditorChange,
+		EditorError,
+		Landing,
+		Workspace,
+		WorkspaceState
+	} from '@quillmark/svelte';
 	import Picker from './Picker.svelte';
 	import Markdown from './Markdown.svelte';
-	import { save } from './save';
 	import { examplesOn, sayExamples } from './examples';
 	import { askedRef, sayRef } from './link';
 	import { catalogOf, followRepacks, openQuiver, type Catalog } from './quiver';
-	import { close, openRef, openSession, type Opened } from './session';
+	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
-	import { collect, diagnosticsOf, messageOf, placeOf } from './notes';
+	import { diagnosticsOf, messageOf, placeOf } from './notes';
 
 	/** The dev server's signal that a repack landed. */
 	const REPACKED = 'studio:quiver-repacked';
-	/** One apply per settled burst of keystrokes. A structure op skips it. */
-	const RECOMPILE_MS = 120;
 	/** The wasm compiled into this bundle, one of the four the build stamps. */
 	const WASM = __CARRIED__['@quillmark/wasm'];
 
@@ -64,6 +58,11 @@
 		| { kind: 'ready' }
 		| { kind: 'failed'; message: string };
 
+	/** The document on screen, and the workspace over it. */
+	interface Mounted extends Opened {
+		ws: Workspace;
+	}
+
 	// Held, not tracked: nothing in the markup reads them.
 	let engine: Engine | undefined;
 	let quiver: Quiver | undefined;
@@ -72,14 +71,17 @@
 	let phase = $state.raw<Phase>({ kind: 'booting' });
 	let catalog = $state.raw<Catalog | undefined>();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
-	let open = $state.raw<Opened | undefined>();
+	let open = $state.raw<Mounted | undefined>();
+	/** The workspace's state over the document on screen. */
+	let live = $state.raw<WorkspaceState | undefined>();
 	/** The faces the suite offers the editor's font picker, once a session has loaded them. */
 	let fonts = $state.raw<FontFace[]>([]);
 	/** The document as text, kept across an open that materialized no quill. */
 	let held = $state.raw<string | undefined>();
 
 	// ── The errors ──────────────────────────────────────────────────────────────
-	/** The diagnostics of a throw: a failed open or a failed recompile. */
+	/** The diagnostics of a throw outside the workspace: a quiver or a quill that would not
+	 *  open. The next state the workspace reports replaces it. */
 	let thrown = $state.raw<Diagnostic[]>([]);
 	/** What a surface last reported: an edit the store does not hold, a page that would not
 	 *  paint. It reaches the strip, not the editor, and holds until the next edit lands. */
@@ -89,8 +91,6 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
-	/** Every producer's diagnostics, merged, for the editor to route by `path`. */
-	let notes = $state.raw<Diagnostic[]>([]);
 
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
@@ -101,16 +101,17 @@
 	 */
 	const halt = $derived.by(() => {
 		if (!open) return undefined;
-		if (surfaced && !thrown.length)
+		const refused = live?.refused.length ? live.refused : thrown;
+		if (surfaced && !refused.length)
 			return {
 				said: surfaced.code === 'paint-failed' ? 'Paint failed' : 'Editor error',
 				at: surfaced.code,
 				message: surfaced.message
 			};
-		const set = thrown.length ? thrown : unemitted;
+		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
-		const said = thrown.length
-			? open.session
+		const said = refused.length
+			? live?.session
 				? 'Compile failed'
 				: 'Open failed'
 			: 'Download failed';
@@ -121,17 +122,7 @@
 	/** Whether a repack put the document where it is; an import says nothing. */
 	let repacked = $state.raw(false);
 
-	function syncNotes(): void {
-		notes = collect([
-			thrown,
-			open ? open.quill.validate(open.doc) : [],
-			open?.session ? open.session.warnings : [],
-			carried,
-			unemitted
-		]);
-	}
-
-	// Surface handles for the two imperative bridge hops.
+	// Surface handles the workspace reaches the two surfaces through.
 	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
 	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
@@ -151,36 +142,58 @@
 		});
 	}
 
+	/** Take in what the workspace over the document on screen reports. */
+	function track(state: WorkspaceState, at: Mounted, mine: number): void {
+		const had = live?.session;
+		live = state;
+		thrown = [];
+		writes = state.formats.includes('pdf');
+		words = state.formats.includes('docx');
+		if (state.session && !had) {
+			phase = { kind: 'ready' };
+			loadFaces(engine!, at.quill, mine);
+		} else if (!state.session && state.status === 'refused') {
+			// Failed with the surfaces up: the head says the state, and the strip over the
+			// preview says what the engine would not take.
+			phase = { kind: 'failed', message: state.refused[0]!.message };
+		}
+	}
+
 	/**
-	 * Replace what is mounted with `ref`, over `carry` when the document should cross.
-	 * Old handles are freed after the surfaces are gone, since a live `<Preview>` paints
-	 * from the session it was handed.
+	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
+	 * surfaces go before the old workspace frees its session, and the old document after.
 	 */
 	async function mount(ref: string, carry?: string): Promise<void> {
 		if (!engine || !quiver) return;
+		const from = engine;
 		const mine = ++turn;
 		phase = { kind: 'opening', ref };
 		const previous = open;
 		open = undefined;
-		await tick();
-		if (previous) close(previous);
+		live = undefined;
+		await previous?.ws.dispose(tick);
+		previous?.doc.free();
 		surfaced = undefined;
 		unemitted = [];
 		try {
-			const next = await openRef(engine, quiver, ref, carry, examples);
-			if (mine !== turn) return close(next);
-			open = next;
+			const next = await openRef(quiver, ref, carry, examples);
+			if (mine !== turn) return next.doc.free();
 			held = undefined;
-			if (next.session) loadFaces(engine, next.quill, mine);
-			writes = next.formats.includes('pdf');
-			words = next.formats.includes('docx');
-			thrown = next.refused;
+			thrown = [];
 			carried = next.carry.stranded;
-			// Failed with the surfaces up: the head says the state, and the strip over the
-			// preview says what the engine would not take.
-			phase = next.session
-				? { kind: 'ready' }
-				: { kind: 'failed', message: next.refused[0].message };
+			const ws = createWorkspace({
+				engine: from,
+				quill: next.quill,
+				doc: next.doc,
+				editor: () => editorRef,
+				preview: () => previewRef,
+				diagnostics: () => [...carried, ...unemitted],
+				onState: (state) => {
+					if (open?.ws === ws) track(state, open, mine);
+				}
+			});
+			open = { ...next, ws };
+			live = ws.state;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -190,7 +203,6 @@
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
 		}
-		syncNotes();
 	}
 
 	// ── The door ────────────────────────────────────────────────────────────────
@@ -262,16 +274,19 @@
 	 */
 	function download(format: 'pdf' | 'docx'): void {
 		const at = open;
-		if (!at?.session) return;
+		const session = live?.session;
+		if (!at || !session) return;
+		const was = unemitted;
 		try {
-			const [artifact] = at.session.render({ format }).artifacts;
+			const [artifact] = session.render({ format }).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
-			save(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
+			saveFile(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
 		} catch (err) {
 			unemitted = diagnosticsOf(err);
 		}
-		syncNotes();
+		// The editor's diagnostics carry the emit's, and are re-read at a compile.
+		if (was.length || unemitted.length) void at.ws.recompile();
 	}
 
 	/** A pick is a different document, so nothing crosses. */
@@ -326,7 +341,6 @@
 		} catch (err) {
 			thrown = diagnosticsOf(err);
 			phase = { kind: 'failed', message: messageOf(err) };
-			syncNotes();
 			return;
 		}
 		const at = picked;
@@ -338,55 +352,12 @@
 		if (!first) {
 			thrown = [];
 			phase = { kind: 'failed', message: `quiver "${next.name}" holds no quills` };
-			syncNotes();
 			return;
 		}
 		await pick(first.name, first.versions[0]);
 	}
 
-	// ── The bridge ──────────────────────────────────────────────────────────────
-	let settle: ReturnType<typeof setTimeout> | undefined;
-
-	function scheduleRecompile(): void {
-		clearTimeout(settle);
-		settle = setTimeout(() => void recompileNow(), RECOMPILE_MS);
-	}
-
-	/** Land the document on the paint: an update where a session stands, an open where the
-	 *  last one was refused. */
-	async function recompileNow(): Promise<void> {
-		// A structure op reaches here without the debounce, so a keystroke's pending timer
-		// is this call's to cancel: the document it would apply is the one being applied.
-		clearTimeout(settle);
-		settle = undefined;
-		const at = open;
-		if (!at || !engine) return;
-		if (at.session) {
-			try {
-				previewRef?.refresh(at.session.update(at.doc));
-				thrown = [];
-			} catch (err) {
-				// The session is transactional, so the last good paint stays on screen and
-				// stops answering the document, which is a state rather than a note. The
-				// strip over the preview says so and carries the place; the band lists it
-				// with everything else.
-				thrown = diagnosticsOf(err);
-			}
-		} else {
-			const landed = await openSession(engine, at.quill, at.doc);
-			// The slot rather than the turn: two recompiles over one unresolved `open` leave
-			// the turn where it was, and the loser's session is a handle nothing would free.
-			if (open !== at) return landed.session?.free();
-			open = { ...at, ...landed };
-			thrown = landed.refused;
-			if (landed.session) {
-				phase = { kind: 'ready' };
-				loadFaces(engine, at.quill, turn);
-			}
-		}
-		syncNotes();
-	}
-
+	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
 		// The carry's diagnostics describe the document as it arrived; an edit makes
 		// them history, and the schema producer speaks for it from here. The last emit's
@@ -394,10 +365,7 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
-		// A structure op happens once per gesture and the stack has already moved, so
-		// it applies at once; prose and field edits arrive per keystroke and debounce.
-		if (change.source === 'structure') void recompileNow();
-		else scheduleRecompile();
+		open?.ws.editor.onChange(change);
 	}
 
 	/** The caret and the reveal together: under the threshold a caret placed in the hidden
@@ -405,22 +373,17 @@
 	 *  is a no-op. */
 	function handlePick(at: Landing): void {
 		shown = 1;
-		editorRef?.setCaret(at);
-	}
-
-	/** The editor already speaks the preview's address grammar, so nothing translates. */
-	function handleCaretMove(at: Place): void {
-		previewRef?.focusPosition(at);
-	}
-	/** The other half of that hop: a focus into a leaf with no caret to report — every
-	 *  form control — ends the follow, and a prose leaf restarts it with its next caret. */
-	function handleActiveLeaf(): void {
-		previewRef?.endFollow();
+		open?.ws.preview.onPick(at);
 	}
 
 	/** Both surfaces report here; only `commit-lost` and `paint-failed` reach the strip. */
 	function handleSurfaceError(err: EditorError): void {
 		if (err.code === 'commit-lost' || err.code === 'paint-failed') surfaced = err;
+	}
+
+	function handlePreviewError(err: EditorError): void {
+		handleSurfaceError(err);
+		open?.ws.preview.onError(err);
 	}
 
 	onMount(() => {
@@ -448,7 +411,6 @@
 				if (!cancelled) {
 					thrown = diagnosticsOf(err);
 					phase = { kind: 'failed', message: messageOf(err) };
-					syncNotes();
 				}
 			}
 		})();
@@ -461,11 +423,11 @@
 
 		return () => {
 			cancelled = true;
-			clearTimeout(settle);
 			hot?.off(REPACKED, reload);
 			unfollow?.();
-			if (open) close(open);
+			const at = open;
 			open = undefined;
+			if (at) void at.ws.dispose().then(() => at.doc.free());
 		};
 	});
 </script>
@@ -505,7 +467,7 @@
 				class="qm-control"
 				type="button"
 				data-testid="download-doc"
-				disabled={!open?.session}
+				disabled={!live?.session}
 				onclick={() => download('pdf')}>Download PDF</button
 			>
 		{/if}
@@ -514,7 +476,7 @@
 				class="qm-control"
 				type="button"
 				data-testid="download-word"
-				disabled={!open?.session}
+				disabled={!live?.session}
 				onclick={() => download('docx')}>Download Word</button
 			>
 		{/if}
@@ -575,9 +537,9 @@
 						bind:this={editorRef}
 						doc={open.doc}
 						quill={open.quill}
-						diagnostics={notes}
-						onActiveLeafChange={handleActiveLeaf}
-						onCaretMove={handleCaretMove}
+						diagnostics={live?.diagnostics ?? []}
+						onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+						onCaretMove={open.ws.editor.onCaretMove}
 						onChange={handleChange}
 						onError={handleSurfaceError}
 						{fonts}
@@ -599,12 +561,12 @@
 							<span class="what">{halt.message}</span>
 						</div>
 					{/if}
-					{#if open.session}
+					{#if live?.session}
 						<Preview
 							bind:this={previewRef}
-							session={open.session}
+							session={live.session}
 							onPick={handlePick}
-							onError={handleSurfaceError}
+							onError={handlePreviewError}
 						/>
 					{/if}
 				</section>

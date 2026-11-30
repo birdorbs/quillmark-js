@@ -8,6 +8,8 @@
 
 The app's **Download Word** button follows the document on screen: a quick switch between documents no longer shows the previous quill's button. `serve` and the watcher read a file or directory whose name starts with two dots, such as `..notes`, as inside its root, where they refused it as outside.
 
+**Studio's editor comes up before the page.** A quill's form mounts while its session opens, as the app's does, and the page follows once the render build has loaded; what is typed meanwhile is on the first page painted.
+
 ## v0.27.0 - 2026-11-24
 
 **The carried `@quillmark/wasm` is 0.141.0.** A `text` or `richtext` field declaring `multiline:` fails to load as `quill::field_parse_error`, where `check` reported it as `quill::deprecated_multiline`, so `check` fails such a quill; declare `shape:` instead. An unquoted document value whose text is not the number YAML reads it as, such as `0012` or `1.50`, stays the text written, so a `text` field prints `0012` (Quillmark's 0.140 → 0.141 migration).

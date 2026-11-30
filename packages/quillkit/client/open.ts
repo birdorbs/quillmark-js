@@ -1,15 +1,8 @@
-// One quill, one document, one `LiveSession`: what the surfaces are mounted over, and
+// One quill and one document: what studio mounts the surfaces and the workspace over, and
 // what a repack replaces.
-import type {
-	Diagnostic,
-	Document,
-	Engine,
-	LiveSession,
-	OutputFormat,
-	Quill
-} from '@quillmark/wasm';
+import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver';
-import { diagnosticsOf, messageOf } from './notes';
+import { messageOf } from './notes';
 
 /** How the document got here, and what the landing cost. */
 interface Carry {
@@ -26,17 +19,11 @@ interface Carry {
 export interface Opened {
 	/** Canonical ref, `name@x.y.z`. */
 	ref: string;
-	/** Borrowed from the quiver, never freed here (see `close`). */
+	/** Borrowed from the quiver, never freed here: `getQuill` hands every caller one quill per
+	 *  ref for the quiver's lifetime, and dropping the quiver drops the last reference. */
 	quill: Quill;
-	/** What this quill's backend emits, read once per open. An always-free probe off the
-	 *  backend descriptor: no binary loaded, nothing cloned. */
-	formats: OutputFormat[];
+	/** Studio's own, freed when the document leaves the screen. */
 	doc: Document;
-	/** Absent while the engine refuses this document ({@link openSession}). */
-	session?: LiveSession;
-	/** What the engine refused it with at the last attempt; empty while a session
-	 *  stands. */
-	refused: Diagnostic[];
 	carry: Carry;
 }
 
@@ -50,19 +37,16 @@ export interface Opened {
  * take as authored, with a `conform::*` diagnostic naming each value.
  *
  * A card kind the schema does not declare strands nothing and produces no such
- * diagnostic: conform keeps the card whole, `quill.validate` names it, and `Engine.open`
- * refuses the document.
+ * diagnostic: conform keeps the card whole, `quill.validate` names it, and the session
+ * open refuses the document.
  */
 export async function openRef(
-	engine: Engine,
 	quiver: Quiver,
 	ref: string,
 	carry: string | undefined,
 	examples: boolean
 ): Promise<Opened> {
-	// Borrowed: `getQuill` hands every caller one quill per ref for the quiver's lifetime.
 	const quill = await quiver.getQuill(ref);
-	const formats = await engine.supportedFormats(quill);
 
 	let doc: Document | undefined;
 	let landed: Carry = { how: 'seeded', stranded: [] };
@@ -83,33 +67,5 @@ export async function openRef(
 	}
 	doc ??= quill.seedDocument();
 
-	return { ref, quill, formats, doc, ...(await openSession(engine, quill, doc)), carry: landed };
-}
-
-/**
- * A session over `doc`, or the diagnostics the engine refused it with. The refusal is
- * returned because it is a state of the document rather than the end of the open: the
- * editor stands on the quill and the document alone, so it draws the card the refusal
- * named, and the edit that answers it calls this again.
- */
-export async function openSession(
-	engine: Engine,
-	quill: Quill,
-	doc: Document
-): Promise<{ session?: LiveSession; refused: Diagnostic[] }> {
-	try {
-		return { session: await engine.open(quill, doc), refused: [] };
-	} catch (err) {
-		return { refused: diagnosticsOf(err) };
-	}
-}
-
-/**
- * Free what studio owns: the session and the document. The quill is the quiver's,
- * borrowed for as long as the quiver lives, and freeing it would leave the next caller
- * holding a freed handle; dropping the quiver drops the last reference to it.
- */
-export function close(open: Opened): void {
-	open.session?.free();
-	open.doc.free();
+	return { ref, quill, doc, carry: landed };
 }
