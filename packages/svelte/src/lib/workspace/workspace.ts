@@ -16,7 +16,7 @@ import type { Landing, Place } from '../core/address.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
 import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
-import { backendTrapped, isBackendTrap, latch } from './trap.js';
+import { isBackendTrap } from './trap.js';
 
 const SETTLE_MS = 120;
 
@@ -169,7 +169,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	let refused: Diagnostic[] = [];
 	let formats: OutputFormat[] = [];
 	let paintFailed = false;
-	let trapped = backendTrapped();
+	let trapped = false;
 	let disposed = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let opening: Promise<void> | undefined;
@@ -220,7 +220,6 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	/** The render build is gone: drop the session for the surfaces to unmount, then free it. */
 	function trap(err?: unknown): void {
 		if (trapped) return;
-		latch();
 		trapped = true;
 		stop();
 		if (err !== undefined) console.error('[quillmark/ui] the render build trapped', err);
@@ -234,21 +233,15 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		setTimeout(() => freeQuietly(lost), 0);
 	}
 
-	/** Whether this workspace is trapped, taking up a trap another one in the process latched. */
-	function struck(): boolean {
-		if (!trapped && backendTrapped()) trap();
-		return trapped;
-	}
-
 	function open(): Promise<void> {
 		behind = false;
 		const run = (async () => {
 			try {
 				const engine = await opts.engine;
 				formats = await engine.supportedFormats(quill);
-				if (struck()) return;
+				if (trapped) return;
 				const opened = await engine.open(quill, doc);
-				if (disposed || struck()) return freeQuietly(opened);
+				if (disposed || trapped) return freeQuietly(opened);
 				session = opened;
 				refused = [];
 			} catch (err) {
@@ -292,7 +285,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 
 	function compile(): Promise<void> {
 		stop();
-		if (disposed || struck()) return Promise.resolve();
+		if (disposed || trapped) return Promise.resolve();
 		if (!session) {
 			if (!opening) return open();
 			behind = true;
@@ -369,7 +362,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		}
 	}
 
-	if (!trapped) void open();
+	void open();
 
 	return {
 		get state() {
@@ -419,7 +412,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		async render(format) {
 			if (disposed) return undefined;
 			await flush();
-			if (disposed || struck() || !session) return undefined;
+			if (disposed || trapped || !session) return undefined;
 			if (review === 'shown') return renderDocument(session, format);
 			if (refused.length) return undefined;
 			return renderOf(session, format);

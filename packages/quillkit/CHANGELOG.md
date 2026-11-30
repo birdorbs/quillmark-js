@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The carried `@quillmark/wasm` is 0.142.1.** A render build that traps stays trapped, so studio's preview stops at the first trap instead of compiling on a broken build.
+
 ## v0.30.0 - 2026-11-30
 
 **Breaking: the `app` target is removed.** quillkit no longer reads `App.yaml`, `app.css` or `icon.svg`/`icon.png`, and `serve app` and `build app` are refused as an unknown target; `check` no longer resolves an app, so it takes no `--drafts`, and `init` writes `quillkit build` as the `build` script. A deployment that used the app stays on quillkit 0.29, or moves to a custom shell on `@quillmark/svelte`'s `createWorkspace` over a quiver `build quiver` lays.

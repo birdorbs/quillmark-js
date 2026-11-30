@@ -9,7 +9,7 @@ import {
 	type WorkspaceState,
 	type Workspace
 } from '$lib/workspace';
-import { TRAPPED, unlatch } from '$lib/workspace/trap.js';
+import { TRAPPED } from '$lib/workspace/trap.js';
 import type { DocPath, EditorError, Landing } from '$lib/core';
 import type { ReviewDrawn, ReviewProjection } from '$lib/visual';
 import { core } from '../helpers/fixtures.js';
@@ -63,7 +63,6 @@ afterEach(async () => {
 		doc.free();
 	}
 	held = [];
-	unlatch();
 });
 
 function setPages(doc: Document, pages: number): void {
@@ -604,31 +603,19 @@ describe('a backend trap', () => {
 		logged.mockRestore();
 	});
 
-	it('holds for the process: a workspace after it opens nothing', async () => {
-		const first = await trappable();
+	it('from the open, as the engine rejects once its build has trapped, ends the workspace', async () => {
+		const watched = watchedEngine();
+		watched.engine.open = vi.fn(async () => {
+			throw trapError();
+		});
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		first.ws.preview.onError(paintTrap());
+		const { ws, settled } = open({ engine: watched.engine });
+		await settled();
 		logged.mockRestore();
 
-		const watched = watchedEngine();
-		const open_ = vi.spyOn(watched.engine, 'open');
-		const { ws } = open({ engine: watched.engine });
 		expect(ws.state.status).toBe('trapped');
 		ws.editor.onChange(structure);
 		expect(await ws.render('pdf')).toBeUndefined();
-		expect(open_).not.toHaveBeenCalled();
-	});
-
-	it('is taken up by a workspace that stood before it, at its next compile', async () => {
-		const first = await trappable();
-		const second = await trappable();
-		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		first.ws.preview.onError(paintTrap());
-		logged.mockRestore();
-
-		second.ws.editor.onChange(structure);
-		expect(second.ws.state.status).toBe('trapped');
-		expect(second.ws.state.session).toBeUndefined();
-		await vi.waitFor(() => expect(second.session.free).toHaveBeenCalledOnce());
+		expect(watched.engine.open).toHaveBeenCalledOnce();
 	});
 });

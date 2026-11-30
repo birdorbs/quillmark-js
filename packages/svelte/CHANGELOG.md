@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: `@quillmark/wasm` 0.142.1 or later, which latches a backend trap.** The engine now rejects every call into a build that trapped with that trap, so the workspace keeps no latch of its own: one standing, one created after the trap, and one whose host caught the trap outside it, in its own `engine.render` for example, each end `trapped` at their next call into the build.
+
 ## v0.45.0 - 2026-11-30
 
 **Breaking: the preset no longer draws an app's chrome.** `.qm-app-header`, `.qm-app-title`, `.qm-app-footer` and `.qm-app-primary` are removed from `@quillmark/svelte/preset`, with their section of `THEMING.md`; a page that wore them styles its own bands, which read `--qmh-*` like the rest of the preset.
