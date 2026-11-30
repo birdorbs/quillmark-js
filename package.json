@@ -28,10 +28,11 @@
 		"check:svelte": "node scripts/check-svelte.mjs",
 		"check:fonts": "node scripts/check-fonts.mjs",
 		"check:bundle": "node scripts/check-style.mjs --built",
+		"check:api": "node scripts/check-api.mjs",
 		"check:pack": "npm run check:pack --workspaces --if-present",
 		"check:registry": "node scripts/check-registry.mjs",
 		"gate:fast": "npm run lint && npm run check && npm run check:docs && npm run check:prose && npm run check:style && npm run check:deps && npm run check:svelte && npm run check:fonts",
-		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm test"
+		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
 		"@quillmark/wasm": "0.142.0"

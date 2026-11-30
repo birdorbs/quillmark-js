@@ -69,7 +69,7 @@ Closed means no prop, promised class or file reaches it. Each is closed for the 
 | in the quillkit app: the version a new document opens on | the latest the quiver holds, at `0.1.0` or above unless built with `--drafts`; a document reopens on the version it was made on and offers an update, so a release never moves a half-filled form under its reader    |
 | in the quillkit app: value-inserting strings             | `App.yaml` is plain text, and setting a key that inserts a value would take a template language; a shell sets every key                                                                                               |
 
-The reasons are recorded with the designs they rejected in [this package's INVARIANTS](prose/INVARIANTS.md) and [quillkit's](../quillkit/prose/INVARIANTS.md).
+The reasons are recorded with the designs they rejected in [this package's INVARIANTS](prose/INVARIANTS.md) and [quillkit's](../quillkit/prose/INVARIANTS.md). Each package's exported names are held against a committed snapshot, `api.json`, which `check:api` compares on every build of this repository, so nothing becomes open or closed by an export appearing, vanishing or moving between entries without a reviewed diff.
 
 ## When something you need is missing
 
