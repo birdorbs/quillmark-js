@@ -1,0 +1,17 @@
+{
+	".": {
+		"Quiver": "value",
+		"QuiverError": "value",
+		"QuiverErrorCode": "type"
+	},
+	"./node": {
+		"BuildOptions": "type",
+		"Quiver": "value",
+		"QuiverError": "value",
+		"QuiverErrorCode": "type",
+		"build": "value",
+		"fromBuiltDir": "value",
+		"fromDir": "value",
+		"isDraft": "value"
+	}
+}

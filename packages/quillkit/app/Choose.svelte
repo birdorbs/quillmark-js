@@ -4,21 +4,23 @@
 -->
 <script lang="ts">
 	import type { AppQuill } from './records';
+	import type { AppStrings } from './strings';
 
 	interface Props {
 		description?: string;
 		quills: AppQuill[];
+		strings: AppStrings;
 		onPick: (quill: AppQuill) => void;
 	}
 
-	let { description, quills, onPick }: Props = $props();
+	let { description, quills, strings, onPick }: Props = $props();
 </script>
 
 <div class="choose">
 	{#if description}
 		<p class="lead">{description}</p>
 	{/if}
-	<ul class="cards" aria-label="Forms">
+	<ul class="cards" aria-label={strings.forms}>
 		{#each quills as quill (quill.ref)}
 			<li>
 				<button

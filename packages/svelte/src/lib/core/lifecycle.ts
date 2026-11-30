@@ -37,7 +37,7 @@ export function init(): Promise<CoreSurface> {
 export function core(): CoreSurface {
 	if (!latched) {
 		throw new Error(
-			'@quillmark/svelte: the WASM core is not initialized. Await `init()` from `@quillmark/svelte/core` before mounting a surface or calling a boundary verb.'
+			'@quillmark/svelte: the WASM core is not initialized. Await `init()` from `@quillmark/svelte` before mounting a surface or calling a boundary verb.'
 		);
 	}
 	return latched;

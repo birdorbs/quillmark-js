@@ -1,4 +1,4 @@
-// Separate from the visual surface's strings: `/preview` reaches `/core` and nothing editor-side.
+// Separate from the visual surface's strings: `/preview` reaches `core/` and nothing editor-side.
 
 export interface PreviewStrings {
 	/** A page the backend refused to raster. */

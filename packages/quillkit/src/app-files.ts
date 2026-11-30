@@ -39,6 +39,10 @@ interface AppYaml {
 }
 
 const KEYS = ['title', 'description'];
+const isText = (value: unknown): value is string =>
+	typeof value === 'string' && value.trim() !== '';
+const isMapping = (value: unknown): value is Record<string, unknown> =>
+	value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** `App.yaml` at `root`, checked, or undefined where there is none. */
 export function readAppYaml(root: string): AppYaml | undefined {
@@ -51,16 +55,17 @@ export function readAppYaml(root: string): AppYaml | undefined {
 		throw new Error(`${APP_YAML} is not YAML`, { cause });
 	}
 	if (doc == null) return {};
-	if (typeof doc !== 'object' || Array.isArray(doc))
-		throw new Error(`${APP_YAML}: expected a mapping at the top level`);
-	const fields = doc as Record<string, unknown>;
-	for (const key of Object.keys(fields))
+	if (!isMapping(doc)) throw new Error(`${APP_YAML}: expected a mapping at the top level`);
+	for (const key of Object.keys(doc))
 		if (!KEYS.includes(key))
 			throw new Error(`${APP_YAML}: unknown key "${key}"; the keys are ${KEYS.join(', ')}`);
 	for (const key of KEYS)
-		if (fields[key] !== undefined && (typeof fields[key] !== 'string' || fields[key].trim() === ''))
+		if (doc[key] !== undefined && !isText(doc[key]))
 			throw new Error(`${APP_YAML}: "${key}" is a string`);
-	return fields as AppYaml;
+	return {
+		...(doc.title !== undefined ? { title: doc.title as string } : {}),
+		...(doc.description !== undefined ? { description: doc.description as string } : {})
+	};
 }
 
 /**

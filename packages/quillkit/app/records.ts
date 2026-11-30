@@ -122,14 +122,15 @@ export function titleOf(
 	return fallback;
 }
 
-/** A title as a file name every platform takes, with `ext` after it. */
-export function fileName(title: string, ext: string): string {
+/** A title as a file name every platform takes, with `ext` after it and `untitled` as the
+ *  stem where the title leaves none. */
+export function fileName(title: string, ext: string, untitled: string): string {
 	const stem = title
 		.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim()
 		.replace(/[. ]+$/, '');
-	return `${stem || 'document'}.${ext}`;
+	return `${stem || untitled}.${ext}`;
 }
 
 /** A fresh record id. `randomUUID` is a secure context's alone, and an app served over

@@ -9,7 +9,7 @@
 export const INSTALL = `npm install @quillmark/svelte @quillmark/wasm`;
 
 export const OPEN_SESSION = `import { Engine } from '@quillmark/wasm';
-import { init } from '@quillmark/svelte/core';
+import { init } from '@quillmark/svelte';
 
 // One-time; the gate is the only door to Quill and Document
 const { Quill } = await init();
@@ -19,7 +19,7 @@ const doc = quill.seedDocument(); // or Document.parse(md)
 const session = await new Engine().open(quill, doc);`;
 
 export const PREVIEW = `<script lang="ts">
-  import { Preview } from '@quillmark/svelte/preview';
+  import { Preview } from '@quillmark/svelte';
 </script>
 
 <Preview
@@ -28,7 +28,7 @@ export const PREVIEW = `<script lang="ts">
 />`;
 
 export const VISUAL = `<script lang="ts">
-  import { VisualEditor } from '@quillmark/svelte/visual';
+  import { VisualEditor } from '@quillmark/svelte';
 </script>
 
 <VisualEditor

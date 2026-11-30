@@ -1,8 +1,8 @@
-// `@quillmark/svelte/visual`: the WYSIWYG surface.
+// The WYSIWYG surface, which the root entry re-exports.
 //
 // The federated VisualEditor: a thin Svelte composition over many small editors.
 // Each content leaf is the codec's prose leaf; scalar fields are form controls;
-// structure/cards are the editor's own. Depends on `/core` and the
+// structure/cards are the editor's own. Depends on `core/` and the
 // codec. Relative imports (not `$lib`): svelte-package ships this as-is.
 //
 // The barrel carries what a consumer story wants, and nothing else: a symbol
@@ -10,9 +10,8 @@
 // that caller arrives, not before.
 
 // The theme derivation, which every control on this surface reads through `var()`.
-// Imported at the barrel because a subpath is what a consumer gets: this surface
-// reaches modules inside `core/` and never its entry, which carries no sheet.
-// `check:deps` holds the reach.
+// Imported at the barrel because an entry is what a consumer gets: this surface
+// reaches modules inside `core/` and never its barrel, which carries no sheet.
 import '../core/theme.css';
 
 export { default as VisualEditor } from './VisualEditor.svelte';

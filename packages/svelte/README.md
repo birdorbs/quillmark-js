@@ -12,17 +12,17 @@ npm install @quillmark/svelte
 
 `svelte@^5.33` and `@quillmark/wasm` are peer dependencies: the session's handles cross the package boundary, so the consumer supplies the one copy both sides mint them from.
 
-## Subpaths
+## Entries
 
-Each subpath is its own module root; a bundler pulls only what the entry you import reaches.
+A page imports from the root. `/preview` imports less where less is the point, and the preset is a stylesheet.
 
-| Import                      | Surface                                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `@quillmark/svelte/core`    | What the surfaces share: the `DocPath`/`Place` address vocabulary, the `EditorError` channel, `init`. No UI framework. |
-| `@quillmark/svelte/preview` | The live preview: `createPreview` + `<Preview>`. Reaches nothing editor-side.                                          |
-| `@quillmark/svelte/visual`  | The federated WYSIWYG: `<VisualEditor>`.                                                                               |
-| `@quillmark/svelte`         | Re-exports `/core`.                                                                                                    |
-| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                        |
+| Import                      | What it is                                                                                                                                                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` with `beginPrint` for a shell. |
+| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                     |
+| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                      |
+
+Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
 ## Open a session
 
@@ -30,7 +30,7 @@ The **consumer** owns the session and the handles, and drives every edit; the su
 
 ```ts
 import { Engine } from '@quillmark/wasm';
-import { init } from '@quillmark/svelte/core';
+import { init } from '@quillmark/svelte';
 
 // Quill and Document are exported only through init().
 const { Quill, Document } = await init();
@@ -49,6 +49,81 @@ const session = await new Engine().open(quill, doc);
 ```
 
 `<VisualEditor>` needs no session, and the first `open` loads the render build, so a host that mounts the editor over `doc` and `quill` first shows it without waiting on that load. The session opens behind it: `await engine.load(quill)`, then `engine.open(quill, doc)`, so its first compile reads what was typed meanwhile ([INVARIANTS.md](prose/INVARIANTS.md#hosting)).
+
+## A shell on the workspace
+
+`createWorkspace` is the glue a shell over the two surfaces writes, packaged as one opt-in policy: it opens the session behind the editor, compiles each edit (a structure op at once, prose and field edits once 120 ms pass without another), merges the diagnostics for the editor, compiles an open review's projection for the preview ([Review](#review)), bridges the caret both ways, latches a backend trap, and tears down in order. The surfaces keep their own contracts under it, and a shell that wants another policy wires them itself ([Recompiling](#recompiling), [The caret bridge](#the-caret-bridge)). One workspace is one document, and it frees only the session it opened. This is the whole of a shell:
+
+```svelte
+<script lang="ts">
+	import { onDestroy, tick, untrack } from 'svelte';
+	import type { Document, Engine, Quill } from '@quillmark/wasm';
+	import { createWorkspace, Preview, VisualEditor } from '@quillmark/svelte';
+
+	interface Props {
+		engine: Engine | Promise<Engine>;
+		quill: Quill;
+		/** Handed over: the shell frees it once the workspace has freed its session. */
+		doc: Document;
+	}
+
+	const { engine, quill, doc }: Props = $props();
+
+	let editor = $state.raw<ReturnType<typeof VisualEditor>>();
+	let preview = $state.raw<ReturnType<typeof Preview>>();
+
+	// One workspace per document: a parent swaps documents with `{#key doc}`.
+	const ws = untrack(() =>
+		createWorkspace({
+			engine,
+			quill,
+			doc,
+			editor: () => editor,
+			preview: () => preview,
+			onState: (next) => (now = next)
+		})
+	);
+	let now = $state.raw(ws.state);
+
+	onDestroy(() => void ws.dispose(tick).then(() => doc.free()));
+
+	async function download(): Promise<void> {
+		const file = await ws.render('pdf');
+		if (!file) return;
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: file.mimeType }));
+		a.download = 'document.pdf';
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
+</script>
+
+<button type="button" onclick={download}>Download PDF</button>
+{#if now.status === 'refused'}
+	<p role="alert">{now.refused[0]?.message}</p>
+{/if}
+<VisualEditor bind:this={editor} {doc} {quill} diagnostics={now.diagnostics} {...ws.editor} />
+{#if now.session}
+	<Preview bind:this={preview} session={now.session} {...ws.preview} />
+{/if}
+```
+
+A host that opens several documents keys this shell on the document and guards its own open with a counter, so a load that lands after a later one frees its document rather than mounting it.
+
+`ws.editor` and `ws.preview` are handler objects: spread them, or call one from a handler of the shell's own, as one that also saves each edit does with `onChange={(change) => { save(); ws.editor.onChange(change); }}`. The surfaces are read through getters because a preview mounts only once a session stands, so its ref arrives late. `onState` hands over a new `state` on every change: the `session` to mount the preview over, `diagnostics` for the editor, `formats` the backend emits, `review`, which is `none`, `shown` (the preview compiles the open review's projection) or `failed` (the projection did not compile, so the preview shows the document), and `status`, which is `opening`, `ready`, `refused` (the engine refused the last open or compile with `refused`; a session that stands still paints its last good compile, and the next edit after a refused open opens again), `paint-failed` (until the next edit) or `trapped`. `diagnostics` takes the shell's own as a getter, merged once each at every compile.
+
+`trapped` is terminal: the render build trapped (`runtime::backend_trapped`), so its state is undefined, the session is dropped for the preview to unmount and then freed, and nothing compiles or opens again until the page reloads; editing continues, on the core build. The render build is one per process, so a workspace created after a trap starts `trapped`, and `backendTrapped()` says whether one has happened.
+
+`ws.wrote(structural)` is the door for a write the shell made to the document itself: `true` compiles at once, as a card operation does, and otherwise the compile debounces as a keystroke's. `ws.flush()` runs a pending compile now and resolves once the page is current, for a shell that marks the page. `ws.render(format)` compiles a pending edit, waits on the open, and resolves `undefined` where the document does not compile, so a download is the document in hand, never a proposal the reader has not accepted, even while the preview shows one. `ws.doc` and `ws.quill` are the handles the editor mounts over. `ws.dispose(unmounted)` hands `onState` a state with no session, awaits `unmounted` so the surfaces go first, then frees the session. `beginPrint()`, called on the press itself so a fallback tab is not a blocked popup, prints the PDF once it is rendered:
+
+```ts
+const printing = beginPrint();
+const pdf = await ws.render('pdf');
+if (!pdf) printing.cancel();
+else if (!printing.print(pdf.bytes)) refusal = 'This browser blocked printing.';
+```
+
+Storage, choosing the quill, switching documents, the review list and collaboration stay the shell's.
 
 ## The quill resolves from the document
 
@@ -75,7 +150,7 @@ What stays yours is the text edge and the ref. The markdown is the host's at bot
 `createPreview` supplies the layer the session omits: viewport, DOM, DPR, click mapping. It is a pure view: it never calls `session.apply`; you drive the edit and hand it the resulting `ChangeSet`.
 
 ```ts
-import { createPreview } from '@quillmark/svelte/preview';
+import { createPreview } from '@quillmark/svelte';
 
 const preview = createPreview(session, {
 	container: document.querySelector('#preview')!,
@@ -101,7 +176,7 @@ In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh
 
 ```svelte
 <script lang="ts">
-	import { VisualEditor } from '@quillmark/svelte/visual';
+	import { VisualEditor } from '@quillmark/svelte';
 </script>
 
 <VisualEditor
@@ -198,7 +273,7 @@ type ReviewItem =
 - **A proposal for a place inside a field** names it by its path, `main.contact.email` or `main.signature_block[2]`, and is drawn in the control of that place as a field's is: a record's cell, a list's row, ringed and struck where the member goes, or for a member past the last, a row after the list's last in the controls it would have, holding the proposed value under the review tint and taking no input. A choice with variants takes its discriminant at `main.distribution.value` and each cell of its world beside it, and a checklist each member at `main.checks.figures`, drawn on its tick, and each cell inside one. Where no control of its own is drawn, inside a closed row, it marks the nearest one. Accept writes the field's whole value with that place alone changed, down the lane an edit of the place takes. In a list, `after` absent takes the member out, and an index past the last appends one. A member's `before` finds it: where the member at the index no longer holds it, the nearest that does and that no other open proposal of the list has found, so taking one member out does not move the next proposal onto the wrong row. One whose `before` nothing holds is outdated. An item in a closed group marks the group's header, and stepping to it opens the group.
 - **A proposed card** is drawn where it would stand: `add` as a preview of the card, its title, each field it fills by name and the start of its body, after the card at index `after` (before the first card without one), and `remove` as a ring round the card at that index, its values struck and _Proposed removal_ in its header. Accept writes it as the reader's own card operation, the added card under the `$id` it carries, and `onChange` reports it as a `structure` change; ⌘Z takes it back. Cards added after the same card stand in the list's order.
 
-`proposalsBetween(quill, base, answer)`, from `@quillmark/svelte/visual`, makes the list from an assistant's answer. `base` is the document as the assistant read it, a snapshot taken when it was asked, and `answer` a copy of it the assistant edited; neither is the live document, which the editor compares each item with as it draws, so what the reader typed meanwhile is theirs and a place both changed is `outdated`. It returns `{ items }`, with `before` filled in: one `replace` per block the answer rewrote or took out and one `insert` per run of blocks it added, an item per record cell and list member that changed elsewhere, at the paths of `base`, and an item per card it added, after the card of `base` it follows, and per card it took out. An item names its card one of two ways. `card` beside a `field`, `card` on a removal and `afterCard` on an added card name it by its `$id`, wherever it stands when the item is drawn, and `proposalsBetween` fills them in for every card of `base` that has one: the list holds over a live document whose cards were added, removed or moved since the snapshot. Without one, the path's index, `remove` and `after` name the card by index, read against the cards as they stood when the list was set, and a card added, removed or moved between the snapshot and then is not carried. Either way the editor keeps each item on its card through every card added, removed or moved while the list stands, by `applyCardOps`, by the reader or by an accepted card item. An item whose card is gone goes `undrawn` as `field`, a removal whose card is gone as `applied`, and a card added after one that is gone stands last.
+`proposalsBetween(quill, base, answer)`, from `@quillmark/svelte`, makes the list from an assistant's answer. `base` is the document as the assistant read it, a snapshot taken when it was asked, and `answer` a copy of it the assistant edited; neither is the live document, which the editor compares each item with as it draws, so what the reader typed meanwhile is theirs and a place both changed is `outdated`. It returns `{ items }`, with `before` filled in: one `replace` per block the answer rewrote or took out and one `insert` per run of blocks it added, an item per record cell and list member that changed elsewhere, at the paths of `base`, and an item per card it added, after the card of `base` it follows, and per card it took out. An item names its card one of two ways. `card` beside a `field`, `card` on a removal and `afterCard` on an added card name it by its `$id`, wherever it stands when the item is drawn, and `proposalsBetween` fills them in for every card of `base` that has one: the list holds over a live document whose cards were added, removed or moved since the snapshot. Without one, the path's index, `remove` and `after` name the card by index, read against the cards as they stood when the list was set, and a card added, removed or moved between the snapshot and then is not carried. Either way the editor keeps each item on its card through every card added, removed or moved while the list stands, by `applyCardOps`, by the reader or by an accepted card item. An item whose card is gone goes `undrawn` as `field`, a removal whose card is gone as `applied`, and a card added after one that is gone stands last.
 
 ```ts
 const base = doc.clone(); // when the assistant is asked
@@ -228,6 +303,8 @@ The host sets the list once and clears it once. It sets it when an answer arrive
 `onReviewDrawn` reports what the editor draws of the list, on each change once the leaves have drawn: `open`, the items drawn in document order, each still waiting for an answer, so a host's bar shows Keep once it is empty; `outdated`, the open proposals the reader's own writing meets; and `undrawn`, every listed item it does not draw, each with why: `block` (no block it names stands in its field, or no leaf of the field is mounted), `field` (the path names no field the editor holds, or a place inside one its schema does not declare), `parse` (`after` is not Markdown the leaf reads), `taken` (an earlier item has the paragraph or the field) or `applied` (the text already reads as proposed). A host's count and its next and previous read `open`, so they agree with the page.
 
 The verbs complete it. `answerReview(ids | 'all' | { group }, 'accept' | 'dismiss')` answers items as the answer card would, in document order, and returns the ids answered: `onReview` hears each, an item that cannot be answered stands, `'all'` or `{ group }` with `'accept'` leaves every outdated item open, and neither the focus nor the caret moves; answering the current item moves on as the card does. `stepReview(1 | -1)` brings the next or previous drawn item to the reader, round from either end, with the caret in it or the focus in its field (`{ focus: false }` only lights it, and `{ group }` passes over every item of another group), and resolves its id; it scrolls the item's own scroller only as far as it must to show it, so an editor in a pane that scrolls on its own steps within that pane. `revealReview(id)` brings one item to the reader: it opens the group holding the item, scrolls it to the middle of the pane and lights it, and resolves `false` for an item the editor does not draw; `{ focus: true }` also puts the caret in it.
+
+While items are open, a preview shows the page as it would read with every open proposal taken, compiled from a copy and never from the document: `projectReview(copy)` writes each one into a clone the host hands in, as its Accept would, and returns `{ ids, toProjection, toLive }`, the proposals written and the map between the document's places and the copy's. The host compiles the copy for its preview alone and frees it, falls back to the document where the copy does not compile, compiles again on each `onReviewDrawn` whose `open` changed, and routes both bridge hops through the map, a pick on a card or paragraph only the copy holds naming the item that adds it for `revealReview`. Everything that saves, shares or prints reads the document. [The workspace](#a-shell-on-the-workspace) does all of this for a shell built on it.
 
 The **answer card** floats on the current item, below the paragraph or block it stands in, beside that paragraph's last line where the line ends short of it, centred on the line of a one-line field so it stands inside the field rather than over the next field's label, or above it where there is no room, so it covers none of the item's own paragraph, with **Dismiss** and **Accept** and their keys, and the item's `note` above them on one line. It scrolls with the item and is clipped at the pane's edge as the text is. It keeps clear of `reviewInset`, the px the host's chrome takes at the foot of the pane, while the item shows, steps aside while the reader types, and never takes the focus: a press on it leaves the focus where it was, and Alt+F10 puts the keyboard on it, Escape handing the focus back. Under a finger, or on a screen with no hover, it drops the key hints and its buttons are tap-sized.
 
@@ -274,7 +351,7 @@ const engine = new Engine({ fonts: [carlito] });
 
 ### Recompiling
 
-`onChange` is the signal to recompile, and it covers **all three lanes**: a prose keystroke, a scalar write, a card operation. `onCaretMove` is a _selection_ signal, not a change signal: it fires on a bare arrow key, so a recompile hung off it recompiles on every one.
+`createWorkspace` is the packaged form of what follows ([A shell on the workspace](#a-shell-on-the-workspace)). `onChange` is the signal to recompile, and it covers **all three lanes**: a prose keystroke, a scalar write, a card operation. `onCaretMove` is a _selection_ signal, not a change signal: it fires on a bare arrow key, so a recompile hung off it recompiles on every one.
 
 ```ts
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -300,11 +377,11 @@ function recompileNow() {
 
 `session.warnings` is a **getter on a handle Svelte does not track**: pull it per apply, or the editor shows the previous compile's errors.
 
-The schedule is host policy, so the package ships no scheduler. Obligations: an edit of your own (an import, an undo, a direct `doc` write) recompiles by the same calls, since nothing polls the document; a compile re-reads the diagnostics; and teardown clears the timer **before** freeing the handles.
+The surfaces ship no scheduler: the schedule is host policy, and [the workspace](#a-shell-on-the-workspace) is one such policy, packaged. A host wiring the surfaces itself keeps three obligations: an edit of your own (an import, an undo, a direct `doc` write) recompiles by the same calls, since nothing polls the document; a compile re-reads the diagnostics; and teardown clears the timer **before** freeing the handles.
 
 ## The caret bridge
 
-The bridge lives at the **consumer** layer and is opt-in; the editor is unaware of the preview, the preview unaware of the editor. Both hops are pass-throughs: the two surfaces already speak one address grammar, the canonical `DocPath`.
+`createWorkspace` wires both directions as `ws.editor` and `ws.preview`, through the review projection's map while one is shown ([A shell on the workspace](#a-shell-on-the-workspace), [Review](#review)). The bridge lives at the **consumer** layer and is opt-in; the editor is unaware of the preview, the preview unaware of the editor. With no review projection shown, both hops are pass-throughs: the two surfaces already speak one address grammar, the canonical `DocPath`.
 
 ```ts
 // preview → editor: a click resolved to an address lands in the field it names.
@@ -320,7 +397,7 @@ Both editor→preview hops or neither. A control reports its focus and no caret 
 
 A pick carries a caret where the compile tracks the content under the point, and the field alone where it tracks only the placement — a scalar the plate prints without tracking. `setCaret` takes both: an absent `pos` reveals and focuses the field, which is the whole of what a click on plate-placed ink can mean. The address may name an array element (`main.keywords[0]`), which lands on that row.
 
-A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground app's split-pane route is the full reference shell: one session, both bridge directions, the preview following edits, and diagnostics routed inline.
+A consumer holding an `Addr` of its own maps it with the Document's `pathFor`. The playground's split-pane route takes both directions from the workspace, through a review projection and under a collaboration room; its landing page mounts the surfaces on their own verbs, with no workspace under them.
 
 ## Errors
 
@@ -348,6 +425,8 @@ el.textContent = doc.toMarkdown();
 ## Theming
 
 The surfaces carry the behavior against a neutral, overridable visual baseline: a set of `--qm-*` CSS custom properties you override on any ancestor. See [`THEMING.md`](THEMING.md).
+
+What you can change without forking, at each depth from configuring the quillkit app to a shell of your own, and what is closed and why: [`CUSTOMIZING.md`](CUSTOMIZING.md).
 
 ## Development
 

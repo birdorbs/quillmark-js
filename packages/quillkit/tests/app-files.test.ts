@@ -9,7 +9,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromDir, isDraft } from '@quillmark/quiver/node';
-import { APP_YAML, PROMISED, appRefs, readAppYaml, scanCss } from '../src/app-files.js';
+import { APP_YAML, PROMISED, appRefs, prepareApp, readAppYaml, scanCss } from '../src/app-files.js';
 import { scratch } from './helpers/collection.js';
 
 const THEMING = fileURLToPath(new URL('../../svelte/THEMING.md', import.meta.url));
@@ -34,7 +34,7 @@ describe('App.yaml', () => {
 	});
 
 	it('refuses a key it does not know, which is how a look would creep in', async () => {
-		for (const key of ['theme', 'quills', 'icon'])
+		for (const key of ['theme', 'quills', 'icon', 'lang', 'strings'])
 			await expect(withAppYaml(`${key}: x\n`).then(readAppYaml), key).rejects.toThrow(
 				new RegExp(`unknown key "${key}"`)
 			);

@@ -1,8 +1,6 @@
-// `app.json`, read at boot (INVARIANTS §Boot): the tab's title and icon, and the author's
-// stylesheet, linked after the client's own.
+// `app.json`, read at boot (INVARIANTS §Boot): the tab's title and icon,
+// and the author's stylesheet, linked after the client's own.
 import type { AppConfig } from './records';
-
-export const CANT_LOAD = "This app can't load right now.";
 
 const at = (path: string): string => new URL(path, document.baseURI).href;
 

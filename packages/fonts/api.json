@@ -1,0 +1,12 @@
+{
+	".": {
+		"FAMILIES": "value",
+		"LABELS": "value",
+		"loadSuite": "value"
+	},
+	"./node": {
+		"FAMILIES": "value",
+		"LABELS": "value",
+		"loadSuite": "value"
+	}
+}

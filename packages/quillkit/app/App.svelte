@@ -3,13 +3,9 @@
   (INVARIANTS §"The app"). Drawn for the person filling the form in rather than for its author, so nothing
   on it names a quill, a ref, a file or a line.
 
-  One document at a time, under two surfaces over one `LiveSession`, the same bridge studio
-  draws (INVARIANTS §"A client, and what serves it"):
-
-    edit ─► (debounced) session.update(doc) ─► preview.refresh(change)
-        └► (debounced) save to this browser
-    preview click ─► editor.setCaret(at), and the form shown on a phone
-    editor caret  ─► preview.focusPosition(at)
+  One document at a time, under the two surfaces and the workspace that joins them, as studio
+  draws them (INVARIANTS §"A client, and what serves it"); what is the app's own is the save to
+  this browser after each settled burst, and the form shown on a phone when the page is clicked.
 
   The editor stands on the core wasm alone, so the form is up while the render wasm and the
   font suite are still arriving; the session, and with it the page, follows when they land.
@@ -23,25 +19,18 @@
 		Document,
 		Engine,
 		FontFace,
-		LiveSession,
 		OutputFormat,
 		Quill
 	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { init } from '@quillmark/svelte/core';
-	import type { EditorError, Landing, Place } from '@quillmark/svelte/core';
-	import { Preview } from '@quillmark/svelte/preview';
-	import { VisualEditor } from '@quillmark/svelte/visual';
-	import type { EditorChange } from '@quillmark/svelte/visual';
+	import { beginPrint, createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
+	import type { EditorChange, Landing, Workspace, WorkspaceState } from '@quillmark/svelte';
 	import { engineOverSuite, facesFor, fontLabels } from '../client/engine';
-	import { collect, diagnosticsOf } from '../client/notes';
 	import { openQuiver } from '../client/quiver';
-	import { beginPrint } from '../client/print';
 	import { save } from '../client/save';
 	import Choose from './Choose.svelte';
 	import Drawer from './Drawer.svelte';
 	import Update from './Update.svelte';
-	import { CANT_LOAD } from './config';
 	import { land } from './document';
 	import {
 		fileName,
@@ -55,6 +44,7 @@
 		type Standing
 	} from './records';
 	import { openStore, keep, type Store } from './store';
+	import { DEFAULT_APP_STRINGS } from './strings';
 
 	interface Props {
 		app: AppConfig;
@@ -62,17 +52,12 @@
 
 	let { app }: Props = $props();
 
-	/** One apply per settled burst of keystrokes. A structure op skips it. */
-	const RECOMPILE_MS = 120;
+	const s = DEFAULT_APP_STRINGS;
+
 	/** One save per settled burst, which a reader closing the tab mid-burst still gets. */
 	const SAVE_MS = 400;
 	/** The wasm compiled into this bundle, which is the release the footer names. */
 	const QUILLMARK = __CARRIED__['@quillmark/wasm'];
-	const CANT_RENDER = "This form can't render right now.";
-	const CANT_OPEN = "This document can't open right now.";
-	const GONE = 'This document was made with a form this app no longer has.';
-	const FIX_FIELDS = 'Some answers need fixing before the page can update.';
-	const CANT_PRINT = 'This browser blocked printing. Download the PDF and print that.';
 
 	/** The document on screen and what it was opened on. */
 	interface Open {
@@ -85,6 +70,7 @@
 		standing: Standing;
 		/** Whether this browser holds it yet: a fresh document is kept from its first edit. */
 		kept: boolean;
+		ws: Workspace;
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
@@ -97,7 +83,8 @@
 	let booted = $state.raw(false);
 	let failed = $state.raw<string | undefined>();
 	let open = $state.raw<Open | undefined>();
-	let session = $state.raw<LiveSession | undefined>();
+	/** The workspace's state over the document on screen. */
+	let live = $state.raw<WorkspaceState | undefined>();
 	/** The faces the suite offers the form's font picker, once a session has loaded them. */
 	let fonts = $state.raw<FontFace[]>([]);
 	/** A document that would not open, kept as its record. */
@@ -108,18 +95,13 @@
 	let choosing = $state.raw(false);
 	let keeps = $state.raw(false);
 
-	/** The diagnostics of a refused open or a failed recompile. */
-	let thrown = $state.raw<Diagnostic[]>([]);
 	/** What landing the document stranded, until its first edit. */
 	let stranded = $state.raw<Diagnostic[]>([]);
-	/** A page that would not paint, until the next edit. */
-	let painted = $state.raw(true);
-	let notes = $state.raw<Diagnostic[]>([]);
 	/** Why the last download or print did not happen. */
 	let refusal = $state.raw<string | undefined>();
 	let downloading = $state.raw(false);
 	/** Whether the quill on screen writes Word, which an acroform quill does not. */
-	let words = $state.raw(false);
+	const words = $derived(live?.session !== undefined && live.formats.includes('docx'));
 
 	let drawer = $state.raw<DocRecord[] | undefined | false>(false);
 	let asking = $state.raw(false);
@@ -132,93 +114,66 @@
 
 	/** What the strip over the page says, where the page does not answer the form. */
 	const strip = $derived.by(() => {
-		if (!open) return undefined;
-		if (thrown.length) return thrown.some((d) => d.path) ? FIX_FIELDS : CANT_RENDER;
-		if (!painted) return CANT_RENDER;
-		if (!session) return 'Loading the page…';
+		if (!open || !live) return undefined;
+		if (live.refused.length) return live.refused.some((d) => d.path) ? s.fixFields : s.cantRender;
+		if (live.status === 'paint-failed') return s.cantRender;
+		if (!live.session) return s.pageLoading;
 		return undefined;
 	});
-
-	function syncNotes(): void {
-		notes = collect([
-			thrown,
-			open ? open.quill.validate(open.doc) : [],
-			session ? session.warnings : [],
-			stranded
-		]);
-	}
 
 	// ── Opening ─────────────────────────────────────────────────────────────────
 	/** The open in progress: an open loads a quill and a backend, which is long enough for a
 	 *  second press to land inside one, and the loser drops what it built. */
 	let turn = 0;
-	/** The session being opened, which a download waits on. */
-	let opening: Promise<void> | undefined;
-	/** The document an open is in flight for, and whether an edit has moved it since that
-	 *  open read it. */
-	let attaching: Open | undefined;
-	let behind = false;
 
-	/** Take down what is mounted. The surfaces go first: a live preview paints from the
-	 *  session it was handed, so freeing it under them would hand them a freed handle. */
+	/** Take down what is mounted, the surfaces first. */
 	async function unmount(): Promise<void> {
 		flushSave();
 		const was = open;
-		const had = session;
 		open = undefined;
-		session = undefined;
+		live = undefined;
 		unopenable = undefined;
-		thrown = [];
 		stranded = [];
-		painted = true;
 		refusal = undefined;
-		words = false;
-		await tick();
-		had?.free();
+		await was?.ws.dispose(tick);
 		was?.doc.free();
 	}
 
-	/** Mount `next` and open its session behind it. */
-	async function mount(next: Omit<Open, 'standing'>, landed: Diagnostic[]): Promise<void> {
-		open = { ...next, standing: standing(next.ref, app, quiver!) };
+	/** Mount `next`, its session opening behind it. */
+	function mount(next: Omit<Open, 'standing' | 'ws'>, landed: Diagnostic[]): void {
 		stranded = landed;
 		choosing = false;
 		shown = 1;
-		syncNotes();
-		opening = attach(open);
-		await opening;
+		const ws = createWorkspace({
+			engine: engine!,
+			quill: next.quill,
+			doc: next.doc,
+			editor: () => editorRef,
+			preview: () => previewRef,
+			diagnostics: () => stranded,
+			onState: (state) => {
+				if (open?.ws !== ws) return;
+				if (state.session && !live?.session) loadFaces(open);
+				live = state;
+			}
+		});
+		open = { ...next, standing: standing(next.ref, app, quiver!), ws };
+		live = ws.state;
 	}
 
-	async function attach(at: Open): Promise<void> {
-		attaching = at;
-		behind = false;
-		try {
-			const ready = await engine!;
-			const opened = await ready.open(at.quill, at.doc);
-			if (open !== at) return opened.free();
-			session = opened;
-			const formats = await ready.supportedFormats(at.quill);
-			if (open !== at) return;
-			words = formats.includes('docx');
-			thrown = [];
-			void facesFor(ready, at.quill).then((faces) => {
+	function loadFaces(at: Open): void {
+		void engine!
+			.then((ready) => facesFor(ready, at.quill))
+			.then((faces) => {
 				if (open === at) fonts = faces;
 			});
-		} catch (err) {
-			if (open !== at) return;
-			thrown = diagnosticsOf(err);
-		} finally {
-			if (attaching === at) attaching = undefined;
-		}
-		if (behind) return recompileNow();
-		syncNotes();
 	}
 
 	/** What a reader is told when the app itself will not come up. What went wrong is the
 	 *  console's: a reader can act on neither a URL nor a stack. */
 	function fail(err: unknown): void {
 		console.error(err);
-		failed = CANT_LOAD;
+		failed = s.cantLoad;
 	}
 
 	/** A document that would not open, shown as its record, which still downloads. */
@@ -241,7 +196,7 @@
 			const quill = await quiver!.getQuill(pin.ref);
 			if (mine !== turn) return;
 			const doc = quill.seedDocument();
-			await mount({ id: newId(), ref: pin.ref, label: pin.title, quill, doc, kept: false }, []);
+			mount({ id: newId(), ref: pin.ref, label: pin.title, quill, doc, kept: false }, []);
 		} catch (err) {
 			if (mine === turn) fail(err);
 		}
@@ -258,7 +213,7 @@
 			const quill = await quiver!.getQuill(record.quill);
 			if (mine !== turn) return;
 			const { doc, stranded: landed } = land(core!, quill, record.quill, record.markdown);
-			await mount(
+			mount(
 				{ id: record.id, ref: record.quill, label: labelOf(record.quill), quill, doc, kept: true },
 				landed
 			);
@@ -282,7 +237,7 @@
 	// ── Saving ──────────────────────────────────────────────────────────────────
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function recordOf(at: Open): DocRecord {
+	function recordOf(at: Pick<Open, 'id' | 'ref' | 'label' | 'quill' | 'doc'>): DocRecord {
 		return {
 			id: at.id,
 			title: titleOf(at.doc.main, at.quill.schema.main.fields, at.label),
@@ -309,82 +264,34 @@
 		void keep(store, record, () => open?.id === record.id);
 	}
 
-	// ── The bridge ──────────────────────────────────────────────────────────────
-	let settle: ReturnType<typeof setTimeout> | undefined;
-
-	function scheduleRecompile(): void {
-		clearTimeout(settle);
-		settle = setTimeout(() => void recompileNow(), RECOMPILE_MS);
-	}
-
-	async function recompileNow(): Promise<void> {
-		clearTimeout(settle);
-		settle = undefined;
-		const at = open;
-		if (!at) return;
-		if (session) {
-			try {
-				previewRef?.refresh(session.update(at.doc));
-				thrown = [];
-			} catch (err) {
-				thrown = diagnosticsOf(err);
-			}
-			syncNotes();
-		} else if (attaching === at) {
-			// The open in flight read the document before this edit, which applies once it lands.
-			behind = true;
-		} else if (thrown.length) {
-			// The last open was refused, and this edit may be what answers it.
-			opening = attach(at);
-			await opening;
-		}
-	}
-
+	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
 		if (stranded.length) stranded = [];
 		refusal = undefined;
-		painted = true;
 		scheduleSave();
-		if (change.source === 'structure') void recompileNow();
-		else scheduleRecompile();
+		open?.ws.editor.onChange(change);
 	}
 
 	function handlePick(at: Landing): void {
 		shown = 1;
-		editorRef?.setCaret(at);
-	}
-
-	function handleCaretMove(at: Place): void {
-		previewRef?.focusPosition(at);
-	}
-
-	function handleActiveLeaf(): void {
-		previewRef?.endFollow();
-	}
-
-	function handleSurfaceError(err: EditorError): void {
-		if (err.code === 'paint-failed') painted = false;
+		open?.ws.preview.onPick(at);
 	}
 
 	// ── The file ────────────────────────────────────────────────────────────────
 	/**
 	 * The document as a file in `format`, the PDF of which both the download and the print
-	 * hand out. A keystroke not yet applied is applied first and an open still in flight is
-	 * waited on, so the file is the document in hand; a document that does not render is
-	 * refused rather than written from the last good page.
+	 * hand out: the document in hand, and a document that does not render is refused rather
+	 * than written from the last good page.
 	 */
 	async function fileOf(at: Open, format: OutputFormat): Promise<Artifact | undefined> {
-		if (settle !== undefined) await recompileNow();
-		await opening;
+		const file = await at.ws.render(format);
 		if (open !== at) return undefined;
-		if (!session || thrown.length) {
-			refusal = thrown.some((d) => d.path) ? FIX_FIELDS : CANT_RENDER;
-			return undefined;
-		}
-		const [artifact] = session.render({ format }).artifacts;
-		if (!artifact) throw new Error(`no ${format}`);
-		refusal = undefined;
-		return artifact;
+		refusal = file
+			? undefined
+			: at.ws.state.refused.some((d) => d.path)
+				? s.fixFields
+				: s.cantRender;
+		return file;
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
@@ -393,9 +300,10 @@
 		downloading = true;
 		try {
 			const file = await fileOf(at, format);
-			if (file) save(file.bytes, fileName(recordOf(at).title, format), file.mimeType);
+			if (file)
+				save(file.bytes, fileName(recordOf(at).title, format, s.fileUntitled), file.mimeType);
 		} catch {
-			refusal = CANT_RENDER;
+			refusal = s.cantRender;
 		} finally {
 			downloading = false;
 		}
@@ -409,17 +317,17 @@
 		try {
 			const pdf = await fileOf(at, 'pdf');
 			if (!pdf) printing.cancel();
-			else if (!printing.print(pdf.bytes)) refusal = CANT_PRINT;
+			else if (!printing.print(pdf.bytes)) refusal = s.cantPrint;
 		} catch {
 			printing.cancel();
-			refusal = CANT_RENDER;
+			refusal = s.cantRender;
 		} finally {
 			downloading = false;
 		}
 	}
 
 	function downloadMarkdown(record: DocRecord): void {
-		save(record.markdown, fileName(record.title || 'document', 'md'), 'text/markdown');
+		save(record.markdown, fileName(record.title, 'md', s.fileUntitled), 'text/markdown');
 	}
 
 	/** The document on screen as a record, whether or not this browser keeps it yet. */
@@ -441,9 +349,9 @@
 			if (mine !== turn) return;
 			const { doc, stranded: landed } = land(core!, quill, latest.ref, record.markdown);
 			const next = { id: record.id, ref: latest.ref, label: latest.title, quill, doc, kept: true };
-			void store?.put(recordOf({ ...next, standing: 'current' }));
+			void store?.put(recordOf(next));
 			void store?.setOpened(record.id);
-			await mount(next, landed);
+			mount(next, landed);
 		} catch (err) {
 			if (mine === turn) {
 				console.error(err);
@@ -460,7 +368,7 @@
 	}
 
 	async function remove(record: DocRecord): Promise<void> {
-		if (!confirm(`Delete "${record.title || 'Untitled'}" from this browser?`)) return;
+		if (!confirm(s.confirmDelete(record.title || s.untitled))) return;
 		await store?.remove(record.id);
 		if (open?.id === record.id || unopenable?.id === record.id) {
 			clearTimeout(saveTimer);
@@ -471,7 +379,7 @@
 	}
 
 	async function clearAll(): Promise<void> {
-		if (!confirm('Delete every document this browser keeps for this app?')) return;
+		if (!confirm(s.confirmClearAll)) return;
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
 		await store?.clear();
@@ -505,10 +413,10 @@
 		})();
 		return () => {
 			cancelled = true;
-			clearTimeout(settle);
 			flushSave();
-			session?.free();
-			open?.doc.free();
+			const at = open;
+			open = undefined;
+			if (at) void at.ws.dispose().then(() => at.doc.free());
 		};
 	});
 </script>
@@ -530,7 +438,7 @@
 		</span>
 		{#if booted}
 			<button class="qm-control" type="button" data-testid="documents" onclick={showDrawer}
-				>My documents</button
+				>{s.myDocuments}</button
 			>
 		{/if}
 		{#if open}
@@ -539,7 +447,7 @@
 				type="button"
 				data-testid="print"
 				disabled={downloading}
-				onclick={print}>Print</button
+				onclick={print}>{s.print}</button
 			>
 			{#if words}
 				<button
@@ -547,7 +455,7 @@
 					type="button"
 					data-testid="download-word"
 					disabled={downloading}
-					onclick={() => download('docx')}>Download Word</button
+					onclick={() => download('docx')}>{s.downloadWord}</button
 				>
 			{/if}
 			<button
@@ -555,7 +463,7 @@
 				type="button"
 				data-testid="download"
 				disabled={downloading}
-				onclick={() => download('pdf')}>{downloading ? 'Preparing…' : 'Download PDF'}</button
+				onclick={() => download('pdf')}>{downloading ? s.preparing : s.downloadPdf}</button
 			>
 		{/if}
 	</header>
@@ -564,20 +472,20 @@
 		{#if failed}
 			<p class="qm-status qm-status-error vacant" role="alert">{failed}</p>
 		{:else if !booted}
-			<p class="qm-status vacant" data-testid="booting">Loading…</p>
+			<p class="qm-status vacant" data-testid="booting">{s.loading}</p>
 		{:else if choosing}
-			<Choose description={app.description} quills={app.quills} onPick={begin} />
+			<Choose description={app.description} quills={app.quills} strings={s} onPick={begin} />
 		{:else if unopenable}
 			{@const latest = latestFor(unopenable.quill, app)}
 			<div class="vacant" data-testid="unopenable">
-				<p>{gone ? GONE : CANT_OPEN}</p>
+				<p>{gone ? s.gone : s.cantOpen}</p>
 				<div class="qm-bar">
 					<button class="qm-control" type="button" onclick={() => downloadMarkdown(unopenable!)}
-						>Download .md</button
+						>{s.downloadMarkdown}</button
 					>
 					{#if latest && latest.ref !== unopenable.quill}
 						<button class="qm-app-primary" type="button" onclick={() => (asking = true)}
-							>Update to the latest form</button
+							>{s.updateToLatest}</button
 						>
 					{/if}
 				</div>
@@ -585,10 +493,10 @@
 		{:else if open}
 			{#if open.standing === 'retired'}
 				<div class="qm-bar retired" data-testid="retired" role="status">
-					<span>This document uses an earlier version of this form.</span>
+					<span>{s.retired}</span>
 					{#if latestFor(open.ref, app)}
 						<button class="qm-control" type="button" onclick={() => (asking = true)}
-							>Update to the latest form</button
+							>{s.updateToLatest}</button
 						>
 					{/if}
 				</div>
@@ -598,46 +506,45 @@
 					{refusal}
 				</p>
 			{/if}
-			<div class="qm-switch switch" role="group" aria-label="Visible pane">
+			<div class="qm-switch switch" role="group" aria-label={s.visiblePane}>
 				<button
 					class="qm-control"
 					type="button"
 					aria-pressed={shown === 1}
-					onclick={() => (shown = 1)}>Form</button
+					onclick={() => (shown = 1)}>{s.form}</button
 				>
 				<button
 					class="qm-control"
 					type="button"
 					aria-pressed={shown === 2}
-					onclick={() => (shown = 2)}>Page</button
+					onclick={() => (shown = 2)}>{s.page}</button
 				>
 			</div>
 			<div class="qm-split panes" data-qm-show={shown}>
-				<section class="pane" aria-label="Form">
+				<section class="pane" aria-label={s.form}>
 					<VisualEditor
 						class="qm-pane"
 						bind:this={editorRef}
 						doc={open.doc}
 						quill={open.quill}
-						diagnostics={notes}
-						onActiveLeafChange={handleActiveLeaf}
-						onCaretMove={handleCaretMove}
+						diagnostics={live?.diagnostics ?? []}
+						onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+						onCaretMove={open.ws.editor.onCaretMove}
 						onChange={handleChange}
-						onError={handleSurfaceError}
 						{fonts}
 						{fontLabels}
 					/>
 				</section>
-				<section class="pane paint" aria-label="Page">
+				<section class="pane paint" aria-label={s.page}>
 					{#if strip}
 						<p class="stalled" data-testid="stalled" role="status">{strip}</p>
 					{/if}
-					{#if session}
+					{#if live?.session}
 						<Preview
 							bind:this={previewRef}
-							{session}
+							session={live.session}
 							onPick={handlePick}
-							onError={handleSurfaceError}
+							onError={open.ws.preview.onError}
 						/>
 					{/if}
 				</section>
@@ -647,8 +554,8 @@
 
 	<footer class="qm-bar qm-app-footer">
 		<span
-			>Built with <a href="https://github.com/birdorbs/quillmark" rel="noreferrer"
-				>Quillmark v{QUILLMARK}</a
+			>{s.builtWith}
+			<a href="https://github.com/birdorbs/quillmark" rel="noreferrer">Quillmark v{QUILLMARK}</a
 			></span
 		>
 	</footer>
@@ -657,6 +564,7 @@
 {#if drawer !== false}
 	<Drawer
 		records={drawer}
+		strings={s}
 		{keeps}
 		current={open?.kept ? open.id : unopenable?.id}
 		onOpen={(record) => {
@@ -676,6 +584,7 @@
 
 {#if asking}
 	<Update
+		strings={s}
 		onDownload={() => {
 			const record = current();
 			if (record) downloadMarkdown(record);

@@ -1,0 +1,25 @@
+{
+	".": {
+		"AppendOpts": "type",
+		"Appended": "type",
+		"CardOp": "type",
+		"CardRef": "type",
+		"Delta": "type",
+		"DocumentBinding": "type",
+		"JoinSessionOpts": "type",
+		"LocalLogOpts": "type",
+		"Opened": "type",
+		"QuillMismatch": "value",
+		"RemoteChange": "type",
+		"Saved": "type",
+		"Session": "type",
+		"SessionLog": "type",
+		"joinSession": "value",
+		"localLog": "value"
+	},
+	"./conformance": {
+		"Caller": "type",
+		"ServerStoreOpts": "type",
+		"checkServerStore": "value"
+	}
+}

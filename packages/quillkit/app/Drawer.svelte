@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import type { DocRecord } from './records';
+	import type { AppStrings } from './strings';
 
 	interface Props {
 		/** Undefined while the list is read, and when the browser keeps nothing. */
@@ -16,6 +17,7 @@
 		keeps: boolean;
 		/** The record on screen, which is marked rather than offered. */
 		current: string | undefined;
+		strings: AppStrings;
 		onOpen: (record: DocRecord) => void;
 		onDownload: (record: DocRecord) => void;
 		onDelete: (record: DocRecord) => void;
@@ -24,8 +26,18 @@
 		onClose: () => void;
 	}
 
-	let { records, keeps, current, onOpen, onDownload, onDelete, onNew, onClearAll, onClose }: Props =
-		$props();
+	let {
+		records,
+		keeps,
+		current,
+		strings,
+		onOpen,
+		onDownload,
+		onDelete,
+		onNew,
+		onClearAll,
+		onClose
+	}: Props = $props();
 
 	const when = (ms: number): string =>
 		new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -34,7 +46,7 @@
 <dialog
 	{@attach (dialog) => dialog.showModal()}
 	class="drawer"
-	aria-label="My documents"
+	aria-label={strings.myDocuments}
 	data-testid="drawer"
 	onclose={onClose}
 	onclick={(e) => {
@@ -43,17 +55,19 @@
 >
 	<div class="sheet">
 		<header class="qm-bar top">
-			<h2 class="qm-label">My documents</h2>
-			<button class="qm-control" type="button" data-testid="new" onclick={onNew}>New</button>
+			<h2 class="qm-label">{strings.myDocuments}</h2>
+			<button class="qm-control" type="button" data-testid="new" onclick={onNew}
+				>{strings.newDocument}</button
+			>
 			<button
 				class="qm-control"
 				type="button"
-				onclick={(e) => e.currentTarget.closest('dialog')?.close()}>Close</button
+				onclick={(e) => e.currentTarget.closest('dialog')?.close()}>{strings.close}</button
 			>
 		</header>
 
 		<p class="where">
-			{keeps ? 'Saved in this browser only.' : 'This browser is keeping no documents.'}
+			{keeps ? strings.savedHere : strings.keepsNothing}
 		</p>
 
 		{#if records?.length}
@@ -61,20 +75,22 @@
 				{#each records as record (record.id)}
 					<li class="row" aria-current={record.id === current ? 'true' : undefined}>
 						<button class="open" type="button" onclick={() => onOpen(record)}>
-							<span class="title">{record.title || 'Untitled'}</span>
+							<span class="title">{record.title || strings.untitled}</span>
 							<span class="edited">{when(record.edited)}</span>
 						</button>
-						<button class="qm-control" type="button" onclick={() => onDownload(record)}>.md</button>
-						<button class="qm-control" type="button" onclick={() => onDelete(record)}>Delete</button
+						<button class="qm-control" type="button" onclick={() => onDownload(record)}
+							>{strings.markdown}</button
+						>
+						<button class="qm-control" type="button" onclick={() => onDelete(record)}
+							>{strings.deleteDocument}</button
 						>
 					</li>
 				{/each}
 			</ul>
-			<button class="qm-control clear" type="button" onclick={onClearAll}>Clear all</button>
+			<button class="qm-control clear" type="button" onclick={onClearAll}>{strings.clearAll}</button
+			>
 		{:else if records}
-			<p class="empty">
-				Nothing saved yet. A document is saved as soon as you start filling it in.
-			</p>
+			<p class="empty">{strings.nothingSaved}</p>
 		{/if}
 	</div>
 </dialog>
