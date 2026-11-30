@@ -5,34 +5,34 @@
   that makes it.
 -->
 <script lang="ts">
+	import type { AppStrings } from './strings';
+
 	interface Props {
+		strings: AppStrings;
 		onDownload: () => void;
 		onUpdate: () => void;
 		onClose: () => void;
 	}
 
-	let { onDownload, onUpdate, onClose }: Props = $props();
+	let { strings, onDownload, onUpdate, onClose }: Props = $props();
 </script>
 
 <dialog
 	{@attach (dialog) => dialog.showModal()}
 	class="ask"
-	aria-label="Update to the latest form"
+	aria-label={strings.updateToLatest}
 	onclose={onClose}
 >
 	<form method="dialog" class="plate">
-		<h2 class="qm-label">Update to the latest form</h2>
-		<p>
-			Your answers move onto the latest version of this form. Anything it no longer asks for is
-			dropped, so keep a copy of this document first.
-		</p>
+		<h2 class="qm-label">{strings.updateToLatest}</h2>
+		<p>{strings.updateExplained}</p>
 		<div class="qm-bar actions">
 			<button class="qm-control" type="button" data-testid="keep-copy" onclick={onDownload}
-				>Download .md</button
+				>{strings.downloadMarkdown}</button
 			>
-			<button class="qm-control" value="cancel">Cancel</button>
+			<button class="qm-control" value="cancel">{strings.cancel}</button>
 			<button class="qm-app-primary" type="button" data-testid="update" onclick={onUpdate}
-				>Update</button
+				>{strings.update}</button
 			>
 		</div>
 	</form>

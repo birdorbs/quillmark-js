@@ -105,8 +105,8 @@ describe("a document's title", () => {
 
 describe('a download', () => {
 	it('is named after the title, with what no platform takes left out', () => {
-		expect(fileName('Leave: 3/4 days?', 'pdf')).toBe('Leave 3 4 days.pdf');
-		expect(fileName('Report.', 'md')).toBe('Report.md');
-		expect(fileName('***', 'pdf')).toBe('document.pdf');
+		expect(fileName('Leave: 3/4 days?', 'pdf', 'document')).toBe('Leave 3 4 days.pdf');
+		expect(fileName('Report.', 'md', 'document')).toBe('Report.md');
+		expect(fileName('***', 'pdf', 'document')).toBe('document.pdf');
 	});
 });

@@ -70,7 +70,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The quills are the quiver's.** The app opens every quill the pack holds at its latest version, so a different set of forms is a different quiver.
 
-**`App.yaml` names the app and nothing else, and an unknown key is refused.** Rejected: a look in it, which would be a second theming system, and a quill list, which would be a second way to say what the quiver says.
+**`App.yaml` holds what the app says, as flat text, and an unknown key is refused.** Its name, its description, its language and its wording, and nothing that changes what the app does or how it looks, so a translated app needs no copy of the client. The `strings:` keys it may set are read at the app's build off the English tables the client compiles in, so the gate and the client cannot disagree on a key. A key whose English inserts a value is refused. Rejected: a look in it, which would be a second theming system; a quill list, which would be a second way to say what the quiver says; a separate strings file, which is one more file to find, where `App.yaml` is already gated and already refuses unknown keys; and placeholders or an action list in YAML, since keys that compose into behaviour are a program, and a program belongs in a real language, which is the custom shell.
 
 **`app.css` lands last, and its files with it**, so a rule of equal rank is the author's. A `url()` naming a file outside the quiver is refused, and a selector aiming at anything the theming contract does not promise (THEMING §"What a stylesheet may aim at") is warned.
 

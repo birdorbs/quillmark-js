@@ -105,12 +105,22 @@ The quill is named the way studio's address bar names it. Files land as `<quill>
 
 The app opens every quill in the quiver at its latest version, so a different set of forms is a different quiver. Everything else is found by name beside `Quiver.yaml`, and all of it is optional.
 
-`App.yaml` names the app. It takes two keys and refuses any other:
+`App.yaml` holds what the app says. It takes four keys and refuses any other:
 
 ```yaml
-title: Memo Builder # the header and the tab; Quiver.yaml's name, made readable, by default
-description: Fill in a memo and download it as a PDF. # over the cards; Quiver.yaml's by default
+title: Générateur de mémos # the header and the tab; Quiver.yaml's name, made readable, by default
+description: Remplissez un mémo et téléchargez-le en PDF. # over the cards; Quiver.yaml's by default
+lang: fr # the page's language, a BCP 47 tag; en by default
+strings:
+  app:
+    downloadPdf: Télécharger le PDF
+  editor:
+    cardDelete: Supprimer la carte
+  preview:
+    noPages: Aucune page à afficher.
 ```
+
+`strings` rewords the app in three groups, each optional and partial, and a key you leave out keeps its English: `app` for the app's own buttons and messages, `editor` for the form (`VisualEditor`'s `strings`) and `preview` for the page (`Preview`'s). A value is plain text. A key whose English inserts a value, such as `reviewPosition` (`Change 2 of 5`), is refused, since setting it would take a template language and the custom shell is where such wording belongs. A full translation, those keys included, is a custom shell on `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)). `check` and `build app` refuse a group or a key the app does not have, naming it.
 
 `icon.svg`, else `icon.png`, is the app's icon, in the header and on the tab.
 

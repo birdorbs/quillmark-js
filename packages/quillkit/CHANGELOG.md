@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`App.yaml` sets the app's language and its wording.** `lang:` is a BCP 47 tag the page declares on `<html lang>`, `en` by default, and `strings:` rewords the app in three groups, each partial: `app` for the app's own buttons and messages, `editor` for the form and `preview` for the page, a key left out keeping its English. A value is plain text, and a key whose English inserts a value, such as the editor's `reviewPosition`, is refused, as is a group or a key the app does not have, by `check` and `build app` before anything is cleared. `app.json` carries `lang` and `strings`, and an app built by an earlier release boots as before.
+
 **Studio and the app boot sooner.** The quiver, and the app's document store, open while the core downloads rather than after it.
 
 The app's **Download Word** button follows the document on screen: a quick switch between documents no longer shows the previous quill's button. `serve` and the watcher read a file or directory whose name starts with two dots, such as `..notes`, as inside its root, where they refused it as outside.

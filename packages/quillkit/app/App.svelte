@@ -37,7 +37,6 @@
 	import Choose from './Choose.svelte';
 	import Drawer from './Drawer.svelte';
 	import Update from './Update.svelte';
-	import { CANT_LOAD } from './config';
 	import { land } from './document';
 	import {
 		fileName,
@@ -51,6 +50,7 @@
 		type Standing
 	} from './records';
 	import { openStore, keep, type Store } from './store';
+	import { DEFAULT_APP_STRINGS } from './strings';
 
 	interface Props {
 		app: AppConfig;
@@ -58,15 +58,12 @@
 
 	let { app }: Props = $props();
 
+	const s = $derived({ ...DEFAULT_APP_STRINGS, ...app.strings?.app });
+
 	/** One save per settled burst, which a reader closing the tab mid-burst still gets. */
 	const SAVE_MS = 400;
 	/** The wasm compiled into this bundle, which is the release the footer names. */
 	const QUILLMARK = __CARRIED__['@quillmark/wasm'];
-	const CANT_RENDER = "This form can't render right now.";
-	const CANT_OPEN = "This document can't open right now.";
-	const GONE = 'This document was made with a form this app no longer has.';
-	const FIX_FIELDS = 'Some answers need fixing before the page can update.';
-	const CANT_PRINT = 'This browser blocked printing. Download the PDF and print that.';
 
 	/** The document on screen and what it was opened on. */
 	interface Open {
@@ -124,9 +121,9 @@
 	/** What the strip over the page says, where the page does not answer the form. */
 	const strip = $derived.by(() => {
 		if (!open || !live) return undefined;
-		if (live.refused.length) return live.refused.some((d) => d.path) ? FIX_FIELDS : CANT_RENDER;
-		if (live.status === 'paint-failed') return CANT_RENDER;
-		if (!live.session) return 'Loading the page…';
+		if (live.refused.length) return live.refused.some((d) => d.path) ? s.fixFields : s.cantRender;
+		if (live.status === 'paint-failed') return s.cantRender;
+		if (!live.session) return s.pageLoading;
 		return undefined;
 	});
 
@@ -182,7 +179,7 @@
 	 *  console's: a reader can act on neither a URL nor a stack. */
 	function fail(err: unknown): void {
 		console.error(err);
-		failed = CANT_LOAD;
+		failed = s.cantLoad;
 	}
 
 	/** A document that would not open, shown as its record, which still downloads. */
@@ -295,7 +292,11 @@
 	async function fileOf(at: Open, format: OutputFormat): Promise<Artifact | undefined> {
 		const file = await at.ws.render(format);
 		if (open !== at) return undefined;
-		refusal = file ? undefined : at.ws.state.refused.some((d) => d.path) ? FIX_FIELDS : CANT_RENDER;
+		refusal = file
+			? undefined
+			: at.ws.state.refused.some((d) => d.path)
+				? s.fixFields
+				: s.cantRender;
 		return file;
 	}
 
@@ -305,9 +306,10 @@
 		downloading = true;
 		try {
 			const file = await fileOf(at, format);
-			if (file) saveFile(file.bytes, fileName(recordOf(at).title, format), file.mimeType);
+			if (file)
+				saveFile(file.bytes, fileName(recordOf(at).title, format, s.fileUntitled), file.mimeType);
 		} catch {
-			refusal = CANT_RENDER;
+			refusal = s.cantRender;
 		} finally {
 			downloading = false;
 		}
@@ -321,17 +323,17 @@
 		try {
 			const pdf = await fileOf(at, 'pdf');
 			if (!pdf) printing.cancel();
-			else if (!printing.print(pdf.bytes)) refusal = CANT_PRINT;
+			else if (!printing.print(pdf.bytes)) refusal = s.cantPrint;
 		} catch {
 			printing.cancel();
-			refusal = CANT_RENDER;
+			refusal = s.cantRender;
 		} finally {
 			downloading = false;
 		}
 	}
 
 	function downloadMarkdown(record: DocRecord): void {
-		saveFile(record.markdown, fileName(record.title || 'document', 'md'), 'text/markdown');
+		saveFile(record.markdown, fileName(record.title, 'md', s.fileUntitled), 'text/markdown');
 	}
 
 	/** The document on screen as a record, whether or not this browser keeps it yet. */
@@ -372,7 +374,7 @@
 	}
 
 	async function remove(record: DocRecord): Promise<void> {
-		if (!confirm(`Delete "${record.title || 'Untitled'}" from this browser?`)) return;
+		if (!confirm(s.confirmDelete(record.title || s.untitled))) return;
 		await store?.remove(record.id);
 		if (open?.id === record.id || unopenable?.id === record.id) {
 			clearTimeout(saveTimer);
@@ -383,7 +385,7 @@
 	}
 
 	async function clearAll(): Promise<void> {
-		if (!confirm('Delete every document this browser keeps for this app?')) return;
+		if (!confirm(s.confirmClearAll)) return;
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
 		await store?.clear();
@@ -442,7 +444,7 @@
 		</span>
 		{#if booted}
 			<button class="qm-control" type="button" data-testid="documents" onclick={showDrawer}
-				>My documents</button
+				>{s.myDocuments}</button
 			>
 		{/if}
 		{#if open}
@@ -451,7 +453,7 @@
 				type="button"
 				data-testid="print"
 				disabled={downloading}
-				onclick={print}>Print</button
+				onclick={print}>{s.print}</button
 			>
 			{#if words}
 				<button
@@ -459,7 +461,7 @@
 					type="button"
 					data-testid="download-word"
 					disabled={downloading}
-					onclick={() => download('docx')}>Download Word</button
+					onclick={() => download('docx')}>{s.downloadWord}</button
 				>
 			{/if}
 			<button
@@ -467,7 +469,7 @@
 				type="button"
 				data-testid="download"
 				disabled={downloading}
-				onclick={() => download('pdf')}>{downloading ? 'Preparing…' : 'Download PDF'}</button
+				onclick={() => download('pdf')}>{downloading ? s.preparing : s.downloadPdf}</button
 			>
 		{/if}
 	</header>
@@ -476,20 +478,20 @@
 		{#if failed}
 			<p class="qm-status qm-status-error vacant" role="alert">{failed}</p>
 		{:else if !booted}
-			<p class="qm-status vacant" data-testid="booting">Loading…</p>
+			<p class="qm-status vacant" data-testid="booting">{s.loading}</p>
 		{:else if choosing}
-			<Choose description={app.description} quills={app.quills} onPick={begin} />
+			<Choose description={app.description} quills={app.quills} strings={s} onPick={begin} />
 		{:else if unopenable}
 			{@const latest = latestFor(unopenable.quill, app)}
 			<div class="vacant" data-testid="unopenable">
-				<p>{gone ? GONE : CANT_OPEN}</p>
+				<p>{gone ? s.gone : s.cantOpen}</p>
 				<div class="qm-bar">
 					<button class="qm-control" type="button" onclick={() => downloadMarkdown(unopenable!)}
-						>Download .md</button
+						>{s.downloadMarkdown}</button
 					>
 					{#if latest && latest.ref !== unopenable.quill}
 						<button class="qm-app-primary" type="button" onclick={() => (asking = true)}
-							>Update to the latest form</button
+							>{s.updateToLatest}</button
 						>
 					{/if}
 				</div>
@@ -497,10 +499,10 @@
 		{:else if open}
 			{#if open.standing === 'retired'}
 				<div class="qm-bar retired" data-testid="retired" role="status">
-					<span>This document uses an earlier version of this form.</span>
+					<span>{s.retired}</span>
 					{#if latestFor(open.ref, app)}
 						<button class="qm-control" type="button" onclick={() => (asking = true)}
-							>Update to the latest form</button
+							>{s.updateToLatest}</button
 						>
 					{/if}
 				</div>
@@ -510,22 +512,22 @@
 					{refusal}
 				</p>
 			{/if}
-			<div class="qm-switch switch" role="group" aria-label="Visible pane">
+			<div class="qm-switch switch" role="group" aria-label={s.visiblePane}>
 				<button
 					class="qm-control"
 					type="button"
 					aria-pressed={shown === 1}
-					onclick={() => (shown = 1)}>Form</button
+					onclick={() => (shown = 1)}>{s.form}</button
 				>
 				<button
 					class="qm-control"
 					type="button"
 					aria-pressed={shown === 2}
-					onclick={() => (shown = 2)}>Page</button
+					onclick={() => (shown = 2)}>{s.page}</button
 				>
 			</div>
 			<div class="qm-split panes" data-qm-show={shown}>
-				<section class="pane" aria-label="Form">
+				<section class="pane" aria-label={s.form}>
 					<VisualEditor
 						class="qm-pane"
 						bind:this={editorRef}
@@ -537,9 +539,10 @@
 						onChange={handleChange}
 						{fonts}
 						{fontLabels}
+						strings={app.strings?.editor}
 					/>
 				</section>
-				<section class="pane paint" aria-label="Page">
+				<section class="pane paint" aria-label={s.page}>
 					{#if strip}
 						<p class="stalled" data-testid="stalled" role="status">{strip}</p>
 					{/if}
@@ -549,6 +552,7 @@
 							session={live.session}
 							onPick={handlePick}
 							onError={open.ws.preview.onError}
+							strings={app.strings?.preview}
 						/>
 					{/if}
 				</section>
@@ -558,8 +562,8 @@
 
 	<footer class="qm-bar qm-app-footer">
 		<span
-			>Built with <a href="https://github.com/birdorbs/quillmark" rel="noreferrer"
-				>Quillmark v{QUILLMARK}</a
+			>{s.builtWith}
+			<a href="https://github.com/birdorbs/quillmark" rel="noreferrer">Quillmark v{QUILLMARK}</a
 			></span
 		>
 	</footer>
@@ -568,6 +572,7 @@
 {#if drawer !== false}
 	<Drawer
 		records={drawer}
+		strings={s}
 		{keeps}
 		current={open?.kept ? open.id : unopenable?.id}
 		onOpen={(record) => {
@@ -587,6 +592,7 @@
 
 {#if asking}
 	<Update
+		strings={s}
 		onDownload={() => {
 			const record = current();
 			if (record) downloadMarkdown(record);

@@ -1,8 +1,6 @@
-// `app.json`, read at boot (INVARIANTS §Boot): the tab's title and icon, and the author's
-// stylesheet, linked after the client's own.
+// `app.json`, read at boot (INVARIANTS §Boot): the page's language, the tab's title and icon,
+// and the author's stylesheet, linked after the client's own.
 import type { AppConfig } from './records';
-
-export const CANT_LOAD = "This app can't load right now.";
 
 const at = (path: string): string => new URL(path, document.baseURI).href;
 
@@ -26,6 +24,7 @@ export async function loadApp(): Promise<AppConfig> {
 	if (!Array.isArray(app?.quills) || app.quills.length === 0)
 		throw new Error('app.json names no quill');
 
+	if (app.lang) document.documentElement.lang = app.lang;
 	document.title = app.title;
 	if (app.icon) {
 		const icon = document.createElement('link');
