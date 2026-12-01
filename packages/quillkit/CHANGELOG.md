@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**quillkit carries `quillmark` 0.144.0 in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI; `carried.json` names it `quillmark`.
+
 ## v0.31.0 - 2026-12-01
 
 **`quillkit adopt` makes a Typst project, or a Typst Universe template, a quill.** `adopt @preview/<name> -o <dir>` lays the template's own example project; `adopt main.typ` adopts a project where it stands. The project is kept as written under a `Quill.yaml` with no fields, each `@preview` package it imports is fetched from Typst Universe into `packages/`, and the fonts the Typst CLI carries are copied into `assets/fonts/` where the project sets text in them. Nothing is written unless the quill renders, and `--json` prints the report.

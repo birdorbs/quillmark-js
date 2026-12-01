@@ -4,7 +4,7 @@
 // answer, is added through a standing row that writes nothing until it holds one.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill } from '@quillmark/wasm';
+import type { Document, Quill } from 'quillmark';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,

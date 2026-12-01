@@ -1,7 +1,7 @@
 {
 	"name": "quillmark-js",
 	"private": true,
-	"description": "The JS tier downstream of the @quillmark/wasm artifact.",
+	"description": "The JS tier downstream of the quillmark artifact.",
 	"license": "Apache-2.0",
 	"type": "module",
 	"packageManager": "npm@11.17.0",
@@ -35,10 +35,10 @@
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
-		"@quillmark/wasm": "0.143.0"
+		"quillmark": "0.144.0"
 	},
 	"devDependencies": {
-		"@quillmark/wasm": "0.143.0",
+		"quillmark": "0.144.0",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
 		"prettier-plugin-svelte": "^4.1.0"

@@ -25,7 +25,7 @@ npx quillkit serve --open
 npm install --save-dev quillkit
 ```
 
-That is the whole install. quillkit carries `@quillmark/quiver` and `@quillmark/wasm` at exact versions, and its client is built against those same two, so what `check` renders, what `serve` shows and what a deploy serves are one release. Upgrading quillkit upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
+That is the whole install. quillkit carries `@quillmark/quiver` and `quillmark` at exact versions, and its client is built against those same two, so what `check` renders, what `serve` shows and what a deploy serves are one release. Upgrading quillkit upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
 
 ## The verbs
 

@@ -31,7 +31,7 @@ import type {
 	ContentMark,
 	ContentMarkKind,
 	TableProps
-} from '@quillmark/wasm';
+} from 'quillmark';
 import { freshDoc, normalize, contentEqual, md, textblocks } from './_util.js';
 
 /** The transaction one key press produces, through the leaf's chain falling through

@@ -1,6 +1,6 @@
 // jsdom stand-ins for what the preview reads off a compile and off the page: a session
 // answering only geometry, an observer a test reports through, and a canvas context.
-import type { ChangeSet, LiveSession } from '@quillmark/wasm';
+import type { ChangeSet, LiveSession } from 'quillmark';
 
 /** A session stub answering the verbs the paint loop and the bridge call at build. */
 export function mockSession(pageCount = 1): LiveSession {

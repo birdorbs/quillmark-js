@@ -3,7 +3,7 @@
 // in: what accepting them all writes, made without writing the document or raising a hook, and
 // the way between places in the document and places in the copy.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import type { ReviewDrawn, ReviewEvent } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';
 import { quill, example } from '../helpers/fixtures.js';

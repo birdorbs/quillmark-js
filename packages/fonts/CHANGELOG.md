@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: the optional engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Exclude `quillmark` from Vite's `optimizeDeps` where it excluded `@quillmark/wasm`.
+
 ## v0.3.0 - 2026-12-01
 
 **The package holds the faces the Typst CLI embeds and the suite lacks, outside the suite.** New Computer Modern, New Computer Modern Math and DejaVu Sans Mono sit under `typst/`, whole and unmodified, as the `typst-assets` release the engine was built with carries them, with their licence texts in `typst/Typst-LICENSES.txt`. `typstFonts()` on the `/node` entry names them by family beside the suite's Libertinus Serif, for a tool that lays them inside a quill; `loadSuite()` is unchanged and a client loads none of them. The package grows by about 7.9 MB on disk. One face, `NewCM10-Regular.otf`, is under GPL-3.0-or-later with the Font Exception.

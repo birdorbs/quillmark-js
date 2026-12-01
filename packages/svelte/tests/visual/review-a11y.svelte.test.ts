@@ -2,7 +2,7 @@
 // A proposal says itself to assistive tech in more than colour: a marked control is described by
 // the value it holds now, and each step names the field it lands on.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import type { ReviewItem } from '$lib/visual';
 import { DEFAULT_VISUAL_STRINGS as words } from '$lib/visual/strings';
 import { fieldTitle } from '$lib/visual/structure';

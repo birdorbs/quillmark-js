@@ -10,7 +10,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
-import { DocumentReader, type Content, type Quill, type Document } from '@quillmark/wasm';
+import { DocumentReader, type Content, type Quill, type Document } from 'quillmark';
 import { core, quill, literal } from '../helpers/fixtures.js';
 import {
 	field,

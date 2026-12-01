@@ -11,7 +11,7 @@
 	// component renders standalone too.
 	const t = wording();
 	import Icon from './icons/Icon.svelte';
-	import type { Document, Quill, Addr, Diagnostic, PathStep } from '@quillmark/wasm';
+	import type { Document, Quill, Addr, Diagnostic, PathStep } from 'quillmark';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { schemaOf } from '../core/schema.js';
 	import type { LeafRegistry } from './leaves.js';

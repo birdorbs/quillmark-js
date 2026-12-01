@@ -6,7 +6,7 @@
 // upstream's `isLines` refuses, and commits content as every `richtext` leaf does. The
 // reference quill declares no such field on its main card, so the schema is built here.
 import { describe, it, expect } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';

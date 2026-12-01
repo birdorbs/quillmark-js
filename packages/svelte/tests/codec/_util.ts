@@ -6,13 +6,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { leafBaseKeymap } from '$lib/core/codec/shortcuts.js';
-import {
-	init,
-	type Content,
-	type ContentContainer,
-	type Document,
-	type Quill
-} from '@quillmark/wasm';
+import { init, type Content, type ContentContainer, type Document, type Quill } from 'quillmark';
 import { contentEqual } from '$lib/core/codec/reconcile.js';
 import {
 	blockSchema,

@@ -6,7 +6,7 @@
 // to the text. The probe is its own quill.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { FontFace as LibraryFace } from '@quillmark/wasm';
+import type { FontFace as LibraryFace } from 'quillmark';
 import { FIELD_KEYS } from '$lib/core/codec/index.js';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { mountInner, press, settle, unmountAll } from '../helpers/surface.svelte.js';

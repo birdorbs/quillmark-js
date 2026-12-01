@@ -8,7 +8,7 @@
 // is its own quill: two kinds holding one `note` field each, one codec apiece.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Content, Document, Quill } from '@quillmark/wasm';
+import type { Content, Document, Quill } from 'quillmark';
 import { hasMarks } from '$lib/core/codec';
 import { quillFromYaml, literal } from '../helpers/fixtures.js';
 import { activeView, mountInner, unmountAll } from '../helpers/surface.svelte.js';

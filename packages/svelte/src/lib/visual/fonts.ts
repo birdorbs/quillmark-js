@@ -5,7 +5,7 @@
 // `font_family` carries a value, as `link` does, so the picker spells its mark ops out
 // rather than toggling (`links.ts` states why); one family a character is the mark's own
 // exclusion (`codec/schema.ts`).
-import type { FontFace as LibraryFace } from '@quillmark/wasm';
+import type { FontFace as LibraryFace } from 'quillmark';
 import type { Command, EditorState } from 'prosemirror-state';
 
 /** The families `faces` offer, each once, in the library's order. */

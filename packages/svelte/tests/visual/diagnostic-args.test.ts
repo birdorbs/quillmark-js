@@ -4,7 +4,7 @@
 // assumed: the doc on that hook tells a consumer which fields to word a sentence
 // from, and it is only sound advice while these hold.
 import { describe, it, expect } from 'vitest';
-import type { Diagnostic } from '@quillmark/wasm';
+import type { Diagnostic } from 'quillmark';
 import { core, quill } from '../helpers/fixtures.js';
 import { routeAndResolve } from '$lib/visual/diagnostics';
 

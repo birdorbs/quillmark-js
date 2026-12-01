@@ -3,7 +3,7 @@
 // pane's box is stubbed and the scale is read off the slots' widths.
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { createPreview, type PreviewController } from '$lib/preview/controller';
-import type { LiveSession } from '@quillmark/wasm';
+import type { LiveSession } from 'quillmark';
 import { FakeIO, mockSession, stubPaintGlobals } from '../helpers/session.js';
 
 beforeAll(stubPaintGlobals);

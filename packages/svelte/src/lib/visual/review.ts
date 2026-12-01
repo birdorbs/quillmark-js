@@ -5,7 +5,7 @@
 // A proposal carries what it would write, so taking it is the editor's own edit, down the lane a
 // reader's edit takes: what lands is what was drawn, `onChange` reports it, and the reader's undo
 // takes it back.
-import type { Card, Content, PathStep } from '@quillmark/wasm';
+import type { Card, Content, PathStep } from 'quillmark';
 import type { DocPath, Landing } from '../core/address.js';
 import { asContent, type BlockPlace, type ReviewAction } from '../core/codec/index.js';
 

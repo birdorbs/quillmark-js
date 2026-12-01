@@ -115,10 +115,10 @@ export default defineConfig({
 	// own directory rather than the `dist` it shares with the bin.
 	build: { outDir: DIST, emptyOutDir: true, copyPublicDir: false, cssTarget: CSS_TARGET },
 	define: { __CARRIED__: JSON.stringify(CARRIED) },
-	// @quillmark/wasm ships wasm-bindgen's web target: no `.wasm` import and no
+	// quillmark ships wasm-bindgen's web target: no `.wasm` import and no
 	// top-level await, so a static import is safe and Vite resolves it unaided.
 	// Dev-server pre-bundling is the one exception: it relocates the package away
 	// from the binary `init()` resolves against, which surfaces as
 	// `runtime::init_failed`, so the package stays unbundled.
-	optimizeDeps: { exclude: ['@quillmark/wasm'] }
+	optimizeDeps: { exclude: ['quillmark'] }
 });

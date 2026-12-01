@@ -40,7 +40,7 @@
 	const undo = structuralUndo();
 	let alive = true;
 	onDestroy(() => (alive = false));
-	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
+	import type { Content, PathStep, QuillFieldSchema } from 'quillmark';
 	import {
 		MATRIX_TITLE,
 		addedId,

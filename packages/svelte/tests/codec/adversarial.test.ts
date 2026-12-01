@@ -3,7 +3,7 @@
 // unit-test artifact. The boundary speaks UTF-16, PM's own unit, so the editor counts
 // nothing; the position map's own inverse is positions.test.ts.
 import { describe, it, expect } from 'vitest';
-import type { Content, ContentMark } from '@quillmark/wasm';
+import type { Content, ContentMark } from 'quillmark';
 import { lower } from '$lib/core/codec';
 import { freshDoc } from './_util.js';
 

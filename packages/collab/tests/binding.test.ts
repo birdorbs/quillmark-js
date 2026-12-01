@@ -1,7 +1,7 @@
 // The binding's cases one at a time: the edits where the content model fights a CRDT, and what a
 // host hears back through `onRemote`.
 import { describe, expect, it } from 'vitest';
-import type { Content, ContentContainer, Document } from '@quillmark/wasm';
+import type { Content, ContentContainer, Document } from 'quillmark';
 import * as Y from 'yjs';
 import { bindDocument, Diverged, seedDocument } from '../src/document.js';
 import { inserts, project } from '../src/project.js';

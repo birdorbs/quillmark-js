@@ -4,7 +4,7 @@
 // One naming its card by `$id` is on that card wherever it stands, in a document that has moved on
 // from the one its writer read.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import type { ReviewDrawn, ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';
 import { fieldValues } from '$lib/visual/structure';

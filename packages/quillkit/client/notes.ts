@@ -1,7 +1,7 @@
 // Studio's own failures as diagnostics: a quiver that will not open, a quill that will not
 // materialize, an emit the engine refused. A `location` names the quill's source and is read
 // off the compile-failure strip.
-import { isQuillmarkError, type Diagnostic, type Location } from '@quillmark/wasm';
+import { isQuillmarkError, type Diagnostic, type Location } from 'quillmark';
 
 /** A source address, as an author's editor spells one. */
 export const placeOf = (at: Location): string => `${at.file}:${at.line}:${at.column}`;

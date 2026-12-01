@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, sep } from 'node:path';
-import { init, type Document, type Quill } from '@quillmark/wasm';
+import { init, type Document, type Quill } from 'quillmark';
 
 /** The core surface, for the classes and free functions `init` is the only door to. */
 export const core = await init();

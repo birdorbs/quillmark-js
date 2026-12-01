@@ -5,7 +5,7 @@
 // `reader.getContent`, which decodes by declared type, so it takes both rest forms
 // and an edit lands back in the same document.
 import { describe, it, expect } from 'vitest';
-import type { Quill, Document } from '@quillmark/wasm';
+import type { Quill, Document } from 'quillmark';
 import { createField } from '$lib/core/codec';
 import { core, mount, quill, example, viewOf } from './_util.js';
 

@@ -9,7 +9,7 @@
 // nowhere else), an answer the discriminant strands is kept rather than dropped, and a
 // content cell (`handling`'s two) is a leaf at the depth it sits.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { core, quill, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,

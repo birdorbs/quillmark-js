@@ -28,7 +28,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
+	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from 'quillmark';
 	import type { Quiver } from '@quillmark/quiver';
 	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
@@ -51,7 +51,7 @@
 	/** The dev server's signal that a repack landed. */
 	const REPACKED = 'studio:quiver-repacked';
 	/** The wasm compiled into this bundle, one of the four the build stamps. */
-	const WASM = __CARRIED__['@quillmark/wasm'];
+	const WASM = __CARRIED__['quillmark'];
 
 	type Phase =
 		| { kind: 'booting' }

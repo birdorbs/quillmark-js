@@ -1,6 +1,6 @@
 // The arrival wash on the page: a plane over each of a field's boxes, played by `core/bloom.ts` and
 // removed once it has decayed, so the preview is left with no ink of its own.
-import type { LiveSession } from '@quillmark/wasm';
+import type { LiveSession } from 'quillmark';
 import { bloom } from '../core/bloom.js';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import type { PageSlot } from './paint.js';

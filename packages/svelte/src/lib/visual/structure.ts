@@ -12,7 +12,7 @@ import {
 	type QuillFieldType,
 	type ResolvedField,
 	type Resolved
-} from '@quillmark/wasm';
+} from 'quillmark';
 import type { TextCap } from '../core/codec/index.js';
 import { core } from '../core/lifecycle.js';
 

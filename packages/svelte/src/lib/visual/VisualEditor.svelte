@@ -28,7 +28,7 @@
 	import type { DocPath, Landing } from '../core/address.js';
 	import type { Delta } from '../core/codec/positions.js';
 	import type { CardId, CardOp } from './signals.js';
-	import type { Document } from '@quillmark/wasm';
+	import type { Document } from 'quillmark';
 	import type { VisualEditorProps } from './props.js';
 	import { NO_PROJECTION, type ReviewProjection } from './review.js';
 	import VisualEditorInner from './VisualEditorInner.svelte';

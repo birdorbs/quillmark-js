@@ -89,5 +89,5 @@ export type { BuildOptions } from './build.js';
 export { isDraft } from './semver.js';
 
 // The canonical types (`Quill`, `Document`, `Engine`, `RenderResult`, …) are not
-// re-exported: import them straight from the `@quillmark/wasm` peer dependency,
+// re-exported: import them straight from the `quillmark` peer dependency,
 // which is their single source of truth.

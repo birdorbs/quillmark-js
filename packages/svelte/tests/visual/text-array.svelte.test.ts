@@ -10,7 +10,7 @@
 // `text` element mount the same prose leaf its field does.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
-import { DocumentReader, type Quill, type Document } from '@quillmark/wasm';
+import { DocumentReader, type Quill, type Document } from 'quillmark';
 import { core, quill, example, literal } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';

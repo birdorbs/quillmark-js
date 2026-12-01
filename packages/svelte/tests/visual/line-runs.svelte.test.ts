@@ -3,7 +3,7 @@
 // and inside a record alike: a line added or taken out is one run, runs a line or two apart are
 // one, and each run is drawn as words in the leaf and taken alone.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	answerOn,

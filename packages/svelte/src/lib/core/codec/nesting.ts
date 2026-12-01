@@ -6,7 +6,7 @@ import { ReplaceAroundStep, ReplaceStep } from 'prosemirror-transform';
 import { isRemote } from './remote.js';
 
 /** The store's bound on the containers around one line: a commit nesting past it is
- *  refused, and `@quillmark/wasm` exports no constant to read it from. */
+ *  refused, and `quillmark` exports no constant to read it from. */
 export const MAX_NESTING_DEPTH = 12;
 
 /** The most containers any block in `doc` stands inside, counted as the store counts

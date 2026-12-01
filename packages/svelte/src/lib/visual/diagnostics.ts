@@ -29,7 +29,7 @@
 // spine"); `resolveCardKey` bridges the absolute index → stable id, and
 // `fieldKeyToString` is the one shared string form both sides collapse to for the
 // `Map`.
-import type { Diagnostic, PathStep } from '@quillmark/wasm';
+import type { Diagnostic, PathStep } from 'quillmark';
 import { nearestAddrForFieldPath, nestedAddrForFieldPath } from '../core/address.js';
 
 /** A field's routing address, and `core/`'s `Addr` structurally: an `Addr` is a

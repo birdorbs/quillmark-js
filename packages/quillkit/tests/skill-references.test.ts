@@ -119,7 +119,7 @@ async function wrapped(): Promise<{ root: string; ref: string }> {
 describe('the reference samples', () => {
 	it('parse the sample document cleanly against the sample quill', async () => {
 		const { root, ref, document } = await laid();
-		const { init } = await import('@quillmark/wasm');
+		const { init } = await import('quillmark');
 		const { formatDiagnostic } = await init();
 		const quill = await (await fromDir(root)).getQuill(ref);
 		const doc = quill.parse(await readFile(document, 'utf8'));

@@ -4,7 +4,7 @@
 // as its description: the carrier of a keystroke the cap refuses.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
 import { field, leaf, mountEditor, paste, unmountAll } from '../helpers/surface.svelte.js';
 

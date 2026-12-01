@@ -6,7 +6,7 @@
 // carries an open checklist and a declared default.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { fieldTitle } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quill, quillFromYaml, literal } from '../helpers/fixtures.js';

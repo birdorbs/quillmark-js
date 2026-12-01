@@ -1,6 +1,6 @@
 // The page's order of the review items the editor draws, from what the editor holds: the card
 // stack, each card's fields as it lays them out, and each leaf's report of what it draws.
-import type { QuillFieldSchema } from '@quillmark/wasm';
+import type { QuillFieldSchema } from 'quillmark';
 import type { ReviewReport } from '../core/codec/index.js';
 import { rankAt, type CardModel } from './structure.js';
 import type { DeepReview, FieldProposal } from './review.js';

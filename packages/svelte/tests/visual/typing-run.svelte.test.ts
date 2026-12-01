@@ -4,7 +4,7 @@
 // validation with it, lands once the run rests.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill } from '@quillmark/wasm';
+import type { Document, Quill } from 'quillmark';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';
 

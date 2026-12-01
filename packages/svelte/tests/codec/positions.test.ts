@@ -5,7 +5,7 @@
 // blocks it does not generate.
 import { describe, it, expect } from 'vitest';
 import { decode, blockSchema, buildLineIndex, offsetToPM, pmToOffset } from '$lib/core/codec';
-import type { Content } from '@quillmark/wasm';
+import type { Content } from 'quillmark';
 import { md, assertPositionInverse } from './_util.js';
 
 /** A synthetic single-para content over `text`. */

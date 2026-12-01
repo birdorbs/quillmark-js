@@ -23,7 +23,7 @@ import type {
 	PayloadItem,
 	Quill,
 	QuillCardSchema
-} from '@quillmark/wasm';
+} from 'quillmark';
 import {
 	BODY,
 	CARDS,

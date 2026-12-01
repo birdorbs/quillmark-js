@@ -1,6 +1,6 @@
 // One quill and one document: what studio mounts the surfaces and the workspace over, and
 // what a repack replaces.
-import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
+import type { Diagnostic, Document, Quill } from 'quillmark';
 import type { Quiver } from '@quillmark/quiver';
 import { messageOf } from './notes';
 

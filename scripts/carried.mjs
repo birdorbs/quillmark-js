@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, wasmVersion } from './workspace.mjs';
 
-/** The siblings compiled into the client, by workspace directory. `@quillmark/wasm` is not
+/** The siblings compiled into the client, by workspace directory. `quillmark` is not
  *  one of them: it is external, and read off its own resolved manifest. */
 const SIBLINGS = [
 	{ dir: 'svelte', name: '@quillmark/svelte' },
@@ -32,7 +32,7 @@ export function carried(root = ROOT) {
 		out[name] = versionAt(join(root, 'packages', dir, 'package.json'));
 
 	// The resolved copy rather than a declared range: the bundle takes one.
-	out['@quillmark/wasm'] = wasmVersion(root);
+	out['quillmark'] = wasmVersion(root);
 	return out;
 }
 

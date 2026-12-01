@@ -5,7 +5,7 @@
 // `prose.css` sets its paragraphs single spaced by.
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
-import { DocumentReader, type Document } from '@quillmark/wasm';
+import { DocumentReader, type Document } from 'quillmark';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,

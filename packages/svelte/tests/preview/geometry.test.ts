@@ -9,7 +9,7 @@ import {
 	type FieldRegion,
 	type LiveSession,
 	type PageSize
-} from '@quillmark/wasm';
+} from 'quillmark';
 import { boxesForField, rectToPercent, clickToPdfPt, pxToPt } from '$lib/preview/geometry.js';
 import { quill, example, type FixtureName } from '../helpers/fixtures.js';
 

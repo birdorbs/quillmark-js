@@ -5,7 +5,7 @@
  * The only door onto the verdict: other runners spawn the bin rather than rebuild the loop.
  */
 
-import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
+import type { Diagnostic, Document, Quill } from 'quillmark';
 import { loadSuite } from '@quillmark/fonts/node';
 import { fromDir } from '@quillmark/quiver/node';
 
@@ -41,7 +41,7 @@ interface Covered {
 
 export async function gate(root: string, { strict }: { strict: boolean }): Promise<Verdict> {
 	// Loaded here rather than at the top of the bin: `check` is the verb that renders.
-	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
+	const { init, Engine, isQuillmarkError } = await import('quillmark');
 	const { formatDiagnostic } = await init();
 	// The suite the deployed clients build their engine over.
 	const engine = new Engine({ fonts: await loadSuite() });

@@ -23,22 +23,22 @@ Each in regular, italic, bold and bold italic (Cinzel, drawn in capitals, in reg
 ## Install
 
 ```bash
-npm install @quillmark/fonts @quillmark/wasm
+npm install @quillmark/fonts quillmark
 ```
 
 ## Building an engine over the suite
 
 ```ts
 import { loadSuite } from '@quillmark/fonts';
-import { Engine } from '@quillmark/wasm';
+import { Engine } from 'quillmark';
 
 const engine = new Engine({ fonts: await loadSuite() });
 ```
 
-`loadSuite()` answers every face's file, as `fonts` takes them. The main entry fetches each one beside the module through `new URL(file, import.meta.url)`, which Vite and webpack 5 emit as a hashed asset with no plugin; under Node, import it from `@quillmark/fonts/node`, which reads the same files off disk. Vite's dev server pre-bundles dependencies away from the files beside them, so exclude the package there, as `@quillmark/wasm` is excluded:
+`loadSuite()` answers every face's file, as `fonts` takes them. The main entry fetches each one beside the module through `new URL(file, import.meta.url)`, which Vite and webpack 5 emit as a hashed asset with no plugin; under Node, import it from `@quillmark/fonts/node`, which reads the same files off disk. Vite's dev server pre-bundles dependencies away from the files beside them, so exclude the package there, as `quillmark` is excluded:
 
 ```ts
-export default defineConfig({ optimizeDeps: { exclude: ['@quillmark/wasm', '@quillmark/fonts'] } });
+export default defineConfig({ optimizeDeps: { exclude: ['quillmark', '@quillmark/fonts'] } });
 ```
 
 The engine reads its library when it first loads a Typst backend, so the suite is on the path to the first page. Start `loadSuite()` at boot, beside `init()` and the quiver, rather than when the first page is asked for. Serve the files with brotli: the engine reads TTF and OTF only, so there is no WOFF2 to fall back on.
