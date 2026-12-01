@@ -1,6 +1,6 @@
 {
 	"name": "quillkit",
-	"version": "0.30.2",
+	"version": "0.30.3",
 	"description": "The quill author's toolchain: start a quiver, gate it, and build it into a studio for its authors. Carries the wasm, the quiver and the client.",
 	"type": "module",
 	"license": "Apache-2.0",

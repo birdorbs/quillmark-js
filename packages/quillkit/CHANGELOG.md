@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.30.3 - 2026-12-01
+
 **The carried `@quillmark/wasm` is 0.142.2.** Every read of a session throws once its render build has trapped, and Word export numbers nested lists correctly.
 
 ## v0.30.2 - 2026-12-01
