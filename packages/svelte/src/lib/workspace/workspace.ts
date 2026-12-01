@@ -208,7 +208,13 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	let state = snapshot();
 
 	function emit(): void {
-		state = snapshot();
+		try {
+			state = snapshot();
+		} catch (err) {
+			// The session's readers throw the trap once the build has trapped elsewhere.
+			if (trapped || !isBackendTrap(err)) throw err;
+			return trap(err);
+		}
 		opts.onState?.(state);
 	}
 
