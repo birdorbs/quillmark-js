@@ -1,6 +1,6 @@
-# Building a quill from examples
+# Building a quill
 
-Commands, two reference pages and two PDF-measuring scripts, matched to the quillkit they ship in. Run everything from the quiver's root.
+Commands, three reference pages and two PDF-measuring scripts, matched to the quillkit they ship in. Run everything from the quiver's root. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md), with this page's layout, gate and studio.
 
 ## Layout
 
@@ -59,3 +59,4 @@ A render warning that something `was ignored` means content was dropped from the
 
 - [quill-yaml.md](quill-yaml.md): the schema.
 - [plate-patterns.md](plate-patterns.md): the plate.
+- [from-typst.md](from-typst.md): a quill that wraps a Typst template.
