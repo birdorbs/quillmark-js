@@ -4,7 +4,7 @@ The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), 
 
 | Package                                |                                                                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [`@quillmark/svelte`](packages/svelte) | Editing, live-preview and source surfaces over a session.                                                          |
+| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                               |
 | [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                        |
 | [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.           |
 | [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.             |
