@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.4.0 - 2026-12-01
+
 **Breaking: the optional engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Exclude `quillmark` from Vite's `optimizeDeps` where it excluded `@quillmark/wasm`.
 
 ## v0.3.0 - 2026-12-01

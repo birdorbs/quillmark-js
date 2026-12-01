@@ -43,7 +43,7 @@
 		"check:pack": "publint"
 	},
 	"dependencies": {
-		"@quillmark/fonts": "0.3.0",
+		"@quillmark/fonts": "0.4.0",
 		"@quillmark/quiver": "0.41.0",
 		"quillmark": "0.144.0"
 	},
