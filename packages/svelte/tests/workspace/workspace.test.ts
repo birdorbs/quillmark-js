@@ -642,6 +642,24 @@ describe('a backend trap', () => {
 		logged.mockRestore();
 	});
 
+	it('from a read of the session, as one trapped elsewhere throws, ends the workspace', async () => {
+		const watched = watchedEngine();
+		const { ws, settled } = open({ engine: watched.engine });
+		await settled();
+		ws.preview.onError({ code: 'paint-failed', severity: 'error', message: 'no page' });
+		Object.defineProperty(watched.opened[0]!, 'warnings', {
+			get: () => {
+				throw trapError();
+			}
+		});
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		ws.wrote();
+		logged.mockRestore();
+
+		expect(ws.state.status).toBe('trapped');
+		expect(ws.state.session).toBeUndefined();
+	});
+
 	it('from the open, as the engine rejects once its build has trapped, ends the workspace', async () => {
 		const watched = watchedEngine();
 		watched.engine.open = vi.fn(async () => {
