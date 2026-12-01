@@ -7,7 +7,7 @@
 // own quill: a record list with a block prose cell, and a number whose commit
 // re-derives.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,

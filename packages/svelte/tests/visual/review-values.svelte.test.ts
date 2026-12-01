@@ -3,7 +3,7 @@
 // shows one value answers the proposal on it (INVARIANTS §Review).
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Content, Document } from '@quillmark/wasm';
+import type { Content, Document } from 'quillmark';
 import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
 import { quill, example } from '../helpers/fixtures.js';

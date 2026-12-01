@@ -5,7 +5,7 @@
 // `<card>/<field>`, and the body is `<card>/$body`. A field name is `[A-Za-z_][A-Za-z0-9_]*`, so
 // none of `/`, `$`, `@` or `#` can collide with one. `$cards` orders the composable cards.
 import * as Y from 'yjs';
-import type { ContentBlock, ContentMark } from '@quillmark/wasm';
+import type { ContentBlock, ContentMark } from 'quillmark';
 
 export const MAIN = 'main';
 export const CARDS = '$cards';

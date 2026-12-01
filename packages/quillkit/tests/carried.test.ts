@@ -5,7 +5,7 @@
  * this suite exists to catch.
  *
  * The scratch workspace is the siblings' package manifests, which is the whole of what
- * `carried()` reads for one. `@quillmark/wasm` it resolves, so the workspace's `node_modules` is
+ * `carried()` reads for one. `quillmark` it resolves, so the workspace's `node_modules` is
  * linked in beside them.
  */
 
@@ -28,6 +28,7 @@ async function workspace(svelte: string, quiver: string, fonts = '0.0.0'): Promi
 	await writeFile(join(at, 'package.json'), JSON.stringify({ name: 'w', private: true }));
 	await mkdir(join(at, 'node_modules'), { recursive: true });
 	await symlink(join(WORKSPACE_MODULES, '@quillmark'), join(at, 'node_modules', '@quillmark'));
+	await symlink(join(WORKSPACE_MODULES, 'quillmark'), join(at, 'node_modules', 'quillmark'));
 
 	for (const [dir, version] of [
 		['svelte', svelte],
@@ -57,10 +58,10 @@ describe('carried', () => {
 	it('names the resolved engine', async () => {
 		const at = await workspace('0.1.0', '0.19.0');
 		const wasm = JSON.parse(
-			await readFile(join(WORKSPACE_MODULES, '@quillmark', 'wasm', 'package.json'), 'utf8')
+			await readFile(join(WORKSPACE_MODULES, 'quillmark', 'package.json'), 'utf8')
 		);
 
-		expect(carried(at)['@quillmark/wasm']).toBe(wasm.version);
+		expect(carried(at)['quillmark']).toBe(wasm.version);
 	});
 });
 

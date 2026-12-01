@@ -3,7 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { CSS_TARGET } from '../../scripts/css-target.mjs';
 
-// @quillmark/wasm ships wasm-bindgen's web target: no `.wasm` import and no
+// quillmark ships wasm-bindgen's web target: no `.wasm` import and no
 // top-level await, so a static import is safe on any route's graph and Vite
 // resolves it unaided. Dev-server pre-bundling is the one exception: it relocates
 // the package away from the binary `init()` resolves against, which surfaces as
@@ -33,5 +33,5 @@ export default defineConfig({
 	],
 	server: { fs: { allow: ['../fonts/files'] } },
 	build: { cssTarget: CSS_TARGET },
-	optimizeDeps: { exclude: ['@quillmark/wasm'] }
+	optimizeDeps: { exclude: ['quillmark'] }
 });

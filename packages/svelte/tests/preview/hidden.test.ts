@@ -4,7 +4,7 @@
 // which jsdom lacks.
 import { describe, it, expect, beforeAll, beforeEach, onTestFinished, vi } from 'vitest';
 import { createPreview } from '$lib/preview/controller';
-import type { LiveSession, FieldRegion } from '@quillmark/wasm';
+import type { LiveSession, FieldRegion } from 'quillmark';
 import { FakeIO, change, mockSession, stubPaintGlobals } from '../helpers/session.js';
 
 // Hiding is a box going to 0×0 and back. The viewport and the bridge both observe the container, so

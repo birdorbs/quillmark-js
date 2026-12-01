@@ -27,7 +27,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { DropdownMenu } from 'bits-ui';
-	import { isQuillmarkError, MAIN_CARD_ADDR } from '@quillmark/wasm';
+	import { isQuillmarkError, MAIN_CARD_ADDR } from 'quillmark';
 	import {
 		addrForFieldPath,
 		cardMoved,
@@ -55,7 +55,7 @@
 		PayloadItem,
 		QuillFieldSchema,
 		Resolved
-	} from '@quillmark/wasm';
+	} from 'quillmark';
 	import type { VisualEditorProps } from './props.js';
 	import type { Delta } from '../core/codec/positions.js';
 	import { diagnosticText, mergeStrings, setWording } from './strings.js';

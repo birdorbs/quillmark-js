@@ -1,7 +1,7 @@
-// `@quillmark/wasm` ships wasm-bindgen's web target: the core build is instantiated by an explicit
+// `quillmark` ships wasm-bindgen's web target: the core build is instantiated by an explicit
 // `await init()`, which resolves to the classes and free functions, none of which the artifact
 // exports statically. Instantiation installs the panic hook on its start section.
-import { init as initWasm, type CoreSurface } from '@quillmark/wasm';
+import { init as initWasm, type CoreSurface } from 'quillmark';
 
 let started: Promise<CoreSurface> | undefined;
 

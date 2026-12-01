@@ -1,6 +1,6 @@
 // `createPreview` composes paint.ts, bridge.ts and viewport.ts over one `LiveSession`. A pure view:
 // it never calls `session.apply`; the consumer hands the resulting `ChangeSet` to `refresh`.
-import type { LiveSession, ChangeSet } from '@quillmark/wasm';
+import type { LiveSession, ChangeSet } from 'quillmark';
 import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
 import { createPaintLoop, type PaintLoop } from './paint.js';

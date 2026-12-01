@@ -5,7 +5,7 @@
 // library's faces with the page for as long as it is mounted. The probe is its own quill.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { FontFace as LibraryFace } from '@quillmark/wasm';
+import type { FontFace as LibraryFace } from 'quillmark';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { familiesOf, registerFaces } from '$lib/visual/fonts.js';
 import { core, quillFromYaml } from '../helpers/fixtures.js';

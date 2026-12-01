@@ -14,7 +14,7 @@ import {
 	plaintextSchema,
 	plainSchema
 } from '$lib/core/codec';
-import type { Content } from '@quillmark/wasm';
+import type { Content } from 'quillmark';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pmMarkFromContent } from '$lib/core/codec/marks.js';
 import { cellSchema } from '$lib/core/codec/schema.js';

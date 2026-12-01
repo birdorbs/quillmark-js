@@ -142,7 +142,7 @@ async function adopt(args: string[]): Promise<void> {
 		console.log(JSON.stringify(adopted, null, 2));
 		return;
 	}
-	const { init: load } = await import('@quillmark/wasm');
+	const { init: load } = await import('quillmark');
 	const { formatDiagnostic } = await load();
 	for (const said of adopted.warnings) console.error(formatDiagnostic(said));
 	const { quill, packages, fonts } = adopted;

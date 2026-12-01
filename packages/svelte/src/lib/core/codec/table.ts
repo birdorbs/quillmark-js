@@ -17,7 +17,7 @@
 // A cell is its own content unit: `marks` and `anchors` are UTF-16 offsets into that cell's
 // `text`, a `U+2028` in it a hard break, so it decodes and projects through the machinery a field
 // does (`cellSchema`).
-import type { Content, ContentAnchor, ContentMark, TableProps } from '@quillmark/wasm';
+import type { Content, ContentAnchor, ContentMark, TableProps } from 'quillmark';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pmToContent } from './encode.js';
 import { HARD_BREAK, isTableProps, type IslandNodeAttrs } from './islands.js';

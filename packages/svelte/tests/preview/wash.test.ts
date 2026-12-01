@@ -3,7 +3,7 @@
 // its run ends. jsdom plays no animation, so `animate` is stubbed with a run the test ends.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cutWashes, washField } from '$lib/preview/wash';
-import type { LiveSession } from '@quillmark/wasm';
+import type { LiveSession } from 'quillmark';
 import type { PageSlot } from '$lib/preview/paint';
 
 const PAGE = { widthPt: 600, heightPt: 800 };

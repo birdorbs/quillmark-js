@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `@quillmark/wasm` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
+The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
 | Package                                |                                                                                                                    |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -13,7 +13,7 @@ The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), 
 
 A quill author types one name, `quillkit`, and pins one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
 
-A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
+A package whose JS a consumer imports peers `quillmark` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
 What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
 

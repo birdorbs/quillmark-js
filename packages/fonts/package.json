@@ -44,10 +44,10 @@
 		"NOTICE"
 	],
 	"peerDependencies": {
-		"@quillmark/wasm": ">=0.131.0-0"
+		"quillmark": ">=0.144.0-0"
 	},
 	"peerDependenciesMeta": {
-		"@quillmark/wasm": {
+		"quillmark": {
 			"optional": true
 		}
 	},

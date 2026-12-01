@@ -5,7 +5,7 @@
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
 // keystroke. It is instant: no `scroll-behavior` on the container.
-import type { LiveSession } from '@quillmark/wasm';
+import type { LiveSession } from 'quillmark';
 import type { Landing } from '../core/address.js';
 import type { PageSlot } from './paint.js';
 import {

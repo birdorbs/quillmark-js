@@ -3,7 +3,7 @@
 // `VisualEditorInner` (the editor, which mounts once per key). A component cannot
 // export a type without a module script, and a type imported across the two would
 // make the pair circular, so the shape lives beside them instead.
-import type { Document, Quill, Addr, Diagnostic, FontFace, PathStep } from '@quillmark/wasm';
+import type { Document, Quill, Addr, Diagnostic, FontFace, PathStep } from 'quillmark';
 import type { Place } from '../core/address.js';
 import type { EditorErrorHandler } from '../core/errors.js';
 import type { ActiveLeaf, EditorChange } from './signals.js';

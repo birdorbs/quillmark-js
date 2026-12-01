@@ -5,7 +5,7 @@
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
-import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
+import type { Diagnostic, Document, Quill } from 'quillmark';
 import { loadSuite } from '@quillmark/fonts/node';
 import { fromDir } from '@quillmark/quiver/node';
 
@@ -30,7 +30,7 @@ export async function render(
 		out
 	}: { source: Source | undefined; format: 'pdf' | 'docx' | 'png'; out: string }
 ): Promise<Rendered> {
-	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
+	const { init, Engine, isQuillmarkError } = await import('quillmark');
 	const { formatDiagnostic } = await init();
 	const quiver = await fromDir(root);
 	const quill = await quiver.getQuill(ref);

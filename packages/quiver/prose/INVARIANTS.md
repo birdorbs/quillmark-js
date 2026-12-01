@@ -44,7 +44,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## Boundaries
 
-**This package produces quills; `@quillmark/wasm` renders them.** The handles pass to the engine untouched. The `Quill`, `Document` and `Engine` types are not re-exported: they come from the `@quillmark/wasm` peer, the one installed copy whose memory every handle indexes into (`check:deps`).
+**This package produces quills; `quillmark` renders them.** The handles pass to the engine untouched. The `Quill`, `Document` and `Engine` types are not re-exported: they come from the `quillmark` peer, the one installed copy whose memory every handle indexes into (`check:deps`).
 
 **Every error is a `QuiverError` with a `code` from a closed set**, so a consumer branches on `code`, never on message text.
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The review state's one current item, where the card items draw, and what an answer takes off.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import type { Card } from '@quillmark/wasm';
+import type { Card } from 'quillmark';
 import { createReview } from '$lib/visual/review.svelte';
 import { nextOpen, stepIn } from '$lib/visual/review-order';
 import { createStructuralUndo } from '$lib/visual/undo.svelte';

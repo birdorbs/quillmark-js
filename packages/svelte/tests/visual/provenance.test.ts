@@ -3,7 +3,7 @@
 // helpers are unit-tested; the resolve behavior is asserted against the real showcase
 // schema, its values read off the schema rather than restated.
 import { describe, it, expect } from 'vitest';
-import type { Content, Document, ResolvedField, Resolved } from '@quillmark/wasm';
+import type { Content, Document, ResolvedField, Resolved } from 'quillmark';
 import {
 	provenanceMap,
 	resolvedByCardIndex,

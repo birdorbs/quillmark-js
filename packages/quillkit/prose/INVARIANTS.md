@@ -20,7 +20,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### One pin
 
-**The runtime dependencies are `@quillmark/wasm`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `serve` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
+**The runtime dependencies are `quillmark`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `serve` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
 
 **Exact, because the client is bundled.** A range would let an install pair this bin with a wasm or quiver its client was not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
 
@@ -118,7 +118,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### The document has doors
 
-**Markdown, not the storage DTO.** The DTO's version coupling to `@quillmark/wasm` is recorded nowhere a kept file could rely on, while markdown is readable, portable to the CLI, and re-conformed on the way in. In is the repack's own ingestion (`quill.parse`), so what an import strands is shown on the controls it is about.
+**Markdown, not the storage DTO.** The DTO's version coupling to `quillmark` is recorded nowhere a kept file could rely on, while markdown is readable, portable to the CLI, and re-conformed on the way in. In is the repack's own ingestion (`quill.parse`), so what an import strands is shown on the controls it is about.
 
 **The rendered file is taken from the snapshot the preview is painting**, so the file never disagrees with the page it was taken from.
 

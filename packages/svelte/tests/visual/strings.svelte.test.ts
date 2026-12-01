@@ -8,7 +8,7 @@
 // inconsistent to a screen reader, it reads as the wrong language.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Diagnostic } from '@quillmark/wasm';
+import type { Diagnostic } from 'quillmark';
 import {
 	DEFAULT_VISUAL_STRINGS,
 	keycap,

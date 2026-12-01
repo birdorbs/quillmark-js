@@ -11,7 +11,7 @@
 // `createField` ran against the new handle commits there by construction.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Quill, Document } from '@quillmark/wasm';
+import type { Quill, Document } from 'quillmark';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 

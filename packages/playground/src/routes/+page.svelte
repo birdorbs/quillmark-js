@@ -66,7 +66,7 @@
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { ChangeSet, Diagnostic, Document, Engine, FontFace, Quill } from '@quillmark/wasm';
+	import type { ChangeSet, Diagnostic, Document, Engine, FontFace, Quill } from 'quillmark';
 	import type {
 		ActiveLeaf,
 		CardOp,
@@ -122,7 +122,7 @@
 	// next open asks again, and the workspace's open says why there is no paint.
 	let engine: Promise<Engine> | undefined;
 	function engineOf(core: Promise<unknown>): Promise<Engine> {
-		const built = (engine ??= Promise.all([core, loadSuite(), import('@quillmark/wasm')]).then(
+		const built = (engine ??= Promise.all([core, loadSuite(), import('quillmark')]).then(
 			([, fonts, { Engine }]) => new Engine({ fonts })
 		));
 		built.catch(() => {
@@ -270,7 +270,7 @@
 				doc.unchecked.insertCard({ kind: 'legacy_kind', body: 'Trapped legacy body.' });
 			}
 			if (params.has('tips')) {
-				const { MAIN_CARD_ADDR } = await import('@quillmark/wasm');
+				const { MAIN_CARD_ADDR } = await import('quillmark');
 				patchEditorExt(doc, MAIN_CARD_ADDR, {
 					tips: [
 						'Press **Tab** to move on.',

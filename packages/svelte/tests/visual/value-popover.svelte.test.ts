@@ -14,7 +14,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { toggleMark } from 'prosemirror-commands';
 import { AllSelection, TextSelection } from 'prosemirror-state';
-import type { Content, Document, PathStep, TableProps } from '@quillmark/wasm';
+import type { Content, Document, PathStep, TableProps } from 'quillmark';
 import { FIELD_KEYS, hasMarks } from '$lib/core/codec';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { keycap, keyshortcut } from '$lib/visual/strings';

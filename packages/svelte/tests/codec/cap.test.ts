@@ -4,7 +4,7 @@
 // count is Quillmark's, so the leaf refuses exactly what `validation::over_length`
 // would warn of.
 import { describe, it, expect } from 'vitest';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import { capCount, createField, type FieldController } from '$lib/core/codec';

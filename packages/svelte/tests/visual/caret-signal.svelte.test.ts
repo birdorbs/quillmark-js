@@ -11,7 +11,7 @@
 // has to be: a form control reports no caret of its own, having no offset to name, so
 // the arrival is the whole of the signal.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { ContentHit, Document } from '@quillmark/wasm';
+import type { ContentHit, Document } from 'quillmark';
 import type { Place } from '$lib/core';
 import { quill, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';

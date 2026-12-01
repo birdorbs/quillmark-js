@@ -4,7 +4,7 @@
 //
 // Six rules:
 //
-//   1. The graph. `@quillmark/wasm` is external and above everything; `svelte` and `quiver`
+//   1. The graph. `quillmark` is external and above everything; `svelte` and `quiver`
 //      are siblings at one tier with no edge between them, in either direction; and a node
 //      reaching both is composing them, which is the only way the two meet. `fonts` stands
 //      beside them on the same terms: a client hands its files to the engine, and no
@@ -60,7 +60,7 @@ const ALLOWED = {
 	'@quillmark/collab': []
 };
 
-const WASM = '@quillmark/wasm';
+const WASM = 'quillmark';
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
 const errors = [];

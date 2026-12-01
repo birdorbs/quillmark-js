@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import type { Diagnostic } from '@quillmark/wasm';
+import type { Diagnostic } from 'quillmark';
 import { typstFonts } from '@quillmark/fonts/node';
 import { within } from './paths.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
@@ -266,7 +266,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		unread = reached;
 	}
 
-	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
+	const { init, Engine, isQuillmarkError } = await import('quillmark');
 	const { Quill, formatDiagnostic } = await init();
 	const engine = new Engine();
 	const tree = new Map([...project, ...laid]);

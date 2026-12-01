@@ -8,7 +8,7 @@
 // rung says whether anything is written.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
+import type { Document, Quill, ResolvedField } from 'quillmark';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import {

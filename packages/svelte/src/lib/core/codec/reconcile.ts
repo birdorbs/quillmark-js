@@ -13,7 +13,7 @@
 // for the one reason: the sides are a WASM read and a JS projection, and neither
 // promises the other's key order. So nothing crossing this seam compares with
 // `JSON.stringify`, and a new comparison is one of these four rather than a fifth.
-import type { Content } from '@quillmark/wasm';
+import type { Content } from 'quillmark';
 
 /** Tracks the last content the codec knows for a leaf, to distinguish foreign edits. */
 export interface Reconciler {

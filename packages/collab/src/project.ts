@@ -14,7 +14,7 @@ import type {
 	ContentMark,
 	RawContent,
 	Repair
-} from '@quillmark/wasm';
+} from 'quillmark';
 import { core } from './core.js';
 import { MARK_KEYS, SLOT_PREFIX, offsets, type Attrs, type YBlock, type YField } from './shape.js';
 

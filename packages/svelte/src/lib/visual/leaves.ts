@@ -23,7 +23,7 @@
 // the surface holds the answers it already gives a label click instead of re-deriving
 // them from markup.
 import { getContext, setContext } from 'svelte';
-import type { PathStep } from '@quillmark/wasm';
+import type { PathStep } from 'quillmark';
 import type { FieldController, LeafViews } from '../core/codec/index.js';
 
 /**

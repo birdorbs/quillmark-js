@@ -18,7 +18,7 @@
 	import { dropPlansOnLeave, review } from './review.svelte.js';
 	import type { TextProposal } from './review.js';
 	import './controls.css';
-	import type { Document, Quill, Addr, Content, Diagnostic } from '@quillmark/wasm';
+	import type { Document, Quill, Addr, Content, Diagnostic } from 'quillmark';
 	import type { EditorErrorHandler } from '../core/errors.js';
 
 	interface Props {

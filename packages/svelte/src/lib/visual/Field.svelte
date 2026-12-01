@@ -25,7 +25,7 @@
 		Diagnostic,
 		PathStep,
 		ResolvedField
-	} from '@quillmark/wasm';
+	} from 'quillmark';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { seatValueLeaves, stepsTo, type LandingBox, type LeafRegistry } from './leaves.js';
 	import type { FieldModel, FieldSpan, RunTail } from './structure.js';

@@ -7,7 +7,7 @@
 // row.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill } from '@quillmark/wasm';
+import type { Document, Quill } from 'quillmark';
 import { quill, example } from '../helpers/fixtures.js';
 import {
 	mountEditor,

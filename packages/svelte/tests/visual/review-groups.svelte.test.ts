@@ -3,7 +3,7 @@
 // the host steps through and answers alone.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';
 import { quill, example } from '../helpers/fixtures.js';

@@ -1,6 +1,6 @@
 # @quillmark/svelte
 
-Editor + live-preview components for [Quillmark](https://github.com/birdorbs/quillmark) WASM consumers. A WYSIWYG **VisualEditor**, and a canvas **Preview** that paints the compiled document and round-trips clicks to the editor, over one `@quillmark/wasm` session. Vanilla-TS cores with thin Svelte 5 wrappers.
+Editor + live-preview components for [Quillmark](https://github.com/birdorbs/quillmark) WASM consumers. A WYSIWYG **VisualEditor**, and a canvas **Preview** that paints the compiled document and round-trips clicks to the editor, over one `quillmark` session. Vanilla-TS cores with thin Svelte 5 wrappers.
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
@@ -10,7 +10,7 @@ Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quil
 npm install @quillmark/svelte
 ```
 
-`svelte@^5.33` and `@quillmark/wasm` are peer dependencies: the session's handles cross the package boundary, so the consumer supplies the one copy both sides mint them from.
+`svelte@^5.33` and `quillmark` are peer dependencies: the session's handles cross the package boundary, so the consumer supplies the one copy both sides mint them from.
 
 ## Entries
 
@@ -22,14 +22,14 @@ A page imports from the root. `/preview` imports less where less is the point, a
 | `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                   |
 | `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                    |
 
-Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
+Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `quillmark` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
 ## Open a session
 
-The **consumer** owns the session and the handles, and drives every edit; the surfaces are views over it. The handles come from the `@quillmark/wasm` peer, never re-exported here.
+The **consumer** owns the session and the handles, and drives every edit; the surfaces are views over it. The handles come from the `quillmark` peer, never re-exported here.
 
 ```ts
-import { Engine } from '@quillmark/wasm';
+import { Engine } from 'quillmark';
 import { init } from '@quillmark/svelte';
 
 // Quill and Document are exported only through init().
@@ -57,7 +57,7 @@ const session = await new Engine().open(quill, doc);
 ```svelte
 <script lang="ts">
 	import { onDestroy, tick, untrack } from 'svelte';
-	import type { Document, Engine, Quill } from '@quillmark/wasm';
+	import type { Document, Engine, Quill } from 'quillmark';
 	import { createWorkspace, Preview, VisualEditor } from '@quillmark/svelte';
 
 	interface Props {

@@ -5,7 +5,7 @@
 // alone. The Y state is the raw form, the Document the repaired one; a block the edit left as the
 // repair made it is written as Y holds it, and a block the edit changed is written as the Document
 // holds it, the repair inside it with it.
-import type { Content, ContentContainer, ContentIsland } from '@quillmark/wasm';
+import type { Content, ContentContainer, ContentIsland } from 'quillmark';
 import { changedRuns, meet } from './lines.js';
 import { containerOf, contentBlock, deriveMarks, islandOf } from './project.js';
 import {

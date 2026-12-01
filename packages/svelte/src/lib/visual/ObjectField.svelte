@@ -36,7 +36,7 @@
  summary as well.
 -->
 <script lang="ts">
-	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
+	import type { Content, PathStep, QuillFieldSchema } from 'quillmark';
 	import {
 		arrayLayout,
 		baseType,

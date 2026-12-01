@@ -1,10 +1,10 @@
 // The WASM core's free functions, for the sync verbs that cannot await the gate: the binding
 // projects every remote change through the store's `repair`.
-import { init as initWasm, type CoreSurface } from '@quillmark/wasm';
+import { init as initWasm, type CoreSurface } from 'quillmark';
 
 let latched: CoreSurface | undefined;
 
-/** Instantiate the core WASM build, as `@quillmark/wasm`'s `init` does, and hold its surface for
+/** Instantiate the core WASM build, as `quillmark`'s `init` does, and hold its surface for
  *  the sync verbs. `joinSession` awaits it itself. */
 export async function init(): Promise<CoreSurface> {
 	latched = await initWasm();

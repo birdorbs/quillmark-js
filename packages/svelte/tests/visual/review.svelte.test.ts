@@ -4,7 +4,7 @@
 // as an event.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from '@quillmark/wasm';
+import type { Document } from 'quillmark';
 import { REVIEW_KEYS } from '$lib/core/codec';
 import type { ReviewEvent, ReviewItem } from '$lib/visual';
 import { quill, example } from '../helpers/fixtures.js';

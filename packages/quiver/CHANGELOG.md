@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: the engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Install `quillmark` and import from it; a host holding both names holds two copies, whose handles each refuses from the other.
+
 ## v0.40.0 - 2026-11-29
 
 **Breaking: `build` writes no `latest.json`.** The file held the format alone, so a reader of format 1 refused the artifact with the upgrade named; that reader now meets a missing file. A host rule naming `latest.json` under a built quiver names nothing.

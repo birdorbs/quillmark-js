@@ -1,7 +1,7 @@
 // What Accept writes for a field's whole value of words: the proposal carried onto the reader's
 // own writing since its writer read it, and outdated where the two meet.
 import { describe, it, expect } from 'vitest';
-import type { Content } from '@quillmark/wasm';
+import type { Content } from 'quillmark';
 import { asContent, planValue, valueChanges } from '$lib/core/codec';
 
 const line = (text: string, marks: Content['marks'] = []): Content => ({

@@ -16,7 +16,7 @@ import type {
 	ContentMark,
 	ContentMarkKind,
 	Step
-} from '@quillmark/wasm';
+} from 'quillmark';
 import { core } from '../lifecycle.js';
 import { HARD_BREAK, ISLAND_SLOT, islandEntryFromNode, type IslandNodeAttrs } from './islands.js';
 import { contentDescriptorFromPM, markKey } from './marks.js';

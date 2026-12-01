@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { createPreview } from '$lib/preview/controller';
 import { DEFAULT_PREVIEW_STRINGS } from '$lib/preview/strings';
-import type { LiveSession, FieldRegion } from '@quillmark/wasm';
+import type { LiveSession, FieldRegion } from 'quillmark';
 import { FakeIO, change, mockSession, stubPaintGlobals } from '../helpers/session.js';
 
 beforeAll(stubPaintGlobals);

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking: the engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Install `quillmark` and import from it; a host holding both names holds two copies, whose handles each refuses from the other.
+
 ## v0.46.2 - 2026-12-01
 
 **The preview reports a read of the session that throws.** A click on a page, a caret the preview follows, a hop to a field and a wash read the session outside a paint, and once the build has trapped, as every read of a session throws from `@quillmark/wasm` 0.142.2, the error reached no handler of the host's. Each now reports `paint-failed` with the trap as its `cause` and shows the pane's failure message, so a workspace ends `trapped`.

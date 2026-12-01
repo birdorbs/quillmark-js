@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
-import type { Document, Quill } from '@quillmark/wasm';
+import type { Document, Quill } from 'quillmark';
 import { fieldTitle } from '$lib/visual/structure';
 import { quill, example, literal } from '../helpers/fixtures.js';
 import {

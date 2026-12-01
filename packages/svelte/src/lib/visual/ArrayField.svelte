@@ -98,7 +98,7 @@
 	const t = wording();
 	const undo = structuralUndo();
 	import { onDestroy, tick, untrack } from 'svelte';
-	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
+	import type { Content, PathStep, QuillFieldSchema } from 'quillmark';
 	import { emptyContent } from '../core/codec/index.js';
 	import { createLifespan } from '../core/teardown.js';
 	import {

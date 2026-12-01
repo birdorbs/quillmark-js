@@ -27,7 +27,7 @@
 //      metrics or a new subset can reflow a stored document.
 //
 //   7. Typst's own faces are the engine's Typst's. The `typst` roster names the release of
-//      `typst-assets` it was written from, which is the one the installed `@quillmark/wasm`
+//      `typst-assets` it was written from, which is the one the installed `quillmark`
 //      was built with; every file in `typst/` hashes to its `sha256`, and `typst/` holds
 //      those and their licence texts alone. `scripts/typst-fonts.mjs` writes all of it.
 //
@@ -171,7 +171,7 @@ const typst = manifest.typst;
 const carried = typstAssetsVersion();
 if (typst.assets !== carried)
 	fail(
-		`manifest.json: the Typst roster is typst-assets ${typst.assets} and @quillmark/wasm carries ${carried} — \`node scripts/typst-fonts.mjs\``
+		`manifest.json: the Typst roster is typst-assets ${typst.assets} and quillmark carries ${carried} — \`node scripts/typst-fonts.mjs\``
 	);
 const typstNamed = new Set([typst.licenses]);
 for (const family of typst.families)
