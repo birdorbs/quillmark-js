@@ -6,6 +6,8 @@
 
 **`skill/from-typst.md` is the reference for wrapping a Typst template as a quill.** It covers vendoring the template and its packages unchanged, rendering the template's own example as the reference, the field each kind of argument becomes, and the rules that bite. The Claude Code plugin's `wrap-typst` skill follows it.
 
+**The README names the plugin's skill for example documents `/quillmark:make-quill`,** the name the plugin now gives it.
+
 ## v0.30.3 - 2026-12-01
 
 **The carried `@quillmark/wasm` is 0.142.2.** Every read of a session throws once its render build has trapped, and Word export numbers nested lists correctly.

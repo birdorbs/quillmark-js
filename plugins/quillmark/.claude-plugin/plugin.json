@@ -1,7 +1,7 @@
 {
 	"name": "quillmark",
 	"description": "Build a Quillmark quill from example documents, or wrap a Typst template as one.",
-	"version": "0.2.0",
+	"version": "0.1.0",
 	"author": { "name": "Quillmark Contributors" },
 	"homepage": "https://quillmark.dev",
 	"repository": "https://github.com/birdorbs/quillmark-js",

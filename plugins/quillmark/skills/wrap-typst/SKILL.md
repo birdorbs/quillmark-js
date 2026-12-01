@@ -7,7 +7,7 @@ description: Wrap an existing Typst template as a Quillmark quill, so people who
 
 A Typst template is already the layout. Wrapping keeps it as its author wrote it, vendored inside the quill, and adds the two things it lacks: a schema of its parameters, and a plate that passes a document's fields to it. The page it prints does not change.
 
-If the person has only PDFs or Word files, use `create-quill`. If the people writing the documents need Typst in the body, such as the template's own functions, figures with references, citations or a bibliography, say that writing Typst directly serves them better than a quill, and stop.
+If the person has only PDFs or Word files, use `make-quill`. If the people writing the documents need Typst in the body, such as the template's own functions, figures with references, citations or a bibliography, say that writing Typst directly serves them better than a quill, and stop.
 
 ## Steps
 
