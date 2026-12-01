@@ -435,17 +435,17 @@
 	}
 
 	// The render lane, which the preview's canvas paint does not run: a page that paints
-	// can still fail to emit, and the PDF spine is where that shows. The file is the
+	// can still fail to emit, and the file is where that shows. The file is the
 	// document in hand, a pending edit compiled first, so an open proposal is never in it.
 	//
 	// The outcome is read back out on the strip like every other hop, since a harness that
 	// hands over a file and says nothing about it is one instrument short.
-	async function download(): Promise<void> {
+	async function download(format: 'pdf' | 'docx'): Promise<void> {
 		const at = ws;
 		if (!at) return;
 		try {
 			const started = performance.now();
-			const artifact = await at.render('pdf');
+			const artifact = await at.render(format);
 			const elapsedMs = performance.now() - started;
 			if (!artifact)
 				throw new Error(at.state.refused[0]?.message ?? 'the document does not compile');
@@ -457,7 +457,7 @@
 			);
 			const a = document.createElement('a');
 			a.href = url;
-			a.download = `${fixture}.pdf`;
+			a.download = `${fixture}.${format}`;
 			document.body.append(a);
 			a.click();
 			setTimeout(() => {
@@ -667,7 +667,16 @@
 						type="button"
 						data-testid="download-doc"
 						disabled={opening || !now.session}
-						onclick={download}>Download PDF</button
+						onclick={() => download('pdf')}>Download PDF</button
+					>
+				{/if}
+				{#if now?.formats.includes('docx')}
+					<button
+						class="qm-control"
+						type="button"
+						data-testid="download-word"
+						disabled={opening || !now.session}
+						onclick={() => download('docx')}>Download Word</button
 					>
 				{/if}
 				{#if reviewItems}
