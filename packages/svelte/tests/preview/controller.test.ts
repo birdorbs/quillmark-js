@@ -236,3 +236,37 @@ describe('what a screen reader hears of the pane', () => {
 		expect(container.getAttribute('role')).toBe('figure');
 	});
 });
+
+// A build that trapped makes every read of the session throw. A read outside a paint has no
+// caller of the host's to throw to, so it is reported as the paint failing.
+describe('a read of the session that throws', () => {
+	const trapped = () =>
+		({
+			...mockSession(1),
+			positionAt: () => {
+				throw new Error('trapped');
+			},
+			fieldBoxes: () => {
+				throw new Error('trapped');
+			},
+			locate: () => {
+				throw new Error('trapped');
+			}
+		}) as unknown as LiveSession;
+
+	it('reports from a caret, a hop, a wash and a click, and throws from none', () => {
+		const onError = vi.fn();
+		const preview = createPreview(trapped(), { container, onError, onPick: vi.fn() });
+		expect(() => preview.focusPosition({ field: 'main.body', pos: 0 })).not.toThrow();
+		expect(preview.scrollToField('main.body')).toBe(false);
+		expect(preview.washField('main.body')).toBe(false);
+		const slot = container.querySelector<HTMLElement>('.qm-page-slot')!;
+		expect(() => slot.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow();
+		expect(onError).toHaveBeenCalledTimes(4);
+		for (const [err] of onError.mock.calls) {
+			expect(err.code).toBe('paint-failed');
+			expect((err.cause as Error).message).toBe('trapped');
+		}
+		preview.destroy();
+	});
+});
