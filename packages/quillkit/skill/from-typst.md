@@ -20,6 +20,7 @@ A package is a directory with a `typst.toml`; the directory's name plays no part
 # the reference: the template's example file as plate.typ, under a Quill.yaml whose schema declares no field
 npx quillkit render <name> --seed -o design/<name>/source           # <name>-seed.pdf
 npx quillkit render <name> --seed --png -o design/<name>/source
+npx quillkit render <name> --seed --docx -o design/<name>/source    # <name>-seed.docx: the template in Word
 
 # after the fields are in: the example must land on the reference
 npx quillkit render <name> -o design/<name>/compare
@@ -133,6 +134,10 @@ schema:
 | an image, a colour, a length, a function        | no field: it stays a literal in the plate                   | the literal                                   |
 
 A parameter's default becomes the field's `default:` only where a blank would break or misprint the template; otherwise the plate leaves the parameter out when the field is blank and the template's own default applies. A parameter the example file never sets stays out of the schema.
+
+## In Word
+
+`--docx` writes the same compile as a Word file, so the paragraphs, headings, lists, tables, footnotes and links the template prints arrive as Word's own and stay editable. What Word has no counterpart for is never dropped in silence: the render prints a `docx::` warning naming it, such as an equation carried as a picture, a placed element pinned to the page, or a font named but not embedded. Report each one in the person's words. None is the plate's to fix, and none is a reason to edit the vendored template.
 
 ## Rules that bite
 
