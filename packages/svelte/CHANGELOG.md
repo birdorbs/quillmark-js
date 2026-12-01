@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.46.1 - 2026-12-01
+
 **A workspace whose open is refused under an open review waits for the next edit.** It opened again at once, without end, while the editor held an open review and the engine refused the document, which froze the page.
 
 **`ws.dispose()` resolves where the build refuses the session's free.** A build that trapped may refuse it, and the dispose rejected, so a host that freed its document after the dispose never did.
