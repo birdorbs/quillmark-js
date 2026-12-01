@@ -30,10 +30,9 @@
   surfaces recovered from. `inject-diagnostics` stands in for a live render-error
   feed, the host's own diagnostics the workspace merges beside the compile's.
 
-  Under a finger the readouts go and the controls stay: a column that wraps an address
-  over three lines spends a third of the body on what is read by comparison, and what
-  is being driven there is the surfaces. `?stats` is the way back, the hand that wants
-  an address on a phone being the only reader they have.
+  The readouts and the injector are the harness's, so they stand only under `?stats` and
+  `?diagnostics`: the front page is the tool, and a stranger reads neither
+  (svelte/INVARIANTS §"The playground").
 
   Beside them is the one lane the canvas paint does not run: `ws.render` writes the
   document in hand out as a file, never a proposal still open, and the strip says what it
@@ -189,6 +188,7 @@
 	// Whether the readouts stand where a finger drives. An attribute rather than a branch,
 	// so the stylesheet owns which pointer that is and the markup holds no second one.
 	let stats = $state(false);
+	let diagnostics = $state(false);
 
 	// The render-error stand-in, merged into the editor's diagnostics at each compile.
 	let injected = $state<Diagnostic[]>([]);
@@ -506,6 +506,7 @@
 		examples = params.get('examples') !== 'off';
 		// Chrome rather than a seed, so it rides no document and outlives a pick.
 		stats = params.has('stats');
+		diagnostics = params.has('diagnostics');
 		const mine = generation;
 		(async () => {
 			// Dynamic: VisualEditor's ProseMirror stack is the route's heaviest payload and
@@ -725,15 +726,17 @@
 					aria-pressed={examples}
 					onclick={toggleExamples}>Examples</button
 				>
-				<button
-					class="qm-control"
-					type="button"
-					data-testid="inject-diagnostics"
-					disabled={opening}
-					aria-pressed={injected.length > 0}
-					onclick={toggleDiagnostics}
-					>{injected.length ? 'Clear diagnostics' : 'Inject diagnostics'}</button
-				>
+				{#if diagnostics}
+					<button
+						class="qm-control"
+						type="button"
+						data-testid="inject-diagnostics"
+						disabled={opening}
+						aria-pressed={injected.length > 0}
+						onclick={toggleDiagnostics}
+						>{injected.length ? 'Clear diagnostics' : 'Inject diagnostics'}</button
+					>
+				{/if}
 			</span>
 		</div>
 	{/if}
@@ -858,23 +861,22 @@
 		margin-inline-start: auto;
 	}
 
-	/* What a finger gets: the controls, at a thumb's floor, and no readouts. Keyed on the
-	   pointer rather than the width the split switches at, which is the preset's number and
-	   not this band's to restate — the readouts go where they are read by neither a hand on
-	   the harness nor a stranger, and a control is tapped at every width a finger reaches
-	   it. `?stats` stands them back up for the hand that wants an address on a phone. */
+	/* The readouts are the harness's: `?stats` stands them up. */
+	.strip:not([data-stats]) .stat {
+		display: none;
+	}
+
+	/* Nothing left to read off the end of, so the controls hold the start edge. */
+	.strip:not([data-stats]) .strip-actions {
+		margin-inline-start: 0;
+	}
+
+	/* A finger gets the controls at a thumb's floor. Keyed on the pointer rather than the
+	   width the split switches at, which is the preset's number and not this band's to
+	   restate: a control is tapped at every width a finger reaches it. */
 	@media (pointer: coarse) {
 		.strip-actions .qm-control {
 			min-height: var(--qmh-tap);
-		}
-
-		.strip:not([data-stats]) .stat {
-			display: none;
-		}
-
-		/* Nothing left to read off the end of, so the controls hold the start edge. */
-		.strip:not([data-stats]) .strip-actions {
-			margin-inline-start: 0;
 		}
 	}
 
