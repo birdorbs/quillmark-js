@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.32.0 - 2026-12-01
+
 **quillkit carries `quillmark` 0.144.0 in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI; `carried.json` names it `quillmark`.
 
 ## v0.31.0 - 2026-12-01
