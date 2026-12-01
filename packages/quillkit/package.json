@@ -28,6 +28,7 @@
 		"dist",
 		"starter",
 		"skill",
+		"typst-fonts",
 		"NOTICE"
 	],
 	"exports": {},

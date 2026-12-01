@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`quillkit adopt` makes a Typst project, or a Typst Universe template, a quill.** `adopt @preview/<name> -o <dir>` lays the template's own example project; `adopt main.typ` adopts a project where it stands. The project is kept as written under a `Quill.yaml` with no fields, each `@preview` package it imports is fetched from Typst Universe into `packages/`, and the fonts the Typst CLI carries are copied into `assets/fonts/` where the project sets text in them. Nothing is written unless the quill renders, and `--json` prints the report. The package now carries those fonts, about 9.7 MB.
+
+**`skill/from-typst.md` and the plugin's `wrap-typst` skill start from `quillkit adopt`,** in place of vendoring a template by hand.
+
 **`skill/from-typst.md` is the reference for wrapping a Typst template as a quill.** It covers vendoring the template and its packages unchanged, rendering the template's own example as the reference, the field each kind of argument becomes, a CV's repeated entries as card kinds, what the Word file carries and what it warns about, and the rules that bite. The Claude Code plugin's `wrap-typst` skill follows it.
 
 **The README names the plugin's skill for example documents `/quillmark:make-quill`,** the name the plugin now gives it.

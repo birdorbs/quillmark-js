@@ -8,7 +8,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### Verbs and targets
 
-**The quiver is the working directory.** No verb takes a path to it, so a `scripts` entry and a terminal mean the same tree. A verb refuses a flag it does not take rather than read it as absent.
+**The quiver is the working directory.** No verb takes a path to it, so a `scripts` entry and a terminal mean the same tree. `init` and `adopt` are the two that read no quiver, being where one, or a quill, comes from. A verb refuses a flag it does not take rather than read it as absent.
 
 **The targets are `studio` and `quiver`, and studio is every verb's default**: the client a quiver's own authors judge it in, and the packed quiver alone. Rejected: an `app` target, a form site configured per quiver, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
 
@@ -24,7 +24,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **Exact, because the client is bundled.** A range would let an install pair this bin with a wasm or quiver its client was not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
 
-**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check` and `render` instantiate the wasm in Node; the packer instantiates nothing.
+**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check`, `render` and `adopt` instantiate the wasm in Node; the packer instantiates nothing.
 
 **What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, and the Claude Code plugin names only that directory. A plugin is installed once on a machine while quillkit is pinned per quiver, so a verb or a schema key written into the plugin would be wrong for every quiver on another release. The scripts' PDF reader is the author's to install: carried, it would add its weight to every quiver, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the quiver and misses the older one.
 
@@ -45,6 +45,20 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 **One shape, no options.** The quill is the smallest one worth reading, since the first thing an author does is rename and delete. It ships no font and declares `CC0-1.0`, so nothing in it is a licensing question until the author names their own.
 
 **`init` refuses rather than merges.** A starter entry already in the directory fails the verb before anything is written; an existing `package.json` is left alone.
+
+### Where a quill comes from
+
+**`adopt` makes a directory a quill and knows no quiver.** A project is adopted where it stands, or as a copy where `--out` names, and where a quill belongs is the caller's to say. Rejected: laying the quill under `quills/` when the working directory is a quiver, which makes one command do two things by where it is run.
+
+**The render is `adopt`'s only compiler.** Packages are found by reading the imports, and the quill is proved by rendering its seed through the wasm `check` renders through. Nothing is written unless that render passes, so a refused project is left bare and can be adopted again. Rejected: a native command that compiles the project against the machine, which put Typst's package directories, the installed fonts and `typst-kit` in the Rust a render is built from.
+
+**Only `adopt` reaches the network, and only Typst Universe.** A fetched package is vendored into the quill and kept nowhere else, so a render still fetches nothing. A package under another namespace is the adopter's to lay.
+
+**No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds ship in `typst-fonts/` with their licence texts, since a bare Typst document expects them.
+
+**A Typst family is carried when the pages change without it.** The render names no face it used, so each family is left out in turn and the pages compared.
+
+**`adopt` warns about a licence and refuses over none.** Following one is the adopter's.
 
 ### The local loop
 

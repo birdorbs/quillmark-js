@@ -20,3 +20,7 @@ export function within(at: string, abs: string): boolean {
 	const rel = relative(at, abs);
 	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
+
+/** The faces the Typst CLI embeds, and each one's licence text, which `adopt` carries into
+ *  a quill that sets text in them. */
+export const TYPST_FONTS = fileURLToPath(new URL('../typst-fonts/', import.meta.url));

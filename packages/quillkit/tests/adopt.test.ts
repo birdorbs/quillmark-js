@@ -1,0 +1,129 @@
+/**
+ * `adopt`, over a Typst Universe served from memory: the quill it lays is one the gate
+ * passes, and it carries what the project reaches and nothing it does not.
+ */
+
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { adopt } from '../src/adopt.js';
+import { gate } from '../src/gate.js';
+import { layStarter } from '../src/init.js';
+import { untar } from '../src/tar.js';
+import { scratch } from './helpers/collection.js';
+import { tarball, universe, type Package } from './helpers/universe.js';
+
+const RENDER_MS = 120_000;
+
+const temp = scratch('quillkit-adopt-');
+afterEach(() => temp.cleanup());
+
+const LETTER: Package = {
+	name: 'plain-letter',
+	version: '1.2.0',
+	license: 'MIT',
+	authors: ['Ada Lovelace <ada@example.com>'],
+	template: { path: 'template', entrypoint: 'main.typ' },
+	files: {
+		'lib.typ': '#import "@preview/rule-kit:0.3.0": rule\n#let letter(body) = { rule(); body }\n',
+		'template/main.typ':
+			'#import "@preview/plain-letter:1.2.0": letter\n#show: letter\nDear reader.\n'
+	}
+};
+const RULE_KIT: Package = {
+	name: 'rule-kit',
+	version: '0.3.0',
+	license: 'MIT',
+	files: { 'lib.typ': '#let rule() = line(length: 100%)\n' }
+};
+const SERVED = universe([LETTER, { ...LETTER, version: '1.0.0' }, RULE_KIT]);
+
+const families = async (quill: string): Promise<string> =>
+	(await readdir(join(quill, 'assets/fonts'))).join(' ');
+
+describe('adopt', () => {
+	it(
+		'lays a Universe template as a quill the gate passes, with the packages it reaches',
+		async () => {
+			const cwd = await temp.dir();
+			await layStarter(cwd);
+			const out = `quills/plain_letter/0.0.1`;
+			const adopted = await adopt({ source: '@preview/plain-letter', out, cwd, fetch: SERVED });
+
+			expect(adopted.source).toBe('@preview/plain-letter:1.2.0');
+			expect(adopted.packages.map((p) => p.spec)).toEqual([
+				'@preview/plain-letter:1.2.0',
+				'@preview/rule-kit:0.3.0'
+			]);
+			expect(adopted.quill.path).toBe(out);
+			const yaml = await readFile(join(cwd, out, 'Quill.yaml'), 'utf8');
+			expect(yaml).toContain('author: "Ada Lovelace"');
+			expect(yaml).toContain(`license: "${LETTER.license}"`);
+
+			const { fail } = await gate(cwd, { strict: true });
+			expect(fail).toBe(0);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'adopts a local project where it stands, carrying only the Typst faces it sets text in',
+		async () => {
+			const cwd = await temp.dir();
+			const prose = join(cwd, 'prose');
+			const maths = join(cwd, 'maths');
+			for (const dir of [prose, maths]) await mkdir(dir);
+			await writeFile(join(prose, 'main.typ'), 'Plain words.\n');
+			await writeFile(join(maths, 'main.typ'), 'Words and $ x^2 $.\n');
+
+			await adopt({ source: 'prose/main.typ', cwd, fetch: SERVED });
+			const adopted = await adopt({ source: 'maths/main.typ', cwd, fetch: SERVED });
+
+			expect(adopted.quill.name).toBe('maths');
+			expect(await readFile(join(maths, 'main.typ'), 'utf8')).toBe('Words and $ x^2 $.\n');
+			expect(await families(prose)).toContain('LibertinusSerif');
+			expect(await families(prose)).not.toContain('NewCMMath');
+			expect(await families(maths)).toContain('NewCMMath');
+
+			await expect(adopt({ source: 'maths/main.typ', cwd, fetch: SERVED })).rejects.toThrow(
+				/already holds Quill\.yaml/
+			);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'writes nothing for a project that does not render',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), '#import "missing.typ": x\n');
+			await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
+				/does not render/
+			);
+			expect(await readdir(cwd)).toEqual(['main.typ']);
+		},
+		RENDER_MS
+	);
+
+	it('refuses a library, a template with no directory, and a workspace export', async () => {
+		const cwd = await temp.dir();
+		await expect(
+			adopt({ source: '@preview/rule-kit', out: 'x', cwd, fetch: SERVED })
+		).rejects.toThrow(/is a library/);
+		await expect(adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED })).rejects.toThrow(
+			/-o/
+		);
+		await writeFile(join(cwd, 'main.typ'), '#import "@local/quillmark-helper:0.1.0": data\n');
+		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
+			/workspace export/
+		);
+		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
+	});
+});
+
+describe('untar', () => {
+	it('refuses an archive that names a file outside itself', () => {
+		expect(() => untar(tarball({ '../escaped.typ': 'x' }))).toThrow(/outside itself/);
+	});
+});

@@ -1,0 +1,358 @@
+/**
+ * `adopt`: a quill around a Typst project, or around a Typst Universe template's example
+ * (INVARIANTS §"Where a quill comes from"). The project is kept as written; what it reaches
+ * beyond itself is laid inside it: each `@preview` package under `packages/`, and each of
+ * the Typst CLI's own faces it sets text in under `assets/fonts/`.
+ */
+
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import type { Diagnostic } from '@quillmark/wasm';
+import { TYPST_FONTS, within } from './paths.js';
+import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
+
+type Files = Map<string, Uint8Array>;
+
+export interface Adopted {
+	quill: { name: string; version: string; path: string; plate: string };
+	/** The project's main file, or the Universe package as `@preview/name:version`. */
+	source: string;
+	/** Each package vendored, in the order it was reached. */
+	packages: { spec: string; license?: string }[];
+	/** Each of the Typst CLI's families carried into `assets/fonts/`. */
+	fonts: string[];
+	warnings: Diagnostic[];
+	/** What to run or do next. */
+	next: string;
+}
+
+export interface AdoptOptions {
+	/** A main `.typ` file, or `@preview/name` with an optional `:version`. */
+	source: string;
+	/** Where the quill is laid; a local project is adopted where it stands without one. */
+	out?: string;
+	name?: string;
+	cwd: string;
+	fetch?: Fetch;
+}
+
+/** A draft, which `serve` and `check` include and a build leaves out. */
+const VERSION = '0.0.1';
+const FONTS = 'assets/fonts';
+const PACKAGES = 'packages';
+/** The package a render generates from a document's data; `quillmark workspace` exports it. */
+const HELPER = '@local/quillmark-helper';
+
+const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?$/;
+const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
+const UNKNOWN_FAMILY = 'unknown font family: ';
+
+/** The Typst CLI's embedded families: the files of each, and the licence texts they travel with. */
+const TYPST_FAMILIES: { family: string; files: RegExp; licences: string[] }[] = [
+	{ family: 'Libertinus Serif', files: /^LibertinusSerif-/, licences: ['LibertinusSerif-OFL.txt'] },
+	{
+		family: 'New Computer Modern',
+		files: /^NewCM10-/,
+		licences: ['NewCM-GUST.txt', 'NewCM10-Regular-GPL-3.0-FE.txt']
+	},
+	{ family: 'New Computer Modern Math', files: /^NewCMMath-/, licences: ['NewCM-GUST.txt'] },
+	{ family: 'DejaVu Sans Mono', files: /^DejaVuSansMono/, licences: ['DejaVuSansMono-LICENSE.txt'] }
+];
+
+/** `name` as a quill name: lowercase ASCII, digits and `_`, opening with a letter. */
+function snakeCase(name: string): string {
+	const out = name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '_')
+		.replace(/^_+|_+$/g, '');
+	return /^[a-z]/.test(out) ? out : `project_${out}`.replace(/_+$/, '');
+}
+
+async function readTree(root: string): Promise<Files> {
+	const files: Files = new Map();
+	const walk = async (dir: string): Promise<void> => {
+		for (const entry of await readdir(dir, { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) {
+				if (entry.name !== '.git' && entry.name !== 'node_modules') await walk(path);
+			} else if (entry.isFile()) {
+				files.set(relative(root, path).split(sep).join('/'), new Uint8Array(await readFile(path)));
+			}
+		}
+	};
+	await walk(root);
+	return files;
+}
+
+async function writeTree(root: string, files: Files): Promise<void> {
+	for (const [path, bytes] of files) {
+		const at = join(root, path);
+		await mkdir(dirname(at), { recursive: true });
+		await writeFile(at, bytes);
+	}
+}
+
+/** `manifest` with `namespace` under `[package]`: a vendored manifest names none, and loads
+ *  as `@local`, where its importers name `@preview`. */
+function withNamespace(manifest: string, namespace: string): string {
+	const out: string[] = [];
+	let inPackage = false;
+	let placed = false;
+	for (const line of manifest.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (trimmed.startsWith('[')) inPackage = trimmed === '[package]';
+		else if (inPackage && /^namespace\s*=/.test(trimmed)) continue;
+		out.push(line);
+		if (trimmed === '[package]' && !placed) {
+			out.push(`namespace = "${namespace}"`);
+			placed = true;
+		}
+	}
+	return out.join('\n');
+}
+
+const yaml = (value: string): string => JSON.stringify(value);
+
+function quillYaml(name: string, plate: string, listed: Listed | undefined): string {
+	const quill = [
+		`name: ${yaml(name)}`,
+		`version: ${VERSION}`,
+		'backend: typst',
+		`description: ${yaml(listed?.description ?? `Adopted from the Typst project ${plate}.`)}`
+	];
+	if (listed !== undefined) {
+		const authors = (listed.authors ?? []).map((author) =>
+			author.replace(/\s*<[^>]*>/g, '').trim()
+		);
+		if (authors.length > 0) quill.push(`author: ${yaml(authors.join(', '))}`);
+		if (listed.license !== undefined) quill.push(`license: ${yaml(listed.license)}`);
+		const home = [listed.homepage, listed.repository].find((url) => /^https?:\/\//.test(url ?? ''));
+		quill.push(`homepage: ${yaml(home ?? `https://typst.app/universe/package/${listed.name}`)}`);
+	}
+	return [
+		'quill:',
+		...quill.map((line) => `  ${line}`),
+		'',
+		'typst:',
+		`  plate_file: ${yaml(plate)}`,
+		'',
+		'schema:',
+		'  main:',
+		'    description: The plate renders the project as it is; no field fills it yet.',
+		''
+	].join('\n');
+}
+
+/** Where `out` may be laid: nowhere that holds anything. */
+async function assertEmpty(out: string): Promise<void> {
+	if (!existsSync(out)) return;
+	if (!(await stat(out)).isDirectory()) throw new Error(`${out} is a file; name a directory`);
+	if ((await readdir(out)).length > 0)
+		throw new Error(`${out} is not empty; name an empty or new directory`);
+}
+
+export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Promise<Adopted> {
+	const universe = new Universe(fetch);
+	const fetched = new Map<string, { listed: Listed; files: Files }>();
+	const obtain = async (packageName: string, version?: string) => {
+		const listed = await universe.find(packageName, version);
+		const spec = `@${NAMESPACE}/${listed.name}:${listed.version}`;
+		let got = fetched.get(spec);
+		if (got === undefined)
+			fetched.set(spec, (got = { listed, files: await universe.files(listed) }));
+		return { spec, ...got };
+	};
+
+	/** The project as it stands, and what adopt lays in it. */
+	let project: Files;
+	const laid: Files = new Map();
+	let plate: string;
+	let target: string;
+	let template: Listed | undefined;
+	let said: string;
+	let named: string;
+
+	const spec = UNIVERSE_SPEC.exec(source);
+	if (spec !== null) {
+		if (spec[1] !== NAMESPACE)
+			throw new Error(`${source} is not on Typst Universe, which serves @${NAMESPACE} alone`);
+		if (out === undefined)
+			throw new Error(`a Typst Universe template has no directory of its own: name one with -o`);
+		const got = await obtain(spec[2]!, spec[3]);
+		if (got.listed.template === undefined)
+			throw new Error(
+				`${got.spec} is a library, with no template to adopt: write a main.typ that imports it, and adopt that`
+			);
+		const dir = got.listed.template.path.replace(/^\.?\/+|\/+$/g, '');
+		const under = dir === '' || dir === '.' ? '' : `${dir}/`;
+		project = new Map(
+			[...got.files]
+				.filter(([path]) => path.startsWith(under))
+				.map(([path, bytes]) => [path.slice(under.length), bytes])
+		);
+		plate = got.listed.template.entrypoint;
+		if (!project.has(plate))
+			throw new Error(
+				`${got.spec} names ${under}${plate} as its template, and carries no such file`
+			);
+		target = resolve(cwd, out);
+		await assertEmpty(target);
+		template = got.listed;
+		said = got.spec;
+		named = got.listed.name;
+	} else {
+		const main = resolve(cwd, source);
+		if (!existsSync(main) || !(await stat(main)).isFile())
+			throw new Error(
+				`${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
+			);
+		const root = dirname(main);
+		plate = basename(main);
+		for (const taken of ['Quill.yaml', PACKAGES])
+			if (existsSync(join(root, taken)))
+				throw new Error(
+					`${root} already holds ${taken}, which adopt writes: it is adopted, or not a bare Typst project`
+				);
+		project = await readTree(root);
+		if (out === undefined) {
+			target = root;
+		} else {
+			target = resolve(cwd, out);
+			if (within(root, target))
+				throw new Error(`${out} is inside the project, which would copy it into itself`);
+			await assertEmpty(target);
+		}
+		said = relative(cwd, main) || plate;
+		named = basename(root);
+	}
+	const quillName = name ?? snakeCase(named);
+	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
+		throw new Error(`a quill's name is snake_case, and "${quillName}" is not`);
+
+	laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillName, plate, template)));
+
+	const packages: Adopted['packages'] = [];
+	const warnings: Diagnostic[] = [];
+	const vendored = new Set<string>();
+	const decoder = new TextDecoder();
+	let unread: Files = project;
+	while (unread.size > 0) {
+		const reached: Files = new Map();
+		for (const [path, bytes] of unread) {
+			if (!path.endsWith('.typ')) continue;
+			for (const [, namespace, packageName, version] of decoder.decode(bytes).matchAll(IMPORTED)) {
+				const wanted = `@${namespace}/${packageName}:${version}`;
+				if (vendored.has(wanted)) continue;
+				vendored.add(wanted);
+				if (`@${namespace}/${packageName}` === HELPER)
+					throw new Error(
+						`${path} imports ${wanted}, which a render generates from a document's data: this is a workspace export, whose quill already exists`
+					);
+				if (namespace !== NAMESPACE)
+					throw new Error(
+						`${path} imports ${wanted}, and Typst Universe serves @${NAMESPACE} alone: lay that package under ${PACKAGES}/ by hand`
+					);
+				const got = await obtain(packageName!, version);
+				const dir = `${PACKAGES}/${packageName}-${version}`;
+				for (const [file, contents] of got.files) {
+					const text =
+						file === 'typst.toml'
+							? new TextEncoder().encode(withNamespace(decoder.decode(contents), NAMESPACE))
+							: contents;
+					laid.set(`${dir}/${file}`, text);
+					reached.set(`${dir}/${file}`, text);
+				}
+				packages.push({ spec: wanted, license: got.listed.license });
+				if (got.listed.license === undefined)
+					warnings.push({
+						severity: 'warning',
+						code: 'adopt::license_unknown',
+						message: `${wanted} names no licence`,
+						hint: 'Find its terms before you share this quill.'
+					} as Diagnostic);
+			}
+		}
+		unread = reached;
+	}
+
+	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
+	const { Quill, formatDiagnostic } = await init();
+	const engine = new Engine();
+	const tree = new Map([...project, ...laid]);
+	/** The pages `tree` renders to, as a digest, and what the render said. */
+	const pages = async (files: Files): Promise<{ digest: string; said: Diagnostic[] }> => {
+		const quill = Quill.fromTree(files);
+		const doc = quill.seedDocument();
+		try {
+			const result = await engine.render(quill, doc, { format: 'svg' });
+			const hash = createHash('sha256');
+			for (const artifact of result.artifacts) hash.update(artifact.bytes);
+			return { digest: hash.digest('hex'), said: [...quill.warnings, ...result.warnings] };
+		} finally {
+			doc.free();
+			quill.free();
+		}
+	};
+
+	const faces = await readdir(TYPST_FONTS);
+	const carried = new Map<string, Files>();
+	for (const { family, files, licences } of TYPST_FAMILIES) {
+		const own: Files = new Map();
+		for (const file of [...faces.filter((face) => files.test(face)), ...licences]) {
+			const path = `${FONTS}/${file}`;
+			if (!project.has(path))
+				own.set(path, new Uint8Array(await readFile(join(TYPST_FONTS, file))));
+		}
+		carried.set(family, own);
+	}
+	const withFamilies = (families: string[]): Files =>
+		new Map([...tree, ...families.flatMap((family) => [...carried.get(family)!])]);
+
+	const every = [...carried.keys()];
+	let whole: { digest: string; said: Diagnostic[] };
+	try {
+		whole = await pages(withFamilies(every));
+	} catch (err) {
+		if (!isQuillmarkError(err)) throw err;
+		throw new Error(
+			`${said} does not render as a quill, and nothing was written\n${err.diagnostics.map((d) => formatDiagnostic(d)).join('\n')}`
+		);
+	}
+	// A family is carried when the pages change without it: the render reports no face it used.
+	const fonts: string[] = [];
+	for (const family of every) {
+		const without = await pages(withFamilies(every.filter((other) => other !== family)));
+		if (without.digest !== whole.digest) fonts.push(family);
+	}
+	for (const family of fonts)
+		for (const [path, bytes] of carried.get(family)!) laid.set(path, bytes);
+
+	for (const diagnostic of whole.said) {
+		warnings.push(
+			diagnostic.message.startsWith(UNKNOWN_FAMILY)
+				? {
+						...diagnostic,
+						hint: `No file supplies this family, so its text sets in another: put the font's files in ${FONTS}/.`
+					}
+				: diagnostic
+		);
+	}
+
+	await writeTree(target, out === undefined ? laid : new Map([...project, ...laid]));
+
+	const path = relative(cwd, target) || '.';
+	const inQuiver = path.split(sep).join('/') === `quills/${quillName}/${VERSION}`;
+	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
+	return {
+		quill: { name: quillName, version: VERSION, path, plate },
+		source: said,
+		packages,
+		fonts,
+		warnings,
+		next: inQuiver
+			? `npx quillkit render ${quillName} --seed --docx`
+			: `quillmark render ${shown} -o ${quillName}.docx`
+	};
+}
