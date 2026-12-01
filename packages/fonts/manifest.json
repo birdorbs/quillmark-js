@@ -511,5 +511,71 @@
 				}
 			]
 		}
-	]
+	],
+	"typst": {
+		"assets": "0.15.1",
+		"source": "https://static.crates.io/crates/typst-assets/typst-assets-0.15.1.crate",
+		"licenses": "Typst-LICENSES.txt",
+		"families": [
+			{
+				"name": "DejaVu Sans Mono",
+				"faces": [
+					{
+						"file": "DejaVuSansMono-Bold.ttf",
+						"sha256": "bce60f1b4421acd9ea51ba6623d7024ecbe6817a953e3654df62a5e6bdf8f769"
+					},
+					{
+						"file": "DejaVuSansMono-BoldOblique.ttf",
+						"sha256": "91713a71d550bba22c2a6b2bb2a9ad8f9a159e12e4e9f0a5b2677998ba21213e"
+					},
+					{
+						"file": "DejaVuSansMono-Oblique.ttf",
+						"sha256": "742097840c541870e8d6dc5c9b37bb1ceeea6c0dedd1d475faf903ef9df734b0"
+					},
+					{
+						"file": "DejaVuSansMono.ttf",
+						"sha256": "b4a6c3e4faab8773f4ff761d56451646409f29abedd68f05d38c2df667d3c582"
+					}
+				]
+			},
+			{
+				"name": "NewComputerModern",
+				"faces": [
+					{
+						"file": "NewCM10-Bold.otf",
+						"sha256": "40b0b32b63655fe802679ee4a14adb29c762a4712095d9c84cf7df7852b5152e"
+					},
+					{
+						"file": "NewCM10-BoldItalic.otf",
+						"sha256": "fb53f43500c8ffbcc6dfdea5a519961d475543174ea2a0dcbe16c08510299fdf"
+					},
+					{
+						"file": "NewCM10-Italic.otf",
+						"sha256": "a55d07607eec48889b6e7e7d51d7703c3beb915a39690f34fe01b4e2a744a9d6"
+					},
+					{
+						"file": "NewCM10-Regular.otf",
+						"sha256": "328698d764ccdf7acf6bc1088aefd83a237f6a1d8b812de1e77ac5e4483bf3d1"
+					}
+				]
+			},
+			{
+				"name": "NewComputerModern Math",
+				"faces": [
+					{
+						"file": "NewCMMath-Bold.otf",
+						"sha256": "c6c0e060da57d4f44274705afb956013047231dc62be5a4b02a351ab0dc43f2f"
+					},
+					{
+						"file": "NewCMMath-Book.otf",
+						"sha256": "2ea09ebc9167b1e1a66f31390dc917f2d4004ecfca72d51b28010e4ad6becd95"
+					},
+					{
+						"file": "NewCMMath-Regular.otf",
+						"sha256": "d66ac1cc91c55c24d3636ae2df1238076debdff51841f9893fc5419cc2df3df7"
+					}
+				]
+			}
+		]
+	}
 }

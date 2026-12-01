@@ -7,6 +7,8 @@
 	"./node": {
 		"FAMILIES": "value",
 		"LABELS": "value",
-		"loadSuite": "value"
+		"TypstFonts": "type",
+		"loadSuite": "value",
+		"typstFonts": "value"
 	}
 }

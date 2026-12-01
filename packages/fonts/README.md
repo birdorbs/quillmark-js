@@ -74,6 +74,18 @@ A third-party client opening the same documents does not have those, and a run s
 quillmark render ./my-quill doc.md $(for f in node_modules/@quillmark/fonts/files/*.[ot]tf; do echo --font "$f"; done)
 ```
 
+## Typst's own faces
+
+The package also holds the faces the Typst CLI embeds and the suite lacks, whole and unmodified, under `typst/`: New Computer Modern, New Computer Modern Math and DejaVu Sans Mono, about 7.9 MB. They are no part of the suite and `loadSuite()` answers none of them. `quillkit adopt` copies the families a Typst project sets text in into its quill, and reaches them, with the suite's Libertinus Serif, through the Node entry:
+
+```ts
+import { typstFonts } from '@quillmark/fonts/node';
+
+const { assets, families } = await typstFonts();
+```
+
+`assets` is the release of `typst-assets` the files under `typst/` are, the one the engine was built with, and each family names its files and its licence text. Those files follow Typst, so their bytes change when the engine's Typst does.
+
 ## What a version promises
 
 A family name is a promise to every document that sets text in it, so a family is removed or renamed, and a face's file changed, only in a breaking version: a major one, or a minor one while the major is 0. New metrics can reflow a stored document. A new family is a minor version, or a patch while the major is 0. `FAMILIES` names the suite's families, `LABELS` the display names, which can change in any version, and `manifest.json` (importable as `@quillmark/fonts/manifest.json`) each face's weight, style, file and sha256.

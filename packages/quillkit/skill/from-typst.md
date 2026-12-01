@@ -1,26 +1,41 @@
 # A quill from a Typst template
 
-The template stays as its author wrote it. It is vendored into the quill as a package, and `plate.typ` is the template's own example file with each literal swapped for a field. The full reference for packages is <https://quillmark.dev/quills/typst-backend/>.
+The template stays as its author wrote it. `quillkit adopt` lays it inside a quill that has no fields yet, and the plate is the template's own example file, where each literal is then swapped for a field. The full reference for packages is <https://quillmark.dev/quills/typst-backend/>.
+
+## Adopt
+
+```sh
+# a template on Typst Universe: its own example project, at its latest version or at :<version>
+npx quillkit adopt @preview/<template> -o quills/<name>/0.0.1
+
+# a project on disk, by the file that compiles it
+npx quillkit adopt <dir>/main.typ -o quills/<name>/0.0.1 --name <name>
+```
+
+Never vendor by hand. `adopt` fetches each `@preview` package the example imports, and each of theirs, copies the fonts the Typst CLI carries where the template sets text in them, and writes `Quill.yaml` with the template's author, licence and home. It writes nothing unless the quill renders, and prints what it laid; `--json` prints the same as data, with the next command under `next`.
+
+- A quill's name is `snake_case`, and so is its directory: the package `letter-pro` adopts as `letter_pro`, and the `-o` directory carries that name.
+- `unknown font family` in the report is a font the template names and no file supplies, set in another until one does. Ask the person for the font's files, lay them in `assets/fonts/`, and otherwise report the stand-in.
+- A package with no licence named is warned about. Tell the person; whether to go on is theirs.
+- A Universe package with no template of its own is a library: write a `main.typ` that uses it as its README shows, and adopt that file.
+- A project given as pasted source goes into a directory first, under the file names its imports use.
 
 ## Layout
 
-| Path                                       | Holds                                                            |
-| ------------------------------------------ | ---------------------------------------------------------------- |
-| `quills/<name>/0.0.1/packages/<template>/` | the template: its manifest, sources, assets and licence file     |
-| `quills/<name>/0.0.1/packages/<dep>/`      | each package the template imports, and each of theirs            |
-| `quills/<name>/0.0.1/assets/`              | an image the example file names, at the path it names            |
-| `quills/<name>/0.0.1/assets/fonts/`        | the fonts the template names, where the person may redistribute  |
-| `design/<name>/source/`                    | the reference render, and any PDF the person compiled with Typst |
-| `design/<name>/fixtures/`                  | the template's example as a document, then the stress documents  |
+| Path                                                | Holds                                                            |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| `quills/<name>/0.0.1/<entry>.typ`                   | the plate: the example file, named in `Quill.yaml` `plate_file`  |
+| `quills/<name>/0.0.1/packages/<package>-<version>/` | the template and each package it imports, with licence files     |
+| `quills/<name>/0.0.1/assets/fonts/`                 | the fonts, each with its licence text                            |
+| `design/<name>/source/`                             | the reference render, and any PDF the person compiled with Typst |
+| `design/<name>/fixtures/`                           | the template's example as a document, then the stress documents  |
 
-A quill's name is `snake_case`, and so is its directory: the package `letter-pro` wraps as `letter_pro`.
-
-A package is a directory with a `typst.toml`; the directory's name plays no part. A manifest with no `namespace` loads as `@local/…`, so add `namespace = "preview"` to the template's manifest and to each dependency's, and every `#import "@preview/…"` resolves as written. No package downloads at render: an import of one not vendored fails with `typst::file_not_found` at the line that imports it, so a dependency's own imports surface one render at a time.
+A package is a directory with a `typst.toml` whose `namespace = "preview"` makes every `#import "@preview/…"` resolve as written; `adopt` writes that line. No package downloads at render.
 
 ## Commands
 
 ```sh
-# the reference: the template's example file as plate.typ, under a Quill.yaml whose schema declares no field
+# the reference: the quill as adopted, before any field
 npx quillkit render <name> --seed -o design/<name>/source           # <name>-seed.pdf
 npx quillkit render <name> --seed --png -o design/<name>/source
 npx quillkit render <name> --seed --docx -o design/<name>/source    # <name>-seed.docx: the template in Word
@@ -32,7 +47,7 @@ node node_modules/quillkit/skill/scripts/compare.mjs design/<name>/source/<name>
 
 `template-example.md` is the example file as a document: its values, its body as Markdown, and one card for each entry it calls. Where the quill has no card kinds, the example document `npx quillkit render <name>` writes is the same page, from each field's `example:`.
 
-The reference renders the template unchanged, so a failure there is vendoring: a package, a font, an asset path or the Typst version. Plates compile against the Typst that `sys.version` names, and a template whose manifest asks for a later `compiler` does not wrap on this quillkit.
+Render the reference before the first field goes in: once the schema declares one, the seed is the blank form and no longer the template's example. Plates compile against the Typst that `sys.version` names, and a template whose manifest asks for a later `compiler` does not adopt on this quillkit.
 
 Both renders come from the same engine, so the comparison passes at 0 pt or a field is wired wrong. Only a straight quote differs: a template's string literal prints it as typed, and a field or the body sets it curly, so the comparison lists those lines as reworded. A PDF the person compiled with their own Typst also differs by the fonts their machine supplied.
 
@@ -162,6 +177,6 @@ The example document holds one card of each kind, so it is not the template's ex
 - The template decides what a blank page prints, labels with nothing under them included. Report those; guard one in the vendored copy only where the gate fails on it or the person asks, and list every such edit.
 - The example file's body is Typst markup and a document's is Markdown. `#lorem(n)` has no Markdown form: render it once and paste its words. Otherwise `*bold*` becomes `**bold**`, `_emphasis_` stays, `= Heading` becomes `# Heading`, `+ item` becomes `1. item`, `#link("u")[t]` becomes `[t](u)`, `#footnote[..]` becomes `[^1]`, `\` at a line's end becomes a line break, and math is TeX between dollars. The same holds inside a `richtext` field.
 - A body that uses `#figure`, labels and `@references`, `#cite` or `#bibliography`, or calls the template's own functions inline, has no Markdown form. A template whose example leans on those does not wrap; entries are cards, as under Entries above.
-- A font the template names loads only from `assets/fonts/` or a vendored package. Unsupplied, the text sets in the default and `check` warns `unknown font family`. The fonts the Typst CLI carries are not built in: a template naming New Computer Modern, or naming none and so expecting Libertinus Serif, needs that font carried; both may be redistributed. They also stand behind glyphs the template's font lacks, such as `‣`, the marker of a nested list: a `missing_glyph` warning means carrying Libertinus Serif beside the template's font.
+- A font loads only from `assets/fonts/` or a vendored package. `adopt` carries the Typst CLI's own, Libertinus Serif and New Computer Modern among them, where the template sets text in one. Its Libertinus Serif is a Latin subset with no semibold, so a template set in another script, or one that asks for semibold, needs the family's full files from the person; any other family the template names is the person's to supply, and until then `check` warns `unknown font family`. Libertinus Serif also stands behind glyphs the template's font lacks, such as `‣`, the marker of a nested list: a `missing_glyph` warning means carrying it beside the template's font.
 - A path the template reads, an `image(..)` or a `read(..)`, resolves from the file that names it, so assets travel inside the package directory.
-- Keep the template's licence file in its package directory, and carry its licence, author and home into `quill:`.
+- `adopt` keeps each package's licence file in its directory and writes the template's licence, author and home into `quill:`. For a project that came from disk, write those three by hand.

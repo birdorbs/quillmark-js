@@ -3,13 +3,15 @@
  * The quill author's toolchain, one bin over the whole lifecycle: verbs are its steps and a
  * verb's argument is a target, `quiver` or `studio`, studio where none is named
  * (INVARIANTS §"Verbs and targets"). `usage()` below is the spelling of every verb and its
- * flags. The quiver is the working directory.
+ * flags. The quiver is the working directory, for every verb but the two a quiver or a quill
+ * comes from, `init` and `adopt`.
  */
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build as pack } from '@quillmark/quiver/node';
+import { adopt as adoptProject } from '../adopt.js';
 import { CLIENTS, assertClient, layOut, targetOf, type Target } from '../deploy.js';
 import { gate, message } from '../gate.js';
 import { layStarter } from '../init.js';
@@ -117,6 +119,38 @@ async function init(args: string[]): Promise<void> {
 	console.log(`quillkit init: ${at}`);
 	console.log('  quills/letter/0.1.0/ is the quill: Quill.yaml and plate.typ.');
 	console.log(`\nNext:\n${steps.map((s) => `  ${s}`).join('\n')}`);
+}
+
+/** A quill around a Typst project, or around a Typst Universe template's example, laid
+ *  where `--out` names; a local project is adopted where it stands without one. */
+async function adopt(args: string[]): Promise<void> {
+	const parsed = parse('adopt', args, {
+		values: ['--out', '--name'],
+		switches: ['--json'],
+		words: 1
+	});
+	const source = parsed.words[0];
+	if (source === undefined)
+		throw new Usage('quillkit adopt takes a main .typ file or @preview/<name>');
+	const adopted = await adoptProject({
+		source,
+		out: parsed.values.get('--out'),
+		name: parsed.values.get('--name'),
+		cwd: resolve('.')
+	});
+	if (parsed.switches.has('--json')) {
+		console.log(JSON.stringify(adopted, null, 2));
+		return;
+	}
+	const { init: load } = await import('@quillmark/wasm');
+	const { formatDiagnostic } = await load();
+	for (const said of adopted.warnings) console.error(formatDiagnostic(said));
+	const { quill, packages, fonts } = adopted;
+	console.log(`quillkit adopt ${adopted.source}: quill '${quill.name}' at ${quill.path}`);
+	for (const { spec, license } of packages)
+		console.log(`  vendored ${spec} (${license ?? 'no licence named'})`);
+	for (const family of fonts) console.log(`  carried ${family}`);
+	console.log(`\nNext:\n  ${adopted.next}`);
 }
 
 async function check(args: string[]): Promise<void> {
@@ -268,6 +302,7 @@ function usage(print: (text: string) => void = console.error): void {
 		[
 			'Usage:',
 			'  quillkit init  [<dir>]',
+			'  quillkit adopt <main.typ|@preview/name[:version]> [-o|--out <dir>] [--name <quill_name>] [--json]',
 			'  quillkit check [--strict]',
 			'  quillkit render <quill> [--seed|--example|<doc.md>] [--png|--docx] [-o|--out <dir>]',
 			'  quillkit build [quiver|studio] [-o|--out <dir>] [-D|--drafts]',
@@ -275,6 +310,7 @@ function usage(print: (text: string) => void = console.error): void {
 			'  quillkit preview [-o|--out <dir>] [-p|--port <n>] [--open]',
 			'',
 			'The target is studio where none is named; preview serves whichever build is in --out.',
+			'adopt makes a Typst project a quill where it stands, or in --out; a Typst Universe template needs --out.',
 			'check renders every version, drafts included; --drafts admits them to a build.',
 			'check prints the warnings a pass carries, and fails on them under --strict.',
 			'render writes a PDF, a Word file under --docx, or one PNG per page under --png, into --out, the working directory by default.'
@@ -284,6 +320,7 @@ function usage(print: (text: string) => void = console.error): void {
 
 const VERBS: Record<string, (args: string[]) => Promise<void>> = {
 	init,
+	adopt,
 	check,
 	render,
 	build,

@@ -29,11 +29,12 @@ That is the whole install. quillkit carries `@quillmark/quiver` and `@quillmark/
 
 ## The verbs
 
-Every verb runs over the quiver in the working directory. A verb's argument is a target: `studio` (where you and your co-authors judge the quills, and the target when none is named) or `quiver` (the packed quiver alone). `render` takes a quill instead.
+Every verb but `init` and `adopt` runs over the quiver in the working directory. A verb's argument is a target: `studio` (where you and your co-authors judge the quills, and the target when none is named) or `quiver` (the packed quiver alone). `render` takes a quill instead.
 
 | Verb                      | What it does                                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------- |
 | `quillkit init [<dir>]`   | lay a new quiver holding one starter quill                                            |
+| `quillkit adopt <source>` | make a Typst project, or a Typst Universe template, a quill                           |
 | `quillkit check`          | the gate: every quill's seed and example render                                       |
 | `quillkit render <quill>` | render one quill's document to a PDF, a `.docx` under `--docx`, or PNGs under `--png` |
 | `quillkit serve [target]` | pack, serve the target over the pack, repack on save                                  |
@@ -44,6 +45,9 @@ Every verb runs over the quiver in the working directory. A verb's argument is a
 | --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-D`, `--drafts`      | `build`                      | admit versions below `0.1.0` to the deploy; `check` renders every version, and `serve` always packs them      |
 | `-o`, `--out <dir>`   | `build`, `preview`, `render` | the deploy directory, `dist` by default; for `render`, where its files land, the working directory by default |
+| `-o`, `--out <dir>`   | `adopt`                      | where the quill is laid; a project on disk is adopted where it stands without one                             |
+| `--name <name>`       | `adopt`                      | the quill's name, the package's or the project directory's in `snake_case` by default                         |
+| `--json`              | `adopt`                      | print the report as JSON                                                                                      |
 | `-p`, `--port <n>`    | `serve`, `preview`           | `5174` for `serve`, `4174` for `preview`                                                                      |
 | `--open`              | `serve`, `preview`           | open the page in your browser                                                                                 |
 | `--png`               | `render`                     | one PNG per page rather than one PDF                                                                          |
@@ -52,6 +56,21 @@ Every verb runs over the quiver in the working directory. A verb's argument is a
 | `--strict`            | `check`                      | fail a quill on a warning it would otherwise pass with                                                        |
 
 A verb refuses a flag it does not take, and `--help` anywhere prints the usage.
+
+## Adopting a Typst project
+
+`adopt` makes a quill of Typst you already have, kept as written. Name a project's main file, or a template on [Typst Universe](https://typst.app/universe/), whose own example project is laid:
+
+```sh
+npx quillkit adopt @preview/basic-resume -o quills/basic_resume/0.0.1
+npx quillkit adopt ../thesis/main.typ -o quills/thesis/0.0.1
+npx quillkit adopt main.typ                  # where the project stands
+npx quillkit render basic_resume --seed --docx
+```
+
+The quill has no fields: its plate is the project's main file, and its one document is the page the project prints, as a PDF or a Word file. `adopt` fetches each `@preview` package the project imports, and each of theirs, from Typst Universe into `packages/`, and copies the fonts the Typst CLI carries into `assets/fonts/` where the project sets text in them, with their licence texts. Libertinus Serif, Typst's default, is the `@quillmark/fonts` suite's Latin subset, so a character outside Latin falls back to another face and no semibold is carried. It reads no installed font: a family nothing supplies is reported, and its files are yours to put in `assets/fonts/`. It prints each package's licence and warns where one names none; following them is yours.
+
+Nothing is written unless the quill renders. A directory already holding `Quill.yaml` or `packages/` is refused, as is an `--out` that is not empty, a Universe package that is a library with no template, and a package outside `@preview`.
 
 ## Gating
 
@@ -215,7 +234,7 @@ The `quillmark` plugin turns one to three example documents, or a Typst template
 
 Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:make-quill`.
 
-It also wraps a Typst template you already have. Hand it the template's sources and its example file, or run `/quillmark:wrap-typst`: the template is vendored into the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A template whose documents need Typst in the body, such as figures with references or a bibliography, stays a Typst project.
+It also wraps a Typst template you already have. Name the template on Typst Universe or hand it the project, or run `/quillmark:wrap-typst`: `quillkit adopt` lays the template in the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A template whose documents need Typst in the body, such as figures with references or a bibliography, stays a Typst project.
 
 The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), so they match the quillkit your quiver pins.
 

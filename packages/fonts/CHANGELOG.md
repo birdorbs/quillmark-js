@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The package holds the faces the Typst CLI embeds and the suite lacks, outside the suite.** New Computer Modern, New Computer Modern Math and DejaVu Sans Mono sit under `typst/`, whole and unmodified, as the `typst-assets` release the engine was built with carries them, with their licence texts in `typst/Typst-LICENSES.txt`. `typstFonts()` on the `/node` entry names them by family beside the suite's Libertinus Serif, for a tool that lays them inside a quill; `loadSuite()` is unchanged and a client loads none of them. The package grows by about 7.9 MB on disk. One face, `NewCM10-Regular.otf`, is under GPL-3.0-or-later with the Font Exception.
+
 ## v0.2.1 - 2026-11-06
 
 **The 0.2 suite, published.** v0.2.0 was tagged and never published; its changes ship in this version.
