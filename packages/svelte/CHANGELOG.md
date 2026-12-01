@@ -6,6 +6,8 @@
 
 **A workspace whose session throws the trap on a read ends `trapped`.** Where a build that trapped elsewhere makes the session's readers throw, a state change read the trap off `warnings` and threw it to the host; it now ends the workspace as every other trap does.
 
+## v0.46.1 - 2026-12-01
+
 **A workspace whose open is refused under an open review waits for the next edit.** It opened again at once, without end, while the editor held an open review and the engine refused the document, which froze the page.
 
 **`ws.dispose()` resolves where the build refuses the session's free.** A build that trapped may refuse it, and the dispose rejected, so a host that freed its document after the dispose never did.
