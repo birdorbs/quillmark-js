@@ -13,7 +13,7 @@
 :root {
 	/* ── The site's dials ────────────────────────────────────────────────────── */
 	/* quillmark.dev's ink on paper, from the logo: zinc-900 ink on a white card, zinc-50
-	   on zinc-900 in the dark, the rest of the ladder derived by the preset. The faces are
+	   on #1f1f23 in the dark, the rest of the ladder derived by the preset. The faces are
 	   the site's: Inter for the interface, JetBrains Mono for its chrome runs. */
 	--qm-fg: light-dark(#18181b, #fafafa);
 	--qm-bg: light-dark(#fff, #1f1f23);

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The README installs the Claude Code plugin with the commands Claude Code takes:** `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`.
+
 **A studio download keeps its file readable until the browser has saved it.** The link it clicks is in the page for the click, and the file's address is let go a task later, since a browser can read the file after the click returns.
 
 ## v0.30.1 - 2026-11-30

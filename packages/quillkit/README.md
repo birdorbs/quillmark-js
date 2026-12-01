@@ -209,7 +209,8 @@ A deployed quiver is frozen at a commit, so the repack loop is the local one, ov
 The `quillmark` plugin turns one to three example documents into a quill, and opens it in studio:
 
 ```
-/plugin install quillmark --marketplace birdorbs/quillmark-js
+/plugin marketplace add birdorbs/quillmark-js
+/plugin install quillmark@quillmark
 ```
 
 Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:create-quill`. The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), so they match the quillkit your quiver pins.
