@@ -145,6 +145,25 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 		});
 		showMessage(t.renderFailed, ERROR_CLASS);
 	});
+	// A read of the session outside a paint that threw, which is the session's trap once the
+	// build has trapped: reported as the paint failing, since no page paints after it.
+	function fault(err: unknown): void {
+		reportError(opts.onError, {
+			code: 'paint-failed',
+			severity: 'error',
+			message: `reading the session failed: ${errorMessage(err)}`,
+			cause: err
+		});
+		showMessage(t.renderFailed, ERROR_CLASS);
+	}
+	function guarded<T>(read: () => T, otherwise: T): T {
+		try {
+			return read();
+		} catch (err) {
+			fault(err);
+			return otherwise;
+		}
+	}
 	// Rebuilt whenever the page count changes: the listeners are per slot and slots are swapped on
 	// reconcile.
 	let bridge: BridgeController | undefined;
@@ -152,7 +171,7 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 	const held: HeldTrip = {};
 
 	function attach(): void {
-		bridge = createBridge(session, container, paintLoop.slots, opts.onPick, held);
+		bridge = createBridge(session, container, paintLoop.slots, opts.onPick, held, fault);
 	}
 	function detach(): void {
 		bridge?.destroy();
@@ -197,10 +216,13 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 			cutWashes(paintLoop.slots);
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
-			if (followed) bridge?.focusPosition(followed.field, followed.pos);
+			if (followed) {
+				const { field, pos } = followed;
+				guarded(() => bridge?.focusPosition(field, pos), undefined);
+			}
 		},
 		scrollToField(field) {
-			const placed = bridge?.scrollToField(field) ?? false;
+			const placed = guarded(() => bridge?.scrollToField(field) ?? false, false);
 			// The hop outranks the follow, which would otherwise pull the pane back at the next
 			// recompile.
 			if (placed) followed = undefined;
@@ -208,10 +230,10 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 		},
 		focusPosition(at) {
 			followed = at;
-			bridge?.focusPosition(at.field, at.pos);
+			guarded(() => bridge?.focusPosition(at.field, at.pos), undefined);
 		},
 		washField(field) {
-			return washField(session, paintLoop.slots, field);
+			return guarded(() => washField(session, paintLoop.slots, field), false);
 		},
 		endFollow() {
 			followed = undefined;

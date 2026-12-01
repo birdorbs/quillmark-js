@@ -87,7 +87,11 @@ export function createBridge(
 	container: HTMLElement,
 	slots: readonly PageSlot[],
 	onPick: ((at: Landing) => void) | undefined,
-	held: HeldTrip = {}
+	held: HeldTrip = {},
+	/** Takes a read of the session that threw from a listener, which has no caller to throw to. */
+	fault: (err: unknown) => void = (err) => {
+		throw err;
+	}
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
@@ -105,10 +109,15 @@ export function createBridge(
 				const py = ev.clientY - box.top;
 				const pt = clickToPdfPt(px, py, box.width, box.height, slot.size);
 				const tol = pxToPt(CLICK_SLACK_PX, box.width, slot.size);
-				const hit = session.positionAt(slot.page, pt.x, pt.y, tol);
-				if (hit) return void onPick(hit);
-				const field = session.fieldAt(slot.page, pt.x, pt.y, tol);
-				if (field) onPick({ field });
+				let at: Landing | undefined;
+				try {
+					const hit = session.positionAt(slot.page, pt.x, pt.y, tol);
+					const field = hit ? undefined : session.fieldAt(slot.page, pt.x, pt.y, tol);
+					at = hit ?? (field ? { field } : undefined);
+				} catch (err) {
+					return fault(err);
+				}
+				if (at) onPick(at);
 			};
 			el.addEventListener('click', handleClick);
 			unlisten.push(() => el.removeEventListener('click', handleClick));
@@ -143,7 +152,11 @@ export function createBridge(
 			if (!held.run || !hasBox(container.getBoundingClientRect())) return;
 			const trip = held.run;
 			held.run = undefined;
-			trip();
+			try {
+				trip();
+			} catch (err) {
+				fault(err);
+			}
 		});
 		observer.observe(container);
 		unlisten.push(() => observer.disconnect());

@@ -35,7 +35,9 @@ export type EditorErrorCode =
 	| 'validate-failed'
 	/** `quill.resolve` threw: ghosted `default:`s fall back to none for this derive. */
 	| 'resolve-failed'
-	/** A page paint the backend refused. The preview shows its error message state. */
+	/** A page paint the backend refused, or a read of the session the preview made outside a
+	 *  paint that threw, as every read does once the build has trapped. The preview shows its
+	 *  error message state. */
 	| 'paint-failed'
 	/** A tip's markdown did not render: the tip shows as literal text. */
 	| 'tip-render-failed'
