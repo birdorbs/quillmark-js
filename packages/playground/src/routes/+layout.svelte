@@ -101,6 +101,14 @@
 		gap: var(--qmh-space-4);
 	}
 
+	/* Under the width that holds the name, the tool and both links on one row, the tool
+	   goes rather than the links wrapping onto a second row the workspace pays for. */
+	@media (max-width: 22rem) {
+		.tool {
+			display: none;
+		}
+	}
+
 	.nav-link {
 		font-size: var(--qmh-text-label);
 		font-weight: var(--qmh-weight-mid);
