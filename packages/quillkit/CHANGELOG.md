@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.30.2 - 2026-12-01
+
 **The README installs the Claude Code plugin with the commands Claude Code takes:** `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`.
 
 **Studio says when the render engine has stopped.** After a render build traps, the strip over the preview says the engine stopped and the page needs a reload, where the preview went blank without a word, and a trap during an open no longer leaves the picker waiting on it.
