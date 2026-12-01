@@ -251,7 +251,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			} finally {
 				opening = undefined;
 			}
-			if (behind || (reviewing && opts.editor()?.projectReview)) return compile();
+			if (behind || (session && reviewing && opts.editor()?.projectReview)) return compile();
 			emit();
 		})();
 		opening = run;
@@ -426,7 +426,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			state = { ...state, session: undefined };
 			opts.onState?.(state);
 			await unmounted?.();
-			opened?.free();
+			freeQuietly(opened);
 		}
 	};
 }

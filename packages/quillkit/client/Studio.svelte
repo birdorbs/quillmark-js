@@ -96,12 +96,19 @@
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
 	/**
-	 * What the strip over the paint stands for. Four failures reach it and one is shown, in
-	 * this order: a compile or open the engine refused, what a surface reported, an emit
-	 * that would not write the file. `at` is the failure's place, or a surface's error code.
+	 * What the strip over the paint stands for. Five failures reach it and one is shown, in
+	 * this order: a render build that trapped, a compile or open the engine refused, what a
+	 * surface reported, an emit that would not write the file. `at` is the failure's place, or
+	 * a surface's error code.
 	 */
 	const halt = $derived.by(() => {
 		if (!open) return undefined;
+		if (live?.status === 'trapped')
+			return {
+				said: 'Engine stopped',
+				at: undefined,
+				message: 'The render engine failed and cannot recover. Reload the page to preview again.'
+			};
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
 			return {
@@ -153,6 +160,10 @@
 		if (state.session && !had) {
 			phase = { kind: 'ready' };
 			loadFaces(engine!, at.quill, mine);
+		} else if (state.status === 'trapped') {
+			// The strip over the paint says why; the picker stands free, though every open
+			// after a trap ends the same way.
+			phase = { kind: 'ready' };
 		} else if (!state.session && state.status === 'refused') {
 			// Failed with the surfaces up: the head says the state, and the strip over the
 			// preview says what the engine would not take.

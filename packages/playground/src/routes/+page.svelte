@@ -449,16 +449,21 @@
 			const elapsedMs = performance.now() - started;
 			if (!artifact)
 				throw new Error(at.state.refused[0]?.message ?? 'the document does not compile');
-			// `BlobPart` takes an `ArrayBuffer`-backed view; wasm output is one. Revoked on the
-			// same turn: `click` dispatches synchronously.
+			// `BlobPart` takes an `ArrayBuffer`-backed view; wasm output is one. The anchor is in
+			// the page for the click, and it and the URL go a task later, since the browser may
+			// read the file after `click` returns.
 			const url = URL.createObjectURL(
 				new Blob([artifact.bytes as BlobPart], { type: artifact.mimeType })
 			);
 			const a = document.createElement('a');
 			a.href = url;
 			a.download = `${fixture}.pdf`;
+			document.body.append(a);
 			a.click();
-			URL.revokeObjectURL(url);
+			setTimeout(() => {
+				a.remove();
+				URL.revokeObjectURL(url);
+			});
 			lastEmit = `${artifact.bytes.length} B in ${Math.round(elapsedMs)} ms`;
 		} catch (e) {
 			lastEmit = `failed: ${e instanceof Error ? e.message : String(e)}`;
