@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**`skill/from-typst.md` is the reference for wrapping a Typst template as a quill.** It covers vendoring the template and its packages unchanged, rendering the template's own example as the reference, the field each kind of argument becomes, what the Word file carries and what it warns about, and the rules that bite. The Claude Code plugin's `wrap-typst` skill follows it.
+**`skill/from-typst.md` is the reference for wrapping a Typst template as a quill.** It covers vendoring the template and its packages unchanged, rendering the template's own example as the reference, the field each kind of argument becomes, a CV's repeated entries as card kinds, what the Word file carries and what it warns about, and the rules that bite. The Claude Code plugin's `wrap-typst` skill follows it.
 
 **The README names the plugin's skill for example documents `/quillmark:make-quill`,** the name the plugin now gives it.
 
