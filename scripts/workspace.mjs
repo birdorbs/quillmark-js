@@ -82,3 +82,21 @@ export function report(label, errors, ok, warnings = []) {
 	}
 	console.log(warnings.length ? `${ok} (${warnings.length} warned)` : ok);
 }
+
+/** The release of `typst-assets` the installed `@quillmark/wasm` was built with, off the
+ *  bill of materials it publishes: the Typst whose embedded faces a bare Typst document
+ *  expects. */
+export function typstAssetsVersion(root = ROOT) {
+	const entry = createRequire(join(root, 'package.json')).resolve('@quillmark/wasm');
+	for (let at = dirname(entry), up = dirname(at); ; at = up, up = dirname(at)) {
+		const sbom = join(at, 'sbom.cdx.json');
+		if (existsSync(sbom)) {
+			const found = JSON.parse(readFileSync(sbom, 'utf8')).components?.find(
+				(component) => component.name === 'typst-assets'
+			);
+			if (found) return found.version;
+		}
+		if (up === at) break;
+	}
+	throw new Error('@quillmark/wasm publishes no sbom.cdx.json naming typst-assets');
+}

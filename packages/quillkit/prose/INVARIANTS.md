@@ -54,7 +54,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **Only `adopt` reaches the network, and only Typst Universe.** A fetched package is vendored into the quill and kept nowhere else, so a render still fetches nothing. A package under another namespace is the adopter's to lay.
 
-**No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds ship in `typst-fonts/` with their licence texts, since a bare Typst document expects them.
+**No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds come out of `@quillmark/fonts` with their licence texts, since a bare Typst document expects them (fonts/INVARIANTS §"Typst's own faces").
 
 **A Typst family is carried when the pages change without it.** The render names no face it used, so each family is left out in turn and the pages compared.
 

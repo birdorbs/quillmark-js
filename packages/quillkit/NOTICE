@@ -1,14 +1,2 @@
 Quillmark
 Copyright 2026 Nibs
-
-This package redistributes the fonts the Typst CLI embeds, in typst-fonts/, each under its
-own licence, whose text sits beside it:
-
-- Libertinus Serif, Copyright 2012-2024 The Libertinus Project Authors: SIL Open Font
-  License 1.1 (LibertinusSerif-OFL.txt).
-- New Computer Modern, Copyright 2019-2026 Antonis Tsolomitis: GUST Font License 1.0
-  (NewCM-GUST.txt), but for NewCM10-Regular.otf, under the GNU General Public License
-  version 3 or later with the Font Exception and a Distribution Exception
-  (NewCM10-Regular-GPL-3.0-FE.txt).
-- DejaVu Sans Mono, Copyright 2003 Bitstream, Inc., DejaVu changes in the public domain
-  (DejaVuSansMono-LICENSE.txt).

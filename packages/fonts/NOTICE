@@ -6,3 +6,10 @@ subset of an upstream release, licensed under the SIL Open Font License 1.1,
 the GUST Font License (LPPL 1.3c) or the Bitstream Vera Fonts licence, whose
 text travels beside it as files/<Family>-<Licence>.txt. manifest.json names
 each file's upstream source and licence.
+
+The font files under typst/ are the faces the Typst CLI embeds, unmodified, as
+the typst-assets release manifest.json names carries them. They are under the
+GUST Font License and the DejaVu Fonts licence,
+and NewCM10-Regular.otf under the GNU General Public License version 3 or later
+with the Font Exception and a Distribution Exception. typst/Typst-LICENSES.txt holds
+each text and the files it applies to.

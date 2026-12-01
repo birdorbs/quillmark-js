@@ -2,7 +2,7 @@
 // family name, so the suite changes only in ways that keep an old document rendering the
 // same (fonts/INVARIANTS §Rules). Zero deps; run via `npm run check:fonts`.
 //
-// Four rules over the tree, and two more against the registry:
+// Five rules over the tree, and two more against the registry:
 //
 //   1. The bytes are the manifest's. Every face's file hashes to its `sha256`, and its name
 //      carries the first sixteen hex digits of it, so a file swapped in under an old name is
@@ -26,6 +26,11 @@
 //      weight and style with the same `sha256`, unless this version breaks from it: new
 //      metrics or a new subset can reflow a stored document.
 //
+//   7. Typst's own faces are the engine's Typst's. The `typst` roster names the release of
+//      `typst-assets` it was written from, which is the one the installed `@quillmark/wasm`
+//      was built with; every file in `typst/` hashes to its `sha256`, and `typst/` holds
+//      those and their licence texts alone. `scripts/typst-fonts.mjs` writes all of it.
+//
 // A version breaks from another where their leading nonzero components differ, as a caret
 // range reads them: 0.2.0 breaks from 0.1.3, 1.4.0 does not from 1.2.0.
 //
@@ -38,11 +43,12 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT, report } from './workspace.mjs';
+import { ROOT, report, typstAssetsVersion } from './workspace.mjs';
 
 const PKG = join(ROOT, 'packages', 'fonts');
 const FILES = join(PKG, 'files');
 const SUITE = join(PKG, 'src', 'suite.ts');
+const TYPST = join(PKG, 'typst');
 const NAME = '@quillmark/fonts';
 const LICENSES = new Set(['OFL-1.1', 'LicenseRef-GUST-Font-License', 'Bitstream-Vera']);
 const STYLES = new Set(['normal', 'italic']);
@@ -158,6 +164,36 @@ else if (readFileSync(SUITE, 'utf8') !== want)
 	fail(
 		'packages/fonts/src/suite.ts: disagrees with manifest.json — `npm run check:fonts -- --write`'
 	);
+
+// ── 7. Typst's own faces ────────────────────────────────────────────────────────
+
+const typst = manifest.typst;
+const carried = typstAssetsVersion();
+if (typst.assets !== carried)
+	fail(
+		`manifest.json: the Typst roster is typst-assets ${typst.assets} and @quillmark/wasm carries ${carried} — \`node scripts/typst-fonts.mjs\``
+	);
+const typstNamed = new Set([typst.licenses]);
+for (const family of typst.families)
+	for (const face of family.faces) {
+		typstNamed.add(face.file);
+		let bytes;
+		try {
+			bytes = readFileSync(join(TYPST, face.file));
+		} catch {
+			fail(`manifest.json: \`typst/${face.file}\` is missing`);
+			continue;
+		}
+		if (sha256(bytes) !== face.sha256)
+			fail(`\`typst/${face.file}\` does not hash to its manifest sha256`);
+		if (!['ttf', 'otf'].includes(format(bytes)))
+			fail(`\`typst/${face.file}\` is not a TrueType or OpenType file`);
+	}
+const typstHeld = readdirSync(TYPST);
+for (const file of typstHeld)
+	if (!typstNamed.has(file)) fail(`typst/${file}: named by no face of the Typst roster`);
+if (!typstHeld.includes(typst.licenses))
+	fail(`typst/${typst.licenses} is missing — the licences travel with the files`);
 
 // ── 5–6. Against the registry ───────────────────────────────────────────────────
 

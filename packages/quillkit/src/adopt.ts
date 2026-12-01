@@ -2,7 +2,7 @@
  * `adopt`: a quill around a Typst project, or around a Typst Universe template's example
  * (INVARIANTS §"Where a quill comes from"). The project is kept as written; what it reaches
  * beyond itself is laid inside it: each `@preview` package under `packages/`, and each of
- * the Typst CLI's own faces it sets text in under `assets/fonts/`.
+ * the Typst CLI's own families it sets text in, out of `@quillmark/fonts`, under `assets/fonts/`.
  */
 
 import { createHash } from 'node:crypto';
@@ -10,7 +10,8 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
-import { TYPST_FONTS, within } from './paths.js';
+import { typstFonts } from '@quillmark/fonts/node';
+import { within } from './paths.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
 type Files = Map<string, Uint8Array>;
@@ -48,18 +49,6 @@ const HELPER = '@local/quillmark-helper';
 const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?$/;
 const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
 const UNKNOWN_FAMILY = 'unknown font family: ';
-
-/** The Typst CLI's embedded families: the files of each, and the licence texts they travel with. */
-const TYPST_FAMILIES: { family: string; files: RegExp; licences: string[] }[] = [
-	{ family: 'Libertinus Serif', files: /^LibertinusSerif-/, licences: ['LibertinusSerif-OFL.txt'] },
-	{
-		family: 'New Computer Modern',
-		files: /^NewCM10-/,
-		licences: ['NewCM-GUST.txt', 'NewCM10-Regular-GPL-3.0-FE.txt']
-	},
-	{ family: 'New Computer Modern Math', files: /^NewCMMath-/, licences: ['NewCM-GUST.txt'] },
-	{ family: 'DejaVu Sans Mono', files: /^DejaVuSansMono/, licences: ['DejaVuSansMono-LICENSE.txt'] }
-];
 
 /** `name` as a quill name: lowercase ASCII, digits and `_`, opening with a letter. */
 function snakeCase(name: string): string {
@@ -296,14 +285,12 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		}
 	};
 
-	const faces = await readdir(TYPST_FONTS);
 	const carried = new Map<string, Files>();
-	for (const { family, files, licences } of TYPST_FAMILIES) {
+	for (const { name: family, files, license } of (await typstFonts()).families) {
 		const own: Files = new Map();
-		for (const file of [...faces.filter((face) => files.test(face)), ...licences]) {
-			const path = `${FONTS}/${file}`;
-			if (!project.has(path))
-				own.set(path, new Uint8Array(await readFile(join(TYPST_FONTS, file))));
+		for (const url of [...files, license]) {
+			const path = `${FONTS}/${basename(url.pathname)}`;
+			if (!project.has(path)) own.set(path, new Uint8Array(await readFile(url)));
 		}
 		carried.set(family, own);
 	}
