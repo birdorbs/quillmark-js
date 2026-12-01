@@ -1,13 +1,13 @@
 ---
-name: create-quill
+name: make-quill
 description: Turn one to three example documents, and an optional style guide, into a Quillmark quill, a form that prints that document. Use when asked to build, generate or scaffold a quill, or to make an office document fillable.
 ---
 
-# Create a quill
+# Make a quill
 
 A quill is a document format: a schema of fields, and a Typst plate that prints them. Build one from the person's examples, then keep adjusting it with them.
 
-If the example is a fillable PDF form, say this skill does not build those, point the person to Quillmark's acroform backend, which fills an existing form's fields (<https://quillmark.dev/quills/acroform-backend/>), and stop.
+If the person has the document's Typst source, use `wrap-typst`, which keeps that source. If the example is a fillable PDF form, say this skill does not build those, point the person to Quillmark's acroform backend, which fills an existing form's fields (<https://quillmark.dev/quills/acroform-backend/>), and stop.
 
 ## Steps
 
