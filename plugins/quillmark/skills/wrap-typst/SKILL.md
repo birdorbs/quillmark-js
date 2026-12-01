@@ -1,5 +1,5 @@
 ---
-name: wrap-typst-template
+name: wrap-typst
 description: Wrap an existing Typst template as a Quillmark quill, so people who do not write Typst fill it in as a form. The template is kept as its author wrote it. Use when given Typst source, a `.typ` project or a Typst Universe package to turn into a quill or a form.
 ---
 

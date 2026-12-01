@@ -215,7 +215,7 @@ The `quillmark` plugin turns one to three example documents, or a Typst template
 
 Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:create-quill`.
 
-It also wraps a Typst template you already have. Hand it the template's sources and its example file, or run `/quillmark:wrap-typst-template`: the template is vendored into the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A template whose documents need Typst in the body, such as figures with references or a bibliography, stays a Typst project.
+It also wraps a Typst template you already have. Hand it the template's sources and its example file, or run `/quillmark:wrap-typst`: the template is vendored into the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A template whose documents need Typst in the body, such as figures with references or a bibliography, stays a Typst project.
 
 The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), so they match the quillkit your quiver pins.
 
