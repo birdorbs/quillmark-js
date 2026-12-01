@@ -66,7 +66,7 @@ quill:
   description: A one-page notice
   author: Ada Lovelace # the template's author
   license: MIT # the template's licence
-  homepage: https://typst.app/universe/package/plain-notice
+  homepage: https://example.com/plain-notice
 
 schema:
   main:
