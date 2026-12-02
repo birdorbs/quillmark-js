@@ -43,9 +43,10 @@ const VERSION = (
 	}
 ).version;
 
-/** The short spelling of each flag that has one. */
+/** The other spellings of a flag: its short one, and the native CLI's long one. */
 const SHORT: Record<string, string> = {
 	'-o': '--out',
+	'--output': '--out',
 	'-p': '--port',
 	'-D': '--drafts',
 	'-f': '--format'

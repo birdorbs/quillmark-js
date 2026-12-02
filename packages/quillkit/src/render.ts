@@ -55,7 +55,7 @@ const isFormat = (word: string): word is OutputFormat =>
 	(FORMATS as readonly string[]).includes(word);
 
 /** An `-o` extension naming a format states it a second time: it supplies an omitted `-f`
- *  and must agree with a given one. Any other extension names no format. */
+ *  and must agree with a given one. Any other `-o` needs `-f`, and is written as given. */
 export function formatOf(flag: string | undefined, out: string | undefined): OutputFormat {
 	if (flag !== undefined && !isFormat(flag))
 		throw new Usage(`-f takes one of ${FORMATS.join(', ')}, got "${flag}"`);
@@ -64,6 +64,10 @@ export function formatOf(flag: string | undefined, out: string | undefined): Out
 	if (flag !== undefined && named !== undefined && flag !== named)
 		throw new Usage(
 			`-f ${flag} disagrees with -o ${out}, which names ${named}; drop -f to write ${named}, or give -o a .${flag} extension`
+		);
+	if (flag === undefined && named === undefined && out !== undefined && out !== '-')
+		throw new Usage(
+			`-o ${out} names no format: give it a .pdf, .docx, .png or .svg extension, or pass -f`
 		);
 	return flag ?? named ?? 'pdf';
 }
