@@ -126,6 +126,14 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 		throw new Usage(`${word} holds neither ${QUILL_YAML} nor ${QUIVER_YAML}`);
 	}
 	if (isDocument(abs)) return { kind: 'document', path: abs };
+	if (/\.typ$/i.test(abs))
+		throw new Usage(
+			`${word} is a Typst file, and a quill is the directory holding ${QUILL_YAML}: \`npx quillkit adopt ${word}\` makes its project one`
+		);
+	if (!/\.quill$/.test(abs))
+		throw new Usage(
+			`${word} is neither a quill, a .quill bundle nor a document: a quill is the directory holding ${QUILL_YAML}, and -o names the file to write`
+		);
 	return { kind: 'quill', quill: quillAtPath(abs, cwd) };
 }
 

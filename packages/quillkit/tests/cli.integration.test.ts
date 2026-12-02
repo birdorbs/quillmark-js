@@ -413,7 +413,11 @@ describe('quillkit render', () => {
 			[['render', 'showcase', '--docx'], /-f docx/],
 			[['render', 'showcase', '-f', 'docx', '-o', 'x.pdf'], /disagrees/],
 			[['render', 'showcase', '-f', 'tiff'], /-f takes one of/],
-			[['render', 'showcase', '-o', 'quills'], /is a directory/],
+			[['render', 'showcase', '-f', 'pdf', '-o', 'quills'], /is a directory/],
+			[['render', 'showcase', '-o', 'x.odt'], /names no format/],
+			[['render', 'showcase', '-o', 'x'], /names no format/],
+			[['render', 'quills/showcase/1.0.0/plate.typ', '-o', 'x.docx'], /quillkit adopt/],
+			[['render', 'Quiver.yaml'], /-o names the file/],
 			[['render', 'a.md', 'b.md'], /one document/],
 			[['render'], /render takes one quill/]
 		] as const) {
