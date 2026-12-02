@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+## v0.34.0 - 2026-12-02
+
+**quillkit carries `quillmark` 0.145.1.** A Word file keeps what a Typst template prints where the engine read it differently: an equation a show rule renumbers, as the `equate` package does, is a picture; a placed picture that text is set over sits behind it; a paragraph that breaks into the next column stays in its column; a see-through fill stays see-through; and a heading a show rule sets in a block keeps its Heading style.
+
+**`render` refuses what it would have guessed.** Breaking: an `-o` whose extension names no format needs `-f`, where it wrote a PDF, and a file given in the quill's place that is not a `.quill` bundle, such as `render main.typ`, exits `2` with a hint. `--output` spells `-o`.
+
+**`adopt` says what it wrote into the project, and how much,** as one line naming `Quill.yaml`, `packages/` and `assets/fonts/` with their file counts and total size.
+
 ## v0.33.0 - 2026-12-02
 
 **A quill stands alone.** Every verb acts on what it is given: a quill's directory or `.quill` file, a quiver's directory, a document, which finds its quill by its `$quill:` line, or a quill's name in the enclosing quiver. Given nothing, it acts on the quill or quiver the working directory is in, found by walking up. `npx quillkit adopt main.typ` then `npx quillkit render -o paper.docx` renders an adopted Typst project where it stands, and `adopt` prints that next step.
