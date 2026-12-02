@@ -6,6 +6,15 @@ Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quil
 
 A quiver is a collection of quills, and a quill is a document format: the fields a document fills in and the Typst plate that prints them. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through the quiver `init` writes, one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
 
+## From a Typst project
+
+```sh
+npx quillkit adopt main.typ
+npx quillkit render -o paper.docx
+```
+
+Run in a Typst project's directory, `adopt` makes the project a quill where it stands and `render` writes it as a Word file. [Adopting a Typst project](#adopting-a-typst-project) says what `adopt` lays.
+
 ## Start
 
 ```sh

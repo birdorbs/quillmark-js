@@ -425,6 +425,31 @@ describe('quillkit render', () => {
 	});
 });
 
+describe('the Typst hook', () => {
+	const ZIP = Buffer.from('PK');
+
+	it(
+		'adopts a project where it stands, and the render it prints next writes the Word file',
+		async () => {
+			const project = join(await temp.dir(), 'paper');
+			await mkdir(project);
+			await writeFile(join(project, 'main.typ'), '= A Paper\n\nThe sum $a^2 + b^2 = c^2$.\n');
+
+			const adopted = await run(process.execPath, [BIN, 'adopt', 'main.typ', '--json'], {
+				cwd: project
+			});
+			const { next } = JSON.parse(adopted.stdout) as { next: string };
+			expect(next).toBe('npx quillkit render -o paper.docx');
+
+			const [npx, bin, ...args] = next.split(' ');
+			expect([npx, bin]).toEqual(['npx', 'quillkit']);
+			await run(process.execPath, [BIN, ...args], { cwd: project });
+			expect((await readFile(join(project, 'paper.docx'))).subarray(0, 2)).toEqual(ZIP);
+		},
+		RENDER_MS
+	);
+});
+
 describe('quillkit build', () => {
 	it('lays studio into dist/ where no target is named, and each target where -o points', async () => {
 		const source = await temp.collection();

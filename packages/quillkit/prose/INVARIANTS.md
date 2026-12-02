@@ -76,6 +76,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **`adopt` makes a directory a quill and knows no quiver.** A project is adopted where it stands, or as a copy where `--out` names, and where a quill belongs is the caller's to say. Rejected: laying the quill under `quills/` when the working directory is a quiver, which makes one command do two things by where it is run.
 
+**The Typst hook keeps its spelling.** In a Typst project's directory, outside any quiver, `npx quillkit adopt main.typ` adopts the project where it stands and prints `npx quillkit render -o <name>.docx` as its next step, and `npx quillkit render -o paper.docx` there writes the Word file. Both lines are quoted in posts nobody can edit, so a release that moves where `adopt` lays a local project by default, or stops `render` finding the quill in the working directory, breaks every copy of them.
+
 **The render is `adopt`'s only compiler.** Packages are found by reading the imports, and the quill is proved by rendering its seed through the wasm `check` renders through. Nothing is written unless that render passes, so a refused project is left bare and can be adopted again. Rejected: a native command that compiles the project against the machine, which put Typst's package directories, the installed fonts and `typst-kit` in the Rust a render is built from.
 
 **Only `adopt` reaches the network, and only Typst Universe.** A fetched package is vendored into the quill and kept nowhere else, so a render still fetches nothing. A package under another namespace is the adopter's to lay.
