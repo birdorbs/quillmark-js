@@ -154,11 +154,28 @@ describe('quillkit check', () => {
 		RENDER_MS
 	);
 
-	it('refuses a directory in no quill or quiver, as an invocation', async () => {
-		const failure = await refused(['check'], await temp.dir());
-		expect(failure.message).toMatch(/in no quill or quiver/);
+	it('refuses a directory in no quill, as an invocation, walking past a quills/ holding none', async () => {
+		const at = await temp.dir();
+		await mkdir(join(at, 'quills', 'notes'), { recursive: true });
+		const failure = await refused(['check'], join(at, 'quills'));
+		expect(failure.message).toMatch(/in no quill/);
 		expect(failure.code).toBe(2);
 	});
+
+	it(
+		'warns that a Quiver.yaml left beside quills/ is not read, and passes',
+		async () => {
+			const source = await temp.collection();
+			await writeFile(join(source, 'Quiver.yaml'), 'name: old\n');
+			const { stdout } = await run(process.execPath, [BIN, 'check', '--json'], { cwd: source });
+			const report = JSON.parse(stdout) as Report;
+			expect(report.ok).toBe(true);
+			expect(report.diagnostics).toContainEqual(
+				expect.objectContaining({ severity: 'warning', code: 'check::quiver_yaml_unread' })
+			);
+		},
+		RENDER_MS
+	);
 
 	it(
 		'warns on a root example.md the quill does not read, and fails on it under --strict',
@@ -293,11 +310,11 @@ describe('quillkit init', () => {
 		RENDER_MS
 	);
 
-	it('refuses a directory that already holds a quiver, before writing anything', async () => {
+	it('refuses a directory that already holds quills, before writing anything', async () => {
 		const at = await temp.dir();
-		await writeFile(join(at, 'Quiver.yaml'), 'name: mine\n');
-		expect((await refused(['init'], at)).message).toMatch(/Quiver\.yaml already exists/);
-		expect(await readdir(at)).toEqual(['Quiver.yaml']);
+		await mkdir(join(at, 'quills'));
+		expect((await refused(['init'], at)).message).toMatch(/quills already exists/);
+		expect(await readdir(at)).toEqual(['quills']);
 	});
 });
 
@@ -417,7 +434,7 @@ describe('quillkit render', () => {
 			[['render', 'showcase', '-o', 'x.odt'], /names no format/],
 			[['render', 'showcase', '-o', 'x'], /names no format/],
 			[['render', 'quills/showcase/1.0.0/plate.typ', '-o', 'x.docx'], /quillkit adopt/],
-			[['render', 'Quiver.yaml'], /-o names the file/],
+			[['render', 'quills/showcase/1.0.0/Quill.yaml'], /-o names the file/],
 			[['render', 'a.md', 'b.md'], /one document/],
 			[['render'], /render takes one quill/]
 		] as const) {

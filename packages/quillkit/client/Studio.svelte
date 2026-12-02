@@ -1,5 +1,5 @@
 <!--
-  Studio, whole: a quiver's quills worked live. Pick a quill, edit, watch it paint,
+  Studio, whole: quills worked live. Pick a quill, edit, watch it paint,
   read what it will not do.
 
   One document under two surfaces, and the workspace that joins them over the session it
@@ -13,7 +13,7 @@
   preview says what refused. The edit that answers it tries the open again.
 
   A repack of the source quiver arrives as one signal, over Vite's socket under the dev
-  server and over `quillkit serve`'s event stream otherwise, and is answered by
+  server and over `quillkit studio`'s event stream otherwise, and is answered by
   minting a fresh `Quiver`: a repack writes a new `quiver.json`, and the quill cache
   lives as long as the quiver does, so the quiver is dropped rather than invalidated.
   The document crosses (INVARIANTS §"The document survives the quill"), which is what
@@ -42,7 +42,14 @@
 	import Markdown from './Markdown.svelte';
 	import { examplesOn, sayExamples } from './examples';
 	import { askedRef, sayRef } from './link';
-	import { catalogOf, followRepacks, openQuiver, type Catalog } from './quiver';
+	import {
+		catalogOf,
+		followRepacks,
+		openQuiver,
+		openSite,
+		type Catalog,
+		type Site
+	} from './quiver';
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
@@ -71,6 +78,7 @@
 
 	let phase = $state.raw<Phase>({ kind: 'booting' });
 	let catalog = $state.raw<Catalog | undefined>();
+	let site = $state.raw<Site | undefined>();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
@@ -249,7 +257,7 @@
 		}
 		// A selector is honoured, `usaf_memo@0.3` being how a document pins a line.
 		const at = resolved(quiver!, asked) ?? picked;
-		if (!at) return `quiver "${catalog?.name}" holds no quills`;
+		if (!at) return 'there are no quills to open';
 		sourceText = undefined;
 		repacked = false;
 		picked = at;
@@ -363,7 +371,7 @@
 		const first = next.quills[0];
 		if (!first) {
 			thrown = [];
-			phase = { kind: 'failed', message: `quiver "${next.name}" holds no quills` };
+			phase = { kind: 'failed', message: 'there are no quills to open' };
 			return;
 		}
 		await pick(first.name, first.versions[0]);
@@ -409,11 +417,14 @@
 				// `init` instantiates the core and latches the surface the editor's codec
 				// reads synchronously. The quiver needs no core to open, and awaits the
 				// same memoized gate to materialize a quill.
+				void openSite().then((said) => {
+					if (!cancelled) site = said;
+				});
 				[core, quiver] = await Promise.all([init(), openQuiver()]);
 				const next = catalogOf(quiver);
 				catalog = next;
 				const at = firstOpen(quiver, next);
-				if (!at) throw new Error(`quiver "${next.name}" holds no quills`);
+				if (!at) throw new Error('there are no quills to open');
 				if (cancelled) return;
 				const ready = await built;
 				if (cancelled) return;
@@ -454,7 +465,7 @@
 		     run. -->
 		<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
 		{#if catalog}
-			<Picker {catalog} {picked} disabled={busy} onPick={pick} />
+			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} />
 		{/if}
 		<button
 			class="qm-control"

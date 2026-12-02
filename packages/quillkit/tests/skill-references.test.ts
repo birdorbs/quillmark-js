@@ -72,7 +72,7 @@ function png(): Buffer {
 	]);
 }
 
-/** The pages' samples as a quiver on disk, the sample document beside it. */
+/** The pages' samples under `quills/` on disk, the sample document beside it. */
 async function laid(): Promise<{ root: string; ref: string; document: string }> {
 	const quillYaml = block(await page('quill-yaml.md'), 'yaml');
 	const document = block(await page('quill-yaml.md'), 'text', '## A document');
@@ -83,7 +83,6 @@ async function laid(): Promise<{ root: string; ref: string; document: string }> 
 	const root = await temp.dir();
 	const quill = join(root, 'quills', name, version);
 	await mkdir(join(quill, 'assets'), { recursive: true });
-	await writeFile(join(root, 'Quiver.yaml'), 'name: references\n');
 	await writeFile(join(quill, 'Quill.yaml'), quillYaml);
 	await writeFile(join(quill, 'plate.typ'), plate);
 	for (const [, asset] of plate.matchAll(/image\("(assets\/[^"]+\.png)"/g))
@@ -93,7 +92,7 @@ async function laid(): Promise<{ root: string; ref: string; document: string }> 
 	return { root, ref: `${name}@${version}`, document: at };
 }
 
-/** `from-typst.md`'s samples as a quiver on disk: the template vendored under the quill. */
+/** `from-typst.md`'s samples under `quills/` on disk: the template vendored in the quill. */
 async function wrapped(): Promise<{ root: string; ref: string }> {
 	const markdown = await page('from-typst.md');
 	const manifest = block(markdown, 'toml');
@@ -107,7 +106,6 @@ async function wrapped(): Promise<{ root: string; ref: string }> {
 	const root = await temp.dir();
 	const quill = join(root, 'quills', name, version);
 	await mkdir(join(quill, 'packages', 'template'), { recursive: true });
-	await writeFile(join(root, 'Quiver.yaml'), 'name: references\n');
 	await writeFile(join(quill, 'Quill.yaml'), quillYaml);
 	await writeFile(join(quill, 'plate.typ'), plate!);
 	await writeFile(join(quill, 'packages', 'template', 'typst.toml'), manifest);

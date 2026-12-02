@@ -34,7 +34,6 @@ afterEach(() => {
 
 /** The catalog and the tree of the first bundle a built quiver hands `Quill.fromBundle`. */
 async function readBack(built: Quiver): Promise<void> {
-	expect(built.name).toBe('sample');
 	expect(built.quillNames()).toEqual(['memo', 'resume']);
 	expect(built.versionsOf('memo')).toEqual(['1.1.0', '1.0.0']);
 	expect(built.versionsOf('resume')).toEqual(['2.0.0']);

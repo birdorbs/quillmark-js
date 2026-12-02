@@ -12,9 +12,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { STUDIO } from '../src/paths.js';
-import { CLIENTS, TARGETS, assertClient, assertSafeOut, layOut } from '../src/deploy.js';
+import { CLIENTS, SITE, TARGETS, assertClient, assertSafeOut, layOut } from '../src/deploy.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillkit-deploy-');
@@ -60,6 +60,22 @@ describe('the targets', () => {
 		expect(existsSync(join(out, 'assets', 'index.js'))).toBe(true);
 		// Where the client looks: `new URL('quiver/', document.baseURI)`.
 		expect((await packed(out)).length).toBeGreaterThan(0);
+	});
+
+	it("names the site after the source's package.json, else its directory", async () => {
+		const root = await temp.collection();
+		const site = async (): Promise<unknown> => {
+			const out = join(await temp.dir(), 'dist');
+			await layOut({ target: 'studio', root, out, client: await stubClient() });
+			return JSON.parse(await readFile(join(out, SITE), 'utf8'));
+		};
+
+		expect(await site()).toEqual({ name: basename(root) });
+		await writeFile(
+			join(root, 'package.json'),
+			JSON.stringify({ name: '@office/forms', description: 'The forms.' })
+		);
+		expect(await site()).toEqual({ name: '@office/forms', description: 'The forms.' });
 	});
 
 	it('packs the draft space only when asked', async () => {

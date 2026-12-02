@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { scanSourceQuiver, readQuillTree } from '../src/source-loader.js';
 import { scratch } from './helpers/scratch.js';
@@ -11,15 +11,11 @@ afterEach(() => temp.cleanup());
 async function buildMinimalQuiver(
 	root: string,
 	opts: {
-		quiverYaml?: string;
 		quills?: Array<{ name: string; version: string; hasQuillYaml?: boolean }>;
 		noQuillsDir?: boolean;
 	} = {}
 ): Promise<void> {
 	await mkdir(root, { recursive: true });
-
-	const quiverYaml = opts.quiverYaml ?? 'name: test\n';
-	await writeFile(join(root, 'Quiver.yaml'), quiverYaml);
 
 	if (!opts.noQuillsDir) {
 		const quillsDir = join(root, 'quills');
@@ -38,7 +34,7 @@ async function buildMinimalQuiver(
 
 describe('scanSourceQuiver', () => {
 	it('scans sample fixture: catalog has memo with [1.1.0, 1.0.0] descending', async () => {
-		const { catalog } = await scanSourceQuiver(SAMPLE_FIXTURE);
+		const catalog = await scanSourceQuiver(SAMPLE_FIXTURE);
 		expect(catalog.get('memo')).toEqual(['1.1.0', '1.0.0']);
 	});
 
@@ -68,33 +64,27 @@ describe('scanSourceQuiver', () => {
 
 	// --- Missing quills/ directory ---
 
-	it('returns empty catalog when quills/ dir is absent', async () => {
+	it('returns an empty catalog when quills/ is empty', async () => {
 		const root = await temp.dir();
-		await buildMinimalQuiver(root, { noQuillsDir: true });
+		await buildMinimalQuiver(root);
 
-		const { catalog } = await scanSourceQuiver(root);
+		const catalog = await scanSourceQuiver(root);
 		expect(catalog.size).toBe(0);
 	});
 
-	// --- Missing Quiver.yaml ---
-
-	it('throws transport_error when Quiver.yaml is missing', async () => {
-		// ENOENT on Quiver.yaml is transport_error (missing-path condition) — the
-		// path doesn't point to a quiver at all, not a structural violation within
-		// one. Contrast: missing Quill.yaml inside a version dir is quiver_invalid.
-		await expect(scanSourceQuiver(await temp.dir())).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
-		);
-	});
-
-	// --- Invalid Quiver.yaml content ---
-
-	it('throws quiver_invalid when Quiver.yaml has unknown fields', async () => {
+	it('throws transport_error when quills/ is absent', async () => {
+		// The path does not point to a quiver at all, which is a missing-path condition
+		// rather than a structural violation within one. Contrast: a missing Quill.yaml
+		// inside a version dir is quiver_invalid.
 		const root = await temp.dir();
-		await buildMinimalQuiver(root, { quiverYaml: 'name: test\nextra: bad\n' });
+		await buildMinimalQuiver(root, { noQuillsDir: true });
+		await writeFile(join(root, 'Quiver.yaml'), 'name: test\n');
 
 		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
+			expect.objectContaining({
+				code: 'transport_error',
+				message: expect.stringContaining('quills/')
+			})
 		);
 	});
 });
@@ -104,7 +94,7 @@ describe('the quill-name charset', () => {
 		const root = await temp.dir();
 		await buildMinimalQuiver(root, { quills: [{ name: 'my_quill2', version: '1.0.0' }] });
 
-		const { catalog } = await scanSourceQuiver(root);
+		const catalog = await scanSourceQuiver(root);
 		expect([...catalog.keys()]).toEqual(['my_quill2']);
 	});
 
@@ -129,7 +119,7 @@ describe('the quill-name charset', () => {
 		await buildMinimalQuiver(root, { quills: [{ name: 'memo', version: '1.0.0' }] });
 		await mkdir(join(root, 'quills', '.cache'), { recursive: true });
 
-		const { catalog } = await scanSourceQuiver(root);
+		const catalog = await scanSourceQuiver(root);
 		expect([...catalog.keys()]).toEqual(['memo']);
 	});
 });
@@ -144,6 +134,26 @@ describe('readQuillTree', () => {
 		const tree = await readQuillTree(root);
 		expect(tree.has('subdir/asset.svg')).toBe(true);
 		expect(tree.has('Quill.yaml')).toBe(true);
+	});
+
+	it("leaves out what Quillmark's directory loader does", async () => {
+		const root = await temp.dir();
+		await writeFile(join(root, 'Quill.yaml'), 'name: x\n');
+		for (const dir of ['.git', 'target', 'node_modules', 'assets/target'])
+			await mkdir(join(root, dir), { recursive: true });
+		for (const file of [
+			'.git/HEAD',
+			'target/x',
+			'node_modules/x',
+			'assets/target/x',
+			'assets/.gitignore'
+		])
+			await writeFile(join(root, file), 'x');
+
+		expect([...(await readQuillTree(root)).keys()].sort()).toEqual([
+			'Quill.yaml',
+			'assets/target/x'
+		]);
 	});
 
 	it('throws transport_error when directory does not exist', async () => {
@@ -195,15 +205,12 @@ describe('the symlink refusal', () => {
 		);
 	});
 
-	it('refuses a linked Quiver.yaml, which is what says the path is a quiver at all', async () => {
-		// Read outside the walk, so nothing else answers for it: followed, the quiver's
-		// own name comes from a file it does not hold. The target is valid YAML, so the
-		// refusal is the link and not the parse.
+	it('refuses a linked quills/, which is what says the path is a quiver at all', async () => {
+		// Followed, the quiver's whole catalog comes from a tree it does not hold.
 		const { root } = await quiverWithOutsideFile();
-		const outside = join(root, '..', 'outside.yaml');
-		await writeFile(outside, 'name: smuggled\n');
-		await rm(join(root, 'Quiver.yaml'));
-		await symlink(outside, join(root, 'Quiver.yaml'));
+		const outside = join(root, '..', 'elsewhere');
+		await rename(join(root, 'quills'), outside);
+		await symlink(outside, join(root, 'quills'));
 
 		await expect(scanSourceQuiver(root)).rejects.toThrow(
 			expect.objectContaining({ code: 'quiver_invalid' })
@@ -236,7 +243,7 @@ describe('a quill sits where its Quill.yaml says', () => {
 		const root = await temp.dir();
 		await seat(root, 'memo', '1.2.0', 'quill:\n  name: memo\n  version: "1.2.0"\n');
 
-		const { catalog } = await scanSourceQuiver(root);
+		const catalog = await scanSourceQuiver(root);
 		expect(catalog.get('memo')).toEqual(['1.2.0']);
 	});
 

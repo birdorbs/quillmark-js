@@ -3,15 +3,17 @@
  */
 
 import { createHash } from 'node:crypto';
+import { unzipSync } from 'fflate';
 import { existsSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, isAbsolute, resolve } from 'node:path';
 import { QuiverError, transport } from './errors.js';
 import { BUNDLE_EXTENSION, packFiles } from './bundle.js';
 import { FORMAT, INDEX } from './format.js';
-import { isFont } from './signature.js';
-import { isDraft } from './semver.js';
-import { scanSourceQuiver, readQuillTree } from './source-loader.js';
+import { isFont, isZip } from './signature.js';
+import { isCanonicalSemver, isDraft } from './semver.js';
+import { QUILL_NAME_RULE, isQuillName } from './ref.js';
+import { declaredBy, scanSourceQuiver, readQuillTree } from './source-loader.js';
 
 /** Options for {@link buildQuiver}. */
 export interface BuildOptions {
@@ -40,13 +42,13 @@ const stagesOf = (out: string): { stage: string; prev: string } => ({
 /**
  * The build deletes each of the three trees it owns, so an outDir that is, or contains,
  * the source quiver or the working directory deletes the thing the caller was building
- * from. `quillkit build quiver --out .` and a mistyped `--out ..` are both one keystroke away,
+ * from. `quillkit pack -o .` and a mistyped `-o ..` are both one keystroke away,
  * and the failure is unrecoverable, so an outDir that owns the caller is refused up
  * front. The staging siblings are checked too: they are named off outDir and cleared
  * with it, so a caller who avoids one spelling has not avoided the others.
  *
  * An outDir *inside* sourceDir stays allowed: the scan reads the source before
- * any write, and `dist/` under the quiver root is the ordinary layout.
+ * any write, and `dist/` under a quiver root is the ordinary layout.
  *
  * Throws `transport_error`.
  */
@@ -62,7 +64,7 @@ function assertSafeOutDir(sourceDir: string, outDir: string): void {
 		});
 
 	const what = owns(sourceDir)
-		? 'the source quiver'
+		? 'the source'
 		: owns(process.cwd())
 			? 'the working directory'
 			: undefined;
@@ -73,6 +75,14 @@ function assertSafeOutDir(sourceDir: string, outDir: string): void {
 			`Refusing to build into "${outDir}": the build clears that directory and two staging siblings beside it, and this one holds ${what} ("${out}"). Point --out somewhere the build can own outright.`
 		);
 	}
+}
+
+/** One quill as the artifact holds it. */
+export interface BuiltEntry {
+	name: string;
+	version: string;
+	/** The bundle's file name in outDir: `<name>@<version>.<digest>.quill`. */
+	bundle: string;
 }
 
 /**
@@ -103,100 +113,137 @@ export async function buildQuiver(
 	options: BuildOptions = {}
 ): Promise<void> {
 	assertSafeOutDir(sourceDir, outDir);
+	const catalog = await scanSourceQuiver(sourceDir);
+	await generation(outDir, async (put) => {
+		for (const [name, versions] of catalog) {
+			for (const version of versions) {
+				if (!options.drafts && isDraft(version)) continue;
+				const tree = await readQuillTree(join(sourceDir, 'quills', name, version));
+				await put(name, version, packTree(`${name}@${version}`, tree));
+			}
+		}
+	});
+}
+
+/**
+ * Writes the build output of one quill, a directory holding `Quill.yaml` or a `.quill`
+ * file, to outDir: the layout `buildQuiver` writes, holding that quill alone, at the name
+ * and version its `Quill.yaml` declares. A `.quill` is carried as its bytes. The draft floor
+ * is a collection's, so a quill named outright is built whatever its version.
+ *
+ * Returns the one entry written, whose `bundle` is that quill's `.quill` file in outDir.
+ *
+ * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
+ * where a `.quill` file does not open as a zip; `transport_error` as `buildQuiver` does.
+ */
+export async function buildQuill(source: string, outDir: string): Promise<BuiltEntry> {
+	assertSafeOutDir(source, outDir);
+	const bundle = /\.quill$/i.test(source);
+	let bytes: Uint8Array;
+	let yaml: Uint8Array | undefined;
+	if (bundle) {
+		bytes = new Uint8Array(await transport(`Failed to read "${source}"`, () => readFile(source)));
+		if (!isZip(bytes))
+			throw new QuiverError('quiver_invalid', `"${source}" does not open as a .quill bundle`);
+		try {
+			yaml = unzipSync(bytes, { filter: (file) => file.name === 'Quill.yaml' })['Quill.yaml'];
+		} catch (err) {
+			throw new QuiverError('quiver_invalid', `"${source}" does not open as a .quill bundle`, {
+				cause: err
+			});
+		}
+	} else {
+		const tree = await readQuillTree(source);
+		yaml = tree.get('Quill.yaml');
+		bytes = packTree(source, tree);
+	}
+	if (yaml === undefined)
+		throw new QuiverError('quiver_invalid', `"${source}" holds no Quill.yaml at its root`);
+	const { name, version } = declaredBy(yaml);
+	if (typeof name !== 'string' || !isQuillName(name))
+		throw new QuiverError(
+			'quiver_invalid',
+			`"${source}" declares quill.name ${JSON.stringify(name)}: a name is ${QUILL_NAME_RULE}`
+		);
+	if (typeof version !== 'string' || !isCanonicalSemver(version))
+		throw new QuiverError(
+			'quiver_invalid',
+			`"${source}" declares quill.version ${JSON.stringify(version)}: a quill version is x.y.z`,
+			{ version: typeof version === 'string' ? version : undefined }
+		);
+	let entry: BuiltEntry | undefined;
+	await generation(outDir, async (put) => {
+		entry = await put(name, version, bytes);
+	});
+	return entry!;
+}
+
+/** One quill's tree as its `.quill` bundle, refused where it holds a font file that is not
+ *  one or overruns the format's budget. `what` names the quill in the refusal. */
+function packTree(what: string, tree: Map<string, Uint8Array>): Uint8Array {
+	const contentRecord: Record<string, Uint8Array> = {};
+	for (const [rel, bytes] of tree) {
+		// Typst substitutes a font it cannot parse without a word, so a font file
+		// that is not one is refused where the author it names can fix it.
+		if (FONT_EXT.test(rel) && !isFont(bytes, rel)) {
+			throw new QuiverError(
+				'quiver_invalid',
+				`Quill "${what}": "${rel}" does not open as the font its extension names`
+			);
+		}
+		contentRecord[rel] = bytes;
+	}
+	// The budget `bundle.ts` carries is spent here as well as at the read, so
+	// a quill no loader would take is refused by the build that packs it,
+	// where the author it names can still do something about it.
+	try {
+		return packFiles(contentRecord);
+	} catch (err) {
+		throw new QuiverError('quiver_invalid', `Quill "${what}": ${(err as Error).message}`, {
+			cause: err
+		});
+	}
+}
+
+type Put = (name: string, version: string, bytes: Uint8Array) => Promise<BuiltEntry>;
+
+/**
+ * Write a whole generation into a stage beside outDir, each bundle `fill` puts and the
+ * index naming them, then move it to outDir.
+ *
+ * The move is two renames: a directory rename refuses a non-empty target, so the
+ * outgoing generation steps aside first. That is the window, and it is two syscalls
+ * wide against the seconds a build takes.
+ */
+async function generation(outDir: string, fill: (put: Put) => Promise<void>): Promise<void> {
 	const out = resolve(outDir);
 	const { stage, prev } = stagesOf(out);
-
-	const { meta, catalog } = await scanSourceQuiver(sourceDir);
 
 	// True where the swap stepped the outgoing generation aside and could not put it
 	// back: `prev` then holds the only copy, and the sweep below would take it.
 	let prevHoldsLastGood = false;
 
 	try {
-		await packGeneration();
-	} finally {
-		// A throw anywhere above leaves a partial generation staged, and outDir
-		// untouched. Neither tree outlives the call either way. Swept rather than
-		// checked: a sweep that threw would answer for the build, and what a caller
-		// needs to hear is why the build failed.
-		const sweep = prevHoldsLastGood ? [stage] : [stage, prev];
-		for (const at of sweep) await rm(at, { recursive: true, force: true }).catch(() => {});
-	}
-
-	/**
-	 * Write a whole generation into `stage`, then move it to outDir.
-	 *
-	 * The move is two renames: a directory rename refuses a non-empty target, so the
-	 * outgoing generation steps aside first. That is the window, and it is two syscalls
-	 * wide against the seconds a build takes.
-	 */
-	async function packGeneration(): Promise<void> {
 		await transport(`Failed to prepare output directory "${outDir}"`, async () => {
 			await rm(stage, { recursive: true, force: true });
 			await mkdir(stage, { recursive: true });
 		});
 
-		const quills: Array<{ name: string; version: string; bundle: string }> = [];
-
-		for (const [quillName, versions] of catalog) {
-			for (const version of versions) {
-				if (!options.drafts && isDraft(version)) continue;
-
-				const quillDir = join(sourceDir, 'quills', quillName, version);
-
-				const tree = await readQuillTree(quillDir);
-
-				const contentRecord: Record<string, Uint8Array> = {};
-
-				for (const [rel, bytes] of tree) {
-					// Typst substitutes a font it cannot parse without a word, so a font file
-					// that is not one is refused where the author it names can fix it.
-					if (FONT_EXT.test(rel) && !isFont(bytes, rel)) {
-						throw new QuiverError(
-							'quiver_invalid',
-							`Quill "${quillName}@${version}": "${rel}" does not open as the font its extension names`,
-							{ quiverName: meta.name, version }
-						);
-					}
-					contentRecord[rel] = bytes;
-				}
-
-				// The budget `bundle.ts` carries is spent here as well as at the read, so
-				// a quill no loader would take is refused by the build that packs it,
-				// where the author it names can still do something about it.
-				let zipBytes: Uint8Array;
-				try {
-					zipBytes = packFiles(contentRecord);
-				} catch (err) {
-					throw new QuiverError(
-						'quiver_invalid',
-						`Quill "${quillName}@${version}": ${(err as Error).message}`,
-						{ quiverName: meta.name, version, cause: err }
-					);
-				}
-
-				const bundleHash = createHash('sha256')
-					.update(zipBytes)
-					.digest('hex')
-					.slice(0, NAME_DIGEST_LENGTH);
-				const bundleName = `${quillName}@${version}.${bundleHash}.${BUNDLE_EXTENSION}`;
-
-				await transport(`Failed to write bundle "${join(outDir, bundleName)}"`, () =>
-					writeFile(join(stage, bundleName), zipBytes)
-				);
-
-				quills.push({ name: quillName, version, bundle: bundleName });
-			}
-		}
+		const quills: BuiltEntry[] = [];
+		await fill(async (name, version, bytes) => {
+			const digest = createHash('sha256').update(bytes).digest('hex').slice(0, NAME_DIGEST_LENGTH);
+			const bundle = `${name}@${version}.${digest}.${BUNDLE_EXTENSION}`;
+			await transport(`Failed to write bundle "${join(outDir, bundle)}"`, () =>
+				writeFile(join(stage, bundle), bytes)
+			);
+			const entry = { name, version, bundle };
+			quills.push(entry);
+			return entry;
+		});
 
 		// The format is stamped here and read first, so a client older than the tree says so
 		// rather than misreading it.
-		const index = {
-			format: FORMAT,
-			name: meta.name,
-			...(meta.description === undefined ? {} : { description: meta.description }),
-			quills
-		};
+		const index = { format: FORMAT, quills };
 
 		await transport(`Failed to write "${join(outDir, INDEX)}"`, () =>
 			writeFile(join(stage, INDEX), JSON.stringify(index, null, 2), 'utf-8')
@@ -232,5 +279,12 @@ export async function buildQuiver(
 				{ cause: err }
 			);
 		}
+	} finally {
+		// A throw anywhere above leaves a partial generation staged, and outDir
+		// untouched. Neither tree outlives the call either way. Swept rather than
+		// checked: a sweep that threw would answer for the build, and what a caller
+		// needs to hear is why the build failed.
+		const sweep = prevHoldsLastGood ? [stage] : [stage, prev];
+		for (const at of sweep) await rm(at, { recursive: true, force: true }).catch(() => {});
 	}
 }

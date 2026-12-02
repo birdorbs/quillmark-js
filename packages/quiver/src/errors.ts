@@ -7,8 +7,6 @@ export class QuiverError extends Error {
 	readonly ref?: string;
 	/** Offending version, when available. */
 	readonly version?: string;
-	/** Quiver `name` from Quiver.yaml, when available. */
-	readonly quiverName?: string;
 
 	constructor(
 		code: QuiverErrorCode,
@@ -16,7 +14,6 @@ export class QuiverError extends Error {
 		options?: {
 			ref?: string;
 			version?: string;
-			quiverName?: string;
 			cause?: unknown;
 		}
 	) {
@@ -25,7 +22,6 @@ export class QuiverError extends Error {
 		this.code = code;
 		this.ref = options?.ref;
 		this.version = options?.version;
-		this.quiverName = options?.quiverName;
 	}
 }
 

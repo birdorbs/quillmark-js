@@ -27,11 +27,9 @@ describe('Quiver.resolve', () => {
 		);
 	});
 
-	it('"other.memo" names another collection → quill_not_found', async () => {
+	it('a collection prefix is read past: the quiver resolves the bare name', async () => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(() => quiver.resolve('other.memo')).toThrow(
-			expect.objectContaining({ code: 'quill_not_found' })
-		);
+		expect(quiver.resolve('other.memo')).toBe('memo@1.1.0');
 	});
 
 	it('"memo@2.0.0" (not present) → quill_not_found', async () => {
@@ -81,7 +79,7 @@ describe('Quiver.getQuill', () => {
 // ─── the counting loader ──────────────────────────────────────────────────────
 
 /** Builds a Quiver wired to a counting loader. Lets us assert tree-fetch counts. */
-function makeCountingQuiver(opts: { name: string; catalog: Map<string, string[]> }): {
+function makeCountingQuiver(opts: { catalog: Map<string, string[]> }): {
 	quiver: Quiver;
 	loaderCalls: () => number;
 } {
@@ -94,7 +92,7 @@ function makeCountingQuiver(opts: { name: string; catalog: Map<string, string[]>
 			]);
 		}
 	};
-	const quiver = createQuiver(opts.name, undefined, opts.catalog, loader);
+	const quiver = createQuiver(opts.catalog, loader);
 	return { quiver, loaderCalls: () => calls };
 }
 
@@ -112,7 +110,6 @@ describe('Quiver quill cache lifecycle', () => {
 
 	it('repeated getQuill returns the same instance, fetched and built once', async () => {
 		const { quiver, loaderCalls } = makeCountingQuiver({
-			name: 'test',
 			catalog: new Map([['memo', ['1.0.0']]])
 		});
 		stub = mockQuillLoad();
@@ -127,7 +124,6 @@ describe('Quiver quill cache lifecycle', () => {
 
 	it('a retry after Quill.fromTree throws refetches the tree', async () => {
 		const { quiver, loaderCalls } = makeCountingQuiver({
-			name: 'test',
 			catalog: new Map([['memo', ['1.0.0']]])
 		});
 		stub = mockQuillLoad();

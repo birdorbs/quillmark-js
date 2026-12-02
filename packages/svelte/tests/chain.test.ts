@@ -42,7 +42,7 @@ describe('substrate chain', () => {
 	});
 
 	it('runs the same chain over the shipped quill, fonts, seals and all', async () => {
-		// The other fixture is a copy of a real quill (fixtures/Quiver.yaml), so this is
+		// The other fixture is a copy of a real quill (fixtures/README.md), so this is
 		// the chain over a tree nobody here curated: four font families, two seal images
 		// and a Typst package of its own.
 		const quill = core.Quill.fromTree(loadFixtureTree('usaf_memo'));

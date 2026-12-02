@@ -14,14 +14,22 @@ import type { Diagnostic } from 'quillmark';
 import { build as pack } from '@quillmark/quiver/node';
 import { adopt as adoptProject } from '../adopt.js';
 import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
-import { CLIENTS, assertClient, layOut, targetOf, type Target as Deploy } from '../deploy.js';
+import {
+	CLIENTS,
+	assertClient,
+	layOut,
+	siteOf,
+	targetOf,
+	writeSite,
+	type Target as Deploy
+} from '../deploy.js';
 import { layStarter } from '../init.js';
 import { RenderFailed, render as renderQuill } from '../render.js';
-import { EXIT, toReport, type Report } from '../report.js';
+import { EXIT, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
 import {
 	Usage,
-	enclosingQuiver,
+	enclosingQuills,
 	namesDocument,
 	quillOfDocument,
 	resolveTarget,
@@ -157,8 +165,8 @@ function openBrowser(url: string): void {
 /** The quiver a serving or building verb runs over: the nearest one at or above the working
  *  directory. */
 function quiverRoot(cwd: string): string {
-	const root = enclosingQuiver(cwd);
-	if (root === undefined) throw new Usage(`${cwd} is in no quiver: no Quiver.yaml here or above`);
+	const root = enclosingQuills(cwd);
+	if (root === undefined) throw new Usage(`${cwd} is in no quills/ folder, here or above`);
 	return root;
 }
 
@@ -241,14 +249,18 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 /** Each quill a target holds, by label. */
 function quillsOf(target: Target): QuillAt[] {
 	if (target.kind === 'quill') return [target.quill];
-	if (target.kind === 'quiver') {
-		const { quiver } = target;
+	if (target.kind === 'quills') {
+		const { quiver, root } = target;
 		const names = quiver.quillNames();
-		if (names.length === 0) throw new Error('quiver has no quills');
+		if (names.length === 0) throw new Error(`${join(root, 'quills')} holds no quills`);
 		return names.flatMap((name) =>
 			quiver.versionsOf(name).map((version) => {
 				const ref = `${name}@${version}`;
-				return { label: ref, load: () => quiver.getQuill(ref) };
+				return {
+					label: ref,
+					locate: () => join(root, 'quills', name, version),
+					load: () => quiver.getQuill(ref)
+				};
 			})
 		);
 	}
@@ -272,6 +284,17 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 	const format = await formatter();
 
 	const results: Checked[] = [];
+	const notes: Diagnostic[] = [];
+	if (target?.kind === 'quills' && existsSync(join(target.root, 'Quiver.yaml')))
+		notes.push(
+			said(
+				'warning',
+				'check::quiver_yaml_unread',
+				`${relative(io.cwd, join(target.root, 'Quiver.yaml')) || 'Quiver.yaml'} is no longer read`,
+				'A directory holding quills/ needs no other file: delete Quiver.yaml.'
+			)
+		);
+	for (const note of notes) io.err(format(note));
 	if (documents.length === 0) {
 		for (const quill of quillsOf(target!)) results.push(await checkQuill(engine, quill));
 	} else {
@@ -301,7 +324,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 						path,
 						markdown,
 						io.cwd,
-						target?.kind === 'quiver' ? target.quiver : undefined
+						target?.kind === 'quills' ? target : undefined
 					);
 				} catch (err) {
 					const { isQuillmarkError } = await import('quillmark');
@@ -354,7 +377,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 		report: {
 			ok,
 			files: [],
-			diagnostics: results.flatMap((r) => r.diagnostics.map(toReport)),
+			diagnostics: [...notes, ...results.flatMap((r) => r.diagnostics)].map(toReport),
 			checked: results.map((r) => ({
 				what: r.what,
 				ok: !failed(r, strict),
@@ -376,9 +399,9 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 		document = resolve(io.cwd, first);
 	} else {
 		const target = await resolveTarget(first, io.cwd);
-		if (target.kind === 'quiver')
+		if (target.kind === 'quills')
 			throw new Usage(
-				`${first ?? target.root} is a quiver, and render takes one quill: name one of ${target.quiver.quillNames().join(', ')}`
+				`${first ?? target.root} holds a quills/ folder, and render takes one quill: name one of ${target.quiver.quillNames().join(', ')}`
 			);
 		if (target.kind === 'document') document = target.path;
 		else quill = target.quill;
@@ -471,10 +494,16 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 	// Before the server, so the first request finds a whole generation rather than an empty
 	// directory.
 	await repack();
+	if (client !== undefined) await writeSite(work, await siteOf(root));
 
 	const mounts: Mount[] = [
 		{ prefix: '/quiver', root: out },
-		...(client === undefined ? [] : [{ prefix: '', root: client }])
+		...(client === undefined
+			? []
+			: [
+					{ prefix: '', root: work },
+					{ prefix: '', root: client }
+				])
 	];
 	// Studio is the one client that follows a repack, so no other target streams one.
 	const events = target === 'studio' ? new EventStream() : undefined;

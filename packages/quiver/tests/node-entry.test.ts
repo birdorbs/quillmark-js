@@ -24,10 +24,8 @@ describe('node entry — the class is untouched', () => {
 });
 
 describe('node entry — the factories', () => {
-	it("returns the main entry's class, carrying Quiver.yaml's description", async () => {
-		const q = await fromDir(SAMPLE_FIXTURE);
-		expect(q).toBeInstanceOf(MainQuiver);
-		expect(q.description).toBe('A sample quiver for testing');
+	it("returns the main entry's class", async () => {
+		expect(await fromDir(SAMPLE_FIXTURE)).toBeInstanceOf(MainQuiver);
 	});
 });
 

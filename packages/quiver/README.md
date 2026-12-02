@@ -14,7 +14,7 @@ Upgrading from an earlier version: [`MIGRATION.md`](MIGRATION.md).
 
 ## Loading a quiver
 
-A quiver has one authored shape, the **source layout** (`Quiver.yaml` at the package root, quills under `quills/<name>/<x.y.z>/`), published as an npm package. Browsers cannot read that layout, so `build(src, out)` packs it at deploy time and the output is served as static assets. Each loader names exactly what it reads; there is no auto-detection.
+A quiver has one authored shape, the **source layout**: a directory whose `quills/` holds each quill at `quills/<name>/<x.y.z>/`, often published as an npm package. Browsers cannot read that layout, so `build(src, out)` packs it at deploy time and the output is served as static assets. Each loader names exactly what it reads; there is no auto-detection.
 
 | Loader                         | Reads                     | Import                   |
 | ------------------------------ | ------------------------- | ------------------------ |
@@ -35,7 +35,7 @@ import { dirname } from 'node:path';
 import { Engine, init } from 'quillmark';
 import { fromDir } from '@quillmark/quiver/node';
 
-const root = dirname(createRequire(import.meta.url).resolve('@org/my-quiver/Quiver.yaml'));
+const root = dirname(createRequire(import.meta.url).resolve('@org/my-quiver/package.json'));
 const quiver = await fromDir(root);
 const engine = new Engine();
 
@@ -59,7 +59,7 @@ const canonicalRef = quiver.resolve('memo'); // "memo@1.1.0"
 
 A selector is `x.y` or `x.y.z`. `memo@1.0` is the highest `1.0.z` the quiver holds, and `memo@1.0.0` is exact. `memo@1` is `invalid_ref`: a minor step asks a stored document to be rewritten, so a major alone names no compatible series.
 
-A ref may name the collection, `<quiver>.memo@1.0`, the form a document's `$quill` takes to say which collection it was written for. A quiver answers its own name as it answers the bare one, and refuses any other as `quill_not_found`; the canonical ref is bare.
+A ref may carry a collection prefix, `<collection>.memo@1.0`. Quillmark parses and keeps it, and it is reserved for namespaces: a quiver names no collection, so it reads past the prefix and resolves the bare name. The canonical ref is bare.
 
 ## Consuming a quiver (browser)
 
@@ -72,7 +72,9 @@ import { build } from '@quillmark/quiver/node';
 await build('./node_modules/@org/my-quiver', './public/quivers/my-quiver');
 ```
 
-`build` owns its output path outright: it assembles a generation in `<outDir>.stage`, moves it in whole, and deletes the one it replaced. A reader fetching mid-build sees the previous generation rather than a torn tree, and a build that throws leaves it serving. An `outDir` that is, or contains, the source quiver or the working directory is refused with a `transport_error` rather than deleted.
+`build` owns its output path outright: it assembles a generation in `<outDir>.stage`, moves it in whole, and deletes the one it replaced. A reader fetching mid-build sees the previous generation rather than a torn tree, and a build that throws leaves it serving. An `outDir` that is, or contains, the source or the working directory is refused with a `transport_error` rather than deleted.
+
+`buildQuill(source, out)` writes the same output for one quill: a directory holding `Quill.yaml`, or a `.quill` file carried as its bytes. The artifact holds that quill alone, at the name and version its `Quill.yaml` declares, and returns the entry it wrote, whose `bundle` is the quill's `.quill` file in `out`. The draft floor is a collection's, so a quill named outright is built whatever its version.
 
 Quills below `0.1.0` are drafts and are left out: they stay in the source layout, which `fromDir` reads whole, and reach the artifact only under `build(src, out, { drafts: true })`. A quill with no version above the floor is absent from the built catalog entirely. `isDraft(version)`, from `@quillmark/quiver/node`, is the same reading of the floor.
 
@@ -117,7 +119,7 @@ Nothing is fetched, so nothing self-fetches over your own load balancer. The map
 
 ## The `quiver.json` index
 
-`Quiver.fromBuiltUrl(url)` first fetches `<url>/quiver.json`: the format and the catalog, naming each quill's bundle. Every other name carries the digest of its own bytes, so a changed file is a changed name and is safe to cache forever; `quiver.json` is not, and a cache layer serving a stale one silently pins the client to the old catalog. It is therefore the one request fetched `no-cache` (revalidate with the origin; a 304 still serves from disk), and every other request is `force-cache`, read once more with `reload` if what the cache answered fails. Both are the browser layer only: a stale CDN edge is answered by that host's cache headers, and `quillkit`'s README states the whole contract for a deploy serving a client over one.
+`Quiver.fromBuiltUrl(url)` first fetches `<url>/quiver.json`: the format and the catalog, naming each quill's bundle, and nothing else. Every other name carries the digest of its own bytes, so a changed file is a changed name and is safe to cache forever; `quiver.json` is not, and a cache layer serving a stale one silently pins the client to the old catalog. It is therefore the one request fetched `no-cache` (revalidate with the origin; a 304 still serves from disk), and every other request is `force-cache`, read once more with `reload` if what the cache answered fails. Both are the browser layer only: a stale CDN edge is answered by that host's cache headers, and `quillkit`'s README states the whole contract for a deploy serving a client over one.
 
 A `getQuill` reads one bundle, nothing of another quill. Each bundle is a `.quill` bundle: the quill's whole tree as one zip, fonts included, `Quill.yaml` at the root — the file `Quill.fromBundle` in `quillmark`, `Quill.from_bundle` in Python and the `quillmark` CLI read. A release that edits a template re-downloads that quill's bundle, fonts and all. A tab still holding the previous release's `quiver.json` rereads it once when a read fails.
 
@@ -147,7 +149,6 @@ Lay out the source per the spec, then publish to npm (or push a git tag):
 
 ```
 my-quiver/
-  Quiver.yaml
   quills/
     <name>/<x.y.z>/
       Quill.yaml
@@ -155,23 +156,23 @@ my-quiver/
   package.json
 ```
 
-A quill's `Quill.yaml` declares the `quill.name` and `quill.version` of the directory it sits in, the version as `x.y.z`.
+A quill's `Quill.yaml` declares the `quill.name` and `quill.version` of the directory it sits in, the version as `x.y.z`. `quills/` is the whole of what makes the directory a quiver; nothing beside it is read, so a collection has no name or description of its own here, and a `package.json` says what the package is.
 
-A consumer reaches an installed quiver by resolving `<specifier>/Quiver.yaml`, which goes through your `exports` map. A package that declares one must expose that subpath, or the quiver is unreachable however correct its layout; a package with no `exports` map needs nothing.
+A consumer reaches an installed quiver by resolving `<specifier>/package.json`, which goes through your `exports` map. A package that declares one must expose that subpath, or the quiver is unreachable however correct its layout; a package with no `exports` map needs nothing.
 
 ```jsonc
 // package.json
 {
-	"files": ["Quiver.yaml", "quills"],
+	"files": ["quills"],
 	"exports": {
-		"./Quiver.yaml": "./Quiver.yaml"
+		"./package.json": "./package.json"
 	}
 }
 ```
 
 ## Authoring is [quillkit](../quillkit#readme)'s
 
-This package is a library: it loads a quiver and packs one, and it has no CLI. The verbs a quill author runs (start, gate, look at, build) are `quillkit`'s, which carries this package at an exact version, so a quiver installs the tool alone and the format it is packed in is the one quillkit's clients read:
+This package is a library: it loads a quiver and packs one, and it has no CLI. The verbs a quill author runs (start, gate, look at, pack, build) are `quillkit`'s, which carries this package at an exact version, so a collection installs the tool alone and the format it is packed in is the one quillkit's clients read:
 
 ```sh
 npm install --save-dev quillkit

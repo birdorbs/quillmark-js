@@ -2,6 +2,20 @@
 
 Upgrade notes for the latest breaking range. The [CHANGELOG](CHANGELOG.md) is the full record, earlier ranges included; this page is the subset that breaks a working consumer, ordered by how late you find out.
 
+## 0.41 → 0.42
+
+### Rebuild every artifact
+
+`quiver.json` states format 4 and carries no `name` or `description`. A format-3 artifact under 0.42 is refused as `quiver_invalid` naming the rebuild, and a 0.42 artifact under an older reader naming the upgrade. Re-run `build`. A quillkit deploy moves with the quillkit release that carries 0.42.
+
+### Delete `Quiver.yaml`
+
+A source quiver is a directory holding `quills/`, and nothing else in it is read. `fromDir` on a directory with no `quills/` throws `transport_error`. A package that exposed `./Quiver.yaml` in its `exports` for consumers to resolve its root exposes `./package.json` instead, and a consumer resolves `<specifier>/package.json`.
+
+### `name` and `description` are gone
+
+`Quiver.name`, `Quiver.description` and `QuiverError.quiverName` no longer exist; a page that showed a collection's name takes it from wherever the collection is described, its `package.json` for an npm package. `resolve` and `getQuill` read past a `<collection>.` prefix and resolve the bare name, so a ref prefixed with another collection's name resolves where it was `quill_not_found`.
+
 ## 0.38 → 0.39
 
 ### Rebuild every artifact

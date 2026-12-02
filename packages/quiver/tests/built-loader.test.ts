@@ -73,10 +73,9 @@ interface QuillSpec {
 	files?: Record<string, string>;
 }
 
-function indexOf(name: string, quills: QuillSpec[]): Record<string, unknown> {
+function indexOf(quills: QuillSpec[]): Record<string, unknown> {
 	return {
 		format: FORMAT,
-		name,
 		quills: quills.map((q) => ({
 			name: q.name,
 			version: q.version,
@@ -86,9 +85,9 @@ function indexOf(name: string, quills: QuillSpec[]): Record<string, unknown> {
 }
 
 /** A packed artifact of the shape `build` writes. */
-function makeArtifact(quiverName: string, quills: QuillSpec[]): MemArtifact {
+function makeArtifact(quills: QuillSpec[]): MemArtifact {
 	const entries: Record<string, Uint8Array> = {
-		'quiver.json': enc.encode(JSON.stringify(indexOf(quiverName, quills)))
+		'quiver.json': enc.encode(JSON.stringify(indexOf(quills)))
 	};
 	for (const q of quills) {
 		entries[bundleName(q.name, q.version)] = makeBundle(
@@ -105,7 +104,7 @@ function indexed(doc: Record<string, unknown>): MemArtifact {
 
 /** The minimal three-quill fixture most tests below run against. */
 function buildMinimalArtifact(): MemArtifact {
-	return makeArtifact('sample', [
+	return makeArtifact([
 		{
 			name: 'memo',
 			version: '1.0.0',
@@ -126,13 +125,6 @@ describe('loadBuiltQuiver — happy path', () => {
 		expect(q.quillNames()).toEqual(['memo', 'resume']);
 		expect(q.versionsOf('memo')).toEqual(['1.1.0', '1.0.0']);
 		expect(q.versionsOf('resume')).toEqual(['2.0.0']);
-	});
-
-	it('carries the description', async () => {
-		const q = await loadBuiltQuiver(
-			indexed({ format: FORMAT, name: 'sample', description: 'A sample quiver', quills: [] }).read
-		);
-		expect(q.description).toBe('A sample quiver');
 	});
 });
 
@@ -164,7 +156,7 @@ describe('loadBuiltQuiver — a newer generation', () => {
 
 	/** Replace `memo@1.0.0` with a generation of its own, deleting what it replaced. */
 	function redeploy(artifact: MemArtifact, spec: QuillSpec, tag: string): void {
-		const next = indexOf('sample', [spec]);
+		const next = indexOf([spec]);
 		const entry = (next['quills'] as { bundle: string }[])[0]!;
 		const before = new Set(artifact.files.keys());
 		entry.bundle = bundleName('memo', '1.0.0', tag);
@@ -177,7 +169,7 @@ describe('loadBuiltQuiver — a newer generation', () => {
 	}
 
 	it("a bundle the next generation deleted is read under that generation's name", async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		const q = await loadBuiltQuiver(artifact.read);
 		redeploy(
 			artifact,
@@ -190,12 +182,12 @@ describe('loadBuiltQuiver — a newer generation', () => {
 	});
 
 	it('one reread serves every quill the tab opens after it', async () => {
-		const artifact = makeArtifact('sample', [
+		const artifact = makeArtifact([
 			{ name: 'memo', version: '1.0.0' },
 			{ name: 'resume', version: '2.0.0' }
 		]);
 		const q = await loadBuiltQuiver(artifact.read);
-		const next = indexOf('sample', [
+		const next = indexOf([
 			{ name: 'memo', version: '1.0.0' },
 			{ name: 'resume', version: '2.0.0' }
 		]);
@@ -212,7 +204,7 @@ describe('loadBuiltQuiver — a newer generation', () => {
 	});
 
 	it('a failure the index does not explain is the original error', async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		artifact.files.delete(MEMO);
 
 		const q = await loadBuiltQuiver(artifact.read);
@@ -221,7 +213,7 @@ describe('loadBuiltQuiver — a newer generation', () => {
 	});
 
 	it('a reread that cannot reach quiver.json is the original error', async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		const q = await loadBuiltQuiver(artifact.read);
 		artifact.files.clear();
 
@@ -229,12 +221,12 @@ describe('loadBuiltQuiver — a newer generation', () => {
 	});
 
 	it('a reread refusing a newer format is the error thrown', async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		const q = await loadBuiltQuiver(artifact.read);
 		artifact.files.clear();
 		artifact.files.set(
 			'quiver.json',
-			enc.encode(JSON.stringify({ format: FORMAT + 1, name: 'sample', quills: [] }))
+			enc.encode(JSON.stringify({ format: FORMAT + 1, quills: [] }))
 		);
 
 		await expect(q.getQuill('memo@1.0.0')).rejects.toThrow(/Upgrade @quillmark\/quiver/);
@@ -246,7 +238,7 @@ describe('loadBuiltQuiver — a host answering with something else', () => {
 	const page = enc.encode('<!doctype html><title>studio</title>');
 
 	it('a page where a bundle was → transport_error naming it', async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		artifact.files.set(bundleName('memo', '1.0.0'), page);
 
 		const q = await loadBuiltQuiver(artifact.read);
@@ -260,7 +252,7 @@ describe('loadBuiltQuiver — a host answering with something else', () => {
 
 	// `force-cache` would answer the page again on every retry and every reload of the tab.
 	it('a page the cache holds where a bundle is → read once past the cache', async () => {
-		const artifact = makeArtifact('sample', [{ name: 'memo', version: '1.0.0' }]);
+		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		const bundle = bundleName('memo', '1.0.0');
 		const modes: string[] = [];
 		const read: ArtifactReader = async (path, mode) => {
@@ -300,9 +292,7 @@ describe("loadBuiltQuiver — Quillmark's codec reads the bundle", () => {
 
 describe('loadBuiltQuiver — the format', () => {
 	it('a format above this loader → quiver_invalid naming the upgrade', async () => {
-		await expect(
-			loadBuiltQuiver(indexed({ format: FORMAT + 1, name: 'test', quills: [] }).read)
-		).rejects.toThrow(
+		await expect(loadBuiltQuiver(indexed({ format: FORMAT + 1, quills: [] }).read)).rejects.toThrow(
 			expect.objectContaining({
 				code: 'quiver_invalid',
 				message: expect.stringContaining('Upgrade @quillmark/quiver')
@@ -311,9 +301,7 @@ describe('loadBuiltQuiver — the format', () => {
 	});
 
 	it('a format below this loader → quiver_invalid naming the rebuild', async () => {
-		await expect(
-			loadBuiltQuiver(indexed({ format: FORMAT - 1, name: 'test', quills: [] }).read)
-		).rejects.toThrow(
+		await expect(loadBuiltQuiver(indexed({ format: FORMAT - 1, quills: [] }).read)).rejects.toThrow(
 			expect.objectContaining({
 				code: 'quiver_invalid',
 				message: expect.stringContaining('Rebuild it with a @quillmark/quiver')
@@ -322,7 +310,7 @@ describe('loadBuiltQuiver — the format', () => {
 	});
 
 	it('an absent format → quiver_invalid', async () => {
-		await expect(loadBuiltQuiver(indexed({ name: 'test', quills: [] }).read)).rejects.toThrow(
+		await expect(loadBuiltQuiver(indexed({ quills: [] }).read)).rejects.toThrow(
 			expect.objectContaining({ code: 'quiver_invalid' })
 		);
 	});
@@ -342,7 +330,7 @@ describe('loadBuiltQuiver — invalid index', () => {
 		const quiver = await loadBuiltQuiver(
 			indexed({
 				format: FORMAT,
-				name: 'test',
+				name: 'a collection name, which no format-4 reader reads',
 				later: { any: 'shape' },
 				quills: [{ name: 'foo', version: '1.0.0', bundle: bundleName('foo', '1.0.0'), later: 1 }]
 			}).read
@@ -350,17 +338,10 @@ describe('loadBuiltQuiver — invalid index', () => {
 		expect(quiver.quillNames()).toEqual(['foo']);
 	});
 
-	it('a quiver name that is not a quill name → quiver_invalid', async () => {
-		await expect(
-			loadBuiltQuiver(indexed({ format: FORMAT, name: 'My-Quiver', quills: [] }).read)
-		).rejects.toThrow(/is not a quill name/);
-	});
-
 	const withQuill = (quill: Record<string, unknown>) =>
 		loadBuiltQuiver(
 			indexed({
 				format: FORMAT,
-				name: 'test',
 				quills: [{ name: 'foo', version: '1.0.0', bundle: bundleName('foo', '1.0.0'), ...quill }]
 			}).read
 		);
@@ -396,7 +377,6 @@ describe('loadBuiltQuiver — invalid index', () => {
 			loadBuiltQuiver(
 				indexed({
 					format: FORMAT,
-					name: 'test',
 					quills: [
 						{ ...entry, bundle: bundleName('foo', '1.0.0', 'a') },
 						{ ...entry, bundle: bundleName('foo', '1.0.0', 'b') }

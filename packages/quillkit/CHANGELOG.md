@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`Quiver.yaml` is no longer read.** Breaking: a directory holding `quills/<name>/<x.y.z>/` is a folder of quills with nothing beside it, and a verb walking up from the working directory stops at a `quills/` only where one holds a quill. A `Quiver.yaml` left there is a warning from `check`, `check::quiver_yaml_unread`, and can be deleted. quillkit carries `@quillmark/quiver` 0.42, so a deploy is laid in format 4.
+
+**Studio's head names the site after its `package.json`**: its `name` and `description`, or the directory's name where there is none. A deploy carries them as `studio.json` beside `quiver/`.
+
 ## v0.34.0 - 2026-12-02
 
 **quillkit carries `quillmark` 0.145.1.** A Word file keeps what a Typst template prints where the engine read it differently: an equation a show rule renumbers, as the `equate` package does, is a picture; a placed picture that text is set over sits behind it; a paragraph that breaks into the next column stays in its column; a see-through fill stays see-through; and a heading a show rule sets in a block keeps its Heading style.
