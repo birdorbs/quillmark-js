@@ -22,6 +22,8 @@
 
 **Studio's head names the site after its `package.json`**: its `name` and `description`, or the directory's name where there is none. A deploy carries them as `studio.json` beside `quiver/`.
 
+**quillkit carries `quillmark` 0.146.0.** Breaking: a card kind, `main` included, takes body prose only where its `Quill.yaml` declares `body:`, and `body.enabled` fails to load; `check` names each kind to fix ([0.145 → 0.146](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.145-to-0.146.md)). A Word file of a two-column paper keeps its title across the columns, its references clickable and its headings numbered, and embeds the fonts it names, so `adopt` then `render -o paper.docx` no longer warns `docx::font_not_embedded` for a template's own font.
+
 **The reference under `skill/` and the plugin's skills teach the body rule**: a kind declares `body:` where it carries prose, and leaves it out where it has none.
 
 ## v0.34.0 - 2026-12-02
