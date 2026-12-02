@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.35.0 - 2026-12-02
+
 **A quill is a directory holding `Quill.yaml`, a `.quill` is one packed, and several live under `quills/<name>/<x.y.z>/`.** Every verb takes a quill's directory, a `.quill`, a directory holding `quills/`, a quill's name in the enclosing `quills/`, or nothing, and `check` and `render` take a document as before. Help, reports and messages say quill and `quills/` folder.
 
 **`init` lays a lone quill.** Breaking: `Quill.yaml` and `plate.typ` in the directory, the quill named after it in snake_case, and nothing beside them: no `quills/`, no `package.json`, no `.gitignore`. It prints `npx quillkit studio --open` as the next step.
