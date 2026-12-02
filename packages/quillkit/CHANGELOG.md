@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.35.1 - 2026-12-02
+
 **`adopt @preview/<name>` needs no `-o`.** A Typst Universe template named with no directory is laid in a new one named after the quill, as `typst init` lays one, so `npx quillkit adopt @preview/charged-ieee` writes `charged_ieee/`.
 
 ## v0.35.0 - 2026-12-02
