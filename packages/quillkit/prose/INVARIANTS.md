@@ -4,9 +4,9 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ## The tool
 
-**quillkit is the only name in the toolchain an author installs, and nothing needs it installed.** `npx quillkit` runs every verb in any directory; a project that pins the tool lists `quillkit` in `devDependencies` and nothing else. The loaders a browser consumer reaches stay `@quillmark/quiver`'s.
+**quillkit is the only name in the toolchain an author installs, and nothing needs it installed.** `npx quillkit` runs every verb in any directory; a project that pins the tool lists `quillkit` in `devDependencies` and nothing else. The loaders a browser consumer reaches stay `@quillmark/quiver`'s. Not a generator, not a renderer, not a library and not a theme engine.
 
-**An author learns a quill, a `.quill` and a folder of versions, and no fourth thing.** A quill is a directory holding `Quill.yaml`, a `.quill` is that directory packed into one file, and several quills or several versions of one sit at `quills/<name>/<x.y.z>/`. The bin's words, help and reports name those three; "quiver" is `@quillmark/quiver`'s, the library a web app loads quills through, and the built index's file name. Not a generator, not a renderer, not a library and not a theme engine.
+**An author learns a quill, a `.quill` and a folder of versions, and no fourth thing.** A quill is a directory holding `Quill.yaml`, a `.quill` is that directory packed into one file, and several quills or several versions of one sit at `quills/<name>/<x.y.z>/`. The bin's words, help and reports name those three; "quiver" is `@quillmark/quiver`'s, the library a web app loads quills through, and the built index's file name.
 
 ### Verbs and targets
 
