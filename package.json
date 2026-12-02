@@ -35,10 +35,10 @@
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
-		"quillmark": "0.144.0"
+		"quillmark": "0.145.1"
 	},
 	"devDependencies": {
-		"quillmark": "0.144.0",
+		"quillmark": "0.145.1",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
 		"prettier-plugin-svelte": "^4.1.0"
