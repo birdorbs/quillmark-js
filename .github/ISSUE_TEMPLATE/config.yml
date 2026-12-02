@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Word export from Typst came out wrong
+    url: https://github.com/birdorbs/quillmark/issues/new?template=word-export.yml
+    about: The Word writer lives in the quillmark repository. Send the .typ files and what render printed there.
+  - name: Questions and ideas
+    url: https://github.com/birdorbs/quillmark/discussions
+    about: Ask, or say what should change before the 1.0 freeze.
