@@ -34,6 +34,8 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **`-o` is a file and its extension picks the format.** `-f` is for when there is no `-o`, and disagreeing with one is refused. An `-o` naming no format, `-o out.odt` or `-o out`, needs `-f`, since writing a PDF under any name reads as success at what was not asked. Without `-o` the file lands beside the document, or in the working directory named after the quill, and pages of PNG or SVG are numbered.
 
+**A render with no `-o` never lands inside the quill.** Where the default would fall inside the quill directory, the file is written beside that directory, since everything in a quill is packed with it and a render run from inside the quill is the common case. An explicit `-o` is written where it names, and what it puts in the quill is the author's to keep. Rejected: skipping rendered files by a stamp at pack time, which needs every format to carry one and packs nothing the author named less predictably; and refusing to render inside a quill, which breaks the Typst hook.
+
 **With no document, `render` renders the example**, the page with every field filled, or the blank form where the quill declares no example; `--blank` asks for the blank form. The example is what a person adopting or judging a quill wants to see first.
 
 **The one stated difference is fonts.** `render` and `check` build their engine over the `@quillmark/fonts` suite, as every client does, and the native binary renders with the quill's own fonts and `--font` alone (fonts/INVARIANTS §"The font library belongs to the client that builds the engine, never to the content it opens"). A quill that names a suite family without carrying it renders here and warns there.

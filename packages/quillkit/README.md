@@ -148,7 +148,7 @@ npx quillkit render draft.md -f docx             # a document of your own, as dr
 npx quillkit render quills/letter/0.1.0 draft.md -o out.pdf
 ```
 
-Without `-o`, the file lands beside the document, or in the working directory named after the quill. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
+Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never lands inside the quill: run from inside one, `render` writes beside the quill's directory, so packing the quill does not carry it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
 
 ## Packing it
 
