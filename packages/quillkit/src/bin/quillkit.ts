@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import type { Diagnostic } from 'quillmark';
 import { build as pack } from '@quillmark/quiver/node';
@@ -188,6 +188,28 @@ async function init(args: Args, io: Io): Promise<Outcome> {
 	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [], next } };
 }
 
+/** What adopt laid in the quill, by its top-level entry, and their size: an adopted project
+ *  is the user's own directory, and what it gained is theirs to commit or ignore. */
+async function wrote(files: string[], quill: string, cwd: string): Promise<string> {
+	const groups = new Map<string, string[][]>();
+	let bytes = 0;
+	for (const file of files) {
+		bytes += (await stat(resolve(cwd, file))).size;
+		const parts = relative(resolve(cwd, quill), resolve(cwd, file)).split(/[\\/]/);
+		groups.set(parts[0]!, [...(groups.get(parts[0]!) ?? []), parts]);
+	}
+	const entries = [...groups.values()].map((paths) => {
+		if (paths.length === 1 && paths[0]!.length === 1) return paths[0]![0]!;
+		const dirs = paths.map((parts) => parts.slice(0, -1));
+		let depth = 0;
+		while (dirs.every((dir) => dir.length > depth && dir[depth] === dirs[0]![depth])) depth++;
+		return `${dirs[0]!.slice(0, depth).join('/')}/ (${paths.length} files)`;
+	});
+	const size =
+		bytes < 1 << 20 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1 << 20)).toFixed(1)} MB`;
+	return `  wrote ${entries.join(', ')}: ${size}`;
+}
+
 /** A quill around a Typst project, or around a Typst Universe template's example, laid
  *  where `--out` names; a local project is adopted where it stands without one. */
 async function adopt(args: Args, io: Io): Promise<Outcome> {
@@ -207,6 +229,7 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 	for (const { spec, license } of packages)
 		io.out(`  vendored ${spec} (${license ?? 'no licence named'})`);
 	for (const family of fonts) io.out(`  carried ${family}`);
+	io.out(await wrote(adopted.files, quill.path, io.cwd));
 	io.out(`\nNext:\n  ${adopted.next}`);
 	const { warnings, files, next, ...rest } = adopted;
 	return {
