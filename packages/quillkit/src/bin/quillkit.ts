@@ -247,7 +247,7 @@ async function wrote(files: string[], quill: string, cwd: string): Promise<strin
 }
 
 /** A quill around a Typst project, or around a Typst Universe template's example, laid
- *  where `--out` names; a local project is adopted where it stands without one. */
+ *  where `--out` names, else where `AdoptOptions.out` says. */
 async function adopt(args: Args, io: Io): Promise<Outcome> {
 	const source = args.words[0];
 	if (source === undefined)
@@ -698,7 +698,7 @@ const VERBS: Record<string, Verb> = {
 			'quillkit adopt <main.typ|@preview/name[:version]> [-o|--out <dir>] [--name <quill_name>] [--json]'
 		],
 		notes: [
-			'Makes a Typst project a quill where it stands, or in --out; a Typst Universe template needs --out.'
+			'Makes a Typst project a quill where it stands, or in --out; a Typst Universe template is laid in --out, or in a new directory named after the quill.'
 		]
 	},
 	check: {

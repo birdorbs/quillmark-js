@@ -66,26 +66,26 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `quillkit preview`                  | serve the build in `dist/` the way a static host will                            |
 | `quillkit docs [<page>]`            | print the reference for building a quill, or list its pages                      |
 
-| Flag                   | Verbs                                               |                                                                                                                     |
-| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `-o`, `--out <file>`   | `render`                                            | the file to write, its extension picking the format; `-o -` writes to stdout                                        |
-| `-f`, `--format <fmt>` | `render`                                            | `pdf`, `docx`, `png` or `svg`, for when there is no `-o`; `pdf` by default                                          |
-| `--blank`              | `render`                                            | the blank form rather than the example                                                                              |
-| `--font <file>`        | `render`                                            | a font file added to the font suite; repeat for more                                                                |
-| `--today <date>`       | `render`                                            | the `YYYY-MM-DD` a `today` date renders as, the local date by default                                               |
-| `--ppi <n>`            | `render`                                            | pixels per inch for PNG, 144 by default                                                                             |
-| `--title <text>`       | `render`                                            | the PDF and Word document title                                                                                     |
-| `--strict`             | `check`                                             | fail on a warning, not only on an error                                                                             |
-| `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                      |
-| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default                                  |
-| `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                 |
-| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, else in the working directory                                   |
-| `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; a project on disk is adopted where it stands without one                                   |
-| `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                               |
-| `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them |
-| `-p`, `--port <n>`     | `studio`, `preview`                                 | `5174` for `studio`, `4174` for `preview`                                                                           |
-| `--open`               | `studio`, `preview`                                 | open the page in your browser                                                                                       |
-| `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                         |
+| Flag                   | Verbs                                               |                                                                                                                                                             |
+| ---------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-o`, `--out <file>`   | `render`                                            | the file to write, its extension picking the format; `-o -` writes to stdout                                                                                |
+| `-f`, `--format <fmt>` | `render`                                            | `pdf`, `docx`, `png` or `svg`, for when there is no `-o`; `pdf` by default                                                                                  |
+| `--blank`              | `render`                                            | the blank form rather than the example                                                                                                                      |
+| `--font <file>`        | `render`                                            | a font file added to the font suite; repeat for more                                                                                                        |
+| `--today <date>`       | `render`                                            | the `YYYY-MM-DD` a `today` date renders as, the local date by default                                                                                       |
+| `--ppi <n>`            | `render`                                            | pixels per inch for PNG, 144 by default                                                                                                                     |
+| `--title <text>`       | `render`                                            | the PDF and Word document title                                                                                                                             |
+| `--strict`             | `check`                                             | fail on a warning, not only on an error                                                                                                                     |
+| `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                                                              |
+| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default                                                                          |
+| `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                                                         |
+| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, else in the working directory                                                                           |
+| `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill |
+| `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                       |
+| `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                         |
+| `-p`, `--port <n>`     | `studio`, `preview`                                 | `5174` for `studio`, `4174` for `preview`                                                                                                                   |
+| `--open`               | `studio`, `preview`                                 | open the page in your browser                                                                                                                               |
+| `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                                                                 |
 
 Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`serve` names `studio`, `build quiver` names `pack`), `quillkit <verb> --help` prints that verb alone, and `quillkit --version` prints the version.
 
@@ -95,7 +95,7 @@ Every verb exits `0` when it is done, `1` when the thing it checked or rendered 
 
 ```sh
 npx quillkit adopt main.typ                  # where the project stands
-npx quillkit adopt @preview/basic-resume -o basic_resume
+npx quillkit adopt @preview/basic-resume     # into basic_resume/
 npx quillkit adopt ../thesis/main.typ -o quills/thesis/0.0.1
 npx quillkit render basic_resume --blank -o resume.docx
 ```
