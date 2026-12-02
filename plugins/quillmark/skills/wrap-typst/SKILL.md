@@ -28,7 +28,7 @@ Then stay. For each change the person asks for: edit, render, and rerun the comp
 1. The template is its author's work. Do not restyle, rename or rewrite it. An edit to the vendored copy is the last resort: the smallest that works, and reported.
 2. Credit travels with the template. `adopt` writes its licence, its author and where it came from into the quill and keeps the licence file beside the source; for a project that came from disk, write them yourself.
 3. A field is a literal the example file sets. Declare nothing else.
-4. The main prose is the body, never a field.
+4. The main prose is the body, never a field. A kind has a body only where it declares `body:`, so declare it on `main` and on each card kind whose content after the call is prose, and on no other.
 5. The person filling the form does not know Typst. Title and describe each field in their words: what to type, one example, when to leave it blank.
 6. Order and group fields by the writer's task, not by the function's signature.
 7. The reference decides. Compare the renders; never judge a match by eye.

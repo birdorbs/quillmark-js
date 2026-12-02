@@ -565,6 +565,7 @@ schema:
   note:
     title: Marginal note
     description: A short aside. Its fields are ungrouped, so the card renders no accordion.
+    body:
     fields:
       label:
         type: text
@@ -583,8 +584,6 @@ schema:
   signoff:
     title: Sign-off
     description: Who signed, and when. The kind that renders no body leaf at all.
-    body:
-      enabled: false
     fields:
       signature_block:
         type: array
@@ -634,8 +633,6 @@ schema:
   credits:
     title: Credits
     description: "Who made it. The kind that groups by top-level `object` and declares no `ui.groups`, so each object draws as a panel of its own in declaration order, and the fields beside them, declared first, stand unframed above."
-    body:
-      enabled: false
     fields:
       edition:
         type: text

@@ -13,7 +13,7 @@ If the person has the document's Typst source, use `wrap-typst`, which keeps tha
 
 1. **Set up.** Work in the directory that holds the person's `quills/`, or a new one; nothing needs laying or installing first. Run `npx quillkit@latest docs README`, and take every later command from the page it prints, running quillkit as `npx quillkit@latest` throughout. If `docs` is not a verb, the quillkit that ran is older than this skill: name `@latest`.
 2. **Take in the examples.** Get each as a PDF, measure it, and look at every page.
-3. **Sort the content** into fixed text, fields, repeating parts and the body. What differs between two examples is a field.
+3. **Sort the content** into fixed text, fields, repeating parts and the body. What differs between two examples is a field. A body is free prose the writer composes; a certificate or a form has none, and its kinds leave `body:` out.
 4. **Ask once**, in one message, only what no example shows: which parts are optional, which values are the same for every document from this office, and how the writer enters what could be typed two ways.
 5. **Write the schema** in a draft version, `quills/<name>/0.0.1/`, with the first example's content as each field's example. A field that example leaves blank gets none.
 6. **Write the plate, then loop**: render the example document, compare it with the first example, fix. Stop inside 1 pt or after five rounds.
@@ -27,7 +27,7 @@ Then stay. For each change the person asks for: edit, render, and rerun the comp
 1. A field is what differs between two documents. Fixed text is the plate's. A value fixed for one office is a field with a default.
 2. The blank document is a page someone may print. Nothing prints that the writer did not type or a default did not supply, and a label prints only with content under it.
 3. Declare only what the examples or the style guide show.
-4. The main prose is the body, never a field.
+4. The main prose is the body, never a field. A kind has a body only where it declares `body:`.
 5. Order and group fields by the writer's task. What everyone fills comes first.
 6. Describe each field for the person, or model, filling it: what to type, one example, when to leave it blank.
 7. Measure the source, then measure the render. Never judge spacing by eye.
