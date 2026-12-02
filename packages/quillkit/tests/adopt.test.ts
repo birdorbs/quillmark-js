@@ -68,6 +68,21 @@ describe('adopt', () => {
 	);
 
 	it(
+		'lays a Universe template named with no directory in a new one named after the quill',
+		async () => {
+			const cwd = await temp.dir();
+			const adopted = await adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED });
+			expect(adopted.quill.path).toBe('plain_letter');
+			for (const file of ['Quill.yaml', 'main.typ'])
+				expect(existsSync(join(cwd, 'plain_letter', file))).toBe(true);
+			await expect(adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED })).rejects.toThrow(
+				/not empty/
+			);
+		},
+		RENDER_MS
+	);
+
+	it(
 		'adopts a local project where it stands, carrying only the Typst faces it sets text in',
 		async () => {
 			const cwd = await temp.dir();
@@ -106,14 +121,11 @@ describe('adopt', () => {
 		RENDER_MS
 	);
 
-	it('refuses a library, a template with no directory, and a workspace export', async () => {
+	it('refuses a library and a workspace export', async () => {
 		const cwd = await temp.dir();
 		await expect(
 			adopt({ source: '@preview/rule-kit', out: 'x', cwd, fetch: SERVED })
 		).rejects.toThrow(/is a library/);
-		await expect(adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED })).rejects.toThrow(
-			/-o/
-		);
 		await writeFile(join(cwd, 'main.typ'), '#import "@local/quillmark-helper:0.1.0": data\n');
 		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
 			/workspace export/

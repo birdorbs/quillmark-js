@@ -34,7 +34,8 @@ export interface Adopted {
 export interface AdoptOptions {
 	/** A main `.typ` file, or `@preview/name` with an optional `:version`. */
 	source: string;
-	/** Where the quill is laid; a local project is adopted where it stands without one. */
+	/** Where the quill is laid. Without one a local project is adopted where it stands, and a
+	 *  Universe template is laid in a new directory named after the quill, as `typst init` does. */
 	out?: string;
 	name?: string;
 	cwd: string;
@@ -169,8 +170,6 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	if (spec !== null) {
 		if (spec[1] !== NAMESPACE)
 			throw new Error(`${source} is not on Typst Universe, which serves @${NAMESPACE} alone`);
-		if (out === undefined)
-			throw new Error(`a Typst Universe template has no directory of its own: name one with -o`);
 		const got = await obtain(spec[2]!, spec[3]);
 		if (got.listed.template === undefined)
 			throw new Error(
@@ -188,6 +187,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 			throw new Error(
 				`${got.spec} names ${under}${plate} as its template, and carries no such file`
 			);
+		out ??= name ?? snakeCase(got.listed.name);
 		target = resolve(cwd, out);
 		await assertEmpty(target);
 		template = got.listed;
