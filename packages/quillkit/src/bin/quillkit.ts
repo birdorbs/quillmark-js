@@ -9,11 +9,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import type { Diagnostic } from 'quillmark';
 import { build as pack } from '@quillmark/quiver/node';
 import { adopt as adoptProject } from '../adopt.js';
-import { checkDocument, checkQuill, failed, message, type Checked } from '../check.js';
+import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
 import { CLIENTS, assertClient, layOut, targetOf, type Target as Deploy } from '../deploy.js';
 import { layStarter } from '../init.js';
 import { RenderFailed, render as renderQuill } from '../render.js';
@@ -260,7 +260,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 					markdown = await readFile(path, 'utf8');
 				} catch (err) {
 					results.push({
-						what: path,
+						what: relative(io.cwd, path) || path,
 						covered: [],
 						diagnostics: [
 							{
@@ -272,12 +272,30 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 					});
 					continue;
 				}
-				quill = await quillOfDocument(
-					path,
-					markdown,
-					io.cwd,
-					target?.kind === 'quiver' ? target.quiver : undefined
-				);
+				try {
+					quill = await quillOfDocument(
+						path,
+						markdown,
+						io.cwd,
+						target?.kind === 'quiver' ? target.quiver : undefined
+					);
+				} catch (err) {
+					const { isQuillmarkError } = await import('quillmark');
+					results.push({
+						what: relative(io.cwd, path) || path,
+						covered: [],
+						diagnostics: isQuillmarkError(err)
+							? relocate(err.diagnostics, relative(io.cwd, path) || path)
+							: [
+									{
+										severity: 'error',
+										code: 'check::unreadable_document',
+										message: message(err)
+									} as Diagnostic
+								]
+					});
+					continue;
+				}
 			}
 			results.push(await checkDocument(engine, quill, path, io.cwd, regions));
 		}

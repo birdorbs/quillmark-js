@@ -113,7 +113,7 @@ describe('quillkit check', () => {
 			const source = await temp.collection();
 			const quill = join(source, 'quills', 'showcase', '1.0.0');
 			const inside = await run(process.execPath, [BIN, 'check'], { cwd: quill });
-			expect(inside.stdout).toContain('pass  1.0.0 (empty, blank, example)');
+			expect(inside.stdout).toContain('pass  showcase@1.0.0 (empty, blank, example)');
 			expect(inside.stdout).toContain('1/1 passed');
 
 			const byPath = await run(process.execPath, [BIN, 'check', 'quills/usaf_memo/0.0.0'], {
@@ -201,6 +201,35 @@ describe('quillkit check, on what a quill says', () => {
 				/FAIL {2}letter@0\.1\.0\n.*the empty document does not render.*\n(?:.*\n)*.*\(typst::\w+\)/
 			);
 			expect(failure.message).toMatch(/plate\.typ:2:\d+/);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'checks every document named without a quill, one that does not parse included',
+		async () => {
+			const at = await starter([]);
+			await writeFile(join(at, 'bad.md'), '~~~\n$quill: letter\ntitle: [unclosed\n~~~\n');
+			await writeFile(join(at, 'good.md'), '~~~\n$quill: letter\n~~~\n\nBody.\n');
+			const failure = await refused(['check', 'bad.md', 'good.md', '--json'], at);
+			expect(failure.code).toBe(1);
+			const report = JSON.parse(failure.stdout!) as Report;
+			expect(report.checked.map((c) => [c.what, c.ok])).toEqual([
+				['bad.md', false],
+				['good.md', true]
+			]);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'names a quill checked where it stands by its name and version',
+		async () => {
+			const at = await starter([]);
+			const { stdout } = await run(process.execPath, [BIN, 'check'], {
+				cwd: join(at, 'quills', 'letter', '0.1.0')
+			});
+			expect(stdout).toMatch(/pass {2}letter@0\.1\.0 /);
 		},
 		RENDER_MS
 	);

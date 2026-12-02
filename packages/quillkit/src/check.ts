@@ -55,6 +55,8 @@ export async function checkQuill(engine: Engine, at: QuillAt): Promise<Checked> 
 		checked.diagnostics.push(...(await diagnosticsOf(err, 'check::quill_unreadable')));
 		return checked;
 	}
+	// A quill checked where it stands has no path worth printing; its name and version do.
+	if (at.here) checked.what = `${quill.metadata.name}@${quill.metadata.version}`;
 	const out = checked.diagnostics;
 	out.push(...quill.warnings);
 	if (quill.toTree().has(EXAMPLE_MD))
@@ -183,7 +185,8 @@ export async function checkDocument(
 /** The engine's name for a parsed document's source, which a check names by its path. */
 const DOCUMENT_FILE = 'input.md';
 
-const relocate = (diagnostics: Diagnostic[], file: string): Diagnostic[] =>
+/** `diagnostics` with each location in the parsed document naming `file`. */
+export const relocate = (diagnostics: Diagnostic[], file: string): Diagnostic[] =>
 	diagnostics.map((d) =>
 		d.location?.file === DOCUMENT_FILE ? { ...d, location: { ...d.location, file } } : d
 	);

@@ -17,6 +17,8 @@ export const QUIVER_YAML = 'Quiver.yaml';
 export interface QuillAt {
 	/** How the quill is named in output: `name@version` from a quiver, else its path. */
 	label: string;
+	/** Whether the quill is the working directory itself, which its label names poorly. */
+	here?: boolean;
 	load(): Promise<Quill>;
 }
 
@@ -59,6 +61,7 @@ export function quillAtPath(path: string, cwd: string): QuillAt {
 	const abs = resolve(cwd, path);
 	return {
 		label: relative(cwd, abs) || basename(abs),
+		here: relative(cwd, abs) === '',
 		async load() {
 			const { init } = await import('quillmark');
 			const { Quill } = await init();
