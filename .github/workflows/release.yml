@@ -156,7 +156,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/pack/$TGZ" -C "$RUNNER_TEMP/tool" --strip-components=1
           (cd "$RUNNER_TEMP/tool" && npm install --omit=dev --no-audit --no-fund --no-package-lock)
           cd fixtures
-          node "$RUNNER_TEMP/tool/dist/bin/quillkit.js" build studio --drafts --out "$RUNNER_TEMP/studio"
+          node "$RUNNER_TEMP/tool/dist/bin/quillkit.js" build --drafts --out "$RUNNER_TEMP/studio"
           test -f "$RUNNER_TEMP/studio/index.html" \
             || { echo "::error::the tarball laid no studio client at the deploy root"; exit 1; }
           test -f "$RUNNER_TEMP/studio/quiver/quiver.json" \

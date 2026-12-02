@@ -10,7 +10,7 @@ import { SETTLE_MS, serialize, settle } from './src/watch.js';
 // the bin's; the two share a manifest and a `dist`, and meet nowhere else: the tool
 // serves these bytes to a tab and imports none of them.
 //
-// The pack, as this repository serves the client over it. `quillkit serve` is the
+// The pack, as this repository serves the client over it. `quillkit studio` is the
 // loop an author runs and this is not a second copy of it: the pack is `build`, which
 // lands a generation whole, and what is left here is the two things a dev server adds
 // and a bin has no use for: the first pack before the server exists, and a repack
@@ -27,7 +27,7 @@ const DIST = fileURLToPath(new URL('dist/client', import.meta.url));
  *  pack is the step every browser consumer of a quiver performs. */
 const SOURCE = fileURLToPath(new URL('../../fixtures', import.meta.url));
 /** Vite's verbatim-copy tree, which is the dev server's alone: the built client
- *  carries no quiver, and `quillkit build studio` lays one beside it. Generated, and
+ *  carries no quiver, and `quillkit build` lays one beside it. Generated, and
  *  gitignored. */
 const OUT = fileURLToPath(new URL('client/public/quiver', import.meta.url));
 /** The dev-only signal that a repack landed. The client answers it by minting a

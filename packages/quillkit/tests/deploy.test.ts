@@ -1,5 +1,5 @@
 /**
- * The deploy layout each target lays, and the refusals around it.
+ * The deploy layout `build` lays, and the refusals around it.
  *
  * Getting the layout subtly wrong is silent: a client laid over the wrong tree loads the
  * wrong quiver, or none, and says so only in a browser.
@@ -10,11 +10,11 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { STUDIO } from '../src/paths.js';
-import { CLIENTS, SITE, TARGETS, assertClient, assertSafeOut, layOut } from '../src/deploy.js';
+import { SITE, assertClient, assertSafeOut, layOut, type Source } from '../src/deploy.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillkit-deploy-');
@@ -38,23 +38,13 @@ async function packed(out: string): Promise<string[]> {
 	return quills.map((q) => `${q.name}@${q.version}`);
 }
 
-describe('the targets', () => {
-	it('lays the quiver alone for the quiver target', async () => {
-		const out = join(await temp.dir(), 'dist');
-		await layOut({ target: 'quiver', root: await temp.collection(), out });
+/** A copy of the reference `quills/` folder, as a source. */
+const quills = async (): Promise<Source> => ({ kind: 'quills', root: await temp.collection() });
 
-		expect(await readdir(out)).toEqual(['quiver']);
-		expect((await packed(out)).length).toBeGreaterThan(0);
-	});
-
-	it('lays the client at the root and the quiver beneath it for studio', async () => {
+describe('the layout', () => {
+	it('lays the client at the root and the packed quills beneath it', async () => {
 		const out = join(await temp.dir(), 'dist');
-		await layOut({
-			target: 'studio',
-			root: await temp.collection(),
-			out,
-			client: await stubClient()
-		});
+		await layOut({ source: await quills(), out, client: await stubClient() });
 
 		expect(existsSync(join(out, 'index.html'))).toBe(true);
 		expect(existsSync(join(out, 'assets', 'index.js'))).toBe(true);
@@ -62,11 +52,28 @@ describe('the targets', () => {
 		expect((await packed(out)).length).toBeGreaterThan(0);
 	});
 
+	it('lays one quill, its directory or its .quill, as a quiver of one', async () => {
+		const root = await temp.collection();
+		const memo = join(root, 'quills', 'usaf_memo', '0.0.0');
+		const out = join(await temp.dir(), 'dist');
+		await layOut({ source: { kind: 'quill', path: memo }, out, client: await stubClient() });
+		expect(await packed(out)).toEqual(['usaf_memo@0.0.0']);
+
+		const file = join(await temp.dir(), 'memo.quill');
+		const { bundle } = JSON.parse(await readFile(join(out, 'quiver', 'quiver.json'), 'utf8'))
+			.quills[0] as { bundle: string };
+		await cp(join(out, 'quiver', bundle), file);
+		const again = join(await temp.dir(), 'dist');
+		await layOut({ source: { kind: 'quill', path: file }, out: again, client: await stubClient() });
+		expect(await packed(again)).toEqual(['usaf_memo@0.0.0']);
+		expect(JSON.parse(await readFile(join(again, SITE), 'utf8'))).toEqual({ name: 'memo.quill' });
+	});
+
 	it("names the site after the source's package.json, else its directory", async () => {
 		const root = await temp.collection();
 		const site = async (): Promise<unknown> => {
 			const out = join(await temp.dir(), 'dist');
-			await layOut({ target: 'studio', root, out, client: await stubClient() });
+			await layOut({ source: { kind: 'quills', root }, out, client: await stubClient() });
 			return JSON.parse(await readFile(join(out, SITE), 'utf8'));
 		};
 
@@ -82,7 +89,7 @@ describe('the targets', () => {
 		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor.
 		const refs = async (drafts?: boolean): Promise<string[]> => {
 			const out = join(await temp.dir(), 'dist');
-			await layOut({ target: 'quiver', root: await temp.collection(), out, drafts });
+			await layOut({ source: await quills(), out, drafts, client: await stubClient() });
 			return packed(out);
 		};
 
@@ -96,12 +103,7 @@ describe('owning the output', () => {
 		const out = join(await temp.dir(), 'dist');
 		await mkdir(out, { recursive: true });
 		await writeFile(join(out, 'stale.txt'), 'from a previous build');
-		await layOut({
-			target: 'studio',
-			root: await temp.collection(),
-			out,
-			client: await stubClient()
-		});
+		await layOut({ source: await quills(), out, client: await stubClient() });
 
 		expect(existsSync(join(out, 'stale.txt'))).toBe(false);
 	});
@@ -112,49 +114,55 @@ describe('owning the output', () => {
 		const client = await stubClient();
 		await rm(join(client, 'index.html'));
 
+		await expect(layOut({ source: await quills(), out, client })).rejects.toThrow(/No client/);
 		await expect(
-			layOut({ target: 'studio', root: await temp.collection(), out, client })
-		).rejects.toThrow(/No client/);
-		await expect(
-			layOut({ target: 'studio', root: out, out, client: await stubClient() })
+			layOut({ source: { kind: 'quills', root: out }, out, client: await stubClient() })
 		).rejects.toThrow(/Refusing to build/);
 		expect(existsSync(join(out, 'keep.txt'))).toBe(true);
 	});
 
-	it('refuses a quiver the packer refuses before it deletes, for every target', async () => {
-		const root = await temp.collection();
+	it('refuses a source the packer refuses before it deletes', async () => {
+		const source = await quills();
 		const out = join(await temp.dir(), 'dist');
-		await layOut({ target: 'studio', root, out, client: await stubClient() });
+		await layOut({ source, out, client: await stubClient() });
 		const before = await packed(out);
+		const root = (source as { root: string }).root;
 		await mkdir(join(root, 'quills', 'showcase', 'bad'), { recursive: true });
 		await writeFile(join(root, 'quills', 'showcase', 'bad', 'Quill.yaml'), '');
 
-		for (const target of TARGETS) {
-			const client = CLIENTS[target] && (await stubClient());
-			await expect(layOut({ target, root, out, client })).rejects.toThrow(
-				/non-canonical version directory/
-			);
-		}
+		await expect(layOut({ source, out, client: await stubClient() })).rejects.toThrow(
+			/non-canonical version directory/
+		);
 		expect(await packed(out)).toEqual(before);
 		expect(existsSync(join(out, 'index.html'))).toBe(true);
 		expect(existsSync(`${out}.quiver`)).toBe(false);
 	});
 
-	it('refuses an out that holds the quiver or the working directory, and allows one inside the quiver', () => {
-		expect(() => assertSafeOut('/work/quiver', '/work')).toThrow(/the quiver/);
-		expect(() => assertSafeOut('/work/quiver', '/work/quiver')).toThrow(/the quiver/);
-		expect(() => assertSafeOut('/elsewhere', process.cwd())).toThrow(/the working directory/);
-		expect(() => assertSafeOut('/elsewhere', join(process.cwd(), '..'))).toThrow(
+	it('refuses an out that holds the source or the working directory, and allows one inside a quills/ root', () => {
+		const at = (root: string): Source => ({ kind: 'quills', root });
+		expect(() => assertSafeOut(at('/work/forms'), '/work')).toThrow(/the source/);
+		expect(() => assertSafeOut(at('/work/forms'), '/work/forms')).toThrow(/the source/);
+		expect(() => assertSafeOut(at('/elsewhere'), process.cwd())).toThrow(/the working directory/);
+		expect(() => assertSafeOut(at('/elsewhere'), join(process.cwd(), '..'))).toThrow(
 			/the working directory/
 		);
-		expect(() => assertSafeOut('/work/quiver', '/work/quiver/dist')).not.toThrow();
+		expect(() => assertSafeOut(at('/work/forms'), '/work/forms/dist')).not.toThrow();
 	});
 
-	it('refuses a client carrying a quiver of its own', async () => {
-		// It would occupy the URL the laid one is served from.
-		const dist = await stubClient();
-		await mkdir(join(dist, 'quiver'), { recursive: true });
-		expect(() => assertClient(dist)).toThrow(/shadow/);
+	it("refuses an out inside a quill's directory, which its next pack would carry", async () => {
+		const quill = join(await temp.collection(), 'quills', 'showcase', '1.0.0');
+		expect(() => assertSafeOut({ kind: 'quill', path: quill }, join(quill, 'dist'))).toThrow(
+			/inside the quill/
+		);
+	});
+
+	it('refuses a client carrying a quiver or a studio.json of its own', async () => {
+		// Either would occupy the URL the laid one is served from.
+		for (const laid of ['quiver', SITE]) {
+			const dist = await stubClient();
+			await mkdir(join(dist, laid), { recursive: true });
+			expect(() => assertClient(dist), laid).toThrow(/shadow/);
+		}
 	});
 });
 

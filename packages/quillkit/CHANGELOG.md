@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+**A quill is a directory holding `Quill.yaml`, a `.quill` is one packed, and several live under `quills/<name>/<x.y.z>/`.** Every verb takes a quill's directory, a `.quill`, a directory holding `quills/`, a quill's name in the enclosing `quills/`, or nothing, and `check` and `render` take a document as before. Help, reports and messages say quill and `quills/` folder.
+
+**`init` lays a lone quill.** Breaking: `Quill.yaml` and `plate.typ` in the directory, the quill named after it in snake_case, and nothing beside them: no `quills/`, no `package.json`, no `.gitignore`. It prints `npx quillkit studio --open` as the next step.
+
+**`studio` replaces `serve`.** Breaking: `quillkit serve` fails naming `studio`. Studio opens on any target: a directory is watched and repacked on save, a `.quill` is served as it is, and a lone quill opens with nothing to pick. Each run packs into its own directory under the system's temp directory.
+
+**`build` takes no target word.** Breaking: it always lays the studio site, on any target, into `dist/` at a `quills/` folder or in the working directory, and refuses a `dist/` it would lay inside a quill. `build quiver` fails naming `pack`, and `build studio` fails asking to drop the word.
+
+**`pack` packs a quill or a `quills/` folder.** One quill becomes `<name>-<version>.quill` in the working directory, beside the quill when run inside it, or the file `-o` names; a `quills/` folder becomes `quiver.json` and a bundle per quill in the directory `-o` names, which it needs. `--drafts` and `--json` as `build` takes them.
+
+**`docs` prints the reference for building a quill**, the pages under `skill/`, and lists them with where the scripts are when no page is named, so an agent reads them with `npx quillkit docs` and no install.
+
 **`Quiver.yaml` is no longer read.** Breaking: a directory holding `quills/<name>/<x.y.z>/` is a folder of quills with nothing beside it, and a verb walking up from the working directory stops at a `quills/` only where one holds a quill. A `Quiver.yaml` left there is a warning from `check`, `check::quiver_yaml_unread`, and can be deleted. quillkit carries `@quillmark/quiver` 0.42, so a deploy is laid in format 4.
 
 **Studio's head names the site after its `package.json`**: its `name` and `description`, or the directory's name where there is none. A deploy carries them as `studio.json` beside `quiver/`.

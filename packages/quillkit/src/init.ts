@@ -1,70 +1,42 @@
 /**
- * `init`: a quiver from nothing (INVARIANTS §"Where a quiver comes from"). The quills come out
- * of the tarball's `starter/`; the files that name versions are written here.
+ * `init`: a quill from nothing (INVARIANTS §"Starting a quill"). The quill comes out
+ * of the tarball's `starter/`, named after the directory it is laid in.
  */
 
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { snakeCase } from './adopt.js';
 import { STARTER } from './paths.js';
+import { QUILL_YAML } from './target.js';
 
 export interface Laid {
-	/** The quiver's root. */
+	/** The quill's directory. */
 	at: string;
-	/** Whether a `package.json` was written, or one already stood there. */
-	wrotePackage: boolean;
-	/** The one devDependency the quiver needs, as `npm install` takes it. */
-	install: string;
+	/** The quill's name, the directory's in snake_case. */
+	name: string;
+	/** The files written, relative to `at`. */
+	files: string[];
 }
 
-/** What a scaffold writes beside the quills, and why each is absent from `starter/`:
- *  npm drops a `.gitignore` from a tarball, and prettier rewrites a card's `~~~` fence. */
-const BESIDE: Record<string, string> = {
-	'.gitignore': 'node_modules/\ndist/\n',
-	'.prettierignore': '# Prettier rewrites a card-yaml `~~~` fence as a backtick fence.\nquills/\n'
-};
-
-/** An npm package name out of a directory's: lowercase, and nothing npm refuses. */
-function packageName(dir: string): string {
-	const name = basename(dir)
-		.toLowerCase()
-		.replace(/[^a-z0-9._-]+/g, '-')
-		.replace(/^[._-]+|-+$/g, '');
-	return name === '' ? 'my-quiver' : name;
-}
+/** The starter's `quill.name`, which the laid quill replaces with its own. */
+const STARTER_NAME = /^( {2}name: )letter$/m;
 
 export async function layStarter(dir: string): Promise<Laid> {
 	const at = resolve(dir);
-	const laid = await readdir(STARTER);
-	for (const entry of laid) {
-		const path = join(at, entry);
-		if (existsSync(path)) throw new Error(`${path} already exists: init lays a new quiver`);
-	}
+	const files = (await readdir(STARTER)).sort();
+	for (const file of files)
+		if (existsSync(join(at, file)))
+			throw new Error(`${join(at, file)} already exists: init lays a new quill`);
 
-	const own = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-	const range = `^${own.version}`;
-
+	const name = snakeCase(basename(at));
 	await mkdir(at, { recursive: true });
-	for (const entry of laid) await cp(join(STARTER, entry), join(at, entry), { recursive: true });
-	for (const [file, text] of Object.entries(BESIDE))
-		if (!existsSync(join(at, file))) await writeFile(join(at, file), text);
-
-	const manifest = join(at, 'package.json');
-	const wrotePackage = !existsSync(manifest);
-	if (wrotePackage) {
-		const pkg = {
-			name: packageName(at),
-			version: '0.1.0',
-			private: true,
-			scripts: {
-				serve: 'quillkit serve --open',
-				test: 'quillkit check',
-				build: 'quillkit build',
-				preview: 'quillkit preview --open'
-			},
-			devDependencies: { quillkit: range }
-		};
-		await writeFile(manifest, `${JSON.stringify(pkg, null, '\t')}\n`);
+	for (const file of files) {
+		const text = await readFile(join(STARTER, file), 'utf8');
+		await writeFile(
+			join(at, file),
+			file === QUILL_YAML ? text.replace(STARTER_NAME, `$1${name}`) : text
+		);
 	}
-	return { at, wrotePackage, install: `quillkit@${range}` };
+	return { at, name, files };
 }

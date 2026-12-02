@@ -32,7 +32,7 @@ afterEach(async () => {
 	await temp.cleanup();
 });
 
-/** A client root and a quiver root, mounted the way `quillkit serve` mounts them. */
+/** A client root and a quiver root, mounted the way `quillkit studio` mounts them. */
 async function serveFixture(options?: ServeOptions): Promise<string> {
 	const client = await temp.dir();
 	const quiver = await temp.dir();

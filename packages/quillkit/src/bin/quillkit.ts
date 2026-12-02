@@ -7,29 +7,31 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { copyFile, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Diagnostic } from 'quillmark';
-import { build as pack } from '@quillmark/quiver/node';
+import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import { adopt as adoptProject } from '../adopt.js';
 import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
 import {
-	CLIENTS,
 	assertClient,
+	isQuillDir,
 	layOut,
+	pack,
+	rootOf,
 	siteOf,
-	targetOf,
 	writeSite,
-	type Target as Deploy
+	type Source
 } from '../deploy.js';
 import { layStarter } from '../init.js';
+import { SKILL, STUDIO, within } from '../paths.js';
 import { RenderFailed, render as renderQuill } from '../render.js';
 import { EXIT, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
 import {
 	Usage,
-	enclosingQuills,
 	namesDocument,
 	quillOfDocument,
 	resolveTarget,
@@ -43,7 +45,7 @@ const HOST = 'localhost';
  *  it answers the dev server's signal with (INVARIANTS §"The document survives the quill"). */
 const REPACKED = 'repacked';
 /** The live loop's port, and a built deploy's beside it, so both can run at once. */
-const PORTS = { serve: 5174, preview: 4174 };
+const PORTS = { studio: 5174, preview: 4174 };
 
 const VERSION = (
 	JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
@@ -139,10 +141,7 @@ function portOf(args: Args, fallback: number): number {
 	return port;
 }
 
-/** The address a target's front door is at: a client's page, or the quiver's index where
- *  there is no client. */
-const frontDoor = (target: Deploy, port: number): string =>
-	`http://${HOST}:${port}/${target === 'quiver' ? 'quiver/quiver.json' : ''}`;
+const frontDoor = (port: number): string => `http://${HOST}:${port}/`;
 
 /** `url` in the platform's browser. Best effort: a machine with no opener, a CI runner
  *  above all, serves on and says where. */
@@ -162,12 +161,39 @@ function openBrowser(url: string): void {
 	}
 }
 
-/** The quiver a serving or building verb runs over: the nearest one at or above the working
- *  directory. */
-function quiverRoot(cwd: string): string {
-	const root = enclosingQuills(cwd);
-	if (root === undefined) throw new Usage(`${cwd} is in no quills/ folder, here or above`);
-	return root;
+/** The words `studio` and `build` once took as a target, each with what replaces it. A bare
+ *  word is a quill's name now, so one of these is read as a target only where it names no
+ *  quill. */
+const TARGET_GONE: Record<string, Record<string, string>> = {
+	build: {
+		studio: 'build always lays the studio site: drop the word',
+		quiver: 'the packed quills alone are `quillkit pack -o <dir>`'
+	},
+	studio: {
+		studio: 'studio takes a quill or a quills/ folder: drop the word',
+		quiver:
+			'studio always serves the studio client; the packed quills alone are `quillkit pack -o <dir>`'
+	}
+};
+
+/** What a site-making verb acts on: the target `word` names, or the working directory's, as
+ *  a quill or a `quills/` folder. A document is `check`'s and `render`'s alone. */
+async function sourceOf(verb: string, word: string | undefined, cwd: string): Promise<Source> {
+	let target: Target;
+	let source: Source | undefined;
+	try {
+		target = await resolveTarget(word, cwd);
+		if (target.kind === 'quills') source = { kind: 'quills', root: target.root };
+		else if (target.kind === 'quill') source = { kind: 'quill', path: target.quill.locate() };
+	} catch (err) {
+		const gone = word === undefined ? undefined : TARGET_GONE[verb]?.[word];
+		if (gone !== undefined) throw new Usage(`quillkit ${verb} takes no target ${word}: ${gone}`);
+		throw err;
+	}
+	if (source !== undefined) return source;
+	throw new Usage(
+		`quillkit ${verb} takes a quill or a quills/ folder, and ${word} is a document: \`quillkit render ${word}\` renders it`
+	);
 }
 
 async function formatter(): Promise<(d: Diagnostic) => string> {
@@ -178,22 +204,24 @@ async function formatter(): Promise<(d: Diagnostic) => string> {
 
 const indent = (text: string): string => text.replace(/^/gm, '  ');
 
-/** A new quiver in the named directory, else the working one: one quill that passes `check`
- *  and opens in `serve`. It refuses a directory that already holds a quiver rather than
- *  merging into it. */
+/** A new quill in the named directory, else the working one, named after it: `Quill.yaml`
+ *  and `plate.typ`, which pass `check` and open in `studio`. It refuses a directory already
+ *  holding either rather than merging into it. */
 async function init(args: Args, io: Io): Promise<Outcome> {
 	const dir = args.words[0] ?? '.';
-	const { at, wrotePackage, install } = await layStarter(resolve(io.cwd, dir));
+	const { at, name, files } = await layStarter(resolve(io.cwd, dir));
 	const steps = [
 		...(resolve(io.cwd, dir) === io.cwd ? [] : [`cd ${JSON.stringify(dir)}`]),
-		wrotePackage ? 'npm install' : `npm install --save-dev ${install}`,
-		'npx quillkit serve --open'
+		'npx quillkit studio --open'
 	];
 	const next = steps.join(' && ');
-	io.out(`quillkit init: ${at}`);
-	io.out('  quills/letter/0.1.0/ is the quill: Quill.yaml and plate.typ.');
+	io.out(`quillkit init: quill '${name}' at ${at}`);
+	io.out(`  wrote ${files.join(', ')}`);
 	io.out(`\nNext:\n${steps.map((s) => `  ${s}`).join('\n')}`);
-	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [], next } };
+	return {
+		code: EXIT.ok,
+		report: { ok: true, files: files.map((f) => join(at, f)), diagnostics: [], next, name }
+	};
 }
 
 /** What adopt laid in the quill, by its top-level entry, and their size: an adopted project
@@ -460,90 +488,130 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 	}
 }
 
+/** The studio site, client and packed quills, laid into `-o`, else `dist/` at a `quills/`
+ *  folder's root or in the working directory. */
 async function build(args: Args, io: Io): Promise<Outcome> {
-	const target = targetOf(args.words[0], 'build');
-	const root = quiverRoot(io.cwd);
+	const source = await sourceOf('build', args.words[0], io.cwd);
 	const said = args.values.get('--out');
-	const at = await layOut({
-		target,
-		root,
-		out: said === undefined ? join(root, 'dist') : resolve(io.cwd, said),
-		drafts: args.switches.has('--drafts')
-	});
-	io.out(`quillkit build ${target}: ${at}`);
+	const out =
+		said !== undefined
+			? resolve(io.cwd, said)
+			: join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
+	if (said === undefined && isQuillDir(source) && within(rootOf(source), out))
+		throw new Usage(
+			`quillkit build would lay dist/ inside the quill at ${rootOf(source)}, which packs everything in it: name a directory outside it with -o`
+		);
+	const at = await layOut({ source, out, drafts: args.switches.has('--drafts') });
+	io.out(`quillkit build: ${at}`);
 	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [] } };
 }
 
 /**
- * The local loop: pack the quiver into a served tree, serve the target's client over it,
- * and repack when the source changes. It always packs the drafts, being the author looking
- * at their own quiver (INVARIANTS §"The local loop").
+ * One quill packed into a `.quill` file, or a `quills/` folder packed into the built quiver
+ * `-o` names: `quiver.json` and a bundle per quill, what a web app loads with
+ * `Quiver.fromBuiltUrl`.
  */
-async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
-	const target = targetOf(args.words[0], 'serve');
-	const port = portOf(args, PORTS.serve);
-	const root = quiverRoot(io.cwd);
-	// Under the quiver's `node_modules`, which is both out of the way and already excluded
-	// from the watch, and one per target (INVARIANTS §"The local loop").
-	const work = join(root, 'node_modules', '.quillkit', target);
-	const out = join(work, 'quiver');
-	const client = CLIENTS[target];
-	if (client !== undefined) assertClient(client);
+async function packVerb(args: Args, io: Io): Promise<Outcome> {
+	const source = await sourceOf('pack', args.words[0], io.cwd);
+	const said = args.values.get('--out');
+	if (source.kind === 'quills') {
+		if (said === undefined)
+			throw new Usage(
+				`quillkit pack writes the quills in ${source.root} as a directory: name it with -o <dir>`
+			);
+		const out = resolve(io.cwd, said);
+		await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
+		io.out(`quillkit pack: ${out}`);
+		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: [] } };
+	}
+	if (said !== undefined && !said.endsWith('.quill'))
+		throw new Usage(`-o names the .quill file pack writes, and ${said} is not one`);
+	const work = await mkdtemp(join(tmpdir(), 'quillkit-pack-'));
+	try {
+		const { name, version, bundle } = await buildQuill(source.path, work);
+		const quill = rootOf(source);
+		// Beside the quill rather than in it where the working directory is the quill: a file
+		// written there would be carried by its next pack (INVARIANTS §"A build or a
+		// pack lands outside a quill").
+		const into = isQuillDir(source) && within(quill, io.cwd) ? dirname(quill) : io.cwd;
+		const out = said === undefined ? join(into, `${name}-${version}.quill`) : resolve(io.cwd, said);
+		if (isQuillDir(source) && within(quill, out))
+			throw new Usage(`${said} is inside the quill it packs: name a file outside ${quill}`);
+		await copyFile(join(work, bundle), out);
+		io.out(`quillkit pack: quill '${name}@${version}' to ${relative(io.cwd, out) || out}`);
+		return {
+			code: EXIT.ok,
+			report: { ok: true, files: [out], diagnostics: [], quill: { name, version } }
+		};
+	} finally {
+		await rm(work, { recursive: true, force: true });
+	}
+}
 
-	const repack = serialize(() => pack(root, out, { drafts: true }));
+/**
+ * The local loop: pack the target into a served tree, serve studio over it, and repack when
+ * a directory's source changes; a `.quill` is packed once and served as it is. It always
+ * packs the drafts, being the author looking at their own quills (INVARIANTS §"The local
+ * loop").
+ */
+async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
+	const source = await sourceOf('studio', args.words[0], io.cwd);
+	const port = portOf(args, PORTS.studio);
+	assertClient(STUDIO);
+	// Its own directory per run, outside the source, so nothing in it is a source change
+	// and no two runs share one (INVARIANTS §"The local loop").
+	const work = await mkdtemp(join(tmpdir(), 'quillkit-studio-'));
+	const cleanup = () => rmSync(work, { recursive: true, force: true });
+	process.on('exit', cleanup);
+	const out = join(work, 'quiver');
+
+	const repack = serialize(() => pack(source, out, true));
 	// Before the server, so the first request finds a whole generation rather than an empty
 	// directory.
 	await repack();
-	if (client !== undefined) await writeSite(work, await siteOf(root));
+	await writeSite(work, await siteOf(source));
 
 	const mounts: Mount[] = [
 		{ prefix: '/quiver', root: out },
-		...(client === undefined
-			? []
-			: [
-					{ prefix: '', root: work },
-					{ prefix: '', root: client }
-				])
+		{ prefix: '', root: work },
+		{ prefix: '', root: STUDIO }
 	];
-	// Studio is the one client that follows a repack, so no other target streams one.
-	const events = target === 'studio' ? new EventStream() : undefined;
-	const bound = await listen(
-		createStaticServer(mounts, { cors: target === 'quiver', events }),
-		port,
-		HOST
-	);
+	const events = new EventStream();
+	const bound = await listen(createStaticServer(mounts, { events }), port, HOST);
 
-	const watcher = watchCollection(root, [work, join(root, 'dist')], () => {
-		repack().then(
-			() => {
-				console.log('repacked');
-				events?.send(REPACKED);
-			},
-			// A quiver mid-edit is invalid as often as not (a half-written `Quill.yaml`). A
-			// failed pack never reaches the swap, so the last good generation stays served and
-			// the failure is a line rather than an exit.
-			(err: unknown) => console.error(`pack failed: ${message(err)}`)
-		);
-	});
+	const root = rootOf(source);
+	const watched = source.kind === 'quills' || isQuillDir(source);
+	const watcher = watched
+		? watchCollection(root, [join(root, 'dist')], () => {
+				repack().then(
+					() => {
+						console.log('repacked');
+						events.send(REPACKED);
+					},
+					// A quill mid-edit is invalid as often as not (a half-written `Quill.yaml`). A
+					// failed pack never reaches the swap, so the last good generation stays served
+					// and the failure is a line rather than an exit.
+					(err: unknown) => console.error(`pack failed: ${message(err)}`)
+				);
+			})
+		: undefined;
 	for (const signal of ['SIGINT', 'SIGTERM'] as const)
 		process.on(signal, () => {
-			watcher.close();
+			watcher?.close();
 			process.exit(0);
 		});
 
-	const url = frontDoor(target, bound);
-	io.out(`quillkit serve ${target}: ${url}`);
-	io.out(`  quiver: ${root}`);
-	if (target !== 'studio') io.out('  reload the page to pick up a repack.');
+	const url = frontDoor(bound);
+	io.out(`quillkit studio: ${url}`);
+	io.out(
+		source.kind === 'quills'
+			? `  the quills in ${join(root, 'quills')}, repacked on save`
+			: watched
+				? `  the quill at ${root}, repacked on save`
+				: `  ${root}, as it is`
+	);
 	if (args.switches.has('--open')) openBrowser(url);
 	return undefined;
-}
-
-/** The target a deploy was built for, read off what its build left at the root. */
-function builtTarget(dir: string): Deploy {
-	if (existsSync(join(dir, 'index.html'))) return 'studio';
-	if (existsSync(join(dir, 'quiver', 'quiver.json'))) return 'quiver';
-	throw new Error(`${dir} holds no build: run \`quillkit build\` first`);
 }
 
 /** A built deploy, served as a static host serves it: at the root, a missing path a 404, and
@@ -551,17 +619,52 @@ function builtTarget(dir: string): Deploy {
 async function preview(args: Args, io: Io): Promise<Outcome | undefined> {
 	const port = portOf(args, PORTS.preview);
 	const dir = resolve(io.cwd, args.values.get('--out') ?? 'dist');
-	const target = builtTarget(dir);
+	if (!existsSync(join(dir, 'index.html')))
+		throw new Error(`${dir} holds no build: run \`quillkit build\` first`);
 	const bound = await listen(
 		createStaticServer([{ prefix: '', root: dir }], { caching: 'host' }),
 		port,
 		HOST
 	);
-	const url = frontDoor(target, bound);
-	io.out(`quillkit preview ${target}: ${url}`);
+	const url = frontDoor(bound);
+	io.out(`quillkit preview: ${url}`);
 	io.out(`  serving: ${dir}`);
 	if (args.switches.has('--open')) openBrowser(url);
 	return undefined;
+}
+
+/** The reference pages under `skill/`, by name: `README` and each other page's file name
+ *  without `.md`. */
+async function pages(): Promise<Map<string, string>> {
+	const files = (await readdir(SKILL)).filter((f) => f.endsWith('.md')).sort();
+	const named = files.map((f) => [f.slice(0, -3), join(SKILL, f)] as const);
+	return new Map([
+		...named.filter(([n]) => n === 'README'),
+		...named.filter(([n]) => n !== 'README')
+	]);
+}
+
+/** One reference page printed whole, or with none named, the list of them. */
+async function docs(args: Args, io: Io): Promise<Outcome> {
+	const all = await pages();
+	const asked = args.words[0];
+	if (asked === undefined) {
+		io.out(`quillkit ${VERSION}: the reference for building a quill, in ${SKILL}`);
+		for (const [name, path] of all) {
+			const title = /^# (.+)$/m.exec(await readFile(path, 'utf8'))?.[1] ?? '';
+			io.out(`  ${name.padEnd(16)}${title}`);
+		}
+		io.out(
+			`\nPrint one with \`npx quillkit docs <page>\`. The scripts are in ${join(SKILL, 'scripts')}.`
+		);
+		return { code: EXIT.ok, report: { ok: true, files: [], diagnostics: [] } };
+	}
+	const name = asked.replace(/\.md$/i, '');
+	const path = all.get(name) ?? all.get(name.toUpperCase());
+	if (path === undefined)
+		throw new Usage(`quillkit docs has no page ${asked}: ${[...all.keys()].join(', ')}`);
+	process.stdout.write(await readFile(path, 'utf8'));
+	return { code: EXIT.ok, report: { ok: true, files: [path], diagnostics: [] } };
 }
 
 interface Verb {
@@ -584,7 +687,9 @@ const VERBS: Record<string, Verb> = {
 		run: init,
 		spec: { words: 1 },
 		usage: ['quillkit init [<dir>] [--json]'],
-		notes: ['Lays a new quiver holding one starter quill, in <dir> or the working directory.']
+		notes: [
+			'Lays a new quill, Quill.yaml and plate.typ, in <dir> or the working directory, named after it.'
+		]
 	},
 	adopt: {
 		run: adopt,
@@ -600,11 +705,11 @@ const VERBS: Record<string, Verb> = {
 		run: check,
 		spec: { switches: ['--strict', '--regions'], words: Infinity },
 		usage: [
-			'quillkit check [<quill|quiver|name>] [<document.md> ...] [--strict] [--regions] [--json]'
+			'quillkit check [<quill|quills folder|name>] [<document.md> ...] [--strict] [--regions] [--json]'
 		],
 		notes: [
 			'A quill alone: it loads, and its empty, blank and example documents render; any diagnostic on the example fails it.',
-			"A quiver: every version of every quill, drafts included. Documents: each against its quill's schema.",
+			"A quills/ folder: every version of every quill, drafts included. Documents: each against its quill's schema.",
 			'--strict fails on warnings; --regions renders each document and reports the fields no click reaches.'
 		]
 	},
@@ -627,20 +732,34 @@ const VERBS: Record<string, Verb> = {
 			'or in the working directory as <quill>.<ext>. Pages of PNG or SVG are numbered: out-1.png, out-2.png.'
 		]
 	},
+	studio: {
+		run: studio,
+		spec: { values: ['--port'], switches: ['--open'], words: 1 },
+		usage: ['quillkit studio [<quill|quills folder|name>] [-p|--port <n>] [--open]'],
+		notes: [
+			'Opens studio on a quill or every quill in a quills/ folder, drafts included, and repacks on save;',
+			'a .quill file is served as it is.'
+		]
+	},
 	build: {
 		run: build,
 		spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
-		usage: ['quillkit build [quiver|studio] [-o|--out <dir>] [-D|--drafts] [--json]'],
+		usage: ['quillkit build [<quill|quills folder|name>] [-o|--out <dir>] [-D|--drafts] [--json]'],
 		notes: [
-			'Lays the target, studio by default, into --out (dist); --drafts admits versions below 0.1.0.'
+			'Lays the studio site, the client and the packed quills, into --out: dist/ at a quills/ folder, else in the',
+			'working directory, never inside a quill. --drafts admits versions below 0.1.0 from a quills/ folder.'
 		]
 	},
-	serve: {
-		run: serve,
-		spec: { values: ['--port'], switches: ['--open'], words: 1 },
-		usage: ['quillkit serve [quiver|studio] [-p|--port <n>] [--open]'],
+	pack: {
+		run: packVerb,
+		spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
+		usage: [
+			'quillkit pack [<quill|quills folder|name>] [-o|--out <file|dir>] [-D|--drafts] [--json]'
+		],
 		notes: [
-			'Packs the enclosing quiver, drafts included, serves the target over it, and repacks on save.'
+			'A quill: one <name>-<version>.quill in the working directory, beside the quill when run inside it, or the file -o names.',
+			'A quills/ folder: quiver.json and a .quill per quill into the directory -o names, which it needs;',
+			'--drafts admits versions below 0.1.0.'
 		]
 	},
 	preview: {
@@ -648,11 +767,24 @@ const VERBS: Record<string, Verb> = {
 		spec: { values: ['--out', '--port'], switches: ['--open'], words: 0 },
 		usage: ['quillkit preview [-o|--out <dir>] [-p|--port <n>] [--open]'],
 		notes: ['Serves the build in --out (dist) as a static host will.']
+	},
+	docs: {
+		run: docs,
+		spec: { words: 1 },
+		usage: ['quillkit docs [<page>]'],
+		notes: [
+			'Prints a reference page for building a quill, or with none named, lists them and where the scripts are.'
+		]
 	}
 };
 
+/** Verbs that are gone, each with the line naming its replacement. */
+const VERB_GONE: Record<string, string> = {
+	serve: 'quillkit serve is `quillkit studio`'
+};
+
 /** Verbs that print one JSON object under `--json`; the servers print addresses and run on. */
-const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build']);
+const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build', 'pack']);
 
 function usage(verb?: string): string {
 	if (verb !== undefined && Object.hasOwn(VERBS, verb)) {
@@ -663,8 +795,8 @@ function usage(verb?: string): string {
 		'Usage:',
 		...Object.values(VERBS).flatMap((v) => v.usage.map((u) => `  ${u}`)),
 		'',
-		'A verb acts on a quill directory or .quill file, a quiver directory, a document, a quill name',
-		'in the enclosing quiver, or, given none, the quill or quiver the working directory is in.',
+		'A verb acts on a quill directory or .quill file, a directory holding quills/, a document, a quill name',
+		'in the enclosing quills/ folder, or, given none, the quill or quills/ folder the working directory is in.',
 		'quillkit <verb> --help prints that verb alone; quillkit --version prints the version.'
 	].join('\n');
 }
@@ -684,19 +816,23 @@ async function main(argv: string[]): Promise<number> {
 		return EXIT.ok;
 	}
 	if (!known) {
-		if (verb !== undefined && rest.includes('--json')) {
+		const said =
+			verb === undefined
+				? undefined
+				: Object.hasOwn(VERB_GONE, verb)
+					? VERB_GONE[verb]!
+					: `quillkit has no verb "${verb}"`;
+		if (said !== undefined && rest.includes('--json')) {
 			const report: Report = {
 				ok: false,
 				files: [],
-				diagnostics: [
-					{ severity: 'error', code: 'quillkit::usage', message: `quillkit has no verb "${verb}"` }
-				]
+				diagnostics: [{ severity: 'error', code: 'quillkit::usage', message: said }]
 			};
 			console.log(JSON.stringify(report, null, 2));
 			return EXIT.usage;
 		}
-		if (verb !== undefined) console.error(`error: quillkit has no verb "${verb}"`);
-		console.error(usage());
+		if (said !== undefined) console.error(`error: ${said}`);
+		if (verb === undefined || !Object.hasOwn(VERB_GONE, verb)) console.error(usage());
 		return EXIT.usage;
 	}
 	const json = rest.includes('--json');
