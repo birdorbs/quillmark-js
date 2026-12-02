@@ -627,13 +627,15 @@ const BODY_ONLY = `quill:
   name: body_only_probe
   version: 1.0.0
   backend: typst
-  description: One kind, declaring no field.
+  description: One kind, declaring a body and no field.
 typst:
   plate_file: plate.typ
 schema:
   main:
+    body:
     fields: {}
   aside:
+    body:
     fields: {}
 `;
 

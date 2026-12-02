@@ -45,7 +45,7 @@ export interface AdoptOptions {
 const VERSION = '0.0.1';
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
-/** The package a render generates from a document's data; `Engine.typstWorkspace` returns it. */
+/** The package a render generates from a document's data; `typstWorkspace` returns it. */
 const HELPER = '@local/quillmark-helper';
 
 const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?$/;

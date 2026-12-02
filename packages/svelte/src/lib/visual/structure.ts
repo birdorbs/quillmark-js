@@ -951,7 +951,7 @@ export function cardTitle(
 }
 
 export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
-	return cardSchema?.body?.enabled !== false;
+	return cardSchema === undefined || cardSchema.body != null;
 }
 
 // ── Session identity (INVARIANTS §"The address is the spine") ─────────────

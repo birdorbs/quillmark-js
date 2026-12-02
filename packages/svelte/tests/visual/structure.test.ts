@@ -506,15 +506,10 @@ describe('groupLabel', () => {
 });
 
 describe('bodyEnabled', () => {
-	it('is true unless the card schema turns it off explicitly', () => {
-		const body = (enabled?: boolean) =>
-			({ fields: {}, body: enabled === undefined ? {} : { enabled } }) as unknown as Parameters<
-				typeof bodyEnabled
-			>[0];
-		expect(bodyEnabled(body(false))).toBe(false);
-		expect(bodyEnabled(body(true))).toBe(true);
-		expect(bodyEnabled(body())).toBe(true);
-		expect(bodyEnabled({ fields: {} } as unknown as Parameters<typeof bodyEnabled>[0])).toBe(true);
+	it('is true where the card schema carries a body, or where no schema knows the kind', () => {
+		const card = (schema: object) => schema as unknown as Parameters<typeof bodyEnabled>[0];
+		expect(bodyEnabled(card({ fields: {}, body: {} }))).toBe(true);
+		expect(bodyEnabled(card({ fields: {} }))).toBe(false);
 		expect(bodyEnabled(undefined)).toBe(true);
 	});
 });

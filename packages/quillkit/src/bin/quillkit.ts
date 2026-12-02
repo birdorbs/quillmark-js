@@ -729,7 +729,8 @@ const VERBS: Record<string, Verb> = {
 		notes: [
 			"With no document it renders the quill's example, or the blank form where it declares none; --blank asks for the blank form.",
 			'-o is a file whose extension picks the format; -o - writes to stdout. Without -o the file lands beside the document,',
-			'or in the working directory as <quill>.<ext>. Pages of PNG or SVG are numbered: out-1.png, out-2.png.'
+			'or in the working directory as <quill>.<ext>, and beside the quill directory where that would fall inside it.',
+			'Pages of PNG or SVG are numbered: out-1.png, out-2.png.'
 		]
 	},
 	studio: {

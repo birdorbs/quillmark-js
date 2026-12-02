@@ -16,11 +16,15 @@
 
 **`docs` prints the reference for building a quill**, the pages under `skill/`, and lists them with where the scripts are when no page is named, so an agent reads them with `npx quillkit docs` and no install.
 
-**`render` with no `-o` never writes into the quill.** Breaking: run from inside a quill, or for a document kept inside one, the file it would have written there lands beside the quill's directory, so packing the quill does not carry it. An explicit `-o` is written where it names.
+**`render` with no `-o` never writes into the quill.** Breaking: run from inside a quill, or for a document kept inside one, the file it would have written there lands beside the quill's directory, so packing the quill does not carry it. An explicit `-o` is written where it names, and `render --help` says so.
 
 **`Quiver.yaml` is no longer read.** Breaking: a directory holding `quills/<name>/<x.y.z>/` is a folder of quills with nothing beside it, and a verb walking up from the working directory stops at a `quills/` only where one holds a quill. A `Quiver.yaml` left there is a warning from `check`, `check::quiver_yaml_unread`, and can be deleted. quillkit carries `@quillmark/quiver` 0.42, so a deploy is laid in format 4.
 
 **Studio's head names the site after its `package.json`**: its `name` and `description`, or the directory's name where there is none. A deploy carries them as `studio.json` beside `quiver/`.
+
+**quillkit carries `quillmark` 0.146.0.** Breaking: a card kind, `main` included, takes body prose only where its `Quill.yaml` declares `body:`, and `body.enabled` fails to load; `check` names each kind to fix ([0.145 → 0.146](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.145-to-0.146.md)). A Word file of a two-column paper keeps its title across the columns, its references clickable and its headings numbered, and embeds the fonts it names, so `adopt` then `render -o paper.docx` no longer warns `docx::font_not_embedded` for a template's own font.
+
+**The reference under `skill/` and the plugin's skills teach the body rule**: a kind declares `body:` where it carries prose, and leaves it out where it has none.
 
 ## v0.34.0 - 2026-12-02
 

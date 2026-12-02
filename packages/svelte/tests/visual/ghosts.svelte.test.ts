@@ -45,6 +45,7 @@ typst:
   plate_file: plate.typ
 schema:
   main:
+    body:
     fields:
       heading:
         type: text
@@ -137,6 +138,7 @@ schema:
         ui:
           layout: table
   entry:
+    body:
     fields:
       label:
         type: text

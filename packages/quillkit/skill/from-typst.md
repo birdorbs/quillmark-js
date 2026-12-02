@@ -159,7 +159,7 @@ A parameter's default becomes the field's `default:` only where a blank would br
 
 ## Entries
 
-A body made of repeated calls to the template's own functions, each followed by bullets or prose, as a CV's `#work(..)` and `#edu(..)` are, maps to card kinds: one kind per function, its arguments the card's fields, the prose after the call the card's body. A heading between entries is a `section` kind with a `title` field. The plate walks `qm.data.at("$cards", default: ())` in order and branches on each card's `$kind`: a `section` card prints `heading(level: 2, qm.ink(card, "title"))`, an entry calls its function with each field as `qm.ink(card, key)`, and the card's `$body` follows where it is not `""`.
+A body made of repeated calls to the template's own functions, each followed by bullets or prose, as a CV's `#work(..)` and `#edu(..)` are, maps to card kinds: one kind per function, its arguments the card's fields, the prose after the call the card's body, which the kind declares as `body:`. A heading between entries is a `section` kind with a `title` field. The plate walks `qm.data.at("$cards", default: ())` in order and branches on each card's `$kind`: a `section` card prints `heading(level: 2, qm.ink(card, "title"))`, an entry calls its function with each field as `qm.ink(card, key)`, and the card's `$body` follows where it is not `""`.
 
 The example document holds one card of each kind, so it is not the template's example: the comparison renders `template-example.md`, and the example document only shows each kind once.
 

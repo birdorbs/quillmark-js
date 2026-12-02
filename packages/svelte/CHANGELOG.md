@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A card offers a body only where its kind's schema carries `body`.** Breaking: its `quillmark` peer is `>=0.146.0-0`, where a kind takes prose only when its `Quill.yaml` declares `body:` and `body.enabled` is gone. A card whose kind no schema knows keeps its body.
+
 ## v0.47.0 - 2026-12-01
 
 **Breaking: the engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Install `quillmark` and import from it; a host holding both names holds two copies, whose handles each refuses from the other.

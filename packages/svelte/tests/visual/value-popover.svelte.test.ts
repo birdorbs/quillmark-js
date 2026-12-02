@@ -40,6 +40,7 @@ typst:
   plate_file: plate.typ
 schema:
   main:
+    body:
     fields:
       notes:
         type: array

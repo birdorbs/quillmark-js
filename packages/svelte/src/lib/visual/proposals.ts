@@ -107,7 +107,7 @@ export function proposalsBetween(
 				after[name] ?? undefined
 			);
 		}
-		if (schema?.body?.enabled !== false)
+		if (schema === undefined || schema.body != null)
 			blocks(pathOf(at, undefined), base, addrOf(at), answer, addrOf(answerAt));
 	};
 
