@@ -2,6 +2,15 @@
 
 The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
+Have a Typst project? [quillkit](packages/quillkit) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
+
+```sh
+npx quillkit adopt main.typ
+npx quillkit render -o paper.docx
+```
+
+`adopt` makes the project a quill where it stands, and `render` writes it through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/quillkit/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
+
 | Package                                |                                                                                                                   |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                              |
