@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, three reference pages and two PDF-measuring scripts, matched to the quillkit they ship in. Run everything from the quiver's root. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md), with this page's layout, gate and studio.
+Commands, three reference pages and two PDF-measuring scripts, matched to the quillkit they ship in: `npx quillkit docs` lists the pages and `npx quillkit docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillkit docs from-typst`), with this page's layout, gate and studio.
 
 ## Layout
 
@@ -11,12 +11,14 @@ Commands, three reference pages and two PDF-measuring scripts, matched to the qu
 | `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
 | `design/<name>/compare/`  | renders                                                                              |
 
-A version below `0.1.0` is a draft: `serve` and `check` include it, and `build` leaves it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
+A version below `0.1.0` is a draft: `studio` and `check` include it, and `build` and `pack` leave it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
 
 ## Commands
 
+The two scripts ship in this package's `skill/scripts/` and read PDFs with pdfjs-dist, which quillkit does not carry, so they run from an install beside them. Install both once in the working directory; a later `npm install` there removes them, and the scripts' error says to run this again:
+
 ```sh
-npm install --no-save pdfjs-dist@6   # the scripts need it; a later npm install removes it, and their error says to run this again
+npm install --no-save quillkit pdfjs-dist@6
 
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillkit/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
@@ -30,14 +32,9 @@ npx quillkit render <name> design/<name>/fixtures/<doc>.md -o design/<name>/comp
 # compare lines and images: exits 0 inside the tolerance, 1 outside
 node node_modules/quillkit/skill/scripts/compare.mjs <source.pdf> <render.pdf> --tolerance 1
 
-npx quillkit check --strict   # the gate
-npx quillkit serve --open     # studio: the form beside the page it prints
+npx quillkit check --strict             # the gate: every quill under quills/
+npx quillkit studio <name> --open       # studio: the form beside the page it prints
 ```
-
-## Finishing the quiver
-
-- `init` lays a starter quill, `quills/letter/`; delete it unless the person asked for it.
-- Set `name` and `description` in `Quiver.yaml` to what the person's office calls this set of forms.
 
 ## Reading a comparison
 
@@ -57,6 +54,8 @@ A render warning that something `was ignored` means content was dropped from the
 
 ## Pages
 
-- [quill-yaml.md](quill-yaml.md): the schema.
-- [plate-patterns.md](plate-patterns.md): the plate.
-- [from-typst.md](from-typst.md): a quill that wraps a Typst template.
+Each prints with `npx quillkit docs <page>`.
+
+- [quill-yaml.md](quill-yaml.md), `quill-yaml`: the schema.
+- [plate-patterns.md](plate-patterns.md), `plate-patterns`: the plate.
+- [from-typst.md](from-typst.md), `from-typst`: a quill that wraps a Typst template.

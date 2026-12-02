@@ -12,7 +12,9 @@ async function pdfjs() {
 		return await import('pdfjs-dist/legacy/build/pdf.mjs');
 	} catch (error) {
 		if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-		throw new Error(`pdfjs-dist is not installed. Run \`${INSTALL}\` in the quiver.`);
+		throw new Error(
+			`pdfjs-dist is not installed. Run \`${INSTALL}\` in the directory whose node_modules holds quillkit.`
+		);
 	}
 }
 

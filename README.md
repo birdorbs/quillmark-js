@@ -2,16 +2,16 @@
 
 The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
-| Package                                |                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                               |
-| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                        |
-| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.           |
-| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.             |
-| [`quillkit`](packages/quillkit)        | The quill author's toolchain: one bin over start, gate, look at, build and preview, and the studio client it lays. |
-| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                       |
+| Package                                |                                                                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                              |
+| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                       |
+| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.          |
+| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.            |
+| [`quillkit`](packages/quillkit)        | The quill author's toolchain: one bin over start, gate, look at, pack, build and preview, and the studio it lays. |
+| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                      |
 
-A quill author types one name, `quillkit`, and pins one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
+A quill author types one name, `quillkit`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
 
 A package whose JS a consumer imports peers `quillmark` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
@@ -26,7 +26,7 @@ npm install                # one install, every package
 npm run dev                # the playground at :5173
 npm run dev:studio         # the studio client at :5173
 npm run build              # quiver, svelte, fonts and collab → quillkit and the playground, in that order
-npm run site               # the fixture quiver's studio as a deploy serves it, into ./site
+npm run site               # the fixture quills' studio as a deploy serves it, into ./site
 npm test                   # every package's suite
 npm run check              # types, per package
 npm run lint               # prettier, over the repo

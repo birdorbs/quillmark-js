@@ -5,7 +5,9 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -167,4 +169,31 @@ describe('the reference samples', () => {
 		},
 		RENDER_MS
 	);
+});
+
+describe('the commands the pages and the plugin spell', () => {
+	const BIN = fileURLToPath(new URL('../dist/bin/quillkit.js', import.meta.url));
+	const SKILLS = fileURLToPath(new URL('../../../plugins/quillmark/skills/', import.meta.url));
+
+	it('name verbs this quillkit has', async () => {
+		const texts = [
+			...(await Promise.all(
+				(await readdir(fileURLToPath(new URL('../skill/', import.meta.url))))
+					.filter((f) => f.endsWith('.md'))
+					.map(page)
+			)),
+			...(await Promise.all(
+				(await readdir(SKILLS)).map((skill) => readFile(join(SKILLS, skill, 'SKILL.md'), 'utf8'))
+			))
+		];
+		const spelled = new Set(
+			texts.flatMap((text) =>
+				[...text.matchAll(/npx quillkit(?:@[\w.]+)? ([a-z]+)/g)].map((m) => m[1]!)
+			)
+		);
+		expect(spelled.size).toBeGreaterThan(0);
+		const { stdout } = await promisify(execFile)(process.execPath, [BIN, '--help']);
+		for (const verb of spelled)
+			expect(stdout, verb).toMatch(new RegExp(`^ {2}quillkit ${verb}\\b`, 'm'));
+	});
 });
