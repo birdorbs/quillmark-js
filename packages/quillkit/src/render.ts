@@ -6,8 +6,8 @@
  */
 
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic, Document, Quill } from 'quillmark';
 import type { OutputFormat } from 'quillmark';
 import { loadSuite } from '@quillmark/fonts/node';
@@ -125,13 +125,27 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	const out =
 		req.out !== undefined
 			? resolve(req.cwd, req.out)
-			: req.document !== undefined
-				? join(dirname(req.document), `${basename(req.document, extname(req.document))}.${format}`)
-				: resolve(req.cwd, `${quill.metadata.name}.${format}`);
+			: await outsideQuill(
+					req.document !== undefined
+						? join(
+								dirname(req.document),
+								`${basename(req.document, extname(req.document))}.${format}`
+							)
+						: resolve(req.cwd, `${quill.metadata.name}.${format}`),
+					req.quill.locate()
+				);
 	const files = artifacts.length === 1 ? [out] : artifacts.map((_, i) => pagePath(out, i + 1));
 	await mkdir(dirname(out), { recursive: true });
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
 	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
+}
+
+/** `out` moved beside the quill directory when it would land inside it, so a render nobody
+ *  pointed with `-o` is never packed as part of the quill. */
+async function outsideQuill(out: string, quill: string): Promise<string> {
+	if (!(await stat(quill)).isDirectory()) return out;
+	const [dir, root] = await Promise.all([realpath(dirname(out)), realpath(quill)]);
+	return dir === root || dir.startsWith(root + sep) ? join(dirname(root), basename(out)) : out;
 }
 
 /** The document asked for: a file, the blank form under `--blank`, else the example where

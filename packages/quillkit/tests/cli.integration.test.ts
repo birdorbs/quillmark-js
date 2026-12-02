@@ -16,7 +16,7 @@ import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { scratch } from './helpers/collection.js';
@@ -384,6 +384,29 @@ describe('quillkit render', () => {
 			expect(report.ok).toBe(true);
 			expect(report.files).toHaveLength(1);
 			expect(existsSync(out)).toBe(true);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'writes a render with no -o beside the quill it runs inside, and an explicit -o where it names',
+		async () => {
+			const source = await temp.collection();
+			const memo = join(source, 'quills', 'usaf_memo', '0.0.0');
+			const quill = join(await temp.dir(), 'memo');
+			await cp(memo, quill, { recursive: true });
+			const before = await readdir(quill);
+
+			const { stdout } = await run(process.execPath, [BIN, 'render', '--blank', '--json'], {
+				cwd: quill
+			});
+			const report = JSON.parse(stdout) as Report;
+			expect(report.files).toEqual([join('..', basename(report.files[0]!))]);
+			expect(existsSync(join(dirname(quill), basename(report.files[0]!)))).toBe(true);
+			expect(await readdir(quill)).toEqual(before);
+
+			await run(process.execPath, [BIN, 'render', '--blank', '-o', 'kept.pdf'], { cwd: quill });
+			expect(existsSync(join(quill, 'kept.pdf'))).toBe(true);
 		},
 		RENDER_MS
 	);
