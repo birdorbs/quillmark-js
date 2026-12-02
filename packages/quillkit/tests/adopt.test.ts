@@ -8,7 +8,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { adopt } from '../src/adopt.js';
-import { gate } from '../src/gate.js';
+import { gate } from './helpers/verbs.js';
 import { layStarter } from '../src/init.js';
 import { untar } from '../src/tar.js';
 import { scratch } from './helpers/collection.js';
@@ -61,8 +61,8 @@ describe('adopt', () => {
 			expect(yaml).toContain('author: "Ada Lovelace"');
 			expect(yaml).toContain(`license: "${LETTER.license}"`);
 
-			const { fail } = await gate(cwd, { strict: true });
-			expect(fail).toBe(0);
+			const { fail, said } = await gate(cwd, { strict: true });
+			expect(fail, said.join('\n')).toBe(0);
 		},
 		RENDER_MS
 	);

@@ -36,18 +36,18 @@ A package is a directory with a `typst.toml` whose `namespace = "preview"` makes
 
 ```sh
 # the reference: the quill as adopted, before any field
-npx quillkit render <name> --seed -o design/<name>/source           # <name>-seed.pdf
-npx quillkit render <name> --seed --png -o design/<name>/source
-npx quillkit render <name> --seed --docx -o design/<name>/source    # <name>-seed.docx: the template in Word
+npx quillkit render <name> --blank -o design/<name>/source/<name>-seed.pdf
+npx quillkit render <name> --blank -o design/<name>/source/<name>-seed.png
+npx quillkit render <name> --blank -o design/<name>/source/<name>-seed.docx   # the template in Word
 
 # after the fields are in: the template's example must land on the reference
-npx quillkit render <name> design/<name>/fixtures/template-example.md -o design/<name>/compare
+npx quillkit render <name> design/<name>/fixtures/template-example.md -o design/<name>/compare/<name>-template-example.pdf
 node node_modules/quillkit/skill/scripts/compare.mjs design/<name>/source/<name>-seed.pdf design/<name>/compare/<name>-template-example.pdf --tolerance 0
 ```
 
 `template-example.md` is the example file as a document: its values, its body as Markdown, and one card for each entry it calls. Where the quill has no card kinds, the example document `npx quillkit render <name>` writes is the same page, from each field's `example:`.
 
-Render the reference before the first field goes in: once the schema declares one, the seed is the blank form and no longer the template's example. Plates compile against the Typst that `sys.version` names, and a template whose manifest asks for a later `compiler` does not adopt on this quillkit.
+Render the reference before the first field goes in: once the schema declares one, `--blank` renders the blank form and no longer the template's example. Plates compile against the Typst that `sys.version` names, and a template whose manifest asks for a later `compiler` does not adopt on this quillkit.
 
 Both renders come from the same engine, so the comparison passes at 0 pt or a field is wired wrong. Only a straight quote differs: a template's string literal prints it as typed, and a field or the body sets it curly, so the comparison lists those lines as reworded. A PDF the person compiled with their own Typst also differs by the fonts their machine supplied.
 
@@ -165,7 +165,7 @@ The example document holds one card of each kind, so it is not the template's ex
 
 ## In Word
 
-`--docx` writes the same compile as a Word file, so the paragraphs, headings, lists, tables, footnotes and links the template prints arrive as Word's own and stay editable. What Word has no counterpart for is never dropped in silence: the render prints a `docx::` warning naming it, such as an equation carried as a picture, a placed element pinned to the page, or a font named but not embedded. Report each one in the person's words. None is the plate's to fix, and none is a reason to edit the vendored template.
+A `.docx` after `-o` writes the same compile as a Word file, so the paragraphs, headings, lists, tables, footnotes and links the template prints arrive as Word's own and stay editable. What Word has no counterpart for is never dropped in silence: the render prints a `docx::` warning naming it, such as an equation carried as a picture, a placed element pinned to the page, or a font named but not embedded. Report each one in the person's words. None is the plate's to fix, and none is a reason to edit the vendored template.
 
 ## Rules that bite
 

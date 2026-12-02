@@ -14,7 +14,7 @@
 
 import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -45,8 +45,20 @@ beforeAll(() => {
 	).toBe(true);
 });
 
-/** A verb that fails, as its rejection: the message carries stderr, `stdout` the rest. */
-async function refused(args: string[], cwd: string): Promise<Error & { stdout?: string }> {
+/** The report a verb prints under `--json`. */
+interface Report {
+	ok: boolean;
+	files: string[];
+	diagnostics: { severity: string; code?: string; message: string; file?: string }[];
+	checked: { what: string; ok: boolean }[];
+}
+
+/** A verb that fails, as its rejection: the message carries stderr, `stdout` the rest, and
+ *  `code` the exit code. */
+async function refused(
+	args: string[],
+	cwd: string
+): Promise<Error & { stdout?: string; code?: number }> {
 	return run(process.execPath, [BIN, ...args], { cwd }).then(
 		() => new Error(`quillkit ${args.join(' ')} succeeded`),
 		(err: Error) => err
@@ -88,15 +100,64 @@ describe('quillkit check', () => {
 				cwd: await temp.collection()
 			});
 
-			expect(stdout).toContain('pass  showcase@1.0.0 (seed, example)');
-			expect(stdout).toContain('pass  usaf_memo@0.0.0 (seed, example)');
+			expect(stdout).toContain('pass  showcase@1.0.0 (empty, blank, example)');
+			expect(stdout).toContain('pass  usaf_memo@0.0.0 (empty, blank, example)');
 			expect(stdout).toContain('2/2 passed');
 		},
 		RENDER_MS
 	);
 
-	it('refuses a directory holding no quiver', async () => {
-		expect((await refused(['check'], await temp.dir())).message).toMatch(/Quiver\.yaml/);
+	it(
+		'checks the quill the working directory is in, and one quill named by path or by name',
+		async () => {
+			const source = await temp.collection();
+			const quill = join(source, 'quills', 'showcase', '1.0.0');
+			const inside = await run(process.execPath, [BIN, 'check'], { cwd: quill });
+			expect(inside.stdout).toContain('pass  1.0.0 (empty, blank, example)');
+			expect(inside.stdout).toContain('1/1 passed');
+
+			const byPath = await run(process.execPath, [BIN, 'check', 'quills/usaf_memo/0.0.0'], {
+				cwd: source
+			});
+			expect(byPath.stdout).toContain('pass  quills/usaf_memo/0.0.0');
+
+			const byName = await run(process.execPath, [BIN, 'check', 'usaf_memo'], { cwd: quill });
+			expect(byName.stdout).toContain('pass  usaf_memo (empty, blank, example)');
+		},
+		RENDER_MS
+	);
+
+	it(
+		"holds documents to their quill's schema, each finding its quill by its `$quill:` line",
+		async () => {
+			const source = await temp.collection();
+			await writeFile(join(source, 'good.md'), '~~~\n$quill: usaf_memo\n~~~\n\nBody.\n');
+			await writeFile(
+				join(source, 'bad.md'),
+				'~~~\n$quill: usaf_memo\nnonesuch: 1\n~~~\n\nBody.\n'
+			);
+			const { stdout } = await run(process.execPath, [BIN, 'check', 'good.md', 'bad.md'], {
+				cwd: source
+			});
+			expect(stdout).toContain('pass  good.md');
+			expect(stdout).toMatch(/pass {2}bad\.md\n {2}\[WARN\]/);
+
+			const failure = await refused(['check', 'good.md', 'bad.md', '--strict', '--json'], source);
+			expect(failure.code).toBe(1);
+			const report = JSON.parse(failure.stdout!) as Report;
+			expect(report.ok).toBe(false);
+			expect(report.checked.map((c) => [c.what, c.ok])).toEqual([
+				['good.md', true],
+				['bad.md', false]
+			]);
+		},
+		RENDER_MS
+	);
+
+	it('refuses a directory in no quill or quiver, as an invocation', async () => {
+		const failure = await refused(['check'], await temp.dir());
+		expect(failure.message).toMatch(/in no quill or quiver/);
+		expect(failure.code).toBe(2);
 	});
 
 	it(
@@ -108,13 +169,12 @@ describe('quillkit check', () => {
 				'~~~\n$quill: showcase\n~~~\n'
 			);
 
-			const { stdout } = await run(process.execPath, [BIN, 'check'], { cwd: source });
-			expect(stdout).toMatch(
-				/pass {2}showcase@1\.0\.0 \(seed, example\)\n(?: {2}.*\n)* {2}\[WARN\] example\.md is an ordinary file/
-			);
+			const { stdout } = await run(process.execPath, [BIN, 'check', 'showcase'], { cwd: source });
+			expect(stdout).toMatch(/\[WARN\] the root `example\.md` is an ordinary file/);
 
-			const failure = await refused(['check', '--strict'], source);
-			expect(failure.message).toContain('FAIL  showcase@1.0.0 — warnings under --strict');
+			const failure = await refused(['check', 'showcase', '--strict'], source);
+			expect(failure.message).toContain('FAIL  showcase — warnings under --strict');
+			expect(failure.code).toBe(1);
 		},
 		RENDER_MS
 	);
@@ -138,7 +198,7 @@ describe('quillkit check, on what a quill says', () => {
 			const at = await starter(['#upper(datetime.today())']);
 			const failure = await refused(['check'], at);
 			expect(failure.message).toMatch(
-				/FAIL {2}letter@0\.1\.0 — seed does not render\n.*\(typst::\w+\)/
+				/FAIL {2}letter@0\.1\.0\n.*the empty document does not render.*\n(?:.*\n)*.*\(typst::\w+\)/
 			);
 			expect(failure.message).toMatch(/plate\.typ:2:\d+/);
 		},
@@ -150,9 +210,11 @@ describe('quillkit check, on what a quill says', () => {
 		async () => {
 			const at = await starter(['#set text(font: "Nonesuch Sans")']);
 			const { stdout } = await run(process.execPath, [BIN, 'check'], { cwd: at });
-			expect(stdout).toMatch(/pass {2}letter@0\.1\.0 \(seed, example\)\n {2}.*nonesuch sans/i);
+			expect(stdout).toMatch(
+				/pass {2}letter@0\.1\.0 \(empty, blank, example\)\n {2}.*nonesuch sans/i
+			);
 			expect(stdout).toMatch(/plate\.typ:2:\d+/);
-			// The seed and the example compile one plate: its warning prints once.
+			// Every document compiles one plate: its warning prints once.
 			expect(stdout.match(/nonesuch sans/gi)).toHaveLength(1);
 
 			const failure = await refused(['check', '--strict'], at);
@@ -170,7 +232,7 @@ describe('quillkit check, on what a quill says', () => {
 			await writeFile(yaml, declared.replace('example: regards', 'example: cheers'));
 
 			const failure = await refused(['check'], at);
-			expect(failure.message).toMatch(/FAIL {2}letter@0\.1\.0\n.*cheers/);
+			expect(failure.message).toMatch(/FAIL {2}letter@0\.1\.0\n(?:.*\n)*.*cheers/);
 			expect(failure.message).toMatch(/^ +hint: /m);
 		},
 		RENDER_MS
@@ -191,7 +253,7 @@ describe('quillkit init', () => {
 			expect(Object.values(pkg.scripts)).toContain('quillkit build');
 
 			const { stdout } = await run(process.execPath, [BIN, 'check'], { cwd: at });
-			expect(stdout).toContain('pass  letter@0.1.0 (seed, example)');
+			expect(stdout).toContain('pass  letter@0.1.0 (empty, blank, example)');
 
 			await run(process.execPath, [BIN, 'build'], { cwd: at });
 			const { quills } = JSON.parse(
@@ -213,86 +275,106 @@ describe('quillkit init', () => {
 describe('quillkit render', () => {
 	const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
-	/** The paths a render printed, one per indented line under its head. */
-	const written = (stdout: string): string[] =>
-		stdout
-			.split('\n')
-			.filter((line) => line.startsWith('  '))
-			.map((line) => line.trim());
+	/** The paths a render printed, one per line. */
+	const written = (stdout: string): string[] => stdout.split('\n').filter((line) => line !== '');
 
 	it(
-		"writes the quill's example as one PNG per page under --png, into --out",
+		"writes the quill's example to the file -o names, its extension picking the format",
 		async () => {
 			const source = await temp.collection();
-			const out = join(await temp.dir(), 'pages');
 			const { stdout } = await run(
 				process.execPath,
-				[BIN, 'render', 'showcase', '--png', '-o', out],
+				[BIN, 'render', 'showcase', '-o', 'pages/out.png'],
 				{ cwd: source }
 			);
-
-			expect(stdout).toContain('quillkit render showcase (example):');
 			const files = written(stdout);
-			expect(files.length).toBeGreaterThan(0);
-			expect((await readdir(out)).sort()).toEqual(files.map((f) => f.slice(out.length + 1)).sort());
-			for (const file of files) expect((await readFile(file)).subarray(0, 4)).toEqual(PNG);
+			expect(files.length).toBeGreaterThan(1);
+			expect(files.map((f) => f.replace(/-\d+\.png$/, ''))).toEqual(
+				files.map(() => join('pages', 'out'))
+			);
+			for (const file of files)
+				expect((await readFile(join(source, file))).subarray(0, 4)).toEqual(PNG);
 		},
 		RENDER_MS
 	);
 
 	it(
-		'writes the seed, or a markdown document, as one PDF in the working directory',
+		'names the file after the quill, or beside the document, without -o',
 		async () => {
 			const source = await temp.collection();
-			const seed = await run(process.execPath, [BIN, 'render', 'usaf_memo', '--seed'], {
+			const blank = await run(process.execPath, [BIN, 'render', 'usaf_memo', '--blank'], {
 				cwd: source
 			});
-			expect(seed.stdout).toContain('quillkit render usaf_memo (seed):');
+			expect(written(blank.stdout)).toEqual(['usaf_memo.pdf']);
 
-			await writeFile(join(source, 'memo.md'), '~~~\n$quill: usaf_memo\n~~~\n\nBody text.\n');
-			const doc = await run(process.execPath, [BIN, 'render', 'usaf_memo', 'memo.md'], {
+			await mkdir(join(source, 'drafts'));
+			await writeFile(
+				join(source, 'drafts', 'memo.md'),
+				'~~~\n$quill: usaf_memo\n~~~\n\nBody text.\n'
+			);
+			const doc = await run(process.execPath, [BIN, 'render', 'drafts/memo.md', '-f', 'docx'], {
 				cwd: source
 			});
-
-			for (const { stdout } of [seed, doc]) {
-				const [file, ...rest] = written(stdout);
-				expect(rest).toEqual([]);
-				expect(file!.startsWith(source)).toBe(true);
-				expect((await readFile(file!, 'latin1')).startsWith('%PDF')).toBe(true);
-			}
+			expect(written(doc.stdout)).toEqual([join('drafts', 'memo.docx')]);
+			expect(
+				(await readFile(join(source, 'drafts', 'memo.docx'))).subarray(0, 2).toString('latin1')
+			).toBe('PK');
+			expect((await readFile(join(source, 'usaf_memo.pdf'), 'latin1')).startsWith('%PDF')).toBe(
+				true
+			);
 		},
 		RENDER_MS
 	);
 
 	it(
-		'writes the seed as one Word file under --docx',
+		'renders a quill that stands alone, where it stands, and reports as JSON',
+		async () => {
+			const source = await temp.collection();
+			const quill = join(source, 'quills', 'usaf_memo', '0.0.0');
+			const out = join(await temp.dir(), 'memo.docx');
+			const { stdout } = await run(process.execPath, [BIN, 'render', '-o', out, '--json'], {
+				cwd: quill
+			});
+			const report = JSON.parse(stdout) as Report;
+			expect(report.ok).toBe(true);
+			expect(report.files).toHaveLength(1);
+			expect(existsSync(out)).toBe(true);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'writes one artifact to stdout under -o -',
 		async () => {
 			const source = await temp.collection();
 			const { stdout } = await run(
 				process.execPath,
-				[BIN, 'render', 'usaf_memo', '--seed', '--docx'],
-				{
-					cwd: source
-				}
+				[BIN, 'render', 'usaf_memo', '--blank', '-o', '-'],
+				{ cwd: source, encoding: 'latin1', maxBuffer: 1 << 26 }
 			);
-			const [file, ...rest] = written(stdout);
-			expect(rest).toEqual([]);
-			expect(file!.endsWith('.docx')).toBe(true);
-			expect((await readFile(file!)).subarray(0, 2).toString('latin1')).toBe('PK');
+			expect(stdout.startsWith('%PDF')).toBe(true);
 		},
 		RENDER_MS
 	);
 
-	it('refuses two documents, two formats, and a render with no quill, before writing anything', async () => {
+	it('refuses a wrong invocation with exit 2, before writing anything', async () => {
 		const source = await temp.collection();
 		const before = await readdir(source);
-		for (const args of [
-			['render', 'showcase', '--seed', '--example'],
-			['render', 'showcase', 'doc.md', '--seed'],
-			['render', 'showcase', '--png', '--docx'],
-			['render', '--png']
-		])
-			expect((await refused(args, source)).message, args.join(' ')).toMatch(/Usage:/);
+		for (const [args, said] of [
+			[['render', 'showcase', '--seed'], /--blank/],
+			[['render', 'showcase', '--example'], /default/],
+			[['render', 'showcase', '--png'], /-f png/],
+			[['render', 'showcase', '--docx'], /-f docx/],
+			[['render', 'showcase', '-f', 'docx', '-o', 'x.pdf'], /disagrees/],
+			[['render', 'showcase', '-f', 'tiff'], /-f takes one of/],
+			[['render', 'showcase', '-o', 'quills'], /is a directory/],
+			[['render', 'a.md', 'b.md'], /one document/],
+			[['render'], /render takes one quill/]
+		] as const) {
+			const failure = await refused([...args], source);
+			expect(failure.message, args.join(' ')).toMatch(said);
+			expect(failure.code, args.join(' ')).toBe(2);
+		}
 		expect(await readdir(source)).toEqual(before);
 	});
 });
@@ -395,8 +477,7 @@ describe('how a flag is spelled', () => {
 			expect((await refused(['build', 'quiver', flag], source)).message).toMatch(
 				/--out takes a value/
 			);
-		// The quiver is the working directory: a `--quiver` read as absent would gate the
-		// wrong tree.
+		// A flag read as absent would run the verb without what was asked.
 		for (const args of [
 			['check', '--quiver', '.'],
 			['check', '--drafts'],
@@ -409,6 +490,14 @@ describe('how a flag is spelled', () => {
 	});
 });
 
+describe('the bin asked for its version', () => {
+	it("prints the package's version and succeeds", async () => {
+		const own = JSON.parse(await readFile(MANIFEST, 'utf8')) as { version: string };
+		const { stdout } = await run(process.execPath, [BIN, '--version'], { cwd: await temp.dir() });
+		expect(stdout.trim()).toBe(`quillkit ${own.version}`);
+	});
+});
+
 describe('the bin asked for help', () => {
 	it('prints usage and succeeds, with or without a verb', async () => {
 		const at = await temp.dir();
@@ -417,11 +506,25 @@ describe('the bin asked for help', () => {
 			expect(stdout, args.join(' ')).toMatch(/Usage:/);
 		}
 	});
+
+	it('prints one verb alone when a verb is named', async () => {
+		const at = await temp.dir();
+		for (const args of [
+			['render', '--help'],
+			['help', 'render']
+		]) {
+			const { stdout } = await run(process.execPath, [BIN, ...args], { cwd: at });
+			expect(stdout, args.join(' ')).toContain('quillkit render');
+			expect(stdout, args.join(' ')).not.toContain('quillkit build');
+		}
+	});
 });
 
 describe('the bin without a verb', () => {
-	it('prints usage and fails', async () => {
-		expect((await refused([], await temp.dir())).message).toMatch(/Usage:/);
+	it('prints usage and fails as an invocation', async () => {
+		const failure = await refused([], await temp.dir());
+		expect(failure.message).toMatch(/Usage:/);
+		expect(failure.code).toBe(2);
 	});
 
 	it('prints usage for a name the verb table inherits', async () => {

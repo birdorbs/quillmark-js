@@ -11,8 +11,7 @@ import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { fromDir } from '@quillmark/quiver/node';
-import { gate } from '../src/gate.js';
-import { render, type Source } from '../src/render.js';
+import { gate, renderPdf } from './helpers/verbs.js';
 import { scratch } from './helpers/collection.js';
 
 /** A real Typst backend load and three documents compiled. */
@@ -135,10 +134,8 @@ describe('the reference samples', () => {
 		'pass `check --strict`',
 		async () => {
 			const { root } = await laid();
-			const said = vi.spyOn(console, 'error').mockImplementation(() => {});
-			vi.spyOn(console, 'log').mockImplementation(() => {});
-			const verdict = await gate(root, { strict: true });
-			expect(verdict, said.mock.calls.flat().join('\n')).toEqual({ pass: 1, fail: 0 });
+			const { pass, fail, said } = await gate(root, { strict: true });
+			expect({ pass, fail }, said.join('\n')).toEqual({ pass: 1, fail: 0 });
 		},
 		RENDER_MS
 	);
@@ -148,16 +145,10 @@ describe('the reference samples', () => {
 		async () => {
 			const { root, ref, document } = await laid();
 			const out = await temp.dir();
-			const sources: Source[] = [
-				{ kind: 'example' },
-				{ kind: 'seed' },
-				{ kind: 'file', path: document }
-			];
-			for (const source of sources) {
-				const { files, warnings, what } = await render(root, ref, { source, format: 'pdf', out });
-				expect(warnings, what).toEqual([]);
-				expect(files).toHaveLength(1);
-				expect((await readFile(files[0]!)).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+			for (const source of ['example', 'blank', { path: document }] as const) {
+				const { file, warnings } = await renderPdf(root, ref, source, out);
+				expect(warnings, JSON.stringify(source)).toEqual([]);
+				expect((await readFile(file)).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 			}
 		},
 		RENDER_MS
@@ -167,17 +158,13 @@ describe('the reference samples', () => {
 		'wrap a vendored Typst template: the gate passes and the example and seed render unwarned',
 		async () => {
 			const { root, ref } = await wrapped();
-			const said = vi.spyOn(console, 'error').mockImplementation(() => {});
-			vi.spyOn(console, 'log').mockImplementation(() => {});
-			const verdict = await gate(root, { strict: true });
-			expect(verdict, said.mock.calls.flat().join('\n')).toEqual({ pass: 1, fail: 0 });
+			const { pass, fail, said } = await gate(root, { strict: true });
+			expect({ pass, fail }, said.join('\n')).toEqual({ pass: 1, fail: 0 });
 
 			const out = await temp.dir();
-			const sources: Source[] = [{ kind: 'example' }, { kind: 'seed' }];
-			for (const source of sources) {
-				const { files, warnings, what } = await render(root, ref, { source, format: 'pdf', out });
-				expect(warnings, what).toEqual([]);
-				expect(files).toHaveLength(1);
+			for (const source of ['example', 'blank'] as const) {
+				const { warnings } = await renderPdf(root, ref, source, out);
+				expect(warnings, source).toEqual([]);
 			}
 		},
 		RENDER_MS

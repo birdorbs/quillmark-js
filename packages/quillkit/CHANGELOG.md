@@ -4,6 +4,17 @@
 
 ## Unreleased
 
+**A quill stands alone.** Every verb acts on what it is given: a quill's directory or `.quill` file, a quiver's directory, a document, which finds its quill by its `$quill:` line, or a quill's name in the enclosing quiver. Given nothing, it acts on the quill or quiver the working directory is in, found by walking up. `npx quillkit adopt main.typ` then `npx quillkit render -o paper.docx` renders an adopted Typst project where it stands, and `adopt` prints that next step.
+
+**`render` and `check` take the native `quillmark` grammar.** Breaking:
+
+- `render`'s `-o` is a file whose extension picks the format, `-f` names a format where there is no `-o`, and `-o -` writes to stdout. Without `-o` the file lands beside the document, or in the working directory as `<quill>.<ext>`. `--seed` is `--blank`, `--png` and `--docx` are `-f` or the `-o` extension, `--example` is the default, and each old spelling fails naming its replacement. `--font`, `--today`, `--ppi`, `--title` and the `svg` format are new.
+- `check` given a quill, or run inside one, checks that quill alone; given a quiver, every quill in it. A quill's empty document now renders beside its blank form and example. Given documents, `check` holds each to its quill's schema, and `--regions` reports the filled fields no click reaches.
+
+**`--json` and exit codes on every verb that ends.** `init`, `adopt`, `check`, `render` and `build` print one object, `ok`, `files`, `diagnostics` and `next`, under `--json`, a refusal included. A verb exits `0` when done, `1` when the thing is wrong and `2` when the invocation is wrong, where it exited `1` for both. `adopt --json` carries `files` and `diagnostics` in place of `warnings`.
+
+**`quillkit <verb> --help` prints that verb alone, and `quillkit --version` prints the version.** `serve` and `build` act on the enclosing quiver, run from anywhere inside it.
+
 ## v0.32.0 - 2026-12-01
 
 **quillkit carries `quillmark` 0.144.0 in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI; `carried.json` names it `quillmark`.
