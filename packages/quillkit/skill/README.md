@@ -21,11 +21,11 @@ npm install --no-save pdfjs-dist@6   # the scripts need it; a later npm install 
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillkit/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
 
-# render: the example (every field's example:), the blank seed, or a document
-npx quillkit render <name> -o design/<name>/compare                 # <name>-example.pdf
-npx quillkit render <name> --png -o design/<name>/compare           # PNGs to look at
-npx quillkit render <name> --seed --png -o design/<name>/compare
-npx quillkit render <name> design/<name>/fixtures/<doc>.md -o design/<name>/compare   # <name>-<doc>.pdf
+# render: the example (every field's example:), the blank form, or a document; -o's extension picks the format
+npx quillkit render <name> -o design/<name>/compare/<name>-example.pdf
+npx quillkit render <name> -o design/<name>/compare/<name>-example.png          # one PNG per page, -1, -2, ...
+npx quillkit render <name> --blank -o design/<name>/compare/<name>-seed.png
+npx quillkit render <name> design/<name>/fixtures/<doc>.md -o design/<name>/compare/<name>-<doc>.pdf
 
 # compare lines and images: exits 0 inside the tolerance, 1 outside
 node node_modules/quillkit/skill/scripts/compare.mjs <source.pdf> <render.pdf> --tolerance 1

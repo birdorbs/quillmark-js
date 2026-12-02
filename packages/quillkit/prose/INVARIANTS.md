@@ -8,11 +8,35 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### Verbs and targets
 
-**The quiver is the working directory.** No verb takes a path to it, so a `scripts` entry and a terminal mean the same tree. `init` and `adopt` are the two that read no quiver, being where one, or a quill, comes from. A verb refuses a flag it does not take rather than read it as absent.
+**quillkit is the Quillmark CLI, and the native `quillmark` binary is its two-verb subset.** The native binary keeps `render` and `check` for a Rust developer or a CI job with no Node; everything else is quillkit's alone.
 
-**The targets are `studio` and `quiver`, and studio is every verb's default**: the client a quiver's own authors judge it in, and the packed quiver alone. Rejected: an `app` target, a form site configured per quiver, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
+### What a verb acts on
 
-**`render` takes a quill, not a target**, and renders through the engine and font suite `check` builds, so a page it writes is a page the gate rendered.
+**One rule resolves every verb's argument**: a directory holding `Quill.yaml` or a `.quill` file is that quill, a directory holding `Quiver.yaml` every quill in it, a markdown file that document with the quill its `$quill:` line names, and a bare snake_case word, with an optional `@version`, that quill in the enclosing quiver. With nothing named, the verb walks up from the working directory to the nearest `Quill.yaml` or `Quiver.yaml`, as cargo finds a package or a workspace. An argument with a `/` or an extension is a path, and so is a bare word naming a quill or quiver directory in the working directory, since the native CLI reads every argument as a path and `render letter` must mean one thing in both tools.
+
+**A quill stands alone.** A quiver is a folder of quills, as a cargo workspace is a folder of packages, and nothing requires one: a directory holding `Quill.yaml` renders and checks where it is, with no `init`, no install and no version directory. That is what lets a Typst user adopt a project in place and render it in the next command. Rejected: the quiver as the working directory, with no verb taking a path to it, which made an adopted project unrenderable until it was moved under `quills/`.
+
+**A document finds its quill** by its `$quill:` line: the quill it sits in or beside, else that quill in the nearest quiver above it, else above the working directory. Given beside a quill, it is held to that quill, and a `$quill:` naming another is refused.
+
+**The targets `studio` and `quiver` remain the deploy verbs' words**, `serve` and `build`, which act on the enclosing quiver: the client a quiver's own authors judge it in, and the packed quiver alone. Rejected: an `app` target, a form site configured per quiver, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
+
+### The shared grammar
+
+**`render` and `check` accept every native invocation with the same result**: the exit code, the JSON report and the files written. The native reference page is the specification, and quillkit pinned to a release implements that release's grammar. quillkit only adds verbs, targets and flags; it never gives a shared spelling a second meaning. Rejected: two grammars, which is how the two tools came to disagree on what `-o` and checking a quill mean.
+
+**`-o` is a file and its extension picks the format.** `-f` is for when there is no `-o`, and disagreeing with one is refused. Without `-o` the file lands beside the document, or in the working directory named after the quill, and pages of PNG or SVG are numbered.
+
+**With no document, `render` renders the example**, the page with every field filled, or the blank form where the quill declares no example; `--blank` asks for the blank form. The example is what a person adopting or judging a quill wants to see first.
+
+**The one stated difference is fonts.** `render` and `check` build their engine over the `@quillmark/fonts` suite, as every client does, and the native binary renders with the quill's own fonts and `--font` alone (fonts/INVARIANTS §"The font library belongs to the client that builds the engine, never to the content it opens"). A quill that names a suite family without carrying it renders here and warns there.
+
+### Output and exit codes
+
+**stdout carries the result and stderr the diagnostics**, so `render -o -` pipes and a file list reads in a script.
+
+**`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `file`, `line`, `col`, `hint`) and `next`, with a verb's own facts beside them. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on.
+
+**`0` is done, `1` the thing is wrong, and `2` the invocation is wrong**, so a CI step or an agent tells a broken quill from a mistyped command. An old spelling fails with a line naming its replacement rather than running as an alias, since both tools are pre-1.0.
 
 **`serve` shows the source, `preview` the build.** A deploy records which target it was built for, so `preview` takes no target.
 
@@ -32,11 +56,13 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **`check` is what an author is blocked on; `serve` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
 
-**The gate renders every quill's seed**, one card per kind with every field absent, so it proves the plate renders the blank a reader starts from.
+**The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema.
 
 **What an author wrote is held to every diagnostic.** A quill's example document fails on any diagnostic `quill.validate` raises, warnings included, since every value in it is the author's to fix. The render's own warnings and the quill's load warnings fail it only under `--strict`.
 
 **One door.** An author on another test runner spawns the bin and gates what CI gates. Rejected: a second entry onto the verdict, which would be a second answer under one name.
+
+**No lint on descriptions.** A field or card kind without a `description` passes: a titled group or kind is labelled by its title, and the reference quills the skill teaches from declare none on either. Rejected: the native `validate` warning on every field and kind without one, which failed those quills under `--strict`.
 
 ### Where a quiver comes from
 

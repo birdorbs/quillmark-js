@@ -1,84 +1,149 @@
 /**
- * `render`, the look step: one quill's seed, example or a markdown document, rendered through
- * the engine and fonts `check` renders through, to a PDF, a Word file or one PNG per page.
+ * `render`, in the grammar the native `quillmark render` shares (INVARIANTS §"The shared
+ * grammar"): one quill's example, blank form or a markdown document, rendered through the
+ * engine and font suite `check` renders through. `-o` is a file whose extension picks the
+ * format; `-o -` is stdout.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { basename, extname, join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import type { Diagnostic, Document, Quill } from 'quillmark';
+import type { OutputFormat } from 'quillmark';
 import { loadSuite } from '@quillmark/fonts/node';
-import { fromDir } from '@quillmark/quiver/node';
+import { unique } from './report.js';
+import { Usage, type QuillAt } from './target.js';
 
-/** Which document is rendered: the quill's own, or a markdown file's. */
-export type Source = { kind: 'seed' } | { kind: 'example' } | { kind: 'file'; path: string };
+const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
+
+export interface RenderRequest {
+	quill: QuillAt;
+	/** The markdown document, absolute; absent for the quill's own. */
+	document?: string;
+	blank: boolean;
+	/** A file, `-` for stdout, or absent to derive one. */
+	out?: string;
+	format?: string;
+	fonts: string[];
+	today?: string;
+	ppi?: number;
+	title?: string;
+	cwd: string;
+}
 
 export interface Rendered {
-	/** The files written, in page order. */
+	/** The files written, in page order; empty under `-o -`. */
 	files: string[];
-	/** The document's own warnings, then the render's, each printed whole. */
-	warnings: string[];
-	/** What was rendered: `seed`, `example` or the file's path. */
+	/** The bytes, when they go to stdout. */
+	stdout?: Uint8Array;
+	diagnostics: Diagnostic[];
+	/** What was rendered: `example`, `blank` or the document's path. */
 	what: string;
 }
 
-export async function render(
-	root: string,
-	ref: string,
-	{
-		source,
-		format,
-		out
-	}: { source: Source | undefined; format: 'pdf' | 'docx' | 'png'; out: string }
-): Promise<Rendered> {
-	const { init, Engine, isQuillmarkError } = await import('quillmark');
-	const { formatDiagnostic } = await init();
-	const quiver = await fromDir(root);
-	const quill = await quiver.getQuill(ref);
+/** Thrown with the diagnostics a failed render drew, warnings beside the errors. */
+export class RenderFailed extends Error {
+	constructor(
+		readonly what: string,
+		readonly diagnostics: Diagnostic[]
+	) {
+		super(`${what} does not render`);
+	}
+}
 
-	const { doc, what, stem } = await documentOf(quill, ref, source);
+const isFormat = (word: string): word is OutputFormat =>
+	(FORMATS as readonly string[]).includes(word);
+
+/** An `-o` extension naming a format states it a second time: it supplies an omitted `-f`
+ *  and must agree with a given one. Any other extension names no format. */
+export function formatOf(flag: string | undefined, out: string | undefined): OutputFormat {
+	if (flag !== undefined && !isFormat(flag))
+		throw new Usage(`-f takes one of ${FORMATS.join(', ')}, got "${flag}"`);
+	const ext = out === undefined || out === '-' ? '' : extname(out).slice(1).toLowerCase();
+	const named = isFormat(ext) ? ext : undefined;
+	if (flag !== undefined && named !== undefined && flag !== named)
+		throw new Usage(
+			`-f ${flag} disagrees with -o ${out}, which names ${named}; drop -f to write ${named}, or give -o a .${flag} extension`
+		);
+	return flag ?? named ?? 'pdf';
+}
+
+/** `path` with `-<page>` after its stem: `out.svg` at page 2 is `out-2.svg`. */
+export function pagePath(path: string, page: number): string {
+	const ext = extname(path);
+	return join(dirname(path), `${basename(path, ext)}-${page}${ext}`);
+}
+
+export async function render(req: RenderRequest): Promise<Rendered> {
+	const format = formatOf(req.format, req.out);
+	if (req.out !== undefined && req.out !== '-') {
+		const at = resolve(req.cwd, req.out);
+		if (existsSync(at) && (await stat(at)).isDirectory())
+			throw new Usage(
+				`-o names a file, and ${req.out} is a directory: give -o ${join(req.out, `<name>.${format}`)}`
+			);
+	}
+	const { init, Engine, isQuillmarkError } = await import('quillmark');
+	await init();
+	const quill = await req.quill.load();
+	const { doc, what } = await documentOf(quill, req);
 	const said: Diagnostic[] = [...quill.warnings, ...doc.warnings];
 	let artifacts: { bytes: Uint8Array }[];
 	try {
-		const engine = new Engine({ fonts: await loadSuite() });
-		const result = await engine.render(quill, doc, { format });
+		const own = await Promise.all(
+			req.fonts.map(async (f) => new Uint8Array(await readFile(resolve(req.cwd, f))))
+		);
+		const engine = new Engine({ fonts: [...own, ...(await loadSuite())] });
+		const options = {
+			format,
+			...(req.ppi === undefined ? {} : { ppi: req.ppi }),
+			...(req.title === undefined ? {} : { title: req.title })
+		};
+		const result = await engine.render(quill, doc, options, req.today);
 		artifacts = result.artifacts;
 		said.push(...result.warnings);
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
-		throw new Error(
-			`${what} does not render\n${err.diagnostics.map((d) => formatDiagnostic(d)).join('\n')}`
-		);
+		throw new RenderFailed(what, unique([...said, ...err.diagnostics]));
 	} finally {
 		doc.free();
 	}
-	if (artifacts.length === 0) throw new Error(`${what} render produced no artifacts`);
+	const diagnostics = unique(said);
+	if (artifacts.length === 0) throw new Error(`${what} rendered nothing`);
 
-	const dir = resolve(out);
-	await mkdir(dir, { recursive: true });
-	const name = `${ref.split('@')[0]}-${stem}`;
-	const files =
-		format === 'png'
-			? artifacts.map((_, i) => join(dir, `${name}-${i + 1}.png`))
-			: [join(dir, `${name}.${format}`)];
+	if (req.out === '-') {
+		if (artifacts.length > 1)
+			throw new Usage(
+				`${format} renders ${artifacts.length} pages, one file each, and -o - carries one; give -o a file to write the pages`
+			);
+		return { files: [], stdout: artifacts[0]!.bytes, diagnostics, what };
+	}
+	const out =
+		req.out !== undefined
+			? resolve(req.cwd, req.out)
+			: req.document !== undefined
+				? join(dirname(req.document), `${basename(req.document, extname(req.document))}.${format}`)
+				: resolve(req.cwd, `${quill.metadata.name}.${format}`);
+	const files = artifacts.length === 1 ? [out] : artifacts.map((_, i) => pagePath(out, i + 1));
+	await mkdir(dirname(out), { recursive: true });
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
-	return { files, what, warnings: [...new Set(said.map((d) => formatDiagnostic(d)))] };
+	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
 }
 
-/** The document `source` names; with none, the example where the quill declares one, else
- *  the seed, as studio opens a quill (INVARIANTS §"The document is the blueprint's"). */
+/** The document asked for: a file, the blank form under `--blank`, else the example where
+ *  the quill declares one and the blank form where it does not. */
 async function documentOf(
 	quill: Quill,
-	ref: string,
-	source: Source | undefined
-): Promise<{ doc: Document; what: string; stem: string }> {
-	if (source?.kind === 'file') {
-		const doc = quill.parse(await readFile(source.path, 'utf8'));
-		return { doc, what: source.path, stem: basename(source.path, extname(source.path)) };
-	}
-	if (source?.kind !== 'seed') {
+	req: RenderRequest
+): Promise<{ doc: Document; what: string }> {
+	if (req.document !== undefined)
+		return {
+			doc: quill.parse(await readFile(req.document, 'utf8')),
+			what: relative(req.cwd, req.document) || req.document
+		};
+	if (!req.blank) {
 		const example = quill.exampleDocument();
-		if (example) return { doc: example, what: 'example', stem: 'example' };
-		if (source?.kind === 'example') throw new Error(`${ref} declares no example`);
+		if (example) return { doc: example, what: 'example' };
 	}
-	return { doc: quill.seedDocument(), what: 'seed', stem: 'seed' };
+	return { doc: quill.seedDocument(), what: 'blank' };
 }

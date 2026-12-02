@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { render } from '../src/render.js';
+import { renderPdf } from './helpers/verbs.js';
 import { scratch } from './helpers/collection.js';
 
 const run = promisify(execFile);
@@ -23,9 +23,9 @@ afterEach(() => temp.cleanup());
 async function pdfs(): Promise<{ example: string; seed: string }> {
 	const root = await temp.collection();
 	const out = await temp.dir();
-	const one = async (kind: 'example' | 'seed') =>
-		(await render(root, 'showcase', { source: { kind }, format: 'pdf', out })).files[0]!;
-	return { example: await one('example'), seed: await one('seed') };
+	const one = async (kind: 'example' | 'blank') =>
+		(await renderPdf(root, 'showcase', kind, out)).file;
+	return { example: await one('example'), seed: await one('blank') };
 }
 
 interface Comparison {

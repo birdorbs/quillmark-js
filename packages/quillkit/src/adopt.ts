@@ -25,6 +25,8 @@ export interface Adopted {
 	/** Each of the Typst CLI's families carried into `assets/fonts/`. */
 	fonts: string[];
 	warnings: Diagnostic[];
+	/** Each file written, relative to the working directory. */
+	files: string[];
 	/** What to run or do next. */
 	next: string;
 }
@@ -327,7 +329,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		);
 	}
 
-	await writeTree(target, out === undefined ? laid : new Map([...project, ...laid]));
+	const written = out === undefined ? laid : new Map([...project, ...laid]);
+	await writeTree(target, written);
 
 	const path = relative(cwd, target) || '.';
 	const inQuiver = path.split(sep).join('/') === `quills/${quillName}/${VERSION}`;
@@ -338,8 +341,15 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		packages,
 		fonts,
 		warnings,
-		next: inQuiver
-			? `npx quillkit render ${quillName} --seed --docx`
-			: `quillmark render ${shown} -o ${quillName}.docx`
+		files: [...written.keys()].map((file) =>
+			relative(cwd, join(target, file)).split(sep).join('/')
+		),
+		next: [
+			'npx quillkit render',
+			inQuiver ? quillName : shown === '.' ? [] : shown,
+			`-o ${quillName}.docx`
+		]
+			.flat()
+			.join(' ')
 	};
 }

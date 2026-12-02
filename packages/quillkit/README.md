@@ -29,33 +29,40 @@ That is the whole install. quillkit carries `@quillmark/quiver` and `quillmark` 
 
 ## The verbs
 
-Every verb but `init` and `adopt` runs over the quiver in the working directory. A verb's argument is a target: `studio` (where you and your co-authors judge the quills, and the target when none is named) or `quiver` (the packed quiver alone). `render` takes a quill instead.
+A verb acts on what you name: a quill's directory or `.quill` file, a quiver's directory, a document (`letter.md`, whose `$quill:` line names its quill), or a quill's name (`letter`, `letter@0.1`) in the enclosing quiver. Named nothing, it acts on the quill or quiver the working directory is in, found by walking up as cargo finds a package. A quill needs no quiver: a directory holding `Quill.yaml` renders and checks on its own. An argument with a `/` or a file extension is a path and a bare word a name, so `./letter` forces the path.
 
-| Verb                      | What it does                                                                          |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `quillkit init [<dir>]`   | lay a new quiver holding one starter quill                                            |
-| `quillkit adopt <source>` | make a Typst project, or a Typst Universe template, a quill                           |
-| `quillkit check`          | the gate: every quill's seed and example render                                       |
-| `quillkit render <quill>` | render one quill's document to a PDF, a `.docx` under `--docx`, or PNGs under `--png` |
-| `quillkit serve [target]` | pack, serve the target over the pack, repack on save                                  |
-| `quillkit build [target]` | lay the target's deploy into `dist/`                                                  |
-| `quillkit preview`        | serve the build in `dist/` the way a static host will                                 |
+`render` and `check` share their grammar with the native `quillmark` binary, and every native invocation means the same here.
 
-| Flag                  | Verbs                        |                                                                                                               |
-| --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `-D`, `--drafts`      | `build`                      | admit versions below `0.1.0` to the deploy; `check` renders every version, and `serve` always packs them      |
-| `-o`, `--out <dir>`   | `build`, `preview`, `render` | the deploy directory, `dist` by default; for `render`, where its files land, the working directory by default |
-| `-o`, `--out <dir>`   | `adopt`                      | where the quill is laid; a project on disk is adopted where it stands without one                             |
-| `--name <name>`       | `adopt`                      | the quill's name, the package's or the project directory's in `snake_case` by default                         |
-| `--json`              | `adopt`                      | print the report as JSON                                                                                      |
-| `-p`, `--port <n>`    | `serve`, `preview`           | `5174` for `serve`, `4174` for `preview`                                                                      |
-| `--open`              | `serve`, `preview`           | open the page in your browser                                                                                 |
-| `--png`               | `render`                     | one PNG per page rather than one PDF                                                                          |
-| `--docx`              | `render`                     | one Word file rather than one PDF, for a Typst quill                                                          |
-| `--seed`, `--example` | `render`                     | the document to render; a `<doc.md>` after the quill names a file instead                                     |
-| `--strict`            | `check`                      | fail a quill on a warning it would otherwise pass with                                                        |
+| Verb                                | What it does                                                        |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `quillkit init [<dir>]`             | lay a new quiver holding one starter quill                          |
+| `quillkit adopt <source>`           | make a Typst project, or a Typst Universe template, a quill         |
+| `quillkit check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema    |
+| `quillkit render [target] [doc.md]` | render a quill's example, its blank form or a document to one file  |
+| `quillkit serve [quiver\|studio]`   | pack the enclosing quiver, serve the target over it, repack on save |
+| `quillkit build [quiver\|studio]`   | lay the target's deploy into `dist/`                                |
+| `quillkit preview`                  | serve the build in `dist/` the way a static host will               |
 
-A verb refuses a flag it does not take, and `--help` anywhere prints the usage.
+| Flag                   | Verbs                                       |                                                                                                          |
+| ---------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `-o`, `--out <file>`   | `render`                                    | the file to write, its extension picking the format; `-o -` writes to stdout                             |
+| `-f`, `--format <fmt>` | `render`                                    | `pdf`, `docx`, `png` or `svg`, for when there is no `-o`; `pdf` by default                               |
+| `--blank`              | `render`                                    | the blank form rather than the example                                                                   |
+| `--font <file>`        | `render`                                    | a font file added to the font suite; repeat for more                                                     |
+| `--today <date>`       | `render`                                    | the `YYYY-MM-DD` a `today` date renders as, the local date by default                                    |
+| `--ppi <n>`            | `render`                                    | pixels per inch for PNG, 144 by default                                                                  |
+| `--title <text>`       | `render`                                    | the PDF and Word document title                                                                          |
+| `--strict`             | `check`                                     | fail on a warning, not only on an error                                                                  |
+| `--regions`            | `check`                                     | render each document and report the filled fields no click on the page reaches                           |
+| `-o`, `--out <dir>`    | `build`, `preview`                          | the deploy directory, `dist` in the quiver by default                                                    |
+| `-o`, `--out <dir>`    | `adopt`                                     | where the quill is laid; a project on disk is adopted where it stands without one                        |
+| `--name <name>`        | `adopt`                                     | the quill's name, the package's or the project directory's in `snake_case` by default                    |
+| `-D`, `--drafts`       | `build`                                     | admit versions below `0.1.0` to the deploy; `check` renders every version, and `serve` always packs them |
+| `-p`, `--port <n>`     | `serve`, `preview`                          | `5174` for `serve`, `4174` for `preview`                                                                 |
+| `--open`               | `serve`, `preview`                          | open the page in your browser                                                                            |
+| `--json`               | `init`, `adopt`, `check`, `render`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                              |
+
+Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement, `quillkit <verb> --help` prints that verb alone, and `quillkit --version` prints the version.
 
 ## Adopting a Typst project
 
@@ -65,7 +72,7 @@ A verb refuses a flag it does not take, and `--help` anywhere prints the usage.
 npx quillkit adopt @preview/basic-resume -o quills/basic_resume/0.0.1
 npx quillkit adopt ../thesis/main.typ -o quills/thesis/0.0.1
 npx quillkit adopt main.typ                  # where the project stands
-npx quillkit render basic_resume --seed --docx
+npx quillkit render basic_resume --blank -o resume.docx
 ```
 
 The quill has no fields: its plate is the project's main file, and its one document is the page the project prints, as a PDF or a Word file. `adopt` fetches each `@preview` package the project imports, and each of theirs, from Typst Universe into `packages/`, and copies the fonts the Typst CLI carries into `assets/fonts/` where the project sets text in them, with their licence texts. Libertinus Serif, Typst's default, is the `@quillmark/fonts` suite's Latin subset, so a character outside Latin falls back to another face and no semibold is carried. It reads no installed font: a family nothing supplies is reported, and its files are yours to put in `assets/fonts/`. It prints each package's licence and warns where one names none; following them is yours.
@@ -83,9 +90,11 @@ Nothing is written unless the quill renders. A directory already holding `Quill.
 }
 ```
 
-It loads the quiver, then renders every version of every quill, drafts included: its seed, the blank document its schema opens on, and its example document where it declares one: the seed with every field's `example:` and every kind's `body.example` committed. Any diagnostic `quill.validate` raises on the example fails the quill, a warning included: every value in it is yours to fix. A root `example.md` is an ordinary file the quill does not read, and the gate warns while one remains.
+Given a quill, it loads it and renders its three documents: the empty one, with every field absent; the blank form a reader starts from; and its example document where it declares one, the blank form with every field's `example:` and every kind's `body.example` committed. Given a quiver, or run inside one, it does that for every version of every quill, drafts included. Any diagnostic `quill.validate` raises on the example fails the quill, a warning included: every value in it is yours to fix. A root `example.md` is an ordinary file the quill does not read, and the gate warns while one remains.
 
-A failure prints every diagnostic as `quillmark render` does, with its code, `file:line:col` and hint. A pass prints the warnings it carried beneath it, a font the plate names but nothing bundles among them; `--strict` fails on them.
+Given documents, it holds each to its quill's schema instead, printing every diagnostic; `--regions` also renders each one and lists the filled fields no click on the page reaches.
+
+A failure prints every diagnostic as `quillmark render` does, with its code, `file:line:col` and hint. A pass prints the warnings it carried beneath it, a font the plate names but nothing bundles among them; `--strict` fails on them. `--json` prints them as one report for an agent or a CI step to read.
 
 On vitest, jest or `node:test`, spawn the bin rather than rebuilding the loop against the library. The gate stays one implementation, and the case gates what CI gates:
 
@@ -107,15 +116,16 @@ npx quillkit serve --open
 
 **Studio** is for authors. Pick a quill, edit, watch it paint, read the errors: `quillkit check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
-`render` is the same look without a browser, for a script or an agent in a loop. It renders one quill's document through the engine and fonts `check` renders through, and prints each file it writes:
+`render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
 ```sh
-npx quillkit render letter --png            # the example where the quill declares one, else the seed
-npx quillkit render letter@0.1 --seed --png  # the blank a reader starts from
-npx quillkit render letter draft.md -o out   # a document of your own, as out/letter-draft.pdf
+npx quillkit render letter -o letter.png         # the example where the quill declares one, one PNG a page
+npx quillkit render letter@0.1 --blank           # the blank form, as letter.pdf
+npx quillkit render draft.md -f docx             # a document of your own, as draft.docx beside it
+npx quillkit render quills/letter/0.1.0 draft.md -o out.pdf
 ```
 
-The quill is named the way studio's address bar names it. Files land as `<quill>-<seed|example|file>.pdf`, `.docx` under `--docx`, or `-<page>.png` for each page under `--png`; the warnings the document and the render carry print above them, and a document that does not render fails with its diagnostics.
+Without `-o`, the file lands beside the document, or in the working directory named after the quill. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
 
 A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over a quiver `build quiver` lays.
 
