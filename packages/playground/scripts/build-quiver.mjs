@@ -7,7 +7,7 @@
 //
 // `--drafts` lifts the quiver's floor, and only `predev` passes it: a dev server offers
 // `usaf_memo@0.0.0` as the picker's second entry, and the Pages build serves `showcase`
-// alone (fixtures/Quiver.yaml).
+// alone (fixtures/README.md).
 
 import { fileURLToPath } from 'node:url';
 import { build } from '@quillmark/quiver/node';

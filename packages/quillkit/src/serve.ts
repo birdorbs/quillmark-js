@@ -1,5 +1,5 @@
 /**
- * The static server `serve` runs the loop over and `preview` serves a deploy with. It
+ * The static server `studio` runs the loop over and `preview` serves a deploy with. It
  * composes its roots (the client and the packed quiver) and reads them per request, so a
  * repack needs no word to it; a loop's server adds a stream that tells an open page one
  * landed.

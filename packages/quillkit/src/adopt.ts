@@ -41,7 +41,7 @@ export interface AdoptOptions {
 	fetch?: Fetch;
 }
 
-/** A draft, which `serve` and `check` include and a build leaves out. */
+/** A draft, which `studio` and `check` include and a build leaves out. */
 const VERSION = '0.0.1';
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
@@ -53,7 +53,7 @@ const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
 const UNKNOWN_FAMILY = 'unknown font family: ';
 
 /** `name` as a quill name: lowercase ASCII, digits and `_`, opening with a letter. */
-function snakeCase(name: string): string {
+export function snakeCase(name: string): string {
 	const out = name
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, '_')

@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**Breaking: `Quiver.yaml` is no longer read, and a quiver names no collection.** A source quiver is a directory holding `quills/<name>/<x.y.z>/`; `fromDir` refuses a root with no `quills/` as `transport_error` and reads nothing beside it. `Quiver.name`, `Quiver.description` and `QuiverError.quiverName` are gone. A ref's `<collection>.` prefix is still valid syntax and resolves as the bare name does, where a prefix other than the quiver's own name was `quill_not_found` (MIGRATION.md).
+
+**Breaking: a built quiver is format 4.** `quiver.json` holds `format` and `quills` alone, with no `name` or `description`. A format-3 artifact under this release is refused as `quiver_invalid` naming the rebuild, and a format-4 artifact under an older reader naming the upgrade.
+
+**`buildQuill(source, out)`**, from `@quillmark/quiver/node`, writes one quill, a directory holding `Quill.yaml` or a `.quill` file, as a built quiver of one, at the name and version its `Quill.yaml` declares and whatever its version. It returns the entry it wrote, whose `bundle` names the quill's `.quill` file.
+
+**A quill's tree leaves out what Quillmark's directory loader does**: `.git`, `target` and `node_modules` at its root, and any `.gitignore`. `build` packed them.
+
 ## v0.41.0 - 2026-12-01
 
 **Breaking: the engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Install `quillmark` and import from it; a host holding both names holds two copies, whose handles each refuses from the other.

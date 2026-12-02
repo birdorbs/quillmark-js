@@ -220,7 +220,7 @@ beforeAll(async () => {
 
 	const collection = await temp.collection();
 	const site = join(await temp.dir(), 'site');
-	await run(process.execPath, [BIN, 'build', 'studio', '--out', site, '--drafts'], {
+	await run(process.execPath, [BIN, 'build', '--out', site, '--drafts'], {
 		cwd: collection
 	});
 	const { quills } = JSON.parse(await readFile(join(site, 'quiver', 'quiver.json'), 'utf8'));

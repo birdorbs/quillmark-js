@@ -56,7 +56,7 @@ describe('watchCollection', () => {
 		const at = await temp.dir();
 		let packs = 0;
 		const watcher = watchCollection(at, [], () => packs++);
-		await writeFile(join(at, 'Quiver.yaml'), 'name: w\n');
+		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');
 		// Inside the settle window, which is the whole of what `close` has to answer
 		// for: the event has landed and the repack has not.
 		await new Promise((ok) => setTimeout(ok, 10));
@@ -73,7 +73,7 @@ describe('watchCollection', () => {
 		await mkdir(at, { recursive: true });
 		let packs = 0;
 		const watcher = watchCollection(at, [], () => packs++);
-		await writeFile(join(at, 'Quiver.yaml'), 'name: w\n');
+		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');
 		await new Promise((ok) => setTimeout(ok, 300));
 		watcher.close();
 		expect(packs).toBe(1);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The shipped quill, drawn. `usaf_memo` is a copy of a real one (fixtures/Quiver.yaml)
+// The shipped quill, drawn. `usaf_memo` is a copy of a real one (fixtures/README.md)
 // and declares nothing for this tier's benefit, so what it asks the surface for is
 // what a quill author asks for: the conformance lane beside `showcase`'s curated one.
 //

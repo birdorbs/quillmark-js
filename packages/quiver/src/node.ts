@@ -11,8 +11,8 @@
 
 import { Quiver, createQuiver } from './quiver.js';
 import { scanSourceQuiver, SourceLoader } from './source-loader.js';
-import { buildQuiver } from './build.js';
-import type { BuildOptions } from './build.js';
+import { buildQuill as buildOne, buildQuiver } from './build.js';
+import type { BuildOptions, BuiltEntry } from './build.js';
 import { loadBuiltQuiver } from './built-loader.js';
 import { transport } from './errors.js';
 import { readFile } from 'node:fs/promises';
@@ -20,26 +20,25 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Reads a Source Quiver from a local directory containing `Quiver.yaml` and
- * `quills/<name>/<version>/Quill.yaml` entries.
+ * Reads a Source Quiver from a local directory holding `quills/<name>/<version>/Quill.yaml`
+ * entries.
  *
  * Also accepts an `import.meta.url`-style `file://` URL; the URL's parent
  * directory is used as the source root.
  *
  * A quiver installed from npm is a directory like any other:
- * `dirname(createRequire(import.meta.url).resolve('<pkg>/Quiver.yaml'))` is its
+ * `dirname(createRequire(import.meta.url).resolve('<pkg>/package.json'))` is its
  * root, resolved from the caller, whose dependencies are reachable from the
  * caller alone under an isolated `node_modules` layout.
  *
- * Throws `quiver_invalid` on schema violations, `transport_error` on I/O
- * failure.
+ * Throws `quiver_invalid` on schema violations, `transport_error` on a root holding no
+ * `quills/` and on I/O failure.
  */
 export async function fromDir(pathOrFileUrl: string): Promise<Quiver> {
 	const dir = pathOrFileUrl.startsWith('file://')
 		? fileURLToPath(new URL('.', pathOrFileUrl))
 		: pathOrFileUrl;
-	const { meta, catalog } = await scanSourceQuiver(dir);
-	return createQuiver(meta.name, meta.description, catalog, new SourceLoader(dir));
+	return createQuiver(await scanSourceQuiver(dir), new SourceLoader(dir));
 }
 
 /**
@@ -80,12 +79,27 @@ export async function build(
 	return buildQuiver(sourceDir, outDir, options);
 }
 
+/**
+ * Writes one quill, a directory holding `Quill.yaml` or a `.quill` file, to outDir as the
+ * build output `build` writes, holding that quill alone. `Quiver.fromBuiltUrl` and
+ * `fromBuiltDir` read it back as a quiver of one. A `.quill` is carried as its bytes, and
+ * the draft floor is not applied: a quill named outright is built whatever its version.
+ *
+ * Returns the entry written; its `bundle` is the quill's `.quill` file in outDir.
+ *
+ * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
+ * a `.quill` does not open; `transport_error` as `build` does.
+ */
+export async function buildQuill(source: string, outDir: string): Promise<BuiltEntry> {
+	return buildOne(source, outDir);
+}
+
 // The rest of the public surface, so a Node consumer needs one import.
 
 export { Quiver } from './quiver.js';
 export { QuiverError } from './errors.js';
 export type { QuiverErrorCode } from './errors.js';
-export type { BuildOptions } from './build.js';
+export type { BuildOptions, BuiltEntry } from './build.js';
 export { isDraft } from './semver.js';
 
 // The canonical types (`Quill`, `Document`, `Engine`, `RenderResult`, …) are not

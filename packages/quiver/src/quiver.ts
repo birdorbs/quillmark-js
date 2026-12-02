@@ -27,19 +27,9 @@ export interface QuiverLoader {
  * Exported as `createQuiver` for this package's loaders and reachable from no
  * entry in `exports`, so a consumer holds the factories and nothing else.
  */
-let create!: (
-	name: string,
-	description: string | undefined,
-	catalog: Map<string, string[]>,
-	loader: QuiverLoader
-) => Quiver;
+let create!: (catalog: Map<string, string[]>, loader: QuiverLoader) => Quiver;
 
 export class Quiver {
-	readonly name: string;
-
-	/** What `Quiver.yaml` says the collection is; `undefined` where the field is absent. */
-	readonly description: string | undefined;
-
 	readonly #catalog: ReadonlyMap<string, readonly string[]>;
 	readonly #loader: QuiverLoader;
 
@@ -56,20 +46,13 @@ export class Quiver {
 	 * `Quiver.fromBuiltFiles`, or `fromDir` / `fromBuiltDir` from
 	 * `@quillmark/quiver/node`), which is what names the thing being read.
 	 */
-	private constructor(
-		name: string,
-		description: string | undefined,
-		catalog: Map<string, string[]>,
-		loader: QuiverLoader
-	) {
-		this.name = name;
-		this.description = description;
+	private constructor(catalog: Map<string, string[]>, loader: QuiverLoader) {
 		this.#catalog = new Map(catalog);
 		this.#loader = loader;
 	}
 
 	static {
-		create = (name, description, catalog, loader) => new Quiver(name, description, catalog, loader);
+		create = (catalog, loader) => new Quiver(catalog, loader);
 	}
 
 	/**
@@ -128,9 +111,9 @@ export class Quiver {
 	 * Resolves a selector ref → canonical ref (e.g. "memo" → "memo@1.1.0").
 	 *
 	 * Selector forms: `name`, `name@x.y`, `name@x.y.z`. Picks the highest
-	 * matching version in this quiver. A name prefixed with this quiver's
-	 * own name (`<quiver>.name`) resolves as the bare name does; one prefixed with
-	 * any other collection is `quill_not_found`. The canonical ref is bare.
+	 * matching version in this quiver. A collection prefix (`<collection>.name`)
+	 * is valid syntax, reserved for namespaces, and resolves as the bare name
+	 * does. The canonical ref is bare.
 	 *
 	 * Sync, and in-memory by construction rather than by implementation: every
 	 * loader materializes the catalog as the quiver is built, and `QuiverLoader`
@@ -141,9 +124,8 @@ export class Quiver {
 	 *   - `quill_not_found` if no version matches
 	 */
 	resolve(ref: string): string {
-		const { collection, name, selector } = parseQuillRef(ref);
-		const versions =
-			collection === undefined || collection === this.name ? this.#catalog.get(name) : undefined;
+		const { name, selector } = parseQuillRef(ref);
+		const versions = this.#catalog.get(name);
 
 		if (versions !== undefined) {
 			// Every loader materializes a catalog sorted descending, so the first match is
@@ -156,11 +138,7 @@ export class Quiver {
 			if (winner !== undefined) return `${name}@${winner}`;
 		}
 
-		throw new QuiverError(
-			'quill_not_found',
-			`No quill found for ref "${ref}" in quiver "${this.name}".`,
-			{ ref, quiverName: this.name }
-		);
+		throw new QuiverError('quill_not_found', `No quill found for ref "${ref}".`, { ref });
 	}
 
 	/**

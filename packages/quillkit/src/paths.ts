@@ -1,4 +1,4 @@
-/** The paths this package knows: the client and the starter it ships, and the containment
+/** The paths this package knows: the client, the starter and the reference it ships, and the containment
  *  three refusals turn on (a watcher's own output, a server's mount, and an out that owns
  *  its input). */
 
@@ -12,8 +12,11 @@ import { fileURLToPath } from 'node:url';
  */
 export const STUDIO = fileURLToPath(new URL('../dist/client/', import.meta.url));
 
-/** The quiver `init` copies. */
+/** The quill `init` copies. */
 export const STARTER = fileURLToPath(new URL('../starter/', import.meta.url));
+
+/** The reference pages and scripts for building a quill, which `docs` prints. */
+export const SKILL = fileURLToPath(new URL('../skill/', import.meta.url));
 
 /** True when `at` is `abs` or an ancestor of it. */
 export function within(at: string, abs: string): boolean {

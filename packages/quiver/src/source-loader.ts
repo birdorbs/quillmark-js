@@ -8,10 +8,8 @@ import type { Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { QuiverError, transport } from './errors.js';
-import { parseQuiverYaml } from './quiver-yaml.js';
 import { QUILL_NAME_RULE, isQuillName } from './ref.js';
 import { isCanonicalSemver, compareSemver } from './semver.js';
-import type { QuiverMeta } from './quiver-yaml.js';
 import type { QuiverLoader } from './quiver.js';
 
 /**
@@ -40,14 +38,29 @@ async function statOwn(path: string): Promise<Stats> {
  * Asked of a directory holding a quill rather than of every directory, so a stray
  * one holding none stays ignored: what has to be addressable is a catalog row.
  */
-function refuseUnnamedQuill(quillName: string, quiverName: string): void {
+function refuseUnnamedQuill(quillName: string): void {
 	if (!isQuillName(quillName)) {
 		throw new QuiverError(
 			'quiver_invalid',
-			`Quill directory "${quillName}" is not a quill name — a name is ${QUILL_NAME_RULE}`,
-			{ quiverName }
+			`Quill directory "${quillName}" is not a quill name — a name is ${QUILL_NAME_RULE}`
 		);
 	}
+}
+
+/**
+ * What a `Quill.yaml` says the quill is, read as text: `quill.name` and `quill.version` where
+ * each is a string. A file that does not parse says nothing, and is Quillmark's to report when
+ * the quill loads.
+ */
+export function declaredBy(raw: Uint8Array): { name?: unknown; version?: unknown } {
+	let parsed: unknown;
+	try {
+		parsed = parseYaml(new TextDecoder().decode(raw), { schema: 'failsafe' });
+	} catch {
+		return {};
+	}
+	const quill = (parsed as { quill?: unknown } | null)?.quill;
+	return typeof quill === 'object' && quill !== null ? quill : {};
 }
 
 /**
@@ -57,27 +70,14 @@ function refuseUnnamedQuill(quillName: string, quiverName: string): void {
  * one is compared as written. A field absent or not a string is Quillmark's to report
  * when the quill loads.
  */
-function refuseMisplacedQuill(
-	raw: Uint8Array,
-	name: string,
-	version: string,
-	quiverName: string
-): void {
-	let parsed: unknown;
-	try {
-		parsed = parseYaml(new TextDecoder().decode(raw), { schema: 'failsafe' });
-	} catch {
-		return;
-	}
-	const quill = (parsed as { quill?: unknown } | null)?.quill;
-	if (typeof quill !== 'object' || quill === null) return;
-	const declared = quill as { name?: unknown; version?: unknown };
+function refuseMisplacedQuill(raw: Uint8Array, name: string, version: string): void {
+	const declared = declaredBy(raw);
 
 	if (typeof declared.name === 'string' && declared.name !== name) {
 		throw new QuiverError(
 			'quiver_invalid',
 			`Quill "${name}@${version}" declares quill.name "${declared.name}": a quill sits at quills/<quill.name>/<quill.version>/`,
-			{ quiverName, version }
+			{ version }
 		);
 	}
 
@@ -88,72 +88,42 @@ function refuseMisplacedQuill(
 		throw new QuiverError(
 			'quiver_invalid',
 			`Quill "${name}@${version}" declares quill.version "${declared.version}": ${rule}`,
-			{ quiverName, version }
+			{ version }
 		);
 	}
 }
 
 /**
- * Scans a Source Quiver root directory.
- *
- * Reads `<rootDir>/Quiver.yaml`, then walks `<rootDir>/quills/<name>/<version>/`
- * to build a catalog of quill names → sorted versions (descending).
+ * Scans a Source Quiver root directory: walks `<rootDir>/quills/<name>/<version>/` to build
+ * a catalog of quill names → sorted versions (descending).
  *
  * Throws:
- *   - `quiver_invalid` if Quiver.yaml is invalid, any rung it opens or reads is a
- *     symlink, a quill dir holding versions is not a quill name, a version dir
- *     name is non-canonical, or a version dir is missing its Quill.yaml or holds
- *     one naming another quill or version.
- *   - `transport_error` for I/O failures (permissions, etc.).
+ *   - `quiver_invalid` if any rung it opens or reads is a symlink, a quill dir holding
+ *     versions is not a quill name, a version dir name is non-canonical, or a version dir
+ *     is missing its Quill.yaml or holds one naming another quill or version.
+ *   - `transport_error` where `quills/` is missing, and for I/O failures (permissions, etc.).
  *
- * Missing `quills/` directory is not an error — the quiver is valid but empty.
+ * An empty `quills/` is not an error: the quiver is valid but empty.
  */
-export async function scanSourceQuiver(rootDir: string): Promise<{
-	meta: QuiverMeta;
-	catalog: Map<string, string[]>;
-}> {
-	const quiverYamlPath = join(rootDir, 'Quiver.yaml');
-	let raw: Uint8Array;
-	try {
-		await lstatOwn(quiverYamlPath);
-		raw = await readFile(quiverYamlPath);
-	} catch (err) {
-		if (err instanceof QuiverError) throw err;
-		// ENOENT → transport_error: a missing Quiver.yaml means the path itself
-		// does not point to a quiver — this is a missing-path condition, not a
-		// structural violation of a quiver that exists.
-		// (Contrast: missing Quill.yaml inside a version dir is quiver_invalid —
-		// the version dir exists but lacks its required sentinel file.)
-		const code = (err as NodeJS.ErrnoException).code;
-		if (code === 'ENOENT') {
-			throw new QuiverError(
-				'transport_error',
-				`Source Quiver at "${rootDir}" is missing required "Quiver.yaml"`,
-				{ cause: err }
-			);
-		}
-		throw new QuiverError(
-			'transport_error',
-			`Failed to read "Quiver.yaml" at "${quiverYamlPath}": ${(err as Error).message}`,
-			{ cause: err }
-		);
-	}
-
-	const meta = parseQuiverYaml(raw);
-
+export async function scanSourceQuiver(rootDir: string): Promise<Map<string, string[]>> {
 	const quillsDir = join(rootDir, 'quills');
 
 	let quillNames: string[];
 	try {
+		// `quills/` is what says the path is a quiver at all, so it is held to the symlink
+		// rule every rung below it is.
+		await lstatOwn(quillsDir);
 		quillNames = await readdir(quillsDir);
 	} catch (err) {
+		if (err instanceof QuiverError) throw err;
+		// A missing `quills/` means the path does not point to a quiver: a missing-path
+		// condition, unlike a version dir missing its Quill.yaml, which is `quiver_invalid`.
 		const code = (err as NodeJS.ErrnoException).code;
-		if (code === 'ENOENT') {
-			return { meta, catalog: new Map() };
-		}
 		throw new QuiverError(
 			'transport_error',
-			`Failed to read "quills/" directory at "${quillsDir}": ${(err as Error).message}`,
+			code === 'ENOENT' || code === 'ENOTDIR'
+				? `Source Quiver at "${rootDir}" holds no "quills/" directory`
+				: `Failed to read "quills/" directory at "${quillsDir}": ${(err as Error).message}`,
 			{ cause: err }
 		);
 	}
@@ -182,7 +152,7 @@ export async function scanSourceQuiver(rootDir: string): Promise<{
 				throw new QuiverError(
 					'quiver_invalid',
 					`Quill "${quillName}" has non-canonical version directory "${versionDir}" — only x.y.z format is allowed`,
-					{ quiverName: meta.name, version: versionDir }
+					{ version: versionDir }
 				);
 			}
 
@@ -198,7 +168,7 @@ export async function scanSourceQuiver(rootDir: string): Promise<{
 					throw new QuiverError(
 						'quiver_invalid',
 						`Quill "${quillName}@${versionDir}" is missing required "Quill.yaml"`,
-						{ quiverName: meta.name, version: versionDir }
+						{ version: versionDir }
 					);
 				}
 				throw new QuiverError(
@@ -207,8 +177,8 @@ export async function scanSourceQuiver(rootDir: string): Promise<{
 					{ cause: err }
 				);
 			}
-			refuseUnnamedQuill(quillName, meta.name);
-			refuseMisplacedQuill(quillYaml, quillName, versionDir, meta.name);
+			refuseUnnamedQuill(quillName);
+			refuseMisplacedQuill(quillYaml, quillName, versionDir);
 
 			versions.push(versionDir);
 		}
@@ -219,11 +189,18 @@ export async function scanSourceQuiver(rootDir: string): Promise<{
 		}
 	}
 
-	return { meta, catalog };
+	return catalog;
 }
 
+/** What Quillmark's own directory loader leaves out of a quill (`QuillIgnore`): these trees
+ *  at the quill's root, and a `.gitignore` wherever it sits. A quill reads as the same tree
+ *  here as under the native CLI, and a lone quill that is its own repository packs no `.git`. */
+const IGNORED_ROOTS = new Set(['.git', 'target', 'node_modules']);
+const IGNORED_NAME = '.gitignore';
+
 /**
- * Recursively reads all files under a quill version directory into a Map.
+ * Recursively reads all files under a quill directory into a Map, leaving out what
+ * Quillmark's directory loader does.
  *
  * Keys are relative POSIX paths (forward slashes, no leading slash).
  * Throws `quiver_invalid` on a symlink, `transport_error` on I/O failure.
@@ -244,6 +221,7 @@ async function walkDir(
 	);
 
 	for (const entry of entries) {
+		if (entry === IGNORED_NAME || (currentDir === baseDir && IGNORED_ROOTS.has(entry))) continue;
 		const fullPath = join(currentDir, entry);
 		const st = await statOwn(fullPath);
 

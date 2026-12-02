@@ -1,7 +1,7 @@
 <!--
-  Which quill, and which version of it. Two axes over the quiver's catalog, which is in
-  memory by the time the quiver exists (`quillNames` and `versionsOf` are sync), so this
-  needs no loading state of its own.
+  What the site is called, then which quill and which version of it: two axes over the
+  quiver's catalog, which is in memory by the time the quiver exists (`quillNames` and
+  `versionsOf` are sync), so this needs no loading state of its own.
 
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
@@ -12,17 +12,19 @@
   competes with it least.
 -->
 <script lang="ts">
-	import type { Catalog } from './quiver';
+	import type { Catalog, Site } from './quiver';
 
 	interface Props {
 		catalog: Catalog;
+		/** What the site is called, where its `studio.json` says. */
+		site: Site | undefined;
 		picked: { name: string; version: string } | undefined;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
 	}
 
-	let { catalog, picked, disabled, onPick }: Props = $props();
+	let { catalog, site, picked, disabled, onPick }: Props = $props();
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -36,13 +38,13 @@
 </script>
 
 <div class="picker">
-	<span class="qm-label">{catalog.name}</span>
-	{#if catalog.description}
-		<!-- The collection's own sentence, beside the name it names. `About` holds it
-		     untruncated (INVARIANTS §"Opened, not stood on"). -->
-		<span class="said" data-testid="quiver-said" title={catalog.description}
-			>{catalog.description}</span
-		>
+	{#if site}
+		<span class="qm-label" data-testid="site-name">{site.name}</span>
+	{/if}
+	{#if site?.description}
+		<!-- The site's own sentence, beside the name it names; its title holds it untruncated
+		     (INVARIANTS §"Opened, not stood on"). -->
+		<span class="said" data-testid="site-said" title={site.description}>{site.description}</span>
 	{/if}
 	<!-- A `<label>` where there is a control for it to name, a `<div>` where the value is
 	     printed: a label naming nothing is worse than the markup it saves. -->

@@ -1,10 +1,10 @@
 # quillkit
 
-The quill author's toolchain: one command over a quiver's whole life. Start one, gate it, look at it, and build it into a studio for its authors.
+The quill author's toolchain: one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
-A quiver is a collection of quills, and a quill is a document format: the fields a document fills in and the Typst plate that prints them. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through the quiver `init` writes, one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
+A quill is a document format: the fields a document fills in and the Typst plate that prints them. It is a directory holding `Quill.yaml`; a `.quill` is that directory packed into one file; and several quills, or several versions of one, sit in a folder at `quills/<name>/<x.y.z>/`. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through a quill one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
 
 ## From a Typst project
 
@@ -18,69 +18,85 @@ Run in a Typst project's directory, `adopt` makes the project a quill where it s
 ## Start
 
 ```sh
-npx quillkit@latest init my-quiver
-cd my-quiver
-npm install
-npx quillkit serve --open
+npx quillkit@latest init my-letter
+cd my-letter
+npx quillkit studio --open
 ```
 
-`init` lays a new quiver: `Quiver.yaml`, one quill under `quills/letter/0.1.0/` (`Quill.yaml`, `plate.typ`), and a `package.json` whose one devDependency is quillkit. The quill passes `quillkit check` and builds as laid, declaring `CC0-1.0` as its `license` until you name your own; rename it and edit from there. A directory already holding a `Quiver.yaml` or `quills/` is refused rather than merged into, and a `package.json` already there is left alone, with the install line printed instead.
+`init` lays a quill in the directory, `Quill.yaml` and `plate.typ`, named after the directory in `snake_case` (`my_letter`), and nothing beside them: nothing to install, since `npx` runs every verb. The quill passes `quillkit check` and opens in studio as laid, declaring `CC0-1.0` as its `license` until you name your own; edit from there. A directory already holding either file is refused rather than merged into.
 
-`@latest` names the release outright. An unversioned `npx quillkit` takes the newest release whose `engines` admits the running Node.
+`@latest` names the release outright. An unversioned `npx quillkit` takes the newest release whose `engines` admits the running Node, or the one a project installs.
 
-## Install
+## Pinning it
 
 ```sh
 npm install --save-dev quillkit
 ```
 
-That is the whole install. quillkit carries `@quillmark/quiver` and `quillmark` at exact versions, and its client is built against those same two, so what `check` renders, what `serve` shows and what a deploy serves are one release. Upgrading quillkit upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
+A project that wants every machine and CI run on one release pins quillkit and nothing else. quillkit carries `@quillmark/quiver`, `@quillmark/fonts` and `quillmark` at exact versions, and its client is built against those same three, so what `check` renders, what `studio` shows and what a deploy serves are one release. Upgrading quillkit upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
+
+## Several quills
+
+```
+my-forms/
+  quills/
+    letter/0.1.0/      Quill.yaml, plate.typ
+    letter/1.0.0/
+    memo/0.0.1/
+  package.json         optional: names the site studio builds
+```
+
+Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A released version stays, so a document pinned to it keeps resolving; a version below `0.1.0` is a draft, which `check` and `studio` include and `build` and `pack` leave out unless given `--drafts`. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
 
 ## The verbs
 
-A verb acts on what you name: a quill's directory or `.quill` file, a quiver's directory, a document (`letter.md`, whose `$quill:` line names its quill), or a quill's name (`letter`, `letter@0.1`) in the enclosing quiver. Named nothing, it acts on the quill or quiver the working directory is in, found by walking up as cargo finds a package. A quill needs no quiver: a directory holding `Quill.yaml` renders and checks on its own. An argument with a `/` or a file extension is a path and a bare word a name, so `./letter` forces the path.
+A verb acts on what you name: a quill's directory or `.quill` file, a directory holding `quills/`, a document for `check` and `render` (`letter.md`, whose `$quill:` line names its quill), or a quill's name (`letter`, `letter@0.1`) in the enclosing `quills/` folder. Named nothing, it acts on the quill or `quills/` folder the working directory is in, found by walking up as cargo finds a package; the walk takes a `quills/` only where it holds a quill. A quill needs no folder: a directory holding `Quill.yaml` does everything on its own. An argument with a `/` or a file extension is a path and a bare word a name, so `./letter` forces the path.
 
 `render` and `check` share their grammar with the native `quillmark` binary, and every native invocation means the same here.
 
-| Verb                                | What it does                                                        |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `quillkit init [<dir>]`             | lay a new quiver holding one starter quill                          |
-| `quillkit adopt <source>`           | make a Typst project, or a Typst Universe template, a quill         |
-| `quillkit check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema    |
-| `quillkit render [target] [doc.md]` | render a quill's example, its blank form or a document to one file  |
-| `quillkit serve [quiver\|studio]`   | pack the enclosing quiver, serve the target over it, repack on save |
-| `quillkit build [quiver\|studio]`   | lay the target's deploy into `dist/`                                |
-| `quillkit preview`                  | serve the build in `dist/` the way a static host will               |
+| Verb                                | What it does                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `quillkit init [<dir>]`             | lay a new quill, named after the directory                                       |
+| `quillkit adopt <source>`           | make a Typst project, or a Typst Universe template, a quill                      |
+| `quillkit check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                 |
+| `quillkit render [target] [doc.md]` | render a quill's example, its blank form or a document to one file               |
+| `quillkit studio [target]`          | open studio on the target, repacking on save                                     |
+| `quillkit pack [target]`            | write one quill as a `.quill`, or a `quills/` folder as a built quiver into `-o` |
+| `quillkit build [target]`           | lay the studio site, the client and the packed quills, into `dist/`              |
+| `quillkit preview`                  | serve the build in `dist/` the way a static host will                            |
+| `quillkit docs [<page>]`            | print the reference for building a quill, or list its pages                      |
 
-| Flag                   | Verbs                                       |                                                                                                          |
-| ---------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `-o`, `--out <file>`   | `render`                                    | the file to write, its extension picking the format; `-o -` writes to stdout                             |
-| `-f`, `--format <fmt>` | `render`                                    | `pdf`, `docx`, `png` or `svg`, for when there is no `-o`; `pdf` by default                               |
-| `--blank`              | `render`                                    | the blank form rather than the example                                                                   |
-| `--font <file>`        | `render`                                    | a font file added to the font suite; repeat for more                                                     |
-| `--today <date>`       | `render`                                    | the `YYYY-MM-DD` a `today` date renders as, the local date by default                                    |
-| `--ppi <n>`            | `render`                                    | pixels per inch for PNG, 144 by default                                                                  |
-| `--title <text>`       | `render`                                    | the PDF and Word document title                                                                          |
-| `--strict`             | `check`                                     | fail on a warning, not only on an error                                                                  |
-| `--regions`            | `check`                                     | render each document and report the filled fields no click on the page reaches                           |
-| `-o`, `--out <dir>`    | `build`, `preview`                          | the deploy directory, `dist` in the quiver by default                                                    |
-| `-o`, `--out <dir>`    | `adopt`                                     | where the quill is laid; a project on disk is adopted where it stands without one                        |
-| `--name <name>`        | `adopt`                                     | the quill's name, the package's or the project directory's in `snake_case` by default                    |
-| `-D`, `--drafts`       | `build`                                     | admit versions below `0.1.0` to the deploy; `check` renders every version, and `serve` always packs them |
-| `-p`, `--port <n>`     | `serve`, `preview`                          | `5174` for `serve`, `4174` for `preview`                                                                 |
-| `--open`               | `serve`, `preview`                          | open the page in your browser                                                                            |
-| `--json`               | `init`, `adopt`, `check`, `render`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                              |
+| Flag                   | Verbs                                               |                                                                                                                     |
+| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `-o`, `--out <file>`   | `render`                                            | the file to write, its extension picking the format; `-o -` writes to stdout                                        |
+| `-f`, `--format <fmt>` | `render`                                            | `pdf`, `docx`, `png` or `svg`, for when there is no `-o`; `pdf` by default                                          |
+| `--blank`              | `render`                                            | the blank form rather than the example                                                                              |
+| `--font <file>`        | `render`                                            | a font file added to the font suite; repeat for more                                                                |
+| `--today <date>`       | `render`                                            | the `YYYY-MM-DD` a `today` date renders as, the local date by default                                               |
+| `--ppi <n>`            | `render`                                            | pixels per inch for PNG, 144 by default                                                                             |
+| `--title <text>`       | `render`                                            | the PDF and Word document title                                                                                     |
+| `--strict`             | `check`                                             | fail on a warning, not only on an error                                                                             |
+| `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                      |
+| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default                                  |
+| `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                 |
+| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, else in the working directory                                   |
+| `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; a project on disk is adopted where it stands without one                                   |
+| `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                               |
+| `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them |
+| `-p`, `--port <n>`     | `studio`, `preview`                                 | `5174` for `studio`, `4174` for `preview`                                                                           |
+| `--open`               | `studio`, `preview`                                 | open the page in your browser                                                                                       |
+| `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                         |
 
-Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement, `quillkit <verb> --help` prints that verb alone, and `quillkit --version` prints the version.
+Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`serve` names `studio`, `build quiver` names `pack`), `quillkit <verb> --help` prints that verb alone, and `quillkit --version` prints the version.
 
 ## Adopting a Typst project
 
 `adopt` makes a quill of Typst you already have, kept as written. Name a project's main file, or a template on [Typst Universe](https://typst.app/universe/), whose own example project is laid:
 
 ```sh
-npx quillkit adopt @preview/basic-resume -o quills/basic_resume/0.0.1
-npx quillkit adopt ../thesis/main.typ -o quills/thesis/0.0.1
 npx quillkit adopt main.typ                  # where the project stands
+npx quillkit adopt @preview/basic-resume -o basic_resume
+npx quillkit adopt ../thesis/main.typ -o quills/thesis/0.0.1
 npx quillkit render basic_resume --blank -o resume.docx
 ```
 
@@ -92,14 +108,11 @@ Nothing is written unless the quill renders. A directory already holding `Quill.
 
 `check` is what you are **blocked on**: it runs in CI and fails the build.
 
-```jsonc
-// package.json
-{
-	"scripts": { "test": "quillkit check" }
-}
+```sh
+npx quillkit check
 ```
 
-Given a quill, it loads it and renders its three documents: the empty one, with every field absent; the blank form a reader starts from; and its example document where it declares one, the blank form with every field's `example:` and every kind's `body.example` committed. Given a quiver, or run inside one, it does that for every version of every quill, drafts included. Any diagnostic `quill.validate` raises on the example fails the quill, a warning included: every value in it is yours to fix. A root `example.md` is an ordinary file the quill does not read, and the gate warns while one remains.
+Given a quill, it loads it and renders its three documents: the empty one, with every field absent; the blank form a reader starts from; and its example document where it declares one, the blank form with every field's `example:` and every kind's `body.example` committed. Given a `quills/` folder, or run inside one, it does that for every version of every quill, drafts included. Any diagnostic `quill.validate` raises on the example fails the quill, a warning included: every value in it is yours to fix. A root `example.md` is an ordinary file the quill does not read, and the gate warns while one remains.
 
 Given documents, it holds each to its quill's schema instead, printing every diagnostic; `--regions` also renders each one and lists the filled fields no click on the page reaches.
 
@@ -110,20 +123,21 @@ On vitest, jest or `node:test`, spawn the bin rather than rebuilding the loop ag
 ```ts
 import { execFileSync } from 'node:child_process';
 
-it('gates the quiver', () => {
+it('gates the quills', () => {
 	execFileSync('quillkit', ['check'], { stdio: 'inherit' });
 });
 ```
 
 ## Looking at it
 
-`serve` is what you **look at**: it packs your quiver, drafts included, serves studio over it, and repacks whenever you save. Studio follows each repack with the document you have open.
+`studio` is what you **look at**: it packs what you name, drafts included, serves studio over it, and repacks whenever you save. Studio follows each repack with the document you have open. A lone quill opens with nothing to pick; a `.quill` is served as it is, unwatched.
 
 ```sh
-npx quillkit serve --open
+npx quillkit studio --open                   # the quill or quills/ folder you are in
+npx quillkit studio letter.quill             # a packed quill, as it is
 ```
 
-**Studio** is for authors. Pick a quill, edit, watch it paint, read the errors: `quillkit check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
+**Studio** is for authors. Its head names the site after the `name` and `description` in a `package.json` beside the source, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillkit check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
 `render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
@@ -136,27 +150,40 @@ npx quillkit render quills/letter/0.1.0 draft.md -o out.pdf
 
 Without `-o`, the file lands beside the document, or in the working directory named after the quill. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
 
-A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over a quiver `build quiver` lays.
+## Packing it
+
+`pack` writes what a host or an app loads:
+
+```sh
+npx quillkit pack                            # in a quill: <name>-<version>.quill, beside the quill
+npx quillkit pack letter -o letter.quill     # one quill of a quills/ folder
+npx quillkit pack -o public/quills           # a quills/ folder: quiver.json and a .quill per quill
+```
+
+A `.quill` is the quill's whole tree in one file, fonts included, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
+
+Nothing `pack` or `build` lays by default lands inside a quill, since everything there is packed with it: `pack` run inside a lone quill writes beside it, and `build` there asks for `-o`.
 
 ## Shipping it
 
-`build` writes the arrangement a static host serves into `dist/`:
+`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory; never inside a quill, so a repository whose root is the quill itself builds with `-o` naming a directory outside it, and one that keeps its quill in a directory of its own, or under `quills/`, builds into `dist/` at the root.
 
 ```sh
 npx quillkit check && npx quillkit build
 npx quillkit preview
 ```
 
-| Path                     | Target       |                                         |
-| ------------------------ | ------------ | --------------------------------------- |
-| `index.html`, `assets/*` | studio       | the client                              |
-| `quiver/`                | every target | the packed quiver, where a client looks |
+| Path                     |                                                       |
+| ------------------------ | ----------------------------------------------------- |
+| `index.html`, `assets/*` | the client                                            |
+| `quiver/`                | the packed quills, where the client looks             |
+| `studio.json`            | the site's name and description, which the head shows |
 
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
-**`--drafts` packs the versions below `0.1.0` too.** Without it `build` takes quiver's draft floor, as a deployment should; with it a studio deploy is a preview of the quiver as it stands, prototypes included.
+**`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
 
-**No base path to configure.** Studio resolves its assets and its quiver relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `preview` serves `dist/` with the cache headers below, so a deploy is looked at under the rules it will meet.
+**No base path to configure.** Studio resolves its assets and its quills relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `preview` serves `dist/` with the cache headers below, so a deploy is looked at under the rules it will meet.
 
 ### What a host owes it
 
@@ -176,7 +203,7 @@ On Vercel, a `vercel.json` at the repository root is the whole of it — a missi
 ```json
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"buildCommand": "quillkit check && quillkit build",
+	"buildCommand": "npx quillkit check && npx quillkit build",
 	"outputDirectory": "dist",
 	"headers": [
 		{
@@ -207,10 +234,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npx quillkit check
-      - run: npx quillkit build
+      - run: npx quillkit@latest check
+      - run: npx quillkit@latest build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -230,17 +255,15 @@ jobs:
 
 Keep the deploy in your own repository, as above: nothing outside it then holds `pages: write`.
 
-**If your quiver is not an npm project** (a `Quiver.yaml` and `quills/` with no `package.json`), install the tool for the run and drop the `npm ci`:
+`@latest` takes the newest release on every run; a version in its place, `quillkit@0.35`, holds one. A project that pins quillkit in its `package.json` runs `npm ci` first and names no version, so CI runs the release the project installs:
 
 ```yaml
-- run: npm install --no-save quillkit
+- run: npm ci
 - run: npx quillkit check
 - run: npx quillkit build
 ```
 
-That takes whatever quillkit is current, where a `package.json` would pin it.
-
-A deployed quiver is frozen at a commit, so the repack loop is the local one, over a working tree.
+A deploy is frozen at a commit, so the repack loop is the local one, over a working tree.
 
 ## Building a quill with Claude Code
 
@@ -255,8 +278,8 @@ Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:make-q
 
 It also wraps a Typst template you already have. Name the template on Typst Universe or hand it the project, or run `/quillmark:wrap-typst`: `quillkit adopt` lays the template in the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A template whose documents need Typst in the body, such as figures with references or a bibliography, stays a Typst project.
 
-The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), so they match the quillkit your quiver pins.
+The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), and the plugin reads them with `npx quillkit docs`, so they match the quillkit that runs.
 
 ## Refusals
 
-`build` clears what it writes, so an `--out` that is, or contains, your quiver or the working directory is refused rather than deleted. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
+`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.

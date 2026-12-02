@@ -1,93 +1,134 @@
 /**
- * `build`: a target laid out for a static host. Every target lays the whole packed quiver
- * at `quiver/`; `studio` lays its client at the root beside it, which is where the client
- * looks (`document.baseURI`) (INVARIANTS §"The deploy layout").
+ * `build`: the studio site laid out for a static host. The client lands at the root, the
+ * packed quills at `quiver/` beside it, which is where the client looks (`document.baseURI`),
+ * and `studio.json` names the site (INVARIANTS §"The deploy layout").
  */
 
-import { existsSync } from 'node:fs';
-import { cp, mkdir, rename, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { build as pack } from '@quillmark/quiver/node';
+import { existsSync, statSync } from 'node:fs';
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import { STUDIO, within } from './paths.js';
 
-export const TARGETS = ['quiver', 'studio'] as const;
-export type Target = (typeof TARGETS)[number];
+/** What a site is built from: a directory holding `quills/`, or one quill, its directory or
+ *  its `.quill` file. */
+export type Source = { kind: 'quills'; root: string } | { kind: 'quill'; path: string };
 
-/** The client each target lays at the root; the quiver target lays none. */
-export const CLIENTS: Record<Target, string | undefined> = {
-	quiver: undefined,
-	studio: STUDIO
-};
+/** Pack `source` into `out` as a built quiver: every quill in a `quills/` folder, drafts only
+ *  where asked, or the one quill whatever its version. */
+export async function pack(source: Source, out: string, drafts: boolean): Promise<void> {
+	if (source.kind === 'quills') await packQuills(source.root, out, { drafts });
+	else await buildQuill(source.path, out);
+}
 
-/** What every verb takes where no target is named. */
-export const DEFAULT_TARGET: Target = 'studio';
+/** The directory a source is: a `quills/` folder's root, a quill's directory, or the file. */
+export const rootOf = (source: Source): string =>
+	source.kind === 'quills' ? source.root : source.path;
 
-/** `word` as a target, the default where there is none, or a refusal naming them all. */
-export function targetOf(word: string | undefined, verb: string): Target {
-	if (word === undefined) return DEFAULT_TARGET;
-	if ((TARGETS as readonly string[]).includes(word)) return word as Target;
-	throw new Error(`quillkit ${verb} has no target "${word}": ${TARGETS.join(', ')}`);
+/** Whether `source` is a quill's directory, which packs everything inside it. */
+export const isQuillDir = (source: Source): boolean =>
+	source.kind === 'quill' && statSync(source.path).isDirectory();
+
+/** What studio's head names the site after, at the site's root beside `quiver/`: quillkit's
+ *  own file, so nothing about the site rides in the quiver format (INVARIANTS §"Opened, not
+ *  stood on"). */
+export const SITE = 'studio.json';
+
+export interface Site {
+	name: string;
+	description?: string;
+}
+
+/** The `name` and `description` of the `package.json` in a source's directory, else the
+ *  directory's name; a `.quill` file is named for itself. */
+export async function siteOf(source: Source): Promise<Site> {
+	const at = rootOf(source);
+	if (source.kind === 'quill' && !statSync(at).isDirectory()) return { name: basename(at) };
+	const fallback = { name: basename(resolve(at)) };
+	let pkg: unknown;
+	try {
+		pkg = JSON.parse(await readFile(join(at, 'package.json'), 'utf8'));
+	} catch {
+		return fallback;
+	}
+	const { name, description } = (pkg ?? {}) as { name?: unknown; description?: unknown };
+	if (typeof name !== 'string' || name === '') return fallback;
+	return typeof description === 'string' && description !== '' ? { name, description } : { name };
+}
+
+/** Write `site` as `SITE` into `dir`. */
+export async function writeSite(dir: string, site: Site): Promise<void> {
+	await writeFile(join(dir, SITE), `${JSON.stringify(site, null, '\t')}\n`);
 }
 
 interface LayOptions {
-	target: Target;
-	/** The quiver: `Quiver.yaml` at its root. */
-	root: string;
+	source: Source;
 	/** The deploy's root, owned outright: cleared before it is written. */
 	out: string;
 	/** Pack the draft space too (quiver/INVARIANTS §"The draft floor"). */
 	drafts?: boolean;
-	/** Defaults to the client the target ships; the suite passes a stub. */
+	/** Defaults to the client quillkit ships; the suite passes a stub. */
 	client?: string;
 }
 
 /**
- * The out is cleared before it is written, so an out that is or contains the quiver or the
- * working directory is refused. An out nested inside the quiver, like `dist/`, is allowed.
+ * The out is cleared before it is written, so an out that is or contains the source or the
+ * working directory is refused. An out nested inside a `quills/` folder's root, like `dist/`,
+ * is allowed; one inside a quill's directory is not, since everything there is the quill and
+ * the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands outside
+ * a quill").
  */
-export function assertSafeOut(root: string, out: string): void {
+export function assertSafeOut(source: Source, out: string): void {
 	const at = resolve(out);
-	const what = within(at, resolve(root))
-		? 'the quiver'
+	const root = resolve(rootOf(source));
+	const what = within(at, root)
+		? 'the source'
 		: within(at, process.cwd())
 			? 'the working directory'
 			: undefined;
 	if (what !== undefined)
 		throw new Error(
-			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point --out at a directory the deploy owns.`
+			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point -o at a directory the deploy owns.`
+		);
+	if (isQuillDir(source) && within(root, at))
+		throw new Error(
+			`Refusing to build into "${out}": it is inside the quill at "${root}", which would carry the site in its next pack. Point -o outside the quill.`
 		);
 }
 
-/** A client carrying a `quiver/` of its own would shadow the laid one at the same URL. */
+/** A client carrying a `quiver/` or a `studio.json` of its own would shadow the laid one at
+ *  the same URL. */
 export function assertClient(dist: string): void {
 	if (!existsSync(join(dist, 'index.html')))
 		throw new Error(`No client at ${dist}: quillkit carries one beside its bin`);
-	if (existsSync(join(dist, 'quiver')))
-		throw new Error(
-			`${dist}/quiver exists: a client carries no quiver, and it would shadow the deploy's`
-		);
+	for (const laid of ['quiver', SITE])
+		if (existsSync(join(dist, laid)))
+			throw new Error(
+				`${join(dist, laid)} exists: a client carries none, and it would shadow the deploy's`
+			);
 }
 
 /** Returns the deploy's root, resolved. */
 export async function layOut({
-	target,
-	root,
+	source,
 	out,
 	drafts = false,
-	client = CLIENTS[target]
+	client = STUDIO
 }: LayOptions): Promise<string> {
-	assertSafeOut(root, out);
-	if (client !== undefined) assertClient(client);
+	assertSafeOut(source, out);
+	assertClient(client);
 	const at = resolve(out);
-	// Packed beside the out and moved in after the clear, so a quiver the packer refuses
+	// Packed beside the out and moved in after the clear, so a source the packer refuses
 	// leaves the last deploy standing.
 	const packed = `${at}.quiver`;
-	await pack(root, packed, { drafts });
+	const site = await siteOf(source);
+	await pack(source, packed, drafts);
 
 	try {
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
-		if (client !== undefined) await cp(client, at, { recursive: true });
+		await cp(client, at, { recursive: true });
+		await writeSite(at, site);
 		await rename(packed, join(at, 'quiver'));
 	} finally {
 		await rm(packed, { recursive: true, force: true });

@@ -20,8 +20,6 @@ interface BuiltQuillEntry {
 }
 
 interface BuiltIndex {
-	name: string;
-	description: string | undefined;
 	entries: Map<string, BuiltQuillEntry>;
 }
 
@@ -186,25 +184,6 @@ function parseIndex(raw: string): BuiltIndex {
 		);
 	}
 
-	const name = obj['name'];
-	if (typeof name !== 'string' || name.length === 0) {
-		throw new QuiverError('quiver_invalid', `${INDEX} must have a non-empty string "name" field`);
-	}
-	if (!isQuillName(name)) {
-		throw new QuiverError(
-			'quiver_invalid',
-			`${INDEX} name "${name}" is not a quill name — a name is ${QUILL_NAME_RULE}`
-		);
-	}
-
-	const description = obj['description'];
-	if (description !== undefined && typeof description !== 'string') {
-		throw new QuiverError(
-			'quiver_invalid',
-			`${INDEX} "description" must be a string if present, got ${typeof description}`
-		);
-	}
-
 	const quills = obj['quills'];
 	if (!Array.isArray(quills)) {
 		throw new QuiverError('quiver_invalid', `${INDEX} must have a "quills" array`);
@@ -254,7 +233,7 @@ function parseIndex(raw: string): BuiltIndex {
 		entries.set(key, { name: quillName, version, bundle });
 	}
 
-	return { name, description, entries };
+	return { entries };
 }
 
 /**
@@ -276,6 +255,6 @@ function catalogOf(entries: Map<string, BuiltQuillEntry>): Map<string, string[]>
 }
 
 export async function loadBuiltQuiver(read: ArtifactReader): Promise<Quiver> {
-	const { name, description, entries } = await readIndex(read);
-	return createQuiver(name, description, catalogOf(entries), new BuiltLoader(read, entries));
+	const { entries } = await readIndex(read);
+	return createQuiver(catalogOf(entries), new BuiltLoader(read, entries));
 }

@@ -2,7 +2,8 @@ import { QuiverError } from './errors.js';
 
 /** Internal parsed representation of a quill reference. */
 export interface ParsedQuillRef {
-	/** The collection the ref names, the part before a `.`; absent on a bare name. */
+	/** The collection the ref names, the part before a `.`; absent on a bare name. Reserved
+	 *  for namespaces: no quiver reads it. */
 	collection?: string;
 	name: string;
 	/** Undefined selects the highest version present. */
@@ -16,7 +17,7 @@ const SELECTOR_RE = /^\d+\.\d+(\.\d+)?$/;
 
 /**
  * Whether `name` is a quill name: `[a-z][a-z0-9_]*`, at most 64 characters, the
- * Quillmark's rule. A quiver's own name and every catalog row are held to it.
+ * Quillmark's rule. Every catalog row, and a ref's collection prefix, is held to it.
  */
 export function isQuillName(name: string): boolean {
 	return NAME_RE.test(name);

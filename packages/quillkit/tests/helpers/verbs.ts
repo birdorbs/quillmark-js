@@ -1,5 +1,5 @@
 /**
- * `check` and `render` over a quiver on disk, called in process: the gate's verdict and a
+ * `check` and `render` over a `quills/` folder on disk, called in process: the gate's verdict and a
  * render's files, without spawning the bin.
  */
 
@@ -11,7 +11,7 @@ import { checkQuill, failed } from '../../src/check.js';
 import { render } from '../../src/render.js';
 import type { QuillAt } from '../../src/target.js';
 
-/** Every version of every quill in the quiver at `root`, checked alone. */
+/** Every version of every quill in the `quills/` folder at `root`, checked alone. */
 export async function gate(
 	root: string,
 	{ strict }: { strict: boolean }
@@ -24,7 +24,11 @@ export async function gate(
 	for (const name of quiver.quillNames())
 		for (const version of quiver.versionsOf(name)) {
 			const ref = `${name}@${version}`;
-			const checked = await checkQuill(engine, { label: ref, load: () => quiver.getQuill(ref) });
+			const checked = await checkQuill(engine, {
+				label: ref,
+				locate: () => join(root, 'quills', name, version),
+				load: () => quiver.getQuill(ref)
+			});
 			verdict.said.push(...checked.diagnostics.map((d) => `${ref}: ${formatDiagnostic(d)}`));
 			if (failed(checked, strict)) verdict.fail++;
 			else verdict.pass++;
@@ -32,7 +36,7 @@ export async function gate(
 	return verdict;
 }
 
-/** One quill of the quiver at `root` rendered to a PDF in `out`: its example, its blank form,
+/** One quill of the `quills/` folder at `root` rendered to a PDF in `out`: its example, its blank form,
  *  or a document. */
 export async function renderPdf(
 	root: string,
@@ -43,7 +47,11 @@ export async function renderPdf(
 	const { init } = await import('quillmark');
 	const { formatDiagnostic } = await init();
 	const quiver = await fromDir(root);
-	const quill: QuillAt = { label: ref, load: () => quiver.getQuill(ref) };
+	const quill: QuillAt = {
+		label: ref,
+		locate: () => join(root, 'quills', ...quiver.resolve(ref).split('@')),
+		load: () => quiver.getQuill(ref)
+	};
 	const stem = typeof source === 'string' ? source : 'document';
 	const { files, diagnostics } = await render({
 		quill,

@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..', '..');
 
 /**
- * The reference quiver's quills (fixtures/Quiver.yaml). `showcase` is the default; `usaf_memo` is a
+ * The reference quiver's quills (fixtures/README.md). `showcase` is the default; `usaf_memo` is a
  * copy of a shipped quill.
  */
 const ROOTS = {

@@ -6,12 +6,31 @@ import { Quiver } from '@quillmark/quiver';
  *  `versionsOf` are: the catalog is materialized as the quiver is built, so the picker
  *  needs no loading state of its own (quiver/INVARIANTS §"getQuill is the seam"). */
 export interface Catalog {
-	/** The quiver's own name, from `Quiver.yaml`. */
-	name: string;
-	/** What the collection says it is, from `Quiver.yaml`. */
-	description: string | undefined;
 	/** Every quill it holds, versions newest first. */
 	quills: { name: string; versions: string[] }[];
+}
+
+/** What the head names the site after: `studio.json` beside the quiver, which quillkit
+ *  writes from the source's `package.json` or its directory's name. */
+export interface Site {
+	name: string;
+	description?: string;
+}
+
+/**
+ * The site's `studio.json`, or nothing where it is absent or unreadable: the name is the
+ * head's, and the quills open without it. `no-cache`, since it carries no digest.
+ */
+export async function openSite(): Promise<Site | undefined> {
+	try {
+		const res = await fetch(new URL('studio.json', document.baseURI), { cache: 'no-cache' });
+		if (!res.ok) return undefined;
+		const { name, description } = (await res.json()) as Partial<Site>;
+		if (typeof name !== 'string') return undefined;
+		return typeof description === 'string' ? { name, description } : { name };
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -24,20 +43,18 @@ export function openQuiver(): Promise<Quiver> {
 
 export function catalogOf(quiver: Quiver): Catalog {
 	return {
-		name: quiver.name,
-		description: quiver.description,
 		quills: quiver.quillNames().map((name) => ({ name, versions: quiver.versionsOf(name) }))
 	};
 }
 
-/** The header `quillkit serve` names its stream by, and the event it sends after a repack
+/** The header `quillkit studio` names its stream by, and the event it sends after a repack
  *  lands (`src/serve.ts`, `src/bin/quillkit.ts`). The client shares no module with the
  *  bin, so both are spelled here too. */
 const EVENTS_HEADER = 'x-quillkit-events';
 const REPACKED = 'repacked';
 
 /**
- * Call `onRepack` after each repack `quillkit serve` lands, and return the unsubscribe.
+ * Call `onRepack` after each repack `quillkit studio` lands, and return the unsubscribe.
  *
  * The stream is named by a header on the page itself, so a client a static host serves
  * finds none and asks for nothing. The stream's first open is the boot; a later one is the

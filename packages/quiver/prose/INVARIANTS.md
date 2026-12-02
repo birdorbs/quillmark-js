@@ -6,6 +6,8 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **One authored shape; each loader names exactly what it reads.** Authors write one layout and the deployment is the consumer's decision, so the author flow stays one command and the loaders fan out below it. Rejected: auto-detection, which would make the deployment the package's decision rather than the consumer's.
 
+**The source layout is `quills/<name>/<x.y.z>/`, and nothing beside `quills/` is read.** A quill author learns a quill, its `.quill` file and a folder of versions; a collection with a name of its own was a fourth thing to learn, and what a package is called and says is its `package.json`'s. So `quiver.json` carries no name either, and a ref's collection prefix is read past. Rejected: `Quiver.yaml`, as the marker and as metadata, a file every collection had to write that named nothing a reader used. Deferred: a flat `quills/<name>/Quill.yaml` with no version directory, a second source shape whose reader would have to tell the two apart.
+
 **A loader comes out when no deployment needs it**, not when nothing in this workspace calls it. The package is published and most callers are outside this workspace; the README's loader table is the removal test.
 
 **The class stays browser-pure.** The `/node` factories are free functions, so a bundler drops what a consumer does not call. Every export names `default` beside `import`, because a tool resolving this package from a consumer's tree walks the exports map under CJS conditions.
@@ -18,7 +20,9 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **The generation lands whole.** A build is assembled in `<out>.stage` and swapped in by renames, so a client reading mid-build never sees a `quiver.json` naming bundles that have not landed. The property belongs here because the directory is this function's and no caller can close a window inside it. A failed swap puts the previous generation back: the worst case is a torn read, never both generations lost.
 
-**The draft floor is `0.1.0`, and it is a constant.** Below it is the draft space, a version an author is still shaping inside a collection that is likely already published. Rejected: a `Quiver.yaml` field, since the floor is semver's own reading of `0.0.x` rather than a collection's choice. `fromDir` reads every version, so the author's tooling and the gate see the whole tree, and `isDraft` is the floor's one reading.
+**The draft floor is `0.1.0`, and it is a constant.** Below it is the draft space, a version an author is still shaping inside a collection that is likely already published. Rejected: a setting in the source, since the floor is semver's own reading of `0.0.x` rather than a collection's choice. `fromDir` reads every version, so the author's tooling and the gate see the whole tree, and `isDraft` is the floor's one reading. `buildQuill` applies no floor: a quill named outright is the one wanted, whatever its version.
+
+**`buildQuill` is a named door, not a detected shape.** One quill, a directory or a `.quill`, builds into the same artifact as a collection of one, so every reader of a built quiver reads it unchanged. Rejected: `build` telling a quill directory from a collection, the auto-detection §"One authored shape" rejects.
 
 **A bundle over the format's size budget is refused at build**, named, rather than later by a reader, since `build` spends the same budget the codec enforces.
 
@@ -26,7 +30,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **`quiver.json` is the one name fetched `no-cache`.** Every other name carries a digest of what it names, so it is fetched `force-cache` and can never be stale. The same split is what a host owes the layer above, stated for a deploy in quillkit's [README](../../quillkit/README.md).
 
-**The format is read before anything else is believed.** Skew is the ordinary case: a collection is packed by whatever copy the author's CI installs and read by the copy frozen inside each client. A reader skips fields it does not know, so an addition an older reader can do without keeps the format; a change an older reader would misread moves it, and a reader refuses any format but its own with the fix named.
+**The format is read before anything else is believed.** Skew is the ordinary case: a collection is packed by whatever copy the author's CI installs and read by the copy frozen inside each client. A reader skips fields it does not know, so an addition an older reader can do without keeps the format; a change an older reader would misread or refuse moves it, and a reader refuses any format but its own with the fix named.
 
 **A tab outlives a generation.** A client that booted on the previous `quiver.json` may ask for names the next build deleted, so a failed read rereads the index once and retries under the entry it now names.
 
@@ -40,7 +44,9 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **A selector is `x.y` or `x.y.z`.** A quill's compatibility boundary is `MAJOR.MINOR` at every version: a patch asks nothing of a stored document and a minor step asks one to be rewritten. So `memo@1.0` is the highest `1.0.z` held, and `memo@1` names no series and is `invalid_ref`.
 
-**Names follow Quillmark's `[a-z][a-z0-9_]*`**, the rule a document's `$quill`, a `Quill.yaml` and a ref share, and both loaders hold the catalog to it. The quiver's own name follows it too, since a ref `<quiver>.memo` names the collection it was written for. A source version directory must sit where its `Quill.yaml` says it is.
+**Names follow Quillmark's `[a-z][a-z0-9_]*`**, the rule a document's `$quill`, a `Quill.yaml` and a ref share, and both loaders hold the catalog to it. A ref's collection prefix is held to it too and then read past: the core parses and keeps `<collection>.memo` for namespaces to come, and a quiver names no collection to compare it with. A source version directory must sit where its `Quill.yaml` says it is.
+
+**A quill's tree is the one Quillmark's own directory loader reads**: `.git`, `target` and `node_modules` at its root and any `.gitignore` are left out (quillmark `QuillIgnore`). A quill packed here and the same directory under the native CLI are one quill, and a lone quill that is its own repository packs no history.
 
 ## Boundaries
 

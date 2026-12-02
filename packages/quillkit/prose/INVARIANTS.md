@@ -4,7 +4,9 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ## The tool
 
-**quillkit is the only name in the toolchain an author installs.** A quiver's `package.json` lists `quillkit` in `devDependencies` and nothing else; the loaders a browser consumer reaches stay `@quillmark/quiver`'s. Not a generator, not a renderer, not a library and not a theme engine.
+**quillkit is the only name in the toolchain an author installs, and nothing needs it installed.** `npx quillkit` runs every verb in any directory; a project that pins the tool lists `quillkit` in `devDependencies` and nothing else. The loaders a browser consumer reaches stay `@quillmark/quiver`'s. Not a generator, not a renderer, not a library and not a theme engine.
+
+**An author learns a quill, a `.quill` and a folder of versions, and no fourth thing.** A quill is a directory holding `Quill.yaml`, a `.quill` is that directory packed into one file, and several quills or several versions of one sit at `quills/<name>/<x.y.z>/`. The bin's words, help and reports name those three; "quiver" is `@quillmark/quiver`'s, the library a web app loads quills through, and the built index's file name.
 
 ### Verbs and targets
 
@@ -12,13 +14,19 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### What a verb acts on
 
-**One rule resolves every verb's argument**: a directory holding `Quill.yaml` or a `.quill` file is that quill, a directory holding `Quiver.yaml` every quill in it, a markdown file that document with the quill its `$quill:` line names, and a bare snake_case word, with an optional `@version`, that quill in the enclosing quiver. Any other file is refused as an invocation, a `.typ` file with the `adopt` that makes its project a quill, since a Typst user's habit is `render main.typ`. With nothing named, the verb walks up from the working directory to the nearest `Quill.yaml` or `Quiver.yaml`, as cargo finds a package or a workspace. An argument with a `/` or an extension is a path, and so is a bare word naming a quill or quiver directory in the working directory, since the native CLI reads every argument as a path and `render letter` must mean one thing in both tools.
+**One rule resolves every verb's argument**: a directory holding `Quill.yaml` or a `.quill` file is that quill, a directory holding `quills/` every quill in it, a markdown file that document with the quill its `$quill:` line names, and a bare snake_case word, with an optional `@version`, that quill in the enclosing `quills/`. Every verb takes these, `studio`, `build` and `pack` all but the document. Any other file is refused as an invocation, a `.typ` file with the `adopt` that makes its project a quill, since a Typst user's habit is `render main.typ`. With nothing named, the verb walks up from the working directory to the nearest `Quill.yaml`, or `quills/` holding a quill, as cargo finds a package or a workspace. An argument with a `/` or an extension is a path, and so is a bare word naming a quill or a directory holding `quills/` in the working directory, since the native CLI reads every argument as a path and `render letter` must mean one thing in both tools.
 
-**A quill stands alone.** A quiver is a folder of quills, as a cargo workspace is a folder of packages, and nothing requires one: a directory holding `Quill.yaml` renders and checks where it is, with no `init`, no install and no version directory. That is what lets a Typst user adopt a project in place and render it in the next command. Rejected: the quiver as the working directory, with no verb taking a path to it, which made an adopted project unrenderable until it was moved under `quills/`.
+**The walk up takes a `quills/` only where it holds a `<name>/<x.y.z>/Quill.yaml`.** `quills/` is a common folder name, and a walk that stopped at any of them would answer a verb run inside an unrelated project with a collection of nothing. A directory named outright is taken with an empty `quills/`, since the author pointed at it. Rejected: `Quiver.yaml` as the marker, a file every collection had to carry for the walk's sake (quiver/INVARIANTS §"The source layout"). A `Quiver.yaml` still standing beside `quills/` is a warning from `check` and nothing else, so a collection upgrades by deleting a file.
 
-**A document finds its quill** by its `$quill:` line: the quill it sits in or beside, else that quill in the nearest quiver above it, else above the working directory. Given beside a quill, it is held to that quill, and a `$quill:` naming another is refused.
+**A quill stands alone.** A `quills/` folder holds quills, as a cargo workspace holds packages, and nothing requires one: a directory holding `Quill.yaml` renders, checks, opens in studio, builds and packs where it is, with no install and no version directory. That is what lets a Typst user adopt a project in place and render it in the next command. Rejected: the collection as the working directory, with no verb taking a path to it, which made an adopted project unrenderable until it was moved under `quills/`.
 
-**The targets `studio` and `quiver` remain the deploy verbs' words**, `serve` and `build`, which act on the enclosing quiver: the client a quiver's own authors judge it in, and the packed quiver alone. Rejected: an `app` target, a form site configured per quiver, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
+**A document finds its quill** by its `$quill:` line: the quill it sits in or beside, else that quill in the nearest `quills/` above it, else above the working directory. Given beside a quill, it is held to that quill, and a `$quill:` naming another is refused.
+
+**No verb takes a target word.** `studio` opens the studio client on what it is given, `build` lays that client with the packed quills as a site, and `pack` writes the packed quills alone, a `.quill` for one quill and a built quiver for a `quills/` folder. Rejected: target words, and `studio build` style subcommands, since a bare word after a verb is a quill's name; `build quiver`, `build studio` and `studio quiver` fail naming their replacement where the word names no quill. Rejected: an `app` target, a form site configured per collection, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
+
+**`pack` on a `quills/` folder needs `-o`.** Its output is a directory `pack` owns outright and clears, and any default would sit where `build`'s `dist/` does or be a name nobody chose. One quill's `.quill` has an unambiguous default, `<name>-<version>.quill`.
+
+**A build or a pack lands outside a quill.** Everything in a quill's directory is the quill, so a file written there rides in its next pack and in every `.quill` after, and a site or a `.quill` inside it would carry the last one. `pack` run inside a lone quill writes its `.quill` beside the quill, and `build` there refuses the `dist/` it would lay inside it and asks for `-o`. A `quills/` folder's root is not a quill, so `dist/` there stays the default. `render`'s default is the shared grammar's (§"-o is a file"): the file the author asked for, where the native CLI writes it too.
 
 ### The shared grammar
 
@@ -34,27 +42,27 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **stdout carries the result and stderr the diagnostics**, so `render -o -` pipes and a file list reads in a script.
 
-**`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `file`, `line`, `col`, `hint`) and `next`, with a verb's own facts beside them. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on.
+**`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `file`, `line`, `col`, `hint`) and `next`, with a verb's own facts beside them. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on, and neither does `docs`, whose output is a page.
 
 **`0` is done, `1` the thing is wrong, and `2` the invocation is wrong**, so a CI step or an agent tells a broken quill from a mistyped command. An old spelling fails with a line naming its replacement rather than running as an alias, since both tools are pre-1.0.
 
-**`serve` shows the source, `preview` the build.** A deploy records which target it was built for, so `preview` takes no target.
+**`studio` shows the source, `preview` the build.** A build is always the studio site, so `preview` takes no argument.
 
 **No base path is configured.** Each client resolves everything relative to `document.baseURI`, so one build serves a root, a subpath and a preview URL unchanged.
 
 ### One pin
 
-**The runtime dependencies are `quillmark`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `serve` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
+**The runtime dependencies are `quillmark`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `studio` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
 
 **Exact, because the client is bundled.** A range would let an install pair this bin with a wasm or quiver its client was not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
 
 **There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check`, `render` and `adopt` instantiate the wasm in Node; the packer instantiates nothing.
 
-**What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, and the Claude Code plugin names only that directory. A plugin is installed once on a machine while quillkit is pinned per quiver, so a verb or a schema key written into the plugin would be wrong for every quiver on another release. The scripts' PDF reader is the author's to install: carried, it would add its weight to every quiver, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the quiver and misses the older one.
+**What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, `docs` prints the pages and names where the scripts are, and the Claude Code plugin reads them through `npx quillkit docs` and names nothing else. A plugin is installed once on a machine while the quillkit that runs is whichever `npx` resolves or a project pins, so a verb or a schema key written into the plugin would be wrong for every project on another release; read off the tool, the pages are the running release's. The scripts' PDF reader is the author's to install: carried, it would add its weight to every install, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the tool and misses the older one.
 
 ### The gate
 
-**`check` is what an author is blocked on; `serve` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
+**`check` is what an author is blocked on; `studio` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
 
 **The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema.
 
@@ -64,19 +72,21 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **No lint on descriptions.** A field or card kind without a `description` passes: a titled group or kind is labelled by its title, and the reference quills the skill teaches from declare none on either. Rejected: the native `validate` warning on every field and kind without one, which failed those quills under `--strict`.
 
-### Where a quiver comes from
+### Starting a quill
 
-**The starter is a quiver the suite gates**, so a scaffold that stops rendering fails CI before it fails an author on their first command.
+**The starter is a quill the suite gates**, so a scaffold that stops rendering fails CI before it fails an author on their first command.
 
-**One shape, no options.** The quill is the smallest one worth reading, since the first thing an author does is rename and delete. It ships no font and declares `CC0-1.0`, so nothing in it is a licensing question until the author names their own.
+**One shape, no options.** `init` lays a lone quill, `Quill.yaml` and `plate.typ` in the directory, named after the directory by the snake_case rule `adopt` names a project by. The quill is the smallest one worth reading, since the first thing an author does is rename and delete. It ships no font and declares `CC0-1.0`, so nothing in it is a licensing question until the author names their own.
 
-**`init` refuses rather than merges.** A starter entry already in the directory fails the verb before anything is written; an existing `package.json` is left alone.
+**`init` writes the quill and nothing beside it.** No `package.json`, since `npx quillkit` runs every verb without one; no `.gitignore`, since a lone quill grows no `node_modules/` and no `dist/` inside it (§"A build or a pack lands outside a quill"); no `.prettierignore`, since the starter lays no markdown whose `~~~` fence prettier would rewrite. Rejected: laying a `quills/<name>/<version>/` collection, which made the first thing an author met the fourth concept §"An author learns a quill" keeps out.
+
+**`init` refuses rather than merges.** A starter file already in the directory fails the verb before anything is written.
 
 ### Where a quill comes from
 
-**`adopt` makes a directory a quill and knows no quiver.** A project is adopted where it stands, or as a copy where `--out` names, and where a quill belongs is the caller's to say. Rejected: laying the quill under `quills/` when the working directory is a quiver, which makes one command do two things by where it is run.
+**`adopt` makes a directory a quill and knows no `quills/` folder.** A project is adopted where it stands, or as a copy where `--out` names, and where a quill belongs is the caller's to say. Rejected: laying the quill under `quills/` when the working directory holds one, which makes one command do two things by where it is run.
 
-**The Typst hook changes only on purpose.** In a Typst project's directory, outside any quiver, `npx quillkit adopt main.typ` adopts the project where it stands and prints `npx quillkit render -o <name>.docx` as its next step, and `npx quillkit render -o paper.docx` there writes the Word file. Launch posts nobody can edit quote both lines. quillkit is pre-1.0 and they can change like any spelling, but a change to where `adopt` lays a local project by default, or to `render` finding the quill in the working directory, breaks them, so it lands as a marked break whose old spelling fails with a line naming the new one.
+**The Typst hook changes only on purpose.** In a Typst project's directory, outside any `quills/` folder, `npx quillkit adopt main.typ` adopts the project where it stands and prints `npx quillkit render -o <name>.docx` as its next step, and `npx quillkit render -o paper.docx` there writes the Word file. Launch posts nobody can edit quote both lines. quillkit is pre-1.0 and they can change like any spelling, but a change to where `adopt` lays a local project by default, or to `render` finding the quill in the working directory, breaks them, so it lands as a marked break whose old spelling fails with a line naming the new one.
 
 **The render is `adopt`'s only compiler.** Packages are found by reading the imports, and the quill is proved by rendering its seed through the wasm `check` renders through. Nothing is written unless that render passes, so a refused project is left bare and can be adopted again. Rejected: a native command that compiles the project against the machine, which put Typst's package directories, the installed fonts and `typst-kit` in the Rust a render is built from.
 
@@ -90,11 +100,11 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ### The local loop
 
-**The pack always includes drafts**, since a quill under `0.1.0` is the likeliest thing on an author's screen.
+**Studio's pack always includes drafts**, since a quill under `0.1.0` is the likeliest thing on an author's screen.
 
-**The pack landing whole is quiver's** (quiver/INVARIANTS §"The generation lands whole"). What is left here is the trigger: watcher bursts collapse to one repack, the outputs are filtered out of the watch so it does not repack forever, and the queue survives a failed pack, since a quiver mid-edit is invalid as often as not.
+**The pack landing whole is quiver's** (quiver/INVARIANTS §"The generation lands whole"). What is left here is the trigger: watcher bursts collapse to one repack, a build's `dist/` is filtered out of the watch and the pack lands outside the source, so it does not repack forever, and the queue survives a failed pack, since a quill mid-edit is invalid as often as not. A `.quill` is packed once and not watched: it is a file nobody edits in place.
 
-**Each target serves from its own work directory**, so `serve studio` and `serve quiver` run side by side on one quiver. Rejected: one directory shared by every target, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
+**Each run of `studio` packs into a work directory of its own, under the system's temp directory**, removed when the run exits. Outside the source, it is never a source change, so the watch has nothing of its own to filter, and two runs on one source never share a stage. Rejected: `node_modules/.quillkit/` under the source, which a lone quill does not have and which a quill's directory would carry; one directory shared by every run, where each process's pack cleared and renamed the other's stage; and that one directory under a cross-process lock, which a crashed process leaves held.
 
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
@@ -102,7 +112,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 **The verb is the whole encapsulation**, so there is no workflow beside it: a consumer's scripts, this repository's CI and a Pages job all reach the layout by running it.
 
-**What can refuse is read before anything is cleared**, so a refused quill leaves the last deploy standing. An `--out` holding the quiver or the working directory is refused.
+**What can refuse is read before anything is cleared**, so a refused quill leaves the last deploy standing. An `--out` holding the source or the working directory is refused, and so is one inside a quill's directory.
 
 **What the layout cannot assert is the host's, and it is four rules**: `assets/*` immutable, no edge cache on `quiver/quiver.json`, a missing path answered as a 404, and https. `preview` serves a build under the first three, so a deploy is looked at locally under the rules it will meet.
 
@@ -110,7 +120,7 @@ The rules a change to `quillkit` must keep, the reason behind each, and the desi
 
 ## Studio
 
-The surface a quill author looks at their quiver through. `check` answers *does it work*; studio answers *what is it like to use*. Two readers, one client: the author mid-edit against files on disk, and a reader who arrives at a deployed URL over one built quiver.
+The surface a quill author looks at their quills through. `check` answers *does it work*; studio answers *what is it like to use*. Two readers, one client: the author mid-edit against files on disk, and a reader who arrives at a deployed URL over one built quiver.
 
 ### Not the playground
 
@@ -118,7 +128,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### Opened, not stood on
 
-**The reader who followed a link is owed one line and one door**, in the bands that already exist: the head carries the quiver's own description beside its name. Rejected: a landing page, which costs the author a click every boot, and a band above the split, which spends the surfaces' height on prose read once.
+**The reader who followed a link is owed one line and one door**, in the bands that already exist: the head carries the site's name and description, `name` and `description` from the source's `package.json`, else its directory's name. They reach the client as `studio.json` beside `quiver/`, written by the verb that serves or lays the site, since what a site is called is quillkit's concern and not the quiver format's. Rejected: a landing page, which costs the author a click every boot, and a band above the split, which spends the surfaces' height on prose read once.
 
 **Studio does not define its own vocabulary.** A paragraph explaining what a quill is would be prose nobody with authority over the document model reviewed, wrong in every deployed studio the moment the model moves. What studio says is limited to what studio is.
 
@@ -128,7 +138,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### A client, and what serves it
 
-**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit serve`'s. The quill is borrowed from the quiver's cache, so studio frees the document, its workspace the session, and nothing else.
+**Studio is an ordinary quiver consumer over a built artifact.** A browser cannot read the source layout, so packing, watching and serving are `quillkit studio`'s, and a lone quill or a `.quill` reaches studio as a built quiver of one (quiver/INVARIANTS §"buildQuill is a named door"), which the picker prints rather than offers. The quill is borrowed from the quiver's cache, so studio frees the document, its workspace the session, and nothing else.
 
 **Nothing in the client is importable**, so studio's wasm never lands in an importer's process, which is the thing the artifact's single-copy rule exists to prevent.
 
@@ -150,7 +160,7 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 **The rendered file is taken from the snapshot the preview is painting**, so the file never disagrees with the page it was taken from.
 
-**No door here is the write door.** Each moves a document or a render of one; nothing reaches a `Quill.yaml`, a plate or a quiver (§"The door rule").
+**No door here is the write door.** Each moves a document or a render of one; nothing reaches a `Quill.yaml`, a plate or a `quills/` folder (§"The door rule").
 
 ### The document survives the quill
 
@@ -168,4 +178,4 @@ The surface a quill author looks at their quiver through. `check` answers *does 
 
 ### The door rule
 
-**Quiver owns the authored source layout and every door onto it; a door moves bytes into the layout and does not know what the bytes mean.** A door that must parse a `Quill.yaml` is studio's, and quillkit's job is to hang it. No write door exists yet: designing a protocol before there is an editor to shape it is how the wrong one gets built.
+**`@quillmark/quiver` owns the authored source layout and every door onto it; a door moves bytes into the layout and does not know what the bytes mean.** A door that must parse a `Quill.yaml` is studio's, and quillkit's job is to hang it. No write door exists yet: designing a protocol before there is an editor to shape it is how the wrong one gets built.
