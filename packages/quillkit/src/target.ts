@@ -51,6 +51,9 @@ async function readTree(root: string): Promise<Map<string, Uint8Array>> {
 	return files;
 }
 
+const holdsQuillOrQuiver = (dir: string): boolean =>
+	existsSync(join(dir, QUILL_YAML)) || existsSync(join(dir, QUIVER_YAML));
+
 /** The quill at `path`, a directory holding `Quill.yaml` or a `.quill` file. */
 export function quillAtPath(path: string, cwd: string): QuillAt {
 	const abs = resolve(cwd, path);
@@ -103,7 +106,7 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 			? { kind: 'quill', quill: quillAtPath(found.dir, cwd) }
 			: { kind: 'quiver', root: found.dir, quiver: await fromDir(found.dir) };
 	}
-	if (isName(word)) {
+	if (isName(word) && !holdsQuillOrQuiver(resolve(cwd, word))) {
 		const root = enclosingQuiver(cwd);
 		if (root === undefined)
 			throw new Usage(

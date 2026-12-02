@@ -14,7 +14,7 @@
 
 import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -339,6 +339,23 @@ describe('quillkit render', () => {
 			expect(report.ok).toBe(true);
 			expect(report.files).toHaveLength(1);
 			expect(existsSync(out)).toBe(true);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'reads a bare word naming a directory where it runs as that path, as the native CLI does',
+		async () => {
+			const source = await temp.collection();
+			const memo = join(source, 'quills', 'usaf_memo', '0.0.0');
+			const beside = await temp.dir();
+			await cp(memo, join(beside, 'memo'), { recursive: true });
+			const { stdout } = await run(
+				process.execPath,
+				[BIN, 'render', 'memo', '--blank', '-f', 'svg', '-o', 'memo.svg', '--json'],
+				{ cwd: beside }
+			);
+			expect((JSON.parse(stdout) as Report).ok).toBe(true);
 		},
 		RENDER_MS
 	);
