@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.34.0 - 2026-12-02
+
 ## v0.33.0 - 2026-12-02
 
 **A quill stands alone.** Every verb acts on what it is given: a quill's directory or `.quill` file, a quiver's directory, a document, which finds its quill by its `$quill:` line, or a quill's name in the enclosing quiver. Given nothing, it acts on the quill or quiver the working directory is in, found by walking up. `npx quillkit adopt main.typ` then `npx quillkit render -o paper.docx` renders an adopted Typst project where it stands, and `adopt` prints that next step.
