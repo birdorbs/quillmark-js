@@ -613,6 +613,17 @@ async function main(argv: string[]): Promise<number> {
 		return EXIT.ok;
 	}
 	if (!known) {
+		if (verb !== undefined && rest.includes('--json')) {
+			const report: Report = {
+				ok: false,
+				files: [],
+				diagnostics: [
+					{ severity: 'error', code: 'quillkit::usage', message: `quillkit has no verb "${verb}"` }
+				]
+			};
+			console.log(JSON.stringify(report, null, 2));
+			return EXIT.usage;
+		}
 		if (verb !== undefined) console.error(`error: quillkit has no verb "${verb}"`);
 		console.error(usage());
 		return EXIT.usage;

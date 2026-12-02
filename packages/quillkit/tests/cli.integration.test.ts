@@ -544,6 +544,12 @@ describe('the bin without a verb', () => {
 		expect(failure.code).toBe(2);
 	});
 
+	it('reports a verb it does not have as JSON under --json, as an invocation', async () => {
+		const failure = await refused(['validate', 'letter', '--json'], await temp.dir());
+		expect(failure.code).toBe(2);
+		expect((JSON.parse(failure.stdout!) as Report).ok).toBe(false);
+	});
+
 	it('prints usage for a name the verb table inherits', async () => {
 		// `toString` is on every object, so a dispatch reading the prototype chain calls it
 		// and dies of a TypeError where an author is owed the usage line.
