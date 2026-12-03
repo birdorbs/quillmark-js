@@ -179,13 +179,12 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	function writeField(root: string, content: Content): Map<string, string> {
 		const types = contentTypes(ydoc, root);
 		if (leader || !inserting.has(root)) return writeContent(types, content, mint);
-		const raw = readField(types);
-		const projection = project(raw);
+		const projection = project(readField(types));
 		if (!projection.repairs.some(inserts)) {
 			inserting.delete(root);
 			return writeContent(types, content, mint);
 		}
-		return writeContent(types, unrepaired(raw, projection.content, content), mint);
+		return writeContent(types, unrepaired(projection.read, projection.content, content), mint);
 	}
 
 	// ── Document → Y ─────────────────────────────────────────────────────────

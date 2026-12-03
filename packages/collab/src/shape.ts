@@ -122,12 +122,28 @@ export function readField(types: ContentTypes): YField {
 	};
 }
 
+/** A block's record from its line keys. An id that is not a string reads as none, for `repair`
+ *  to mint, and a path that is not a JSON array of strings as the root. */
 function blockOf(a: Attrs): YBlock {
 	return {
 		id: typeof a[BLOCK_ID] === 'string' ? (a[BLOCK_ID] as string) : '',
 		kind: typeof a[BLOCK_KIND] === 'string' ? (a[BLOCK_KIND] as string) : PARA,
-		path: typeof a[BLOCK_PATH] === 'string' ? JSON.parse(a[BLOCK_PATH] as string) : []
+		path: pathOf(a[BLOCK_PATH])
 	};
+}
+
+function pathOf(value: unknown): string[] {
+	const path = typeof value === 'string' ? parsed(value) : undefined;
+	return Array.isArray(path) && path.every((p) => typeof p === 'string') ? path : [];
+}
+
+/** `JSON.parse`, `undefined` for text that is not JSON. */
+export function parsed(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
 }
 
 /** The Y form of a block record. */
