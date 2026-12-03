@@ -90,8 +90,36 @@ export function peers(
 	return all;
 }
 
+/** A client that writes to its Y.Doc directly, holding no Document and no binding. */
+export interface Rogue {
+	ydoc: Y.Doc;
+	inbox: Uint8Array[];
+}
+
+/** A rogue joined to `all`, from their state now; its updates land in their inboxes and theirs
+ *  in its own. */
+export function rogue(all: Peer[], clientID = all.length + 1): Rogue {
+	const ydoc = new Y.Doc({ gc: false });
+	ydoc.clientID = clientID;
+	Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(all[0].ydoc), 'net');
+	const out: Rogue = { ydoc, inbox: [] };
+	ydoc.on('update', (update: Uint8Array, origin: unknown) => {
+		if (origin === 'net') return;
+		for (const p of all) p.inbox.push(update);
+	});
+	for (const p of all)
+		p.ydoc.on('update', (update: Uint8Array, origin: unknown) => {
+			if (origin !== 'net') out.inbox.push(update);
+		});
+	return out;
+}
+
 /** Deliver up to `max` of `peer`'s pending updates, in the order `pick` chooses. */
-export function deliver(peer: Peer, pick: (n: number) => number = () => 0, max = Infinity): void {
+export function deliver(
+	peer: Peer | Rogue,
+	pick: (n: number) => number = () => 0,
+	max = Infinity
+): void {
 	for (let k = 0; k < max && peer.inbox.length; k++) {
 		const [update] = peer.inbox.splice(pick(peer.inbox.length), 1);
 		Y.applyUpdate(peer.ydoc, update, 'net');
@@ -99,7 +127,7 @@ export function deliver(peer: Peer, pick: (n: number) => number = () => 0, max =
 }
 
 /** Deliver everything, including what delivering makes. */
-export function settle(all: Peer[]): void {
+export function settle(all: (Peer | Rogue)[]): void {
 	for (let round = 0; round < 20 && all.some((p) => p.inbox.length); round++)
 		for (const p of all) deliver(p);
 }
