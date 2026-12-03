@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Word export keeps a sidebar where the PDF has it.** `quillmark` carries `@quillmark/wasm` 0.147.1: `render -o x.docx` draws a `page.background` in the page header behind the text, keeps a table cell's shapes and placed boxes in that cell, no longer holds a row back for a heading in one of its cells, draws a picture wider than its cell whole, and keeps a heading whose show rule underlines each wrapped line as one heading.
+
 ## v0.200.0 - 2026-12-03
 
 **quillkit is `quillmark`.** The tool publishes as `quillmark` on npm and installs the `quillmark` command: `npx quillmark adopt main.typ`, `npx quillmark render -o paper.docx`. Its first release under the name is v0.200.0, above every engine release `quillmark` carried before. It carries the engine as `@quillmark/wasm`, and the native binary it shares `render` and `check` with is `quillmark-cli`. `quillkit` stays on npm as a shim that runs this tool after a one-line notice, so `npx quillkit …` keeps working.
