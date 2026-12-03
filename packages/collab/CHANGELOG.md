@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.9.0 - 2026-12-03
+
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm` and import the engine's types from it.
 
 ## v0.8.0 - 2026-12-01
