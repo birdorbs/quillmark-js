@@ -135,6 +135,20 @@
 		return { said, at: note.location && placeOf(note.location), message: note.message };
 	});
 
+	/** Whether the form has nothing to draw: a main kind with no field and no body, no card
+	 *  kind to add and no card in the document, which is how `adopt` leaves a quill. */
+	const formless = $derived.by(() => {
+		if (!open) return false;
+		const schema = open.quill.schema;
+		const kinds = Object.keys(schema);
+		return (
+			kinds.length === 1 &&
+			Object.keys(schema.main.fields).length === 0 &&
+			schema.main.body == null &&
+			open.doc.cardCount === 0
+		);
+	});
+
 	/** Whether a repack put the document where it is; an import says nothing. */
 	let repacked = $state.raw(false);
 
@@ -555,19 +569,43 @@
 
 			<div class="qm-split panes" data-qm-show={shown}>
 				<section class="pane" aria-label="Editor">
-					<VisualEditor
-						class="qm-pane"
-						bind:this={editorRef}
-						doc={open.doc}
-						quill={open.quill}
-						diagnostics={live?.diagnostics ?? []}
-						onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-						onCaretMove={open.ws.editor.onCaretMove}
-						onChange={handleChange}
-						onError={handleSurfaceError}
-						{fonts}
-						{fontLabels}
-					/>
+					{#if formless}
+						<!-- An empty card says nothing, so the room it took names the file the form
+						     is drawn from and what to write there. -->
+						<div class="formless">
+							<div class="qm-panel qm-measure note" data-testid="formless">
+								<p>
+									This form is empty because <code>Quill.yaml</code> declares no field and no body for
+									it.
+								</p>
+								<p>
+									Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
+									<code>quillkit studio</code>
+									repacks on save.
+									<a
+										href="https://quillmark.dev/quills/wrapping-typst-templates/"
+										target="_blank"
+										rel="noreferrer">Wrapping a Typst template</a
+									>
+									walks through it, and so does <code>npx quillkit docs from-typst</code>.
+								</p>
+							</div>
+						</div>
+					{:else}
+						<VisualEditor
+							class="qm-pane"
+							bind:this={editorRef}
+							doc={open.doc}
+							quill={open.quill}
+							diagnostics={live?.diagnostics ?? []}
+							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+							onCaretMove={open.ws.editor.onCaretMove}
+							onChange={handleChange}
+							onError={handleSurfaceError}
+							{fonts}
+							{fontLabels}
+						/>
+					{/if}
 				</section>
 				<section class="pane paint" aria-label="Preview">
 					{#if halt}
@@ -714,6 +752,33 @@
 	.pane {
 		min-width: 0;
 		min-height: 0;
+	}
+
+	/* The editor's room when there is no form to draw, on the ground the editor paints, with
+	   the note on the plane its first card would have stood on, at its gutter. */
+	.formless {
+		block-size: 100%;
+		box-sizing: border-box;
+		padding: var(--qmh-space-4);
+		background: var(--qmh-page);
+	}
+
+	.note {
+		display: grid;
+		gap: var(--qmh-space-2);
+	}
+
+	.note p {
+		margin: 0;
+	}
+
+	.note code {
+		font-family: var(--qmh-font-mono);
+		font-size: var(--qmh-text-label);
+	}
+
+	.note a {
+		color: var(--qmh-ink);
 	}
 
 	/* Positioned, because the compile failure is laid over this pane. The seam between the

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Studio says why a form is empty.** Where `Quill.yaml` declares no field, no body and no card kind, as `adopt` leaves it, the form pane says so in place of an empty card, and points to `schema.main.fields`, the guide to wrapping a Typst template and `npx quillkit docs from-typst`.
+
 ## v0.35.1 - 2026-12-02
 
 **`adopt @preview/<name>` needs no `-o`.** A Typst Universe template named with no directory is laid in a new one named after the quill, as `typst init` lays one, so `npx quillkit adopt @preview/charged-ieee` writes `charged_ieee/`.
