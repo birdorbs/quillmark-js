@@ -5,7 +5,7 @@
 // carried onto the value as it now reads, so words the reader wrote beside a stretch stay theirs
 // and survive Accept. Where the reader's change meets a stretch, carrying it would write a line
 // nobody proposed, so the proposal is outdated and Accept writes the proposed value whole.
-import type { Content, ContentBlock, ContentMark } from 'quillmark';
+import type { Content, ContentBlock, ContentMark } from '@quillmark/wasm';
 import { wordDiff } from './review-diff.js';
 
 /** `[at, end)` of one value gives way to `[from, to)` of another. */

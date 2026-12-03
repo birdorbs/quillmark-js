@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as Y from 'yjs';
-import { init, type Addr, type Document, type Quill, type Step } from 'quillmark';
+import { init, type Addr, type Document, type Quill, type Step } from '@quillmark/wasm';
 import {
 	bindDocument,
 	seedDocument,

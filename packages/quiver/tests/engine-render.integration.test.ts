@@ -26,7 +26,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { init, Engine } from 'quillmark';
+import { init, Engine } from '@quillmark/wasm';
 import { build, fromBuiltDir, fromDir } from '../src/node.js';
 import { scratch } from './helpers/scratch.js';
 

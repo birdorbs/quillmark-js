@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import Preview from '$lib/preview/Preview.svelte';
-	import type { LiveSession } from 'quillmark';
+	import type { LiveSession } from '@quillmark/wasm';
 	import type { EditorErrorHandler } from '$lib/core';
 
 	let {

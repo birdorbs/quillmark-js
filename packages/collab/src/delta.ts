@@ -5,7 +5,7 @@
 // before it left; the delta composes them into one pass over the text before. Offsets are UTF-16
 // units and an island's character is one, as the content model counts them. Only the steps that
 // change the field's own text count: a splice, and an island's character inserted.
-import type { Change } from 'quillmark';
+import type { Change } from '@quillmark/wasm';
 import { SLOT } from './shape.js';
 
 /** A text change as one pass over the text before: keep, insert, or delete a run of it. */

@@ -11,7 +11,7 @@ If the person has the document's Typst source, use `wrap-typst`, which keeps tha
 
 ## Steps
 
-1. **Set up.** Work in the directory that holds the person's `quills/`, or a new one; nothing needs laying or installing first. Run `npx quillkit@latest docs README`, and take every later command from the page it prints, running quillkit as `npx quillkit@latest` throughout. If `docs` is not a verb, the quillkit that ran is older than this skill: name `@latest`.
+1. **Set up.** Work in the directory that holds the person's `quills/`, or a new one; nothing needs laying or installing first. Run `npx quillmark@latest docs README`, and take every later command from the page it prints, running quillmark as `npx quillmark@latest` throughout. If `docs` is not a verb, the quillmark that ran is older than this skill: name `@latest`.
 2. **Take in the examples.** Get each as a PDF, measure it, and look at every page.
 3. **Sort the content** into fixed text, fields, repeating parts and the body. What differs between two examples is a field. A body is free prose the writer composes; a certificate or a form has none, and its kinds leave `body:` out.
 4. **Ask once**, in one message, only what no example shows: which parts are optional, which values are the same for every document from this office, and how the writer enters what could be typed two ways.

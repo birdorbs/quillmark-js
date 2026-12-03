@@ -11,7 +11,7 @@ import {
 	type LiveSession,
 	type OutputFormat,
 	type Quill
-} from 'quillmark';
+} from '@quillmark/wasm';
 import type { Landing, Place } from '../core/address.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';

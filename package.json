@@ -14,9 +14,9 @@
 	"scripts": {
 		"dev": "node scripts/playground.mjs",
 		"probe": "node scripts/playground.mjs --probe",
-		"dev:studio": "npm run dev -w packages/quillkit",
-		"build": "npm run build -w packages/quiver -w packages/svelte -w packages/fonts -w packages/collab && npm run build -w packages/quillkit -w packages/playground",
-		"site": "cd fixtures && node ../packages/quillkit/dist/bin/quillkit.js build --drafts --out ../site",
+		"dev:studio": "npm run dev -w packages/cli",
+		"build": "npm run build -w packages/quiver -w packages/svelte -w packages/fonts -w packages/collab && npm run build -w packages/cli -w packages/playground",
+		"site": "cd fixtures && node ../packages/cli/dist/bin/quillmark.js build --drafts --out ../site",
 		"check": "npm run check --workspaces --if-present",
 		"test": "npm run test --workspaces --if-present",
 		"lint": "prettier --check .",
@@ -35,10 +35,10 @@
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
-		"quillmark": "0.146.1"
+		"@quillmark/wasm": "0.147.0"
 	},
 	"devDependencies": {
-		"quillmark": "0.146.1",
+		"@quillmark/wasm": "0.147.0",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
 		"prettier-plugin-svelte": "^4.1.0"

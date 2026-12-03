@@ -1,4 +1,4 @@
-// Hand-written typings for `carried.mjs`, which quillkit's `vite.config.ts` imports from
+// Hand-written typings for `carried.mjs`, which quillmark's `vite.config.ts` imports from
 // TypeScript. Signatures only: the prose is the script's, and a second copy of it here
 // would drift against the one a reader of the implementation sees.
 

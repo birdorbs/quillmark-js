@@ -1,4 +1,4 @@
-// A deploy laid by an unpacked quillkit tarball, as a consumer lays one: the tool's own bin,
+// A deploy laid by an unpacked quillmark tarball, as a consumer lays one: the tool's own bin,
 // run from `fixtures/`, builds the studio with its drafts, and the deploy root it writes
 // holds the studio client (`index.html`) and the quiver (`quiver/quiver.json`), then passes
 // `check-style.mjs --built`. A `files` field that stopped shipping the client passes every
@@ -19,7 +19,7 @@ if (!toolArg) {
 	process.exit(2);
 }
 const tool = resolve(toolArg);
-const bin = join(tool, 'dist/bin/quillkit.js');
+const bin = join(tool, 'dist/bin/quillmark.js');
 const studio = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), 'studio-'));
 
 const fail = (message) => {
@@ -32,7 +32,7 @@ const run = (args, cwd) => {
 	if (status !== 0) process.exit(status ?? 1);
 };
 
-if (!existsSync(bin)) fail('the tarball carries no quillkit bin');
+if (!existsSync(bin)) fail('the tarball carries no quillmark bin');
 
 run([bin, 'build', '--drafts', '--out', studio], join(ROOT, 'fixtures'));
 

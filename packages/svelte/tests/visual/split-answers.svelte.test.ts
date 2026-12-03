@@ -4,7 +4,7 @@
 // taken in, the parts taken are written and nothing else, and Accept all is the answer.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { proposalsBetween } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {

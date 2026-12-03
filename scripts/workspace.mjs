@@ -24,22 +24,22 @@ export function packages() {
 		});
 }
 
-/** The installed `quillmark`'s version, off its own manifest. The artifact
+/** The installed `@quillmark/wasm`'s version, off its own manifest. The artifact
  *  publishes one entry and no `./package.json`, so the manifest is reached by walking
  *  up from the resolved entry to the first one that names the package — walked rather
  *  than a fixed `../`, so an entry a level deeper is found rather than answered for by
  *  whatever manifest sits above it. */
 export function wasmVersion(root = ROOT) {
-	const entry = createRequire(join(root, 'package.json')).resolve('quillmark');
+	const entry = createRequire(join(root, 'package.json')).resolve('@quillmark/wasm');
 	for (let at = dirname(entry), up = dirname(at); ; at = up, up = dirname(at)) {
 		const manifest = join(at, 'package.json');
 		if (existsSync(manifest)) {
 			const json = JSON.parse(readFileSync(manifest, 'utf8'));
-			if (json.name === 'quillmark') return json.version;
+			if (json.name === '@quillmark/wasm') return json.version;
 		}
 		if (up === at) break;
 	}
-	throw new Error(`quillmark resolved to "${entry}" with no manifest of its own above it`);
+	throw new Error(`@quillmark/wasm resolved to "${entry}" with no manifest of its own above it`);
 }
 
 /** Every file under `at` matching `ext`, sorted: `skip` names directories by path, `names`
@@ -83,11 +83,11 @@ export function report(label, errors, ok, warnings = []) {
 	console.log(warnings.length ? `${ok} (${warnings.length} warned)` : ok);
 }
 
-/** The release of `typst-assets` the installed `quillmark` was built with, off the
+/** The release of `typst-assets` the installed `@quillmark/wasm` was built with, off the
  *  bill of materials it publishes: the Typst whose embedded faces a bare Typst document
  *  expects. */
 export function typstAssetsVersion(root = ROOT) {
-	const entry = createRequire(join(root, 'package.json')).resolve('quillmark');
+	const entry = createRequire(join(root, 'package.json')).resolve('@quillmark/wasm');
 	for (let at = dirname(entry), up = dirname(at); ; at = up, up = dirname(at)) {
 		const sbom = join(at, 'sbom.cdx.json');
 		if (existsSync(sbom)) {

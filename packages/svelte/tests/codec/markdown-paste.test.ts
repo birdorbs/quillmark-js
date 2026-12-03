@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { splitBlock } from 'prosemirror-commands';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import type { Content, Document, TableProps } from 'quillmark';
+import type { Content, Document, TableProps } from '@quillmark/wasm';
 import { createField, plaintextSchema, proseLeafPlugins } from '$lib/core/codec';
 import type { FieldController, LeafViews } from '$lib/core/codec';
 import { core, md, mount, probeQuill, quill, viewOf, pasteEvent } from './_util.js';

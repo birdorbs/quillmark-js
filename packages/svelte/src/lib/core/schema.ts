@@ -1,4 +1,4 @@
-import type { Quill } from 'quillmark';
+import type { Quill } from '@quillmark/wasm';
 
 type QuillSchema = Quill['schema'];
 

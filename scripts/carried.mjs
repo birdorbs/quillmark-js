@@ -1,9 +1,9 @@
-// The versions a quillkit bundle carries, read off the resolved manifests. A
+// The versions a quillmark bundle carries, read off the resolved manifests. A
 // browser resolves nothing, so the siblings are compiled in and their coordinate is for
 // diagnosis rather than resolution: what a consumer holding a tarball nobody can `npm ls`
 // needs in a bug report is which copies are in there.
 //
-// One mint, at the build. quillkit's `vite.config.ts` defines `__CARRIED__` and writes
+// One mint, at the build. quillmark's `vite.config.ts` defines `__CARRIED__` and writes
 // `dist/client/carried.json` beside the bundle: the define lets a running client name
 // itself in a bug report, the file lets a consumer read the tarball without running
 // anything. `release.yml` renders that file with `--line --from`, so the notes and the
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, wasmVersion } from './workspace.mjs';
 
-/** The siblings compiled into the client, by workspace directory. `quillmark` is not
+/** The siblings compiled into the client, by workspace directory. `@quillmark/wasm` is not
  *  one of them: it is external, and read off its own resolved manifest. */
 const SIBLINGS = [
 	{ dir: 'svelte', name: '@quillmark/svelte' },
@@ -32,7 +32,7 @@ export function carried(root = ROOT) {
 		out[name] = versionAt(join(root, 'packages', dir, 'package.json'));
 
 	// The resolved copy rather than a declared range: the bundle takes one.
-	out['quillmark'] = wasmVersion(root);
+	out['@quillmark/wasm'] = wasmVersion(root);
 	return out;
 }
 

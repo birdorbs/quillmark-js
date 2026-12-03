@@ -29,15 +29,15 @@ Left out on purpose: Carlito and the Source families, whose licences reserve the
 
 ## Typst's own faces
 
-**The package also holds the faces the Typst CLI embeds that the suite lacks, and they are no part of the suite.** A bare Typst document sets text in them, so `quillkit adopt` lays the families a project uses inside its quill. They are content's fonts, held here because this is where a font's bytes, upstream and licence are recorded and checked. `loadSuite` answers none of them and no client loads them.
+**The package also holds the faces the Typst CLI embeds that the suite lacks, and they are no part of the suite.** A bare Typst document sets text in them, so `quillmark adopt` lays the families a project uses inside its quill. They are content's fonts, held here because this is where a font's bytes, upstream and licence are recorded and checked. `loadSuite` answers none of them and no client loads them.
 
 **They are Typst's files, whole and unmodified,** since a Latin subset would strip the math face. **Libertinus Serif is the exception, and is the suite's.** Typst embeds it too, and one copy of a family is held here: an adopted quill takes the suite's subset, so a character outside Latin falls back and no semibold is carried. Rejected: Typst's full build beside the subset, the same family twice; and Typst's build in the suite, which would put a megabyte on every client's boot and reflow stored documents.
 
-**The roster follows the engine's Typst, never a version of this package.** `manifest.json` names the release of `typst-assets` it was written from, `check:fonts` fails while the installed `quillmark` was built with another, and `scripts/typst-fonts.mjs` rewrites the files, their licence texts and the roster from that release. The pinned-bytes and append-only rules are the suite's alone. One face is under GPL-3.0-or-later with the Font Exception, which the suite's own licence rule does not admit and which an unmodified file needs no more than.
+**The roster follows the engine's Typst, never a version of this package.** `manifest.json` names the release of `typst-assets` it was written from, `check:fonts` fails while the installed `@quillmark/wasm` was built with another, and `scripts/typst-fonts.mjs` rewrites the files, their licence texts and the roster from that release. The pinned-bytes and append-only rules are the suite's alone. One face is under GPL-3.0-or-later with the Font Exception, which the suite's own licence rule does not admit and which an unmodified file needs no more than.
 
 ## Where the library belongs
 
-**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. Studio, the playground and `quillkit check` all build their engine over this suite, so the gate renders as the clients do.
+**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. Studio, the playground and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.
 
 **The suite sits on the path to the first page, never to the form.** The engine reads its whole library when it first loads a Typst backend, so a client starts `loadSuite()` at boot beside the core and the quiver, and the form mounts without waiting on it.
 

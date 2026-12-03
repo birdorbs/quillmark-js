@@ -80,7 +80,7 @@
 	import type { TextProposal } from './review.js';
 	import { wording } from './strings.js';
 	import './controls.css';
-	import type { Content } from 'quillmark';
+	import type { Content } from '@quillmark/wasm';
 
 	interface Props {
 		/** This leaf's content (the parent's boundary read), `undefined` where nothing is

@@ -8,7 +8,7 @@
 // `?foreign` seeds.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { Engine, type Document, type Quill } from 'quillmark';
+import { Engine, type Document, type Quill } from '@quillmark/wasm';
 import { humanize } from '$lib/visual/structure';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';

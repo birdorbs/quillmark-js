@@ -13,7 +13,7 @@
 // whose rung says whether anything was written.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill, ResolvedField } from 'quillmark';
+import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import type { BodyPlaceholderContext } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';

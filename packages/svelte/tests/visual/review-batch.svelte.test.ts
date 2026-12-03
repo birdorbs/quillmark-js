@@ -4,7 +4,7 @@
 // the list wherever the focus is.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { FIELD_KEYS, REVIEW_KEYS } from '$lib/core/codec';
 import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
 import { core, quill, example } from '../helpers/fixtures.js';

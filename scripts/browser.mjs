@@ -3,7 +3,7 @@
 // transport, so a load costs the workspace no dependency, and the browser is whatever the
 // host has.
 //
-// The workspace's, not one package's: quillkit's suite loads a laid site with it and
+// The workspace's, not one package's: quillmark's suite loads a laid site with it and
 // `scripts/playground.mjs` loads a served playground with it, which is how a CSS fact in
 // `@quillmark/svelte` is asked of a browser at all (TESTING.md §Assertions).
 
@@ -31,7 +31,7 @@ function cached() {
  */
 function candidates() {
 	return [
-		process.env.QUILLKIT_CHROME,
+		process.env.QUILLMARK_CHROME,
 		process.env.CHROME_PATH,
 		...cached(),
 		'/usr/bin/google-chrome',
@@ -50,7 +50,7 @@ function chrome() {
 	const at = tried.find((path) => existsSync(path) && statSync(path).isFile());
 	if (at === undefined)
 		throw new Error(
-			`no browser found: install Chrome or Chromium, or set QUILLKIT_CHROME to one (tried ${tried.join(', ')})`
+			`no browser found: install Chrome or Chromium, or set QUILLMARK_CHROME to one (tried ${tried.join(', ')})`
 		);
 	return at;
 }

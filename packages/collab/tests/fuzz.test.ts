@@ -5,7 +5,7 @@
 // (container runs), tables edited and typed around (slots), and cards moved and edited at once.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { Addr, Change, Content, Document, Quill } from 'quillmark';
+import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
 import { Diverged, type CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
 import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';

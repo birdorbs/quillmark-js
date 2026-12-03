@@ -1,7 +1,7 @@
 // Sessions over the Web Storage log, with tabs of one origin sharing a storage whose writes fire
 // `storage` in every other tab.
 import { describe, expect, it } from 'vitest';
-import type { Content } from 'quillmark';
+import type { Content } from '@quillmark/wasm';
 import * as Y from 'yjs';
 import { joinSession, QuillMismatch, type Session } from '../src/session.js';
 import { localLog } from '../src/local.js';

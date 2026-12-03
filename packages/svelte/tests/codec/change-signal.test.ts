@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import type { Addr, Document } from 'quillmark';
+import type { Addr, Document } from '@quillmark/wasm';
 import type { EditorError } from '$lib/core';
 import { mount, quill, viewOf } from './_util.js';
 

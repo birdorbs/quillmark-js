@@ -28,7 +28,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## The index
 
-**`quiver.json` is the one name fetched `no-cache`.** Every other name carries a digest of what it names, so it is fetched `force-cache` and can never be stale. The same split is what a host owes the layer above, stated for a deploy in quillkit's [README](../../quillkit/README.md).
+**`quiver.json` is the one name fetched `no-cache`.** Every other name carries a digest of what it names, so it is fetched `force-cache` and can never be stale. The same split is what a host owes the layer above, stated for a deploy in quillmark's [README](../../cli/README.md).
 
 **The format is read before anything else is believed.** Skew is the ordinary case: a collection is packed by whatever copy the author's CI installs and read by the copy frozen inside each client. A reader skips fields it does not know, so an addition an older reader can do without keeps the format; a change an older reader would misread or refuse moves it, and a reader refuses any format but its own with the fix named.
 
@@ -50,8 +50,8 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## Boundaries
 
-**This package produces quills; `quillmark` renders them.** The handles pass to the engine untouched. The `Quill`, `Document` and `Engine` types are not re-exported: they come from the `quillmark` peer, the one installed copy whose memory every handle indexes into (`check:deps`).
+**This package produces quills; `@quillmark/wasm` renders them.** The handles pass to the engine untouched. The `Quill`, `Document` and `Engine` types are not re-exported: they come from the `@quillmark/wasm` peer, the one installed copy whose memory every handle indexes into (`check:deps`).
 
 **Every error is a `QuiverError` with a `code` from a closed set**, so a consumer branches on `code`, never on message text.
 
-**This package has no verb, and its version is a format number.** The verbs a quill author types are quillkit's, which carries this package at an exact version. `build` writes the format and `fromBuiltUrl` reads it, so a release here is a release of the format, and a CLI change must not move it.
+**This package has no verb, and its version is a format number.** The verbs a quill author types are quillmark's, which carries this package at an exact version. `build` writes the format and `fromBuiltUrl` reads it, so a release here is a release of the format, and a CLI change must not move it.

@@ -96,7 +96,7 @@ jobs:
       # ci.yml's two jobs in one script, up to its tarball checks, which follow. `build`
       # is among them because the suite reads what it writes, and it stays
       # workspace-wide: the suite is the whole workspace's whichever package is being
-      # released, so a scoped build leaves quillkit's bin or its client missing.
+      # released, so a scoped build leaves quillmark's bin or its client missing.
       - name: Gate
         run: npm run gate
 
@@ -142,13 +142,13 @@ jobs:
         if: steps.release.outputs.pkg == 'fonts'
         run: node scripts/check-fonts.mjs --published
 
-      # ci.yml's deploy rehearsal, which is quillkit's alone: it is the only package
+      # ci.yml's deploy rehearsal, which is quillmark's alone: it is the only package
       # carrying a client, and a `files` field that stopped shipping one passes every
       # check above and fails in a consumer's deploy. Extracted beside the worktree
       # rather than inside it and installed from the registry, so nothing resolves out of
       # the workspace and the bin runs on the bytes it ships and the pins it names.
       - name: Deploy layout, from the tarball
-        if: steps.release.outputs.pkg == 'quillkit'
+        if: steps.release.outputs.pkg == 'cli'
         env:
           TGZ: ${{ steps.pack.outputs.tgz }}
         run: |

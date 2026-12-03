@@ -3,7 +3,7 @@
 // hook registered here would bind to the first importer.
 import { chordInit } from './chord.js';
 import { mount, unmount, flushSync, tick, type Component } from 'svelte';
-import type { Document, Quill, QuillCardSchema } from 'quillmark';
+import type { Document, Quill, QuillCardSchema } from '@quillmark/wasm';
 import type { EditorView } from 'prosemirror-view';
 import type { Delta, EditorError } from '$lib/core';
 import type { ActiveLeaf, CardId, CardOp, EditorChange, ReviewProjection } from '$lib/visual';

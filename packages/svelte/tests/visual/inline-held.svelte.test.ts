@@ -8,7 +8,7 @@
 // re-validates.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { isQuillmarkError, type Document } from 'quillmark';
+import { isQuillmarkError, type Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,

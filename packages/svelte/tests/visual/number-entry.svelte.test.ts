@@ -8,7 +8,7 @@
 // refusal on the field.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import type { ResolvedField } from 'quillmark';
+import type { ResolvedField } from '@quillmark/wasm';
 import NumberField from '$lib/visual/NumberField.svelte';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';

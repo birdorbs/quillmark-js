@@ -5,7 +5,7 @@
 // `emph` is the content name; `em` the PM name: the one asymmetry. An `x-` mark rides the `ext`
 // mark, holding its name and attributes as written.
 import type { Mark, Schema } from 'prosemirror-model';
-import type { ContentMark, ContentMarkKind } from 'quillmark';
+import type { ContentMark, ContentMarkKind } from '@quillmark/wasm';
 import { canonicalJson } from './reconcile.js';
 
 /** A PM mark from a content formatting mark, or `null` where the schema declares none for it. An

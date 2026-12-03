@@ -2,7 +2,7 @@
 // workspace calls. The quill's plate prints as many pages as its field says and refuses a count
 // over its limit, so one field write says which document a session compiled, or refuses it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Engine, type Diagnostic, type Document, type LiveSession } from 'quillmark';
+import { Engine, type Diagnostic, type Document, type LiveSession } from '@quillmark/wasm';
 import {
 	createWorkspace,
 	type WorkspaceOptions,

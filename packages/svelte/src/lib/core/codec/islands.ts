@@ -14,7 +14,7 @@ import {
 	type NodeSpec
 } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
-import type { Content, ContentIsland, TableProps } from 'quillmark';
+import type { Content, ContentIsland, TableProps } from '@quillmark/wasm';
 import { storableUrl } from './urls.js';
 
 /** The `U+2028` line separator that is a break inside a block's text. */

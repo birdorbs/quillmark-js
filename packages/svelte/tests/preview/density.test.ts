@@ -2,7 +2,7 @@
 // The raster is denser than the display where the display alone would leave small text soft.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import { createPreview } from '$lib/preview/controller';
-import type { LiveSession } from 'quillmark';
+import type { LiveSession } from '@quillmark/wasm';
 import { FakeIO, mockSession, stubPaintGlobals } from '../helpers/session.js';
 
 beforeAll(stubPaintGlobals);

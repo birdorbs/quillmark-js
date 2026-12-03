@@ -2,7 +2,7 @@
 // The order the editor reports its open items in is the page's, whatever order the host lists
 // them in: read here off the page, which the editor itself never asks.
 import { it, expect, afterEach } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import type { ReviewDrawn, ReviewItem } from '$lib/visual';
 import { quill, example } from '../helpers/fixtures.js';
 import { mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';

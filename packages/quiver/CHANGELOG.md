@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm` and import the engine's types from it.
+
 ## v0.42.0 - 2026-12-02
 
 **Breaking: `Quiver.yaml` is no longer read, and a quiver names no collection.** A source quiver is a directory holding `quills/<name>/<x.y.z>/`; `fromDir` refuses a root with no `quills/` as `transport_error` and reads nothing beside it. `Quiver.name`, `Quiver.description` and `QuiverError.quiverName` are gone. A ref's `<collection>.` prefix is still valid syntax and resolves as the bare name does, where a prefix other than the quiver's own name was `quill_not_found` (MIGRATION.md).

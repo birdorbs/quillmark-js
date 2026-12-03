@@ -1,12 +1,4 @@
-// Node, no environment shim. `tests/` is the bin's half, run against quivers
-// `helpers/collection.ts` copies out of the workspace's reference quiver. What a browser has
-// to show is `deploy.browser.test.ts`'s, over a deploy the built bin lays.
-//
-// `cli.integration.test.ts` spawns the built bin, so the suite needs `dist/`, and the
-// gate builds before it tests. There is no `prepare` to build it at install time: `tsc`
-// here reads `@quillmark/quiver`'s emitted types, and npm sequences no workspace's
-// install-time script after another's, so the root `build` is where that order is
-// stated.
+// Node, against the workspace's built `quillmark` bin: the gate builds `packages/cli` before it runs the suite.
 
 import { defineConfig } from 'vitest/config';
 

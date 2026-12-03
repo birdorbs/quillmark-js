@@ -2,8 +2,8 @@
 // browser cannot read the source layout, so this deploy-time pack is the step every browser
 // consumer of a quiver performs (svelte/INVARIANTS §"Every quill comes from a quiver").
 //
-// The quiver is the workspace's fixtures beside quillkit's starter letter, the quill
-// `quillkit init` lays, which the page opens on: a visitor first meets a document someone
+// The quiver is the workspace's fixtures beside quillmark's starter letter, the quill
+// `quillmark init` lays, which the page opens on: a visitor first meets a document someone
 // would write, with the fixtures one pick away.
 //
 // `static/` is Kit's verbatim-copy tree, so one output serves both `vite dev` and the
@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { build } from '@quillmark/quiver/node';
 
 const FIXTURES = fileURLToPath(new URL('../../../fixtures/quills', import.meta.url));
-const STARTER = fileURLToPath(new URL('../../quillkit/starter', import.meta.url));
+const STARTER = fileURLToPath(new URL('../../cli/starter', import.meta.url));
 const OUT = fileURLToPath(new URL('../static/quiver', import.meta.url));
 
 const drafts = process.argv.includes('--drafts');

@@ -1,13 +1,13 @@
 # @quillmark/quiver
 
-Load and build collections of quills for rendering with `quillmark`.
+Load and build collections of quills for rendering with `@quillmark/wasm`.
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 ## Install
 
 ```bash
-npm install @quillmark/quiver quillmark
+npm install @quillmark/quiver @quillmark/wasm
 ```
 
 Upgrading from an earlier version: [`MIGRATION.md`](MIGRATION.md).
@@ -32,7 +32,7 @@ A quiver installed from npm is a directory like any other. Resolve its root from
 ```ts
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { Engine, init } from 'quillmark';
+import { Engine, init } from '@quillmark/wasm';
 import { fromDir } from '@quillmark/quiver/node';
 
 const root = dirname(createRequire(import.meta.url).resolve('@org/my-quiver/package.json'));
@@ -49,7 +49,7 @@ const result = await engine.render(quill, doc, { format: 'pdf' });
 
 That quill is **borrowed, not owned**: every caller asking for that ref gets the same instance, so `free()` on it hands the next caller a freed handle. Code that owns its quill mints one from `(await quiver.getQuill(ref)).toTree()` and frees that.
 
-This package produces quills; `quillmark` renders them. A quill from `getQuill` is engine-free portable data — schema inspection, validation, `authoringSchema`, `seedDocument()` — and passes straight to `engine.render(quill, doc)`, which routes on `quill.backendId`, loads that backend, clones both handles into its memory, renders, and frees the clones. There is no boundary-crossing step to perform. `Engine.render`, `open` and `supportedFormats` are **async**. The canonical `Quill` / `Document` / `Engine` types are not re-exported here; import them from the `quillmark` peer, their single source of truth.
+This package produces quills; `@quillmark/wasm` renders them. A quill from `getQuill` is engine-free portable data — schema inspection, validation, `authoringSchema`, `seedDocument()` — and passes straight to `engine.render(quill, doc)`, which routes on `quill.backendId`, loads that backend, clones both handles into its memory, renders, and frees the clones. There is no boundary-crossing step to perform. `Engine.render`, `open` and `supportedFormats` are **async**. The canonical `Quill` / `Document` / `Engine` types are not re-exported here; import them from the `@quillmark/wasm` peer, their single source of truth.
 
 One narrower verb sits beside `getQuill`: `resolve(ref)` returns the canonical ref without materializing anything, and is **sync** (the catalog is in memory from the moment the quiver is built).
 
@@ -80,7 +80,7 @@ Quills below `0.1.0` are drafts and are left out: they stay in the source layout
 
 ```ts
 // browser runtime
-import { Engine, init } from 'quillmark';
+import { Engine, init } from '@quillmark/wasm';
 import { Quiver } from '@quillmark/quiver';
 
 const quiver = await Quiver.fromBuiltUrl('/quivers/my-quiver/');
@@ -119,9 +119,9 @@ Nothing is fetched, so nothing self-fetches over your own load balancer. The map
 
 ## The `quiver.json` index
 
-`Quiver.fromBuiltUrl(url)` first fetches `<url>/quiver.json`: the format and the catalog, naming each quill's bundle, and nothing else. Every other name carries the digest of its own bytes, so a changed file is a changed name and is safe to cache forever; `quiver.json` is not, and a cache layer serving a stale one silently pins the client to the old catalog. It is therefore the one request fetched `no-cache` (revalidate with the origin; a 304 still serves from disk), and every other request is `force-cache`, read once more with `reload` if what the cache answered fails. Both are the browser layer only: a stale CDN edge is answered by that host's cache headers, and `quillkit`'s README states the whole contract for a deploy serving a client over one.
+`Quiver.fromBuiltUrl(url)` first fetches `<url>/quiver.json`: the format and the catalog, naming each quill's bundle, and nothing else. Every other name carries the digest of its own bytes, so a changed file is a changed name and is safe to cache forever; `quiver.json` is not, and a cache layer serving a stale one silently pins the client to the old catalog. It is therefore the one request fetched `no-cache` (revalidate with the origin; a 304 still serves from disk), and every other request is `force-cache`, read once more with `reload` if what the cache answered fails. Both are the browser layer only: a stale CDN edge is answered by that host's cache headers, and `quillmark`'s README states the whole contract for a deploy serving a client over one.
 
-A `getQuill` reads one bundle, nothing of another quill. Each bundle is a `.quill` bundle: the quill's whole tree as one zip, fonts included, `Quill.yaml` at the root — the file `Quill.fromBundle` in `quillmark`, `Quill.from_bundle` in Python and the `quillmark` CLI read. A release that edits a template re-downloads that quill's bundle, fonts and all. A tab still holding the previous release's `quiver.json` rereads it once when a read fails.
+A `getQuill` reads one bundle, nothing of another quill. Each bundle is a `.quill` bundle: the quill's whole tree as one zip, fonts included, `Quill.yaml` at the root — the file `Quill.fromBundle` in `@quillmark/wasm`, `Quill.from_bundle` in Python and the `@quillmark/wasm` CLI read. A release that edits a template re-downloads that quill's bundle, fonts and all. A tab still holding the previous release's `quiver.json` rereads it once when a read fails.
 
 ## What a quiver is trusted to be
 
@@ -170,17 +170,17 @@ A consumer reaches an installed quiver by resolving `<specifier>/package.json`, 
 }
 ```
 
-## Authoring is [quillkit](../quillkit#readme)'s
+## Authoring is [quillmark](../cli#readme)'s
 
-This package is a library: it loads a quiver and packs one, and it has no CLI. The verbs a quill author runs (start, gate, look at, pack, build) are `quillkit`'s, which carries this package at an exact version, so a collection installs the tool alone and the format it is packed in is the one quillkit's clients read:
+This package is a library: it loads a quiver and packs one, and it has no CLI. The verbs a quill author runs (start, gate, look at, pack, build) are `quillmark`'s, which carries this package at an exact version, so a collection installs the tool alone and the format it is packed in is the one quillmark's clients read:
 
 ```sh
-npm install --save-dev quillkit
+npm install --save-dev quillmark
 ```
 
 ```jsonc
 // package.json
 {
-	"scripts": { "test": "quillkit check" }
+	"scripts": { "test": "quillmark check" }
 }
 ```

@@ -6,7 +6,7 @@
 // by its `heading`, `figure` declares one.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { fieldValues, humanize } from '$lib/visual/structure';
 import {
 	activeView,

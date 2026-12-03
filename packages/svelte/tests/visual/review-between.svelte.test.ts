@@ -4,7 +4,7 @@
 // included. The host sets the list once and clears it once, and between the two the editor answers
 // it alone.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
 import { proposalsBetween, reviewRevised } from '$lib/visual/proposals';
 import { sameValue } from '$lib/visual/review';

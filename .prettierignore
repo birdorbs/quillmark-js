@@ -7,7 +7,7 @@ package-lock.json
 # package's copy and never this one; each package repeats the lines its cwd reaches.
 **/prose/
 fixtures/
-packages/quillkit/starter/
+packages/cli/starter/
 
 # Build output, in every package.
 **/dist/

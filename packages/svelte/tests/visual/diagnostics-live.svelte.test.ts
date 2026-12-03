@@ -4,7 +4,7 @@
 // lists under the controls are not live regions, a list arriving with its text in it.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Diagnostic, Quill } from 'quillmark';
+import type { Diagnostic, Quill } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { fieldTitle } from '$lib/visual/structure';
 import { quillFromYaml } from '../helpers/fixtures.js';

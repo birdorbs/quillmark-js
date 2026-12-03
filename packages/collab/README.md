@@ -5,7 +5,7 @@ Live editing for Quillmark documents. Each client keeps its own WASM `Document`;
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 ```sh
-npm install @quillmark/collab yjs quillmark
+npm install @quillmark/collab yjs @quillmark/wasm
 ```
 
 ## A session

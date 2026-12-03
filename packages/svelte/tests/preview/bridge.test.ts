@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createBridge, clearOfTheFold } from '$lib/preview/bridge';
 import type { Landing } from '$lib/core';
-import type { LiveSession } from 'quillmark';
+import type { LiveSession } from '@quillmark/wasm';
 import type { PageSlot } from '$lib/preview/paint';
 
 const PAGE = { widthPt: 612, heightPt: 792 };

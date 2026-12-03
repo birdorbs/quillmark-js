@@ -5,7 +5,7 @@
 // diagnostic anchored at a nested leaf draws at the nearest cell the tree holds.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill } from 'quillmark';
+import type { Document, Quill } from '@quillmark/wasm';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import { quill, example } from '../helpers/fixtures.js';
 import {

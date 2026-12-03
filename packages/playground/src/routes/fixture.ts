@@ -2,7 +2,7 @@
 // `packages/playground/scripts/build-quiver.mjs` (svelte/INVARIANTS §"Every quill comes from a quiver"). One `Quiver`
 // serves the page, so routes share its quill cache across client-side navigation.
 import { Quiver } from '@quillmark/quiver';
-import type { Quill } from 'quillmark';
+import type { Quill } from '@quillmark/wasm';
 import { resolve } from '$app/paths';
 
 /** The quill a route opens unless it is asked for another. */

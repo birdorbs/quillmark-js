@@ -1,6 +1,6 @@
 // What this package owns at the substrate seam, which the root re-exports.
 //
-// The `quillmark` API is not re-exported: import it from the peer dependency. What earns a
+// The `@quillmark/wasm` API is not re-exported: import it from the peer dependency. What earns a
 // line here is what more than one surface speaks and no other package declares: the address
 // vocabulary, the error channel, and the WASM init gate.
 

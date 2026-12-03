@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import VisualEditor from '$lib/visual/VisualEditor.svelte';
-	import type { Document, Quill } from 'quillmark';
+	import type { Document, Quill } from '@quillmark/wasm';
 
 	let {
 		doc: initialDoc,

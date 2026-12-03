@@ -15,7 +15,7 @@
 // made.
 import { getContext, onDestroy, setContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type { PathStep } from 'quillmark';
+import type { PathStep } from '@quillmark/wasm';
 import type { DocPath } from '../core/address.js';
 import type { ReviewAction, ReviewReport, TextReview } from '../core/codec/index.js';
 import { asContent, planValue, type ValueState } from '../core/codec/index.js';

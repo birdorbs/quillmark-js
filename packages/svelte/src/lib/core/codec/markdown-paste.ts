@@ -12,7 +12,7 @@
 import { Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorProps } from 'prosemirror-view';
-import type { Content } from 'quillmark';
+import type { Content } from '@quillmark/wasm';
 import { core } from '../lifecycle.js';
 import { decode, fitsLeaf } from './decode.js';
 import { blockSchema } from './schema.js';

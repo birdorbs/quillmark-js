@@ -6,7 +6,7 @@ Upgrade notes for the latest breaking range. The [CHANGELOG](CHANGELOG.md) is th
 
 ### Rebuild every artifact
 
-`quiver.json` states format 4 and carries no `name` or `description`. A format-3 artifact under 0.42 is refused as `quiver_invalid` naming the rebuild, and a 0.42 artifact under an older reader naming the upgrade. Re-run `build`. A quillkit deploy moves with the quillkit release that carries 0.42.
+`quiver.json` states format 4 and carries no `name` or `description`. A format-3 artifact under 0.42 is refused as `quiver_invalid` naming the rebuild, and a 0.42 artifact under an older reader naming the upgrade. Re-run `build`. A quillkit (now quillmark) deploy moves with the quillkit release that carries 0.42.
 
 ### Delete `Quiver.yaml`
 
@@ -22,7 +22,7 @@ A source quiver is a directory holding `quills/`, and nothing else in it is read
 
 A built quiver is `quiver.json` beside one `<name>@<x.y.z>.<digest>.quill` bundle per quill, each carrying its quill's fonts; `fonts/` is gone, and `quiver.json` and `latest.json` state format 3. A format-2 artifact under 0.39 is refused as `quiver_invalid` naming the rebuild; a 0.39 artifact under an older reader is refused with the upgrade named. Re-run `build`; nothing in the source layout changes.
 
-`quillkit` packs and reads with the `@quillmark/quiver` it carries, so a quillkit deploy moves to format 3 with the quillkit release that carries 0.39, and nothing in the collection pins this package.
+`quillkit` (now `quillmark`) packs and reads with the `@quillmark/quiver` it carries, so a quillkit deploy moves to format 3 with the quillkit release that carries 0.39, and nothing in the collection pins this package.
 
 A host rule naming `fonts/*` or `*.zip` under a built quiver names `*.quill` now. A server whose static handler types files by extension serves `.quill` as `application/vnd.quillmark.quill+zip` or `application/octet-stream`; the loader reads the bytes whatever the type.
 

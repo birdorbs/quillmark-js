@@ -9,7 +9,7 @@
 // attributes are written only where Y differs: formatting runs, and the record of each block whose
 // record changed. Containers are records by id, each written where it differs.
 import * as Y from 'yjs';
-import type { Content, ContentIsland } from 'quillmark';
+import type { Content, ContentIsland } from '@quillmark/wasm';
 import {
 	BLOCK_ID,
 	CODEC,

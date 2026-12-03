@@ -1,0 +1,66 @@
+{
+	"name": "quillmark",
+	"version": "0.200.0-0",
+	"description": "The quill author's toolchain: start a quill, gate it, look at it in studio, pack it, and build it into a site. Carries the wasm, the quiver loader and the client.",
+	"type": "module",
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/birdorbs/quillmark-js.git",
+		"directory": "packages/cli"
+	},
+	"bugs": {
+		"url": "https://github.com/birdorbs/quillmark-js/issues"
+	},
+	"homepage": "https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#readme",
+	"keywords": [
+		"quillmark",
+		"quiver",
+		"typst",
+		"markdown",
+		"cli"
+	],
+	"author": "Quillmark Contributors",
+	"engines": {
+		"node": ">=22"
+	},
+	"files": [
+		"dist",
+		"starter",
+		"skill",
+		"NOTICE"
+	],
+	"exports": {},
+	"bin": {
+		"quillmark": "./dist/bin/quillmark.js"
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "tsc && vite build",
+		"prepack": "rm -rf dist && npm run build",
+		"test": "vitest run",
+		"check": "svelte-check --tsconfig ./tsconfig.client.json --fail-on-warnings && tsc --noEmit -p tsconfig.check.json",
+		"check:pack": "publint"
+	},
+	"dependencies": {
+		"@quillmark/fonts": "0.4.0",
+		"@quillmark/quiver": "0.42.0",
+		"@quillmark/wasm": "0.147.0"
+	},
+	"devDependencies": {
+		"@quillmark/svelte": "*",
+		"@sveltejs/vite-plugin-svelte": "^7.3.0",
+		"@types/node": "^24.19.1",
+		"pdfjs-dist": "^6.5.438",
+		"publint": "^0.3.25",
+		"svelte": "^5.54.0",
+		"svelte-check": "^4.7.6",
+		"typescript": "^6.0.0",
+		"vite": "^8.3.0",
+		"vitest": "^5.0.0",
+		"yaml": "^2.8.3"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

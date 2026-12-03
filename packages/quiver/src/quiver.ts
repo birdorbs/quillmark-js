@@ -9,8 +9,8 @@
  */
 
 import { QuiverError } from './errors.js';
-import { init } from 'quillmark';
-import type { Quill } from 'quillmark';
+import { init } from '@quillmark/wasm';
+import type { Quill } from '@quillmark/wasm';
 import { parseQuillRef } from './ref.js';
 import { matchesSemverSelector } from './semver.js';
 
@@ -144,7 +144,7 @@ export class Quiver {
 	/**
 	 * Returns a `Quill` for a ref (selector or canonical).
 	 *
-	 * The returned quill is materialized from the `quillmark` root export
+	 * The returned quill is materialized from the `@quillmark/wasm` root export
 	 * — it is engine-free, portable data suitable for schema inspection,
 	 * validation, authoring-schema access, and document seeding.
 	 *
