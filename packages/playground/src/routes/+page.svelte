@@ -517,6 +517,8 @@
 				const loaded = await import('@quillmark/svelte');
 				[fixtures] = await Promise.all([fixtureNames(), loaded.init()]);
 				if (mine !== generation) return;
+				const asked = params.get('quill');
+				if (asked !== null && fixtures.includes(asked)) fixture = asked;
 				surfaces = loaded;
 				VisualEditor = loaded.VisualEditor;
 			} catch (e) {
