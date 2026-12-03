@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm` and import the engine's types from it.
+
 ## v0.8.0 - 2026-12-01
 
 **Breaking: the engine peer is `quillmark` 0.144 or later, in place of `@quillmark/wasm`.** The engine publishes under the name it carries on crates.io and PyPI, and `@quillmark/wasm` receives no release past 0.143. Install `quillmark` and import from it; a host holding both names holds two copies, whose handles each refuses from the other.

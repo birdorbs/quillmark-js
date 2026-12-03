@@ -7,7 +7,7 @@ Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quil
 ## Install
 
 ```bash
-npm install @quillmark/quiver quillmark
+npm install @quillmark/quiver @quillmark/wasm
 ```
 
 Upgrading from an earlier version: [`MIGRATION.md`](MIGRATION.md).

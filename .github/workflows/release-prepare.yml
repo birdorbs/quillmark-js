@@ -73,6 +73,10 @@ jobs:
           if [ "$PKG" = quiver ] || [ "$PKG" = fonts ]; then
             npm pkg set "dependencies.@quillmark/$PKG=$NEXT" -w packages/cli
           fi
+          # The quillkit shim runs quillmark at exactly the workspace's version (quillkit/INVARIANTS), so a cli release moves that pin too.
+          if [ "$PKG" = cli ]; then
+            npm pkg set "dependencies.quillmark=$NEXT" -w packages/quillkit
+          fi
 
           # Reify the lock the one way every other install produces it, rather
           # than trusting npm version's partial rewrite.
@@ -161,6 +165,7 @@ jobs:
           git checkout -b "$BRANCH"
           git add "packages/$PKG/package.json" "packages/$PKG/CHANGELOG.md" package-lock.json
           if [ "$PKG" = quiver ] || [ "$PKG" = fonts ]; then git add packages/cli/package.json; fi
+          if [ "$PKG" = cli ]; then git add packages/quillkit/package.json; fi
           git commit -m "chore(release): ${NAME} v${VERSION}"
           git push -u origin "$BRANCH"
 

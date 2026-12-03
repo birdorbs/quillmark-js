@@ -18,6 +18,7 @@ npx quillmark render -o paper.docx
 | [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.          |
 | [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.            |
 | [`quillmark`](packages/cli)            | The quill author's toolchain: one bin over start, gate, look at, pack, build and preview, and the studio it lays. |
+| [`quillkit`](packages/quillkit)        | The tool's former name: its `quillkit` command runs `quillmark`.                                                  |
 | [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                      |
 
 A quill author types one name, `quillmark`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
@@ -55,7 +56,7 @@ Everything runs against the reference quill, [`fixtures/quills/showcase/1.0.0`](
 
 ## Invariants
 
-The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its studio client). Work that is not settled lives in GitHub issues.
+The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its studio client), [`quillkit`'s](packages/quillkit/prose/INVARIANTS.md) (its former name, a shim). Work that is not settled lives in GitHub issues.
 
 ## License
 

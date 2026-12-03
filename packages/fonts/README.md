@@ -23,7 +23,7 @@ Each in regular, italic, bold and bold italic (Cinzel, drawn in capitals, in reg
 ## Install
 
 ```bash
-npm install @quillmark/fonts quillmark
+npm install @quillmark/fonts @quillmark/wasm
 ```
 
 ## Building an engine over the suite

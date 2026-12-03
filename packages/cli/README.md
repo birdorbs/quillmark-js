@@ -255,7 +255,7 @@ jobs:
 
 Keep the deploy in your own repository, as above: nothing outside it then holds `pages: write`.
 
-`@latest` takes the newest release on every run; a version in its place, `quillmark@0.35`, holds one. A project that pins quillmark in its `package.json` runs `npm ci` first and names no version, so CI runs the release the project installs:
+`@latest` takes the newest release on every run; a version in its place, `quillmark@0.200`, holds one. A project that pins quillmark in its `package.json` runs `npm ci` first and names no version, so CI runs the release the project installs:
 
 ```yaml
 - run: npm ci
