@@ -4,4 +4,6 @@
 
 ## Unreleased
 
+## v0.36.0 - 2026-12-03
+
 **quillkit runs `quillmark`.** The tool publishes as `quillmark`; this package depends on it at one exact version and its `quillkit` command runs `quillmark` with the same arguments, after a one-line notice on stderr that `--json` leaves out.
