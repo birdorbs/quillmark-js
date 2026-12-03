@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.200.0 - 2026-12-03
+
 **quillkit is `quillmark`.** The tool publishes as `quillmark` on npm and installs the `quillmark` command: `npx quillmark adopt main.typ`, `npx quillmark render -o paper.docx`. Its first release under the name is v0.200.0, above every engine release `quillmark` carried before. It carries the engine as `@quillmark/wasm`, and the native binary it shares `render` and `check` with is `quillmark-cli`. `quillkit` stays on npm as a shim that runs this tool after a one-line notice, so `npx quillkit …` keeps working.
 
 **Breaking:** the `--json` report's own codes are `quillmark::usage` and `quillmark::failed`, where they were `quillkit::usage` and `quillkit::failed`. A project that installed the engine as `quillmark` drops that dependency for `@quillmark/wasm`, since `npx quillmark` otherwise finds the engine's package, which has no command.
