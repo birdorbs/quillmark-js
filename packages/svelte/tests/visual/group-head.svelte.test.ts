@@ -3,7 +3,7 @@
 // reference quill's `imprint` draws no label and no figure of its own; the section
 // header names it and carries its description.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Quill } from 'quillmark';
+import type { Quill } from '@quillmark/wasm';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, openGroup, unmountAll } from '../helpers/surface.svelte.js';

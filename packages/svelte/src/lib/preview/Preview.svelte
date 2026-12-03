@@ -11,7 +11,7 @@
 	import { createPreview, type PreviewController } from './controller.js';
 	import { guardRebind } from '../core/rebind.svelte.js';
 	import type { PreviewStringsInput } from './strings.js';
-	import type { LiveSession, ChangeSet } from 'quillmark';
+	import type { LiveSession, ChangeSet } from '@quillmark/wasm';
 	import type { DocPath, Landing, Place } from '../core/address.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 

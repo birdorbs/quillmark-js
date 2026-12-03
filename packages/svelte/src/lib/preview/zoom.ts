@@ -1,6 +1,6 @@
 // The one scale every page is drawn at, as a fraction of actual size. Pure; `viewport.ts` measures
 // the pane and applies the answer.
-import type { PageSize } from 'quillmark';
+import type { PageSize } from '@quillmark/wasm';
 
 /** CSS px per PDF pt at 100%: 96 CSS px to the inch over 72 pt. */
 export const ACTUAL = 96 / 72;

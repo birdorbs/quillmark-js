@@ -5,7 +5,7 @@
 // reference quill declares leave a deployment carrying two with both kinds of row
 // in one list.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Addr, Document, Quill } from 'quillmark';
+import type { Addr, Document, Quill } from '@quillmark/wasm';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { quill, quillFromYaml } from '../helpers/fixtures.js';
 import {

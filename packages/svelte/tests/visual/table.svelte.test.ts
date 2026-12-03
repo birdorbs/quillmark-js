@@ -5,7 +5,7 @@
 // property's ordinary control under a header and the remove alone at the row's end.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill } from 'quillmark';
+import type { Document, Quill } from '@quillmark/wasm';
 import { quill, example, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,

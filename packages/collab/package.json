@@ -41,7 +41,7 @@
 		"NOTICE"
 	],
 	"peerDependencies": {
-		"quillmark": ">=0.144.0-0",
+		"@quillmark/wasm": ">=0.147.0-0",
 		"yjs": "^13.6.0"
 	},
 	"devDependencies": {

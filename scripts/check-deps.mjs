@@ -4,7 +4,7 @@
 //
 // Six rules:
 //
-//   1. The graph. `quillmark` is external and above everything; `svelte` and `quiver`
+//   1. The graph. `@quillmark/wasm` is external and above everything; `svelte` and `quiver`
 //      are siblings at one tier with no edge between them, in either direction; and a node
 //      reaching both is composing them, which is the only way the two meet. `fonts` stands
 //      beside them on the same terms: a client hands its files to the engine, and no
@@ -40,7 +40,7 @@
 //      `dependencies` on the artifact or on a sibling are exact: the root pin for the
 //      artifact, the sibling's own version for a sibling. A range there would let an install
 //      run the bin on a release its bundled clients were not built with, so what it renders
-//      locally and what a deploy renders could differ (quillkit/INVARIANTS §"One pin").
+//      locally and what a deploy renders could differ (cli/INVARIANTS §"One pin").
 //
 //   6. The workspace is a layer over the surfaces, never under them: `visual/` and `preview/`
 //      reach nothing in `workspace/`, so a host wiring the primitives by hand carries none of
@@ -53,14 +53,15 @@ import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 /** The graph. An edge absent from this table is a violation; an edge in it is optional. */
 const ALLOWED = {
 	playground: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
-	quillkit: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
+	quillmark: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
+	quillkit: ['quillmark'],
 	'@quillmark/svelte': [],
 	'@quillmark/quiver': [],
 	'@quillmark/fonts': [],
 	'@quillmark/collab': []
 };
 
-const WASM = 'quillmark';
+const WASM = '@quillmark/wasm';
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
 const errors = [];

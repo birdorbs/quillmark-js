@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JS tier downstream of the `quillmark` artifact: `packages/svelte`, `packages/quiver`, `packages/fonts`, `packages/collab`, `packages/quillkit`, and the private `packages/playground`. One npm workspace, one install, one gate.
+The JS tier downstream of the `quillmark` artifact: `packages/svelte`, `packages/quiver`, `packages/fonts`, `packages/collab`, `packages/cli`, and the private `packages/playground`. One npm workspace, one install, one gate.
 
 Each published package's `prose/INVARIANTS.md` holds the rules a change to it must keep, the reason for each, and the designs already rejected. What the code, tsdoc or a README already carries stays there, and `prose/` holds that one page; unsettled work lives in GitHub issues.
 
@@ -16,6 +16,6 @@ Run everything from the root; a package script is `npm run <script> -w packages/
 
 ## Verification
 
-Vitest is the whole committed suite, real WASM under node; each published package's `vitest.config.ts` documents its setup. What a unit test cannot reach is checked by hand or headlessly on a surface: the playground for `@quillmark/svelte` (`npm run dev` serves it from source, `npm run probe` evaluates an expression against it in a browser; playground/README §"Reaching it from source"), and studio for a quill (quillkit/INVARIANTS §Studio). Chromium is preinstalled; never run `playwright install`.
+Vitest is the whole committed suite, real WASM under node; each published package's `vitest.config.ts` documents its setup. What a unit test cannot reach is checked by hand or headlessly on a surface: the playground for `@quillmark/svelte` (`npm run dev` serves it from source, `npm run probe` evaluates an expression against it in a browser; playground/README §"Reaching it from source"), and studio for a quill (cli/INVARIANTS §Studio). Chromium is preinstalled; never run `playwright install`.
 
 A committed assertion never restates a value another file defines, and a browser assertion takes one of two shapes: TESTING.md §Assertions.

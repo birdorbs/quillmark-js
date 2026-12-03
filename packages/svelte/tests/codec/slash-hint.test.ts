@@ -6,7 +6,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import type { EditorView } from 'prosemirror-view';
 import { createField, DEFAULT_SLASH_STRINGS } from '$lib/core/codec';
 import type { CreateFieldOpts, FieldController, LeafViews } from '$lib/core/codec';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { mount, press, quill, md } from './_util.js';
 
 // jsdom has no layout, and ProseMirror measures the caret it scrolls into view.

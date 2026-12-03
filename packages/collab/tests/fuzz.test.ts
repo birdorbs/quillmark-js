@@ -4,7 +4,7 @@
 // Document. The mix leans on where the content model fights a CRDT: items inserted into one list
 // (container runs), tables edited and typed around (slots), and cards moved and edited at once.
 import { describe, expect, it } from 'vitest';
-import type { Addr, Change, Content, Document, Quill } from 'quillmark';
+import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
 import { type CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
 import { contentRoot, contentTypes, readField } from '../src/shape.js';

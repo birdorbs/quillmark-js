@@ -42,11 +42,11 @@ jobs:
       - name: Deploy layout, from the tarball
         run: |
           mkdir -p "$RUNNER_TEMP/pack" "$RUNNER_TEMP/tool"
-          npm pack ./packages/quillkit --pack-destination "$RUNNER_TEMP/pack" >/dev/null
+          npm pack ./packages/cli --pack-destination "$RUNNER_TEMP/pack" >/dev/null
           tar -xzf "$RUNNER_TEMP"/pack/*.tgz -C "$RUNNER_TEMP/tool" --strip-components=1
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/tool/node_modules"
           cd fixtures
-          node "$RUNNER_TEMP/tool/dist/bin/quillkit.js" build --drafts --out "$RUNNER_TEMP/studio"
+          node "$RUNNER_TEMP/tool/dist/bin/quillmark.js" build --drafts --out "$RUNNER_TEMP/studio"
           test -f "$RUNNER_TEMP/studio/index.html" \
             || { echo "::error::the tarball laid no studio client at the deploy root"; exit 1; }
           test -f "$RUNNER_TEMP/studio/quiver/quiver.json" \

@@ -2,14 +2,14 @@
 
 The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
-Have a Typst project? [quillkit](packages/quillkit) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
+Have a Typst project? [quillmark](packages/cli) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
 
 ```sh
-npx quillkit adopt main.typ
-npx quillkit render -o paper.docx
+npx quillmark adopt main.typ
+npx quillmark render -o paper.docx
 ```
 
-`adopt` makes the project a quill where it stands, and `render` writes it through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/quillkit/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
+`adopt` makes the project a quill where it stands, and `render` writes it through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/cli/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
 
 | Package                                |                                                                                                                   |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -17,16 +17,16 @@ npx quillkit render -o paper.docx
 | [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                       |
 | [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.          |
 | [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.            |
-| [`quillkit`](packages/quillkit)        | The quill author's toolchain: one bin over start, gate, look at, pack, build and preview, and the studio it lays. |
+| [`quillmark`](packages/cli)            | The quill author's toolchain: one bin over start, gate, look at, pack, build and preview, and the studio it lays. |
 | [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                      |
 
-A quill author types one name, `quillkit`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
+A quill author types one name, `quillmark`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
 
-A package whose JS a consumer imports peers `quillmark` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
+A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
 What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
 
-[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents, or wraps an existing Typst template as one. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`. It carries the method alone: every command and reference it follows ships inside `quillkit`, so they match the release a quiver pins ([quillkit's README](packages/quillkit/README.md#building-a-quill-with-claude-code)).
+[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents, or wraps an existing Typst template as one. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`. It carries the method alone: every command and reference it follows ships inside `quillmark`, so they match the release a quiver pins ([quillmark's README](packages/cli/README.md#building-a-quill-with-claude-code)).
 
 ## Development
 
@@ -34,7 +34,7 @@ What a consumer can change without forking, and what is closed: [svelte/README �
 npm install                # one install, every package
 npm run dev                # the playground at :5173
 npm run dev:studio         # the studio client at :5173
-npm run build              # quiver, svelte, fonts and collab → quillkit and the playground, in that order
+npm run build              # quiver, svelte, fonts and collab → quillmark and the playground, in that order
 npm run site               # the fixture quills' studio as a deploy serves it, into ./site
 npm test                   # every package's suite
 npm run check              # types, per package
@@ -55,7 +55,7 @@ Everything runs against the reference quill, [`fixtures/quills/showcase/1.0.0`](
 
 ## Invariants
 
-The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillkit`'s](packages/quillkit/prose/INVARIANTS.md) (the tool and its studio client). Work that is not settled lives in GitHub issues.
+The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md), [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its studio client). Work that is not settled lives in GitHub issues.
 
 ## License
 

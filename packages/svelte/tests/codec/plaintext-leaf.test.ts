@@ -10,7 +10,7 @@
 // in nothing else. So the schema is built here and stays minimal: two content fields
 // differing only in declared type, which is the entire variable.
 import { describe, it, expect } from 'vitest';
-import type { Content, Document } from 'quillmark';
+import type { Content, Document } from '@quillmark/wasm';
 import { createField, hasMarks } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
 import { TextSelection } from 'prosemirror-state';

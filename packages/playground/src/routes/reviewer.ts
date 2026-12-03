@@ -2,7 +2,7 @@
 // over. The writer rewrites a copy of the document, and `proposalsBetween` turns the copy and
 // the document it read into the list the editor draws. Where the opened document lacks what an
 // edit reads, the edit is left out.
-import type { Addr, Document, Quill } from 'quillmark';
+import type { Addr, Document, Quill } from '@quillmark/wasm';
 import {
 	proposalsBetween,
 	type Proposed,

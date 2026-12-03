@@ -1,5 +1,5 @@
 // Node, real WASM, no environment shim: every test in this package runs against
-// the installed `quillmark`, and the ones that render load the real Typst
+// the installed `@quillmark/wasm`, and the ones that render load the real Typst
 // backend. Small fixtures under `tests/fixtures/` exercise the loaders'
 // mechanics; the pipeline the package exists for is proven end to end against
 // the workspace's reference quill (`fixtures/quills/showcase/1.0.0`) in

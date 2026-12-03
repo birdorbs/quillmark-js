@@ -1,7 +1,7 @@
 // Writes `@quillmark/fonts`' Typst roster from the release of `typst-assets` the installed
-// `quillmark` was built with: the faces the Typst CLI embeds, unmodified, their licence
+// `@quillmark/wasm` was built with: the faces the Typst CLI embeds, unmodified, their licence
 // texts, and the `typst` section of `manifest.json` (fonts/INVARIANTS §"Typst's own faces").
-// Run after the workspace moves to a `quillmark` built on another Typst, which is when
+// Run after the workspace moves to a `@quillmark/wasm` built on another Typst, which is when
 // `check:fonts` says the roster is behind. Zero deps; needs the network and `tar`.
 
 import { execFileSync } from 'node:child_process';

@@ -7,7 +7,7 @@
 // restatement of it: the invariant fails silently, so a test asserting a hand-copy
 // would keep passing while the shipped write regressed.
 import { describe, it, expect } from 'vitest';
-import { MAIN_CARD_ADDR, type Document } from 'quillmark';
+import { MAIN_CARD_ADDR, type Document } from '@quillmark/wasm';
 import { tipsChannel, renderTip } from '$lib/visual/tips.js';
 import { patchEditorExt } from '$lib/visual/ext.js';
 import { core, quill as fixture } from '../helpers/fixtures.js';

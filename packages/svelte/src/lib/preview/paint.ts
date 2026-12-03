@@ -3,7 +3,7 @@
 // is never pooled across pages). Builds the page slots bridge.ts listens on, caches `pageSize`, and
 // reconciles the slot count across an `apply`. Every slot is drawn at the one scale `setScale`
 // hands it, and a scale change or DPR change repaints mounted pages.
-import type { LiveSession, PageSize } from 'quillmark';
+import type { LiveSession, PageSize } from '@quillmark/wasm';
 
 /** One page's DOM slot: the box bridge.ts measures against, plus its cached geometry. */
 export interface PageSlot {

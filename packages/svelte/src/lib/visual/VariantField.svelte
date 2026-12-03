@@ -14,7 +14,7 @@
  the next rung.
 -->
 <script lang="ts">
-	import type { Content, PathStep, QuillFieldSchema } from 'quillmark';
+	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
 	import EnumField from './EnumField.svelte';
 	import ObjectField from './ObjectField.svelte';
 	import DiagnosticList from './DiagnosticList.svelte';

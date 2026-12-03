@@ -5,7 +5,7 @@
 // decorations (field.ts). Offsets are UTF-16 code units, JavaScript string indices, so a PM text
 // run and its content span advance together.
 import { DOMSerializer, type Mark, type Node as PMNode, type Schema } from 'prosemirror-model';
-import type { Content, ContentBlock, ContentContainer, ContentMark } from 'quillmark';
+import type { Content, ContentBlock, ContentContainer, ContentMark } from '@quillmark/wasm';
 import {
 	HARD_BREAK,
 	ISLAND_SLOT,

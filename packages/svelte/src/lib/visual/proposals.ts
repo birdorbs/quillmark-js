@@ -9,7 +9,7 @@ import type {
 	Quill,
 	QuillCardSchema,
 	QuillFieldSchema
-} from 'quillmark';
+} from '@quillmark/wasm';
 import { addrForFieldPath, fieldPathForAddr } from '../core/address.js';
 import { schemaOf } from '../core/schema.js';
 import { asContent, lineRuns } from '../core/codec/value-plan.js';

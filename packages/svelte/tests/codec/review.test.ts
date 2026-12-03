@@ -14,7 +14,7 @@ import type {
 	ReviewReport,
 	TextReview
 } from '$lib/core/codec';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import type { Node as PMNode } from 'prosemirror-model';
 import { changeAt, nearestChange, widened, type CaretSpan } from '$lib/core/codec/review-caret.js';
 import { core, example, md, mount, press, quill, viewOf } from './_util.js';

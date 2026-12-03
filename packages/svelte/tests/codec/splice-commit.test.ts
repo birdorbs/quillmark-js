@@ -5,7 +5,7 @@
 // surrogate pairs; a structural edit and a store written behind the leaf's back take the diff.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
-import type { Change, Document } from 'quillmark';
+import type { Change, Document } from '@quillmark/wasm';
 import { createField } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
 import { spliceOf } from '$lib/core/codec/encode.js';

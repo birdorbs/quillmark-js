@@ -3,7 +3,7 @@
 // reader's last edit, newest first, each item reopened with what was written for it.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import type { ReviewEvent, ReviewItem } from '$lib/visual';
 import { quill, example } from '../helpers/fixtures.js';
 import {

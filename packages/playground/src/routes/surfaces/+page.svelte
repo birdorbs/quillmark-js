@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { Preview, type Landing } from '@quillmark/svelte/preview';
-	import type { Document, LiveSession, Quill } from 'quillmark';
+	import type { Document, LiveSession, Quill } from '@quillmark/wasm';
 	import { loadFixtureTree } from '../fixture';
 
 	type Status = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready' };
@@ -38,7 +38,7 @@
 				// nowhere statically; the fixture load awaits the same memoized gate to
 				// materialize its quill.
 				const [{ Engine }, surfaces] = await Promise.all([
-					import('quillmark'),
+					import('@quillmark/wasm'),
 					import('@quillmark/svelte')
 				]);
 				const { Quill } = await surfaces.init();

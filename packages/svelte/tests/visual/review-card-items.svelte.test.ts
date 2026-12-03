@@ -2,7 +2,7 @@
 // A card added or taken out as a review item: drawn where it would stand, stepped through with the
 // rest, written by the editor when accepted, and taken back by ⌘Z.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { REVIEW_KEYS } from '$lib/core/codec';
 import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';

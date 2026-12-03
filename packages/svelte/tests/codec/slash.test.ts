@@ -7,7 +7,7 @@ import type { EditorView } from 'prosemirror-view';
 import { DEFAULT_LEAVE_STRINGS, createField } from '$lib/core/codec';
 import type { FieldController, LeafViews, SlashState } from '$lib/core/codec';
 import { filterItems } from '$lib/core/codec/slash.js';
-import type { Document, TableProps } from 'quillmark';
+import type { Document, TableProps } from '@quillmark/wasm';
 import { mount, press, quill, md } from './_util.js';
 import { levelsOf } from './_util.js';
 

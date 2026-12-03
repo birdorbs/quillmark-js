@@ -56,7 +56,7 @@ import {
 	type TableGrid
 } from '$lib/core/codec/table.js';
 import { tableElement } from '$lib/core/codec/table-copy.js';
-import type { Content, TableProps } from 'quillmark';
+import type { Content, TableProps } from '@quillmark/wasm';
 import { core, mount, press, quill, md } from './_util.js';
 import {
 	CHROME,

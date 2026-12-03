@@ -33,7 +33,7 @@ import type {
 	Addr,
 	Quill,
 	Receipt
-} from 'quillmark';
+} from '@quillmark/wasm';
 import { core } from '../lifecycle.js';
 import { tooltips } from '../tooltip.js';
 import type { EditorErrorHandler } from '../errors.js';

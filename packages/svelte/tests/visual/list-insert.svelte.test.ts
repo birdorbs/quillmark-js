@@ -2,7 +2,7 @@
 // Members a proposal puts into a list before its end: drawn as new rows where they would stand,
 // and taken alone, so the members around them stay as they are whatever else is answered.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { proposalsBetween } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { answerOn, mountEditor, openField, settle, unmountAll } from '../helpers/surface.svelte.js';

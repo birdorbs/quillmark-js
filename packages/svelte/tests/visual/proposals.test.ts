@@ -1,7 +1,7 @@
 // The review list an answer makes from the document its writer read: one item per place that
 // changed, at the path the editor draws it under, and an item per card added or taken out.
 import { describe, it, expect } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { proposalsBetween } from '$lib/visual/proposals';
 import { quill, example } from '../helpers/fixtures.js';
 

@@ -3,7 +3,7 @@
 // the body does: a paragraph rewritten, added or taken out is one proposal, each drawn as words
 // in the leaf and taken alone.
 import { describe, it, expect, afterEach } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	answerOn,

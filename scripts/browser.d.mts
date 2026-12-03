@@ -1,4 +1,4 @@
-// Hand-written typings for `browser.mjs`, which quillkit's suite imports from TypeScript.
+// Hand-written typings for `browser.mjs`, which quillmark's suite imports from TypeScript.
 // Signatures only: the prose is the script's, and a second copy of it here would drift
 // against the one a reader of the implementation sees.
 

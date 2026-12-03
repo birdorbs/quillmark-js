@@ -7,7 +7,7 @@
 // document reads back unchanged. The reference quill declares no multiline `text` on
 // its main card beside a one-line one, so the schema is built here.
 import { describe, it, expect } from 'vitest';
-import type { Document } from 'quillmark';
+import type { Document } from '@quillmark/wasm';
 import { Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';

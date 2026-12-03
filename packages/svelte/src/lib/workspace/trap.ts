@@ -1,4 +1,4 @@
-import { isQuillmarkError } from 'quillmark';
+import { isQuillmarkError } from '@quillmark/wasm';
 
 export const TRAPPED = 'runtime::backend_trapped';
 

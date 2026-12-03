@@ -1,6 +1,6 @@
 // The one pixel<->PDF-pt transform, and the rule for which rects an address has. Pure: no DOM, no
 // session.
-import type { FieldRegion, PageSize } from 'quillmark';
+import type { FieldRegion, PageSize } from '@quillmark/wasm';
 
 /** A page rect in PDF points, `[x0, y0, x1, y1]`, bottom-left origin (`FieldRegion.rect`'s shape). */
 export type PdfRect = readonly [number, number, number, number];

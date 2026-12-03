@@ -6,7 +6,7 @@
 // `resolve`, which reports a `today` cell as the date it renders.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Document, Quill, ResolvedField } from 'quillmark';
+import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, press, unmountAll } from '../helpers/surface.svelte.js';
 

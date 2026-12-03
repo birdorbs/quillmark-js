@@ -8,7 +8,7 @@ import { splitBlock } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';
 import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { Content, ContentContainer, Document } from 'quillmark';
+import type { Content, ContentContainer, Document } from '@quillmark/wasm';
 import {
 	blockSchema,
 	bodyKeymap,

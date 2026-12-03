@@ -6,7 +6,7 @@
 // holds; taking the proposal is the field's own write, not this plugin's.
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
-import type { Content } from 'quillmark';
+import type { Content } from '@quillmark/wasm';
 import { DOMSerializer, type Schema } from 'prosemirror-model';
 import { scanContent, scanDoc } from './encode.js';
 import { lineIndexOf, offsetToPM } from './positions.js';

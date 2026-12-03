@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { init, Engine } from 'quillmark';
+import { init, Engine } from '@quillmark/wasm';
 import { FAMILIES, loadSuite } from '../src/node.js';
 import { loadSuite as fetchSuite } from '../src/index.js';
 

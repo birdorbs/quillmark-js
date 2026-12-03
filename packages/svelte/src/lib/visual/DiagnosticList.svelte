@@ -6,7 +6,7 @@
  field's do.
 -->
 <script lang="ts">
-	import type { Diagnostic } from 'quillmark';
+	import type { Diagnostic } from '@quillmark/wasm';
 	import { diagnosticText, wording } from './strings.js';
 
 	// The consumer's formatter, ambient from the editor root. The fallback to

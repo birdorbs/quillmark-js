@@ -1,6 +1,6 @@
 import { vi, type MockInstance } from 'vitest';
 import { unzipSync } from 'fflate';
-import { init, type Quill } from 'quillmark';
+import { init, type Quill } from '@quillmark/wasm';
 
 const core = await init();
 

@@ -59,7 +59,7 @@
 		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
 	},
 	"peerDependencies": {
-		"quillmark": ">=0.146.0-0",
+		"@quillmark/wasm": ">=0.147.0-0",
 		"svelte": "^5.33.0"
 	},
 	"dependencies": {
