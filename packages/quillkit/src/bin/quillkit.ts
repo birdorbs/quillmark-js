@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { copyFile, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Diagnostic } from 'quillmark';
@@ -537,6 +537,7 @@ async function packVerb(args: Args, io: Io): Promise<Outcome> {
 		const out = said === undefined ? join(into, `${name}-${version}.quill`) : resolve(io.cwd, said);
 		if (isQuillDir(source) && within(quill, out))
 			throw new Usage(`${said} is inside the quill it packs: name a file outside ${quill}`);
+		await mkdir(dirname(out), { recursive: true });
 		await copyFile(join(work, bundle), out);
 		io.out(`quillkit pack: quill '${name}@${version}' to ${relative(io.cwd, out) || out}`);
 		return {

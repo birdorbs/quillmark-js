@@ -530,7 +530,7 @@ describe('quillkit build', () => {
 });
 
 describe('quillkit pack', () => {
-	it('packs one quill into a .quill beside it, and a quills/ folder into the directory -o names', async () => {
+	it('packs one quill into a .quill beside it or where -o names, and a quills/ folder into the directory -o names', async () => {
 		const source = await temp.collection();
 		const quill = join(source, 'quills', 'showcase', '1.0.0');
 		const one = await run(process.execPath, [BIN, 'pack', '--json'], { cwd: quill });
@@ -539,11 +539,13 @@ describe('quillkit pack', () => {
 		expect(report.files).toEqual([file]);
 		expect((await readFile(file)).subarray(0, 2).toString('latin1')).toBe('PK');
 
-		const named = await run(process.execPath, [BIN, 'pack', 'usaf_memo', '-o', 'memo.quill'], {
-			cwd: source
-		});
+		const named = await run(
+			process.execPath,
+			[BIN, 'pack', 'usaf_memo', '-o', join('unmade', 'memo.quill')],
+			{ cwd: source }
+		);
 		expect(named.stdout).toContain('usaf_memo@0.0.0');
-		expect(existsSync(join(source, 'memo.quill'))).toBe(true);
+		expect(existsSync(join(source, 'unmade', 'memo.quill'))).toBe(true);
 
 		const out = join(await temp.dir(), 'packed');
 		await run(process.execPath, [BIN, 'pack', '-o', out, '-D'], { cwd: source });
