@@ -4,12 +4,24 @@
 // Document. The mix leans on where the content model fights a CRDT: items inserted into one list
 // (container runs), tables edited and typed around (slots), and cards moved and edited at once.
 import { describe, expect, it } from 'vitest';
+import * as Y from 'yjs';
 import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
-import { type CardOp } from '../src/document.js';
+import { Diverged, type CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
-import { contentRoot, contentTypes, readField } from '../src/shape.js';
+import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';
 import { withoutAnchors } from '../src/write.js';
-import { core, deliver, peers, quill, settle, snapshot, canonical, type Peer } from './helpers.js';
+import {
+	core,
+	deliver,
+	peers,
+	quill,
+	rogue,
+	settle,
+	snapshot,
+	canonical,
+	type Peer,
+	type Rogue
+} from './helpers.js';
 
 const SEEDS = 120;
 const STEPS = 40;
@@ -305,16 +317,122 @@ function edit(r: Rng, q: Quill, p: Peer): boolean {
 	return true;
 }
 
-function run(seed: number, q: Quill): { all: Peer[]; edits: number } {
+/** Values no writer produces for a block's path or kind: not JSON, or JSON of another shape. */
+const BAD_PATH = ['{', 'nope', '', '"x"', '{"a":1}', '[1,{}]', 'null', '42'];
+const BAD_KIND = [
+	'{',
+	'nope',
+	'',
+	'[]',
+	'null',
+	'42',
+	'"para"',
+	'{"kind":"nope"}',
+	'{"attrs":{}}',
+	'{"kind":"heading","attrs":{"level":"x"}}'
+];
+
+/** Writes no binding makes that the projection reads past: attributes the text does not fit. */
+const MISPLACED = ['onText', 'onLine', 'onSlot'] as const;
+/** Writes no binding makes that the projection refuses: records that do not parse or have the
+ *  wrong shape. */
+const MALFORMED = ['path', 'kind', 'meta', 'id', 'island', 'slot', 'container'] as const;
+type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number];
+
+/** Every content root `ydoc` holds: each card's body, and each field its map marks content. */
+function rootsOf(ydoc: Y.Doc): string[] {
+	return [MAIN, ...ydoc.getArray<string>(CARDS).toArray()].flatMap((card) => [
+		contentRoot(card),
+		...[...ydoc.getMap<unknown>(card).entries()].flatMap(([key, form]) =>
+			key.startsWith('@') && form === 'content' ? [contentRoot(card, key.slice(1))] : []
+		)
+	]);
+}
+
+/** One write of a kind in `kinds` to a random content root of `ydoc`, as a client that skips
+ *  the binding can make. */
+function hostile(r: Rng, ydoc: Y.Doc, kinds: readonly Hostile[]): void {
+	const { text, meta, containers } = contentTypes(ydoc, r.pick(rootsOf(ydoc)));
+	const lines: number[] = [];
+	const chars: number[] = [];
+	const embeds: { at: number; map: Y.Map<unknown> }[] = [];
+	let at = 0;
+	for (const op of text.toDelta() as { insert: string | object }[]) {
+		if (typeof op.insert === 'string') {
+			for (let k = 0; k < op.insert.length; k++)
+				(op.insert[k] === '\n' ? lines : chars).push(at + k);
+			at += op.insert.length;
+		} else embeds.push({ at: at++, map: op.insert as Y.Map<unknown> });
+	}
+	/** Set `attrs` on a random block's record: a `\n`, or block 0's map. */
+	const record = (attrs: Record<string, unknown>) => {
+		if (lines.length && r.next() < 0.7) text.format(r.pick(lines), 1, attrs);
+		else for (const [k, v] of Object.entries(attrs)) meta.set(k, v);
+	};
+	ydoc.transact(() => {
+		switch (r.pick(kinds)) {
+			case 'onText':
+				// Line keys on a character that opens no block.
+				if (chars.length)
+					text.format(r.pick(chars), 1, { 'qm:id': 'rogue', 'qm:kind': '{"kind":"para"}' });
+				return;
+			case 'onLine':
+				// Marks on a `\n`, one of them of the wrong type.
+				if (lines.length) text.format(r.pick(lines), 1, { strong: true, link: 42 });
+				return;
+			case 'onSlot':
+				if (embeds.length)
+					text.format(r.pick(embeds).at, 1, { 'qm:id': 'rogue', 'qm:path': r.pick(BAD_PATH) });
+				return;
+			case 'path':
+				return record({ 'qm:path': r.pick(BAD_PATH) });
+			case 'kind':
+				return record({ 'qm:kind': r.pick(BAD_KIND) });
+			case 'meta':
+				// A key block 0's map holds beside its record.
+				return meta.set('qm:codec', r.pick(['plain', 'nope', 7]));
+			case 'id':
+				// A block id that is not a string, or one another block holds.
+				return record({ 'qm:id': r.next() < 0.5 ? 42 : (meta.get('qm:id') ?? 'dup') });
+			case 'island': {
+				const map = new Y.Map<unknown>();
+				if (r.next() < 0.5) map.set('id', `rogue-${r.int(3)}`);
+				else map.set('type', r.pick(['table', 'nope']));
+				if (r.next() < 0.5) map.set('props', r.pick([null, 'x', { columns: 'x' }]));
+				return text.insertEmbed(r.int(text.length + 1), map);
+			}
+			case 'slot': {
+				if (!embeds.length) return;
+				const { map } = r.pick(embeds);
+				const slot = r.pick([...map.keys()].filter((k) => k.startsWith('slot:'))) ?? 'slot:x';
+				return map.set(slot, r.pick(['nope', null, { text: 5 }, { text: 'a', blocks: 'b' }]));
+			}
+			case 'container':
+				return containers.set(r.pick(['c0', 'rogue']), r.pick(['nope', 7, { kind: 'nope' }]));
+		}
+	});
+}
+
+const HOSTILE_RATE = 0.15;
+
+/** Three peers editing as `edit` does; with `kinds`, a rogue beside them that, at random steps,
+ *  writes one of them or takes its pending updates. */
+function run(seed: number, q: Quill, kinds?: readonly Hostile[]): { all: Peer[]; edits: number } {
 	const r = rng(seed);
 	const all = peers(3, () => q.exampleDocument()!, q);
+	const bad: Rogue | undefined = kinds && rogue(all);
 	let edits = 0;
 	for (let step = 0; step < STEPS; step++) {
+		if (bad && r.next() < HOSTILE_RATE) {
+			if (r.next() < 0.5) hostile(r, bad.ydoc, kinds!);
+			else deliver(bad, (n) => r.int(n), 1 + r.int(4));
+			continue;
+		}
 		const p = r.pick(all);
 		if (r.next() < 0.6) edits += edit(r, q, p) ? 1 : 0;
 		else deliver(p, (n) => r.int(n), 1 + r.int(4));
 	}
-	settle(all);
+	settle(bad ? [...all, bad] : all);
 	return { all, edits };
 }
 
@@ -346,6 +464,54 @@ describe('three peers, random concurrent edits', () => {
 			}
 		}
 		console.log(`fuzz: ${SEEDS} seeds, ${edits} edits landed`);
+		expect(failures.slice(0, 10)).toEqual([]);
+	});
+});
+
+describe('three peers beside a peer that writes what no binding writes', () => {
+	const diverged = (p: Peer) => p.errors.some((e) => e instanceof Diverged);
+
+	it(`converge past attributes the text does not fit, over ${SEEDS} seeds`, () => {
+		const q = quill();
+		const failures: string[] = [];
+		for (let seed = 1; seed <= SEEDS; seed++) {
+			const { all } = run(seed, q, MISPLACED);
+			const want = snapshot(all[0].doc);
+			for (const p of all) {
+				if (snapshot(p.doc) !== want) failures.push(`seed ${seed}: documents differ`);
+				if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
+			}
+		}
+		expect(failures.slice(0, 10)).toEqual([]);
+	});
+
+	// A refused record stays in Y, and a field holding it is held on every peer that reads it
+	// (INVARIANTS §"A refusal reverts nobody"); a card that arrives with one is a refused
+	// card-list change. Neither throws past the binding, and the peers that refused nothing hold
+	// one Document.
+	it(`refuse malformed records without throwing, over ${SEEDS} seeds`, () => {
+		const q = quill();
+		const failures: string[] = [];
+		let edits = 0;
+		for (let seed = 1; seed <= SEEDS; seed++) {
+			let out: ReturnType<typeof run>;
+			try {
+				out = run(seed, q, MALFORMED);
+			} catch (e) {
+				failures.push(`seed ${seed}: threw ${String(e)}`);
+				continue;
+			}
+			edits += out.edits;
+			const clean = out.all.filter((p) => !p.binding.holding && !diverged(p));
+			for (const p of clean)
+				if (snapshot(p.doc) !== snapshot(clean[0].doc))
+					failures.push(`seed ${seed}: documents differ`);
+			for (const p of out.all)
+				if ((p.binding.holding || diverged(p)) && !p.errors.length)
+					failures.push(`seed ${seed}: a peer refused without reporting`);
+		}
+		console.log(`fuzz beside a malformed peer: ${SEEDS} seeds, ${edits} edits landed`);
+		expect(edits).toBeGreaterThan(0);
 		expect(failures.slice(0, 10)).toEqual([]);
 	});
 });

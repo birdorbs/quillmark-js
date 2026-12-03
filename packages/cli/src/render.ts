@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { OutputFormat } from '@quillmark/wasm';
@@ -15,6 +15,8 @@ import { unique } from './report.js';
 import { Usage, type QuillAt } from './target.js';
 
 const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
+/** The formats that render one file a page. */
+const PAGED: readonly OutputFormat[] = ['svg', 'png'];
 
 export interface RenderRequest {
 	quill: QuillAt;
@@ -137,7 +139,27 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	const files = artifacts.length === 1 ? [out] : artifacts.map((_, i) => pagePath(out, i + 1));
 	await mkdir(dirname(out), { recursive: true });
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
+	if (PAGED.includes(format)) await removeStale(out, artifacts.length);
 	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
+}
+
+/** Removes the pages an earlier render to `out` wrote and this one did not: the unnumbered
+ *  `out` where there are now several pages, and the numbered run above `pages`, stopping at
+ *  the first number that is not a file. */
+async function removeStale(out: string, pages: number): Promise<void> {
+	if (pages > 1) await removeFile(out);
+	for (let n = pages > 1 ? pages + 1 : 1; await removeFile(pagePath(out, n)); n++);
+}
+
+async function removeFile(path: string): Promise<boolean> {
+	try {
+		if (!(await lstat(path)).isFile()) return false;
+		await unlink(path);
+		return true;
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
+		throw err;
+	}
 }
 
 /** `out` moved beside the quill directory when it would land inside it, so a render nobody

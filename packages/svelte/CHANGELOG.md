@@ -6,6 +6,8 @@
 
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm`, import `init` and the handles from it, and exclude it from Vite's `optimizeDeps` where `quillmark` was excluded.
 
+**The preview locates a followed caret once a frame.** `focusPosition` ran `session.locate` on every caret move the editor reported, which is every keystroke, at a cost that grows with the page count. Moves within one animation frame now share one locate at the latest place, and a recompile before the frame locates in its place.
+
 ## v0.48.0 - 2026-12-02
 
 **A card offers a body only where its kind's schema carries `body`.** Breaking: its `quillmark` peer is `>=0.146.0-0`, where a kind takes prose only when its `Quill.yaml` declares `body:` and `body.enabled` is gone. A card whose kind no schema knows keeps its body.

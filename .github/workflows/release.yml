@@ -155,19 +155,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tool"
           tar -xzf "$RUNNER_TEMP/pack/$TGZ" -C "$RUNNER_TEMP/tool" --strip-components=1
           (cd "$RUNNER_TEMP/tool" && npm install --omit=dev --no-audit --no-fund --no-package-lock)
-          cd fixtures
-          node "$RUNNER_TEMP/tool/dist/bin/quillmark.js" build --drafts --out "$RUNNER_TEMP/studio"
-          test -f "$RUNNER_TEMP/studio/index.html" \
-            || { echo "::error::the tarball laid no studio client at the deploy root"; exit 1; }
-          test -f "$RUNNER_TEMP/studio/quiver/quiver.json" \
-            || { echo "::error::the tarball laid no quiver under the studio deploy"; exit 1; }
           # The stamp the release notes render. Asserted here rather than there,
           # because that job runs after the tag.
           test -f "$RUNNER_TEMP/tool/dist/client/carried.json" \
             || { echo "::error::the tarball carries no stamp of what it compiles in"; exit 1; }
           cp "$RUNNER_TEMP/tool/dist/client/carried.json" "$RUNNER_TEMP/pack/"
-          cd "$GITHUB_WORKSPACE"
-          node scripts/check-style.mjs --built "$RUNNER_TEMP/studio"
+          node scripts/check-deploy.mjs "$RUNNER_TEMP/tool"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -175,8 +168,9 @@ jobs:
           path: ${{ runner.temp }}/pack/
           if-no-files-found: error
 
-  # Before `publish`, so a failed publish leaves a tag that is deleted, where a published
-  # version with no tag could not be taken back.
+  # Before `publish`, so a failed publish leaves a tag on a version the registry lacks, which
+  # a re-run publishes, where a published version with no tag could not be taken back. A
+  # re-run finds its own tag and passes; a tag on another commit fails it.
   tag:
     needs: build
     runs-on: ubuntu-latest
@@ -198,6 +192,15 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          HEAD_SHA=$(git rev-parse HEAD)
+          if TAGGED=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}"); then
+            if [ "$TAGGED" = "$HEAD_SHA" ]; then
+              echo "$TAG already tags this commit."
+              exit 0
+            fi
+            echo "::error::$TAG already tags $TAGGED, not $HEAD_SHA"
+            exit 1
+          fi
           git tag -a "$TAG" -m "$NAME $VERSION"
           git push origin "$TAG"
 

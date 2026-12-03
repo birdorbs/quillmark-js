@@ -42,6 +42,7 @@ export interface PreviewController {
 	/**
 	 * Bring the caret at `at` into view; the pane moves only when the caret has left the fold.
 	 * Takes the editor's `onCaretMove` payload, so `onCaretMove={preview.focusPosition}` wires it.
+	 * Located at the next animation frame, once for every call before it, against the latest `at`.
 	 */
 	focusPosition(at: Place): void;
 	/**
@@ -209,6 +210,19 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 	// answers against the last compiled layout, so a caret typed past it no-ops until the recompile
 	// lands.
 	let followed: Place | undefined;
+	// A caret move is reported per keystroke, and a `locate` costs in proportion to the page count,
+	// so the moves of one frame share one locate. `refresh` locates at once and supersedes it.
+	let pending: number | undefined;
+	function follow(): void {
+		cancelFollow();
+		if (!followed) return;
+		const { field, pos } = followed;
+		guarded(() => bridge?.focusPosition(field, pos), undefined);
+	}
+	function cancelFollow(): void {
+		if (pending !== undefined) cancelAnimationFrame(pending);
+		pending = undefined;
+	}
 
 	return {
 		refresh(change) {
@@ -216,32 +230,34 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 			cutWashes(paintLoop.slots);
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
-			if (followed) {
-				const { field, pos } = followed;
-				guarded(() => bridge?.focusPosition(field, pos), undefined);
-			}
+			follow();
 		},
 		scrollToField(field) {
 			const placed = guarded(() => bridge?.scrollToField(field) ?? false, false);
 			// The hop outranks the follow, which would otherwise pull the pane back at the next
 			// recompile.
-			if (placed) followed = undefined;
+			if (placed) {
+				followed = undefined;
+				cancelFollow();
+			}
 			return placed;
 		},
 		focusPosition(at) {
 			followed = at;
-			guarded(() => bridge?.focusPosition(at.field, at.pos), undefined);
+			pending ??= requestAnimationFrame(follow);
 		},
 		washField(field) {
 			return guarded(() => washField(session, paintLoop.slots, field), false);
 		},
 		endFollow() {
 			followed = undefined;
+			cancelFollow();
 		},
 		setZoom(zoom) {
 			viewport.setZoom(zoom);
 		},
 		destroy() {
+			cancelFollow();
 			detach();
 			viewport.destroy();
 			paintLoop.destroy();
