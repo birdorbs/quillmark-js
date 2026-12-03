@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
-import { Diverged, type CardOp } from '../src/document.js';
+import type { CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
 import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';
 import { withoutAnchors } from '../src/write.js';
@@ -334,10 +334,12 @@ const BAD_KIND = [
 
 /** Writes no binding makes that the projection reads past: attributes the text does not fit. */
 const MISPLACED = ['onText', 'onLine', 'onSlot'] as const;
-/** Writes no binding makes that the projection refuses: records that do not parse or have the
- *  wrong shape. */
-const MALFORMED = ['path', 'kind', 'meta', 'id', 'island', 'slot', 'container'] as const;
-type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number];
+/** Writes no binding makes that the projection reads as defaults: records that do not parse or
+ *  have the wrong shape. */
+const MALFORMED = ['path', 'kind', 'meta', 'island', 'slot', 'container', 'mark'] as const;
+/** Block ids no binding writes: one that is not a string, or one another block holds. */
+const BAD_IDS = ['id'] as const;
+type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number] | (typeof BAD_IDS)[number];
 
 /** Every content root `ydoc` holds: each card's body, and each field its map marks content. */
 function rootsOf(ydoc: Y.Doc): string[] {
@@ -407,6 +409,11 @@ function hostile(r: Rng, ydoc: Y.Doc, kinds: readonly Hostile[]): void {
 				const slot = r.pick([...map.keys()].filter((k) => k.startsWith('slot:'))) ?? 'slot:x';
 				return map.set(slot, r.pick(['nope', null, { text: 5 }, { text: 'a', blocks: 'b' }]));
 			}
+			case 'mark':
+				// A link or font that is not a string.
+				if (chars.length)
+					text.format(r.pick(chars), 1, r.pick([{ link: 42 }, { font_family: {} }]));
+				return;
 			case 'container':
 				return containers.set(r.pick(['c0', 'rogue']), r.pick(['nope', 7, { kind: 'nope' }]));
 		}
@@ -436,6 +443,30 @@ function run(seed: number, q: Quill, kinds?: readonly Hostile[]): { all: Peer[];
 	return { all, edits };
 }
 
+/** Every way `all` fails to hold one Document whose content roots project to its values. */
+function divergences(seed: number, all: Peer[]): string[] {
+	const failures: string[] = [];
+	const want = snapshot(all[0].doc);
+	for (const p of all) {
+		if (snapshot(p.doc) !== want) failures.push(`seed ${seed}: documents differ`);
+		if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
+		if (p.binding.holding) failures.push(`seed ${seed}: a field is held`);
+		if (p.inbox.length) failures.push(`seed ${seed}: updates never settle`);
+		contentRoots(p).forEach(({ addr, card, root }) => {
+			const stored = p.doc.getStored(addr);
+			const field = addr.field ?? '$body';
+			if (typeof stored !== 'object' || stored === null)
+				return failures.push(`seed ${seed}: ${card}/${field} holds no content`);
+			const projected = project(readField(contentTypes(p.ydoc, root))).content;
+			if (canonical(withoutAnchors(stored as Content)) !== canonical(projected))
+				failures.push(`seed ${seed}: ${card}/${field} differs from its root`);
+			if (canonical(core.normalize(projected)) !== canonical(projected))
+				failures.push(`seed ${seed}: ${card}/${field} projection is not canonical`);
+		});
+	}
+	return failures;
+}
+
 describe('three peers, random concurrent edits', () => {
 	it(`converge over ${SEEDS} seeds`, () => {
 		const q = quill();
@@ -444,24 +475,7 @@ describe('three peers, random concurrent edits', () => {
 		for (let seed = 1; seed <= SEEDS; seed++) {
 			const out = run(seed, q);
 			edits += out.edits;
-			const [a, ...rest] = out.all;
-			const want = snapshot(a.doc);
-			for (const p of rest)
-				if (snapshot(p.doc) !== want) failures.push(`seed ${seed}: documents differ`);
-			for (const p of out.all) {
-				if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
-				contentRoots(p).forEach(({ addr, card, root }) => {
-					const stored = p.doc.getStored(addr);
-					const field = addr.field ?? '$body';
-					if (typeof stored !== 'object' || stored === null)
-						return failures.push(`seed ${seed}: ${card}/${field} holds no content`);
-					const projected = project(readField(contentTypes(p.ydoc, root))).content;
-					if (canonical(withoutAnchors(stored as Content)) !== canonical(projected))
-						failures.push(`seed ${seed}: ${card}/${field} differs from its root`);
-					if (canonical(core.normalize(projected)) !== canonical(projected))
-						failures.push(`seed ${seed}: ${card}/${field} projection is not canonical`);
-				});
-			}
+			failures.push(...divergences(seed, out.all));
 		}
 		console.log(`fuzz: ${SEEDS} seeds, ${edits} edits landed`);
 		expect(failures.slice(0, 10)).toEqual([]);
@@ -469,49 +483,39 @@ describe('three peers, random concurrent edits', () => {
 });
 
 describe('three peers beside a peer that writes what no binding writes', () => {
-	const diverged = (p: Peer) => p.errors.some((e) => e instanceof Diverged);
-
 	it(`converge past attributes the text does not fit, over ${SEEDS} seeds`, () => {
 		const q = quill();
 		const failures: string[] = [];
-		for (let seed = 1; seed <= SEEDS; seed++) {
-			const { all } = run(seed, q, MISPLACED);
-			const want = snapshot(all[0].doc);
-			for (const p of all) {
-				if (snapshot(p.doc) !== want) failures.push(`seed ${seed}: documents differ`);
-				if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
-			}
-		}
+		for (let seed = 1; seed <= SEEDS; seed++)
+			failures.push(...divergences(seed, run(seed, q, MISPLACED).all));
 		expect(failures.slice(0, 10)).toEqual([]);
 	});
 
-	// A refused record stays in Y, and a field holding it is held on every peer that reads it
-	// (INVARIANTS §"A refusal reverts nobody"); a card that arrives with one is a refused
-	// card-list change. Neither throws past the binding, and the peers that refused nothing hold
-	// one Document.
-	it(`refuse malformed records without throwing, over ${SEEDS} seeds`, () => {
+	// INVARIANTS §"A record is read whole or as its default".
+	it(`converge past malformed records, read as their defaults, over ${SEEDS} seeds`, () => {
 		const q = quill();
 		const failures: string[] = [];
 		let edits = 0;
 		for (let seed = 1; seed <= SEEDS; seed++) {
-			let out: ReturnType<typeof run>;
-			try {
-				out = run(seed, q, MALFORMED);
-			} catch (e) {
-				failures.push(`seed ${seed}: threw ${String(e)}`);
-				continue;
-			}
+			const out = run(seed, q, MALFORMED);
 			edits += out.edits;
-			const clean = out.all.filter((p) => !p.binding.holding && !diverged(p));
-			for (const p of clean)
-				if (snapshot(p.doc) !== snapshot(clean[0].doc))
-					failures.push(`seed ${seed}: documents differ`);
-			for (const p of out.all)
-				if ((p.binding.holding || diverged(p)) && !p.errors.length)
-					failures.push(`seed ${seed}: a peer refused without reporting`);
+			failures.push(...divergences(seed, out.all));
 		}
 		console.log(`fuzz beside a malformed peer: ${SEEDS} seeds, ${edits} edits landed`);
 		expect(edits).toBeGreaterThan(0);
+		expect(failures.slice(0, 10)).toEqual([]);
+	});
+
+	// A Document keeps a block's id through `replace`, so peers that hold different ids for one
+	// block each write their own back (INVARIANTS §Testing).
+	it(`refuse nothing past block ids no binding writes, over ${SEEDS} seeds`, () => {
+		const q = quill();
+		const failures: string[] = [];
+		for (let seed = 1; seed <= SEEDS; seed++)
+			for (const p of run(seed, q, BAD_IDS).all) {
+				if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
+				if (p.binding.holding) failures.push(`seed ${seed}: a field is held`);
+			}
 		expect(failures.slice(0, 10)).toEqual([]);
 	});
 });

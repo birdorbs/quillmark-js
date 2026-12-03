@@ -7,17 +7,8 @@
 // holds it, the repair inside it with it.
 import type { Content, ContentContainer, ContentIsland } from '@quillmark/wasm';
 import { changedRuns, meet } from './lines.js';
-import { containerOf, contentBlock, deriveMarks, islandOf } from './project.js';
-import {
-	SLOT,
-	canonical,
-	markAttrs,
-	marksOf,
-	yBlock,
-	type Attrs,
-	type YBlock,
-	type YField
-} from './shape.js';
+import { contentBlock, deriveMarks, type Read } from './project.js';
+import { SLOT, canonical, markAttrs, marksOf, yBlock, type Attrs, type YBlock } from './shape.js';
 import { islandWithoutAnchors } from './write.js';
 
 /** One block: its record, its characters without the `\n` that opens it, their marks, and the
@@ -34,7 +25,7 @@ interface Line {
  * run of blocks the repair mended and the edit did not meet is held as `raw` holds it, every other
  * block as `next` holds it.
  */
-export function unrepaired(raw: YField, repaired: Content, next: Content): Content {
+export function unrepaired(raw: Read, repaired: Content, next: Content): Content {
 	const r = linesOfY(raw);
 	const p = linesOf(repaired);
 	const mended = changedRuns(r.map(keyOf), p.map(keyOf));
@@ -63,10 +54,10 @@ export function unrepaired(raw: YField, repaired: Content, next: Content): Conte
 	const containers: ContentContainer[] = [...(next.containers ?? [])];
 	const named = new Set(containers.map((c) => c.id));
 	for (const id of kept.flatMap((l) => l.record.path)) {
-		const record = raw.containers.get(id);
-		if (named.has(id) || record === undefined) continue;
+		const container = raw.containers.find((c) => c.id === id);
+		if (named.has(id) || container === undefined) continue;
 		named.add(id);
-		containers.push(containerOf(id, record));
+		containers.push(container);
 	}
 	return { ...contentOf(out, containers), ...(next.codec ? { codec: next.codec } : {}) };
 }
@@ -81,8 +72,8 @@ function linesOf(content: Content): Line[] {
 	);
 }
 
-function linesOfY(field: YField): Line[] {
-	return split(field.chars, field.attrs, field.blocks, field.islands.map(islandOf));
+function linesOfY(read: Read): Line[] {
+	return split(read.chars, read.attrs, read.blocks.map(yBlock), read.islands);
 }
 
 function split(
