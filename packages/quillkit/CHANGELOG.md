@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.35.3 - 2026-12-03
+
 **A PDF that is not PDF/UA-1 no longer prints an error.** quillkit carries `quillmark` 0.146.1: `render` of a quill whose template Typst cannot make PDF/UA-1 compliant warns `not PDF/UA-1: <reason>` where it printed "PDF/UA-1 error", though the PDF was written. A see-through fill behind text keeps its shade in Word, and a footnote that stands alone in its paragraph reaches Word.
 
 ## v0.35.2 - 2026-12-03
