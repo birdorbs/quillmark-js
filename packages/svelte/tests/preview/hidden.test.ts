@@ -146,7 +146,7 @@ describe('a preview hidden by the narrow shell', () => {
 
 	// Every rect on a hidden pane measures zero, which the fold guard would read as clear of both
 	// edges.
-	it('holds the caret trip while it is hidden and runs it on the way back', () => {
+	it('holds the caret trip while it is hidden and runs it on the way back', async () => {
 		const located: Array<[string, number]> = [];
 		const session = {
 			...mockSession(1),
@@ -162,6 +162,7 @@ describe('a preview hidden by the narrow shell', () => {
 
 		setBox(container, 0, 0);
 		preview.focusPosition({ field: 'main.body', pos: 12 });
+		await frame();
 		expect(located).toEqual([['main.body', 12]]);
 		expect(container.scrollTop).toBe(0);
 

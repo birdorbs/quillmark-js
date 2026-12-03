@@ -13,6 +13,23 @@ beforeEach(() => {
 	document.body.appendChild(container);
 });
 
+// A caret's locate waits for the next animation frame; these run the frames by hand.
+const frames = new Map<number, FrameRequestCallback>();
+let nextFrame = 0;
+function stubFrames(): void {
+	frames.clear();
+	vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+		frames.set(++nextFrame, cb);
+		return nextFrame;
+	});
+	vi.stubGlobal('cancelAnimationFrame', (id: number) => void frames.delete(id));
+}
+function runFrame(): void {
+	const due = [...frames.values()];
+	frames.clear();
+	for (const cb of due) cb(performance.now());
+}
+
 describe('preview controller empty-state across page-count transitions', () => {
 	const pages = () => container.querySelectorAll('.qm-page-slot').length;
 	const isEmpty = () => !!container.querySelector('.qm-preview-empty');
@@ -114,7 +131,9 @@ describe('a recompile re-locates the followed caret', () => {
 	let located: Array<[string, number]>;
 	beforeEach(() => {
 		located = [];
+		stubFrames();
 	});
+	afterEach(() => void vi.unstubAllGlobals());
 
 	function trackingSession(boxes: FieldRegion[] = []): LiveSession {
 		return {
@@ -133,6 +152,8 @@ describe('a recompile re-locates the followed caret', () => {
 		expect(located).toEqual([]);
 
 		preview.focusPosition({ field: 'main.body', pos: 12 });
+		expect(located).toEqual([]);
+		runFrame();
 		expect(located).toEqual([['main.body', 12]]);
 
 		preview.refresh(change(1));
@@ -143,16 +164,42 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
+	it('locates the moves of one frame once, at the latest place', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.focusPosition({ field: 'main.body', pos: 13 });
+		preview.focusPosition({ field: 'main.body', pos: 14 });
+		runFrame();
+		expect(located).toEqual([['main.body', 14]]);
+
+		preview.focusPosition({ field: 'main.body', pos: 15 });
+		runFrame();
+		expect(located).toEqual([
+			['main.body', 14],
+			['main.body', 15]
+		]);
+		preview.destroy();
+	});
+
+	it('a recompile before the frame locates once, in place of the frame', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.refresh(change(1));
+		runFrame();
+		expect(located).toEqual([['main.body', 12]]);
+		preview.destroy();
+	});
+
 	it('a focus change ends it, and the next place restarts it', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
-		located.length = 0;
-
 		preview.endFollow();
+		runFrame();
 		preview.refresh(change(1));
 		expect(located).toEqual([]);
 
 		preview.focusPosition({ field: 'main.title', pos: 2 });
+		runFrame();
 		preview.refresh(change(1));
 		expect(located).toEqual([
 			['main.title', 2],
@@ -161,13 +208,21 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
+	it('a destroyed preview locates nothing it was asked for', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.destroy();
+		runFrame();
+		expect(located).toEqual([]);
+	});
+
 	it('a placed discrete hop ends it', () => {
 		const box = { field: 'main.date', page: 0, rect: [10, 10, 110, 30] } as FieldRegion;
 		const preview = createPreview(trackingSession([box]), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
-		located.length = 0;
 
 		expect(preview.scrollToField('main.date')).toBe(true);
+		runFrame();
 		preview.refresh(change(1));
 		expect(located).toEqual([]);
 		preview.destroy();
@@ -176,6 +231,7 @@ describe('a recompile re-locates the followed caret', () => {
 	it('a hop this compile places nothing for leaves it standing', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
+		runFrame();
 		located.length = 0;
 
 		expect(preview.scrollToField('main.date')).toBe(false);
@@ -254,10 +310,14 @@ describe('a read of the session that throws', () => {
 			}
 		}) as unknown as LiveSession;
 
+	beforeEach(stubFrames);
+	afterEach(() => void vi.unstubAllGlobals());
+
 	it('reports from a caret, a hop, a wash and a click, and throws from none', () => {
 		const onError = vi.fn();
 		const preview = createPreview(trapped(), { container, onError, onPick: vi.fn() });
-		expect(() => preview.focusPosition({ field: 'main.body', pos: 0 })).not.toThrow();
+		preview.focusPosition({ field: 'main.body', pos: 0 });
+		expect(runFrame).not.toThrow();
 		expect(preview.scrollToField('main.body')).toBe(false);
 		expect(preview.washField('main.body')).toBe(false);
 		const slot = container.querySelector<HTMLElement>('.qm-page-slot')!;
