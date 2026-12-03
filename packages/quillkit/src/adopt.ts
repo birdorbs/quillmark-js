@@ -52,6 +52,7 @@ const HELPER = '@local/quillmark-helper';
 const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?$/;
 const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
 const UNKNOWN_FAMILY = 'unknown font family: ';
+const ESCAPES_ROOT = 'would escape the project root';
 
 /** `name` as a quill name: lowercase ASCII, digits and `_`, opening with a letter. */
 export function snakeCase(name: string): string {
@@ -165,6 +166,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	let template: Listed | undefined;
 	let said: string;
 	let named: string;
+	/** What to do where the plate reads a file above the quill, for a project on disk. */
+	let escaped: string | undefined;
 
 	const spec = UNIVERSE_SPEC.exec(source);
 	if (spec !== null) {
@@ -217,6 +220,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		}
 		said = relative(cwd, main) || plate;
 		named = basename(root);
+		escaped = `the quill is ${relative(cwd, root) || '.'}, the main file's directory: move ${plate} up to the directory that holds everything it reads, or name a main file there, and adopt that`;
 	}
 	const quillName = name ?? snakeCase(named);
 	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
@@ -305,8 +309,11 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		whole = await pages(withFamilies(every));
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
+		const lines = err.diagnostics.map((d) => formatDiagnostic(d));
+		if (escaped && err.diagnostics.some((d) => d.message.includes(ESCAPES_ROOT)))
+			lines.push(escaped);
 		throw new Error(
-			`${said} does not render as a quill, and nothing was written\n${err.diagnostics.map((d) => formatDiagnostic(d)).join('\n')}`
+			`${said} does not render as a quill, and nothing was written\n${lines.join('\n')}`
 		);
 	}
 	// A family is carried when the pages change without it: the render reports no face it used.
