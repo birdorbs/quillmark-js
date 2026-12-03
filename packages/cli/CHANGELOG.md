@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.200.1 - 2026-12-03
+
 **Word export keeps a sidebar where the PDF has it.** `quillmark` carries `@quillmark/wasm` 0.147.1: `render -o x.docx` draws a `page.background` in the page header behind the text, keeps a table cell's shapes and placed boxes in that cell, no longer holds a row back for a heading in one of its cells, draws a picture wider than its cell whole, and keeps a heading whose show rule underlines each wrapped line as one heading.
 
 ## v0.200.0 - 2026-12-03
