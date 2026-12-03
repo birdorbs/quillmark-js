@@ -15,6 +15,8 @@ import { unique } from './report.js';
 import { Usage, type QuillAt } from './target.js';
 
 const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
+/** The formats that render one file a page. */
+const PAGED: readonly OutputFormat[] = ['svg', 'png'];
 
 export interface RenderRequest {
 	quill: QuillAt;
@@ -137,7 +139,7 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	const files = artifacts.length === 1 ? [out] : artifacts.map((_, i) => pagePath(out, i + 1));
 	await mkdir(dirname(out), { recursive: true });
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
-	await removeStale(out, artifacts.length);
+	if (PAGED.includes(format)) await removeStale(out, artifacts.length);
 	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
 }
 

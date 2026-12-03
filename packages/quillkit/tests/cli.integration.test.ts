@@ -369,6 +369,21 @@ describe('quillkit render', () => {
 	);
 
 	it(
+		'leaves numbered files beside a format that writes one file',
+		async () => {
+			const source = await temp.collection();
+			const pages = join(source, 'pages');
+			await mkdir(pages);
+			await writeFile(join(pages, 'out-1.pdf'), '');
+			await run(process.execPath, [BIN, 'render', 'usaf_memo', '--blank', '-o', 'pages/out.pdf'], {
+				cwd: source
+			});
+			expect((await readdir(pages)).sort()).toEqual(['out-1.pdf', 'out.pdf']);
+		},
+		RENDER_MS
+	);
+
+	it(
 		'names the file after the quill, or beside the document, without -o',
 		async () => {
 			const source = await temp.collection();
