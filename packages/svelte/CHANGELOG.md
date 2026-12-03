@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.49.0 - 2026-12-03
+
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm`, import `init` and the handles from it, and exclude it from Vite's `optimizeDeps` where `quillmark` was excluded.
 
 **The preview locates a followed caret once a frame.** `focusPosition` ran `session.locate` on every caret move the editor reported, which is every keystroke, at a cost that grows with the page count. Moves within one animation frame now share one locate at the latest place, and a recompile before the frame locates in its place.
