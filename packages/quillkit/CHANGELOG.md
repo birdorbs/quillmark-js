@@ -8,6 +8,8 @@
 
 **`pack -o` lays the directory it names.** A `.quill` named into a directory that does not exist is written there, as `render -o` writes, where it failed with `ENOENT`.
 
+**`adopt` says what to do with a main file that reads above its own directory.** The quill is the main file's directory, so a project whose `src/main.typ` imports `../lib.typ` is still refused, and the refusal now ends with a line saying to move the main file up to the directory that holds everything it reads, or name a main file there, and adopt that.
+
 ## v0.35.1 - 2026-12-02
 
 **`adopt @preview/<name>` needs no `-o`.** A Typst Universe template named with no directory is laid in a new one named after the quill, as `typst init` lays one, so `npx quillkit adopt @preview/charged-ieee` writes `charged_ieee/`.

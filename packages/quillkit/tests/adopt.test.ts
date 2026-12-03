@@ -121,6 +121,21 @@ describe('adopt', () => {
 		RENDER_MS
 	);
 
+	it(
+		'says to move up a main file that reads above its own directory',
+		async () => {
+			const cwd = await temp.dir();
+			await mkdir(join(cwd, 'src'));
+			await writeFile(join(cwd, 'lib.typ'), '#let t = [Title]\n');
+			await writeFile(join(cwd, 'src', 'main.typ'), '#import "../lib.typ": t\n#t\n');
+			await expect(adopt({ source: 'src/main.typ', cwd, fetch: SERVED })).rejects.toThrow(
+				/the quill is src, the main file's directory: move main\.typ up/
+			);
+			expect(await readdir(join(cwd, 'src'))).toEqual(['main.typ']);
+		},
+		RENDER_MS
+	);
+
 	it('refuses a library and a workspace export', async () => {
 		const cwd = await temp.dir();
 		await expect(
