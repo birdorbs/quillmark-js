@@ -35,10 +35,10 @@
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
-		"@quillmark/wasm": "0.147.0"
+		"@quillmark/wasm": "0.147.1"
 	},
 	"devDependencies": {
-		"@quillmark/wasm": "0.147.0",
+		"@quillmark/wasm": "0.147.1",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
 		"prettier-plugin-svelte": "^4.1.0"
