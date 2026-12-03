@@ -60,4 +60,4 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 ## Testing
 
-A seeded fuzz runs several peers over the reference quill through random concurrent edits and random delivery, and asserts convergence to one Document and I6. The editor half is checked in the playground under `?collab=`.
+A seeded fuzz runs several peers over the reference quill through random concurrent edits and random delivery, and asserts convergence to one Document and I6. Beside them, a peer with no binding writes Y no binding writes: attributes the text does not fit, which every peer reads past to one Document, and records that do not parse or have the wrong shape, which hold the field or diverge the binding on the peers that read them, never throw past it. The editor half is checked in the playground under `?collab=`.
