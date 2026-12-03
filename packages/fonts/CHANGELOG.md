@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.5.0 - 2026-12-03
+
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm`, and exclude it from Vite's `optimizeDeps` where `quillmark` was excluded.
 
 ## v0.4.0 - 2026-12-01
