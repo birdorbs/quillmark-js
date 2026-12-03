@@ -344,6 +344,31 @@ describe('quillkit render', () => {
 	);
 
 	it(
+		'removes the pages an earlier render to the same -o wrote and this one did not',
+		async () => {
+			const source = await temp.collection();
+			const pages = join(source, 'pages');
+			const to = (...args: string[]) =>
+				run(process.execPath, [BIN, 'render', ...args, '-o', 'pages/out.png'], { cwd: source });
+			await mkdir(pages);
+			await writeFile(join(pages, 'out-notes.png'), '');
+
+			const several = written((await to('showcase')).stdout);
+			expect(several.length).toBeGreaterThan(1);
+			expect(written((await to('usaf_memo', '--blank')).stdout)).toEqual([
+				join('pages', 'out.png')
+			]);
+			expect((await readdir(pages)).sort()).toEqual(['out-notes.png', 'out.png']);
+
+			await to('showcase');
+			expect((await readdir(pages)).sort()).toEqual(
+				['out-notes.png', ...several.map((f) => basename(f))].sort()
+			);
+		},
+		2 * RENDER_MS
+	);
+
+	it(
 		'names the file after the quill, or beside the document, without -o',
 		async () => {
 			const source = await temp.collection();
