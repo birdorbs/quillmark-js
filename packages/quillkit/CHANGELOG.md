@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.35.2 - 2026-12-03
+
 **Studio says why a form is empty.** Where `Quill.yaml` declares no field, no body and no card kind, as `adopt` leaves it, the form pane says so in place of an empty card, and points to `schema.main.fields`, the guide to wrapping a Typst template and `npx quillkit docs from-typst`.
 
 **`pack -o` lays the directory it names.** A `.quill` named into a directory that does not exist is written there, as `render -o` writes, where it failed with `ENOENT`.
