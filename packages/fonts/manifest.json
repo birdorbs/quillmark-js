@@ -577,5 +577,55 @@
 				]
 			}
 		]
+	},
+	"texgyre": {
+		"license": "LicenseRef-GUST-Font-License",
+		"licenseFile": "GUST-FONT-LICENSE.txt",
+		"families": [
+			{
+				"name": "TeX Gyre Termes",
+				"source": "https://www.gust.org.pl/projects/e-foundry/tex-gyre/termes/qtm2.004otf.zip",
+				"faces": [
+					{
+						"file": "texgyretermes-regular.otf",
+						"sha256": "cc3fe7c707b81428d23d54df3eadd9228a2bf6a4d43125d94df56f5f63134659"
+					},
+					{
+						"file": "texgyretermes-italic.otf",
+						"sha256": "6dd103a1672e50568cd2f8a706ccd48443d44d7d073a59d2286f4e6f746575d6"
+					},
+					{
+						"file": "texgyretermes-bold.otf",
+						"sha256": "2fb3e952065fa153c7e4e64e04b98b9d79225739b6025aa3f0f0782d299ff61e"
+					},
+					{
+						"file": "texgyretermes-bolditalic.otf",
+						"sha256": "1bf6af99cb0e26c12951317032d79b96ae009551e59ccf02a5b24f325ecfec87"
+					}
+				]
+			},
+			{
+				"name": "TeX Gyre Cursor",
+				"source": "https://www.gust.org.pl/projects/e-foundry/tex-gyre/cursor/qcr2.004otf.zip",
+				"faces": [
+					{
+						"file": "texgyrecursor-regular.otf",
+						"sha256": "0667deb48aa0e88be8f499c4d308e8b9116f290e7f969b0f5a34ee15c9644272"
+					},
+					{
+						"file": "texgyrecursor-italic.otf",
+						"sha256": "545f24a2a9e5dd5ace865fe5e80134f55a37794b36e26abae5424aebff600056"
+					},
+					{
+						"file": "texgyrecursor-bold.otf",
+						"sha256": "95e9755bfa05759e8d1f8fba21a919ba46091e1275aeb5bf831dffd9c93b041e"
+					},
+					{
+						"file": "texgyrecursor-bolditalic.otf",
+						"sha256": "6aa5c41f489b898aa890c543e7dcd5e732c63894babc65569e01ee7e46533d82"
+					}
+				]
+			}
+		]
 	}
 }

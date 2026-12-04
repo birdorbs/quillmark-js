@@ -109,6 +109,22 @@ describe('adopt', () => {
 	);
 
 	it(
+		'carries the TeX Gyre families a template names',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(
+				join(cwd, 'main.typ'),
+				'#set text(font: "TeX Gyre Termes")\n#show raw: set text(font: "TeX Gyre Cursor")\nWords and `code`.\n'
+			);
+			const adopted = await adopt({ source: 'main.typ', cwd, fetch: SERVED });
+			expect(await families(cwd)).toContain('texgyretermes');
+			expect(await families(cwd)).toContain('texgyrecursor');
+			expect(adopted.warnings.map((w) => w.message).join('\n')).not.toMatch(/unknown font family/);
+		},
+		RENDER_MS
+	);
+
+	it(
 		'writes nothing for a project that does not render',
 		async () => {
 			const cwd = await temp.dir();

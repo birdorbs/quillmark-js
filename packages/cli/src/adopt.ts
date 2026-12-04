@@ -10,7 +10,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
-import { typstFonts } from '@quillmark/fonts/node';
+import { texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { within } from './paths.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
@@ -292,7 +292,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	};
 
 	const carried = new Map<string, Files>();
-	for (const { name: family, files, license } of (await typstFonts()).families) {
+	const offered = [...(await typstFonts()).families, ...(await texGyreFonts()).families];
+	for (const { name: family, files, license } of offered) {
 		const own: Files = new Map();
 		for (const url of [...files, license]) {
 			const path = `${FONTS}/${basename(url.pathname)}`;
@@ -316,11 +317,18 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 			`${said} does not render as a quill, and nothing was written\n${lines.join('\n')}`
 		);
 	}
-	// A family is carried when the pages change without it: the render reports no face it used.
+	const unknown = (said: Diagnostic[]): string =>
+		said
+			.map((d) => d.message)
+			.filter((message) => message.startsWith(UNKNOWN_FAMILY))
+			.sort()
+			.join('\n');
+	// A family is carried when the pages or the families the render misses change without it: the render reports no face it used.
 	const fonts: string[] = [];
 	for (const family of every) {
 		const without = await pages(withFamilies(every.filter((other) => other !== family)));
-		if (without.digest !== whole.digest) fonts.push(family);
+		if (without.digest !== whole.digest || unknown(without.said) !== unknown(whole.said))
+			fonts.push(family);
 	}
 	for (const family of fonts)
 		for (const [path, bytes] of carried.get(family)!) laid.set(path, bytes);

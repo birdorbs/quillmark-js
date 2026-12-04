@@ -7,8 +7,10 @@
 	"./node": {
 		"FAMILIES": "value",
 		"LABELS": "value",
+		"LaidFonts": "type",
 		"TypstFonts": "type",
 		"loadSuite": "value",
+		"texGyreFonts": "value",
 		"typstFonts": "value"
 	}
 }

@@ -86,6 +86,14 @@ const { assets, families } = await typstFonts();
 
 `assets` is the release of `typst-assets` the files under `typst/` are, the one the engine was built with, and each family names its files and its licence text. Those files follow Typst, so their bytes change when the engine's Typst does.
 
+Typst templates also name TeX Gyre Termes and TeX Gyre Cursor, which the Typst CLI lacks and finds on the machine. The package holds both, whole and unmodified from their upstream release, under `texgyre/` with the GUST Font License, about 920 KB, and `quillmark adopt` carries them into a quill whose pages set text in them:
+
+```ts
+import { texGyreFonts } from '@quillmark/fonts/node';
+
+const { families } = await texGyreFonts();
+```
+
 ## What a version promises
 
 A family name is a promise to every document that sets text in it, so a family is removed or renamed, and a face's file changed, only in a breaking version: a major one, or a minor one while the major is 0. New metrics can reflow a stored document. A new family is a minor version, or a patch while the major is 0. `FAMILIES` names the suite's families, `LABELS` the display names, which can change in any version, and `manifest.json` (importable as `@quillmark/fonts/manifest.json`) each face's weight, style, file and sha256.

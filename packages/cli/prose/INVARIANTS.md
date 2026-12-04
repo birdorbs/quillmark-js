@@ -94,9 +94,9 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **Only `adopt` reaches the network, and only Typst Universe.** A fetched package is vendored into the quill and kept nowhere else, so a render still fetches nothing. A package under another namespace is the adopter's to lay.
 
-**No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds come out of `@quillmark/fonts` with their licence texts, since a bare Typst document expects them (fonts/INVARIANTS §"Typst's own faces").
+**No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds come out of `@quillmark/fonts` with their licence texts, since a bare Typst document expects them, and so do the TeX Gyre families templates name (fonts/INVARIANTS §"Typst's own faces").
 
-**A Typst family is carried when the pages change without it.** The render names no face it used, so each family is left out in turn and the pages compared.
+**A Typst family is carried when the pages or the missing families change without it.** The render names no face it used, so each family is left out in turn and the pages compared, and with them the families the render reports it lacks, since a family named only as a fallback leaves the pages as they were and still draws a warning.
 
 **`adopt` warns about a licence and refuses over none.** Following one is the adopter's.
 
