@@ -11,6 +11,7 @@ import { QuiverError, transport } from './errors.js';
 import { QUILL_NAME_RULE, isQuillName } from './ref.js';
 import { isCanonicalSemver, compareSemver } from './semver.js';
 import type { QuiverLoader } from './quiver.js';
+import { MAX_BUNDLE_BYTES, MAX_BUNDLE_ENTRIES, MAX_ENTRY_BYTES } from './bundle.js';
 
 /**
  * `lstat`, refusing a symlink. Every rung that opens a tree or reads a file `lstat`s and asks,
@@ -192,44 +193,65 @@ export async function scanSourceQuiver(rootDir: string): Promise<Map<string, str
 	return catalog;
 }
 
-/** What Quillmark's own directory loader leaves out of a quill (`QuillIgnore`): these trees
- *  at the quill's root, and a `.gitignore` wherever it sits. A quill reads as the same tree
- *  here as under the native CLI, and a lone quill that is its own repository packs no `.git`. */
-const IGNORED_ROOTS = new Set(['.git', 'target', 'node_modules']);
-const IGNORED_NAME = '.gitignore';
+/** What Quillmark's own directory loader leaves out of a quill (`QuillExclude`'s reserved
+ *  set): these at the quill's root, and a `.gitignore` wherever it sits. A quill reads as the
+ *  same tree here as under the native CLI, a lone quill that is its own repository packs no
+ *  `.git`, and `out/` is where a tool run inside the quill writes what it makes from it. */
+const RESERVED_ROOTS = new Set(['.git', 'target', 'node_modules', 'out']);
+const RESERVED_NAME = '.gitignore';
+
+const MIB = 1024 * 1024;
 
 /**
  * Recursively reads all files under a quill directory into a Map, leaving out what
- * Quillmark's directory loader does.
+ * Quillmark's directory loader does. The one walk of a quill on disk: the CLI reads a quill
+ * and the project `adopt` lays one around through it.
  *
  * Keys are relative POSIX paths (forward slashes, no leading slash).
- * Throws `quiver_invalid` on a symlink, `transport_error` on I/O failure.
+ * Throws `quiver_invalid` on a symlink and on a tree over the `.quill` bundle budget, naming
+ * the file that crosses it before reading it; `transport_error` on I/O failure.
  */
 export async function readQuillTree(quillDir: string): Promise<Map<string, Uint8Array>> {
 	const tree: Map<string, Uint8Array> = new Map();
-	await walkDir(quillDir, quillDir, tree);
+	await walkDir(quillDir, quillDir, tree, { files: 0, bytes: 0 });
 	return tree;
 }
 
 async function walkDir(
 	baseDir: string,
 	currentDir: string,
-	tree: Map<string, Uint8Array>
+	tree: Map<string, Uint8Array>,
+	spent: { files: number; bytes: number }
 ): Promise<void> {
 	const entries = await transport(`Failed to read directory "${currentDir}"`, () =>
 		readdir(currentDir)
 	);
 
 	for (const entry of entries) {
-		if (entry === IGNORED_NAME || (currentDir === baseDir && IGNORED_ROOTS.has(entry))) continue;
+		if (entry === RESERVED_NAME || (currentDir === baseDir && RESERVED_ROOTS.has(entry))) continue;
 		const fullPath = join(currentDir, entry);
 		const st = await statOwn(fullPath);
 
 		if (st.isDirectory()) {
-			await walkDir(baseDir, fullPath, tree);
+			await walkDir(baseDir, fullPath, tree, spent);
 		} else {
 			const rel = relative(baseDir, fullPath);
 			const posixRel = sep === '/' ? rel : rel.split(sep).join('/');
+			spent.files += 1;
+			spent.bytes += st.size;
+			const over =
+				st.size > MAX_ENTRY_BYTES
+					? `over the ${MAX_ENTRY_BYTES / MIB} MiB one file may be`
+					: spent.bytes > MAX_BUNDLE_BYTES
+						? `past the ${MAX_BUNDLE_BYTES / MIB} MiB a quill may hold in all`
+						: spent.files > MAX_BUNDLE_ENTRIES
+							? `past the ${MAX_BUNDLE_ENTRIES} files a quill may hold`
+							: undefined;
+			if (over !== undefined)
+				throw new QuiverError(
+					'quiver_invalid',
+					`"${posixRel}" in "${baseDir}" is ${Math.ceil(st.size / MIB)} MiB, ${over}: everything in a quill's directory is the quill, so move what is not part of it out`
+				);
 
 			tree.set(
 				posixRel,

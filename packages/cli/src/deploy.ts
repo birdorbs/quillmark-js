@@ -8,7 +8,7 @@ import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
-import { STUDIO, within } from './paths.js';
+import { STUDIO, inQuill, within } from './paths.js';
 
 /** What a site is built from: a directory holding `quills/`, or one quill, its directory or
  *  its `.quill` file. */
@@ -74,9 +74,9 @@ interface LayOptions {
 /**
  * The out is cleared before it is written, so an out that is or contains the source or the
  * working directory is refused. An out nested inside a `quills/` folder's root, like `dist/`,
- * is allowed; one inside a quill's directory is not, since everything there is the quill and
- * the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands outside
- * a quill").
+ * is allowed; one inside a quill's directory is not, since everything there but `out/` is the
+ * quill and the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands
+ * outside a quill").
  */
 export function assertSafeOut(source: Source, out: string): void {
 	const at = resolve(out);
@@ -90,9 +90,9 @@ export function assertSafeOut(source: Source, out: string): void {
 		throw new Error(
 			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point -o at a directory the deploy owns.`
 		);
-	if (isQuillDir(source) && within(root, at))
+	if (isQuillDir(source) && inQuill(root, at))
 		throw new Error(
-			`Refusing to build into "${out}": it is inside the quill at "${root}", which would carry the site in its next pack. Point -o outside the quill.`
+			`Refusing to build into "${out}": it is inside the quill at "${root}", which would carry the site in its next pack. Point -o outside the quill, or into its out/.`
 		);
 }
 

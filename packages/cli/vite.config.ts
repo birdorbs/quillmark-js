@@ -39,7 +39,9 @@ const REPACKED = 'studio:quiver-repacked';
 const CARRIED = carried();
 
 function quiverSource(): Plugin {
-	const pack = serialize(() => build(SOURCE, OUT));
+	const pack = serialize(async () => {
+		await build(SOURCE, OUT);
+	});
 
 	return {
 		name: 'studio:quiver-source',

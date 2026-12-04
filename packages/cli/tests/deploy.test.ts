@@ -154,6 +154,9 @@ describe('owning the output', () => {
 		expect(() => assertSafeOut({ kind: 'quill', path: quill }, join(quill, 'dist'))).toThrow(
 			/inside the quill/
 		);
+		expect(() =>
+			assertSafeOut({ kind: 'quill', path: quill }, join(quill, 'out', 'dist'))
+		).not.toThrow();
 	});
 
 	it('refuses a client carrying a quiver or a studio.json of its own', async () => {

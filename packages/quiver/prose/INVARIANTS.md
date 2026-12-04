@@ -46,7 +46,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **Names follow Quillmark's `[a-z][a-z0-9_]*`**, the rule a document's `$quill`, a `Quill.yaml` and a ref share, and both loaders hold the catalog to it. A ref's collection prefix is held to it too and then read past: the core parses and keeps `<collection>.memo` for namespaces to come, and a quiver names no collection to compare it with. A source version directory must sit where its `Quill.yaml` says it is.
 
-**A quill's tree is the one Quillmark's own directory loader reads**: `.git`, `target` and `node_modules` at its root and any `.gitignore` are left out (quillmark `QuillIgnore`). A quill packed here and the same directory under the native CLI are one quill, and a lone quill that is its own repository packs no history.
+**A quill's tree is the one Quillmark's own directory loader reads**: `.git`, `target`, `node_modules` and `out` at its root and any `.gitignore` are left out (quillmark `QuillExclude`), and a tree past the `.quill` budget is refused by the file that crosses it, before that file is read. A quill packed here and the same directory under the native CLI are one quill, a lone quill that is its own repository packs no history, and the CLI reads every quill and every project `adopt` lays one around through `readQuillTree`, so no second walk disagrees.
 
 ## Boundaries
 

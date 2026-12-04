@@ -162,14 +162,14 @@ Without `-o`, the file lands beside the document, or in the working directory na
 `pack` writes what a host or an app loads:
 
 ```sh
-npx quillmark pack                            # in a quill: <name>-<version>.quill, beside the quill
+npx quillmark pack                            # in a quill: out/<name>-<version>.quill
 npx quillmark pack letter -o letter.quill     # one quill of a quills/ folder
 npx quillmark pack -o public/quills           # a quills/ folder: quiver.json and a .quill per quill
 ```
 
-A `.quill` is the quill's whole tree in one file, fonts included, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
+A `.quill` is the quill's whole tree in one file, fonts included, and `pack` prints how many files it holds and their size, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
 
-Nothing `pack` or `build` lays by default lands inside a quill, since everything there is packed with it: `pack` run inside a lone quill writes beside it, and `build` there asks for `-o`.
+Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a quill's root is never part of it, so `pack` run inside a lone quill writes its `.quill` there and `build` its site to `out/dist/`. Everything else in the directory is the quill: a file over 32 MiB, or a tree past 64 MiB or 2048 files, is refused by name.
 
 ## Shipping it
 

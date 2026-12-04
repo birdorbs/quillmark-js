@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
 import { texGyreFonts, typstFonts } from '@quillmark/fonts/node';
+import { readQuillTree } from '@quillmark/quiver/node';
 import { within } from './paths.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
@@ -63,22 +64,6 @@ export function snakeCase(name: string): string {
 		.replace(/[^a-z0-9]+/g, '_')
 		.replace(/^_+|_+$/g, '');
 	return /^[a-z]/.test(out) ? out : `project_${out}`.replace(/_+$/, '');
-}
-
-async function readTree(root: string): Promise<Files> {
-	const files: Files = new Map();
-	const walk = async (dir: string): Promise<void> => {
-		for (const entry of await readdir(dir, { withFileTypes: true })) {
-			const path = join(dir, entry.name);
-			if (entry.isDirectory()) {
-				if (entry.name !== '.git' && entry.name !== 'node_modules') await walk(path);
-			} else if (entry.isFile()) {
-				files.set(relative(root, path).split(sep).join('/'), new Uint8Array(await readFile(path)));
-			}
-		}
-	};
-	await walk(root);
-	return files;
 }
 
 async function writeTree(root: string, files: Files): Promise<void> {
@@ -242,7 +227,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 					? `no Quill.yaml here or above: name the project's main .typ file, or @${NAMESPACE}/<name>`
 					: `${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
 			);
-		project = await readTree(root);
+		project = await readQuillTree(root);
 		if (project.has('Quill.yaml')) {
 			adopted = await declared(project);
 			if (held === undefined && relative(root, at).split(sep).join('/') !== adopted.plate)

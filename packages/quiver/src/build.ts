@@ -85,6 +85,23 @@ export interface BuiltEntry {
 	bundle: string;
 }
 
+/** One quill a build packed, and what it holds: its files and their unpacked bytes. */
+export interface PackedQuill extends BuiltEntry {
+	files: number;
+	bytes: number;
+}
+
+/** The files a tree holds and their bytes together. */
+function measure(files: Iterable<Uint8Array>): { files: number; bytes: number } {
+	let count = 0;
+	let bytes = 0;
+	for (const file of files) {
+		count += 1;
+		bytes += file.byteLength;
+	}
+	return { files: count, bytes };
+}
+
 /**
  * Reads a Source Quiver, validates it, and writes the build output to outDir.
  *
@@ -111,18 +128,21 @@ export async function buildQuiver(
 	sourceDir: string,
 	outDir: string,
 	options: BuildOptions = {}
-): Promise<void> {
+): Promise<PackedQuill[]> {
 	assertSafeOutDir(sourceDir, outDir);
 	const catalog = await scanSourceQuiver(sourceDir);
+	const packed: PackedQuill[] = [];
 	await generation(outDir, async (put) => {
 		for (const [name, versions] of catalog) {
 			for (const version of versions) {
 				if (!options.drafts && isDraft(version)) continue;
 				const tree = await readQuillTree(join(sourceDir, 'quills', name, version));
-				await put(name, version, packTree(`${name}@${version}`, tree));
+				const entry = await put(name, version, packTree(`${name}@${version}`, tree));
+				packed.push({ ...entry, ...measure(tree.values()) });
 			}
 		}
 	});
+	return packed;
 }
 
 /**
@@ -136,17 +156,20 @@ export async function buildQuiver(
  * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
  * where a `.quill` file does not open as a zip; `transport_error` as `buildQuiver` does.
  */
-export async function buildQuill(source: string, outDir: string): Promise<BuiltEntry> {
+export async function buildQuill(source: string, outDir: string): Promise<PackedQuill> {
 	assertSafeOutDir(source, outDir);
 	const bundle = /\.quill$/i.test(source);
 	let bytes: Uint8Array;
 	let yaml: Uint8Array | undefined;
+	let held: { files: number; bytes: number };
 	if (bundle) {
 		bytes = new Uint8Array(await transport(`Failed to read "${source}"`, () => readFile(source)));
 		if (!isZip(bytes))
 			throw new QuiverError('quiver_invalid', `"${source}" does not open as a .quill bundle`);
 		try {
-			yaml = unzipSync(bytes, { filter: (file) => file.name === 'Quill.yaml' })['Quill.yaml'];
+			const files = Object.entries(unzipSync(bytes)).filter(([name]) => !name.endsWith('/'));
+			yaml = files.find(([name]) => name === 'Quill.yaml')?.[1];
+			held = measure(files.map(([, file]) => file));
 		} catch (err) {
 			throw new QuiverError('quiver_invalid', `"${source}" does not open as a .quill bundle`, {
 				cause: err
@@ -156,6 +179,7 @@ export async function buildQuill(source: string, outDir: string): Promise<BuiltE
 		const tree = await readQuillTree(source);
 		yaml = tree.get('Quill.yaml');
 		bytes = packTree(source, tree);
+		held = measure(tree.values());
 	}
 	if (yaml === undefined)
 		throw new QuiverError('quiver_invalid', `"${source}" holds no Quill.yaml at its root`);
@@ -175,7 +199,7 @@ export async function buildQuill(source: string, outDir: string): Promise<BuiltE
 	await generation(outDir, async (put) => {
 		entry = await put(name, version, bytes);
 	});
-	return entry!;
+	return { ...entry!, ...held! };
 }
 
 /** One quill's tree as its `.quill` bundle, refused where it holds a font file that is not

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`pack` and `build` write into a quill's `out/`.** Run inside a lone quill, `pack` writes `out/<name>-<version>.quill` and `build` lays `out/dist/`, where `pack` wrote beside the quill and `build` asked for `-o`. `out/` at a quill's root is never part of the quill, so neither is packed with it. `pack` prints how many files it packed and their size.
+
+**Every verb reads a quill as `pack` does.** `render`, `check` and `adopt` read a quill's directory through `@quillmark/quiver`'s walk, so they leave out `target/`, `out/` and `.gitignore` as a pack does, refuse a symlink, and refuse a file over 32 MiB, or a tree past 64 MiB or 2048 files, naming the file, where a large file once stalled the engine.
+
 **`adopt` runs again on a quill it made.** Run `npx quillmark adopt` with no file after the plate imports another `@preview` package or sets text in another Typst face, and it vendors what is missing into `packages/` and `assets/fonts/`. It reads the plate and name from `Quill.yaml` and never rewrites it, fetches no package already vendored, and clears and removes nothing, so fonts and packages laid by hand stay. A directory holding `Quill.yaml` is no longer refused; one holding `packages/` and no `Quill.yaml` still is.
 
 ## v0.200.3 - 2026-12-04

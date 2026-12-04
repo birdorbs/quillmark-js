@@ -26,7 +26,7 @@ import {
 	type Source
 } from '../deploy.js';
 import { layStarter } from '../init.js';
-import { SKILL, STUDIO, within } from '../paths.js';
+import { OUT, SKILL, STUDIO, inQuill, within } from '../paths.js';
 import { RenderFailed, render as renderQuill } from '../render.js';
 import { EXIT, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
@@ -500,17 +500,29 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 async function build(args: Args, io: Io): Promise<Outcome> {
 	const source = await sourceOf('build', args.words[0], io.cwd);
 	const said = args.values.get('--out');
+	const dist = join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
+	// Into the quill's out/ rather than in it where the working directory is the quill
+	// (INVARIANTS §"A build or a pack lands outside a quill").
 	const out =
 		said !== undefined
 			? resolve(io.cwd, said)
-			: join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
-	if (said === undefined && isQuillDir(source) && within(rootOf(source), out))
-		throw new Usage(
-			`quillmark build would lay dist/ inside the quill at ${rootOf(source)}, which packs everything in it: name a directory outside it with -o`
-		);
+			: isQuillDir(source) && within(rootOf(source), dist)
+				? join(rootOf(source), OUT, 'dist')
+				: dist;
 	const at = await layOut({ source, out, drafts: args.switches.has('--drafts') });
 	io.out(`quillmark build: ${at}`);
 	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [] } };
+}
+
+/** `12 files, 3.4 MB`: what a pack carried, so a file that should not ride in it shows. */
+function held(files: number, bytes: number): string {
+	const size =
+		bytes < 1000
+			? `${bytes} B`
+			: bytes < 1e6
+				? `${(bytes / 1e3).toFixed(1)} kB`
+				: `${(bytes / 1e6).toFixed(1)} MB`;
+	return `${files} ${files === 1 ? 'file' : 'files'}, ${size}`;
 }
 
 /**
@@ -527,26 +539,35 @@ async function packVerb(args: Args, io: Io): Promise<Outcome> {
 				`quillmark pack writes the quills in ${source.root} as a directory: name it with -o <dir>`
 			);
 		const out = resolve(io.cwd, said);
-		await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
-		io.out(`quillmark pack: ${out}`);
+		const packed = await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
+		io.out(
+			`quillmark pack: ${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(
+				packed.reduce((sum, q) => sum + q.files, 0),
+				packed.reduce((sum, q) => sum + q.bytes, 0)
+			)}, to ${relative(io.cwd, out) || out}`
+		);
 		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: [] } };
 	}
 	if (said !== undefined && !said.endsWith('.quill'))
 		throw new Usage(`-o names the .quill file pack writes, and ${said} is not one`);
 	const work = await mkdtemp(join(tmpdir(), 'quillmark-pack-'));
 	try {
-		const { name, version, bundle } = await buildQuill(source.path, work);
+		const { name, version, bundle, files, bytes } = await buildQuill(source.path, work);
 		const quill = rootOf(source);
-		// Beside the quill rather than in it where the working directory is the quill: a file
-		// written there would be carried by its next pack (INVARIANTS §"A build or a
-		// pack lands outside a quill").
-		const into = isQuillDir(source) && within(quill, io.cwd) ? dirname(quill) : io.cwd;
+		// Into the quill's out/ rather than in it where the working directory is the quill: a
+		// file written anywhere else there would be carried by its next pack (INVARIANTS §"A
+		// build or a pack lands outside a quill").
+		const into = isQuillDir(source) && within(quill, io.cwd) ? join(quill, OUT) : io.cwd;
 		const out = said === undefined ? join(into, `${name}-${version}.quill`) : resolve(io.cwd, said);
-		if (isQuillDir(source) && within(quill, out))
-			throw new Usage(`${said} is inside the quill it packs: name a file outside ${quill}`);
+		if (isQuillDir(source) && inQuill(quill, out))
+			throw new Usage(
+				`${said} is inside the quill it packs: name a file outside ${quill}, or in its ${OUT}/`
+			);
 		await mkdir(dirname(out), { recursive: true });
 		await copyFile(join(work, bundle), out);
-		io.out(`quillmark pack: quill '${name}@${version}' to ${relative(io.cwd, out) || out}`);
+		io.out(
+			`quillmark pack: quill '${name}@${version}', ${held(files, bytes)}, to ${relative(io.cwd, out) || out}`
+		);
 		return {
 			code: EXIT.ok,
 			report: { ok: true, files: [out], diagnostics: [], quill: { name, version } }
