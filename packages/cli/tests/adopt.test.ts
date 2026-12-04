@@ -102,13 +102,80 @@ describe('adopt', () => {
 			expect(await families(prose)).toContain('LibertinusSerif');
 			expect(await families(prose)).not.toContain('NewCMMath');
 			expect(await families(maths)).toContain('NewCMMath');
+		},
+		RENDER_MS
+	);
 
-			await expect(adopt({ source: 'maths/main.typ', cwd, fetch: SERVED })).rejects.toThrow(
-				/already holds Quill\.yaml/
+	it(
+		'tops up a quill run again, keeping its Quill.yaml and everything already in it',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+			await adopt({ source: 'main.typ', cwd, fetch: SERVED });
+
+			const yaml = (await readFile(join(cwd, 'Quill.yaml'), 'utf8')).replace(
+				/description: .*/,
+				'description: "Mine now."'
+			);
+			await writeFile(join(cwd, 'Quill.yaml'), yaml);
+			await mkdir(join(cwd, 'packages', 'own-kit-1.0.0'), { recursive: true });
+			await writeFile(join(cwd, 'packages', 'own-kit-1.0.0', 'lib.typ'), '// mine\n');
+			await writeFile(join(cwd, 'assets', 'fonts', 'Mine.otf'), 'not a font');
+			await writeFile(
+				join(cwd, 'main.typ'),
+				'#import "@preview/rule-kit:0.3.0": rule\n#rule()\nPlain words.\n'
+			);
+
+			const asked: string[] = [];
+			const counted: typeof SERVED = (url) => (asked.push(url), SERVED(url));
+			const again = await adopt({ cwd: join(cwd, 'assets'), fetch: counted });
+			expect(again.quill.path).toBe('..');
+			expect(again.packages.map((p) => p.spec)).toEqual(['@preview/rule-kit:0.3.0']);
+			expect(again.files.map((f) => f.split('/').slice(1, 3).join('/'))).toEqual([
+				'packages/rule-kit-0.3.0',
+				'packages/rule-kit-0.3.0'
+			]);
+			expect(await readFile(join(cwd, 'Quill.yaml'), 'utf8')).toBe(yaml);
+			expect(await readFile(join(cwd, 'packages', 'own-kit-1.0.0', 'lib.typ'), 'utf8')).toBe(
+				'// mine\n'
+			);
+			expect(await families(cwd)).toContain('Mine.otf');
+
+			asked.length = 0;
+			const settled = await adopt({ source: 'main.typ', cwd, fetch: counted });
+			expect(settled.files).toEqual([]);
+			expect(asked).toEqual([]);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'holds a run on an adopted quill to its own plate and name',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+			await writeFile(join(cwd, 'other.typ'), 'Other words.\n');
+			await adopt({ source: 'main.typ', cwd, fetch: SERVED });
+			await expect(adopt({ source: 'other.typ', cwd, fetch: SERVED })).rejects.toThrow(
+				/names main\.typ as the plate, not other\.typ/
+			);
+			await expect(adopt({ name: 'renamed', cwd, fetch: SERVED })).rejects.toThrow(
+				/named "\w+" by its Quill\.yaml/
 			);
 		},
 		RENDER_MS
 	);
+
+	it('refuses a project holding packages/ and no Quill.yaml', async () => {
+		const cwd = await temp.dir();
+		await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+		await mkdir(join(cwd, 'packages'));
+		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
+			/holds packages\/ and no Quill\.yaml/
+		);
+		await expect(adopt({ cwd, fetch: SERVED })).rejects.toThrow(/no Quill\.yaml here or above/);
+		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
+	});
 
 	it(
 		'carries the TeX Gyre families a template names',

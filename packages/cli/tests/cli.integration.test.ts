@@ -527,6 +527,9 @@ describe('the Typst hook', () => {
 			expect([npx, bin]).toEqual(['npx', 'quillmark']);
 			await run(process.execPath, [BIN, ...args], { cwd: project });
 			expect((await readFile(join(project, 'paper.docx'))).subarray(0, 2)).toEqual(ZIP);
+
+			const again = await run(process.execPath, [BIN, 'adopt'], { cwd: project });
+			expect(again.stdout).toContain('wrote nothing');
 		},
 		RENDER_MS
 	);

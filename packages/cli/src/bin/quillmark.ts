@@ -255,11 +255,8 @@ async function wrote(files: string[], quill: string, cwd: string): Promise<strin
 /** A quill around a Typst project, or around a Typst Universe template's example, laid
  *  where `--out` names, else where `AdoptOptions.out` says. */
 async function adopt(args: Args, io: Io): Promise<Outcome> {
-	const source = args.words[0];
-	if (source === undefined)
-		throw new Usage('quillmark adopt takes a main .typ file or @preview/<name>');
 	const adopted = await adoptProject({
-		source,
+		source: args.words[0],
 		out: args.values.get('--out'),
 		name: args.values.get('--name'),
 		cwd: io.cwd
@@ -271,7 +268,11 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 	for (const { spec, license } of packages)
 		io.out(`  vendored ${spec} (${license ?? 'no licence named'})`);
 	for (const family of fonts) io.out(`  carried ${family}`);
-	io.out(await wrote(adopted.files, quill.path, io.cwd));
+	io.out(
+		adopted.files.length > 0
+			? await wrote(adopted.files, quill.path, io.cwd)
+			: '  wrote nothing: every package and font it reaches is in place'
+	);
 	io.out(`\nNext:\n  ${adopted.next}`);
 	const { warnings, files, next, ...rest } = adopted;
 	return {
@@ -709,10 +710,11 @@ const VERBS: Record<string, Verb> = {
 		run: adopt,
 		spec: { values: ['--out', '--name'], words: 1 },
 		usage: [
-			'quillmark adopt <main.typ|@preview/name[:version]> [-o|--out <dir>] [--name <quill_name>] [--json]'
+			'quillmark adopt [<main.typ|quill_dir|@preview/name[:version]>] [-o|--out <dir>] [--name <quill_name>] [--json]'
 		],
 		notes: [
-			'Makes a Typst project a quill where it stands, or in --out; a Typst Universe template is laid in --out, or in a new directory named after the quill.'
+			'Makes a Typst project a quill where it stands, or in --out; a Typst Universe template is laid in --out, or in a new directory named after the quill.',
+			'Run again on a quill, with no file, to vendor what its plate has come to import: Quill.yaml is kept as it is, and files are added, never removed.'
 		]
 	},
 	check: {

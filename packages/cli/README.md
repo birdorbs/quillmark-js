@@ -57,7 +57,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | Verb                                 | What it does                                                                     |
 | ------------------------------------ | -------------------------------------------------------------------------------- |
 | `quillmark init [<dir>]`             | lay a new quill, named after the directory                                       |
-| `quillmark adopt <source>`           | make a Typst project, or a Typst Universe template, a quill                      |
+| `quillmark adopt [<source>]`         | make a Typst project, or a Typst Universe template, a quill, or top one up       |
 | `quillmark check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                 |
 | `quillmark render [target] [doc.md]` | render a quill's example, its blank form or a document to one file               |
 | `quillmark studio [target]`          | open studio on the target, repacking on save                                     |
@@ -103,7 +103,13 @@ npx quillmark render basic_resume --blank -o resume.docx
 
 The quill has no fields: its plate is the project's main file, and its one document is the page the project prints, as a PDF or a Word file. `adopt` fetches each `@preview` package the project imports, and each of theirs, from Typst Universe into `packages/`, and copies the fonts the Typst CLI carries into `assets/fonts/` where the project sets text in them, with their licence texts. Libertinus Serif, Typst's default, is the `@quillmark/fonts` suite's Latin subset, so a character outside Latin falls back to another face and no semibold is carried. It reads no installed font: a family nothing supplies is reported, and its files are yours to put in `assets/fonts/`. It prints each package's licence and warns where one names none; following them is yours.
 
-Nothing is written unless the quill renders. A directory already holding `Quill.yaml` or `packages/` is refused, as is an `--out` that is not empty, a Universe package that is a library with no template, and a package outside `@preview`.
+Run `adopt` again, with no file, after the plate imports another package or sets text in another Typst face: it reads the plate from `Quill.yaml`, vendors what is missing, and fetches nothing already under `packages/`. It never rewrites `Quill.yaml`, never clears a folder, and removes nothing, so fonts and packages you laid yourself stay, and so does a package the plate no longer imports.
+
+```sh
+npx quillmark adopt                           # top up the quill at or above the working directory
+```
+
+Nothing is written unless the quill renders. A directory holding `packages/` and no `Quill.yaml` is refused, as is a main file other than the plate `Quill.yaml` names, a `--name` other than its name, an `--out` that is not empty, a Universe package that is a library with no template, and a package outside `@preview`.
 
 ## Gating
 
