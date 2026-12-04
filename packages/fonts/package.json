@@ -40,6 +40,7 @@
 		"dist",
 		"files",
 		"typst",
+		"texgyre",
 		"manifest.json",
 		"NOTICE"
 	],

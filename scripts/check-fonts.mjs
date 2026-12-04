@@ -2,7 +2,7 @@
 // family name, so the suite changes only in ways that keep an old document rendering the
 // same (fonts/INVARIANTS §Rules). Zero deps; run via `npm run check:fonts`.
 //
-// Five rules over the tree, and two more against the registry:
+// Six rules over the tree, and two more against the registry:
 //
 //   1. The bytes are the manifest's. Every face's file hashes to its `sha256`, and its name
 //      carries the first sixteen hex digits of it, so a file swapped in under an old name is
@@ -30,6 +30,9 @@
 //      `typst-assets` it was written from, which is the one the installed `@quillmark/wasm`
 //      was built with; every file in `typst/` hashes to its `sha256`, and `typst/` holds
 //      those and their licence texts alone. `scripts/typst-fonts.mjs` writes all of it.
+//
+//   8. The TeX Gyre faces are upstream's. Every file in `texgyre/` hashes to its `sha256`,
+//      is TrueType or OpenType, and `texgyre/` holds those and their licence text alone.
 //
 // A version breaks from another where their leading nonzero components differ, as a caret
 // range reads them: 0.2.0 breaks from 0.1.3, 1.4.0 does not from 1.2.0.
@@ -194,6 +197,32 @@ for (const file of typstHeld)
 	if (!typstNamed.has(file)) fail(`typst/${file}: named by no face of the Typst roster`);
 if (!typstHeld.includes(typst.licenses))
 	fail(`typst/${typst.licenses} is missing — the licences travel with the files`);
+
+// ── 8. The TeX Gyre faces ───────────────────────────────────────────────────────
+
+const TEXGYRE = join(PKG, 'texgyre');
+const texgyre = manifest.texgyre;
+const texgyreNamed = new Set([texgyre.licenseFile]);
+for (const family of texgyre.families)
+	for (const face of family.faces) {
+		texgyreNamed.add(face.file);
+		let bytes;
+		try {
+			bytes = readFileSync(join(TEXGYRE, face.file));
+		} catch {
+			fail(`manifest.json: \`texgyre/${face.file}\` is missing`);
+			continue;
+		}
+		if (sha256(bytes) !== face.sha256)
+			fail(`\`texgyre/${face.file}\` does not hash to its manifest sha256`);
+		if (!['ttf', 'otf'].includes(format(bytes)))
+			fail(`\`texgyre/${face.file}\` is not a TrueType or OpenType file`);
+	}
+const texgyreHeld = readdirSync(TEXGYRE);
+for (const file of texgyreHeld)
+	if (!texgyreNamed.has(file)) fail(`texgyre/${file}: named by no face of the TeX Gyre roster`);
+if (!texgyreHeld.includes(texgyre.licenseFile))
+	fail(`texgyre/${texgyre.licenseFile} is missing — the licence travels with the files`);
 
 // ── 5–6. Against the registry ───────────────────────────────────────────────────
 

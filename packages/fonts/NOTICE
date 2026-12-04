@@ -13,3 +13,7 @@ GUST Font License and the DejaVu Fonts licence,
 and NewCM10-Regular.otf under the GNU General Public License version 3 or later
 with the Font Exception and a Distribution Exception. typst/Typst-LICENSES.txt holds
 each text and the files it applies to.
+
+The font files under texgyre/ are TeX Gyre Termes and TeX Gyre Cursor, unmodified,
+as the GUST e-foundry releases manifest.json names them. They are under the GUST
+Font License, whose text travels beside them as texgyre/GUST-FONT-LICENSE.txt.
