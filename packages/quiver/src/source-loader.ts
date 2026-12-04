@@ -4,6 +4,8 @@
  */
 
 import { readdir, readFile, lstat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { init, type QuillExclude } from '@quillmark/wasm';
 import type { Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
@@ -193,28 +195,52 @@ export async function scanSourceQuiver(rootDir: string): Promise<Map<string, str
 	return catalog;
 }
 
-/** What Quillmark's own directory loader leaves out of a quill (`QuillExclude`'s reserved
- *  set): these at the quill's root, and a `.gitignore` wherever it sits. A quill reads as the
- *  same tree here as under the native CLI, a lone quill that is its own repository packs no
- *  `.git`, and `out/` is where a tool run inside the quill writes what it makes from it. */
-const RESERVED_ROOTS = new Set(['.git', 'target', 'node_modules', 'out']);
-const RESERVED_NAME = '.gitignore';
-
 const MIB = 1024 * 1024;
 
 /**
  * Recursively reads all files under a quill directory into a Map, leaving out what
- * Quillmark's directory loader does. The one walk of a quill on disk: the CLI reads a quill
- * and the project `adopt` lays one around through it.
+ * Quillmark's directory loader does: the reserved set and the `quill.exclude` patterns of the
+ * root `Quill.yaml`, asked of the engine's own matcher (`Quill.excludeOf`), so an excluded
+ * file is never read and the tree is the one `Quill.fromTree` keeps. The one walk of a quill
+ * on disk: the CLI reads a quill and the project `adopt` lays one around through it.
+ *
+ * `options.over` phrases the refusal of a tree over the budget, for a caller laying a quill
+ * that has no `Quill.yaml` to point at.
  *
  * Keys are relative POSIX paths (forward slashes, no leading slash).
  * A symlink is passed over and never followed. Throws `quiver_invalid` on a tree over the
  * `.quill` bundle budget, naming the file that crosses it before reading it; `transport_error`
  * on I/O failure.
  */
-export async function readQuillTree(quillDir: string): Promise<Map<string, Uint8Array>> {
+export async function readQuillTree(
+	quillDir: string,
+	options: { over?: (path: string, why: string) => Error } = {}
+): Promise<Map<string, Uint8Array>> {
 	const tree: Map<string, Uint8Array> = new Map();
-	await walkDir(quillDir, quillDir, tree, { files: 0, bytes: 0 });
+	const { Quill } = await init();
+	const manifest = join(quillDir, 'Quill.yaml');
+	const exclude = Quill.excludeOf(
+		existsSync(manifest)
+			? new TextDecoder().decode(
+					await transport(`Failed to read file "${manifest}"`, async () => {
+						await lstatOwn(manifest);
+						return readFile(manifest);
+					})
+				)
+			: 'quill: {}\n'
+	);
+	const over =
+		options.over ??
+		((path: string, why: string) =>
+			new QuiverError(
+				'quiver_invalid',
+				`"${path}" in "${quillDir}" is ${why}: if it is not part of the quill, list it under quill.exclude in Quill.yaml`
+			));
+	try {
+		await walkDir(quillDir, quillDir, tree, { files: 0, bytes: 0 }, exclude, over);
+	} finally {
+		exclude.free();
+	}
 	return tree;
 }
 
@@ -222,25 +248,26 @@ async function walkDir(
 	baseDir: string,
 	currentDir: string,
 	tree: Map<string, Uint8Array>,
-	spent: { files: number; bytes: number }
+	spent: { files: number; bytes: number },
+	exclude: QuillExclude,
+	refuse: (path: string, why: string) => Error
 ): Promise<void> {
 	const entries = await transport(`Failed to read directory "${currentDir}"`, () =>
 		readdir(currentDir)
 	);
 
 	for (const entry of entries) {
-		if (entry === RESERVED_NAME || (currentDir === baseDir && RESERVED_ROOTS.has(entry))) continue;
 		const fullPath = join(currentDir, entry);
+		const rel = relative(baseDir, fullPath);
+		const posixRel = sep === '/' ? rel : rel.split(sep).join('/');
 		const st = await transport(`Failed to stat "${fullPath}"`, () => lstat(fullPath));
 		// Passed over, never followed, as Quillmark's own directory loader passes it: a link
 		// is a reference out of the quill, and an adopted project may hold one.
-		if (st.isSymbolicLink()) continue;
+		if (st.isSymbolicLink() || exclude.excludes(posixRel, st.isDirectory())) continue;
 
 		if (st.isDirectory()) {
-			await walkDir(baseDir, fullPath, tree, spent);
+			await walkDir(baseDir, fullPath, tree, spent, exclude, refuse);
 		} else {
-			const rel = relative(baseDir, fullPath);
-			const posixRel = sep === '/' ? rel : rel.split(sep).join('/');
 			spent.files += 1;
 			spent.bytes += st.size;
 			const over =
@@ -251,11 +278,7 @@ async function walkDir(
 						: spent.files > MAX_BUNDLE_ENTRIES
 							? `past the ${MAX_BUNDLE_ENTRIES} files a quill may hold`
 							: undefined;
-			if (over !== undefined)
-				throw new QuiverError(
-					'quiver_invalid',
-					`"${posixRel}" in "${baseDir}" is ${Math.ceil(st.size / MIB)} MiB, ${over}: everything in a quill's directory is the quill, so move what is not part of it out`
-				);
+			if (over !== undefined) throw refuse(posixRel, `${Math.ceil(st.size / MIB)} MiB, ${over}`);
 
 			tree.set(
 				posixRel,

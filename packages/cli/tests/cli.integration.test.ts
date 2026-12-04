@@ -477,7 +477,7 @@ describe('quillmark render', () => {
 	);
 
 	it(
-		'writes a render with no -o beside the quill it runs inside, and an explicit -o where it names',
+		'writes a render with no -o into the out/ of the quill it runs inside, and an explicit -o where it names',
 		async () => {
 			const source = await temp.collection();
 			const memo = join(source, 'quills', 'usaf_memo', '0.0.0');
@@ -489,9 +489,9 @@ describe('quillmark render', () => {
 				cwd: quill
 			});
 			const report = JSON.parse(stdout) as Report;
-			expect(report.files).toEqual([join('..', basename(report.files[0]!))]);
-			expect(existsSync(join(dirname(quill), basename(report.files[0]!)))).toBe(true);
-			expect(await readdir(quill)).toEqual(before);
+			expect(report.files).toEqual([join('out', basename(report.files[0]!))]);
+			expect(existsSync(join(quill, report.files[0]!))).toBe(true);
+			expect((await readdir(quill)).filter((entry) => entry !== 'out')).toEqual(before);
 
 			await run(process.execPath, [BIN, 'render', '--blank', '-o', 'kept.pdf'], { cwd: quill });
 			expect(existsSync(join(quill, 'kept.pdf'))).toBe(true);
@@ -571,12 +571,12 @@ describe('the Typst hook', () => {
 				cwd: project
 			});
 			const { next } = JSON.parse(adopted.stdout) as { next: string };
-			expect(next).toBe('npx quillmark render -o paper.docx');
+			expect(next).toBe('npx quillmark render -f docx');
 
 			const [npx, bin, ...args] = next.split(' ');
 			expect([npx, bin]).toEqual(['npx', 'quillmark']);
 			await run(process.execPath, [BIN, ...args], { cwd: project });
-			expect((await readFile(join(project, 'paper.docx'))).subarray(0, 2)).toEqual(ZIP);
+			expect((await readFile(join(project, 'out', 'paper.docx'))).subarray(0, 2)).toEqual(ZIP);
 
 			const again = await run(process.execPath, [BIN, 'adopt'], { cwd: project });
 			expect(again.stdout).toContain('wrote nothing');

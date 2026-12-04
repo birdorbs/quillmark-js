@@ -6,10 +6,10 @@ Have a Typst project? [quillmark](packages/cli) turns it into an editable Word f
 
 ```sh
 npx quillmark adopt main.typ
-npx quillmark render -o paper.docx
+npx quillmark render -f docx
 ```
 
-`adopt` makes the project a quill where it stands, and `render` writes it through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/cli/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
+`adopt` makes the project a quill where it stands, and `render` writes it to `out/<name>.docx` through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/cli/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
 
 | Package                                   |                                                                                                                   |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |

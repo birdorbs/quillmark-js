@@ -173,6 +173,18 @@ describe('readQuillTree', () => {
 		);
 	});
 
+	it('leaves out what quill.exclude lists, never reading it', async () => {
+		const root = await temp.dir();
+		await writeFile(join(root, 'Quill.yaml'), 'quill:\n  exclude: ["*.mp4", "drafts/"]\n');
+		await writeFile(join(root, 'plate.typ'), 'x');
+		await mkdir(join(root, 'drafts'));
+		await writeFile(join(root, 'drafts', 'old.typ'), 'x');
+		await writeFile(join(root, 'clip.mp4'), '');
+		await truncate(join(root, 'clip.mp4'), 600 * 1024 * 1024);
+
+		expect([...(await readQuillTree(root)).keys()].sort()).toEqual(['Quill.yaml', 'plate.typ']);
+	});
+
 	it('throws transport_error when directory does not exist', async () => {
 		await expect(readQuillTree('/nonexistent/path/quill')).rejects.toThrow(
 			expect.objectContaining({ code: 'transport_error' })

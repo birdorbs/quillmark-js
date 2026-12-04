@@ -10,10 +10,10 @@ A quill is a document format: the fields a document fills in and the plate that 
 
 ```sh
 npx quillmark adopt main.typ
-npx quillmark render -o paper.docx
+npx quillmark render -f docx
 ```
 
-Run in a Typst project's directory, `adopt` makes the project a quill where it stands and `render` writes it as a Word file. [Adopting a Typst project](#adopting-a-typst-project) says what `adopt` lays.
+Run in a Typst project's directory, `adopt` makes the project a quill where it stands and `render` writes it as a Word file, `out/<name>.docx`, which is never part of the quill. [Adopting a Typst project](#adopting-a-typst-project) says what `adopt` lays.
 
 ## Start
 
@@ -103,6 +103,8 @@ npx quillmark render basic_resume --blank -o resume.docx
 
 The quill has no fields: its plate is the project's main file, and its one document is the page the project prints, as a PDF or a Word file. `adopt` fetches each `@preview` package the project imports, and each of theirs, from Typst Universe into `packages/`, and copies the fonts the Typst CLI carries into `assets/fonts/` where the project sets text in them, with their licence texts. Libertinus Serif, Typst's default, is the `@quillmark/fonts` suite's Latin subset, so a character outside Latin falls back to another face and no semibold is carried. It reads no installed font: a family nothing supplies is reported, and its files are yours to put in `assets/fonts/`. It prints each package's licence and warns where one names none; following them is yours.
 
+Everything in the project's directory becomes the quill but what a pack leaves out, so a file too large for a quill is refused by name: move it out of the folder and adopt again. Once adopted, `quill.exclude` in `Quill.yaml` lists what else the directory holds that is not the quill.
+
 Run `adopt` again, with no file, after the plate imports another package or sets text in another Typst face: it reads the plate from `Quill.yaml`, vendors what is missing, and fetches nothing already under `packages/`. It never rewrites `Quill.yaml`, never clears a folder, and removes nothing, so fonts and packages you laid yourself stay, and so does a package the plate no longer imports. `render` fetches nothing, and names this command in the hint of an import of a `@preview` package the quill lacks or a family adopt carries; any other family's hint names `assets/fonts/`.
 
 ```sh
@@ -155,7 +157,7 @@ npx quillmark render draft.md -f docx             # a document of your own, as d
 npx quillmark render quills/letter/0.1.0 draft.md -o out.pdf
 ```
 
-Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never lands inside the quill: run from inside one, `render` writes beside the quill's directory, so packing the quill does not carry it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. A render to the same `-o` removes the pages an earlier one left that it did not write, so the files beside it are this render's. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
+Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never becomes part of the quill: run from inside one, `render` writes into the quill's `out/`, which no load or pack reads. A file you write into the quill yourself, as `-o paper.docx` does, is part of it unless `quill.exclude` in `Quill.yaml` lists it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. A render to the same `-o` removes the pages an earlier one left that it did not write, so the files beside it are this render's. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
 
 ## Packing it
 
