@@ -6,6 +6,8 @@
 
 A binding reads a content record no binding writes as its default rather than holding the field: a block path that does not parse as the root, a block kind that does not as a paragraph, a slot that is not content as an empty paragraph, and a container or island that is not one as absent. Every peer then holds one value for the field, and a card that arrives with such a record no longer stops the binding with `Diverged`.
 
+A binding takes the block ids and codec the Y state holds for a card body or a content field, where it wrote its own back. Two peers that came to hold different ids for one block, through a block id that is not a string or that another block holds, no longer trade updates without end.
+
 ## v0.9.0 - 2026-12-03
 
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm` and import the engine's types from it.
