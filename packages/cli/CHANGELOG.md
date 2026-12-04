@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Word export places more as Typst does.** `quillmark` carries `@quillmark/wasm` 0.148.0: in `render -o x.docx` a picture after text starts below that line, a negative space Word cannot hold is taken from the next gap, a wide block keeps its overhang, a columns block is its own section, a cell keeps its vertical alignment, and a fractional spacing is left out rather than frozen at one height. A plate importing an `@preview` package the quill does not vendor fails as `typst::package_not_found`.
+
 **`pack` and `build` write into a quill's `out/`.** Run inside a lone quill, `pack` writes `out/<name>-<version>.quill` and `build` lays `out/dist/`, where `pack` wrote beside the quill and `build` asked for `-o`. `out/` at a quill's root is never part of the quill, so neither is packed with it. `pack` prints how many files it packed and their size.
 
 **Every verb reads a quill as `pack` does.** `render`, `check` and `adopt` read a quill's directory through `@quillmark/quiver`'s walk, so they leave out `target/`, `out/` and `.gitignore` as a pack does, pass over a symlink as the engine does, and refuse a file over 32 MiB, or a tree past 64 MiB or 2048 files, naming the file, where a large file once stalled the engine.
