@@ -141,6 +141,12 @@ function portOf(args: Args, fallback: number): number {
 	return port;
 }
 
+/** The names `--allow-host` adds to the ones a server answers. */
+const allowHosts = (args: Args): string[] => args.repeated.get('--allow-host') ?? [];
+
+const HOSTS_NOTE =
+	'The server answers only localhost; --allow-host names another address it is reached by, such as a forwarded port.';
+
 const frontDoor = (port: number): string => `http://${HOST}:${port}/`;
 
 /** `url` in the platform's browser. Best effort: a machine with no opener, a CI runner
@@ -578,7 +584,11 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 		{ prefix: '', root: STUDIO }
 	];
 	const events = new EventStream();
-	const bound = await listen(createStaticServer(mounts, { events }), port, HOST);
+	const bound = await listen(
+		createStaticServer(mounts, { events, allowHosts: allowHosts(args) }),
+		port,
+		HOST
+	);
 
 	const root = rootOf(source);
 	const watched = source.kind === 'quills' || isQuillDir(source);
@@ -623,7 +633,10 @@ async function preview(args: Args, io: Io): Promise<Outcome | undefined> {
 	if (!existsSync(join(dir, 'index.html')))
 		throw new Error(`${dir} holds no build: run \`quillmark build\` first`);
 	const bound = await listen(
-		createStaticServer([{ prefix: '', root: dir }], { caching: 'host' }),
+		createStaticServer([{ prefix: '', root: dir }], {
+			caching: 'host',
+			allowHosts: allowHosts(args)
+		}),
 		port,
 		HOST
 	);
@@ -736,11 +749,14 @@ const VERBS: Record<string, Verb> = {
 	},
 	studio: {
 		run: studio,
-		spec: { values: ['--port'], switches: ['--open'], words: 1 },
-		usage: ['quillmark studio [<quill|quills folder|name>] [-p|--port <n>] [--open]'],
+		spec: { values: ['--port'], repeated: ['--allow-host'], switches: ['--open'], words: 1 },
+		usage: [
+			'quillmark studio [<quill|quills folder|name>] [-p|--port <n>] [--open] [--allow-host <name>]...'
+		],
 		notes: [
 			'Opens studio on a quill or every quill in a quills/ folder, drafts included, and repacks on save;',
-			'a .quill file is served as it is.'
+			'a .quill file is served as it is.',
+			HOSTS_NOTE
 		]
 	},
 	build: {
@@ -766,9 +782,14 @@ const VERBS: Record<string, Verb> = {
 	},
 	preview: {
 		run: preview,
-		spec: { values: ['--out', '--port'], switches: ['--open'], words: 0 },
-		usage: ['quillmark preview [-o|--out <dir>] [-p|--port <n>] [--open]'],
-		notes: ['Serves the build in --out (dist) as a static host will.']
+		spec: {
+			values: ['--out', '--port'],
+			repeated: ['--allow-host'],
+			switches: ['--open'],
+			words: 0
+		},
+		usage: ['quillmark preview [-o|--out <dir>] [-p|--port <n>] [--open] [--allow-host <name>]...'],
+		notes: ['Serves the build in --out (dist) as a static host will.', HOSTS_NOTE]
 	},
 	docs: {
 		run: docs,
