@@ -1,10 +1,10 @@
 # quillmark
 
-Turn a Typst project into a Word file or a PDF with two commands, then keep going: `quillmark` is the quill author's toolchain, one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
+`quillmark` makes, renders and publishes quills, the forms people fill in and render to PDF or Word: the quill author's toolchain, one command over a quill's whole life. Start one or adopt a Typst project, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in. A Typst project becomes a Word file or a PDF in two commands, [below](#from-a-typst-project).
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
-A quill is a document format: the fields a document fills in and the Typst plate that prints them. It is a directory holding `Quill.yaml`; a `.quill` is that directory packed into one file; and several quills, or several versions of one, sit in a folder at `quills/<name>/<x.y.z>/`. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through a quill one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
+A quill is a document format: the fields a document fills in and the plate that prints them, a Typst file that typesets new pages or an existing PDF form whose fields an `acroform` quill fills. It is a directory holding `Quill.yaml`; a `.quill` is that directory packed into one file; and several quills, or several versions of one, sit in a folder at `quills/<name>/<x.y.z>/`. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through a quill one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
 
 ## From a Typst project
 

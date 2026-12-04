@@ -28,7 +28,7 @@ import {
 import { layStarter } from '../init.js';
 import { OUT, SKILL, STUDIO, inQuill, within } from '../paths.js';
 import { RenderFailed, located, render as renderQuill } from '../render.js';
-import { EXIT, said, toReport, type Report } from '../report.js';
+import { EXIT, collapsed, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
 import {
 	Usage,
@@ -208,6 +208,12 @@ async function formatter(): Promise<(d: Diagnostic) => string> {
 
 const indent = (text: string): string => text.replace(/^/gm, '  ');
 
+/** `diagnostics` as text, one entry for each warning repeated (`collapsed`). */
+const printed = (diagnostics: Diagnostic[], format: (d: Diagnostic) => string): string[] =>
+	collapsed(diagnostics).map(({ diagnostic, count }) =>
+		count === 1 ? format(diagnostic) : `${format(diagnostic)}\n  ${count} times; --json lists each`
+	);
+
 /** A new quill in the named directory, else the working one, named after it: `Quill.yaml`
  *  and `plate.typ`, which pass `check` and open in `studio`. It refuses a directory already
  *  holding either rather than merging into it. */
@@ -385,18 +391,18 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 	for (const result of results) {
 		const fails = failed(result, strict);
 		const covered = result.covered.length > 0 ? ` (${result.covered.join(', ')})` : '';
-		const printed = result.diagnostics
-			.map((d) => format(result.quill === undefined ? d : located(d, result.quill, io.cwd)))
-			.join('\n');
+		const text = printed(result.diagnostics, (d) =>
+			format(result.quill === undefined ? d : located(d, result.quill, io.cwd))
+		).join('\n');
 		if (fails) {
 			io.err(
 				`FAIL  ${result.what}${strict && !result.diagnostics.some((d) => d.severity === 'error') ? ' — warnings under --strict' : ''}`
 			);
-			io.err(indent(printed));
+			io.err(indent(text));
 		} else {
 			passed++;
 			io.out(`pass  ${result.what}${covered}`);
-			if (printed !== '') io.out(indent(printed));
+			if (text !== '') io.out(indent(text));
 		}
 		if (result.regions !== undefined) {
 			const { unreachable, coarse } = result.regions;
@@ -482,7 +488,8 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 			title: args.values.get('--title'),
 			cwd: io.cwd
 		});
-		for (const d of rendered.diagnostics) io.err(format(located(d, quill.locate(), io.cwd)));
+		const at = (d: Diagnostic) => format(located(d, quill.locate(), io.cwd));
+		for (const line of printed(rendered.diagnostics, at)) io.err(line);
 		if (rendered.stdout !== undefined) process.stdout.write(rendered.stdout);
 		for (const file of rendered.files) io.out(file);
 		return {
@@ -492,7 +499,8 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 	} catch (err) {
 		if (!(err instanceof RenderFailed)) throw err;
 		io.err(`error: ${err.message}`);
-		for (const d of err.diagnostics) io.err(format(located(d, quill.locate(), io.cwd)));
+		for (const line of printed(err.diagnostics, (d) => format(located(d, quill.locate(), io.cwd))))
+			io.err(line);
 		return {
 			code: EXIT.wrong,
 			report: { ok: false, files: [], diagnostics: err.diagnostics.map(toReport) }
@@ -1015,7 +1023,7 @@ function usage(verb?: string): string {
 		].join('\n')
 	);
 	return [
-		`quillmark ${VERSION}: turn a Typst template into a quill, a form people fill in`,
+		`quillmark ${VERSION}: make, render and publish quills, the forms people fill in`,
 		'and render to PDF or Word.',
 		'',
 		'Usage: quillmark <verb> [<quill>] [options]',
@@ -1025,7 +1033,11 @@ function usage(verb?: string): string {
 		'A verb works on the quill you are in unless you name one: a directory',
 		"holding Quill.yaml, a .quill file, a quills/ folder or a quill's name in it.",
 		'',
-		'Run quillmark <verb> --help for its options.'
+		'Run quillmark <verb> --help for its options.',
+		'',
+		'Example: a Typst project as a quill, rendered to Word',
+		'  quillmark adopt main.typ',
+		'  quillmark render -o paper.docx'
 	].join('\n');
 }
 
@@ -1076,7 +1088,9 @@ async function main(argv: string[]): Promise<number> {
 	// Own keys only: `in` reaches `Object.prototype`, and `quillmark toString` is a usage line
 	// rather than a call onto whatever it found.
 	const known = verb !== undefined && Object.hasOwn(VERBS, verb);
-	if (asksHelp) {
+	// An unknown verb is refused with or without `--help`: the help printed for it would be the
+	// top level's, read as success at what was not asked.
+	if (asksHelp && (known || verb === 'help' || verb!.startsWith('-'))) {
 		console.log(usage(verb === 'help' ? rest[0] : known ? verb : undefined));
 		return EXIT.ok;
 	}

@@ -49,6 +49,24 @@ export function unique(diagnostics: Diagnostic[]): Diagnostic[] {
 	});
 }
 
+/** The diagnostics as a person reads them: warnings sharing a code and message as the first of
+ *  them, with how many there were, so one cause repeated across a document is one entry.
+ *  Errors stay one each. `--json` reports every diagnostic. */
+export function collapsed(diagnostics: Diagnostic[]): { diagnostic: Diagnostic; count: number }[] {
+	const out: { diagnostic: Diagnostic; count: number }[] = [];
+	const at = new Map<string, number>();
+	for (const d of diagnostics) {
+		const key = d.severity === 'warning' ? JSON.stringify([d.code, d.message]) : undefined;
+		const seen = key === undefined ? undefined : at.get(key);
+		if (seen !== undefined) out[seen]!.count++;
+		else {
+			if (key !== undefined) at.set(key, out.length);
+			out.push({ diagnostic: d, count: 1 });
+		}
+	}
+	return out;
+}
+
 /** A diagnostic of quillmark's own, shaped as the engine's. */
 export const said = (
 	severity: 'error' | 'warning',

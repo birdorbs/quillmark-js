@@ -267,6 +267,26 @@ describe('quillmark check, on what a quill says', () => {
 	);
 
 	it(
+		'prints a warning repeated across the plate once, with its count, and --json each',
+		async () => {
+			const at = await starter(['$ a $', '$ b $', '$ c $']);
+			const report = JSON.parse(
+				(await run(process.execPath, [BIN, 'render', '-o', 'x.pdf', '--json'], { cwd: at })).stdout
+			) as Report;
+			const codes = report.diagnostics.map((d) => d.code);
+			const repeated = codes.find((code, i) => codes.indexOf(code) !== i)!;
+			const count = codes.filter((code) => code === repeated).length;
+			expect(count).toBeGreaterThan(1);
+			const { stderr } = await run(process.execPath, [BIN, 'render', '-o', 'x.pdf'], { cwd: at });
+			expect(stderr.split(`(${repeated})`)).toHaveLength(2);
+			expect(stderr).toContain(`${count} times`);
+			const checked = await run(process.execPath, [BIN, 'check'], { cwd: at });
+			expect(checked.stdout.split(`(${repeated})`)).toHaveLength(2);
+		},
+		RENDER_MS
+	);
+
+	it(
 		"prints an example's diagnostic with its hint",
 		async () => {
 			const at = await starter([]);
@@ -330,6 +350,17 @@ describe('quillmark adopt, named no Typst file', () => {
 			expect(failure.message, args.join(' ')).toMatch(said);
 			expect(failure.code, args.join(' ')).toBe(2);
 		}
+		expect(existsSync(join(at, 'Quill.yaml'))).toBe(false);
+	});
+});
+
+describe('quillmark adopt, named nothing in a Typst project', () => {
+	it('names the command that adopts it, as an invocation', async () => {
+		const at = await temp.dir();
+		await writeFile(join(at, 'paper.typ'), 'Words.\n');
+		const failure = await refused(['adopt'], at);
+		expect(failure.message).toContain('`npx quillmark adopt paper.typ`');
+		expect(failure.code).toBe(2);
 		expect(existsSync(join(at, 'Quill.yaml'))).toBe(false);
 	});
 });
@@ -510,6 +541,7 @@ describe('quillmark render', () => {
 			[['render', 'showcase', '-f', 'docx', '-o', 'x.pdf'], /disagrees/],
 			[['render', 'showcase', '-f', 'tiff'], /-f takes one of/],
 			[['render', 'showcase', '-f', 'pdf', '-o', 'quills'], /is a directory/],
+			[['render', 'showcase', '-o', 'quills'], /is a directory/],
 			[['render', 'showcase', '-o', 'x.odt'], /names no format/],
 			[['render', 'showcase', '-o', 'x'], /names no format/],
 			[['render', 'quills/showcase/1.0.0/plate.typ', '-o', 'x.docx'], /quillmark adopt/],
@@ -843,9 +875,15 @@ describe('the bin asked for help', () => {
 	});
 
 	it('refuses help for a verb it does not have, as an invocation', async () => {
-		const failure = await refused(['help', 'frob'], await temp.dir());
-		expect(failure.message).toMatch(/no verb "?frob/);
-		expect(failure.code).toBe(2);
+		for (const args of [
+			['help', 'frob'],
+			['frob', '--help'],
+			['frob', '-h']
+		]) {
+			const failure = await refused(args, await temp.dir());
+			expect(failure.message, args.join(' ')).toMatch(/no verb "?frob/);
+			expect(failure.code, args.join(' ')).toBe(2);
+		}
 	});
 
 	it('prints one verb alone when a verb is named', async () => {

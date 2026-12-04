@@ -176,7 +176,7 @@ describe('adopt', () => {
 		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
 			/holds packages\/ and no Quill\.yaml/
 		);
-		await expect(adopt({ cwd, fetch: SERVED })).rejects.toThrow(/no Quill\.yaml here or above/);
+		await expect(adopt({ cwd, fetch: SERVED })).rejects.toThrow(/`npx quillmark adopt main\.typ`/);
 		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
 	});
 

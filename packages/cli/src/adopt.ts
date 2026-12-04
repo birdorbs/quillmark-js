@@ -14,7 +14,7 @@ import type { Diagnostic } from '@quillmark/wasm';
 import { texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { readQuillTree } from '@quillmark/quiver/node';
 import { within } from './paths.js';
-import { Usage } from './target.js';
+import { Usage, typstMain } from './target.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
 type Files = Map<string, Uint8Array>;
@@ -222,10 +222,14 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		const at = resolve(cwd, source ?? '.');
 		const held = source === undefined ? enclosingQuill(at) : quillDirectory(at);
 		const root = held ?? dirname(at);
-		if (held === undefined && source === undefined)
+		if (held === undefined && source === undefined) {
+			const main = typstMain(at);
 			throw new Usage(
-				`no Quill.yaml here or above: name the project's main .typ file, or @${NAMESPACE}/<name>`
+				main !== undefined
+					? `adopt takes the project's main file: \`npx quillmark adopt ${main}\` makes this project a quill`
+					: `no Quill.yaml here or above: name the project's main .typ file, or @${NAMESPACE}/<name>`
 			);
+		}
 		if (held === undefined && (!existsSync(at) || !(await stat(at)).isFile()))
 			throw new Usage(
 				`${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
