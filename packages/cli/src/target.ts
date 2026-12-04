@@ -117,7 +117,7 @@ export function enclosingQuills(from: string): string | undefined {
 
 /** The main file of the Typst project in `dir`: `main.typ` where it is there, else the one
  *  `.typ` file, else none. */
-function typstMain(dir: string): string | undefined {
+export function typstMain(dir: string): string | undefined {
 	const typst = entries(dir).filter((name) => /\.typ$/i.test(name));
 	return typst.includes('main.typ') ? 'main.typ' : typst.length === 1 ? typst[0] : undefined;
 }

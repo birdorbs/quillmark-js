@@ -44,11 +44,13 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **stdout carries the result and stderr the diagnostics**, so `render -o -` pipes and a file list reads in a script.
 
+**Text prints a repeated warning once; `--json` reports every diagnostic.** In the text of `render` and `check`, warnings sharing a code and message are one entry, the first, with how many there were, since one cause raised at every equation of a paper would otherwise bury the line that differs. Errors print one each. A report keeps each warning with its location, for a consumer that walks them.
+
 **`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `file`, `line`, `col`, `hint`) and `next`, with a verb's own facts beside them. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on, and neither does `docs`, whose output is a page.
 
 **`0` is done, `1` the thing is wrong, and `2` the invocation is wrong**, so a CI step or an agent tells a broken quill from a mistyped command. An old spelling fails with a line naming its replacement rather than running as an alias, since both tools are pre-1.0.
 
-**A refused command line prints its cause and where the options are, never the help.** Under a mistyped flag the grammar would push the one line that says what is wrong off a short terminal; a line that already names the command to run gets no pointer. Help is printed when asked for, grouped by what a verb is for, and each verb's grammar is under its own `--help` alone.
+**A refused command line prints its cause and where the options are, never the help.** Under a mistyped flag the grammar would push the one line that says what is wrong off a short terminal; a line that already names the command to run gets no pointer. Help is printed when asked for, grouped by what a verb is for, and each verb's grammar is under its own `--help` alone. An unknown verb is refused with `--help` as without it, since the top-level help printed for it would read as success at what was not asked. The top-level help names quills of every backend and ends with the Typst hook as its example.
 
 **Text names a path from where the author stands; `--json` names it as the engine does.** A diagnostic inside a quill run from its parent points at `src/main.typ`, the file the author opens, while a report's `file` stays relative to the quill, so no consumer of the report changes when a verb is run from elsewhere. A quill that declares no field is named by its plate file, since its empty document and blank form are that file and nothing else: `src/main.typ does not compile`.
 

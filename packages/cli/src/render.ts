@@ -123,14 +123,14 @@ export function pagePath(path: string, page: number): string {
 }
 
 export async function render(req: RenderRequest): Promise<Rendered> {
-	const format = formatOf(req.format, req.out);
 	if (req.out !== undefined && req.out !== '-') {
 		const at = resolve(req.cwd, req.out);
 		if (existsSync(at) && (await stat(at)).isDirectory())
 			throw new Usage(
-				`-o names a file, and ${req.out} is a directory: give -o ${join(req.out, `<name>.${format}`)}`
+				`-o names a file, and ${req.out} is a directory: give -o ${join(req.out, `<name>.${req.format !== undefined && isFormat(req.format) ? req.format : 'pdf'}`)}`
 			);
 	}
+	const format = formatOf(req.format, req.out);
 	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
 	await init();
 	const quill = await req.quill.load();

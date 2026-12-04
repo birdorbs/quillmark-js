@@ -18,6 +18,12 @@
 
 **`adopt` and `help` refuse a mistyped command as one.** `adopt` naming a file that does not exist, a file that is not `.typ`, or nothing outside a quill exits 2 rather than 1, and a Markdown file is refused before anything is read rather than taken as the main file. `quillmark help <verb>` naming no verb is the unknown-verb error, exit 2, rather than the full help.
 
+**`render` and `check` print a repeated warning once.** Warnings sharing a code and message print as the first of them with how many there were, so a paper with seven equations prints one `typst::pdf_ua` warning and `7 times` where it printed seven. `--json` still reports each one with its location.
+
+**`quillmark --help` is about quills of every kind.** Its first line reads "make, render and publish quills, the forms people fill in and render to PDF or Word", since the CLI renders, checks and packs acroform quills as well as Typst ones, and it ends with the Typst path as its example, `quillmark adopt main.typ` then `quillmark render -o paper.docx`. The package description and README say the same.
+
+**Three refusals name the right thing.** `adopt` with no file in a Typst project names the command to run, `` `npx quillmark adopt main.typ` ``, as `render` there does. `render -o <directory>` says the directory is one and names a file in it, where it said the name carries no format. An unknown verb with `--help` is refused with exit 2, as it is without, where it printed the full help and exited 0.
+
 ## v0.200.3 - 2026-12-04
 
 **Word export follows Typst's layout more closely.** `quillmark` carries `@quillmark/wasm` 0.147.2: in `render -o x.docx` Word kerns and hyphenates as Typst does, a numbered display equation is Word's own math with its number at the margin, tables keep their row heights, `hline`s, `vline`s and cell alignment, a page number in a header grid is a live field, an `h(1fr)` gap keeps what follows flush right, and an embedded font keeps only the characters the document shows, so a one-page paper in New Computer Modern is about 50 KB where it was 1.2 MB.
