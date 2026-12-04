@@ -110,6 +110,8 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
+**The server answers only the names it is told.** `studio` and `preview` bind loopback, and a page on another site can still reach a loopback port under a hostname of its own and read the answer as that site's. So a request is answered only under `localhost`, `127.0.0.1`, `[::1]` or a name `--allow-host` gives, and any other gets a 403 in plain text naming the flag and the name it asked by. The server sets no `access-control-allow-origin`, so a page of another origin reads nothing from it. Rejected: answering every name, which leaves the roots readable by any page the author visits; recognizing a forwarding service by its environment, which is code per vendor for what the 403 already tells the author; and an HTML refusal, which would say a name the requester chose back into a page.
+
 ### The deploy layout
 
 **The verb is the whole encapsulation**, so there is no workflow beside it: a consumer's scripts, this repository's CI and a Pages job all reach the layout by running it.
