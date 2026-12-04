@@ -118,12 +118,17 @@ describe('adopt', () => {
 				'description: "Mine now."'
 			);
 			await writeFile(join(cwd, 'Quill.yaml'), yaml);
-			await mkdir(join(cwd, 'packages', 'own-kit-1.0.0'), { recursive: true });
-			await writeFile(join(cwd, 'packages', 'own-kit-1.0.0', 'lib.typ'), '// mine\n');
+			const own = join(cwd, 'packages', 'own-kit-1.0.0');
+			await mkdir(own, { recursive: true });
+			await writeFile(
+				join(own, 'typst.toml'),
+				'[package]\nnamespace = "local"\nname = "own-kit"\nversion = "1.0.0"\nentrypoint = "lib.typ"\n'
+			);
+			await writeFile(join(own, 'lib.typ'), '#let mine = [Mine.]\n');
 			await writeFile(join(cwd, 'assets', 'fonts', 'Mine.otf'), 'not a font');
 			await writeFile(
 				join(cwd, 'main.typ'),
-				'#import "@preview/rule-kit:0.3.0": rule\n#rule()\nPlain words.\n'
+				'#import "@preview/rule-kit:0.3.0": rule\n#import "@local/own-kit:1.0.0": mine\n#rule()\nPlain words. #mine\n'
 			);
 
 			const asked: string[] = [];
@@ -136,9 +141,7 @@ describe('adopt', () => {
 				'packages/rule-kit-0.3.0'
 			]);
 			expect(await readFile(join(cwd, 'Quill.yaml'), 'utf8')).toBe(yaml);
-			expect(await readFile(join(cwd, 'packages', 'own-kit-1.0.0', 'lib.typ'), 'utf8')).toBe(
-				'// mine\n'
-			);
+			expect(await readFile(join(own, 'lib.typ'), 'utf8')).toBe('#let mine = [Mine.]\n');
 			expect(await families(cwd)).toContain('Mine.otf');
 
 			asked.length = 0;

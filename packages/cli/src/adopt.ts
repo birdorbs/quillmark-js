@@ -1,8 +1,9 @@
 /**
  * `adopt`: a quill around a Typst project, or around a Typst Universe template's example, and
- * the top-up of one already adopted (INVARIANTS §"Where a quill comes from"). The project is kept as written; what it reaches
- * beyond itself is laid inside it: each `@preview` package under `packages/`, and each of
- * the Typst CLI's own families it sets text in, out of `@quillmark/fonts`, under `assets/fonts/`.
+ * the top-up of one already adopted (INVARIANTS §"Where a quill comes from"). The project is
+ * kept as written; what it reaches beyond itself is laid inside it: each `@preview` package
+ * under `packages/`, and each of the Typst CLI's own families it sets text in, out of
+ * `@quillmark/fonts`, under `assets/fonts/`.
  */
 
 import { createHash } from 'node:crypto';
@@ -296,12 +297,12 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 					throw new Error(
 						`${path} imports ${wanted}, which a render generates from a document's data: this is a workspace export, whose quill already exists`
 					);
+				const dir = `${PACKAGES}/${packageName}-${version}`;
+				if (project.has(`${dir}/typst.toml`)) continue;
 				if (namespace !== NAMESPACE)
 					throw new Error(
 						`${path} imports ${wanted}, and Typst Universe serves @${NAMESPACE} alone: lay that package under ${PACKAGES}/ by hand`
 					);
-				const dir = `${PACKAGES}/${packageName}-${version}`;
-				if (project.has(`${dir}/typst.toml`)) continue;
 				const got = await obtain(packageName!, version);
 				for (const [file, contents] of got.files) {
 					const text =
