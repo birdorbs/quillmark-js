@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The undo toast stands at a pane's foot.** In a pane it rested at the end of the cards whenever they ended above the pane's foot, as they always do scrolled to the bottom, covering the last "Add card" and scrolling with the stack. It now stays pinned at the foot wherever the pane is scrolled.
+
 ## v0.49.0 - 2026-12-03
 
 **Breaking:** the engine peer is `@quillmark/wasm` 0.147 or later, in place of `quillmark`, which on npm is now the CLI. Install `@quillmark/wasm`, import `init` and the handles from it, and exclude it from Vite's `optimizeDeps` where `quillmark` was excluded.
