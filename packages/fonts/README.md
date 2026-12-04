@@ -76,7 +76,7 @@ quillmark render ./my-quill doc.md $(for f in node_modules/@quillmark/fonts/file
 
 ## Typst's own faces
 
-The package also holds the faces the Typst CLI embeds and the suite lacks, whole and unmodified, under `typst/`: New Computer Modern, New Computer Modern Math and DejaVu Sans Mono, about 7.9 MB. They are no part of the suite and `loadSuite()` answers none of them. `quillmark adopt` copies the families a Typst project sets text in into its quill, and reaches them, with the suite's Libertinus Serif, through the Node entry:
+The package also holds the faces the Typst CLI embeds and the suite lacks, whole, under `typst/`: New Computer Modern, New Computer Modern Math and DejaVu Sans Mono, about 9.1 MB. They are Typst's files, but for New Computer Modern's four text faces, which are TrueType builds of Typst's CFF ones, since Word embeds only TrueType outlines: `scripts/typst-fonts.mjs` makes them with `scripts/newcm-truetype.py`, which keeps every advance width and layout table, so Typst sets the same lines in either build. They are no part of the suite and `loadSuite()` answers none of them. `quillmark adopt` copies the families a Typst project sets text in into its quill, and reaches them, with the suite's Libertinus Serif, through the Node entry:
 
 ```ts
 import { typstFonts } from '@quillmark/fonts/node';
@@ -84,7 +84,7 @@ import { typstFonts } from '@quillmark/fonts/node';
 const { assets, families } = await typstFonts();
 ```
 
-`assets` is the release of `typst-assets` the files under `typst/` are, the one the engine was built with, and each family names its files and its licence text. Those files follow Typst, so their bytes change when the engine's Typst does.
+`assets` is the release of `typst-assets` the files under `typst/` come from, the one the engine was built with, and each family names its files and its licence text. Those files follow Typst, so their bytes change when the engine's Typst does.
 
 Typst templates also name TeX Gyre Termes and TeX Gyre Cursor, which the Typst CLI lacks and finds on the machine. The package holds both, whole and unmodified from their upstream release, under `texgyre/` with the GUST Font License, about 920 KB, and `quillmark adopt` carries them into a quill whose pages set text in them:
 

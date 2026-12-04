@@ -539,23 +539,39 @@
 				]
 			},
 			{
-				"name": "NewComputerModern",
+				"name": "New Computer Modern",
 				"faces": [
 					{
-						"file": "NewCM10-Bold.otf",
-						"sha256": "40b0b32b63655fe802679ee4a14adb29c762a4712095d9c84cf7df7852b5152e"
+						"file": "NewCM10-Bold.ttf",
+						"sha256": "b55bdc24b42432c6f7e670b25751e1ac8be121cd31e805c11626b6b2333a2b28",
+						"upstream": {
+							"file": "NewCM10-Bold.otf",
+							"sha256": "40b0b32b63655fe802679ee4a14adb29c762a4712095d9c84cf7df7852b5152e"
+						}
 					},
 					{
-						"file": "NewCM10-BoldItalic.otf",
-						"sha256": "fb53f43500c8ffbcc6dfdea5a519961d475543174ea2a0dcbe16c08510299fdf"
+						"file": "NewCM10-BoldItalic.ttf",
+						"sha256": "62ad671a93ec8921515b7243e182c62e71028e70cd043a14eb8e701aaa5b3ad2",
+						"upstream": {
+							"file": "NewCM10-BoldItalic.otf",
+							"sha256": "fb53f43500c8ffbcc6dfdea5a519961d475543174ea2a0dcbe16c08510299fdf"
+						}
 					},
 					{
-						"file": "NewCM10-Italic.otf",
-						"sha256": "a55d07607eec48889b6e7e7d51d7703c3beb915a39690f34fe01b4e2a744a9d6"
+						"file": "NewCM10-Italic.ttf",
+						"sha256": "8f9c1937b9a7190f53e049343ce1ec1f9a390b75e52dfc3f62000da91574c881",
+						"upstream": {
+							"file": "NewCM10-Italic.otf",
+							"sha256": "a55d07607eec48889b6e7e7d51d7703c3beb915a39690f34fe01b4e2a744a9d6"
+						}
 					},
 					{
-						"file": "NewCM10-Regular.otf",
-						"sha256": "328698d764ccdf7acf6bc1088aefd83a237f6a1d8b812de1e77ac5e4483bf3d1"
+						"file": "NewCM10-Regular.ttf",
+						"sha256": "138c934e76a92726619947b767cf5f8456e213a12d4884a3f6e393ab103af236",
+						"upstream": {
+							"file": "NewCM10-Regular.otf",
+							"sha256": "328698d764ccdf7acf6bc1088aefd83a237f6a1d8b812de1e77ac5e4483bf3d1"
+						}
 					}
 				]
 			},

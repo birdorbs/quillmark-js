@@ -29,7 +29,8 @@
 //   7. Typst's own faces are the engine's Typst's. The `typst` roster names the release of
 //      `typst-assets` it was written from, which is the one the installed `@quillmark/wasm`
 //      was built with; every file in `typst/` hashes to its `sha256`, and `typst/` holds
-//      those and their licence texts alone. `scripts/typst-fonts.mjs` writes all of it.
+//      those and their licence texts alone. A face built from an `upstream` one holds
+//      TrueType outlines, since Word embeds no other. `scripts/typst-fonts.mjs` writes all of it.
 //
 //   8. The TeX Gyre faces are upstream's. Every file in `texgyre/` hashes to its `sha256`,
 //      is TrueType or OpenType, and `texgyre/` holds those and their licence text alone.
@@ -191,6 +192,8 @@ for (const family of typst.families)
 			fail(`\`typst/${face.file}\` does not hash to its manifest sha256`);
 		if (!['ttf', 'otf'].includes(format(bytes)))
 			fail(`\`typst/${face.file}\` is not a TrueType or OpenType file`);
+		if (face.upstream && (format(bytes) !== 'ttf' || !face.file.endsWith('.ttf')))
+			fail(`\`typst/${face.file}\` is built from \`${face.upstream.file}\` and is not TrueType`);
 	}
 const typstHeld = readdirSync(TYPST);
 for (const file of typstHeld)

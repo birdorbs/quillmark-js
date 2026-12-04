@@ -7,12 +7,13 @@ the GUST Font License (LPPL 1.3c) or the Bitstream Vera Fonts licence, whose
 text travels beside it as files/<Family>-<Licence>.txt. manifest.json names
 each file's upstream source and licence.
 
-The font files under typst/ are the faces the Typst CLI embeds, unmodified, as
-the typst-assets release manifest.json names carries them. They are under the
-GUST Font License and the DejaVu Fonts licence,
-and NewCM10-Regular.otf under the GNU General Public License version 3 or later
-with the Font Exception and a Distribution Exception. typst/Typst-LICENSES.txt holds
-each text and the files it applies to.
+The font files under typst/ are the faces the Typst CLI embeds, as the
+typst-assets release manifest.json names carries them, unmodified but for
+NewCM10-*.ttf, TrueType builds of that release's NewCM10-*.otf made by
+scripts/newcm-truetype.py. They are under the GUST Font License and the DejaVu
+Fonts licence, and NewCM10-Regular.ttf under the GNU General Public License
+version 3 or later with the Font Exception, which extends to it.
+typst/Typst-LICENSES.txt holds each text and the files it applies to.
 
 The font files under texgyre/ are TeX Gyre Termes and TeX Gyre Cursor, unmodified,
 as the GUST e-foundry releases manifest.json names them. They are under the GUST
