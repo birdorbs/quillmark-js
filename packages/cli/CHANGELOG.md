@@ -6,6 +6,8 @@
 
 **`adopt` runs again on a quill it made.** Run `npx quillmark adopt` with no file after the plate imports another `@preview` package or sets text in another Typst face, and it vendors what is missing into `packages/` and `assets/fonts/`. It reads the plate and name from `Quill.yaml` and never rewrites it, fetches no package already vendored, and clears and removes nothing, so fonts and packages laid by hand stay. A directory holding `Quill.yaml` is no longer refused; one holding `packages/` and no `Quill.yaml` still is.
 
+**`render` says how to supply what a quill lacks.** A family the plate sets text in and nothing supplies warns with a hint naming `npx quillmark adopt <quill>` where adopt carries it, and the quill's `assets/fonts/` where it does not. An import of a `@preview` package the quill does not vendor gets the same `adopt` hint once `@quillmark/wasm` reports it as `typst::package_not_found`. `render` still fetches nothing.
+
 ## v0.200.3 - 2026-12-04
 
 **Word export follows Typst's layout more closely.** `quillmark` carries `@quillmark/wasm` 0.147.2: in `render -o x.docx` Word kerns and hyphenates as Typst does, a numbered display equation is Word's own math with its number at the margin, tables keep their row heights, `hline`s, `vline`s and cell alignment, a page number in a header grid is a live field, an `h(1fr)` gap keeps what follows flush right, and an embedded font keeps only the characters the document shows, so a one-page paper in New Computer Modern is about 50 KB where it was 1.2 MB.

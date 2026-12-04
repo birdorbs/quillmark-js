@@ -10,7 +10,7 @@ import { lstat, mkdir, readFile, realpath, stat, unlink, writeFile } from 'node:
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { OutputFormat } from '@quillmark/wasm';
-import { loadSuite } from '@quillmark/fonts/node';
+import { loadSuite, texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { unique } from './report.js';
 import { Usage, type QuillAt } from './target.js';
 
@@ -110,11 +110,14 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 		said.push(...result.warnings);
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
-		throw new RenderFailed(what, unique([...said, ...err.diagnostics]));
+		throw new RenderFailed(
+			what,
+			await withAdoptHints(unique([...said, ...err.diagnostics]), req.quill.locate(), req.cwd)
+		);
 	} finally {
 		doc.free();
 	}
-	const diagnostics = unique(said);
+	const diagnostics = await withAdoptHints(unique(said), req.quill.locate(), req.cwd);
 	if (artifacts.length === 0) throw new Error(`${what} rendered nothing`);
 
 	if (req.out === '-') {
@@ -141,6 +144,53 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
 	if (PAGED.includes(format)) await removeStale(out, artifacts.length);
 	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
+}
+
+const PACKAGE_NOT_FOUND = 'typst::package_not_found';
+const UNKNOWN_FAMILY = 'unknown font family: ';
+
+/**
+ * `diagnostics` with a hint naming what fixes a package or font the quill directory at `quill`
+ * lacks: `adopt` fetches a `@preview` package and carries a family `@quillmark/fonts` lays,
+ * and any other family's files go in `assets/fonts/`. Render itself fetches nothing. A `.quill`
+ * file is no directory adopt tops up, and its diagnostics keep the engine's hints.
+ */
+export async function withAdoptHints(
+	diagnostics: Diagnostic[],
+	quill: string,
+	cwd: string
+): Promise<Diagnostic[]> {
+	if (!existsSync(quill) || !(await stat(quill)).isDirectory()) return diagnostics;
+	const path = relative(cwd, quill).split(sep).join('/');
+	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
+	const adopt = ['npx quillmark adopt', ...(path === '' ? [] : [shown])].join(' ');
+	const fonts = `${path === '' ? '' : `${path}/`}assets/fonts/`;
+	let carried: Set<string> | undefined;
+	const carries = async (family: string): Promise<boolean> => {
+		carried ??= new Set(
+			[...(await typstFonts()).families, ...(await texGyreFonts()).families].map(({ name }) =>
+				name.toLowerCase()
+			)
+		);
+		return carried.has(family.toLowerCase());
+	};
+	return Promise.all(
+		diagnostics.map(async (d) => {
+			const spec = d.args?.package;
+			if (d.code === PACKAGE_NOT_FOUND && typeof spec === 'string' && spec.startsWith('@preview/'))
+				return { ...d, hint: `${adopt} fetches the packages it imports` };
+			if (d.message.startsWith(UNKNOWN_FAMILY)) {
+				const family = d.message.slice(UNKNOWN_FAMILY.length);
+				return {
+					...d,
+					hint: (await carries(family))
+						? `${adopt} carries it into ${fonts}`
+						: `adopt carries no font of this family: put its files in ${fonts}`
+				};
+			}
+			return d;
+		})
+	);
 }
 
 /** Removes the pages an earlier render to `out` wrote and this one did not: the unnumbered
