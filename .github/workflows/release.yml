@@ -65,7 +65,7 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           # The version is canonical x.y.z, so what later steps splice into a script is digits and dots.
-          if [[ ! "$BRANCH" =~ ^release/([a-z]+)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+          if [[ ! "$BRANCH" =~ ^release/([a-z][a-z-]*)-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             echo "::error::$BRANCH is not release/<package>-v<version>"
             exit 1
           fi
