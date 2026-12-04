@@ -1,0 +1,48 @@
+{
+	"name": "quillmark-cli",
+	"version": "0.1.0",
+	"description": "Another name for quillmark, the Quillmark CLI: `npx quillmark-cli` runs `quillmark` after a one-line notice.",
+	"type": "module",
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/birdorbs/quillmark-js.git",
+		"directory": "packages/quillmark-cli"
+	},
+	"bugs": {
+		"url": "https://github.com/birdorbs/quillmark-js/issues"
+	},
+	"homepage": "https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#readme",
+	"keywords": [
+		"quillmark",
+		"typst",
+		"word",
+		"docx"
+	],
+	"author": "Quillmark Contributors",
+	"engines": {
+		"node": ">=22"
+	},
+	"files": [
+		"bin",
+		"NOTICE"
+	],
+	"exports": {},
+	"bin": {
+		"quillmark-cli": "./bin/quillmark-cli.js"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"check:pack": "publint"
+	},
+	"dependencies": {
+		"quillmark": "0.200.3"
+	},
+	"devDependencies": {
+		"publint": "^0.3.25",
+		"vitest": "^5.0.0"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

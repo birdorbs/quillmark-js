@@ -1,6 +1,6 @@
 # quillmark
 
-The quill author's toolchain: one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
+Turn a Typst project into a Word file or a PDF with two commands, then keep going: `quillmark` is the quill author's toolchain, one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
@@ -77,9 +77,9 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--title <text>`       | `render`                                            | the PDF and Word document title                                                                                                                             |
 | `--strict`             | `check`                                             | fail on a warning, not only on an error                                                                                                                     |
 | `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                                                              |
-| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default                                                                          |
+| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default, or in the quill's `out/` inside it                                      |
 | `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                                                         |
-| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, else in the working directory                                                                           |
+| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                        |
 | `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill |
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                       |
 | `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                         |
@@ -103,7 +103,7 @@ npx quillmark render basic_resume --blank -o resume.docx
 
 The quill has no fields: its plate is the project's main file, and its one document is the page the project prints, as a PDF or a Word file. `adopt` fetches each `@preview` package the project imports, and each of theirs, from Typst Universe into `packages/`, and copies the fonts the Typst CLI carries into `assets/fonts/` where the project sets text in them, with their licence texts. Libertinus Serif, Typst's default, is the `@quillmark/fonts` suite's Latin subset, so a character outside Latin falls back to another face and no semibold is carried. It reads no installed font: a family nothing supplies is reported, and its files are yours to put in `assets/fonts/`. It prints each package's licence and warns where one names none; following them is yours.
 
-Run `adopt` again, with no file, after the plate imports another package or sets text in another Typst face: it reads the plate from `Quill.yaml`, vendors what is missing, and fetches nothing already under `packages/`. It never rewrites `Quill.yaml`, never clears a folder, and removes nothing, so fonts and packages you laid yourself stay, and so does a package the plate no longer imports.
+Run `adopt` again, with no file, after the plate imports another package or sets text in another Typst face: it reads the plate from `Quill.yaml`, vendors what is missing, and fetches nothing already under `packages/`. It never rewrites `Quill.yaml`, never clears a folder, and removes nothing, so fonts and packages you laid yourself stay, and so does a package the plate no longer imports. `render` fetches nothing, and names this command in the hint of an import of a `@preview` package the quill lacks or a family adopt carries; any other family's hint names `assets/fonts/`.
 
 ```sh
 npx quillmark adopt                           # top up the quill at or above the working directory
@@ -173,7 +173,7 @@ Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a q
 
 ## Shipping it
 
-`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory; never inside a quill, so a repository whose root is the quill itself builds with `-o` naming a directory outside it, and one that keeps its quill in a directory of its own, or under `quills/`, builds into `dist/` at the root.
+`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. `preview` serves the same default.
 
 ```sh
 npx quillmark check && npx quillmark build
@@ -289,4 +289,4 @@ The plugin holds the method; the commands and references it follows ship in this
 
 ## Refusals
 
-`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
+`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { scanSourceQuiver, readQuillTree } from '../src/source-loader.js';
 import { scratch } from './helpers/scratch.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
@@ -191,16 +191,17 @@ describe('the symlink refusal', () => {
 		return { root, secret };
 	}
 
-	it('refuses a link in the tree rather than reading what it points at', async () => {
+	it('passes over a link in the tree rather than reading what it points at', async () => {
 		// Followed, the target is quill content: the backend can typeset it and
 		// `build` packs it into the published artifact.
 		const { root, secret } = await quiverWithOutsideFile();
 		const quillDir = join(root, 'quills', 'memo', '1.0.0');
 		await symlink(secret, join(quillDir, 'stolen.txt'));
+		await symlink(dirname(secret), join(quillDir, 'linked'));
 
-		await expect(readQuillTree(quillDir)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		const tree = await readQuillTree(quillDir);
+		expect(tree.has('stolen.txt')).toBe(false);
+		expect([...tree.keys()].some((path) => path.startsWith('linked/'))).toBe(false);
 	});
 
 	it('refuses a linked quill directory at the scan', async () => {

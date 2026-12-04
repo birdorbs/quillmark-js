@@ -6,9 +6,17 @@
 
 **`pack` and `build` write into a quill's `out/`.** Run inside a lone quill, `pack` writes `out/<name>-<version>.quill` and `build` lays `out/dist/`, where `pack` wrote beside the quill and `build` asked for `-o`. `out/` at a quill's root is never part of the quill, so neither is packed with it. `pack` prints how many files it packed and their size.
 
-**Every verb reads a quill as `pack` does.** `render`, `check` and `adopt` read a quill's directory through `@quillmark/quiver`'s walk, so they leave out `target/`, `out/` and `.gitignore` as a pack does, refuse a symlink, and refuse a file over 32 MiB, or a tree past 64 MiB or 2048 files, naming the file, where a large file once stalled the engine.
+**Every verb reads a quill as `pack` does.** `render`, `check` and `adopt` read a quill's directory through `@quillmark/quiver`'s walk, so they leave out `target/`, `out/` and `.gitignore` as a pack does, pass over a symlink as the engine does, and refuse a file over 32 MiB, or a tree past 64 MiB or 2048 files, naming the file, where a large file once stalled the engine.
 
 **`adopt` runs again on a quill it made.** Run `npx quillmark adopt` with no file after the plate imports another `@preview` package or sets text in another Typst face, and it vendors what is missing into `packages/` and `assets/fonts/`. It reads the plate and name from `Quill.yaml` and never rewrites it, fetches no package already vendored, and clears and removes nothing, so fonts and packages laid by hand stay. A directory holding `Quill.yaml` is no longer refused; one holding `packages/` and no `Quill.yaml` still is.
+
+**`render` says how to supply what a quill lacks.** A family the plate sets text in and nothing supplies warns with a hint naming `npx quillmark adopt <quill>` where adopt carries it, and the quill's `assets/fonts/` where it does not. An import of a `@preview` package the quill does not vendor gets the same `adopt` hint once `@quillmark/wasm` reports it as `typst::package_not_found`. `render` still fetches nothing.
+
+**Help and errors say what you need and stop.** A mistyped command prints its one line and `Run npx quillmark <verb> --help for its options.` rather than the whole grammar. `quillmark --help` lists each verb with what it does, grouped as making, working on and publishing a quill, and each verb's `--help` lists its arguments and options one a line with their defaults and examples. A mistyped verb is answered with the nearest one, and `compile` names `render` and `adopt`.
+
+**Errors use your words and your paths.** A flag is named as you typed it (`-o takes a value`), a document as you typed it, and a failed render of a quill with no fields names its plate, `src/main.typ does not compile`, where it said `blank does not render`. Diagnostic locations in text are relative to the working directory, `src/main.typ:5:10` where they were `main.typ:5:10`; `--json` reports are unchanged. `check` renders a quill with no fields once, so one broken line is one failure. `render` in a Typst project not yet adopted, or on a `.typ` file, names `npx quillmark adopt main.typ`, and `-o paper.doc` names `-o paper.docx`.
+
+**`adopt` and `help` refuse a mistyped command as one.** `adopt` naming a file that does not exist, a file that is not `.typ`, or nothing outside a quill exits 2 rather than 1, and a Markdown file is refused before anything is read rather than taken as the main file. `quillmark help <verb>` naming no verb is the unknown-verb error, exit 2, rather than the full help.
 
 ## v0.200.3 - 2026-12-04
 

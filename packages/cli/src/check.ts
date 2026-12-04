@@ -10,6 +10,7 @@
 import { readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import type { Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
+import { fieldless, plateOf } from './render.js';
 import { said, unique } from './report.js';
 import type { QuillAt } from './target.js';
 
@@ -17,6 +18,9 @@ import type { QuillAt } from './target.js';
 export interface Checked {
 	/** The quill's label or the document's path. */
 	what: string;
+	/** The quill's directory or `.quill` file, whose files the diagnostics' locations are
+	 *  relative to. */
+	quill?: string;
 	/** The documents rendered, for a quill: `empty`, `blank`, `example`. */
 	covered: string[];
 	diagnostics: Diagnostic[];
@@ -33,6 +37,15 @@ export function message(err: unknown): string {
 
 const EXAMPLE_MD = 'example.md';
 
+/** Where a quill is on disk, where it says. */
+function whereIs(at: QuillAt): string | undefined {
+	try {
+		return at.locate();
+	} catch {
+		return undefined;
+	}
+}
+
 export const failed = (c: Checked, strict: boolean): boolean =>
 	c.diagnostics.some((d) => d.severity === 'error' || strict);
 
@@ -46,8 +59,12 @@ async function diagnosticsOf(err: unknown, code: string): Promise<Diagnostic[]> 
 /** The quill alone: it loads, its empty, blank and example documents render, and its
  *  example draws no diagnostic, a warning included, since every value in it is the
  *  author's. */
-export async function checkQuill(engine: Engine, at: QuillAt): Promise<Checked> {
-	const checked: Checked = { what: at.label, covered: [], diagnostics: [] };
+export async function checkQuill(
+	engine: Engine,
+	at: QuillAt,
+	cwd = process.cwd()
+): Promise<Checked> {
+	const checked: Checked = { what: at.label, quill: whereIs(at), covered: [], diagnostics: [] };
 	let quill: Quill;
 	try {
 		quill = await at.load();
@@ -69,6 +86,8 @@ export async function checkQuill(engine: Engine, at: QuillAt): Promise<Checked> 
 			)
 		);
 
+	// A quill declaring nothing to fill has one page to render, which its plate file names.
+	const plate = fieldless(quill) ? await plateOf(quill, at.locate(), cwd) : undefined;
 	const renders = async (label: string, doc: Document): Promise<Diagnostic[] | undefined> => {
 		try {
 			const result = await engine.render(quill, doc);
@@ -80,7 +99,13 @@ export async function checkQuill(engine: Engine, at: QuillAt): Promise<Checked> 
 			return result.warnings;
 		} catch (err) {
 			out.push(
-				said('error', 'check::document_failed', `the ${label} document does not render`),
+				said(
+					'error',
+					'check::document_failed',
+					plate === undefined
+						? `the ${label} document does not render`
+						: `${plate} does not compile`
+				),
 				...(await diagnosticsOf(err, 'check::document_failed'))
 			);
 			return undefined;
@@ -89,13 +114,20 @@ export async function checkQuill(engine: Engine, at: QuillAt): Promise<Checked> 
 		}
 	};
 
-	for (const [label, doc] of [
-		['empty', quill.emptyDocument()],
-		['blank', quill.seedDocument()]
-	] as const) {
-		const warnings = await renders(label, doc);
-		if (warnings) out.push(...warnings);
-	}
+	if (plate !== undefined) {
+		const warnings = await renders('empty', quill.emptyDocument());
+		if (warnings) {
+			out.push(...warnings);
+			checked.covered.push('blank');
+		}
+	} else
+		for (const [label, doc] of [
+			['empty', quill.emptyDocument()],
+			['blank', quill.seedDocument()]
+		] as const) {
+			const warnings = await renders(label, doc);
+			if (warnings) out.push(...warnings);
+		}
 
 	const example = quill.exampleDocument();
 	if (example !== undefined) {
@@ -133,7 +165,7 @@ export async function checkDocument(
 	regions: boolean
 ): Promise<Checked> {
 	const file = relative(cwd, path) || path;
-	const checked: Checked = { what: file, covered: [], diagnostics: [] };
+	const checked: Checked = { what: file, quill: whereIs(at), covered: [], diagnostics: [] };
 	const out = checked.diagnostics;
 	let markdown: string;
 	try {

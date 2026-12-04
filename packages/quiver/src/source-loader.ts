@@ -208,8 +208,9 @@ const MIB = 1024 * 1024;
  * and the project `adopt` lays one around through it.
  *
  * Keys are relative POSIX paths (forward slashes, no leading slash).
- * Throws `quiver_invalid` on a symlink and on a tree over the `.quill` bundle budget, naming
- * the file that crosses it before reading it; `transport_error` on I/O failure.
+ * A symlink is passed over and never followed. Throws `quiver_invalid` on a tree over the
+ * `.quill` bundle budget, naming the file that crosses it before reading it; `transport_error`
+ * on I/O failure.
  */
 export async function readQuillTree(quillDir: string): Promise<Map<string, Uint8Array>> {
 	const tree: Map<string, Uint8Array> = new Map();
@@ -230,7 +231,10 @@ async function walkDir(
 	for (const entry of entries) {
 		if (entry === RESERVED_NAME || (currentDir === baseDir && RESERVED_ROOTS.has(entry))) continue;
 		const fullPath = join(currentDir, entry);
-		const st = await statOwn(fullPath);
+		const st = await transport(`Failed to stat "${fullPath}"`, () => lstat(fullPath));
+		// Passed over, never followed, as Quillmark's own directory loader passes it: a link
+		// is a reference out of the quill, and an adopted project may hold one.
+		if (st.isSymbolicLink()) continue;
 
 		if (st.isDirectory()) {
 			await walkDir(baseDir, fullPath, tree, spent);
