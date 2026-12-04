@@ -131,14 +131,25 @@ export function enclosingQuills(from: string): string | undefined {
 	}
 }
 
+/** The main file of the Typst project in `dir`: `main.typ` where it is there, else the one
+ *  `.typ` file, else none. */
+function typstMain(dir: string): string | undefined {
+	const typst = entries(dir).filter((name) => /\.typ$/i.test(name));
+	return typst.includes('main.typ') ? 'main.typ' : typst.length === 1 ? typst[0] : undefined;
+}
+
 /** `word` resolved to what it names, or the working directory's quill or `quills/` without one. */
 export async function resolveTarget(word: string | undefined, cwd: string): Promise<Target> {
 	if (word === undefined) {
 		const found = enclosing(cwd);
-		if (found === undefined)
+		if (found === undefined) {
+			const typst = typstMain(cwd);
 			throw new Usage(
-				`${cwd} is in no quill: no ${QUILL_YAML} or ${QUILLS}/ here or above. Name a quill's directory, a .quill file or a document`
+				typst !== undefined
+					? `this is a Typst project, not a quill yet: \`npx quillmark adopt ${typst}\` makes it one, then run this again`
+					: `there is no quill here: no ${QUILL_YAML} or ${QUILLS}/ in this directory or above. Name a quill's directory, a .quill file or a document`
 			);
+		}
 		return found.holds === 'quill'
 			? { kind: 'quill', quill: quillAtPath(found.dir, cwd) }
 			: { kind: 'quills', root: found.dir, quiver: await fromDir(found.dir) };
@@ -152,6 +163,13 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 		return { kind: 'quill', quill: quillInQuiver(await fromDir(root), word, root) };
 	}
 	const abs = resolve(cwd, word);
+	if (/\.typ$/i.test(abs)) {
+		const there = existsSync(abs);
+		const main = there ? word : typstMain(cwd);
+		throw new Usage(
+			`${word} ${there ? 'is a Typst file' : 'does not exist'}, and quillmark works on quills${main === undefined ? `, the directories holding ${QUILL_YAML}` : `: \`npx quillmark adopt ${main}\` makes its project one`}`
+		);
+	}
 	if (!existsSync(abs)) throw new Usage(`${word} does not exist`);
 	if ((await stat(abs)).isDirectory()) {
 		if (existsSync(join(abs, QUILL_YAML))) return { kind: 'quill', quill: quillAtPath(abs, cwd) };
@@ -160,10 +178,6 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 		throw new Usage(`${word} holds neither ${QUILL_YAML} nor a ${QUILLS}/ folder`);
 	}
 	if (isDocument(abs)) return { kind: 'document', path: abs };
-	if (/\.typ$/i.test(abs))
-		throw new Usage(
-			`${word} is a Typst file, and a quill is the directory holding ${QUILL_YAML}: \`npx quillmark adopt ${word}\` makes its project one`
-		);
 	if (!/\.quill$/.test(abs))
 		throw new Usage(
 			`${word} is neither a quill, a .quill bundle nor a document: a quill is the directory holding ${QUILL_YAML}, and -o names the file to write`

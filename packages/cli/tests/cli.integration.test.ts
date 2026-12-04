@@ -156,7 +156,7 @@ describe('quillmark check', () => {
 		const at = await temp.dir();
 		await mkdir(join(at, 'quills', 'notes'), { recursive: true });
 		const failure = await refused(['check'], join(at, 'quills'));
-		expect(failure.message).toMatch(/in no quill/);
+		expect(failure.message).toMatch(/there is no quill here/);
 		expect(failure.code).toBe(2);
 	});
 
@@ -550,6 +550,61 @@ describe('the Typst hook', () => {
 		},
 		RENDER_MS
 	);
+
+	it('names adopt where the render comes before it', async () => {
+		const project = await temp.dir();
+		await writeFile(join(project, 'main.typ'), '= A Paper\n');
+		for (const args of [
+			['render', '-o', 'paper.docx'],
+			['render', 'main.typ']
+		]) {
+			const failure = await refused(args, project);
+			expect(failure.message, args.join(' ')).toContain('`npx quillmark adopt main.typ`');
+			expect(failure.code, args.join(' ')).toBe(2);
+		}
+	});
+
+	it(
+		'names the broken plate from where the author stands, once',
+		async () => {
+			const at = await temp.dir();
+			await mkdir(join(at, 'src'));
+			await writeFile(join(at, 'src', 'main.typ'), '= A Paper\n');
+			await run(process.execPath, [BIN, 'adopt', 'src/main.typ'], { cwd: at });
+			await writeFile(join(at, 'src', 'main.typ'), '= A Paper\n#let x = (\n');
+
+			const rendered = await refused(['render', 'src', '-o', 'paper.pdf'], at);
+			expect(rendered.code).toBe(1);
+			expect(rendered.message).toMatch(/^error: src\/main\.typ does not compile$/m);
+			expect(rendered.message).toMatch(/--> src\/main\.typ:2:\d+/);
+
+			const checked = await refused(['check', 'src'], at);
+			expect(checked.message.match(/does not compile/g)).toHaveLength(1);
+			expect(checked.message).toMatch(/--> src\/main\.typ:2:\d+/);
+
+			const json = await refused(['render', 'src', '--json'], at);
+			const [first] = (JSON.parse(json.stdout!) as Report).diagnostics;
+			expect(first!.file).toBe('main.typ');
+		},
+		RENDER_MS
+	);
+});
+
+describe('a mistyped command', () => {
+	it('says what is wrong and where the options are, without the help', async () => {
+		const failure = await refused(['render', '-x'], await temp.dir());
+		const lines = failure.message.trim().split('\n').slice(1);
+		expect(lines).toEqual([
+			'error: quillmark render takes no -x',
+			'Run `npx quillmark render --help` for its options.'
+		]);
+	});
+
+	it('suggests the verb a slip was likely of', async () => {
+		const failure = await refused(['rendr'], await temp.dir());
+		expect(failure.message).toContain('did you mean render?');
+		expect(failure.code).toBe(2);
+	});
 });
 
 describe('quillmark build', () => {
@@ -699,7 +754,7 @@ describe('quillmark preview', () => {
 	it('refuses a directory holding no build, and an argument', async () => {
 		const source = await temp.collection();
 		expect((await refused(['preview'], source)).message).toMatch(
-			/holds no build: run `quillmark build`/
+			/holds no build: run `npx quillmark build`/
 		);
 		expect((await refused(['preview', 'studio'], source)).message).toMatch(/takes no argument/);
 	});
@@ -733,7 +788,7 @@ describe('how a flag is spelled', () => {
 	it('refuses a flag given no value, and one the verb does not take', async () => {
 		const source = await temp.collection();
 		for (const flag of ['--out', '-o'])
-			expect((await refused(['build', flag], source)).message).toMatch(/--out takes a value/);
+			expect((await refused(['build', flag], source)).message).toContain(`${flag} takes a value`);
 		// A flag read as absent would run the verb without what was asked.
 		for (const args of [
 			['check', '--quiver', '.'],
@@ -796,9 +851,9 @@ describe('the bin without a verb', () => {
 		expect((JSON.parse(failure.stdout!) as Report).ok).toBe(false);
 	});
 
-	it('prints usage for a name the verb table inherits', async () => {
+	it('refuses a name the verb table inherits as a verb it does not have', async () => {
 		// `toString` is on every object, so a dispatch reading the prototype chain calls it
-		// and dies of a TypeError where an author is owed the usage line.
-		expect((await refused(['toString'], await temp.dir())).message).toMatch(/Usage:/);
+		// and dies of a TypeError where an author is owed the refusal.
+		expect((await refused(['toString'], await temp.dir())).message).toMatch(/no verb "toString"/);
 	});
 });

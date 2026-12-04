@@ -48,6 +48,10 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **`0` is done, `1` the thing is wrong, and `2` the invocation is wrong**, so a CI step or an agent tells a broken quill from a mistyped command. An old spelling fails with a line naming its replacement rather than running as an alias, since both tools are pre-1.0.
 
+**A refused command line prints its cause and where the options are, never the help.** Under a mistyped flag the grammar would push the one line that says what is wrong off a short terminal; a line that already names the command to run gets no pointer. Help is printed when asked for, grouped by what a verb is for, and each verb's grammar is under its own `--help` alone.
+
+**Text names a path from where the author stands; `--json` names it as the engine does.** A diagnostic inside a quill run from its parent points at `src/main.typ`, the file the author opens, while a report's `file` stays relative to the quill, so no consumer of the report changes when a verb is run from elsewhere. A quill that declares no field is named by its plate file, since its empty document and blank form are that file and nothing else: `src/main.typ does not compile`.
+
 **`studio` shows the source, `preview` the build.** A build is always the studio site, so `preview` takes no argument.
 
 **No base path is configured.** Each client resolves everything relative to `document.baseURI`, so one build serves a root, a subpath and a preview URL unchanged.

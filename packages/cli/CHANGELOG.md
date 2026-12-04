@@ -8,6 +8,10 @@
 
 **`render` says how to supply what a quill lacks.** A family the plate sets text in and nothing supplies warns with a hint naming `npx quillmark adopt <quill>` where adopt carries it, and the quill's `assets/fonts/` where it does not. An import of a `@preview` package the quill does not vendor gets the same `adopt` hint once `@quillmark/wasm` reports it as `typst::package_not_found`. `render` still fetches nothing.
 
+**Help and errors say what you need and stop.** A mistyped command prints its one line and `Run npx quillmark <verb> --help for its options.` rather than the whole grammar. `quillmark --help` lists each verb with what it does, grouped as making, working on and publishing a quill, and each verb's `--help` lists its arguments and options one a line with their defaults and examples. A mistyped verb is answered with the nearest one, and `compile` names `render` and `adopt`.
+
+**Errors use your words and your paths.** A flag is named as you typed it (`-o takes a value`), a document as you typed it, and a failed render of a quill with no fields names its plate, `src/main.typ does not compile`, where it said `blank does not render`. Diagnostic locations in text are relative to the working directory, `src/main.typ:5:10` where they were `main.typ:5:10`; `--json` reports are unchanged. `check` renders a quill with no fields once, so one broken line is one failure. `render` in a Typst project not yet adopted, or on a `.typ` file, names `npx quillmark adopt main.typ`, and `-o paper.doc` names `-o paper.docx`.
+
 **`adopt` and `help` refuse a mistyped command as one.** `adopt` naming a file that does not exist, a file that is not `.typ`, or nothing outside a quill exits 2 rather than 1, and a Markdown file is refused before anything is read rather than taken as the main file. `quillmark help <verb>` naming no verb is the unknown-verb error, exit 2, rather than the full help.
 
 ## v0.200.3 - 2026-12-04
