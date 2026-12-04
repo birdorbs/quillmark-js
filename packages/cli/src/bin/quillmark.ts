@@ -829,9 +829,10 @@ const VERBS: Record<string, Verb> = {
 			'',
 			'Options:',
 			'  -o, --out <file>      The file to write; its extension picks the format,',
-			'                        and - writes to stdout. Default: <document>.pdf',
-			'                        beside the document, else <quill>.pdf here, never',
-			'                        inside the quill.',
+			'                        and - writes to stdout. Default: out/<quill>.pdf',
+			'                        in the quill you are in, else <quill>.pdf here; a',
+			'                        document, <document>.pdf beside it, or in the',
+			"                        quill's out/ when that is inside the quill.",
 			'  -f, --format <fmt>    pdf, docx, png or svg, for when -o names none.',
 			'      --blank           Render the blank form rather than the example.',
 			'      --font <file>     Add a font file; repeat for more.',
@@ -843,7 +844,7 @@ const VERBS: Record<string, Verb> = {
 			'PNG and SVG write one file a page: paper-1.png, paper-2.png.',
 			'',
 			'Examples:',
-			'  quillmark render -o paper.docx      The quill you are in, as a Word file',
+			'  quillmark render -f docx            The quill you are in, as a Word file',
 			'  quillmark render letter.md          A document, to letter.pdf beside it',
 			'  quillmark render --blank -f png     The blank form, a PNG per page'
 		].join('\n')
@@ -1037,7 +1038,7 @@ function usage(verb?: string): string {
 		'',
 		'Example: a Typst project as a quill, rendered to Word',
 		'  quillmark adopt main.typ',
-		'  quillmark render -o paper.docx'
+		'  quillmark render -f docx'
 	].join('\n');
 }
 

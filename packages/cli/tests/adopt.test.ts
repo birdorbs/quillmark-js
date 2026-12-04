@@ -4,10 +4,12 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, truncate, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { readQuillTree } from '@quillmark/quiver/node';
 import { adopt } from '../src/adopt.js';
+import { Usage } from '../src/target.js';
 import { gate } from './helpers/verbs.js';
 import { layStarter } from '../src/init.js';
 import { render } from '../src/render.js';
@@ -165,6 +167,51 @@ describe('adopt', () => {
 			await expect(adopt({ name: 'renamed', cwd, fetch: SERVED })).rejects.toThrow(
 				/named "\w+" by its Quill\.yaml/
 			);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'writes no quill.exclude of its own, so a PDF beside the plate is part of the quill',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+			await writeFile(join(cwd, 'paper.pdf'), 'a compiled copy');
+
+			await adopt({ source: 'main.typ', cwd, fetch: SERVED });
+			expect(await readFile(join(cwd, 'Quill.yaml'), 'utf8')).not.toContain('exclude');
+			expect([...(await readQuillTree(cwd)).keys()]).toContain('paper.pdf');
+		},
+		RENDER_MS
+	);
+
+	it(
+		'refuses a file too large for a quill by name, saying to move it out',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+			await writeFile(join(cwd, 'talk.mp4'), '');
+			await truncate(join(cwd, 'talk.mp4'), 600 * 1024 * 1024);
+
+			const refused = await adopt({ source: 'main.typ', cwd, fetch: SERVED }).catch(
+				(err: Error) => err
+			);
+			expect(refused).toBeInstanceOf(Usage);
+			expect((refused as Error).message).toMatch(/^talk\.mp4 is 600 MiB.*move talk\.mp4 out/);
+			expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
+		},
+		RENDER_MS
+	);
+
+	it(
+		"refuses a --name other than an adopted quill's as a usage error",
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
+			await adopt({ source: 'main.typ', name: 'paper', cwd, fetch: SERVED });
+
+			const refused = await adopt({ name: 'other', cwd, fetch: SERVED }).catch((err: Error) => err);
+			expect(refused).toBeInstanceOf(Usage);
 		},
 		RENDER_MS
 	);

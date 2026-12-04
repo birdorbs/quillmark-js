@@ -13,6 +13,7 @@ import type { OutputFormat } from '@quillmark/wasm';
 import { loadSuite, texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { unique } from './report.js';
 import { Usage, type QuillAt } from './target.js';
+import { OUT } from './paths.js';
 
 const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
 /** The formats that render one file a page. */
@@ -177,7 +178,7 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	const out =
 		req.out !== undefined
 			? resolve(req.cwd, req.out)
-			: await outsideQuill(
+			: await intoOut(
 					req.document !== undefined
 						? join(
 								dirname(req.document),
@@ -259,12 +260,12 @@ async function removeFile(path: string): Promise<boolean> {
 	}
 }
 
-/** `out` moved beside the quill directory when it would land inside it, so a render nobody
- *  pointed with `-o` is never packed as part of the quill. */
-async function outsideQuill(out: string, quill: string): Promise<string> {
+/** `out` moved into the quill's `out/` when it would land inside the quill, so a render nobody
+ *  pointed with `-o` is never part of the quill. */
+async function intoOut(out: string, quill: string): Promise<string> {
 	if (!(await stat(quill)).isDirectory()) return out;
 	const [dir, root] = await Promise.all([realpath(dirname(out)), realpath(quill)]);
-	return dir === root || dir.startsWith(root + sep) ? join(dirname(root), basename(out)) : out;
+	return dir === root || dir.startsWith(root + sep) ? join(root, OUT, basename(out)) : out;
 }
 
 /** What was rendered, as its author names it: the document's path, or the quill's example

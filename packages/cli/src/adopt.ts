@@ -236,7 +236,18 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 			);
 		if (held === undefined && !/\.typ$/i.test(at))
 			throw new Usage(`${source} is not a Typst file: adopt takes the project's main .typ file`);
-		project = await readQuillTree(root);
+		const main = relative(cwd, at) || basename(at);
+		project = await readQuillTree(
+			root,
+			existsSync(join(root, 'Quill.yaml'))
+				? {}
+				: {
+						over: (path, why) =>
+							new Usage(
+								`${path} is ${why}. Everything in ${relative(cwd, root) || '.'} becomes the quill: move ${path} out of it and run \`npx quillmark adopt ${main}\` again`
+							)
+					}
+		);
 		if (project.has('Quill.yaml')) {
 			adopted = await declared(project);
 			if (held === undefined && relative(root, at).split(sep).join('/') !== adopted.plate)
@@ -244,7 +255,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 					`${relative(cwd, join(root, 'Quill.yaml')) || 'Quill.yaml'} names ${adopted.plate} as the plate, not ${source}: run adopt with no file to top the quill up`
 				);
 			if (name !== undefined && name !== adopted.name)
-				throw new Error(
+				throw new Usage(
 					`the quill is named "${adopted.name}" by its Quill.yaml, which adopt leaves as it is: rename it there`
 				);
 			plate = adopted.plate;
@@ -406,11 +417,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		files: [...written.keys()].map((file) =>
 			relative(cwd, join(target, file)).split(sep).join('/')
 		),
-		next: [
-			'npx quillmark render',
-			inQuiver ? quillName : shown === '.' ? [] : shown,
-			`-o ${quillName}.docx`
-		]
+		next: ['npx quillmark render', inQuiver ? quillName : shown === '.' ? [] : shown, '-f docx']
 			.flat()
 			.join(' ')
 	};

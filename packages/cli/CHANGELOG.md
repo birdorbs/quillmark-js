@@ -6,6 +6,8 @@
 
 **Word export places more as Typst does.** `quillmark` carries `@quillmark/wasm` 0.148.0: in `render -o x.docx` a picture after text starts below that line, a negative space Word cannot hold is taken from the next gap, a wide block keeps its overhang, a columns block is its own section, a cell keeps its vertical alignment, and a fractional spacing is left out rather than frozen at one height. A plate importing an `@preview` package the quill does not vendor fails as `typst::package_not_found`.
 
+**`quill.exclude` says what a quill's directory holds that is not the quill.** List gitignore patterns under `quill.exclude` in `Quill.yaml` and every verb leaves those files out, never reading them, and a plate that reads one is told which pattern excludes it. A first `adopt` of a folder holding a file too large for a quill names the file and its size and says to move it out, exiting `2`, as a `--name` other than an adopted quill's now does. `render` with no `-o` inside a quill writes into its `out/`, where it wrote beside the quill, so `adopt` suggests `render -f docx`, which writes `out/<name>.docx` and adds nothing to the quill.
+
 **`pack` and `build` write into a quill's `out/`.** Run inside a lone quill, `pack` writes `out/<name>-<version>.quill` and `build` lays `out/dist/`, where `pack` wrote beside the quill and `build` asked for `-o`. `out/` at a quill's root is never part of the quill, so neither is packed with it. `pack` prints how many files it packed and their size.
 
 **Every verb reads a quill as `pack` does.** `render`, `check` and `adopt` read a quill's directory through `@quillmark/quiver`'s walk, so they leave out `target/`, `out/` and `.gitignore` as a pack does, pass over a symlink as the engine does, and refuse a file over 32 MiB, or a tree past 64 MiB or 2048 files, naming the file, where a large file once stalled the engine.
@@ -22,7 +24,7 @@
 
 **`render` and `check` print a repeated warning once.** Warnings sharing a code and message print as the first of them with how many there were, so a paper with seven equations prints one `typst::pdf_ua` warning and `7 times` where it printed seven. `--json` still reports each one with its location.
 
-**`quillmark --help` is about quills of every kind.** Its first line reads "make, render and publish quills, the forms people fill in and render to PDF or Word", since the CLI renders, checks and packs acroform quills as well as Typst ones, and it ends with the Typst path as its example, `quillmark adopt main.typ` then `quillmark render -o paper.docx`. The package description and README say the same.
+**`quillmark --help` is about quills of every kind.** Its first line reads "make, render and publish quills, the forms people fill in and render to PDF or Word", since the CLI renders, checks and packs acroform quills as well as Typst ones, and it ends with the Typst path as its example, `quillmark adopt main.typ` then `quillmark render -f docx`. The package description and README say the same.
 
 **Three refusals name the right thing.** `adopt` with no file in a Typst project names the command to run, `` `npx quillmark adopt main.typ` ``, as `render` there does. `render -o <directory>` says the directory is one and names a file in it, where it said the name carries no format. An unknown verb with `--help` is refused with exit 2, as it is without, where it printed the full help and exited 0.
 
