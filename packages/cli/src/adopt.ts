@@ -1,8 +1,9 @@
 /**
- * `adopt`: a quill around a Typst project, or around a Typst Universe template's example
- * (INVARIANTS §"Where a quill comes from"). The project is kept as written; what it reaches
- * beyond itself is laid inside it: each `@preview` package under `packages/`, and each of
- * the Typst CLI's own families it sets text in, out of `@quillmark/fonts`, under `assets/fonts/`.
+ * `adopt`: a quill around a Typst project, or around a Typst Universe template's example, and
+ * the top-up of one already adopted (INVARIANTS §"Where a quill comes from"). The project is
+ * kept as written; what it reaches beyond itself is laid inside it: each `@preview` package
+ * under `packages/`, and each of the Typst CLI's own families it sets text in, out of
+ * `@quillmark/fonts`, under `assets/fonts/`.
  */
 
 import { createHash } from 'node:crypto';
@@ -32,8 +33,9 @@ export interface Adopted {
 }
 
 export interface AdoptOptions {
-	/** A main `.typ` file, or `@preview/name` with an optional `:version`. */
-	source: string;
+	/** A main `.typ` file, a directory holding `Quill.yaml`, or `@preview/name` with an
+	 *  optional `:version`. Without one, the nearest `Quill.yaml` at or above `cwd`. */
+	source?: string;
 	/** Where the quill is laid. Without one a local project is adopted where it stands, and a
 	 *  Universe template is laid in a new directory named after the quill, as `typst init` does. */
 	out?: string;
@@ -138,6 +140,38 @@ function quillYaml(name: string, plate: string, listed: Listed | undefined): str
 	].join('\n');
 }
 
+/** `dir` where it holds `Quill.yaml`. */
+function quillDirectory(dir: string): string | undefined {
+	return existsSync(join(dir, 'Quill.yaml')) ? dir : undefined;
+}
+
+/** The nearest directory at or above `from` holding `Quill.yaml`. */
+function enclosingQuill(from: string): string | undefined {
+	for (let dir = from; ; dir = dirname(dir)) {
+		if (quillDirectory(dir) !== undefined) return dir;
+		if (dirname(dir) === dir) return undefined;
+	}
+}
+
+/** The name and plate an existing `Quill.yaml` declares, read as a render reads them. */
+async function declared(project: Files): Promise<{ name: string; plate: string }> {
+	const { init, Engine, typstWorkspace } = await import('@quillmark/wasm');
+	const { Quill } = await init();
+	const quill = Quill.fromTree(project);
+	const doc = quill.seedDocument();
+	try {
+		if (quill.backendId !== 'typst')
+			throw new Error(
+				`the quill's backend is ${quill.backendId}, and adopt tops up a Typst quill alone`
+			);
+		const { plateFile } = await typstWorkspace(new Engine(), quill, doc);
+		return { name: quill.metadata.name, plate: plateFile };
+	} finally {
+		doc.free();
+		quill.free();
+	}
+}
+
 /** Where `out` may be laid: nowhere that holds anything. */
 async function assertEmpty(out: string): Promise<void> {
 	if (!existsSync(out)) return;
@@ -168,8 +202,10 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	let named: string;
 	/** What to do where the plate reads a file above the quill, for a project on disk. */
 	let escaped: string | undefined;
+	/** The quill's own name and plate, where the project already holds a `Quill.yaml`. */
+	let adopted: { name: string; plate: string } | undefined;
 
-	const spec = UNIVERSE_SPEC.exec(source);
+	const spec = source === undefined ? null : UNIVERSE_SPEC.exec(source);
 	if (spec !== null) {
 		if (spec[1] !== NAMESPACE)
 			throw new Error(`${source} is not on Typst Universe, which serves @${NAMESPACE} alone`);
@@ -197,19 +233,35 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		said = got.spec;
 		named = got.listed.name;
 	} else {
-		const main = resolve(cwd, source);
-		if (!existsSync(main) || !(await stat(main)).isFile())
+		const at = resolve(cwd, source ?? '.');
+		const held = source === undefined ? enclosingQuill(at) : quillDirectory(at);
+		const root = held ?? dirname(at);
+		if (held === undefined && (!existsSync(at) || !(await stat(at)).isFile()))
 			throw new Error(
-				`${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
+				source === undefined
+					? `no Quill.yaml here or above: name the project's main .typ file, or @${NAMESPACE}/<name>`
+					: `${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
 			);
-		const root = dirname(main);
-		plate = basename(main);
-		for (const taken of ['Quill.yaml', PACKAGES])
-			if (existsSync(join(root, taken)))
-				throw new Error(
-					`${root} already holds ${taken}, which adopt writes: it is adopted, or not a bare Typst project`
-				);
 		project = await readTree(root);
+		if (project.has('Quill.yaml')) {
+			adopted = await declared(project);
+			if (held === undefined && relative(root, at).split(sep).join('/') !== adopted.plate)
+				throw new Error(
+					`${relative(cwd, join(root, 'Quill.yaml')) || 'Quill.yaml'} names ${adopted.plate} as the plate, not ${source}: run adopt with no file to top the quill up`
+				);
+			if (name !== undefined && name !== adopted.name)
+				throw new Error(
+					`the quill is named "${adopted.name}" by its Quill.yaml, which adopt leaves as it is: rename it there`
+				);
+			plate = adopted.plate;
+		} else {
+			if (existsSync(join(root, PACKAGES)))
+				throw new Error(
+					`${relative(cwd, root) || '.'} holds ${PACKAGES}/ and no Quill.yaml, and adopt writes into ${PACKAGES}/: move it aside, or write the Quill.yaml yourself and run adopt again`
+				);
+			plate = basename(at);
+			escaped = `the quill is ${relative(cwd, root) || '.'}, the main file's directory: move ${plate} up to the directory that holds everything it reads, or name a main file there, and adopt that`;
+		}
 		if (out === undefined) {
 			target = root;
 		} else {
@@ -218,15 +270,15 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 				throw new Error(`${out} is inside the project, which would copy it into itself`);
 			await assertEmpty(target);
 		}
-		said = relative(cwd, main) || plate;
+		said = relative(cwd, join(root, plate)).split(sep).join('/') || plate;
 		named = basename(root);
-		escaped = `the quill is ${relative(cwd, root) || '.'}, the main file's directory: move ${plate} up to the directory that holds everything it reads, or name a main file there, and adopt that`;
 	}
-	const quillName = name ?? snakeCase(named);
+	const quillName = adopted?.name ?? name ?? snakeCase(named);
 	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
 		throw new Error(`a quill's name is snake_case, and "${quillName}" is not`);
 
-	laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillName, plate, template)));
+	if (adopted === undefined)
+		laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillName, plate, template)));
 
 	const packages: Adopted['packages'] = [];
 	const warnings: Diagnostic[] = [];
@@ -245,12 +297,13 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 					throw new Error(
 						`${path} imports ${wanted}, which a render generates from a document's data: this is a workspace export, whose quill already exists`
 					);
+				const dir = `${PACKAGES}/${packageName}-${version}`;
+				if (project.has(`${dir}/typst.toml`)) continue;
 				if (namespace !== NAMESPACE)
 					throw new Error(
 						`${path} imports ${wanted}, and Typst Universe serves @${NAMESPACE} alone: lay that package under ${PACKAGES}/ by hand`
 					);
 				const got = await obtain(packageName!, version);
-				const dir = `${PACKAGES}/${packageName}-${version}`;
 				for (const [file, contents] of got.files) {
 					const text =
 						file === 'typst.toml'
