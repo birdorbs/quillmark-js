@@ -45,7 +45,7 @@
 	"dependencies": {
 		"@quillmark/fonts": "0.6.1",
 		"@quillmark/quiver": "0.43.0",
-		"@quillmark/wasm": "0.147.1"
+		"@quillmark/wasm": "0.147.2"
 	},
 	"devDependencies": {
 		"@quillmark/svelte": "*",
