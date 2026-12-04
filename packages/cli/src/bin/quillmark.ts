@@ -827,6 +827,9 @@ function usage(verb?: string): string {
 }
 
 async function main(argv: string[]): Promise<number> {
+	// `help <verb>` is that verb's help, and `help <unknown>` the unknown verb's refusal.
+	if (argv[0] === 'help' && argv[1] !== undefined && !Object.hasOwn(VERBS, argv[1]))
+		argv = argv.slice(1).filter((arg) => arg !== '--help' && arg !== '-h');
 	const [verb, ...rest] = argv;
 	if (verb === '--version' || verb === '-V') {
 		console.log(`quillmark ${VERSION}`);

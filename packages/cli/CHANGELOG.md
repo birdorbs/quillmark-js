@@ -8,6 +8,8 @@
 
 **`render` says how to supply what a quill lacks.** A family the plate sets text in and nothing supplies warns with a hint naming `npx quillmark adopt <quill>` where adopt carries it, and the quill's `assets/fonts/` where it does not. An import of a `@preview` package the quill does not vendor gets the same `adopt` hint once `@quillmark/wasm` reports it as `typst::package_not_found`. `render` still fetches nothing.
 
+**`adopt` and `help` refuse a mistyped command as one.** `adopt` naming a file that does not exist, a file that is not `.typ`, or nothing outside a quill exits 2 rather than 1, and a Markdown file is refused before anything is read rather than taken as the main file. `quillmark help <verb>` naming no verb is the unknown-verb error, exit 2, rather than the full help.
+
 ## v0.200.3 - 2026-12-04
 
 **Word export follows Typst's layout more closely.** `quillmark` carries `@quillmark/wasm` 0.147.2: in `render -o x.docx` Word kerns and hyphenates as Typst does, a numbered display equation is Word's own math with its number at the margin, tables keep their row heights, `hline`s, `vline`s and cell alignment, a page number in a header grid is a live field, an `h(1fr)` gap keeps what follows flush right, and an embedded font keeps only the characters the document shows, so a one-page paper in New Computer Modern is about 50 KB where it was 1.2 MB.

@@ -316,6 +316,23 @@ describe('quillmark init', () => {
 	});
 });
 
+describe('quillmark adopt, named no Typst file', () => {
+	it('refuses as an invocation, and writes nothing', async () => {
+		const at = await temp.dir();
+		await writeFile(join(at, 'notes.md'), 'Plain words.\n');
+		for (const [args, said] of [
+			[['adopt'], /no Quill\.yaml here or above/],
+			[['adopt', 'missing.typ'], /missing\.typ is not a file/],
+			[['adopt', 'notes.md'], /notes\.md is not a Typst file/]
+		] as const) {
+			const failure = await refused([...args], at);
+			expect(failure.message, args.join(' ')).toMatch(said);
+			expect(failure.code, args.join(' ')).toBe(2);
+		}
+		expect(existsSync(join(at, 'Quill.yaml'))).toBe(false);
+	});
+});
+
 describe('quillmark render', () => {
 	const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
@@ -745,6 +762,12 @@ describe('the bin asked for help', () => {
 			const { stdout } = await run(process.execPath, [BIN, ...args], { cwd: at });
 			expect(stdout, args.join(' ')).toMatch(/Usage:/);
 		}
+	});
+
+	it('refuses help for a verb it does not have, as an invocation', async () => {
+		const failure = await refused(['help', 'frob'], await temp.dir());
+		expect(failure.message).toMatch(/no verb "?frob/);
+		expect(failure.code).toBe(2);
 	});
 
 	it('prints one verb alone when a verb is named', async () => {
