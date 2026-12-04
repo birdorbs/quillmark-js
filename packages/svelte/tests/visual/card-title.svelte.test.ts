@@ -126,6 +126,26 @@ describe('a card rename', () => {
 		expect(stored(doc, 0)).toBe('Methods');
 	});
 
+	it('starts an edit from the automatic title as text, and writes nothing if it ends there', () => {
+		const q = quill();
+		const doc = example();
+		const { target, changes } = mountEditor(q, doc);
+		const title = header(cards(target)[0]);
+		const automatic = title.placeholder;
+		expect(title.value).toBe('');
+
+		title.focus();
+		flushSync();
+		expect(title.value).toBe(automatic);
+		expect([title.selectionStart, title.selectionEnd]).toEqual([0, automatic.length]);
+
+		title.blur();
+		flushSync();
+		expect(title.value).toBe('');
+		expect(changes).toHaveLength(0);
+		expect(stored(doc, 0)).toBeUndefined();
+	});
+
 	it('writes on Enter, and Escape restores the title without writing', () => {
 		const q = quill();
 		const doc = example();

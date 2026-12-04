@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A card's automatic title can be selected and edited in place.** It is the title box's placeholder, drawn at the ink a typed title takes, so it read as text that took no caret or selection. Focusing the box now puts it there as text, selected, and leaving it unchanged writes nothing.
+
 **The undo toast stands at a pane's foot.** In a pane it rested at the end of the cards whenever they ended above the pane's foot, as they always do scrolled to the bottom, covering the last "Add card" and scrolling with the stack. It now stays pinned at the foot wherever the pane is scrolled.
 
 ## v0.49.0 - 2026-12-03

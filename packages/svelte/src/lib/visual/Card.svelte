@@ -97,14 +97,19 @@
 	// A focus the shell hands over (`focusHeader`) is not armed for replacement: the key
 	// that pressed a delete, pressed again, would retitle the card it landed on.
 	let handed = false;
+	// The automatic title is the placeholder, which takes no caret or selection, so an edit
+	// starts from it as text and leaves it unwritten if it ends there.
 	function onTitleFocus(e: FocusEvent): void {
-		draft = card.titleOverride;
+		draft = card.titleOverride || card.titlePlaceholder;
 		const input = e.currentTarget as HTMLInputElement;
+		// Ahead of the render, which would land after the selection below and collapse it.
+		input.value = draft;
 		if (handed) input.setSelectionRange(input.value.length, input.value.length);
 		else input.select();
 	}
 	function onTitleBlur(): void {
-		if (draft !== undefined && draft !== card.titleOverride) ops.rename(draft);
+		const title = draft === card.titlePlaceholder ? '' : draft;
+		if (title !== undefined && title !== card.titleOverride) ops.rename(title);
 		draft = undefined;
 	}
 	// A press on an unfocused title would place a caret on mouseup, collapsing the
