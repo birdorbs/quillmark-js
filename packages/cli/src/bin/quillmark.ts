@@ -26,12 +26,13 @@ import {
 	type Source
 } from '../deploy.js';
 import { layStarter } from '../init.js';
-import { SKILL, STUDIO, within } from '../paths.js';
+import { OUT, SKILL, STUDIO, inQuill, within } from '../paths.js';
 import { RenderFailed, located, render as renderQuill } from '../render.js';
 import { EXIT, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
 import {
 	Usage,
+	enclosing,
 	namesDocument,
 	quillOfDocument,
 	resolveTarget,
@@ -504,17 +505,29 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 async function build(args: Args, io: Io): Promise<Outcome> {
 	const source = await sourceOf('build', args.words[0], io.cwd);
 	const said = args.values.get('--out');
+	const dist = join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
+	// Into the quill's out/ rather than in it where the working directory is the quill
+	// (INVARIANTS §"A build or a pack lands outside a quill").
 	const out =
 		said !== undefined
 			? resolve(io.cwd, said)
-			: join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
-	if (said === undefined && isQuillDir(source) && within(rootOf(source), out))
-		throw new Usage(
-			`quillmark build would lay dist/ inside the quill at ${rootOf(source)}, which packs everything in it: name a directory outside it with -o`
-		);
+			: isQuillDir(source) && within(rootOf(source), dist)
+				? join(rootOf(source), OUT, 'dist')
+				: dist;
 	const at = await layOut({ source, out, drafts: args.switches.has('--drafts') });
 	io.out(`quillmark build: ${at}`);
 	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [] } };
+}
+
+/** `12 files, 3.4 MB`: what a pack carried, so a file that should not ride in it shows. */
+function held(files: number, bytes: number): string {
+	const size =
+		bytes < 1000
+			? `${bytes} B`
+			: bytes < 1e6
+				? `${(bytes / 1e3).toFixed(1)} kB`
+				: `${(bytes / 1e6).toFixed(1)} MB`;
+	return `${files} ${files === 1 ? 'file' : 'files'}, ${size}`;
 }
 
 /**
@@ -531,26 +544,35 @@ async function packVerb(args: Args, io: Io): Promise<Outcome> {
 				`quillmark pack writes the quills in ${source.root} as a directory: name it with -o <dir>`
 			);
 		const out = resolve(io.cwd, said);
-		await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
-		io.out(`quillmark pack: ${out}`);
+		const packed = await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
+		io.out(
+			`quillmark pack: ${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(
+				packed.reduce((sum, q) => sum + q.files, 0),
+				packed.reduce((sum, q) => sum + q.bytes, 0)
+			)}, to ${relative(io.cwd, out) || out}`
+		);
 		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: [] } };
 	}
 	if (said !== undefined && !said.endsWith('.quill'))
 		throw new Usage(`-o names the .quill file pack writes, and ${said} is not one`);
 	const work = await mkdtemp(join(tmpdir(), 'quillmark-pack-'));
 	try {
-		const { name, version, bundle } = await buildQuill(source.path, work);
+		const { name, version, bundle, files, bytes } = await buildQuill(source.path, work);
 		const quill = rootOf(source);
-		// Beside the quill rather than in it where the working directory is the quill: a file
-		// written there would be carried by its next pack (INVARIANTS §"A build or a
-		// pack lands outside a quill").
-		const into = isQuillDir(source) && within(quill, io.cwd) ? dirname(quill) : io.cwd;
+		// Into the quill's out/ rather than in it where the working directory is the quill: a
+		// file written anywhere else there would be carried by its next pack (INVARIANTS §"A
+		// build or a pack lands outside a quill").
+		const into = isQuillDir(source) && within(quill, io.cwd) ? join(quill, OUT) : io.cwd;
 		const out = said === undefined ? join(into, `${name}-${version}.quill`) : resolve(io.cwd, said);
-		if (isQuillDir(source) && within(quill, out))
-			throw new Usage(`${said} is inside the quill it packs: name a file outside ${quill}`);
+		if (isQuillDir(source) && inQuill(quill, out))
+			throw new Usage(
+				`${said} is inside the quill it packs: name a file outside ${quill}, or in its ${OUT}/`
+			);
 		await mkdir(dirname(out), { recursive: true });
 		await copyFile(join(work, bundle), out);
-		io.out(`quillmark pack: quill '${name}@${version}' to ${relative(io.cwd, out) || out}`);
+		io.out(
+			`quillmark pack: quill '${name}@${version}', ${held(files, bytes)}, to ${relative(io.cwd, out) || out}`
+		);
 		return {
 			code: EXIT.ok,
 			report: { ok: true, files: [out], diagnostics: [], quill: { name, version } }
@@ -630,11 +652,20 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 	return undefined;
 }
 
+/** Where `build` lays its site with no `-o`, run from `cwd`: `out/dist/` in the lone quill it
+ *  is in, `dist/` at the root of the `quills/` folder it is in, else `dist/` here. */
+function defaultBuild(cwd: string): string {
+	const found = enclosing(cwd);
+	if (found?.holds === 'quill') return join(found.dir, OUT, 'dist');
+	return join(found?.holds === 'quills' ? found.dir : cwd, 'dist');
+}
+
 /** A built deploy, served as a static host serves it: at the root, a missing path a 404, and
  *  the host's cache rules on every response (INVARIANTS §"The deploy layout"). */
 async function preview(args: Args, io: Io): Promise<Outcome | undefined> {
 	const port = portOf(args, PORTS.preview);
-	const dir = resolve(io.cwd, args.values.get('--out') ?? 'dist');
+	const said = args.values.get('--out');
+	const dir = said === undefined ? defaultBuild(io.cwd) : resolve(io.cwd, said);
 	if (!existsSync(join(dir, 'index.html')))
 		throw new Error(
 			`${relative(io.cwd, dir) || '.'} holds no build: run \`npx quillmark build\` first`
@@ -876,13 +907,13 @@ const VERBS: Record<string, Verb> = {
 			'',
 			'Options:',
 			'  -o, --out <path>      A quill: the .quill file. Default: <name>-<version>.quill',
-			'                        here, beside the quill when run inside it.',
+			"                        here, in the quill's out/ when run inside it.",
 			'                        A quills/ folder: the directory to write, needed.',
 			'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 			JSON_OPTION,
 			'',
 			'Examples:',
-			'  quillmark pack                      letter-1.0.0.quill, beside the quill',
+			'  quillmark pack                      out/letter-1.0.0.quill, in a quill',
 			'  quillmark pack . -o public/quills   Every quill in quills/, for a web app'
 		].join('\n')
 	},
@@ -898,8 +929,8 @@ const VERBS: Record<string, Verb> = {
 			...QUILL_OR_FOLDER,
 			'',
 			'Options:',
-			'  -o, --out <dir>       Default: dist/ beside quills/, or here. Never inside',
-			'                        a quill.',
+			'  -o, --out <dir>       Default: dist/ beside quills/, out/dist/ in a quill,',
+			'                        or dist/ here.',
 			'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 			JSON_OPTION,
 			'',
@@ -924,7 +955,7 @@ const VERBS: Record<string, Verb> = {
 			'Usage: quillmark preview [options]',
 			'',
 			'Options:',
-			'  -o, --out <dir>       The build to serve. Default: dist/.',
+			"  -o, --out <dir>       The build to serve. Default: build's own default.",
 			'      --open            Open it in your browser.',
 			`  -p, --port <n>        Default: ${PORTS.preview}.`,
 			'      --allow-host <h>  Also answer requests for <h>; repeat for more.',

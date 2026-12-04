@@ -28,9 +28,9 @@ const ZIP_EPOCH = new Date(1980, 0, 1, 0, 0, 0, 0);
  * because the format fixes it. The reader spends it too, so an artifact no loader would
  * read is refused where it is written.
  */
-const MAX_BUNDLE_BYTES = 64 * 1024 * 1024;
-const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
-const MAX_BUNDLE_ENTRIES = 2048;
+export const MAX_BUNDLE_BYTES = 64 * 1024 * 1024;
+export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+export const MAX_BUNDLE_ENTRIES = 2048;
 
 /**
  * The `.quill` format's entry names: relative, `/`-separated, and no segment empty, `.`

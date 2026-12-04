@@ -130,7 +130,7 @@ describe('buildQuiver — one .quill bundle per quill, fonts and all', () => {
 		}));
 		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0', fonts }] });
 
-		await expect(buildQuiver(src, out)).resolves.toBeUndefined();
+		await expect(buildQuiver(src, out)).resolves.toHaveLength(1);
 	});
 
 	it.each([
@@ -415,7 +415,7 @@ describe('buildQuill — one quill named outright', () => {
 
 		const out = await fresh();
 		const entry = await buildQuill(file, out);
-		expect(entry).toEqual({ name: 'letter', version: '1.0.0', bundle });
+		expect(entry).toMatchObject({ name: 'letter', version: '1.0.0', bundle, files: 2 });
 	});
 
 	it.each([

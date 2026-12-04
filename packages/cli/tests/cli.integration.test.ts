@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { init } from '@quillmark/wasm';
 import { scratch } from './helpers/collection.js';
 
 const run = promisify(execFile);
@@ -623,12 +624,23 @@ describe('quillmark build', () => {
 		expect(quills.map((q) => q.name)).toEqual(['showcase']);
 	}, 60_000);
 
-	it('refuses dist/ inside a lone quill, and the target words it once took', async () => {
+	it("lays dist/ in a lone quill's out/, which the quill never carries", async () => {
 		const source = await temp.collection();
 		const quill = join(source, 'quills', 'showcase', '1.0.0');
-		const inside = await refused(['build'], quill);
-		expect(inside.message).toMatch(/inside the quill/);
-		expect(inside.code).toBe(2);
+		await run(process.execPath, [BIN, 'build'], { cwd: quill });
+		expect(existsSync(join(quill, 'out', 'dist', 'index.html'))).toBe(true);
+		expect(existsSync(join(quill, 'dist'))).toBe(false);
+
+		const again = await run(process.execPath, [BIN, 'pack', '--json'], { cwd: quill });
+		const [file] = (JSON.parse(again.stdout) as Report).files;
+		const { Quill } = await init();
+		const packed = Quill.fromBundle(new Uint8Array(await readFile(file!)));
+		expect([...packed.toTree().keys()].some((name) => name.startsWith('out/'))).toBe(false);
+		packed.free();
+	}, 60_000);
+
+	it('refuses the target words build once took', async () => {
+		const source = await temp.collection();
 		for (const [args, said] of [
 			[['build', 'quiver'], /quillmark pack -o/],
 			[['build', 'studio'], /drop the word/],
@@ -639,17 +651,20 @@ describe('quillmark build', () => {
 			expect(failure.code, args.join(' ')).toBe(2);
 		}
 		expect(existsSync(join(source, 'dist'))).toBe(false);
-		expect(existsSync(join(quill, 'dist'))).toBe(false);
 	});
 });
 
 describe('quillmark pack', () => {
-	it('packs one quill into a .quill beside it or where -o names, and a quills/ folder into the directory -o names', async () => {
+	it('packs one quill into a .quill in its out/ or where -o names, and a quills/ folder into the directory -o names, saying what each holds', async () => {
 		const source = await temp.collection();
 		const quill = join(source, 'quills', 'showcase', '1.0.0');
+		const shown = await run(process.execPath, [BIN, 'pack'], { cwd: quill });
+		expect(shown.stdout).toMatch(
+			/quill 'showcase@1\.0\.0', \d+ files?, [\d.]+ (B|kB|MB), to out\/showcase-1\.0\.0\.quill/
+		);
 		const one = await run(process.execPath, [BIN, 'pack', '--json'], { cwd: quill });
 		const report = JSON.parse(one.stdout) as Report;
-		const file = join(source, 'quills', 'showcase', 'showcase-1.0.0.quill');
+		const file = join(quill, 'out', 'showcase-1.0.0.quill');
 		expect(report.files).toEqual([file]);
 		expect((await readFile(file)).subarray(0, 2).toString('latin1')).toBe('PK');
 
@@ -662,7 +677,8 @@ describe('quillmark pack', () => {
 		expect(existsSync(join(source, 'unmade', 'memo.quill'))).toBe(true);
 
 		const out = join(await temp.dir(), 'packed');
-		await run(process.execPath, [BIN, 'pack', '-o', out, '-D'], { cwd: source });
+		const all = await run(process.execPath, [BIN, 'pack', '-o', out, '-D'], { cwd: source });
+		expect(all.stdout).toMatch(/2 quills, \d+ files, /);
 		const { quills } = JSON.parse(await readFile(join(out, 'quiver.json'), 'utf8')) as {
 			quills: { name: string; version: string; bundle: string }[];
 		};
@@ -749,6 +765,13 @@ describe('quillmark preview', () => {
 		const catalog = await fetch(new URL('quiver/quiver.json', url));
 		expect(catalog.headers.get('cache-control')).not.toMatch(/immutable|max-age=[1-9]/);
 		expect((await fetch(new URL('nope.html', url))).status).toBe(404);
+	}, 60_000);
+
+	it("serves the build a lone quill's build laid in its out/", async () => {
+		const quill = join(await temp.collection(), 'quills', 'showcase', '1.0.0');
+		await run(process.execPath, [BIN, 'build'], { cwd: quill });
+		const url = await serving(['preview'], quill);
+		expect((await fetch(url)).status).toBe(200);
 	}, 60_000);
 
 	it('refuses a directory holding no build, and an argument', async () => {

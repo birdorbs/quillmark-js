@@ -77,9 +77,9 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--title <text>`       | `render`                                            | the PDF and Word document title                                                                                                                             |
 | `--strict`             | `check`                                             | fail on a warning, not only on an error                                                                                                                     |
 | `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                                                              |
-| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default                                                                          |
+| `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default, or in the quill's `out/` inside it                                      |
 | `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                                                         |
-| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, else in the working directory                                                                           |
+| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                        |
 | `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill |
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                       |
 | `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                         |
@@ -162,18 +162,18 @@ Without `-o`, the file lands beside the document, or in the working directory na
 `pack` writes what a host or an app loads:
 
 ```sh
-npx quillmark pack                            # in a quill: <name>-<version>.quill, beside the quill
+npx quillmark pack                            # in a quill: out/<name>-<version>.quill
 npx quillmark pack letter -o letter.quill     # one quill of a quills/ folder
 npx quillmark pack -o public/quills           # a quills/ folder: quiver.json and a .quill per quill
 ```
 
-A `.quill` is the quill's whole tree in one file, fonts included, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
+A `.quill` is the quill's whole tree in one file, fonts included, and `pack` prints how many files it holds and their size, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. A site where the people filling your forms in use them is a shell of your own on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
 
-Nothing `pack` or `build` lays by default lands inside a quill, since everything there is packed with it: `pack` run inside a lone quill writes beside it, and `build` there asks for `-o`.
+Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a quill's root is never part of it, so `pack` run inside a lone quill writes its `.quill` there and `build` its site to `out/dist/`. Everything else in the directory is the quill: a file over 32 MiB, or a tree past 64 MiB or 2048 files, is refused by name.
 
 ## Shipping it
 
-`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory; never inside a quill, so a repository whose root is the quill itself builds with `-o` naming a directory outside it, and one that keeps its quill in a directory of its own, or under `quills/`, builds into `dist/` at the root.
+`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. `preview` serves the same default.
 
 ```sh
 npx quillmark check && npx quillmark build
@@ -289,4 +289,4 @@ The plugin holds the method; the commands and references it follows ship in this
 
 ## Refusals
 
-`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
+`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.

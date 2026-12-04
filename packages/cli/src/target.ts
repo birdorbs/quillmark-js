@@ -5,10 +5,10 @@
  */
 
 import { existsSync, readdirSync } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Quill } from '@quillmark/wasm';
-import { fromDir, type Quiver } from '@quillmark/quiver/node';
+import { fromDir, readQuillTree, type Quiver } from '@quillmark/quiver/node';
 
 export const QUILL_YAML = 'Quill.yaml';
 /** The folder of quills, each at `quills/<name>/<x.y.z>/`. */
@@ -39,22 +39,6 @@ const NAME = /^[a-z][a-z0-9_]*(@[0-9A-Za-z.+-]+)?$/;
 export const isName = (word: string): boolean => NAME.test(word);
 
 const isDocument = (path: string): boolean => /\.(md|markdown)$/i.test(path);
-
-async function readTree(root: string): Promise<Map<string, Uint8Array>> {
-	const files = new Map<string, Uint8Array>();
-	const walk = async (dir: string): Promise<void> => {
-		for (const entry of await readdir(dir, { withFileTypes: true })) {
-			const path = join(dir, entry.name);
-			if (entry.isDirectory()) {
-				if (entry.name !== '.git' && entry.name !== 'node_modules') await walk(path);
-			} else if (entry.isFile()) {
-				files.set(relative(root, path).split(sep).join('/'), new Uint8Array(await readFile(path)));
-			}
-		}
-	};
-	await walk(root);
-	return files;
-}
 
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -93,7 +77,7 @@ export function quillAtPath(path: string, cwd: string): QuillAt {
 		async load() {
 			const { init } = await import('@quillmark/wasm');
 			const { Quill } = await init();
-			if ((await stat(abs)).isDirectory()) return Quill.fromTree(await readTree(abs));
+			if ((await stat(abs)).isDirectory()) return Quill.fromTree(await readQuillTree(abs));
 			return Quill.fromBundle(new Uint8Array(await readFile(abs)));
 		}
 	};

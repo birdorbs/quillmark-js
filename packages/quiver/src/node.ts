@@ -12,7 +12,7 @@
 import { Quiver, createQuiver } from './quiver.js';
 import { scanSourceQuiver, SourceLoader } from './source-loader.js';
 import { buildQuill as buildOne, buildQuiver } from './build.js';
-import type { BuildOptions, BuiltEntry } from './build.js';
+import type { BuildOptions, PackedQuill } from './build.js';
 import { loadBuiltQuiver } from './built-loader.js';
 import { transport } from './errors.js';
 import { readFile } from 'node:fs/promises';
@@ -70,12 +70,14 @@ export async function fromBuiltDir(dirPath: string): Promise<Quiver> {
  *
  * Throws `quiver_invalid` on source validation failures, `transport_error` on
  * I/O failures and on an outDir holding the source quiver or the cwd.
+ *
+ * Returns each quill packed, with the files it holds and their unpacked bytes.
  */
 export async function build(
 	sourceDir: string,
 	outDir: string,
 	options?: BuildOptions
-): Promise<void> {
+): Promise<PackedQuill[]> {
 	return buildQuiver(sourceDir, outDir, options);
 }
 
@@ -85,12 +87,13 @@ export async function build(
  * `fromBuiltDir` read it back as a quiver of one. A `.quill` is carried as its bytes, and
  * the draft floor is not applied: a quill named outright is built whatever its version.
  *
- * Returns the entry written; its `bundle` is the quill's `.quill` file in outDir.
+ * Returns the entry written, with the files the quill holds and their unpacked bytes; its
+ * `bundle` is the quill's `.quill` file in outDir.
  *
  * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
  * a `.quill` does not open; `transport_error` as `build` does.
  */
-export async function buildQuill(source: string, outDir: string): Promise<BuiltEntry> {
+export async function buildQuill(source: string, outDir: string): Promise<PackedQuill> {
 	return buildOne(source, outDir);
 }
 
@@ -99,8 +102,9 @@ export async function buildQuill(source: string, outDir: string): Promise<BuiltE
 export { Quiver } from './quiver.js';
 export { QuiverError } from './errors.js';
 export type { QuiverErrorCode } from './errors.js';
-export type { BuildOptions, BuiltEntry } from './build.js';
+export type { BuildOptions, BuiltEntry, PackedQuill } from './build.js';
 export { isDraft } from './semver.js';
+export { readQuillTree } from './source-loader.js';
 
 // The canonical types (`Quill`, `Document`, `Engine`, `RenderResult`, …) are not
 // re-exported: import them straight from the `@quillmark/wasm` peer dependency,

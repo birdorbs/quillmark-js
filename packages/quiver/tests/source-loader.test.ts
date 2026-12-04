@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { scanSourceQuiver, readQuillTree } from '../src/source-loader.js';
 import { scratch } from './helpers/scratch.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
@@ -139,12 +139,13 @@ describe('readQuillTree', () => {
 	it("leaves out what Quillmark's directory loader does", async () => {
 		const root = await temp.dir();
 		await writeFile(join(root, 'Quill.yaml'), 'name: x\n');
-		for (const dir of ['.git', 'target', 'node_modules', 'assets/target'])
+		for (const dir of ['.git', 'target', 'node_modules', 'out', 'assets/target'])
 			await mkdir(join(root, dir), { recursive: true });
 		for (const file of [
 			'.git/HEAD',
 			'target/x',
 			'node_modules/x',
+			'out/paper.pdf',
 			'assets/target/x',
 			'assets/.gitignore'
 		])
@@ -154,6 +155,22 @@ describe('readQuillTree', () => {
 			'Quill.yaml',
 			'assets/target/x'
 		]);
+	});
+
+	it('refuses a file over the bundle budget by name, before reading it', async () => {
+		const root = await temp.dir();
+		await writeFile(join(root, 'Quill.yaml'), 'name: x\n');
+		await mkdir(join(root, 'media'));
+		// Sparse: the walk must refuse it from its size, never reading 600 MiB.
+		await writeFile(join(root, 'media', 'clip.mp4'), '');
+		await truncate(join(root, 'media', 'clip.mp4'), 600 * 1024 * 1024);
+
+		await expect(readQuillTree(root)).rejects.toThrow(
+			expect.objectContaining({
+				code: 'quiver_invalid',
+				message: expect.stringContaining('"media/clip.mp4"')
+			})
+		);
 	});
 
 	it('throws transport_error when directory does not exist', async () => {
@@ -174,16 +191,17 @@ describe('the symlink refusal', () => {
 		return { root, secret };
 	}
 
-	it('refuses a link in the tree rather than reading what it points at', async () => {
+	it('passes over a link in the tree rather than reading what it points at', async () => {
 		// Followed, the target is quill content: the backend can typeset it and
 		// `build` packs it into the published artifact.
 		const { root, secret } = await quiverWithOutsideFile();
 		const quillDir = join(root, 'quills', 'memo', '1.0.0');
 		await symlink(secret, join(quillDir, 'stolen.txt'));
+		await symlink(dirname(secret), join(quillDir, 'linked'));
 
-		await expect(readQuillTree(quillDir)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		const tree = await readQuillTree(quillDir);
+		expect(tree.has('stolen.txt')).toBe(false);
+		expect([...tree.keys()].some((path) => path.startsWith('linked/'))).toBe(false);
 	});
 
 	it('refuses a linked quill directory at the scan', async () => {
