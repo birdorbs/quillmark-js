@@ -4,4 +4,6 @@
 
 ## Unreleased
 
+## v0.1.0 - 2026-12-04
+
 **quillmark-cli runs `quillmark`.** `npx quillmark-cli` runs `quillmark` with the same arguments, after a one-line notice on stderr that `--json` leaves out.
