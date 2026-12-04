@@ -31,8 +31,9 @@ const DEFAULT_FACE = 'Libertinus Serif';
 
 /**
  * The families the Typst CLI embeds, for a tool that lays them inside a quill: the suite's
- * Libertinus Serif, and the rest whole and unmodified out of `typst/`, which are no part of
- * the suite.
+ * Libertinus Serif, and the rest whole out of `typst/`, which are no part of the suite. They
+ * are Typst's files, but for New Computer Modern's text faces, which are TrueType builds a Word
+ * file can embed.
  */
 export async function typstFonts(): Promise<TypstFonts> {
 	const { families, typst } = JSON.parse(await readFile(MANIFEST, 'utf8')) as {

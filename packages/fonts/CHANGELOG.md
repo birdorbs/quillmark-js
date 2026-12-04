@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**New Computer Modern's text faces are TrueType, so a Word file can embed them.** `typst/` holds `NewCM10-Regular.ttf`, `-Italic.ttf`, `-Bold.ttf` and `-BoldItalic.ttf` in place of Typst's CFF `.otf` faces: the same glyphs, advance widths, kerning and layout tables, with quadratic outlines, so Typst sets the same lines from them. `typstFonts()` names the family `New Computer Modern`, where it named `NewComputerModern`. `scripts/typst-fonts.mjs` makes them with `scripts/newcm-truetype.py` and fontTools. The package grows by about 1.2 MB unpacked; its tarball does not.
+
 ## v0.6.0 - 2026-12-04
 
 **TeX Gyre Termes and TeX Gyre Cursor, whole, for a quill to carry.** The package holds both families' upstream OTFs under `texgyre/`, and `texGyreFonts()` from `@quillmark/fonts/node` names their files and licence text, so a quill adopted from a Typst template that sets text in them renders in them. They are no part of the suite, and `loadSuite()` answers neither.

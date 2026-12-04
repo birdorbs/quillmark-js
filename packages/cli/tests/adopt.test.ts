@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { adopt } from '../src/adopt.js';
 import { gate } from './helpers/verbs.js';
 import { layStarter } from '../src/init.js';
+import { render } from '../src/render.js';
+import { quillAtPath } from '../src/target.js';
 import { untar } from '../src/tar.js';
 import { scratch } from './helpers/collection.js';
 import { tarball, universe, type Package } from './helpers/universe.js';
@@ -120,6 +122,27 @@ describe('adopt', () => {
 			expect(await families(cwd)).toContain('texgyretermes');
 			expect(await families(cwd)).toContain('texgyrecursor');
 			expect(adopted.warnings.map((w) => w.message).join('\n')).not.toMatch(/unknown font family/);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'carries New Computer Modern as a face the Word file embeds',
+		async () => {
+			const cwd = await temp.dir();
+			await writeFile(
+				join(cwd, 'main.typ'),
+				'#set text(font: "New Computer Modern")\nWords, *bold* and _italic_.\n'
+			);
+			await adopt({ source: 'main.typ', cwd, fetch: SERVED });
+			const { diagnostics } = await render({
+				quill: quillAtPath('.', cwd),
+				blank: false,
+				out: 'main.docx',
+				fonts: [],
+				cwd
+			});
+			expect(diagnostics.map((d) => d.code)).not.toContain('docx::font_not_embedded');
 		},
 		RENDER_MS
 	);

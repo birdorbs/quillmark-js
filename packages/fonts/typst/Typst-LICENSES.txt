@@ -1,3 +1,12 @@
+NewCM10-Bold.ttf, NewCM10-BoldItalic.ttf, NewCM10-Italic.ttf, NewCM10-Regular.ttf are TrueType builds of the faces of typst-assets 0.15.1 (https://static.crates.io/crates/typst-assets/typst-assets-0.15.1.crate) named in their place below, made by scripts/newcm-truetype.py of https://github.com/birdorbs/quillmark-js, which converts their CFF outlines to quadratic ones and names the family "New Computer Modern". The glyph order, advance widths and layout tables are the original's. Each build is under its original's licence below; the Font Exception extends to NewCM10-Regular.ttf.
+
+* NewCM10-Bold.ttf: built from NewCM10-Bold.otf
+* NewCM10-BoldItalic.ttf: built from NewCM10-BoldItalic.otf
+* NewCM10-Italic.ttf: built from NewCM10-Italic.otf
+* NewCM10-Regular.ttf: built from NewCM10-Regular.otf
+
+================================================================================
+
 The GUST Font License Version 1.0 applies to:
 
 * NewComputerModern fonts other than NewCM10-Regular in NewCM*.otf
