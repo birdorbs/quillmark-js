@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.6.0 - 2026-12-04
+
 **TeX Gyre Termes and TeX Gyre Cursor, whole, for a quill to carry.** The package holds both families' upstream OTFs under `texgyre/`, and `texGyreFonts()` from `@quillmark/fonts/node` names their files and licence text, so a quill adopted from a Typst template that sets text in them renders in them. They are no part of the suite, and `loadSuite()` answers neither.
 
 ## v0.5.0 - 2026-12-03
