@@ -55,6 +55,7 @@ const ALLOWED = {
 	playground: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
 	quillmark: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
 	quillkit: ['quillmark'],
+	'quillmark-cli': ['quillmark'],
 	'@quillmark/svelte': [],
 	'@quillmark/quiver': [],
 	'@quillmark/fonts': [],

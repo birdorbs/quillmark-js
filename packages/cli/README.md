@@ -1,6 +1,6 @@
 # quillmark
 
-The quill author's toolchain: one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
+Turn a Typst project into a Word file or a PDF with two commands, then keep going: `quillmark` is the quill author's toolchain, one command over a quill's whole life. Start one, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in.
 
 Quillmark is pre-1.0. Its [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 

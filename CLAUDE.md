@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JS tier downstream of the `quillmark` artifact: `packages/svelte`, `packages/quiver`, `packages/fonts`, `packages/collab`, `packages/cli`, `packages/quillkit`, and the private `packages/playground`. One npm workspace, one install, one gate.
+The JS tier downstream of the `quillmark` artifact: `packages/svelte`, `packages/quiver`, `packages/fonts`, `packages/collab`, `packages/cli`, `packages/quillkit`, `packages/quillmark-cli`, and the private `packages/playground`. One npm workspace, one install, one gate.
 
 Each published package's `prose/INVARIANTS.md` holds the rules a change to it must keep, the reason for each, and the designs already rejected. What the code, tsdoc or a README already carries stays there, and `prose/` holds that one page; unsettled work lives in GitHub issues.
 
