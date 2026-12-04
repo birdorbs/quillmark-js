@@ -2444,17 +2444,19 @@
 {/snippet}
 
 <style>
-	/* Pinned to the foot of whatever scrolls the surface, and taking no room in the stack:
-	   zero tall, its gap handed back, so an offer raises a toast over the cards without
-	   moving one. */
+	/* Pinned to the foot of whatever scrolls the surface, its gap handed back, so an offer
+	   raises a toast over the cards without moving one. A sticky box is only ever lifted to
+	   its bar, never lowered to it, so the toast rests at the slot's foot and the slot
+	   reaches the scroller's: zero tall on a page, and in a pane the room under the stack
+	   that the pane's tail would otherwise be. */
 	.qm-toast-slot {
 		position: sticky;
-		bottom: var(--toast-foot, var(--_qm-space-3));
+		bottom: var(--_qm-space-3);
 		z-index: 1;
 		display: flex;
+		flex: var(--toast-room, 0 0 0);
 		justify-content: center;
 		align-items: flex-end;
-		height: 0;
 		margin-top: calc(-1 * var(--_qm-space-2));
 		pointer-events: none;
 	}
@@ -2568,11 +2570,10 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 		padding: var(--_qm-space-4);
-		padding-block-end: var(--_qm-tail);
-		/* The pane is the toast's scroller, and a sticky box stops at its scroller's
-		   padding: the tail would hold the toast a tail's height off the pane's foot. On a
-		   page the viewport scrolls, and the surface's padding is no bar. */
-		--toast-foot: calc(var(--_qm-space-3) - var(--_qm-tail));
+		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
+		   padding, and a slot ending above the pane's foot would hold its toast there. */
+		padding-block-end: 0;
+		--toast-room: 1 0 var(--_qm-tail);
 	}
 	/* The stack's one gapless seam, which `TipsCard` draws and this holds the two
 	 blocks to. `main` has to paint over the tip: a later sibling paints over an earlier
