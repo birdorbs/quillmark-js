@@ -8,12 +8,13 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Server } from 'node:http';
+import { request, type Server } from 'node:http';
 import {
 	EVENTS_HEADER,
 	EVENTS_PATH,
 	EventStream,
 	createStaticServer,
+	LOCAL_HOSTS,
 	fileFor,
 	listen,
 	type Mount,
@@ -83,6 +84,48 @@ describe('serving', () => {
 	it('refuses a method it does not serve', async () => {
 		const base = await serveFixture();
 		expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
+	});
+});
+
+/** GET `/` of the server at `base`, asked for under `host`. */
+function getAs(base: string, host: string): Promise<{ status: number; body: string }> {
+	return new Promise((ok, no) => {
+		const req = request(base, { headers: { host } }, (res) => {
+			let body = '';
+			res.setEncoding('utf8');
+			res.on('data', (chunk: string) => (body += chunk));
+			res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+		});
+		req.on('error', no);
+		req.end();
+	});
+}
+
+describe('the name a request asks by', () => {
+	// A page on another site reaches a loopback port under a name of its own, by DNS, and
+	// the browser then reads the answer as that site's.
+	it('answers the loopback names and refuses any other, naming the flag that admits it', async () => {
+		const base = await serveFixture();
+		for (const name of LOCAL_HOSTS)
+			expect((await getAs(base, `${name}:5174`)).status, name).toBe(200);
+
+		const refused = await getAs(base, 'Dev.Example:5174');
+		expect(refused.status).toBe(403);
+		expect(refused.body).toContain('--allow-host dev.example');
+		expect(refused.body).not.toContain('<!doctype html>');
+	});
+
+	it('answers a name it was given', async () => {
+		const base = await serveFixture({ allowHosts: ['dev.example'] });
+		expect((await getAs(base, 'dev.example')).status).toBe(200);
+		expect((await getAs(base, 'other.example')).status).toBe(403);
+	});
+
+	it('says back no name that is not spelled as one', async () => {
+		const base = await serveFixture();
+		const refused = await getAs(base, '<script>');
+		expect(refused.status).toBe(403);
+		expect(refused.body).not.toContain('<script>');
 	});
 });
 

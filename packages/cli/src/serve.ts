@@ -54,11 +54,32 @@ type Caching = 'none' | 'host';
 
 export interface ServeOptions {
 	caching?: Caching;
-	/** Answer any origin, so a client of its own on another port reads a dev quiver. */
-	cors?: boolean;
+	/** Hostnames answered beside `LOCAL_HOSTS`: the name a forwarded port or a proxy reaches
+	 *  the server by. */
+	allowHosts?: string[];
 	/** The loop's push channel, served at `EVENTS_PATH`. Absent, as under `preview`, the
 	 *  server is the static host a deploy lands on and streams nothing. */
 	events?: EventStream;
+}
+
+/** The names a browser reaches a loopback server by. */
+export const LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
+
+/** The hostname of a `Host` header, lower-cased and without its port; `''` for none. */
+function hostnameOf(host: string | undefined): string {
+	const name = (host ?? '').trim().toLowerCase();
+	return name.startsWith('[') ? name.slice(0, name.indexOf(']') + 1) : name.replace(/:\d*$/, '');
+}
+
+/** What a request under a name the server does not answer is told. Plain text, since the name
+ *  is the requester's, and only where it is spelled as a hostname is it said back. */
+function refusal(name: string): string {
+	const said = /^[a-z0-9.-]+$/.test(name) ? name : '<name>';
+	return [
+		'This server answers only localhost.',
+		`To reach it by this address, restart it with --allow-host ${said}`,
+		''
+	].join('\n');
 }
 
 /** Where a server with `events` streams them. Under neither the quiver mount nor any name
@@ -161,15 +182,23 @@ export function fileFor(mounts: Mount[], url: string): string | null {
 /** A server over `mounts`, caching as `caching` says. */
 export function createStaticServer(
 	mounts: Mount[],
-	{ caching = 'none', cors = false, events }: ServeOptions = {}
+	{ caching = 'none', allowHosts = [], events }: ServeOptions = {}
 ): Server {
 	const resolveFile = fileResolver(mounts);
+	const answered = new Set([...LOCAL_HOSTS, ...allowHosts.map(hostnameOf)]);
 	const shared: Record<string, string> = {
-		...(cors ? { 'access-control-allow-origin': '*' } : {}),
 		...(events ? { [EVENTS_HEADER]: EVENTS_PATH.slice(1) } : {})
 	};
 
 	return createServer((req: IncomingMessage, res: ServerResponse) => {
+		// Before anything is read: a page on another site reaches a loopback port by a name of
+		// its own, and the name it asked by is all that tells its request from the author's.
+		const name = hostnameOf(req.headers.host);
+		if (!answered.has(name)) {
+			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(refusal(name));
+			return;
+		}
+
 		if (req.method !== 'GET' && req.method !== 'HEAD') {
 			res.writeHead(405, { allow: 'GET, HEAD' }).end();
 			return;

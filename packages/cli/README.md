@@ -84,6 +84,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                       |
 | `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                         |
 | `-p`, `--port <n>`     | `studio`, `preview`                                 | `5174` for `studio`, `4174` for `preview`                                                                                                                   |
+| `--allow-host <name>`  | `studio`, `preview`                                 | answer under this hostname as well as localhost, for a forwarded port or a proxy; may be repeated                                                           |
 | `--open`               | `studio`, `preview`                                 | open the page in your browser                                                                                                                               |
 | `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                                                                 |
 

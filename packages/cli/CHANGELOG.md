@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`studio` and `preview` answer only localhost.** A request under any other hostname gets a 403 naming the flag that admits it: reaching the server through a forwarded port or a proxy now takes `--allow-host <name>`, which may be given more than once. A page on another site could otherwise read what the server serves.
+
 ## v0.200.2 - 2026-12-04
 
 **`adopt` carries TeX Gyre Termes and TeX Gyre Cursor.** A Typst template that sets text in them, as IEEE papers do, now renders in them in its quill rather than in a fallback. `adopt` also carries a family whose absence the render reports, even where the pages do not change.
