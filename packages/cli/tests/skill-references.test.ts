@@ -193,7 +193,6 @@ describe('the commands the pages and the plugin spell', () => {
 		);
 		expect(spelled.size).toBeGreaterThan(0);
 		const { stdout } = await promisify(execFile)(process.execPath, [BIN, '--help']);
-		for (const verb of spelled)
-			expect(stdout, verb).toMatch(new RegExp(`^ {2}quillmark ${verb}\\b`, 'm'));
+		for (const verb of spelled) expect(stdout, verb).toMatch(new RegExp(`^ {2}${verb}\\b`, 'm'));
 	});
 });

@@ -7,7 +7,7 @@
 
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { OutputFormat } from '@quillmark/wasm';
 import { loadSuite, texGyreFonts, typstFonts } from '@quillmark/fonts/node';
@@ -43,14 +43,52 @@ export interface Rendered {
 	what: string;
 }
 
-/** Thrown with the diagnostics a failed render drew, warnings beside the errors. */
+/** Thrown with the diagnostics a failed render drew, warnings beside the errors; its
+ *  message names what failed as the author knows it. */
 export class RenderFailed extends Error {
 	constructor(
 		readonly what: string,
-		readonly diagnostics: Diagnostic[]
+		readonly diagnostics: Diagnostic[],
+		said = `${what} does not render`
 	) {
-		super(`${what} does not render`);
+		super(said);
 	}
+}
+
+/** Whether the quill declares nothing a document fills, so its empty document and its
+ *  blank form are one page: the plate as it stands, as every adopted project starts. */
+export function fieldless(quill: Quill): boolean {
+	const { main, ...kinds } = quill.schema;
+	return Object.keys(kinds).length === 0 && Object.keys(main.fields).length === 0 && !main.body;
+}
+
+/** The plate file of the quill at `at`, a path from `cwd` for a directory, else the `.quill`
+ *  file's; undefined where the quill is no Typst quill or names no plate. */
+export async function plateOf(quill: Quill, at: string, cwd: string): Promise<string | undefined> {
+	if (quill.backendId !== 'typst') return undefined;
+	const { init, Engine, typstWorkspace } = await import('@quillmark/wasm');
+	await init();
+	const doc = quill.emptyDocument();
+	try {
+		const { plateFile } = await typstWorkspace(new Engine(), quill, doc);
+		const dir = existsSync(at) && (await stat(at)).isDirectory();
+		return relative(cwd, dir ? join(at, plateFile) : at) || plateFile;
+	} catch {
+		return undefined;
+	} finally {
+		doc.free();
+	}
+}
+
+/** `d` with a location inside the quill directory at `quill` named from `cwd`, the path an
+ *  author opens from where they ran the verb. A location in a package, a generated file or a
+ *  `.quill` file is left as the engine gave it. */
+export function located(d: Diagnostic, quill: string, cwd: string): Diagnostic {
+	const file = d.location?.file;
+	if (file === undefined || file.startsWith('@') || isAbsolute(file)) return d;
+	const at = join(quill, file);
+	if (!existsSync(at)) return d;
+	return { ...d, location: { ...d.location!, file: relative(cwd, at) || file } } as Diagnostic;
 }
 
 const isFormat = (word: string): word is OutputFormat =>
@@ -66,6 +104,10 @@ export function formatOf(flag: string | undefined, out: string | undefined): Out
 	if (flag !== undefined && named !== undefined && flag !== named)
 		throw new Usage(
 			`-f ${flag} disagrees with -o ${out}, which names ${named}; drop -f to write ${named}, or give -o a .${flag} extension`
+		);
+	if (flag === undefined && ext === 'doc' && out !== undefined)
+		throw new Usage(
+			`quillmark writes pdf, docx, png and svg, and ${out} is none of them: for Word, give -o ${out}x`
 		);
 	if (flag === undefined && named === undefined && out !== undefined && out !== '-')
 		throw new Usage(
@@ -110,15 +152,20 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 		said.push(...result.warnings);
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
+		const plate =
+			req.document === undefined && fieldless(quill)
+				? await plateOf(quill, req.quill.locate(), req.cwd)
+				: undefined;
 		throw new RenderFailed(
 			what,
-			await withAdoptHints(unique([...said, ...err.diagnostics]), req.quill.locate(), req.cwd)
+			await withAdoptHints(unique([...said, ...err.diagnostics]), req.quill.locate(), req.cwd),
+			plate === undefined ? `${shown(quill, what)} does not render` : `${plate} does not compile`
 		);
 	} finally {
 		doc.free();
 	}
 	const diagnostics = await withAdoptHints(unique(said), req.quill.locate(), req.cwd);
-	if (artifacts.length === 0) throw new Error(`${what} rendered nothing`);
+	if (artifacts.length === 0) throw new Error(`${shown(quill, what)} rendered no pages`);
 
 	if (req.out === '-') {
 		if (artifacts.length > 1)
@@ -219,6 +266,15 @@ async function outsideQuill(out: string, quill: string): Promise<string> {
 	const [dir, root] = await Promise.all([realpath(dirname(out)), realpath(quill)]);
 	return dir === root || dir.startsWith(root + sep) ? join(dirname(root), basename(out)) : out;
 }
+
+/** What was rendered, as its author names it: the document's path, or the quill's example
+ *  or blank form. */
+const shown = (quill: Quill, what: string): string =>
+	what === 'example'
+		? `${quill.metadata.name}'s example`
+		: what === 'blank'
+			? `${quill.metadata.name}'s blank form`
+			: what;
 
 /** The document asked for: a file, the blank form under `--blank`, else the example where
  *  the quill declares one and the blank form where it does not. */

@@ -27,7 +27,7 @@ import {
 } from '../deploy.js';
 import { layStarter } from '../init.js';
 import { SKILL, STUDIO, within } from '../paths.js';
-import { RenderFailed, render as renderQuill } from '../render.js';
+import { RenderFailed, located, render as renderQuill } from '../render.js';
 import { EXIT, said, toReport, type Report } from '../report.js';
 import { EventStream, createStaticServer, listen, type Mount } from '../serve.js';
 import {
@@ -108,7 +108,7 @@ function parse(verb: string, args: string[], spec: Spec): Args {
 			throw new Usage(`quillmark ${verb} takes no ${said}`);
 		const value = eq === -1 ? args[++i] : arg.slice(eq + 1);
 		if (value === undefined || value === '' || (value.startsWith('-') && value !== '-'))
-			throw new Usage(`${name} takes a value`);
+			throw new Usage(`${said} takes a value`);
 		if (repeated.includes(name)) out.repeated.set(name, [...(out.repeated.get(name) ?? []), value]);
 		else out.values.set(name, value);
 	}
@@ -143,9 +143,6 @@ function portOf(args: Args, fallback: number): number {
 
 /** The names `--allow-host` adds to the ones a server answers. */
 const allowHosts = (args: Args): string[] => args.repeated.get('--allow-host') ?? [];
-
-const HOSTS_NOTE =
-	'The server answers only localhost; --allow-host names another address it is reached by, such as a forwarded port.';
 
 const frontDoor = (port: number): string => `http://${HOST}:${port}/`;
 
@@ -198,7 +195,7 @@ async function sourceOf(verb: string, word: string | undefined, cwd: string): Pr
 	}
 	if (source !== undefined) return source;
 	throw new Usage(
-		`quillmark ${verb} takes a quill or a quills/ folder, and ${word} is a document: \`quillmark render ${word}\` renders it`
+		`quillmark ${verb} takes a quill or a quills/ folder, and ${word} is a document: \`npx quillmark render ${word}\` renders it`
 	);
 }
 
@@ -331,7 +328,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 		);
 	for (const note of notes) io.err(format(note));
 	if (documents.length === 0) {
-		for (const quill of quillsOf(target!)) results.push(await checkQuill(engine, quill));
+		for (const quill of quillsOf(target!)) results.push(await checkQuill(engine, quill, io.cwd));
 	} else {
 		for (const path of documents) {
 			let quill: QuillAt;
@@ -387,7 +384,9 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 	for (const result of results) {
 		const fails = failed(result, strict);
 		const covered = result.covered.length > 0 ? ` (${result.covered.join(', ')})` : '';
-		const printed = result.diagnostics.map(format).join('\n');
+		const printed = result.diagnostics
+			.map((d) => format(result.quill === undefined ? d : located(d, result.quill, io.cwd)))
+			.join('\n');
 		if (fails) {
 			io.err(
 				`FAIL  ${result.what}${strict && !result.diagnostics.some((d) => d.severity === 'error') ? ' — warnings under --strict' : ''}`
@@ -428,7 +427,9 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 	const [first, second] = args.words;
 	let quill: QuillAt;
 	let document: string | undefined;
+	let typed: string | undefined;
 	if (first !== undefined && namesDocument(first)) {
+		typed = first;
 		if (second !== undefined)
 			throw new Usage(`quillmark render takes one document, got ${first} and ${second}`);
 		document = resolve(io.cwd, first);
@@ -438,11 +439,14 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 			throw new Usage(
 				`${first ?? target.root} holds a quills/ folder, and render takes one quill: name one of ${target.quiver.quillNames().join(', ')}`
 			);
-		if (target.kind === 'document') document = target.path;
-		else quill = target.quill;
+		if (target.kind === 'document') {
+			typed = first;
+			document = target.path;
+		} else quill = target.quill;
 		if (second !== undefined) {
 			if (document !== undefined)
 				throw new Usage(`quillmark render takes one document, got ${first} and ${second}`);
+			typed = second;
 			document = resolve(io.cwd, second);
 		}
 	}
@@ -450,7 +454,7 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 	if (blank && document !== undefined)
 		throw new Usage('--blank renders the blank form, and a document was named');
 	if (document !== undefined && !existsSync(document))
-		throw new Usage(`${document} does not exist`);
+		throw new Usage(`${typed ?? document} does not exist`);
 	quill ??= await quillOfDocument(document!, await readFile(document!, 'utf8'), io.cwd);
 
 	const out = args.values.get('--out');
@@ -477,7 +481,7 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 			title: args.values.get('--title'),
 			cwd: io.cwd
 		});
-		for (const d of rendered.diagnostics) io.err(format(d));
+		for (const d of rendered.diagnostics) io.err(format(located(d, quill.locate(), io.cwd)));
 		if (rendered.stdout !== undefined) process.stdout.write(rendered.stdout);
 		for (const file of rendered.files) io.out(file);
 		return {
@@ -487,7 +491,7 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 	} catch (err) {
 		if (!(err instanceof RenderFailed)) throw err;
 		io.err(`error: ${err.message}`);
-		for (const d of err.diagnostics) io.err(format(d));
+		for (const d of err.diagnostics) io.err(format(located(d, quill.locate(), io.cwd)));
 		return {
 			code: EXIT.wrong,
 			report: { ok: false, files: [], diagnostics: err.diagnostics.map(toReport) }
@@ -632,7 +636,9 @@ async function preview(args: Args, io: Io): Promise<Outcome | undefined> {
 	const port = portOf(args, PORTS.preview);
 	const dir = resolve(io.cwd, args.values.get('--out') ?? 'dist');
 	if (!existsSync(join(dir, 'index.html')))
-		throw new Error(`${dir} holds no build: run \`quillmark build\` first`);
+		throw new Error(
+			`${relative(io.cwd, dir) || '.'} holds no build: run \`npx quillmark build\` first`
+		);
 	const bound = await listen(
 		createStaticServer([{ prefix: '', root: dir }], {
 			caching: 'host',
@@ -685,8 +691,10 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 interface Verb {
 	run(args: Args, io: Io): Promise<Outcome | undefined>;
 	spec: Spec;
-	usage: string[];
-	notes: string[];
+	/** Its line in the top-level help: the words after `quillmark`, and what it does. */
+	summary: [string, string];
+	/** Its own help, every argument and option, one line each. */
+	help: string;
 }
 
 const RENDER_GONE: Record<string, string> = {
@@ -697,37 +705,67 @@ const RENDER_GONE: Record<string, string> = {
 	'--stdout': 'give -o -'
 };
 
+const JSON_OPTION = '      --json            Print one JSON report on stdout and nothing else.';
+const QUILL_OR_FOLDER = [
+	'  <quill>               A directory holding Quill.yaml, a .quill file, a',
+	"                        quills/ folder, or a quill's name in it. Default: the",
+	'                        quill or quills/ folder you are in.'
+];
+
 const VERBS: Record<string, Verb> = {
 	init: {
 		run: init,
 		spec: { words: 1 },
-		usage: ['quillmark init [<dir>] [--json]'],
-		notes: [
-			'Lays a new quill, Quill.yaml and plate.typ, in <dir> or the working directory, named after it.'
-		]
+		summary: ['init [<dir>]', 'Start a new quill: Quill.yaml and plate.typ'],
+		help: [
+			'quillmark init: start a new quill, Quill.yaml and plate.typ.',
+			'',
+			'Usage: quillmark init [<dir>] [options]',
+			'',
+			'  <dir>                 Where to lay it, created if missing. Default: here.',
+			'                        The quill is named after the directory.',
+			'',
+			'Options:',
+			JSON_OPTION,
+			'',
+			'A directory already holding Quill.yaml or plate.typ is refused.',
+			'',
+			'Examples:',
+			'  quillmark init my-letter            A quill named my_letter in my-letter/'
+		].join('\n')
 	},
 	adopt: {
 		run: adopt,
 		spec: { values: ['--out', '--name'], words: 1 },
-		usage: [
-			'quillmark adopt [<main.typ|quill_dir|@preview/name[:version]>] [-o|--out <dir>] [--name <quill_name>] [--json]'
-		],
-		notes: [
-			'Makes a Typst project a quill where it stands, or in --out; a Typst Universe template is laid in --out, or in a new directory named after the quill.',
-			'Run again on a quill, with no file, to vendor what its plate has come to import: Quill.yaml is kept as it is, and files are added, never removed.'
-		]
-	},
-	check: {
-		run: check,
-		spec: { switches: ['--strict', '--regions'], words: Infinity },
-		usage: [
-			'quillmark check [<quill|quills folder|name>] [<document.md> ...] [--strict] [--regions] [--json]'
-		],
-		notes: [
-			'A quill alone: it loads, and its empty, blank and example documents render; any diagnostic on the example fails it.',
-			"A quills/ folder: every version of every quill, drafts included. Documents: each against its quill's schema.",
-			'--strict fails on warnings; --regions renders each document and reports the fields no click reaches.'
-		]
+		summary: ['adopt <main.typ>', 'Make a Typst project a quill where it stands'],
+		help: [
+			'quillmark adopt: make a Typst project, or a Typst Universe template, a quill.',
+			'',
+			'Usage: quillmark adopt [<main.typ> | <quill> | @preview/<name>[:<version>]] [options]',
+			'',
+			"  <main.typ>            The project's main file. The quill is the directory",
+			'                        holding it, adopted where it stands: adopt adds',
+			'                        Quill.yaml, the packages it imports and the fonts it',
+			'                        needs, and changes no file of yours.',
+			'  <quill>               A quill adopt made: adds what its plate has come to',
+			'                        import. Default: the quill you are in.',
+			'  @preview/<name>       A template on Typst Universe, laid in a new directory',
+			'                        named after it.',
+			'',
+			'Options:',
+			'  -o, --out <dir>       Lay the quill in <dir> instead, an empty or new',
+			'                        directory.',
+			"      --name <name>     The quill's name, snake_case. Default: the",
+			"                        directory's name.",
+			JSON_OPTION,
+			'',
+			'Run it again after adding an import or a font, and it adds what is missing;',
+			'Quill.yaml is kept as it is, and nothing is removed.',
+			'',
+			'Examples:',
+			'  quillmark adopt main.typ            This project, here',
+			'  quillmark adopt @preview/charged-ieee'
+		].join('\n')
 	},
 	render: {
 		run: render,
@@ -738,49 +776,138 @@ const VERBS: Record<string, Verb> = {
 			words: 2,
 			gone: RENDER_GONE
 		},
-		usage: [
-			'quillmark render [<quill|name|document.md>] [<document.md>] [-o|--out <file>] [-f|--format pdf|docx|png|svg]',
-			'                [--blank] [--font <file>]... [--today <YYYY-MM-DD>] [--ppi <n>] [--title <text>] [--json]'
-		],
-		notes: [
-			"With no document it renders the quill's example, or the blank form where it declares none; --blank asks for the blank form.",
-			'-o is a file whose extension picks the format; -o - writes to stdout. Without -o the file lands beside the document,',
-			'or in the working directory as <quill>.<ext>, and beside the quill directory where that would fall inside it.',
-			'Pages of PNG or SVG are numbered: out-1.png, out-2.png. A render removes the pages an earlier one to the same -o left.'
-		]
+		summary: ['render', 'Render the quill, or a document, to PDF, Word, PNG or SVG'],
+		help: [
+			'quillmark render: render a quill, or a document, to PDF, Word, PNG or SVG.',
+			'',
+			'Usage: quillmark render [<quill>] [<document.md>] [options]',
+			'',
+			'  <quill>               A directory holding Quill.yaml, a .quill file, or a',
+			"                        quill's name in the quills/ folder. Default: the",
+			'                        quill you are in.',
+			'  <document.md>         A document to fill the quill with. Default: the',
+			"                        quill's example, else its blank form.",
+			'',
+			'Options:',
+			'  -o, --out <file>      The file to write; its extension picks the format,',
+			'                        and - writes to stdout. Default: <document>.pdf',
+			'                        beside the document, else <quill>.pdf here, never',
+			'                        inside the quill.',
+			'  -f, --format <fmt>    pdf, docx, png or svg, for when -o names none.',
+			'      --blank           Render the blank form rather than the example.',
+			'      --font <file>     Add a font file; repeat for more.',
+			'      --today <date>    The date a today field renders as, YYYY-MM-DD.',
+			'      --ppi <n>         Pixels per inch for png. Default: 144.',
+			"      --title <text>    The PDF or Word document's title.",
+			JSON_OPTION,
+			'',
+			'PNG and SVG write one file a page: paper-1.png, paper-2.png.',
+			'',
+			'Examples:',
+			'  quillmark render -o paper.docx      The quill you are in, as a Word file',
+			'  quillmark render letter.md          A document, to letter.pdf beside it',
+			'  quillmark render --blank -f png     The blank form, a PNG per page'
+		].join('\n')
+	},
+	check: {
+		run: check,
+		spec: { switches: ['--strict', '--regions'], words: Infinity },
+		summary: ['check', 'Check the quill renders, or documents against its fields'],
+		help: [
+			'quillmark check: check a quill renders, or documents against its fields.',
+			'',
+			'Usage: quillmark check [<quill>] [<document.md> ...] [options]',
+			'',
+			...QUILL_OR_FOLDER,
+			"  <document.md>         Documents to check against their quill's fields.",
+			'                        Without one, the quill itself is checked: it loads,',
+			'                        and its empty document, blank form and example render.',
+			'',
+			'Options:',
+			'      --strict          Fail on warnings too.',
+			'      --regions         Also report the filled fields no click on the page',
+			'                        reaches.',
+			JSON_OPTION,
+			'',
+			'Exit 0 when everything passes, 1 when something fails, 2 when the command',
+			'is wrong.',
+			'',
+			'Examples:',
+			'  quillmark check                     The quill you are in',
+			'  quillmark check --strict            The same, failing on warnings, for CI',
+			'  quillmark check letter.md memo.md   Two documents against their quills'
+		].join('\n')
 	},
 	studio: {
 		run: studio,
 		spec: { values: ['--port'], repeated: ['--allow-host'], switches: ['--open'], words: 1 },
-		usage: [
-			'quillmark studio [<quill|quills folder|name>] [-p|--port <n>] [--open] [--allow-host <name>]...'
-		],
-		notes: [
-			'Opens studio on a quill or every quill in a quills/ folder, drafts included, and repacks on save;',
-			'a .quill file is served as it is.',
-			HOSTS_NOTE
-		]
-	},
-	build: {
-		run: build,
-		spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
-		usage: ['quillmark build [<quill|quills folder|name>] [-o|--out <dir>] [-D|--drafts] [--json]'],
-		notes: [
-			'Lays the studio site, the client and the packed quills, into --out: dist/ at a quills/ folder, else in the',
-			'working directory, never inside a quill. --drafts admits versions below 0.1.0 from a quills/ folder.'
-		]
+		summary: ['studio', 'Open the quill in the browser, reloading on every save'],
+		help: [
+			'quillmark studio: open the quill in the browser, reloading on every save.',
+			'',
+			'Usage: quillmark studio [<quill>] [options]',
+			'',
+			...QUILL_OR_FOLDER,
+			'',
+			'Options:',
+			'      --open            Open it in your browser.',
+			`  -p, --port <n>        Default: ${PORTS.studio}.`,
+			'      --allow-host <h>  Also answer requests for <h>, such as a forwarded',
+			"                        port's host name; repeat for more. Default: localhost",
+			'                        only.',
+			'',
+			'Versions below 0.1.0 are included, and a .quill file is served as it is.',
+			'Stop it with Ctrl-C.',
+			'',
+			'Examples:',
+			'  quillmark studio --open'
+		].join('\n')
 	},
 	pack: {
 		run: packVerb,
 		spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
-		usage: [
-			'quillmark pack [<quill|quills folder|name>] [-o|--out <file|dir>] [-D|--drafts] [--json]'
-		],
-		notes: [
-			'A quill: one <name>-<version>.quill in the working directory, beside the quill when run inside it, or the file -o names.',
-			'A quills/ folder: quiver.json and a .quill per quill into the directory -o names, which it needs;',
-			'--drafts admits versions below 0.1.0.'
-		]
+		summary: ['pack', 'Pack the quill into one .quill file'],
+		help: [
+			'quillmark pack: pack a quill into one .quill file.',
+			'',
+			'Usage: quillmark pack [<quill>] [options]',
+			'',
+			...QUILL_OR_FOLDER,
+			'',
+			'Options:',
+			'  -o, --out <path>      A quill: the .quill file. Default: <name>-<version>.quill',
+			'                        here, beside the quill when run inside it.',
+			'                        A quills/ folder: the directory to write, needed.',
+			'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
+			JSON_OPTION,
+			'',
+			'Examples:',
+			'  quillmark pack                      letter-1.0.0.quill, beside the quill',
+			'  quillmark pack . -o public/quills   Every quill in quills/, for a web app'
+		].join('\n')
+	},
+	build: {
+		run: build,
+		spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
+		summary: ['build', 'Build a static site that fills in and renders the quill'],
+		help: [
+			'quillmark build: build a static site that fills in and renders the quill.',
+			'',
+			'Usage: quillmark build [<quill>] [options]',
+			'',
+			...QUILL_OR_FOLDER,
+			'',
+			'Options:',
+			'  -o, --out <dir>       Default: dist/ beside quills/, or here. Never inside',
+			'                        a quill.',
+			'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
+			JSON_OPTION,
+			'',
+			'It does not check the quill: run quillmark check first.',
+			'',
+			'Examples:',
+			'  quillmark build -o ../site && quillmark preview -o ../site'
+		].join('\n')
 	},
 	preview: {
 		run: preview,
@@ -790,43 +917,125 @@ const VERBS: Record<string, Verb> = {
 			switches: ['--open'],
 			words: 0
 		},
-		usage: ['quillmark preview [-o|--out <dir>] [-p|--port <n>] [--open] [--allow-host <name>]...'],
-		notes: ['Serves the build in --out (dist) as a static host will.', HOSTS_NOTE]
+		summary: ['preview', 'Serve that site locally, as a host will'],
+		help: [
+			'quillmark preview: serve a built site locally, as a static host will.',
+			'',
+			'Usage: quillmark preview [options]',
+			'',
+			'Options:',
+			'  -o, --out <dir>       The build to serve. Default: dist/.',
+			'      --open            Open it in your browser.',
+			`  -p, --port <n>        Default: ${PORTS.preview}.`,
+			'      --allow-host <h>  Also answer requests for <h>; repeat for more.',
+			'',
+			'Examples:',
+			'  quillmark build && quillmark preview --open'
+		].join('\n')
 	},
 	docs: {
 		run: docs,
 		spec: { words: 1 },
-		usage: ['quillmark docs [<page>]'],
-		notes: [
-			'Prints a reference page for building a quill, or with none named, lists them and where the scripts are.'
-		]
+		summary: ['docs [<page>]', 'Print the guide to building a quill'],
+		help: [
+			'quillmark docs: print the guide to building a quill.',
+			'',
+			'Usage: quillmark docs [<page>]',
+			'',
+			'  <page>                A page to print. Default: list them.',
+			'',
+			'Examples:',
+			'  quillmark docs from-typst'
+		].join('\n')
 	}
 };
 
+/** The top-level help's groups, each verb under the stage of a quill's life it serves. */
+const GROUPS: [string, string[]][] = [
+	['Make a quill', ['init', 'adopt']],
+	['Work on it', ['render', 'check', 'studio']],
+	['Publish it', ['pack', 'build', 'preview']],
+	['Reference', ['docs']]
+];
+
 /** Verbs that are gone, each with the line naming its replacement. */
 const VERB_GONE: Record<string, string> = {
-	serve: 'quillmark serve is `quillmark studio`'
+	serve: 'quillmark serve is `npx quillmark studio`'
+};
+
+/** The word a Typst author reaches for first, with the verbs that do it. */
+const VERB_HABIT: Record<string, string> = {
+	compile:
+		'`npx quillmark render` renders a quill; `npx quillmark adopt main.typ` makes a Typst project one'
 };
 
 /** Verbs that print one JSON object under `--json`; the servers print addresses and run on. */
 const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build', 'pack']);
 
 function usage(verb?: string): string {
-	if (verb !== undefined && Object.hasOwn(VERBS, verb)) {
-		const { usage, notes } = VERBS[verb]!;
-		return ['Usage:', ...usage.map((u) => `  ${u}`), '', ...notes].join('\n');
-	}
+	if (verb !== undefined && Object.hasOwn(VERBS, verb)) return VERBS[verb]!.help;
+	const verbs = GROUPS.map(([title, names]) =>
+		[
+			title,
+			...names.map((name) => {
+				const [said, does] = VERBS[name]!.summary;
+				return `  ${said.padEnd(20)}${does}`;
+			})
+		].join('\n')
+	);
 	return [
-		'Usage:',
-		...Object.values(VERBS).flatMap((v) => v.usage.map((u) => `  ${u}`)),
+		`quillmark ${VERSION}: turn a Typst template into a quill, a form people fill in`,
+		'and render to PDF or Word.',
 		'',
-		'A verb acts on a quill directory or .quill file, a directory holding quills/, a document, a quill name',
-		'in the enclosing quills/ folder, or, given none, the quill or quills/ folder the working directory is in.',
-		'quillmark <verb> --help prints that verb alone; quillmark --version prints the version.'
+		'Usage: quillmark <verb> [<quill>] [options]',
+		'',
+		verbs.join('\n\n'),
+		'',
+		'A verb works on the quill you are in unless you name one: a directory',
+		"holding Quill.yaml, a .quill file, a quills/ folder or a quill's name in it.",
+		'',
+		'Run quillmark <verb> --help for its options.'
 	].join('\n');
 }
 
+/** What a refusal of the command line says after its own line: where the verb's options
+ *  are, unless the line already names the command to run. */
+const pointer = (verb: string | undefined, said: string): string[] =>
+	said.includes('`')
+		? []
+		: [
+				verb !== undefined && Object.hasOwn(VERBS, verb)
+					? `Run \`npx quillmark ${verb} --help\` for its options.`
+					: 'Run `npx quillmark --help` for the verbs.'
+			];
+
+/** The verb `word` is likeliest a slip of: one within two edits, where there is one. */
+function nearest(word: string): string | undefined {
+	const distance = (a: string, b: string): number => {
+		let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+		for (let i = 1; i <= a.length; i++) {
+			const next = [i];
+			for (let j = 1; j <= b.length; j++)
+				next[j] = Math.min(
+					row[j]! + 1,
+					next[j - 1]! + 1,
+					row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)
+				);
+			row = next;
+		}
+		return row[b.length]!;
+	};
+	const [best] = Object.keys(VERBS)
+		.map((verb) => [verb, distance(word, verb)] as const)
+		.filter(([, d]) => d <= 2)
+		.sort((a, b) => a[1] - b[1]);
+	return best?.[0];
+}
+
 async function main(argv: string[]): Promise<number> {
+	// `help <verb>` is that verb's help, and `help <unknown>` the unknown verb's refusal.
+	if (argv[0] === 'help' && argv[1] !== undefined && !Object.hasOwn(VERBS, argv[1]))
+		argv = argv.slice(1).filter((arg) => arg !== '--help' && arg !== '-h');
 	const [verb, ...rest] = argv;
 	if (verb === '--version' || verb === '-V') {
 		console.log(`quillmark ${VERSION}`);
@@ -841,12 +1050,15 @@ async function main(argv: string[]): Promise<number> {
 		return EXIT.ok;
 	}
 	if (!known) {
+		const near = verb === undefined ? undefined : nearest(verb);
 		const said =
 			verb === undefined
 				? undefined
 				: Object.hasOwn(VERB_GONE, verb)
 					? VERB_GONE[verb]!
-					: `quillmark has no verb "${verb}"`;
+					: Object.hasOwn(VERB_HABIT, verb)
+						? `quillmark has no verb ${verb}: ${VERB_HABIT[verb]!}`
+						: `quillmark has no verb "${verb}"${near === undefined ? '' : `: did you mean ${near}?`}`;
 		if (said !== undefined && rest.includes('--json')) {
 			const report: Report = {
 				ok: false,
@@ -856,8 +1068,8 @@ async function main(argv: string[]): Promise<number> {
 			console.log(JSON.stringify(report, null, 2));
 			return EXIT.usage;
 		}
-		if (said !== undefined) console.error(`error: ${said}`);
-		if (verb === undefined || !Object.hasOwn(VERB_GONE, verb)) console.error(usage());
+		if (said === undefined) console.error(usage());
+		else for (const line of [`error: ${said}`, ...pointer(undefined, said)]) console.error(line);
 		return EXIT.usage;
 	}
 	const json = rest.includes('--json');
@@ -894,7 +1106,7 @@ async function main(argv: string[]): Promise<number> {
 			for (const d of diagnostics) console.error(format(d));
 		} else {
 			console.error(`error: ${message(err)}`);
-			if (err instanceof Usage) console.error(usage(verb));
+			if (err instanceof Usage) for (const line of pointer(verb, message(err))) console.error(line);
 		}
 		return code;
 	}
