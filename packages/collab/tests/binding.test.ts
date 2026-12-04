@@ -6,7 +6,17 @@ import * as Y from 'yjs';
 import { bindDocument, Diverged, seedDocument } from '../src/document.js';
 import { inserts, project } from '../src/project.js';
 import { contentRoot, contentTypes, readField } from '../src/shape.js';
-import { core, deliver, edit, peers, quill, settle, snapshot, type Peer } from './helpers.js';
+import {
+	core,
+	deliver,
+	edit,
+	peers,
+	quill,
+	rogue,
+	settle,
+	snapshot,
+	type Peer
+} from './helpers.js';
 import type { Delta } from '../src/delta.js';
 
 const example = () => quill().exampleDocument()!;
@@ -109,6 +119,19 @@ describe('content', () => {
 		expect(body(a).anchors).toEqual([{ id: 'c1', start: 9, end: 12 }]);
 		expect(body(b).anchors).toBeUndefined();
 		expect(body(a).text).toBe(body(b).text);
+	});
+
+	it('takes a block id it did not write from Y, and keeps its own anchors', () => {
+		const [a, b] = peers(2, example);
+		a.doc.apply({ card: a.doc.cardId(0) }, { steps: [{ anchor: { id: 'c1', start: 0, end: 7 } }] });
+		a.binding.push();
+		const bad = rogue([a, b]);
+		bad.ydoc.transact(() =>
+			contentTypes(bad.ydoc, contentRoot(a.binding.ids[0])).meta.set('qm:id', 'rogue')
+		);
+		settle([a, b, bad]);
+		for (const p of [a, b]) expect(body(p, 0).blocks[0].id).toBe('rogue');
+		expect(body(a, 0).anchors).toEqual([{ id: 'c1', start: 0, end: 7 }]);
 	});
 
 	it('the leader writes a repair that inserts back, and every client then reads none', () => {

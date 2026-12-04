@@ -335,11 +335,9 @@ const BAD_KIND = [
 /** Writes no binding makes that the projection reads past: attributes the text does not fit. */
 const MISPLACED = ['onText', 'onLine', 'onSlot'] as const;
 /** Writes no binding makes that the projection reads as defaults: records that do not parse or
- *  have the wrong shape. */
-const MALFORMED = ['path', 'kind', 'meta', 'island', 'slot', 'container', 'mark'] as const;
-/** Block ids no binding writes: one that is not a string, or one another block holds. */
-const BAD_IDS = ['id'] as const;
-type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number] | (typeof BAD_IDS)[number];
+ *  have the wrong shape, and block ids that are not strings or that another block holds. */
+const MALFORMED = ['path', 'kind', 'meta', 'id', 'island', 'slot', 'container', 'mark'] as const;
+type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number];
 
 /** Every content root `ydoc` holds: each card's body, and each field its map marks content. */
 function rootsOf(ydoc: Y.Doc): string[] {
@@ -503,19 +501,6 @@ describe('three peers beside a peer that writes what no binding writes', () => {
 		}
 		console.log(`fuzz beside a malformed peer: ${SEEDS} seeds, ${edits} edits landed`);
 		expect(edits).toBeGreaterThan(0);
-		expect(failures.slice(0, 10)).toEqual([]);
-	});
-
-	// A Document keeps a block's id through `replace`, so peers that hold different ids for one
-	// block each write their own back (INVARIANTS §Testing).
-	it(`refuse nothing past block ids no binding writes, over ${SEEDS} seeds`, () => {
-		const q = quill();
-		const failures: string[] = [];
-		for (let seed = 1; seed <= SEEDS; seed++)
-			for (const p of run(seed, q, BAD_IDS).all) {
-				if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
-				if (p.binding.holding) failures.push(`seed ${seed}: a field is held`);
-			}
 		expect(failures.slice(0, 10)).toEqual([]);
 	});
 });

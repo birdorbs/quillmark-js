@@ -213,11 +213,11 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	}
 
 	/**
-	 * Write `content`, the projection of `root`, over the field at `addr`. The value `replace`
-	 * lands can differ from the projection by ids; such a field is named in `reminted`, to be
-	 * written back to Y. A field the Document does not hold is stored whole, as `replace` would
-	 * write it in the rich codec. Returns the change the write made to the field's text, none for
-	 * one stored whole.
+	 * Write `content`, the projection of `root`, over the field at `addr`. `replace` keeps the
+	 * codec and each block id no edit can give, so a value that lands otherwise is stored whole as
+	 * the projection with the landed value's anchors. A main body cannot be: one that still differs
+	 * is named in `reminted`, to be written back to Y. Returns the change the write made to the
+	 * field's text, none for one stored whole.
 	 */
 	function land(
 		root: string,
@@ -225,13 +225,35 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		content: Content,
 		reminted: { root: string; addr: Addr }[]
 	): Delta | undefined {
-		const held = storedContent(addr) !== undefined;
-		const applied = held ? doc.replace(writeAddr(addr), content).applied : undefined;
-		if (!held) doc.unchecked.storeField(addr, content);
-		const landed = contentKey(storedContent(addr));
-		synced.set(root, landed);
-		if (landed !== contentKey(content)) reminted.push({ root, addr });
+		const before = storedContent(addr);
+		const applied = before ? doc.replace(writeAddr(addr), content).applied : undefined;
+		if (!before) doc.unchecked.storeField(addr, content);
+		const want = contentKey(content);
+		let landed = storedContent(addr);
+		if (contentKey(landed) !== want && storeWhole(addr, withAnchorsOf(content, landed)))
+			landed = storedContent(addr);
+		synced.set(root, contentKey(landed));
+		if (contentKey(landed) !== want) reminted.push({ root, addr });
 		return applied && deltaOf(applied);
+	}
+
+	/** Store `content` whole at `addr`; `false` for the main body, which only `replace` writes. */
+	function storeWhole(addr: Addr, content: Content): boolean {
+		if (addr.field !== undefined) {
+			doc.unchecked.storeField(addr, content);
+			return true;
+		}
+		const c = addr.card;
+		if (typeof c !== 'number') return false;
+		const was = doc.card(c);
+		doc.removeCard(c);
+		try {
+			doc.unchecked.insertCard({ ...was, body: content }, c);
+		} catch (e) {
+			doc.unchecked.insertCard(was, c);
+			throw e;
+		}
+		return true;
 	}
 
 	/** Write each field's Document value to Y, where it landed under ids Y does not hold or,
@@ -766,6 +788,24 @@ function titleOf(ext: Record<string, unknown> | undefined): string | undefined {
 }
 
 const sameAddr = (a: Addr, b: Addr): boolean => a.card === b.card && a.field === b.field;
+
+/** `content` carrying the anchors `from` holds, where their text is one: its own, and each slot's of
+ *  the island at the same place. */
+function withAnchorsOf(content: Content, from: Content | undefined): Content {
+	if (!from || from.text !== content.text) return content;
+	const out: Content = { ...content };
+	if (from.anchors?.length) out.anchors = from.anchors;
+	if (content.islands && from.islands)
+		out.islands = content.islands.map((island, i) => {
+			const was = from.islands![i];
+			if (!island.slots || !was?.slots) return island;
+			const slots = Object.fromEntries(
+				Object.entries(island.slots).map(([k, v]) => [k, withAnchorsOf(v, was.slots![k])])
+			);
+			return { ...island, slots };
+		});
+	return out;
+}
 
 /** A content value's key for comparing what Y carries: its anchors are the Document's own. */
 function contentKey(content: Content | undefined): string {
