@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.201.0 - 2026-12-05
+
 **Word export places more as Typst does.** `quillmark` carries `@quillmark/wasm` 0.148.0: in `render -o x.docx` a picture after text starts below that line, a negative space Word cannot hold is taken from the next gap, a wide block keeps its overhang, a columns block is its own section, a cell keeps its vertical alignment, and a fractional spacing is left out rather than frozen at one height. A plate importing an `@preview` package the quill does not vendor fails as `typst::package_not_found`.
 
 **`quill.exclude` says what a quill's directory holds that is not the quill.** List gitignore patterns under `quill.exclude` in `Quill.yaml` and every verb leaves those files out, never reading them, and a plate that reads one is told which pattern excludes it. A first `adopt` of a folder holding a file too large for a quill names the file and its size and says to move it out, exiting `2`, as a `--name` other than an adopted quill's now does. `render` with no `-o` inside a quill writes into its `out/`, where it wrote beside the quill, so `adopt` suggests `render -f docx`, which writes `out/<name>.docx` and adds nothing to the quill.

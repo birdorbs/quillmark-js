@@ -36,7 +36,7 @@
 		"check:pack": "publint"
 	},
 	"dependencies": {
-		"quillmark": "0.200.3"
+		"quillmark": "0.201.0"
 	},
 	"devDependencies": {
 		"publint": "^0.3.25",
