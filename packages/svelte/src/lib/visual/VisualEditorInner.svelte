@@ -2482,8 +2482,8 @@
 		font-weight: var(--_qm-weight-mid);
 		color: var(--_qm-ink);
 	}
-	/* Words at the label ink, unboxed: the stack's foot already holds one outlined pill, and
-	   a second would stand as its equal. */
+	/* Words at the label ink, unboxed: the stack's foot already holds the add strip's label,
+	   and a box would stand this over it. */
 	.qm-restore {
 		display: flex;
 		justify-content: center;
@@ -2821,22 +2821,15 @@
 			opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* The append point is the one strip read at rest, so it is a pill sized to its words
-	   at the ink, outlined by the well's hairline rather than dashed: the document's main
-	   structural action stands as plainly as the controls inside a card. */
-	.qm-add-card-marked {
-		justify-content: center;
-	}
+	/* The append point is the strip between cards with its words in it: the same full-bleed
+	   row and the same fill on arrival, so the one difference a reader sees is the label.
+	   It takes the height that centres the words, and rests dim rather than absent, having
+	   something to be seen. */
 	.qm-add-card-marked :global(.qm-add-btn) {
-		width: auto;
 		height: var(--_qm-tap-min);
-		padding-inline: var(--_qm-space-3);
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
-		color: var(--_qm-ink);
-		background: var(--_qm-surface);
-		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
-		opacity: 1;
+		opacity: var(--_qm-opacity-idle);
 	}
 	/* One arrival, three ways in. Keyboard focus, because the fill is the only thing that
 	   reads as the trigger on a bare strip; and an open menu, because it portals out of
