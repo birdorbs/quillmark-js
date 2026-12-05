@@ -27,7 +27,7 @@ const LETTER: Package = {
 	name: 'plain-letter',
 	version: '1.2.0',
 	license: 'MIT',
-	authors: ['Ada Lovelace <ada@example.com>'],
+	authors: ['Nick Carraway <nick@example.com>'],
 	template: { path: 'template', entrypoint: 'main.typ' },
 	files: {
 		'lib.typ': '#import "@preview/rule-kit:0.3.0": rule\n#let letter(body) = { rule(); body }\n',
@@ -62,7 +62,7 @@ describe('adopt', () => {
 			]);
 			expect(adopted.quill.path).toBe(out);
 			const yaml = await readFile(join(cwd, out, 'Quill.yaml'), 'utf8');
-			expect(yaml).toContain('author: "Ada Lovelace"');
+			expect(yaml).toContain('author: "Nick Carraway"');
 			expect(yaml).toContain(`license: "${LETTER.license}"`);
 
 			const { fail, said } = await gate(cwd, { strict: true });

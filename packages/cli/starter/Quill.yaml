@@ -19,7 +19,7 @@ schema:
     fields:
       sender:
         type: text
-        example: Ada Lovelace
+        example: Nick Carraway
         description: Your name, as it appears in the letterhead and the signature.
       recipient:
         type: text

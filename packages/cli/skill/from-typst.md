@@ -59,7 +59,7 @@ name = "plain-notice"
 version = "0.1.0"
 entrypoint = "lib.typ"
 namespace = "preview"
-authors = ["Ada Lovelace"]
+authors = ["Nick Carraway"]
 license = "MIT"
 ```
 
@@ -85,7 +85,7 @@ quill:
   version: 0.0.1
   backend: typst
   description: A one-page notice
-  author: Ada Lovelace # the template's author
+  author: Nick Carraway # the template's author
   license: MIT # the template's licence
   homepage: https://example.com/plain-notice
 

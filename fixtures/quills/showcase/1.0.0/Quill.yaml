@@ -62,8 +62,8 @@ schema:
           group: identity
           compact: true
         example:
-          - Ada Lovelace
-          - Grace Hopper
+          - Nick Carraway
+          - Jordan Baker
         description: "One-line text elements. Asks for `ui.compact` and is declined: an array grows with the document, and a row is as tall as its tallest cell. The one array declaring a literal `default:`, and a list ghosts nothing — the line prints only while the field is unset."
 
       contact:
@@ -98,7 +98,7 @@ schema:
         ui:
           group: identity
         example:
-          - A. LOVELACE
+          - N. CARRAWAY
           - Author
         description: Signed by. Placed through the helper's `signature-field`, so its region comes from a widget rather than from glyph spans.
 
@@ -130,11 +130,11 @@ schema:
           group: identity
           layout: table
         example:
-          - name: Ada Lovelace
+          - name: Nick Carraway
             role: author
             since: "2025-11-03"
             lead: true
-          - name: Grace Hopper
+          - name: Jordan Baker
             role: reviewer
         description: "Who worked on it. An `array` of `object` whose every cell is one line tall, asking for `ui.layout: table` on the array's own `ui` and granted it: a column per property under a header, each row carrying its remove alone. Capped at `max: 3`, so the add chip disables at three and the count beside it says why. `name` is a content cell and regions through the plate's loop; the scalar cells reach the preview through the array's own region."
 
@@ -153,8 +153,8 @@ schema:
           group: content
         default: ""
         example: |-
-          Research Directorate
-          *Library*, Building 4
+          Probity Trust
+          *Bond Department*, Floor 4
         description: "Who receives a copy, one per line. A `richtext` of `shape: lines`: formatted lines with no list, heading or table, so `1.` opening a line stays text."
 
       keywords:

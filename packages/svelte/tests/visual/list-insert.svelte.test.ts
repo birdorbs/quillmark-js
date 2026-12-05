@@ -35,7 +35,7 @@ schema:
                   type: text
 `);
 
-const memo = (memoFor: string[], signers: string[] = ['ADA']): Document => {
+const memo = (memoFor: string[], signers: string[] = ['NICK']): Document => {
 	const doc = core.Document.parse(
 		[
 			'~~~',
@@ -108,8 +108,8 @@ describe('a member put in before the end of a list', () => {
 	});
 
 	it('draws a record put in before the end of a list of records where it would stand', async () => {
-		const doc = memo(['123 OG/CC'], ['ADA', 'GRACE']);
-		const answer = memo(['123 OG/CC'], ['MARY', 'ADA', 'GRACE']);
+		const doc = memo(['123 OG/CC'], ['NICK', 'JORDAN']);
+		const answer = memo(['123 OG/CC'], ['DAISY', 'NICK', 'JORDAN']);
 		const { r, group } = await review(doc, answer);
 		expect(rows(group, 'signers').map((row) => row.startsWith('+'))).toEqual([true, false, false]);
 		answerOn(r.target, 'p0', 'accept');

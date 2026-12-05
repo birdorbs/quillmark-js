@@ -94,21 +94,21 @@ describe('an object field', () => {
 			props.map((p) => p.querySelector('.qm-field-label')?.textContent?.replace(/\s+/g, ' ').trim())
 		).toEqual(['Name', 'Email', 'Reply by', 'Listed', 'Note']);
 
-		typeLeaf(props[0], 'Ada Lovelace');
-		expect(read(q, doc, 'contact')).toEqual({ name: 'Ada Lovelace' });
+		typeLeaf(props[0], 'Nick Carraway');
+		expect(read(q, doc, 'contact')).toEqual({ name: 'Nick Carraway' });
 
 		// The second property commits the object by value, so the first has to ride
 		// along: a commit that carried only the edited key would drop it.
 		typeLeaf(props[1], 'ada@example.org');
 		expect(read(q, doc, 'contact')).toEqual({
-			name: 'Ada Lovelace',
+			name: 'Nick Carraway',
 			email: 'ada@example.org'
 		});
 
 		props[3].querySelector<HTMLElement>('[role="switch"]')!.click();
 		flushSync();
 		expect(read(q, doc, 'contact')).toEqual({
-			name: 'Ada Lovelace',
+			name: 'Nick Carraway',
 			email: 'ada@example.org',
 			listed: true
 		});
@@ -122,10 +122,10 @@ describe('an object field', () => {
 		const props = [
 			...field(target, 'Point of contact').querySelectorAll<HTMLElement>('.qm-object-prop')
 		];
-		typeLeaf(props[0], 'Ada Lovelace');
+		typeLeaf(props[0], 'Nick Carraway');
 		typeLeaf(props[1], 'ada@example.org');
 		expect(read(q, doc, 'contact')).toEqual({
-			name: 'Ada Lovelace',
+			name: 'Nick Carraway',
 			email: 'ada@example.org'
 		});
 
@@ -141,7 +141,10 @@ describe('an object field', () => {
 	it('mounts its content property as a prose leaf reading at the property codec', () => {
 		const q = quill();
 		const doc = q.seedDocument();
-		q.writer(doc).set('contact', { name: 'Ada Lovelace', note: 'ask for *Ada*, not Augusta' });
+		q.writer(doc).set('contact', {
+			name: 'Nick Carraway',
+			note: 'ask for *Nick*, not Mr. Carraway'
+		});
 		const { target } = mountEditor(q, doc);
 
 		const props = [
@@ -150,7 +153,7 @@ describe('an object field', () => {
 		const leaf = props[4].querySelector<HTMLElement>('.ProseMirror')!;
 		expect(leaf).not.toBeNull();
 		// `text`, so the asterisks are characters: nothing was lowered from them.
-		expect(leaf.textContent).toBe('ask for *Ada*, not Augusta');
+		expect(leaf.textContent).toBe('ask for *Nick*, not Mr. Carraway');
 		expect(leaf.querySelector('em, strong')).toBeNull();
 		// `for` cannot reach a `contenteditable`, so the label names it the other way.
 		expect(leaf.getAttribute('aria-labelledby')).toBe(
@@ -160,8 +163,8 @@ describe('an object field', () => {
 		// The property rests as its literal string, the scalar `text` field's rest form
 		// one key in, and the cell beside it rides the commit as ever.
 		expect(literal(doc.getStored('contact'))).toEqual({
-			name: 'Ada Lovelace',
-			note: 'ask for *Ada*, not Augusta'
+			name: 'Nick Carraway',
+			note: 'ask for *Nick*, not Mr. Carraway'
 		});
 	});
 });
@@ -308,8 +311,8 @@ describe('an array holding a bare value', () => {
 
 	it('draws a bare string as one row, and an edit writes the list', () => {
 		const q = quill();
-		const doc = loaded('authors: Ada Lovelace');
-		expect(literal(doc.getStored('authors'))).toBe('Ada Lovelace');
+		const doc = loaded('authors: Nick Carraway');
+		expect(literal(doc.getStored('authors'))).toBe('Nick Carraway');
 		const { target } = mountEditor(q, doc);
 		const leaves = () => [
 			...field(target, 'Authors').querySelectorAll<HTMLElement>(
@@ -320,8 +323,8 @@ describe('an array holding a bare value', () => {
 		expect(leaves().map((l) => l.textContent)).toEqual(
 			(rendered(q, doc, 'authors') as Content[]).map((c) => c.text)
 		);
-		typeLeaf(leaves()[0], 'Grace Hopper');
-		expect(literal(doc.getStored('authors'))).toEqual(['Grace Hopper']);
+		typeLeaf(leaves()[0], 'Jordan Baker');
+		expect(literal(doc.getStored('authors'))).toEqual(['Jordan Baker']);
 	});
 
 	it('draws a bare string as one prose row at its codec, and an add writes the list', () => {

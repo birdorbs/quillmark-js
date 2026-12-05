@@ -133,7 +133,7 @@ schema:
               type: text
               default: T
         default:
-          - who: Ada
+          - who: Nick
             tag: X
         ui:
           layout: table
@@ -508,7 +508,7 @@ describe('an array’s default', () => {
 		const target = open();
 		const crew = field(target, 'Crew');
 		press(leaf(cell(crew, 'who')), 'Enter');
-		expect(q.reader(doc).get('crew')).toEqual([{ who: 'Ada', tag: 'X' }, {}]);
+		expect(q.reader(doc).get('crew')).toEqual([{ who: 'Nick', tag: 'X' }, {}]);
 	});
 
 	it('keeps a table row whose default declares a cell beside the caret', () => {
@@ -592,7 +592,7 @@ describe('an optional cell', () => {
 
 		// A required cell emptied keeps its key, holding the empty answer.
 		const name = cell(field(target, 'Contact'), 'name');
-		typeLeaf(name, 'Ada');
+		typeLeaf(name, 'Nick');
 		typeLeaf(name, '');
 		expect(q.reader(doc).get('contact')).toEqual({ name: '' });
 	});
