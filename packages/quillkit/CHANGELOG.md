@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**quillkit runs `quillmark` 0.201.0**, which carries `@quillmark/wasm` 0.148.0 and reads `quill.exclude`; its own CHANGELOG has the rest.
+
 ## v0.36.0 - 2026-12-03
 
 **quillkit runs `quillmark`.** The tool publishes as `quillmark`; this package depends on it at one exact version and its `quillkit` command runs `quillmark` with the same arguments, after a one-line notice on stderr that `--json` leaves out.
