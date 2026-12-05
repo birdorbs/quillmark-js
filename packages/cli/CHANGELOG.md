@@ -28,6 +28,8 @@
 
 **Three refusals name the right thing.** `adopt` with no file in a Typst project names the command to run, `` `npx quillmark adopt main.typ` ``, as `render` there does. `render -o <directory>` says the directory is one and names a file in it, where it said the name carries no format. An unknown verb with `--help` is refused with exit 2, as it is without, where it printed the full help and exited 0.
 
+**The plugin's `wrap-typst` skill wraps every template.** A paper or a thesis becomes a form as a letter does, its title block the fields and its prose the body, and goes on to the gate and studio, where the skill stopped once the Word file was handed over. Content Markdown has no form for, such as a figure with a reference or a bibliography, is left out of the body and reported.
+
 ## v0.200.3 - 2026-12-04
 
 **Word export follows Typst's layout more closely.** `quillmark` carries `@quillmark/wasm` 0.147.2: in `render -o x.docx` Word kerns and hyphenates as Typst does, a numbered display equation is Word's own math with its number at the margin, tables keep their row heights, `hline`s, `vline`s and cell alignment, a page number in a header grid is a live field, an `h(1fr)` gap keeps what follows flush right, and an embedded font keeps only the characters the document shows, so a one-page paper in New Computer Modern is about 50 KB where it was 1.2 MB.
