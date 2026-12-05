@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.49.1 - 2026-12-05
+
 **The last "Add card" is the strip between cards with its label in it.** It is the same full-width row, resting dim and filling on hover or focus as every strip between cards does, in place of an outlined pill sized to its words.
 
 **A card's automatic title can be selected and edited in place.** It is the title box's placeholder, drawn at the ink a typed title takes, so it read as text that took no caret or selection. Focusing the box now puts it there as text, selected, and leaving it unchanged writes nothing.

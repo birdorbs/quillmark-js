@@ -1,6 +1,6 @@
 {
 	"name": "@quillmark/svelte",
-	"version": "0.49.0",
+	"version": "0.49.1",
 	"description": "Editor and live-preview surfaces over a Quillmark WASM session.",
 	"repository": {
 		"type": "git",
