@@ -285,7 +285,7 @@ The `quillmark` plugin turns one to three example documents, or a Typst template
 
 Then ask for a quill and hand it the examples as PDFs, or run `/quillmark:make-quill`.
 
-It also wraps a Typst template you already have. Name the template on Typst Universe or hand it the project, or run `/quillmark:wrap-typst`: `quillmark adopt` lays the template in the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A paper or a thesis, or any template whose documents need Typst in the body, such as figures with references or a bibliography, gets no form: the plugin adopts the project where it stands, hands over the Word file and opens it in studio.
+It also wraps a Typst template you already have. Name the template on Typst Universe or hand it the project, or run `/quillmark:wrap-typst`: `quillmark adopt` lays the template in the quill unchanged, its arguments become the form's fields, and the quill's example renders the page the template's own example does. A paper wraps as a letter does, its title block the fields and its prose the body; what Markdown has no form for, such as a figure with a reference or a bibliography, is left out of the body and reported.
 
 The plugin holds the method; the commands and references it follows ship in this package under [`skill/`](skill/README.md), and the plugin reads them with `npx quillmark docs`, so they match the quillmark that runs.
 

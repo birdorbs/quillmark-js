@@ -20,18 +20,6 @@ Never vendor by hand. `adopt` fetches each `@preview` package the example import
 - A Universe package with no template of its own is a library: write a `main.typ` that uses it as its README shows, and adopt that file.
 - A project given as pasted source goes into a directory first, under the file names its imports use.
 
-## No form
-
-A paper or a thesis, or any template whose documents need Typst in the body, gets no fields: the quill is the project as written, and its one document is the page the project prints. Adopt a project on disk where it stands, so the person's Typst stays the one source, and run from its directory:
-
-```sh
-npx quillmark adopt <main>.typ           # the report ends with the render command to run next
-npx quillmark check                      # the gate: the project renders
-npx quillmark studio --open              # the page, redrawn on save, with its PDF and Word downloads
-```
-
-A render with no `-o` writes into the quill's `out/`, which is never part of the quill. Run `adopt` again, with no file, after the project imports another package. The rest of this page is for a form.
-
 ## Layout
 
 | Path                                                | Holds                                                            |
