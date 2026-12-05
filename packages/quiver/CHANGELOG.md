@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.44.0 - 2026-12-05
+
 **Breaking:** the engine peer is `@quillmark/wasm` 0.148 or later. `readQuillTree` leaves out what the root `Quill.yaml`'s `quill.exclude` lists, asking the engine's matcher, and never reads an excluded file.
 
 **`out/` at a quill's root is not part of the quill**, as `.git`, `target` and `node_modules` are not, and `readQuillTree` refuses a tree over the `.quill` budget, naming the file that crosses it before reading it. `readQuillTree` passes over a symlink rather than refusing it, as Quillmark's own directory loader does, and is exported from `@quillmark/quiver/node`. `build` returns each quill it packed, and `buildQuill` its entry, with `files` and `bytes`, what the quill holds unpacked.
