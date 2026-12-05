@@ -11,7 +11,7 @@ If the person has only PDFs or Word files, use `make-quill`.
 
 ## Steps
 
-1. **Set up.** Run `npx quillmark@latest docs README` and `npx quillmark@latest docs from-typst`, and take every later command and mapping from the pages they print, running quillmark as `npx quillmark@latest` throughout; nothing needs laying or installing first. If `docs` is not a verb, or has no `from-typst` page, the quillmark that ran is older than this skill: name `@latest`.
+1. **Set up.** Run `npx quillmark@latest docs README` and `npx quillmark@latest docs from-typst`, and take every later command and mapping from the pages they print, running quillmark as `npx quillmark@latest` throughout; nothing needs laying or installing first.
 2. **Decide: a form, or the Word file alone.** The quill gets no form where the person wants only the Word file, as for a paper or a thesis, or where the people writing the documents need Typst in the body: figures with references, citations, a bibliography, or the template's own functions used inline. A body built from repeated entries, each a call to one of the template's functions followed by prose, as a CV's jobs are, is a form: each such function is a card kind. Read the example file to tell; a Typst Universe template's is on disk once adopted.
 3. **Adopt** with `adopt`, on the template's Typst Universe name or on the project's main file. A form goes into a draft version, `quills/<name>/0.0.1`, in the directory that holds the person's `quills/` or a new one. A project on disk that gets no form is adopted where it stands, so the person's Typst stays the one source. Never vendor a template, a package or a font by hand. Read the report: ask the person for the files of each font it says no file supplies, and tell them of any package it says names no licence.
 4. **Render the reference**, before any field exists, and look at every page. That render is what the quill must print. Render it once more to a `.docx` and hand the person that Word file now, with the warnings it printed: it is the template in Word before any form exists. With no form, go to step 10.
@@ -24,14 +24,11 @@ If the person has only PDFs or Word files, use `make-quill`.
 
 With no form, that is the whole job: the person keeps writing Typst, and renders again for a new Word file.
 
-For a form, stay. For each change the person asks for: edit, render, and rerun the comparison and every stress document before calling it done. When the person signs off, promote the draft to `0.1.0`, and every fixture's `$quill:` ref with it; only then offer to set up a deploy. Once documents exist on a released quill, a schema change is a new version directory.
+For a form, stay. For each change the person asks for: edit, render, and rerun the comparison and every stress document before calling it done. When the person signs off, promote the draft to `0.1.0`; only then offer to set up a deploy. Once documents exist on a released quill, a schema change is a new version directory.
 
 ## Principles
 
 1. The template is its author's work. Do not restyle, rename or rewrite it. An edit to the vendored copy is the last resort: the smallest that works, and reported.
 2. Credit travels with the template. `adopt` writes its licence, its author and where it came from into the quill and keeps the licence file beside the source; for a project that came from disk, write them yourself.
-3. A field is a literal the example file sets. Declare nothing else.
-4. The main prose is the body, never a field. A kind has a body only where it declares `body:`, so declare it on `main` and on each card kind whose content after the call is prose, and on no other.
-5. The person filling the form does not know Typst. Title and describe each field in their words: what to type, one example, when to leave it blank.
-6. Order and group fields by the writer's task, not by the function's signature.
-7. The reference decides. Compare the renders; never judge a match by eye.
+3. The person filling the form does not know Typst. Title and describe each field in their words: what to type, one example, when to leave it blank.
+4. Order and group fields by the writer's task, not by the function's signature.
