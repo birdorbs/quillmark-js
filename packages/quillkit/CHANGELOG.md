@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.36.1 - 2026-12-05
+
 **quillkit runs `quillmark` 0.201.0**, which carries `@quillmark/wasm` 0.148.0 and reads `quill.exclude`; its own CHANGELOG has the rest.
 
 ## v0.36.0 - 2026-12-03
