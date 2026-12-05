@@ -45,8 +45,8 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(t.querySelectorAll('.qm-array-table-row')).toHaveLength(2);
 
 		// Each cell is the property's own control, named by the row and the column.
-		expect(nameText(t, 0)).toBe('Ada Lovelace');
-		expect(nameText(t, 1)).toBe('Grace Hopper');
+		expect(nameText(t, 0)).toBe('Nick Carraway');
+		expect(nameText(t, 1)).toBe('Jordan Baker');
 		const row = t.querySelector<HTMLElement>('.qm-array-table-row')!;
 		expect(row.querySelector('.qm-select')?.getAttribute('aria-label')).toBe('Contributors 1 Role');
 		expect(row.querySelector('[role="switch"]')).not.toBeNull();
@@ -109,9 +109,9 @@ schema:
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
-		typeLeaf(nameCell(t, 1), 'Grace B. Hopper');
-		expect(rows(q, doc)[1]).toEqual({ name: 'Grace B. Hopper', role: 'reviewer' });
-		expect(rows(q, doc)[0].name).toBe('Ada Lovelace');
+		typeLeaf(nameCell(t, 1), 'Jordan A. Baker');
+		expect(rows(q, doc)[1]).toEqual({ name: 'Jordan A. Baker', role: 'reviewer' });
+		expect(rows(q, doc)[0].name).toBe('Nick Carraway');
 		expect(mounted.changes.at(-1)?.path).toBe('main.contributors');
 	});
 
@@ -133,7 +133,7 @@ schema:
 		press(nameCell(t, 1), 'Backspace');
 		await settle();
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc)[1].name).toBe('Grace Hopper');
+		expect(rows(q, doc)[1].name).toBe('Jordan Baker');
 	});
 
 	it('removes a row cleared under the caret', async () => {
@@ -156,7 +156,7 @@ schema:
 		press(cell, 'Backspace');
 		await settle();
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Nick Carraway', 'Jordan Baker']);
 	});
 
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
@@ -191,18 +191,18 @@ schema:
 		cell.focus();
 		press(cell, 'ArrowDown', { altKey: true, cancelable: true });
 		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Grace Hopper', 'Ada Lovelace']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jordan Baker', 'Nick Carraway']);
 		expect(document.activeElement).toBe(nameCell(t, 1));
 		press(nameCell(t, 1), 'ArrowUp', { altKey: true, cancelable: true });
 		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Nick Carraway', 'Jordan Baker']);
 
 		t.querySelector<HTMLElement>('.qm-array-table-row')!
 			.querySelector<HTMLButtonElement>('.qm-row-btn.qm-remove')!
 			.click();
 		flushSync();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Grace Hopper']);
-		expect(nameText(t, 0)).toBe('Grace Hopper');
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jordan Baker']);
+		expect(nameText(t, 0)).toBe('Jordan Baker');
 		// A pressed remove lands on the row above's: the button is pinned, so the clip
 		// stays where the pointer left it.
 		await settle();

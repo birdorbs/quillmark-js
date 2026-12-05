@@ -64,9 +64,9 @@ describe('a review projected into a copy', () => {
 
 	it('writes places inside a field as their accepts do, a member taken out ahead of one changed', () =>
 		writesWhatAcceptWrites((a) => {
-			write(a).set('signature_block', ['A. LOVELACE', 'Countess', 'Analyst']);
-			write(a).set('contact', { name: 'Grace', email: 'g@example.org' });
-			write(a).set('authors', ['Mary Somerville', 'Ada Lovelace', 'Grace Hopper']);
+			write(a).set('signature_block', ['N. CARRAWAY', 'Bond Salesman', 'Analyst']);
+			write(a).set('contact', { name: 'Jordan', email: 'g@example.org' });
+			write(a).set('authors', ['Daisy Buchanan', 'Nick Carraway', 'Jordan Baker']);
 		}));
 
 	it('writes the cards a review adds and takes out where their accepts write them', () =>

@@ -62,20 +62,20 @@ describe('a field', () => {
 			(answer) =>
 				void quill()
 					.writer(answer)
-					.set('authors', ['Ada Lovelace', 'Mary Somerville', 'Emmy Noether'])
+					.set('authors', ['Nick Carraway', 'Daisy Buchanan', 'Tom Buchanan'])
 		);
 		expect(items).toMatchObject([
 			{
 				field: 'main.authors[1]',
-				before: { text: 'Grace Hopper' },
-				after: { text: 'Mary Somerville' }
+				before: { text: 'Jordan Baker' },
+				after: { text: 'Daisy Buchanan' }
 			},
-			{ field: 'main.authors[2]', after: { text: 'Emmy Noether' } }
+			{ field: 'main.authors[2]', after: { text: 'Tom Buchanan' } }
 		]);
 
 		const added = between(
 			(answer) =>
-				void quill().writer(answer).set('authors', ['Ada Lovelace', 'Grace Hopper', 'One', 'Two'])
+				void quill().writer(answer).set('authors', ['Nick Carraway', 'Jordan Baker', 'One', 'Two'])
 		).items;
 		expect(added.map((item) => 'field' in item && item.field)).toEqual([
 			'main.authors[2]',
@@ -83,9 +83,11 @@ describe('a field', () => {
 		]);
 
 		const removed = between(
-			(answer) => void quill().writer(answer).set('authors', ['Grace Hopper'])
+			(answer) => void quill().writer(answer).set('authors', ['Jordan Baker'])
 		).items;
-		expect(removed).toMatchObject([{ field: 'main.authors[0]', before: { text: 'Ada Lovelace' } }]);
+		expect(removed).toMatchObject([
+			{ field: 'main.authors[0]', before: { text: 'Nick Carraway' } }
+		]);
 		expect(removed[0]).not.toHaveProperty('after');
 	});
 
@@ -94,13 +96,13 @@ describe('a field', () => {
 			(answer) =>
 				void quill()
 					.writer(answer)
-					.set('authors', ['Mary Somerville', 'Ada Lovelace', 'Grace Hopper'])
+					.set('authors', ['Daisy Buchanan', 'Nick Carraway', 'Jordan Baker'])
 		);
 		expect(items).toMatchObject([
 			{
 				field: 'main.authors[0]',
-				ahead: { text: 'Ada Lovelace' },
-				after: [{ text: 'Mary Somerville' }]
+				ahead: { text: 'Nick Carraway' },
+				after: [{ text: 'Daisy Buchanan' }]
 			}
 		]);
 		expect(items[0]).not.toHaveProperty('before');

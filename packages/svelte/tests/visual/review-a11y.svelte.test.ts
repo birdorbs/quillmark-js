@@ -49,7 +49,7 @@ describe('a control under a proposal', () => {
 				quill().writer(doc).set('issued', '2026-03-01');
 				quill()
 					.writer(doc)
-					.set('contributors', [{ name: 'Ada', role: 'author', since: '2025-11-03' }]);
+					.set('contributors', [{ name: 'Nick', role: 'author', since: '2025-11-03' }]);
 			}
 		);
 		await settle();

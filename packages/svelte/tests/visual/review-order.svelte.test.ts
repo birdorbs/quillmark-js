@@ -39,10 +39,10 @@ async function run(items: (doc: Document) => ReviewItem[], seed?: (doc: Document
 
 const seed = (doc: Document): void => {
 	const w = quill().writer(doc);
-	w.set('contact', { name: 'Ada', email: 'a@example.org', note: 'n' });
+	w.set('contact', { name: 'Nick', email: 'a@example.org', note: 'n' });
 	w.set('authors', ['A', 'B', 'C']);
 	w.set('contributors', [
-		{ name: 'Ada', role: 'Editor' },
+		{ name: 'Nick', role: 'Editor' },
 		{ name: 'Bo', role: 'Writer' }
 	]);
 	w.set('tab_stops', [1, 2, 3]);
@@ -61,10 +61,10 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 				{ id: 'columns', field: p('columns'), after: 3 },
 				{ id: 'role1', field: `${p('contributors')}[1].role`, before: 'Writer', after: 'Poet' },
 				{ id: 'role0', field: `${p('contributors')}[0].role`, before: 'Editor', after: 'Chief' },
-				{ id: 'name0', field: `${p('contributors')}[0].name`, before: 'Ada', after: 'Grace' },
+				{ id: 'name0', field: `${p('contributors')}[0].name`, before: 'Nick', after: 'Jordan' },
 				{ id: 'note', field: `${p('contact')}.note`, after: 'm' },
 				{ id: 'email', field: `${p('contact')}.email`, after: 'g@example.org' },
-				{ id: 'cname', field: `${p('contact')}.name`, before: 'Ada', after: 'Grace' },
+				{ id: 'cname', field: `${p('contact')}.name`, before: 'Nick', after: 'Jordan' },
 				{ id: 'auth2', field: `${p('authors')}[2]`, before: 'C', after: 'Cy' },
 				{ id: 'auth0', field: `${p('authors')}[0]`, before: 'A', after: 'Al' },
 				{ id: 'subtitle', field: p('subtitle'), after: 'Sub' }

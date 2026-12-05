@@ -22,7 +22,7 @@ function answered(base: Document): Document {
 	const write = quill().writer(answer);
 	write.set('title', 'The Showcase Quill, *Reviewed*');
 	write.set('subtitle', 'A reviewed reference document');
-	write.set('signature_block', ['A. LOVELACE', 'Countess', 'Analyst']);
+	write.set('signature_block', ['N. CARRAWAY', 'Bond Salesman', 'Analyst']);
 	const contributors = base.getStored('contributors') as Record<string, unknown>[];
 	write.set('contributors', [contributors[0], { ...contributors[1], role: 'editor' }]);
 	write.set('columns', 3);
@@ -77,8 +77,8 @@ describe('a record or list the answer writes past what a list item names', () =>
 		const doc = example();
 		const answer = doc.clone();
 		const write = quill().writer(answer);
-		write.set('contact', { name: 'Grace', email: 'g@example.org' });
-		write.set('authors', ['Mary Somerville', 'Ada Lovelace', 'Grace Hopper']);
+		write.set('contact', { name: 'Jordan', email: 'g@example.org' });
+		write.set('authors', ['Daisy Buchanan', 'Nick Carraway', 'Jordan Baker']);
 		expect(doc.getStored('contact')).toBeUndefined();
 		const { items } = proposalsBetween(quill(), doc, answer);
 		expect(items.every((item) => 'field' in item && /[.[]/.test(item.field.slice(5)))).toBe(true);
@@ -203,7 +203,10 @@ describe('the host’s list', () => {
 		expect(drawn.at(-1)).toMatchObject({ open: [] });
 		expect(target.querySelector('[data-qm-review]')).toBeNull();
 		expect(
-			sameValue(fieldValues(doc.main.payloadItems).signature_block, ['A. LOVELACE', 'Countess'])
+			sameValue(fieldValues(doc.main.payloadItems).signature_block, [
+				'N. CARRAWAY',
+				'Bond Salesman'
+			])
 		).toBe(true);
 	});
 });

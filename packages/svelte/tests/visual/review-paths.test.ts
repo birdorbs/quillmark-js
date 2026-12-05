@@ -9,15 +9,18 @@ const proposal = (before?: unknown): FieldProposal =>
 
 describe('a value at a place', () => {
 	it('is read and written by steps, a member past the end appended and one set to nothing taken out', () => {
-		const value = { rows: ['a', 'b'], who: { name: 'Ada' } };
-		expect(valueIn(value, ['who', 'name'])).toBe('Ada');
+		const value = { rows: ['a', 'b'], who: { name: 'Nick' } };
+		expect(valueIn(value, ['who', 'name'])).toBe('Nick');
 		expect(valueWith(value, ['rows', 5], 'c')).toEqual({
 			rows: ['a', 'b', 'c'],
-			who: { name: 'Ada' }
+			who: { name: 'Nick' }
 		});
-		expect(valueWith(value, ['rows', 0], undefined)).toEqual({ rows: ['b'], who: { name: 'Ada' } });
+		expect(valueWith(value, ['rows', 0], undefined)).toEqual({
+			rows: ['b'],
+			who: { name: 'Nick' }
+		});
 		expect(valueWith(value, ['who', 'name'], undefined)).toEqual({ rows: ['a', 'b'], who: {} });
-		expect(value).toEqual({ rows: ['a', 'b'], who: { name: 'Ada' } });
+		expect(value).toEqual({ rows: ['a', 'b'], who: { name: 'Nick' } });
 	});
 });
 

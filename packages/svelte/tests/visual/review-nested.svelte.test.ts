@@ -69,8 +69,8 @@ describe('a record’s cell', () => {
 			id: 'name',
 
 			field: `${doc.pathFor('contact')}.name`,
-			before: 'Ada',
-			after: 'Grace'
+			before: 'Nick',
+			after: 'Jordan'
 		},
 		{
 			id: 'email',
@@ -80,14 +80,14 @@ describe('a record’s cell', () => {
 		}
 	];
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('contact', { name: 'Ada', email: 'a@example.org' });
+		void quill().writer(doc).set('contact', { name: 'Nick', email: 'a@example.org' });
 
 	it('draws its change in the cell it names', async () => {
 		const r = nested(contact, seed);
 		await settle();
 		const cells = [...openField(r.target, main, 'contact').querySelectorAll('[data-qm-prop]')];
 		const cell = (prop: string) => cells.find((c) => c.getAttribute('data-qm-prop') === prop)!;
-		expect(drawnOf(cell('name'), 'name')).toEqual(['Ada', 'Grace']);
+		expect(drawnOf(cell('name'), 'name')).toEqual(['Nick', 'Jordan']);
 		expect(drawnOf(cell('email'), 'email')).toEqual(['a', 'g']);
 		expect(r.drawn.at(-1)?.outdated).toEqual([]);
 		expect(r.drawn.at(-1)?.undrawn).toEqual([]);
@@ -98,9 +98,9 @@ describe('a record’s cell', () => {
 		await settle();
 		press(r, 'name', 'accept');
 		press(r, 'email', 'accept');
-		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Grace', email: 'g@example.org' });
+		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Jordan', email: 'g@example.org' });
 		undoKey(r);
-		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Grace', email: 'a@example.org' });
+		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Jordan', email: 'a@example.org' });
 		expect(r.events.map((e) => [e.id, e.action])).toEqual([
 			['name', 'accept'],
 			['email', 'accept'],
@@ -142,10 +142,10 @@ describe('a record’s cell', () => {
 
 describe('a record’s property beside a change', () => {
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('contact', { name: 'Ada', email: 'a@example.org' });
+		void quill().writer(doc).set('contact', { name: 'Nick', email: 'a@example.org' });
 	const items = (doc: Document): ReviewItem[] => [
 		{ id: 'cols', field: doc.pathFor('columns'), after: 2 },
-		{ id: 'name', field: `${doc.pathFor('contact')}.name`, before: 'Ada', after: 'Grace' },
+		{ id: 'name', field: `${doc.pathFor('contact')}.name`, before: 'Nick', after: 'Jordan' },
 		{ id: 'reply', field: `${doc.pathFor('contact')}.reply_by`, after: '2026-02-01' }
 	];
 	async function mounted() {
@@ -190,7 +190,7 @@ describe('a record’s property beside a change', () => {
 
 describe('a list’s member', () => {
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('signature_block', ['A. LOVELACE', 'Author', 'Analyst']);
+		void quill().writer(doc).set('signature_block', ['N. CARRAWAY', 'Author', 'Analyst']);
 	const members = (doc: Document): ReviewItem[] => {
 		const path = doc.pathFor('signature_block');
 		return [
@@ -198,11 +198,11 @@ describe('a list’s member', () => {
 				id: 'change',
 
 				field: `${path}[0]`,
-				before: 'A. LOVELACE',
-				after: 'ADA LOVELACE'
+				before: 'N. CARRAWAY',
+				after: 'NICK CARRAWAY'
 			},
 			{ id: 'drop', field: `${path}[1]`, before: 'Author' },
-			{ id: 'add', field: `${path}[3]`, after: 'Countess' }
+			{ id: 'add', field: `${path}[3]`, after: 'Bond Salesman' }
 		];
 	};
 
@@ -212,13 +212,13 @@ describe('a list’s member', () => {
 		const field = openField(r.target, main, 'signature_block');
 		const rowOf = (id: string) => markOf(field, id)!.closest('.qm-array-row');
 		expect(rowOf('change')?.getAttribute('data-qm-index')).toBe('0');
-		expect(drawnOf(field, 'change')).toEqual(['A.', 'ADA']);
+		expect(drawnOf(field, 'change')).toEqual(['N.', 'NICK']);
 		expect(rowOf('drop')?.getAttribute('data-qm-index')).toBe('1');
 		expect(field.querySelector('[data-qm-removed]')).toBe(rowOf('drop'));
 		const added = markOf(field, 'add')!;
 		expect(added.classList.contains('qm-review-added')).toBe(true);
 		expect(added.querySelector('.qm-review-added-box')?.hasAttribute('inert')).toBe(true);
-		expect(added.querySelector('.ProseMirror')?.textContent).toBe('Countess');
+		expect(added.querySelector('.ProseMirror')?.textContent).toBe('Bond Salesman');
 		expect(r.doc.getStored('signature_block')).toHaveLength(3);
 	});
 
@@ -241,9 +241,9 @@ describe('a list’s member', () => {
 		press(r, 'add', 'accept');
 		press(r, 'change', 'accept');
 		expect(texts(r.doc.getStored('signature_block'))).toEqual([
-			'ADA LOVELACE',
+			'NICK CARRAWAY',
 			'Analyst',
-			'Countess'
+			'Bond Salesman'
 		]);
 		expect(r.drawn.at(-1)?.outdated).toEqual([]);
 	});
@@ -276,7 +276,7 @@ describe('a list’s member', () => {
 		const path = doc.pathFor('signature_block');
 		const r = mountEditor(quill(), doc, {
 			review: [
-				{ id: 'first', field: `${path}[0]`, before: 'A. LOVELACE', after: 'ADA LOVELACE' },
+				{ id: 'first', field: `${path}[0]`, before: 'N. CARRAWAY', after: 'NICK CARRAWAY' },
 				{ id: 'last', field: `${path}[2]`, before: 'Analyst', after: 'Engineer' }
 			],
 			onReviewFocus: (id) => lit.push(id)
@@ -299,8 +299,8 @@ describe('a list’s member', () => {
 
 describe('a place that holds nothing it read', () => {
 	it.each([
-		['a cell', 'contact', '.name', 'Someone', { name: 'Ada', email: 'a@example.org' }],
-		['a member', 'signature_block', '[1]', 'Editor', ['A. LOVELACE', 'Author', 'Analyst']]
+		['a cell', 'contact', '.name', 'Someone', { name: 'Nick', email: 'a@example.org' }],
+		['a member', 'signature_block', '[1]', 'Editor', ['N. CARRAWAY', 'Author', 'Analyst']]
 	])('is outdated where %s no longer holds what was read', async (_, name, at, before, value) => {
 		const r = nested(
 			(doc) => [{ id: 'p', field: `${doc.pathFor(name)}${at}`, before }],
@@ -327,8 +327,8 @@ describe('a record in a table', () => {
 				void quill()
 					.writer(doc)
 					.set('contributors', [
-						{ name: 'Ada', role: 'author' },
-						{ name: 'Grace', role: 'author' }
+						{ name: 'Nick', role: 'author' },
+						{ name: 'Jordan', role: 'author' }
 					])
 		);
 		await settle();
@@ -336,8 +336,8 @@ describe('a record in a table', () => {
 		expect(row?.getAttribute('data-qm-index')).toBe('1');
 		press(r, 'role', 'accept');
 		expect(texts(r.doc.getStored('contributors'))).toMatchObject([
-			{ name: 'Ada', role: 'author' },
-			{ name: 'Grace', role: 'editor' }
+			{ name: 'Nick', role: 'author' },
+			{ name: 'Jordan', role: 'editor' }
 		]);
 	});
 
@@ -353,7 +353,7 @@ describe('a record in a table', () => {
 			(doc) =>
 				void quill()
 					.writer(doc)
-					.set('contributors', [{ name: 'Ada', role: 'author' }])
+					.set('contributors', [{ name: 'Nick', role: 'author' }])
 		);
 		await settle();
 		const added = markOf(openField(r.target, main, 'contributors'), 'add')!;
@@ -459,7 +459,7 @@ schema:
 describe('a place inside a closed group', () => {
 	it('marks the header that opens it, and is brought to the reader by its id', async () => {
 		const r = nested((doc) => [
-			{ id: 'name', field: `${doc.pathFor('contact')}.name`, after: 'Grace' }
+			{ id: 'name', field: `${doc.pathFor('contact')}.name`, after: 'Jordan' }
 		]);
 		const title = groupLabel(main, main.fields.contact.ui!.group!);
 		const header = [...r.target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>

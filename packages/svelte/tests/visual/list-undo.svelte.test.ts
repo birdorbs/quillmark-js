@@ -129,7 +129,7 @@ describe('a list’s undo', () => {
 	it('takes a table row added back once its cell is undone to empty', async () => {
 		const q = quill();
 		const doc = example();
-		q.writer(doc).set('contributors', [{ name: 'Ada' }]);
+		q.writer(doc).set('contributors', [{ name: 'Nick' }]);
 		const { target, editor } = mountEditor(q, doc);
 		const stored = () => literal(doc.getStored('contributors')) as unknown[];
 		const cell = (row: number) =>
