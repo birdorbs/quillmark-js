@@ -87,6 +87,7 @@ import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
 import { taskPlugin } from './tasks.js';
 import { DEFAULT_TABLE_STRINGS, tableNodeView, type TableChromeStrings } from './table-view.js';
+import { imagePaste, inlineIslandView, type AttachmentStore } from './images.js';
 import {
 	DEFAULT_SLASH_STRINGS,
 	focusSlashItem,
@@ -145,6 +146,9 @@ export interface CreateFieldOpts {
 	onSlash?(state: SlashState | undefined): void;
 	/** The slash surface's wording, read per decoration pass; read only beside {@link onSlash}. */
 	slashStrings?: () => SlashStrings;
+	/** Where the document's images live: with one, an image island draws its picture and a
+	 *  pasted PNG or JPEG lands as one (`images.ts`). */
+	attachments?: AttachmentStore;
 	/** The way out's wording, read as it is drawn (`leave.ts`). Absent leaves the package's English. */
 	leaveStrings?: () => LeaveStrings;
 	/**
@@ -675,6 +679,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		// Islands are block-schema only, so any other leaf mounts no node view at all.
 		nodeViews: block
 			? {
+					...(opts.attachments ? { island_inline: inlineIslandView(opts.attachments) } : {}),
 					island_block: tableNodeView({
 						strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
 						register: (cellView) => {
@@ -758,6 +763,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
+					...(block && opts.attachments ? [imagePaste(opts.attachments)] : []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
 					valueDiff,

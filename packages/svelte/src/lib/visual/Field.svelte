@@ -51,6 +51,7 @@
 	import NumberField from './NumberField.svelte';
 	import BooleanField from './BooleanField.svelte';
 	import DateField from './DateField.svelte';
+	import ImageField from './ImageField.svelte';
 	import ArrayField from './ArrayField.svelte';
 	import ObjectField from './ObjectField.svelte';
 	import VariantField from './VariantField.svelte';
@@ -249,13 +250,14 @@
 	};
 	let proseEl = $state<{ focus: () => void } | undefined>();
 	let dateEl = $state<{ focus: () => void } | undefined>();
+	let imageEl = $state<{ focus: () => void } | undefined>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
 	let variantEl = $state<Inside | undefined>();
 	let matrixEl = $state<Inside | undefined>();
 	const inside = (): Inside | undefined => arrayEl ?? objectEl ?? variantEl ?? matrixEl;
 	function focusControl(): void {
-		const owner = proseEl ?? dateEl ?? inside();
+		const owner = proseEl ?? dateEl ?? imageEl ?? inside();
 		if (owner) return owner.focus();
 		document.getElementById(domIds.control)?.focus();
 	}
@@ -474,6 +476,14 @@
 					fallback={stringifyGhost(field.schema.default)}
 					datetime={baseType(field.schema) === 'datetime'}
 					labelledBy={domIds.label}
+					{describedBy}
+					onCommit={answerOrCommit}
+				/>
+			{:else if field.control === 'image'}
+				<ImageField
+					bind:this={imageEl}
+					value={display}
+					id={domIds.control}
 					{describedBy}
 					onCommit={answerOrCommit}
 				/>
