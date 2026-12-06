@@ -15,6 +15,7 @@
 	import type { LeafRegistry } from './leaves.js';
 	import SlashMenu from './SlashMenu.svelte';
 	import { wording } from './strings.js';
+	import { attachments } from './attachments.js';
 	import { dropPlansOnLeave, review } from './review.svelte.js';
 	import type { TextProposal } from './review.js';
 	import './controls.css';
@@ -113,6 +114,7 @@
 	// Handed to the codec as a getter: the island chrome redraws on each render, so a
 	// locale swap reaches a mounted table without remounting the leaf and losing the caret.
 	const t = wording();
+	const store = attachments();
 
 	// The editor's review state: this leaf draws the items whose anchors it holds and those
 	// placed by its own blocks, and says which it drew.
@@ -157,6 +159,8 @@
 				tableStrings: () => t.strings,
 				slashStrings: () => t.strings,
 				leaveStrings: () => t.strings,
+				attachments: store,
+				imageStrings: () => t.strings,
 				onSlash: (next) => {
 					slash = next;
 				},

@@ -31,6 +31,8 @@ export interface RenderRequest {
 	today?: string;
 	ppi?: number;
 	title?: string;
+	/** The directory an image's `src` names a file in, from `cwd`; absent for the document's. */
+	attachments?: string;
 	cwd: string;
 }
 
@@ -148,9 +150,12 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 			...(req.ppi === undefined ? {} : { ppi: req.ppi }),
 			...(req.title === undefined ? {} : { title: req.title })
 		};
-		const result = await engine.render(quill, doc, options, req.today);
+		const images = imagesDir(req);
+		const attachments =
+			images === undefined ? undefined : await readAttachments(images, quill.references(doc));
+		const result = await engine.render(quill, doc, options, req.today, attachments);
 		artifacts = result.artifacts;
-		said.push(...result.warnings);
+		said.push(...result.warnings.map((d) => attachmentHint(d, images, req.cwd)));
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
 		const plate =
@@ -192,6 +197,53 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
 	if (PAGED.includes(format)) await removeStale(out, artifacts.length);
 	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
+}
+
+/** Where an image's `src` is read: `--attachments`, else the named document's directory. */
+function imagesDir(req: RenderRequest): string | undefined {
+	if (req.attachments !== undefined) return resolve(req.cwd, req.attachments);
+	return req.document === undefined ? undefined : dirname(req.document);
+}
+
+/** The bytes under each key that names a file inside `dir`: a relative path with no leading `.`,
+ *  no `..`, `\\` or `:`, resolving inside `dir` through any link. Any other key reads nothing. */
+export async function readAttachments(
+	dir: string,
+	keys: readonly string[]
+): Promise<Map<string, Uint8Array>> {
+	let root: string;
+	try {
+		root = await realpath(dir);
+		if (!(await stat(root)).isDirectory()) throw new Error();
+	} catch {
+		throw new Usage(`--attachments ${dir} is not a directory`);
+	}
+	const read = new Map<string, Uint8Array>();
+	for (const key of keys) {
+		const steps = key.split('/');
+		if (isAbsolute(key) || /[\\:]/.test(key) || steps[0] === '.' || steps.includes('..')) continue;
+		try {
+			const at = await realpath(join(root, key));
+			if (!at.startsWith(root + sep) || !(await stat(at)).isFile()) continue;
+			read.set(key, new Uint8Array(await readFile(at)));
+		} catch {
+			continue;
+		}
+	}
+	return read;
+}
+
+/** `d` with the hint saying where an image was looked for, when it reports one the render was
+ *  handed no bytes for. */
+function attachmentHint(d: Diagnostic, dir: string | undefined, cwd: string): Diagnostic {
+	if (d.code !== 'image::missing') return d;
+	return {
+		...d,
+		hint:
+			dir === undefined
+				? 'an image is read only beside a named document, or in the directory --attachments names.'
+				: `an image's src is read as a file inside ${relative(cwd, dir) || '.'}: a relative path, with no \`..\`, to a file there. --attachments names another directory.`
+	};
 }
 
 const PACKAGE_NOT_FOUND = 'typst::package_not_found';

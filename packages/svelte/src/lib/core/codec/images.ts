@@ -1,0 +1,260 @@
+// Writer-supplied images in a prose leaf. An image island's `url` is an attachment key: the
+// bytes are the host's, reached through the store it passes (INVARIANTS §Images). With a store,
+// an image island draws its picture and a pasted PNG or JPEG lands as one; without, the island
+// draws its tag and a pasted file lands as nothing.
+import { DOMSerializer, type Node as PMNode } from 'prosemirror-model';
+import { NodeSelection, Plugin } from 'prosemirror-state';
+import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
+import { mintIslandId } from './islands.js';
+import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
+
+/**
+ * Where a writer's images live: the host's, keyed by the attachment key a document names. The
+ * editor turns image authoring on only where a host passes one, and reads a key's bytes only to
+ * draw them.
+ */
+export interface AttachmentStore {
+	/** Keep `file`'s bytes, answering the key a document names them by. */
+	store(file: File): Promise<string>;
+	/** The bytes under `key`, `undefined` where the store holds none. */
+	get(key: string): Promise<Uint8Array | undefined>;
+}
+
+/** The image types a render draws, by the MIME type a file names. */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg'] as const;
+
+/** The MIME type `bytes` open with, or `undefined` for bytes no render draws. */
+export function imageType(bytes: Uint8Array): (typeof IMAGE_TYPES)[number] | undefined {
+	if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
+		return 'image/png';
+	if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+	return undefined;
+}
+
+/**
+ * An object URL over the bytes under `key`, `undefined` where the store holds none or the bytes
+ * are no PNG or JPEG. The caller revokes it.
+ */
+export async function imageUrl(store: AttachmentStore, key: string): Promise<string | undefined> {
+	const bytes = await store.get(key).catch(() => undefined);
+	const type = bytes && imageType(bytes);
+	if (!bytes || !type) return undefined;
+	return URL.createObjectURL(new Blob([bytes.slice()], { type }));
+}
+
+/** What the image chrome says. */
+export interface ImageStrings {
+	/** The alt input's accessible name and placeholder: what the picture shows. */
+	imageAlt: string;
+}
+
+const DEFAULT_IMAGE_STRINGS: ImageStrings = { imageAlt: 'Describe the image' };
+
+/**
+ * An inline island that draws its picture: an image's, through `store`, with its alt text in an
+ * input beside it while the image is selected; any other as its spec.
+ */
+export function inlineIslandView(
+	store: AttachmentStore,
+	strings: () => ImageStrings = () => DEFAULT_IMAGE_STRINGS
+): NodeViewConstructor {
+	return (node, view, getPos) => {
+		if (node.attrs.islandType !== 'image') return specView(node, view);
+		return new ImageView(node, view, getPos, store, strings);
+	};
+}
+
+function specView(node: PMNode, view: EditorView): NodeView {
+	const spec = node.type.spec.toDOM!(node);
+	return DOMSerializer.renderSpec(view.dom.ownerDocument, spec) as NodeView;
+}
+
+const isImage = (node: PMNode | null | undefined): node is PMNode =>
+	node?.type.name === 'island_inline' && node.attrs.islandType === 'image';
+
+class ImageView implements NodeView {
+	dom: HTMLElement;
+	#img: HTMLImageElement;
+	#alt: HTMLInputElement;
+	#node: PMNode;
+	#url: string | undefined;
+	#key: string | undefined;
+
+	constructor(
+		node: PMNode,
+		readonly view: EditorView,
+		readonly getPos: () => number | undefined,
+		readonly store: AttachmentStore,
+		readonly strings: () => ImageStrings
+	) {
+		this.#node = node;
+		this.dom = document.createElement('span');
+		this.dom.contentEditable = 'false';
+		this.#img = document.createElement('img');
+		this.#img.className = 'qm-image';
+		this.#alt = document.createElement('input');
+		this.#alt.type = 'text';
+		this.#alt.className = 'qm-input qm-focus-ring qm-image-alt';
+		this.#alt.hidden = true;
+		this.#alt.addEventListener('change', () => this.#commitAlt());
+		this.#alt.addEventListener('keydown', (e) => {
+			if (e.key !== 'Enter' && e.key !== 'Escape') return;
+			e.preventDefault();
+			if (e.key === 'Enter') this.#commitAlt();
+			else this.#alt.value = this.#altOf(this.#node);
+			this.view.focus();
+		});
+		this.dom.append(this.#img, this.#alt);
+		this.update(node);
+	}
+
+	#altOf(node: PMNode): string {
+		const alt = (node.attrs.props as { alt?: unknown } | null)?.alt;
+		return typeof alt === 'string' ? alt : '';
+	}
+
+	#commitAlt(): void {
+		const alt = this.#alt.value.trim();
+		const pos = this.getPos();
+		if (pos === undefined || alt === this.#altOf(this.#node)) return;
+		const props = { ...(this.#node.attrs.props ?? {}), alt };
+		this.view.dispatch(
+			this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.#node.attrs, props })
+		);
+	}
+
+	/** Take the caret into the alt input. */
+	editAlt(): void {
+		this.#alt.hidden = false;
+		this.#alt.focus();
+		this.#alt.select();
+	}
+
+	update(node: PMNode): boolean {
+		if (!isImage(node)) return false;
+		this.#node = node;
+		const props = (node.attrs.props ?? {}) as { url?: unknown };
+		const key = typeof props.url === 'string' ? props.url : '';
+		const alt = this.#altOf(node);
+		this.dom.setAttribute('data-qm-island', 'image');
+		this.dom.setAttribute('data-qm-island-id', node.attrs.id as string);
+		this.dom.setAttribute('data-qm-island-props', JSON.stringify(node.attrs.props ?? null));
+		this.dom.setAttribute('data-qm-island-slots', JSON.stringify(node.attrs.slots ?? null));
+		this.#img.alt = alt;
+		this.#img.title = alt;
+		if (this.#alt.ownerDocument.activeElement !== this.#alt) this.#alt.value = alt;
+		const words = this.strings().imageAlt;
+		this.#alt.placeholder = words;
+		this.#alt.setAttribute('aria-label', words);
+		if (key !== this.#key) this.#load(key);
+		return true;
+	}
+
+	selectNode(): void {
+		this.dom.classList.add('ProseMirror-selectednode');
+		this.#alt.hidden = false;
+	}
+
+	deselectNode(): void {
+		this.dom.classList.remove('ProseMirror-selectednode');
+		if (this.#alt.ownerDocument.activeElement !== this.#alt) this.#alt.hidden = true;
+	}
+
+	stopEvent(e: Event): boolean {
+		return e.target === this.#alt;
+	}
+
+	#load(key: string): void {
+		this.#key = key;
+		this.#release();
+		this.dom.toggleAttribute('data-missing', true);
+		void imageUrl(this.store, key).then((url) => {
+			if (this.#key !== key) {
+				if (url) URL.revokeObjectURL(url);
+				return;
+			}
+			this.#url = url;
+			if (url) this.#img.src = url;
+			this.dom.toggleAttribute('data-missing', !url);
+		});
+	}
+
+	#release(): void {
+		if (this.#url) URL.revokeObjectURL(this.#url);
+		this.#url = undefined;
+		this.#img.removeAttribute('src');
+	}
+
+	ignoreMutations(): boolean {
+		return true;
+	}
+
+	destroy(): void {
+		this.#key = undefined;
+		this.#release();
+	}
+}
+
+/** Enter on a selected image takes the caret into its alt input. */
+export function imageAltKeys(): Plugin {
+	return new Plugin({
+		props: {
+			handleKeyDown(view, event) {
+				const { selection } = view.state;
+				if (event.key !== 'Enter' || !(selection instanceof NodeSelection)) return false;
+				if (!isImage(selection.node)) return false;
+				const dom = view.nodeDOM(selection.from);
+				const input = (dom as HTMLElement | null)?.querySelector<HTMLInputElement>('.qm-image-alt');
+				if (!input) return false;
+				input.hidden = false;
+				input.focus();
+				input.select();
+				return true;
+			}
+		}
+	});
+}
+
+/**
+ * A pasted PNG or JPEG, kept in `store` and landed as an image island over the selection once
+ * the store answers its key. Any other paste passes on.
+ */
+export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler): Plugin {
+	return new Plugin({
+		props: {
+			handlePaste(view, event) {
+				const files = [...(event.clipboardData?.files ?? [])].filter((f) =>
+					(IMAGE_TYPES as readonly string[]).includes(f.type)
+				);
+				if (!files.length || !view.state.schema.nodes.island_inline) return false;
+				Promise.all(files.map((f) => store.store(f))).then(
+					(keys) => {
+						if (view.isDestroyed) return;
+						const tr = view.state.tr;
+						for (const key of keys) {
+							const node = view.state.schema.nodes.island_inline.create({
+								id: mintIslandId(tr.doc),
+								islandType: 'image',
+								props: { url: key, alt: '' }
+							});
+							tr.replaceSelectionWith(node, false);
+						}
+						view.dispatch(tr);
+					},
+					(cause: unknown) => reportImageRefused(onError, cause)
+				);
+				return true;
+			}
+		}
+	});
+}
+
+/** The store refused a picture: nothing lands, and the host hears why. */
+export function reportImageRefused(onError: EditorErrorHandler | undefined, cause: unknown): void {
+	reportError(onError, {
+		code: 'image-refused',
+		severity: 'error',
+		message: `the attachment store refused the image: ${errorMessage(cause)}`,
+		cause
+	});
+}
