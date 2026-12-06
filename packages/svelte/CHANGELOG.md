@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**Writers can add images, where the host passes an `attachments` store.** A pasted PNG or JPEG lands in a block prose leaf as an image the editor draws, under the key the store mints for it, and an `image` field takes a picture through its own picker and an alt text beside it, written as `{src, alt}`. `createWorkspace` takes the same store, and opens and updates the session holding the bytes each key the document names. A selected picture shows its alt text in an input, which Enter reaches. A picture the store refuses lands nothing and reports `image-refused` through `onError`. Without a store an image draws its tag, an `image` field shows its key read only, and a pasted file lands as nothing. Needs `@quillmark/wasm` 0.149.
+**Writers can add images, where the host passes an `attachments` store.** A pasted PNG or JPEG lands in a block prose leaf as an image the editor draws, under the key the store mints for it, and an `image` field takes a picture through its own picker and an alt text beside it, written as `{src, alt}`. `createWorkspace` takes the same store, and opens and updates the session holding the bytes each key the document names. A selected picture shows its alt text in an input, which Enter reaches. A picture the store refuses lands nothing and reports `image-refused` through `onError`. The key the store answers is an attachment key, a relative path such as `images/2f9c.png`; a store that answers any other string lands nothing and reports `image-key-invalid`. Without a store an image draws its tag, an `image` field shows its key read only, and a pasted file lands as nothing. Needs `@quillmark/wasm` 0.149.
 
 **A content image beside text no longer breaks its line in the preview.** The fix is in `@quillmark/wasm` 0.149.
 

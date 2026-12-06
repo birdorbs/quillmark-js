@@ -175,7 +175,7 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 **Image authoring is the host's to turn on, by passing an `AttachmentStore`.** The bytes a document's images name live with the host, which alone knows where they persist and who may read them; the editor keeps only keys. Without a store an image island draws its tag, an `image` field shows its key read only, and a pasted file lands as nothing, so an editor never mints a key no store can answer.
 
-**A key is opaque.** The store mints it and the document carries it as the island's `url` or the field's `src`; the editor never reads a path, a scheme or a file name out of it. The bytes it reads it reads only to draw, and draws only a PNG or JPEG, the types a render draws.
+**A key is an attachment key, and the store mints it.** The document carries it as the island's `url` or the field's `src`, and it is a relative path in the engine's one grammar, which `isAttachmentKey` tests, so a key the store answers is one every host can store as a file and the render can draw. A store that answers any other string lands nothing and `onError` hears `image-key-invalid`; the editor never repairs one into a key, which would let two spellings name one picture. The bytes it reads it reads only to draw, and draws only a PNG or JPEG, the types a render draws.
 
 **An empty alt is a choice the writer can still see.** A pasted image lands with `alt: ''`, which the render warns of, until the writer describes it: a selected picture shows its alt input, which Enter reaches from the keyboard and which commits on `change`, as the field's does. An `image` field drops an emptied alt from the value rather than writing a blank one.
 

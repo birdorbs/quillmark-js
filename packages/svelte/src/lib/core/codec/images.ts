@@ -7,6 +7,7 @@ import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { mintIslandId } from './islands.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
+import { core } from '../lifecycle.js';
 
 /**
  * Where a writer's images live: the host's, keyed by the attachment key a document names. The
@@ -14,7 +15,8 @@ import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js
  * draw them.
  */
 export interface AttachmentStore {
-	/** Keep `file`'s bytes, answering the key a document names them by. */
+	/** Keep `file`'s bytes, answering the key a document names them by: an attachment key, a
+	 *  relative path such as `images/2f9c.png`. Reject to refuse the picture. */
 	store(file: File): Promise<string>;
 	/** The bytes under `key`, `undefined` where the store holds none. */
 	get(key: string): Promise<Uint8Array | undefined>;
@@ -227,7 +229,7 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 					(IMAGE_TYPES as readonly string[]).includes(f.type)
 				);
 				if (!files.length || !view.state.schema.nodes.island_inline) return false;
-				Promise.all(files.map((f) => store.store(f))).then(
+				Promise.all(files.map((f) => keep(store, f))).then(
 					(keys) => {
 						if (view.isDestroyed) return;
 						const tr = view.state.tr;
@@ -241,7 +243,7 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 						}
 						view.dispatch(tr);
 					},
-					(cause: unknown) => reportImageRefused(onError, cause)
+					(cause: unknown) => reportUnkept(onError, cause)
 				);
 				return true;
 			}
@@ -249,12 +251,32 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 	});
 }
 
-/** The store refused a picture: nothing lands, and the host hears why. */
-export function reportImageRefused(onError: EditorErrorHandler | undefined, cause: unknown): void {
-	reportError(onError, {
-		code: 'image-refused',
-		severity: 'error',
-		message: `the attachment store refused the image: ${errorMessage(cause)}`,
-		cause
-	});
+/** The key a store answered that is no attachment key. */
+class NotAKey extends Error {
+	constructor(readonly key: string) {
+		super(`the attachment store answered '${key}', which is no attachment key`);
+	}
+}
+
+/** `file` kept in `store`, answering its key; rejects where the store refuses it or answers a
+ *  string that is no attachment key. */
+export async function keep(store: AttachmentStore, file: File): Promise<string> {
+	const key = await store.store(file);
+	if (!core().isAttachmentKey(key)) throw new NotAKey(key);
+	return key;
+}
+
+/** A picture `keep` rejected: nothing lands, and the host hears why. */
+export function reportUnkept(onError: EditorErrorHandler | undefined, cause: unknown): void {
+	reportError(
+		onError,
+		cause instanceof NotAKey
+			? { code: 'image-key-invalid', severity: 'dev', message: cause.message }
+			: {
+					code: 'image-refused',
+					severity: 'error',
+					message: `the attachment store refused the image: ${errorMessage(cause)}`,
+					cause
+				}
+	);
 }
