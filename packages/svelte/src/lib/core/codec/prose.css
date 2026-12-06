@@ -167,6 +167,19 @@ li.ProseMirror-selectednode::after {
 .ProseMirror [data-qm-island='math'] {
 	font-family: var(--_qm-font-mono);
 }
+/* A writer's picture sits on its line at its own size, no wider than the leaf; its alt input
+   stands under it while the picture is selected. */
+.ProseMirror [data-qm-island='image'] {
+	display: inline-flex;
+	flex-direction: column;
+	gap: var(--_qm-space);
+	vertical-align: bottom;
+	max-inline-size: 100%;
+}
+.ProseMirror .qm-image {
+	max-inline-size: 100%;
+	border-radius: var(--_qm-radius-inner);
+}
 
 /* A link takes the surface's ink (the UA's blue is the `#8cf` defect again) and a
    dotted underline. Dotted rather than solid because `underline` is a mark in the

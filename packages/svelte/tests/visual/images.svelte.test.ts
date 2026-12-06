@@ -9,7 +9,18 @@ import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { field, leaf, mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { NodeSelection } from 'prosemirror-state';
+import type { EditorError } from '$lib/core';
+import {
+	activeView,
+	field,
+	leaf,
+	mountEditor,
+	mountInner,
+	press,
+	settle,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -48,10 +59,25 @@ function memory(): AttachmentStore & { held: Map<string, Uint8Array> } {
 
 let q: Quill;
 let doc: Document;
+let errors: EditorError[] = [];
 function open(store?: AttachmentStore, md?: string): HTMLElement {
 	q = quillFromYaml(QUILL_YAML);
 	doc = md == null ? q.seedDocument() : q.parse(md);
-	return mountEditor(q, doc, store ? { attachments: store } : {}).target;
+	const mounted = mountEditor(q, doc, store ? { attachments: store } : {});
+	errors = mounted.errors;
+	return mounted.target;
+}
+
+/** A store that refuses every picture, as a host refuses one past its size. */
+function refusing(): AttachmentStore {
+	return {
+		async store() {
+			throw new Error('too large');
+		},
+		async get() {
+			return undefined;
+		}
+	};
 }
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: pictured@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
@@ -109,6 +135,14 @@ describe('an image field', () => {
 		expect(scope.querySelector('.qm-image-note')?.textContent).toBe(S.imageMissing);
 	});
 
+	it('reports a picture the store refuses, and keeps its value', async () => {
+		const scope = field(open(refusing(), answering('photo: a.png')), 'Photo');
+		choose(scope, png());
+		await settle();
+		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
+		expect(photo()).toEqual({ src: 'a.png' });
+	});
+
 	it('shows its key read only without a store', () => {
 		const scope = field(open(undefined, answering('photo: a.png')), 'Photo');
 		const input = scope.querySelector<HTMLInputElement>('input')!;
@@ -142,6 +176,41 @@ describe('a pasted image', () => {
 			url: 'img-1.png',
 			alt: ''
 		});
+	});
+
+	it('reports a picture the store refuses, and lands nothing', async () => {
+		const target = open(refusing());
+		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
+		pasteFiles(body, [png()]);
+		await settle();
+		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
+		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
+		expect(doc.toMarkdown()).not.toContain('![');
+	});
+
+	it('takes its alt text from the input Enter opens on the selected picture', async () => {
+		const store = memory();
+		q = quillFromYaml(QUILL_YAML);
+		doc = q.parse(answering() + '\n![](img-1.png)\n');
+		await store.store(png());
+		const { target, editor } = mountInner(q, doc, { attachments: store });
+		await editor.focusField('main.body');
+		const view = activeView(editor);
+		let at = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'island_inline') at = pos;
+		});
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+		flushSync();
+		const input = target.querySelector<HTMLInputElement>('.qm-image-alt')!;
+		expect(input.hidden).toBe(false);
+		press(view.dom, 'Enter');
+		expect(document.activeElement).toBe(input);
+		input.value = ' A harbour ';
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(doc.toMarkdown()).toContain('![A harbour](img-1.png)');
+		expect(document.activeElement).not.toBe(input);
 	});
 
 	it('lands as nothing without a store', async () => {

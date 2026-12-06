@@ -41,6 +41,9 @@ export type EditorErrorCode =
 	| 'paint-failed'
 	/** A tip's markdown did not render: the tip shows as literal text. */
 	| 'tip-render-failed'
+	/** The host's attachment store refused a pasted or chosen picture: nothing lands, and the
+	 *  document is unchanged. */
+	| 'image-refused'
 	/**
 	 * A prop a surface binds once was swapped in place, and the surface neither re-keyed on it nor
 	 * observed it. `dev`: the fix is a remount at the call site. Also thrown, in a dev build, once

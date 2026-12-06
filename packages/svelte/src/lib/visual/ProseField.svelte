@@ -160,6 +160,7 @@
 				slashStrings: () => t.strings,
 				leaveStrings: () => t.strings,
 				attachments: store,
+				imageStrings: () => t.strings,
 				onSlash: (next) => {
 					slash = next;
 				},

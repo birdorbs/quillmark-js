@@ -4,7 +4,8 @@
 
  With a store, the field draws the picture under its key, a button takes a PNG or JPEG
  into the store and commits its key, keeping the alt text, and another removes the
- field. The alt input commits on `change`: an alt is a description, never a document state
+ field. A picture the store refuses is reported through `onError` and commits nothing.
+ The alt input commits on `change`: an alt is a description, never a document state
  per keystroke, and an emptied one is dropped from the value. Without a store, image
  authoring is off: the field shows the key it holds, read only.
 
@@ -14,6 +15,8 @@
 <script lang="ts">
 	import './controls.css';
 	import { IMAGE_TYPES, imageUrl } from '../core/codec/index.js';
+	import { reportImageRefused } from '../core/codec/images.js';
+	import type { EditorErrorHandler } from '../core/errors.js';
 	import { attachments } from './attachments.js';
 	import { wording } from './strings.js';
 
@@ -24,8 +27,10 @@
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
 		onCommit: (v: { src: string; alt?: string } | undefined) => void;
+		/** Where a picture the store refused is reported; the value stays as it was. */
+		onError?: EditorErrorHandler;
 	}
-	let { value, id, describedBy, onCommit }: Props = $props();
+	let { value, id, describedBy, onCommit, onError }: Props = $props();
 
 	const t = wording();
 	const store = attachments();
@@ -82,7 +87,13 @@
 		const file = e.currentTarget.files?.[0];
 		e.currentTarget.value = '';
 		if (!file || !store) return;
-		commit({ src: await store.store(file), alt });
+		let key: string;
+		try {
+			key = await store.store(file);
+		} catch (cause) {
+			return reportImageRefused(onError, cause);
+		}
+		commit({ src: key, alt });
 	}
 </script>
 

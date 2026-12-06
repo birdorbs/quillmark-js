@@ -177,7 +177,9 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 **A key is opaque.** The store mints it and the document carries it as the island's `url` or the field's `src`; the editor never reads a path, a scheme or a file name out of it. The bytes it reads it reads only to draw, and draws only a PNG or JPEG, the types a render draws.
 
-**An empty alt is a choice the writer can still see.** A pasted image lands with `alt: ''`, which the render warns of, and an `image` field drops an emptied alt from the value rather than writing a blank one.
+**An empty alt is a choice the writer can still see.** A pasted image lands with `alt: ''`, which the render warns of, until the writer describes it: a selected picture shows its alt input, which Enter reaches from the keyboard and which commits on `change`, as the field's does. An `image` field drops an emptied alt from the value rather than writing a blank one.
+
+**A store's refusal is the host's verdict.** A host refuses a picture it will not keep, one past its size among them, by rejecting `store`: nothing lands, the document is unchanged, and `onError` hears `image-refused`.
 
 ### Surface
 

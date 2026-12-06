@@ -87,7 +87,13 @@ import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
 import { taskPlugin } from './tasks.js';
 import { DEFAULT_TABLE_STRINGS, tableNodeView, type TableChromeStrings } from './table-view.js';
-import { imagePaste, inlineIslandView, type AttachmentStore } from './images.js';
+import {
+	imageAltKeys,
+	imagePaste,
+	inlineIslandView,
+	type AttachmentStore,
+	type ImageStrings
+} from './images.js';
 import {
 	DEFAULT_SLASH_STRINGS,
 	focusSlashItem,
@@ -149,6 +155,8 @@ export interface CreateFieldOpts {
 	/** Where the document's images live: with one, an image island draws its picture and a
 	 *  pasted PNG or JPEG lands as one (`images.ts`). */
 	attachments?: AttachmentStore;
+	/** The image chrome's wording, read as it is drawn. Absent leaves the package's English. */
+	imageStrings?: () => ImageStrings;
 	/** The way out's wording, read as it is drawn (`leave.ts`). Absent leaves the package's English. */
 	leaveStrings?: () => LeaveStrings;
 	/**
@@ -679,7 +687,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		// Islands are block-schema only, so any other leaf mounts no node view at all.
 		nodeViews: block
 			? {
-					...(opts.attachments ? { island_inline: inlineIslandView(opts.attachments) } : {}),
+					...(opts.attachments
+						? { island_inline: inlineIslandView(opts.attachments, opts.imageStrings) }
+						: {}),
 					island_block: tableNodeView({
 						strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
 						register: (cellView) => {
@@ -763,7 +773,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
-					...(block && opts.attachments ? [imagePaste(opts.attachments)] : []),
+					...(block && opts.attachments
+						? [imagePaste(opts.attachments, opts.onError), imageAltKeys()]
+						: []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
 					valueDiff,
