@@ -205,8 +205,8 @@ function imagesDir(req: RenderRequest): string | undefined {
 	return req.document === undefined ? undefined : dirname(req.document);
 }
 
-/** The bytes under each key that names a file inside `dir`: a relative path with no leading `.`,
- *  no `..`, `\\` or `:`, resolving inside `dir` through any link. Any other key reads nothing. */
+/** The bytes under each key, a relative path, that names a file inside `dir` through any link. A
+ *  key reaching out of `dir` reads nothing. */
 export async function readAttachments(
 	dir: string,
 	keys: readonly string[]
@@ -220,8 +220,6 @@ export async function readAttachments(
 	}
 	const read = new Map<string, Uint8Array>();
 	for (const key of keys) {
-		const steps = key.split('/');
-		if (isAbsolute(key) || /[\\:]/.test(key) || steps[0] === '.' || steps.includes('..')) continue;
 		try {
 			const at = await realpath(join(root, key));
 			if (!at.startsWith(root + sep) || !(await stat(at)).isFile()) continue;
@@ -242,7 +240,7 @@ function attachmentHint(d: Diagnostic, dir: string | undefined, cwd: string): Di
 		hint:
 			dir === undefined
 				? 'an image is read only beside a named document, or in the directory --attachments names.'
-				: `an image's src is read as a file inside ${relative(cwd, dir) || '.'}: a relative path, with no \`..\`, to a file there. --attachments names another directory.`
+				: `an image's src is read as the file at that relative path inside ${relative(cwd, dir) || '.'}. --attachments names another directory.`
 	};
 }
 
