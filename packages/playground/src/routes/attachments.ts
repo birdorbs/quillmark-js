@@ -10,7 +10,7 @@ export function memoryStore(): AttachmentStore {
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 			const hex = [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
-			const key = `${hex}.${file.type === 'image/jpeg' ? 'jpg' : 'png'}`;
+			const key = `images/${hex}.${file.type === 'image/jpeg' ? 'jpg' : 'png'}`;
 			held.set(key, bytes);
 			return key;
 		},

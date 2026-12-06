@@ -1,7 +1,8 @@
 /**
- * `render` reads a document's images from the files beside it, or in `--attachments`: a `src`
- * names a file there by a relative path, and one that climbs out, is absolute, or follows a link
- * out reads nothing and warns `image::missing` with the hint naming where it looked.
+ * `render` reads a document's images from the files beside it, or in `--attachments`: a `src` is
+ * an attachment key, a relative path to a file there. A link out reads nothing and warns
+ * `image::missing` with the hint naming where it looked; a `src` that is no key never reaches a
+ * file and warns `image::invalid_key`.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -51,7 +52,7 @@ async function renderSrc(cwd: string, src: string, attachments?: string) {
 		attachments,
 		cwd
 	});
-	return diagnostics.filter((d) => d.code === 'image::missing');
+	return diagnostics.filter((d) => d.code?.startsWith('image::'));
 }
 
 describe('render images', () => {
@@ -68,10 +69,16 @@ describe('render images', () => {
 		async () => {
 			const cwd = await project();
 			await symlink(join(cwd, 'outside.png'), join(cwd, 'docs/link.png'));
-			for (const src of ['../outside.png', join(cwd, 'outside.png'), 'link.png', './a.png']) {
-				const missing = await renderSrc(cwd, src);
-				expect(missing, src).toHaveLength(1);
-				expect(missing[0]!.hint).toMatch(/^an image's src is read as a file inside docs: /);
+			const [missing, ...more] = await renderSrc(cwd, 'link.png');
+			expect(more).toEqual([]);
+			expect(missing!.code).toBe('image::missing');
+			expect(missing!.hint).toMatch(/ inside docs\. /);
+			for (const src of ['../outside.png', join(cwd, 'outside.png'), './a.png']) {
+				const said = await renderSrc(cwd, src);
+				expect(
+					said.map((d) => d.code),
+					src
+				).toEqual(['image::invalid_key']);
 			}
 		},
 		RENDER_MS

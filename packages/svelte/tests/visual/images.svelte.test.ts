@@ -79,6 +79,17 @@ function refusing(): AttachmentStore {
 		}
 	};
 }
+/** A store that keeps every picture under a string that is no attachment key. */
+function stray(): AttachmentStore {
+	return {
+		async store() {
+			return '../shot.png';
+		},
+		async get() {
+			return undefined;
+		}
+	};
+}
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: pictured@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
 const photo = (): unknown =>
@@ -143,6 +154,14 @@ describe('an image field', () => {
 		expect(photo()).toEqual({ src: 'a.png' });
 	});
 
+	it('reports a key that is no attachment key, and keeps its value', async () => {
+		const scope = field(open(stray(), answering('photo: a.png')), 'Photo');
+		choose(scope, png());
+		await settle();
+		expect(errors.map((e) => [e.code, e.severity])).toEqual([['image-key-invalid', 'dev']]);
+		expect(photo()).toEqual({ src: 'a.png' });
+	});
+
 	it('shows its key read only without a store', () => {
 		const scope = field(open(undefined, answering('photo: a.png')), 'Photo');
 		const input = scope.querySelector<HTMLInputElement>('input')!;
@@ -184,6 +203,16 @@ describe('a pasted image', () => {
 		pasteFiles(body, [png()]);
 		await settle();
 		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
+		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
+		expect(doc.toMarkdown()).not.toContain('![');
+	});
+
+	it('lands nothing under a key that is no attachment key', async () => {
+		const target = open(stray());
+		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
+		pasteFiles(body, [png()]);
+		await settle();
+		expect(errors.map((e) => e.code)).toEqual(['image-key-invalid']);
 		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
 		expect(doc.toMarkdown()).not.toContain('![');
 	});

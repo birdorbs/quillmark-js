@@ -15,7 +15,7 @@
 <script lang="ts">
 	import './controls.css';
 	import { IMAGE_TYPES, imageUrl } from '../core/codec/index.js';
-	import { reportImageRefused } from '../core/codec/images.js';
+	import { keep, reportUnkept } from '../core/codec/images.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { attachments } from './attachments.js';
 	import { wording } from './strings.js';
@@ -89,9 +89,9 @@
 		if (!file || !store) return;
 		let key: string;
 		try {
-			key = await store.store(file);
+			key = await keep(store, file);
 		} catch (cause) {
-			return reportImageRefused(onError, cause);
+			return reportUnkept(onError, cause);
 		}
 		commit({ src: key, alt });
 	}
