@@ -125,13 +125,6 @@ class ImageView implements NodeView {
 		);
 	}
 
-	/** Take the caret into the alt input. */
-	editAlt(): void {
-		this.#alt.hidden = false;
-		this.#alt.focus();
-		this.#alt.select();
-	}
-
 	update(node: PMNode): boolean {
 		if (!isImage(node)) return false;
 		this.#node = node;
