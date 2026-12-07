@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**`render` reads a document's images from the files beside it.** An image's `src` names a file by a relative path inside the document's directory, or the one `--attachments <dir>` names, as the native `quillmark-cli render` reads it; a `src` is an attachment key, so one that climbs out or is absolute warns `image::invalid_key`, and one that follows a link out reads nothing and warns `image::missing`, its hint naming where it looked. The example and the blank form read none. Needs `@quillmark/wasm` 0.149.
+**`render` reads a document's images from the files beside it.** An image's `src` names a file by a relative path inside the document's directory, or the one `--attachments <dir>` names, as the native `quillmark-cli render` reads it; a `src` is an attachment key, so one that climbs out or is absolute warns `image::invalid_key`, and one that follows a link out reads nothing and warns `image::missing`, its hint naming where it looked. The example and the blank form read none. `quillmark` carries `@quillmark/wasm` 0.149.0.
 
 ## v0.201.0 - 2026-12-05
 

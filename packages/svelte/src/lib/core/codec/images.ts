@@ -111,6 +111,9 @@ class ImageView implements NodeView {
 		this.#alt.className = 'qm-input qm-focus-ring qm-image-alt';
 		this.#alt.hidden = true;
 		this.#alt.addEventListener('change', () => this.#commitAlt());
+		this.#alt.addEventListener('blur', () => {
+			if (!this.dom.classList.contains('ProseMirror-selectednode')) this.#alt.hidden = true;
+		});
 		this.#alt.addEventListener('keydown', (e) => {
 			if (e.key !== 'Enter' && e.key !== 'Escape') return;
 			e.preventDefault();
@@ -267,7 +270,8 @@ const pasteKey = new PluginKey<Pending[]>('qm-image-paste');
 
 /**
  * A pasted PNG or JPEG, kept in `store` and landed as an image island over the range pasted
- * over, once the store answers its key. Any other paste passes on.
+ * over, once the store answers its key. A paste whose HTML carries text, and any other paste,
+ * passes on.
  */
 export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler): Plugin {
 	let next = 0;
@@ -290,10 +294,12 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 		},
 		props: {
 			handlePaste(view, event) {
-				const files = [...(event.clipboardData?.files ?? [])].filter((f) =>
+				const data = event.clipboardData;
+				const files = [...(data?.files ?? [])].filter((f) =>
 					(IMAGE_TYPES as readonly string[]).includes(f.type)
 				);
 				if (!files.length || !view.state.schema.nodes.island_inline) return false;
+				if (data && writes(data.getData('text/html'))) return false;
 				const { from, to } = view.state.selection;
 				const id = next++;
 				view.dispatch(
@@ -330,6 +336,16 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 			}
 		}
 	});
+}
+
+/**
+ * Whether a paste's HTML carries text: then the pictures beside it are a snapshot of that text,
+ * as Excel and Word put one on the clipboard, and the paste is the text's.
+ */
+function writes(html: string): boolean {
+	if (!html) return false;
+	const body = new DOMParser().parseFromString(html, 'text/html').body;
+	return !!body.textContent?.trim();
 }
 
 /** The key a store answered that is no attachment key. */

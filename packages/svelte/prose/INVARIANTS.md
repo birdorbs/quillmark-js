@@ -181,6 +181,8 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 **A paste lands where it was pasted.** The store answers later, so the range pasted over is held in plugin state and mapped through every change until it does, and the pictures replace that range. Typing meanwhile lands after them. Rejected: landing over the selection the store answers into, which put the picture wherever the caret had moved; and a placeholder widget, which a mapped position makes unnecessary.
 
+**A paste whose HTML carries text is the text's.** Excel and Word put a picture of the copied text on the clipboard beside its HTML, so a paste takes its pictures only where its HTML, if any, draws no text. Rejected: taking the files whenever there are any, which landed a table copied out of Excel as a picture of it.
+
 **An empty alt is a choice the writer can still see.** A pasted image lands with `alt: ''`, which the render warns of, until the writer describes it: a selected picture shows its alt input, which Enter reaches from the keyboard and which commits on `change`, as the field's does. An `image` field drops an emptied alt from the value rather than writing a blank one.
 
 **A store's refusal is the host's verdict.** A host refuses a picture it will not keep, one past its size among them, by rejecting `store`: nothing lands, the document is unchanged, and `onError` hears `image-refused`.
@@ -375,7 +377,7 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 
 **The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does.
 
-**A host that passes a store hands the session the same bytes.** The editor draws from the store; the render draws from the session's attachments, so a host opens the session with the bytes under `quill.references(doc)` and attaches each key its store mints.
+**A host that passes a store hands the session the same bytes.** The editor draws from the store; the render draws from the session's attachments, so a host opens the session with the bytes under `quill.references(doc)` and attaches each key its store mints. A key the store answers none for, or whose bytes the session refuses, is asked again after the next edit and not before, so a store that fills late heals and a bad picture costs no compile loop; it never holds back the keys beside it.
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 

@@ -125,4 +125,19 @@ describe('a workspace with an attachment store', () => {
 		await until((s) => s.status === 'ready');
 		expect(missing(ws.state)).toBe(true);
 	});
+
+	it('asks again after the next edit for a key the store held none for', async () => {
+		const keys: string[] = [];
+		const late = store(keys);
+		const { ws, until } = open(late, 'late.png');
+		await until((s) => s.status === 'ready');
+		expect(missing(ws.state)).toBe(true);
+		await ws.flush();
+		expect(late.asked).toEqual(['late.png']);
+		keys.push('late.png');
+		ws.wrote(true);
+		await ws.flush();
+		expect(late.asked).toEqual(['late.png', 'late.png']);
+		expect(missing(ws.state)).toBe(false);
+	});
 });
