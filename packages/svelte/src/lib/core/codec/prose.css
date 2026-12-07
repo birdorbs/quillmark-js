@@ -174,8 +174,12 @@ li.ProseMirror-selectednode::after {
 .ProseMirror [data-qm-island='image'] {
 	display: flex;
 	flex-direction: column;
+	align-items: flex-start;
 	gap: var(--_qm-space);
 	max-inline-size: 100%;
+}
+.ProseMirror .qm-image-alt {
+	align-self: stretch;
 }
 .ProseMirror .qm-image {
 	max-inline-size: 100%;
