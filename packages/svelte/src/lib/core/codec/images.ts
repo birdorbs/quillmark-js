@@ -3,8 +3,20 @@
 // an image island draws its picture and a pasted PNG or JPEG lands as one; without, the island
 // draws its tag and a pasted file lands as nothing.
 import { DOMSerializer, type Node as PMNode } from 'prosemirror-model';
-import { NodeSelection, Plugin } from 'prosemirror-state';
-import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
+import {
+	NodeSelection,
+	Plugin,
+	PluginKey,
+	type EditorState,
+	type Transaction
+} from 'prosemirror-state';
+import {
+	Decoration,
+	DecorationSet,
+	type EditorView,
+	type NodeView,
+	type NodeViewConstructor
+} from 'prosemirror-view';
 import { mintIslandId } from './islands.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
 import { core } from '../lifecycle.js';
@@ -211,32 +223,108 @@ export function imageAltKeys(): Plugin {
 }
 
 /**
- * A pasted PNG or JPEG, kept in `store` and landed as an image island over the selection once
- * the store answers its key. Any other paste passes on.
+ * Each image island that shares its paragraph, or sits under a mark, decorated as a glyph of its
+ * line, as a render draws it; one alone in its paragraph draws as a block. Recomputed with every
+ * change, so typing beside a picture or deleting its neighbours moves it between the two.
+ */
+export function imageLayout(): Plugin<DecorationSet> {
+	const inline = (state: EditorState) => {
+		const found: Decoration[] = [];
+		state.doc.descendants((node, pos, parent) => {
+			if (!isImage(node)) return true;
+			const alone =
+				parent?.type.name === 'paragraph' && parent.childCount === 1 && !node.marks.length;
+			if (!alone)
+				found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'qm-image-inline' }));
+			return false;
+		});
+		return DecorationSet.create(state.doc, found);
+	};
+	return new Plugin<DecorationSet>({
+		state: {
+			init: (_, state) => inline(state),
+			apply: (tr, set, _, state) => (tr.docChanged ? inline(state) : set)
+		},
+		props: {
+			decorations(state) {
+				return this.getState(state);
+			}
+		}
+	});
+}
+
+/** A paste whose pictures the store has yet to answer: the range it replaces, mapped through
+ *  every change since, so typing meanwhile lands after the pictures. */
+interface Pending {
+	id: number;
+	from: number;
+	to: number;
+}
+
+type PendingMeta = { add: Pending } | { drop: number };
+
+const pasteKey = new PluginKey<Pending[]>('qm-image-paste');
+
+/**
+ * A pasted PNG or JPEG, kept in `store` and landed as an image island over the range pasted
+ * over, once the store answers its key. Any other paste passes on.
  */
 export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler): Plugin {
-	return new Plugin({
+	let next = 0;
+	return new Plugin<Pending[]>({
+		key: pasteKey,
+		state: {
+			init: () => [],
+			apply(tr, pending) {
+				const mapped = tr.docChanged
+					? pending.map((p) => ({
+							id: p.id,
+							from: tr.mapping.map(p.from, -1),
+							to: tr.mapping.map(p.to, -1)
+						}))
+					: pending;
+				const meta = tr.getMeta(pasteKey) as PendingMeta | undefined;
+				if (!meta) return mapped;
+				return 'add' in meta ? [...mapped, meta.add] : mapped.filter((p) => p.id !== meta.drop);
+			}
+		},
 		props: {
 			handlePaste(view, event) {
 				const files = [...(event.clipboardData?.files ?? [])].filter((f) =>
 					(IMAGE_TYPES as readonly string[]).includes(f.type)
 				);
 				if (!files.length || !view.state.schema.nodes.island_inline) return false;
+				const { from, to } = view.state.selection;
+				const id = next++;
+				view.dispatch(
+					view.state.tr.setMeta(pasteKey, { add: { id, from, to } } satisfies PendingMeta)
+				);
+				const settle = (land?: (tr: Transaction, at: Pending) => void) => {
+					if (view.isDestroyed) return;
+					const at = pasteKey.getState(view.state)?.find((p) => p.id === id);
+					const tr = view.state.tr.setMeta(pasteKey, { drop: id } satisfies PendingMeta);
+					if (at && land) land(tr, at);
+					view.dispatch(tr);
+				};
 				Promise.all(files.map((f) => keep(store, f))).then(
-					(keys) => {
-						if (view.isDestroyed) return;
-						const tr = view.state.tr;
-						for (const key of keys) {
-							const node = view.state.schema.nodes.island_inline.create({
-								id: mintIslandId(tr.doc),
-								islandType: 'image',
-								props: { url: key, alt: '' }
-							});
-							tr.replaceSelectionWith(node, false);
-						}
-						view.dispatch(tr);
-					},
-					(cause: unknown) => reportUnkept(onError, cause)
+					(keys) =>
+						settle((tr, at) => {
+							tr.delete(at.from, at.to);
+							let pos = at.from;
+							for (const key of keys) {
+								const node = view.state.schema.nodes.island_inline.create({
+									id: mintIslandId(tr.doc),
+									islandType: 'image',
+									props: { url: key, alt: '' }
+								});
+								tr.insert(pos, node);
+								pos += node.nodeSize;
+							}
+						}),
+					(cause: unknown) => {
+						settle();
+						reportUnkept(onError, cause);
+					}
 				);
 				return true;
 			}
