@@ -170,11 +170,16 @@ describe('an image field', () => {
 	});
 });
 
-/** A paste carrying `files` as the DOM delivers one; jsdom implements no `DataTransfer`. */
-function pasteFiles(el: HTMLElement, files: File[]): Event {
+/** A paste carrying `files`, and `html` beside them, as the DOM delivers one; jsdom implements
+ *  no `DataTransfer`. */
+function pasteFiles(el: HTMLElement, files: File[], html = ''): Event {
 	const event = new Event('paste', { bubbles: true, cancelable: true });
 	Object.defineProperty(event, 'clipboardData', {
-		value: { files, types: ['Files'], getData: () => '' }
+		value: {
+			files,
+			types: html ? ['text/html', 'Files'] : ['Files'],
+			getData: (type: string) => (type === 'text/html' ? html : '')
+		}
 	});
 	el.dispatchEvent(event);
 	flushSync();
@@ -195,6 +200,26 @@ describe('a pasted image', () => {
 			url: 'img-1.png',
 			alt: ''
 		});
+	});
+
+	it('lands beside HTML that only draws the picture', async () => {
+		const store = memory();
+		const target = open(store);
+		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
+		pasteFiles(body, [png()], '<meta charset="utf-8"><img src="https://example.com/a.png">');
+		await settle();
+		expect(doc.toMarkdown()).toContain('![](img-1.png)');
+	});
+
+	it('leaves a paste whose HTML carries text to the text, as Excel and Word snapshot it', async () => {
+		const store = memory();
+		const target = open(store);
+		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
+		pasteFiles(body, [png()], '<html><body><table><tr><td>Revenue</td></tr></table></body></html>');
+		await settle();
+		expect(store.held.size).toBe(0);
+		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
+		expect(doc.toMarkdown()).toContain('Revenue');
 	});
 
 	it('reports a picture the store refuses, and lands nothing', async () => {

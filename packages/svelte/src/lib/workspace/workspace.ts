@@ -187,23 +187,31 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	let review: WorkspaceState['review'] = 'none';
 	/** The attach in flight, which the compile it holds back waits on. */
 	let supplying: Promise<void> | undefined;
-	/** The keys the session has been handed or the store answered none for. */
+	/** The keys the session holds bytes under, or is being handed them under now. */
 	const asked = new Set<string>();
+	/** The keys the store answered none for, or the session refused, since the last edit: asked
+	 *  again after the next one, so a store that fills late or a refusal that passes heals. */
+	const missed = new Set<string>();
+	const unasked = (): string[] =>
+		quill.references(doc).filter((k) => !asked.has(k) && !missed.has(k));
 
 	/** The bytes under each key the document names that the session was never handed. */
 	async function unheld(): Promise<Map<string, Uint8Array>> {
 		const store = opts.attachments;
 		const bytes = new Map<string, Uint8Array>();
 		if (!store) return bytes;
-		const keys = quill.references(doc).filter((k) => !asked.has(k));
+		const keys = unasked();
 		for (const key of keys) asked.add(key);
 		const got = await Promise.all(keys.map((k) => store.get(k).catch(() => undefined)));
-		keys.forEach((k, i) => got[i] && bytes.set(k, got[i]));
+		keys.forEach((k, i) => {
+			if (got[i]) return bytes.set(k, got[i]);
+			asked.delete(k);
+			missed.add(k);
+		});
 		return bytes;
 	}
 
-	const naming = (): boolean =>
-		!!opts.attachments && quill.references(doc).some((k) => !asked.has(k));
+	const naming = (): boolean => !!opts.attachments && unasked().length > 0;
 
 	const warnings = (): Diagnostic[] =>
 		(session?.warnings ?? []).flatMap((d) => {
@@ -322,6 +330,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			behind = true;
 			return opening;
 		}
+		if (supplying) return supplying;
 		if (naming()) {
 			const run = supply(session).finally(() => {
 				if (supplying === run) supplying = undefined;
@@ -349,20 +358,28 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		return Promise.resolve();
 	}
 
-	/** Hand the session the bytes an edit newly names, then compile the edit. */
+	/** Hand the session the bytes an edit newly names, then compile the edit as it stands by then,
+	 *  which takes in every edit that landed while the store answered. A key the session refuses
+	 *  is missed until the next edit, and the keys after it are still handed. */
 	async function supply(live: LiveSession): Promise<void> {
 		const bytes = await unheld();
+		supplying = undefined;
 		if (disposed || trapped || live !== session) return;
-		try {
-			for (const [key, b] of bytes) live.attach(key, b);
-		} catch (err) {
-			if (isBackendTrap(err)) return trap(err);
+		for (const [key, b] of bytes) {
+			try {
+				live.attach(key, b);
+			} catch (err) {
+				if (isBackendTrap(err)) return trap(err);
+				asked.delete(key);
+				missed.add(key);
+			}
 		}
 		return compile();
 	}
 
 	function wrote(structural = false): void {
 		if (disposed || trapped) return;
+		missed.clear();
 		if (paintFailed) {
 			paintFailed = false;
 			emit();
