@@ -17,6 +17,9 @@ import '../core/theme.css';
 export { default as VisualEditor } from './VisualEditor.svelte';
 export type { VisualEditorProps } from './props.js';
 
+// Where a writer's images live: the host's store, which turns image authoring on.
+export type { AttachmentStore } from '../core/codec/index.js';
+
 // What the surface says, and how it words a diagnostic. `strings` is keyed and
 // partial: unset keys take the package's English. The empty body's per-card hook
 // is the `bodyPlaceholder` key inside it.

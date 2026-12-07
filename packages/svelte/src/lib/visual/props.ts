@@ -5,6 +5,7 @@
 // make the pair circular, so the shape lives beside them instead.
 import type { Document, Quill, Addr, Diagnostic, FontFace, PathStep } from '@quillmark/wasm';
 import type { Place } from '../core/address.js';
+import type { AttachmentStore } from '../core/codec/index.js';
 import type { EditorErrorHandler } from '../core/errors.js';
 import type { ActiveLeaf, EditorChange } from './signals.js';
 import type { FormatDiagnostic, VisualStringsInput } from './strings.js';
@@ -98,6 +99,15 @@ export interface VisualEditorProps {
 	 * offered, and a family the document already sets still edits and can be cleared.
 	 */
 	fonts?: FontFace[];
+	/**
+	 * Where the document's images live, keyed by the attachment key a document names. With
+	 * one, an `image` field takes a picture and alt text, and an image in prose draws its
+	 * picture and lands from a paste. Absent, image authoring is off: an `image` field shows
+	 * the key it holds and prose draws an image's tag. The editor keeps no bytes of its own,
+	 * and the preview draws what the host passes its session: a host attaches a key `store`
+	 * answers to its session (`session.attach(key, bytes)`) before the edit naming it lands.
+	 */
+	attachments?: AttachmentStore;
 	/**
 	 * The name the picker shows for a family, keyed by the family the mark saves. A
 	 * family missing here shows as itself.

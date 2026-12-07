@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**Writers can add images, where the host passes an `attachments` store.** A pasted PNG or JPEG lands in a block prose leaf as an image the editor draws, under the key the store mints for it, and an `image` field takes a picture through its own picker and an alt text beside it, written as `{src, alt}`. `createWorkspace` takes the same store, and opens and updates the session holding the bytes each key the document names; a key the store holds none for, or whose bytes the session refuses, is asked again after the next edit, and never holds back the keys beside it. A selected picture shows its alt text in an input, which Enter reaches. A picture alone in its paragraph draws as a block no wider than the leaf, and one beside text is one em tall, as a render draws them; a pasted picture lands where it was pasted, even while the writer types on, and a paste from Excel or Word stays text though it carries a picture of that text. A picture the store refuses lands nothing and reports `image-refused` through `onError`. The key the store answers is an attachment key, a relative path such as `images/2f9c.png`; a store that answers any other string lands nothing and reports `image-key-invalid`. Without a store an image draws its tag, an `image` field shows its key read only, and a pasted file lands as nothing. Needs `@quillmark/wasm` 0.149.
+
+**A content image beside text no longer breaks its line in the preview.** The fix is in `@quillmark/wasm` 0.149.
+
 ## v0.49.1 - 2026-12-05
 
 **The last "Add card" is the strip between cards with its label in it.** It is the same full-width row, resting dim and filling on hover or focus as every strip between cards does, in place of an outlined pill sized to its words.

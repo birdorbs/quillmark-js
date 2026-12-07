@@ -189,6 +189,20 @@ export interface VisualStrings
 	 *  date rather than a written one. */
 	dateToday: string;
 
+	// ── Image control ─────────────────────────────────────────────────────────
+	/** The button that takes a picture into an empty image field. */
+	imageChoose: string;
+	/** The same button once the field holds a picture. */
+	imageReplace: string;
+	/** The button that empties an image field. */
+	imageRemove: string;
+	/** The alt input's placeholder: what the picture shows, for a reader who cannot see it. */
+	imageAlt: string;
+	/** Drawn where the host's store holds no picture under the field's key. */
+	imageMissing: string;
+	/** The read-only key's placeholder where the host passes no attachment store. */
+	imageOff: string;
+
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an unset optional cell (`t?`) ghosts at rest: the `none` it prints
 	 *  unanswered, in the product's words. */
@@ -431,6 +445,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	imageChoose: 'Choose image',
+	imageReplace: 'Replace image',
+	imageRemove: 'Remove image',
+	imageAlt: 'Describe the image',
+	imageMissing: 'Image not found',
+	imageOff: 'No image',
 	optionalGhost: 'None',
 	proseHeld: "This field has formatting it can't edit here. It is kept as it is.",
 	fieldGuidance: (label) => `${label} guidance`,
