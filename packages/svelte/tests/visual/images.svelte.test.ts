@@ -9,7 +9,7 @@ import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { NodeSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorError } from '$lib/core';
 import {
 	activeView,
@@ -240,6 +240,54 @@ describe('a pasted image', () => {
 		flushSync();
 		expect(doc.toMarkdown()).toContain('![A harbour](img-1.png)');
 		expect(document.activeElement).not.toBe(input);
+	});
+
+	it('lands where it was pasted while the writer types on', async () => {
+		let answer: (key: string) => void = () => {};
+		const slow: AttachmentStore = {
+			store: () => new Promise<string>((ok) => (answer = ok)),
+			get: async () => PNG
+		};
+		q = quillFromYaml(QUILL_YAML);
+		doc = q.parse(answering() + '\nOne.\n');
+		const { editor } = mountInner(q, doc, { attachments: slow });
+		await editor.focusField('main.body');
+		const view = activeView(editor);
+		const end = view.state.doc.firstChild!.nodeSize - 1;
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
+		pasteFiles(view.dom, [png()]);
+		view.dispatch(view.state.tr.insertText(' Two.'));
+		answer('img-1.png');
+		await settle();
+		expect(doc.toMarkdown()).toContain('One.![](img-1.png) Two.');
+	});
+
+	it('draws as a glyph of its line beside text, and as a block alone', async () => {
+		const store = memory();
+		await store.store(png());
+		q = quillFromYaml(QUILL_YAML);
+		doc = q.parse(answering() + '\nSee ![](img-1.png) here.\n');
+		const { editor } = mountInner(q, doc, { attachments: store });
+		await editor.focusField('main.body');
+		const view = activeView(editor);
+		const inline = () =>
+			view.dom.querySelector('[data-qm-island="image"]')!.classList.contains('qm-image-inline');
+		const picture = () => {
+			let at = -1;
+			view.state.doc.descendants((node, pos) => {
+				if (node.type.name === 'island_inline') at = pos;
+			});
+			return at;
+		};
+		expect(inline()).toBe(true);
+		const at = picture();
+		const resolved = view.state.doc.resolve(at);
+		view.dispatch(view.state.tr.delete(at + 1, resolved.end()).delete(resolved.start(), at));
+		flushSync();
+		expect(inline()).toBe(false);
+		view.dispatch(view.state.tr.insertText('!', picture() + 1));
+		flushSync();
+		expect(inline()).toBe(true);
 	});
 
 	it('lands as nothing without a store', async () => {

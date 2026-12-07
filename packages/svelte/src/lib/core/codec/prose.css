@@ -167,18 +167,37 @@ li.ProseMirror-selectednode::after {
 .ProseMirror [data-qm-island='math'] {
 	font-family: var(--_qm-font-mono);
 }
-/* A writer's picture sits on its line at its own size, no wider than the leaf; its alt input
-   stands under it while the picture is selected. */
+/* A writer's picture alone in its paragraph is a block at its own size, no wider than the
+   leaf, its alt input under it while the picture is selected. One that shares its line is a
+   glyph of it, one em tall as a render draws it, its alt input hung below the line so the line
+   keeps its height. */
 .ProseMirror [data-qm-island='image'] {
-	display: inline-flex;
+	display: flex;
 	flex-direction: column;
 	gap: var(--_qm-space);
-	vertical-align: bottom;
 	max-inline-size: 100%;
 }
 .ProseMirror .qm-image {
 	max-inline-size: 100%;
 	border-radius: var(--_qm-radius-inner);
+}
+.ProseMirror [data-qm-island='image'].qm-image-inline {
+	display: inline-block;
+	position: relative;
+	vertical-align: baseline;
+}
+.ProseMirror .qm-image-inline .qm-image {
+	display: block;
+	block-size: 1em;
+	inline-size: auto;
+	border-radius: 0;
+}
+.ProseMirror .qm-image-inline .qm-image-alt {
+	position: absolute;
+	inset-block-start: calc(100% + var(--_qm-space));
+	inset-inline-start: 0;
+	inline-size: 20em;
+	z-index: 1;
 }
 
 /* A link takes the surface's ink (the UA's blue is the `#8cf` defect again) and a

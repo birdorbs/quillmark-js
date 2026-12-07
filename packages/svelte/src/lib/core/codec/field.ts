@@ -89,6 +89,7 @@ import { taskPlugin } from './tasks.js';
 import { DEFAULT_TABLE_STRINGS, tableNodeView, type TableChromeStrings } from './table-view.js';
 import {
 	imageAltKeys,
+	imageLayout,
 	imagePaste,
 	inlineIslandView,
 	type AttachmentStore,
@@ -774,7 +775,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				cap: opts.cap,
 				afterHistory: [
 					...(block && opts.attachments
-						? [imagePaste(opts.attachments, opts.onError), imageAltKeys()]
+						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
