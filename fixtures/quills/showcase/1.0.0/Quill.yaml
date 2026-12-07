@@ -52,6 +52,12 @@ schema:
         example: A reference document
         description: Literal text, so markdown delimiters typed here are the text rather than markup.
 
+      logo:
+        type: image
+        ui:
+          group: identity
+        description: A picture the writer supplies, drawn in the letterhead in place of the bundled mark.
+
       authors:
         type: array
         items:
