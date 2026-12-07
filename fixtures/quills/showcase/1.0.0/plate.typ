@@ -76,11 +76,7 @@
   columns: (auto, 1fr),
   column-gutter: 12pt,
   align: horizon,
-  if qm.data.at("logo", default: none) in (none, "") {
-    image("assets/mark.png", width: 46pt)
-  } else {
-    qm.image(qm.data, "logo", width: 46pt)
-  },
+  image("assets/mark.png", width: 46pt),
   {
     text(size: 19pt, weight: "bold", qm.data.title)
     // A blank content field arrives as the empty string and a written one as its
