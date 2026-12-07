@@ -58,7 +58,6 @@ function flushCatching(): Error | undefined {
 
 describe('Preview', () => {
 	it.each([
-		['session', () => mockSession()],
 		['margin', () => 48],
 		['onPick', () => () => {}],
 		['strings', () => ({ noPages: 'Rien à afficher' })]
@@ -108,6 +107,19 @@ describe('Preview', () => {
 		// The controller's own node, not the container: a re-run attachment rebuilds
 		// inside the element it was handed.
 		expect(painted()).toBe(mounted);
+	});
+
+	it('shows a swapped session in place, and reports nothing', () => {
+		const { props, errors } = mountSurface(Preview, { session: mockSession(1) });
+		const slots = () => document.querySelectorAll('.qm-preview .qm-page-slot');
+		const first = slots()[0];
+
+		props.session = mockSession(3);
+		expect(flushCatching()).toBeUndefined();
+
+		expect(rebinds(errors)).toHaveLength(0);
+		expect(slots()).toHaveLength(3);
+		expect(slots()[0]).toBe(first);
 	});
 
 	it('stays quiet under an inline `strings` literal, and reports when its value moves', () => {

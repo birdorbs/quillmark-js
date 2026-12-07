@@ -323,7 +323,9 @@ The bidirectional codec between one content field and one ProseMirror document. 
 
 ## The preview
 
-**The preview is a pure view.** It paints and reads geometry off a `LiveSession` the consumer opened, and never mutates it, so one session can take edits from any source. Every option is bound once; a swap is the consumer's.
+**The preview is a pure view.** It paints and reads geometry off a `LiveSession` the consumer opened, and never mutates it, so one session can take edits from any source. Every option but the session is bound once; a swap of one is the consumer's remount.
+
+**A new session is shown in place, never by a remount.** A host reopens its document in another quill while the reader holds a zoom and a place in the pages, and both live in the pane, not the session, so `setSession` repaints every page from the new session into the slots already standing and rebuilds the bridge over it. The replaced session stays the host's to free. Rejected: a remount per session (`{#key session}`), which threw the reader back to the default zoom and the first page on every swap, with no getter for a host to carry either across.
 
 **The preview leaves no ink of its own on the page.** It is the surface a user proofs against, so nothing advertises clickability and nothing marks the editor's active field.
 

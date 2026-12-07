@@ -16,15 +16,15 @@
 	import type { EditorErrorHandler } from '../core/errors.js';
 
 	/**
-	 * Remount contract. `createPreview` binds once, when its container mounts; a later
-	 * change to any prop it closed over (`session`, `margin`, `onPick`, `onError`,
-	 * `strings`) is not observed, and each reports `rebind-ignored` when swapped. Swap
-	 * the session by remounting (`{#key session}`, as the playground does); drive
-	 * in-place edits through the `refresh(change)` method, not a prop change.
+	 * Remount contract. `session` is live: a new one is shown in place (`setSession`),
+	 * the zoom and the scroll standing. Every other prop `createPreview` closed over
+	 * (`margin`, `onPick`, `onError`, `strings`) binds once, when its container mounts;
+	 * a later change is not observed, and each reports `rebind-ignored` when swapped.
+	 * Drive in-place edits through the `refresh(change)` method, not a prop change.
 	 *
 	 * `onError` is itself once-bound, so a swapped handler means the report of its own
-	 * swap reaches the handler it replaced. `class` and `style` are the exceptions:
-	 * they land on the root element Svelte owns, so they stay live.
+	 * swap reaches the handler it replaced. `class` and `style` land on the root element
+	 * Svelte owns, so they stay live too.
 	 */
 	interface Props {
 		session: LiveSession;
@@ -47,9 +47,14 @@
 	let controller: PreviewController | undefined;
 
 	guardRebind(
-		() => ({ session, margin, onPick, onError, strings }),
-		'Remount the preview ({#key session}) to rebind.'
+		() => ({ margin, onPick, onError, strings }),
+		'Remount the preview ({#key}) to rebind.'
 	);
+
+	$effect(() => {
+		const next = session;
+		untrack(() => controller?.setSession(next));
+	});
 
 	function mountPreview(container: HTMLDivElement): () => void {
 		return untrack(() => {

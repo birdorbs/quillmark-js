@@ -62,6 +62,12 @@ export interface PreviewController {
 	 * 125%.
 	 */
 	setZoom(zoom: number | undefined): void;
+	/**
+	 * Show `next` in place of the session the preview was showing, every page repainted from it.
+	 * The zoom, the scroll and the followed caret stand, so a host reopening the document in
+	 * another quill keeps the reader where they were. The replaced session stays the host's to free.
+	 */
+	setSession(next: LiveSession): void;
 	destroy(): void;
 }
 
@@ -74,7 +80,8 @@ const LIVE_CLASS = 'qm-preview-live';
  *  clears the message and raises it again, and that is no change to hear. */
 const SPOKEN_MS = 500;
 
-export function createPreview(session: LiveSession, opts: PreviewOptions): PreviewController {
+export function createPreview(initial: LiveSession, opts: PreviewOptions): PreviewController {
+	let session = initial;
 	const container = opts.container;
 	const margin = opts.margin ?? 1;
 	const t = mergePreviewStrings(opts.strings);
@@ -136,7 +143,7 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 
 	// A paint that throws is caught per slot and surfaced through the message rather than aborting
 	// the observer callback mid-sweep.
-	const paintLoop: PaintLoop = createPaintLoop(session, container, margin, (page, err) => {
+	const paintLoop: PaintLoop = createPaintLoop(initial, container, margin, (page, err) => {
 		reportError(opts.onError, {
 			code: 'paint-failed',
 			severity: 'error',
@@ -255,6 +262,19 @@ export function createPreview(session: LiveSession, opts: PreviewOptions): Previ
 		},
 		setZoom(zoom) {
 			viewport.setZoom(zoom);
+		},
+		setSession(next) {
+			if (next === session) return;
+			cutWashes(paintLoop.slots);
+			session = next;
+			paintLoop.setSession(next);
+			// The bridge reads the session it was built over.
+			detach();
+			const count = guarded(() => next.pageCount, 0);
+			const every = Array.from({ length: count }, (_, i) => i);
+			render(count, every);
+			viewport.update();
+			follow();
 		},
 		destroy() {
 			cancelFollow();

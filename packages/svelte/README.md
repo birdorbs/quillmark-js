@@ -135,7 +135,7 @@ const session = await new Engine().open(quill, doc);
 
 `@quillmark/quiver` is one such registry, and the quill it hands back is **borrowed**: it is cached per ref and shared with every caller, so freeing it strands the next one.
 
-Opening a document that names a **different** quill is the same sequence, in order: resolve the new ref, swap the editor's props, free the replaced handles that were yours to free, then open the next session behind the editor. `<VisualEditor>` re-keys itself on the new `doc` (see below); `<Preview>` swaps by remount (`{#key session}`).
+Opening a document that names a **different** quill is the same sequence, in order: resolve the new ref, swap the editor's props, free the replaced handles that were yours to free, then open the next session behind the editor. `<VisualEditor>` re-keys itself on the new `doc` (see below); `<Preview>` takes the new `session` in place, keeping the reader's zoom and scroll.
 
 ## What a document is trusted to be
 
@@ -166,7 +166,7 @@ preview.refresh(session.update(doc)); // repaint dirtyPages ∩ visible
 
 In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh`, `scrollToField`, `focusPosition`, `washField`, `endFollow`, `setZoom`) via `bind:this`.
 
-`<Preview>` binds **once**, at mount: swapping `session`, `margin`, `onPick`, `onError` or `strings` in place changes nothing on screen and reports `rebind-ignored` through `onError` at `dev` severity, naming the prop. Swap by remounting (`{#key session}`); drive in-place edits through `refresh(change)`. `class` and `style` are the exceptions, landing on the root element and staying live.
+`<Preview>` takes a new `session` in place: the pages repaint from it, and the zoom, the scroll and the followed caret stand (`setSession` on the controller). Every other prop binds **once**, at mount: swapping `margin`, `onPick`, `onError` or `strings` in place changes nothing on screen and reports `rebind-ignored` through `onError` at `dev` severity, naming the prop. Remount to change those; drive in-place edits through `refresh(change)`. `class` and `style` land on the root element and stay live.
 
 ## Visual editor
 

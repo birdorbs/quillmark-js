@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`<Preview>` shows a new session in place.** Passing it another `session` now repaints the pages from that one, keeping the zoom, the scroll and the followed caret, where it used to report `rebind-ignored` and keep the old one, so a host had to remount it with `{#key session}` and the reader lost their zoom and place on every reopen in another quill. `createPreview`'s controller has the same verb, `setSession`. The other props still bind once.
+
 ## v0.49.1 - 2026-12-05
 
 **The last "Add card" is the strip between cards with its label in it.** It is the same full-width row, resting dim and filling on hover or focus as every strip between cards does, in place of an outlined pill sized to its words.

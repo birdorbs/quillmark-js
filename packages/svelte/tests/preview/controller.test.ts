@@ -241,6 +241,49 @@ describe('a recompile re-locates the followed caret', () => {
 	});
 });
 
+// A host reopening its document in another quill hands the preview the new session; the pane
+// is the same pane, so what the reader set on it stands.
+describe('a new session', () => {
+	it('repaints every mounted page from it, in the slots already standing', () => {
+		const old = { ...mockSession(2), paint: vi.fn() } as unknown as LiveSession;
+		const preview = createPreview(old, { container });
+		FakeIO.last!.report(true);
+		const slots = [...container.querySelectorAll('.qm-page-slot')];
+		const before = vi.mocked(old.paint).mock.calls.length;
+
+		const next = { ...mockSession(3), paint: vi.fn() } as unknown as LiveSession;
+		preview.setSession(next);
+		FakeIO.last!.report(true);
+
+		expect(vi.mocked(old.paint).mock.calls.length).toBe(before);
+		expect(
+			vi
+				.mocked(next.paint)
+				.mock.calls.map(([, page]) => page)
+				.sort()
+		).toEqual([0, 1, 2]);
+		const now = [...container.querySelectorAll('.qm-page-slot')];
+		expect(now).toHaveLength(3);
+		expect(now.slice(0, 2)).toEqual(slots);
+		preview.destroy();
+	});
+
+	it('answers a click from it', () => {
+		const onPick = vi.fn();
+		const old = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
+		const preview = createPreview(old, { container, onPick });
+		const next = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
+		preview.setSession(next);
+
+		container
+			.querySelector('.qm-page-slot')!
+			.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(old.positionAt).not.toHaveBeenCalled();
+		expect(next.positionAt).toHaveBeenCalled();
+		preview.destroy();
+	});
+});
+
 describe('the page slot names its index', () => {
 	it('every slot carries its page number, in DOM order, across a count change', () => {
 		const preview = createPreview(mockSession(3), { container });
