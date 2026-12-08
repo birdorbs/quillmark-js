@@ -1,5 +1,5 @@
 /**
- * `render`, in the grammar the native `quillmark-cli render` shares (INVARIANTS §"The shared
+ * `render`, in the grammar the native `qmcli render` shares (INVARIANTS §"The shared
  * grammar"): one quill's example, blank form or a markdown document, rendered through the
  * engine and font suite `check` renders through. `-o` is a file whose extension picks the
  * format; `-o -` is stdout.

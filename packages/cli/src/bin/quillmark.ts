@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The Quillmark CLI, one bin over a quill's whole lifecycle. `render` and `check` share their
- * grammar with the native `quillmark-cli` binary and accept every native invocation with the same
+ * grammar with the native `qmcli` binary and accept every native invocation with the same
  * result (INVARIANTS §"The shared grammar"); every other verb is quillmark's own. `VERBS` below
  * is the spelling of every verb and its flags.
  */
