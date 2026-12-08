@@ -17,6 +17,8 @@ export interface PaintLoop {
 	readonly slots: readonly PageSlot[];
 	/** Reconcile slot count to `pageCount`, re-cache geometry, repaint mounted `dirtyPages`. */
 	refresh(dirtyPages: readonly number[], pageCount: number): void;
+	/** Read every page from `next` from here on; the caller's next `refresh` repaints them. */
+	setSession(next: LiveSession): void;
 	/**
 	 * Draw every page at `scale` CSS px per PDF pt and repaint the mounted ones on the next frame,
 	 * or once `settle` ms pass without another call (a gesture's request, the stretched raster
@@ -33,7 +35,7 @@ const PAGE_GAP = 'var(--_qm-space-4)';
 const MIN_DENSITY = 2;
 
 export function createPaintLoop(
-	session: LiveSession,
+	initial: LiveSession,
 	container: HTMLElement,
 	margin: number,
 	// Notified when a slot's `session.paint` throws; the throw is swallowed so one bad page never
@@ -46,6 +48,7 @@ export function createPaintLoop(
 	if (computed.overflowY === 'visible') container.style.overflowY = 'auto';
 	if (computed.position === 'static') container.style.position = 'relative';
 
+	let session = initial;
 	const slots: PageSlot[] = [];
 	const pageByEl = new Map<Element, number>();
 	const canvases = new Map<number, HTMLCanvasElement>();
@@ -254,6 +257,9 @@ export function createPaintLoop(
 				const slot = slots[page];
 				if (slot && canvases.has(page)) paintSlot(slot);
 			}
+		},
+		setSession(next) {
+			session = next;
 		},
 		setScale(next, settle) {
 			if (next === scale) return;
