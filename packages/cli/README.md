@@ -15,6 +15,8 @@ npx quillmark render -f docx
 
 Run in a Typst project's directory, `adopt` makes the project a quill where it stands and `render` writes it as a Word file, `out/<name>.docx`, which is never part of the quill. [Adopting a Typst project](#adopting-a-typst-project) says what `adopt` lays.
 
+Give us a star if this was useful: https://github.com/birdorbs/quillmark
+
 ## Start
 
 ```sh

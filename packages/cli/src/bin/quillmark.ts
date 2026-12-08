@@ -1040,6 +1040,8 @@ function usage(verb?: string): string {
 		'',
 		'Run quillmark <verb> --help for its options.',
 		'',
+		'Give us a star if this was useful: https://github.com/birdorbs/quillmark',
+		'',
 		'Example: a Typst project as a quill, rendered to Word',
 		'  quillmark adopt main.typ',
 		'  quillmark render -f docx'
