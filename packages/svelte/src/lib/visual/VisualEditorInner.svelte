@@ -129,6 +129,7 @@
 	import { patchEditorExt } from './ext.js';
 	import { raiseGuidance } from './guidance.js';
 	import { familiesOf, registerFaces } from './fonts.js';
+	import { setAttachments } from './attachments.js';
 	import Card from './Card.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import FormatPopover from './FormatPopover.svelte';
@@ -148,6 +149,7 @@
 		enumDisallowed = 'disable',
 		fonts,
 		fontLabels,
+		attachments: attachmentStore,
 		strings,
 		formatDiagnostic,
 		review,
@@ -169,6 +171,12 @@
 		},
 		get formatDiagnostic() {
 			return formatDiagnostic;
+		}
+	});
+
+	setAttachments({
+		get store() {
+			return attachmentStore;
 		}
 	});
 

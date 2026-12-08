@@ -13,6 +13,7 @@ import {
 	type Quill
 } from '@quillmark/wasm';
 import type { Landing, Place } from '../core/address.js';
+import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
 import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
@@ -54,6 +55,10 @@ export interface WorkspaceOptions {
 	 *  change. Re-read on the next one, so a host whose list changes outside an edit calls
 	 *  `wrote(true)`. */
 	diagnostics?: () => readonly Diagnostic[];
+	/** Where the document's images live: the editor's `attachments`. The session opens with the
+	 *  bytes under each key the document names, and takes each key an edit names first before it
+	 *  compiles the edit. */
+	attachments?: AttachmentStore;
 	/** Called with the new state on every change. Not called at creation: read `state` then. */
 	onState?: (state: WorkspaceState) => void;
 }
@@ -180,6 +185,33 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	/** The map between the document's places and those of what the session last compiled. */
 	let projection = SAME;
 	let review: WorkspaceState['review'] = 'none';
+	/** The attach in flight, which the compile it holds back waits on. */
+	let supplying: Promise<void> | undefined;
+	/** The keys the session holds bytes under, or is being handed them under now. */
+	const asked = new Set<string>();
+	/** The keys the store answered none for, or the session refused, since the last edit: asked
+	 *  again after the next one, so a store that fills late or a refusal that passes heals. */
+	const missed = new Set<string>();
+	const unasked = (): string[] =>
+		quill.references(doc).filter((k) => !asked.has(k) && !missed.has(k));
+
+	/** The bytes under each key the document names that the session was never handed. */
+	async function unheld(): Promise<Map<string, Uint8Array>> {
+		const store = opts.attachments;
+		const bytes = new Map<string, Uint8Array>();
+		if (!store) return bytes;
+		const keys = unasked();
+		for (const key of keys) asked.add(key);
+		const got = await Promise.all(keys.map((k) => store.get(k).catch(() => undefined)));
+		keys.forEach((k, i) => {
+			if (got[i]) return bytes.set(k, got[i]);
+			asked.delete(k);
+			missed.add(k);
+		});
+		return bytes;
+	}
+
+	const naming = (): boolean => !!opts.attachments && unasked().length > 0;
 
 	const warnings = (): Diagnostic[] =>
 		(session?.warnings ?? []).flatMap((d) => {
@@ -246,7 +278,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 				const engine = await opts.engine;
 				formats = await engine.supportedFormats(quill);
 				if (trapped) return;
-				const opened = await engine.open(quill, doc);
+				const opened = await engine.open(quill, doc, undefined, await unheld());
 				if (disposed || trapped) return freeQuietly(opened);
 				session = opened;
 				refused = [];
@@ -254,6 +286,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 				if (disposed) return;
 				if (isBackendTrap(err)) return trap(err);
 				refused = diagnosticsOf(err);
+				asked.clear();
 			} finally {
 				opening = undefined;
 			}
@@ -297,6 +330,14 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			behind = true;
 			return opening;
 		}
+		if (supplying) return supplying;
+		if (naming()) {
+			const run = supply(session).finally(() => {
+				if (supplying === run) supplying = undefined;
+			});
+			supplying = run;
+			return run;
+		}
 		const projected = reviewing ? project(session) : 'none';
 		if (projected === 'shown' || projected === 'trapped') return Promise.resolve();
 		projection = SAME;
@@ -317,8 +358,28 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		return Promise.resolve();
 	}
 
+	/** Hand the session the bytes an edit newly names, then compile the edit as it stands by then,
+	 *  which takes in every edit that landed while the store answered. A key the session refuses
+	 *  is missed until the next edit, and the keys after it are still handed. */
+	async function supply(live: LiveSession): Promise<void> {
+		const bytes = await unheld();
+		supplying = undefined;
+		if (disposed || trapped || live !== session) return;
+		for (const [key, b] of bytes) {
+			try {
+				live.attach(key, b);
+			} catch (err) {
+				if (isBackendTrap(err)) return trap(err);
+				asked.delete(key);
+				missed.add(key);
+			}
+		}
+		return compile();
+	}
+
 	function wrote(structural = false): void {
 		if (disposed || trapped) return;
+		missed.clear();
 		if (paintFailed) {
 			paintFailed = false;
 			emit();
@@ -333,6 +394,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	async function flush(): Promise<void> {
 		if (timer !== undefined) await compile();
 		await opening;
+		await supplying;
 	}
 
 	function renderOf(live: LiveSession, format: OutputFormat): Artifact | undefined {

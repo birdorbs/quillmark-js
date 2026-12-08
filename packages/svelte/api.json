@@ -1,6 +1,7 @@
 {
 	".": {
 		"ActiveLeaf": "type",
+		"AttachmentStore": "type",
 		"BlockPlace": "type",
 		"BlockProposal": "type",
 		"BodyPlaceholder": "type",

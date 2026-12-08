@@ -34,6 +34,9 @@
   `?diagnostics`: the front page is the tool, and a stranger reads neither
   (svelte/INVARIANTS §"The playground").
 
+  A pasted or chosen image lands in `attachments.ts`'s store, which the editor draws from and
+  the workspace hands the session, so authoring an image works the way a host's would.
+
   Beside them is the one lane the canvas paint does not run: `ws.render` writes the
   document in hand out as a file, never a proposal still open, and the strip says what it
   cost or what refused it.
@@ -86,6 +89,7 @@
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from './fixture';
 	import { seedReview } from './reviewer';
+	import { memoryStore } from './attachments';
 
 	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
 	type Surfaces = typeof import('@quillmark/svelte');
@@ -105,6 +109,8 @@
 	}
 
 	let VisualEditor = $state<VisualEditorComponent | undefined>();
+	/** The page's images, which outlive a pick as the page's documents do not. */
+	const images = memoryStore();
 	let surfaces: Surfaces | undefined;
 
 	let ws = $state.raw<Workspace | undefined>();
@@ -346,6 +352,7 @@
 				editor: () => editorRef,
 				preview: previewHop,
 				diagnostics: () => injected,
+				attachments: images,
 				onState: (state) => {
 					if (ws === next) now = state;
 				}
@@ -797,6 +804,7 @@
 							}}
 							{fonts}
 							{fontLabels}
+							attachments={images}
 						/>
 					{/if}
 				</section>

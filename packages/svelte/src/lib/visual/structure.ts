@@ -25,6 +25,7 @@ export type ControlKind =
 	| 'number'
 	| 'boolean'
 	| 'date'
+	| 'image'
 	| 'array'
 	| 'object'
 	| 'matrix';
@@ -305,6 +306,8 @@ export function controlKind(f: QuillFieldSchema): ControlKind {
 		case 'date':
 		case 'datetime':
 			return 'date';
+		case 'image':
+			return 'image';
 		case 'array':
 			return 'array';
 		case 'object':

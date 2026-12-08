@@ -171,6 +171,22 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 **The control composes each member's schema from the roster and the field's properties**, since the boundary serializes only the roster. The document keeps no answer for an unheld member, so the control keeps an unticked member's columns for the mount. Commit is whole, through one `writer.set`. A proposal for a cell of an unheld member shows the member held, since taking it writes the member, and unticking that member turns the proposal down; drawn unheld, the member has no cell to mark, and the proposal is reported open with nothing on the page.
 
+### Images
+
+**Image authoring is the host's to turn on, by passing an `AttachmentStore`.** The bytes a document's images name live with the host, which alone knows where they persist and who may read them; the editor keeps only keys. Without a store an image island draws its tag, an `image` field shows its key read only, and a pasted file lands as nothing, so an editor never mints a key no store can answer.
+
+**A key is an attachment key, and the store mints it.** The document carries it as the island's `url` or the field's `src`, and it is a relative path in the engine's one grammar, which `isAttachmentKey` tests, so a key the store answers is one every host can store as a file and the render can draw. A store that answers any other string lands nothing and `onError` hears `image-key-invalid`; the editor never repairs one into a key, which would let two spellings name one picture. The bytes it reads it reads only to draw, and draws only a PNG or JPEG, the types a render draws.
+
+**A picture draws at the size a render gives it.** One alone in its paragraph and under no mark is a block, no wider than the leaf; one that shares its paragraph is a glyph of its line, one em tall. Which it is follows the document, so the layout plugin decides it again on every change, and typing beside a picture or deleting its neighbours moves it between the two. Rejected: a CSS rule alone, which cannot see a text node beside the picture.
+
+**A paste lands where it was pasted.** The store answers later, so the range pasted over is held in plugin state and mapped through every change until it does, and the pictures replace that range. Typing meanwhile lands after them. Rejected: landing over the selection the store answers into, which put the picture wherever the caret had moved; and a placeholder widget, which a mapped position makes unnecessary.
+
+**A paste whose HTML carries text is the text's.** Excel and Word put a picture of the copied text on the clipboard beside its HTML, so a paste takes its pictures only where its HTML, if any, draws no text. Rejected: taking the files whenever there are any, which landed a table copied out of Excel as a picture of it.
+
+**An empty alt is a choice the writer can still see.** A pasted image lands with `alt: ''`, which the render warns of, until the writer describes it: a selected picture shows its alt input, which Enter reaches from the keyboard and which commits on `change`, as the field's does. An `image` field drops an emptied alt from the value rather than writing a blank one.
+
+**A store's refusal is the host's verdict.** A host refuses a picture it will not keep, one past its size among them, by rejecting `store`: nothing lands, the document is unchanged, and `onError` hears `image-refused`.
+
 ### Surface
 
 **A host that changes the document says so.** The editor owns structural mutation, so a host that wrote the document itself re-reads one prose leaf, re-derives the card tree, or moves card keys through inserts, removes and moves so surviving cards keep their leaves and carets. A target the surface does not hold is a no-op reporting `target-unknown`.
@@ -239,7 +255,7 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 ### Declined
 
-Per-control render slots, which would hand reconciliation to consumer code; a pointer door onto the insert menu; image authoring, which has no asset story; touch as a target, and its accessory bar. Undo is per leaf and per list, never one stack for the document: a list keeps the changes to its rows as steps of its own (ArrayField), a card removal is the one card op with a step back, offered on the toast, and the answer journal holds the answers since the reader's last edit (§Review). A host's own write has no step back on it: a host that wants one words it in its own chrome.
+Per-control render slots, which would hand reconciliation to consumer code; a pointer door onto the insert menu; dropping a file onto the editor, which the root refuses, so an image arrives by paste or the field's picker; touch as a target, and its accessory bar. Undo is per leaf and per list, never one stack for the document: a list keeps the changes to its rows as steps of its own (ArrayField), a card removal is the one card op with a step back, offered on the toast, and the answer journal holds the answers since the reader's last edit (§Review). A host's own write has no step back on it: a host that wants one words it in its own chrome.
 
 ## The codec
 
@@ -362,6 +378,8 @@ The seam a consumer owns once it mounts the surfaces over live handles.
 **Guard a reopen with `doc.equals`.** An autosave whose store echoes the saved text back would otherwise reparse and remount on its own output, dropping the caret mid-keystroke.
 
 **The editor lands before the session.** The editor needs only `doc` and `quill`; the first open loads the render build, which is large, so the host opens the session behind the editor over the document as it stands. A reopen is async and can race, and the loser frees what it opened rather than installing it. `createWorkspace` holds this order for a host built on it, compiling an edit that lands while the open is in flight once the open does.
+
+**A host that passes a store hands the session the same bytes.** The editor draws from the store; the render draws from the session's attachments, so a host opens the session with the bytes under `quill.references(doc)` and attaches each key its store mints. A key the store answers none for, or whose bytes the session refuses, is asked again after the next edit and not before, so a store that fills late heals and a bad picture costs no compile loop; it never holds back the keys beside it.
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 

@@ -486,6 +486,7 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 			today,
 			ppi,
 			title: args.values.get('--title'),
+			attachments: args.values.get('--attachments'),
 			cwd: io.cwd
 		});
 		const at = (d: Diagnostic) => format(located(d, quill.locate(), io.cwd));
@@ -809,7 +810,7 @@ const VERBS: Record<string, Verb> = {
 	render: {
 		run: render,
 		spec: {
-			values: ['--out', '--format', '--today', '--ppi', '--title'],
+			values: ['--out', '--format', '--today', '--ppi', '--title', '--attachments'],
 			repeated: ['--font'],
 			switches: ['--blank'],
 			words: 2,
@@ -839,6 +840,9 @@ const VERBS: Record<string, Verb> = {
 			'      --today <date>    The date a today field renders as, YYYY-MM-DD.',
 			'      --ppi <n>         Pixels per inch for png. Default: 144.',
 			"      --title <text>    The PDF or Word document's title.",
+			"      --attachments <dir>  The directory an image's src names a file in.",
+			"                        Default: the document's directory; the example",
+			'                        and the blank form read none.',
 			JSON_OPTION,
 			'',
 			'PNG and SVG write one file a page: paper-1.png, paper-2.png.',
