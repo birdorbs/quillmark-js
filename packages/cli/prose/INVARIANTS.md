@@ -10,7 +10,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 ### Verbs and targets
 
-**quillmark is the Quillmark CLI, and the native `quillmark-cli` binary is its two-verb subset.** The native binary keeps `render` and `check` for a Rust developer or a CI job with no Node; everything else is quillmark's alone.
+**quillmark is the Quillmark CLI, and the native `qmcli` binary is its two-verb subset.** The native binary keeps `render` and `check` for a Rust developer or a CI job with no Node; everything else is quillmark's alone.
 
 ### What a verb acts on
 

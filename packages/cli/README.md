@@ -52,7 +52,7 @@ Several quills, or several versions of one, live in a `quills/` folder, each at 
 
 A verb acts on what you name: a quill's directory or `.quill` file, a directory holding `quills/`, a document for `check` and `render` (`letter.md`, whose `$quill:` line names its quill), or a quill's name (`letter`, `letter@0.1`) in the enclosing `quills/` folder. Named nothing, it acts on the quill or `quills/` folder the working directory is in, found by walking up as cargo finds a package; the walk takes a `quills/` only where it holds a quill. A quill needs no folder: a directory holding `Quill.yaml` does everything on its own. An argument with a `/` or a file extension is a path and a bare word a name, so `./letter` forces the path.
 
-`render` and `check` share their grammar with the native `quillmark-cli` binary, and every native invocation means the same here.
+`render` and `check` share their grammar with the native `qmcli` binary, and every native invocation means the same here.
 
 | Verb                                 | What it does                                                                     |
 | ------------------------------------ | -------------------------------------------------------------------------------- |
