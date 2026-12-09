@@ -24,7 +24,7 @@ Nothing to import and nothing to set. The package pulls its own stylesheet, and 
 
 `.qm-pane` is opt-in on the editor rather than the default because the editor is what its own popovers portal into, and a scroll container clips them. In a pane you would have had that clipping from your own scrolling frame anyway; in a page you should not have it at all.
 
-**Something drawn over the bottom of the pane**: set `scroll-padding-block-end` on the `.qm-pane` element to the height it covers. A caret revealed in a rich-text field, by typing or by a landing, keeps its line of clearance above that inset, as the browser's own focus scroll does for a form control. `scroll-padding-block-start` does the same at the top.
+**Something drawn over the bottom of the pane**: set `scroll-padding-block-end` on the `.qm-pane` element to the height it covers. A caret revealed in a rich-text field, by typing or by a landing, keeps its line of clearance above that inset, as the browser's own focus scroll does for a form control. `scroll-padding-block-start` does the same at the top. The scroll tail is `--qm-tail`, `40vh` unless you set it: where what you draw can stand taller than the tail, set it to that height and the gap you want over it, so the last card still scrolls clear.
 
 **Placing and sizing**: each surface carries a stable root class (`.qm-editor`, `.qm-preview`), so you can place it from your own stylesheet without a wrapper. Each also takes a `class` prop that merges onto the same element, which is the better handle when you have one to give.
 
@@ -221,7 +221,7 @@ Nothing names a field or a property. Every other `data-qm-*` attribute the surfa
 
 The two root classes and `.qm-pane` are the whole class contract on the surfaces. Every other `qm-*` class inside them is internal and renames without notice: a class contract over the interior would freeze the DOM shape the surfaces are free to re-cut, and the dials already reach the values a restyle wants. The preset's classes are a contract of their own: they land on _your_ DOM, so they freeze nothing of ours.
 
-The derived surface scale (surface / border / ink rungs, the blur radius, the popover's translucency ratio, the recede-opacity ladder, the two leading rungs, the overlay ring widths, the scroll tail) is internal on the same terms, and declared **on** each root element, so setting a rung from an ancestor does nothing. A dial appears when a real consumer needs one; every dial is one more thing a reader has to hold.
+The derived surface scale (surface / border / ink rungs, the blur radius, the popover's translucency ratio, the recede-opacity ladder, the two leading rungs, the overlay ring widths) is internal on the same terms, and declared **on** each root element, so setting a rung from an ancestor does nothing. A dial appears when a real consumer needs one; every dial is one more thing a reader has to hold.
 
 ## Requirements
 
