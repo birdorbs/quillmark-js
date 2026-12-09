@@ -33,7 +33,7 @@
    rank independent of the bundler (THEMING §"Your CSS beats ours"). `check:style` holds
    both halves over the sheets it names.
 
-   `@property` registers the three entry rungs, the ones reading a dial, and
+   `@property` registers the entry rungs, the ones reading a dial, and
    nothing below them. An `initial-value` must be computationally independent,
    which `rem` is not, so the dials cannot be registered: their defaults are
    `rem`. A rung can, because registration reads the initial value and never the
@@ -46,7 +46,8 @@
    its default. The derived rungs need no registration of their own: they read a
    computed length either way. The initials are the `rem` defaults against a 16px
    root, so a host on another root size falls back to the package's figure rather
-   than its own — reachable only once a dial is already invalid. Where
+   than its own — reachable only once a dial is already invalid. The tail's is
+   its default as written, a viewport length being independent already. Where
    `@property` is unsupported the at-rule is skipped and the collapse returns,
    which is the unguarded behaviour rather than a new one. */
 
@@ -64,6 +65,11 @@
 	syntax: '<length>';
 	inherits: true;
 	initial-value: 14px;
+}
+@property --_qm-tail {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 40vh;
 }
 
 :where([data-qm-root]) {
