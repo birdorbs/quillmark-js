@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.1.1 - 2026-12-05
+
 **quillmark-cli runs the newest `quillmark`.** It depends on `quillmark` `>=0.201.0` where it pinned one version, so `npx quillmark-cli` picks up each `quillmark` release without a release of its own. `npx` keeps an installed copy until its cache refreshes.
 
 ## v0.1.0 - 2026-12-04
