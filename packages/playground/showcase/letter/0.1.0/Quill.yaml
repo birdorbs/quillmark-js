@@ -1,0 +1,107 @@
+quill:
+  name: letter
+  version: 0.1.0
+  backend: typst
+  description: A letter on its sender's own stationery, with a monogram, a signature and numbered postscripts drawn from what is written
+  author: Quillmark
+  license: Apache-2.0
+
+typst:
+  plate_file: plate.typ
+
+schema:
+  main:
+    title: Letter
+    description: One letter. The plate draws the monogram and the signature from the sender's name, greets the recipient, counts the enclosures and numbers each postscript, so write only the letter.
+    body:
+      description: The letter itself.
+      example: |
+        I enclose my translation of Menabrea's paper, with the **notes** you suggested. They have grown longer than the paper itself, and I hope you will forgive me that.
+
+        Note G in particular sets out how the Engine might compute the numbers of Bernoulli, step by step, as no one has yet written them down. Please look it over before it goes to Taylor, and mark whatever you think I have claimed too boldly.
+
+        I would not have the Engine praised for more than it can do. It has no pretensions to *originate* anything. It can do whatever we know how to order it to perform.
+    fields:
+      date:
+        type: date
+        default: today
+        example: 1843-07-02
+        description: The day the letter is written.
+        ui:
+          compact: true
+
+      ink:
+        type: enum
+        values: [oxblood, navy, forest, graphite]
+        default: oxblood
+        description: The colour of the monogram, the signature and the rules.
+        ui:
+          compact: true
+
+      subject:
+        type: text
+        default: ""
+        example: Notes on the Analytical Engine
+        description: One line naming what the letter is about. Leave blank for none.
+
+      closing:
+        type: enum
+        values: [sincerely, regards, thanks, yours_ever]
+        default: sincerely
+        example: yours_ever
+        description: The words before the signature.
+
+      enclosures:
+        type: array
+        description: What travels with the letter. The plate counts them.
+        max: 6
+        items:
+          type: text
+        example:
+          - Sketch of the Analytical Engine, translated
+          - Notes A to G
+
+      from:
+        type: object
+        title: From
+        description: Who is writing.
+        properties:
+          name:
+            type: text
+            example: Ada Lovelace
+            description: Printed in the letterhead and signed at the foot. Its initials draw the monogram.
+          role:
+            type: text
+            default: ""
+            title: Title
+            example: Countess of Lovelace
+            description: Printed under the signature. Leave blank for none.
+          address:
+            type: text
+            shape: lines
+            example: |
+              12 St James's Square
+              London
+
+      to:
+        type: object
+        title: To
+        description: Who the letter is addressed to.
+        properties:
+          name:
+            type: text
+            example: Mr. Babbage
+            description: Also greeted by name above the letter.
+          address:
+            type: text
+            shape: lines
+            example: |
+              1 Dorset Street
+              Manchester Square, London
+
+  postscript:
+    title: P.S.
+    description: A note after the signature. The second prints as P.P.S., the third as P.P.P.S.
+    body:
+      example: |
+        The diagrams follow by the evening post.
