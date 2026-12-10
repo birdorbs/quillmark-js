@@ -6,7 +6,7 @@ import type { Quill } from '@quillmark/wasm';
 import { resolve } from '$app/paths';
 
 /** The quill a route opens unless it is asked for another. */
-export const DEFAULT_FIXTURE = 'letter';
+export const DEFAULT_FIXTURE = 'invoice';
 
 let quiverP: Promise<Quiver> | undefined;
 

@@ -10,7 +10,7 @@ The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the r
 
 The quickstart lives on quillmark.dev, so the playground has no landing page: its head carries the site's mark and faces, and links back to the docs.
 
-`/` opens on `letter`, the starter `quillmark init` lays, packed beside the workspace's fixtures by `scripts/build-quiver.mjs`, so a visitor first meets a document someone would write; `?quill=<name>` opens another, such as `?quill=showcase`.
+`/` opens on `invoice`, a copy of quillmark's invoice fixture kept in `showcase/` and packed beside the workspace's fixtures and the starter `letter` by `scripts/build-quiver.mjs`, so a visitor first meets a document whose totals, due date and stamp answer their first edit; `?quill=<name>` opens another, such as `?quill=letter` or `?quill=showcase`. Re-copy `showcase/invoice` whole from quillmark's `crates/fixtures/resources/quills/invoice` to move it.
 
 Harness flags on `/`: `?stats` stands up the strip's readouts of what the bridge last did, `?diagnostics` the button that injects a stand-in render error, `?examples=off` opens on the seed rather than the example document, `?tips` supplies a guidance channel, `?foreign` adds a card whose kind the schema cannot project, `?review` stands a reviewer's answer over the showcase's example (`?quill=showcase&review`), as the list `proposalsBetween` makes of it for the editor to draw, with the preview painting the page as it would read with every open item taken, and `?collab=<room>` opens the document as a live session over `localStorage`, every tab of the origin on the same room editing one document.
 
