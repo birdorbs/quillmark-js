@@ -53,7 +53,7 @@
   },
 )
 #set text(font: serif, size: 11pt, fill: ink-color, lang: "en")
-#set par(leading: 0.72em, spacing: 1.15em, justify: true)
+#set par(leading: 0.72em, spacing: 1.35em, justify: true)
 
 #let label(body) = text(size: 7pt, tracking: 0.14em, fill: muted, upper(body))
 
@@ -84,9 +84,11 @@
     qm.region("from.address", label(address-lines.join("  ·  ")))
   }
 })
-#v(6pt)
-#line(length: 100%, stroke: 0.5pt + hairline)
-#v(20pt)
+#if sender != "" or address-lines.len() > 0 {
+  v(6pt)
+  line(length: 100%, stroke: 0.5pt + hairline)
+  v(20pt)
+}
 
 #{
   set par(justify: false, leading: 0.6em)
@@ -148,12 +150,16 @@
   v(10pt)
   line(length: 22pt, stroke: 1.4pt + accent)
   v(2pt)
-  for (i, card) in postscripts.enumerate() {
-    grid(
-      columns: (auto, 1fr),
-      column-gutter: 7pt,
-      text(font: display, style: "italic", size: 12.5pt, fill: accent, "P." * (i + 1) + "S."),
-      card.at("$body"),
-    )
-  }
+  grid(
+    columns: (auto, 1fr),
+    column-gutter: 7pt,
+    row-gutter: 1.15em,
+    ..postscripts
+      .enumerate()
+      .map(((i, card)) => (
+        text(font: display, style: "italic", size: 12.5pt, fill: accent, "P." * (i + 1) + "S."),
+        card.at("$body"),
+      ))
+      .flatten(),
+  )
 }
