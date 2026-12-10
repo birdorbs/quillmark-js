@@ -44,6 +44,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 - **A stroke on something floating**: a menu, a popover, the table island's alignment cluster, which have no plane under them to step off.
 - **A stroke that is a state**: the dashed edge on a card the schema cannot project.
 
+**The body is the card's page**, and it outranks the fields by scale and room alone: one step of the type ramp over the wells (`--_qm-text-paper`), an opening height of several lines where a field opens at one, a reading measure in a wide card, and air above it in place of a rule. Rejected: a rule between the fields and the body, which puts the body under a line at the foot of its card, where a footnote goes; a label on it, which spends a word saying what its place and scale already say; a well like a field's, which makes it one more field; a raised sheet, which spends the plane floating surfaces keep; and setting it in the quill's own face, which the editor would have to load and a quill set in a sans gains nothing from.
+
 Under `forced-colors: active` a fill is dropped, so there a card draws a `CanvasText` edge in place of its tone, the one outline a plane takes.
 
 ## The boundary

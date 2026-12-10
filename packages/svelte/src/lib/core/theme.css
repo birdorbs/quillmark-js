@@ -462,10 +462,14 @@
 	--_qm-text-title: calc(var(--_qm-text-body) * 1.125 * 1.125);
 	/* Paper: the document body answers to the preview's paper where every other
 	   surface here answers to the control beside it, so a rung shared with the chrome
-	   makes a consumer asking for larger prose take larger inputs with it. 16/15 where
-	   the ramp steps at 9/8: small enough to read as a change of register rather than
-	   a rung of hierarchy. */
-	--_qm-text-paper: calc(var(--_qm-text-body) * 16 / 15);
+	   makes a consumer asking for larger prose take larger inputs with it. One step of
+	   the ramp over the wells: the body outranks the fields by its scale, where it
+	   draws no box and no rule to do it (INVARIANTS §"The body is the card's page").
+	   `paper-lines` is the height it opens at, and `measure` the length its lines
+	   run to in a card wider than a page's column. */
+	--_qm-text-paper: calc(var(--_qm-text-body) * 1.125);
+	--_qm-paper-lines: 4;
+	--_qm-measure: 44em;
 	/* Two weights over the regular, and only one of them is chrome. `mid` names
 	   everything the surface names — a card title, a section header, a field
 	   label, a nested property — so a stack of them reads as one register and
