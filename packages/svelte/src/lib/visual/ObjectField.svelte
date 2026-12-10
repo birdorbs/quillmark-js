@@ -743,6 +743,12 @@
 		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
 		background: var(--_qm-surface-raised);
 	}
+	/* The ring is drawn inside the cell it is on, over the edge: a cell is as tall as its
+	   row and as wide as its track, so a ring standing off it crosses the rules either
+	   side of the row and passes under the handle and the remove pinned beside it. */
+	.qm-object-bare .qm-object-prop :global(:is(.qm-input, .qm-control-box)) {
+		outline-offset: calc(-1 * var(--_qm-ring-width));
+	}
 	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */
 	.qm-object-bare .qm-object-prop.mark {
 		min-width: max-content;
