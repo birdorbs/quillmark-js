@@ -469,7 +469,7 @@
 	   run to in a card wider than a page's column. */
 	--_qm-text-paper: calc(var(--_qm-text-body) * 1.125);
 	--_qm-paper-lines: 6;
-	--_qm-measure: 38em;
+	--_qm-measure: 44em;
 	/* Two weights over the regular, and only one of them is chrome. `mid` names
 	   everything the surface names — a card title, a section header, a field
 	   label, a nested property — so a stack of them reads as one register and
