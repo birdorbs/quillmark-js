@@ -19,6 +19,7 @@ import {
 	type Mounted,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
@@ -361,7 +362,7 @@ describe('a record in a table', () => {
 		const box = added.querySelector('.qm-review-added-box')!;
 		expect(box.hasAttribute('inert')).toBe(true);
 		expect(box.querySelector('.ProseMirror')?.textContent).toBe('Alan');
-		expect(box.querySelector('.qm-select')?.textContent?.trim()).toBe('reviewer');
+		expect(box.querySelector('.qm-select')?.textContent?.trim()).toBe(humanize('reviewer'));
 		expect(r.doc.getStored('contributors')).toHaveLength(1);
 	});
 

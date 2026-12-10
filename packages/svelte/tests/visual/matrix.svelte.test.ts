@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { fieldTitle } from '$lib/visual/structure';
+import { fieldTitle, humanize } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quill, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
@@ -114,7 +114,7 @@ describe('a matrix field', () => {
 		flushSync();
 		expect(stored(doc)).toEqual({ spelling: { severity: 'major' } });
 		expect(member(m, titles.spelling).querySelector('.qm-select')?.textContent?.trim()).toBe(
-			'major'
+			humanize('major')
 		);
 		expect(mounted.errors).toHaveLength(0);
 	});
