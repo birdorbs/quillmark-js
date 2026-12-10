@@ -13,11 +13,13 @@
  One non-gating label decoration: the `description`, an info marker raising a themed
  popover ({@link FieldHint}), whatever its length.
 
- The row's end says where the field stands against its `default:` (INVARIANTS §"The
- commitment ladder"). While the default is what prints, a tag says so in words, and the
- control is described by it. Once the field is written over a default, the same place
- holds the way back: one button for every control, arriving with the field's hover or
- focus as the guidance marker does, and named for its field.
+ The row says where the field stands against its `default:` (INVARIANTS §"The
+ commitment ladder"). While the default is what prints, a tag beside the label says so
+ in words, qualifying the name as a parenthesis would, and the control is described by
+ it. Set at the row's end it read as a column's header over the control. Once the field
+ is written over a default, the row's end holds the way back: one button for every
+ control, arriving with the field's hover or focus as the guidance marker does, and
+ named for its field.
 
  The description describes, it does not name. It is parked in an
  always-present visually-hidden node here and the control carries `aria-describedby`: name then
@@ -93,6 +95,9 @@
 	>
 		<span>{label}</span>
 	</label>
+	{#if defaulted}
+		<span class="qm-field-default" id={defaultId}>{t.strings.fieldDefault}</span>
+	{/if}
 	{#if description}
 		<!-- Outside the `<label>`, both of them: a trigger inside it would put its own
 		 name in the control's, and the parked copy would put all ~110 characters
@@ -103,9 +108,7 @@
 		<FieldHint {description} {label} describedBy={descriptionId} />
 		<span class="qm-visually-hidden" id={descriptionId}>{guidanceText(description)}</span>
 	{/if}
-	{#if defaulted}
-		<span class="qm-field-default" id={defaultId}>{t.strings.fieldDefault}</span>
-	{:else if onReset}
+	{#if !defaulted && onReset}
 		<!-- Named by its own word and then the field's: `Reset Font size`. -->
 		<button
 			type="button"
@@ -147,18 +150,20 @@
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
 	}
-	/* The row's end, the count's side, and ahead of a count where both stand. Words at the
-	   label rung and a step under the label's weight, which names the field where this
-	   only qualifies it. */
+	/* Words at the label rung and a step under the label's weight, which names the field
+	   where these only qualify it, the row's own weight being that step. The tag follows the label; the reset stands at the row's
+	   end, ahead of a count where both stand. */
 	.qm-field-default,
 	.qm-field-reset {
 		flex: none;
-		margin-inline-start: auto;
 		font-size: var(--_qm-text-label);
 		line-height: var(--_qm-leading-tight);
 		color: var(--_qm-ink-label);
 	}
-	:is(.qm-field-default, .qm-field-reset) + .qm-field-count {
+	.qm-field-reset {
+		margin-inline-start: auto;
+	}
+	.qm-field-reset + .qm-field-count {
 		margin-inline-start: 0;
 	}
 	/* Unboxed, as a link in a line is: the row is a line of text, and a chip's floor

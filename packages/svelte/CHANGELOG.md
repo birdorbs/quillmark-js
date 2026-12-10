@@ -8,6 +8,8 @@
 
 **A picker shows its options as words.** A member draws humanized, as a field's key does, so `net_30` reads "Net 30" and `due_on_receipt` "Due on receipt", in the list and on the closed control; the value written is the member itself. A host that matched an option by its text matches it by `data-value` instead.
 
+**The "Default" tag stands beside the label, as "(default)".** At the row's end it read as a column header over the control. "Reset", once the field is written, keeps its place at the row's end. A host that overrode `fieldDefault` sets its own parentheses.
+
 **A pane's scroll tail is a dial, `--qm-tail`.** It is `40vh` unless set, as before. A host that draws something over the pane's foot taller than that sets the tail to at least its height, so the last card scrolls clear of it; the undo toast keeps its place at the pane's foot, the tail being its slot.
 
 ## v0.50.0 - 2026-12-09
