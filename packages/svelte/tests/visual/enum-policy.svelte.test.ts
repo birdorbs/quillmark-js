@@ -7,6 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Addr, Document, Quill } from '@quillmark/wasm';
 import type { VisualEditorProps } from '$lib/visual/props';
+import { humanize } from '$lib/visual/structure';
 import { quill, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
@@ -30,14 +31,14 @@ function open(props: Partial<VisualEditorProps> = {}, seed?: (q: Quill, doc: Doc
 	return mountEditor(q, doc, props).target;
 }
 
-/** The schema options the open list draws, in order, each with whether it is offered.
+/** The members the open list draws, in order, each with whether it is offered.
  *  The unset sentinel is dropped: it is the clear-to-default affordance, exempt from
  *  policy. */
 function options(target: HTMLElement): { text: string; disabled: boolean }[] {
 	return [...target.querySelectorAll<HTMLElement>('.qm-select-item')]
 		.filter((el) => !el.classList.contains('qm-select-unset'))
 		.map((el) => ({
-			text: el.querySelector('.qm-select-label')?.textContent?.trim() ?? '',
+			text: el.dataset.value ?? '',
 			disabled: el.hasAttribute('data-disabled')
 		}));
 }
@@ -89,7 +90,7 @@ describe("enumDisallowed: 'hide'", () => {
 				.map((o) => o.text)
 		).toEqual(['final']);
 		// The closed control says what the document says, under either policy.
-		expect(trigger.textContent).toContain('final');
+		expect(trigger.textContent).toContain(humanize('final'));
 	});
 
 	it('drops the row once the document no longer holds it', () => {

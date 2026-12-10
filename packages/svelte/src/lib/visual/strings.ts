@@ -155,7 +155,7 @@ export interface VisualStrings
 	 *  last has cleared. */
 	diagAnnounced: (issues: readonly { field: string; message: string }[]) => string;
 
-	// ── Where a field stands against its default (the label row's end) ───────
+	// ── Where a field stands against its default (the label row) ───────
 	/** The tag on a field whose `default:` is what prints. */
 	fieldDefault: string;
 	/** The button that unsets a field written over its `default:`; its accessible name
@@ -434,7 +434,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		const rest = fields.length - FIELDS_NAMED;
 		return `${issues.length} issues: ${named}${rest > 0 ? `, and ${rest} more` : ''}.`;
 	},
-	fieldDefault: 'Default',
+	fieldDefault: '(default)',
 	fieldReset: 'Reset',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset to default',

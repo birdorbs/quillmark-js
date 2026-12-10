@@ -31,6 +31,7 @@ import {
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
@@ -301,7 +302,7 @@ describe('a default that prints', () => {
 	it('draws an enum’s default member at the default rung, and a blank as a word', () => {
 		const target = open();
 		const tone = trigger(field(target, 'Tone'));
-		expect(tone.textContent?.trim()).toBe('high');
+		expect(tone.textContent?.trim()).toBe(humanize('high'));
 		expect(tone.dataset.ghosted).toBe('default');
 		// The word is the quill's `ui.blank_title`, and the list offers no row for it: unset,
 		// the list is the members alone, none checked.
@@ -313,14 +314,14 @@ describe('a default that prints', () => {
 			[...document.querySelectorAll<HTMLElement>('.qm-select-item')].map((r) =>
 				r.querySelector('.qm-select-label')?.textContent?.trim()
 			)
-		).toEqual(['low', 'high']);
+		).toEqual(['low', 'high'].map(humanize));
 		expect(document.querySelector('.qm-select-item[data-checked]')).toBeNull();
 	});
 
 	it('checks and tags the default member while unset, with no reset row', () => {
 		openList(trigger(field(open(), 'Tone')));
 		const checked = document.querySelector<HTMLElement>('.qm-select-item[data-checked]')!;
-		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe('high');
+		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe(humanize('high'));
 		expect(checked.querySelector('.qm-select-tag')?.textContent).toBe(
 			DEFAULT_VISUAL_STRINGS.enumUnsetTag
 		);
@@ -330,7 +331,7 @@ describe('a default that prints', () => {
 	it('offers a reset row under a stored value', () => {
 		openList(trigger(field(open({}, answering('tone: low')), 'Tone')));
 		const checked = document.querySelector<HTMLElement>('.qm-select-item[data-checked]')!;
-		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe('low');
+		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe(humanize('low'));
 		expect(document.querySelector('.qm-select-unset')?.textContent?.trim()).toBe(
 			DEFAULT_VISUAL_STRINGS.enumReset
 		);

@@ -6,6 +6,12 @@
 
 **A `layout: table` array draws as a table.** A cell rests as its value with no box, under a header and between row rules; the row in use takes a faint fill, the cell under the pointer an edge, and the focused cell the ring. A cell with an error or a review item keeps its box. The picker's chevron, the remove and an empty date's segments show with their row, and always where nothing hovers. A plain ↑/↓ moves down a column, from a wrapped cell once the caret is on its first or last line. Cells pasted from a spreadsheet fill across the columns and down the rows from the cell they are pasted in, adding rows up to `max:`, as one step ⌘/Ctrl+Z takes back; text a column's type does not hold leaves that cell as it was. A switch column no longer shrinks under its switch in a narrow pane. No schema or `ui` change.
 
+**A picker shows its options as words.** A member draws humanized, as a field's key does, so `net_30` reads "Net 30" and `due_on_receipt` "Due on receipt", in the list and on the closed control; the value written is the member itself. A host that matched an option by its text matches it by `data-value` instead.
+
+**The "Default" tag stands beside the label, as "(default)".** At the row's end it read as a column header over the control. "Reset", once the field is written, keeps its place at the row's end. A host that overrode `fieldDefault` sets its own parentheses.
+
+**A list's "+ Add" stands under its last row, where the new row lands.** A list with no rows keeps it on the label line. The count beside it ("9 / 12") draws only once the list is within a quarter of its `max:`, and always at the cap, where it says why Add is disabled.
+
 **A pane's scroll tail is a dial, `--qm-tail`.** It is `40vh` unless set, as before. A host that draws something over the pane's foot taller than that sets the tail to at least its height, so the last card scrolls clear of it; the undo toast keeps its place at the pane's foot, the tail being its slot.
 
 ## v0.50.0 - 2026-12-09

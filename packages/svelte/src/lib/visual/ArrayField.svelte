@@ -6,11 +6,14 @@
  ({@link ProseValue}), `object` → a summary row that opens onto a subform, or a
  table's row where the array asks for one and the cells are short, a number, an enum, a
  boolean or a date → that type's own control, everything else → a text input. The add
- chip sits in the label header row (space-between with the field
- label); {@link Field} skips its own label for array controls and hands this component
- the label track with it. An array declaring `max:` disables the chip at the cap and
- draws the count beside it: a disabled button takes no focus, so a `title` reaches
- neither a screen reader nor a touch user, and the count is the carrier.
+ chip stands under the last row, where the row it adds lands, on the rows' text edge;
+ a list with no rows holds it at the label row's end instead, where a line of its own
+ would be a second line saying the list is empty. {@link Field} skips its own label for
+ array controls and hands this component the label track with it. An array declaring
+ `max:` disables the chip at the cap and draws the count beside it from the last
+ quarter of the cap: a disabled button takes no focus, so a `title` reaches neither a
+ screen reader nor a touch user, and the count is the carrier; short of the cap's last
+ quarter it is a figure with nothing to warn of.
 
  An `object` element collapses: the row is its own summary, a box that opens onto
  {@link ObjectField}. Collapsed, the summary draws the words of the record's first
@@ -264,6 +267,8 @@
 		return leaf ? declaredContent(v, baseType(leaf) === 'richtext') : undefined;
 	}
 	const atCap = $derived(max != null && arr.length >= max);
+	/** The count draws once the cap is a quarter or less away, and always at it. */
+	const nearCap = $derived(max != null && max - arr.length <= Math.max(1, Math.floor(max / 4)));
 	const routed = $derived(splitDeep(diagnostics));
 	const foot = $derived(
 		unrouted(routed, (step) => typeof step === 'number' && step >= 0 && step < arr.length)
@@ -649,7 +654,7 @@
 	): void {
 		if (k >= ids.length) {
 			adding = false;
-			addEl?.focus();
+			void focusAfterFlush(undefined);
 			return;
 		}
 		const before = snapshot();
@@ -1089,23 +1094,7 @@
 		{:else}
 			<span></span>
 		{/if}
-		<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
-		     announces nothing, and disabled is a promise that there is a state in which
-		     you could, so the count says which state. -->
-		<span class="qm-array-add-slot">
-			{#if max != null}
-				<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
-			{/if}
-			<button
-				type="button"
-				class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
-				bind:this={addEl}
-				aria-label={t.strings.arrayAdd}
-				aria-describedby={max != null ? countId : undefined}
-				disabled={atCap}
-				onclick={add}>{`+ ${t.strings.arrayAdd}`}</button
-			>
-		</span>
+		{#if rowless}{@render addSlot()}{/if}
 	</div>
 	<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
@@ -1385,9 +1374,32 @@
 				)}{/each}
 		</div>
 	{/if}
+	{#if !rowless}<div class={['qm-array-foot', { inset: table || control === 'object' }]}>
+			{@render addSlot()}
+		</div>{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
 </div>
+
+{#snippet addSlot()}
+	<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
+	     announces nothing, and disabled is a promise that there is a state in which
+	     you could, so the count says which state. -->
+	<span class="qm-array-add-slot">
+		<button
+			type="button"
+			class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
+			bind:this={addEl}
+			aria-label={t.strings.arrayAdd}
+			aria-describedby={nearCap ? countId : undefined}
+			disabled={atCap}
+			onclick={add}>{`+ ${t.strings.arrayAdd}`}</button
+		>
+		{#if max != null && nearCap}
+			<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
+		{/if}
+	</span>
+{/snippet}
 
 <!-- A member the review would add, drawn where it would stand as the row's own control holding
      the value, tinted and inert: a table's as a row of its cells under the same headers, a record
@@ -1534,7 +1546,7 @@
 	}
 	.qm-array-add-slot {
 		display: inline-flex;
-		align-items: center;
+		align-items: baseline;
 		gap: var(--_qm-space-2);
 	}
 	/* The count reads at the label rung: it is a fact about the field, stated beside the
@@ -1543,6 +1555,19 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
+	}
+	/* The foot's chip sets its words on the rows' text edge, the chip's own inset taken
+	   back from a well's: the row it adds lands with its text there. A record's summary
+	   and a table's first cell stand that edge behind the rows' vertical and the `--_qm-nest`
+	   the grip hangs in. */
+	.qm-array-foot {
+		display: flex;
+		margin-inline-start: calc(var(--_qm-space-3) - var(--_qm-space));
+	}
+	.qm-array-foot.inset {
+		margin-inline-start: calc(
+			var(--_qm-vertical-width) + var(--_qm-nest) + var(--_qm-space-3) - var(--_qm-space)
+		);
 	}
 	/* The elements, in a box of their own: the arrival wash blooms here rather than over
 	 the wrapper `Field` hands this component (`washBox`), which is the label's box too.

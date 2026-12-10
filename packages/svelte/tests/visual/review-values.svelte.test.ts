@@ -21,6 +21,7 @@ import {
 	type Mounted,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
@@ -149,7 +150,9 @@ describe('a cleared value', () => {
 		await settle();
 		const cols = openField(r.target, main, 'columns').querySelector<HTMLInputElement>('input')!;
 		expect(cols.value === '1' || cols.placeholder === '1').toBe(true);
-		expect(trigger(openField(r.target, main, 'accent')).textContent?.trim()).toBe('slate');
+		expect(trigger(openField(r.target, main, 'accent')).textContent?.trim()).toBe(
+			humanize('slate')
+		);
 		const issued = openField(r.target, main, 'issued').querySelector('.qm-date')?.textContent ?? '';
 		expect(issued).toContain('2026');
 		expect(issued).not.toContain('03');
@@ -187,7 +190,7 @@ describe('a control that shows one value', () => {
 		]);
 		await settle();
 		const field = openField(r.target, main, 'status');
-		expect(trigger(field).textContent?.trim()).toBe('final');
+		expect(trigger(field).textContent?.trim()).toBe(humanize('final'));
 		pick(field, 'final');
 		expect(r.events).toEqual([{ id: 'status', action: 'accept' }]);
 		expect(r.doc.getStored('status')).toBe('final');
@@ -230,7 +233,7 @@ describe('an answer’s list over a choice with variants and a checklist', () =>
 		expect(r.drawn.at(-1)?.undrawn).toEqual([]);
 		expect(r.drawn.at(-1)?.open).toHaveLength(2);
 		const field = openField(r.target, main, 'distribution');
-		expect(trigger(field).textContent?.trim()).toBe('embargoed');
+		expect(trigger(field).textContent?.trim()).toBe(humanize('embargoed'));
 		expect(drawnOf(field, 'p1')).toEqual(['', 'June']);
 		r.editor.answerReview('all', 'accept');
 		flushSync();
