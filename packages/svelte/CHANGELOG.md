@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A card's body reads as its page.** It is set one step larger than the fields, opens six lines tall where it opened at one, keeps its lines to a reading measure in a wide card, and stands clear of the fields with no rule above it.
+**A card's body reads as its page.** It is set one step larger than the fields, opens four lines tall where it opened at one, keeps its lines to a reading measure in a wide card, and stands clear of the fields with no rule above it.
 
 **A `layout: table` array draws as a table.** A cell rests as its value with no box, under a header and between row rules; the row in use takes a faint fill, the cell under the pointer an edge, and the focused cell the ring. A cell with an error or a review item keeps its box. The picker's chevron, the remove and an empty date's segments show with their row, and always where nothing hovers. A plain ↑/↓ moves down a column, from a wrapped cell once the caret is on its first or last line. Cells pasted from a spreadsheet fill across the columns and down the rows from the cell they are pasted in, adding rows up to `max:`, as one step ⌘/Ctrl+Z takes back; text a column's type does not hold leaves that cell as it was. A switch column no longer shrinks under its switch in a narrow pane. No schema or `ui` change.
 
