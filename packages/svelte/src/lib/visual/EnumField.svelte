@@ -7,6 +7,10 @@
  row stands under a divider, the unset sentinel: it commits nothing, clearing back to
  the default (or to nothing, where none prints).
 
+ A member draws humanized, as a field's key does (`net_30` → `Net 30`): the schema
+ carries no title for one, and the stored value is a key rather than words. The value
+ written is the member itself.
+
  Styled rather than a native `<select>`: the dropdown list is UA-owned and reaches
  no dial. Listbox semantics and typeahead come with the primitive.
 -->
@@ -14,6 +18,7 @@
 	import { Select } from 'bits-ui';
 	import Icon from './icons/Icon.svelte';
 	import { wording } from './strings.js';
+	import { humanize } from './structure.js';
 	import { spacePx } from '../core/rungs.js';
 	import './controls.css';
 
@@ -80,7 +85,7 @@
 
 	/** The blank has no glyph of its own: the quill's `ui.blank_title` stands in for
 	 * it, else an em dash. */
-	const dash = (v: string | undefined) => v || blankTitle || '—';
+	const dash = (v: string | undefined) => (v ? humanize(v) : blankTitle || '—');
 
 	const unset = $derived(local === UNSET);
 	/** The ghost is a member the render prints, rather than a word for the blank or for

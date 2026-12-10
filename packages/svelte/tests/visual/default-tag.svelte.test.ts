@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// The label row's end, drawn (INVARIANTS §"The commitment ladder"). An unset field whose
-// `default:` prints is tagged as showing it, and the tag describes its control. A field
-// written over such a default holds the way back in the same place, named for the field,
-// and taking it unsets the field and lands the focus on its control.
+// The label row, drawn (INVARIANTS §"The commitment ladder"). An unset field whose
+// `default:` prints is tagged beside its label as showing it, and the tag describes its
+// control. A field written over such a default holds the way back at the row's end, named
+// for the field, and taking it unsets the field and lands the focus on its control.
 //
 // On its own quill, one cell per case. A commit is read back through `resolve`, whose
 // rung says whether anything is written.
@@ -92,7 +92,7 @@ const referenced = (el: Element, attr: string): string[] =>
 const input = (scope: HTMLElement): HTMLInputElement => scope.querySelector('input')!;
 
 describe('an unset field whose default prints', () => {
-	it('is tagged at its label, and the tag describes its control', () => {
+	it('is tagged beside its label, and the tag describes its control', () => {
 		const target = open();
 		for (const [label, control] of [
 			['Kept', leaf(field(target, 'Kept'))],
@@ -101,6 +101,7 @@ describe('an unset field whose default prints', () => {
 		] as const) {
 			const scope = field(target, label);
 			expect(tag(scope)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldDefault);
+			expect(tag(scope)?.previousElementSibling?.classList.contains('qm-field-label')).toBe(true);
 			expect(referenced(control, 'aria-describedby')).toContain(
 				DEFAULT_VISUAL_STRINGS.fieldDefault
 			);

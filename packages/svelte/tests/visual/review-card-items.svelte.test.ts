@@ -167,11 +167,10 @@ describe('a removal of a card the reader writes in', () => {
 		const r = mount((doc) => cardItems(doc));
 		await settle();
 		const select = trigger(removal(r.target));
-		const shown = select.textContent?.trim();
 		openList(select);
-		const other = [...document.querySelectorAll<HTMLElement>('.qm-select-item')]
-			.map((el) => el.querySelector('.qm-select-label')?.textContent?.trim())
-			.find((label) => label && label !== shown)!;
+		const other = [...document.querySelectorAll<HTMLElement>('.qm-select-item')].find(
+			(el) => !el.hasAttribute('data-checked') && el.dataset.value
+		)!.dataset.value!;
 		press(document.body, 'Escape');
 		pick(select, other);
 		await settle();

@@ -8,6 +8,7 @@ import { DEFAULT_VISUAL_STRINGS as words } from '$lib/visual/strings';
 import { fieldTitle } from '$lib/visual/structure';
 import { quill, example } from '../helpers/fixtures.js';
 import { mountInner, openField, settle, trigger, unmountAll } from '../helpers/surface.svelte.js';
+import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
@@ -35,7 +36,7 @@ describe('a control under a proposal', () => {
 		);
 		await settle();
 		const select = trigger(openField(r.target, main, 'accent'));
-		expect(select.textContent?.trim()).toBe('slate');
+		expect(select.textContent?.trim()).toBe(humanize('slate'));
 		expect(description(select)).toContain(words.reviewCurrently('rust'));
 	});
 
