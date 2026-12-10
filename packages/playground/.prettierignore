@@ -4,3 +4,6 @@ dist/
 build/
 .svelte-kit/
 static/quiver/
+
+# The vendored quill tree, kept byte-identical to its source.
+showcase/

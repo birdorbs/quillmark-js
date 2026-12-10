@@ -8,6 +8,7 @@ package-lock.json
 **/prose/
 fixtures/
 packages/cli/starter/
+packages/playground/showcase/
 
 # Build output, in every package.
 **/dist/
