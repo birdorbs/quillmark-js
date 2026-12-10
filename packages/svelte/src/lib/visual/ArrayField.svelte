@@ -1067,7 +1067,11 @@
 						<div
 							class={[
 								'qm-array-table-col',
-								{ mark: controlKind(sub) === 'boolean', prose: controlKind(sub) === 'prose' }
+								{
+									mark: controlKind(sub) === 'boolean',
+									figure: controlKind(sub) === 'number',
+									prose: controlKind(sub) === 'prose'
+								}
 							]}
 						>
 							<FieldLabel
@@ -1863,14 +1867,23 @@
 	 because the table is where a column is a width of its own; in a section's grid and
 	 in a subform's, a boolean stands in a track its neighbours share.
 
+	 A number column carries none either: its cells size to their figures
+	 (`ObjectField`), so the column is its widest figure or its header, and both stand
+	 flush to its end, where a printed table sets a figure.
+
 	 A prose column's floor is its share of the width the columns have, between the two
 	 floors: the wide one while the field holds every column at it, so a cell wraps no
 	 sooner than it must, then down to the narrow one before the table scrolls. */
 	.qm-array-table-col {
 		min-width: var(--_qm-track-min);
 	}
-	.qm-array-table-col.mark {
+	.qm-array-table-col.mark,
+	.qm-array-table-col.figure {
 		min-width: 0;
+	}
+	.qm-array-table-col.figure {
+		display: flex;
+		justify-content: flex-end;
 	}
 	.qm-array-table-col.prose {
 		min-width: clamp(

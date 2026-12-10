@@ -370,6 +370,7 @@
 				class={[
 					'qm-object-prop',
 					{
+						figure: bare && kind === 'number',
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
 					}
@@ -704,6 +705,20 @@
 		/* A row reads along its first line: a prose cell that wraps grows downward, and
 		   the cells beside it stay on the line it started on. */
 		align-items: start;
+	}
+	/* A number cell is a figure in a column, as a printed table sets one: as wide as its
+	   figures and flush to the column's end, so the track is the header's or the widest
+	   figure's and the digits line up on their ones. The cell's floor is its figures, so a
+	   narrow table scrolls before it clips a digit. */
+	.qm-object-bare .qm-object-prop.figure {
+		min-width: max-content;
+	}
+	.qm-object-bare .qm-object-prop.figure :global(.qm-input) {
+		field-sizing: content;
+		text-align: end;
+	}
+	.qm-object-bare .qm-object-prop.figure :global(.qm-number-review) {
+		justify-content: flex-end;
 	}
 	/* What the row could not hand down stands across it: a diagnostic in the first
 	   column alone would read as that column's. */
