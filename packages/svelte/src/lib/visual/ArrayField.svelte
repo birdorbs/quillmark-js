@@ -36,8 +36,9 @@
  property's ordinary control on the track the header names ({@link ObjectField}
  `bare`), resting without its well (INVARIANTS §"A table's cell rests without its
  well"). A plain ↑/↓ a cell has no use for walks its column, and a paste of
- spreadsheet cells lands as cells (`onRowPaste`). Every row of it open, the whole of it stands where an open row's subform
- stands: a rung inside the field, behind the subform's vertical. A table composes by
+ spreadsheet cells lands as cells (`onRowPaste`). Every row of it is open, yet it stands
+ on the field's own edge with no vertical, the header and the rules being what say its
+ cells are one figure. A table composes by
  position, so it recurses into nothing: `arrayLayout` declines it for a row holding a
  container or a block prose cell.
 
@@ -1874,22 +1875,24 @@
 		color: var(--_qm-ink-label);
 	}
 	/* ── A table ────────────────────────────────────────────────────────────────
-	 Every row of it is open, so it stands where an open row's subform stands: a rung
-	 inside the field, behind the subform's vertical and between its caps (`ObjectField`,
-	 INVARIANTS §"A plane is a tone"). The stroke is what says the header's labels are
-	 the field's insides: on the field's own edge at the label's register, labels abreast
-	 over boxes are the figure a row of compact fields draws. A corner reads square at a
-	 stroke, so the wash takes none here.
+	 Every row of it is open, but unlike an open row's subform it takes no rung and no
+	 vertical (`ObjectField`, INVARIANTS §"A plane is a tone"): the rule under the header
+	 and between the rows is what says the header's labels are the field's insides, where
+	 labels abreast over boxes with no rule would read as a row of compact fields. The
+	 rules run to the box's edges, so the wash takes no corner here.
 
-	 The grid is a box inside the stroke, and the one that scrolls: the stroke holds still
-	 while the columns move, and the clip is the grid's edge rather than the stroke's.
-	 The stroke is drawn over the grid, whose pad reaches back across it, so the plane
-	 the pinned handle stands on never paints it out. One
-	 grid over the header and every row: a track for the row's handle, a column per
-	 property, then a track for the row's remove. The header and each row subgrid onto
-	 it, so a cell's edge is its column's whatever the row above it holds. The handle's
-	 track is the nest the stroke keeps from the cells less the gutter after it, so the
-	 cells stand a nest in from the stroke as an open row's do.
+	 The grid is the box that scrolls, on the field's own edge, so the cells' text stands
+	 on the column every well's text does. One grid over the header and every row: a
+	 track for the row's handle, a column per property, then a track for the row's
+	 remove. The header and each row subgrid onto it, so a cell's edge is its column's
+	 whatever the row above it holds.
+
+	 Where a pointer can hover, the handle's track is empty and its pill stands over the
+	 first cell's leading pad, arriving with the row the pointer is on before any press
+	 reaches it; the grid's box reaches back across the gutter after that track, so the
+	 first cell still starts on the field's edge. Where nothing hovers, a tap on that pad
+	 would meet a pill it could not see and start a drag rather than place the caret, so
+	 the handle keeps a track of its own and the cells stand that far in.
 
 	 A column's track is the component's (`tracks`): a cell that fills its width shares
 	 what the field has spare with every other such column, so a table of text fills the
@@ -1911,31 +1914,27 @@
 	 unscoped stylesheet in this package, and a box wearing that name takes the island's
 	 hairline whatever this block says. */
 	.qm-array-rows.qm-array-table {
-		padding-inline-start: var(--_qm-vertical-width);
 		padding-block: var(--_qm-space);
 		border-radius: 0;
 	}
-	.qm-array-rows.qm-array-table::before {
-		content: '';
-		position: absolute;
-		inset-block: 0;
-		inset-inline-start: 0;
-		width: var(--_qm-vertical-width);
-		background: var(--_qm-border);
-		z-index: 2;
-	}
 	.qm-array-table-scroller {
-		--_grip-track: calc(var(--_qm-nest) - var(--_qm-space));
+		--_grip-track: 0px;
 		display: grid;
 		grid-template-columns: var(--_grip-track) var(--table-tracks) auto;
 		justify-content: start;
 		gap: var(--_qm-space);
 		overflow-x: auto;
 		container-type: inline-size;
-		scroll-padding-inline: calc(var(--_qm-nest) + var(--_qm-ring-reach))
+		scroll-padding-inline: calc(var(--_grip-track) + var(--_qm-space) + var(--_qm-ring-reach))
 			calc(var(--_qm-tap-min) + var(--_qm-space));
 		padding: var(--_qm-ring-reach);
 		margin: calc(-1 * var(--_qm-ring-reach));
+		margin-inline-start: calc(-1 * (var(--_qm-space) + var(--_qm-ring-reach)));
+	}
+	@media (hover: none) {
+		.qm-array-table-scroller {
+			--_grip-track: calc(var(--_qm-nest) - var(--_qm-space));
+		}
 	}
 	.qm-array-table-head,
 	.qm-array-row.qm-array-table-row {
@@ -2029,7 +2028,8 @@
 	.qm-array-table-col.prose {
 		min-width: clamp(
 			var(--_qm-track-min),
-			(100cqi - var(--_qm-nest) - var(--_qm-tap-min)) / var(--table-cols) - var(--_qm-space),
+			(100cqi - var(--_grip-track) - var(--_qm-space) - var(--_qm-tap-min)) / var(--table-cols) -
+				var(--_qm-space),
 			var(--_qm-track-prose)
 		);
 	}
@@ -2042,8 +2042,9 @@
 
 	 The inset is the content box's, so the ring's reach fits inside the clip; the plane
 	 spread over that same reach hides the sliver of cell the pad would show past the
-	 button, and the ring paints over it. The handle's pill reaches over the gutter after
-	 its track, where the plane stops short of the cell beside it.
+	 button, and the ring paints over it. The handle's pill reaches past its track, over
+	 the gutter and the first cell's leading pad, where the plane stops short of the
+	 cell beside it.
 
 	 The slab's grammar goes with the slab: a button on the row's own plane takes the
 	 icon family's radius at all four corners, where one cut into a box takes that box's
