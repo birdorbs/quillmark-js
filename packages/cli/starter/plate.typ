@@ -1,6 +1,5 @@
 #import "@local/quillmark-helper:0.2.0" as qm
 
-#set page(paper: "us-letter", margin: (x: 1.25in, y: 1in))
 #set text(size: 11pt)
 #set par(justify: true, leading: 0.7em, spacing: 1.3em)
 
@@ -13,7 +12,16 @@
 )
 #let accent = inks.at(qm.data.ink, default: inks.graphite)
 #let muted = rgb("#6f6a64")
-#let label(body) = text(size: 7.5pt, tracking: 0.12em, fill: muted, upper(body))
+#let label(body) = text(size: 7.5pt, weight: 500, tracking: 0.14em, fill: muted, upper(body))
+
+// The band behind the letterhead is the page's background, so it runs to the paper's edge.
+#set page(
+  paper: "us-letter",
+  margin: (x: 1.25in, top: 0.3in, bottom: 1in),
+  background: context if here().page() == 1 {
+    place(top, rect(width: 100%, height: 2.05in, fill: accent.lighten(92%)))
+  },
+)
 
 // Compute with `qm.data.x`, and on a text value, which is content, through
 // `qm.str(qm.data.x)`. Print with `qm.ink(..)`, which keeps the printed text
@@ -23,21 +31,26 @@
   words.map(w => w.first()).join(default: "")
 })
 
-#align(center, {
+// The built-in face comes in every weight from 100 to 900: the letterhead sets a thin
+// name against small tracked capitals.
+#block(height: 1.75in, width: 100%, align(center + horizon, {
   if monogram != "" {
-    circle(radius: 17pt, fill: accent, align(center + horizon, text(size: 14pt, weight: 300, fill: white, monogram)))
+    circle(radius: 20pt, stroke: 0.6pt + accent, inset: 0pt, align(center + horizon, circle(
+      radius: 17pt,
+      fill: accent,
+      align(center + horizon, text(size: 13pt, weight: 300, tracking: 0.06em, fill: white, monogram)),
+    )))
   }
-  block(text(size: 22pt, weight: 300, qm.ink(qm.data, "sender")))
-  if monogram != "" { line(length: 100%, stroke: 0.5pt + muted.lighten(60%)) }
-})
-#v(1em)
+  block(above: 10pt, text(size: 30pt, weight: 200, fill: accent, qm.ink(qm.data, "sender")))
+}))
+#v(2em)
 
-#align(right, text(fill: muted, qm.ink(qm.data, "date", "[month repr:long] [day padding:none], [year]")))
+#label(qm.ink(qm.data, "date", "[month repr:long] [day padding:none], [year]"))
 
 // A text field left unanswered is `""`: guard its value.
 #if qm.data.recipient != "" [Dear #qm.ink(qm.data, "recipient"),]
 
-#if qm.data.subject != "" { text(size: 13pt, fill: accent, qm.ink(qm.data, "subject")) }
+#if qm.data.subject != "" { text(size: 15pt, weight: 300, fill: accent, qm.ink(qm.data, "subject")) }
 
 #qm.data.at("$body", default: "")
 
@@ -48,7 +61,10 @@
   qm.region("closing")[#closing-text.at(qm.data.closing),]
 }
 
-#v(2em)
+// The signature is the sender's name again, thin, italic and tilted.
+#if qm.data.sender != "" {
+  rotate(-3deg, origin: left + bottom, text(size: 26pt, weight: 200, style: "italic", fill: accent, qm.ink(qm.data, "sender")))
+}
 #text(weight: "bold", qm.ink(qm.data, "sender"))
 
 // An array is a Typst array: count it, and print each element by its index.
