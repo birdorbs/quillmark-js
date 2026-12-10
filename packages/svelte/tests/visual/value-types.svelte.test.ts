@@ -210,13 +210,14 @@ describe('an array of objects', () => {
 		const { target } = mountEditor(q, doc);
 
 		const arr = field(target, 'Revisions');
-		const add = arr.querySelector<HTMLButtonElement>('.qm-add-el')!;
-		add.click();
+		// The chip moves to the list's foot once it holds a row, so each press finds it anew.
+		const add = () => arr.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
+		add();
 		flushSync();
 		typeLeaf(arr.querySelector<HTMLElement>('.qm-object-prop')!, 'Fig. 2 relabelled');
 
 		// The second add opens its own row and leaves the first where it stands.
-		add.click();
+		add();
 		flushSync();
 		const rows = summaries(arr);
 		expect(rows.map((s) => s.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
@@ -266,13 +267,14 @@ describe('an array of objects', () => {
 		const { target } = mountEditor(q, doc);
 
 		const arr = field(target, 'Revisions');
-		const add = arr.querySelector<HTMLButtonElement>('.qm-add-el')!;
-		add.click();
+		// The chip moves to the list's foot once it holds a row, so each press finds it anew.
+		const add = () => arr.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
+		add();
 		flushSync();
 		typeLeaf(arr.querySelector<HTMLElement>('.qm-object-prop')!, 'Kept');
-		add.click();
+		add();
 		flushSync();
-		add.click();
+		add();
 		flushSync();
 		expect(read(q, doc, 'revisions')).toEqual([{ note: 'Kept' }, {}, {}]);
 

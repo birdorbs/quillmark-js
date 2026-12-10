@@ -10,6 +10,8 @@
 
 **The "Default" tag stands beside the label, as "(default)".** At the row's end it read as a column header over the control. "Reset", once the field is written, keeps its place at the row's end. A host that overrode `fieldDefault` sets its own parentheses.
 
+**A list's "+ Add" stands under its last row, where the new row lands.** A list with no rows keeps it on the label line. The count beside it ("9 / 12") draws only once the list is within a quarter of its `max:`, and always at the cap, where it says why Add is disabled.
+
 **A pane's scroll tail is a dial, `--qm-tail`.** It is `40vh` unless set, as before. A host that draws something over the pane's foot taller than that sets the tail to at least its height, so the last card scrolls clear of it; the undo toast keeps its place at the pane's foot, the tail being its slot.
 
 ## v0.50.0 - 2026-12-09
