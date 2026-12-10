@@ -2,7 +2,7 @@ quill:
   name: letter
   version: 0.1.0
   backend: typst
-  description: A one-page letter with a monogram, a subject line, enclosures and numbered P.S. notes
+  description: A letter hung from a margin column, with a monogram, enclosures and numbered P.S. notes
   license: CC0-1.0
 
 typst:
@@ -15,12 +15,21 @@ schema:
       example: |
         I enclose my translation of Menabrea's paper, with the **notes** you suggested. They have grown longer than the paper itself, and I hope you will forgive me that.
 
-        Note G in particular sets out how the Engine might compute the numbers of Bernoulli. Please look it over before it goes to Taylor.
+        > The Analytical Engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves.
+
+        # Note G
+
+        This one sets out how the Engine might compute the numbers of Bernoulli. Please look it over before it goes to Taylor.
     fields:
       sender:
         type: text
         example: Ada Lovelace
         description: Your name, as it appears in the letterhead and the signature. Its initials draw the monogram.
+      tagline:
+        type: text
+        default: ""
+        example: Countess of Lovelace
+        description: A line under your name in the letterhead. Leave blank for none.
       recipient:
         type: text
         example: Mr. Babbage
