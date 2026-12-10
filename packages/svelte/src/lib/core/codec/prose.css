@@ -63,8 +63,8 @@ li.ProseMirror-selectednode::after {
    item's unnumbered lines, a task item's body and a sub-list all sit flush, told
    apart by marker and indent rather than by space.
 
-   A line box is ~22px at the paper size and the body leading, so the rung is a
-   little over half a line: enough that a break reads as a break, short of the full
+   A line box is ~24px at the paper size and the body leading, so the rung is
+   half a line: enough that a break reads as a break, short of the full
    blank line that doubles the leading and makes a short document read as a list of
    fragments. */
 .ProseMirror > * + *,

@@ -252,6 +252,11 @@
 	.qm-prose-block:not(.qm-control-box) {
 		font-size: var(--_qm-text-paper);
 	}
+	/* Paper opens with room to write in: an empty body is the largest target on its card
+	 where one line box made it the smallest. */
+	.qm-prose-block:not(.qm-control-box) :global(.ProseMirror) {
+		min-height: calc(var(--_qm-paper-lines) * 1em * var(--_qm-leading-body));
+	}
 	/* The caret is the body's focus indicator: a ring around the one surface in a card
 	 that is paper reads as form chrome. So the contenteditable's own outline is dropped
 	 everywhere, and a boxed leaf takes the shared ring on its wrapper instead

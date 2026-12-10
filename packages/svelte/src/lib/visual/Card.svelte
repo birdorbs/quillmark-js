@@ -281,9 +281,7 @@
 
 		<div class="qm-card-body">
 			{#if hasMeta}
-				<div
-					class={['qm-card-meta', { 'qm-meta-top': !card.isMain, 'qm-meta-bottom': card.hasBody }]}
-				>
+				<div class={['qm-card-meta', { 'qm-meta-top': !card.isMain }]}>
 					{#each ungrouped as section (section.group ?? '_ungrouped')}
 						<div class="qm-section">
 							{@render sectionFields(section.fields)}
@@ -637,22 +635,17 @@
 		gap: var(--_qm-space);
 		--stroke-reach: calc(var(--_qm-nest) - var(--_qm-space));
 	}
-	/* The card's two horizontals, and ranking is the one thing a horizontal is for: they
-	 stand the payload against the title above it and the body below it, where saying what
-	 sits inside what is the verticals' (INVARIANTS §"A plane is a tone"). Each is
-	 conditional on what it ranks against: `main` is headerless, and a card with no body
-	 has nothing under the payload to divide it from.
+	/* The card's one horizontal, and ranking is the one thing a horizontal is for: it
+	 stands the payload under the title, where saying what sits inside what is the
+	 verticals' (INVARIANTS §"A plane is a tone"). `main` is headerless and draws none,
+	 and none stands over the body: a rule above the last thing on a card ranks it as a
+	 footnote (INVARIANTS §"The body is the card's page").
 
-	 Neither insets: a rule is drawn on the edge of the box it faces, and the air is that
-	 box's own. So the section carries what its ink stands off a rule — the inset of the
-	 ink facing it, which is what squares the corner: `--_qm-nest` for a field row,
-	 `--_qm-space` for a heading, each the rung that ink stands off a vertical inline. The
-	 air outside the pair is the `--_qm-space-3` the card spends between its blocks. */
+	 It does not inset: a rule is drawn on the edge of the box it faces, and the air is
+	 that box's own. So the section carries what its ink stands off the rule, the rung a
+	 heading stands off a vertical inline. */
 	.qm-meta-top {
 		border-top: var(--_qm-border-width) solid var(--_qm-border);
-	}
-	.qm-meta-bottom {
-		border-bottom: var(--_qm-border-width) solid var(--_qm-border);
 	}
 	/* A section's share of the boundary between sections, one rung at each end. A
 	 panel spends the same rung from its header and its panel, where it also caps the
@@ -669,9 +662,6 @@
 	 sit on the heading column, not the card's edge. */
 	.qm-meta-top > .qm-section:first-child {
 		padding-top: var(--_qm-space-2);
-	}
-	.qm-meta-bottom > .qm-section:last-child {
-		padding-bottom: var(--_qm-space-2);
 	}
 	/* Two query containers, one per kind of section, so capacity follows the width the
 	 fields actually get: a panel's inset makes that narrower than the card. */
@@ -725,18 +715,6 @@
 	.qm-group.qm-open {
 		border-left-color: var(--_qm-border);
 		margin-bottom: 0;
-	}
-	/* The one end that lands on a rule, where the padding is real and the rule is this
-	 box's own bottom edge — so the stroke ends on the rule at every frame of a fold rather
-	 than at the two ends of one, and the fields inside stand `--_qm-nest` off it. Shut,
-	 the box ends on the header's block padding and the rule takes the heading's rung
-	 there, the same one the rule above it takes. */
-	.qm-meta-bottom > .qm-groups:last-child > .qm-group:last-child {
-		padding-bottom: 0;
-		margin-bottom: 0;
-	}
-	.qm-meta-bottom > .qm-groups:last-child > .qm-group:last-child.qm-open {
-		padding-bottom: var(--stroke-reach);
 	}
 	/* One rung on three sides and zero on the end, the end because the row is the target
 	 and an inset there is target given back. The rung is `--_qm-space` in both axes, and
@@ -852,10 +830,16 @@
 	.qm-group-panel-inner > .qm-fields {
 		padding-block: var(--_qm-space);
 	}
+	/* Air where a rule would rank: the body stands twice the card's block gap off the
+	 payload, so the break reads as a change of kind and not as one more row. */
 	.qm-body-leaf {
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
+		margin-top: var(--_qm-space-3);
+	}
+	.qm-card-body > .qm-body-leaf:first-child {
+		margin-top: 0;
 	}
 	/* Paper's margin is the column. On the editable, so a press in the strip lands a
 	 caret; carried by the leaf's inset it would be dead width. The diagnostics under the
@@ -863,6 +847,12 @@
 	.qm-body-leaf :global(.ProseMirror),
 	.qm-body-leaf > :global(.qm-diag-list) {
 		padding-inline: var(--_qm-column);
+	}
+	/* A reading measure, held by the end padding so the strip past it still lands a
+	 caret. A well runs the card's width because its box says where it ends; a line of
+	 paper has only its length. */
+	.qm-body-leaf :global(.ProseMirror) {
+		padding-inline-end: max(var(--_qm-column), calc(100% - var(--_qm-measure)));
 	}
 	/* The one card that draws an edge, and the edge is the state: a dashed stroke is the
 	 placeholder idiom, which a card the schema cannot project is. */
