@@ -41,7 +41,9 @@ import {
 	matrixDeclares,
 	matrixEmpty,
 	textKind,
-	mountKey
+	mountKey,
+	pastedGrid,
+	pastedCell
 } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quill } from '../helpers/fixtures.js';
@@ -878,5 +880,37 @@ describe('the matrix helpers', () => {
 		expect(commitMember({ a: true, b: { note: 'x' } }, 'b', undefined)).toEqual({ a: true });
 		expect(commitMember({ a: true }, 'a', undefined)).toBeUndefined();
 		expect(commitMember(undefined, 'a', true)).toEqual({ a: true });
+	});
+});
+
+describe('pastedGrid + pastedCell', () => {
+	it('reads cells off tabs, and off lines only where the clipboard carries a table', () => {
+		expect(pastedGrid('a\tb\r\nc\td\r\n')).toEqual([
+			['a', 'b'],
+			['c', 'd']
+		]);
+		expect(pastedGrid('a\nb', '<table><tr><td>a</td></tr><tr><td>b</td></tr></table>')).toEqual([
+			['a'],
+			['b']
+		]);
+		expect(pastedGrid('a\nb', '<p>a</p><p>b</p>')).toBeUndefined();
+		expect(pastedGrid('one cell')).toBeUndefined();
+	});
+
+	it('answers a cell by its column’s type, and nothing where the text is not one it holds', () => {
+		const cell = (type: string, raw: string, extra: Partial<QuillFieldSchema> = {}) =>
+			pastedCell({ type, ...extra } as QuillFieldSchema, raw);
+		expect(cell('number', ' 1,200.5 ')).toEqual({ value: 1200.5 });
+		expect(cell('number', 'abc')).toBeUndefined();
+		expect(cell('integer', '1.5')).toBeUndefined();
+		expect(cell('number', '')).toEqual({ value: undefined });
+		expect(cell('boolean', 'TRUE')).toEqual({ value: true });
+		expect(cell('boolean', '')).toBeUndefined();
+		expect(cell('enum', 'EDITOR', { values: ['author', 'editor'] })).toEqual({ value: 'editor' });
+		expect(cell('enum', 'nobody', { values: ['author', 'editor'] })).toBeUndefined();
+		expect(cell('date', '2026-01-05')).toEqual({ value: '2026-01-05' });
+		expect(cell('date', '01/05/2026')).toBeUndefined();
+		// Plain words, never markdown.
+		expect(cell('richtext', '*x*')).toEqual({ value: declaredContent('*x*', false) });
 	});
 });

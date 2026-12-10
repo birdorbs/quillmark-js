@@ -10,6 +10,7 @@ import { quill, example, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
+	paste,
 	press,
 	settle,
 	typeLeaf,
@@ -207,6 +208,78 @@ schema:
 		// stays where the pointer left it.
 		await settle();
 		expect(document.activeElement).toBe(t.querySelector('.qm-array-table-row > .qm-remove'));
+	});
+
+	it('walks a column on a plain ↑/↓, and stops at its ends', async () => {
+		const q = quill();
+		const doc = example();
+		const t = table(mountEditor(q, doc).target);
+
+		const cell = nameCell(t, 0);
+		cell.focus();
+		press(cell, 'ArrowUp', { cancelable: true });
+		await settle();
+		expect(document.activeElement).toBe(cell);
+
+		press(cell, 'ArrowDown', { cancelable: true });
+		await settle();
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		// A switch takes neither key, so its column walks too.
+		const leads = [...t.querySelectorAll<HTMLElement>('[role="switch"]')];
+		leads[1].focus();
+		press(leads[1], 'ArrowUp', { cancelable: true });
+		await settle();
+		expect(document.activeElement).toBe(leads[0]);
+		// Nothing moved but the focus.
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+	});
+
+	it('lands a paste of spreadsheet cells across the columns and down the rows, to the cap', async () => {
+		const q = quill();
+		const doc = example();
+		const t = table(mountEditor(q, doc).target);
+		const before = rows(q, doc)[0];
+
+		paste(
+			nameCell(t, 1),
+			'Alan Turing\teditor\t2026-01-05\tTRUE\nKatherine Johnson\tnobody\tsoon\n' +
+				'Past the cap\tauthor\n'
+		);
+		await settle();
+		const after = rows(q, doc);
+		expect(after).toHaveLength(q.schema.main.fields.contributors.max!);
+		expect(after[0]).toEqual(before);
+		expect(after[1]).toMatchObject({ role: 'editor', since: '2026-01-05', lead: true });
+		expect(nameText(t, 1)).toBe('Alan Turing');
+		// A cell whose text its type does not hold is left as it stood: here, unset.
+		expect(nameText(t, 2)).toBe('Katherine Johnson');
+		expect(after[2]).not.toHaveProperty('role');
+		expect(after[2]).not.toHaveProperty('since');
+		expect(document.activeElement).toBe(nameCell(t, 1));
+	});
+
+	it('leaves a paste of one cell to the cell', async () => {
+		const q = quill();
+		const doc = example();
+		const t = table(mountEditor(q, doc).target);
+
+		typeLeaf(nameCell(t, 1), 'Grace Brewster Hopper');
+		expect(rows(q, doc)).toHaveLength(2);
+		expect(nameText(t, 1)).toBe('Grace Brewster Hopper');
+	});
+
+	it('marks the cell a diagnostic names, which keeps its box at rest', () => {
+		const q = quill();
+		const t = table(
+			mountEditor(q, example(), {
+				diagnostics: [
+					{ severity: 'error', path: 'main.contributors[1].role', message: 'Not a role.' }
+				]
+			}).target
+		);
+		const stated = [...t.querySelectorAll<HTMLElement>('.qm-object-prop.stated')];
+		expect(stated.map((c) => c.dataset.qmProp)).toEqual(['role']);
+		expect(stated[0].closest<HTMLElement>('.qm-array-table-row')?.dataset.qmIndex).toBe('1');
 	});
 
 	it('lands a field landing on the first cell, and a row address on that row', async () => {

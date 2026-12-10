@@ -31,7 +31,9 @@
  same row machine in another presentation: the same ids, the same splices, the same
  landing and the same cell keys, over rows that are always open, each cell the
  property's ordinary control on the track the header names ({@link ObjectField}
- `bare`). Every row of it open, the whole of it stands where an open row's subform
+ `bare`), resting without its well (INVARIANTS §"A table's cell rests without its
+ well"). A plain ↑/↓ a cell has no use for walks its column, and a paste of
+ spreadsheet cells lands as cells (`onRowPaste`). Every row of it open, the whole of it stands where an open row's subform
  stands: a rung inside the field, behind the subform's vertical. A table composes by
  position, so it recurses into nothing: `arrayLayout` declines it for a row holding a
  container or a block prose cell.
@@ -109,6 +111,8 @@
 		declaredContent,
 		fieldTitle,
 		leafFlags,
+		pastedCell,
+		pastedGrid,
 		renderedBoolean,
 		schemaAt,
 		textCap,
@@ -952,7 +956,8 @@
 	 *  element and moves nowhere. A held drag owns the row until its release. */
 	function onRowKey(e: KeyboardEvent, k: number): void {
 		if (k >= ids.length) return;
-		if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || drag.held()) return;
+		if (e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || drag.held()) return;
+		if (!e.altKey && !table) return;
 		// A cell that took the key — a select opening, a date segment stepping, a prose
 		// leaf joining — owns it.
 		if (e.defaultPrevented) return;
@@ -961,8 +966,69 @@
 		if (nearest !== e.currentTarget) return;
 		const dir = e.key === 'ArrowUp' ? -1 : 1;
 		if (k + dir < 0 || k + dir >= ids.length) return;
+		if (e.altKey) {
+			e.preventDefault();
+			move(k, k + dir);
+			return;
+		}
+		const column = cellOf(e.target);
+		if (!column || !caretAtEdge(e.target as HTMLElement, dir)) return;
 		e.preventDefault();
-		move(k, k + dir);
+		void cellEls[ids[k + dir]]?.focusPath([column]);
+	}
+	/** The column a table row's event came from: the property its cell draws. */
+	const cellOf = (target: EventTarget | null): string | undefined =>
+		target instanceof Element
+			? (target.closest<HTMLElement>('[data-qm-prop]')?.dataset.qmProp ?? undefined)
+			: undefined;
+	/** Whether a plain ↑/↓ in a table cell has nowhere left to go inside it, so it walks the
+	 *  column: always in a one-line input or on a button, and in a prose cell once the caret
+	 *  stands on its first or its last drawn line, a selection being the leaf's to move. */
+	function caretAtEdge(target: HTMLElement, dir: number): boolean {
+		const leaf = target.closest<HTMLElement>('[contenteditable]');
+		if (!leaf) return true;
+		const sel = leaf.ownerDocument.getSelection();
+		if (!sel?.rangeCount) return true;
+		if (!sel.isCollapsed) return false;
+		// A caret at a soft wrap answers with a rect on each of the two lines it stands between.
+		const rects = sel.getRangeAt(0).getClientRects?.() ?? [];
+		const caret = rects[dir < 0 ? 0 : rects.length - 1];
+		if (!caret) return true;
+		const box = leaf.getBoundingClientRect();
+		return dir < 0 ? caret.top - box.top < caret.height : box.bottom - caret.bottom < caret.height;
+	}
+	/** A paste of spreadsheet cells into a table cell lands as cells: across the columns
+	 *  from the one it was pasted in and down the rows from this one, a row past the last
+	 *  added up to the cap, one commit and one step of the list's. Caught on the way down,
+	 *  before the cell's own paste reads it as one line. */
+	function onRowPaste(e: ClipboardEvent, k: number): void {
+		const data = e.clipboardData;
+		const column = cellOf(e.target);
+		const from = columns.findIndex(([key]) => key === column);
+		const grid = data && pastedGrid(data.getData('text/plain'), data.getData('text/html'));
+		if (!grid || !column || from < 0 || k >= ids.length) return;
+		e.preventDefault();
+		e.stopPropagation();
+		const before = snapshot();
+		undo.withdraw();
+		const next = arr.slice();
+		const room = max == null ? grid.length : Math.min(grid.length, max - k);
+		for (let r = 0; r < room; r++) {
+			const row = { ...((next[k + r] ?? {}) as Record<string, unknown>) };
+			grid[r].forEach((raw, c) => {
+				const col = columns[from + c];
+				if (!col) return;
+				const cell = pastedCell(col[1], raw);
+				if (!cell) return;
+				if (cell.value === undefined) delete row[col[0]];
+				else row[col[0]] = cell.value;
+			});
+			next[k + r] = row;
+		}
+		if (next.length > ids.length) ids = [...ids, ...seq.take(next.length - ids.length)];
+		onCommit(next);
+		record(before, next, { id: ids[k] });
+		void focusAfterFlush(ids[k], column);
 	}
 
 	const drag = rowDrag({
@@ -1096,6 +1162,7 @@
 						data-qm-index={k}
 						bind:this={rowEls[id]}
 						onkeydown={(e) => onRowKey(e, k)}
+						onpastecapture={(e) => onRowPaste(e, k)}
 						{...removedRow(k)}
 					>
 						{@render handle(k)}
@@ -1855,6 +1922,50 @@
 	.qm-array-row.qm-array-table-row {
 		align-items: start;
 	}
+	/* The row the focus is in takes the well's tone under its cells, which rest without
+	 one (`ObjectField`), and while the table holds no focus the row the pointer is on
+	 does, so one row reads as the active one; the last row closes the table with the
+	 rule every row opens with. */
+	.qm-array-table:not(:focus-within) .qm-array-table-row:hover > :global(.qm-object-bare),
+	.qm-array-table-row:focus-within > :global(.qm-object-bare) {
+		background: var(--_qm-surface-well);
+	}
+	.qm-array-table-row:last-child > :global(.qm-object-bare)::after {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block-end: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
+		height: var(--_qm-border-width);
+		background: var(--_qm-border);
+		pointer-events: none;
+	}
+	/* A cell's own chrome waits for its row (INVARIANTS §"A field's own chrome waits for
+	 the field"): a picker's chevron and the remove's glyph arrive with the pointer or the
+	 focus, and rest drawn where nothing hovers, as do the segments of a date no part of
+	 which is answered. The remove's slab stays, being the plane the cells scroll under. */
+	@media (hover: hover) {
+		.qm-array-table-row > :global(.qm-object-bare .qm-select-chevron),
+		.qm-array-table-row
+			> :global(
+				.qm-object-bare
+					.qm-date:not(:has(.qm-date-segment:not([data-ghosted], [data-segment='literal'])))
+					.qm-date-segment
+			),
+		.qm-array-table-row > .qm-remove > :global(svg) {
+			opacity: 0;
+			transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		}
+		.qm-array-table-row:is(:hover, :focus-within) > :global(.qm-object-bare .qm-select-chevron),
+		.qm-array-table-row:is(:hover, :focus-within)
+			> :global(
+				.qm-object-bare
+					.qm-date:not(:has(.qm-date-segment:not([data-ghosted], [data-segment='literal'])))
+					.qm-date-segment
+			),
+		.qm-array-table-row:is(:hover, :focus-within) > .qm-remove > :global(svg) {
+			opacity: 1;
+		}
+	}
 	/* The header's cells are labels standing over columns, at the rung a field label
 	 stands at over its control, and where the column's floor is stated: a column is a
 	 property and every one of them has a header, so the label carries the track's.
@@ -1875,7 +1986,12 @@
 	 floors: the wide one while the field holds every column at it, so a cell wraps no
 	 sooner than it must, then down to the narrow one before the table scrolls. */
 	.qm-array-table-col {
+		box-sizing: border-box;
 		min-width: var(--_qm-track-min);
+		padding-inline: var(--_qm-space-3);
+	}
+	.qm-array-table-col.mark {
+		padding-inline: 0;
 	}
 	.qm-array-table-col.mark,
 	.qm-array-table-col.figure {
@@ -1896,8 +2012,7 @@
 	 edge of the box the table scrolls in: sticky, so it rests in its track while the
 	 table fits and rides over the cells once the box scrolls, on the card's plane so what
 	 passes under it is hidden rather than overprinted, and stretched to the row so no cell
-	 shows above or below it. The remove is always drawn: a table's rows are many and the
-	 eye finds the control by its column. The header's end cells pin with them, or the
+	 shows above or below it. The header's end cells pin with them, or the
 	 labels would scroll under nothing while the cells scroll under a plane.
 
 	 The inset is the content box's, so the ring's reach fits inside the clip; the plane

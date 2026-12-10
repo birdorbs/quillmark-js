@@ -371,6 +371,8 @@
 					'qm-object-prop',
 					{
 						figure: bare && kind === 'number',
+						mark: bare && kind === 'boolean',
+						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
 					}
@@ -687,6 +689,21 @@
 		display: grid;
 		grid-template-columns: subgrid;
 		grid-column: 2 / -2;
+		position: relative;
+		border-radius: var(--_qm-radius-inner);
+		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	/* The rule over a row, in the gutter the table keeps between two: a stroke that
+	   structures (INVARIANTS §"A plane is a tone"), and with the header what says the
+	   cells under it are a table's. */
+	.qm-object-bare::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block-start: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
+		height: var(--_qm-border-width);
+		background: var(--_qm-border);
+		pointer-events: none;
 	}
 	.qm-object-bare > .qm-object-grid {
 		grid-template-columns: subgrid;
@@ -705,6 +722,38 @@
 		/* A row reads along its first line: a prose cell that wraps grows downward, and
 		   the cells beside it stay on the line it started on. */
 		align-items: start;
+	}
+	/* A cell rests as its value alone (INVARIANTS §"A table's cell rests without its
+	   well"): the pointer draws the edge of the cell it is on, the focus lifts its cell
+	   to the raised plane over the row's wash, and a cell with a state, a diagnostic
+	   or a review item, keeps the whole box at rest. A listbox open off a cell holds
+	   the focus itself, so the trigger says it by `aria-expanded`. */
+	.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
+		background: transparent;
+		box-shadow: none;
+	}
+	.qm-object-bare .qm-object-prop:not(.stated):hover :global(:is(.qm-input, .qm-control-box)),
+	.qm-object-bare
+		.qm-object-prop:not(.stated)
+		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
+	}
+	.qm-object-bare
+		.qm-object-prop:not(.stated)
+		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		background: var(--_qm-surface-raised);
+	}
+	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */
+	.qm-object-bare .qm-object-prop.mark {
+		min-width: max-content;
+	}
+	.qm-object-bare :global(.qm-toggle) {
+		flex-shrink: 0;
+	}
+	@media (prefers-contrast: more) {
+		.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
+			box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
+		}
 	}
 	/* A number cell is a figure in a column, as a printed table sets one: as wide as its
 	   figures and flush to the column's end, so the track is the header's or the widest
