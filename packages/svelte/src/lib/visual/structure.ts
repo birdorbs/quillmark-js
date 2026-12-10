@@ -644,6 +644,56 @@ export function firstShortText(
 	return titleText(own(values, named[0])).trim() || undefined;
 }
 
+/**
+ * The rows of cells a paste holds where it is a spreadsheet's: text with a tab in it, or
+ * several lines the clipboard also carries as an HTML table, which is how one column
+ * copies. Anything else is one cell's text and `undefined` here.
+ */
+export function pastedGrid(text: string, html = ''): string[][] | undefined {
+	const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+	const cells = text.includes('\t') || (lines.length > 1 && /<table[\s>]/i.test(html));
+	return cells ? lines.map((line) => line.split('\t')) : undefined;
+}
+
+/**
+ * What a pasted cell's text writes to a cell of `sub`'s type: `value` is the cell's, an
+ * `undefined` one the cleared cell. No answer where the text is not one the type holds, so
+ * a paste leaves that cell as it stands rather than writing what the engine would refuse.
+ * A content cell takes the text as plain words, never as markdown.
+ */
+export function pastedCell(sub: QuillFieldSchema, raw: string): { value: unknown } | undefined {
+	const text = raw.trim();
+	const kind = controlKind(sub);
+	if (kind === 'boolean') {
+		if (/^(true|yes)$/i.test(text)) return { value: true };
+		return /^(false|no)$/i.test(text) ? { value: false } : undefined;
+	}
+	if (text === '')
+		return {
+			value: kind === 'prose' && !optionalCell(sub) ? declaredContent('', false) : undefined
+		};
+	if (kind === 'number') {
+		const n = Number(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replaceAll(',', '') : text);
+		if (!Number.isFinite(n) || (baseType(sub) === 'integer' && !Number.isInteger(n)))
+			return undefined;
+		return { value: n };
+	}
+	if (kind === 'enum') {
+		const values = sub.values ?? [];
+		const hit =
+			values.find((v) => v === text) ??
+			values.find((v) => String(v).toLowerCase() === text.toLowerCase());
+		return hit === undefined ? undefined : { value: hit };
+	}
+	if (kind === 'date') {
+		const shape =
+			baseType(sub) === 'datetime' ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/ : /^\d{4}-\d{2}-\d{2}$/;
+		return shape.test(text) ? { value: text } : undefined;
+	}
+	if (kind === 'prose') return { value: declaredContent(text, false) };
+	return kind === 'text' ? { value: text } : undefined;
+}
+
 /** How an `array` draws its elements. */
 export type ArrayLayout = 'list' | 'table';
 
