@@ -126,6 +126,36 @@ describe('writing `today`', () => {
 	});
 });
 
+describe('a year being typed', () => {
+	it('writes nothing until its four digits stand, and leaving on fewer puts the date back', () => {
+		const dated = field(open('dated: 2026-02-16'), 'Dated');
+		const year = segment(dated, 'year');
+		year.focus();
+		flushSync();
+		press(year, '1');
+		expect(stored('dated')).toBe('2026-02-16');
+		year.blur();
+		flushSync();
+		expect(digits(dated)).toBe('2026-02-16');
+
+		const again = segment(dated, 'year');
+		again.focus();
+		flushSync();
+		for (const key of '1999') press(again, key);
+		expect(stored('dated')).toBe('1999-02-16');
+	});
+
+	it('takes a `31` typed in February as the 3rd, its `1` spilling into no stored year', () => {
+		const dated = field(open('dated: 2026-02-16'), 'Dated');
+		const day = segment(dated, 'day');
+		day.focus();
+		flushSync();
+		press(day, '3');
+		press(document.activeElement as HTMLElement, '1');
+		expect(stored('dated')).toBe('2026-02-03');
+	});
+});
+
 describe('a `datetime`', () => {
 	it('holds no `today`: no toggle, and `T` writes nothing', () => {
 		const logged = field(open(), 'Logged');

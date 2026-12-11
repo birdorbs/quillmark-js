@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+**A table in a card's body keeps one-line cells.** The body's four-line opening height reached every cell of a table inserted in it, each cell being an editable of its own, so an empty table stood four lines to the row.
+
+**A date's year is written once its four digits stand.** Each digit typed into the year was written as a year of its own, so the document read year 1, then 19, then 199 on the way to 1999, and a field left on one kept it. A `31` typed over February's day did the same from one segment back: no February day starts with 3, so the field moved on and the 1 became the year. A year under four digits now stays in its segment, and leaving on one puts the date back.
+
+**A preview click on a property of a record lands it clear of the pane's edge.** A caret placed in a text property of an `object` field, or in a row's, kept 5px under it where a field's own leaf keeps a line, so the box it landed in stood cut by the foot of the pane.
+
 **A card's body reads as its page.** It is set one step larger than the fields, opens four lines tall where it opened at one, keeps its lines to a reading measure in a wide card, and stands clear of the fields with no rule above it.
 
 **A `layout: table` array draws as a table.** A cell rests as its value with no box, under a header and between row rules; the row in use takes a faint fill, the cell under the pointer an edge, and the focused cell the ring. A cell with an error or a review item keeps its box. The picker's chevron, the remove and an empty date's segments show with their row, and always where nothing hovers. A plain ↑/↓ moves down a column, from a wrapped cell once the caret is on its first or last line. Cells pasted from a spreadsheet fill across the columns and down the rows from the cell they are pasted in, adding rows up to `max:`, as one step ⌘/Ctrl+Z takes back; text a column's type does not hold leaves that cell as it was. A switch column no longer shrinks under its switch in a narrow pane. The table stands on its field's edge with no line beside it, so its text lines up with the fields around it, and a row's drag grip shows over the start of its first cell with the row; on a touch screen the grip keeps a column of its own. No schema or `ui` change.

@@ -26,6 +26,8 @@ export {
 	proseLeafPlugins
 } from './field.js';
 export type { CreateFieldOpts, FieldController, LeafProjection, LeafViews } from './field.js';
+// A caret's reveal, for the leaf that mounts its own view (`visual/ProseValue.svelte`).
+export { lineClearance, revealProps } from './reveal.js';
 export { capCount } from './cap.js';
 export { joinLines, pastedLines } from './line-paste.js';
 export type { TextCap } from './cap.js';

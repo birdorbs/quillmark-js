@@ -253,8 +253,9 @@
 		font-size: var(--_qm-text-paper);
 	}
 	/* Paper opens with room to write in: an empty body is the largest target on its card
-	 where one line box made it the smallest. */
-	.qm-prose-block:not(.qm-control-box) :global(.ProseMirror) {
+	 where one line box made it the smallest. The leaf's own editable only: a table cell
+	 is an editable inside it, and holds its one line. */
+	.qm-prose-block:not(.qm-control-box) > :global(.ProseMirror) {
 		min-height: calc(var(--_qm-paper-lines) * 1em * var(--_qm-leading-body));
 	}
 	/* The caret is the body's focus indicator: a ring around the one surface in a card

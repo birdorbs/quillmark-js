@@ -36,6 +36,16 @@ export interface RevealProps {
 	handleScrollToSelection: (view: EditorView) => boolean;
 }
 
+/**
+ * The clearance a leaf's reveal keeps around its caret, its own line box: PM's 5px default leaves
+ * the next typed line past the fold. Measured off the mounted box, and `undefined` where the
+ * derivation is out of reach (jsdom).
+ */
+export function lineClearance(leaf: Element): number | undefined {
+	const lineBox = Number.parseFloat(getComputedStyle(leaf).lineHeight);
+	return Number.isFinite(lineBox) ? lineBox : undefined;
+}
+
 export function revealProps(clearance: number | undefined): RevealProps {
 	let inset: Inset = { top: 0, bottom: 0 };
 	const sides = (base: number): Sides => ({
