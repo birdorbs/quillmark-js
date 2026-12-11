@@ -8,7 +8,7 @@ import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
-import { STUDIO, inQuill, within } from './paths.js';
+import { STUDIO, inQuill, within } from '../quill/paths.js';
 
 /** What a site is built from: a directory holding `quills/`, or one quill, its directory or
  *  its `.quill` file. */

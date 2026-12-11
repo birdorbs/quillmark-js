@@ -11,7 +11,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, resolve } from 'node:path';
-import { within } from './paths.js';
+import { within } from '../quill/paths.js';
 
 /**
  * What the roots hold: the client `vite build` emits and a packed quiver's `quiver.json`

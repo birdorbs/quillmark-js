@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`check` on a quill is the engine's own check.** It runs `Engine.check`, the judgment the native `qmcli check` makes, so the two tools give one verdict on a quill; the shared grammar's cases run against `quillmark` in its own suite.
+
 **The `quillkit` and `quillmark-cli` packages are retired.** Their last releases stay on npm and still run `quillmark`, but neither gets another release: run `npx quillmark`, and replace either name with `quillmark` in `devDependencies`.
 
 ## v0.202.0 - 2026-12-11

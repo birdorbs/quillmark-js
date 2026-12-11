@@ -1,0 +1,46 @@
+/** Every verb by its spelling, and the top-level help's grouping of them. */
+
+import { adoptVerb } from './adopt.js';
+import { buildVerb } from './build.js';
+import { checkVerb } from './check.js';
+import { docsVerb } from './docs.js';
+import type { Verb } from './grammar.js';
+import { initVerb } from './init.js';
+import { packVerb } from './pack.js';
+import { previewVerb } from './preview.js';
+import { renderVerb } from './render.js';
+import { studioVerb } from './studio.js';
+
+export const VERBS: Record<string, Verb> = {
+	init: initVerb,
+	adopt: adoptVerb,
+	render: renderVerb,
+	check: checkVerb,
+	studio: studioVerb,
+	pack: packVerb,
+	build: buildVerb,
+	preview: previewVerb,
+	docs: docsVerb
+};
+
+/** The top-level help's groups, each verb under the stage of a quill's life it serves. */
+export const GROUPS: [string, string[]][] = [
+	['Make a quill', ['init', 'adopt']],
+	['Work on it', ['render', 'check', 'studio']],
+	['Publish it', ['pack', 'build', 'preview']],
+	['Reference', ['docs']]
+];
+
+/** Verbs that are gone, each with the line naming its replacement. */
+export const VERB_GONE: Record<string, string> = {
+	serve: 'quillmark serve is `npx quillmark studio`'
+};
+
+/** The word a Typst author reaches for first, with the verbs that do it. */
+export const VERB_HABIT: Record<string, string> = {
+	compile:
+		'`npx quillmark render` renders a quill; `npx quillmark adopt main.typ` makes a Typst project one'
+};
+
+/** Verbs that print one JSON object under `--json`; the servers print addresses and run on. */
+export const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build', 'pack']);

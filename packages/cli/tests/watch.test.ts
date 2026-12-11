@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { within } from '../src/paths.js';
+import { within } from '../src/quill/paths.js';
 import { serialize, settle, watchCollection } from '../src/watch.js';
 import { scratch } from './helpers/collection.js';
 

@@ -9,7 +9,7 @@ import { loadSuite } from '@quillmark/fonts/node';
 import { fromDir } from '@quillmark/quiver/node';
 import { checkQuill, failed } from '../../src/check.js';
 import { render } from '../../src/render.js';
-import type { QuillAt } from '../../src/target.js';
+import type { QuillAt } from '../../src/quill/target.js';
 
 /** Every version of every quill in the `quills/` folder at `root`, checked alone. */
 export async function gate(

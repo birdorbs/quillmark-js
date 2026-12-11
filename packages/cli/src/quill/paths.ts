@@ -7,16 +7,16 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The client the studio target lays: `vite build`'s output, beside the compiled bin in the
- * one `dist` the tarball carries. Anchored at the package root, since `src/paths.ts` and
- * `dist/paths.js` each sit one level under it.
+ * one `dist` the tarball carries. Anchored at the package root, since `src/quill/paths.ts` and
+ * `dist/quill/paths.js` each sit two levels under it.
  */
-export const STUDIO = fileURLToPath(new URL('../dist/client/', import.meta.url));
+export const STUDIO = fileURLToPath(new URL('../../dist/client/', import.meta.url));
 
 /** The quill `init` copies. */
-export const STARTER = fileURLToPath(new URL('../starter/', import.meta.url));
+export const STARTER = fileURLToPath(new URL('../../starter/', import.meta.url));
 
 /** The reference pages and scripts for building a quill, which `docs` prints. */
-export const SKILL = fileURLToPath(new URL('../skill/', import.meta.url));
+export const SKILL = fileURLToPath(new URL('../../skill/', import.meta.url));
 
 /** The directory at a quill's root that is never part of the quill (quillmark `OUT_DIR`):
  *  where a verb run inside the quill writes what it makes from it. */

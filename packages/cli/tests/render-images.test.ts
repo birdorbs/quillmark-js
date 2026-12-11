@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { render } from '../src/render.js';
-import { quillAtPath } from '../src/target.js';
+import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
 
 const RENDER_MS = 120_000;

@@ -72,7 +72,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **`check` is what an author is blocked on; `studio` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
 
-**The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema.
+**The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema. The verdict on a quill alone is the engine's `Engine.check`, the judgment the native `qmcli check` makes, so the two tools cannot disagree on a quill, and the engine's `conformance.json` runs against the built bin in this suite as it runs against `qmcli` in the engine's. Rejected: a second gate written here, which drifted from the native one.
 
 **What an author wrote is held to every diagnostic.** A quill's example document fails on any diagnostic `quill.validate` raises, warnings included, since every value in it is the author's to fix. The render's own warnings and the quill's load warnings fail it only under `--strict`.
 

@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
-import { createStaticServer, listen } from '../src/serve.js';
+import { createStaticServer, listen } from '../src/serve/static.js';
 import { scratch } from './helpers/collection.js';
 import { load, type Viewport } from '../../../scripts/browser.mjs';
 

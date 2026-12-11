@@ -13,8 +13,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { STUDIO } from '../src/paths.js';
-import { SITE, assertClient, assertSafeOut, layOut, type Source } from '../src/deploy.js';
+import { STUDIO } from '../src/quill/paths.js';
+import { SITE, assertClient, assertSafeOut, layOut, type Source } from '../src/app/lay.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-deploy-');
