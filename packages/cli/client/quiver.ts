@@ -6,8 +6,8 @@ import { Quiver } from '@quillmark/quiver';
  *  `versionsOf` are: the catalog is materialized as the quiver is built, so the picker
  *  needs no loading state of its own (quiver/INVARIANTS §"getQuill is the seam"). */
 export interface Catalog {
-	/** Every quill it holds, versions newest first. */
-	quills: { name: string; versions: string[] }[];
+	/** Every quill it holds, versions newest first, with what the public app calls it. */
+	quills: { name: string; versions: string[]; label?: string }[];
 }
 
 /** What the head names the site after: the name and description the verb that laid the page
@@ -40,9 +40,22 @@ export function openQuiver(): Promise<Quiver> {
 	return Quiver.fromBuiltUrl(new URL('quiver/', document.baseURI).href);
 }
 
+/** The labels the page was stamped with, for the public app's picker; none in studio. */
+function labels(): Record<string, string> {
+	const said = document.documentElement.dataset.qmLabels;
+	if (said === undefined) return {};
+	try {
+		return JSON.parse(said) as Record<string, string>;
+	} catch {
+		return {};
+	}
+}
+
 export function catalogOf(quiver: Quiver): Catalog {
 	return {
-		quills: quiver.quillNames().map((name) => ({ name, versions: quiver.versionsOf(name) }))
+		quills: quiver
+			.quillNames()
+			.map((name) => ({ name, versions: quiver.versionsOf(name), label: labels()[name] }))
 	};
 }
 

@@ -8,7 +8,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
+import { build as packQuills, buildQuill, fromBuiltDir } from '@quillmark/quiver/node';
 import { STUDIO, inQuill, within } from '../quill/paths.js';
 import { APP_CSS } from './config.js';
 
@@ -43,6 +43,24 @@ export interface Page {
 	authorControls: boolean;
 	/** The theme's text, already checked; empty for none. */
 	theme: string;
+	/** What the picker calls each quill where the author's controls are off: the newest
+	 *  version's description, by name. Read from the packed quills when the page is laid. */
+	labels?: Record<string, string>;
+}
+
+/** Each quill's newest description in the built quiver at `dir`, by name, where it has one. */
+export async function labelsOf(dir: string): Promise<Record<string, string>> {
+	const quiver = await fromBuiltDir(dir);
+	const labels: Record<string, string> = {};
+	for (const name of quiver.quillNames()) {
+		// A quill that does not load is the catalog's to refuse, by its own diagnostics.
+		const quill = await quiver
+			.getQuill(`${name}@${quiver.versionsOf(name)[0]}`)
+			.catch(() => undefined);
+		const description = quill?.metadata.description?.trim();
+		if (description) labels[name] = description;
+	}
+	return labels;
 }
 
 const attr = (text: string): string =>
@@ -65,7 +83,10 @@ export function stamp(html: string, page: Page): string {
 	const data = [
 		`data-qm-name="${attr(page.name)}"`,
 		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
-		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`
+		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
+		...(page.labels === undefined || Object.keys(page.labels).length === 0
+			? []
+			: [`data-qm-labels="${attr(JSON.stringify(page.labels))}"`])
 	].join(' ');
 	return html
 		.replace(open[0], () => `${open[0].slice(0, -1)} ${data}>`)
@@ -81,10 +102,17 @@ export function stamp(html: string, page: Page): string {
 		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
 }
 
-/** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`. */
-export async function layPage(dir: string, page: Page, client = STUDIO): Promise<void> {
+/** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`;
+ *  without the author's controls, labelled from the built quiver at `quiver`. */
+export async function layPage(
+	dir: string,
+	page: Page,
+	quiver: string,
+	client = STUDIO
+): Promise<void> {
 	const html = await readFile(join(client, 'index.html'), 'utf8');
-	await writeFile(join(dir, 'index.html'), stamp(html, page));
+	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
+	await writeFile(join(dir, 'index.html'), stamp(html, labelled));
 	await writeFile(join(dir, APP_CSS), page.theme);
 }
 
@@ -156,7 +184,7 @@ export async function layOut({
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await cp(client, at, { recursive: true });
-		await layPage(at, page, client);
+		await layPage(at, page, packed, client);
 		await rename(packed, join(at, 'quiver'));
 	} finally {
 		await rm(packed, { recursive: true, force: true });

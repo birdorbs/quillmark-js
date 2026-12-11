@@ -177,6 +177,7 @@ const SURVEY = `(async () => {
 		shellWidth: width(shell),
 		splitWidth: width(split),
 		search: location.search,
+		version: document.querySelector('[data-testid="pick-version"]') !== null,
 		demand: pane === null ? null : demand(),
 		guidance: pane === null ? null : await guidance(),
 		unfolded: pane === null ? null : await unfolded()
@@ -192,6 +193,8 @@ interface Survey {
 	splitWidth: number | null;
 	/** The address bar's query once the surface is up. */
 	search: string;
+	/** Whether the picker names a version. */
+	version: boolean;
 	/** The surface's own width demand, bare and holding a 4000px element. */
 	demand: { bare: number; held: number } | null;
 	/** How many hints raised a surface, the least gap between one and its trigger's
@@ -205,12 +208,40 @@ interface Survey {
 
 const temp = scratch('quillmark-deploy-');
 let server: Server;
+const servers: Server[] = [];
 /** The quill the deployed quiver opens first, canonical. */
 let first: string;
 /** Opened by a link naming `first` by its name alone. */
 let wide: Survey;
 /** Opened by a link naming a ref the quiver does not hold. */
 let narrow: Survey;
+/** The app as `build` lays it by default, with the author's controls off. */
+let reader: Picked;
+
+/** What the public app's picker shows, against the labels its page was stamped with. */
+const PICKED = `(async () => {
+	const deadline = Date.now() + 30000;
+	let quill = null;
+	while ((quill === null || !location.search.includes('quill=')) && Date.now() < deadline) {
+		quill = document.querySelector('[data-testid="pick-quill"]');
+		await new Promise((wake) => setTimeout(wake, 50));
+	}
+	const labels = JSON.parse(document.documentElement.dataset.qmLabels ?? '{}');
+	const name = new URLSearchParams(location.search).get('quill')?.split('@')[0];
+	const shown = quill?.tagName === 'SELECT' ? quill.selectedOptions[0]?.textContent : quill?.textContent;
+	return {
+		shown: shown?.trim() ?? null,
+		label: labels[name] ?? null,
+		version: document.querySelector('[data-testid="pick-version"]') !== null
+	};
+})()`;
+
+interface Picked {
+	shown: string | null;
+	/** The label stamped for the quill on screen. */
+	label: string | null;
+	version: boolean;
+}
 
 beforeAll(async () => {
 	expect(existsSync(BIN), `${BIN} is missing: run \`npm run build -w packages/cli\` first`).toBe(
@@ -231,14 +262,22 @@ beforeAll(async () => {
 	server = createStaticServer([{ prefix: PREFIX, root: site }]);
 	const origin = `http://127.0.0.1:${await listen(server, 0, '127.0.0.1')}`;
 	const url = `${origin}${PREFIX}/`;
-	[wide, narrow] = await Promise.all([
+	const publicSite = join(await temp.dir(), 'public');
+	await writeFile(join(collection, 'app.yaml'), '');
+	await run(process.execPath, [BIN, 'build', '--out', publicSite], { cwd: collection });
+	const publicServer = createStaticServer([{ prefix: PREFIX, root: publicSite }]);
+	servers.push(publicServer);
+	const publicUrl = `http://127.0.0.1:${await listen(publicServer, 0, '127.0.0.1')}${PREFIX}/`;
+	[wide, narrow, reader] = await Promise.all([
 		load<Survey>(`${url}?quill=${quills[0].name}`, SURVEY, WIDE),
-		load<Survey>(`${url}?quill=nope@9.9.9`, SURVEY, NARROW)
+		load<Survey>(`${url}?quill=nope@9.9.9`, SURVEY, NARROW),
+		load<Picked>(publicUrl, PICKED, WIDE)
 	]);
 }, LOAD_MS);
 
 afterAll(async () => {
 	server?.close();
+	for (const other of servers) other.close();
 	await temp.cleanup();
 });
 
@@ -316,5 +355,13 @@ describe('the built client, served under a subpath', () => {
 	it('opens the quill a link names, and says which one is on screen', () => {
 		expect(wide.search).toBe(`?quill=${first}`);
 		expect(narrow.search).toBe(`?quill=${first}`);
+	});
+
+	// The public app names the quill by what the form is, and an author by the name they edit.
+	it('names a quill by its label and hides a lone version in the public app, and not in studio', () => {
+		expect(reader.label).not.toBeNull();
+		expect(reader.shown).toBe(reader.label);
+		expect(reader.version).toBe(false);
+		expect(wide.version).toBe(true);
 	});
 });

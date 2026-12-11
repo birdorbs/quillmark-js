@@ -491,7 +491,7 @@
 			<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
 		{/if}
 		{#if catalog}
-			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} />
+			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} {author} />
 		{/if}
 		{#if author}
 			<button

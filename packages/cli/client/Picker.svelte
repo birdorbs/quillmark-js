@@ -7,6 +7,10 @@
   working tree is usually one quill at one version). What stays either way is the fact,
   which quill and which version, since an author has to know what they are looking at.
 
+  The public app names a quill by its description, which says what the form is, and prints
+  no version where there is one; an author sees names and versions, since they are what the
+  author edits. The value under either is the name, which `?quill=` links carry.
+
   Native selects where there is something to pick: the picker is chrome around the
   surface being judged, and a control the platform already draws is the one that
   competes with it least.
@@ -22,9 +26,16 @@
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
+		/** The author's controls: names and every version, rather than labels. */
+		author: boolean;
 	}
 
-	let { catalog, site, picked, disabled, onPick }: Props = $props();
+	let { catalog, site, picked, disabled, onPick, author }: Props = $props();
+
+	const labelOf = (name: string | undefined): string => {
+		if (name === undefined) return '';
+		return author ? name : (catalog.quills.find((q) => q.name === name)?.label ?? name);
+	};
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -59,14 +70,14 @@
 				onchange={(e) => pickName(e.currentTarget.value)}
 			>
 				{#each catalog.quills as quill (quill.name)}
-					<option value={quill.name}>{quill.name}</option>
+					<option value={quill.name}>{labelOf(quill.name)}</option>
 				{/each}
 			</select>
 		</label>
 	{:else}
 		<div class="field">
 			<span class="qm-label">quill</span>
-			<span class="qm-readout" data-testid="pick-quill">{picked?.name ?? ''}</span>
+			<span class="qm-readout" data-testid="pick-quill">{labelOf(picked?.name)}</span>
 		</div>
 	{/if}
 	{#if versions.length > 1}
@@ -84,7 +95,7 @@
 				{/each}
 			</select>
 		</label>
-	{:else}
+	{:else if author}
 		<div class="field">
 			<span class="qm-label">version</span>
 			<span class="qm-readout" data-testid="pick-version">{picked?.version ?? ''}</span>
