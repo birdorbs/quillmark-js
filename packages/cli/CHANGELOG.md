@@ -4,6 +4,24 @@
 
 ## Unreleased
 
+**`quillmark serve` runs the app over the quills.** In a quill or a `quills/` folder, `npx quillmark serve` packs the quills once, loads every one, and serves the web page where people pick a quill, fill in the form and download it, on `127.0.0.1:4175`; it needs no build and no config. The page opens each quill on its blank form and hides studio's author controls. A quill that does not load stops the start. On any address but this machine it warns that there is no authentication, and it answers only the names `allow_hosts` lists.
+
+**`serve` answers a REST API.** `GET /api/quills` and `GET /api/quills/{ref}` list the quills and give each one's document schema, blank form and example; `POST /api/validate` holds a document to its quill and `POST /api/render` renders it to PDF, Word, PNG or SVG, as the file's bytes, with `X-Quillmark-Warnings`, or as JSON. `GET /api/openapi.json` describes all four, every status and both request forms. Each validate and render runs in a child process behind a bounded queue, with the limits `app.yaml` sets, so a document that exhausts the engine costs that process and not the server. `studio` answers the same API over the drafts. A call from a browser page at another origin is refused unless `api.cors_origins` lists it, and one address may make `limits.requests_per_minute` calls, 120 by default on any address but loopback. A full queue answers `503` with `Retry-After: 1`, a body past `limits.request_bytes` a `413` before the connection closes, and each API request prints one line.
+
+**`app.yaml` and `app.css` configure the app.** `app.yaml` beside `quills/`, or the file `--config` names, sets the app's name and description, which quills, `drafts`, the address, the names it answers and the web page's switches, and refuses a key it does not know. `app.css` themes the page through the `--qm-*` dials and `color-scheme` on `:root`, and any other rule, an `@import` or a `url()` is refused by line. `studio`, `serve` and `build` read both, and neither may sit inside a quill.
+
+**A site `build` lays hides the author controls and opens each quill on its blank form.** Edit source, the Examples switch and the wasm stamp are gone from a deployed page, and a quill opens empty rather than on its example; `web.author_controls: true` in `app.yaml` restores the controls. `studio` shows them always. Its picker names each quill by its description, or its name where it has none, and shows no version where a quill has one; `?quill=` links and the API still take the name.
+
+**`check` holds the working directory's `app.yaml` and `app.css` to what `serve` refuses, finds a document's quill from the working directory, and fails `--strict` on every warning it prints.** A bad config or theme fails as `check::app_invalid`; `check ../my.md` inside the quill the document names checks it; a folder-level warning such as `check::quiver_yaml_unread` fails `--strict`, where it passed. A bad `app.yaml` or `app.css` exits `2`, and without the `--help` pointer.
+
+**`preview` is gone, and `studio.json` with it.** `quillmark preview` fails naming `quillmark serve`. The site's name is stamped into the laid `index.html`, from `app.yaml`'s `name` and `description`, else the directory's name; a `package.json` beside the quills no longer names it. `build` lays `app.css` beside the page, empty without a theme, and its help says `serve` needs no build.
+
+**`studio` is the app with the author's controls.** It is the same server and page as `serve`, with drafts, a repack on save, Edit source, the Examples switch and the wasm stamp. `quillmark --help` groups the verbs as making a quill, proving it, running an app and handing it off.
+
+**`check` on a quill is the engine's own check.** It runs `Engine.check`, the judgment the native `qmcli check` makes, so the two tools give one verdict on a quill; the shared grammar's cases run against `quillmark` in its own suite.
+
+**The `quillkit` and `quillmark-cli` packages are retired.** Their last releases stay on npm and still run `quillmark`, but neither gets another release: run `npx quillmark`, and replace either name with `quillmark` in `devDependencies`.
+
 ## v0.202.0 - 2026-12-11
 
 **`init` lays a letter that answers its first edit.** The starter prints on cream paper under a letterhead that sets the sender's name in spaced capitals over a thick and a thin rule, with a `tagline` beneath it. It signs the name again in thin italic, tints with the `ink` picked, counts its `enclosures`, prints a second postscript as P.P.S., and numbers its pages past the first. A `>` quote in the body stands indented in italic and a `#` heading prints as a subtitle. It bundles no font.

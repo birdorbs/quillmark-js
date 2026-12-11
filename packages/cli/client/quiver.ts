@@ -6,31 +6,30 @@ import { Quiver } from '@quillmark/quiver';
  *  `versionsOf` are: the catalog is materialized as the quiver is built, so the picker
  *  needs no loading state of its own (quiver/INVARIANTS §"getQuill is the seam"). */
 export interface Catalog {
-	/** Every quill it holds, versions newest first. */
-	quills: { name: string; versions: string[] }[];
+	/** Every quill it holds, versions newest first, with what the public app calls it. */
+	quills: { name: string; versions: string[]; label?: string }[];
 }
 
-/** What the head names the site after: `studio.json` beside the quiver, which quillmark
- *  writes from the source's `package.json` or its directory's name. */
+/** What the head names the site after: the name and description the verb that laid the page
+ *  stamped into it, from `app.yaml` or the directory's name. */
 export interface Site {
 	name: string;
 	description?: string;
 }
 
-/**
- * The site's `studio.json`, or nothing where it is absent or unreadable: the name is the
- * head's, and the quills open without it. `no-cache`, since it carries no digest.
- */
-export async function openSite(): Promise<Site | undefined> {
-	try {
-		const res = await fetch(new URL('studio.json', document.baseURI), { cache: 'no-cache' });
-		if (!res.ok) return undefined;
-		const { name, description } = (await res.json()) as Partial<Site>;
-		if (typeof name !== 'string') return undefined;
-		return typeof description === 'string' ? { name, description } : { name };
-	} catch {
-		return undefined;
-	}
+/** The site's name off the stamped page, or nothing where the page carries none, as under the
+ *  dev server. */
+export function stampedSite(): Site | undefined {
+	const { qmName: name, qmDescription: description } = document.documentElement.dataset;
+	if (name === undefined) return undefined;
+	return description === undefined ? { name } : { name, description };
+}
+
+/** Whether the page shows the author's controls: stamped on under `studio` and off under
+ *  `serve` and `build` unless `app.yaml` turns them on, and on under the dev server, whose
+ *  page is unstamped. */
+export function authorControls(): boolean {
+	return document.documentElement.dataset.qmAuthor !== 'off';
 }
 
 /**
@@ -41,9 +40,22 @@ export function openQuiver(): Promise<Quiver> {
 	return Quiver.fromBuiltUrl(new URL('quiver/', document.baseURI).href);
 }
 
+/** The labels the page was stamped with, for the public app's picker; none in studio. */
+function labels(): Record<string, string> {
+	const said = document.documentElement.dataset.qmLabels;
+	if (said === undefined) return {};
+	try {
+		return JSON.parse(said) as Record<string, string>;
+	} catch {
+		return {};
+	}
+}
+
 export function catalogOf(quiver: Quiver): Catalog {
 	return {
-		quills: quiver.quillNames().map((name) => ({ name, versions: quiver.versionsOf(name) }))
+		quills: quiver
+			.quillNames()
+			.map((name) => ({ name, versions: quiver.versionsOf(name), label: labels()[name] }))
 	};
 }
 

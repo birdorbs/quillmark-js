@@ -1,8 +1,7 @@
 /**
  * `check`, the gate: one answer to "is this right?" for whatever it is given
- * (INVARIANTS §"The gate"). A quill alone loads, and its empty, blank and example documents
- * render through the wasm and fonts every deployed client renders through; a document is
- * held to its quill's schema.
+ * (INVARIANTS §"The gate"). A quill alone is the engine's own check, run through the wasm and
+ * fonts every deployed client renders through; a document is held to its quill's schema.
  *
  * The only door onto the verdict: other runners spawn the bin rather than rebuild the loop.
  */
@@ -12,7 +11,7 @@ import { relative } from 'node:path';
 import type { Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
 import { fieldless, plateOf } from './render.js';
 import { said, unique } from './report.js';
-import type { QuillAt } from './target.js';
+import type { QuillAt } from './quill/target.js';
 
 /** What one quill or document drew, and what it covered. */
 export interface Checked {
@@ -35,8 +34,6 @@ export function message(err: unknown): string {
 	return err.cause == null ? err.message : `${err.message}\n  ${message(err.cause)}`;
 }
 
-const EXAMPLE_MD = 'example.md';
-
 /** Where a quill is on disk, where it says. */
 function whereIs(at: QuillAt): string | undefined {
 	try {
@@ -56,9 +53,9 @@ async function diagnosticsOf(err: unknown, code: string): Promise<Diagnostic[]> 
 	return [said('error', code, message(err))];
 }
 
-/** The quill alone: it loads, its empty, blank and example documents render, and its
- *  example draws no diagnostic, a warning included, since every value in it is the
- *  author's. */
+/** The quill alone, as the engine checks it (`Engine.check`): it loads, its empty, blank and
+ *  example documents render, and its example draws no diagnostic, a warning included. A quill
+ *  declaring nothing to fill has one page, which its plate file names. */
 export async function checkQuill(
 	engine: Engine,
 	at: QuillAt,
@@ -74,84 +71,19 @@ export async function checkQuill(
 	}
 	// A quill checked where it stands has no path worth printing; its name and version do.
 	if (at.here) checked.what = `${quill.metadata.name}@${quill.metadata.version}`;
-	const out = checked.diagnostics;
-	out.push(...quill.warnings);
-	if (quill.toTree().has(EXAMPLE_MD))
-		out.push(
-			said(
-				'warning',
-				'check::example_file_ignored',
-				`the root \`${EXAMPLE_MD}\` is an ordinary file the quill does not read`,
-				'The example is `example:` on fields and `body.example` on kinds in Quill.yaml.'
-			)
-		);
-
-	// A quill declaring nothing to fill has one page to render, which its plate file names.
+	const { covered, diagnostics } = await engine.check(quill);
 	const plate = fieldless(quill) ? await plateOf(quill, at.locate(), cwd) : undefined;
-	const renders = async (label: string, doc: Document): Promise<Diagnostic[] | undefined> => {
-		try {
-			const result = await engine.render(quill, doc);
-			if (result.artifacts.length === 0) {
-				out.push(said('error', 'check::document_failed', `the ${label} document rendered nothing`));
-				return undefined;
-			}
-			checked.covered.push(label);
-			return result.warnings;
-		} catch (err) {
-			out.push(
-				said(
-					'error',
-					'check::document_failed',
-					plate === undefined
-						? `the ${label} document does not render`
-						: `${plate} does not compile`
-				),
-				...(await diagnosticsOf(err, 'check::document_failed'))
-			);
-			return undefined;
-		} finally {
-			doc.free();
-		}
-	};
-
-	if (plate !== undefined) {
-		const warnings = await renders('empty', quill.emptyDocument());
-		if (warnings) {
-			out.push(...warnings);
-			checked.covered.push('blank');
-		}
-	} else
-		for (const [label, doc] of [
-			['empty', quill.emptyDocument()],
-			['blank', quill.seedDocument()]
-		] as const) {
-			const warnings = await renders(label, doc);
-			if (warnings) out.push(...warnings);
-		}
-
-	const example = quill.exampleDocument();
-	if (example !== undefined) {
-		const own = [...example.warnings, ...quill.validate(example)];
-		const clean = !own.some((d) => d.severity === 'error');
-		// An example already in error is not rendered: the render would repeat it.
-		if (!clean) example.free();
-		const rendered = (clean && (await renders('example', example))) || [];
-		// A warning the blank raised too is the plate's, not the example's.
-		const fresh = rendered.filter(
-			(d) => !out.some((o) => o.message === d.message && o.code === d.code)
-		);
-		const drawn = [...own, ...fresh];
-		if (drawn.length > 0)
-			out.push(
-				said(
-					'error',
-					'check::example_not_clean',
-					`the example document carries ${drawn.length} diagnostic(s)`
-				),
-				...drawn.map((d) => ({ ...d, severity: 'error' as const }))
-			);
-	}
-	checked.diagnostics = unique(out);
+	checked.covered = covered;
+	checked.diagnostics = unique(
+		plate === undefined
+			? diagnostics
+			: diagnostics.map((d) =>
+					d.code === 'check::document_failed' &&
+					/^the \w+ document does not render$/.test(d.message)
+						? { ...d, message: `${plate} does not compile` }
+						: d
+				)
+	);
 	return checked;
 }
 

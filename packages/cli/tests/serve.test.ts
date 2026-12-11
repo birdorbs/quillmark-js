@@ -19,7 +19,7 @@ import {
 	listen,
 	type Mount,
 	type ServeOptions
-} from '../src/serve.js';
+} from '../src/serve/static.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-serve-');

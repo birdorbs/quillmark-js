@@ -19,6 +19,10 @@
   The document crosses (INVARIANTS §"The document survives the quill"), which is what
   makes an edit to a schema an edit to the thing the author is holding.
 
+  The same client is the app `serve` and `build` lay: the page stamps whether the author's
+  controls show (Edit source, the Examples switch, the version stamp and where in the quill's
+  own files a failure is), and without them a quill opens on its blank form.
+
   Studio stores no document, so a boot is a seed or the quill's example and a reload is
   the reseed: the carry is what keeps an edited `default:` off a field the document
   holds, and F5 is what puts it back (INVARIANTS §"The document is the blueprint's"). What
@@ -46,7 +50,8 @@
 		catalogOf,
 		followRepacks,
 		openQuiver,
-		openSite,
+		authorControls,
+		stampedSite,
 		type Catalog,
 		type Site
 	} from './quiver';
@@ -78,7 +83,9 @@
 
 	let phase = $state.raw<Phase>({ kind: 'booting' });
 	let catalog = $state.raw<Catalog | undefined>();
-	let site = $state.raw<Site | undefined>();
+	const site: Site | undefined = stampedSite();
+	/** Whether the author's controls show; the app hides them. */
+	const author = authorControls();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
@@ -132,7 +139,11 @@
 				: 'Open failed'
 			: 'Download failed';
 		const note = set.find((d) => d.location) ?? set[0]!;
-		return { said, at: note.location && placeOf(note.location), message: note.message };
+		return {
+			said,
+			at: author && note.location ? placeOf(note.location) : undefined,
+			message: note.message
+		};
 	});
 
 	/** Whether the form has nothing to draw: a main kind with no field and no body, no card
@@ -282,7 +293,7 @@
 
 	// ── The examples ────────────────────────────────────────────────────────────
 	/** Whether a quill opens on its example document rather than the seed. */
-	let examples = $state.raw(examplesOn());
+	let examples = $state.raw(author && examplesOn());
 
 	/** Either way the quill opens afresh, discarding the document in hand. */
 	async function toggleExamples(): Promise<void> {
@@ -431,9 +442,6 @@
 				// `init` instantiates the core and latches the surface the editor's codec
 				// reads synchronously. The quiver needs no core to open, and awaits the
 				// same memoized gate to materialize a quill.
-				void openSite().then((said) => {
-					if (!cancelled) site = said;
-				});
 				[core, quiver] = await Promise.all([init(), openQuiver()]);
 				const next = catalogOf(quiver);
 				catalog = next;
@@ -471,34 +479,40 @@
 
 <div class="qm-workspace">
 	<header class="qm-bar head">
-		<span class="mark">quillmark<span class="slash">/</span>studio</span>
+		{#if author}
+			<span class="mark">quillmark<span class="slash">/</span>studio</span>
+		{/if}
 		<!-- The wasm release that painted what is on screen. A client renders through the wasm
 		     it was built with while the author's gate runs whatever they installed, and
 		     nothing at runtime reconciles the two, so the version is stated rather than
 		     left to `npm ls` — which the reader of a client served from elsewhere cannot
 		     run. -->
-		<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
-		{#if catalog}
-			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} />
+		{#if author}
+			<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
 		{/if}
-		<button
-			class="qm-control"
-			type="button"
-			data-testid="examples"
-			aria-pressed={examples}
-			disabled={busy}
-			onclick={toggleExamples}>Examples</button
-		>
-		<!-- The document's two doors (INVARIANTS §"Opened, not stood on"). The source goes both
-		     ways through the panel; the file goes one way and needs none, so the press is
-		     the whole of it. -->
-		<button
-			class="qm-control"
-			type="button"
-			data-testid="edit-source"
-			disabled={!carrying}
-			onclick={openSource}>Edit source</button
-		>
+		{#if catalog}
+			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} {author} />
+		{/if}
+		{#if author}
+			<button
+				class="qm-control"
+				type="button"
+				data-testid="examples"
+				aria-pressed={examples}
+				disabled={busy}
+				onclick={toggleExamples}>Examples</button
+			>
+			<!-- The document's two doors (INVARIANTS §"Opened, not stood on"). The source goes both
+			     ways through the panel; the file goes one way and needs none, so the press is
+			     the whole of it. -->
+			<button
+				class="qm-control"
+				type="button"
+				data-testid="edit-source"
+				disabled={!carrying}
+				onclick={openSource}>Edit source</button
+			>
+		{/if}
 		{#if writes}
 			<button
 				class="qm-control"
@@ -578,17 +592,19 @@
 									This form is empty because <code>Quill.yaml</code> declares no field and no body for
 									it.
 								</p>
-								<p>
-									Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
-									<code>quillmark studio</code>
-									repacks on save.
-									<a
-										href="https://quillmark.dev/quills/wrapping-typst-templates/"
-										target="_blank"
-										rel="noreferrer">Wrapping a Typst template</a
-									>
-									walks through it, and so does <code>npx quillmark docs from-typst</code>.
-								</p>
+								{#if author}
+									<p>
+										Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
+										<code>quillmark studio</code>
+										repacks on save.
+										<a
+											href="https://quillmark.dev/quills/wrapping-typst-templates/"
+											target="_blank"
+											rel="noreferrer">Wrapping a Typst template</a
+										>
+										walks through it, and so does <code>npx quillmark docs from-typst</code>.
+									</p>
+								{/if}
 							</div>
 						</div>
 					{:else}
@@ -640,7 +656,7 @@
 		<div class="vacant">
 			{#if phase.kind === 'failed'}
 				<p class="reason" data-testid="reason">{phase.message}</p>
-				{#if placed?.location}
+				{#if author && placed?.location}
 					<!-- A `Quill.yaml` mid-edit is what lands here, and the line it failed at is
 					     what the author does next. -->
 					<span class="qm-readout at" data-testid="reason-at">{placeOf(placed.location)}</span>

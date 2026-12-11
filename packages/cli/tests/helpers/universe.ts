@@ -4,7 +4,7 @@
  */
 
 import { gzipSync } from 'node:zlib';
-import type { Fetch } from '../../src/universe.js';
+import type { Fetch } from '../../src/quill/universe.js';
 
 export interface Package {
 	name: string;

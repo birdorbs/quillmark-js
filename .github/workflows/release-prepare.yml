@@ -22,8 +22,6 @@ on:
           - fonts
           - collab
           - cli
-          - quillkit
-          - quillmark-cli
       bump:
         description: Version bump
         required: true
@@ -73,10 +71,6 @@ jobs:
           # versions (cli/INVARIANTS §"One pin"), so a release of either moves that pin with it.
           if [ "$PKG" = quiver ] || [ "$PKG" = fonts ]; then
             npm pkg set "dependencies.@quillmark/$PKG=$NEXT" -w packages/cli
-          fi
-          # The quillkit shim runs quillmark at exactly the workspace's version (quillkit/INVARIANTS), so a cli release moves that pin too. quillmark-cli takes an open floor and is left alone.
-          if [ "$PKG" = cli ]; then
-            npm pkg set "dependencies.quillmark=$NEXT" -w packages/quillkit
           fi
 
           # Reify the lock the one way every other install produces it, rather
@@ -166,7 +160,6 @@ jobs:
           git checkout -b "$BRANCH"
           git add "packages/$PKG/package.json" "packages/$PKG/CHANGELOG.md" package-lock.json
           if [ "$PKG" = quiver ] || [ "$PKG" = fonts ]; then git add packages/cli/package.json; fi
-          if [ "$PKG" = cli ]; then git add packages/quillkit/package.json; fi
           git commit -m "chore(release): ${NAME} v${VERSION}"
           git push -u origin "$BRANCH"
 

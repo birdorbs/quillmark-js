@@ -1,6 +1,6 @@
 # quillmark
 
-`quillmark` makes, renders and publishes quills, the forms people fill in and render to PDF or Word: the quill author's toolchain, one command over a quill's whole life. Start one or adopt a Typst project, gate it, look at it in studio, pack it into one file, and build it into a site for the people who fill it in. A Typst project becomes a Word file or a PDF in two commands, [below](#from-a-typst-project).
+`quillmark` makes quills, the forms people fill in and render to PDF or Word, and runs an app over them. Start one or adopt a Typst project, gate it, look at it in studio, pack it into one file, and serve it to the people who fill it in, or build it into a static site. A Typst project becomes a Word file or a PDF in two commands, [below](#from-a-typst-project).
 
 Quillmark's [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
@@ -35,7 +35,7 @@ npx quillmark studio --open
 npm install --save-dev quillmark
 ```
 
-A project that wants every machine and CI run on one release pins quillmark and nothing else. quillmark carries `@quillmark/quiver`, `@quillmark/fonts` and `@quillmark/wasm` at exact versions, and its client is built against those same three, so what `check` renders, what `studio` shows and what a deploy serves are one release. Upgrading quillmark upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
+A project that wants every machine and CI run on one release pins quillmark and nothing else. quillmark carries `@quillmark/quiver`, `@quillmark/fonts` and `@quillmark/wasm` at exact versions, and its client is built against those same three, so what `check` renders, what `studio` shows and what a deploy serves are one release. Upgrading quillmark upgrades all of it. A built site's `dist/carried.json` names the versions, and each release's notes say the same in one line.
 
 ## Several quills
 
@@ -45,7 +45,8 @@ my-forms/
     letter/0.1.0/      Quill.yaml, plate.typ
     letter/1.0.0/
     memo/0.0.1/
-  package.json         optional: names the site studio builds
+  app.yaml             optional: the app's name, theme and limits
+  app.css              optional: the app's theme
 ```
 
 Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A released version stays, so a document pinned to it keeps resolving; a version below `0.1.0` is a draft, which `check` and `studio` include and `build` and `pack` leave out unless given `--drafts`. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
@@ -63,9 +64,9 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `quillmark check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                 |
 | `quillmark render [target] [doc.md]` | render a quill's example, its blank form or a document to one file               |
 | `quillmark studio [target]`          | open studio on the target, repacking on save                                     |
+| `quillmark serve [target]`           | run the app over the target: the web page and its REST API                       |
 | `quillmark pack [target]`            | write one quill as a `.quill`, or a `quills/` folder as a built quiver into `-o` |
-| `quillmark build [target]`           | lay the studio site, the client and the packed quills, into `dist/`              |
-| `quillmark preview`                  | serve the build in `dist/` the way a static host will                            |
+| `quillmark build [target]`           | write the app as a static site into `dist/`; `serve` needs no build              |
 | `quillmark docs [<page>]`            | print the reference for building a quill, or list its pages                      |
 
 | Flag                   | Verbs                                               |                                                                                                                                                                                                                                         |
@@ -82,16 +83,18 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--regions`            | `check`                                             | render each document and report the filled fields no click on the page reaches                                                                                                                                                          |
 | `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default, or in the quill's `out/` inside it                                                                                                                  |
 | `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                                                                                                                                     |
-| `-o`, `--out <dir>`    | `build`, `preview`                                  | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                                                                                                    |
+| `-o`, `--out <dir>`    | `build`                                             | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                                                                                                    |
 | `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill                                                                             |
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                                                                                                   |
-| `-D`, `--drafts`       | `build`, `pack`                                     | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                                                                                                     |
-| `-p`, `--port <n>`     | `studio`, `preview`                                 | `5174` for `studio`, `4174` for `preview`                                                                                                                                                                                               |
-| `--allow-host <name>`  | `studio`, `preview`                                 | answer under this hostname as well as localhost, for a forwarded port or a proxy; may be repeated                                                                                                                                       |
-| `--open`               | `studio`, `preview`                                 | open the page in your browser                                                                                                                                                                                                           |
+| `-D`, `--drafts`       | `build`, `pack`, `serve`                            | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `studio` always packs them                                                                                                                     |
+| `-p`, `--port <n>`     | `studio`, `serve`                                   | `5174` for `studio`; for `serve`, the `PORT` variable, else `listen.port` in `app.yaml`, else `4175`                                                                                                                                    |
+| `--host <addr>`        | `serve`                                             | the address to bind, `127.0.0.1` by default; any other prints that there is no authentication                                                                                                                                           |
+| `--config <file>`      | `studio`, `serve`, `build`                          | the app's `app.yaml`, `app.yaml` in the working directory by default                                                                                                                                                                    |
+| `--allow-host <name>`  | `studio`, `serve`                                   | answer under this hostname as well as localhost, for a forwarded port or a proxy; may be repeated                                                                                                                                       |
+| `--open`               | `studio`, `serve`                                   | open the page in your browser                                                                                                                                                                                                           |
 | `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                                                                                                                                             |
 
-Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`serve` names `studio`, `build quiver` names `pack`), `quillmark <verb> --help` prints that verb alone, and `quillmark --version` prints the version.
+Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong, `app.yaml` and `app.css` included. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`preview` names `serve`, `build quiver` names `pack`), `quillmark <verb> --help` prints that verb alone, and `quillmark --version` prints the version.
 
 ## Adopting a Typst project
 
@@ -149,7 +152,7 @@ npx quillmark studio --open                   # the quill or quills/ folder you 
 npx quillmark studio letter.quill             # a packed quill, as it is
 ```
 
-**Studio** is for authors. Its head names the site after the `name` and `description` in a `package.json` beside the source, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
+**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
 `render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
@@ -161,6 +164,83 @@ npx quillmark render quills/letter/0.1.0 draft.md -o out.pdf
 ```
 
 Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never becomes part of the quill: run from inside one, `render` writes into the quill's `out/`, which no load or pack reads. A file you write into the quill yourself, as `-o paper.docx` does, is part of it unless `quill.exclude` in `Quill.yaml` lists it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. A render to the same `-o` removes the pages an earlier one left that it did not write, so the files beside it are this render's. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
+
+## Running the app
+
+`serve` runs the app over the quills from one process: the web page where people pick a quill, fill in the form, see the page and download it, rendered in their browser, and a REST API that validates and renders for code. It needs no build and no config.
+
+**Run it.** From the quill or the `quills/` folder you are in, or naming one:
+
+```sh
+npx quillmark check && npx quillmark serve --open    # http://localhost:4175/
+npx quillmark serve public/quills                    # a directory pack wrote, as it is
+```
+
+**Configure it.** `app.yaml` beside `quills/` names the app, picks what is served, and sets where it listens and the limits on what it is asked; `app.css` beside it sets the page's colours and type. Both are optional, and `check` holds them to what `serve` refuses, so one gate covers a deploy.
+
+**Deploy it.** Any host that runs Node 24 and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s static site instead, without the API.
+
+It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart. It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. The page opens each quill on its blank form and shows none of studio's author controls; `web.author_controls: true` shows them. It prints one line per API request, its method, path, status and time, and one for each refusal by name, origin or rate, and never a body.
+
+**Size the machine for the renders.** Every validate and render runs in a child process, `limits.workers` of them, each about 170 MB at rest, and one render can grow its process's engine memory to 4 GiB, the most a WASM instance holds. Give the container roughly 1.5 GiB per worker plus the main process, and set `limits.workers` to what it has: a process past 1.5 GiB after a job is replaced, and so is one that traps or passes the render timeout, so a document that exhausts the engine costs that process and not the server. Behind a proxy the rate limit counts the proxy's address: let the proxy limit, and set `limits.requests_per_minute: 0`.
+
+`studio` is the same server and the same page with the author's preset: drafts, a repack on every save, the controls shown and each quill opened on its example.
+
+### The API
+
+`/api` is the same quills for code, and `GET /api/openapi.json` describes it. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
+
+| Route                   | Does                                                                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/quills`       | every quill served, its versions newest first, its description and its formats                                                                                   |
+| `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                              |
+| `POST /api/validate`    | `{ document, quill? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
+| `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
+| `GET /healthz`          | whether the render workers are ready                                                                                                                             |
+
+```sh
+curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
+  -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
+```
+
+A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
+
+### app.yaml
+
+The person running the app configures it in `app.yaml` beside `quills/`, or names one with `--config`. Every key is optional, and an unknown key is refused. A lone quill serves with none: to configure one, keep `app.yaml` outside it and name it with `--config`, or move the quill under `quills/`, since a file in a quill's directory is packed with it.
+
+```yaml
+name: Office forms
+description: The forms the office fills in.
+quills: ./quills # a quills/ folder, a quill, a .quill or a directory pack wrote
+drafts: false
+listen: { host: 127.0.0.1, port: 4175 }
+allow_hosts: [forms.example.org] # names answered beside localhost
+web: { enabled: true, theme: app.css, author_controls: false }
+api: { enabled: true, cors_origins: [https://intranet.example.org] }
+limits:
+  workers: 3 # render processes, 1 or more; default the CPU count less one, at most 4
+  queue: 48 # requests waiting beyond them; default 16 a worker
+  render_timeout_ms: 30000
+  document_bytes: 1048576
+  attachment_bytes: 10485760
+  request_bytes: 26214400
+  max_ppi: 300
+  requests_per_minute: 120 # per address; unset is unlimited on loopback, 120 elsewhere, 0 unlimited
+```
+
+`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` reads `name`, `description`, `quills`, `drafts`, the `web` keys and `api.cors_origins`, `build` all of those but the last, and both ignore the rest; `check` holds `app.yaml` and its theme in the working directory to what `serve` and `build` would refuse, and `init`, `adopt`, `render` and `pack` read neither file.
+
+### app.css
+
+`app.css` beside `app.yaml`, or the file `web.theme` names, themes the page through the dials [`@quillmark/svelte`'s theming page](../svelte/THEMING.md) documents and nothing else: rules on `:root`, optionally inside `@media`, setting `--qm-bg`, `--qm-fg`, `--qm-accent`, `--qm-danger`, `--qm-review`, `--qm-font`, `--qm-font-mono`, `--qm-font-size`, `--qm-radius`, `--qm-space`, `--qm-tail` and `color-scheme`. Any other selector or property, an `@import`, an `@font-face` or a `url()` is refused with its line, so fonts are the system's.
+
+```css
+:root {
+	--qm-accent: #0b7285;
+	color-scheme: light dark;
+}
+```
 
 ## Packing it
 
@@ -178,24 +258,24 @@ Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a q
 
 ## Shipping it
 
-`build` writes the studio site a static host serves into `dist/`, for any target: a quill, a `.quill` or a `quills/` folder. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. `preview` serves the same default.
+`build` writes the app as a static site into `dist/`, for a host that serves files and runs nothing: a quill, a `.quill` or a `quills/` folder. It is optional, since `serve` needs no build. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. Of `app.yaml` it reads the name, the quills, `drafts` and the `web` keys.
 
 ```sh
 npx quillmark check && npx quillmark build
-npx quillmark preview
 ```
 
-| Path                     |                                                       |
-| ------------------------ | ----------------------------------------------------- |
-| `index.html`, `assets/*` | the client                                            |
-| `quiver/`                | the packed quills, where the client looks             |
-| `studio.json`            | the site's name and description, which the head shows |
+| Path                     |                                                        |
+| ------------------------ | ------------------------------------------------------ |
+| `index.html`, `assets/*` | the client, with the site's name stamped into the page |
+| `quiver/`                | the packed quills, where the client looks              |
+| `app.css`                | the theme, empty when none is given                    |
+| `carried.json`           | the quiver, fonts and wasm releases the client carries |
 
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
 **`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
 
-**No base path to configure.** Studio resolves its assets and its quills relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `preview` serves `dist/` with the cache headers below, so a deploy is looked at under the rules it will meet.
+**No base path to configure.** Studio resolves its assets and its quills relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `serve` answers with the cache headers below, so the app run locally meets the rules a deploy will.
 
 ### What a host owes it
 

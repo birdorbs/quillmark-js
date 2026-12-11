@@ -8,13 +8,13 @@ import { mkdir, readFile, readdir, truncate, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readQuillTree } from '@quillmark/quiver/node';
-import { adopt } from '../src/adopt.js';
-import { Usage } from '../src/target.js';
+import { adopt } from '../src/quill/adopt.js';
+import { Usage } from '../src/quill/target.js';
 import { gate } from './helpers/verbs.js';
-import { layStarter } from '../src/init.js';
+import { layStarter } from '../src/quill/starter.js';
 import { render } from '../src/render.js';
-import { quillAtPath } from '../src/target.js';
-import { untar } from '../src/tar.js';
+import { quillAtPath } from '../src/quill/target.js';
+import { untar } from '../src/quill/tar.js';
 import { scratch } from './helpers/collection.js';
 import { tarball, universe, type Package } from './helpers/universe.js';
 

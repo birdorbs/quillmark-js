@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
 import { typstFonts } from '@quillmark/fonts/node';
 import { render, withAdoptHints } from '../src/render.js';
-import { quillAtPath } from '../src/target.js';
+import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
 
 const RENDER_MS = 120_000;

@@ -1,0 +1,193 @@
+/**
+ * The app's files: the client at the root with its `index.html` stamped, the theme beside it as
+ * `app.css`, and the packed quills at `quiver/`, which is where the client looks
+ * (`document.baseURI`). `build` lays them all into a directory; `studio` and `serve` lay the
+ * page into a work directory served over the client (INVARIANTS §"The deploy layout").
+ */
+
+import { existsSync, statSync } from 'node:fs';
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { build as packQuills, buildQuill, fromBuiltDir } from '@quillmark/quiver/node';
+import { STUDIO, inQuill, within } from '../quill/paths.js';
+import { APP_CSS } from './config.js';
+
+/** What a site is built from: a directory holding `quills/`, one quill, its directory or its
+ *  `.quill` file, or a quiver `pack` already built, which `serve` takes as it is. */
+export type Source =
+	| { kind: 'quills'; root: string }
+	| { kind: 'quill'; path: string }
+	| { kind: 'built'; root: string };
+
+/** Pack `source` into `out` as a built quiver: every quill in a `quills/` folder, drafts only
+ *  where asked, or the one quill whatever its version. */
+export async function pack(source: Source, out: string, drafts: boolean): Promise<void> {
+	if (source.kind === 'quills') await packQuills(source.root, out, { drafts });
+	else if (source.kind === 'quill') await buildQuill(source.path, out);
+	else await cp(source.root, out, { recursive: true });
+}
+
+/** The directory a source is: a `quills/` folder's root, a quill's directory, or the file. */
+export const rootOf = (source: Source): string =>
+	source.kind === 'quill' ? source.path : source.root;
+
+/** Whether `source` is a quill's directory, which packs everything inside it. */
+export const isQuillDir = (source: Source): boolean =>
+	source.kind === 'quill' && statSync(source.path).isDirectory();
+
+/** What the laid page carries of the app: the site's name and description, stamped into its
+ *  head, whether the author's controls show, and the theme laid beside it as `app.css`. */
+export interface Page {
+	name: string;
+	description?: string;
+	authorControls: boolean;
+	/** The theme's text, already checked; empty for none. */
+	theme: string;
+	/** What the picker calls each quill where the author's controls are off: the newest
+	 *  version's description, by name. Read from the packed quills when the page is laid. */
+	labels?: Record<string, string>;
+}
+
+/** Each quill's newest description in the built quiver at `dir`, by name, where it has one. */
+export async function labelsOf(dir: string): Promise<Record<string, string>> {
+	const quiver = await fromBuiltDir(dir);
+	const labels: Record<string, string> = {};
+	for (const name of quiver.quillNames()) {
+		// A quill that does not load is the catalog's to refuse, by its own diagnostics.
+		const quill = await quiver
+			.getQuill(`${name}@${quiver.versionsOf(name)[0]}`)
+			.catch(() => undefined);
+		const description = quill?.metadata.description?.trim();
+		if (description) labels[name] = description;
+	}
+	return labels;
+}
+
+const attr = (text: string): string =>
+	text
+		.replaceAll('&', '&amp;')
+		.replaceAll('"', '&quot;')
+		.replaceAll("'", '&#39;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;');
+
+/**
+ * The client's `index.html` with `page` stamped in: the title, a description tag, data
+ * attributes on `<html>` the client reads at boot, and a link to `app.css` last in the head so
+ * the theme orders after the bundle's own sheet. No script is written.
+ */
+export function stamp(html: string, page: Page): string {
+	const open = /<html\b[^>]*>/i.exec(html);
+	if (open === null || !/<\/head>/i.test(html) || !/<title>[\s\S]*?<\/title>/i.test(html))
+		throw new Error("the client's index.html has no <html>, <head> or <title> to stamp");
+	const data = [
+		`data-qm-name="${attr(page.name)}"`,
+		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
+		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
+		...(page.labels === undefined || Object.keys(page.labels).length === 0
+			? []
+			: [`data-qm-labels="${attr(JSON.stringify(page.labels))}"`])
+	].join(' ');
+	return html
+		.replace(open[0], () => `${open[0].slice(0, -1)} ${data}>`)
+		.replace(
+			/<title>[\s\S]*?<\/title>/i,
+			() =>
+				`<title>${attr(page.name)}</title>${
+					page.description === undefined
+						? ''
+						: `\n\t\t<meta name="description" content="${attr(page.description)}" />`
+				}`
+		)
+		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
+}
+
+/** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`;
+ *  without the author's controls, labelled from the built quiver at `quiver`. */
+export async function layPage(
+	dir: string,
+	page: Page,
+	quiver: string,
+	client = STUDIO
+): Promise<void> {
+	const html = await readFile(join(client, 'index.html'), 'utf8');
+	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
+	await writeFile(join(dir, 'index.html'), stamp(html, labelled));
+	await writeFile(join(dir, APP_CSS), page.theme);
+}
+
+interface LayOptions {
+	source: Source;
+	/** The deploy's root, owned outright: cleared before it is written. */
+	out: string;
+	/** Pack the draft space too (quiver/INVARIANTS §"The draft floor"). */
+	drafts?: boolean;
+	page: Page;
+	/** Defaults to the client quillmark ships; the suite passes a stub. */
+	client?: string;
+}
+
+/**
+ * The out is cleared before it is written, so an out that is or contains the source or the
+ * working directory is refused. An out nested inside a `quills/` folder's root, like `dist/`,
+ * is allowed; one inside a quill's directory is not, since everything there but `out/` is the
+ * quill and the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands
+ * outside a quill").
+ */
+export function assertSafeOut(source: Source, out: string): void {
+	const at = resolve(out);
+	const root = resolve(rootOf(source));
+	const what = within(at, root)
+		? 'the source'
+		: within(at, process.cwd())
+			? 'the working directory'
+			: undefined;
+	if (what !== undefined)
+		throw new Error(
+			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point -o at a directory the deploy owns.`
+		);
+	if (isQuillDir(source) && inQuill(root, at))
+		throw new Error(
+			`Refusing to build into "${out}": it is inside the quill at "${root}", which would carry the site in its next pack. Point -o outside the quill, or into its out/.`
+		);
+}
+
+/** A client carrying a `quiver/` or an `app.css` of its own would shadow the laid one at the
+ *  same URL. */
+export function assertClient(dist: string): void {
+	if (!existsSync(join(dist, 'index.html')))
+		throw new Error(`No client at ${dist}: quillmark carries one beside its bin`);
+	for (const laid of ['quiver', APP_CSS])
+		if (existsSync(join(dist, laid)))
+			throw new Error(
+				`${join(dist, laid)} exists: a client carries none, and it would shadow the deploy's`
+			);
+}
+
+/** Returns the deploy's root, resolved. */
+export async function layOut({
+	source,
+	out,
+	drafts = false,
+	page,
+	client = STUDIO
+}: LayOptions): Promise<string> {
+	assertSafeOut(source, out);
+	assertClient(client);
+	const at = resolve(out);
+	// Packed beside the out and moved in after the clear, so a source the packer refuses
+	// leaves the last deploy standing.
+	const packed = `${at}.quiver`;
+	await pack(source, packed, drafts);
+
+	try {
+		await rm(at, { recursive: true, force: true });
+		await mkdir(at, { recursive: true });
+		await cp(client, at, { recursive: true });
+		await layPage(at, page, packed, client);
+		await rename(packed, join(at, 'quiver'));
+	} finally {
+		await rm(packed, { recursive: true, force: true });
+	}
+	return at;
+}

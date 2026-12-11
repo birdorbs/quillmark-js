@@ -4,9 +4,9 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 ## The tool
 
-**quillmark is the only name in the toolchain an author installs, and nothing needs it installed.** `npx quillmark` runs every verb in any directory; a project that pins the tool lists `quillmark` in `devDependencies` and nothing else. The loaders a browser consumer reaches stay `@quillmark/quiver`'s. Not a generator, not a renderer, not a library and not a theme engine.
+**quillmark is the only name in the toolchain an author installs, and nothing needs it installed.** `npx quillmark` runs every verb in any directory; a project that pins the tool lists `quillmark` in `devDependencies` and nothing else. The loaders a browser consumer reaches stay `@quillmark/quiver`'s. Not a generator and not a library. It renders for an author, and it serves an app over quills the person running it chose; a theme is the documented dials, never selectors (§"The app").
 
-**An author learns a quill, a `.quill` and a folder of versions, and no fourth thing.** A quill is a directory holding `Quill.yaml`, a `.quill` is that directory packed into one file, and several quills or several versions of one sit at `quills/<name>/<x.y.z>/`. The bin's words, help and reports name those three; "quiver" is `@quillmark/quiver`'s, the library a web app loads quills through, and the built index's file name.
+**An author learns a quill, a `.quill` and a folder of versions, and no fourth thing.** A quill is a directory holding `Quill.yaml`, a `.quill` is that directory packed into one file, and several quills or several versions of one sit at `quills/<name>/<x.y.z>/`. The bin's words, help and reports name those three; "quiver" is `@quillmark/quiver`'s, the library a web app loads quills through, and the built index's file name. The app is a fourth thing, and it belongs to whoever runs it rather than to the author: `init`, `adopt`, `render` and `pack` never read `app.yaml` or `app.css`, and only `studio`, `serve` and `build` act on them; `check` holds the two in the working directory to what `serve` and `build` would refuse, without packing or listening, so one gate in CI covers a deploy.
 
 ### Verbs and targets
 
@@ -22,7 +22,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **A document finds its quill** by its `$quill:` line: the quill it sits in or beside, else that quill in the nearest `quills/` above it, else above the working directory. Given beside a quill, it is held to that quill, and a `$quill:` naming another is refused.
 
-**No verb takes a target word.** `studio` opens the studio client on what it is given, `build` lays that client with the packed quills as a site, and `pack` writes the packed quills alone, a `.quill` for one quill and a built quiver for a `quills/` folder. Rejected: target words, and `studio build` style subcommands, since a bare word after a verb is a quill's name; `build quiver`, `build studio` and `studio quiver` fail naming their replacement where the word names no quill. Rejected: an `app` target, a form site configured per collection, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. A branded form site is a custom shell on `createWorkspace`.
+**No verb takes a target word.** `studio` opens the studio client on what it is given, `build` lays that client with the packed quills as a site, and `pack` writes the packed quills alone, a `.quill` for one quill and a built quiver for a `quills/` folder. Rejected: target words, and `studio build` style subcommands, since a bare word after a verb is a quill's name; `build quiver`, `build studio` and `studio quiver` fail naming their replacement where the word names no quill. Rejected: an `app` target word, a form site configured per collection, since past its name and look every change was a custom shell written from scratch that left the target behind; an installed editor that opens any document is a different product. An app is configured by `app.yaml` beside the quills instead, and that boundary still holds: the file covers the name, the look and a few switches, and a form site past those is a custom shell on `createWorkspace`.
 
 **`pack` on a `quills/` folder needs `-o`.** Its output is a directory `pack` owns outright and clears, and any default would sit where `build`'s `dist/` does or be a name nobody chose. One quill's `.quill` has an unambiguous default, `<name>-<version>.quill`.
 
@@ -54,17 +54,17 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **Text names a path from where the author stands; `--json` names it as the engine does.** A diagnostic inside a quill run from its parent points at `src/main.typ`, the file the author opens, while a report's `file` stays relative to the quill, so no consumer of the report changes when a verb is run from elsewhere. A quill that declares no field is named by its plate file, since its empty document and blank form are that file and nothing else: `src/main.typ does not compile`.
 
-**`studio` shows the source, `preview` the build.** A build is always the studio site, so `preview` takes no argument.
+**`studio` and `serve` are one server with two presets.** `serve` packs once and serves the app; `studio` is the same server with drafts, a repack on save and the author's controls. Two servers would drift as two gates did. `preview` is a retired spelling naming `serve`, which answers under a static host's rules and needs no build.
 
 **No base path is configured.** Each client resolves everything relative to `document.baseURI`, so one build serves a root, a subpath and a preview URL unchanged.
 
 ### One pin
 
-**The runtime dependencies are `@quillmark/wasm`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions.** The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `studio` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
+**The runtime dependencies are `@quillmark/wasm`, `@quillmark/quiver` and `@quillmark/fonts`, all at exact versions, and `yaml`, which reads `app.yaml`.** A third-party dependency is admitted only pinned exact and with no dependencies of its own, so an install of the tool resolves the same tree everywhere. The bin packs with the quiver it carries, `check` renders with the wasm and fonts it carries, and the client is built against the same three, so what the gate renders, what `studio` shows and what a deploy serves are one release by construction. An author upgrades the whole set by moving one devDependency.
 
 **Exact, because the client is bundled.** A range would let an install pair this bin with a wasm or quiver its client was not built with, and the gate would pass a render the deployed page does not perform. `check:deps` holds the pins exact. The collection's own `node_modules` decides nothing.
 
-**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check`, `render` and `adopt` instantiate the wasm in Node; the packer instantiates nothing.
+**There is no importable entry**, so no handle minted here reaches another copy of the wasm. Only `check`, `render`, `adopt` and the two serving verbs instantiate the wasm in Node, and a serving verb's main process loads the core build alone, to read the quills it serves; the packer instantiates nothing.
 
 **What an agent building a quill needs ships in the package, and is read, never imported.** `skill/` holds the commands, the reference pages and the two scripts that measure a PDF, `docs` prints the pages and names where the scripts are, and the Claude Code plugin reads them through `npx quillmark docs` and names nothing else. A plugin is installed once on a machine while the quillmark that runs is whichever `npx` resolves or a project pins, so a verb or a schema key written into the plugin would be wrong for every project on another release; read off the tool, the pages are the running release's. The scripts' PDF reader is the author's to install: carried, it would add its weight to every install, most of which no agent builds. Rejected: a minimum-version check in the plugin, which catches a plugin newer than the tool and misses the older one.
 
@@ -72,7 +72,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **`check` is what an author is blocked on; `studio` and the deploys are what they look at.** `check` runs in their CI and fails a build, and nothing fails a build on a client's verdict, which is what lets a client's chrome, weight and wasm be its own problem.
 
-**The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema.
+**The gate renders a quill's empty, blank and example documents**: the empty one with no card and no field, the blank form a reader starts from, and the example where the quill declares one, so it proves the plate renders whatever a reader can be holding. Checking documents is a different question, answered by holding each to its quill's schema. The verdict on a quill alone is the engine's `Engine.check`, the judgment the native `qmcli check` makes, so the two tools cannot disagree on a quill, and the engine's `conformance.json` runs against the built bin in this suite as it runs against `qmcli` in the engine's. Rejected: a second gate written here, which drifted from the native one.
 
 **What an author wrote is held to every diagnostic.** A quill's example document fails on any diagnostic `quill.validate` raises, warnings included, since every value in it is the author's to fix. The render's own warnings and the quill's load warnings fail it only under `--strict`.
 
@@ -118,7 +118,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **The server is written rather than borrowed.** A general-purpose static server gets two things wrong here: `.wasm` must be served as `application/wasm` for streaming instantiation, and a path escaping its root must be refused on the resolved path.
 
-**The server answers only the names it is told.** `studio` and `preview` bind loopback, and a page on another site can still reach a loopback port under a hostname of its own and read the answer as that site's. So a request is answered only under `localhost`, `127.0.0.1`, `[::1]` or a name `--allow-host` gives, and any other gets a 403 in plain text naming the flag and the name it asked by. The server sets no `access-control-allow-origin`, so a page of another origin reads nothing from it. Rejected: answering every name, which leaves the roots readable by any page the author visits; recognizing a forwarding service by its environment, which is code per vendor for what the 403 already tells the author; and an HTML refusal, which would say a name the requester chose back into a page.
+**The server answers only the names it is told.** `studio` binds loopback, and so does `serve` unless told another address, and a page on another site can still reach a loopback port under a hostname of its own and read the answer as that site's. So a request is answered only under `localhost`, `127.0.0.1`, `[::1]` or a name `--allow-host` gives, and any other gets a 403 in plain text naming the flag and the name it asked by. The server sets no `access-control-allow-origin`, so a page of another origin reads nothing from it. Rejected: answering every name, which leaves the roots readable by any page the author visits; recognizing a forwarding service by its environment, which is code per vendor for what the 403 already tells the author; and an HTML refusal, which would say a name the requester chose back into a page.
 
 ### The deploy layout
 
@@ -126,9 +126,29 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **What can refuse is read before anything is cleared**, so a refused quill leaves the last deploy standing. An `--out` holding the source or the working directory is refused, and so is one inside a quill's directory.
 
-**What the layout cannot assert is the host's, and it is four rules**: `assets/*` immutable, no edge cache on `quiver/quiver.json`, a missing path answered as a 404, and https. `preview` serves a build under the first three, so a deploy is looked at locally under the rules it will meet.
+**What the layout cannot assert is the host's, and it is four rules**: `assets/*` immutable, no edge cache on `quiver/quiver.json`, a missing path answered as a 404, and https. They bind `build`'s output alone; `serve` answers under the first three itself.
 
 **The gate is the recipe's, not `build`'s.** `build` compiles nothing, so a quill whose plate does not compile builds cleanly; every documented recipe runs `check` first.
+
+## The app
+
+**`app.yaml` is the deployer's, and it names no secret.** It configures the app over the quills: its name, which quills, what is served, where it listens and the limits on what it is asked. Every key is optional and an unknown one is refused, since a misspelled limit read as absent runs as the default without a word. `--port` beats `PORT`, which a hosting platform sets, and `PORT` beats `listen.port`.
+
+**`app.yaml` and `app.css` never live inside a quill.** Everything in a quill's directory but `out/` rides in its next pack, so either file there would ship in every `.quill` after it, and both are refused where a walk up from them finds a `Quill.yaml`. A lone quill serves with no config; one that wants some is named from outside with `--config` or moved under `quills/`.
+
+**A theme is the dials and nothing else.** `app.css` sets the `--qm-*` dials `@quillmark/svelte` documents as settable and `color-scheme`, on `:root` and optionally inside `@media`, and the page links it last so it orders after the bundle. A selector reaches markup that is the client's to change in any release, and a `url()`, an `@import` or an `@font-face` fetches what nobody reviewed, so each is refused by its line rather than shipped. Studio's own panel width is not a dial.
+
+**The author's controls are studio's.** Edit source, the Examples switch, the wasm stamp and where in the quill's own files a failure is are for the person writing the quill, and a visitor to the app is not that person, so `serve` and `build` stamp the page with them hidden and `studio` with them shown. `web.author_controls` shows them in a deployment. The page reads the switch off the stamp, so one client is both. Without them the picker names each quill by its description and prints no lone version, since a visitor picks a form by what it is; the descriptions are stamped when the page is laid, because the built quiver's index holds names alone and reading them in the browser would load every quill. The value under a label is still the name, which `?quill=` links and the API carry.
+
+**One table says what the API does.** `list_quills`, `get_quill`, `validate_document` and `render_document` are each a name, a description and the JSON Schemas of what they take and return, in `src/serve/contract.ts`; the routes, the request check and the OpenAPI document are read off it, and the suite holds every answer to its schema. A second face, such as tools for an agent, is generated from the same table, so two faces cannot say different things. The engine's diagnostic passes through whole, its `path` included.
+
+**A request's document is parsed only in a child process.** The engine has no time or memory budget, and a trap leaves its instance unusable, so the main process answers from the quills it loaded at start and never reads a document; every validate and render runs in a pool of forked processes behind a bounded queue. Processes rather than worker threads, since neither WASM build declares a memory maximum and a runaway render in a thread takes the server's own memory. A child is replaced, its successor started first, after a trap, a timeout, a number of jobs or memory past a threshold, since WASM memory only grows. Studio's pool is one child, started on the first request and replaced after each repack.
+
+**Every quill loads before `serve` listens, and one that does not stops it.** A quill missing from a running app reads as a quill that was never offered; a start that fails names the quill and its diagnostics. `serve` does not run the gate, so the recipe is `check` then `serve`, as it is `check` then `build`.
+
+**There is no authentication.** `serve` binds loopback by default; given another address it prints that there is none, and the proxy or the private network in front of it decides who reaches it. A public address answers only the names `allow_hosts` lists, so it refuses to start with none. `/healthz` alone is answered whatever name it is asked by, since a platform probes the container by its address and the answer names nothing but how many render processes are ready.
+
+**A browser page elsewhere does not spend the API.** A request with an `Origin` other than the app's own is refused unless `api.cors_origins` lists it, since any page a visitor opens could otherwise post renders through their browser to a server on their network; a request with no `Origin` is not a browser's and passes, since it can reach the server anyway. One address is held to `limits.requests_per_minute`, which defaults to none on loopback and to 120 elsewhere, so a public bind is never unlimited by omission.
 
 ## Studio
 
@@ -140,7 +160,7 @@ The surface a quill author looks at their quills through. `check` answers *does 
 
 ### Opened, not stood on
 
-**The reader who followed a link is owed one line and one door**, in the bands that already exist: the head carries the site's name and description, `name` and `description` from the source's `package.json`, else its directory's name. They reach the client as `studio.json` beside `quiver/`, written by the verb that serves or lays the site, since what a site is called is quillmark's concern and not the quiver format's. Rejected: a landing page, which costs the author a click every boot, and a band above the split, which spends the surfaces' height on prose read once.
+**The reader who followed a link is owed one line and one door**, in the bands that already exist: the head carries the site's name and description, `name` and `description` from `app.yaml`, else the directory's name. They are stamped into `index.html` by the verb that serves or lays the page, as its title, a description tag and data attributes and never a script, so the page carries its name before any script runs, and since what a site is called is quillmark's concern and not the quiver format's. Rejected: `studio.json` beside `quiver/`, a second file a static host had to serve and the page had to fetch before it could say its name; and `package.json` as the source of the name, a file that names a package rather than an app. Rejected: a landing page, which costs the author a click every boot, and a band above the split, which spends the surfaces' height on prose read once.
 
 **Studio does not define its own vocabulary.** A paragraph explaining what a quill is would be prose nobody with authority over the document model reviewed, wrong in every deployed studio the moment the model moves. What studio says is limited to what studio is.
 
@@ -162,7 +182,7 @@ The surface a quill author looks at their quills through. `check` answers *does 
 
 ### The document is the blueprint's
 
-**Studio holds one document, and it starts as the quill's own**: the example document while **Examples** is on, else the seed. No document of studio's outlives the tab, so reload is the reseed and a `default:` or `example:` edited mid-session appears after F5.
+**Studio holds one document, and it starts as the quill's own**: the example document while **Examples** is on, else the seed. The app, which hides the switch with the rest of the author's controls, starts on the seed, the blank form a person filling it in starts from. No document of studio's outlives the tab, so reload is the reseed and a `default:` or `example:` edited mid-session appears after F5.
 
 **The example is on by default** because the failures a long list or a wrapping value reveal are invisible on the seed. The toggle is the one key in browser storage, since how an author judges quills is a habit across quills and launches; it holds no document, so nothing stale lands on a field.
 

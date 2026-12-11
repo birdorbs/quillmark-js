@@ -5,7 +5,7 @@
 
 import { watch } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { within } from './paths.js';
+import { within } from './quill/paths.js';
 
 /** One repack per settled burst: an editor's save arrives as several watcher events. */
 export const SETTLE_MS = 80;

@@ -1,0 +1,230 @@
+/**
+ * The child processes every validate and render runs in, and the bounded queue in front of
+ * them. Processes rather than worker threads: neither WASM build declares a memory maximum, so
+ * a runaway render in a thread could take gigabytes inside the server's own process. A child is
+ * replaced, its successor started first, after a trap, a timeout, a set number of jobs, memory
+ * past the threshold, or any exit nobody asked for (INVARIANTS §"The app").
+ */
+
+import { fork, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { fail, type Answer } from './operations.js';
+import type { FromWorker, Job } from './worker.js';
+
+const ENTRY = fileURLToPath(new URL('./worker.js', import.meta.url));
+
+export interface PoolOptions {
+	/** The built quiver each child loads. */
+	quiver: string;
+	workers: number;
+	queue: number;
+	timeoutMs: number;
+	recycleAfter: number;
+	recycleRssMb: number;
+	/** Start the children on the first job rather than now: studio's, which may never be asked. */
+	lazy?: boolean;
+}
+
+interface Child {
+	process: ChildProcess;
+	ready: boolean;
+	jobs: number;
+	busy?: { job: Job; done: (answer: Answer) => void; timer: NodeJS.Timeout };
+	/** Leaving: it takes no new job, and exits once its last is answered. */
+	retiring: boolean;
+}
+
+interface Waiting {
+	job: Job;
+	done: (answer: Answer) => void;
+}
+
+/** A child's JS heap, apart from the engine's WASM memory, which `RECYCLE_RSS_MB` bounds. */
+const HEAP_MB = 512;
+
+export class Pool {
+	readonly #options: PoolOptions;
+	readonly #children = new Set<Child>();
+	readonly #waiting: Waiting[] = [];
+	#next = 0;
+	#closed = false;
+	#started = false;
+	/** Children that failed to start in a row; past `workers` the pool stops starting more. */
+	#failures = 0;
+
+	constructor(options: PoolOptions) {
+		this.#options = options;
+		if (!options.lazy) this.#fill();
+	}
+
+	/** How many children are ready, for `/healthz`. */
+	get ready(): number {
+		return [...this.#children].filter((c) => c.ready && !c.retiring).length;
+	}
+
+	get size(): number {
+		return this.#options.workers;
+	}
+
+	/** Resolves once every child has said it is ready, or rejects with the first that failed. */
+	whenReady(): Promise<void> {
+		return new Promise((ok, no) => {
+			const check = () => {
+				if (this.ready >= this.#options.workers) return ok();
+				if (this.#failures > this.#options.workers)
+					return no(new Error('the render workers do not start'));
+				setTimeout(check, 50);
+			};
+			check();
+		});
+	}
+
+	/** Run `op` in a child; a full queue answers 503 at once. */
+	run(op: Job['op'], input: unknown, json: boolean): Promise<Answer> {
+		if (this.#closed) return Promise.resolve(fail(503, 'closing', 'the server is stopping'));
+		if (!this.#started) this.#fill();
+		const job: Job = { id: ++this.#next, op, input, json };
+		return new Promise((done) => {
+			const idle = this.#idle();
+			if (idle !== undefined) return this.#assign(idle, job, done);
+			if (this.#waiting.length >= this.#options.queue)
+				return done(
+					fail(
+						503,
+						'busy',
+						'every render worker is busy and the queue is full',
+						'Retry after a moment.'
+					)
+				);
+			this.#waiting.push({ job, done });
+		});
+	}
+
+	/** Replace every child, as after a repack: each finishes its job and the new ones load the
+	 *  quiver as it now stands. */
+	recycle(): void {
+		if (!this.#started) return;
+		for (const child of this.#children) this.#retire(child);
+		this.#fill();
+	}
+
+	async close(): Promise<void> {
+		this.#closed = true;
+		for (const { done } of this.#waiting.splice(0))
+			done(fail(503, 'closing', 'the server is stopping'));
+		await Promise.all(
+			[...this.#children].map(
+				(child) =>
+					new Promise<void>((ok) => {
+						child.process.once('exit', () => ok());
+						child.process.kill();
+					})
+			)
+		);
+	}
+
+	#idle(): Child | undefined {
+		return [...this.#children].find((c) => c.ready && !c.busy && !c.retiring);
+	}
+
+	#fill(): void {
+		this.#started = true;
+		if (this.#closed) return;
+		const live = [...this.#children].filter((c) => !c.retiring).length;
+		for (let i = live; i < this.#options.workers; i++) this.#spawn();
+	}
+
+	#spawn(): void {
+		if (this.#failures > this.#options.workers) return;
+		const process_ = fork(ENTRY, [this.#options.quiver], {
+			serialization: 'advanced',
+			execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
+			stdio: ['ignore', 'inherit', 'inherit', 'ipc']
+		});
+		const child: Child = { process: process_, ready: false, jobs: 0, retiring: false };
+		this.#children.add(child);
+		process_.on('message', (message: FromWorker) => {
+			if ('ready' in message) {
+				child.ready = true;
+				this.#failures = 0;
+				this.#drain();
+			} else if ('failed' in message) {
+				console.error(`a render worker did not start: ${message.failed}`);
+			} else this.#answered(child, message.answer, message.rss);
+		});
+		process_.on('exit', () => this.#exited(child));
+	}
+
+	#assign(child: Child, job: Job, done: (answer: Answer) => void): void {
+		const timer = setTimeout(() => {
+			child.busy = undefined;
+			done(
+				fail(
+					504,
+					'timeout',
+					`the render passed its ${this.#options.timeoutMs} ms limit`,
+					'A smaller document, fewer pages or a lower ppi renders sooner.'
+				)
+			);
+			this.#retire(child, true);
+		}, this.#options.timeoutMs);
+		child.busy = { job, done, timer };
+		child.jobs++;
+		child.process.send(job);
+	}
+
+	#answered(child: Child, answer: Answer, rss: number): void {
+		const busy = child.busy;
+		if (busy === undefined) return;
+		clearTimeout(busy.timer);
+		child.busy = undefined;
+		busy.done(answer);
+		if (
+			answer.trapped ||
+			child.jobs >= this.#options.recycleAfter ||
+			rss > this.#options.recycleRssMb * 1024 * 1024
+		)
+			this.#retire(child, answer.trapped);
+		this.#drain();
+	}
+
+	/** Out of service, its successor started first; `now` kills it rather than letting its job
+	 *  finish. */
+	#retire(child: Child, now = false): void {
+		if (child.retiring && !now) return;
+		child.retiring = true;
+		this.#fill();
+		if (now || !child.busy) child.process.kill();
+	}
+
+	#exited(child: Child): void {
+		this.#children.delete(child);
+		const busy = child.busy;
+		if (busy !== undefined) {
+			clearTimeout(busy.timer);
+			busy.done({
+				...fail(500, 'worker_exited', 'the render worker stopped while rendering'),
+				trapped: true
+			});
+		}
+		if (!child.ready && !child.retiring) this.#failures++;
+		if (!this.#closed) this.#fill();
+		if (this.#failures > this.#options.workers)
+			for (const { done } of this.#waiting.splice(0))
+				done(fail(503, 'no_workers', 'the render workers do not start'));
+		this.#drain();
+	}
+
+	#drain(): void {
+		for (
+			let idle = this.#idle();
+			idle !== undefined && this.#waiting.length > 0;
+			idle = this.#idle()
+		) {
+			const { job, done } = this.#waiting.shift()!;
+			this.#assign(idle, job, done);
+		}
+		// A retiring child whose last job is answered leaves now.
+		for (const child of this.#children) if (child.retiring && !child.busy) child.process.kill();
+	}
+}

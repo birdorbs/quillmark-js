@@ -12,8 +12,8 @@ import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { OutputFormat } from '@quillmark/wasm';
 import { loadSuite, texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { unique } from './report.js';
-import { Usage, type QuillAt } from './target.js';
-import { OUT } from './paths.js';
+import { Usage, type QuillAt } from './quill/target.js';
+import { OUT } from './quill/paths.js';
 
 const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
 /** The formats that render one file a page. */

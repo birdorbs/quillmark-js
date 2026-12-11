@@ -1,0 +1,67 @@
+import { readApp } from '../app/config.js';
+import { pageOf } from '../app/page.js';
+import { join, resolve } from 'node:path';
+import { isQuillDir, layOut, rootOf } from '../app/lay.js';
+import { OUT, within } from '../quill/paths.js';
+import { EXIT } from '../report.js';
+import {
+	sourceOf,
+	JSON_OPTION,
+	type Args,
+	type Io,
+	type Outcome,
+	type Verb,
+	QUILL_OR_FOLDER
+} from './grammar.js';
+
+/** The app as a static site, the client, its theme and the packed quills, laid into `-o`, else
+ *  `dist/` at a `quills/` folder's root or in the working directory. Of `app.yaml` it reads the
+ *  name, the quills, `drafts` and the `web` keys. */
+async function build(args: Args, io: Io): Promise<Outcome> {
+	const app = await readApp(io.cwd, args.values.get('--config'));
+	const source = await sourceOf('build', args.words[0], io.cwd, { app: app.quills });
+	const said = args.values.get('--out');
+	const dist = join(source.kind === 'quills' ? source.root : io.cwd, 'dist');
+	// Into the quill's out/ rather than in it where the working directory is the quill
+	// (INVARIANTS §"A build or a pack lands outside a quill").
+	const out =
+		said !== undefined
+			? resolve(io.cwd, said)
+			: isQuillDir(source) && within(rootOf(source), dist)
+				? join(rootOf(source), OUT, 'dist')
+				: dist;
+	const at = await layOut({
+		source,
+		out,
+		drafts: args.switches.has('--drafts') || app.drafts,
+		page: await pageOf(app, source, io.cwd)
+	});
+	io.out(`quillmark build: ${at}`);
+	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [] } };
+}
+
+export const buildVerb: Verb = {
+	run: build,
+	spec: { values: ['--out', '--config'], switches: ['--drafts'], words: 1 },
+	summary: ['build', 'Write the app as a static site; serve needs no build'],
+	help: [
+		'quillmark build: write the app as a static site, for a host that serves files.',
+		'serve needs no build.',
+		'',
+		'Usage: quillmark build [<quill>] [options]',
+		'',
+		...QUILL_OR_FOLDER,
+		'',
+		'Options:',
+		'  -o, --out <dir>       Default: dist/ beside quills/, out/dist/ in a quill,',
+		'                        or dist/ here.',
+		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
+		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
+		JSON_OPTION,
+		'',
+		'It does not check the quill: run quillmark check first.',
+		'',
+		'Examples:',
+		'  quillmark check && quillmark build -o ../site'
+	].join('\n')
+};
