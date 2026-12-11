@@ -12,6 +12,8 @@
 
 **The cards stop where a body's lines do.** In a wide editor the stack keeps to the width at which the wells and the body's lines end on one edge, centred, where the wells ran past the paper. A host that wants the cards full width sets `padding-inline` on `.qm-editor`.
 
+**A field rests on the card's own fill.** It drew a darker fill under its edge, a tint under every value that the edge already finds, and one a table's cells, resting without it, did not share.
+
 ## v0.51.0 - 2026-12-11
 
 **A table in a card's body keeps one-line cells.** The body's four-line opening height reached every cell of a table inserted in it, each cell being an editable of its own, so an empty table stood four lines to the row.
