@@ -158,11 +158,11 @@
 	--_qm-surface-well: oklab(from var(--_qm-bg) calc(l - (0.04 + 0.0202 * (1 - l))) a b);
 	--_qm-surface-sunken: var(--_qm-surface-well);
 	/* A field's edge, drawn inside it: the blank on a printed form. It rests light, a
-	   quarter of the ink, so a card of many fields reads as the page and not as its
+	   fifth of the ink, so a card of many fields reads as the page and not as its
 	   frames, and deepens to 3:1 against the card at both poles (WCAG 1.4.11) on the
 	   field the pointer or the focus is on. Translucent as `hover` is, so it darkens a
 	   light card and lightens a dark one by the same measure. */
-	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 25%, transparent);
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 20%, transparent);
 	--_qm-well-edge-active: color-mix(in oklab, var(--_qm-fg) 60%, transparent);
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
 	   arm is zero, a white card having nowhere further to go, so a floating surface

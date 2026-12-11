@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A field's edge rests light and deepens where you work.** The box round a field rests at a quarter of the ink and deepens to 3:1 against the card under the pointer or the focus, as a table's cell does; with `prefers-contrast: more` it rests deep. A list of text or numbers draws as one box, its rows parted by a shared edge, and a table's rules take the same line as a field's edge.
+**A field's edge rests light and deepens where you work.** The box round a field rests at a fifth of the ink and deepens to 3:1 against the card under the pointer or the focus, as a table's cell does; with `prefers-contrast: more` it rests deep. A list of text or numbers draws as one box, its rows parted by a shared edge, and a table's rules take the same line as a field's edge.
 
 **A written body ends on its last line.** The four lines a body opens with hold only while it is empty, so a one-line postscript stands one line tall.
 
