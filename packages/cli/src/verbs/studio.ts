@@ -2,6 +2,7 @@ import { readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { restRoutes } from '../serve/api.js';
 import { runApp } from '../serve/app.js';
+import { apiGuard } from '../serve/policy.js';
 import {
 	HOST,
 	QUILL_OR_FOLDER,
@@ -43,7 +44,8 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 				limits: app.limits,
 				version: VERSION,
 				describe: (err) => (err instanceof Error ? err.message : String(err)),
-				author: true
+				author: true,
+				...apiGuard({ corsOrigins: app.api.corsOrigins, perMinute: 0 })
 			})
 	});
 	const url = frontDoor(port);

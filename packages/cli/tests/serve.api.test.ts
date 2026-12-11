@@ -24,6 +24,7 @@ const temp = scratch('quillmark-serve-api-');
 const children: ChildProcess[] = [];
 let api: URL;
 let tight: URL;
+let guarded: URL;
 
 /** `serve` started in `cwd`, and the address it prints. */
 function serving(cwd: string): Promise<URL> {
@@ -73,7 +74,12 @@ beforeAll(async () => {
 		join(small, 'app.yaml'),
 		'limits: { workers: 1, request_bytes: 2048, document_bytes: 512, max_ppi: 72, render_timeout_ms: 1 }\n'
 	);
-	[api, tight] = await Promise.all([serving(source), serving(small)]);
+	const strict = await temp.collection();
+	await writeFile(
+		join(strict, 'app.yaml'),
+		'api: { cors_origins: [https://forms.example.org] }\nlimits: { workers: 1, requests_per_minute: 3 }\n'
+	);
+	[api, tight, guarded] = await Promise.all([serving(source), serving(small), serving(strict)]);
 }, START_MS);
 
 afterAll(async () => {
@@ -242,6 +248,39 @@ describe('serve /api', () => {
 		expect(slow.status).toBe(504);
 		await held(slow, 'render_document');
 	}, 60_000);
+
+	it('answers pages from its own origin and the listed ones, and refuses the rest', async () => {
+		const own = await fetch(new URL('/api/quills', api), { headers: { origin: api.origin } });
+		expect(own.status).toBe(200);
+		expect(own.headers.get('access-control-allow-origin')).toBeNull();
+
+		const foreign = await fetch(new URL('/api/quills', api), {
+			headers: { origin: 'https://elsewhere.example' }
+		});
+		expect(foreign.status).toBe(403);
+		expect(violations(FAILURE, await foreign.json())).toEqual([]);
+
+		const preflight = await fetch(new URL('/api/render', guarded), {
+			method: 'OPTIONS',
+			headers: { origin: 'https://forms.example.org', 'access-control-request-method': 'POST' }
+		});
+		expect(preflight.status).toBe(204);
+		expect(preflight.headers.get('access-control-allow-origin')).toBe('https://forms.example.org');
+		expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
+	});
+
+	it('limits the requests one address makes a minute', async () => {
+		const statuses: number[] = [];
+		let last: Response | undefined;
+		for (let i = 0; i < 4; i++) {
+			last = await fetch(new URL('/api/quills', guarded));
+			statuses.push(last.status);
+		}
+		expect(statuses).toEqual([200, 200, 200, 429]);
+		expect(Number(last!.headers.get('retry-after'))).toBeGreaterThan(0);
+		const body = (await last!.json()) as { error: { code: string } };
+		expect(body.error.code).toBe('serve::rate_limited');
+	});
 
 	it('publishes the operations as OpenAPI, and its health', async () => {
 		const doc = (await (await fetch(new URL('api/openapi.json', api))).json()) as {

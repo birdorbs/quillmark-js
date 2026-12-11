@@ -1,9 +1,9 @@
-import { AppError, readApp } from '../app/config.js';
+import { AppError, PUBLIC_RATE, readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { runApp } from '../serve/app.js';
 import { restRoutes } from '../serve/api.js';
 import { loadCatalog } from '../serve/catalog.js';
-import { isLoopback } from '../serve/policy.js';
+import { apiGuard, isLoopback } from '../serve/policy.js';
 import { Usage } from '../quill/target.js';
 import {
 	allowHosts,
@@ -80,7 +80,11 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					limits: app.limits,
 					version: VERSION,
 					describe,
-					author: false
+					author: false,
+					...apiGuard({
+						corsOrigins: app.api.corsOrigins,
+						perMinute: app.limits.requests_per_minute ?? (loopback ? 0 : PUBLIC_RATE)
+					})
 				});
 			await loadCatalog(quiver, describe);
 			return { route: () => false };

@@ -195,7 +195,7 @@ curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
   -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
 ```
 
-Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `503` with `Retry-After` when the queue is full, and `504` past the render timeout. Every validate and render runs in a child process, so a document that exhausts the engine costs that process, which is replaced, and not the server.
+Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address. The rate is counted by the connecting address, so behind a proxy it counts the proxy: there, let the proxy limit and set it to `0`. Every validate and render runs in a child process, so a document that exhausts the engine costs that process, which is replaced, and not the server.
 
 ### app.yaml
 
@@ -209,7 +209,7 @@ drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
 allow_hosts: [forms.example.org] # names answered beside localhost
 web: { enabled: true, theme: app.css, author_controls: false }
-api: { enabled: true }
+api: { enabled: true, cors_origins: [https://intranet.example.org] }
 limits:
   workers: 3 # render processes; the CPU count less one, between 1 and 4
   queue: 6 # requests waiting beyond them
@@ -221,9 +221,10 @@ limits:
   max_ppi: 300
   recycle_after: 200 # jobs before a process is replaced
   recycle_rss_mb: 1536
+  requests_per_minute: 120 # per address; unset is unlimited on loopback, 120 elsewhere, 0 unlimited
 ```
 
-`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` and `build` read `name`, `description`, `quills`, `drafts` and the `web` keys, and ignore the rest; `init`, `adopt`, `check`, `render` and `pack` read neither file.
+`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` reads `name`, `description`, `quills`, `drafts`, the `web` keys and `api.cors_origins`, `build` all of those but the last, and both ignore the rest; `init`, `adopt`, `check`, `render` and `pack` read neither file.
 
 ### app.css
 

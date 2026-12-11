@@ -9,7 +9,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AppError, defaultLimits, readApp, siteName } from '../src/app/config.js';
 import { DIALS, ThemeError, checkTheme } from '../src/app/theme.js';
-import { isLoopback } from '../src/serve/policy.js';
+import { isLoopback, originPolicy, rateLimit } from '../src/serve/policy.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-app-');
@@ -128,5 +128,34 @@ describe('the address serve binds', () => {
 			expect(isLoopback(host), host).toBe(true);
 		for (const host of ['0.0.0.0', '::', '192.168.1.4', 'forms.example.org'])
 			expect(isLoopback(host), host).toBe(false);
+	});
+});
+
+describe('who may call the API', () => {
+	it('lets through no origin and its own, adds CORS for listed ones, and refuses the rest', () => {
+		const verdict = originPolicy(['https://forms.example.org/']);
+		expect(verdict(undefined, 'localhost:4175')).toEqual({ headers: {} });
+		expect(verdict('http://localhost:4175', 'localhost:4175')).toEqual({ headers: {} });
+		expect(verdict('https://forms.example.org', 'api.example.org')).toMatchObject({
+			headers: { 'access-control-allow-origin': 'https://forms.example.org', vary: 'Origin' }
+		});
+		expect(verdict('https://evil.example', 'api.example.org')).toEqual({
+			refused: 'https://evil.example'
+		});
+		expect(originPolicy(['*'])('https://any.example', 'x')).toMatchObject({
+			headers: { 'access-control-allow-origin': '*' }
+		});
+	});
+
+	it('refills each address evenly over the minute, and 0 is no limit', () => {
+		let t = 0;
+		const wait = rateLimit(2, () => t);
+		expect([wait('a'), wait('a'), wait('b')]).toEqual([0, 0, 0]);
+		expect(wait('a')).toBe(30);
+		t = 30_000;
+		expect(wait('a')).toBe(0);
+		expect(wait('a')).toBe(30);
+		const free = rateLimit(0);
+		expect(Array.from({ length: 1000 }, () => free('a')).every((s) => s === 0)).toBe(true);
 	});
 });

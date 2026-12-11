@@ -16,6 +16,7 @@ export interface Answer {
 	bytes?: { data: Uint8Array; mimeType: string; filename: string };
 	/** Set where the engine trapped: the process that ran it is discarded. */
 	trapped?: boolean;
+	headers?: Record<string, string>;
 }
 
 export const fail = (

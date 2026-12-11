@@ -36,7 +36,8 @@ function write(res: ServerResponse, answer: Answer, extra: Record<string, string
 				'content-type': answer.bytes.mimeType,
 				'content-length': answer.bytes.data.length,
 				'content-disposition': `attachment; filename="${answer.bytes.filename}"`,
-				'cache-control': 'no-store'
+				'cache-control': 'no-store',
+				...answer.headers
 			})
 			.end(Buffer.from(answer.bytes.data));
 		return;
@@ -48,7 +49,8 @@ function write(res: ServerResponse, answer: Answer, extra: Record<string, string
 			'content-type': JSON_TYPE,
 			'content-length': Buffer.byteLength(body),
 			'cache-control': 'no-store',
-			...(answer.status === 503 ? { 'retry-after': '5' } : {})
+			...(answer.status === 503 ? { 'retry-after': '5' } : {}),
+			...answer.headers
 		})
 		.end(body);
 }
