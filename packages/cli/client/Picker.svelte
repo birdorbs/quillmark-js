@@ -184,6 +184,7 @@
 		}
 
 		select,
+		.public select,
 		.public .only {
 			min-block-size: var(--qmh-tap);
 		}

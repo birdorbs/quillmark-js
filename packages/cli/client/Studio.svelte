@@ -177,6 +177,12 @@
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();
 
+	/** The menu opens on its first verb, so a keyboard lands in what it opened. */
+	function opened(event: ToggleEvent): void {
+		if (event.newState === 'open')
+			menu?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+	}
+
 	/** Run a verb from the list, closing the menu first where it is one: a download or a
 	 *  panel opened from it is the answer, and the menu left open would cover it. */
 	function act(verb: () => unknown): void {
@@ -438,6 +444,7 @@
 		// them history, and the schema producer speaks for it from here. The last emit's
 		// refusal goes with them, being about the document that was in hand when it ran.
 		edited = true;
+		missed = undefined;
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
@@ -538,7 +545,7 @@
 			{#if phase.kind === 'booting'}
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
-				<span class="qm-status" data-testid="phase">Opening {phase.ref}…</span>
+				<span class="qm-status" data-testid="phase">Opening{author ? ` ${phase.ref}` : ''}…</span>
 			{:else if phase.kind === 'failed'}
 				<!-- The head says the state; what went wrong is a sentence, and it belongs
 				     where the panes were rather than on one line of chrome. -->
@@ -552,7 +559,9 @@
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
 				<span class="qm-status" role="status" data-testid="missed"
-					>No {author ? 'quill' : 'form'} named “{missed}” is here, so the first one is open.</span
+					>{author
+						? `No quill named “${missed}” is here, so the first one is open.`
+						: 'The form that link names isn’t here, so the first form is open.'}</span
 				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
 				<!-- An open session says so by painting the page, so the only word here is
@@ -613,7 +622,7 @@
 				/></svg
 			>
 		</button>
-		<div class="actions" id="actions" popover="auto" bind:this={menu}>
+		<div class="actions" id="actions" popover="auto" bind:this={menu} ontoggle={opened}>
 			{#if site}
 				<!-- The menu is where a narrow head keeps the site's name: the title the head
 				     shows there is the form's. -->
@@ -903,6 +912,16 @@
 		border-color: var(--st-primary-hover);
 	}
 
+	/* The plain one stands on the head's own plate, outlined, so it reads as the second
+	   choice rather than as a control turned off. */
+	.file:not(.primary) {
+		background: var(--qmh-surface);
+	}
+
+	.file:not(.primary):hover {
+		background: var(--qmh-surface-hover);
+	}
+
 	.primary:disabled {
 		background: var(--qmh-surface);
 		border-color: var(--qmh-border);
@@ -931,6 +950,8 @@
 		inset-block: var(--qmh-space-half);
 		inset-inline-start: var(--qmh-space-half);
 		inline-size: calc(50% - var(--qmh-space-half));
+		box-sizing: border-box;
+		border: var(--qmh-border-width) solid var(--qmh-border);
 		border-radius: var(--qmh-radius-inner);
 		background: var(--qmh-surface);
 		box-shadow: var(--st-lift);
@@ -1098,13 +1119,14 @@
 
 		/* A switch in a menu is a row with a tick, which the screen reader hears as
 		   pressed and so skips. */
-		.tool[aria-pressed='true'] {
-			display: flex;
-			justify-content: space-between;
-		}
-
 		.tool[aria-pressed='true']::after {
 			content: '✓' / '';
+			float: inline-end;
+		}
+
+		/* The one the page is for keeps its weight where it loses its fill. */
+		.primary {
+			font-weight: var(--qmh-weight-strong);
 		}
 
 		.file:disabled {
