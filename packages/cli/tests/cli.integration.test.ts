@@ -641,12 +641,14 @@ describe('a mistyped command', () => {
 });
 
 describe('quillmark build', () => {
-	it('lays the studio site into dist/ at a quills/ folder, and where -o points', async () => {
+	it('lays the app into dist/ at a quills/ folder, and where -o points', async () => {
 		const source = await temp.collection();
 		const { stdout } = await run(process.execPath, [BIN, 'build'], { cwd: source });
 		expect(stdout).toContain('quillmark build:');
-		expect(existsSync(join(source, 'dist', 'index.html'))).toBe(true);
-		expect(existsSync(join(source, 'dist', 'studio.json'))).toBe(true);
+		const html = await readFile(join(source, 'dist', 'index.html'), 'utf8');
+		expect(html).toContain(`data-qm-name="${basename(source)}"`);
+		expect(html).toContain('data-qm-author="off"');
+		expect(existsSync(join(source, 'dist', 'app.css'))).toBe(true);
 
 		const out = join(await temp.dir(), 'site');
 		await run(process.execPath, [BIN, 'build', 'showcase', '-o', out], { cwd: source });
@@ -742,8 +744,9 @@ describe('quillmark studio', () => {
 		const index = await fetch(url);
 		expect(index.status).toBe(200);
 		expect(index.headers.get('content-type')).toContain('text/html');
-		const site = (await (await fetch(new URL('studio.json', url))).json()) as { name: string };
-		expect(site.name).toBe(basename(source));
+		const html = await index.text();
+		expect(html).toContain(`data-qm-name="${basename(source)}"`);
+		expect(html).toContain('data-qm-author="on"');
 
 		const catalog = await fetch(new URL('quiver/quiver.json', url));
 		expect(catalog.status).toBe(200);
@@ -774,44 +777,112 @@ describe('quillmark studio', () => {
 		expect((await fetch(url)).status).toBe(200);
 	}, 60_000);
 
-	it('names its replacement when called serve', async () => {
-		const failure = await refused(['serve'], await temp.collection());
-		expect(failure.message).toMatch(/quillmark studio/);
-		expect(failure.code).toBe(2);
-	});
+	it('reads the name and the theme from app.yaml, and shows the author controls whatever it says', async () => {
+		const source = await temp.collection();
+		await writeFile(
+			join(source, 'app.yaml'),
+			'name: Office forms\nweb: { author_controls: false }\n'
+		);
+		await writeFile(join(source, 'app.css'), ':root { --qm-accent: teal; }\n');
+		const url = await serving(['studio'], source);
+		const html = await (await fetch(url)).text();
+		expect(html).toContain('<title>Office forms</title>');
+		expect(html).toContain('data-qm-author="on"');
+		expect(await (await fetch(new URL('app.css', url))).text()).toContain('teal');
+	}, 60_000);
 });
 
-describe('quillmark preview', () => {
-	it('serves the build in dist as a static host does', async () => {
+describe('quillmark serve', () => {
+	it('serves the app as a static host does, with no drafts and no author controls', async () => {
 		const source = await temp.collection();
-		await run(process.execPath, [BIN, 'build', '-D'], { cwd: source });
-		const url = await serving(['preview'], source);
+		const url = await serving(['serve'], source);
 
 		const index = await fetch(url);
 		expect(index.status).toBe(200);
-		const asset = /assets\/[^"]+\.js/.exec(await index.text())?.[0];
+		const html = await index.text();
+		expect(html).toContain('data-qm-author="off"');
+		const asset = /assets\/[^"]+\.js/.exec(html)?.[0];
 		expect(asset).toBeDefined();
 
 		const hashed = await fetch(new URL(asset!, url));
 		expect(hashed.headers.get('cache-control')).toMatch(/immutable/);
 		const catalog = await fetch(new URL('quiver/quiver.json', url));
 		expect(catalog.headers.get('cache-control')).not.toMatch(/immutable|max-age=[1-9]/);
+		const { quills } = (await catalog.json()) as { quills: { version: string }[] };
+		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor.
+		expect(quills.map((q) => q.version)).not.toContain('0.0.0');
 		expect((await fetch(new URL('nope.html', url))).status).toBe(404);
 	}, 60_000);
 
-	it("serves the build a lone quill's build laid in its out/", async () => {
-		const quill = join(await temp.collection(), 'quills', 'showcase', '1.0.0');
-		await run(process.execPath, [BIN, 'build'], { cwd: quill });
-		const url = await serving(['preview'], quill);
-		expect((await fetch(url)).status).toBe(200);
+	it('reads app.yaml: the name, the drafts, the theme and the author switch', async () => {
+		const source = await temp.collection();
+		await writeFile(
+			join(source, 'app.yaml'),
+			'name: Office forms\ndrafts: true\nweb: { author_controls: true }\n'
+		);
+		await writeFile(join(source, 'app.css'), ':root { --qm-accent: teal; }\n');
+		const url = await serving(['serve'], source);
+		const html = await (await fetch(url)).text();
+		expect(html).toContain('<title>Office forms</title>');
+		expect(html).toContain('data-qm-author="on"');
+		expect(await (await fetch(new URL('app.css', url))).text()).toContain('teal');
+		const { quills } = (await (await fetch(new URL('quiver/quiver.json', url))).json()) as {
+			quills: { version: string }[];
+		};
+		expect(quills.map((q) => q.version)).toContain('0.0.0');
 	}, 60_000);
 
-	it('refuses a directory holding no build, and an argument', async () => {
+	it('serves a directory pack wrote, as it is', async () => {
 		const source = await temp.collection();
-		expect((await refused(['preview'], source)).message).toMatch(
-			/holds no build: run `npx quillmark build`/
+		const packed = join(await temp.dir(), 'packed');
+		await run(process.execPath, [BIN, 'pack', '-o', packed], { cwd: source });
+		const url = await serving(['serve', packed], source);
+		expect((await fetch(new URL('quiver/quiver.json', url))).status).toBe(200);
+	}, 60_000);
+
+	it('refuses to start when a quill does not load, a theme it does not take, and a public address it was given no name for', async () => {
+		const source = await temp.collection();
+		const packed = join(await temp.dir(), 'packed');
+		await run(process.execPath, [BIN, 'pack', '-o', packed], { cwd: source });
+		const [bundle] = (await readdir(packed)).filter((f) => f.endsWith('.quill'));
+		await writeFile(join(packed, bundle!), 'not a quill');
+		const broken = await refused(['serve', packed, '-p', '0'], source);
+		expect(broken.message).toMatch(/does not load, so nothing is served/);
+		expect(broken.code).toBe(1);
+
+		await writeFile(join(source, 'app.css'), 'body { color: red; }\n');
+		expect((await refused(['serve', '-p', '0'], source)).message).toMatch(
+			/app.css:1: a theme holds :root rules/
 		);
-		expect((await refused(['preview', 'studio'], source)).message).toMatch(/takes no argument/);
+
+		const lone = await temp.collection();
+		expect((await refused(['serve', '--host', '0.0.0.0', '-p', '0'], lone)).message).toMatch(
+			/answers only the names it is told/
+		);
+	}, 60_000);
+
+	it('warns that it has no authentication on a public address', async () => {
+		const source = await temp.collection();
+		const child = spawn(
+			process.execPath,
+			[BIN, 'serve', '--host', '0.0.0.0', '--allow-host', 'forms.test', '-p', '0'],
+			{ cwd: source, stdio: ['ignore', 'pipe', 'pipe'] }
+		);
+		children.push(child);
+		const said = await new Promise<string>((ok) => {
+			let err = '';
+			child.stderr.on('data', (chunk: Buffer) => {
+				err += chunk.toString();
+				if (err.includes('authentication')) ok(err);
+			});
+		});
+		expect(said).toMatch(/no authentication/);
+	}, 60_000);
+
+	it('names serve when called preview', async () => {
+		const failure = await refused(['preview'], await temp.collection());
+		expect(failure.message).toMatch(/npx quillmark serve/);
+		expect(failure.code).toBe(2);
 	});
 });
 
@@ -851,7 +922,7 @@ describe('how a flag is spelled', () => {
 			['build', '--port', '1'],
 			['studio', '-D'],
 			['studio', '-o', 'dist'],
-			['preview', '--drafts']
+			['serve', '-o', 'dist']
 		])
 			expect((await refused(args, source)).message, args.join(' ')).toMatch(/takes no -/);
 	});

@@ -1,7 +1,7 @@
 {
 	"name": "quillmark",
 	"version": "0.202.0",
-	"description": "Make, render and publish quills, the forms people fill in and render to PDF or Word: start a quill or adopt a Typst project, gate it, look at it in studio, pack it, and build it into a site. Carries the wasm, the quiver loader and the client.",
+	"description": "Make quills, the forms people fill in and render to PDF or Word, and run an app over them: start a quill or adopt a Typst project, gate it, look at it in studio, pack it, and serve it or build it into a site. Carries the wasm, the quiver loader and the client.",
 	"type": "module",
 	"license": "Apache-2.0",
 	"repository": {
@@ -48,7 +48,8 @@
 	"dependencies": {
 		"@quillmark/fonts": "0.6.1",
 		"@quillmark/quiver": "0.44.0",
-		"@quillmark/wasm": "0.150.0"
+		"@quillmark/wasm": "0.150.0",
+		"yaml": "2.9.1"
 	},
 	"devDependencies": {
 		"@quillmark/svelte": "*",
@@ -60,8 +61,7 @@
 		"svelte-check": "^4.7.6",
 		"typescript": "^6.0.0",
 		"vite": "^8.3.0",
-		"vitest": "^5.0.0",
-		"yaml": "^2.8.3"
+		"vitest": "^5.0.0"
 	},
 	"publishConfig": {
 		"access": "public"

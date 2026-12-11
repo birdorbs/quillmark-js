@@ -7,8 +7,8 @@ import { docsVerb } from './docs.js';
 import type { Verb } from './grammar.js';
 import { initVerb } from './init.js';
 import { packVerb } from './pack.js';
-import { previewVerb } from './preview.js';
 import { renderVerb } from './render.js';
+import { serveVerb } from './serve.js';
 import { studioVerb } from './studio.js';
 
 export const VERBS: Record<string, Verb> = {
@@ -17,23 +17,26 @@ export const VERBS: Record<string, Verb> = {
 	render: renderVerb,
 	check: checkVerb,
 	studio: studioVerb,
+	serve: serveVerb,
 	pack: packVerb,
 	build: buildVerb,
-	preview: previewVerb,
 	docs: docsVerb
 };
 
-/** The top-level help's groups, each verb under the stage of a quill's life it serves. */
+/** The top-level help's groups: making a quill, proving it, running an app over quills, and
+ *  handing them off to something else that runs them. */
 export const GROUPS: [string, string[]][] = [
 	['Make a quill', ['init', 'adopt']],
-	['Work on it', ['render', 'check', 'studio']],
-	['Publish it', ['pack', 'build', 'preview']],
+	['Prove it', ['check', 'render']],
+	['Run an app', ['studio', 'serve']],
+	['Hand it off', ['pack', 'build']],
 	['Reference', ['docs']]
 ];
 
 /** Verbs that are gone, each with the line naming its replacement. */
 export const VERB_GONE: Record<string, string> = {
-	serve: 'quillmark serve is `npx quillmark studio`'
+	preview:
+		'quillmark preview is `npx quillmark serve`, which serves the app as a host will and needs no build'
 };
 
 /** The word a Typst author reaches for first, with the verbs that do it. */

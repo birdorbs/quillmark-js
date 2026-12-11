@@ -1,0 +1,124 @@
+import { AppError, readApp } from '../app/config.js';
+import { pageOf } from '../app/page.js';
+import { runApp } from '../serve/app.js';
+import { loadCatalog } from '../serve/catalog.js';
+import { isLoopback } from '../serve/policy.js';
+import { Usage } from '../quill/target.js';
+import {
+	allowHosts,
+	formatter,
+	openBrowser,
+	sourceOf,
+	type Args,
+	type Io,
+	type Outcome,
+	type Verb
+} from './grammar.js';
+
+/** The app's port where no flag, `PORT` or `listen.port` names one. */
+const PORT = 4175;
+const HOST = '127.0.0.1';
+
+/** The port: `--port`, then the `PORT` a hosting platform sets, then `listen.port`. */
+function portFrom(args: Args, env: string | undefined, file: number | undefined): number {
+	const [said, from] =
+		args.values.get('--port') !== undefined
+			? [args.values.get('--port')!, '--port']
+			: env !== undefined && env !== ''
+				? [env, 'PORT']
+				: [String(file ?? PORT), 'listen.port'];
+	const port = Number(said);
+	if (!Number.isInteger(port) || port < 0 || port > 65535)
+		throw new Usage(`${from} must be a port number, got "${said}"`);
+	return port;
+}
+
+/**
+ * The app over a set of quills: the web page that fills them in and renders in the browser,
+ * from one process. The quills are packed once, without drafts unless asked, and every one is
+ * loaded before the server listens. `app.yaml` configures it, and nothing needs one.
+ */
+async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
+	const app = await readApp(io.cwd, args.values.get('--config'));
+	const source = await sourceOf('serve', args.words[0], io.cwd, { app: app.quills, built: true });
+	const host = args.values.get('--host') ?? app.listen.host ?? HOST;
+	const port = portFrom(args, process.env.PORT, app.listen.port);
+	const names = [...app.allowHosts, ...allowHosts(args)];
+	const loopback = isLoopback(host);
+	if (!loopback && names.length === 0)
+		throw new AppError(
+			`serve on ${host} answers only the names it is told: list the names it is reached by under allow_hosts in app.yaml, or pass --allow-host`
+		);
+	if (!app.web.enabled && !app.api.enabled)
+		throw new AppError(
+			`${app.file}: web.enabled and api.enabled are both false, so nothing is served`
+		);
+
+	const format = await formatter();
+	const { isQuillmarkError } = await import('@quillmark/wasm');
+	const describe = (err: unknown): string =>
+		isQuillmarkError(err)
+			? err.diagnostics.map((d) => format(d)).join('\n')
+			: err instanceof Error
+				? err.message
+				: String(err);
+
+	const { port: bound, serving } = await runApp({
+		source,
+		drafts: args.switches.has('--drafts') || app.drafts,
+		page: app.web.enabled ? await pageOf(app, source, io.cwd) : undefined,
+		host,
+		port,
+		allowHosts: names,
+		watch: false,
+		routes: async (quiver) => {
+			await loadCatalog(quiver, describe);
+			return { route: () => false };
+		}
+	});
+	const url = `http://${loopback ? 'localhost' : (names[0] ?? host)}:${bound}/`;
+	io.out(`quillmark serve: ${url}`);
+	io.out(`  ${serving}`);
+	if (!loopback)
+		io.err(
+			`warning: serve has no authentication, and it is listening on ${host}: put it behind a proxy or a private network that decides who reaches it.`
+		);
+	if (args.switches.has('--open')) openBrowser(url);
+	return undefined;
+}
+
+export const serveVerb: Verb = {
+	run: serve,
+	spec: {
+		values: ['--port', '--host', '--config'],
+		repeated: ['--allow-host'],
+		switches: ['--open', '--drafts'],
+		words: 1
+	},
+	summary: ['serve', 'Run the app: a web page that fills in and renders the quills'],
+	help: [
+		'quillmark serve: run the app over the quills, a web page that fills them in',
+		'and renders them, from this process. It needs no build.',
+		'',
+		'Usage: quillmark serve [<quills>] [options]',
+		'',
+		'  <quills>              A quills/ folder, a quill, a .quill file, or a',
+		"                        directory pack wrote. Default: app.yaml's quills, else",
+		'                        the quill or quills/ folder you are in.',
+		'',
+		'Options:',
+		`  -p, --port <n>        Default: PORT, else listen.port, else ${PORT}.`,
+		`      --host <addr>     The address to bind. Default: ${HOST}, this machine only.`,
+		'      --allow-host <h>  Also answer requests for <h>; repeat for more.',
+		'  -D, --drafts          Include versions below 0.1.0.',
+		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
+		'      --open            Open it in your browser.',
+		'',
+		'Every quill is loaded before it listens, and one that does not load stops it.',
+		'There is no authentication: on any address but this machine, put it behind a',
+		'proxy or a private network. Stop it with Ctrl-C.',
+		'',
+		'Examples:',
+		'  quillmark check && quillmark serve --open'
+	].join('\n')
+};

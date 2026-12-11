@@ -10,27 +10,26 @@ export interface Catalog {
 	quills: { name: string; versions: string[] }[];
 }
 
-/** What the head names the site after: `studio.json` beside the quiver, which quillmark
- *  writes from the source's `package.json` or its directory's name. */
+/** What the head names the site after: the name and description the verb that laid the page
+ *  stamped into it, from `app.yaml` or the directory's name. */
 export interface Site {
 	name: string;
 	description?: string;
 }
 
-/**
- * The site's `studio.json`, or nothing where it is absent or unreadable: the name is the
- * head's, and the quills open without it. `no-cache`, since it carries no digest.
- */
-export async function openSite(): Promise<Site | undefined> {
-	try {
-		const res = await fetch(new URL('studio.json', document.baseURI), { cache: 'no-cache' });
-		if (!res.ok) return undefined;
-		const { name, description } = (await res.json()) as Partial<Site>;
-		if (typeof name !== 'string') return undefined;
-		return typeof description === 'string' ? { name, description } : { name };
-	} catch {
-		return undefined;
-	}
+/** The site's name off the stamped page, or nothing where the page carries none, as under the
+ *  dev server. */
+export function stampedSite(): Site | undefined {
+	const { qmName: name, qmDescription: description } = document.documentElement.dataset;
+	if (name === undefined) return undefined;
+	return description === undefined ? { name } : { name, description };
+}
+
+/** Whether the page shows the author's controls: stamped on under `studio` and off under
+ *  `serve` and `build` unless `app.yaml` turns them on, and on under the dev server, whose
+ *  page is unstamped. */
+export function authorControls(): boolean {
+	return document.documentElement.dataset.qmAuthor !== 'off';
 }
 
 /**

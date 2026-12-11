@@ -218,6 +218,9 @@ beforeAll(async () => {
 	);
 
 	const collection = await temp.collection();
+	// The author's preset, which opens each quill on its example: the relations below are read
+	// off the rows and leaves an example fills, which the blank form the app opens on lacks.
+	await writeFile(join(collection, 'app.yaml'), 'web: { author_controls: true }\n');
 	const site = join(await temp.dir(), 'site');
 	await run(process.execPath, [BIN, 'build', '--out', site, '--drafts'], {
 		cwd: collection

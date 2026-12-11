@@ -1,64 +1,90 @@
 /**
- * `build`: the studio site laid out for a static host. The client lands at the root, the
- * packed quills at `quiver/` beside it, which is where the client looks (`document.baseURI`),
- * and `studio.json` names the site (INVARIANTS §"The deploy layout").
+ * The app's files: the client at the root with its `index.html` stamped, the theme beside it as
+ * `app.css`, and the packed quills at `quiver/`, which is where the client looks
+ * (`document.baseURI`). `build` lays them all into a directory; `studio` and `serve` lay the
+ * page into a work directory served over the client (INVARIANTS §"The deploy layout").
  */
 
 import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import { STUDIO, inQuill, within } from '../quill/paths.js';
+import { APP_CSS } from './config.js';
 
-/** What a site is built from: a directory holding `quills/`, or one quill, its directory or
- *  its `.quill` file. */
-export type Source = { kind: 'quills'; root: string } | { kind: 'quill'; path: string };
+/** What a site is built from: a directory holding `quills/`, one quill, its directory or its
+ *  `.quill` file, or a quiver `pack` already built, which `serve` takes as it is. */
+export type Source =
+	| { kind: 'quills'; root: string }
+	| { kind: 'quill'; path: string }
+	| { kind: 'built'; root: string };
 
 /** Pack `source` into `out` as a built quiver: every quill in a `quills/` folder, drafts only
  *  where asked, or the one quill whatever its version. */
 export async function pack(source: Source, out: string, drafts: boolean): Promise<void> {
 	if (source.kind === 'quills') await packQuills(source.root, out, { drafts });
-	else await buildQuill(source.path, out);
+	else if (source.kind === 'quill') await buildQuill(source.path, out);
+	else await cp(source.root, out, { recursive: true });
 }
 
 /** The directory a source is: a `quills/` folder's root, a quill's directory, or the file. */
 export const rootOf = (source: Source): string =>
-	source.kind === 'quills' ? source.root : source.path;
+	source.kind === 'quill' ? source.path : source.root;
 
 /** Whether `source` is a quill's directory, which packs everything inside it. */
 export const isQuillDir = (source: Source): boolean =>
 	source.kind === 'quill' && statSync(source.path).isDirectory();
 
-/** What studio's head names the site after, at the site's root beside `quiver/`: quillmark's
- *  own file, so nothing about the site rides in the quiver format (INVARIANTS §"Opened, not
- *  stood on"). */
-export const SITE = 'studio.json';
-
-export interface Site {
+/** What the laid page carries of the app: the site's name and description, stamped into its
+ *  head, whether the author's controls show, and the theme laid beside it as `app.css`. */
+export interface Page {
 	name: string;
 	description?: string;
+	authorControls: boolean;
+	/** The theme's text, already checked; empty for none. */
+	theme: string;
 }
 
-/** The `name` and `description` of the `package.json` in a source's directory, else the
- *  directory's name; a `.quill` file is named for itself. */
-export async function siteOf(source: Source): Promise<Site> {
-	const at = rootOf(source);
-	if (source.kind === 'quill' && !statSync(at).isDirectory()) return { name: basename(at) };
-	const fallback = { name: basename(resolve(at)) };
-	let pkg: unknown;
-	try {
-		pkg = JSON.parse(await readFile(join(at, 'package.json'), 'utf8'));
-	} catch {
-		return fallback;
-	}
-	const { name, description } = (pkg ?? {}) as { name?: unknown; description?: unknown };
-	if (typeof name !== 'string' || name === '') return fallback;
-	return typeof description === 'string' && description !== '' ? { name, description } : { name };
+const attr = (text: string): string =>
+	text
+		.replaceAll('&', '&amp;')
+		.replaceAll('"', '&quot;')
+		.replaceAll("'", '&#39;')
+		.replaceAll('<', '&lt;')
+		.replaceAll('>', '&gt;');
+
+/**
+ * The client's `index.html` with `page` stamped in: the title, a description tag, data
+ * attributes on `<html>` the client reads at boot, and a link to `app.css` last in the head so
+ * the theme orders after the bundle's own sheet. No script is written.
+ */
+export function stamp(html: string, page: Page): string {
+	const open = /<html\b[^>]*>/i.exec(html);
+	if (open === null || !/<\/head>/i.test(html) || !/<title>[\s\S]*?<\/title>/i.test(html))
+		throw new Error("the client's index.html has no <html>, <head> or <title> to stamp");
+	const data = [
+		`data-qm-name="${attr(page.name)}"`,
+		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
+		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`
+	].join(' ');
+	return html
+		.replace(open[0], `${open[0].slice(0, -1)} ${data}>`)
+		.replace(
+			/<title>[\s\S]*?<\/title>/i,
+			`<title>${attr(page.name)}</title>${
+				page.description === undefined
+					? ''
+					: `\n\t\t<meta name="description" content="${attr(page.description)}" />`
+			}`
+		)
+		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
 }
 
-/** Write `site` as `SITE` into `dir`. */
-export async function writeSite(dir: string, site: Site): Promise<void> {
-	await writeFile(join(dir, SITE), `${JSON.stringify(site, null, '\t')}\n`);
+/** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`. */
+export async function layPage(dir: string, page: Page, client = STUDIO): Promise<void> {
+	const html = await readFile(join(client, 'index.html'), 'utf8');
+	await writeFile(join(dir, 'index.html'), stamp(html, page));
+	await writeFile(join(dir, APP_CSS), page.theme);
 }
 
 interface LayOptions {
@@ -67,6 +93,7 @@ interface LayOptions {
 	out: string;
 	/** Pack the draft space too (quiver/INVARIANTS §"The draft floor"). */
 	drafts?: boolean;
+	page: Page;
 	/** Defaults to the client quillmark ships; the suite passes a stub. */
 	client?: string;
 }
@@ -96,12 +123,12 @@ export function assertSafeOut(source: Source, out: string): void {
 		);
 }
 
-/** A client carrying a `quiver/` or a `studio.json` of its own would shadow the laid one at
- *  the same URL. */
+/** A client carrying a `quiver/` or an `app.css` of its own would shadow the laid one at the
+ *  same URL. */
 export function assertClient(dist: string): void {
 	if (!existsSync(join(dist, 'index.html')))
 		throw new Error(`No client at ${dist}: quillmark carries one beside its bin`);
-	for (const laid of ['quiver', SITE])
+	for (const laid of ['quiver', APP_CSS])
 		if (existsSync(join(dist, laid)))
 			throw new Error(
 				`${join(dist, laid)} exists: a client carries none, and it would shadow the deploy's`
@@ -113,6 +140,7 @@ export async function layOut({
 	source,
 	out,
 	drafts = false,
+	page,
 	client = STUDIO
 }: LayOptions): Promise<string> {
 	assertSafeOut(source, out);
@@ -121,14 +149,13 @@ export async function layOut({
 	// Packed beside the out and moved in after the clear, so a source the packer refuses
 	// leaves the last deploy standing.
 	const packed = `${at}.quiver`;
-	const site = await siteOf(source);
 	await pack(source, packed, drafts);
 
 	try {
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await cp(client, at, { recursive: true });
-		await writeSite(at, site);
+		await layPage(at, page, client);
 		await rename(packed, join(at, 'quiver'));
 	} finally {
 		await rm(packed, { recursive: true, force: true });

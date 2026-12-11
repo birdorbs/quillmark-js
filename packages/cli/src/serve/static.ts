@@ -1,8 +1,7 @@
 /**
- * The static server `studio` runs the loop over and `preview` serves a deploy with. It
- * composes its roots (the client and the packed quiver) and reads them per request, so a
- * repack needs no word to it; a loop's server adds a stream that tells an open page one
- * landed.
+ * The server `studio` and `serve` answer through. It composes its roots (the client and the
+ * packed quiver) and reads them per request, so a repack needs no word to it; a loop's server
+ * adds a stream that tells an open page one landed, and `serve` a route ahead of the files.
  *
  * Written rather than borrowed because `.wasm` must be served as `application/wasm` and a
  * path escaping its root must be refused.
@@ -60,7 +59,12 @@ export interface ServeOptions {
 	/** The loop's push channel, served at `EVENTS_PATH`. Absent, as under `preview`, the
 	 *  server is the static host a deploy lands on and streams nothing. */
 	events?: EventStream;
+	/** Asked first after the name is checked; true when it answered the request. */
+	route?: Route;
 }
+
+/** A handler answering ahead of the files, such as the REST API under `serve`. */
+export type Route = (req: IncomingMessage, res: ServerResponse) => boolean | Promise<boolean>;
 
 /** The names a browser reaches a loopback server by. */
 export const LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
@@ -182,7 +186,7 @@ export function fileFor(mounts: Mount[], url: string): string | null {
 /** A server over `mounts`, caching as `caching` says. */
 export function createStaticServer(
 	mounts: Mount[],
-	{ caching = 'none', allowHosts = [], events }: ServeOptions = {}
+	{ caching = 'none', allowHosts = [], events, route }: ServeOptions = {}
 ): Server {
 	const resolveFile = fileResolver(mounts);
 	const answered = new Set([...LOCAL_HOSTS, ...allowHosts.map(hostnameOf)]);
@@ -190,13 +194,26 @@ export function createStaticServer(
 		...(events ? { [EVENTS_HEADER]: EVENTS_PATH.slice(1) } : {})
 	};
 
-	return createServer((req: IncomingMessage, res: ServerResponse) => {
+	return createServer(async (req: IncomingMessage, res: ServerResponse) => {
 		// Before anything is read: a page on another site reaches a loopback port by a name of
 		// its own, and the name it asked by is all that tells its request from the author's.
 		const name = hostnameOf(req.headers.host);
 		if (!answered.has(name)) {
 			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(refusal(name));
 			return;
+		}
+
+		if (route !== undefined) {
+			let answered: boolean;
+			try {
+				answered = await route(req, res);
+			} catch (err) {
+				console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
+				if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+				res.end();
+				return;
+			}
+			if (answered) return;
 		}
 
 		if (req.method !== 'GET' && req.method !== 'HEAD') {

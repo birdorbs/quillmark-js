@@ -14,16 +14,29 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { STUDIO } from '../src/quill/paths.js';
-import { SITE, assertClient, assertSafeOut, layOut, type Source } from '../src/app/lay.js';
+import {
+	assertClient,
+	assertSafeOut,
+	layOut,
+	stamp,
+	type Page,
+	type Source
+} from '../src/app/lay.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-deploy-');
 afterEach(() => temp.cleanup());
 
+const CLIENT_HTML =
+	'<!doctype html><html lang="en"><head><title>Quillmark Studio</title></head><body><div id="app"></div></body></html>';
+
+/** The page a deployer lays with no app.yaml and no theme. */
+const PAGE: Page = { name: 'forms', authorControls: false, theme: '' };
+
 /** A client of the shape `vite build` produces: an `index.html` and its assets. */
 async function stubClient(): Promise<string> {
 	const at = await temp.dir();
-	await writeFile(join(at, 'index.html'), '<!doctype html><div id="app"></div>');
+	await writeFile(join(at, 'index.html'), CLIENT_HTML);
 	await mkdir(join(at, 'assets'), { recursive: true });
 	await writeFile(join(at, 'assets', 'index.js'), '// the client');
 	return at;
@@ -44,7 +57,7 @@ const quills = async (): Promise<Source> => ({ kind: 'quills', root: await temp.
 describe('the layout', () => {
 	it('lays the client at the root and the packed quills beneath it', async () => {
 		const out = join(await temp.dir(), 'dist');
-		await layOut({ source: await quills(), out, client: await stubClient() });
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
 
 		expect(existsSync(join(out, 'index.html'))).toBe(true);
 		expect(existsSync(join(out, 'assets', 'index.js'))).toBe(true);
@@ -56,7 +69,12 @@ describe('the layout', () => {
 		const root = await temp.collection();
 		const memo = join(root, 'quills', 'usaf_memo', '0.0.0');
 		const out = join(await temp.dir(), 'dist');
-		await layOut({ source: { kind: 'quill', path: memo }, out, client: await stubClient() });
+		await layOut({
+			source: { kind: 'quill', path: memo },
+			out,
+			page: PAGE,
+			client: await stubClient()
+		});
 		expect(await packed(out)).toEqual(['usaf_memo@0.0.0']);
 
 		const file = join(await temp.dir(), 'memo.quill');
@@ -64,32 +82,56 @@ describe('the layout', () => {
 			.quills[0] as { bundle: string };
 		await cp(join(out, 'quiver', bundle), file);
 		const again = join(await temp.dir(), 'dist');
-		await layOut({ source: { kind: 'quill', path: file }, out: again, client: await stubClient() });
+		await layOut({
+			source: { kind: 'quill', path: file },
+			out: again,
+			page: PAGE,
+			client: await stubClient()
+		});
 		expect(await packed(again)).toEqual(['usaf_memo@0.0.0']);
-		expect(JSON.parse(await readFile(join(again, SITE), 'utf8'))).toEqual({ name: 'memo.quill' });
 	});
 
-	it("names the site after the source's package.json, else its directory", async () => {
-		const root = await temp.collection();
-		const site = async (): Promise<unknown> => {
-			const out = join(await temp.dir(), 'dist');
-			await layOut({ source: { kind: 'quills', root }, out, client: await stubClient() });
-			return JSON.parse(await readFile(join(out, SITE), 'utf8'));
-		};
-
-		expect(await site()).toEqual({ name: basename(root) });
-		await writeFile(
-			join(root, 'package.json'),
-			JSON.stringify({ name: '@office/forms', description: 'The forms.' })
+	it('stamps the name, the description and the author switch into the page, and lays the theme beside it', async () => {
+		const out = join(await temp.dir(), 'dist');
+		const theme = ':root { --qm-accent: teal; }\n';
+		await layOut({
+			source: await quills(),
+			out,
+			page: {
+				name: 'Forms & "notes"',
+				description: 'The <office> forms.',
+				authorControls: true,
+				theme
+			},
+			client: await stubClient()
+		});
+		const html = await readFile(join(out, 'index.html'), 'utf8');
+		expect(html).toContain('<title>Forms &amp; &quot;notes&quot;</title>');
+		expect(html).toContain('<meta name="description" content="The &lt;office&gt; forms." />');
+		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot;"');
+		expect(html).toContain('data-qm-author="on"');
+		expect(html).not.toContain('<script');
+		// Last in the head, so the theme orders after the bundle's own sheet.
+		expect(html.indexOf('href="./app.css"')).toBeLessThan(html.indexOf('</head>'));
+		expect(html.slice(html.indexOf('href="./app.css"'), html.indexOf('</head>'))).not.toContain(
+			'<link'
 		);
-		expect(await site()).toEqual({ name: '@office/forms', description: 'The forms.' });
+		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe(theme);
+	});
+
+	it('lays an empty theme where none is given, and refuses a client with nothing to stamp', async () => {
+		const out = join(await temp.dir(), 'dist');
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
+		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe('');
+		expect(await readFile(join(out, 'index.html'), 'utf8')).toContain('data-qm-author="off"');
+		expect(() => stamp('<!doctype html><div></div>', PAGE)).toThrow(/stamp/);
 	});
 
 	it('packs the draft space only when asked', async () => {
 		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor.
 		const refs = async (drafts?: boolean): Promise<string[]> => {
 			const out = join(await temp.dir(), 'dist');
-			await layOut({ source: await quills(), out, drafts, client: await stubClient() });
+			await layOut({ source: await quills(), out, drafts, page: PAGE, client: await stubClient() });
 			return packed(out);
 		};
 
@@ -103,7 +145,7 @@ describe('owning the output', () => {
 		const out = join(await temp.dir(), 'dist');
 		await mkdir(out, { recursive: true });
 		await writeFile(join(out, 'stale.txt'), 'from a previous build');
-		await layOut({ source: await quills(), out, client: await stubClient() });
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
 
 		expect(existsSync(join(out, 'stale.txt'))).toBe(false);
 	});
@@ -114,9 +156,11 @@ describe('owning the output', () => {
 		const client = await stubClient();
 		await rm(join(client, 'index.html'));
 
-		await expect(layOut({ source: await quills(), out, client })).rejects.toThrow(/No client/);
+		await expect(layOut({ source: await quills(), out, page: PAGE, client })).rejects.toThrow(
+			/No client/
+		);
 		await expect(
-			layOut({ source: { kind: 'quills', root: out }, out, client: await stubClient() })
+			layOut({ source: { kind: 'quills', root: out }, out, page: PAGE, client: await stubClient() })
 		).rejects.toThrow(/Refusing to build/);
 		expect(existsSync(join(out, 'keep.txt'))).toBe(true);
 	});
@@ -124,13 +168,13 @@ describe('owning the output', () => {
 	it('refuses a source the packer refuses before it deletes', async () => {
 		const source = await quills();
 		const out = join(await temp.dir(), 'dist');
-		await layOut({ source, out, client: await stubClient() });
+		await layOut({ source, out, page: PAGE, client: await stubClient() });
 		const before = await packed(out);
 		const root = (source as { root: string }).root;
 		await mkdir(join(root, 'quills', 'showcase', 'bad'), { recursive: true });
 		await writeFile(join(root, 'quills', 'showcase', 'bad', 'Quill.yaml'), '');
 
-		await expect(layOut({ source, out, client: await stubClient() })).rejects.toThrow(
+		await expect(layOut({ source, out, page: PAGE, client: await stubClient() })).rejects.toThrow(
 			/non-canonical version directory/
 		);
 		expect(await packed(out)).toEqual(before);
@@ -159,9 +203,9 @@ describe('owning the output', () => {
 		).not.toThrow();
 	});
 
-	it('refuses a client carrying a quiver or a studio.json of its own', async () => {
+	it('refuses a client carrying a quiver or an app.css of its own', async () => {
 		// Either would occupy the URL the laid one is served from.
-		for (const laid of ['quiver', SITE]) {
+		for (const laid of ['quiver', 'app.css']) {
 			const dist = await stubClient();
 			await mkdir(join(dist, laid), { recursive: true });
 			expect(() => assertClient(dist), laid).toThrow(/shadow/);

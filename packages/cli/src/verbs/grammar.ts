@@ -2,7 +2,8 @@
  *  shared helpers two or more verbs call. */
 
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
 import type { Source } from '../app/lay.js';
 import type { Report } from '../report.js';
@@ -152,17 +153,27 @@ const TARGET_GONE: Record<string, Record<string, string>> = {
 	}
 };
 
-/** What a site-making verb acts on: the target `word` names, or the working directory's, as
- *  a quill or a `quills/` folder. A document is `check`'s and `render`'s alone. */
+/** The file a built quiver holds at its root. */
+const QUIVER_JSON = 'quiver.json';
+
+/**
+ * What a site-making verb acts on: the target `word` names, else the one `app.yaml`'s `quills`
+ * names, else the working directory's, as a quill or a `quills/` folder. `built` takes a
+ * directory `pack` wrote, served as it is. A document is `check`'s and `render`'s alone.
+ */
 export async function sourceOf(
 	verb: string,
 	word: string | undefined,
-	cwd: string
+	cwd: string,
+	{ app, built = false }: { app?: string; built?: boolean } = {}
 ): Promise<Source> {
+	const named = word ?? app;
+	if (built && named !== undefined && existsSync(join(resolve(cwd, named), QUIVER_JSON)))
+		return { kind: 'built', root: resolve(cwd, named) };
 	let target: Target;
 	let source: Source | undefined;
 	try {
-		target = await resolveTarget(word, cwd);
+		target = await resolveTarget(named, cwd);
 		if (target.kind === 'quills') source = { kind: 'quills', root: target.root };
 		else if (target.kind === 'quill') source = { kind: 'quill', path: target.quill.locate() };
 	} catch (err) {
@@ -172,7 +183,7 @@ export async function sourceOf(
 	}
 	if (source !== undefined) return source;
 	throw new Usage(
-		`quillmark ${verb} takes a quill or a quills/ folder, and ${word} is a document: \`npx quillmark render ${word}\` renders it`
+		`quillmark ${verb} takes a quill or a quills/ folder, and ${named} is a document: \`npx quillmark render ${named}\` renders it`
 	);
 }
 

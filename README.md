@@ -11,14 +11,14 @@ npx quillmark render -f docx
 
 `adopt` makes the project a quill where it stands, and `render` writes it to `out/<name>.docx` through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/cli/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
 
-| Package                                |                                                                                                                   |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                              |
-| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                       |
-| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.          |
-| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.            |
-| [`quillmark`](packages/cli)            | The quill author's toolchain: one bin over start, gate, look at, pack, build and preview, and the studio it lays. |
-| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                      |
+| Package                                |                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                                                  |
+| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                                           |
+| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.                              |
+| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.                                |
+| [`quillmark`](packages/cli)            | The quill author's toolchain and the app over quills: one bin to start, gate, look at, pack, serve and build, and the client it lays. |
+| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                                          |
 
 A quill author types one name, `quillmark`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
 

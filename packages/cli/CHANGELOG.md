@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**`quillmark serve` runs the app over the quills.** In a quill or a `quills/` folder, `npx quillmark serve` packs the quills once, loads every one, and serves the web page where people pick a quill, fill in the form and download it, on `127.0.0.1:4175`; it needs no build and no config. The page opens each quill on its blank form and hides studio's author controls. A quill that does not load stops the start. On any address but this machine it warns that there is no authentication, and it answers only the names `allow_hosts` lists.
+
+**`app.yaml` and `app.css` configure the app.** `app.yaml` beside `quills/`, or the file `--config` names, sets the app's name and description, which quills, `drafts`, the address, the names it answers and the web page's switches, and refuses a key it does not know. `app.css` themes the page through the `--qm-*` dials and `color-scheme` on `:root`, and any other rule, an `@import` or a `url()` is refused by line. `studio`, `serve` and `build` read both, and neither may sit inside a quill.
+
+**`preview` is gone, and `studio.json` with it.** `quillmark preview` fails naming `quillmark serve`. The site's name is stamped into the laid `index.html`, from `app.yaml`'s `name` and `description`, else the directory's name; a `package.json` beside the quills no longer names it. `build` lays `app.css` beside the page, empty without a theme, and its help says `serve` needs no build.
+
+**`studio` is the app with the author's controls.** It is the same server and page as `serve`, with drafts, a repack on save, Edit source, the Examples switch and the wasm stamp. `quillmark --help` groups the verbs as making a quill, proving it, running an app and handing it off.
+
 **`check` on a quill is the engine's own check.** It runs `Engine.check`, the judgment the native `qmcli check` makes, so the two tools give one verdict on a quill; the shared grammar's cases run against `quillmark` in its own suite.
 
 **The `quillkit` and `quillmark-cli` packages are retired.** Their last releases stay on npm and still run `quillmark`, but neither gets another release: run `npx quillmark`, and replace either name with `quillmark` in `devDependencies`.

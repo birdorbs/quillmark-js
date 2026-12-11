@@ -16,7 +16,7 @@
 
 	interface Props {
 		catalog: Catalog;
-		/** What the site is called, where its `studio.json` says. */
+		/** What the site is called, where the page is stamped with it. */
 		site: Site | undefined;
 		picked: { name: string; version: string } | undefined;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */

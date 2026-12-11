@@ -54,7 +54,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 		throw new Usage(`-o names the .quill file pack writes, and ${said} is not one`);
 	const work = await mkdtemp(join(tmpdir(), 'quillmark-pack-'));
 	try {
-		const { name, version, bundle, files, bytes } = await buildQuill(source.path, work);
+		const { name, version, bundle, files, bytes } = await buildQuill(rootOf(source), work);
 		const quill = rootOf(source);
 		// Into the quill's out/ rather than in it where the working directory is the quill: a
 		// file written anywhere else there would be carried by its next pack (INVARIANTS §"A
