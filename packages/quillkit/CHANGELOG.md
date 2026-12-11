@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.36.2 - 2026-12-11
+
 **quillkit runs `quillmark` 0.202.0**, which carries `@quillmark/wasm` 0.150.0, whose Word export writes leaders, borders and anchored shapes as Word's own, and lays the new starter letter on `init`; its own CHANGELOG has the rest.
 
 ## v0.36.1 - 2026-12-05
