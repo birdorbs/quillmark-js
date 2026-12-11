@@ -88,6 +88,7 @@
 	import type { Delta, RemoteChange, Session } from '@quillmark/collab';
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from './fixture';
+	import { bodyGhostByKind } from './body-ghost';
 	import { seedReview } from './reviewer';
 	import { memoryStore } from './attachments';
 
@@ -832,6 +833,7 @@
 							{fonts}
 							{fontLabels}
 							attachments={images}
+							strings={{ bodyPlaceholder: bodyGhostByKind(ws.quill.schema) }}
 						/>
 					{/if}
 				</section>
