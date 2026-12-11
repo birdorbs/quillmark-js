@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`init` lays a letter that answers its first edit.** The starter prints on cream paper under a letterhead that sets the sender's name in spaced capitals over a thick and a thin rule, with a `tagline` beneath it. It signs the name again in thin italic, tints with the `ink` picked, counts its `enclosures`, prints a second postscript as P.P.S., and numbers its pages past the first. A `>` quote in the body stands indented in italic and a `#` heading prints as a subtitle. It bundles no font.
+
 **`quillmark --help` asks for a GitHub star** in one line above its example.
 
 **`render` reads a document's images from the files beside it.** An image's `src` names a file by a relative path inside the document's directory, or the one `--attachments <dir>` names, as the native `quillmark-cli render` reads it; a `src` is an attachment key, so one that climbs out or is absolute warns `image::invalid_key`, and one that follows a link out reads nothing and warns `image::missing`, its hint naming where it looked. The example and the blank form read none. `quillmark` carries `@quillmark/wasm` 0.149.0.

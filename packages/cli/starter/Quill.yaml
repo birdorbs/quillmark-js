@@ -2,7 +2,7 @@ quill:
   name: letter
   version: 0.1.0
   backend: typst
-  description: A one-page letter with a date, a subject line and optional P.S. notes
+  description: A letter on cream paper under a letterhead in spaced capitals, with enclosures and numbered P.S. notes
   license: CC0-1.0
 
 typst:
@@ -15,12 +15,21 @@ schema:
       example: |
         I enclose my translation of Menabrea's paper, with the **notes** you suggested. They have grown longer than the paper itself, and I hope you will forgive me that.
 
-        Note G in particular sets out how the Engine might compute the numbers of Bernoulli. Please look it over before it goes to Taylor.
+        > The Analytical Engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves.
+
+        # Note G
+
+        This one sets out how the Engine might compute the numbers of Bernoulli. Please look it over before it goes to Taylor.
     fields:
       sender:
         type: text
         example: Ada Lovelace
-        description: Your name, as it appears in the letterhead and the signature.
+        description: Your name, as it appears in the letterhead, the signature and the foot of each page.
+      tagline:
+        type: text
+        default: ""
+        example: Countess of Lovelace
+        description: A line under your name in the letterhead. Leave blank for none.
       recipient:
         type: text
         example: Mr. Babbage
@@ -41,11 +50,24 @@ schema:
         default: sincerely
         example: regards
         description: The word before your signature.
+      ink:
+        type: enum
+        values: [navy, oxblood, forest, graphite]
+        default: navy
+        description: The colour of the letterhead, the signature and the rules.
+      enclosures:
+        type: array
+        max: 6
+        items:
+          type: text
+        example:
+          - Sketch of the Analytical Engine, translated
+          - Notes A to G
+        description: What travels with the letter. The plate counts them.
 
   postscript:
     title: P.S.
-    description: A short note after the signature.
+    description: A short note after the signature. The second prints as P.P.S.
     body:
       example: |
         The diagrams follow by the evening post.
-
