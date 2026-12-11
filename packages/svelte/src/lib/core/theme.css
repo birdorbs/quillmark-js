@@ -111,6 +111,10 @@
 	--_qm-review: var(--qm-review, light-dark(#4f46e5, #a5b4fc));
 	--_qm-font: var(--qm-font, ui-sans-serif, system-ui, sans-serif);
 	--_qm-font-mono: var(--qm-font-mono, ui-monospace, monospace);
+	/* The body's face: the host's choice of a reading face, the chrome's when it makes
+	   none. Never the quill's, which the editor would have to load (INVARIANTS §"The body
+	   is the card's page"). */
+	--_qm-font-paper: var(--qm-font-paper, var(--_qm-font));
 
 	/* ── Colour ──────────────────────────────────────────────────────────────
 	   Ink steps fg → bg and the hover rung steps bg → fg, both mixed in oklab;
@@ -454,12 +458,13 @@
 	   a typographic ratio, and a dial nobody turns is a name every reader still holds.
 	   Two chrome rungs under the body and one over it. A second step below `label` lands
 	   near 11px, under a size anything here wants to be read at. `title` is the card's
-	   name alone, two steps up: a card holds sections whose headers stand at the body,
-	   and one step is the paper's, which reads as a change of register rather than of
-	   rank, so a card and the section inside it read as siblings at it. */
+	   name alone, three steps up: a card holds sections whose headers stand at the body,
+	   one step is the paper's, which reads as a change of register rather than of rank,
+	   and at two a card's name stands one step over the line under it, reading as the
+	   same size as a body it heads. */
 	--_qm-text-body: var(--qm-font-size, 0.875rem);
 	--_qm-text-label: calc(var(--_qm-text-body) / 1.125);
-	--_qm-text-title: calc(var(--_qm-text-body) * 1.125 * 1.125);
+	--_qm-text-title: calc(var(--_qm-text-body) * 1.125 * 1.125 * 1.125);
 	/* Paper: the document body answers to the preview's paper where every other
 	   surface here answers to the control beside it, so a rung shared with the chrome
 	   makes a consumer asking for larger prose take larger inputs with it. One step of
@@ -468,8 +473,10 @@
 	   `paper-lines` is the height an empty one opens at, and `measure` the length its
 	   lines run to, 44 of the paper's ems wherever it is read. `card-measure` is a card
 	   whose body's lines and wells end on one edge at that measure: the line from the
-	   card's start inset, the well short of the end inset by the column. */
-	--_qm-text-paper: calc(var(--_qm-text-body) * 1.125);
+	   card's start inset, the well short of the end inset by the column. A host that
+	   sets a reading face sets its size beside it (`--qm-font-paper-size`), since faces
+	   at one size read at different sizes. */
+	--_qm-text-paper: var(--qm-font-paper-size, calc(var(--_qm-text-body) * 1.125));
 	--_qm-paper-lines: 4;
 	--_qm-measure: calc(44 * var(--_qm-text-paper));
 	--_qm-card-measure: calc(var(--_qm-measure) + var(--_qm-column) + 2 * var(--_qm-card-inset));

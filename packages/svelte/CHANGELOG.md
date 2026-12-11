@@ -12,6 +12,10 @@
 
 **The cards stop where a body's lines do.** In a wide editor the stack keeps to the width at which the wells and the body's lines end on one edge, centred, where the wells ran past the paper. A host that wants the cards full width sets `padding-inline` on `.qm-editor`.
 
+**A card's body takes a reading face of the host's.** `--qm-font-paper` sets its face and `--qm-font-paper-size` its size; fields and controls keep `--qm-font`, and a host that sets neither sees no change.
+
+**A card's title stands one step larger.** At two steps over the fields it read as the same size as the body it heads.
+
 **A field rests on the card's own fill.** It drew a darker fill under its edge, a tint under every value that the edge already finds, and one a table's cells, resting without it, did not share.
 
 ## v0.51.0 - 2026-12-11

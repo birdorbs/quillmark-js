@@ -256,6 +256,7 @@
 	 a field row, where this rung would break the height agreement above. */
 	.qm-prose-block:not(.qm-control-box) {
 		font-size: var(--_qm-text-paper);
+		font-family: var(--_qm-font-paper);
 	}
 	/* Paper opens with room to write in: an empty body is the largest target on its card
 	 where one line box made it the smallest. Only while it is empty, its one textblock

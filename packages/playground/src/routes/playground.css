@@ -14,11 +14,15 @@
 	/* ── The site's dials ────────────────────────────────────────────────────── */
 	/* quillmark.dev's ink on paper, from the logo: zinc-900 ink on a white card, zinc-50
 	   on #1f1f23 in the dark, the rest of the ladder derived by the preset. The faces are
-	   the site's: Inter for the interface, JetBrains Mono for its chrome runs. */
+	   the site's: Inter for the interface, JetBrains Mono for its chrome runs, and
+	   Newsreader for a card's body, set a step larger than the paper rung since its
+	   x-height is lower than Inter's. */
 	--qm-fg: light-dark(#18181b, #fafafa);
 	--qm-bg: light-dark(#fff, #1f1f23);
 	--qm-font: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 	--qm-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+	--qm-font-paper: 'Newsreader Variable', Georgia, serif;
+	--qm-font-paper-size: 1.09375rem;
 
 	/* ── The wordmark ────────────────────────────────────────────────────────── */
 	/* The site's display run, drawn here only for the name: DejaVu Sans Bold, set tight. */

@@ -55,18 +55,20 @@ The poles take a colour, not `transparent` or `inherit`: the raised surfaces, th
 
 ### The dials
 
-| Token            | Default                                | What it sets                                                                                                                                                   |
-| ---------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--qm-bg`        | `#fff` / `#272729`                     | Base surface: a card, and the preview's sheet. Fields, the popover and the column behind the cards each step off it.                                           |
-| `--qm-fg`        | `#1c1c1c` / `#d7dadc`                  | Base ink. Body text, labels, and borders step off it.                                                                                                          |
-| `--qm-accent`    | `#71717a` / `#a1a1aa`                  | Focus rings, active marks, the preview's active field box. Outside error and review the surface spends no hue of its own, so this is the one it wears.         |
-| `--qm-danger`    | `#9e1518` / `#f9786c`                  | Error diagnostics and the delete glyph.                                                                                                                        |
-| `--qm-review`    | `#4f46e5` / `#a5b4fc`                  | Review: the line through the words a proposal would take, and the tint under the words it would add. Give it the hue your app gives its reviewer.              |
-| `--qm-font`      | `ui-sans-serif, system-ui, sans-serif` | The editor surface's font family. Controls and buttons take it too, in place of the UA face.                                                                   |
-| `--qm-font-mono` | `ui-monospace, monospace`              | The monospace face: the JSON array control, the tips card.                                                                                                     |
-| `--qm-font-size` | `0.875rem`                             | Chrome text: every control's size, the anchor the ramp derives up (title) and down (label/meta) from, and the anchor a document body sits one small step over. |
-| `--qm-radius`    | `8px`                                  | Card & popover corner. Interior controls derive a tighter tier (half), so a square brand is square throughout.                                                 |
-| `--qm-space`     | `0.25rem`                              | Spacing base. Gaps and insets are `half`/`1×`/`2×`/`3×`/`4×` multiples of it.                                                                                  |
+| Token                  | Default                                | What it sets                                                                                                                                                   |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--qm-bg`              | `#fff` / `#272729`                     | Base surface: a card, and the preview's sheet. Fields, the popover and the column behind the cards each step off it.                                           |
+| `--qm-fg`              | `#1c1c1c` / `#d7dadc`                  | Base ink. Body text, labels, and borders step off it.                                                                                                          |
+| `--qm-accent`          | `#71717a` / `#a1a1aa`                  | Focus rings, active marks, the preview's active field box. Outside error and review the surface spends no hue of its own, so this is the one it wears.         |
+| `--qm-danger`          | `#9e1518` / `#f9786c`                  | Error diagnostics and the delete glyph.                                                                                                                        |
+| `--qm-review`          | `#4f46e5` / `#a5b4fc`                  | Review: the line through the words a proposal would take, and the tint under the words it would add. Give it the hue your app gives its reviewer.              |
+| `--qm-font`            | `ui-sans-serif, system-ui, sans-serif` | The editor surface's font family. Controls and buttons take it too, in place of the UA face.                                                                   |
+| `--qm-font-mono`       | `ui-monospace, monospace`              | The monospace face: the JSON array control, the tips card.                                                                                                     |
+| `--qm-font-size`       | `0.875rem`                             | Chrome text: every control's size, the anchor the ramp derives up (title) and down (label/meta) from, and the anchor a document body sits one small step over. |
+| `--qm-font-paper`      | `--qm-font`                            | A card body's face: a reading face for the document's own text. Fields and every control keep `--qm-font`.                                                     |
+| `--qm-font-paper-size` | one 1.125 step over `--qm-font-size`   | A card body's size, set beside `--qm-font-paper`, since faces at one size read at different sizes. The body's reading measure follows it.                      |
+| `--qm-radius`          | `8px`                                  | Card & popover corner. Interior controls derive a tighter tier (half), so a square brand is square throughout.                                                 |
+| `--qm-space`           | `0.25rem`                              | Spacing base. Gaps and insets are `half`/`1×`/`2×`/`3×`/`4×` multiples of it.                                                                                  |
 
 Give a length dial a length: `--qm-space: 4` is a valid custom property and an invalid length, so it substitutes through every `calc()` that reads it. Where `@property` is supported the surface absorbs that, landing on the package default rather than collapsing the padding to zero.
 
