@@ -1,6 +1,6 @@
 {
 	"name": "quillmark",
-	"version": "0.201.0",
+	"version": "0.202.0",
 	"description": "Make, render and publish quills, the forms people fill in and render to PDF or Word: start a quill or adopt a Typst project, gate it, look at it in studio, pack it, and build it into a site. Carries the wasm, the quiver loader and the client.",
 	"type": "module",
 	"license": "Apache-2.0",
