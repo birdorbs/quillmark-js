@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**`init` lays a letter that answers its first edit.** The starter hangs from a margin column: the date, the counted `enclosures` and each postscript's label, P.S. then P.P.S., stand in the margin beside what they belong to. It draws a monogram from the sender's initials, prints a `tagline` under the name, signs the name again in thin italic, and tints with the `ink` picked. A `>` quote in the body stands indented behind a rule and a `#` heading prints as a subtitle. It bundles no font.
+**`init` lays a letter that answers its first edit.** The starter prints on warm paper under the sender's name in heavy type, its last word on a line of its own, with a `tagline` and the date beside it. It signs the name again in thin italic, tints with the `ink` picked, counts its `enclosures`, and prints a second postscript as P.P.S. A `>` quote in the body stands indented behind a rule and a `#` heading prints as a subtitle. It bundles no font.
 
 **`quillmark --help` asks for a GitHub star** in one line above its example.
 
