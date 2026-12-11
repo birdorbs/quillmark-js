@@ -1,6 +1,6 @@
 {
 	"name": "quillkit",
-	"version": "0.36.1",
+	"version": "0.36.2",
 	"description": "The former name of quillmark, the Quillmark CLI: `npx quillkit` runs `quillmark` after a one-line notice.",
 	"type": "module",
 	"license": "Apache-2.0",
