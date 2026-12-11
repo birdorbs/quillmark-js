@@ -1988,7 +1988,7 @@
 		inset-inline: 0;
 		inset-block-end: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
-		background: var(--_qm-border);
+		background: var(--_qm-well-edge);
 		pointer-events: none;
 	}
 	/* A cell's own chrome waits for its row (INVARIANTS §"A field's own chrome waits for

@@ -695,14 +695,15 @@
 	}
 	/* The rule over a row, in the gutter the table keeps between two: a stroke that
 	   structures (INVARIANTS §"A plane is a tone"), and with the header what says the
-	   cells under it are a table's. */
+	   cells under it are a table's. It is a field's edge at rest, the line between two
+	   blanks on a form, so a table and the fields round it are drawn in one line. */
 	.qm-object-bare::before {
 		content: '';
 		position: absolute;
 		inset-inline: 0;
 		inset-block-start: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
-		background: var(--_qm-border);
+		background: var(--_qm-well-edge);
 		pointer-events: none;
 	}
 	.qm-object-bare > .qm-object-grid {
