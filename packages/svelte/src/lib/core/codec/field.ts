@@ -180,6 +180,10 @@ export interface CreateFieldOpts {
 	 * a body's invitation. The initial value; {@link FieldController.setPlaceholder}
 	 * moves it after mount. Empty/absent shows no ghost. */
 	placeholder?: string;
+	/** The placeholder is an invitation rather than what the field prints, so on a focused empty
+	 * line the slash hint stands in its place (`prose.css`). Moves with it
+	 * ({@link FieldController.setPlaceholder}). */
+	placeholderInvites?: boolean;
 	/** The schema's `max:` on the field: a character count no edit takes the leaf past
 	 *  (`cap.ts`). */
 	cap?: TextCap;
@@ -249,7 +253,7 @@ export interface FieldController {
 	 * a remount would cost the caret). Refreshes the decoration without a transaction, which would
 	 * fire `onCaretMove` with no caret move.
 	 */
-	setPlaceholder(text: string | undefined): void;
+	setPlaceholder(text: string | undefined, invites?: boolean): void;
 	/** Move the default an unset leaf holds after mount: a retype or a quill swap
 	 *  re-seats an unset leaf on the new kind's default, and leaves a written one be. */
 	setFallback(content: Content | undefined): void;
@@ -592,6 +596,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	// The ghost's live cell: the ghost plugin reads it per pass, so moving it is an
 	// assignment plus a re-render rather than a rebuilt plugin stack.
 	let placeholderText = opts.placeholder;
+	let placeholderInvites = opts.placeholderInvites ?? false;
 
 	// The views nested inside this leaf, one per table cell (`table-view.ts`): chrome asks the leaf
 	// which view holds the caret.
@@ -767,6 +772,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				// Always installed, so a leaf that mounts without a ghost can still be
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
+				placeholderInvites: () => placeholderInvites,
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
@@ -1065,9 +1071,10 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			reread(delta);
 			unwrittenDoc = defaulted ? view.state.doc : undefined;
 		},
-		setPlaceholder(text: string | undefined): void {
-			if (text === placeholderText) return;
+		setPlaceholder(text: string | undefined, invites = false): void {
+			if (text === placeholderText && invites === placeholderInvites) return;
 			placeholderText = text;
+			placeholderInvites = invites;
 			// `setProps` re-runs the decoration pass against the unchanged state: no
 			// transaction, so nothing commits and no caret is reported.
 			view.setProps({});
@@ -1229,6 +1236,8 @@ export function proseLeafPlugins(
 		noInputRules?: boolean;
 		/** Read live: the ghost can move after mount and a re-hydration rebuilds this stack. */
 		placeholder?: () => string | undefined;
+		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
+		placeholderInvites?: () => boolean;
 		/** {@link CreateFieldOpts.placeholderUntilEdit}. */
 		placeholderUntilEdit?: boolean;
 		/** {@link CreateFieldOpts.cap}. Ahead of every other paste handler, which a paste
@@ -1346,12 +1355,14 @@ function pastAtomPlugin(): Plugin {
  * The empty leaf's ghost: a node decoration stamps the sole empty textblock with a class and the
  * ghost text, which `prose.css` draws from the attribute, so the text never enters the document or
  * a `pmToContent` export. Under `placeholderUntilEdit` it is stamped only until the state's first
- * edit. An inline leaf's ghost keeps to one line (`qm-prose-placeholder-line`). The text is read
- * per decoration pass, so moving the ghost is a re-render.
+ * edit. An inline leaf's ghost keeps to one line (`qm-prose-placeholder-line`), and an invitation is
+ * marked as one (`qm-prose-placeholder-invite`), which the slash hint takes the place of. The text
+ * is read per decoration pass, so moving the ghost is a re-render.
  */
 function ghostPlugin(opts: {
 	inline: boolean;
 	placeholder?: () => string | undefined;
+	placeholderInvites?: () => boolean;
 	placeholderUntilEdit?: boolean;
 }): Plugin<boolean> {
 	const key = new PluginKey<boolean>('qm-ghost');
@@ -1372,9 +1383,13 @@ function ghostPlugin(opts: {
 					doc.childCount === 1 && !!first && first.isTextblock && first.content.size === 0;
 				if (!empty) return null;
 				const attrs: Record<string, string> = {
-					class: opts.inline
-						? 'qm-prose-placeholder qm-prose-placeholder-line'
-						: 'qm-prose-placeholder'
+					class: [
+						'qm-prose-placeholder',
+						opts.inline && 'qm-prose-placeholder-line',
+						opts.placeholderInvites?.() && 'qm-prose-placeholder-invite'
+					]
+						.filter(Boolean)
+						.join(' ')
 				};
 				attrs['data-placeholder'] = text;
 				return DecorationSet.create(doc, [Decoration.node(0, first.nodeSize, attrs)]);

@@ -631,6 +631,25 @@ describe('the empty-leaf ghost', () => {
 		field.destroy();
 	});
 
+	it('marks an invitation as one, and moves the mark with the ghost', () => {
+		const doc = emptyBodyDoc();
+		const invites = (f: FieldController): boolean =>
+			!!viewOf(f).dom.querySelector('.qm-prose-placeholder.qm-prose-placeholder-invite');
+		const field = createField({
+			doc,
+			quill: quill(),
+			addr: cardBody(doc),
+			container: mount(),
+			placeholder: 'Write…',
+			placeholderInvites: true
+		});
+		expect(invites(field)).toBe(true);
+		field.setPlaceholder('Dear reader,');
+		expect(ghostOf(field)).toBe('Dear reader,');
+		expect(invites(field)).toBe(false);
+		field.destroy();
+	});
+
 	it('hides the ghost once the leaf holds content, whatever the text', () => {
 		const doc = emptyBodyDoc();
 		const field = emptyBody(doc, 'Write…');

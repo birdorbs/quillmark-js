@@ -9,7 +9,7 @@
 // the wash at mount, and which one a landing plays is the whole of what the
 // granularity decides.
 import { describe, it, expect, afterEach } from 'vitest';
-import { tick } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { quill, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll, washHost } from '../helpers/surface.svelte.js';
 
@@ -79,6 +79,10 @@ describe('washField', () => {
 	it('washes the field and leaves the caret where it was', async () => {
 		const q = quill();
 		const { target, editor, errors } = mountEditor(q, example());
+		[...target.querySelectorAll<HTMLElement>('.qm-group-header')]
+			.find((h) => h.textContent?.includes('Who and what'))!
+			.click();
+		flushSync();
 		const body = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] [contenteditable]')!;
 		body.focus();
 

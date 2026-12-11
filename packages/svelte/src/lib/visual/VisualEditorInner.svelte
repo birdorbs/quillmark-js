@@ -1466,6 +1466,7 @@
 		const sections = cardSchema ? cardSections(cardSchema) : [];
 		const extEditor = card.ext?.editor as { title?: string } | undefined;
 		const hasBody = bodyEnabled(cardSchema);
+		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
 			id,
 			isMain,
@@ -1485,11 +1486,12 @@
 			// still across a re-derive because the function does.
 			bodyGhost: hasBody
 				? resolveBodyGhost(
-						titleText(ghostDefault(rows.body ?? undefined)) || undefined,
+						bodyDefault,
 						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }),
 						merged.bodyGhost
 					)
-				: undefined
+				: undefined,
+			bodyGhostInvites: hasBody && !bodyDefault
 		};
 	}
 
@@ -2548,6 +2550,12 @@
 		contain: inline-size;
 		gap: var(--_qm-space-2);
 		padding: var(--_qm-space-5);
+		/* The stack stops where a card's body lines do, centred on the ground past it, so a
+		   wide mount draws one right edge where the wells would run past the paper. The
+		   width stays the host's: the root takes it, and the ground takes what the cards do
+		   not. A percentage of the mount, which is the root's own width wherever the host
+		   sizes the box it mounts in rather than the root. */
+		padding-inline: max(var(--_qm-space-5), calc((100% - var(--_qm-card-measure)) / 2));
 		background: var(--_qm-surface-sunken);
 		color: var(--_qm-ink);
 	}
@@ -2578,6 +2586,7 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 		padding: var(--_qm-space-4);
+		padding-inline: max(var(--_qm-space-4), calc((100% - var(--_qm-card-measure)) / 2));
 		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
 		   padding, and a slot ending above the pane's foot would hold its toast there. */
 		padding-block-end: 0;
