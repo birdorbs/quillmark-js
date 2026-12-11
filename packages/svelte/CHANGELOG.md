@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A field rests on the card's own white in light mode.** It drew a grey fill under its edge, a tint under every value that the edge already finds. In dark the fill stays, a field being a hole cut into the card.
+**A field rests on the card's own fill.** It drew a darker fill under its edge, a tint under every value that the edge already finds, and one a table's cells, resting without it, did not share.
 
 ## v0.51.0 - 2026-12-11
 
