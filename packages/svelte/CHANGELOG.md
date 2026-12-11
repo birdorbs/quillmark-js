@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A field's edge stands at 3:1.** The box round a field is drawn at half the ink, where it was a faint hairline, so an empty field reads as a blank to fill at a glance and the edge meets the WCAG contrast for a control's boundary at both schemes; `prefers-contrast: more` still widens the focus ring.
+**A field's edge rests light and deepens where you work.** The box round a field rests at a quarter of the ink and deepens to 3:1 against the card under the pointer or the focus, as a table's cell does; with `prefers-contrast: more` it rests deep. A list of text or numbers draws as one box, its rows parted by a shared edge.
 
 **A written body ends on its last line.** The four lines a body opens with hold only while it is empty, so a one-line postscript stands one line tall.
 
@@ -16,7 +16,7 @@
 
 **A card's body takes a reading face of the host's.** `--qm-font-paper` sets its face and `--qm-font-paper-size` its size; fields and controls keep `--qm-font`, and a host that sets neither sees no change.
 
-**A list's add chip names the list.** Under a list's rows it reads "+ Add to Enclosures", where "+ Add" between the last field and a card's body read as adding to the body. `arrayAddTo` words it.
+**A list's add chip names its list.** Under a list's rows it reads "+ Add" and is named "Add to Enclosures", so a screen reader hears which list it adds to. `arrayAddTo` words the name.
 
 **A field rests on the card's own fill.** It drew a darker fill under its edge, a tint under every value that the edge already finds, and one a table's cells, resting without it, did not share.
 

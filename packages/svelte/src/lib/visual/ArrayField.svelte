@@ -234,6 +234,9 @@
 	 *  Alt+Enter leaves for a sibling. */
 	const multiline = $derived(control === 'prose' && !leafFlags(items).inline);
 	const table = $derived(layout === 'table' && control === 'object');
+	/** A list of text or figures stands as one box, its rows parted by the edge they share
+	 *  (INVARIANTS §"A plane is a tone, not an outline"). */
+	const joined = $derived(control === 'prose' || control === 'number');
 	const columns = $derived(Object.entries(items?.properties ?? {}));
 	/** A column's track. A cell that fills its width takes a share of what the field has
 	 *  spare, a control of one width (an enum, a date, a number) rests at its content,
@@ -1095,7 +1098,7 @@
 		{:else}
 			<span></span>
 		{/if}
-		{#if rowless}{@render addSlot(t.strings.arrayAdd)}{/if}
+		{#if rowless}{@render addSlot(t.strings.arrayAdd, t.strings.arrayAdd)}{/if}
 	</div>
 	<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
@@ -1273,7 +1276,7 @@
 		</div>
 	{:else}
 		<div
-			class={['qm-array-rows qm-wash', { empty: rowless }]}
+			class={['qm-array-rows qm-wash', { empty: rowless, joined }]}
 			data-default={defaulted ? '' : undefined}
 			bind:this={rowsEl}
 		>
@@ -1376,13 +1379,13 @@
 		</div>
 	{/if}
 	{#if !rowless}<div class={['qm-array-foot', { inset: table || control === 'object' }]}>
-			{@render addSlot(t.strings.arrayAddTo(label ?? ''))}
+			{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
 		</div>{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
 </div>
 
-{#snippet addSlot(words: string)}
+{#snippet addSlot(words: string, name: string)}
 	<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
 	     announces nothing, and disabled is a promise that there is a state in which
 	     you could, so the count says which state. -->
@@ -1391,7 +1394,7 @@
 			type="button"
 			class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
 			bind:this={addEl}
-			aria-label={words}
+			aria-label={name}
 			aria-describedby={nearCap ? countId : undefined}
 			disabled={atCap}
 			onclick={add}>{`+ ${words}`}</button
@@ -1586,6 +1589,31 @@
 	}
 	.qm-array-rows.empty {
 		display: none;
+	}
+	/* Joined rows share one edge: each row stands its edge's width up into the one above,
+	 so the two hairlines draw as one, and only the list's outer corners round. The row
+	 the pointer or the focus is on stands over its neighbours, so its deepened edge is
+	 drawn whole. */
+	.qm-array-rows.joined {
+		gap: 0;
+	}
+	.qm-array-rows.joined > .qm-array-row + .qm-array-row {
+		margin-block-start: calc(-1 * var(--_qm-border-width));
+	}
+	.qm-array-rows.joined > .qm-array-row:is(:hover, :focus-within) {
+		position: relative;
+		z-index: 1;
+	}
+	.qm-array-rows.joined > .qm-array-row > :global(:is(.qm-input, .qm-control-box)) {
+		border-radius: 0;
+	}
+	.qm-array-rows.joined > .qm-array-row:first-child > :global(:is(.qm-input, .qm-control-box)) {
+		border-start-start-radius: var(--_qm-radius-inner);
+		border-start-end-radius: var(--_qm-radius-inner);
+	}
+	.qm-array-rows.joined > .qm-array-row:last-child > :global(:is(.qm-input, .qm-control-box)) {
+		border-end-start-radius: var(--_qm-radius-inner);
+		border-end-end-radius: var(--_qm-radius-inner);
 	}
 	/* The default's rows are what prints and nothing written: every value they draw takes
 	   the default rung (theme.css), a checked switch's track included, and the first

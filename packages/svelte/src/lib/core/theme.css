@@ -157,11 +157,13 @@
 	--_qm-surface: var(--_qm-bg);
 	--_qm-surface-well: oklab(from var(--_qm-bg) calc(l - (0.04 + 0.0202 * (1 - l))) a b);
 	--_qm-surface-sunken: var(--_qm-surface-well);
-	/* A field's edge, drawn inside it: the blank on a printed form, at 3:1 against
-	   the card at both poles (WCAG 1.4.11), which half the ink over the card clears.
-	   Translucent as `hover` is, so it darkens a light card and lightens a dark one by
-	   the same measure. */
-	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 50%, transparent);
+	/* A field's edge, drawn inside it: the blank on a printed form. It rests light, a
+	   quarter of the ink, so a card of many fields reads as the page and not as its
+	   frames, and deepens to 3:1 against the card at both poles (WCAG 1.4.11) on the
+	   field the pointer or the focus is on. Translucent as `hover` is, so it darkens a
+	   light card and lightens a dark one by the same measure. */
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 25%, transparent);
+	--_qm-well-edge-active: color-mix(in oklab, var(--_qm-fg) 60%, transparent);
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
 	   arm is zero, a white card having nowhere further to go, so a floating surface
 	   separates on its hairline and `--_qm-lift` there and the step joins them in
@@ -570,10 +572,12 @@
 	--_qm-ink-label: var(--_qm-ink);
 }
 
-/* More contrast steps the ring a pixel wider, the field's edge already standing at
-   3:1. */
+/* More contrast steps the two rungs that identify a control rather than a list of
+   selectors: a field's edge rests at its active depth, 3:1 against the card, and the
+   ring a pixel wider. */
 @media (prefers-contrast: more) {
 	:where([data-qm-root]) {
+		--_qm-well-edge: var(--_qm-well-edge-active);
 		--_qm-ring-width: 3px;
 	}
 }

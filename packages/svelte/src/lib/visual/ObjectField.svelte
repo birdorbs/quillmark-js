@@ -736,7 +736,7 @@
 	.qm-object-bare
 		.qm-object-prop:not(.stated)
 		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
-		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
+		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge-active);
 	}
 	.qm-object-bare
 		.qm-object-prop:not(.stated)
