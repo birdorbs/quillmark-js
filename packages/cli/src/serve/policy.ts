@@ -7,7 +7,7 @@
 
 import type { IncomingMessage } from 'node:http';
 import { isIP } from 'node:net';
-import { fail, type Answer } from './operations.js';
+import { WARNINGS_HEADER, fail, type Answer } from './operations.js';
 
 /** Whether `host` binds the machine alone. */
 export function isLoopback(host: string): boolean {
@@ -17,7 +17,8 @@ export function isLoopback(host: string): boolean {
 }
 
 const PREFLIGHT = {
-	'access-control-allow-methods': 'GET, POST, OPTIONS',
+	'access-control-expose-headers': `content-disposition, retry-after, ${WARNINGS_HEADER}`,
+	'access-control-allow-methods': 'GET, HEAD, POST, OPTIONS',
 	'access-control-allow-headers': 'content-type, accept',
 	'access-control-max-age': '600'
 };

@@ -23,17 +23,27 @@ export interface Limits {
 	render_timeout_ms: number;
 	document_bytes: number;
 	attachment_bytes: number;
-	attachments: number;
 	request_bytes: number;
 	max_ppi: number;
-	recycle_after: number;
-	recycle_rss_mb: number;
 	/** Absent: unlimited on a loopback address, `PUBLIC_RATE` otherwise. `0` is unlimited. */
 	requests_per_minute?: number;
 }
 
 /** The per-address rate on a public address when `limits.requests_per_minute` is unset. */
 export const PUBLIC_RATE = 120;
+
+/** Requests waiting per worker where `limits.queue` is unset. */
+const QUEUE_PER_WORKER = 16;
+
+/** Attachments one request may carry. */
+export const MAX_ATTACHMENTS = 32;
+
+/** Jobs a render process takes before it is replaced. */
+export const RECYCLE_AFTER = 200;
+
+/** Resident memory past which a render process is replaced after its job, since WASM memory
+ *  only grows. */
+export const RECYCLE_RSS_MB = 1536;
 
 export interface App {
 	/** The `app.yaml` read, or undefined where there is none. */
@@ -57,15 +67,12 @@ export function defaultLimits(): Limits {
 	const workers = Math.min(4, Math.max(1, availableParallelism() - 1));
 	return {
 		workers,
-		queue: workers * 2,
+		queue: workers * QUEUE_PER_WORKER,
 		render_timeout_ms: 30_000,
 		document_bytes: MIB,
 		attachment_bytes: 10 * MIB,
-		attachments: 32,
 		request_bytes: 25 * MIB,
-		max_ppi: 300,
-		recycle_after: 200,
-		recycle_rss_mb: 1536
+		max_ppi: 300
 	};
 }
 
@@ -92,7 +99,9 @@ const KEYS: Record<string, Kind> = {
 const SECTIONS = new Set(['listen', 'web', 'api', 'limits']);
 
 /** A refusal of the file, naming it and the key. */
-export class AppError extends Usage {}
+export class AppError extends Usage {
+	override readonly helps = false;
+}
 
 function fits(kind: Kind, value: unknown): boolean {
 	switch (kind) {
@@ -201,7 +210,7 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 		if (value !== undefined) (limits as unknown as Record<string, number>)[key.slice(7)] = value;
 	}
 	if (get('limits.workers') !== undefined && get('limits.queue') === undefined)
-		limits.queue = limits.workers * 2;
+		limits.queue = limits.workers * QUEUE_PER_WORKER;
 	if (limits.workers === 0) throw new AppError(`${file}: limits.workers takes 1 or more`);
 
 	const quills = get<string>('quills');

@@ -155,7 +155,8 @@ async function main(argv: string[]): Promise<number> {
 			for (const d of diagnostics) console.error(format(d));
 		} else {
 			console.error(`error: ${message(err)}`);
-			if (err instanceof Usage) for (const line of pointer(verb, message(err))) console.error(line);
+			if (err instanceof Usage && err.helps)
+				for (const line of pointer(verb, message(err))) console.error(line);
 		}
 		return code;
 	}

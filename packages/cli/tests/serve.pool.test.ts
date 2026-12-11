@@ -1,0 +1,89 @@
+/**
+ * The render pool's replacements other than a timeout's, which `serve.api` reaches over HTTP:
+ * after a set number of jobs, and after a child dies unasked. It runs against `dist/`, since the
+ * pool forks the compiled worker, and reads the children from `ps`.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scratch } from './helpers/collection.js';
+
+const BIN = fileURLToPath(new URL('../dist/bin/quillmark.js', import.meta.url));
+const POOL = new URL('../dist/serve/pool.js', import.meta.url).href;
+
+type PoolModule = typeof import('../src/serve/pool.js');
+
+const temp = scratch('quillmark-serve-pool-');
+let quiver: string;
+let Pool: PoolModule['Pool'];
+
+/** The pool's children: this process's own render workers, as `ps` lists them. */
+const children = (): number[] =>
+	execFileSync('ps', ['-o', 'pid=,stat=,args=', '--ppid', String(process.pid)], {
+		encoding: 'utf8'
+	})
+		.split('\n')
+		.map((line) => line.trim().split(/\s+/))
+		.filter(([, stat, ...args]) => !stat?.startsWith('Z') && args.join(' ').includes('worker.js'))
+		.map(([pid]) => Number(pid));
+
+async function until(test: () => boolean): Promise<void> {
+	for (let i = 0; i < 200 && !test(); i++) await new Promise((ok) => setTimeout(ok, 50));
+	expect(test()).toBe(true);
+}
+
+const job = { document: '~~~\n$quill: showcase\n~~~\n' };
+
+beforeAll(async () => {
+	const source = await temp.collection();
+	quiver = join(await temp.dir(), 'quiver');
+	execFileSync(process.execPath, [BIN, 'pack', '-o', quiver], { cwd: source });
+	({ Pool } = (await import(POOL)) as PoolModule);
+}, 120_000);
+
+afterAll(() => temp.cleanup());
+
+describe('the render pool', () => {
+	it('replaces a child after its set number of jobs', async () => {
+		const pool = new Pool({
+			quiver,
+			workers: 1,
+			queue: 4,
+			timeoutMs: 30_000,
+			recycleAfter: 2,
+			recycleRssMb: 100_000
+		});
+		try {
+			await pool.whenReady();
+			const [first] = children();
+			for (let i = 0; i < 2; i++)
+				expect((await pool.run('validate_document', job, true)).status).toBe(200);
+			await until(() => pool.ready === 1 && !children().includes(first!));
+			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
+
+	it('replaces a child that dies unasked, and answers on', async () => {
+		const pool = new Pool({
+			quiver,
+			workers: 1,
+			queue: 4,
+			timeoutMs: 30_000,
+			recycleAfter: 200,
+			recycleRssMb: 100_000
+		});
+		try {
+			await pool.whenReady();
+			const [first] = children();
+			process.kill(first!, 'SIGKILL');
+			await until(() => pool.ready === 1 && children().some((pid) => pid !== first));
+			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
+});

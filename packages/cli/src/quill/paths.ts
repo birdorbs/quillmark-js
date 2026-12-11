@@ -18,6 +18,9 @@ export const STARTER = fileURLToPath(new URL('../../starter/', import.meta.url))
 /** The reference pages and scripts for building a quill, which `docs` prints. */
 export const SKILL = fileURLToPath(new URL('../../skill/', import.meta.url));
 
+/** This package's README, whose sections on the app `docs` prints. */
+export const README = fileURLToPath(new URL('../../README.md', import.meta.url));
+
 /** The directory at a quill's root that is never part of the quill (quillmark `OUT_DIR`):
  *  where a verb run inside the quill writes what it makes from it. */
 export const OUT = 'out';

@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
+import { APP_YAML, AppError, readApp } from '../app/config.js';
+import { ThemeError, checkTheme } from '../app/theme.js';
 import { located } from '../render.js';
 import { EXIT, said, toReport } from '../report.js';
 import {
@@ -46,6 +48,20 @@ function quillsOf(target: Target): QuillAt[] {
 	return [];
 }
 
+/** What `serve` and `build` would refuse in the working directory's `app.yaml` and its theme. */
+async function appNotes(cwd: string): Promise<Diagnostic[]> {
+	if (!existsSync(join(cwd, APP_YAML))) return [];
+	try {
+		const app = await readApp(cwd);
+		if (app.web.theme !== undefined)
+			checkTheme(await readFile(app.web.theme, 'utf8'), relative(cwd, app.web.theme));
+		return [];
+	} catch (err) {
+		if (!(err instanceof AppError || err instanceof ThemeError)) throw err;
+		return [said('error', 'check::app_invalid', err.message)];
+	}
+}
+
 async function check(args: Args, io: Io): Promise<Outcome> {
 	const strict = args.switches.has('--strict');
 	const regions = args.switches.has('--regions');
@@ -73,6 +89,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 				'A directory holding quills/ needs no other file: delete Quiver.yaml.'
 			)
 		);
+	notes.push(...(await appNotes(io.cwd)));
 	for (const note of notes) io.err(format(note));
 	if (documents.length === 0) {
 		for (const quill of quillsOf(target!)) results.push(await checkQuill(engine, quill, io.cwd));
@@ -152,7 +169,9 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 		}
 	}
 	io.out(`\n${passed}/${results.length} passed`);
-	const ok = passed === results.length;
+	const ok = passed === results.length && !notes.some((d) => d.severity === 'error' || strict);
+	if (passed === results.length && !ok)
+		io.err(strict ? 'FAIL  warnings under --strict' : 'FAIL  the app');
 	return {
 		code: ok ? EXIT.ok : EXIT.wrong,
 		report: {

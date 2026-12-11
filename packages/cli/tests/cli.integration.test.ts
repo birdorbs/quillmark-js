@@ -172,6 +172,53 @@ describe('quillmark check', () => {
 			expect(report.diagnostics).toContainEqual(
 				expect.objectContaining({ severity: 'warning', code: 'check::quiver_yaml_unread' })
 			);
+
+			const strict = await refused(['check', '--strict', '--json'], source);
+			expect(strict.code).toBe(1);
+			expect((JSON.parse(strict.stdout!) as Report).ok).toBe(false);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'holds the app.yaml and app.css in the working directory to what serve refuses',
+		async () => {
+			const source = await temp.collection();
+			await writeFile(join(source, 'app.yaml'), 'name: Forms\nweb: { theme: app.css }\n');
+			await writeFile(join(source, 'app.css'), ':root { --qm-accent: teal; }\n');
+			await run(process.execPath, [BIN, 'check'], { cwd: source });
+
+			await writeFile(join(source, 'app.css'), 'body { color: red; }\n');
+			const theme = await refused(['check', '--json'], source);
+			expect(theme.code).toBe(1);
+			expect((JSON.parse(theme.stdout!) as Report).diagnostics).toContainEqual(
+				expect.objectContaining({
+					code: 'check::app_invalid',
+					message: expect.stringContaining('app.css:1')
+				})
+			);
+
+			await writeFile(join(source, 'app.yaml'), 'limits: { wokers: 2 }\n');
+			const config = await refused(['check'], source);
+			expect(config.message).toMatch(/wokers/);
+			expect(config.message).not.toMatch(/--help/);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'finds the quill a document names from the working directory, inside that quill',
+		async () => {
+			const parent = await temp.dir();
+			await run(process.execPath, [BIN, 'init', 'lq'], { cwd: parent });
+			await writeFile(join(parent, 'my.md'), '~~~\n$quill: lq\n~~~\n');
+			const quill = join(parent, 'lq');
+			const checked = await run(process.execPath, [BIN, 'check', '../my.md'], { cwd: quill });
+			expect(checked.stdout).toContain('1/1 passed');
+			await run(process.execPath, [BIN, 'render', '../my.md', '-o', join(parent, 'my.pdf')], {
+				cwd: quill
+			});
+			expect(existsSync(join(parent, 'my.pdf'))).toBe(true);
 		},
 		RENDER_MS
 	);
@@ -900,6 +947,25 @@ describe('quillmark docs', () => {
 
 		const failure = await refused(['docs', 'nonesuch'], at);
 		expect(failure.code).toBe(2);
+	});
+
+	it("prints the README's sections on running the app", async () => {
+		const at = await temp.dir();
+		const { stdout } = await run(process.execPath, [BIN, 'docs'], { cwd: at });
+		expect([...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1])).toEqual(
+			expect.arrayContaining(['serve', 'api', 'app-yaml', 'app-css'])
+		);
+		const readme = await readFile(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
+		for (const [page, heading] of [
+			['serve', '## Running the app'],
+			['api', '### The API'],
+			['app-yaml', '### app.yaml']
+		] as const) {
+			const printed = (await run(process.execPath, [BIN, 'docs', page], { cwd: at })).stdout;
+			expect(printed.startsWith(`${heading}\n`)).toBe(true);
+			expect(readme).toContain(printed.trimEnd());
+			expect(printed.slice(heading.length)).not.toMatch(/\n#{2,3} /);
+		}
 	});
 });
 

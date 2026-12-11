@@ -35,7 +35,7 @@ npx quillmark studio --open
 npm install --save-dev quillmark
 ```
 
-A project that wants every machine and CI run on one release pins quillmark and nothing else. quillmark carries `@quillmark/quiver`, `@quillmark/fonts` and `@quillmark/wasm` at exact versions, and its client is built against those same three, so what `check` renders, what `studio` shows and what a deploy serves are one release. Upgrading quillmark upgrades all of it. `dist/client/carried.json` names the versions, and each release's notes say the same in one line.
+A project that wants every machine and CI run on one release pins quillmark and nothing else. quillmark carries `@quillmark/quiver`, `@quillmark/fonts` and `@quillmark/wasm` at exact versions, and its client is built against those same three, so what `check` renders, what `studio` shows and what a deploy serves are one release. Upgrading quillmark upgrades all of it. A built site's `dist/carried.json` names the versions, and each release's notes say the same in one line.
 
 ## Several quills
 
@@ -167,14 +167,22 @@ Without `-o`, the file lands beside the document, or in the working directory na
 
 ## Running the app
 
-`serve` runs the app over the quills from one process: the web page where people pick a quill, fill in the form, see the page and download it, rendered in their browser. It needs no build and no config.
+`serve` runs the app over the quills from one process: the web page where people pick a quill, fill in the form, see the page and download it, rendered in their browser, and a REST API that validates and renders for code. It needs no build and no config.
+
+**Run it.** From the quill or the `quills/` folder you are in, or naming one:
 
 ```sh
-npx quillmark check && npx quillmark serve --open    # the quill or quills/ folder you are in
+npx quillmark check && npx quillmark serve --open    # http://localhost:4175/
 npx quillmark serve public/quills                    # a directory pack wrote, as it is
 ```
 
-It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it. It binds `127.0.0.1:4175`, this machine alone. There is no authentication, so on any other address it prints a warning, and it is yours to put behind a proxy or a private network; it answers only the names `allow_hosts` lists. The page opens each quill on its blank form and shows none of studio's author controls; `web.author_controls: true` shows them.
+**Configure it.** `app.yaml` beside `quills/` names the app, picks what is served, and sets where it listens and the limits on what it is asked; `app.css` beside it sets the page's colours and type. Both are optional, and `check` holds them to what `serve` refuses, so one gate covers a deploy.
+
+**Deploy it.** Any host that runs Node 24 and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s static site instead, without the API.
+
+It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart. It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. The page opens each quill on its blank form and shows none of studio's author controls; `web.author_controls: true` shows them. It prints one line per API request, its method, path, status and time, and one for each refusal by name, origin or rate, and never a body.
+
+**Size the machine for the renders.** Every validate and render runs in a child process, `limits.workers` of them, each about 170 MB at rest, and one render can grow its process's engine memory to 4 GiB, the most a WASM instance holds. Give the container roughly 1.5 GiB per worker plus the main process, and set `limits.workers` to what it has: a process past 1.5 GiB after a job is replaced, and so is one that traps or passes the render timeout, so a document that exhausts the engine costs that process and not the server. Behind a proxy the rate limit counts the proxy's address: let the proxy limit, and set `limits.requests_per_minute: 0`.
 
 `studio` is the same server and the same page with the author's preset: drafts, a repack on every save, the controls shown and each quill opened on its example.
 
@@ -195,7 +203,7 @@ curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
   -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
 ```
 
-Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address. The rate is counted by the connecting address, so behind a proxy it counts the proxy: there, let the proxy limit and set it to `0`. Every validate and render runs in a child process, so a document that exhausts the engine costs that process, which is replaced, and not the server.
+A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
 
 ### app.yaml
 
@@ -211,20 +219,17 @@ allow_hosts: [forms.example.org] # names answered beside localhost
 web: { enabled: true, theme: app.css, author_controls: false }
 api: { enabled: true, cors_origins: [https://intranet.example.org] }
 limits:
-  workers: 3 # render processes; the CPU count less one, between 1 and 4
-  queue: 6 # requests waiting beyond them
+  workers: 3 # render processes, 1 or more; default the CPU count less one, at most 4
+  queue: 48 # requests waiting beyond them; default 16 a worker
   render_timeout_ms: 30000
   document_bytes: 1048576
   attachment_bytes: 10485760
-  attachments: 32
   request_bytes: 26214400
   max_ppi: 300
-  recycle_after: 200 # jobs before a process is replaced
-  recycle_rss_mb: 1536
   requests_per_minute: 120 # per address; unset is unlimited on loopback, 120 elsewhere, 0 unlimited
 ```
 
-`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` reads `name`, `description`, `quills`, `drafts`, the `web` keys and `api.cors_origins`, `build` all of those but the last, and both ignore the rest; `init`, `adopt`, `check`, `render` and `pack` read neither file.
+`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` reads `name`, `description`, `quills`, `drafts`, the `web` keys and `api.cors_origins`, `build` all of those but the last, and both ignore the rest; `check` holds `app.yaml` and its theme in the working directory to what `serve` and `build` would refuse, and `init`, `adopt`, `render` and `pack` read neither file.
 
 ### app.css
 
@@ -264,6 +269,7 @@ npx quillmark check && npx quillmark build
 | `index.html`, `assets/*` | the client, with the site's name stamped into the page |
 | `quiver/`                | the packed quills, where the client looks              |
 | `app.css`                | the theme, empty when none is given                    |
+| `carried.json`           | the quiver, fonts and wasm releases the client carries |
 
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 

@@ -61,12 +61,12 @@ export interface Context {
 
 const TRAP = 'runtime::backend_trapped';
 
-/** The quill and document a request names. Throws an `Answer` where it names neither. */
-async function opened(
+/** The quill a request names. Throws an `Answer` where it names none served. */
+async function chosen(
 	ctx: Context,
-	input: { document?: string | AuthoringDocument; quill?: string; blank?: boolean },
+	input: { document?: string | AuthoringDocument; quill?: string },
 	need: 'document' | 'any'
-): Promise<{ quill: Quill; ref: string; doc: Document }> {
+): Promise<{ quill: Quill; ref: string }> {
 	let asked = input.quill;
 	if (asked === undefined && typeof input.document === 'string') {
 		const probe = ctx.parse(input.document);
@@ -96,7 +96,16 @@ async function opened(
 			'`GET /api/quills` lists the quills served.'
 		);
 	}
-	const quill = await ctx.quiver.getQuill(ref);
+	return { quill: await ctx.quiver.getQuill(ref), ref };
+}
+
+/** The request's document under `quill`, or its example or blank form where it gives none. */
+function parsed(
+	ctx: Context,
+	quill: Quill,
+	ref: string,
+	input: { document?: string | AuthoringDocument; quill?: string; blank?: boolean }
+): Document {
 	if (typeof input.document === 'string') {
 		const doc = quill.parse(input.document);
 		if (input.quill !== undefined) {
@@ -117,13 +126,10 @@ async function opened(
 				);
 			}
 		}
-		return { quill, ref, doc };
+		return doc;
 	}
-	if (input.document !== undefined) return { quill, ref, doc: quill.fromAuthoring(input.document) };
-	const doc = input.blank
-		? quill.seedDocument()
-		: (quill.exampleDocument() ?? quill.seedDocument());
-	return { quill, ref, doc };
+	if (input.document !== undefined) return quill.fromAuthoring(input.document);
+	return input.blank ? quill.seedDocument() : (quill.exampleDocument() ?? quill.seedDocument());
 }
 
 const both = (quill: Quill, doc: Document) => ({
@@ -158,19 +164,26 @@ function answerOf(ctx: Context, err: unknown, refused: number): Answer {
 }
 
 export async function validateDocument(ctx: Context, input: ValidateInput): Promise<Answer> {
-	let opened_: Awaited<ReturnType<typeof opened>>;
-	try {
-		opened_ = await opened(ctx, input, 'document');
-	} catch (err) {
+	// The verdict is data: a document that does not parse is a document that is not ok.
+	const verdict = (err: unknown, ref?: string): Answer => {
 		const answer = answerOf(ctx, err, 200);
 		if (answer.status !== 200) return answer;
-		// The verdict is data: a document that does not parse is a document that is not ok.
-		return {
-			status: 200,
-			body: { ok: false, diagnostics: (answer.body as { diagnostics: Diagnostic[] }).diagnostics }
-		};
+		const { diagnostics } = answer.body as { diagnostics: Diagnostic[] };
+		return { status: 200, body: { ok: false, ...(ref === undefined ? {} : { ref }), diagnostics } };
+	};
+	let quill: Quill;
+	let ref: string;
+	try {
+		({ quill, ref } = await chosen(ctx, input, 'document'));
+	} catch (err) {
+		return verdict(err);
 	}
-	const { quill, ref, doc } = opened_;
+	let doc: Document;
+	try {
+		doc = parsed(ctx, quill, ref, input);
+	} catch (err) {
+		return verdict(err, ref);
+	}
 	try {
 		const diagnostics = [...doc.warnings, ...quill.validate(doc)];
 		return {
@@ -187,6 +200,9 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 	}
 }
 
+/** On a render answered as one file's bytes, how many warnings the JSON form would list. */
+export const WARNINGS_HEADER = 'x-quillmark-warnings';
+
 const EXTENSIONS: Record<Format, string> = { pdf: 'pdf', docx: 'docx', png: 'png', svg: 'svg' };
 
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
@@ -197,10 +213,10 @@ export async function renderDocument(
 	{ json }: { json: boolean }
 ): Promise<Answer> {
 	const format = input.format ?? 'pdf';
-	let state: Awaited<ReturnType<typeof opened>> | undefined;
+	let doc: Document | undefined;
 	try {
-		state = await opened(ctx, input, 'any');
-		const { quill, ref, doc } = state;
+		const { quill, ref } = await chosen(ctx, input, 'any');
+		doc = parsed(ctx, quill, ref, input);
 		const supported = await ctx.engine.supportedFormats(quill);
 		if (!supported.includes(format))
 			return fail(
@@ -209,14 +225,17 @@ export async function renderDocument(
 				`${ref} does not write ${format}`,
 				`It writes ${supported.join(', ')}.`
 			);
+		const named = new Set(input.attachments === undefined ? [] : quill.references(doc));
 		const attachments =
 			input.attachments === undefined
 				? undefined
 				: Object.fromEntries(
-						Object.entries(input.attachments).map(([key, value]) => [
-							key,
-							typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : value
-						])
+						Object.entries(input.attachments)
+							.filter(([key]) => named.has(key))
+							.map(([key, value]) => [
+								key,
+								typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : value
+							])
 					);
 		const options = {
 			format,
@@ -225,7 +244,7 @@ export async function renderDocument(
 			...(input.pages === undefined ? {} : { pages: input.pages })
 		};
 		const result = await ctx.engine.render(quill, doc, options, input.today, attachments);
-		const diagnostics = [...doc.warnings, ...result.warnings];
+		const diagnostics = [...quill.warnings, ...doc.warnings, ...result.warnings];
 		const paged = result.artifacts.length > 1;
 		if (!json) {
 			if (result.artifacts.length !== 1)
@@ -239,6 +258,7 @@ export async function renderDocument(
 			return {
 				status: 200,
 				body: undefined,
+				headers: { [WARNINGS_HEADER]: String(diagnostics.length) },
 				bytes: {
 					data: artifact!.bytes,
 					mimeType: artifact!.mimeType,
@@ -264,6 +284,6 @@ export async function renderDocument(
 	} catch (err) {
 		return answerOf(ctx, err, 422);
 	} finally {
-		state?.doc.free();
+		doc?.free();
 	}
 }

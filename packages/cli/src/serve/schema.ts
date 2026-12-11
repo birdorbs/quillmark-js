@@ -19,6 +19,7 @@ export interface Schema {
 	minItems?: number;
 	pattern?: string;
 	format?: string;
+	contentMediaType?: string;
 	/** A schema the engine supplies at runtime, such as a quill's authoring schema. */
 	$comment?: string;
 }

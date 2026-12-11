@@ -55,7 +55,7 @@ describe('app.yaml', () => {
 		expect(app.allowHosts).toEqual(['forms.example.org']);
 		expect(app.web).toEqual({ enabled: true, theme: join(dir, 'app.css'), authorControls: true });
 		expect(app.api.corsOrigins).toEqual(['https://example.org']);
-		expect(app.limits).toMatchObject({ workers: 2, queue: 4, max_ppi: 150 });
+		expect(app.limits).toMatchObject({ workers: 2, queue: 32, max_ppi: 150 });
 		expect(siteName(app, dir)).toEqual({
 			name: 'Office forms',
 			description: 'The forms the office fills in.'

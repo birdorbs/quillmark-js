@@ -41,7 +41,7 @@ const diagnostics: Schema = { type: 'array', items: diagnostic };
 const reference: Schema = {
 	type: 'string',
 	description: 'A quill: `name`, `name@1.2` or `name@1.2.3`.',
-	pattern: '^[a-z][a-z0-9_]*(@[0-9]+(\\.[0-9]+){0,2})?$'
+	pattern: '^[a-z][a-z0-9_]{0,63}(@[0-9]+\\.[0-9]+(\\.[0-9]+)?)?$'
 };
 
 const authoring: Schema = {
@@ -253,35 +253,143 @@ export const FAILURE: Schema = failure;
 export const operation = (name: Operation['name']): Operation =>
 	OPERATIONS.find((o) => o.name === name)!;
 
+const REFUSALS: Record<string, string> = {
+	'400': 'The request does not fit the operation.',
+	'403': 'A browser page at an origin `api.cors_origins` does not list.',
+	'404': 'No such quill is served.',
+	'413': 'Over a size limit.',
+	'415': 'Neither JSON nor multipart.',
+	'422': 'The document does not parse or render.',
+	'429': 'Over the per-address rate.',
+	'500': 'The engine failed on this document.',
+	'503': 'Every render process is busy and the queue is full.',
+	'504': 'Over the render timeout.'
+};
+
+const STATUSES: Record<Operation['name'], string[]> = {
+	list_quills: ['403', '429'],
+	get_quill: ['400', '403', '404', '429'],
+	validate_document: ['400', '403', '404', '413', '415', '429', '500', '503', '504'],
+	render_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504']
+};
+
+const retryAfter = {
+	'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
+};
+
+const MIME: Record<Format, string> = {
+	pdf: 'application/pdf',
+	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	png: 'image/png',
+	svg: 'image/svg+xml'
+};
+
+const health: Schema = {
+	type: 'object',
+	required: ['ok', 'workers'],
+	properties: {
+		ok: { type: 'boolean' },
+		workers: {
+			type: 'object',
+			required: ['ready', 'size'],
+			properties: { ready: { type: 'integer' }, size: { type: 'integer' } }
+		}
+	}
+};
+
+function responses(op: Operation): Record<string, unknown> {
+	const done: Record<string, unknown> = {
+		'application/json': { schema: op.output }
+	};
+	const headers: Record<string, unknown> = {};
+	if (op.name === 'render_document') {
+		for (const format of FORMATS)
+			done[MIME[format]] = { schema: { type: 'string', contentMediaType: MIME[format] } };
+		Object.assign(headers, {
+			'Content-Disposition': {
+				description: 'The file name, where the answer is one file.',
+				schema: { type: 'string' }
+			},
+			'X-Quillmark-Warnings': {
+				description: 'How many warnings the JSON answer would list, where the answer is one file.',
+				schema: { type: 'integer' }
+			}
+		});
+	}
+	const out: Record<string, unknown> = {
+		'200': {
+			description:
+				op.name === 'render_document'
+					? 'Rendered: under `Accept: application/json` every page in base64, otherwise the one file.'
+					: 'Done.',
+			...(Object.keys(headers).length === 0 ? {} : { headers }),
+			content: done
+		}
+	};
+	for (const status of STATUSES[op.name])
+		out[status] = {
+			description: REFUSALS[status],
+			...(status === '429' || status === '503' ? { headers: retryAfter } : {}),
+			content: { 'application/json': { schema: failure } }
+		};
+	return out;
+}
+
+function requestBody(op: Operation): Record<string, unknown> {
+	const content: Record<string, unknown> = { 'application/json': { schema: op.input } };
+	if (op.name === 'render_document')
+		content['multipart/form-data'] = {
+			schema: {
+				type: 'object',
+				required: ['request'],
+				properties: {
+					request: {
+						type: 'string',
+						description: 'The JSON request, without `attachments`.'
+					}
+				},
+				additionalProperties: {
+					type: 'string',
+					contentMediaType: 'application/octet-stream',
+					description: 'One file part per attachment key.'
+				}
+			},
+			encoding: { request: { contentType: 'application/json' } }
+		};
+	return { required: true, content };
+}
+
 /** The OpenAPI 3.1 document, read off `OPERATIONS`. */
 export function openapi(version: string): Record<string, unknown> {
 	const paths: Record<string, Record<string, unknown>> = {};
 	for (const op of OPERATIONS) {
-		const responses = {
-			'200': { description: 'Done.', content: { 'application/json': { schema: op.output } } },
-			default: { description: 'Refused.', content: { 'application/json': { schema: failure } } }
-		};
-		const entry: Record<string, unknown> =
-			op.method === 'GET'
+		const entry: Record<string, unknown> = {
+			operationId: op.name,
+			description: op.description,
+			...(op.method === 'GET'
 				? {
-						operationId: op.name,
-						description: op.description,
 						parameters: op.path.includes('{ref}')
 							? [{ name: 'ref', in: 'path', required: true, schema: reference }]
-							: [],
-						responses
+							: []
 					}
-				: {
-						operationId: op.name,
-						description: op.description,
-						requestBody: {
-							required: true,
-							content: { 'application/json': { schema: op.input } }
-						},
-						responses
-					};
+				: { requestBody: requestBody(op) }),
+			responses: responses(op)
+		};
 		paths[op.path] = { [op.method.toLowerCase()]: entry };
 	}
+	paths['/healthz'] = {
+		get: {
+			operationId: 'health',
+			description: 'Whether a render process is ready.',
+			responses: {
+				'200': { description: 'Ready.', content: { 'application/json': { schema: health } } },
+				'503': {
+					description: 'No render process is ready.',
+					content: { 'application/json': { schema: health } }
+				}
+			}
+		}
+	};
 	return {
 		openapi: '3.1.0',
 		info: { title: 'quillmark serve', version },

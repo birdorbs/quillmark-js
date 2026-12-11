@@ -39,7 +39,7 @@ interface Waiting {
 	done: (answer: Answer) => void;
 }
 
-/** A child's JS heap, apart from the engine's WASM memory, which `recycle_rss_mb` bounds. */
+/** A child's JS heap, apart from the engine's WASM memory, which `RECYCLE_RSS_MB` bounds. */
 const HEAP_MB = 512;
 
 export class Pool {

@@ -206,6 +206,7 @@ export function createStaticServer(
 		// its own, and the name it asked by is all that tells its request from the author's.
 		const name = hostnameOf(req.headers.host);
 		if (!answered.has(name) && !(route !== undefined && isProbe(req))) {
+			console.log(`${req.method} ${req.url} 403 refused: asked by ${name}`);
 			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(refusal(name));
 			return;
 		}

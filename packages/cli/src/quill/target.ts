@@ -31,7 +31,10 @@ export type Target =
 	| { kind: 'document'; path: string };
 
 /** A refusal of what was typed, which exits 2 rather than 1. */
-export class Usage extends Error {}
+export class Usage extends Error {
+	/** Whether the verb's `--help` would help: not for a file the invocation read. */
+	readonly helps: boolean = true;
+}
 
 const NAME = /^[a-z][a-z0-9_]*(@[0-9A-Za-z.+-]+)?$/;
 
@@ -190,7 +193,7 @@ export async function quillOfDocument(
 	parsed.free();
 	if (quills !== undefined) return quillInQuiver(quills.quiver, ref, quills.root);
 	const name = ref.split('@')[0]!;
-	const found = enclosing(dirname(path));
+	const found = enclosing(dirname(path)) ?? enclosing(cwd);
 	if (found?.holds === 'quill') {
 		const quill = quillAtPath(found.dir, cwd);
 		return {
@@ -208,7 +211,7 @@ export async function quillOfDocument(
 	const root = found?.holds === 'quills' ? found.dir : enclosingQuills(cwd);
 	if (root === undefined)
 		throw new Usage(
-			`${relative(cwd, path)} names ${ref}, and no quill or ${QUILLS}/ folder encloses it: name the quill's path before the document`
+			`${relative(cwd, path)} names ${ref}, and no quill or ${QUILLS}/ folder encloses it or the working directory: name the quill's path before the document`
 		);
 	return quillInQuiver(await fromDir(root), ref, root);
 }

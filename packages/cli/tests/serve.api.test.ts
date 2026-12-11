@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { get } from 'node:http';
+import { get, request } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,8 @@ const START_MS = 120_000;
 
 const temp = scratch('quillmark-serve-api-');
 const children: ChildProcess[] = [];
+/** What each server printed, by its address. */
+const printed = new Map<string, () => string>();
 let api: URL;
 let tight: URL;
 let guarded: URL;
@@ -42,7 +44,9 @@ function serving(cwd: string): Promise<URL> {
 			const match = /http:\/\/\S+/.exec(out);
 			if (match) {
 				clearTimeout(timer);
-				ok(new URL(match[0]));
+				const url = new URL(match[0]);
+				printed.set(url.origin, () => out);
+				ok(url);
 			}
 		});
 		child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
@@ -58,6 +62,39 @@ function statusFor(base: URL, path: string, host: string): Promise<number> {
 			ok(res.statusCode!);
 		}).on('error', no)
 	);
+}
+
+/** A POST whose body of `size` bytes is sent in chunks with no length, as a stream uploads. */
+function chunked(
+	base: URL,
+	path: string,
+	size: number
+): Promise<{ status: number; connection?: string; code?: string }> {
+	return new Promise((ok, no) => {
+		const req = request(
+			{
+				hostname: base.hostname,
+				port: base.port,
+				path: `/${path}`,
+				method: 'POST',
+				headers: { 'content-type': 'application/json' }
+			},
+			(res) => {
+				let text = '';
+				res.on('data', (chunk: Buffer) => (text += chunk.toString()));
+				res.on('end', () =>
+					ok({
+						status: res.statusCode!,
+						connection: res.headers.connection,
+						code: (JSON.parse(text) as { error: { code: string } }).error.code
+					})
+				);
+			}
+		);
+		req.on('error', no);
+		for (let sent = 0; sent < size; sent += 512) req.write('x'.repeat(512));
+		req.end();
+	});
 }
 
 /** The conformance file's quill with a body that holds images, under `quills/`. */
@@ -165,6 +202,15 @@ describe('serve /api', () => {
 		};
 		expect(refused.ok).toBe(false);
 		expect(refused.diagnostics.length).toBeGreaterThan(0);
+
+		const unshaped = await post(api, 'api/validate', {
+			document: { fields: 'none' },
+			quill: 'showcase'
+		});
+		expect(unshaped.status).toBe(200);
+		const named = (await held(unshaped, 'validate_document')) as { ok: boolean; ref: string };
+		expect(named.ok).toBe(false);
+		expect(named.ref).toMatch(/^showcase@/);
 	});
 
 	it('renders the example as the bytes of one file, and every page as JSON when asked', async () => {
@@ -232,7 +278,14 @@ describe('serve /api', () => {
 			const failed = (await held(res, 'render_document')) as { error: { code: string } };
 			expect(failed.error.code).toBe(code);
 		}
-		expect((await fetch(new URL('api/render', api))).status).toBe(405);
+		const wrong = await fetch(new URL('api/render', api));
+		expect(wrong.status).toBe(405);
+		expect(wrong.headers.get('allow')).toBe('POST');
+		const head = await fetch(new URL('api/quills', api), { method: 'HEAD' });
+		expect(head.status).toBe(200);
+		expect(await head.text()).toBe('');
+		const major = await post(api, 'api/render', { quill: 'showcase@0' });
+		expect(major.status).toBe(400);
 		expect((await fetch(new URL('api/nonesuch', api))).status).toBe(404);
 		const malformed = await fetch(new URL('api/quills/%E0%A4%A', api));
 		expect(malformed.status).toBe(400);
@@ -255,6 +308,11 @@ describe('serve /api', () => {
 		expect(((await held(long, 'render_document')) as { error: { code: string } }).error.code).toBe(
 			'serve::document_too_large'
 		);
+		expect(await chunked(tight, 'api/render', 4096)).toMatchObject({
+			status: 413,
+			connection: 'close',
+			code: 'serve::request_too_large'
+		});
 		const sharp = await post(tight, 'api/render', { quill: 'showcase', format: 'png', ppi: 300 });
 		expect(sharp.status).toBe(400);
 		// A 1 ms budget no render meets: the child is killed and replaced.
@@ -281,6 +339,9 @@ describe('serve /api', () => {
 		expect(preflight.status).toBe(204);
 		expect(preflight.headers.get('access-control-allow-origin')).toBe('https://forms.example.org');
 		expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
+		expect(preflight.headers.get('access-control-expose-headers')).toContain(
+			'x-quillmark-warnings'
+		);
 	});
 
 	it('limits the requests one address makes a minute', async () => {
@@ -302,7 +363,9 @@ describe('serve /api', () => {
 			paths: Record<string, Record<string, { operationId: string }>>;
 		};
 		expect(doc.openapi).toBe('3.1.0');
-		const ids = Object.values(doc.paths).flatMap((p) => Object.values(p).map((o) => o.operationId));
+		const ids = Object.values(doc.paths)
+			.flatMap((p) => Object.values(p).map((o) => o.operationId))
+			.filter((id) => id !== 'health');
 		expect(ids.sort()).toEqual(OPERATIONS.map((o) => o.name).sort());
 		const health = (await (await fetch(new URL('healthz', api))).json()) as {
 			ok: boolean;
@@ -313,4 +376,17 @@ describe('serve /api', () => {
 		expect(await statusFor(api, '/healthz', '10.1.2.3')).toBe(200);
 		expect(await statusFor(api, '/api/quills', '10.1.2.3')).toBe(403);
 	});
+
+	it('takes a burst on its defaults, and logs each request on one line', async () => {
+		const answers = await Promise.all(
+			Array.from({ length: 20 }, () =>
+				post(api, 'api/render', { quill: 'showcase', format: 'svg', pages: [0] })
+			)
+		);
+		expect(answers.map((a) => a.status)).toEqual(Array(20).fill(200));
+		const file = answers[0]!;
+		expect(Number(file.headers.get('x-quillmark-warnings'))).toBeGreaterThanOrEqual(0);
+		expect(printed.get(api.origin)!()).toMatch(/^POST \/api\/render 200 \d+ms$/m);
+		expect(printed.get(guarded.origin)!()).toMatch(/ 429 \d+ms serve::rate_limited$/m);
+	}, 120_000);
 });
