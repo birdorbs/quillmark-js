@@ -2,7 +2,7 @@ quill:
   name: letter
   version: 0.1.0
   backend: typst
-  description: A letter on warm paper under a bold two-line name, with enclosures and numbered P.S. notes
+  description: A letter on cream paper under a letterhead in spaced capitals, with enclosures and numbered P.S. notes
   license: CC0-1.0
 
 typst:
@@ -24,12 +24,12 @@ schema:
       sender:
         type: text
         example: Ada Lovelace
-        description: Your name, as it appears in the letterhead and the signature. Its last word takes a line of its own.
+        description: Your name, as it appears in the letterhead, the signature and the foot of each page.
       tagline:
         type: text
         default: ""
         example: Countess of Lovelace
-        description: A line above the date in the letterhead. Leave blank for none.
+        description: A line under your name in the letterhead. Leave blank for none.
       recipient:
         type: text
         example: Mr. Babbage
@@ -52,9 +52,9 @@ schema:
         description: The word before your signature.
       ink:
         type: enum
-        values: [oxblood, navy, forest, graphite]
-        default: oxblood
-        description: The colour of the name, the signature and the rules.
+        values: [navy, oxblood, forest, graphite]
+        default: navy
+        description: The colour of the letterhead, the signature and the rules.
       enclosures:
         type: array
         max: 6
