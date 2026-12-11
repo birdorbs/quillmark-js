@@ -94,7 +94,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--open`               | `studio`, `serve`                                   | open the page in your browser                                                                                                                                                                                                           |
 | `--json`               | `init`, `adopt`, `check`, `render`, `pack`, `build` | print one object, `ok`, `files`, `diagnostics` and `next`, and nothing else                                                                                                                                                             |
 
-Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`preview` names `serve`, `build quiver` names `pack`), `quillmark <verb> --help` prints that verb alone, and `quillmark --version` prints the version.
+Every verb exits `0` when it is done, `1` when the thing it checked or rendered is wrong, and `2` when the invocation is wrong, `app.yaml` and `app.css` included. A verb refuses a flag it does not take, an old spelling fails with a line naming its replacement (`preview` names `serve`, `build quiver` names `pack`), `quillmark <verb> --help` prints that verb alone, and `quillmark --version` prints the version.
 
 ## Adopting a Typst project
 

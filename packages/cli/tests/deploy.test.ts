@@ -98,17 +98,17 @@ describe('the layout', () => {
 			source: await quills(),
 			out,
 			page: {
-				name: 'Forms & "notes"',
-				description: 'The <office> forms.',
+				name: 'Forms & "notes" $& $\'',
+				description: 'The <office> forms $`.',
 				authorControls: true,
 				theme
 			},
 			client: await stubClient()
 		});
 		const html = await readFile(join(out, 'index.html'), 'utf8');
-		expect(html).toContain('<title>Forms &amp; &quot;notes&quot;</title>');
-		expect(html).toContain('<meta name="description" content="The &lt;office&gt; forms." />');
-		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot;"');
+		expect(html).toContain('<title>Forms &amp; &quot;notes&quot; $&amp; $&#39;</title>');
+		expect(html).toContain('<meta name="description" content="The &lt;office&gt; forms $`." />');
+		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
 		expect(html).not.toContain('<script');
 		// Last in the head, so the theme orders after the bundle's own sheet.

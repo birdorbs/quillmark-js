@@ -6,6 +6,8 @@
  * (INVARIANTS §"The app").
  */
 
+import { Usage } from '../quill/target.js';
+
 /** The names a theme may set. */
 export const DIALS: readonly string[] = [
 	'--qm-bg',
@@ -25,7 +27,7 @@ export const DIALS: readonly string[] = [
 /** What a value may not hold: a fetch, an escape that could spell one, or a nested rule. */
 const FORBIDDEN = /url\s*\(|image(-set)?\s*\(|src\s*\(|\\|@|[{}<]/i;
 
-export class ThemeError extends Error {}
+export class ThemeError extends Usage {}
 
 /** `css` with each comment blanked, newlines kept, so a line number still names the line. */
 function uncommented(css: string): string {

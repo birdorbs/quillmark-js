@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { QUILL_YAML } from '../quill/target.js';
+import { QUILL_YAML, Usage } from '../quill/target.js';
 
 export const APP_YAML = 'app.yaml';
 export const APP_CSS = 'app.css';
@@ -92,7 +92,7 @@ const KEYS: Record<string, Kind> = {
 const SECTIONS = new Set(['listen', 'web', 'api', 'limits']);
 
 /** A refusal of the file, naming it and the key. */
-export class AppError extends Error {}
+export class AppError extends Usage {}
 
 function fits(kind: Kind, value: unknown): boolean {
 	switch (kind) {

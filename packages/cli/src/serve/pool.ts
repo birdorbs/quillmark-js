@@ -39,6 +39,9 @@ interface Waiting {
 	done: (answer: Answer) => void;
 }
 
+/** A child's JS heap, apart from the engine's WASM memory, which `recycle_rss_mb` bounds. */
+const HEAP_MB = 512;
+
 export class Pool {
 	readonly #options: PoolOptions;
 	readonly #children = new Set<Child>();
@@ -135,6 +138,7 @@ export class Pool {
 		if (this.#failures > this.#options.workers) return;
 		const process_ = fork(ENTRY, [this.#options.quiver], {
 			serialization: 'advanced',
+			execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
 			stdio: ['ignore', 'inherit', 'inherit', 'ipc']
 		});
 		const child: Child = { process: process_, ready: false, jobs: 0, retiring: false };

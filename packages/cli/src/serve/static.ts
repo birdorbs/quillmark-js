@@ -70,6 +70,13 @@ export type Route = (req: IncomingMessage, res: ServerResponse) => boolean | Pro
 export const LOCAL_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
 
 /** The hostname of a `Host` header, lower-cased and without its port; `''` for none. */
+/**
+ * A health probe, answered whatever name it asks by: a platform probes the container by its
+ * address, and the answer says how many render processes are ready and nothing else.
+ */
+const isProbe = (req: IncomingMessage): boolean =>
+	req.method === 'GET' && (req.url ?? '').split('?')[0] === '/healthz';
+
 function hostnameOf(host: string | undefined): string {
 	const name = (host ?? '').trim().toLowerCase();
 	return name.startsWith('[') ? name.slice(0, name.indexOf(']') + 1) : name.replace(/:\d*$/, '');
@@ -198,7 +205,7 @@ export function createStaticServer(
 		// Before anything is read: a page on another site reaches a loopback port by a name of
 		// its own, and the name it asked by is all that tells its request from the author's.
 		const name = hostnameOf(req.headers.host);
-		if (!answered.has(name)) {
+		if (!answered.has(name) && !(route !== undefined && isProbe(req))) {
 			res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(refusal(name));
 			return;
 		}

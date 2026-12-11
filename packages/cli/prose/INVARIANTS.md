@@ -146,7 +146,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **Every quill loads before `serve` listens, and one that does not stops it.** A quill missing from a running app reads as a quill that was never offered; a start that fails names the quill and its diagnostics. `serve` does not run the gate, so the recipe is `check` then `serve`, as it is `check` then `build`.
 
-**There is no authentication.** `serve` binds loopback by default; given another address it prints that there is none, and the proxy or the private network in front of it decides who reaches it. A public address answers only the names `allow_hosts` lists, so it refuses to start with none.
+**There is no authentication.** `serve` binds loopback by default; given another address it prints that there is none, and the proxy or the private network in front of it decides who reaches it. A public address answers only the names `allow_hosts` lists, so it refuses to start with none. `/healthz` alone is answered whatever name it is asked by, since a platform probes the container by its address and the answer names nothing but how many render processes are ready.
 
 **A browser page elsewhere does not spend the API.** A request with an `Origin` other than the app's own is refused unless `api.cors_origins` lists it, since any page a visitor opens could otherwise post renders through their browser to a server on their network; a request with no `Origin` is not a browser's and passes, since it can reach the server anyway. One address is held to `limits.requests_per_minute`, which defaults to none on loopback and to 120 elsewhere, so a public bind is never unlimited by omission.
 

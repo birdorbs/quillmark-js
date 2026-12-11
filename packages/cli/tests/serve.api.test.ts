@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { get } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +48,16 @@ function serving(cwd: string): Promise<URL> {
 		child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
 		child.on('exit', (code) => no(new Error(`exited ${code}: ${out}`)));
 	});
+}
+
+/** The status of a GET to `path` asked by the name `host`, which fetch will not set. */
+function statusFor(base: URL, path: string, host: string): Promise<number> {
+	return new Promise((ok, no) =>
+		get({ hostname: base.hostname, port: base.port, path, headers: { host } }, (res) => {
+			res.resume();
+			ok(res.statusCode!);
+		}).on('error', no)
+	);
 }
 
 /** The conformance file's quill with a body that holds images, under `quills/`. */
@@ -223,6 +234,9 @@ describe('serve /api', () => {
 		}
 		expect((await fetch(new URL('api/render', api))).status).toBe(405);
 		expect((await fetch(new URL('api/nonesuch', api))).status).toBe(404);
+		const malformed = await fetch(new URL('api/quills/%E0%A4%A', api));
+		expect(malformed.status).toBe(400);
+		expect(violations(FAILURE, await malformed.json())).toEqual([]);
 		const form = await fetch(new URL('api/render', api), {
 			method: 'POST',
 			headers: { 'content-type': 'text/plain' },
@@ -296,5 +310,7 @@ describe('serve /api', () => {
 		};
 		expect(health.ok).toBe(true);
 		expect(health.workers.ready).toBeGreaterThan(0);
+		expect(await statusFor(api, '/healthz', '10.1.2.3')).toBe(200);
+		expect(await statusFor(api, '/api/quills', '10.1.2.3')).toBe(403);
 	});
 });

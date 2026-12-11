@@ -275,12 +275,15 @@ export function apiRoute(options: ApiOptions) {
 			if (req.method === 'GET' && path === '/api/openapi.json')
 				return { status: 200, body: openapi(options.version) };
 			if (req.method === 'GET' && path === '/api/quills') return listed(engine, options.catalog());
-			if (req.method === 'GET' && path.startsWith('/api/quills/'))
-				return described(
-					engine,
-					options.catalog(),
-					decodeURIComponent(path.slice('/api/quills/'.length))
-				);
+			if (req.method === 'GET' && path.startsWith('/api/quills/')) {
+				let ref: string;
+				try {
+					ref = decodeURIComponent(path.slice('/api/quills/'.length));
+				} catch {
+					return fail(400, 'invalid_request', `${path} is not a well-formed address`);
+				}
+				return described(engine, options.catalog(), ref);
+			}
 			const op = routes.get(`${req.method} ${path}`);
 			if (op === undefined)
 				return [...routes.values()].some((o) => o.path === path)

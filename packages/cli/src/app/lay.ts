@@ -68,14 +68,15 @@ export function stamp(html: string, page: Page): string {
 		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`
 	].join(' ');
 	return html
-		.replace(open[0], `${open[0].slice(0, -1)} ${data}>`)
+		.replace(open[0], () => `${open[0].slice(0, -1)} ${data}>`)
 		.replace(
 			/<title>[\s\S]*?<\/title>/i,
-			`<title>${attr(page.name)}</title>${
-				page.description === undefined
-					? ''
-					: `\n\t\t<meta name="description" content="${attr(page.description)}" />`
-			}`
+			() =>
+				`<title>${attr(page.name)}</title>${
+					page.description === undefined
+						? ''
+						: `\n\t\t<meta name="description" content="${attr(page.description)}" />`
+				}`
 		)
 		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
 }
