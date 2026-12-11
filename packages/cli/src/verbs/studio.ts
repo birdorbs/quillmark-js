@@ -1,5 +1,6 @@
 import { readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
+import { restRoutes } from '../serve/api.js';
 import { runApp } from '../serve/app.js';
 import {
 	HOST,
@@ -9,6 +10,7 @@ import {
 	openBrowser,
 	portOf,
 	sourceOf,
+	VERSION,
 	type Args,
 	type Io,
 	type Outcome,
@@ -34,7 +36,15 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 		host: HOST,
 		port: portOf(args, PORT),
 		allowHosts: allowHosts(args),
-		watch: true
+		watch: true,
+		routes: async (quiver) =>
+			restRoutes({
+				quiver,
+				limits: app.limits,
+				version: VERSION,
+				describe: (err) => (err instanceof Error ? err.message : String(err)),
+				author: true
+			})
 	});
 	const url = frontDoor(port);
 	io.out(`quillmark studio: ${url}`);

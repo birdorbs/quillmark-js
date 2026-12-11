@@ -1,6 +1,7 @@
 import { AppError, readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { runApp } from '../serve/app.js';
+import { restRoutes } from '../serve/api.js';
 import { loadCatalog } from '../serve/catalog.js';
 import { isLoopback } from '../serve/policy.js';
 import { Usage } from '../quill/target.js';
@@ -9,6 +10,7 @@ import {
 	formatter,
 	openBrowser,
 	sourceOf,
+	VERSION,
 	type Args,
 	type Io,
 	type Outcome,
@@ -35,7 +37,7 @@ function portFrom(args: Args, env: string | undefined, file: number | undefined)
 
 /**
  * The app over a set of quills: the web page that fills them in and renders in the browser,
- * from one process. The quills are packed once, without drafts unless asked, and every one is
+ * and the REST API that validates and renders in child processes, from one server. The quills are packed once, without drafts unless asked, and every one is
  * loaded before the server listens. `app.yaml` configures it, and nothing needs one.
  */
 async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
@@ -72,6 +74,14 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 		allowHosts: names,
 		watch: false,
 		routes: async (quiver) => {
+			if (app.api.enabled)
+				return restRoutes({
+					quiver,
+					limits: app.limits,
+					version: VERSION,
+					describe,
+					author: false
+				});
 			await loadCatalog(quiver, describe);
 			return { route: () => false };
 		}
@@ -95,10 +105,10 @@ export const serveVerb: Verb = {
 		switches: ['--open', '--drafts'],
 		words: 1
 	},
-	summary: ['serve', 'Run the app: a web page that fills in and renders the quills'],
+	summary: ['serve', 'Run the app: the web page and the REST API over the quills'],
 	help: [
 		'quillmark serve: run the app over the quills, a web page that fills them in',
-		'and renders them, from this process. It needs no build.',
+		'and a REST API that renders them, from this process. It needs no build.',
 		'',
 		'Usage: quillmark serve [<quills>] [options]',
 		'',
@@ -115,6 +125,7 @@ export const serveVerb: Verb = {
 		'      --open            Open it in your browser.',
 		'',
 		'Every quill is loaded before it listens, and one that does not load stops it.',
+		'The API is under /api; GET /api/openapi.json describes it.',
 		'There is no authentication: on any address but this machine, put it behind a',
 		'proxy or a private network. Stop it with Ctrl-C.',
 		'',

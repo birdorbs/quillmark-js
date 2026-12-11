@@ -15,8 +15,13 @@ export interface Catalog {
 /** A start refused: which quill, and the engine's diagnostics as text. */
 export class LoadFailed extends Error {}
 
-/** The built quiver at `dir`, every quill loaded. */
-export async function loadCatalog(dir: string, format: (err: unknown) => string): Promise<Catalog> {
+/** The built quiver at `dir`, every quill loaded. Not `strict`, as under studio, a quill that
+ *  does not load is left out with a line, since studio shows the author why. */
+export async function loadCatalog(
+	dir: string,
+	format: (err: unknown) => string,
+	strict = true
+): Promise<Catalog> {
 	const quiver = await fromBuiltDir(dir);
 	const quills = new Map<string, Quill>();
 	for (const name of quiver.quillNames())
@@ -25,9 +30,11 @@ export async function loadCatalog(dir: string, format: (err: unknown) => string)
 			try {
 				quills.set(ref, await quiver.getQuill(ref));
 			} catch (err) {
-				throw new LoadFailed(`${ref} does not load, so nothing is served:\n${format(err)}`);
+				if (strict)
+					throw new LoadFailed(`${ref} does not load, so nothing is served:\n${format(err)}`);
+				console.error(`${ref} does not load, so the API leaves it out:\n${format(err)}`);
 			}
 		}
-	if (quills.size === 0) throw new LoadFailed('there are no quills to serve');
+	if (strict && quills.size === 0) throw new LoadFailed('there are no quills to serve');
 	return { quiver, quills };
 }

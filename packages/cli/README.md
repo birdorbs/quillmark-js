@@ -178,6 +178,25 @@ It packs the quills once, drafts left out unless `--drafts` or `drafts: true` sa
 
 `studio` is the same server and the same page with the author's preset: drafts, a repack on every save, the controls shown and each quill opened on its example.
 
+### The API
+
+`/api` is the same quills for code, and `GET /api/openapi.json` describes it. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
+
+| Route                   | Does                                                                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/quills`       | every quill served, its versions newest first, its description and its formats                                                                                   |
+| `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                              |
+| `POST /api/validate`    | `{ document, quill? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
+| `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
+| `GET /healthz`          | whether the render workers are ready                                                                                                                             |
+
+```sh
+curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
+  -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
+```
+
+Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `503` with `Retry-After` when the queue is full, and `504` past the render timeout. Every validate and render runs in a child process, so a document that exhausts the engine costs that process, which is replaced, and not the server.
+
 ### app.yaml
 
 The person running the app configures it in `app.yaml` beside `quills/`, or names one with `--config`. Every key is optional, and an unknown key is refused. A lone quill serves with none: to configure one, keep `app.yaml` outside it and name it with `--config`, or move the quill under `quills/`, since a file in a quill's directory is packed with it.
@@ -190,6 +209,18 @@ drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
 allow_hosts: [forms.example.org] # names answered beside localhost
 web: { enabled: true, theme: app.css, author_controls: false }
+api: { enabled: true }
+limits:
+  workers: 3 # render processes; the CPU count less one, between 1 and 4
+  queue: 6 # requests waiting beyond them
+  render_timeout_ms: 30000
+  document_bytes: 1048576
+  attachment_bytes: 10485760
+  attachments: 32
+  request_bytes: 26214400
+  max_ppi: 300
+  recycle_after: 200 # jobs before a process is replaced
+  recycle_rss_mb: 1536
 ```
 
 `--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `studio` and `build` read `name`, `description`, `quills`, `drafts` and the `web` keys, and ignore the rest; `init`, `adopt`, `check`, `render` and `pack` read neither file.
