@@ -56,6 +56,9 @@
 		/** Ghost shown on the empty leaf: the `none` an optional field prints unset, or
 		 * nothing, and a body's always text (`resolveBodyGhost`). */
 		placeholder?: string;
+		/** The placeholder is an invitation, which the slash hint takes the place of on a
+		 *  focused empty line (`createField`). */
+		placeholderInvites?: boolean;
 		/** The placeholder goes at the leaf's first edit (`createField`). */
 		placeholderUntilEdit?: boolean;
 		/** An emptied leaf removes the field (`createField`). */
@@ -94,6 +97,7 @@
 		defaultNoteId,
 		fallback,
 		placeholder,
+		placeholderInvites,
 		placeholderUntilEdit,
 		emptyUnsets,
 		cap,
@@ -153,6 +157,7 @@
 				defaultNoteId,
 				fallback,
 				placeholder,
+				placeholderInvites,
 				placeholderUntilEdit,
 				emptyUnsets,
 				cap,
@@ -192,7 +197,7 @@
 	// kind's ghost and default are pushed into the live view rather than paid for with
 	// the caret.
 	$effect(() => {
-		controller?.setPlaceholder(placeholder);
+		controller?.setPlaceholder(placeholder, placeholderInvites);
 	});
 	$effect(() => {
 		controller?.setFallback(fallback);
@@ -251,17 +256,21 @@
 	 a field row, where this rung would break the height agreement above. */
 	.qm-prose-block:not(.qm-control-box) {
 		font-size: var(--_qm-text-paper);
+		font-family: var(--_qm-font-paper);
 	}
 	/* Paper opens with room to write in: an empty body is the largest target on its card
-	 where one line box made it the smallest. The leaf's own editable only: a table cell
-	 is an editable inside it, and holds its one line. */
-	.qm-prose-block:not(.qm-control-box) > :global(.ProseMirror) {
+	 where one line box made it the smallest. Only while it is empty, its one textblock
+	 holding nothing but the break ProseMirror stands in an empty line, so a written body
+	 ends on its last line rather than reserving lines it does not hold. The leaf's own
+	 editable only: a table cell is an editable inside it, and holds its one line. */
+	.qm-prose-block:not(.qm-control-box)
+		> :global(.ProseMirror:has(> :only-child > br.ProseMirror-trailingBreak:only-child)) {
 		min-height: calc(var(--_qm-paper-lines) * 1em * var(--_qm-leading-body));
 	}
-	/* The caret is the body's focus indicator: a ring around the one surface in a card
-	 that is paper reads as form chrome. So the contenteditable's own outline is dropped
-	 everywhere, and a boxed leaf takes the shared ring on its wrapper instead
-	 (`qm-focus-ring-within`, controls.css). */
+	/* A ring around the one surface in a card that is paper reads as form chrome, so the
+	 contenteditable's own outline is dropped everywhere: a boxed leaf takes the shared
+	 ring on its wrapper instead (`qm-focus-ring-within`, controls.css), and the body a
+	 vertical at its start (`Card`). */
 	.qm-prose :global(.ProseMirror) {
 		outline: none;
 	}

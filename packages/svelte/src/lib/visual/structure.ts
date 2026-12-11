@@ -104,6 +104,9 @@ export interface CardModel {
 	 * a value.
 	 */
 	bodyGhost?: string;
+	/** Whether {@link CardModel.bodyGhost} is an invitation rather than the body's `default:`,
+	 *  which is a promise of what prints and so never gives way to chrome. */
+	bodyGhostInvites: boolean;
 }
 
 /** A card's resolved rows keyed by field name, parallel to {@link CardModel.values}. */
@@ -874,11 +877,14 @@ export function cardSections(cardSchema: QuillCardSchema): GroupSection[] {
 }
 
 /**
- * The group section a card opens on first mount, or `null` when the card declares none.
- * All-collapsed would disclose nothing of what is behind the chevrons, and a rule keyed on document
- * state would move the opening under a user as they fill.
+ * The group section a card opens on first mount, or `null` when it opens none: a card with a body
+ * opens all closed, so its headers lead into the body rather than a panel standing between the
+ * fields and the page, and a card without one opens its first. All-collapsed on a bodiless card
+ * would disclose nothing of what is behind the chevrons, and a rule keyed on document state would
+ * move the opening under a user as they fill.
  */
-export function initialExpandedGroup(sections: GroupSection[]): string | null {
+export function initialExpandedGroup(sections: GroupSection[], hasBody: boolean): string | null {
+	if (hasBody) return null;
 	return sections.find((s) => s.group != null)?.group ?? null;
 }
 

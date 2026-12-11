@@ -386,14 +386,16 @@ describe('initialExpandedGroup', () => {
 		({ group, label: group ?? '', fields: [] }) as ReturnType<typeof groupSections>[number];
 
 	it('opens the first group in order', () => {
-		expect(initialExpandedGroup([sec('a')])).toBe('a');
-		expect(initialExpandedGroup([sec('a'), sec('b')])).toBe('a');
+		expect(initialExpandedGroup([sec('a')], false)).toBe('a');
+		expect(initialExpandedGroup([sec('a'), sec('b')], false)).toBe('a');
 	});
 	it('skips ungrouped sections, which render outside the accordion', () => {
-		expect(initialExpandedGroup([sec(undefined), sec('a')])).toBe('a');
-		// No groups at all → nothing to expand.
-		expect(initialExpandedGroup([sec(undefined)])).toBeNull();
-		expect(initialExpandedGroup([])).toBeNull();
+		expect(initialExpandedGroup([sec(undefined), sec('a')], false)).toBe('a');
+		expect(initialExpandedGroup([sec(undefined)], false)).toBeNull();
+		expect(initialExpandedGroup([], false)).toBeNull();
+	});
+	it('opens none on a card with a body, which the closed headers lead into', () => {
+		expect(initialExpandedGroup([sec('a'), sec('b')], true)).toBeNull();
 	});
 });
 

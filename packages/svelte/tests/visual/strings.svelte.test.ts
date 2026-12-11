@@ -79,13 +79,19 @@ describe('strings on the mounted surface', () => {
 	});
 
 	it('draws the `+` on an add control itself, the string being its words and its name', () => {
-		const { target } = open({ strings: { addCard: 'Ajouter une carte', arrayAdd: 'Ajouter' } });
+		const { target } = open({
+			strings: { addCard: 'Ajouter une carte', arrayAdd: 'Ajouter', arrayAddTo: () => 'Ajouter' }
+		});
 		const append = [...target.querySelectorAll('.qm-add-btn')].at(-1)!;
 		const chip = target.querySelector('.qm-add-el')!;
 		expect(append.getAttribute('aria-label')).toBe('Ajouter une carte');
 		expect(chip.getAttribute('aria-label')).toBe('Ajouter');
 		expect(chip.textContent).toBe(append.textContent!.replace('Ajouter une carte', 'Ajouter'));
-		for (const words of [DEFAULT_VISUAL_STRINGS.addCard, DEFAULT_VISUAL_STRINGS.arrayAdd])
+		for (const words of [
+			DEFAULT_VISUAL_STRINGS.addCard,
+			DEFAULT_VISUAL_STRINGS.arrayAdd,
+			DEFAULT_VISUAL_STRINGS.arrayAddTo('Enclosures')
+		])
 			expect(words).toMatch(/^\p{L}/u);
 	});
 

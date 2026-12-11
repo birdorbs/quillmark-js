@@ -155,13 +155,13 @@
 	// the width, and the card's gap counts the block twice besides.
 	const hasMeta = $derived(ungrouped.length > 0 || grouped.length > 0);
 
-	// The open panels, seeded once from the card's shape: the first is open on mount.
+	// The open panels, seeded once from the card's shape (`initialExpandedGroup`).
 	// Card is keyed by stable id, so the set survives the VisualEditor re-derive that
 	// reassigns `card` and resets only on a remount. Not reconciled to later section
 	// changes: a retype is the one reshape, and an open group stays open where it still
 	// exists.
 	// svelte-ignore state_referenced_locally
-	const first = initialExpandedGroup(card.sections);
+	const first = initialExpandedGroup(card.sections, card.hasBody);
 	const open = new SvelteSet<string>(first == null ? [] : [first]);
 	let headers = $state<Record<string, HTMLButtonElement | undefined>>({});
 	let panels = $state<Record<string, HTMLElement | undefined>>({});
@@ -375,6 +375,7 @@
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}
+						placeholderInvites={card.bodyGhostInvites}
 						placeholderUntilEdit
 						leafKey={ops.leafKey(undefined)}
 						{onFocus}
@@ -854,6 +855,17 @@
 	.qm-body-leaf :global(.ProseMirror) {
 		padding-inline-end: max(var(--_qm-column), calc(100% - var(--_qm-measure)));
 	}
+	/* The body's focus, a stroke that is a state: a vertical where its lines start, as a
+	 section's stands at its fields', in the ring's tone. The column is that vertical and
+	 the rung off it, so the stroke takes the width the column already holds and no line
+	 moves when it comes. */
+	.qm-body-leaf > :global(.qm-prose > .ProseMirror) {
+		padding-inline-start: var(--_qm-space);
+		border-inline-start: var(--_qm-vertical-width) solid transparent;
+	}
+	.qm-body-leaf > :global(.qm-prose > .ProseMirror:focus-within) {
+		border-inline-start-color: var(--_qm-accent);
+	}
 	/* The one card that draws an edge, and the edge is the state: a dashed stroke is the
 	 placeholder idiom, which a card the schema cannot project is. */
 	.qm-card.qm-unschemable {
@@ -892,6 +904,12 @@
 		}
 		.qm-card-title::placeholder {
 			color: CanvasText;
+		}
+		.qm-body-leaf > :global(.qm-prose > .ProseMirror) {
+			border-inline-start-color: Canvas;
+		}
+		.qm-body-leaf > :global(.qm-prose > .ProseMirror:focus-within) {
+			border-inline-start-color: Highlight;
 		}
 	}
 </style>

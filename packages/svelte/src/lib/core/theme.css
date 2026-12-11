@@ -111,6 +111,10 @@
 	--_qm-review: var(--qm-review, light-dark(#4f46e5, #a5b4fc));
 	--_qm-font: var(--qm-font, ui-sans-serif, system-ui, sans-serif);
 	--_qm-font-mono: var(--qm-font-mono, ui-monospace, monospace);
+	/* The body's face: the host's choice of a reading face, the chrome's when it makes
+	   none. Never the quill's, which the editor would have to load (INVARIANTS §"The body
+	   is the card's page"). */
+	--_qm-font-paper: var(--qm-font-paper, var(--_qm-font));
 
 	/* ── Colour ──────────────────────────────────────────────────────────────
 	   Ink steps fg → bg and the hover rung steps bg → fg, both mixed in oklab;
@@ -465,11 +469,16 @@
 	   makes a consumer asking for larger prose take larger inputs with it. One step of
 	   the ramp over the wells: the body outranks the fields by its scale, where it
 	   draws no box and no rule to do it (INVARIANTS §"The body is the card's page").
-	   `paper-lines` is the height it opens at, and `measure` the length its lines
-	   run to in a card wider than a page's column. */
-	--_qm-text-paper: calc(var(--_qm-text-body) * 1.125);
+	   `paper-lines` is the height an empty one opens at, and `measure` the length its
+	   lines run to, 44 of the paper's ems wherever it is read. `card-measure` is a card
+	   whose body's lines and wells end on one edge at that measure: the line from the
+	   card's start inset, the well short of the end inset by the column. A host that
+	   sets a reading face sets its size beside it (`--qm-font-paper-size`), since faces
+	   at one size read at different sizes. */
+	--_qm-text-paper: var(--qm-font-paper-size, calc(var(--_qm-text-body) * 1.125));
 	--_qm-paper-lines: 4;
-	--_qm-measure: 44em;
+	--_qm-measure: calc(44 * var(--_qm-text-paper));
+	--_qm-card-measure: calc(var(--_qm-measure) + var(--_qm-column) + 2 * var(--_qm-card-inset));
 	/* Two weights over the regular, and only one of them is chrome. `mid` names
 	   everything the surface names — a card title, a section header, a field
 	   label, a nested property — so a stack of them reads as one register and

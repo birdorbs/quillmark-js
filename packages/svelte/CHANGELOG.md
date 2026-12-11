@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+**A written body ends on its last line.** The four lines a body opens with hold only while it is empty, so a one-line postscript stands one line tall.
+
+**A focused body draws a vertical at its start.** A line in the focus ring's tone stands where its lines begin while the caret is in it, and no text moves. On an empty body the slash hint, "Type / to insert", takes the place of the "Write…" invitation while it has the focus; a body `default:` stays drawn.
+
+**A card with a body opens with its panels closed.** Its fields and section headers lead into the body; a card without one still opens its first panel.
+
+**The cards stop where a body's lines do.** In a wide editor the stack keeps to the width at which the wells and the body's lines end on one edge, centred, where the wells ran past the paper. A host that wants the cards full width sets `padding-inline` on `.qm-editor`.
+
+**A card's body takes a reading face of the host's.** `--qm-font-paper` sets its face and `--qm-font-paper-size` its size; fields and controls keep `--qm-font`, and a host that sets neither sees no change.
+
+**A list's add chip names the list.** Under a list's rows it reads "+ Add to Enclosures", where "+ Add" between the last field and a card's body read as adding to the body. `arrayAddTo` words it.
+
 **A field rests on the card's own fill.** It drew a darker fill under its edge, a tint under every value that the edge already finds, and one a table's cells, resting without it, did not share.
 
 ## v0.51.0 - 2026-12-11
