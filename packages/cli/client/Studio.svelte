@@ -174,6 +174,16 @@
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
 
+	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
+	let menu: HTMLElement | undefined = $state.raw();
+
+	/** Run a verb from the list, closing the menu first where it is one: a download or a
+	 *  panel opened from it is the answer, and the menu left open would cover it. */
+	function act(verb: () => unknown): void {
+		if (menu?.matches(':popover-open')) menu.hidePopover();
+		void verb();
+	}
+
 	// ── Opening ─────────────────────────────────────────────────────────────────
 	/** Whether an open is in flight: the picker is inert while one is. */
 	const busy = $derived(phase.kind === 'booting' || phase.kind === 'opening');
@@ -502,12 +512,14 @@
 
 <div class="qm-workspace">
 	<header class="qm-bar head">
-		<!-- One head for both presets: the site's name and what the page is for, then the
-		     picker, then the file. Studio adds its instruments between them and says whose
-		     surface it is before the name. -->
+		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
+		     form, then the page's verbs at the line's end. Narrow, the form is the title, and
+		     the pane switch and the actions menu take the end: the site's name and every verb
+		     move into the menu, so the form starts under one band. Studio adds its
+		     instruments to the verbs and says whose surface it is over the name. -->
 		<div class="site">
 			{#if author}
-				<span class="mark">quillmark<span class="slash">/</span>studio</span>
+				<span class="mark">Quillmark Studio</span>
 			{/if}
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
@@ -521,32 +533,6 @@
 		</div>
 		{#if catalog}
 			<Picker {catalog} {picked} disabled={busy} onPick={chose} {author} />
-		{/if}
-		{#if author}
-			<!-- The wasm release that painted what is on screen. A client renders through the wasm
-			     it was built with while the author's gate runs whatever they installed, and
-			     nothing at runtime reconciles the two, so the version is stated rather than
-			     left to `npm ls` — which the reader of a client served from elsewhere cannot
-			     run. -->
-			<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="examples"
-				aria-pressed={examples}
-				disabled={busy}
-				onclick={toggleExamples}>Examples</button
-			>
-			<!-- The document's two doors (INVARIANTS §"Opened, not stood on"). The source goes both
-			     ways through the panel; the file goes one way and needs none, so the press is
-			     the whole of it. -->
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="edit-source"
-				disabled={!carrying}
-				onclick={openSource}>Edit source</button
-			>
 		{/if}
 		<span class="state">
 			{#if phase.kind === 'booting'}
@@ -565,7 +551,7 @@
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
-				<span class="missed" role="status" data-testid="missed"
+				<span class="qm-status" role="status" data-testid="missed"
 					>No {author ? 'quill' : 'form'} named “{missed}” is here, so the first one is open.</span
 				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
@@ -576,30 +562,113 @@
 				>
 			{/if}
 		</span>
-		{#if writes || words}
-			<!-- What the page is for, so the one filled button on it. Word beside it, plainer,
-			     where the quill writes it. -->
-			<div class={['files', { public: !author }]}>
-				{#if writes}
-					<button
-						class="qm-control file primary"
-						type="button"
-						data-testid="download-doc"
-						disabled={!live?.session}
-						onclick={() => download('pdf')}>Download PDF</button
-					>
-				{/if}
-				{#if words}
-					<button
-						class="qm-control file"
-						type="button"
-						data-testid="download-word"
-						disabled={!live?.session}
-						onclick={() => download('docx')}>Download Word</button
-					>
-				{/if}
+		{#if open}
+			<!-- The preset draws this only under its threshold, where the split shows one
+			     track. One switch rather than two segments, so neither icon is a dead target:
+			     a tap anywhere flips the pane, and the thumb says which is open. -->
+			<div class="qm-switch view">
+				<button
+					class={['flip', { on: shown === 2 }]}
+					type="button"
+					role="switch"
+					aria-label="Preview"
+					aria-checked={shown === 2}
+					title={shown === 2 ? 'Show the form' : 'Show the preview'}
+					data-testid="show-preview"
+					onclick={() => (shown = shown === 2 ? 1 : 2)}
+				>
+					<span class="thumb" aria-hidden="true"></span>
+					<span class={['cell', { lit: shown === 1 }]} aria-hidden="true">
+						<svg viewBox="0 0 24 24"
+							><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg
+						>
+					</span>
+					<span class={['cell', { lit: shown === 2 }]} aria-hidden="true">
+						<svg viewBox="0 0 24 24"
+							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle
+								cx="12"
+								cy="12"
+								r="3"
+							/></svg
+						>
+					</span>
+				</button>
 			</div>
 		{/if}
+		<!-- The verbs: inline where the head has the room, and a menu under the ⋮ where it
+		     does not. One list either way, so a control has one place in the markup. -->
+		<button
+			class="more"
+			type="button"
+			popovertarget="actions"
+			aria-label="More"
+			title="More"
+			data-testid="more"
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"
+				><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+					cx="12"
+					cy="19"
+					r="1.5"
+				/></svg
+			>
+		</button>
+		<div class="actions" id="actions" popover="auto" bind:this={menu}>
+			{#if site}
+				<!-- The menu is where a narrow head keeps the site's name: the title the head
+				     shows there is the form's. -->
+				<div class="whose" aria-hidden="true">
+					<span class="whose-name">{site.name}</span>
+					{#if site.description}<span class="whose-said">{site.description}</span>{/if}
+				</div>
+			{/if}
+			{#if author}
+				<!-- The wasm release that painted what is on screen. A client renders through the
+				     wasm it was built with while the author's gate runs whatever they installed,
+				     and nothing at runtime reconciles the two, so the version is stated rather
+				     than left to `npm ls` — which the reader of a client served from elsewhere
+				     cannot run. -->
+				<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
+				<button
+					class="qm-control tool"
+					type="button"
+					data-testid="examples"
+					aria-pressed={examples}
+					disabled={busy}
+					onclick={() => act(toggleExamples)}>Examples</button
+				>
+				<!-- The document's two doors (INVARIANTS §"Opened, not stood on"). The source goes
+				     both ways through the panel; the file goes one way and needs none, so the
+				     press is the whole of it. -->
+				<button
+					class="qm-control tool"
+					type="button"
+					data-testid="edit-source"
+					disabled={!carrying}
+					onclick={() => act(openSource)}>Edit source</button
+				>
+			{/if}
+			{#if writes}
+				<!-- What the page is for, so the one filled button on it. Word beside it,
+				     plainer, where the quill writes it. -->
+				<button
+					class="qm-control file primary"
+					type="button"
+					data-testid="download-doc"
+					disabled={!live?.session}
+					onclick={() => act(() => download('pdf'))}>Download PDF</button
+				>
+			{/if}
+			{#if words}
+				<button
+					class="qm-control file"
+					type="button"
+					data-testid="download-word"
+					disabled={!live?.session}
+					onclick={() => act(() => download('docx'))}>Download Word</button
+				>
+			{/if}
+		</div>
 	</header>
 
 	{#if open}
@@ -607,27 +676,7 @@
 		     and waits a tick before freeing anything, so a new session arrives as a
 		     remount of this block rather than as a prop swap the preview would
 		     refuse to rebind. -->
-		<div class="body">
-			<!-- Drawn only under the preset's threshold, where the split shows one track.
-			     Full-bleed and shallow like the head, since it is chrome between two bands
-			     rather than a plate on a page. -->
-			<div class="qm-switch switch" role="group" aria-label="Visible pane">
-				<button
-					class="qm-control"
-					type="button"
-					data-testid="show-editor"
-					aria-pressed={shown === 1}
-					onclick={() => (shown = 1)}>Editor</button
-				>
-				<button
-					class="qm-control"
-					type="button"
-					data-testid="show-preview"
-					aria-pressed={shown === 2}
-					onclick={() => (shown = 2)}>Preview</button
-				>
-			</div>
-
+		<main class="body">
 			<div class="qm-split panes" data-qm-show={shown}>
 				<section class="pane" aria-label="Editor">
 					{#if formless}
@@ -695,12 +744,12 @@
 					{/if}
 				</section>
 			</div>
-		</div>
+		</main>
 	{:else}
 		<!-- No quill materialized, so there is no schema to draw a document against: the room
 		     the panes had says why, the message where the paint would be and the line of
 		     source it failed at under it. -->
-		<div class="vacant">
+		<main class="vacant">
 			{#if phase.kind === 'failed'}
 				<p class="reason" data-testid="reason">{phase.message}</p>
 				{#if author && placed?.location}
@@ -709,7 +758,7 @@
 					<span class="qm-readout at" data-testid="reason-at">{placeOf(placed.location)}</span>
 				{/if}
 			{/if}
-		</div>
+		</main>
 	{/if}
 </div>
 
@@ -727,41 +776,42 @@
 <style>
 	/* The shell's shape is the preset's: the pinned bands, the row a band puts its parts
 	   on, the split's tracks (THEMING §"The shell"). What each band is made of is studio's,
-	   and it is made like a tool: no maximum to hold its content to, so the head's rule
-	   runs the width of the viewport and the gutter it keeps inside itself is the one the
-	   panes stand off by; and shallow, because a band this dense is chrome the author
-	   reads past. */
+	   and it is made like an app: no maximum to hold its content to, so the head's rule
+	   runs the width of the viewport, and one row at the head's own depth at every width,
+	   since every row of chrome is height the form does not get. */
 	.head {
+		flex-wrap: nowrap;
+		min-block-size: var(--st-head);
 		padding: var(--qmh-space-2) var(--qmh-space-4);
 		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
+		background: var(--qmh-surface);
 	}
 
-	/* Whose surface this is, said once. Uppercase and tracked, the treatment the labels
-	   under it take: studio is a workroom rather than a site, and the mark is a plate on
-	   the wall of it, not a link back to anywhere. */
+	/* Whose surface this is, over the name: the label rung in the meta ink, a caption
+	   rather than a brand, since the site's name is what the page is about. */
 	.mark {
-		font-family: var(--qmh-font-mono);
-		font-size: var(--qmh-text-label);
+		font-size: var(--qmh-text-meta);
 		font-weight: var(--qmh-weight-mid);
-		letter-spacing: var(--qmh-track-label);
-		text-transform: uppercase;
-		color: var(--qmh-ink);
-	}
-
-	.slash {
+		line-height: var(--qmh-leading-tight);
 		color: var(--qmh-ink-meta);
 	}
 
-	/* The site, as the page's one heading: its name at the title rung and the sentence under
-	   it in the meta ink, in the page's own face, since this is where a visitor learns where
-	   they are. The block yields first, its sentence truncating, so the picker and the file
-	   keep the line. */
+	/* The site, as the page's one heading: its name at the title rung and the sentence
+	   under it in the meta ink. The block yields first, its sentence truncating, so the
+	   picker and the verbs keep the line. A rule after it parts the site from the form, as
+	   a crumb's separator would. */
 	.site {
 		display: flex;
 		flex-direction: column;
 		flex: 0 1 auto;
 		min-width: 0;
-		max-width: 24rem;
+		max-width: 28rem;
+		padding-inline-end: var(--qmh-space-4);
+		border-inline-end: var(--qmh-border-width) solid var(--qmh-border);
+	}
+
+	.site:empty {
+		display: none;
 	}
 
 	.name {
@@ -770,7 +820,9 @@
 		font-weight: var(--qmh-weight-strong);
 		line-height: var(--qmh-leading-tight);
 		color: var(--qmh-ink);
-		overflow-wrap: anywhere;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.said {
@@ -783,43 +835,72 @@
 		text-overflow: ellipsis;
 	}
 
-	/* The file, at the line's end and kept together. The page's face, at the reading size,
-	   since these are the page's verbs rather than instruments. */
-	.files {
+	/* The phase reads off the end of the line, taking the room between the picker and the
+	   verbs, so neither moves when it clears. Its own row treatment, because this end can carry two independent
+	   readings at once (the open failed, the document is held) and at a word-space
+	   they read as one sentence. */
+	.state {
 		display: flex;
-		gap: var(--qmh-space);
+		flex: 1 1 auto;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: baseline;
+		gap: var(--qmh-space) var(--qmh-space-4);
+		min-width: 0;
 	}
 
-	.missed {
-		font-size: var(--qmh-text-label);
-		line-height: var(--qmh-leading-tight);
+	/* The verbs, as a row at the line's end where the head has the room. The list is a
+	   popover so the narrow head can open it as a menu; here its every popover default
+	   is taken back, so it lays out as the row it is. */
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-2);
+		position: static;
+		inset: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		overflow: visible;
+		inline-size: auto;
+		block-size: auto;
+	}
+
+	.whose,
+	.more {
+		display: none;
+	}
+
+	/* Beside the tools, in the meta ink: a fact about the build, read once and not
+	   watched. */
+	.engine {
 		color: var(--qmh-ink-meta);
+		white-space: nowrap;
 	}
 
+	/* A verb's box at the head's control height, in the page's face. */
+	.tool,
 	.file {
-		font-family: var(--qmh-font);
-		font-size: var(--qmh-text-label);
+		min-block-size: var(--st-control);
+		padding-inline: var(--qmh-space-3);
 		font-weight: var(--qmh-weight-mid);
 		text-align: center;
 		white-space: nowrap;
 	}
 
-	/* The public app's head holds the picker at the touch floor, so the files stand at it too;
-	   studio's stand at its instruments' height. */
-	.public .file {
-		min-block-size: var(--qmh-tap);
-	}
-
-	/* The filled one: the accent the theme's dial sets, so a deployment's brand lands here. */
+	/* The filled one, which the page is for. The deployment's accent where its theme
+	   sets one, else the ink, so the one action reads as the one action. */
 	.primary {
-		background: var(--qmh-accent);
-		border-color: var(--qmh-accent);
-		color: var(--qmh-on-accent);
+		background: var(--st-primary);
+		border-color: var(--st-primary);
+		color: var(--qmh-surface);
 	}
 
 	.primary:hover {
-		background: var(--qmh-accent-hover);
-		border-color: var(--qmh-accent-hover);
+		background: var(--st-primary-hover);
+		border-color: var(--st-primary-hover);
 	}
 
 	.primary:disabled {
@@ -828,64 +909,214 @@
 		color: var(--qmh-ink-meta);
 	}
 
-	/* Under the preset's threshold the head stacks: the site on its own line, the picker
-	   across the width, the files under it splitting the width between them. */
-	@media (width < 50rem) {
-		.site {
-			flex-basis: 100%;
-			max-width: none;
-		}
-
-		.said {
-			white-space: normal;
-		}
-
-		.files {
-			flex: 1 1 100%;
-		}
-
-		.file {
-			flex: 1 1 0;
-		}
+	/* The pane switch: a track with a thumb under two icons. The preset decides when it
+	   is drawn; it stands its own size rather than the band's even halves. */
+	.view {
+		flex: 0 0 auto;
 	}
 
-	/* Beside the mark, in the ghost the mark's own slash takes: a fact about the build,
-	   read once and not watched. */
-	.engine {
+	.flip {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		padding: var(--qmh-space-half);
+		border: var(--qmh-border-width) solid var(--qmh-border);
+		border-radius: var(--qmh-radius);
+		background: var(--qmh-page);
+		cursor: pointer;
+	}
+
+	.thumb {
+		position: absolute;
+		inset-block: var(--qmh-space-half);
+		inset-inline-start: var(--qmh-space-half);
+		inline-size: calc(50% - var(--qmh-space-half));
+		border-radius: var(--qmh-radius-inner);
+		background: var(--qmh-surface);
+		box-shadow: var(--st-lift);
+		transition: translate var(--st-slide) var(--qmh-ease-reverse);
+	}
+
+	.flip.on .thumb {
+		translate: 100% 0;
+	}
+
+	.cell {
+		position: relative;
+		display: grid;
+		place-items: center;
+		inline-size: var(--st-cell);
+		block-size: var(--st-cell);
 		color: var(--qmh-ink-meta);
+		transition: color var(--qmh-duration) var(--qmh-ease-reverse);
 	}
 
-	/* The phase reads off the end of the line, so the picker holds its position when
-	   it clears. The band's own row treatment, because this end of it carries two
-	   independent readings at once (the open failed, the document is held) and at a
-	   word-space they read as one sentence. */
-	.state {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--qmh-space) var(--qmh-space-4);
-		margin-inline-start: auto;
-		min-width: 0;
+	.cell.lit {
+		color: var(--qmh-ink);
 	}
 
-	/* The workspace's body band, and the two things in it: the switch that is drawn only
-	   under the threshold, and the split that takes everything left either way. A column
-	   rather than a fourth row on the workspace, since three bands is what a workspace is
-	   and the switch belongs to the mounts rather than beside them. */
+	/* Forced colours drop the thumb's fill and lift, so the open pane keeps an outline. */
+	@media (forced-colors: active) {
+		.cell.lit {
+			outline: var(--qmh-border-width) solid CanvasText;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.thumb {
+			transition: none;
+		}
+	}
+
+	svg {
+		inline-size: var(--st-icon);
+		block-size: var(--st-icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.more svg {
+		fill: currentColor;
+		stroke: none;
+	}
+
+	/* Narrow, as the preset's threshold is: the site's block goes to the screen reader
+	   and the menu, the form's picker is the title, and the switch and the ⋮ end the
+	   line. The phase drops to a line of its own under it, which is rare and says news. */
+	@media (width < 50rem), (height < 30rem) {
+		.head {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			gap: var(--qmh-space) var(--qmh-space-2);
+			padding-inline: var(--qmh-space-2);
+		}
+
+		.site {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.state {
+			order: 1;
+			grid-column: 1 / -1;
+			justify-content: flex-start;
+			padding-inline: var(--qmh-space-2);
+		}
+
+		.state:empty {
+			display: none;
+		}
+
+		.more {
+			display: grid;
+			place-items: center;
+			flex: 0 0 auto;
+			inline-size: var(--qmh-tap);
+			block-size: var(--qmh-tap);
+			padding: 0;
+			border: 0;
+			border-radius: var(--qmh-radius);
+			background: none;
+			color: var(--qmh-ink);
+			cursor: pointer;
+		}
+
+		.more:hover {
+			background: var(--qmh-surface-hover);
+		}
+
+		/* The list as a menu: shut until the ⋮ opens it, then a plate under the head's
+		   end, its verbs a column of rows at the touch floor. */
+		.actions:not(:popover-open) {
+			display: none;
+		}
+
+		.actions {
+			position: fixed;
+			inset: auto;
+			inset-block-start: calc(var(--st-head) - var(--qmh-space));
+			inset-inline-end: var(--qmh-space-2);
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0;
+			inline-size: min(var(--st-menu), 100vw - var(--qmh-space-4));
+			padding: var(--qmh-space);
+			border: var(--qmh-border-width) solid var(--qmh-border);
+			border-radius: var(--qmh-radius);
+			background: var(--qmh-surface);
+			box-shadow: var(--st-float);
+		}
+
+		.whose {
+			display: grid;
+			gap: var(--qmh-space-half);
+			padding: var(--qmh-space-2) var(--qmh-space-3) var(--qmh-space-3);
+			margin-block-end: var(--qmh-space);
+			border-block-end: var(--qmh-border-width) solid var(--qmh-border);
+		}
+
+		.whose-name {
+			font-weight: var(--qmh-weight-strong);
+			line-height: var(--qmh-leading-tight);
+		}
+
+		.whose-said {
+			font-size: var(--qmh-text-label);
+			line-height: var(--qmh-leading-tight);
+			color: var(--qmh-ink-meta);
+		}
+
+		.engine {
+			padding: var(--qmh-space-2) var(--qmh-space-3);
+		}
+
+		.tool,
+		.file {
+			min-block-size: var(--qmh-tap);
+			padding-inline: var(--qmh-space-3);
+			border-color: transparent;
+			background: none;
+			color: var(--qmh-ink);
+			text-align: start;
+		}
+
+		.tool:hover,
+		.file:hover {
+			background: var(--qmh-surface-hover);
+		}
+
+		.primary:hover {
+			background: var(--qmh-surface-hover);
+		}
+
+		/* A switch in a menu is a row with a tick, which the screen reader hears as
+		   pressed and so skips. */
+		.tool[aria-pressed='true'] {
+			display: flex;
+			justify-content: space-between;
+		}
+
+		.tool[aria-pressed='true']::after {
+			content: '✓' / '';
+		}
+
+		.file:disabled {
+			color: var(--qmh-ink-meta);
+		}
+	}
+
+	/* The workspace's body band: the split, taking everything the head leaves. */
 	.body {
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
-	}
-
-	/* The band's look, where the preset carries whether it is drawn at all: full-bleed, and
-	   the head's own gutter beside the controls so the two rules above the panes read as
-	   one edge. The depth is the controls', which stand at the touch floor: a band padded
-	   past them would be chrome standing deeper than the head, on the viewports with the
-	   least of it to spend. */
-	.switch {
-		padding-inline: var(--qmh-space-4);
-		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
 	}
 
 	/* The split's tracks are the preset's; its gap is not. Studio hides its instruments

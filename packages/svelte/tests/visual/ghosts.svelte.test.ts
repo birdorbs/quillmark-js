@@ -140,6 +140,7 @@ schema:
           layout: table
   entry:
     body:
+      description: What the entry records.
     fields:
       label:
         type: text
@@ -664,11 +665,11 @@ describe('the empty body', () => {
 		expect(seen.some((s) => s.cardId === 'main' && s.kind === 'main' && s.isMain)).toBe(true);
 	});
 
-	it('falls to the built-in where neither answers', () => {
+	it('falls to the kind’s description, else the built-in, where the consumer does not answer', () => {
 		const target = open();
 		expect(bodies(target)).toEqual([
 			DEFAULT_VISUAL_STRINGS.bodyGhost,
-			DEFAULT_VISUAL_STRINGS.bodyGhost
+			q.schema.entry!.body!.description
 		]);
 	});
 
@@ -682,6 +683,6 @@ describe('the empty body', () => {
 		flushSync();
 
 		expect(doc.main.body.text).toBe('');
-		expect(bodies(target)).toEqual([DEFAULT_VISUAL_STRINGS.bodyGhost]);
+		expect(bodies(target)).toEqual([q.schema.entry!.body!.description]);
 	});
 });
