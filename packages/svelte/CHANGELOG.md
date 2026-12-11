@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A field rests on the card's own white in light mode.** It drew a grey fill under its edge, a tint under every value that the edge already finds. In dark the fill stays, a field being a hole cut into the card.
+
 ## v0.51.0 - 2026-12-11
 
 **A table in a card's body keeps one-line cells.** The body's four-line opening height reached every cell of a table inserted in it, each cell being an editable of its own, so an empty table stood four lines to the row.
