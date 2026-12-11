@@ -120,6 +120,13 @@
 	// Which open is in force. One that lands after a later one started frees what it made
 	// and assigns nothing, so a pick during a pick leaves no document behind.
 	let generation = 0;
+	// Whether the reader has written to the open document. The page keeps no document past
+	// its open, so an open over one and a reload are each asked for first; a room's document
+	// is its save, which loses nothing.
+	let edited = false;
+	const unsaved = (): boolean => edited && !live;
+	const discards = (): boolean =>
+		!unsaved() || window.confirm('Discard your edits to this document?');
 	// Whether an open is in flight, and what the last one that failed said.
 	let opening = $state(true);
 	let failed = $state<string | undefined>();
@@ -339,6 +346,7 @@
 		const mine = ++generation;
 		opening = true;
 		failed = undefined;
+		edited = false;
 		await teardown();
 		const at = surfaces;
 		if (!at || mine !== generation) return;
@@ -408,6 +416,7 @@
 	}
 	function handleChange(change: EditorChange): void {
 		lastChangeSource = change.source;
+		edited = true;
 		if (live) {
 			const doc = live.doc;
 			for (const addr of live.push(change.op)) editorRef?.applyExternal(doc.pathFor(addr));
@@ -495,6 +504,7 @@
 	// Either way the open starts over: an example is a whole document, and a written one
 	// is an answer like any other.
 	async function toggleExamples(): Promise<void> {
+		if (!discards()) return;
 		examples = !examples;
 		const url = new URL(window.location.href);
 		if (examples) url.searchParams.delete('examples');
@@ -503,9 +513,20 @@
 		return open(fixture);
 	}
 
-	function pick(name: string): void {
+	// The URL names the quill, so a reload or a copied link opens the one on screen. The
+	// picker is put back where the reader keeps their edits, the select having moved already.
+	async function pick(picker: HTMLSelectElement): Promise<void> {
+		const name = picker.value;
+		if (!discards()) {
+			picker.value = fixture;
+			return;
+		}
 		fixture = name;
-		void open(name);
+		const url = new URL(window.location.href);
+		if (name === DEFAULT_FIXTURE) url.searchParams.delete('quill');
+		else url.searchParams.set('quill', name);
+		await goto(url, { shallow: true, replace: true, state: page.state });
+		return open(name);
 	}
 
 	onMount(() => {
@@ -544,8 +565,14 @@
 	});
 </script>
 
-<!-- A reload rejoins from the save, so the save goes before the page does. -->
-<svelte:window onpagehide={() => void live?.save()} />
+<!-- A reload rejoins from the save, so the save goes before the page does; with no save
+     to rejoin from, the browser asks before it drops the reader's edits. -->
+<svelte:window
+	onpagehide={() => void live?.save()}
+	onbeforeunload={(e) => {
+		if (unsaved()) e.preventDefault();
+	}}
+/>
 
 <svelte:head><title>Quillmark playground</title></svelte:head>
 
@@ -654,7 +681,7 @@
 							data-testid="pick-quill"
 							disabled={opening}
 							value={fixture}
-							onchange={(e) => pick(e.currentTarget.value)}
+							onchange={(e) => pick(e.currentTarget)}
 						>
 							{#each fixtures as name (name)}
 								<option value={name}>{name}</option>

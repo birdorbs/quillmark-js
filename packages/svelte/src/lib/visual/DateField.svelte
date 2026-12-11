@@ -62,6 +62,13 @@
  date puts its segments back by remounting the primitive, which re-reads an unchanged
  empty value as nothing to sync.
 
+ A year is typed a digit at a time, and the primitive reads each as a whole year: `1`,
+ `19`, `199` on the way to `1999`. A year under four digits is held as an emptied value
+ is, so the document never dates itself to year 1 between keystrokes, and leaving on one
+ puts the stored date back. The same holds a digit that spills into the year from the day:
+ a `3` typed in February can start no day there, so the primitive moves on, and the `1`
+ of a `31` lands in the year.
+
  The field is one Tab stop (INVARIANTS §"A date field is one Tab stop"). The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
  a `tabindex` outranks the primitive's own: the stop is the segment the focus is on, the
@@ -170,6 +177,10 @@
 	 *  projection too, so a re-derivation restores neither the stored date nor the seat
 	 *  over the segments it emptied. */
 	let held = $state(false);
+	/** A year still being typed stands in the segments (see the header). */
+	let partial = $state(false);
+	/** The first year four typed digits can spell. */
+	const WHOLE_YEAR = 1000;
 	/** Remounts the primitive when bumped (see the header). */
 	let generation = $state(0);
 	// Driven controlled (`value` + `onValueChange`, never `bind:`) so reconciliation
@@ -192,6 +203,7 @@
 
 	function write(next: string): void {
 		held = false;
+		partial = false;
 		local = next;
 		seat = false;
 		onCommit(next);
@@ -244,8 +256,10 @@
 		seat = false;
 		const emptied = held;
 		held = false;
+		const typing = partial;
+		partial = false;
 		if (emptied && !filled()) clear();
-		else if (!value && (emptied || (!seated && filled()))) generation++;
+		else if (typing || (!value && (emptied || (!seated && filled())))) generation++;
 	}
 	/** The keystroke that empties the last segment, after the primitive has drawn it. */
 	function settle(): void {
@@ -323,11 +337,16 @@
 				// focus, which is no edit, and over a seated default or `today` would
 				// write it.
 				const next = spell(d);
-				if (next === spell(parsed)) return;
+				if (next === spell(parsed)) {
+					partial = false;
+					return;
+				}
 				if (!d) {
 					held = true;
 					return;
 				}
+				partial = d.year < WHOLE_YEAR;
+				if (partial) return;
 				held = false;
 				local = next;
 				onCommit(next);

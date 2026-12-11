@@ -4,7 +4,7 @@ The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the r
 
 ## Routes
 
-- **`/`**: the split-pane shell and the harness, on a workspace for each document it opens, with the quill picker and a download of the document in hand. `/playground`, its earlier address, redirects here with its flags.
+- **`/`**: the split-pane shell and the harness, on a workspace for each document it opens, with the quill picker and a download of the document in hand. Picking a quill writes it to the URL as `?quill=`, and a pick, the Examples toggle or a reload over a document the reader has edited asks before it drops the edits. `/playground`, its earlier address, redirects here with its flags.
 - **`/` images**: the front page passes the editor and the workspace an in-memory attachment store, so a pasted PNG or JPEG, or one an `image` field takes, draws in the editor and the preview until the page reloads.
 - **`/surfaces`**: the preview and the visual editor wired on their own verbs with no workspace under them, each over its own document, with the preview's last hit read back. Reached by its address; no chrome links it.
 

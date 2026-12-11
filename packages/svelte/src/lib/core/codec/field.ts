@@ -23,7 +23,7 @@ import {
 	type Command
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
-import { revealProps } from './reveal.js';
+import { lineClearance, revealProps } from './reveal.js';
 import type {
 	Document,
 	DocumentReader,
@@ -667,11 +667,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	index = seeded.index;
 	if (defaulted) unwrittenDoc = state.doc;
 
-	// The clearance PM's reveal keeps around the caret, in this leaf's own line box: PM's 5px
-	// default leaves the next typed line past the fold. Measured off the mounted box and dropped
-	// where the derivation is out of reach (jsdom).
-	const lineBox = Number.parseFloat(getComputedStyle(container).lineHeight);
-	const clearance = Number.isFinite(lineBox) ? lineBox : undefined;
+	const clearance = lineClearance(container);
 
 	// An island's chrome names itself by tip, and a leaf mounted outside the editor has no shell
 	// that serves them.

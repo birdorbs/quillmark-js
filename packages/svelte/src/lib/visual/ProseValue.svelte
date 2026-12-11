@@ -59,6 +59,8 @@
 		joinLines,
 		leafSchema,
 		isParagraphsSchema,
+		lineClearance,
+		revealProps,
 		pastedLines,
 		pmToContent,
 		proseAttributes,
@@ -337,6 +339,7 @@
 				{
 					state: build(reconciler.last),
 					editable: () => !held,
+					...revealProps(lineClearance(mount)),
 					attributes: () => {
 						const named = held ? heldNamed() : plainNamed();
 						return defaulted ? { ...named, 'data-default': '' } : named;
