@@ -359,6 +359,21 @@ function requestBody(op: Operation): Record<string, unknown> {
 	return { required: true, content };
 }
 
+/** The schemas OpenAPI names once under `components`, by the object each is. */
+const NAMED = new Map<Schema, string>([
+	[failure, 'Failure'],
+	[diagnostic, 'Diagnostic']
+]);
+
+/** `value` with each named schema in it, but the definitions themselves, as a `$ref`. */
+function referenced(value: unknown, top?: Schema): unknown {
+	if (typeof value !== 'object' || value === null) return value;
+	const name = NAMED.get(value as Schema);
+	if (name !== undefined && value !== top) return { $ref: `#/components/schemas/${name}` };
+	if (Array.isArray(value)) return value.map((v) => referenced(v));
+	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, referenced(v)]));
+}
+
 /** The OpenAPI 3.1 document, read off `OPERATIONS`. */
 export function openapi(version: string): Record<string, unknown> {
 	const paths: Record<string, Record<string, unknown>> = {};
@@ -393,6 +408,11 @@ export function openapi(version: string): Record<string, unknown> {
 	return {
 		openapi: '3.1.0',
 		info: { title: 'quillmark serve', version },
-		paths
+		paths: referenced(paths),
+		components: {
+			schemas: Object.fromEntries(
+				[...NAMED].map(([schema, name]) => [name, referenced(schema, schema)])
+			)
+		}
 	};
 }

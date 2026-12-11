@@ -363,6 +363,9 @@ describe('serve /api', () => {
 			paths: Record<string, Record<string, { operationId: string }>>;
 		};
 		expect(doc.openapi).toBe('3.1.0');
+		const text = JSON.stringify(doc);
+		expect(text.match(/"required":\["ok","error","diagnostics"\]/g)).toHaveLength(1);
+		expect(text).toContain('"$ref":"#/components/schemas/Failure"');
 		const ids = Object.values(doc.paths)
 			.flatMap((p) => Object.values(p).map((o) => o.operationId))
 			.filter((id) => id !== 'health');

@@ -201,6 +201,7 @@ describe('quillmark check', () => {
 			await writeFile(join(source, 'app.yaml'), 'limits: { wokers: 2 }\n');
 			const config = await refused(['check'], source);
 			expect(config.message).toMatch(/wokers/);
+			expect(config.message).not.toContain(source);
 			expect(config.message).not.toMatch(/--help/);
 		},
 		RENDER_MS

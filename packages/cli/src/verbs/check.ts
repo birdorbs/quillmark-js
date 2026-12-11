@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
 import { APP_YAML, AppError, readApp } from '../app/config.js';
 import { ThemeError, checkTheme } from '../app/theme.js';
@@ -58,7 +58,7 @@ async function appNotes(cwd: string): Promise<Diagnostic[]> {
 		return [];
 	} catch (err) {
 		if (!(err instanceof AppError || err instanceof ThemeError)) throw err;
-		return [said('error', 'check::app_invalid', err.message)];
+		return [said('error', 'check::app_invalid', err.message.replaceAll(`${cwd}${sep}`, ''))];
 	}
 }
 
