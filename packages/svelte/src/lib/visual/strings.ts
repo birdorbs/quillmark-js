@@ -106,6 +106,10 @@ export interface VisualStrings
 	// ── Array control ─────────────────────────────────────────────────────────
 	/** A list's add chip: its words after the `+` the chip draws, and its accessible name. */
 	arrayAdd: string;
+	/** The add chip under a list's rows, naming the list it adds to: `Add to Enclosures`.
+	 *  Its words after the `+` the chip draws, and its accessible name. `list` is empty for
+	 *  a list mounted with no label. */
+	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
 	/** The drag handle on an `object` row: its tooltip, which draws the keys that move the
 	 *  row beside it. */
@@ -404,6 +408,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	undoRestore: (what) => `Restore ${what}`,
 	addCard: 'Add card',
 	arrayAdd: 'Add',
+	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
 	arrayDrag: 'Drag to move',
 	arrayStanding: 'Add an item…',

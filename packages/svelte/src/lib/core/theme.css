@@ -458,13 +458,12 @@
 	   a typographic ratio, and a dial nobody turns is a name every reader still holds.
 	   Two chrome rungs under the body and one over it. A second step below `label` lands
 	   near 11px, under a size anything here wants to be read at. `title` is the card's
-	   name alone, three steps up: a card holds sections whose headers stand at the body,
-	   one step is the paper's, which reads as a change of register rather than of rank,
-	   and at two a card's name stands one step over the line under it, reading as the
-	   same size as a body it heads. */
+	   name alone, two steps up: a card holds sections whose headers stand at the body,
+	   and one step is the paper's, which reads as a change of register rather than of
+	   rank, so a card and the section inside it read as siblings at it. */
 	--_qm-text-body: var(--qm-font-size, 0.875rem);
 	--_qm-text-label: calc(var(--_qm-text-body) / 1.125);
-	--_qm-text-title: calc(var(--_qm-text-body) * 1.125 * 1.125 * 1.125);
+	--_qm-text-title: calc(var(--_qm-text-body) * 1.125 * 1.125);
 	/* Paper: the document body answers to the preview's paper where every other
 	   surface here answers to the control beside it, so a rung shared with the chrome
 	   makes a consumer asking for larger prose take larger inputs with it. One step of

@@ -1095,7 +1095,7 @@
 		{:else}
 			<span></span>
 		{/if}
-		{#if rowless}{@render addSlot()}{/if}
+		{#if rowless}{@render addSlot(t.strings.arrayAdd)}{/if}
 	</div>
 	<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
@@ -1376,13 +1376,13 @@
 		</div>
 	{/if}
 	{#if !rowless}<div class={['qm-array-foot', { inset: table || control === 'object' }]}>
-			{@render addSlot()}
+			{@render addSlot(t.strings.arrayAddTo(label ?? ''))}
 		</div>{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
 </div>
 
-{#snippet addSlot()}
+{#snippet addSlot(words: string)}
 	<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
 	     announces nothing, and disabled is a promise that there is a state in which
 	     you could, so the count says which state. -->
@@ -1391,10 +1391,10 @@
 			type="button"
 			class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
 			bind:this={addEl}
-			aria-label={t.strings.arrayAdd}
+			aria-label={words}
 			aria-describedby={nearCap ? countId : undefined}
 			disabled={atCap}
-			onclick={add}>{`+ ${t.strings.arrayAdd}`}</button
+			onclick={add}>{`+ ${words}`}</button
 		>
 		{#if max != null && nearCap}
 			<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
