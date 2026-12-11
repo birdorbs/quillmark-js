@@ -241,6 +241,40 @@ describe('serve /api', () => {
 		expect(one.headers.get('content-type')).toMatch(/svg/);
 	}, 60_000);
 
+	it('refuses a page selection in its own words, before the render where it can', async () => {
+		const code = async (res: Response) =>
+			((await held(res, 'render_document')) as { error: { code: string } }).error.code;
+		for (const body of [
+			{ quill: 'showcase', pages: [0] },
+			{ quill: 'showcase', format: 'svg', pages: [] },
+			{ quill: 'showcase', format: 'svg', pages: [0, 0] },
+			{ quill: 'showcase', format: 'svg', pages: [9999] }
+		]) {
+			const res = await post(api, 'api/render', body);
+			expect(res.status, JSON.stringify(body)).toBe(400);
+			expect(await code(res)).toBe('serve::pages_invalid');
+		}
+	}, 60_000);
+
+	it('takes a Markdown document as the body, with the rest in the query', async () => {
+		const blank = (await (await fetch(new URL('api/quills/showcase', api))).json()) as {
+			blank: { markdown: string };
+		};
+		const markdown = (path: string) =>
+			fetch(new URL(path, api), {
+				method: 'POST',
+				headers: { 'content-type': 'text/markdown' },
+				body: blank.blank.markdown
+			});
+		const svg = await markdown('api/render?format=svg&pages=0');
+		expect(svg.status).toBe(200);
+		expect(svg.headers.get('content-type')).toMatch(/svg/);
+		const verdict = await markdown('api/validate');
+		expect((await held(verdict, 'validate_document')).ref).toMatch(/^showcase@/);
+		const wrong = await markdown('api/render?nonesuch=1');
+		expect(wrong.status).toBe(400);
+	}, 60_000);
+
 	it('takes attachments as multipart file parts', async () => {
 		const form = new FormData();
 		form.set(
@@ -287,6 +321,7 @@ describe('serve /api', () => {
 		const major = await post(api, 'api/render', { quill: 'showcase@0' });
 		expect(major.status).toBe(400);
 		expect((await fetch(new URL('api/nonesuch', api))).status).toBe(404);
+		expect((await fetch(new URL('api/quills/', api))).status).toBe(404);
 		const malformed = await fetch(new URL('api/quills/%E0%A4%A', api));
 		expect(malformed.status).toBe(400);
 		expect(violations(FAILURE, await malformed.json())).toEqual([]);
@@ -370,6 +405,21 @@ describe('serve /api', () => {
 			.flatMap((p) => Object.values(p).map((o) => o.operationId))
 			.filter((id) => id !== 'health');
 		expect(ids.sort()).toEqual(OPERATIONS.map((o) => o.name).sort());
+		const render = (
+			doc as unknown as {
+				paths: Record<
+					string,
+					{
+						post: {
+							parameters: { name: string }[];
+							requestBody: { content: Record<string, { example?: unknown }> };
+						};
+					}
+				>;
+			}
+		).paths['/api/render']!.post;
+		expect(render.parameters.map((p) => p.name)).toContain('format');
+		expect(String(render.requestBody.content['text/markdown']!.example)).toContain('$quill:');
 		const health = (await (await fetch(new URL('healthz', api))).json()) as {
 			ok: boolean;
 			workers: { ready: number };
@@ -389,7 +439,9 @@ describe('serve /api', () => {
 		expect(answers.map((a) => a.status)).toEqual(Array(20).fill(200));
 		const file = answers[0]!;
 		expect(Number(file.headers.get('x-quillmark-warnings'))).toBeGreaterThanOrEqual(0);
-		expect(printed.get(api.origin)!()).toMatch(/^POST \/api\/render 200 \d+ms$/m);
+		expect(printed.get(api.origin)!()).toMatch(
+			/^\d{4}-\d\d-\d\dT\S+Z \S+ POST \/api\/render 200 \d+ms$/m
+		);
 		expect(printed.get(guarded.origin)!()).toMatch(/ 429 \d+ms serve::rate_limited$/m);
 	}, 120_000);
 });

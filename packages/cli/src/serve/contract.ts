@@ -66,6 +66,11 @@ const documentOut: Schema = {
 	properties: { markdown: { type: 'string' }, document: authoring }
 };
 
+const title: Schema = {
+	type: 'string',
+	description: 'What a person calls the form, `main.title`, where the quill declares one.'
+};
+
 const formats: Schema = { type: 'array', items: { type: 'string', enum: [...FORMATS] } };
 
 const failure: Schema = {
@@ -102,7 +107,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'list_quills',
 		description:
-			'Every quill the app serves: its name, its versions newest first, and the newest version’s description, backend and output formats.',
+			'Every quill the app serves: its name, its versions newest first, and the newest version’s title, description, backend and output formats.',
 		method: 'GET',
 		path: '/api/quills',
 		input: { type: 'object', additionalProperties: false },
@@ -120,6 +125,7 @@ export const OPERATIONS: readonly Operation[] = [
 						additionalProperties: false,
 						properties: {
 							name: { type: 'string' },
+							title,
 							versions: { type: 'array', items: { type: 'string' }, minItems: 1 },
 							description: { type: 'string' },
 							backend: { type: 'string' },
@@ -149,6 +155,7 @@ export const OPERATIONS: readonly Operation[] = [
 			properties: {
 				ok: { enum: [true] },
 				ref: { type: 'string' },
+				title,
 				description: { type: 'string' },
 				backend: { type: 'string' },
 				formats,
@@ -208,7 +215,7 @@ export const OPERATIONS: readonly Operation[] = [
 				pages: {
 					type: 'array',
 					items: { type: 'integer', minimum: 0 },
-					description: 'A subset of pages, from 0.'
+					description: 'A subset of png or svg pages, from 0, each named once.'
 				},
 				blank: { type: 'boolean', description: 'The blank form, where no document is given.' },
 				attachments: {
@@ -258,7 +265,7 @@ const REFUSALS: Record<string, string> = {
 	'403': 'A browser page at an origin `api.cors_origins` does not list.',
 	'404': 'No such quill is served.',
 	'413': 'Over a size limit.',
-	'415': 'Neither JSON nor multipart.',
+	'415': 'Neither JSON, Markdown nor multipart.',
 	'422': 'The document does not parse or render.',
 	'429': 'Over the per-address rate.',
 	'500': 'The engine failed on this document.',
@@ -335,8 +342,40 @@ function responses(op: Operation): Record<string, unknown> {
 	return out;
 }
 
-function requestBody(op: Operation): Record<string, unknown> {
-	const content: Record<string, unknown> = { 'application/json': { schema: op.input } };
+/** The input's scalar fields, which a Markdown body takes as query parameters. */
+function queryParameters(op: Operation): Record<string, unknown>[] {
+	const properties = (op.input.properties ?? {}) as Record<string, Schema>;
+	return Object.entries(properties)
+		.filter(([name]) => name !== 'document' && name !== 'attachments')
+		.map(([name, schema]) => ({
+			name,
+			in: 'query',
+			description: `Only beside a \`text/markdown\` body.${name === 'pages' ? ' Comma-separated.' : ''}`,
+			...(name === 'pages' ? { style: 'form', explode: false } : {}),
+			schema
+		}));
+}
+
+/** A served quill and a document of it, which the document's examples are made from. */
+export interface Sample {
+	ref: string;
+	markdown: string;
+}
+
+function requestBody(op: Operation, sample?: Sample): Record<string, unknown> {
+	const content: Record<string, unknown> = {
+		'application/json': {
+			schema: op.input,
+			...(sample === undefined ? {} : { example: { document: sample.markdown } })
+		},
+		'text/markdown': {
+			schema: {
+				type: 'string',
+				description: 'The document, whose `$quill:` line names its quill.'
+			},
+			...(sample === undefined ? {} : { example: sample.markdown })
+		}
+	};
 	if (op.name === 'render_document')
 		content['multipart/form-data'] = {
 			schema: {
@@ -374,8 +413,14 @@ function referenced(value: unknown, top?: Schema): unknown {
 	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, referenced(v)]));
 }
 
+/** What the OpenAPI document calls the API: the app's name and description. */
+export interface Titled {
+	name: string;
+	description?: string;
+}
+
 /** The OpenAPI 3.1 document, read off `OPERATIONS`. */
-export function openapi(version: string): Record<string, unknown> {
+export function openapi(version: string, site?: Titled, sample?: Sample): Record<string, unknown> {
 	const paths: Record<string, Record<string, unknown>> = {};
 	for (const op of OPERATIONS) {
 		const entry: Record<string, unknown> = {
@@ -384,10 +429,18 @@ export function openapi(version: string): Record<string, unknown> {
 			...(op.method === 'GET'
 				? {
 						parameters: op.path.includes('{ref}')
-							? [{ name: 'ref', in: 'path', required: true, schema: reference }]
+							? [
+									{
+										name: 'ref',
+										in: 'path',
+										required: true,
+										schema: reference,
+										...(sample === undefined ? {} : { example: sample.ref })
+									}
+								]
 							: []
 					}
-				: { requestBody: requestBody(op) }),
+				: { parameters: queryParameters(op), requestBody: requestBody(op, sample) }),
 			responses: responses(op)
 		};
 		paths[op.path] = { [op.method.toLowerCase()]: entry };
@@ -407,7 +460,16 @@ export function openapi(version: string): Record<string, unknown> {
 	};
 	return {
 		openapi: '3.1.0',
-		info: { title: 'quillmark serve', version },
+		info: {
+			title: site?.name ?? 'quillmark serve',
+			version,
+			description: [
+				site?.description,
+				'A `200` from `validate_document` is a verdict, `ok` true or false; a `4xx` means the request could not be judged. Every failure is one envelope with a `serve::` code.'
+			]
+				.filter((line) => line !== undefined)
+				.join('\n\n')
+		},
 		paths: referenced(paths),
 		components: {
 			schemas: Object.fromEntries(

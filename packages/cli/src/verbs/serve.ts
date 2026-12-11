@@ -1,5 +1,6 @@
-import { AppError, PUBLIC_RATE, readApp } from '../app/config.js';
+import { AppError, PUBLIC_RATE, readApp, siteName } from '../app/config.js';
 import { pageOf } from '../app/page.js';
+import { rootOf } from '../app/lay.js';
 import { runApp } from '../serve/app.js';
 import { restRoutes } from '../serve/api.js';
 import { loadCatalog } from '../serve/catalog.js';
@@ -79,6 +80,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					quiver,
 					limits: app.limits,
 					version: VERSION,
+					site: siteName(app, rootOf(source)),
 					describe,
 					author: false,
 					...apiGuard({
