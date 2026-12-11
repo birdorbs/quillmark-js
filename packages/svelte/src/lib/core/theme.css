@@ -130,10 +130,9 @@
 	   light, and the base plane — a card, the preview's paper — is the pole
 	   itself.
 
-	   One plane sinks, in two roles. `well` is the hole cut into a card: a field
-	   under its edge (`controls.css`), a table's cell and its active row, and the
-	   link prompt and the one native select, which draw no edge, so there the step
-	   is the whole of what says a value is typed there. `sunken` is the ground — the
+	   One plane sinks, in two roles. `well` is the hole cut into a card: the link
+	   prompt and the one native select, which draw no edge, so the step is the
+	   whole of what says a value is typed there, and a table's active row. `sunken` is the ground — the
 	   column behind the cards, the desk behind the sheets — and it is the same
 	   tone: a card draws no edge either, so the step off the ground is the whole
 	   of where one card stops and the next starts, and the well's step is one
@@ -158,11 +157,11 @@
 	--_qm-surface: var(--_qm-bg);
 	--_qm-surface-well: oklab(from var(--_qm-bg) calc(l - (0.04 + 0.0202 * (1 - l))) a b);
 	--_qm-surface-sunken: var(--_qm-surface-well);
-	/* The well's own edge, drawn inside it: the fill alone stands about 1.1:1 off the
-	   card, too faint to find a field by. A step toward the ink laid over the well,
-	   translucent as `hover` is, so it darkens a light well and lightens a dark one by
+	/* A field's edge, drawn inside it: the blank on a printed form, at 3:1 against
+	   the card at both poles (WCAG 1.4.11), which half the ink over the card clears.
+	   Translucent as `hover` is, so it darkens a light card and lightens a dark one by
 	   the same measure. */
-	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 10%, transparent);
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 50%, transparent);
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
 	   arm is zero, a white card having nowhere further to go, so a floating surface
 	   separates on its hairline and `--_qm-lift` there and the step joins them in
@@ -571,12 +570,10 @@
 	--_qm-ink-label: var(--_qm-ink);
 }
 
-/* More contrast steps the two rungs that identify a control rather than a list of
-   selectors: the well's edge to 3:1 against the card at both poles (WCAG 1.4.11),
-   which half the ink over the well clears, and the ring a pixel wider. */
+/* More contrast steps the ring a pixel wider, the field's edge already standing at
+   3:1. */
 @media (prefers-contrast: more) {
 	:where([data-qm-root]) {
-		--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 50%, transparent);
 		--_qm-ring-width: 3px;
 	}
 }

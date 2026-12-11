@@ -723,8 +723,8 @@
 		   the cells beside it stay on the line it started on. */
 		align-items: start;
 	}
-	/* A cell rests as its well alone (INVARIANTS §"A table's cell rests without its
-	   edge"): the pointer draws the edge of the cell it is on, the focus lifts its cell
+	/* A cell rests as its value alone (INVARIANTS §"A table's cell rests without its
+	   well"): the pointer draws the edge of the cell it is on, the focus lifts its cell
 	   to the raised plane over the row's wash, and a cell with a state, a diagnostic
 	   or a review item, keeps the whole box at rest. A listbox open off a cell holds
 	   the focus itself, so the trigger says it by `aria-expanded`. */
@@ -732,13 +732,7 @@
 		background: transparent;
 		box-shadow: none;
 	}
-	/* The tone is the cell's track, not its control's box, so it runs the height of the
-	   row and a row whose one cell wraps stands as one band of cells. */
-	.qm-object-bare .qm-object-prop:not(.stated) {
-		border-radius: var(--_qm-radius-inner);
-		background: var(--_qm-surface-well);
-	}
-	.qm-object-bare .qm-object-prop:not(.stated):hover,
+	.qm-object-bare .qm-object-prop:not(.stated):hover :global(:is(.qm-input, .qm-control-box)),
 	.qm-object-bare
 		.qm-object-prop:not(.stated)
 		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
