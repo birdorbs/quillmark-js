@@ -130,9 +130,10 @@
 	   light, and the base plane — a card, the preview's paper — is the pole
 	   itself.
 
-	   One plane sinks, in two roles. `well` is the hole cut into a card: the link
-	   prompt and the one native select, which draw no edge, so the step is the
-	   whole of what says a value is typed there, and a table's active row. `sunken` is the ground — the
+	   One plane sinks, in two roles. `well` is the hole cut into a card: a field
+	   under its edge (`controls.css`), a table's cell and its active row, and the
+	   link prompt and the one native select, which draw no edge, so there the step
+	   is the whole of what says a value is typed there. `sunken` is the ground — the
 	   column behind the cards, the desk behind the sheets — and it is the same
 	   tone: a card draws no edge either, so the step off the ground is the whole
 	   of where one card stops and the next starts, and the well's step is one

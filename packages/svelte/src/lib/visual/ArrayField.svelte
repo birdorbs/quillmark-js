@@ -34,8 +34,8 @@
  same row machine in another presentation: the same ids, the same splices, the same
  landing and the same cell keys, over rows that are always open, each cell the
  property's ordinary control on the track the header names ({@link ObjectField}
- `bare`), resting without its well (INVARIANTS §"A table's cell rests without its
- well"). A plain ↑/↓ a cell has no use for walks its column, and a paste of
+ `bare`), resting as its well with no edge (INVARIANTS §"A table's cell rests without
+ its edge"). A plain ↑/↓ a cell has no use for walks its column, and a paste of
  spreadsheet cells lands as cells (`onRowPaste`). Every row of it is open, yet it stands
  on the field's own edge with no vertical, the header and the rules being what say its
  cells are one figure. A table composes by
