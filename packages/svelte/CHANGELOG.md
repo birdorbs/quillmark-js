@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.51.0 - 2026-12-11
+
 **A table in a card's body keeps one-line cells.** The body's four-line opening height reached every cell of a table inserted in it, each cell being an editable of its own, so an empty table stood four lines to the row.
 
 **A date's year is written once its four digits stand.** Each digit typed into the year was written as a year of its own, so the document read year 1, then 19, then 199 on the way to 1999, and a field left on one kept it. A `31` typed over February's day did the same from one segment back: no February day starts with 3, so the field moved on and the 1 became the year. A year under four digits now stays in its segment, and leaving on one puts the date back.
