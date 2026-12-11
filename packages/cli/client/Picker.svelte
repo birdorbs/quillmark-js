@@ -1,13 +1,13 @@
 <!--
-  What the site is called, then which quill and which version of it: two axes over the
-  quiver's catalog, which is in memory by the time the quiver exists (`quillNames` and
-  `versionsOf` are sync), so this needs no loading state of its own.
+  Which quill and which version of it: two axes over the quiver's catalog, which is in memory
+  by the time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no
+  loading state of its own. The site's name is the head's, beside it.
 
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
   which quill and which version, since an author has to know what they are looking at.
 
-  The public app names a quill by its description, which says what the form is, and prints
+  The public app names a quill by its title, `main.title`, else its description, and prints
   no version where there is one; an author sees names and versions, since they are what the
   author edits. The value under either is the name, which `?quill=` links carry.
 
@@ -16,12 +16,10 @@
   competes with it least.
 -->
 <script lang="ts">
-	import type { Catalog, Site } from './quiver';
+	import type { Catalog } from './quiver';
 
 	interface Props {
 		catalog: Catalog;
-		/** What the site is called, where the page is stamped with it. */
-		site: Site | undefined;
 		picked: { name: string; version: string } | undefined;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
@@ -30,11 +28,13 @@
 		author: boolean;
 	}
 
-	let { catalog, site, picked, disabled, onPick, author }: Props = $props();
+	let { catalog, picked, disabled, onPick, author }: Props = $props();
 
 	const labelOf = (name: string | undefined): string => {
 		if (name === undefined) return '';
-		return author ? name : (catalog.quills.find((q) => q.name === name)?.label ?? name);
+		if (author) return name;
+		const quill = catalog.quills.find((q) => q.name === name);
+		return quill?.title ?? quill?.description ?? name;
 	};
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
@@ -48,20 +48,14 @@
 	}
 </script>
 
-<div class="picker">
-	{#if site}
-		<span class="qm-label" data-testid="site-name">{site.name}</span>
-	{/if}
-	{#if site?.description}
-		<!-- The site's own sentence, beside the name it names; its title holds it untruncated
-		     (INVARIANTS §"Opened, not stood on"). -->
-		<span class="said" data-testid="site-said" title={site.description}>{site.description}</span>
-	{/if}
+<div class={['picker', { public: !author }]}>
 	<!-- A `<label>` where there is a control for it to name, a `<div>` where the value is
-	     printed: a label naming nothing is worse than the markup it saves. -->
+	     printed: a label naming nothing is worse than the markup it saves. The public app
+	     names the control for a screen reader alone, since the head already says what the
+	     page is for. -->
 	{#if catalog.quills.length > 1}
 		<label class="field">
-			<span class="qm-label">quill</span>
+			<span class={['qm-label', { unseen: !author }]}>{author ? 'quill' : 'form'}</span>
 			<select
 				class="qm-control"
 				data-testid="pick-quill"
@@ -76,8 +70,8 @@
 		</label>
 	{:else}
 		<div class="field">
-			<span class="qm-label">quill</span>
-			<span class="qm-readout" data-testid="pick-quill">{labelOf(picked?.name)}</span>
+			{#if author}<span class="qm-label">quill</span>{/if}
+			<span class="qm-readout only" data-testid="pick-quill">{labelOf(picked?.name)}</span>
 		</div>
 	{/if}
 	{#if versions.length > 1}
@@ -127,17 +121,39 @@
 		white-space: nowrap;
 	}
 
-	/* The only part of this band that yields: it truncates to whatever the controls beside
-	   it leave, a sentence pushing the picker off the line costing the author the control
-	   they came for. No width of its own, so it adds nothing to the picker's minimum. */
-	.said {
-		flex: 1 1 0;
-		width: 0;
-		font-size: var(--qmh-text-meta);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
-		white-space: nowrap;
-		overflow: hidden;
+	/* The public app's one choice reads as what the page is about, in the page's own face
+	   rather than the instruments' mono, and it yields: a long title truncates to the room
+	   the head leaves rather than pushing the downloads off the line. */
+	.public,
+	.public .field {
+		min-width: 0;
+		flex: 1 1 auto;
+	}
+
+	.public select,
+	.public .only {
+		font-family: var(--qmh-font);
+		font-size: var(--qmh-text);
+		font-weight: var(--qmh-weight-mid);
+		min-width: 0;
+		min-block-size: var(--qmh-tap);
+		width: 100%;
+		max-width: 22rem;
 		text-overflow: ellipsis;
+	}
+
+	.public .only {
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	/* Named for a screen reader and drawn for nobody. */
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>

@@ -8,8 +8,11 @@
  */
 
 import { createReadStream, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 import { within } from '../quill/paths.js';
 
 /**
@@ -37,6 +40,42 @@ const TYPES: Record<string, string> = {
 	'.woff': 'font/woff',
 	'.woff2': 'font/woff2'
 };
+
+/**
+ * What a compressed answer shrinks. A `.quill` is a zip, and an image or a `woff2` is
+ * compressed already.
+ */
+const COMPRESSIBLE = new Set(['.css', '.html', '.js', '.json', '.otf', '.svg', '.ttf', '.wasm']);
+
+type Coding = 'br' | 'gzip';
+
+const CODERS: Record<Coding, (bytes: Buffer) => Promise<Buffer>> = {
+	// Quality 6 takes the 32 MB engine to 9.3 MB in under a second; 11 saves another few
+	// percent at a minute of the first visitor's wait.
+	br: (bytes) =>
+		promisify(brotliCompress)(bytes, {
+			params: {
+				[constants.BROTLI_PARAM_QUALITY]: 6,
+				[constants.BROTLI_PARAM_SIZE_HINT]: bytes.length
+			}
+		}),
+	gzip: (bytes) => promisify(gzip)(bytes, { level: 6 })
+};
+
+/** The coding `accept-encoding` admits, brotli before gzip; none where it admits neither. */
+export function codingFor(accept: string | undefined): Coding | undefined {
+	const admitted = new Set(
+		(accept ?? '')
+			.toLowerCase()
+			.split(',')
+			.map((part) => part.trim().split(';'))
+			.filter(([, q]) => q === undefined || Number(q.trim().replace(/^q=/, '')) > 0)
+			.map(([token]) => token!.trim())
+	);
+	if (admitted.has('br')) return 'br';
+	if (admitted.has('gzip')) return 'gzip';
+	return undefined;
+}
 
 export interface Mount {
 	/** URL prefix, leading slash and no trailing one. `''` is the root mount. */
@@ -196,6 +235,19 @@ export function createStaticServer(
 	{ caching = 'none', allowHosts = [], events, route }: ServeOptions = {}
 ): Server {
 	const resolveFile = fileResolver(mounts);
+	// The bundle's names carry its hash, so a file under `/assets/` never changes under its
+	// name and is compressed once per coding.
+	const compressed = new Map<string, Promise<Buffer>>();
+	const compressedOf = (at: string, coding: Coding): Promise<Buffer> => {
+		const key = `${coding}\0${at}`;
+		let done = compressed.get(key);
+		if (done === undefined) {
+			done = readFile(at).then(CODERS[coding]);
+			done.catch(() => compressed.delete(key));
+			compressed.set(key, done);
+		}
+		return done;
+	};
 	const answered = new Set([...LOCAL_HOSTS, ...allowHosts.map(hostnameOf)]);
 	const shared: Record<string, string> = {
 		...(events ? { [EVENTS_HEADER]: EVENTS_PATH.slice(1) } : {})
@@ -244,11 +296,37 @@ export function createStaticServer(
 			return;
 		}
 
-		res.writeHead(200, {
-			'content-type': TYPES[extname(found.at).toLowerCase()] ?? 'application/octet-stream',
-			'content-length': found.size,
+		const ext = extname(found.at).toLowerCase();
+		const head = {
+			'content-type': TYPES[ext] ?? 'application/octet-stream',
 			'cache-control': cacheFor(caching, found.path),
 			...shared
+		};
+		const shrinks = found.path.startsWith('/assets/') && COMPRESSIBLE.has(ext);
+		const coding = shrinks ? codingFor(req.headers['accept-encoding']) : undefined;
+		if (coding !== undefined) {
+			let bytes: Buffer | undefined;
+			try {
+				bytes = await compressedOf(found.at, coding);
+			} catch {
+				bytes = undefined;
+			}
+			if (bytes !== undefined) {
+				res.writeHead(200, {
+					...head,
+					'content-encoding': coding,
+					'content-length': bytes.length,
+					vary: 'accept-encoding'
+				});
+				res.end(req.method === 'HEAD' ? undefined : bytes);
+				return;
+			}
+		}
+
+		res.writeHead(200, {
+			...head,
+			'content-length': found.size,
+			...(shrinks ? { vary: 'accept-encoding' } : {})
 		});
 		if (req.method === 'HEAD') {
 			res.end();

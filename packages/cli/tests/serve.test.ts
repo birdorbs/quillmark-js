@@ -8,6 +8,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { request, type Server } from 'node:http';
 import {
 	EVENTS_HEADER,
@@ -166,6 +167,58 @@ describe("a host's cache rules", () => {
 		expect(asset.headers.get('cache-control')).toContain('immutable');
 		for (const path of ['/', '/quiver/quiver.json'])
 			expect((await fetch(`${base}${path}`)).headers.get('cache-control')).toBe('no-cache');
+	});
+});
+
+describe('compression', () => {
+	it('answers the bundle in the coding the request admits, brotli first', async () => {
+		// The engine is the bulk of a first visit, and a static host would compress it.
+		const base = await serveFixture({ caching: 'host' });
+		const plain = await (
+			await fetch(`${base}/assets/index.js`, { headers: { 'accept-encoding': 'identity' } })
+		).text();
+		const get = (accept: string) =>
+			new Promise<{ coding?: string; vary?: string; body: Buffer }>((ok, no) => {
+				const req = request(
+					`${base}/assets/index.js`,
+					{ headers: { 'accept-encoding': accept } },
+					(res) => {
+						const chunks: Buffer[] = [];
+						res.on('data', (chunk: Buffer) => chunks.push(chunk));
+						res.on('end', () =>
+							ok({
+								coding: res.headers['content-encoding'],
+								vary: res.headers.vary,
+								body: Buffer.concat(chunks)
+							})
+						);
+					}
+				);
+				req.on('error', no);
+				req.end();
+			});
+
+		const br = await get('gzip, deflate, br');
+		expect(br.coding).toBe('br');
+		expect(br.vary).toBe('accept-encoding');
+		expect(brotliDecompressSync(br.body).toString()).toBe(plain);
+
+		const gz = await get('gzip');
+		expect(gz.coding).toBe('gzip');
+		expect(gunzipSync(gz.body).toString()).toBe(plain);
+
+		const none = await get('br;q=0, gzip;q=0');
+		expect(none.coding).toBeUndefined();
+		expect(none.body.toString()).toBe(plain);
+	});
+
+	it('leaves everything outside the bundle as it is', async () => {
+		// Only the hash-named bundle cannot change under its name, so only it is kept compressed.
+		const base = await serveFixture({ caching: 'host' });
+		for (const path of ['/', '/quiver/quiver.json']) {
+			const res = await fetch(`${base}${path}`, { headers: { 'accept-encoding': 'br, gzip' } });
+			expect(res.headers.get('content-encoding')).toBeNull();
+		}
 	});
 });
 

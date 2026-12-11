@@ -60,6 +60,7 @@ export interface Context {
 }
 
 const TRAP = 'runtime::backend_trapped';
+const PAST_THE_END = 'backend::page_index_out_of_bounds';
 
 /** The quill a request names. Throws an `Answer` where it names none served. */
 async function chosen(
@@ -142,6 +143,14 @@ function answerOf(ctx: Context, err: unknown, refused: number): Answer {
 	if (typeof err === 'object' && err !== null && 'status' in err && 'body' in err)
 		return err as Answer;
 	if (ctx.isQuillmarkError(err)) {
+		if (err.diagnostics.some((d) => d.code === PAST_THE_END))
+			return fail(
+				400,
+				'pages_invalid',
+				'`pages` names a page past the end of the document',
+				'Pages count from 0; the diagnostic says how many there are.',
+				err.diagnostics
+			);
 		if (err.diagnostics.some((d) => d.code === TRAP))
 			return {
 				...fail(

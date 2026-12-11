@@ -108,6 +108,9 @@ describe('the layout', () => {
 		const html = await readFile(join(out, 'index.html'), 'utf8');
 		expect(html).toContain('<title>Forms &amp; &quot;notes&quot; $&amp; $&#39;</title>');
 		expect(html).toContain('<meta name="description" content="The &lt;office&gt; forms $`." />');
+		expect(html).toContain(
+			'<meta property="og:title" content="Forms &amp; &quot;notes&quot; $&amp; $&#39;" />'
+		);
 		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
 		expect(html).not.toContain('<script');

@@ -231,7 +231,7 @@ const PICKED = `(async () => {
 	const shown = quill?.tagName === 'SELECT' ? quill.selectedOptions[0]?.textContent : quill?.textContent;
 	return {
 		shown: shown?.trim() ?? null,
-		label: labels[name] ?? null,
+		label: labels[name]?.title ?? labels[name]?.description ?? null,
 		version: document.querySelector('[data-testid="pick-version"]') !== null
 	};
 })()`;

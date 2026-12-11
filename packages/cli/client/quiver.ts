@@ -7,7 +7,7 @@ import { Quiver } from '@quillmark/quiver';
  *  needs no loading state of its own (quiver/INVARIANTS §"getQuill is the seam"). */
 export interface Catalog {
 	/** Every quill it holds, versions newest first, with what the public app calls it. */
-	quills: { name: string; versions: string[]; label?: string }[];
+	quills: { name: string; versions: string[]; title?: string; description?: string }[];
 }
 
 /** What the head names the site after: the name and description the verb that laid the page
@@ -41,21 +41,22 @@ export function openQuiver(): Promise<Quiver> {
 }
 
 /** The labels the page was stamped with, for the public app's picker; none in studio. */
-function labels(): Record<string, string> {
+function labels(): Record<string, { title?: string; description?: string }> {
 	const said = document.documentElement.dataset.qmLabels;
 	if (said === undefined) return {};
 	try {
-		return JSON.parse(said) as Record<string, string>;
+		return JSON.parse(said) as Record<string, { title?: string; description?: string }>;
 	} catch {
 		return {};
 	}
 }
 
 export function catalogOf(quiver: Quiver): Catalog {
+	const stamped = labels();
 	return {
 		quills: quiver
 			.quillNames()
-			.map((name) => ({ name, versions: quiver.versionsOf(name), label: labels()[name] }))
+			.map((name) => ({ name, versions: quiver.versionsOf(name), ...stamped[name] }))
 	};
 }
 

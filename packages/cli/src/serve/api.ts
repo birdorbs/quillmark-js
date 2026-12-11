@@ -9,7 +9,14 @@ import type { Engine, Quill } from '@quillmark/wasm';
 import { MAX_ATTACHMENTS, RECYCLE_AFTER, RECYCLE_RSS_MB, type Limits } from '../app/config.js';
 import type { AppRoutes } from './app.js';
 import { loadCatalog, type Catalog } from './catalog.js';
-import { OPERATIONS, openapi, operation, type Operation } from './contract.js';
+import {
+	OPERATIONS,
+	openapi,
+	operation,
+	type Operation,
+	type Sample,
+	type Titled
+} from './contract.js';
 import { fail, type Answer } from './operations.js';
 import { Pool } from './pool.js';
 import { violations } from './schema.js';
@@ -20,6 +27,8 @@ export interface ApiOptions {
 	pool: Pool;
 	limits: Limits;
 	version: string;
+	/** What the OpenAPI document calls the API. */
+	site?: Titled;
 	/** Called before any `/api` request is read; an answer refuses it. */
 	admit?: (req: IncomingMessage) => Answer | undefined;
 	/** Headers every `/api` answer to `req` carries, such as CORS's. */
@@ -94,10 +103,30 @@ function bodyOf(req: IncomingMessage, limit: number): Promise<Buffer | Answer> {
 	});
 }
 
-/** A POST's input: JSON, or multipart with a `request` part and one file part per
- *  attachment key. */
+/** A query value as the number it spells, or as it stands, for the schema to refuse. */
+const numeric = (value: string): number | string =>
+	value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
+
+/** A Markdown body's input: the body is the document, and the query carries the rest. */
+function markdownInput(req: IncomingMessage, body: Buffer): Record<string, unknown> {
+	const input: Record<string, unknown> = {};
+	for (const [key, value] of new URL(req.url ?? '/', 'http://localhost').searchParams)
+		input[key] =
+			key === 'ppi'
+				? numeric(value)
+				: key === 'pages'
+					? value.split(',').map(numeric)
+					: key === 'blank'
+						? value === 'true' || value
+						: value;
+	return { ...input, document: body.toString('utf8') };
+}
+
+/** A POST's input: JSON, a Markdown document with the rest in the query, or multipart with a
+ *  `request` part and one file part per attachment key. */
 async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | Answer> {
 	const type = (req.headers['content-type'] ?? '').toLowerCase();
+	if (type.startsWith('text/markdown')) return markdownInput(req, body);
 	if (type.startsWith('multipart/form-data')) {
 		let form: FormData;
 		try {
@@ -130,7 +159,12 @@ async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | An
 		return Object.keys(files).length === 0 ? input : { ...input, attachments: files };
 	}
 	if (type !== '' && !type.startsWith('application/json'))
-		return fail(415, 'unsupported_type', 'send application/json or multipart/form-data');
+		return fail(
+			415,
+			'unsupported_type',
+			'send application/json, text/markdown or multipart/form-data',
+			'A Markdown body takes the rest of the request as query parameters: `?format=docx`.'
+		);
 	try {
 		return JSON.parse(body.toString('utf8')) as unknown;
 	} catch {
@@ -218,6 +252,24 @@ function overLimits(limits: Limits, input: Record<string, unknown>): Answer | un
 	return undefined;
 }
 
+/** The formats a page is picked from; the rest render whole. */
+const PAGED = new Set(['png', 'svg']);
+
+/** A `pages` the engine would refuse or double, said in the request's own terms. */
+function pagesRefused(input: Record<string, unknown>): Answer | undefined {
+	const pages = input.pages as number[] | undefined;
+	if (pages === undefined) return undefined;
+	const format = (input.format as string | undefined) ?? 'pdf';
+	const refuse = (message: string, hint: string) => fail(400, 'pages_invalid', message, hint);
+	if (!PAGED.has(format))
+		return refuse(`${format} renders the whole document`, 'Drop `pages`, or ask for png or svg.');
+	if (pages.length === 0) return refuse('`pages` is empty', 'Name at least one page, from 0.');
+	const twice = pages.find((page, i) => pages.indexOf(page) !== i);
+	if (twice !== undefined)
+		return refuse(`\`pages\` names page ${twice} twice`, 'Name each page once.');
+	return undefined;
+}
+
 /** What `list_quills` answers, newest version of each name first. */
 async function listed(engine: Engine, catalog: Catalog): Promise<Answer> {
 	const quills = [];
@@ -227,8 +279,10 @@ async function listed(engine: Engine, catalog: Catalog): Promise<Answer> {
 			.filter((v) => catalog.quills.has(`${name}@${v}`));
 		const newest = catalog.quills.get(`${name}@${versions[0]}`);
 		if (newest === undefined) continue;
+		const title = newest.schema.main.title;
 		quills.push({
 			name,
+			...(title ? { title } : {}),
 			versions,
 			description: newest.metadata.description,
 			backend: newest.backendId,
@@ -255,7 +309,9 @@ async function described(engine: Engine, catalog: Catalog, asked: string): Promi
 			400,
 			'invalid_request',
 			`${asked} is not a quill reference`,
-			'A reference is `name`, `name@1.2` or `name@1.2.3`.'
+			/^[a-z][a-z0-9_]*@\d+$/.test(asked)
+				? `A major alone names no compatible series: write ${asked}.0, or the version \`GET /api/quills\` lists.`
+				: 'A reference is `name`, `name@1.2` or `name@1.2.3`.'
 		);
 	let ref: string | undefined;
 	try {
@@ -277,6 +333,7 @@ async function described(engine: Engine, catalog: Catalog, asked: string): Promi
 		body: {
 			ok: true,
 			ref,
+			...(quill.schema.main.title ? { title: quill.schema.main.title } : {}),
 			description: quill.metadata.description,
 			backend: quill.backendId,
 			formats: await engine.supportedFormats(quill),
@@ -285,6 +342,17 @@ async function described(engine: Engine, catalog: Catalog, asked: string): Promi
 			...(example === undefined ? {} : { example })
 		}
 	};
+}
+
+/** The first quill served and its example, or its blank form where it declares none. */
+function sampleOf(catalog: Catalog): Sample | undefined {
+	const [name] = catalog.quiver.quillNames();
+	if (name === undefined) return undefined;
+	const ref = `${name}@${catalog.quiver.versionsOf(name)[0]}`;
+	const quill = catalog.quills.get(ref);
+	if (quill === undefined) return undefined;
+	const doc = both(quill, () => quill.exampleDocument() ?? quill.seedDocument());
+	return doc === undefined ? undefined : { ref: name, markdown: doc.markdown };
 }
 
 const accepts = (req: IncomingMessage, type: string): boolean =>
@@ -317,8 +385,19 @@ export function apiRoute(options: ApiOptions) {
 			if (method === 'OPTIONS') return { status: 204, body: undefined };
 			if (isGet(path)) {
 				if (method !== 'GET') return notAllowed(path, 'GET, HEAD');
-				if (path === '/api/openapi.json') return { status: 200, body: openapi(options.version) };
+				if (path === '/api/openapi.json')
+					return {
+						status: 200,
+						body: openapi(options.version, options.site, sampleOf(options.catalog()))
+					};
 				if (path === '/api/quills') return listed(engine, options.catalog());
+				if (path === '/api/quills/')
+					return fail(
+						404,
+						'not_found',
+						'name a quill after /api/quills/',
+						'`GET /api/quills` lists the quills served.'
+					);
 				let ref: string;
 				try {
 					ref = decodeURIComponent(path.slice('/api/quills/'.length));
@@ -342,7 +421,11 @@ export function apiRoute(options: ApiOptions) {
 			if (isAnswer(input)) return input;
 			const wrong = refused(op, input);
 			if (wrong !== undefined) return wrong;
-			const over = overLimits(limits, input as Record<string, unknown>);
+			const over =
+				overLimits(limits, input as Record<string, unknown>) ??
+				(op.name === 'render_document'
+					? pagesRefused(input as Record<string, unknown>)
+					: undefined);
 			if (over !== undefined) return over;
 			return pool.run(
 				op.name as 'validate_document' | 'render_document',
@@ -365,12 +448,13 @@ function notAllowed(path: string, allow: string): Answer {
 	};
 }
 
-/** One stdout line per request: method, path, status and time, and a refusal's code. */
+/** One stdout line per request: when, from where, method, path, status and time, and a
+ *  refusal's code. */
 function logged(req: IncomingMessage, path: string, answer: Answer, started: number): void {
 	const code =
 		answer.status >= 400 ? ` ${(answer.body as { error?: { code: string } })?.error?.code}` : '';
 	console.log(
-		`${req.method} ${path} ${answer.status} ${Math.round(performance.now() - started)}ms${code}`
+		`${new Date().toISOString()} ${req.socket.remoteAddress ?? '-'} ${req.method} ${path} ${answer.status} ${Math.round(performance.now() - started)}ms${code}`
 	);
 }
 
@@ -378,6 +462,7 @@ export interface RestOptions {
 	quiver: string;
 	limits: Limits;
 	version: string;
+	site?: Titled;
 	/** A quill's load failure as text, for the refusal that names it. */
 	describe: (err: unknown) => string;
 	/** Studio's: children start on the first request, one of them, and a failed reload after a
@@ -408,6 +493,7 @@ export async function restRoutes(options: RestOptions): Promise<AppRoutes> {
 			pool,
 			limits: options.limits,
 			version: options.version,
+			site: options.site,
 			admit: options.admit,
 			headers: options.headers
 		}),
