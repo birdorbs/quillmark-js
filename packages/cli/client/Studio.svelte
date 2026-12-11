@@ -94,6 +94,10 @@
 	let fonts = $state.raw<FontFace[]>([]);
 	/** The document as text, kept across an open that materialized no quill. */
 	let held = $state.raw<string | undefined>();
+	/** The `?quill=` a link asked for that names nothing served, said until the next pick. */
+	let missed = $state.raw<string | undefined>();
+	/** Whether the reader has edited the document on screen since it opened. */
+	let edited = $state.raw(false);
 
 	// ── The errors ──────────────────────────────────────────────────────────────
 	/** The diagnostics of a throw outside the workspace: a quiver or a quill that would not
@@ -239,6 +243,7 @@
 			});
 			open = { ...next, ws };
 			live = ws.state;
+			edited = false;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -313,7 +318,8 @@
 	let words = $state.raw(false);
 
 	/**
-	 * The document out as the file a reader keeps, named by the ref the address bar carries.
+	 * The document out as the file a reader keeps, named by its ref as the API names it,
+	 * `invoice-0.1.0.pdf`.
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
@@ -326,7 +332,7 @@
 			const [artifact] = session.render({ format }).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
-			save(artifact.bytes, `${at.ref}.${format}`, artifact.mimeType);
+			save(artifact.bytes, `${at.ref.replace('@', '-')}.${format}`, artifact.mimeType);
 		} catch (err) {
 			unemitted = diagnosticsOf(err);
 		}
@@ -359,6 +365,7 @@
 		const asked = askedRef();
 		const at = asked === undefined ? undefined : resolved(from, asked);
 		if (at) return at;
+		missed = asked;
 		const first = next.quills[0];
 		if (!first) return undefined;
 		return { name: first.name, version: first.versions[0] };
@@ -402,11 +409,25 @@
 		await pick(first.name, first.versions[0]);
 	}
 
+	// A reader filling in a form loses it to a stray reload or swipe back, and nothing is
+	// stored to bring it back, so the browser asks first. Studio's reload is the reseed an
+	// author asks for.
+	function beforeUnload(event: BeforeUnloadEvent): void {
+		if (!author && edited) event.preventDefault();
+	}
+
+	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
+	function chose(name: string, version: string): void {
+		missed = undefined;
+		void pick(name, version);
+	}
+
 	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
 		// The carry's diagnostics describe the document as it arrived; an edit makes
 		// them history, and the schema producer speaks for it from here. The last emit's
 		// refusal goes with them, being about the document that was in hand when it ran.
+		edited = true;
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
@@ -477,23 +498,37 @@
 	});
 </script>
 
+<svelte:window onbeforeunload={beforeUnload} />
+
 <div class="qm-workspace">
 	<header class="qm-bar head">
-		{#if author}
-			<span class="mark">quillmark<span class="slash">/</span>studio</span>
-		{/if}
-		<!-- The wasm release that painted what is on screen. A client renders through the wasm
-		     it was built with while the author's gate runs whatever they installed, and
-		     nothing at runtime reconciles the two, so the version is stated rather than
-		     left to `npm ls` — which the reader of a client served from elsewhere cannot
-		     run. -->
-		{#if author}
-			<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
-		{/if}
+		<!-- One head for both presets: the site's name and what the page is for, then the
+		     picker, then the file. Studio adds its instruments between them and says whose
+		     surface it is before the name. -->
+		<div class="site">
+			{#if author}
+				<span class="mark">quillmark<span class="slash">/</span>studio</span>
+			{/if}
+			{#if site}
+				<h1 class="name" data-testid="site-name">{site.name}</h1>
+				{#if site.description}
+					<!-- Its title holds it untruncated (INVARIANTS §"Opened, not stood on"). -->
+					<p class="said" data-testid="site-said" title={site.description}>
+						{site.description}
+					</p>
+				{/if}
+			{/if}
+		</div>
 		{#if catalog}
-			<Picker {catalog} {site} {picked} disabled={busy} onPick={pick} {author} />
+			<Picker {catalog} {picked} disabled={busy} onPick={chose} {author} />
 		{/if}
 		{#if author}
+			<!-- The wasm release that painted what is on screen. A client renders through the wasm
+			     it was built with while the author's gate runs whatever they installed, and
+			     nothing at runtime reconciles the two, so the version is stated rather than
+			     left to `npm ls` — which the reader of a client served from elsewhere cannot
+			     run. -->
+			<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
 			<button
 				class="qm-control"
 				type="button"
@@ -513,24 +548,6 @@
 				onclick={openSource}>Edit source</button
 			>
 		{/if}
-		{#if writes}
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="download-doc"
-				disabled={!live?.session}
-				onclick={() => download('pdf')}>Download PDF</button
-			>
-		{/if}
-		{#if words}
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="download-word"
-				disabled={!live?.session}
-				onclick={() => download('docx')}>Download Word</button
-			>
-		{/if}
 		<span class="state">
 			{#if phase.kind === 'booting'}
 				<span class="qm-status" data-testid="phase">Opening…</span>
@@ -545,6 +562,12 @@
 					     as text for the repack that fixes it. -->
 					<span class="qm-status" data-testid="held">Document held</span>
 				{/if}
+			{:else if missed !== undefined}
+				<!-- A sentence rather than a state word: the link the reader followed is the
+				     news, and the form on screen is not the one it named. -->
+				<span class="missed" role="status" data-testid="missed"
+					>No {author ? 'quill' : 'form'} named “{missed}” is here, so the first one is open.</span
+				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
 				<!-- An open session says so by painting the page, so the only word here is
 				     what a repack did to the document that was already in hand. -->
@@ -553,6 +576,30 @@
 				>
 			{/if}
 		</span>
+		{#if writes || words}
+			<!-- What the page is for, so the one filled button on it. Word beside it, plainer,
+			     where the quill writes it. -->
+			<div class={['files', { public: !author }]}>
+				{#if writes}
+					<button
+						class="qm-control file primary"
+						type="button"
+						data-testid="download-doc"
+						disabled={!live?.session}
+						onclick={() => download('pdf')}>Download PDF</button
+					>
+				{/if}
+				{#if words}
+					<button
+						class="qm-control file"
+						type="button"
+						data-testid="download-word"
+						disabled={!live?.session}
+						onclick={() => download('docx')}>Download Word</button
+					>
+				{/if}
+			</div>
+		{/if}
 	</header>
 
 	{#if open}
@@ -703,6 +750,103 @@
 
 	.slash {
 		color: var(--qmh-ink-meta);
+	}
+
+	/* The site, as the page's one heading: its name at the title rung and the sentence under
+	   it in the meta ink, in the page's own face, since this is where a visitor learns where
+	   they are. The block yields first, its sentence truncating, so the picker and the file
+	   keep the line. */
+	.site {
+		display: flex;
+		flex-direction: column;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 24rem;
+	}
+
+	.name {
+		margin: 0;
+		font-size: var(--qmh-text-title);
+		font-weight: var(--qmh-weight-strong);
+		line-height: var(--qmh-leading-tight);
+		color: var(--qmh-ink);
+		overflow-wrap: anywhere;
+	}
+
+	.said {
+		margin: 0;
+		font-size: var(--qmh-text-label);
+		line-height: var(--qmh-leading-tight);
+		color: var(--qmh-ink-meta);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* The file, at the line's end and kept together. The page's face, at the reading size,
+	   since these are the page's verbs rather than instruments. */
+	.files {
+		display: flex;
+		gap: var(--qmh-space);
+	}
+
+	.missed {
+		font-size: var(--qmh-text-label);
+		line-height: var(--qmh-leading-tight);
+		color: var(--qmh-ink-meta);
+	}
+
+	.file {
+		font-family: var(--qmh-font);
+		font-size: var(--qmh-text-label);
+		font-weight: var(--qmh-weight-mid);
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	/* The public app's head holds the picker at the touch floor, so the files stand at it too;
+	   studio's stand at its instruments' height. */
+	.public .file {
+		min-block-size: var(--qmh-tap);
+	}
+
+	/* The filled one: the accent the theme's dial sets, so a deployment's brand lands here. */
+	.primary {
+		background: var(--qmh-accent);
+		border-color: var(--qmh-accent);
+		color: var(--qmh-on-accent);
+	}
+
+	.primary:hover {
+		background: var(--qmh-accent-hover);
+		border-color: var(--qmh-accent-hover);
+	}
+
+	.primary:disabled {
+		background: var(--qmh-surface);
+		border-color: var(--qmh-border);
+		color: var(--qmh-ink-meta);
+	}
+
+	/* Under the preset's threshold the head stacks: the site on its own line, the picker
+	   across the width, the files under it splitting the width between them. */
+	@media (width < 50rem) {
+		.site {
+			flex-basis: 100%;
+			max-width: none;
+		}
+
+		.said {
+			white-space: normal;
+		}
+
+		.files {
+			flex: 1 1 100%;
+		}
+
+		.file {
+			flex: 1 1 0;
+		}
 	}
 
 	/* Beside the mark, in the ghost the mark's own slash takes: a fact about the build,

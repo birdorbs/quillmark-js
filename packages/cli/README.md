@@ -152,7 +152,7 @@ npx quillmark studio --open                   # the quill or quills/ folder you 
 npx quillmark studio letter.quill             # a packed quill, as it is
 ```
 
-**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
+**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, named as the API names it (`invoice-0.1.0.pdf`), rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
 `render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
@@ -180,7 +180,7 @@ npx quillmark serve public/quills                    # a directory pack wrote, a
 
 **Deploy it.** Any host that runs Node 24 and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s static site instead, without the API.
 
-It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart. It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. The page opens each quill on its blank form and shows none of studio's author controls; `web.author_controls: true` shows them. It prints one line per API request, its method, path, status and time, and one for each refusal by name, origin or rate, and never a body.
+It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart. It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. The page opens each quill on its blank form and shows none of studio's author controls; `web.author_controls: true` shows them. It compresses the page's assets, brotli or gzip, so a first visit is about 12 MB rather than 40. It prints one line per API request, its time, the address it came from, method, path, status and duration, and one for each refusal by name, origin or rate, and never a body.
 
 **Size the machine for the renders.** Every validate and render runs in a child process, `limits.workers` of them, each about 170 MB at rest, and one render can grow its process's engine memory to 4 GiB, the most a WASM instance holds. Give the container roughly 1.5 GiB per worker plus the main process, and set `limits.workers` to what it has: a process past 1.5 GiB after a job is replaced, and so is one that traps or passes the render timeout, so a document that exhausts the engine costs that process and not the server. Behind a proxy the rate limit counts the proxy's address: let the proxy limit, and set `limits.requests_per_minute: 0`.
 
@@ -192,7 +192,7 @@ It packs the quills once, drafts left out unless `--drafts` or `drafts: true` sa
 
 | Route                   | Does                                                                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/quills`       | every quill served, its versions newest first, its description and its formats                                                                                   |
+| `GET /api/quills`       | every quill served, its versions newest first, its title, its description and its formats                                                                        |
 | `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                              |
 | `POST /api/validate`    | `{ document, quill? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
 | `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
@@ -203,7 +203,14 @@ curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
   -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
 ```
 
-A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
+A Markdown document can be the body itself, as `text/markdown`, with the rest of the request in the query; `pages` there is comma-separated:
+
+```sh
+curl -X POST 'localhost:4175/api/render?format=png&pages=0' -H 'content-type: text/markdown' \
+  --data-binary @letter.md -o letter.png
+```
+
+`pages` picks PNG or SVG pages, from 0, each once; with PDF or Word, empty, repeated or past the last page, it is a `400` with `serve::pages_invalid`. A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
 
 ### app.yaml
 

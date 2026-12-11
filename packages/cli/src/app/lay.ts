@@ -43,22 +43,32 @@ export interface Page {
 	authorControls: boolean;
 	/** The theme's text, already checked; empty for none. */
 	theme: string;
-	/** What the picker calls each quill where the author's controls are off: the newest
-	 *  version's description, by name. Read from the packed quills when the page is laid. */
-	labels?: Record<string, string>;
+	/** What the picker calls each quill where the author's controls are off, by name: the
+	 *  newest version's `main.title` and description. Read from the packed quills when the
+	 *  page is laid. */
+	labels?: Record<string, Label>;
 }
 
-/** Each quill's newest description in the built quiver at `dir`, by name, where it has one. */
-export async function labelsOf(dir: string): Promise<Record<string, string>> {
+/** A quill as the public app names it: the document's own label, and the sentence beside it. */
+export interface Label {
+	title?: string;
+	description?: string;
+}
+
+/** Each quill's newest title and description in the built quiver at `dir`, by name, where it
+ *  has either. */
+export async function labelsOf(dir: string): Promise<Record<string, Label>> {
 	const quiver = await fromBuiltDir(dir);
-	const labels: Record<string, string> = {};
+	const labels: Record<string, Label> = {};
 	for (const name of quiver.quillNames()) {
 		// A quill that does not load is the catalog's to refuse, by its own diagnostics.
 		const quill = await quiver
 			.getQuill(`${name}@${quiver.versionsOf(name)[0]}`)
 			.catch(() => undefined);
+		const title = quill?.schema.main.title?.trim();
 		const description = quill?.metadata.description?.trim();
-		if (description) labels[name] = description;
+		if (title || description)
+			labels[name] = { ...(title ? { title } : {}), ...(description ? { description } : {}) };
 	}
 	return labels;
 }
@@ -72,7 +82,7 @@ const attr = (text: string): string =>
 		.replaceAll('>', '&gt;');
 
 /**
- * The client's `index.html` with `page` stamped in: the title, a description tag, data
+ * The client's `index.html` with `page` stamped in: the title, the description and link-preview tags, data
  * attributes on `<html>` the client reads at boot, and a link to `app.css` last in the head so
  * the theme orders after the bundle's own sheet. No script is written.
  */
@@ -90,14 +100,17 @@ export function stamp(html: string, page: Page): string {
 	].join(' ');
 	return html
 		.replace(open[0], () => `${open[0].slice(0, -1)} ${data}>`)
-		.replace(
-			/<title>[\s\S]*?<\/title>/i,
-			() =>
-				`<title>${attr(page.name)}</title>${
-					page.description === undefined
-						? ''
-						: `\n\t\t<meta name="description" content="${attr(page.description)}" />`
-				}`
+		.replace(/<title>[\s\S]*?<\/title>/i, () =>
+			[
+				`<title>${attr(page.name)}</title>`,
+				`<meta property="og:title" content="${attr(page.name)}" />`,
+				...(page.description === undefined
+					? []
+					: [
+							`<meta name="description" content="${attr(page.description)}" />`,
+							`<meta property="og:description" content="${attr(page.description)}" />`
+						])
+			].join('\n\t\t')
 		)
 		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
 }
