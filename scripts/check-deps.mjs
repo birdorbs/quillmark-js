@@ -40,9 +40,7 @@
 //      `dependencies` on the artifact or on a sibling are exact: the root pin for the
 //      artifact, the sibling's own version for a sibling. A range there would let an install
 //      run the bin on a release its bundled clients were not built with, so what it renders
-//      locally and what a deploy renders could differ (cli/INVARIANTS §"One pin"). A
-//      forwarder carries nothing of its own, so it takes `quillmark` as an open floor,
-//      `>=x.y.z`, and runs the newest release (quillmark-cli/INVARIANTS).
+//      locally and what a deploy renders could differ (cli/INVARIANTS §"One pin").
 //
 //   6. The workspace is a layer over the surfaces, never under them: `visual/` and `preview/`
 //      reach nothing in `workspace/`, so a host wiring the primitives by hand carries none of
@@ -56,8 +54,6 @@ import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 const ALLOWED = {
 	playground: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
 	quillmark: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
-	quillkit: ['quillmark'],
-	'quillmark-cli': ['quillmark'],
 	'@quillmark/svelte': [],
 	'@quillmark/quiver': [],
 	'@quillmark/fonts': [],
@@ -233,18 +229,9 @@ for (const [path, entry] of Object.entries(lock.packages ?? {}))
 // ── 5. A terminal's pins ────────────────────────────────────────────────────────
 
 const versions = Object.fromEntries(PACKAGES.map(({ json }) => [json.name, json.version]));
-const FORWARDERS = new Set(['quillmark-cli']);
 let pinned = 0;
 for (const { dir, json } of PACKAGES) {
 	if (json.private || importable(json)) continue;
-	if (FORWARDERS.has(json.name)) {
-		for (const [dep, range] of Object.entries(json.dependencies ?? {}))
-			if (!/^>=\d+\.\d+\.\d+$/.test(range))
-				fail(
-					`packages/${dir}/package.json: \`dependencies.${dep}\` is \`${range}\` — a forwarder takes an open floor, \`>=x.y.z\``
-				);
-		continue;
-	}
 	for (const [dep, range] of Object.entries(json.dependencies ?? {})) {
 		const want = dep === WASM ? pin : versions[dep];
 		if (want === undefined) continue;

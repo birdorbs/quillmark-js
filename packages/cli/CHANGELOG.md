@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The `quillkit` and `quillmark-cli` packages are retired.** Their last releases stay on npm and still run `quillmark`, but neither gets another release: run `npx quillmark`, and replace either name with `quillmark` in `devDependencies`.
+
 ## v0.202.0 - 2026-12-11
 
 **`init` lays a letter that answers its first edit.** The starter prints on cream paper under a letterhead that sets the sender's name in spaced capitals over a thick and a thin rule, with a `tagline` beneath it. It signs the name again in thin italic, tints with the `ink` picked, counts its `enclosures`, prints a second postscript as P.P.S., and numbers its pages past the first. A `>` quote in the body stands indented in italic and a `#` heading prints as a subtitle. It bundles no font.
