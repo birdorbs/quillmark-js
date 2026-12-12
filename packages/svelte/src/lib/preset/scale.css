@@ -89,11 +89,13 @@
 	--qmh-tap: 2.75rem;
 
 	/* ── Type ────────────────────────────────────────────────────────────────── */
-	/* Two faces with a job each: prose is sans, chrome is mono. Both are system stacks,
-	   so the preset costs no network request. The sans face reads the same dial the
-	   surfaces do, so one override moves page and card together; the mono stack is
-	   spelled out past the dial's default, because a host's chrome leans on it for
-	   tabular readouts and the two-name fallback is thin for that. */
+	/* Two faces with a job each: words are sans, readouts are mono. Labels, controls and
+	   phases are words, so they take the page's face; a readout is a value read by
+	   comparison (an address, a version, a count), which is what tabular mono is for.
+	   Both are system stacks, so the preset costs no network request. The sans face reads
+	   the same dial the surfaces do, so one override moves page and card together; the
+	   mono stack is spelled out past the dial's default, because the two-name fallback is
+	   thin for a readout. */
 	--qmh-font: var(--qm-font, ui-sans-serif, system-ui, sans-serif);
 	--qmh-font-mono: var(--qm-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 

@@ -42,9 +42,9 @@
 
 /* A run of chrome type: a section's label, a panel's caption, the name over a readout.
    Uppercase and tracked, which is what keeps a run this small legible at the meta
-   rung. */
+   rung. The page's own face, since a label names a thing in words. */
 .qm-label {
-	font-family: var(--qmh-font-mono);
+	font-family: var(--qmh-font);
 	font-size: var(--qmh-text-meta);
 	line-height: var(--qmh-leading-tight);
 	letter-spacing: var(--qmh-track-label);
@@ -83,25 +83,21 @@ pre.qm-readout {
 /* ── Status ────────────────────────────────────────────────────────────────── */
 
 /* The boundary's phase while it is not open. An open session says the rest by painting
-   the page, so the states worth a word are the ones before and instead of that. */
+   the page, so the states worth a word are the ones before and instead of that. A phase
+   is a short sentence ("Opening…"), so it reads as one: the page's face at the label
+   rung, in the meta ink. */
 .qm-status {
-	font-family: var(--qmh-font-mono);
-	font-size: var(--qmh-text-meta);
+	font-family: var(--qmh-font);
+	font-size: var(--qmh-text-label);
 	line-height: var(--qmh-leading-tight);
-	letter-spacing: var(--qmh-track-label);
-	text-transform: uppercase;
 	color: var(--qmh-ink-meta);
 	margin: 0;
 }
 
-/* A failure carries a message rather than a state word, so it drops the label treatment
-   and reads as a sentence; and it breaks anywhere, because a WASM error is one long
-   token in whatever room the line has left. */
+/* A failure is the same sentence in the alert ink, and it breaks anywhere, because a WASM
+   error is one long token in whatever room the line has left. */
 .qm-status-error {
 	color: var(--qmh-alert);
-	font-size: var(--qmh-text-label);
-	text-transform: none;
-	letter-spacing: normal;
 	overflow-wrap: anywhere;
 }
 
@@ -125,11 +121,12 @@ pre.qm-readout {
 
 /* A host's controls are boxed, where the package's buttons are not: inside a card a
    button sits beside typing and a box would read as a field, and out here there is no
-   typing to be confused with, so the box is what says "this is a control".
+   typing to be confused with, so the box is what says "this is a control". The page's
+   face, since a control's words are verbs and choices, not values to compare.
    `font: inherit` first, since the shorthand resets whatever precedes it. */
 .qm-control {
 	font: inherit;
-	font-family: var(--qmh-font-mono);
+	font-family: var(--qmh-font);
 	font-size: var(--qmh-text-label);
 	line-height: var(--qmh-leading-tight);
 	color: var(--qmh-ink);

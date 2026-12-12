@@ -176,8 +176,8 @@ export interface BodyPlaceholderContext {
 }
 
 /**
- * Consumer wording for an empty body, in place of the flat `bodyGhost` string;
- * returning `undefined` takes it. Consulted per card on every derive and never
+ * Consumer wording for an empty body, in place of the kind's `body.description` and the
+ * flat `bodyGhost` string; returning `undefined` takes them. Consulted per card on every derive and never
  * cached, so it must be pure: a hook sampling a set at random re-rolls on every
  * keystroke. Per-card wording is a function of `cardId`, per-kind wording a function
  * of `kind`, and either is stable because the function is.
@@ -185,8 +185,8 @@ export interface BodyPlaceholderContext {
 export type BodyPlaceholder = (ctx: BodyPlaceholderContext) => string | undefined;
 
 /**
- * The empty body's ghost: the resolved body `default:`, else the consumer's wording,
- * else the flat built-in. The `default:` wins because it is the only one that
+ * The empty body's ghost: the resolved body `default:`, else the consumer's wording or
+ * the kind's `body.description`, else the flat built-in. The `default:` wins because it is the only one that
  * describes the render: it promises what prints if nothing is written, and wording
  * placed over it would make that promise unreadable. The rest are invitations, and an
  * invitation belongs only where there is no promise.

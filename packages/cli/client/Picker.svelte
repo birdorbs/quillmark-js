@@ -121,30 +121,79 @@
 		white-space: nowrap;
 	}
 
-	/* The public app's one choice reads as what the page is about, in the page's own face
-	   rather than the instruments' mono, and it yields: a long title truncates to the room
-	   the head leaves rather than pushing the downloads off the line. */
+	/* The public app's one choice reads as what the page is about: the page's face at the
+	   reading size, unboxed until the pointer finds it, so it sits in the head as the
+	   form's name rather than as a field. It yields: a long title truncates to the room
+	   the head leaves rather than pushing the verbs off the line. */
 	.public,
 	.public .field {
 		min-width: 0;
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 	}
 
 	.public select,
 	.public .only {
-		font-family: var(--qmh-font);
 		font-size: var(--qmh-text);
 		font-weight: var(--qmh-weight-mid);
 		min-width: 0;
-		min-block-size: var(--qmh-tap);
-		width: 100%;
-		max-width: 22rem;
+		min-block-size: var(--st-control);
+		width: auto;
+		max-width: 100%;
 		text-overflow: ellipsis;
 	}
 
+	.public select {
+		field-sizing: content;
+		border-color: transparent;
+		background: transparent;
+	}
+
+	.public select:hover {
+		background: var(--qmh-surface-hover);
+	}
+
 	.public .only {
+		display: flex;
+		align-items: center;
 		overflow: hidden;
 		white-space: nowrap;
+	}
+
+	select {
+		min-block-size: var(--st-control);
+	}
+
+	/* Narrow, the picker is the head's title: the title rung, at the touch floor, and the
+	   author's labels go to the screen reader, since the values say what they are. */
+	@media (width < 50rem), (height < 30rem) {
+		.picker {
+			flex-wrap: nowrap;
+			min-width: 0;
+		}
+
+		.field {
+			min-width: 0;
+		}
+
+		.qm-label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		select,
+		.public select,
+		.public .only {
+			min-block-size: var(--qmh-tap);
+		}
+
+		.public select,
+		.public .only {
+			font-size: var(--qmh-text-title);
+			font-weight: var(--qmh-weight-strong);
+		}
 	}
 
 	/* Named for a screen reader and drawn for nobody. */

@@ -16,4 +16,29 @@
 	   showing at once, which is a measure in lines rather than in sentences and so is
 	   wider than the reading measure. */
 	--st-panel: 52rem;
+
+	/* The head's depth: one row, a control's height and the band's own air, the same at
+	   every width so the form starts where it did when the pane switches. */
+	--st-head: 3.5rem;
+	/* A control in the head at a pointer's size. Under the threshold the pointer is a
+	   finger and the controls stand at the preset's touch floor instead. */
+	--st-control: 2.25rem;
+	/* The pane switch's cells and the icons in them: square, and the icon at the size a
+	   glyph of the label rung reads at beside them. */
+	--st-cell: 2.125rem;
+	--st-icon: 1.125rem;
+	/* The one filled action: the deployment's accent where its theme sets one, else the
+	   ink, so the default page has one dark button rather than a grey one that reads as
+	   disabled. */
+	--st-primary: var(--qm-accent, var(--qmh-ink));
+	--st-primary-hover: color-mix(in oklab, var(--st-primary), var(--qmh-surface) 15%);
+	/* What lifts the switch's thumb off its track, and the menu off the page: the ink,
+	   held faint, so both poles read it as a shadow. */
+	--st-lift: 0 1px 2px color-mix(in oklab, var(--qmh-ink) 20%, transparent);
+	--st-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
+	/* The narrow head's menu: wide enough for the site's name and a verb on one line. */
+	--st-menu: 18rem;
+	/* The thumb's slide: long enough to be seen to travel, which is the switch saying
+	   which pane is open. */
+	--st-slide: 220ms;
 }

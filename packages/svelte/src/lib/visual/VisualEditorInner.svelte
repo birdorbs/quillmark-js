@@ -1487,7 +1487,7 @@
 			bodyGhost: hasBody
 				? resolveBodyGhost(
 						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }),
+						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ?? cardSchema?.body?.description,
 						merged.bodyGhost
 					)
 				: undefined,

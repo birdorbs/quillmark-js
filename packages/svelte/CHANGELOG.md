@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**An empty body says what it is for.** Where the card's kind declares a `body.description`, an empty body ghosts it in place of "Write…", so a reader sees what the quill means the body to hold. A body `default:` and a `bodyPlaceholder` still win.
+
+**The preset's chrome reads in the page's face.** `.qm-label`, `.qm-control` and `.qm-status` take `--qmh-font`, the sans face, where they took the mono one; `.qm-readout` stays mono and tabular. `.qm-status` reads as a sentence at the label size rather than in tracked capitals.
+
 **A field's edge rests light and deepens where you work.** The box round a field rests at a fifth of the ink and deepens to 3:1 against the card under the pointer or the focus, as a table's cell does; with `prefers-contrast: more` it rests deep. A list of text or numbers draws as one box, its rows parted by a shared edge, and a table's rules take the same line as a field's edge.
 
 **A written body ends on its last line.** The four lines a body opens with hold only while it is empty, so a one-line postscript stands one line tall.
