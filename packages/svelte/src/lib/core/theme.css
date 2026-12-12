@@ -572,6 +572,23 @@
 	--_qm-ink-label: var(--_qm-ink);
 }
 
+/* A coarse pointer is a finger, so the floors are a finger's. The target floor rises to
+   the 44px both platform guidelines set, and a field's box rises with it: its inset
+   grows until a box of one line stands at the floor, so the line box and the text in it
+   keep their place and only the air around them grows. The body rung defaults to 16px,
+   the size under which iOS zooms the page into a field it focuses. A host's
+   `--qm-font-size` still wins. */
+@media (pointer: coarse) {
+	:where([data-qm-root]) {
+		--_qm-tap-min: 44px;
+		--_qm-text-body: var(--qm-font-size, 1rem);
+		--_qm-inset-control-block: max(
+			var(--_qm-space),
+			(var(--_qm-tap-min) - var(--_qm-text-body) * var(--_qm-leading-body)) / 2
+		);
+	}
+}
+
 /* More contrast steps the two rungs that identify a control rather than a list of
    selectors: a field's edge rests at its active depth, 3:1 against the card, and the
    ring a pixel wider. */

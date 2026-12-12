@@ -26,6 +26,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A plain skin over dense behaviour**: monochrome and typographic, with hierarchy from size, tone and whitespace, so a consumer's override is the design rather than a fight with a decorated one. The chrome names everything at one weight; a second weight is reserved for a run where weight is the only signal it has.
 
+**A coarse pointer raises the floors, and nothing else.** Under `pointer: coarse` the target floor is 44px, a field's box grows its inset to stand at it, and the body rung defaults to 16px, under which iOS zooms into a focused field; the layout, the marks and what waits for hover are the same surface. A phone fills the public form, so a 29px field and a 14px marker are a miss a reader pays for on every field. Rejected: a narrow-screen form of the editor, the record list or a docked bar, which forks the surface by width where the finger is the only difference that costs anything.
+
 **A component reads a rung, it does not mint a value.** `core/theme.css` is the only file that mints a value for the surfaces: the public `--qm-*` dials in, a closed private `--_qm-*` scale out. The shared recipes (`visual/controls.css`, `codec/prose.css`) are rules more than one component draws; the preset is the same shape one level up, for the host page. `check:style` holds the rule over the package and each app.
 
 **Consumer CSS outranks the package without `!important`.** Every package selector is wrapped in `:where()` with no layer, whatever order a bundler emits the sheets in, and the promised root classes are drawn `:global(:where(…))`. `check:style` holds the zero rank on every class THEMING promises.
@@ -263,7 +265,7 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 
 ### Declined
 
-Per-control render slots, which would hand reconciliation to consumer code; a pointer door onto the insert menu; dropping a file onto the editor, which the root refuses, so an image arrives by paste or the field's picker; touch as a target, and its accessory bar. Undo is per leaf and per list, never one stack for the document: a list keeps the changes to its rows as steps of its own (ArrayField), a card removal is the one card op with a step back, offered on the toast, and the answer journal holds the answers since the reader's last edit (§Review). A host's own write has no step back on it: a host that wants one words it in its own chrome.
+Per-control render slots, which would hand reconciliation to consumer code; a pointer door onto the insert menu; dropping a file onto the editor, which the root refuses, so an image arrives by paste or the field's picker; a touch accessory bar. Undo is per leaf and per list, never one stack for the document: a list keeps the changes to its rows as steps of its own (ArrayField), a card removal is the one card op with a step back, offered on the toast, and the answer journal holds the answers since the reader's last edit (§Review). A host's own write has no step back on it: a host that wants one words it in its own chrome.
 
 ## The codec
 
