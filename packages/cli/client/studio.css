@@ -23,10 +23,21 @@
 	/* A control in the head at a pointer's size. Under the threshold the pointer is a
 	   finger and the controls stand at the preset's touch floor instead. */
 	--st-control: 2.25rem;
-	/* The pane switch's cells and the icons in them: square, and the icon at the size a
-	   glyph of the label rung reads at beside them. */
-	--st-cell: 2.125rem;
+	/* The pane switch: a cell wide enough for a thumb to read as a segment rather than a
+	   key, the icon in it a step under the head's other glyphs, as a segment's label is
+	   under a button's. */
+	--st-cell-inline: 2.5rem;
+	--st-cell-block: 2rem;
 	--st-icon: 1.125rem;
+	--st-glyph: 1rem;
+	/* The switch's track sits a step into the plate and its thumb a step out of it: the
+	   plate itself in light, where the lift is the edge, and a lighter tone in dark,
+	   where a shadow does not read. */
+	--st-track: color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 7%);
+	--st-thumb: light-dark(
+		var(--qmh-surface),
+		color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 20%)
+	);
 	/* The one filled action: the deployment's accent where its theme sets one, else the
 	   ink, so the default page has one dark button rather than a grey one that reads as
 	   disabled. */
@@ -34,11 +45,14 @@
 	--st-primary-hover: color-mix(in oklab, var(--st-primary), var(--qmh-surface) 15%);
 	/* What lifts the switch's thumb off its track, and the menu off the page: the ink,
 	   held faint, so both poles read it as a shadow. */
-	--st-lift: 0 1px 2px color-mix(in oklab, var(--qmh-ink) 20%, transparent);
+	--st-lift:
+		0 1px 2px color-mix(in oklab, var(--qmh-ink) 14%, transparent),
+		0 0 0 0.5px color-mix(in oklab, var(--qmh-ink) 8%, transparent);
 	--st-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
 	/* The narrow head's menu: wide enough for the site's name and a verb on one line. */
 	--st-menu: 18rem;
 	/* The thumb's slide: long enough to be seen to travel, which is the switch saying
 	   which pane is open. */
 	--st-slide: 220ms;
+	--st-slide-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
