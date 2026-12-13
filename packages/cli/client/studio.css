@@ -23,10 +23,9 @@
 	/* A control in the head at a pointer's size. Under the threshold the pointer is a
 	   finger and the controls stand at the preset's touch floor instead. */
 	--st-control: 2.25rem;
-	/* The pane switch: a cell wide enough for a thumb to read as a segment rather than a
-	   key, the icon in it a step under the head's other glyphs, as a segment's label is
-	   under a button's. */
-	--st-cell-inline: 2.5rem;
+	/* The pane switch: square cells, so the thumb is a tile over one icon and the pair
+	   reads as two keys of one control. */
+	--st-cell-inline: 2rem;
 	--st-cell-block: 2rem;
 	--st-icon: 1.125rem;
 	--st-glyph: 1rem;
