@@ -589,7 +589,9 @@
 					<span class="thumb" aria-hidden="true"></span>
 					<span class={['cell', { lit: shown === 1 }]} aria-hidden="true">
 						<svg viewBox="0 0 24 24"
-							><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg
+							><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /><path
+								d="M14.5 5.5l3 3"
+							/></svg
 						>
 					</span>
 					<span class={['cell', { lit: shown === 2 }]} aria-hidden="true">
@@ -932,17 +934,37 @@
 	   is drawn; it stands its own size rather than the band's even halves. */
 	.view {
 		flex: 0 0 auto;
+		align-items: center;
 	}
 
+	/* The preset stands a switch band's controls at the touch floor; this one draws a
+	   shallower track and reaches the floor with its press instead. */
+	.view > .flip {
+		min-block-size: 0;
+	}
+
+	/* A segmented track, the platform's own shape for a two-way choice: a recessed
+	   track, a raised thumb under the open pane, and radii that nest, the thumb's corner
+	   the track's less the gap between them. No stroke on either: the track's tone and
+	   the thumb's lift are the two edges. The press reaches past the drawn track to the
+	   touch floor. */
 	.flip {
 		position: relative;
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		padding: var(--qmh-space-half);
-		border: var(--qmh-border-width) solid var(--qmh-border);
+		border: 0;
 		border-radius: var(--qmh-radius);
-		background: var(--qmh-page);
+		background: var(--st-track);
+		color: inherit;
 		cursor: pointer;
+	}
+
+	.flip::after {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block: calc((var(--st-cell-block) + var(--qmh-space) - var(--qmh-tap)) / 2);
 	}
 
 	.thumb {
@@ -950,12 +972,10 @@
 		inset-block: var(--qmh-space-half);
 		inset-inline-start: var(--qmh-space-half);
 		inline-size: calc(50% - var(--qmh-space-half));
-		box-sizing: border-box;
-		border: var(--qmh-border-width) solid var(--qmh-border);
-		border-radius: var(--qmh-radius-inner);
-		background: var(--qmh-surface);
+		border-radius: calc(var(--qmh-radius) - var(--qmh-space-half));
+		background: var(--st-thumb);
 		box-shadow: var(--st-lift);
-		transition: translate var(--st-slide) var(--qmh-ease-reverse);
+		transition: translate var(--st-slide) var(--st-slide-ease);
 	}
 
 	.flip.on .thumb {
@@ -966,10 +986,16 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		inline-size: var(--st-cell);
-		block-size: var(--st-cell);
+		inline-size: var(--st-cell-inline);
+		block-size: var(--st-cell-block);
 		color: var(--qmh-ink-meta);
 		transition: color var(--qmh-duration) var(--qmh-ease-reverse);
+	}
+
+	.cell svg {
+		inline-size: var(--st-glyph);
+		block-size: var(--st-glyph);
+		stroke-width: 1.75;
 	}
 
 	.cell.lit {
