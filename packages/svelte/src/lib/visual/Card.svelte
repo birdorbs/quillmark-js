@@ -760,12 +760,16 @@
 	 band at every seam, and a closed group's header ends inside the next group's box.
 	 In flow, the later sibling takes the presses that land in the band and the bottom
 	 of the header is a dead strip; positioned, the row holds its own box, and the band
-	 paints the same either way. */
+	 paints the same either way.
+
+	 The row stands at least the target floor, which a finger's floor raises past the
+	 header's own line. */
 	.qm-group-head {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space);
+		min-height: var(--_qm-tap-min);
 	}
 	.qm-group-header::after {
 		content: '';
