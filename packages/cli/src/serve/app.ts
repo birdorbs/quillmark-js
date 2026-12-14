@@ -24,8 +24,8 @@ import { STUDIO } from '../quill/paths.js';
 import { serialize, watchCollection } from '../watch.js';
 import { EventStream, createStaticServer, listen, type Mount, type Route } from './static.js';
 
-/** What the stream says after each repack lands. Studio answers it with the carry it answers
- *  the dev server's signal with (INVARIANTS §"The document survives the quill"). */
+/** What the stream says after each repack lands. Studio answers it by carrying the document
+ *  across, as it does the dev server's signal. */
 export const REPACKED = 'repacked';
 
 export interface AppOptions {

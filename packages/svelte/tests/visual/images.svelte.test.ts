@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Writer-supplied images (INVARIANTS §Images). With a host's store, an `image` field takes a
+// Writer-supplied images. With a host's store, an `image` field takes a
 // picture into it and commits `{src, alt}`, its alt committing on `change` and dropped once
 // emptied, and a pasted PNG lands in a block leaf as an image island under the key the store
 // minted; without one, the field shows its key read only and a pasted file lands as nothing.

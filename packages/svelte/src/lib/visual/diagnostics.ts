@@ -1,10 +1,10 @@
-// Diagnostics routing (INVARIANTS §Diagnostics). Pure merge + route
+// Diagnostics routing. Pure merge + route
 // of the three producers into a `Map<fieldKey, Diagnostic[]>` the card tree
 // reads. No runes, no Document: VisualEditor.svelte's `$derived.by` re-runs
 // this from its revision counter + the three raw sources, mirroring
 // structure.ts's split of pure projection math from reactive orchestration.
 //
-// Three producers (INVARIANTS §Diagnostics):
+// Three producers:
 // 1. `quill.validate(doc)`: `Diagnostic[]`, `.path` a canonical `DocPath`.
 //      Routed here by `routeAndResolve`, errors only.
 // 2. Local commit errors: a `writer.set`/`writer.card(i).set` throw at
@@ -74,7 +74,7 @@ export interface RoutedDiagnostic {
  * Route a path-keyed producer's raw `Diagnostic[]` (validate / external) to the
  * editor's stable-id keying: the one door producers #1/#3 take,
  * `nearestAddrForFieldPath` and `resolveCardKey` in a single pass. Warnings do not
- * draw (INVARIANTS §Diagnostics): obligation, completeness, a render note — none
+ * draw: obligation, completeness, a render note — none
  * of them is a value the field cannot hold. An anchor deeper than a commit address
  * (`main.contact.email`, `main.keywords[0]`) draws at the nearest field holding it,
  * whose subform or repeater draws that leaf. An entry drops rather than mis-routes
@@ -103,8 +103,7 @@ export function routeAndResolve(
 // container hands each diagnostic to the cell its next step names, and draws at its
 // own foot the ones naming a step it does not hold. So `main.contact.email` draws under
 // the email cell, `main.revisions[0].pages` under the pages cell of an open row and
-// under the row's head while it is collapsed, and nothing is lost on the way down
-// (INVARIANTS §Diagnostics).
+// under the row's head while it is collapsed, and nothing is lost on the way down.
 
 /** A diagnostic with the steps still to walk from the control holding it. */
 export interface DeepDiagnostic {

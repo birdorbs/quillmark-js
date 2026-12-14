@@ -8,10 +8,6 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 **Every merge is this package's.** Quillmark core is single-writer and refuses a write whose base has moved (`edit::stale_base`), so concurrent writers merge here, in Y, and the Document takes the merged value through `replace`. Rejected: a merge in core, which would need a history core does not keep.
 
-**The entry exports the session and nothing under it.** `joinSession`, `localLog`, `QuillMismatch` and the types their signatures name are the package's surface, with `checkServerStore` on `/conformance`. The binding stays in its module, which the tests import: an export is a promise every release keeps, and it has no consumer outside the package. One joins the entry with the consumer that needs it.
-
-**The package knows nothing of the editor.** The host wires `onRemote` to the editor's host verbs (svelte/INVARIANTS §"A host that changes the document says so").
-
 ## Invariants
 
 - **I1** Within a session the Y state is the truth. A Document's synced content is `project(y)`, a pure function, so two clients holding one Y state hold one Document. Two valid edits can merge into a state no single edit makes; the projection reads it through the store's `repair`, which is total and deterministic. A repair that inserts is written back only by the session's leader.
@@ -27,17 +23,11 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 **What has no Y form is carried by the saved Document alone**: anchors, the rest of `$ext`, `$seed` overlays, payload comments and `x-` marks. Anchors survive remote changes because `replace` carries them. A field type that gains a Y form needs a round-trip test (I8).
 
-**An island slot is an embedded `Y.Map`**, so edits to two cells of one table both land.
-
 **A card's Y id lasts one session; its `$id` is synced.** Two clients that place a card at once mint one `$id` for two cards, and every client gives the first the claim and re-keys the second.
 
 **A card operation is passed to `push`, never inferred.** A diff of the card list cannot tell a move from a remove and an insert, nor an insert from an append.
 
-**The writer diffs one field at a time, by structure.** Kept island ids are fixed points; between them, whole lines both sides hold are kept by longest common subsequence, and each run that differs is one splice over its common prefix and suffix, so what someone typed meanwhile stays on its line. The writer derives ops from the value, not the edit, so an insertion that reads the same at two places can land at the wrong one under a concurrent edit.
-
 **A record is read whole or as its default.** A peer controls every Y attribute it writes, so the projection is total over what Y can hold: a block's path that is not a JSON array of strings reads as the root, a kind that is not a JSON object naming one, or one `repair` refuses, as a paragraph, an id that is not a string as none, for `repair` to mint, a link or font that is not a string as no mark, a slot whose content `repair` refuses as an empty paragraph, and a container or island it refuses as absent, its slot with it. Each default is a function of the record alone, so every peer reads one value from one state (I1), and the next write over the record replaces it. Rejected: holding a field that will not project, which freezes each peer at whatever value it held when the record arrived, and stops the binding for a card that arrives with one; healing a held field on the next local write, which leaves peers apart until someone edits it; and inserting such a card with the field held, which keeps the freeze.
-
-**The Document takes the ids and codec Y holds.** `replace` keeps the codec and each block id no edit can give, the first block's among them, so where a value lands otherwise than its projection the binding stores the projection whole, with the anchors the landed value holds. A main body, which only `replace` writes, is the exception and writes its own back: nothing renames its first block or changes its codec, so every peer holds the seed's and they write back one value. Rejected: each peer writing its own value back, which two peers that came to hold different ids for one block, through a malformed record or a field removed and re-added, trade without end.
 
 **A refusal reverts nobody.** A remote value the Document refuses leaves its field held, and pushes write nothing there. A refused card-list change stops the binding (`Diverged`), since every later change would build on a list the Document does not hold.
 
@@ -52,16 +42,3 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 **Ending is decided by the lease and the save, never by a disconnect**, which a stateless store cannot see.
 
 **A server store holds what a browser cannot be trusted to.** It sets an entry's `author` from the caller's identity, refuses appends from readers, bounds update size and refuses client id 0, with the append, its epoch check and count in one transaction. `checkServerStore` (`@quillmark/collab/conformance`) checks a store against the protocol. `localLog` has no transactions, so two tabs opening at once each write a session and the later stands.
-
-## Host rules
-
-- A write to the saved Document while a session is open is overwritten by the session's next save. Route it through the session, or end the session first.
-- Anything with no Y form survives a session only through the saved Document, which is one client's: another client's anchors are not in it.
-- A change of quill reference is not a field edit. The host ends the session and every client rejoins.
-- `push` reads every card, so its cost grows with the document; debounce it for large documents.
-- A whole-value field is written whole: two people editing different rows of an array of records keep one row's edit.
-- The host owns `session.doc` and frees it after `leave`.
-
-## Testing
-
-A seeded fuzz runs several peers over the reference quill through random concurrent edits and random delivery, and asserts convergence to one Document and I6. Beside them, a peer with no binding writes Y no binding writes: attributes the text does not fit, which every peer reads past to one Document, and records that do not parse or have the wrong shape, block ids that are not strings or that another block holds among them, which every peer reads as their defaults to one Document. The editor half is checked in the playground under `?collab=`.

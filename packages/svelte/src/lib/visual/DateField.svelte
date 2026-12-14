@@ -69,7 +69,7 @@
  a `3` typed in February can start no day there, so the primitive moves on, and the `1`
  of a `31` lands in the year.
 
- The field is one Tab stop (INVARIANTS §"A date field is one Tab stop"). The primitive
+ The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
  a `tabindex` outranks the primitive's own: the stop is the segment the focus is on, the
  first while the focus is elsewhere, and Tab from any of them leaves the field. The

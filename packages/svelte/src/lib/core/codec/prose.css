@@ -153,7 +153,7 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
-/* A footnote and an equation are read, not edited (INVARIANTS §Decode), and draw as what
+/* A footnote and an equation are read, not edited, and draw as what
    their markdown writes: a footnote its reference mark, numbered in reading order off a
    counter each leaf resets, its note the marker's title (`islands.ts`); an equation its
    TeX between its dollars, in the code face. */
@@ -668,7 +668,7 @@ li.ProseMirror-selectednode::after {
 	top: 100%;
 	height: var(--_qm-tap-min);
 }
-/* The reveal is the control's own (INVARIANTS §"The table island"): one comes up while the
+/* The reveal is the control's own: one comes up while the
    pointer is on that control, or while it is what a gesture is about — the selected line's grip, and the lifted one, which is drawn through a drag the
    pointer has travelled off. A cell under the pointer draws its row's and its column's
    grips (`table-view.ts` §`onHover`), one pill on each axis and none anywhere else.
