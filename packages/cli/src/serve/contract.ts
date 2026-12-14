@@ -362,12 +362,39 @@ export interface Sample {
 	markdown: string;
 }
 
-function requestBody(op: Operation, sample?: Sample): Record<string, unknown> {
+/** A quill's name, the JSON Schema of its newest version's authoring document, and that
+ *  version's example, else its blank form, in the authoring form. */
+export interface Served {
+	name: string;
+	schema: Record<string, unknown>;
+	document?: unknown;
+}
+
+/** One JSON example per served quill, else the sample's Markdown. */
+function jsonExamples(sample?: Sample, quills: readonly Served[] = []): Record<string, unknown> {
+	const named = quills.filter((q) => q.document !== undefined);
+	if (named.length > 0)
+		return {
+			examples: Object.fromEntries(
+				named.map((q) => [
+					q.name,
+					{
+						summary: `A ${q.name} document, as #/components/schemas/${q.name} describes.`,
+						value: { quill: q.name, document: q.document }
+					}
+				])
+			)
+		};
+	return sample === undefined ? {} : { example: { document: sample.markdown } };
+}
+
+function requestBody(
+	op: Operation,
+	sample?: Sample,
+	quills?: readonly Served[]
+): Record<string, unknown> {
 	const content: Record<string, unknown> = {
-		'application/json': {
-			schema: op.input,
-			...(sample === undefined ? {} : { example: { document: sample.markdown } })
-		},
+		'application/json': { schema: op.input, ...jsonExamples(sample, quills) },
 		'text/markdown': {
 			schema: {
 				type: 'string',
@@ -413,14 +440,49 @@ function referenced(value: unknown, top?: Schema): unknown {
 	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, referenced(v)]));
 }
 
+const DEFS = '#/$defs/';
+
+/**
+ * Each served quill's authoring schema as OpenAPI components: the quill's own under its name,
+ * and each of its `$defs` beside it as `<name>.<def>`, with every `#/$defs/` pointer moved to
+ * match, since a pointer into the document root would resolve against the OpenAPI document.
+ */
+function quillComponents(quills: readonly Served[]): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const { name, schema } of quills) {
+		const moved = (value: unknown): unknown => {
+			if (typeof value !== 'object' || value === null) return value;
+			if (Array.isArray(value)) return value.map(moved);
+			return Object.fromEntries(
+				Object.entries(value).map(([k, v]) => [
+					k,
+					k === '$ref' && typeof v === 'string' && v.startsWith(DEFS)
+						? `#/components/schemas/${name}.${v.slice(DEFS.length)}`
+						: moved(v)
+				])
+			);
+		};
+		const { $schema: _dialect, $defs, ...own } = schema;
+		out[name] = moved(own);
+		for (const [def, body] of Object.entries(($defs ?? {}) as Record<string, unknown>))
+			out[`${name}.${def}`] = moved(body);
+	}
+	return out;
+}
+
 /** What the OpenAPI document calls the API: the app's name and description. */
 export interface Titled {
 	name: string;
 	description?: string;
 }
 
-/** The OpenAPI 3.1 document, read off `OPERATIONS`. */
-export function openapi(version: string, site?: Titled, sample?: Sample): Record<string, unknown> {
+/** The OpenAPI 3.1 document, read off `OPERATIONS`, with each of `quills` as a component. */
+export function openapi(
+	version: string,
+	site?: Titled,
+	sample?: Sample,
+	quills: readonly Served[] = []
+): Record<string, unknown> {
 	const paths: Record<string, Record<string, unknown>> = {};
 	for (const op of OPERATIONS) {
 		const entry: Record<string, unknown> = {
@@ -440,7 +502,7 @@ export function openapi(version: string, site?: Titled, sample?: Sample): Record
 								]
 							: []
 					}
-				: { parameters: queryParameters(op), requestBody: requestBody(op, sample) }),
+				: { parameters: queryParameters(op), requestBody: requestBody(op, sample, quills) }),
 			responses: responses(op)
 		};
 		paths[op.path] = { [op.method.toLowerCase()]: entry };
@@ -465,16 +527,22 @@ export function openapi(version: string, site?: Titled, sample?: Sample): Record
 			version,
 			description: [
 				site?.description,
-				'A `200` from `validate_document` is a verdict, `ok` true or false; a `4xx` means the request could not be judged. Every failure is one envelope with a `serve::` code.'
+				'A `200` from `validate_document` is a verdict, `ok` true or false; a `4xx` means the request could not be judged. Every failure is one envelope with a `serve::` code.',
+				quills.length === 0
+					? undefined
+					: `Each quill served has its authoring document under \`components.schemas\`, named by the quill, for its newest version: ${quills.map((q) => `\`${q.name}\``).join(', ')}. \`get_quill\` answers the same schema for any version.`
 			]
 				.filter((line) => line !== undefined)
 				.join('\n\n')
 		},
 		paths: referenced(paths),
 		components: {
-			schemas: Object.fromEntries(
-				[...NAMED].map(([schema, name]) => [name, referenced(schema, schema)])
-			)
+			schemas: {
+				...Object.fromEntries(
+					[...NAMED].map(([schema, name]) => [name, referenced(schema, schema)])
+				),
+				...quillComponents(quills)
+			}
 		}
 	};
 }

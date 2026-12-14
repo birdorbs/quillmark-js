@@ -1,5 +1,5 @@
 <!--
- The federated WYSIWYG surface (INVARIANTS §"Federated, not monolithic"). A thin
+ The federated WYSIWYG surface. A thin
  composition over many small editors; not one PM document spanning the page.
 
  Mounted once per document. `VisualEditor` keys this component on `doc`, so
@@ -217,7 +217,7 @@
 		cardIds = next;
 	}
 
-	// Local commit-error diagnostics (INVARIANTS §Diagnostics, producer #2),
+	// Local commit-error diagnostics (producer #2),
 	// id-keyed rather than positional so an error stays pinned to its field across a
 	// card reorder.
 	const commitErrors = new SvelteMap<string, RoutedDiagnostic>();
@@ -1022,7 +1022,7 @@
 	// the one it already followed is the one its recompile re-locates.
 	//
 	// A focus clears it, and must: a focus into a leaf with no caret to report ends a
-	// consumer's follow (INVARIANTS §"Follow-the-caret scroll"), and the return to the
+	// consumer's follow, and the return to the
 	// offset the memo still names is the only thing that would restart it.
 	let lastCaretField: DocPath | undefined;
 	let lastCaretPos: number | undefined;
@@ -1086,7 +1086,7 @@
 		const keyStr = fieldKeyToString(key);
 		try {
 			if (value === undefined) {
-				// The unset rung (INVARIANTS §"The commitment ladder"): removing the field
+				// The unset rung: removing the field
 				// leaves Quillmark's authored › `default:` › blank-fill resolve to render the
 				// default, where writing one bakes a snapshot the schema cannot track
 				// (quillmark/INVARIANTS §"The commitment ladder": Quillmark never writes a
@@ -1403,10 +1403,10 @@
 		return cardAddr(id, field);
 	}
 
-	// ── Diagnostics routing (INVARIANTS §Diagnostics) ────────────────────────
+	// ── Diagnostics routing ────────────────────────
 	// Producer #1: quill.validate(doc), re-run every revision.
 	const validation = $derived.by(() => {
-		revision; // re-run on every mutation, per INVARIANTS §Diagnostics
+		revision; // re-run on every mutation
 		try {
 			return quill.validate(doc);
 		} catch (e) {
@@ -1544,7 +1544,7 @@
 		cards: tree.cards.map((c) => patched[c.id] ?? c)
 	});
 
-	// ── What a screen reader hears of the diagnostics (INVARIANTS §Diagnostics) ──
+	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and
 	 *  the diagnostics a host raises for it are one announcement, and a set that returns
 	 *  to what was last said meanwhile says nothing. */
@@ -2153,7 +2153,7 @@
 	 * row's cell as `main.vectors[0].tours[2].title`. The second rung reads the steps
 	 * past the field against the schema, rung by rung — an index under a declared
 	 * array, a key under a declared object, variant or matrix — which is why the ladder
-	 * is the editor's (INVARIANTS §Surface): the preview carries no schema, and
+	 * is the editor's: the preview carries no schema, and
 	 * truncating the address there is worse than guessing, since `pos` is an offset
 	 * into the leaf's own content.
 	 */
@@ -2241,7 +2241,7 @@
 
 		<!-- A fixed slot after `main`, ahead of the cards, so document-level guidance
 		 reads as document-level and never displaces a field. Dismissal empties the
-		 channel, so the card leaves for good (INVARIANTS §"Card operations"). -->
+		 channel, so the card leaves for good. -->
 		{#if model.tips.length}
 			<TipsCard tips={model.tips} onDismiss={dismissTips} {onError} />
 		{/if}
@@ -2534,7 +2534,7 @@
 	   back to being one block clipped at its edges. That is the page form; a pane's
 	   frame is the host's, and it spends less (`.qm-pane` below). */
 	:global(:where(.qm-editor)) {
-		/* The frame every floating surface is placed in (INVARIANTS §Chrome), so a pane that
+		/* The frame every floating surface is placed in, so a pane that
 		   scrolls carries them with the text. */
 		position: relative;
 		box-sizing: border-box;

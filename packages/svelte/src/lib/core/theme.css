@@ -263,7 +263,7 @@
 
 	/* The tips card'S hue: the surface's one exit from the greyscale that is not
 	   a status, and what the amber and the typewriter face say together is
-	   draft (INVARIANTS §"Card operations"). A literal rather than a dial
+	   draft. A literal rather than a dial
 	   because there is nothing left to turn: the rungs under it mix over
 	   the surface and the ink a consumer already tuned, so the card follows a
 	   brand untold. The mixes are faint on purpose: a warmth, not a badge.
@@ -470,7 +470,7 @@
 	   surface here answers to the control beside it, so a rung shared with the chrome
 	   makes a consumer asking for larger prose take larger inputs with it. One step of
 	   the ramp over the wells: the body outranks the fields by its scale, where it
-	   draws no box and no rule to do it (INVARIANTS §"The body is the card's page").
+	   draws no box and no rule to do it.
 	   `paper-lines` is the height an empty one opens at, and `measure` the length its
 	   lines run to, 44 of the paper's ems wherever it is read. `card-measure` is a card
 	   whose body's lines and wells end on one edge at that measure: the line from the

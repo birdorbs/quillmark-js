@@ -1,6 +1,6 @@
 <!--
  An `image` field: the picture a writer supplies and its alt text, stored as `{src, alt}`
- where `src` is the attachment key the host's store answers (INVARIANTS §Images).
+ where `src` is the attachment key the host's store answers.
 
  With a store, the field draws the picture under its key, a button takes a PNG or JPEG
  into the store and commits its key, keeping the alt text, and another removes the

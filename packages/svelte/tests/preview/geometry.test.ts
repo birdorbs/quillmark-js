@@ -246,7 +246,7 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 
 	it('regions a matrix member at its own address, unticked or added, and a cell under it', () => {
 		// A member's address is its tick, so a click on any row the roster prints lands on
-		// the tick the row stands for (INVARIANTS §"The matrix").
+		// the tick the row stands for.
 		const fields = new Set(showcase.regions().map((r) => r.field));
 		for (const field of [
 			'main.checks.fonts',
@@ -301,7 +301,7 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 		// The nested-row address a landing has to resolve through, and the reason the
 		// fixture declares a content cell in a row at all: a content value carries its own
 		// spans, so it regions wherever a plate places it, while a scalar's address is the
-		// read path's and the codegen tracks a literal one only (INVARIANTS §"Click bridge").
+		// read path's and the codegen tracks a literal one only.
 		// The plate loops, so `note` and `pages` reach the preview through the array and
 		// `detail` reaches it as its own row; `pages` is the row's one scalar.
 		const session = await open((doc) =>

@@ -69,7 +69,7 @@ export interface VisualEditorProps {
 	onError?: EditorErrorHandler;
 	/**
 	 * External diagnostics, routed by `.path` and merged with `quill.validate`
-	 * and local commit errors (INVARIANTS §Diagnostics). Warnings do not draw.
+	 * and local commit errors. Warnings do not draw.
 	 */
 	diagnostics?: Diagnostic[];
 	/**
@@ -87,8 +87,7 @@ export interface VisualEditorProps {
 	 * How an `enumOptionAllowed: false` option draws: `'disable'` (the default) greys
 	 * it in place, `'hide'` leaves it out of the list. One policy for the surface, not
 	 * a per-option verdict, and the selected value is drawn under either (disabled
-	 * when refused), so the control always shows what the document says
-	 * (INVARIANTS §Enums).
+	 * when refused), so the control always shows what the document says.
 	 */
 	enumDisallowed?: 'hide' | 'disable';
 	/**

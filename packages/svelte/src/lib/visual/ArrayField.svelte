@@ -30,7 +30,7 @@
  `focusPath` opens the row it is aimed at before it focuses, and hands the rest of the
  walk to that row's subform, which is how a row two closed boxes down is reached.
 
- The table (`layout: 'table'`, INVARIANTS §"Structure mirrors the schema") is the
+ The table (`layout: 'table'`) is the
  same row machine in another presentation: the same ids, the same splices, the same
  landing and the same cell keys, over rows that are always open, each cell the
  property's ordinary control on the track the header names ({@link ObjectField}
@@ -234,8 +234,7 @@
 	 *  Alt+Enter leaves for a sibling. */
 	const multiline = $derived(control === 'prose' && !leafFlags(items).inline);
 	const table = $derived(layout === 'table' && control === 'object');
-	/** A list of text or figures stands as one box, its rows parted by the edge they share
-	 *  (INVARIANTS §"A plane is a tone, not an outline"). */
+	/** A list of text or figures stands as one box, its rows parted by the edge they share. */
 	const joined = $derived(control === 'prose' || control === 'number');
 	const columns = $derived(Object.entries(items?.properties ?? {}));
 	/** A column's track. A cell that fills its width takes a share of what the field has
@@ -1824,7 +1823,7 @@
 	 marks is the record, which is its summary and the subform under it, and a stroke
 	 starting under a summary set in from it reads as the list's. Transparent on a closed
 	 row rather than absent, so a toggle moves no text. It stands at the row's edge, and
-	 the subform keeps `--_qm-nest` from it (INVARIANTS §"A plane is a tone"); a second
+	 the subform keeps `--_qm-nest` from it; a second
 	 rung here read as a deeper level than the object the row holds. */
 	/* The slabs measure the head, not the row: an open element is the head plus
 	 everything it unfolded, and the controls belong to the line they sit on rather than
@@ -1904,7 +1903,7 @@
 	}
 	/* ── A table ────────────────────────────────────────────────────────────────
 	 Every row of it is open, but unlike an open row's subform it takes no rung and no
-	 vertical (`ObjectField`, INVARIANTS §"A plane is a tone"): the rule under the header
+	 vertical (`ObjectField`): the rule under the header
 	 and between the rows is what says the header's labels are the field's insides, where
 	 labels abreast over boxes with no rule would read as a row of compact fields. The
 	 rules run to the box's edges, so the wash takes no corner here.
