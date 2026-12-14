@@ -748,8 +748,9 @@
 		<!-- The site past the tool: the docs, the source, and the app this is the bare
 		     framework of. -->
 		<nav class="links" aria-label="Quillmark">
-			<a href="https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#running-the-app"
-				><span class="lead">Run your own:</span> <code>quillmark serve</code></a
+			<a
+				href="https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#running-the-app"
+				title="Run your own with quillmark serve">Quillmark App</a
 			>
 			<a href="https://quillmark.dev/">Docs</a>
 			<a href="https://github.com/birdorbs/quillmark-js">GitHub</a>
@@ -991,23 +992,6 @@
 		margin-inline-start: var(--qmh-space-2);
 		padding-inline-start: var(--qmh-space-4);
 		border-inline-start: var(--qmh-border-width) solid var(--qmh-border);
-	}
-
-	.links code {
-		font-family: var(--qmh-font-mono);
-	}
-
-	/* Where the head runs short of one row for the mark, the verbs and the links, the link to
-	   the app names the command alone, its lead kept for a screen reader. */
-	@media (50rem <= width < 75rem) {
-		.lead {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
-		}
 	}
 
 	/* Named for a screen reader and drawn for nobody. */

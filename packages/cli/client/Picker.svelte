@@ -90,7 +90,7 @@
 	   verbs off the line. */
 	.picker {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: var(--qmh-space);
 		flex: 0 1 auto;
 		min-width: 0;
@@ -98,7 +98,7 @@
 
 	.field {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		min-width: 0;
 		white-space: nowrap;
 	}
