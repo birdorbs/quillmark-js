@@ -1,5 +1,5 @@
 // Writer-supplied images in a prose leaf. An image island's `url` is an attachment key: the
-// bytes are the host's, reached through the store it passes (INVARIANTS §Images). With a store,
+// bytes are the host's, reached through the store it passes. With a store,
 // an image island draws its picture and a pasted PNG or JPEG lands as one; without, the island
 // draws its tag and a pasted file lands as nothing.
 import { DOMSerializer, type Node as PMNode } from 'prosemirror-model';

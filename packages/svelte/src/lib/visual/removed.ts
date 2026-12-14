@@ -1,5 +1,5 @@
-// The cards removed this session and not yet restored, each named by the place it left
-// (INVARIANTS §"Card operations"): the cards either side of it, since an index names
+// The cards removed this session and not yet restored, each named by the place it left:
+// the cards either side of it, since an index names
 // whatever stands there after the next insert, move or removal, and a session key names
 // one card for the surface's life.
 

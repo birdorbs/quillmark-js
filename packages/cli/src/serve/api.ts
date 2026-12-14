@@ -15,6 +15,7 @@ import {
 	operation,
 	type Operation,
 	type Sample,
+	type Served,
 	type Titled
 } from './contract.js';
 import { fail, type Answer } from './operations.js';
@@ -355,6 +356,25 @@ function sampleOf(catalog: Catalog): Sample | undefined {
 	return doc === undefined ? undefined : { ref: name, markdown: doc.markdown };
 }
 
+/** The newest version of each quill served, with its schema and a document of it. */
+function servedOf(catalog: Catalog): Served[] {
+	const served: Served[] = [];
+	for (const name of catalog.quiver.quillNames()) {
+		const quill = catalog.quiver
+			.versionsOf(name)
+			.map((v) => catalog.quills.get(`${name}@${v}`))
+			.find((q) => q !== undefined);
+		if (quill === undefined) continue;
+		const doc = both(quill, () => quill.exampleDocument() ?? quill.seedDocument());
+		served.push({
+			name,
+			schema: quill.authoringSchema,
+			...(doc === undefined ? {} : { document: doc.document })
+		});
+	}
+	return served;
+}
+
 const accepts = (req: IncomingMessage, type: string): boolean =>
 	(req.headers.accept ?? '').toLowerCase().includes(type);
 
@@ -385,11 +405,13 @@ export function apiRoute(options: ApiOptions) {
 			if (method === 'OPTIONS') return { status: 204, body: undefined };
 			if (isGet(path)) {
 				if (method !== 'GET') return notAllowed(path, 'GET, HEAD');
-				if (path === '/api/openapi.json')
+				if (path === '/api/openapi.json') {
+					const catalog = options.catalog();
 					return {
 						status: 200,
-						body: openapi(options.version, options.site, sampleOf(options.catalog()))
+						body: openapi(options.version, options.site, sampleOf(catalog), servedOf(catalog))
 					};
+				}
 				if (path === '/api/quills') return listed(engine, options.catalog());
 				if (path === '/api/quills/')
 					return fail(

@@ -136,7 +136,7 @@ interface LayOptions {
 	source: Source;
 	/** The deploy's root, owned outright: cleared before it is written. */
 	out: string;
-	/** Pack the draft space too (quiver/INVARIANTS §"The draft floor"). */
+	/** Pack the draft space too. */
 	drafts?: boolean;
 	page: Page;
 	/** Defaults to the client quillmark ships; the suite passes a stub. */

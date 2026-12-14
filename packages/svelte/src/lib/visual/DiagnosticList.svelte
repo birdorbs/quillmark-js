@@ -1,5 +1,5 @@
 <!--
- Inline diagnostic display (INVARIANTS §Diagnostics). Errors only, non-gating:
+ Inline diagnostic display. Errors only, non-gating:
  purely additive, never disables the field it sits under. Shared by `Field.svelte`
  (a scalar/prose field) and `Card.svelte` (the body leaf, which has no
  `Field.svelte` wrapper), so a card's body diagnostics render the same way a
@@ -57,7 +57,7 @@
 
 {#if diagnostics && diagnostics.length}
 	<!-- Not a live region: the list arrives with its text in it, so the editor's standing
-	     region says it (INVARIANTS §Diagnostics). -->
+	     region says it. -->
 	<div class="qm-diag-list" id={listId} {@attach markInvalid}>
 		{#each diagnostics as d, i (i)}
 			<span class="qm-diag-line">{diagnosticText(d, t.formatDiagnostic, t.strings)}</span>

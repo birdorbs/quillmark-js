@@ -168,7 +168,7 @@ describe('an object field', () => {
 
 describe('an array of objects', () => {
 	/** A seeded document with `revisions` emptied. The fixture seeds one row so its plate
-	 *  has a nested row to region (INVARIANTS §"Click bridge"); these three are about the
+	 *  has a nested row to region; these three are about the
 	 *  array a hand fills from empty, so they clear it and drive the adds themselves. */
 	function emptied(q: Quill): Document {
 		const doc = q.seedDocument();

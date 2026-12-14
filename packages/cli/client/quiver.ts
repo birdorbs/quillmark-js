@@ -1,5 +1,5 @@
 // Where studio's quills come from: the built quiver served beside the client, read back
-// with `Quiver.fromBuiltUrl` off the document's own base (INVARIANTS §"A client, and what serves it").
+// with `Quiver.fromBuiltUrl` off the document's own base.
 import { Quiver } from '@quillmark/quiver';
 
 /** The quiver's catalog, flattened for the head and the drawer. Sync, because `quillNames` and
