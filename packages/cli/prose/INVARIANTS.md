@@ -184,7 +184,7 @@ The surface a quill author looks at their quills through. `check` answers *does 
 
 ### The document is the blueprint's
 
-**Studio holds one document, and it starts as the quill's own**: the example document while **Examples** is on, else the seed. The app, which hides the switch with the rest of the author's controls, starts on the seed, the blank form a person filling it in starts from. No document of studio's outlives the tab, so reload is the reseed and a `default:` or `example:` edited mid-session appears after F5.
+**Studio holds one document, and it starts as the quill's own**: the example document while **Examples** is on, else the seed. The app, which hides the switch with the rest of the author's controls, starts on the example too, since a first visitor shown a blank form cannot see what the form is for or what it prints. Rejected: a blank start with each `example:` ghosted in its empty field, which reads as an inline suggestion Tab does not take; a way back to the blank form, and an `app.yaml` key choosing the start, which no deployment has asked for. No document of studio's outlives the tab, so reload is the reseed and a `default:` or `example:` edited mid-session appears after F5.
 
 **The example is on by default** because the failures a long list or a wrapping value reveal are invisible on the seed. The toggle is the one key in browser storage, since how an author judges quills is a habit across quills and launches; it holds no document, so nothing stale lands on a field.
 

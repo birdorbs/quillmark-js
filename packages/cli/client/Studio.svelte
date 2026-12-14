@@ -21,7 +21,7 @@
 
   The same client is the app `serve` and `build` lay: the page stamps whether the author's
   controls show (Edit source, the Examples switch, the version stamp and where in the quill's
-  own files a failure is), and without them a quill opens on its blank form.
+  own files a failure is), and without them a quill opens on its example.
 
   Studio stores no document, so a boot is a seed or the quill's example and a reload is
   the reseed: the carry is what keeps an edited `default:` off a field the document
@@ -314,7 +314,7 @@
 
 	// ── The examples ────────────────────────────────────────────────────────────
 	/** Whether a quill opens on its example document rather than the seed. */
-	let examples = $state.raw(author && examplesOn());
+	let examples = $state.raw(!author || examplesOn());
 
 	/** Either way the quill opens afresh, discarding the document in hand. */
 	async function toggleExamples(): Promise<void> {
