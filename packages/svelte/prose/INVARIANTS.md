@@ -96,6 +96,7 @@ Under `forced-colors: active` a fill is dropped, so there a card draws a `Canvas
 **Per field: the authored value, else the `default:` where it prints, else words about the value.**
 
 - **A default that prints is drawn a step off the ink, and nothing is written until an edit takes it**, so tabbing through a card freezes nothing against the next quill version. An undo back to the default a text leaf or a number input held unwritten unsets the field, so taking every edit back freezes nothing either.
+- **The words are an optional cell's `None`, else the field's `example:` as one line of text, and they are never written**, so a reader starting from the blank form sees what a field is for and no made-up value reaches their document. `None` wins because it says what prints. Rejected: opening on the example document, which a reader filling in a real form clears field by field and can send with a value they never typed.
 - **Emptying a control writes what empty means for its field**: the empty answer where a default would otherwise print, a removed key for an optional cell, an unset for a number.
 - **A card's field that holds one value says at its label where it stands against a default that prints**: a tag while the default is what shows, and once written, one reset there that unsets the field. Rejected: the way back inside each control, which a listbox has a row for and a text field has nowhere for, emptying it being the empty answer.
 

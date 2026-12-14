@@ -274,6 +274,16 @@ export function declaredContent(v: unknown, markdown: boolean): Content | undefi
 	return { text: text.replaceAll('\n', '\u2028'), blocks: [{ id: 'b0', kind: 'para' }] };
 }
 
+/**
+ * A cell's `example:` as the words an empty control draws: its first line of text, a
+ * `richtext` one's marks read off. `undefined` where the cell declares no scalar example.
+ */
+export function exampleWords(f: QuillFieldSchema): string | undefined {
+	const text =
+		baseType(f) === 'richtext' ? declaredContent(f.example, true)?.text : printedText(f.example);
+	return text?.split(/[\n\u2028\u2029]/, 1)[0].trim() || undefined;
+}
+
 /** A field's `{#each}` key: its name and what a mounted leaf reads once, its type,
  *  `shape` and `max:`, and its elements'. A retype or a quill swap that changes
  *  any of them under a name remounts the field, where a kept leaf would commit on the old

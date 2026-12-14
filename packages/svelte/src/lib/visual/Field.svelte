@@ -33,6 +33,7 @@
 		VARIANT_DISCRIMINANT,
 		arrayLayout,
 		baseType,
+		exampleWords,
 		ghostDefault,
 		isContainer,
 		optionalCell,
@@ -135,7 +136,8 @@
 	// which is what a take writes (`ArrayField`).
 	// A default that prints stands in the control as the value it is, at the default
 	// rung, and the first edit takes it (INVARIANTS §"The commitment ladder"). Where
-	// nothing prints, a control draws words: the `none` an optional cell prints.
+	// nothing prints, a control draws words: the `none` an optional cell prints, else the
+	// field's `example:`.
 	const ghost = $derived(ghostDefault(provenance));
 	const defaultStr = $derived(
 		field.control === 'prose' ? titleText(ghost) || undefined : stringifyGhost(ghost)
@@ -173,7 +175,9 @@
 		since = { row: provenance, written: doc.getStored(at) != null };
 		onChange?.(at);
 	}
-	const none = $derived(optional && value == null ? t.strings.optionalGhost : undefined);
+	const none = $derived(
+		optional && value == null ? t.strings.optionalGhost : exampleWords(field.schema)
+	);
 	// A variant resolves as one rung whose value is the whole container, so the
 	// discriminant's ghost is that container's own discriminant cell.
 	const ghostMember = $derived(

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**An empty field shows its `example:`.** A text, `richtext` or number field with no value and no `default:` that prints draws the first line of its `example:` as placeholder text, a `richtext` one's marks read off, and so does a subform's cell. Nothing is written. An optional cell keeps `None`.
+
 **A phone gets a finger's targets.** On a coarse pointer every field stands 44px tall, the floors under the add, Today, reset and guidance controls grow to 44px, a section's header row does too, and the body text defaults to 16px, so iOS no longer zooms into a field it focuses. `--qm-font-size` still sets the size. A mouse sees no change.
 
 **An empty body says what it is for.** Where the card's kind declares a `body.description`, an empty body ghosts it in place of "Write…", so a reader sees what the quill means the body to hold. A body `default:` and a `bodyPlaceholder` still win.

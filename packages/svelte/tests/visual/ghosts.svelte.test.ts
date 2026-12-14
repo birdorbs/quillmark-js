@@ -2,8 +2,9 @@
 // What an empty field shows, drawn (INVARIANTS §"The commitment ladder"). A default
 // that prints is the value an unset control holds, at the default rung, and an edit
 // takes it. Where nothing prints, a control draws words: the `none` an optional cell
-// prints, worded `strings.optionalGhost`, and an enum's blank, worded `ui.blank_title`.
-// A free-text field with nothing to print draws nothing. An empty body ghosts the
+// prints, worded `strings.optionalGhost`, an enum's blank, worded `ui.blank_title`, and
+// else a field's `example:`, its first line as text. A free-text field with nothing to
+// print and no example draws nothing. An empty body ghosts the
 // consumer's wording, the `bodyPlaceholder` hook asked once per card with nothing kept
 // between asks.
 //
@@ -108,11 +109,36 @@ schema:
         items:
           type: text
         default: [alpha, beta]
+      sample:
+        type: text
+        shape: lines
+        example: |-
+          INV-7
+          carried on
+      pitch:
+        type: richtext
+        shape: blocks
+        example: |-
+          A *bold* claim.
+
+          A second paragraph.
+      rate:
+        type: number
+        example: 8400
+      code:
+        type: text?
+        example: X-1
       contact:
         type: object
         properties:
           name:
             type: text
+          city:
+            type: text
+            example: Springfield
+          zip:
+            type: integer
+            example: 12345
           note:
             type: text
           motto:
@@ -198,6 +224,30 @@ describe('a free-text field where nothing prints', () => {
 		expect(leafGhost(field(target, 'Skippable'))).toBeNull();
 		expect(leafGhost(cell(field(target, 'Contact'), 'name'))).toBeNull();
 		expect(leafGhost(cell(field(target, 'Contact'), 'note'))).toBeNull();
+	});
+});
+
+describe('a field declaring an example', () => {
+	it('draws its first line as text while empty, and writes nothing', () => {
+		const target = open();
+		expect(leafGhost(field(target, 'Sample'))?.dataset.placeholder).toBe('INV-7');
+		expect(leafGhost(field(target, 'Pitch'))?.dataset.placeholder).toBe('A bold claim.');
+		expect(input(field(target, 'Rate')).placeholder).toBe('8400');
+		const contact = field(target, 'Contact');
+		expect(leafGhost(cell(contact, 'city'))?.dataset.placeholder).toBe('Springfield');
+		expect(input(cell(contact, 'zip')).placeholder).toBe('12345');
+		for (const name of ['sample', 'pitch', 'rate']) expect(row(name).source).not.toBe('authored');
+		expect(q.reader(doc).get('contact')).toBeUndefined();
+	});
+
+	it('gives way to an optional cell’s `None`, which is what prints', () => {
+		const target = open();
+		expect(leafGhost(field(target, 'Code'))?.dataset.placeholder).toBe(NONE);
+	});
+
+	it('goes once the field holds text', () => {
+		const target = open({}, answering('sample: INV-9'));
+		expect(leafGhost(field(target, 'Sample'))).toBeNull();
 	});
 });
 

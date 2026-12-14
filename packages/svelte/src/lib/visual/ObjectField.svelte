@@ -42,6 +42,7 @@
 		baseType,
 		controlKind,
 		declaredContent,
+		exampleWords,
 		fieldModels,
 		fieldTitle,
 		isContainer,
@@ -189,10 +190,10 @@
 			.flatMap(([step, list]) => list.map((e) => ({ steps: [step, ...e.steps], item: e.item })))
 	]);
 
-	/** What an unset optional cell ghosts, which is what it prints: `none`. An answered
-	 *  cell ghosts nothing, an empty answer printing empty. */
+	/** The words an empty cell draws: an unset optional one's `none`, which is what it
+	 *  prints, else its `example:`. */
 	const noneOf = (key: string, sub: QuillFieldSchema): string | undefined =>
-		obj[key] == null && optionalCell(sub) ? t.strings.optionalGhost : undefined;
+		obj[key] == null && optionalCell(sub) ? t.strings.optionalGhost : exampleWords(sub);
 	/** A scalar cell's `default:` as the text an unset cell holds, where it prints. */
 	const textDefault = (sub: QuillFieldSchema): string | undefined => printedText(sub.default);
 	/** A content cell's `default:` as the content an unset leaf holds, where it prints. */
