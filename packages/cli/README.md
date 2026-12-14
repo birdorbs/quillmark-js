@@ -188,7 +188,7 @@ It packs the quills once, drafts left out unless `--drafts` or `drafts: true` sa
 
 ### The API
 
-`/api` is the same quills for code, and `GET /api/openapi.json` describes it. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
+`/api` is the same quills for code, and `GET /api/openapi.json` describes it, each quill's document schema included as a component named by the quill, so a client generated from it has a type per quill. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
 
 | Route                   | Does                                                                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
