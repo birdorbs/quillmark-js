@@ -7,11 +7,17 @@
 
 import { loadSuite } from '@quillmark/fonts/node';
 import { fromBuiltDir } from '@quillmark/quiver/node';
-import { renderDocument, validateDocument, type Answer, type Context } from './operations.js';
+import {
+	linkDocument,
+	renderDocument,
+	validateDocument,
+	type Answer,
+	type Context
+} from './operations.js';
 
 export interface Job {
 	id: number;
-	op: 'validate_document' | 'render_document';
+	op: 'validate_document' | 'render_document' | 'link_document';
 	input: unknown;
 	json: boolean;
 }
@@ -43,7 +49,9 @@ start(dir).then(
 			const run =
 				job.op === 'validate_document'
 					? validateDocument(ctx, job.input as never)
-					: renderDocument(ctx, job.input as never, { json: job.json });
+					: job.op === 'link_document'
+						? linkDocument(ctx, job.input as never)
+						: renderDocument(ctx, job.input as never, { json: job.json });
 			void run.then((answer) => {
 				send({ id: job.id, answer, rss: process.memoryUsage().rss });
 				if (answer.trapped) process.exit(1);

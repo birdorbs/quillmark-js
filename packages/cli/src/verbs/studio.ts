@@ -45,6 +45,7 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 				version: VERSION,
 				describe: (err) => (err instanceof Error ? err.message : String(err)),
 				author: true,
+				links: false,
 				...apiGuard({ corsOrigins: app.api.corsOrigins, perMinute: 0 })
 			})
 	});

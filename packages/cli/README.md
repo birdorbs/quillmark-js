@@ -190,13 +190,14 @@ It packs the quills once, drafts left out unless `--drafts` or `drafts: true` sa
 
 `/api` is the same quills for code, and `GET /api/openapi.json` describes it, each quill's document schema included as a component named by the quill, so a client generated from it has a type per quill. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
 
-| Route                   | Does                                                                                                                                                             |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/quills`       | every quill served, its versions newest first, its title, its description and its formats                                                                        |
-| `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                              |
-| `POST /api/validate`    | `{ document, quill? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
-| `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
-| `GET /healthz`          | whether the render workers are ready                                                                                                                             |
+| Route                   | Does                                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/quills`       | every quill served, its versions newest first, its title, its description and its formats                                                                                 |
+| `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                                       |
+| `POST /api/validate`    | `{ document, quill?, strict? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
+| `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, strict?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
+| `POST /api/link`        | `{ document, quill?, name? }`: a `url` that opens the document in the web page, for a person to review, finish and download, with its diagnostics                         |
+| `GET /healthz`          | whether the render workers are ready                                                                                                                                      |
 
 ```sh
 curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
@@ -210,7 +211,16 @@ curl -X POST 'localhost:4175/api/render?format=png&pages=0' -H 'content-type: te
   --data-binary @letter.md -o letter.png
 ```
 
-`pages` picks PNG or SVG pages, from 0, each once; with PDF or Word, empty, repeated or past the last page, it is a `400` with `serve::pages_invalid`. A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
+A link carries the document whole in its `#doc=` fragment, which never reaches the server, so the server keeps nothing and the link works as long as the document's quill version is served. `url` is the address the request reached, or the one a proxy names in `X-Forwarded-Host` and `X-Forwarded-Proto`; `fragment` alone goes after the app's root where callers reach it elsewhere. A document with errors still makes a link, since the person opening it is the one who finishes it. With `web.enabled: false` there is no page to open, and the route is a `404`.
+
+```sh
+curl -X POST localhost:4175/api/link -H 'content-type: application/json' \
+  -d '{"quill": "letter", "name": "Offer for J. Doe", "document": {"fields": {"title": "Offer"}}}'
+```
+
+A misspelled field is a warning, not an error, so a render that carries one still succeeds with the field left out. `strict: true` refuses any warning, a `422` with `serve::strict_refused` from render and `ok: false` from validate, as `quillmark check --strict` does. The diagnostics are the document's and the render's; the quill's own, which only its author can fix, are `check`'s to print.
+
+`pages` picks PNG or SVG pages, from 0, each once; with PDF or Word, empty, repeated or past the last page, it is a `400` with `serve::pages_invalid`. A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments the document does not name are dropped before the render. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key. A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code: `400` for a request that does not fit, `404` for a quill not served, `413` past a limit, `422` for a document that does not parse or render, or draws a warning under `strict`, `405` with `Allow` for a method a route does not take, `503` with `Retry-After` when the queue is full, `504` past the render timeout, `403` for a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`, and `429` with `Retry-After` past `limits.requests_per_minute` from one address.
 
 ### app.yaml
 

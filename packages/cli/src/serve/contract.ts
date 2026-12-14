@@ -1,5 +1,5 @@
 /**
- * What `serve` answers, as one table: four operations, each with a name, a description and the
+ * What `serve` answers, as one table: five operations, each with a name, a description and the
  * JSON Schemas of what it takes and returns. The REST routes and the OpenAPI document are read
  * off this table, and the names and schemas are what tools for an agent would be made from, so
  * no face can say a different thing (INVARIANTS §"The app").
@@ -71,6 +71,11 @@ const title: Schema = {
 	description: 'What a person calls the form, `main.title`, where the quill declares one.'
 };
 
+const strict: Schema = {
+	type: 'boolean',
+	description: 'Refuse a document that draws any warning, as `quillmark check --strict` does.'
+};
+
 const formats: Schema = { type: 'array', items: { type: 'string', enum: [...FORMATS] } };
 
 const failure: Schema = {
@@ -94,7 +99,7 @@ const failure: Schema = {
 };
 
 export interface Operation {
-	name: 'list_quills' | 'get_quill' | 'validate_document' | 'render_document';
+	name: 'list_quills' | 'get_quill' | 'validate_document' | 'render_document' | 'link_document';
 	description: string;
 	method: 'GET' | 'POST';
 	/** The route, with `{ref}` where the reference rides in the path. */
@@ -168,7 +173,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'validate_document',
 		description:
-			"A document held to its quill's schema. `ok` is false where any diagnostic is an error; the canonical document comes back for a repair turn. A verdict is data, so a document that fails is still a 200.",
+			"A document held to its quill's schema. `ok` is false where any diagnostic is an error, or under `strict` where there is any diagnostic at all; the canonical document comes back for a repair turn. A verdict is data, so a document that fails is still a 200.",
 		method: 'POST',
 		path: '/api/validate',
 		input: {
@@ -177,7 +182,8 @@ export const OPERATIONS: readonly Operation[] = [
 			additionalProperties: false,
 			properties: {
 				document: documentIn,
-				quill: { ...reference, description: 'Needed where the document is the authoring form.' }
+				quill: { ...reference, description: 'Needed where the document is the authoring form.' },
+				strict
 			}
 		},
 		output: {
@@ -195,7 +201,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'render_document',
 		description:
-			"A document rendered to PDF, Word, PNG or SVG. With no document, the quill's example, or its blank form under `blank`. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes.",
+			"A document rendered to PDF, Word, PNG or SVG. With no document, the quill's example, or its blank form under `blank`. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes. Under `strict`, a document that draws any warning is a 422 with the diagnostics.",
 		method: 'POST',
 		path: '/api/render',
 		input: {
@@ -218,6 +224,7 @@ export const OPERATIONS: readonly Operation[] = [
 					description: 'A subset of png or svg pages, from 0, each named once.'
 				},
 				blank: { type: 'boolean', description: 'The blank form, where no document is given.' },
+				strict,
 				attachments: {
 					type: 'object',
 					additionalProperties: { type: 'string' },
@@ -251,6 +258,43 @@ export const OPERATIONS: readonly Operation[] = [
 				}
 			}
 		}
+	},
+	{
+		name: 'link_document',
+		description:
+			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. The diagnostics are what `validate_document` would say; a document with errors still makes a link.",
+		method: 'POST',
+		path: '/api/link',
+		input: {
+			type: 'object',
+			required: ['document'],
+			additionalProperties: false,
+			properties: {
+				document: documentIn,
+				quill: { ...reference, description: 'Needed where the document is the authoring form.' },
+				name: { type: 'string', description: 'What the page names the document.' }
+			}
+		},
+		output: {
+			type: 'object',
+			required: ['ok', 'ref', 'url', 'fragment', 'diagnostics'],
+			additionalProperties: false,
+			properties: {
+				ok: { enum: [true] },
+				ref: { type: 'string' },
+				url: {
+					type: 'string',
+					description:
+						"The link, at the address the request reached, a proxy's `X-Forwarded-Host` and `X-Forwarded-Proto` first."
+				},
+				fragment: {
+					type: 'string',
+					description:
+						"The link's `#doc=` fragment, for an app served under another address or path."
+				},
+				diagnostics
+			}
+		}
 	}
 ];
 
@@ -263,10 +307,10 @@ export const operation = (name: Operation['name']): Operation =>
 const REFUSALS: Record<string, string> = {
 	'400': 'The request does not fit the operation.',
 	'403': 'A browser page at an origin `api.cors_origins` does not list.',
-	'404': 'No such quill is served.',
+	'404': 'No such quill is served, or no page here opens a link.',
 	'413': 'Over a size limit.',
 	'415': 'Neither JSON, Markdown nor multipart.',
-	'422': 'The document does not parse or render.',
+	'422': 'The document does not parse or render, or draws a warning under `strict`.',
 	'429': 'Over the per-address rate.',
 	'500': 'The engine failed on this document.',
 	'503': 'Every render process is busy and the queue is full.',
@@ -277,7 +321,8 @@ const STATUSES: Record<Operation['name'], string[]> = {
 	list_quills: ['403', '429'],
 	get_quill: ['400', '403', '404', '429'],
 	validate_document: ['400', '403', '404', '413', '415', '429', '500', '503', '504'],
-	render_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504']
+	render_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504'],
+	link_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504']
 };
 
 const retryAfter = {
