@@ -114,7 +114,13 @@
 		{/if}
 		{#each docs as kept (kept.id)}
 			<li class={['row', { on: kept.id === current }]}>
-				<button class="open" type="button" data-testid="drawer-open" onclick={() => onOpen(kept)}>
+				<button
+					class="open"
+					type="button"
+					data-testid="drawer-open"
+					aria-current={kept.id === current ? 'true' : undefined}
+					onclick={() => onOpen(kept)}
+				>
 					<span class="name">{nameOf(kept)}</span>
 					<span class="meta">{metaOf(kept)}</span>
 				</button>
@@ -188,10 +194,15 @@
 		border-radius: var(--qmh-radius);
 	}
 
-	.row.on,
-	.row:hover,
-	.row:has(:focus-visible) {
+	/* The open document is filled and a row under the pointer or the focus is outlined, so
+	   the two never read as one mark. */
+	.row.on {
 		background: var(--qmh-surface-hover);
+	}
+
+	.row:not(.on):hover,
+	.row:not(.on):has(:focus-visible) {
+		box-shadow: inset 0 0 0 var(--qmh-border-width) var(--qmh-border);
 	}
 
 	.open {

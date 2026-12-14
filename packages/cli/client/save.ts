@@ -18,3 +18,15 @@ export function save(content: string | Uint8Array, name: string, type: string): 
 		URL.revokeObjectURL(url);
 	}, 0);
 }
+
+/** A document's name as a file's stem: the characters a file system refuses dropped, runs
+ *  of space one, and trailing dots gone, since Windows strips them. Empty where nothing is
+ *  left. */
+export function stemOf(name: string): string {
+	return name
+		.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.slice(0, 120)
+		.replace(/[. ]+$/, '');
+}

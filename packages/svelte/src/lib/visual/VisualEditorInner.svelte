@@ -2842,13 +2842,13 @@
 	}
 	/* The append point is the strip between cards with its words in it: the same full-bleed
 	   row and the same fill on arrival, so the one difference a reader sees is the label.
-	   It takes the height that centres the words, and rests dim rather than absent, having
-	   something to be seen. */
+	   It takes the height that centres the words, and rests at the label ink in full, as a
+	   list's add does: it is words, a text control, whose floor is WCAG 1.4.3's 4.5:1. */
 	.qm-add-card-marked :global(.qm-add-btn) {
 		height: var(--_qm-tap-min);
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
-		opacity: var(--_qm-opacity-idle);
+		opacity: 1;
 	}
 	/* One arrival, three ways in. Keyboard focus, because the fill is the only thing that
 	   reads as the trigger on a bare strip; and an open menu, because it portals out of
