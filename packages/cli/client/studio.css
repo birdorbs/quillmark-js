@@ -48,6 +48,11 @@
 		0 1px 2px color-mix(in oklab, var(--qmh-ink) 14%, transparent),
 		0 0 0 0.5px color-mix(in oklab, var(--qmh-ink) 8%, transparent);
 	--st-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
+	/* The documents drawer: a document's name and its form on one line. */
+	--st-drawer: 22rem;
+	/* The document's name in the head, before it yields to the verbs. */
+	--st-name: 16rem;
+	--st-name-least: 5rem;
 	/* The narrow head's menu: wide enough for the site's name and a verb on one line. */
 	--st-menu: 18rem;
 	/* The thumb's slide: long enough to be seen to travel, which is the switch saying

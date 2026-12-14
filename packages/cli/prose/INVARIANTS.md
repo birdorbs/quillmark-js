@@ -148,6 +148,14 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **There is no authentication.** `serve` binds loopback by default; given another address it prints that there is none, and the proxy or the private network in front of it decides who reaches it. A public address answers only the names `allow_hosts` lists, so it refuses to start with none. `/healthz` alone is answered whatever name it is asked by, since a platform probes the container by its address and the answer names nothing but how many render processes are ready.
 
+**The app keeps what the reader edits, and nothing they only looked at.** A document joins the browser's drawer (IndexedDB, one database per base) at its first edit, whatever it opened from: the example, a link, the drawer's Duplicate. It is kept as `toStored()` JSON, never markdown, since the stored format carries a version that later releases read forward and markdown's syntax moves without one; a document whose version is no longer served opens on the newest through `quill.conform`, which names what it will not take. A reload returns the tab's document (`sessionStorage`), and a new visit opens on the example with the last-edited document offered, not opened, so a fresh form is never typed over last month's record. The page asks for persistent storage at the first keep. Rejected: a Save button, which makes the reader the one who remembers; and keeping on open, which fills the drawer with examples nobody touched.
+
+**One tab edits a kept document at a time.** The tab holding its Web Lock autosaves; another tab showing it is inert until **Edit here** steals the lock and reopens from what was last saved, and the tab that lost it stops writing. Two tabs autosaving one record is a save race whichever wins.
+
+**A link carries the document, in the fragment.** `#doc=1.<base64url>` is the stored JSON, deflate-raw compressed, behind a format version, so the server never sees a document and any language builds a prefilled link with a binding and a compressor. A kept copy records a digest of the link it opened from, so the same link opens the reader's copy, with the document as sent one press away. A link that does not decode opens the example and says so.
+
+**The head grows by the documents button and the document's name, and nothing else.** The name is the only sign a document is kept; there is no save status, no first-save notice and no dialog before Copy link. Copy link, Save file and Word sit under Share, and PDF stays the one filled button. A line in the head appears only when it carries an action.
+
 **A browser page elsewhere does not spend the API.** A request with an `Origin` other than the app's own is refused unless `api.cors_origins` lists it, since any page a visitor opens could otherwise post renders through their browser to a server on their network; a request with no `Origin` is not a browser's and passes, since it can reach the server anyway. One address is held to `limits.requests_per_minute`, which defaults to none on loopback and to 120 elsewhere, so a public bind is never unlimited by omission.
 
 ## Studio
@@ -168,7 +176,7 @@ The surface a quill author looks at their quills through. `check` answers *does 
 
 **The address bar names the quill** in the grammar `getQuill` takes. A query rather than a path, so no static host needs a rewrite rule, and `replaceState` rather than a push, since back means leave.
 
-**Nothing opens on boot and nothing is stored**, so an author who never presses a control is where they were. Without the author's controls, a page whose document was edited asks before it unloads, since a reader filling in a form has nothing to bring it back from; studio does not, since its reload is the reseed an author asks for.
+**Studio opens nothing on boot and stores nothing**, so an author who never presses a control is where they were, and its reload is the reseed an author asks for. The app is the other case (§"The app keeps what the reader edits").
 
 ### A client, and what serves it
 

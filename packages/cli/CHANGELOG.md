@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The app keeps the reader's documents.** A document is kept in the browser from its first edit, whatever it opened from, and a reload returns to it; a new visit opens on the example with **Continue** offering the last one. The documents button opens the drawer, with New, Duplicate and Delete with Undo, and the document's name in the head is the only sign it is kept. **Share** holds **Copy link**, which carries the whole document in the link's `#doc=` fragment, **Save file** and **Download Word**; the same link opens the reader's edited copy again, with **Open as sent** beside it. One tab edits a document at a time, and another shows **Edit here**. Leaving no longer asks first, except where the browser would not keep the document.
+
 **The app opens a quill on its example.** `serve` and `build` open each quill on its example document, every field filled with its `example:`, where they opened the blank form, so a first visitor sees what the form is for and what it prints. A quill that declares no example opens on its blank form as before.
 
 **`quillmark serve` runs the app over the quills.** In a quill or a `quills/` folder, `npx quillmark serve` packs the quills once, loads every one, and serves the web page where people pick a quill, fill in the form and download it, on `127.0.0.1:4175`; it needs no build and no config. The page opens each quill on its blank form and hides studio's author controls. A quill that does not load stops the start. On any address but this machine it warns that there is no authentication, and it answers only the names `allow_hosts` lists.
