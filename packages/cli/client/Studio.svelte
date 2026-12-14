@@ -556,7 +556,7 @@
 		if (!at || !picked) return;
 		const now = Date.now();
 		const doc: Kept = {
-			id: crypto.randomUUID(),
+			id: drawer.newId(),
 			quill: picked.name,
 			name: '',
 			stored: at.doc.toStored(),
@@ -614,7 +614,7 @@
 		flush();
 		const now = Date.now();
 		const copy: Kept = {
-			id: crypto.randomUUID(),
+			id: drawer.newId(),
 			quill: doc.quill,
 			name: `${nameOf(doc)} copy`,
 			stored: doc.id === kept?.id ? kept.stored : doc.stored,
@@ -674,7 +674,13 @@
 	async function copyLink(): Promise<void> {
 		const at = open;
 		if (!at) return;
-		await navigator.clipboard.writeText(await linkTo(at.doc.toStored()));
+		try {
+			await navigator.clipboard.writeText(await linkTo(at.doc.toStored()));
+		} catch {
+			// No clipboard on a plain-http address: the link goes in the address bar to copy.
+			window.history.replaceState(window.history.state, '', await linkTo(at.doc.toStored()));
+			return;
+		}
 		copied = true;
 		setTimeout(() => (copied = false), 1500);
 	}
@@ -693,7 +699,7 @@
 		if (!payload) return false;
 		try {
 			const stored = await decode(payload);
-			const link = await digest(payload);
+			const link = digest(payload);
 			const copy = await drawer.byLink(link).catch(() => undefined);
 			leave();
 			if (copy) {

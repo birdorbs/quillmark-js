@@ -56,10 +56,19 @@ export async function linkTo(stored: string): Promise<string> {
 	return at.href;
 }
 
-/** What a kept copy remembers its link by. */
-export async function digest(payload: string): Promise<string> {
-	const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
-	return toBase64url(new Uint8Array(hash)).slice(0, 22);
+/** What a kept copy remembers its link by: a 53-bit hash, since `crypto.subtle` is absent
+ *  on a plain-http address and nothing here needs a digest that resists forgery. */
+export function digest(payload: string): string {
+	let h1 = 0xdeadbeef;
+	let h2 = 0x41c6ce57;
+	for (let i = 0; i < payload.length; i++) {
+		const c = payload.charCodeAt(i);
+		h1 = Math.imul(h1 ^ c, 2654435761);
+		h2 = Math.imul(h2 ^ c, 1597334677);
+	}
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
 /** Take the fragment off the address once the document it carried is the reader's. */

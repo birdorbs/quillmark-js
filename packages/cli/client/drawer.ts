@@ -17,6 +17,13 @@ export interface Kept {
 
 const STORE = 'documents';
 
+/** A fresh id. `crypto.randomUUID` is absent on a plain-http address; `getRandomValues` is not. */
+export function newId(): string {
+	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+		b.toString(16).padStart(2, '0')
+	).join('');
+}
+
 let opening: Promise<IDBDatabase> | undefined;
 
 /** One database per base, so two apps on one origin keep apart. */
