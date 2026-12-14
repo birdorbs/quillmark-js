@@ -296,7 +296,7 @@
 	/* A ring around the one surface in a card that is paper reads as form chrome, so the
 	 contenteditable's own outline is dropped everywhere: a boxed leaf takes the shared
 	 ring on its wrapper instead (`qm-focus-ring-within`, controls.css), and the body a
-	 vertical at its start (`Card`). */
+	 ring on its card's edge (`Card`). */
 	.qm-prose :global(.ProseMirror) {
 		outline: none;
 	}

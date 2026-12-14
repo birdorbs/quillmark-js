@@ -28,7 +28,7 @@
 
 **A written body ends on its last line.** The four lines a body opens with hold only while it is empty, so a one-line postscript stands one line tall.
 
-**A focused body draws a vertical at its start.** A line in the focus ring's tone stands where its lines begin while the caret is in it, and no text moves. On an empty body the slash hint, "Type / to insert", takes the place of the "Write…" invitation while it has the focus; a body `default:` stays drawn.
+**A body reached by Tab rings its part of the card.** The focus ring runs inside the card's edge around the body, its top in the space above it, and the text inside stays unboxed and does not move; a body focused by a click draws nothing but the caret, as a field does. On an empty body the slash hint, "Type / to insert", takes the place of the "Write…" invitation while it has the focus; a body `default:` stays drawn.
 
 **A card with a body opens with its panels closed.** Its fields and section headers lead into the body; a card without one still opens its first panel.
 

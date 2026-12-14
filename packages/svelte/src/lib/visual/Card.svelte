@@ -837,14 +837,27 @@
 	}
 	/* Air where a rule would rank: the body stands twice the card's block gap off the
 	 payload, so the break reads as a change of kind and not as one more row. */
+	/* The body's region reaches the card's edge: the leaf takes back the card's side and
+	 bottom insets as margin and returns them as padding, so no line moves and the focus
+	 ring below lands on edges the card already has. Its top stands in the middle of the
+	 air above the body, the one edge of the ring the card does not draw. */
 	.qm-body-leaf {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
-		margin-top: var(--_qm-space-3);
+		margin: 0 calc(-1 * var(--_qm-card-inset)) calc(-1 * var(--_qm-space-3));
+		padding: var(--_qm-space-3) var(--_qm-card-inset);
+		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 	}
 	.qm-card-body > .qm-body-leaf:first-child {
-		margin-top: 0;
+		margin-top: calc(-1 * var(--_qm-space-3) / 2);
+		padding-top: calc(var(--_qm-space-3) / 2);
+	}
+	.qm-card:not(:has(> .qm-card-header)) > .qm-card-body > .qm-body-leaf:first-child {
+		margin-top: calc(-1 * var(--_qm-space-3));
+		padding-top: var(--_qm-space-3);
+		border-radius: var(--_qm-radius);
 	}
 	/* Paper's margin is the column. On the editable, so a press in the strip lands a
 	 caret; carried by the leaf's inset it would be dead width. The diagnostics under the
@@ -859,16 +872,21 @@
 	.qm-body-leaf :global(.ProseMirror) {
 		padding-inline-end: max(var(--_qm-column), calc(100% - var(--_qm-measure)));
 	}
-	/* The body's focus, a stroke that is a state: a vertical where its lines start, as a
-	 section's stands at its fields', in the ring's tone. The column is that vertical and
-	 the rung off it, so the stroke takes the width the column already holds and no line
-	 moves when it comes. */
-	.qm-body-leaf > :global(.qm-prose > .ProseMirror) {
-		padding-inline-start: var(--_qm-space);
-		border-inline-start: var(--_qm-vertical-width) solid transparent;
+	/* The body's focus: the ring on the card's edge around the body's region, inside it as
+	 a box's is, and only when the keyboard brought the focus (`core/modality.ts`), as a
+	 box's is. The paper itself stays unboxed. */
+	.qm-body-leaf::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-accent);
+		opacity: 0;
+		pointer-events: none;
 	}
-	.qm-body-leaf > :global(.qm-prose > .ProseMirror:focus-within) {
-		border-inline-start-color: var(--_qm-accent);
+	:global([data-qm-root]:not([data-qm-pointer]))
+		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
+		opacity: 1;
 	}
 	/* The one card that draws an edge, and the edge is the state: a dashed stroke is the
 	 placeholder idiom, which a card the schema cannot project is. */
@@ -909,11 +927,11 @@
 		.qm-card-title::placeholder {
 			color: CanvasText;
 		}
-		.qm-body-leaf > :global(.qm-prose > .ProseMirror) {
-			border-inline-start-color: Canvas;
+		.qm-body-leaf::before {
+			box-shadow: inset 0 0 0 var(--_qm-ring-width) Highlight;
 		}
-		.qm-body-leaf > :global(.qm-prose > .ProseMirror:focus-within) {
-			border-inline-start-color: Highlight;
+		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
+			opacity: 1;
 		}
 	}
 </style>
