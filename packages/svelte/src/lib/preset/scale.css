@@ -47,12 +47,31 @@
 	--qmh-border-strong: color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 50%);
 
 	/* The one hue a host's page spends on purpose: the primary action wears it. The
-	   figures are the surfaces' own default for the same dial, so a page that turns no
-	   dial and a card's focus ring agree; the ink on it is the plate's, the pole the
-	   accent's default contrasts against in both schemes. */
-	--qmh-accent: var(--qm-accent, light-dark(#71717a, #a1a1aa));
+	   accent dial where a theme sets one, else the ink, so a page that turns no dial has
+	   one dark button rather than a grey one that reads as disabled. The ink on it is the
+	   plate's, the pole both contrast against in both schemes, and the hover steps toward
+	   that pole. */
+	--qmh-accent: var(--qm-accent, var(--qmh-ink));
 	--qmh-on-accent: var(--qmh-surface);
-	--qmh-accent-hover: color-mix(in oklab, var(--qmh-accent), var(--qmh-ink) 15%);
+	--qmh-accent-hover: color-mix(in oklab, var(--qmh-accent), var(--qmh-surface) 15%);
+	/* The rule inside a filled control split in two: the fill, most of the way to the
+	   plate. */
+	--qmh-accent-seam: color-mix(in oklab, var(--qmh-accent), var(--qmh-surface) 35%);
+
+	/* A two-way switch's recessed track, a step into the plate, and its raised thumb: the
+	   plate itself in light, where the lift is the edge, and a lighter tone in dark, where
+	   a shadow does not read. */
+	--qmh-track: color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 7%);
+	--qmh-thumb: light-dark(
+		var(--qmh-surface),
+		color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 20%)
+	);
+	/* What lifts a thumb off its track, and what floats a menu off the page: the ink,
+	   held faint, so both poles read it as a shadow. */
+	--qmh-lift:
+		0 1px 2px color-mix(in oklab, var(--qmh-ink) 14%, transparent),
+		0 0 0 0.5px color-mix(in oklab, var(--qmh-ink) 8%, transparent);
+	--qmh-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
 
 	/* The hue a host spends on a failure. The figures are the surfaces' own, so a
 	   page's status line and a card's diagnostic carry one colour meaning error.
@@ -88,6 +107,21 @@
 	   under it whatever rung the padding reads. */
 	--qmh-tap: 2.75rem;
 
+	/* A tool's head: one row at this depth at every width, a control's height and the
+	   band's own air, so the panes start where they did when the switch flips. A control
+	   in it stands at a pointer's size above the threshold and at the touch floor under
+	   it. */
+	--qmh-head: 3.5rem;
+	--qmh-control: 2.25rem;
+	/* A cell of the pane switch, square, so the thumb is a tile over one icon and the pair
+	   reads as two keys of one control; the icons in the head, and the smaller glyph a
+	   cell or a caret carries. */
+	--qmh-cell: 2rem;
+	--qmh-icon: 1.125rem;
+	--qmh-glyph: 1rem;
+	/* The narrow head's menu: wide enough for a site's name and a verb on one line. */
+	--qmh-menu: 18rem;
+
 	/* ── Type ────────────────────────────────────────────────────────────────── */
 	/* Two faces with a job each: words are sans, readouts are mono. Labels, controls and
 	   phases are words, so they take the page's face; a readout is a value read by
@@ -113,12 +147,14 @@
 	--qmh-track-label: 0.08em;
 
 	/* ── Motion ──────────────────────────────────────────────────────────────── */
-	/* One rung of each: a host's chrome is states toggling under the pointer that
-	   nobody watches, so every trip is between two rest states and reverses mid-flight.
-	   A second duration would need something the eye tracks, and a second curve
-	   something that arrives or leaves. */
+	/* One rung of each for a state: a host's chrome is states toggling under the pointer
+	   that nobody watches, so every trip is between two rest states and reverses
+	   mid-flight. The slide is the one thing the eye tracks, the pane switch's thumb,
+	   long enough to be seen to travel, which is the switch saying which pane is open. */
 	--qmh-duration: 140ms;
 	--qmh-ease-reverse: cubic-bezier(0.4, 0, 0.6, 1);
+	--qmh-slide: 220ms;
+	--qmh-ease-slide: cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 /* Collapse the scale, not each transition: every animated recipe reads the rung, so one
@@ -126,5 +162,6 @@
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--qmh-duration: 1ms;
+		--qmh-slide: 1ms;
 	}
 }

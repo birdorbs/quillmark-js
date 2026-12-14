@@ -186,7 +186,47 @@ The narrow shape is one mount at a time, not two of them stacked: half a narrow 
 
 Every rule behind the five is wrapped in `:where()`, so it computes at specificity zero: a rule of yours on the same element wins at any specificity and in any sheet order, which is what lets a stylesheet written by someone other than the app's author restyle a band without knowing which shell rules set it.
 
-The shape is shared; the look of a band is not. Your wordmark, your nav and the depth of your head are the most app-specific things on the screen, and a preset that drew them would hand every tool built on this the same face, so they read `--qmh-*` like everything else and you write the rules. `.qm-split`'s gap is a default rather than a fact about splitting: close it to `0` and carry a hairline on one pane if you want the two mounts to meet instead of stand apart.
+The shape is shared, and so is the head below if you want it; what the head holds is not. Your wordmark, your title and which verbs you offer are the most app-specific things on the screen, so they read `--qmh-*` like everything else and you write the rules. `.qm-split`'s gap is a default rather than a fact about splitting: add `.qm-seam` if you want the two mounts to meet at a hairline instead of stand apart.
+
+### The head, if you are building a tool
+
+Studio, the app `quillmark serve` runs and the playground draw one head: a row on the plate with the rule under it, the document's title as a choice, a switch that flips the panes under the threshold, and the verbs, which stand in a row where the head has the room and go under a ⋮ where it does not, the one filled action carrying the other formats under its caret. These classes are that head, so a tool of yours reads as the same family:
+
+```svelte
+<header class="qm-bar qm-head">
+	<select class="qm-control qm-pick"><!-- the forms --></select>
+	<div class="qm-switch">
+		<button class="qm-flip" role="switch" aria-checked={shown === 2} onclick={flip}>
+			<span class="qm-flip-thumb"></span>
+			<span class="qm-flip-cell"><svg><!-- edit --></svg></span>
+			<span class="qm-flip-cell"><svg><!-- preview --></svg></span>
+		</button>
+	</div>
+	<button class="qm-icon qm-more" popovertarget="verbs" aria-label="More"><svg /></button>
+	<div class="qm-menu" id="verbs" popover="auto">
+		<div class="qm-pair">
+			<button class="qm-control qm-filled">Download PDF</button>
+			<button class="qm-control qm-filled qm-caret" popovertarget="formats"><svg /></button>
+			<div class="qm-dropdown" id="formats" popover="auto"><!-- the other formats --></div>
+		</div>
+	</div>
+</header>
+<div class="qm-split qm-seam" data-qm-show={shown}>…</div>
+```
+
+| Class                   | What it is                                                                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.qm-head`              | A `.qm-bar` as an app's head: one row at `--qmh-head` deep at every width, on the plate, with the rule under it.                                                                                                |
+| `.qm-pick`              | A `.qm-control` select that reads as the title it holds: unboxed until the pointer finds it, as wide as its value, at the title rung under the threshold.                                                       |
+| `.qm-icon`              | A square icon control at the head's control height, the touch floor under the threshold, on while `aria-expanded="true"`.                                                                                       |
+| `.qm-flip`              | The pane switch in `.qm-switch`: a track with a `.qm-flip-thumb` under two `.qm-flip-cell`s. `aria-checked="true"` is the second track.                                                                         |
+| `.qm-menu`, `.qm-more`  | The verbs: a row where the head has the room; under the threshold a `popover` menu of rows at the touch floor, opened by the `.qm-more`, which is drawn only there. A pressed `.qm-control` in it shows a tick. |
+| `.qm-filled`            | The one filled `.qm-control`, in `--qm-accent` where you set it, else the ink.                                                                                                                                  |
+| `.qm-pair`, `.qm-caret` | One action in two presses: the verb, and a caret with its own rule. In a `.qm-menu` under the threshold the caret goes and what it opens becomes rows of the menu.                                              |
+| `.qm-dropdown`          | What a caret opens: a `popover` on a floating plate. You place it on open, under the caret.                                                                                                                     |
+| `.qm-seam`              | On a `.qm-split`: the panes meet at a hairline and run to the edges, each on the page's ground, with no `.qm-frame`.                                                                                            |
+
+Like the page recipes they rank at ordinary specificity, so a rule of yours on the same element wins by ordinary precedence. Opening and closing the popovers, and placing a dropdown, is your script; the classes say nothing about which verbs you have.
 
 It is **unlayered**, and nothing in it outranks a rule of yours aimed at the same element: the page, type, status and control recipes compute at ordinary specificity, so your own rules beat them by ordinary precedence, and the shell computes at specificity zero, as the surfaces do. It is also opt-in and side-effect free until imported: nothing that styles your document arrives with a component.
 

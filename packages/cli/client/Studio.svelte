@@ -874,7 +874,7 @@
 />
 
 <div class="qm-workspace">
-	<header class="qm-bar head">
+	<header class="qm-bar qm-head head">
 		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
 		     document, then the page's verbs at the line's end. Narrow, the document is the
 		     title, and the pane switch and the actions menu take the end: the site's name and
@@ -894,7 +894,7 @@
 		</div>
 		{#if !author}
 			<button
-				class={['docs', { on: drawerOpen }]}
+				class="qm-icon docs"
 				type="button"
 				aria-label="Documents"
 				aria-expanded={drawerOpen}
@@ -981,9 +981,9 @@
 			<!-- The preset draws this only under its threshold, where the split shows one
 			     track. One switch rather than two segments, so neither icon is a dead target:
 			     a tap anywhere flips the pane, and the thumb says which is open. -->
-			<div class="qm-switch view">
+			<div class="qm-switch">
 				<button
-					class={['flip', { on: shown === 2 }]}
+					class="qm-flip"
 					type="button"
 					role="switch"
 					aria-label="Preview"
@@ -992,15 +992,15 @@
 					data-testid="show-preview"
 					onclick={() => (shown = shown === 2 ? 1 : 2)}
 				>
-					<span class="thumb" aria-hidden="true"></span>
-					<span class={['cell', { lit: shown === 1 }]} aria-hidden="true">
+					<span class="qm-flip-thumb" aria-hidden="true"></span>
+					<span class="qm-flip-cell" aria-hidden="true">
 						<svg viewBox="0 0 24 24"
 							><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /><path
 								d="M14.5 5.5l3 3"
 							/></svg
 						>
 					</span>
-					<span class={['cell', { lit: shown === 2 }]} aria-hidden="true">
+					<span class="qm-flip-cell" aria-hidden="true">
 						<svg viewBox="0 0 24 24"
 							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle
 								cx="12"
@@ -1015,7 +1015,7 @@
 		<!-- The verbs: inline where the head has the room, and a menu under the ⋮ where it
 		     does not. One list either way, so a control has one place in the markup. -->
 		<button
-			class="more"
+			class="qm-icon qm-more"
 			type="button"
 			popovertarget="actions"
 			aria-label="More"
@@ -1030,7 +1030,7 @@
 				/></svg
 			>
 		</button>
-		<div class="actions" id="actions" popover="auto" bind:this={menu} ontoggle={opened}>
+		<div class="qm-menu" id="actions" popover="auto" bind:this={menu} ontoggle={opened}>
 			{#if site}
 				<!-- The menu is where a narrow head keeps the site's name: the title the head
 				     shows there is the form's. -->
@@ -1047,7 +1047,7 @@
 				     cannot run. -->
 				<span class="qm-readout engine" data-testid="engine">wasm {WASM}</span>
 				<button
-					class="qm-control tool"
+					class="qm-control"
 					type="button"
 					data-testid="examples"
 					aria-pressed={examples}
@@ -1058,7 +1058,7 @@
 				     both ways through the panel; the file goes one way and needs none, so the
 				     press is the whole of it. -->
 				<button
-					class="qm-control tool"
+					class="qm-control"
 					type="button"
 					data-testid="edit-source"
 					disabled={!carrying}
@@ -1067,7 +1067,7 @@
 			{/if}
 			{#if !author}
 				<button
-					class="qm-control file link"
+					class="qm-control link"
 					type="button"
 					data-testid="copy-link"
 					disabled={!open}
@@ -1084,9 +1084,9 @@
 				<!-- What the page is for, so the one filled button on it, and the formats past
 				     it under its caret: a list under the caret where the head is wide, rows of
 				     the menu where it is not. -->
-				<div class={['download', { split: words }]}>
+				<div class={['download', { 'qm-pair': words }]}>
 					<button
-						class="qm-control file primary"
+						class="qm-control qm-filled"
 						type="button"
 						data-testid="download-doc"
 						disabled={!live?.session}
@@ -1094,7 +1094,7 @@
 					>
 					{#if words}
 						<button
-							class="qm-control file primary caret"
+							class="qm-control qm-filled qm-caret"
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
@@ -1104,14 +1104,14 @@
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
 						</button>
 						<div
-							class="formats"
+							class="qm-dropdown"
 							id="formats"
 							popover="auto"
 							bind:this={formats}
 							ontoggle={placeFormats}
 						>
 							<button
-								class="qm-control file"
+								class="qm-control"
 								type="button"
 								data-testid="download-word"
 								disabled={!live?.session}
@@ -1122,7 +1122,7 @@
 				</div>
 			{:else if words}
 				<button
-					class="qm-control file primary"
+					class="qm-control qm-filled"
 					type="button"
 					data-testid="download-word"
 					disabled={!live?.session}
@@ -1153,7 +1153,7 @@
 					onClose={() => (drawerOpen = false)}
 				/>
 			{/if}
-			<div class="qm-split panes" data-qm-show={shown}>
+			<div class="qm-split qm-seam panes" data-qm-show={shown}>
 				<section class="pane" aria-label="Editor" inert={readOnly}>
 					{#if formless}
 						<!-- An empty card says nothing, so the room it took names the file the form
@@ -1257,18 +1257,11 @@
 {/if}
 
 <style>
-	/* The shell's shape is the preset's: the pinned bands, the row a band puts its parts
-	   on, the split's tracks (THEMING §"The shell"). What each band is made of is studio's,
-	   and it is made like an app: no maximum to hold its content to, so the head's rule
-	   runs the width of the viewport, and one row at the head's own depth at every width,
-	   since every row of chrome is height the form does not get. */
-	.head {
-		flex-wrap: nowrap;
-		min-block-size: var(--st-head);
-		padding: var(--qmh-space-2) var(--qmh-space-4);
-		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
-		background: var(--qmh-surface);
-	}
+	/* The shell's shape is the preset's, and so is its head: the pinned bands, the head's
+	   plate, depth and rule, the pane switch, the verbs' row and menu and the split
+	   download (THEMING §"The head, if you are building a tool"). What is here is what
+	   studio's head holds: the site, the document's name, the phase, and how the narrow
+	   head lays them out. */
 
 	/* The site, as the page's one heading, drawn as meta: its name at the label rung and
 	   the sentence under it, both in the meta ink, so the document's name is the line's one
@@ -1324,48 +1317,8 @@
 		min-width: 0;
 	}
 
-	/* The verbs, as a row at the line's end where the head has the room. The list is a
-	   popover so the narrow head can open it as a menu; here its every popover default
-	   is taken back, so it lays out as the row it is. */
-	.actions {
-		display: flex;
-		align-items: center;
-		gap: var(--qmh-space-2);
-		position: static;
-		inset: auto;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		overflow: visible;
-		inline-size: auto;
-		block-size: auto;
-	}
-
-	.whose,
-	.more {
+	.whose {
 		display: none;
-	}
-
-	/* The documents button, an icon at the head's control height. */
-	.docs {
-		display: grid;
-		place-items: center;
-		flex: 0 0 auto;
-		inline-size: var(--st-control);
-		block-size: var(--st-control);
-		padding: 0;
-		border: 0;
-		border-radius: var(--qmh-radius);
-		background: none;
-		color: var(--qmh-ink);
-		cursor: pointer;
-	}
-
-	.docs:hover,
-	.docs.on {
-		background: var(--qmh-surface-hover);
 	}
 
 	/* The document's name, with its form as a crumb before it: the form's label says what it
@@ -1443,61 +1396,14 @@
 	}
 
 	.chip {
-		min-block-size: var(--st-control);
+		min-block-size: var(--qmh-control);
 		padding-inline: var(--qmh-space-3);
 		white-space: nowrap;
 	}
 
-	/* Download and its caret, one control in two presses: the caret's own rule between them. */
+	/* Download with nothing under a caret is a pair of one. */
 	.download {
 		display: flex;
-	}
-
-	.split > .primary:first-child {
-		border-start-end-radius: 0;
-		border-end-end-radius: 0;
-	}
-
-	.caret {
-		display: grid;
-		place-items: center;
-		padding-inline: var(--qmh-space);
-		border-start-start-radius: 0;
-		border-end-start-radius: 0;
-		border-inline-start-color: color-mix(in oklab, var(--st-primary), var(--qmh-surface) 35%);
-	}
-
-	.caret svg {
-		inline-size: var(--st-glyph);
-		block-size: var(--st-glyph);
-	}
-
-	/* The other formats, under the caret: placed on open, since it is a popover. */
-	.formats {
-		position: fixed;
-		inset: auto;
-		margin: var(--qmh-space) 0 0;
-		padding: var(--qmh-space);
-		border: var(--qmh-border-width) solid var(--qmh-border);
-		border-radius: var(--qmh-radius);
-		background: var(--qmh-surface);
-		box-shadow: var(--st-float);
-	}
-
-	.formats:popover-open {
-		display: flex;
-		flex-direction: column;
-	}
-
-	.formats .file {
-		border-color: transparent;
-		background: none;
-		color: var(--qmh-ink);
-		text-align: start;
-	}
-
-	.formats .file:hover {
-		background: var(--qmh-surface-hover);
 	}
 
 	.toast {
@@ -1513,7 +1419,7 @@
 		border-radius: var(--qmh-radius);
 		background: var(--qmh-ink);
 		color: var(--qmh-surface);
-		box-shadow: var(--st-float);
+		box-shadow: var(--qmh-float);
 	}
 
 	.toast button {
@@ -1533,145 +1439,6 @@
 		white-space: nowrap;
 	}
 
-	/* A verb's box at the head's control height, in the page's face. */
-	.tool,
-	.file {
-		min-block-size: var(--st-control);
-		padding-inline: var(--qmh-space-3);
-		font-weight: var(--qmh-weight-mid);
-		text-align: center;
-		white-space: nowrap;
-	}
-
-	/* The filled one, which the page is for. The deployment's accent where its theme
-	   sets one, else the ink, so the one action reads as the one action. */
-	.primary {
-		background: var(--st-primary);
-		border-color: var(--st-primary);
-		color: var(--qmh-surface);
-	}
-
-	.primary:hover {
-		background: var(--st-primary-hover);
-		border-color: var(--st-primary-hover);
-	}
-
-	/* The plain one stands on the head's own plate, outlined, so it reads as the second
-	   choice rather than as a control turned off. */
-	.file:not(.primary) {
-		background: var(--qmh-surface);
-	}
-
-	.file:not(.primary):hover {
-		background: var(--qmh-surface-hover);
-	}
-
-	.primary:disabled {
-		background: var(--qmh-surface);
-		border-color: var(--qmh-border);
-		color: var(--qmh-ink-meta);
-	}
-
-	/* The pane switch: a track with a thumb under two icons. The preset decides when it
-	   is drawn; it stands its own size rather than the band's even halves. */
-	.view {
-		flex: 0 0 auto;
-		align-items: center;
-	}
-
-	/* The preset stands a switch band's controls at the touch floor; this one draws a
-	   shallower track and reaches the floor with its press instead. */
-	.view > .flip {
-		min-block-size: 0;
-	}
-
-	/* A segmented track, the platform's own shape for a two-way choice: a recessed
-	   track, a raised thumb under the open pane, and radii that nest, the thumb's corner
-	   the track's less the gap between them. No stroke on either: the track's tone and
-	   the thumb's lift are the two edges. The press reaches past the drawn track to the
-	   touch floor. */
-	.flip {
-		position: relative;
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		padding: var(--qmh-space-half);
-		border: 0;
-		border-radius: var(--qmh-radius);
-		background: var(--st-track);
-		color: inherit;
-		cursor: pointer;
-	}
-
-	.flip::after {
-		content: '';
-		position: absolute;
-		inset-inline: 0;
-		inset-block: calc((var(--st-cell-block) + var(--qmh-space) - var(--qmh-tap)) / 2);
-	}
-
-	.thumb {
-		position: absolute;
-		inset-block: var(--qmh-space-half);
-		inset-inline-start: var(--qmh-space-half);
-		inline-size: calc(50% - var(--qmh-space-half));
-		border-radius: calc(var(--qmh-radius) - var(--qmh-space-half));
-		background: var(--st-thumb);
-		box-shadow: var(--st-lift);
-		transition: translate var(--st-slide) var(--st-slide-ease);
-	}
-
-	.flip.on .thumb {
-		translate: 100% 0;
-	}
-
-	.cell {
-		position: relative;
-		display: grid;
-		place-items: center;
-		inline-size: var(--st-cell-inline);
-		block-size: var(--st-cell-block);
-		color: var(--qmh-ink-meta);
-		transition: color var(--qmh-duration) var(--qmh-ease-reverse);
-	}
-
-	.cell svg {
-		inline-size: var(--st-glyph);
-		block-size: var(--st-glyph);
-		stroke-width: 1.75;
-	}
-
-	.cell.lit {
-		color: var(--qmh-ink);
-	}
-
-	/* Forced colours drop the thumb's fill and lift, so the open pane keeps an outline. */
-	@media (forced-colors: active) {
-		.cell.lit {
-			outline: var(--qmh-border-width) solid CanvasText;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.thumb {
-			transition: none;
-		}
-	}
-
-	svg {
-		inline-size: var(--st-icon);
-		block-size: var(--st-icon);
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-
-	.more svg {
-		fill: currentColor;
-		stroke: none;
-	}
-
 	/* Narrow, as the preset's threshold is: the site's block goes to the screen reader
 	   and the menu, the form's picker is the title, and the switch and the ⋮ end the
 	   line. The phase drops to a line of its own under it, which is rare and says news. */
@@ -1679,8 +1446,6 @@
 		.head {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) auto auto;
-			gap: var(--qmh-space) var(--qmh-space-2);
-			padding-inline: var(--qmh-space-2);
 		}
 
 		.site {
@@ -1702,23 +1467,12 @@
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
 		}
 
-		.docs {
-			inline-size: var(--qmh-tap);
-			block-size: var(--qmh-tap);
-		}
-
 		/* The menu leads with the file, and the link follows it. */
 		.link {
 			order: 1;
 		}
 
-		/* The other formats are rows of the menu here, and the caret goes. */
-		.caret {
-			display: none;
-		}
-
-		.download,
-		.formats {
+		.download {
 			display: contents;
 		}
 
@@ -1758,46 +1512,7 @@
 			display: none;
 		}
 
-		.more {
-			display: grid;
-			place-items: center;
-			flex: 0 0 auto;
-			inline-size: var(--qmh-tap);
-			block-size: var(--qmh-tap);
-			padding: 0;
-			border: 0;
-			border-radius: var(--qmh-radius);
-			background: none;
-			color: var(--qmh-ink);
-			cursor: pointer;
-		}
-
-		.more:hover {
-			background: var(--qmh-surface-hover);
-		}
-
-		/* The list as a menu: shut until the ⋮ opens it, then a plate under the head's
-		   end, its verbs a column of rows at the touch floor. */
-		.actions:not(:popover-open) {
-			display: none;
-		}
-
-		.actions {
-			position: fixed;
-			inset: auto;
-			inset-block-start: calc(var(--st-head) - var(--qmh-space));
-			inset-inline-end: var(--qmh-space-2);
-			flex-direction: column;
-			align-items: stretch;
-			gap: 0;
-			inline-size: min(var(--st-menu), 100vw - var(--qmh-space-4));
-			padding: var(--qmh-space);
-			border: var(--qmh-border-width) solid var(--qmh-border);
-			border-radius: var(--qmh-radius);
-			background: var(--qmh-surface);
-			box-shadow: var(--st-float);
-		}
-
+		/* The menu is where a narrow head keeps the site's name. */
 		.whose {
 			display: grid;
 			gap: var(--qmh-space-half);
@@ -1816,45 +1531,6 @@
 			line-height: var(--qmh-leading-tight);
 			color: var(--qmh-ink-meta);
 		}
-
-		.engine {
-			padding: var(--qmh-space-2) var(--qmh-space-3);
-		}
-
-		.tool,
-		.file {
-			min-block-size: var(--qmh-tap);
-			padding-inline: var(--qmh-space-3);
-			border-color: transparent;
-			background: none;
-			color: var(--qmh-ink);
-			text-align: start;
-		}
-
-		.tool:hover,
-		.file:hover {
-			background: var(--qmh-surface-hover);
-		}
-
-		.primary:hover {
-			background: var(--qmh-surface-hover);
-		}
-
-		/* A switch in a menu is a row with a tick, which the screen reader hears as
-		   pressed and so skips. */
-		.tool[aria-pressed='true']::after {
-			content: '✓' / '';
-			float: inline-end;
-		}
-
-		/* The one the page is for keeps its weight where it loses its fill. */
-		.primary {
-			font-weight: var(--qmh-weight-strong);
-		}
-
-		.file:disabled {
-			color: var(--qmh-ink-meta);
-		}
 	}
 
 	/* The workspace's body band: the split, taking everything the head leaves. */
@@ -1865,30 +1541,11 @@
 		min-height: 0;
 	}
 
-	/* The split's tracks are the preset's; its gap is not. Studio hides its instruments
-	   and spends the screen on the two mounts, so the panes meet at a hairline and run to
-	   the viewport's edges: a gap and a frame apiece would draw two cards on a page, which
-	   is the playground's job and the opposite of this one.
-
-	   The hairline is the gap, closed to a stroke with the border showing through it,
-	   rather than an edge on one of the two panes. A seam drawn on a pane outlives the
-	   pane beside it: under the threshold one track shows, and the border that was between
-	   the mounts is left against the viewport. A gap has nothing to leave behind, so the
-	   seam appears and goes with the second track and studio states no threshold of its
-	   own. */
+	/* The split's tracks are the preset's, and so is the seam they meet at: studio spends
+	   the screen on the two mounts, so the panes run to the viewport's edges at a hairline,
+	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {
-		gap: var(--qmh-border-width);
-		background: var(--qmh-border);
 		flex: 1 1 0;
-	}
-
-	/* A track that may shrink below its content, which is the whole of what a pane owes
-	   its surface: the gutter, the scroll container, the tone and the tail are the
-	   surface's own (THEMING §"Drop it in"), and the editor takes `.qm-pane` in the markup
-	   to say it is mounted in a fixed height rather than a page. */
-	.pane {
-		min-width: 0;
-		min-height: 0;
 	}
 
 	/* The editor's room when there is no form to draw, on the ground the editor paints, with
@@ -1918,15 +1575,9 @@
 		color: var(--qmh-ink);
 	}
 
-	/* Positioned, because the compile failure is laid over this pane. The seam between the
-	   two is the split's gap; there is no resizer, a divider that can be dragged being an
-	   instrument. It carries its own ground, the preview's desk tone, which the preview
-	   paints over: `.panes` lays the seam's colour behind both tracks, so a pane with
-	   nothing mounted on it would show that colour across its whole area, and a ground
-	   of any other tone would change under the author when the first paint lands. */
+	/* Positioned, because the compile failure is laid over this pane. */
 	.pane.paint {
 		position: relative;
-		background: var(--qmh-page);
 	}
 
 	/* The failure over the paint rather than above it. The last good paint, where there is
