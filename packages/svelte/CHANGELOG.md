@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**An empty body no longer jumps as it is typed in.** A body the focus enters empty keeps the four lines it opened at until the focus leaves, so the first keystroke, and clearing it again, moves nothing below it.
+
+**A table on a narrow screen scrolls before it breaks a word, and says that it scrolls.** A column of words is never narrower than its longest word. While columns stand past the end, a chevron over the remove's track says so and the cells fade out over a wider step, so a cut-off figure no longer reads as sitting under the remove.
+
+**A table's rules run to the field's edge.** The rule between rows carries on across the remove's track, so the table ends where the fields above it do.
+
+**"+ Add card" rests at the label ink.** It rested at the disabled rung and read as unavailable.
+
 **A field's "(default)" tag waits for the field.** It arrives with the field's hover or focus, as the guidance marker and Reset do; at rest the value's step off the ink is the sign. It still describes the control.
 
 **On a phone, a field's guidance marker waits for the field.** Where nothing hovers it rests hidden until the field has the focus, which a tap on its label gives, so the first screen no longer stands a glyph beside every label. Reset still rests drawn there.

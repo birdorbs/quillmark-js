@@ -371,6 +371,7 @@
 					'qm-object-prop',
 					{
 						figure: bare && kind === 'number',
+						words: bare && kind === 'prose',
 						mark: bare && kind === 'boolean',
 						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
 						'qm-prop-full': isContainer(kind),
@@ -696,11 +697,14 @@
 	/* The rule over a row, in the gutter the table keeps between two: a stroke that
 	   structures, and with the header what says the
 	   cells under it are a table's. It is a field's edge at rest, the line between two
-	   blanks on a form, so a table and the fields round it are drawn in one line. */
+	   blanks on a form, so a table and the fields round it are drawn in one line. It runs
+	   on across the remove's track, over its slab, so the table ends on the edge the
+	   fields above it end on. */
 	.qm-object-bare::before {
 		content: '';
 		position: absolute;
-		inset-inline: 0;
+		z-index: 2;
+		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
 		inset-block-start: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
 		background: var(--_qm-well-edge);
@@ -749,6 +753,11 @@
 	   side of the row and passes under the handle and the remove pinned beside it. */
 	.qm-object-bare .qm-object-prop :global(:is(.qm-input, .qm-control-box)) {
 		outline-offset: calc(-1 * var(--_qm-ring-width));
+	}
+	/* A cell of words is its column's floor at its longest word, so a narrow table
+	   scrolls before it breaks one. */
+	.qm-object-bare .qm-object-prop.words {
+		min-width: min-content;
 	}
 	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */
 	.qm-object-bare .qm-object-prop.mark {
