@@ -17,32 +17,31 @@
 	import '@quillmark/svelte/preset';
 	import './playground.css';
 	import './chrome.css';
-	import { asset, resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import Mark from './Mark.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
-	// The tool is a workspace, not a page: it takes the viewport less the head and scrolls
-	// inside itself, at every width. A narrow viewport stacks the panes into a column that
-	// scrolls where it sits, and the document still has nowhere to go.
+	// The tool is a workspace, not a page: it takes the viewport and scrolls inside itself, at
+	// every width, and the document has nowhere to go.
 	const fills = $derived(page.route.id === '/');
 </script>
 
+<!-- The front page is a tool and draws its own head, the mark beside its picker and its
+     verbs; every other route is a page under the site's. -->
 <div class={['app', { 'qm-workspace': fills }]}>
-	<header class="head">
-		<div class="pg-width qm-bar head-row">
-			<a class="home" href={resolve('/')}>
-				<img class="logo" src={asset('favicon.svg')} alt="" />
-				<span class="wordmark">quillmark</span>
-				<span class="tool">playground</span>
-			</a>
-			<nav class="nav" aria-label="Quillmark">
-				<a class="nav-link" href="https://quillmark.dev/">Docs</a>
-				<a class="nav-link" href="https://github.com/birdorbs/quillmark-js">GitHub</a>
-			</nav>
-		</div>
-	</header>
+	{#if !fills}
+		<header class="head">
+			<div class="pg-width qm-bar head-row">
+				<Mark />
+				<nav class="nav" aria-label="Quillmark">
+					<a class="nav-link" href="https://quillmark.dev/">Docs</a>
+					<a class="nav-link" href="https://github.com/birdorbs/quillmark-js">GitHub</a>
+				</nav>
+			</div>
+		</header>
+	{/if}
 
 	{@render children()}
 </div>
@@ -67,48 +66,10 @@
 		padding-block: var(--qmh-space-3);
 	}
 
-	/* The mark, the name and the tool, read as one link home and holding the head's start
-	   so the nav reads off the end. */
-	.home {
-		display: flex;
-		align-items: center;
-		gap: var(--qmh-space-2);
-		margin-inline-end: auto;
-		color: var(--qmh-ink);
-		text-decoration: none;
-	}
-
-	.logo {
-		inline-size: var(--pg-logo);
-		block-size: var(--pg-logo);
-	}
-
-	/* The name in the site's display face: the one run of it the playground draws. */
-	.wordmark {
-		font-family: var(--pg-font-display);
-		font-size: var(--qmh-text-title);
-		font-weight: var(--pg-weight-display);
-		line-height: var(--qmh-leading-tight);
-		letter-spacing: var(--pg-track-display);
-	}
-
-	.tool {
-		font-size: var(--qmh-text-title);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
-	}
-
 	.nav {
 		display: flex;
+		margin-inline-start: auto;
 		gap: var(--qmh-space-4);
-	}
-
-	/* Under the width that holds the name, the tool and both links on one row, the tool
-	   goes rather than the links wrapping onto a second row the workspace pays for. */
-	@media (max-width: 22rem) {
-		.tool {
-			display: none;
-		}
 	}
 
 	.nav-link {

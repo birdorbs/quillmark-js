@@ -176,7 +176,7 @@
 		inline-size: min(var(--st-drawer), 100%);
 		background: var(--qmh-surface);
 		border-inline-end: var(--qmh-border-width) solid var(--qmh-border);
-		box-shadow: var(--st-float);
+		box-shadow: var(--qmh-float);
 	}
 
 	.list {
@@ -262,8 +262,8 @@
 		display: grid;
 		place-items: center;
 		flex: 0 0 auto;
-		inline-size: var(--st-control);
-		block-size: var(--st-control);
+		inline-size: var(--qmh-control);
+		block-size: var(--qmh-control);
 		margin-inline-end: var(--qmh-space);
 		padding: 0;
 		border: 0;
@@ -291,8 +291,8 @@
 	}
 
 	.more svg {
-		inline-size: var(--st-icon);
-		block-size: var(--st-icon);
+		inline-size: var(--qmh-icon);
+		block-size: var(--qmh-icon);
 		fill: currentColor;
 	}
 
@@ -305,7 +305,7 @@
 		border-radius: var(--qmh-radius);
 		background: var(--qmh-surface);
 		color: inherit;
-		box-shadow: var(--st-float);
+		box-shadow: var(--qmh-float);
 	}
 
 	.menu:popover-open {
@@ -314,7 +314,7 @@
 	}
 
 	.act {
-		min-block-size: var(--st-control);
+		min-block-size: var(--qmh-control);
 		padding: 0 var(--qmh-space-3);
 		border: 0;
 		border-radius: var(--qmh-radius);

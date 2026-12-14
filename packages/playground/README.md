@@ -8,7 +8,7 @@ The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the r
 - **`/` images**: the front page passes the editor and the workspace an in-memory attachment store, so a pasted PNG or JPEG, or one an `image` field takes, draws in the editor and the preview until the page reloads.
 - **`/surfaces`**: the preview and the visual editor wired on their own verbs with no workspace under them, each over its own document, with the preview's last hit read back. Reached by its address; no chrome links it.
 
-The quickstart lives on quillmark.dev, so the playground has no landing page: its head carries the site's mark and faces, and links back to the docs.
+The quickstart lives on quillmark.dev, so the playground has no landing page: its head carries the site's mark and faces, and links back to the docs and to `quillmark serve`, the app over a reader's own quills. `/` draws the head the preset draws for a tool, as studio and the app do (svelte THEMING §"The head, if you are building a tool"): the quill picker as the title, the pane switch under the threshold, and Examples and the download as the verbs. It shows the framework and nothing of the app's: no drawer, no document names, no links that carry a document.
 
 `/` opens on `invoice`, a copy of quillmark's invoice fixture kept in `showcase/` and packed beside the workspace's fixtures and the starter `letter` by `scripts/build-quiver.mjs`, so a visitor first meets a document whose totals, due date and stamp answer their first edit; `?quill=<name>` opens another, such as `?quill=letter` or `?quill=showcase`. Re-copy `showcase/invoice` whole from quillmark's `crates/fixtures/resources/quills/invoice` to move it.
 

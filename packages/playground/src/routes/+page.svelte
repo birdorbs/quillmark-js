@@ -91,6 +91,7 @@
 	import { bodyGhostByKind } from './body-ghost';
 	import { seedReview } from './reviewer';
 	import { memoryStore } from './attachments';
+	import Mark from './Mark.svelte';
 
 	type VisualEditorComponent = typeof import('@quillmark/svelte').VisualEditor;
 	type Surfaces = typeof import('@quillmark/svelte');
@@ -487,6 +488,36 @@
 		}
 	}
 
+	// The head's verbs, a menu under the threshold, and the formats past the PDF under its
+	// caret. A verb run from either closes it first: the download is the answer, and the menu
+	// left open would cover what it changed.
+	let menu = $state<HTMLElement | undefined>();
+	let formats = $state<HTMLElement | undefined>();
+	const LABEL = { pdf: 'PDF', docx: 'Word' } as const;
+	const TESTID = { pdf: 'download-doc', docx: 'download-word' } as const;
+	const outs = $derived(
+		(['pdf', 'docx'] as const).filter((format) => now?.formats.includes(format))
+	);
+
+	function act(verb: () => unknown): void {
+		if (formats?.matches(':popover-open')) formats.hidePopover();
+		if (menu?.matches(':popover-open')) menu.hidePopover();
+		void verb();
+	}
+
+	function opened(event: ToggleEvent): void {
+		if (event.newState === 'open')
+			menu?.querySelector<HTMLElement>('button:not(:disabled), a')?.focus();
+	}
+
+	function placeFormats(event: ToggleEvent): void {
+		if (event.newState !== 'open' || !formats) return;
+		const at = (event.target as HTMLElement).previousElementSibling?.getBoundingClientRect();
+		if (!at) return;
+		formats.style.insetBlockStart = `${at.bottom}px`;
+		formats.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
+	}
+
 	// A toggle, not a trip: the stand-in is merged at every compile, so a one-way press
 	// would pin it to `main.title` for the life of the open.
 	function toggleDiagnostics(): void {
@@ -577,33 +608,162 @@
 
 <svelte:head><title>Quillmark playground</title></svelte:head>
 
-<main class="pg-width page">
-	<!-- The boundary's phase, and only while it is one: the route carries no title,
-	     since the running head names it, and an open session says the rest by painting
-	     the page. So the band is gone at rest and the panes have
-	     the room (README §Routes). -->
-	{#if opening}
-		<p data-testid="status" class="qm-status phase">Opening…</p>
-	{:else if failed}
-		<p data-testid="status" class="qm-status qm-status-error phase">Error: {failed}</p>
-	{:else if now && !now.session && now.status === 'refused'}
-		<!-- The paint is what is missing, not the route, so the band names what the engine
-		     would not take. -->
-		<p data-testid="refused" class="qm-status qm-status-error phase">
-			Refused: {now.refused[0]?.message}
-		</p>
+<header class="qm-bar qm-head head">
+	<Mark />
+	<!-- The quill is the head's title: offered where there is more than one, printed where
+	     there is not, since an axis holding one value is not a choice. -->
+	{#if fixtures.length > 1}
+		<label class="pick">
+			<span class="unseen">quill</span>
+			<select
+				class="qm-control qm-pick"
+				data-testid="pick-quill"
+				disabled={opening}
+				value={fixture}
+				onchange={(e) => pick(e.currentTarget)}
+			>
+				{#each fixtures as name (name)}
+					<option value={name}>{name}</option>
+				{/each}
+			</select>
+		</label>
+	{:else if fixtures.length === 1}
+		<span class="pick only" data-testid="pick-quill">{fixture}</span>
+	{:else}
+		<span class="pick"></span>
 	{/if}
+	<!-- The boundary's phase, and only while it is one: an open session says the rest by
+	     painting the page. -->
+	<span class="state">
+		{#if opening}
+			<span data-testid="status" class="qm-status">Opening…</span>
+		{:else if failed}
+			<span data-testid="status" class="qm-status qm-status-error">Error: {failed}</span>
+		{:else if now && !now.session && now.status === 'refused'}
+			<span data-testid="refused" class="qm-status qm-status-error"
+				>Refused: {now.refused[0]?.message}</span
+			>
+		{/if}
+	</span>
+	{#if ws && now}
+		<!-- Drawn only under the preset's threshold, where the split shows one track. One
+		     switch rather than two segments: a tap anywhere flips the pane. -->
+		<div class="qm-switch">
+			<button
+				class="qm-flip"
+				type="button"
+				role="switch"
+				aria-label="Preview"
+				aria-checked={shown === 2}
+				title={shown === 2 ? 'Show the editor' : 'Show the preview'}
+				data-testid="show-preview"
+				onclick={() => (shown = shown === 2 ? 1 : 2)}
+			>
+				<span class="qm-flip-thumb" aria-hidden="true"></span>
+				<span class="qm-flip-cell" aria-hidden="true">
+					<svg viewBox="0 0 24 24"
+						><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /><path d="M14.5 5.5l3 3" /></svg
+					>
+				</span>
+				<span class="qm-flip-cell" aria-hidden="true">
+					<svg viewBox="0 0 24 24"
+						><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle
+							cx="12"
+							cy="12"
+							r="3"
+						/></svg
+					>
+				</span>
+			</button>
+		</div>
+	{/if}
+	<button
+		class="qm-icon qm-more"
+		type="button"
+		popovertarget="verbs"
+		aria-label="More"
+		title="More"
+		data-testid="more"
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true"
+			><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+				cx="12"
+				cy="19"
+				r="1.5"
+			/></svg
+		>
+	</button>
+	<div class="qm-menu" id="verbs" popover="auto" bind:this={menu} ontoggle={opened}>
+		<button
+			class="qm-control"
+			type="button"
+			data-testid="examples"
+			disabled={opening}
+			aria-pressed={examples}
+			onclick={() => act(toggleExamples)}>Examples</button
+		>
+		<!-- The document out as the file a reader keeps, in the formats the backend writes:
+		     the first is the one filled button, and the rest are under its caret. -->
+		{#if outs.length}
+			{@const [first, ...rest] = outs}
+			<div class={['download', { 'qm-pair': rest.length }]}>
+				<button
+					class="qm-control qm-filled"
+					type="button"
+					data-testid={TESTID[first]}
+					disabled={opening || !now?.session}
+					onclick={() => act(() => download(first))}>Download {LABEL[first]}</button
+				>
+				{#if rest.length}
+					<button
+						class="qm-control qm-filled qm-caret"
+						type="button"
+						popovertarget="formats"
+						aria-label="More formats"
+						data-testid="formats"
+						disabled={opening || !now?.session}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+					</button>
+					<div
+						class="qm-dropdown"
+						id="formats"
+						popover="auto"
+						bind:this={formats}
+						ontoggle={placeFormats}
+					>
+						{#each rest as format (format)}
+							<button
+								class="qm-control"
+								type="button"
+								data-testid={TESTID[format]}
+								disabled={opening || !now?.session}
+								onclick={() => act(() => download(format))}>Download {LABEL[format]}</button
+							>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
+		<!-- The site past the tool: the docs, the source, and the app this is the bare
+		     framework of. -->
+		<nav class="links" aria-label="Quillmark">
+			<a href="https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#running-the-app"
+				><span class="lead">Run your own:</span> <code>quillmark serve</code></a
+			>
+			<a href="https://quillmark.dev/">Docs</a>
+			<a href="https://github.com/birdorbs/quillmark-js">GitHub</a>
+		</nav>
+	</div>
+</header>
 
-	<!-- The bridge, read back out: each hop's last outcome, so a round-trip that lands
-	     nowhere shows here. A row of labelled readouts and no plate: the label and
-	     readout runs already say this is chrome, and a plate spends a fill, a hairline
-	     and two rungs of the panes' height saying it again.
-
-	     Drawn from the moment the catalog is known rather than with the panes: the picker
-	     at its end is what opens them, and a control that goes while what it asked for
-	     loads is one a hand cannot get back to. -->
+<main class="body">
+	<!-- The harness, under its flags: the bridge read back out (`?stats`), the review bar
+	     (`?review`) and the diagnostics stand-in (`?diagnostics`). Each hop's last outcome,
+	     so a round-trip that lands nowhere shows here. A row of labelled readouts and no
+	     plate: the label and readout runs already say this is chrome. -->
 	{#if fixtures.length > 0}
-		<div class="strip" data-stats={stats ? '' : undefined}>
+		<div class="pg-width strip" data-stats={stats ? '' : undefined}>
 			<span class="stat"
 				><span class="qm-label">active</span>
 				<span class="qm-readout" data-testid="active-addr">{activeAddr}</span></span
@@ -664,58 +824,12 @@
 			<span class="stat"
 				><span class="qm-label">error</span>
 				<!-- The one reading on the strip that is a failure rather than a fact, so it
-				     is the one that takes colour when it holds one. -->
+					     is the one that takes colour when it holds one. -->
 				<span class={['qm-readout', { alert: lastError !== 'none' }]} data-testid="last-error"
 					>{lastError}</span
 				></span
 			>
 			<span class="strip-actions">
-				<!-- An axis holding one value is not a choice, so it is printed rather than
-				     offered. Native where there is something to pick: a control the
-				     platform draws is the one that competes least with the surfaces
-				     under it. -->
-				{#if fixtures.length > 1}
-					<label class="pick">
-						<span class="qm-label">quill</span>
-						<select
-							class="qm-control"
-							data-testid="pick-quill"
-							disabled={opening}
-							value={fixture}
-							onchange={(e) => pick(e.currentTarget)}
-						>
-							{#each fixtures as name (name)}
-								<option value={name}>{name}</option>
-							{/each}
-						</select>
-					</label>
-				{:else}
-					<span class="pick">
-						<span class="qm-label">quill</span>
-						<span class="qm-readout" data-testid="pick-quill">{fixture}</span>
-					</span>
-				{/if}
-				<!-- The document out as the file a reader keeps. Drawn where the backend writes
-				     one, so a quill whose backend emits no PDF stands no control that cannot
-				     be pressed. -->
-				{#if now?.formats.includes('pdf')}
-					<button
-						class="qm-control"
-						type="button"
-						data-testid="download-doc"
-						disabled={opening || !now.session}
-						onclick={() => download('pdf')}>Download PDF</button
-					>
-				{/if}
-				{#if now?.formats.includes('docx')}
-					<button
-						class="qm-control"
-						type="button"
-						data-testid="download-word"
-						disabled={opening || !now.session}
-						onclick={() => download('docx')}>Download Word</button
-					>
-				{/if}
 				{#if reviewItems}
 					{@const none = opening || !reviewDrawn?.open.length}
 					<span class="review-bar" role="group" aria-label="Review">
@@ -764,14 +878,6 @@
 						>
 					</span>
 				{/if}
-				<button
-					class="qm-control"
-					type="button"
-					data-testid="examples"
-					disabled={opening}
-					aria-pressed={examples}
-					onclick={toggleExamples}>Examples</button
-				>
 				{#if diagnostics}
 					<button
 						class="qm-control"
@@ -788,29 +894,9 @@
 	{/if}
 
 	{#if ws && now}
-		<!-- Drawn only under the preset's threshold, where the split shows one track.
-		     The pair reads as one choice, so the pressed state is the whole of what
-		     says which: `.qm-control` already carries it. -->
-		<div class="qm-switch" role="group" aria-label="Visible pane">
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="show-editor"
-				aria-pressed={shown === 1}
-				onclick={() => (shown = 1)}>Editor</button
-			>
-			<button
-				class="qm-control"
-				type="button"
-				data-testid="show-preview"
-				aria-pressed={shown === 2}
-				onclick={() => (shown = 2)}>Preview</button
-			>
-		</div>
-
 		{#key ws}
-			<div class="qm-split shell" data-qm-show={shown}>
-				<section class="qm-frame" aria-label="Visual editor">
+			<div class="qm-split qm-seam shell" data-qm-show={shown}>
+				<section aria-label="Visual editor">
 					{#if VisualEditor}
 						<VisualEditor
 							class="qm-pane"
@@ -837,7 +923,7 @@
 						/>
 					{/if}
 				</section>
-				<section class="qm-frame" aria-label="Live preview">
+				<section class="paint" aria-label="Live preview">
 					{#if now.session}
 						<Preview
 							bind:this={previewRef}
@@ -846,7 +932,7 @@
 							onError={ws.preview.onError}
 						/>
 					{:else if now.status !== 'refused'}
-						<p data-testid="preview-status" class="qm-status phase">Loading the preview…</p>
+						<p data-testid="preview-status" class="qm-status loading">Loading the preview…</p>
 					{/if}
 				</section>
 			</div>
@@ -855,23 +941,137 @@
 </main>
 
 <style>
-	/* The page takes what the shell hands it and never scrolls itself, at every width:
-	   the panes below own their overflow, so the surfaces stay put while their contents
-	   move, and under the threshold the one showing takes the room the two had. */
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--qmh-space-4);
-		min-height: 0;
-		/* The block gutter is the rung the bands are separated by: what stands between
-		   the head's rule and the strip is what stands between the strip and the panes. */
-		padding-block: var(--qmh-space-4);
+	/* The head is the preset's (`.qm-head`), as studio's is: the mark where studio stands its
+	   site, the quill picker as the title, the phase off the end of the line, then the switch,
+	   and the verbs as a row or under the ⋮. What is here is how the playground's parts sit in
+	   it. A rule after the mark parts the site from the form, as a crumb's separator would. */
+	.head > :global(.home) {
+		padding-inline-end: var(--qmh-space-4);
+		border-inline-end: var(--qmh-border-width) solid var(--qmh-border);
 	}
 
-	/* A `<p>` in the column, so it takes the page's gap and nothing else; and it is here
-	   only while the boundary is not open, so at rest the panes start under the head. */
-	.phase {
-		margin: 0;
+	.pick {
+		display: flex;
+		align-items: center;
+		flex: 0 1 auto;
+		min-width: 0;
+		white-space: nowrap;
+	}
+
+	.only {
+		min-block-size: var(--qmh-control);
+		padding-inline: var(--qmh-space-2);
+		font-weight: var(--qmh-weight-mid);
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.state {
+		display: flex;
+		flex: 1 1 auto;
+		justify-content: flex-end;
+		min-width: 0;
+	}
+
+	.state .qm-status {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.download {
+		display: flex;
+	}
+
+	/* The site's links read off the end of the verbs, parted from them by a rule. */
+	.links {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-4);
+		margin-inline-start: var(--qmh-space-2);
+		padding-inline-start: var(--qmh-space-4);
+		border-inline-start: var(--qmh-border-width) solid var(--qmh-border);
+	}
+
+	.links code {
+		font-family: var(--qmh-font-mono);
+	}
+
+	/* Where the head runs short of one row for the mark, the verbs and the links, the link to
+	   the app names the command alone, its lead kept for a screen reader. */
+	@media (50rem <= width < 75rem) {
+		.lead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+
+	/* Named for a screen reader and drawn for nobody. */
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* Narrow, as the preset's threshold is: the mark, the quill as the title, the switch and
+	   the ⋮ on one row, and the phase on a line of its own under it, which is rare and says
+	   news. The links are rows of the menu under the verbs. */
+	@media (width < 50rem), (height < 30rem) {
+		.head {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+
+		.head > :global(.home) {
+			padding-inline-end: 0;
+			border-inline-end: 0;
+		}
+
+		.only {
+			min-block-size: var(--qmh-tap);
+			font-size: var(--qmh-text-title);
+			font-weight: var(--qmh-weight-strong);
+		}
+
+		.state {
+			order: 1;
+			grid-column: 1 / -1;
+			justify-content: flex-start;
+			padding-inline: var(--qmh-space-2);
+		}
+
+		.state:empty {
+			display: none;
+		}
+
+		.download {
+			display: contents;
+		}
+
+		.links {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0;
+			margin: var(--qmh-space) 0 0;
+			padding: var(--qmh-space) 0 0;
+			border-inline-start: 0;
+			border-block-start: var(--qmh-border-width) solid var(--qmh-border);
+		}
+	}
+
+	/* The workspace's body band: the harness strip where a flag stands it up, and the split
+	   taking everything else. */
+	.body {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
 	}
 
 	.strip {
@@ -879,10 +1079,12 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--qmh-space-2) var(--qmh-space-4);
+		padding-block: var(--qmh-space-2);
+		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
 	}
 
-	/* A label sits a word-space from what it names, the gap the picker's label keeps from
-	   its control, so every name on the strip is the same distance from its value. */
+	/* A label sits a word-space from what it names, so every name on the strip is the same
+	   distance from its value. */
 	.stat {
 		display: flex;
 		align-items: baseline;
@@ -898,9 +1100,8 @@
 		color: var(--qmh-alert);
 	}
 
-	/* Wraps, because nothing on this route scrolls: the cluster's min-content is wider than
-	   a phone's column, and what runs past the edge of a pinned, clipped workspace is
-	   reachable by nothing. */
+	/* Wraps, because nothing on this route scrolls: what runs past the edge of a pinned,
+	   clipped workspace is reachable by nothing. */
 	.strip-actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -909,12 +1110,16 @@
 		margin-inline-start: auto;
 	}
 
-	/* The readouts are the harness's: `?stats` stands them up. */
+	/* The readouts are the harness's: `?stats` stands them up, and a strip with neither
+	   readouts nor a flagged control is not drawn. */
 	.strip:not([data-stats]) .stat {
 		display: none;
 	}
 
-	/* Nothing left to read off the end of, so the controls hold the start edge. */
+	.strip:not([data-stats]):not(:has(.strip-actions > *)) {
+		display: none;
+	}
+
 	.strip:not([data-stats]) .strip-actions {
 		margin-inline-start: 0;
 	}
@@ -935,18 +1140,21 @@
 		gap: var(--qmh-space-2);
 	}
 
-	/* The one pair on the strip whose value is a control rather than a readout, so the
-	   label sits on its centre and not on the readouts' baseline. */
-	.pick {
-		display: flex;
-		align-items: center;
-		gap: var(--qmh-space);
-	}
-
-	/* The split's tracks, its gap, its frames and the width it shows one track at are
-	   `.qm-split`'s and `.qm-frame`'s (THEMING §"The shell"). What is left here is the
-	   split's pull on the height under the head and the strip, which is all of it. */
+	/* The split's tracks, the seam they meet at and the width it shows one track at are the
+	   preset's (THEMING §"The shell"). What is left here is the split's pull on the height
+	   under the head and the strip, which is all of it. */
 	.shell {
 		flex: 1 1 0;
+	}
+
+	/* The preview's pane is positioned for the surface's out-of-flow parts, and clips them,
+	   which is the part of a frame a seam keeps. */
+	.paint {
+		position: relative;
+		overflow: hidden;
+	}
+
+	.loading {
+		padding: var(--qmh-space-4);
 	}
 </style>

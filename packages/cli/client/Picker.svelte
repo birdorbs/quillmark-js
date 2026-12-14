@@ -45,7 +45,7 @@
 		<label class="field">
 			<span class="unseen">quill</span>
 			<select
-				class="qm-control name"
+				class="qm-control qm-pick name"
 				data-testid="pick-quill"
 				{disabled}
 				value={picked?.name ?? ''}
@@ -66,7 +66,7 @@
 		<label class="field">
 			<span class="unseen">version</span>
 			<select
-				class="qm-control version"
+				class="qm-control qm-pick version"
 				data-testid="pick-version"
 				{disabled}
 				value={picked?.version ?? ''}
@@ -103,50 +103,31 @@
 		white-space: nowrap;
 	}
 
-	/* The quill reads as the app's form does: the page's face at the reading size, unboxed
-	   until the pointer finds it. The version follows in the meta ink, a fact beside it. */
-	select,
-	.only {
-		min-block-size: var(--st-control);
-		min-width: 0;
-		max-width: 100%;
-		text-overflow: ellipsis;
-	}
-
-	select {
-		field-sizing: content;
-		width: auto;
-		border-color: transparent;
-		background: transparent;
-	}
-
-	select:hover {
-		background: var(--qmh-surface-hover);
-	}
-
-	.name {
-		font-size: var(--qmh-text);
-		font-weight: var(--qmh-weight-mid);
-	}
-
+	/* The quill reads as the app's form does, the head's title choice (`.qm-pick`), and the
+	   version follows in the meta ink, a fact beside it. Printed rather than offered, either
+	   stands at the same height and truncates the same way. */
 	.only {
 		display: flex;
 		align-items: center;
+		min-block-size: var(--qmh-control);
+		min-width: 0;
+		max-width: 100%;
 		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.version {
+		font-size: var(--qmh-text-label);
+		font-weight: inherit;
 		color: var(--qmh-ink-meta);
 	}
 
-	/* Narrow, the quill is the head's title: the title rung, at the touch floor. */
 	@media (width < 50rem), (height < 30rem) {
-		select,
 		.only {
 			min-block-size: var(--qmh-tap);
 		}
 
-		.name {
+		.only.name {
 			font-size: var(--qmh-text-title);
 			font-weight: var(--qmh-weight-strong);
 		}
