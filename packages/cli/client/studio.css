@@ -51,7 +51,7 @@
 	/* The documents drawer: a document's name and its form on one line. */
 	--st-drawer: 22rem;
 	/* The document's name in the head, before it yields to the verbs. */
-	--st-name: 16rem;
+	--st-name: 40rem;
 	--st-name-least: 5rem;
 	/* The narrow head's menu: wide enough for the site's name and a verb on one line. */
 	--st-menu: 18rem;

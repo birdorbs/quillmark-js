@@ -59,11 +59,11 @@
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
-	import { save } from './save';
+	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
 	import type { Kept } from './drawer';
-	import { decode, digest, dropFragment, linkedPayload, linkTo } from './doclink';
+	import { decode, digest, dropFragment, linkedName, linkedPayload, linkTo } from './doclink';
 	import { hold, type Hold } from './hold';
 
 	/** The dev server's signal that a repack landed. */
@@ -340,8 +340,8 @@
 	let words = $state.raw(false);
 
 	/**
-	 * The document out as the file a reader keeps, named by its ref as the API names it,
-	 * `invoice-0.1.0.pdf`.
+	 * The document out as the file a reader keeps, named by the reader's name for it, else by
+	 * its ref as the API names it, `invoice-0.1.0.pdf`.
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
@@ -354,7 +354,8 @@
 			const [artifact] = session.render({ format }).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
-			save(artifact.bytes, `${at.ref.replace('@', '-')}.${format}`, artifact.mimeType);
+			const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+			save(artifact.bytes, `${stem}.${format}`, artifact.mimeType);
 		} catch (err) {
 			unemitted = diagnosticsOf(err);
 		}
@@ -455,13 +456,17 @@
 	let holding: Hold | undefined;
 	/** The digest of the link the unkept document on screen came from. */
 	let linked: string | undefined;
+	/** The name a link gave the unkept document on screen, which its first edit keeps. */
+	let sentName = $state.raw<string | undefined>();
 	/** What a link carried, where the reader's copy of it opened instead. */
-	let asSent = $state.raw<{ stored: string; link: string } | undefined>();
+	let asSent = $state.raw<{ stored: string; link: string; name?: string } | undefined>();
 	let shelf = $state.raw<Kept[]>([]);
 	let drawerOpen = $state.raw(false);
 	/** A deleted document, kept for Undo until the toast goes. */
 	let undone = $state.raw<Kept | undefined>();
 	let undoTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Whether the deleted document was the one on screen, which Undo opens again. */
+	let undidOpen = false;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	/** A link that did not decode, said until the next edit or pick. */
 	let badLink = $state.raw(false);
@@ -479,6 +484,13 @@
 	const nameOf = (doc: Kept): string =>
 		doc.name || `${labelOf(doc.quill)}, ${shortDay.format(doc.made)}`;
 
+	/** The tab carries the document's name before the site's, as the head does. */
+	const siteTitle = document.title;
+	$effect(() => {
+		const named = kept ? nameOf(kept) : sentName;
+		document.title = named ? `${named} · ${siteTitle}` : siteTitle;
+	});
+
 	/** Let go of the document on screen, so the next open is not this tab's to reload. */
 	function leave(): void {
 		flush();
@@ -487,6 +499,7 @@
 		kept = undefined;
 		readOnly = false;
 		linked = undefined;
+		sentName = undefined;
 		asSent = undefined;
 		badLink = false;
 		drawer.sayTabDocument(undefined);
@@ -550,6 +563,7 @@
 		if (!sent) return;
 		leave();
 		linked = sent.link;
+		sentName = sent.name;
 		await openStored(sent.stored);
 	}
 
@@ -561,7 +575,7 @@
 		const doc: Kept = {
 			id: drawer.newId(),
 			quill: picked.name,
-			name: '',
+			name: sentName ?? '',
 			stored: at.doc.toStored(),
 			made: now,
 			edited: now,
@@ -575,6 +589,7 @@
 		kept = doc;
 		asSent = undefined;
 		linked = undefined;
+		sentName = undefined;
 		drawer.persist();
 		drawer.sayTabDocument(doc.id);
 		dropFragment();
@@ -600,6 +615,15 @@
 		if (!kept) return;
 		kept = { ...kept, name: name.trim() };
 		void drawer.put(kept);
+	}
+
+	/** Enter commits the name and Escape takes it back, each ending the edit. */
+	function nameKey(event: KeyboardEvent): void {
+		const input = event.currentTarget as HTMLInputElement;
+		if (event.key === 'Escape') input.value = kept?.name ?? '';
+		else if (event.key !== 'Enter') return;
+		event.preventDefault();
+		input.blur();
 	}
 
 	async function toggleDrawer(): Promise<void> {
@@ -630,15 +654,20 @@
 	async function trash(doc: Kept): Promise<void> {
 		await drawer.remove(doc.id);
 		shelf = shelf.filter((d) => d.id !== doc.id);
-		undone = doc;
+		// The open one as it stands, edits since the drawer was listed included.
+		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : doc;
 		clearTimeout(undoTimer);
 		undoTimer = setTimeout(() => (undone = undefined), 6000);
-		if (doc.id === kept?.id) {
-			clearTimeout(saveTimer);
-			saveTimer = undefined;
-			leave();
-			if (picked) await pick(picked.name, picked.version);
-		}
+		undidOpen = doc.id === kept?.id;
+		if (!undidOpen) return;
+		// The next document opens in its place, so what is on screen is still the reader's.
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		leave();
+		const next = shelf[0];
+		if (next) await openStored(next.stored, next);
+		else if (picked) await pick(picked.name, picked.version);
+		drawerOpen = true;
 	}
 
 	async function undo(): Promise<void> {
@@ -647,6 +676,11 @@
 		undone = undefined;
 		await drawer.put(doc);
 		shelf = await drawer.list();
+		if (undidOpen) {
+			leave();
+			await openStored(doc.stored, doc);
+			drawerOpen = true;
+		}
 	}
 
 	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
@@ -690,11 +724,12 @@
 	async function copyLink(): Promise<void> {
 		const at = open;
 		if (!at) return;
+		const link = await linkTo(at.doc.toStored(), kept ? kept.name : (sentName ?? ''));
 		try {
-			await navigator.clipboard.writeText(await linkTo(at.doc.toStored()));
+			await navigator.clipboard.writeText(link);
 		} catch {
 			// No clipboard on a plain-http address: the link goes in the address bar to copy.
-			window.history.replaceState(window.history.state, '', await linkTo(at.doc.toStored()));
+			window.history.replaceState(window.history.state, '', link);
 			return;
 		}
 		copied = true;
@@ -709,14 +744,16 @@
 		try {
 			const stored = await decode(payload);
 			const link = digest(payload);
+			const name = linkedName();
 			const copy = await drawer.byLink(link).catch(() => undefined);
 			leave();
 			if (copy) {
 				await openStored(copy.stored, copy);
-				asSent = { stored, link };
+				asSent = { stored, link, ...(name ? { name } : {}) };
 			} else {
 				await openStored(stored);
 				linked = link;
+				sentName = name;
 			}
 			if (open) return true;
 		} catch {
@@ -868,7 +905,7 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
 			</button>
 		{/if}
-		<div class={['titled', { named: kept?.name }]}>
+		<div class={['titled', { named: kept ? kept.name : sentName }]}>
 			{#if author}
 				{#if catalog}
 					<Picker {catalog} {picked} disabled={busy} onPick={chose} />
@@ -877,7 +914,7 @@
 				<!-- The document is the head's title and its form a crumb before it; before a
 				     document is kept, what is on screen is the form's own example, and the form
 				     is the title. -->
-				<span class={['form', { crumb: kept }]} data-testid="pick-quill"
+				<span class={['form', { crumb: kept || sentName }]} data-testid="pick-quill"
 					>{labelOf(picked.name)}</span
 				>
 				{#if kept}
@@ -891,7 +928,12 @@
 						placeholder={shortDay.format(kept.made)}
 						disabled={readOnly}
 						onchange={(e) => rename(e.currentTarget.value)}
+						onkeydown={nameKey}
 					/>
+				{:else if sentName}
+					<!-- The sender's name for a linked document, which its first edit keeps. -->
+					<span class="sep" aria-hidden="true">/</span>
+					<span class="doc-name sent" data-testid="sent-name">{sentName}</span>
 				{/if}
 			{/if}
 		</div>
@@ -1029,8 +1071,14 @@
 					type="button"
 					data-testid="copy-link"
 					disabled={!open}
-					onclick={() => act(copyLink)}>{copied ? 'Copied' : 'Copy link'}</button
+					onclick={() => act(copyLink)}
 				>
+					<!-- Both words hold the box, so saying Copied moves nothing. -->
+					<span class="says">
+						<span class={{ gone: copied }}>Copy link</span>
+						<span class={{ gone: !copied }}>Copied</span>
+					</span>
+				</button>
 			{/if}
 			{#if writes}
 				<!-- What the page is for, so the one filled button on it, and the formats past
@@ -1368,9 +1416,28 @@
 		color: var(--qmh-ink-meta);
 	}
 
-	.doc-name:hover,
+	.doc-name:not(.sent):hover,
 	.doc-name:focus {
 		border-color: var(--qmh-border);
+	}
+
+	/* A linked document's name as its sender gave it, read-only until an edit keeps it. */
+	.sent {
+		min-inline-size: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	.says {
+		display: inline-grid;
+	}
+
+	.says > span {
+		grid-area: 1 / 1;
+	}
+
+	.says > .gone {
+		visibility: hidden;
 	}
 
 	.chip {
@@ -1665,6 +1732,10 @@
 
 		.doc-name {
 			max-inline-size: 100%;
+		}
+
+		/* The field is a tap target; the sender's name is text. */
+		.doc-name:not(.sent) {
 			min-block-size: var(--qmh-tap);
 		}
 
