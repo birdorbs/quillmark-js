@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The label row, drawn (INVARIANTS §"The commitment ladder"). An unset field whose
+// The label row, drawn. An unset field whose
 // `default:` prints is tagged beside its label as showing it, and the tag describes its
 // control. A field written over such a default holds the way back at the row's end, named
 // for the field, and taking it unsets the field and lands the focus on its control.

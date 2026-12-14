@@ -1,4 +1,4 @@
-// A text drag from one leaf into another moves (INVARIANTS §"Federated, not monolithic").
+// A text drag from one leaf into another moves.
 // ProseMirror moves a drag inside one view and treats a drop from anywhere else as a paste,
 // which between two leaves of one editor leaves the dragged text in both. The leaves are
 // one surface to the writer, so the leaf a drag started in gives its text up once another

@@ -125,7 +125,7 @@ describe('the pane’s live region', () => {
 	});
 });
 
-// `refresh` re-asks `locate` for the followed caret (INVARIANTS §"Follow-the-caret scroll"); jsdom has
+// `refresh` re-asks `locate` for the followed caret; jsdom has
 // no geometry, so the query is asserted, not a scrollTop.
 describe('a recompile re-locates the followed caret', () => {
 	let located: Array<[string, number]>;

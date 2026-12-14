@@ -259,8 +259,8 @@
 	 It takes no fill either: the surface itself opens on hover.
 
 	 At rest it is absent: a card describing every field otherwise stands a glyph beside
-	 each label, against the labels a reader is scanning
-	 (INVARIANTS §"A field's own chrome waits for the field"). It keeps its box and arrives
+	 each label, against the labels a reader is scanning.
+	 It keeps its box and arrives
 	 by opacity alone, with the scope that owns its row (the field, the property, the array
 	 or matrix, the table its column heads, the section a lone field is named by), each
 	 reached by child steps so a nested field's marker stays absent under its container's

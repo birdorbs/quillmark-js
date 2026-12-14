@@ -1,4 +1,4 @@
-// The schema × payload join, as pure functions (INVARIANTS §"Structure mirrors the schema"). The reactive
+// The schema × payload join, as pure functions. The reactive
 // orchestration lives in VisualEditor.svelte.
 import {
 	VARIANT_DISCRIMINANT_KEY,
@@ -16,7 +16,7 @@ import {
 import type { TextCap } from '../core/codec/index.js';
 import { core } from '../core/lifecycle.js';
 
-/** The control a field type maps to (INVARIANTS §"Structure mirrors the schema"). */
+/** The control a field type maps to. */
 export type ControlKind =
 	| 'prose'
 	| 'text'
@@ -515,7 +515,7 @@ export function matrixMemberSchema(matrix: QuillFieldSchema, id: string): QuillF
  * under a `matrix` and a key under that member, a cell of any world (or the
  * discriminant) under a variant-bearing `enum`. The editor's copy of the boundary's
  * `schema_at`, held here because the landing lane checks an address against the schema
- * before it asks the mounted tree for it (INVARIANTS §Surface).
+ * before it asks the mounted tree for it.
  */
 export function schemaAt(
 	field: QuillFieldSchema,
@@ -794,7 +794,7 @@ export function fieldModels(cardSchema: Pick<QuillCardSchema, 'fields'>): FieldM
 }
 
 /**
- * Group-section order (INVARIANTS §"Structure mirrors the schema"): the `ui.groups` key order,
+ * Group-section order: the `ui.groups` key order,
  * else first appearance of each field's `ui.group`.
  */
 export function groupOrder(cardSchema: QuillCardSchema): string[] {
@@ -845,7 +845,7 @@ export function groupSections(
 }
 
 /**
- * Object-panel sections (INVARIANTS §"Structure mirrors the schema"): every
+ * Object-panel sections: every
  * top-level `object` is a panel of its own, headed by the object, in declaration
  * order; everything else stands in one unframed section above them. The section id
  * is the field name, which a card's keys hold unique.
@@ -1013,7 +1013,7 @@ export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 	return cardSchema === undefined || cardSchema.body != null;
 }
 
-// ── Session identity (INVARIANTS §"The address is the spine") ─────────────
+// ── Session identity ─────────────
 // Cards are positional in the content and `doc.cards` re-allocates on each read,
 // so a stable card-instance key cannot be the card object (a fresh object every
 // derive): it is a session id held in a parallel array, reordered in lockstep

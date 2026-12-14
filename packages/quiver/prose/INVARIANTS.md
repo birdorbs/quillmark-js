@@ -4,27 +4,13 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## Loaders
 
-**One authored shape; each loader names exactly what it reads.** Authors write one layout and the deployment is the consumer's decision, so the author flow stays one command and the loaders fan out below it. Rejected: auto-detection, which would make the deployment the package's decision rather than the consumer's.
-
-**The source layout is `quills/<name>/<x.y.z>/`, and nothing beside `quills/` is read.** A quill author learns a quill, its `.quill` file and a folder of versions; a collection with a name of its own was a fourth thing to learn, and what a package is called and says is its `package.json`'s. So `quiver.json` carries no name either, and a ref's collection prefix is read past. Rejected: `Quiver.yaml`, as the marker and as metadata, a file every collection had to write that named nothing a reader used. Deferred: a flat `quills/<name>/Quill.yaml` with no version directory, a second source shape whose reader would have to tell the two apart.
-
-**A loader comes out when no deployment needs it**, not when nothing in this workspace calls it. The package is published and most callers are outside this workspace; the README's loader table is the removal test.
-
 **The class stays browser-pure.** The `/node` factories are free functions, so a bundler drops what a consumer does not call. Every export names `default` beside `import`, because a tool resolving this package from a consumer's tree walks the exports map under CJS conditions.
-
-**Construction is sealed.** There is no public transport API and no consumer asking for one, and a half-open seam would let dependents grow on an unsupported surface.
 
 ## Build
 
 **`build` owns `out` outright, and refuses an `out` that is or contains the source or the working directory**, since that deletion is one keystroke away and unrecoverable.
 
 **The generation lands whole.** A build is assembled in `<out>.stage` and swapped in by renames, so a client reading mid-build never sees a `quiver.json` naming bundles that have not landed. The property belongs here because the directory is this function's and no caller can close a window inside it. A failed swap puts the previous generation back: the worst case is a torn read, never both generations lost.
-
-**The draft floor is `0.1.0`, and it is a constant.** Below it is the draft space, a version an author is still shaping inside a collection that is likely already published. Rejected: a setting in the source, since the floor is semver's own reading of `0.0.x` rather than a collection's choice. `fromDir` reads every version, so the author's tooling and the gate see the whole tree, and `isDraft` is the floor's one reading. `buildQuill` applies no floor: a quill named outright is the one wanted, whatever its version.
-
-**`buildQuill` is a named door, not a detected shape.** One quill, a directory or a `.quill`, builds into the same artifact as a collection of one, so every reader of a built quiver reads it unchanged. Rejected: `build` telling a quill directory from a collection, the auto-detection §"One authored shape" rejects.
-
-**A bundle over the format's size budget is refused at build**, named, rather than later by a reader, since `build` spends the same budget the codec enforces.
 
 ## The index
 
@@ -36,22 +22,12 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## Quills
 
-**A quill is one file**: a `.quill` bundle, the format every Quillmark runtime reads (quillmark [`quill-bundle.md`](https://github.com/birdorbs/quillmark/blob/main/prose/references/quill-bundle.md)), holding the quill's whole tree with its fonts. The file `getQuill` reads is the file a host can store, attach or hand to `Quill.fromBundle`. Rejected: bundles sharing a font store, which saves a font two quills both carry at the cost of a quill no longer being one portable file.
-
-**Nothing checks the bytes against their name.** Integrity is the channel's, so an artifact is served over https. What is checked is that a bundle opens as a zip, since a host answering a missing name with its own page answers 200. Nothing here is provenance either: the choice of source is the consumer's ([README](../README.md#what-a-quiver-is-trusted-to-be)).
-
 **`getQuill` is the seam**, and its cache the only cache. It is the only way to obtain a quill and holds one instance per canonical ref for the quiver's lifetime, coalescing concurrent calls, so a quill it returns is borrowed: shared with every caller for that ref, and never the caller's to free. It awaits the WASM gate itself, so instantiating the core is not a precondition a consumer has to know.
-
-**A selector is `x.y` or `x.y.z`.** A quill's compatibility boundary is `MAJOR.MINOR` at every version: a patch asks nothing of a stored document and a minor step asks one to be rewritten. So `memo@1.0` is the highest `1.0.z` held, and `memo@1` names no series and is `invalid_ref`.
-
-**Names follow Quillmark's `[a-z][a-z0-9_]*`**, the rule a document's `$quill`, a `Quill.yaml` and a ref share, and both loaders hold the catalog to it. A ref's collection prefix is held to it too and then read past: the core parses and keeps `<collection>.memo` for namespaces to come, and a quiver names no collection to compare it with. A source version directory must sit where its `Quill.yaml` says it is.
 
 **A quill's tree is the one Quillmark's own directory loader reads**: `.git`, `target`, `node_modules` and `out` at its root, any `.gitignore`, and what the root `Quill.yaml`'s `quill.exclude` lists are left out, asked of the engine's own matcher (`Quill.excludeOf`) so no second implementation of gitignore patterns disagrees, a symlink is passed over and never followed, and a tree past the `.quill` budget is refused by the file that crosses it, before that file is read. A quill packed here and the same directory under the native CLI are one quill, a lone quill that is its own repository packs no history, and the CLI reads every quill and every project `adopt` lays one around through `readQuillTree`, so no second walk disagrees.
 
 ## Boundaries
 
 **This package produces quills; `@quillmark/wasm` renders them.** The handles pass to the engine untouched. The `Quill`, `Document` and `Engine` types are not re-exported: they come from the `@quillmark/wasm` peer, the one installed copy whose memory every handle indexes into (`check:deps`).
-
-**Every error is a `QuiverError` with a `code` from a closed set**, so a consumer branches on `code`, never on message text.
 
 **This package has no verb, and its version is a format number.** The verbs a quill author types are quillmark's, which carries this package at an exact version. `build` writes the format and `fromBuiltUrl` reads it, so a release here is a release of the format, and a CLI change must not move it.

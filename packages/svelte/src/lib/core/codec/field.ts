@@ -1,4 +1,4 @@
-// The prose leaf: `createField` (INVARIANTS §Surface). One content field, one PM view wired to
+// The prose leaf: `createField`. One content field, one PM view wired to
 // the WASM edit surface.
 //
 // `dispatchTransaction` applies the transaction optimistically, lowers it to a `Change` (one
@@ -132,7 +132,7 @@ export interface CreateFieldOpts {
 	 * Fired when the leaf holds or releases, and at mount when it mounts held. A one-line or `text`
 	 * leaf is held over a value its schema cannot hold (`fitsLeaf`): the decode would join lines
 	 * and drop containers and islands. Any leaf is held over what is read and not edited: a font
-	 * family, a footnote, an equation (INVARIANTS §Decode). A held leaf draws on the block schema,
+	 * family, a footnote, an equation. A held leaf draws on the block schema,
 	 * read-only, and commits nothing. Judged on each mount and re-hydrate ({@link
 	 * FieldController.applyExternal}).
 	 */
@@ -222,7 +222,7 @@ export interface CreateFieldOpts {
 	onError?: EditorErrorHandler;
 }
 
-/** The prose-leaf handle (INVARIANTS §Surface). */
+/** The prose-leaf handle. */
 /** A leaf's open proposals written into a copy of its document, and the way between the two. */
 export interface LeafProjection {
 	/** The proposals written, in the order the leaf was handed them. */
@@ -947,7 +947,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 
 	/**
 	 * A `text` leaf's commit: its whole text through the typed writer, resting the field as that
-	 * literal string (INVARIANTS §"Inline mode"). The content-object rest form would emit markdown
+	 * literal string. The content-object rest form would emit markdown
 	 * (escaped `*`, backslash breaks) and read back changed. A refusal lands nothing and has no
 	 * fallback; the next edit writes the whole text again.
 	 */
@@ -1210,7 +1210,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 }
 
 /**
- * The prose-leaf plugin stack (INVARIANTS §Surface), shared by {@link createField} and
+ * The prose-leaf plugin stack, shared by {@link createField} and
  * `ProseValue` so the two never fork the plugin ordering. History first with the step-splitting
  * plugin (`undo.ts`), then `afterHistory` plugins (the addressed leaf's anchor plugin), {@link
  * linebreakPlugin}, the markdown-shorthand input rules and their Backspace, the field keymap over
@@ -1403,7 +1403,7 @@ function ghostPlugin(opts: {
  * body's structural keys; Enter suppressed inline.
  *
  * Tab forks on the leaf's role: a one-line or `text` leaf is a form field, Tab unbound so field
- * navigation is open for a shell keymap (INVARIANTS §Chrome); a block-schema body
+ * navigation is open for a shell keymap; a block-schema body
  * takes Tab structurally, a chain each nested surface prepends to (`keymap.ts`).
  */
 function editorKeymap(schema: Schema, inline: boolean, slash?: boolean): Record<string, Command> {

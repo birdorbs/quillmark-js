@@ -1,5 +1,5 @@
 <!--
- An open matrix's add box (INVARIANTS §"The matrix"): a plain text input. Enter adds
+ An open matrix's add box: a plain text input. Enter adds
  what was typed, trimmed, and clears the box, and so does the focus leaving it: words
  typed there are an item, not a draft a click elsewhere discards. Escape clears it
  unadded. It is a box the width of the list, the plus inside it at its start.
