@@ -1140,7 +1140,9 @@
 							/>
 						</div>
 					{/each}
-					<span class="qm-array-table-head-end"></span>
+					<span class="qm-array-table-head-end"
+						><Icon name="chevron-right" class="qm-table-more" size={CHEVRON} /></span
+					>
 				</div>
 				{#each ids as id, k (id)}
 					{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
@@ -1985,7 +1987,8 @@
 	.qm-array-table-row:last-child > :global(.qm-object-bare)::after {
 		content: '';
 		position: absolute;
-		inset-inline: 0;
+		z-index: 2;
+		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
 		inset-block-end: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
 		height: var(--_qm-border-width);
 		background: var(--_qm-well-edge);
@@ -2114,7 +2117,7 @@
 		content: '';
 		position: absolute;
 		inset-block: calc(-1 * var(--_qm-ring-reach));
-		width: var(--_qm-space-3);
+		width: var(--_qm-tap-min);
 		pointer-events: none;
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
@@ -2141,6 +2144,25 @@
 	.qm-array-table-scroller[data-overflow] .qm-array-table-head-end::before,
 	.qm-array-table-scroller[data-scrolled] > .qm-array-table-row > .qm-row-handle::before,
 	.qm-array-table-scroller[data-scrolled] .qm-array-table-head-start::before {
+		opacity: 1;
+	}
+	/* The columns past the end are named over the remove's track, where the header holds
+	 nothing else: a fade alone reads as the table's edge where the cut falls between
+	 two columns, so a glyph says the table goes on, and the swipe is what follows it. */
+	.qm-array-table-head-end {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--_qm-ink-label);
+	}
+	.qm-array-table-head-end > :global(.qm-table-more) {
+		opacity: 0;
+		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-array-table-head-end:dir(rtl) > :global(.qm-table-more) {
+		scale: -1 1;
+	}
+	.qm-array-table-scroller[data-overflow] .qm-array-table-head-end > :global(.qm-table-more) {
 		opacity: 1;
 	}
 	/* The glyph stands on the row's first line with the cells, however far the slab
