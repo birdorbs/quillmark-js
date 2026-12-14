@@ -1,0 +1,93 @@
+// The reader's documents, kept in this browser under the site's base, as stored JSON
+// (INVARIANTS §"The app keeps what the reader edits").
+
+export interface Kept {
+	id: string;
+	/** The quill's name; the stored JSON names the version it was written for. */
+	quill: string;
+	/** Empty until the reader names it; the head and the drawer name it by quill and date. */
+	name: string;
+	/** `Document.toStored()`. */
+	stored: string;
+	made: number;
+	edited: number;
+	/** The digest of the link it was first opened from, so the same link finds it again. */
+	link?: string;
+}
+
+const STORE = 'documents';
+
+let opening: Promise<IDBDatabase> | undefined;
+
+/** One database per base, so two apps on one origin keep apart. */
+function db(): Promise<IDBDatabase> {
+	opening ??= new Promise((resolve, reject) => {
+		const req = indexedDB.open(`quillmark:${new URL('.', document.baseURI).pathname}`, 1);
+		req.onupgradeneeded = () => {
+			const store = req.result.createObjectStore(STORE, { keyPath: 'id' });
+			store.createIndex('link', 'link');
+		};
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+	return opening;
+}
+
+function run<T>(
+	mode: IDBTransactionMode,
+	act: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> {
+	return db().then(
+		(d) =>
+			new Promise<T>((resolve, reject) => {
+				const tx = d.transaction(STORE, mode);
+				const req = act(tx.objectStore(STORE));
+				tx.oncomplete = () => resolve(req.result);
+				tx.onerror = () => reject(tx.error);
+			})
+	);
+}
+
+/** Newest edit first. */
+export async function list(): Promise<Kept[]> {
+	const all = await run('readonly', (s) => s.getAll() as IDBRequest<Kept[]>);
+	return all.sort((a, b) => b.edited - a.edited);
+}
+
+export const get = (id: string): Promise<Kept | undefined> =>
+	run('readonly', (s) => s.get(id) as IDBRequest<Kept | undefined>);
+
+export const byLink = (link: string): Promise<Kept | undefined> =>
+	run('readonly', (s) => s.index('link').get(link) as IDBRequest<Kept | undefined>);
+
+export const put = (kept: Kept): Promise<IDBValidKey> => run('readwrite', (s) => s.put(kept));
+
+export const remove = (id: string): Promise<undefined> => run('readwrite', (s) => s.delete(id));
+
+/** The first keep asks the browser not to evict the drawer; a refusal changes nothing. */
+let asked = false;
+export function persist(): void {
+	if (asked) return;
+	asked = true;
+	void navigator.storage?.persist?.().catch(() => {});
+}
+
+/** The document this tab holds, so a reload lands on it and a new tab does not. */
+const TAB = 'quillmark.document';
+
+export function tabDocument(): string | undefined {
+	try {
+		return sessionStorage.getItem(TAB) ?? undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+export function sayTabDocument(id: string | undefined): void {
+	try {
+		if (id) sessionStorage.setItem(TAB, id);
+		else sessionStorage.removeItem(TAB);
+	} catch {
+		// Held for this page alone.
+	}
+}
