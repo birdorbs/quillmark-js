@@ -638,9 +638,9 @@
 	}
 	/* The card's one horizontal, and ranking is the one thing a horizontal is for: it
 	 stands the payload under the title, where saying what sits inside what is the
-	 verticals' (INVARIANTS §"A plane is a tone"). `main` is headerless and draws none,
+	 verticals'. `main` is headerless and draws none,
 	 and none stands over the body: a rule above the last thing on a card ranks it as a
-	 footnote (INVARIANTS §"The body is the card's page").
+	 footnote.
 
 	 It does not inset: a rule is drawn on the edge of the box it faces, and the air is
 	 that box's own. So the section carries what its ink stands off the rule, the rung a
@@ -680,7 +680,7 @@
 		row-gap: var(--row-gap);
 	}
 	/* The nesting vertical, on the card's inset with the panel's fields one `--_qm-nest`
-	 off it (INVARIANTS §"A plane is a tone"). The end inset is the column's, so the
+	 off it. The end inset is the column's, so the
 	 panel's wells end where a top-level field's do. `--_qm-border` and
 	 not `--_qm-accent`: the verticals and the rules beside them are one stroke at every
 	 depth, and a tone that changed as it went in would read as unrelated lines rather

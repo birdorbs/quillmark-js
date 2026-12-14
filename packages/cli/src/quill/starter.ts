@@ -1,5 +1,5 @@
 /**
- * `init`: a quill from nothing (INVARIANTS §"Starting a quill"). The quill comes out
+ * `init`: a quill from nothing. The quill comes out
  * of the tarball's `starter/`, named after the directory it is laid in.
  */
 

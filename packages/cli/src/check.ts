@@ -1,6 +1,6 @@
 /**
- * `check`, the gate: one answer to "is this right?" for whatever it is given
- * (INVARIANTS §"The gate"). A quill alone is the engine's own check, run through the wasm and
+ * `check`, the gate: one answer to "is this right?" for whatever it is given.
+ * A quill alone is the engine's own check, run through the wasm and
  * fonts every deployed client renders through; a document is held to its quill's schema.
  *
  * The only door onto the verdict: other runners spawn the bin rather than rebuild the loop.

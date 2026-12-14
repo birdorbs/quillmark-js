@@ -430,6 +430,50 @@ describe('serve /api', () => {
 		expect(await statusFor(api, '/api/quills', '10.1.2.3')).toBe(403);
 	});
 
+	it('names each quill served as an OpenAPI component, its definitions beside it', async () => {
+		const doc = (await (await fetch(new URL('api/openapi.json', api))).json()) as {
+			components: { schemas: Record<string, Record<string, unknown>> };
+			paths: Record<
+				string,
+				{
+					post: {
+						requestBody: {
+							content: Record<
+								string,
+								{ examples: Record<string, { value: { quill: string; document: unknown } }> }
+							>;
+						};
+					};
+				}
+			>;
+		};
+		const components = doc.components.schemas;
+		const { quills } = (await (await fetch(new URL('api/quills', api))).json()) as {
+			quills: { name: string }[];
+		};
+		const examples =
+			doc.paths['/api/render']!.post.requestBody.content['application/json']!.examples;
+		for (const { name } of quills) {
+			const quill = (await (await fetch(new URL(`api/quills/${name}`, api))).json()) as {
+				schema: { $defs?: Record<string, unknown> };
+				blank: { document: unknown };
+				example?: { document: unknown };
+			};
+			const { $schema: _dialect, $defs, ...own } = quill.schema as Record<string, unknown>;
+			expect(Object.keys(components[name]!).sort()).toEqual(Object.keys(own).sort());
+			for (const def of Object.keys(($defs ?? {}) as object))
+				expect(components[`${name}.${def}`]).toBeDefined();
+			expect(examples[name]!.value).toEqual({
+				quill: name,
+				document: (quill.example ?? quill.blank).document
+			});
+		}
+		const refs = [...JSON.stringify(doc).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)];
+		expect(refs.length).toBeGreaterThan(0);
+		for (const [, target] of refs) expect(components[target!]).toBeDefined();
+		expect(JSON.stringify(components)).not.toContain('#/$defs/');
+	});
+
 	it('takes a burst on its defaults, and logs each request on one line', async () => {
 		const answers = await Promise.all(
 			Array.from({ length: 20 }, () =>

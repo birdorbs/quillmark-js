@@ -28,7 +28,7 @@
 
  A settled entry in the grammar commits as a number. Anything else forwards the raw
  string to `onCommit`: the boundary's `writer.set` coercion is the judge (throws a
- `QuillmarkError` the parent turns into a field diagnostic, INVARIANTS §Diagnostics). `Number()` alone is no gate: it reads `0x1F` and `Infinity` as
+ `QuillmarkError` the parent turns into a field diagnostic). `Number()` alone is no gate: it reads `0x1F` and `Infinity` as
  numbers, and `1.000` as a whole one.
 
  A proposed value is drawn over the input, the text it holds struck where it stands and the

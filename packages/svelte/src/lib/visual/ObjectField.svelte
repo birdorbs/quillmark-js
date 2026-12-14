@@ -10,7 +10,7 @@
 
  The nesting is a vertical at `--_qm-border`, the ladder's last stroke: an open section's
  vertical one `--_qm-nest` in from the card's edge where the field is in one, this one a
- rung further, the properties a rung inside it (INVARIANTS §"A plane is a tone").
+ rung further, the properties a rung inside it.
 
  One figure wherever it mounts, and where its stroke lands is the stacker's. A
  variant's cells and a matrix member's columns sit at the depth a field-level subform
@@ -695,7 +695,7 @@
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	/* The rule over a row, in the gutter the table keeps between two: a stroke that
-	   structures (INVARIANTS §"A plane is a tone"), and with the header what says the
+	   structures, and with the header what says the
 	   cells under it are a table's. It is a field's edge at rest, the line between two
 	   blanks on a form, so a table and the fields round it are drawn in one line. It runs
 	   on across the remove's track, over its slab, so the table ends on the edge the

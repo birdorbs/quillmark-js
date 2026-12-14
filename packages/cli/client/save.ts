@@ -1,4 +1,4 @@
-// Both doors out of the document end here (INVARIANTS §"The document has doors").
+// Both doors out of the document end here.
 
 /** Hand `content` to the browser as a download named `name`. The anchor is in the
  *  document for the click, since some engines ignore a synthetic one that is not, and

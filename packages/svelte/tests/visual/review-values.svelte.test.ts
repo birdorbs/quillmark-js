@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Every control under a proposal shows what Accept would write, and a commit on a control that
-// shows one value answers the proposal on it (INVARIANTS §Review).
+// shows one value answers the proposal on it.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';

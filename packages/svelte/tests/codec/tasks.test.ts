@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// A task item (INVARIANTS §"Task items"): `checked` rides the list item through decode and
+// A task item: `checked` rides the list item through decode and
 // lowering, a body holding one edits, its checkbox toggles as one undoable step, Enter
 // leaves a task item's new half an open task, the task key ticks the one around the caret,
 // and a markdown paste lands one editable.

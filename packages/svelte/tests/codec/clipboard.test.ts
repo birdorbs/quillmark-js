@@ -232,7 +232,7 @@ describe('what the parse rules refuse', () => {
 	});
 
 	// A `start` the store would normalize away is one the leaf would go on drawing: a
-	// leaf re-hydrates only on an external change (INVARIANTS §Reconciliation).
+	// leaf re-hydrates only on an external change.
 	it.each(['-3', '1e21', 'abc'])('an ol starting at %s starts at one', (start) => {
 		expect(parse(`<ol start="${start}"><li>a</li></ol>`).child(0).attrs.start).toBe(1);
 	});

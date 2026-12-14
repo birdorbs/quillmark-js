@@ -53,8 +53,7 @@ export interface VerticalSpan {
 const MIN_CLEARANCE = 8;
 
 /**
- * What a click may miss a field's ink by and still land on it, in CSS px of the page as drawn
- * (INVARIANTS §"Click bridge").
+ * What a click may miss a field's ink by and still land on it, in CSS px of the page as drawn.
  */
 const CLICK_SLACK_PX = 2;
 
@@ -96,7 +95,7 @@ export function createBridge(
 	const unlisten: Array<() => void> = [];
 
 	// Two rungs: `positionAt` over span-tracked content, then `fieldAt` over every tracked
-	// placement (INVARIANTS §"Click bridge"). The second carries no `pos`: a fabricated `0` would
+	// placement. The second carries no `pos`: a fabricated `0` would
 	// be an invented offset.
 	if (onPick) {
 		for (const { page, el } of slots) {

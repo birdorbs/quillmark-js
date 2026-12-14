@@ -1,7 +1,7 @@
 // The table island's model: the grid every row and column op works (`TableGrid`, a header row and
 // body rows of cells), its two crossings to the island the store holds (`gridOf`, `islandOf`), the
 // cell codec (a `GridCell` ↔ one inline-schema PM doc), and the rectangularizing constructors
-// (INVARIANTS §Islands, §"The table island").
+// (§"The table island").
 //
 // The store's table is `columns` and `rows` of ids, each cell naming the slot holding its content,
 // and layout keyed by column and slot id. The grid holds it by place: each cell carries the row,
