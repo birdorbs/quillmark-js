@@ -190,8 +190,6 @@ The surface a quill author looks at their quills through. `check` answers *does 
 
 ### The document has doors
 
-**Markdown, not the storage DTO.** The DTO's version coupling to `@quillmark/wasm` is recorded nowhere a kept file could rely on, while markdown is readable, portable to the CLI, and re-conformed on the way in. In is the repack's own ingestion (`quill.parse`), so what an import strands is shown on the controls it is about.
-
 **The rendered file is taken from the snapshot the preview is painting**, so the file never disagrees with the page it was taken from.
 
 **No door here is the write door.** Each moves a document or a render of one; nothing reaches a `Quill.yaml`, a plate or a `quills/` folder (§"The door rule").
