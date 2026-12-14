@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**A field's "(default)" tag waits for the field.** It arrives with the field's hover or focus, as the guidance marker and Reset do; at rest the value's step off the ink is the sign. It still describes the control.
+
+**On a phone, a field's guidance marker waits for the field.** Where nothing hovers it rests hidden until the field has the focus, which a tap on its label gives, so the first screen no longer stands a glyph beside every label. Reset still rests drawn there.
+
 **A phone gets a finger's targets.** On a coarse pointer every field stands 44px tall, the floors under the add, Today, reset and guidance controls grow to 44px, a section's header row does too, and the body text defaults to 16px, so iOS no longer zooms into a field it focuses. `--qm-font-size` still sets the size. A mouse sees no change.
 
 **An empty body says what it is for.** Where the card's kind declares a `body.description`, an empty body ghosts it in place of "Write…", so a reader sees what the quill means the body to hold. A body `default:` and a `bodyPlaceholder` still win.

@@ -4,7 +4,11 @@
 
 ## Unreleased
 
-**The app keeps the reader's documents.** A document is kept in the browser from its first edit, whatever it opened from, and a reload returns to it; a new visit opens on the example with **Continue** offering the last one. The documents button opens the drawer, with New, Duplicate and Delete with Undo, and the document's name in the head is the only sign it is kept. **Share** holds **Copy link**, which carries the whole document in the link's `#doc=` fragment, **Save file** and **Download Word**; the same link opens the reader's edited copy again, with **Open as sent** beside it. One tab edits a document at a time, and another shows **Edit here**. Leaving no longer asks first, except where the browser would not keep the document.
+**The app keeps the reader's documents.** A document is kept in the browser from its first edit, whatever it opened from, and a reload returns to it; a new visit opens the last-edited one. The documents button opens the drawer: **New** lists the forms, and each document's ⋯ holds Duplicate and Delete, with Undo. **Copy link** carries the whole document in the link's `#doc=` fragment, and the same link opens the reader's edited copy again, with **Open as sent** beside it. One tab edits a document at a time, and another shows **Edit here**. Leaving no longer asks first, except where the browser would not keep the document.
+
+**The app's head names the document.** A kept document's name is the head's title, with its form before it as a crumb; a form is chosen in the drawer's New rather than from a picker in the head. A form is named by its `main.title`, else its name in words, never its description, which New shows beside it. **Download PDF** carries the other formats under its caret, and ⌘P or Ctrl+P downloads the PDF rather than printing the page. The head shows the site's name only where `app.yaml` gives one; the directory's name is the tab's title alone. Studio's head is drawn the same way, its quill and version where the document's name stands.
+
+**The starter letter declares a title**, `Letter`.
 
 **The app opens a quill on its example.** `serve` and `build` open each quill on its example document, every field filled with its `example:`, where they opened the blank form, so a first visitor sees what the form is for and what it prints. A quill that declares no example opens on its blank form as before.
 

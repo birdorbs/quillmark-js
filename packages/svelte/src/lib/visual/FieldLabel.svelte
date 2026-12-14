@@ -15,8 +15,8 @@
 
  The row says where the field stands against its `default:` (INVARIANTS §"The
  commitment ladder"). While the default is what prints, a tag beside the label says so
- in words, qualifying the name as a parenthesis would, and the control is described by
- it. Set at the row's end it read as a column's header over the control. Once the field
+ in words, qualifying the name as a parenthesis would, arriving with the field's hover or
+ focus, and the control is described by it. Set at the row's end it read as a column's header over the control. Once the field
  is written over a default, the row's end holds the way back: one button for every
  control, arriving with the field's hover or focus as the guidance marker does, and
  named for its field.
@@ -162,6 +162,14 @@
 	}
 	.qm-field-reset {
 		margin-inline-start: auto;
+	}
+	/* At rest the tag is absent, as the marker and the reset are: the value's own step off
+	   the ink says it is not written, and the word is for the reader on the field. It keeps
+	   its box, so arriving moves nothing, and stays in the control's description. The field
+	   that owns the row brings it up (`Field.svelte`). */
+	.qm-field-default {
+		opacity: 0;
+		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-field-reset + .qm-field-count {
 		margin-inline-start: 0;

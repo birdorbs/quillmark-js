@@ -39,6 +39,9 @@ export const isQuillDir = (source: Source): boolean =>
  *  head, whether the author's controls show, and the theme laid beside it as `app.css`. */
 export interface Page {
 	name: string;
+	/** Whether `app.yaml` gave the name. Only a given name reaches the page's head; the
+	 *  directory's stands in as the tab's title alone. */
+	named: boolean;
 	description?: string;
 	authorControls: boolean;
 	/** The theme's text, already checked; empty for none. */
@@ -91,7 +94,7 @@ export function stamp(html: string, page: Page): string {
 	if (open === null || !/<\/head>/i.test(html) || !/<title>[\s\S]*?<\/title>/i.test(html))
 		throw new Error("the client's index.html has no <html>, <head> or <title> to stamp");
 	const data = [
-		`data-qm-name="${attr(page.name)}"`,
+		...(page.named ? [`data-qm-name="${attr(page.name)}"`] : []),
 		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
 		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
 		...(page.labels === undefined || Object.keys(page.labels).length === 0

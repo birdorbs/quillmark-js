@@ -694,7 +694,9 @@ describe('quillmark build', () => {
 		const { stdout } = await run(process.execPath, [BIN, 'build'], { cwd: source });
 		expect(stdout).toContain('quillmark build:');
 		const html = await readFile(join(source, 'dist', 'index.html'), 'utf8');
-		expect(html).toContain(`data-qm-name="${basename(source)}"`);
+		// No `app.yaml` name: the directory's is the tab's title, and the head shows none.
+		expect(html).toContain(`<title>${basename(source)}</title>`);
+		expect(html).not.toContain('data-qm-name=');
 		expect(html).toContain('data-qm-author="off"');
 		expect(existsSync(join(source, 'dist', 'app.css'))).toBe(true);
 
@@ -793,7 +795,7 @@ describe('quillmark studio', () => {
 		expect(index.status).toBe(200);
 		expect(index.headers.get('content-type')).toContain('text/html');
 		const html = await index.text();
-		expect(html).toContain(`data-qm-name="${basename(source)}"`);
+		expect(html).toContain(`<title>${basename(source)}</title>`);
 		expect(html).toContain('data-qm-author="on"');
 
 		const catalog = await fetch(new URL('quiver/quiver.json', url));

@@ -1,29 +1,75 @@
 <!--
-  The reader's documents, over the editor's edge: newest edit first, the one on screen
-  marked, Duplicate and Delete on a row's hover or focus. New opens the form on screen afresh.
+  The reader's documents, over the editor's edge: New first, then each document newest edit
+  first, the one on screen marked, Duplicate and Delete behind its ⋯. New is where a form is
+  chosen: one form starts at once, several are listed under it, each by its label with its
+  description beside.
 -->
 <script lang="ts">
 	import type { Kept } from './drawer';
 
+	interface Form {
+		name: string;
+		label: string;
+		description?: string;
+	}
+
 	interface Props {
 		docs: Kept[];
 		current: string | undefined;
+		forms: Form[];
 		nameOf: (kept: Kept) => string;
 		labelOf: (quill: string) => string;
 		onOpen: (kept: Kept) => void;
 		onDuplicate: (kept: Kept) => void;
 		onDelete: (kept: Kept) => void;
-		onNew: () => void;
+		onNew: (quill: string) => void;
 		onClose: () => void;
 	}
 
-	let { docs, current, nameOf, labelOf, onOpen, onDuplicate, onDelete, onNew, onClose }: Props =
-		$props();
+	let {
+		docs,
+		current,
+		forms,
+		nameOf,
+		labelOf,
+		onOpen,
+		onDuplicate,
+		onDelete,
+		onNew,
+		onClose
+	}: Props = $props();
 
 	const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 	const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 	const when = (t: number): string =>
 		new Date(t).toDateString() === new Date().toDateString() ? time.format(t) : day.format(t);
+	/** An unnamed document is named by its form and day, so its meta says the time alone. */
+	const metaOf = (kept: Kept): string =>
+		kept.name ? `${labelOf(kept.quill)} · ${when(kept.edited)}` : when(kept.edited);
+
+	/** Whether New's forms are listed; one form needs no list. */
+	let choosing = $state.raw(false);
+
+	function startNew(): void {
+		if (forms.length === 1) onNew(forms[0]!.name);
+		else choosing = !choosing;
+	}
+
+	/** A row's menu stands under its ⋯, placed on open, since it is a popover. */
+	function place(event: ToggleEvent): void {
+		if (event.newState !== 'open') return;
+		const menu = event.target as HTMLElement;
+		const at = menu.previousElementSibling?.getBoundingClientRect();
+		if (!at) return;
+		menu.style.insetBlockStart = `${at.bottom}px`;
+		menu.style.insetInlineStart = `${at.right - menu.offsetWidth}px`;
+		menu.querySelector<HTMLButtonElement>('button')?.focus();
+	}
+
+	function act(event: Event, verb: () => void): void {
+		(event.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')?.hidePopover();
+		verb();
+	}
 
 	let panel: HTMLElement | undefined = $state.raw();
 	$effect(() => {
@@ -39,32 +85,75 @@
 	bind:this={panel}
 	onkeydown={(e) => e.key === 'Escape' && onClose()}
 >
-	<div class="top">
-		<button class="qm-control new" type="button" data-testid="drawer-new" onclick={onNew}
-			>New</button
-		>
-	</div>
 	<ul class="list">
+		<li class="row">
+			<button
+				class="open new"
+				type="button"
+				data-testid="drawer-new"
+				aria-expanded={forms.length > 1 ? choosing : undefined}
+				onclick={startNew}
+			>
+				<span class="name"><span class="plus" aria-hidden="true">+</span>New</span>
+			</button>
+		</li>
+		{#if choosing}
+			{#each forms as form (form.name)}
+				<li class="row form">
+					<button
+						class="open"
+						type="button"
+						data-testid="drawer-form"
+						onclick={() => onNew(form.name)}
+					>
+						<span class="name">{form.label}</span>
+						{#if form.description}<span class="said">{form.description}</span>{/if}
+					</button>
+				</li>
+			{/each}
+		{/if}
 		{#each docs as kept (kept.id)}
 			<li class={['row', { on: kept.id === current }]}>
 				<button class="open" type="button" data-testid="drawer-open" onclick={() => onOpen(kept)}>
 					<span class="name">{nameOf(kept)}</span>
-					<span class="meta">{labelOf(kept.quill)} · {when(kept.edited)}</span>
+					<span class="meta">{metaOf(kept)}</span>
 				</button>
-				<span class="acts">
+				<button
+					class="more"
+					type="button"
+					popovertarget={`acts-${kept.id}`}
+					aria-label={`More for ${nameOf(kept)}`}
+					data-testid="drawer-more"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+							cx="19"
+							cy="12"
+							r="1.5"
+						/></svg
+					>
+				</button>
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div
+					class="menu"
+					id={`acts-${kept.id}`}
+					popover="auto"
+					ontoggle={place}
+					onkeydown={(e) => e.key === 'Escape' && e.stopPropagation()}
+				>
 					<button
 						class="act"
 						type="button"
 						data-testid="drawer-duplicate"
-						onclick={() => onDuplicate(kept)}>Duplicate</button
+						onclick={(e) => act(e, () => onDuplicate(kept))}>Duplicate</button
 					>
 					<button
 						class="act"
 						type="button"
 						data-testid="drawer-delete"
-						onclick={() => onDelete(kept)}>Delete</button
+						onclick={(e) => act(e, () => onDelete(kept))}>Delete</button
 					>
-				</span>
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -84,22 +173,11 @@
 		box-shadow: var(--st-float);
 	}
 
-	.top {
-		display: flex;
-		justify-content: flex-end;
-		padding: var(--qmh-space-2) var(--qmh-space-3);
-	}
-
-	.new {
-		min-block-size: var(--st-control);
-		padding-inline: var(--qmh-space-3);
-	}
-
 	.list {
 		flex: 1 1 auto;
 		overflow: auto;
 		margin: 0;
-		padding: 0 var(--qmh-space-2) var(--qmh-space-2);
+		padding: var(--qmh-space-2);
 		list-style: none;
 	}
 
@@ -112,7 +190,7 @@
 
 	.row.on,
 	.row:hover,
-	.row:focus-within {
+	.row:has(:focus-visible) {
 		background: var(--qmh-surface-hover);
 	}
 
@@ -141,40 +219,108 @@
 		font-weight: var(--qmh-weight-mid);
 	}
 
-	.meta {
+	.plus {
+		display: inline-block;
+		inline-size: 1em;
+		margin-inline-end: var(--qmh-space);
+		color: var(--qmh-ink-meta);
+		text-align: center;
+	}
+
+	/* A form under New stands in by the plus's width, so the list reads as New's. */
+	.form .open {
+		padding-inline-start: calc(var(--qmh-space-3) + 1em + var(--qmh-space));
+	}
+
+	.meta,
+	.said {
 		font-size: var(--qmh-text-label);
 		color: var(--qmh-ink-meta);
 	}
 
-	.acts {
-		display: none;
+	.said {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+
+	/* The ⋯ waits for its row, and rests drawn where nothing hovers. */
+	.more {
+		display: grid;
+		place-items: center;
 		flex: 0 0 auto;
-		padding-inline-end: var(--qmh-space);
-	}
-
-	.row:hover .acts,
-	.row:focus-within .acts {
-		display: flex;
-	}
-
-	@media (hover: none) {
-		.acts {
-			display: flex;
-		}
-	}
-
-	.act {
-		padding: var(--qmh-space) var(--qmh-space-2);
+		inline-size: var(--st-control);
+		block-size: var(--st-control);
+		margin-inline-end: var(--qmh-space);
+		padding: 0;
 		border: 0;
 		border-radius: var(--qmh-radius);
 		background: none;
 		color: var(--qmh-ink-meta);
+		cursor: pointer;
+		opacity: 0;
+	}
+
+	.row:hover .more,
+	.row:has(:focus-visible) .more,
+	.row.on .more {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		.more {
+			opacity: 1;
+		}
+	}
+
+	.more:hover {
+		color: var(--qmh-ink);
+	}
+
+	.more svg {
+		inline-size: var(--st-icon);
+		block-size: var(--st-icon);
+		fill: currentColor;
+	}
+
+	.menu {
+		position: fixed;
+		inset: auto;
+		margin: var(--qmh-space-half) 0 0;
+		padding: var(--qmh-space);
+		border: var(--qmh-border-width) solid var(--qmh-border);
+		border-radius: var(--qmh-radius);
+		background: var(--qmh-surface);
+		color: inherit;
+		box-shadow: var(--st-float);
+	}
+
+	.menu:popover-open {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.act {
+		min-block-size: var(--st-control);
+		padding: 0 var(--qmh-space-3);
+		border: 0;
+		border-radius: var(--qmh-radius);
+		background: none;
+		color: var(--qmh-ink);
 		font: inherit;
-		font-size: var(--qmh-text-label);
+		text-align: start;
 		cursor: pointer;
 	}
 
 	.act:hover {
-		color: var(--qmh-ink);
+		background: var(--qmh-surface-hover);
+	}
+
+	@media (pointer: coarse) {
+		.act {
+			min-block-size: var(--qmh-tap);
+		}
 	}
 </style>

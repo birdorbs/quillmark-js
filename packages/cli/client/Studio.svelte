@@ -49,6 +49,7 @@
 	import {
 		catalogOf,
 		followRepacks,
+		labelOf as formLabel,
 		openQuiver,
 		authorControls,
 		stampedSite,
@@ -456,8 +457,6 @@
 	let linked: string | undefined;
 	/** What a link carried, where the reader's copy of it opened instead. */
 	let asSent = $state.raw<{ stored: string; link: string } | undefined>();
-	/** The last-edited document, offered on a visit that opened afresh. */
-	let resume = $state.raw<Kept | undefined>();
 	let shelf = $state.raw<Kept[]>([]);
 	let drawerOpen = $state.raw(false);
 	/** A deleted document, kept for Undo until the toast goes. */
@@ -467,10 +466,15 @@
 	/** A link that did not decode, said until the next edit or pick. */
 	let badLink = $state.raw(false);
 
-	const labelOf = (name: string): string => {
-		const quill = catalog?.quills.find((q) => q.name === name);
-		return quill?.title ?? quill?.description ?? name;
-	};
+	const labelOf = (name: string): string => formLabel(catalog, name);
+	/** The forms New offers, each by its label with its description beside. */
+	const forms = $derived(
+		(catalog?.quills ?? []).map((q) => ({
+			name: q.name,
+			label: labelOf(q.name),
+			...(q.description ? { description: q.description } : {})
+		}))
+	);
 	const shortDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 	const nameOf = (doc: Kept): string =>
 		doc.name || `${labelOf(doc.quill)}, ${shortDay.format(doc.made)}`;
@@ -513,7 +517,6 @@
 			return;
 		}
 		missed = undefined;
-		resume = undefined;
 		drawerOpen = false;
 		picked = at;
 		held = undefined;
@@ -570,7 +573,6 @@
 			return;
 		}
 		kept = doc;
-		resume = undefined;
 		asSent = undefined;
 		linked = undefined;
 		drawer.persist();
@@ -647,28 +649,42 @@
 		shelf = await drawer.list();
 	}
 
-	function startNew(): void {
+	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
+	function startNew(quill: string): void {
 		drawerOpen = false;
+		missed = undefined;
 		leave();
-		if (picked) void pick(picked.name, picked.version);
+		const versions = catalog?.quills.find((q) => q.name === quill)?.versions;
+		if (versions) void pick(quill, versions[0]);
 	}
 
-	// ── Share ───────────────────────────────────────────────────────────────────
-	let share: HTMLElement | undefined = $state.raw();
+	// ── The verbs ───────────────────────────────────────────────────────────────
+	/** The other formats, under Download's caret. */
+	let formats: HTMLElement | undefined = $state.raw();
 	let copied = $state.raw(false);
 
-	/** Wide, the share list drops under its button; narrow, it is rows of the ⋮ menu. */
-	function placeShare(event: ToggleEvent): void {
-		if (event.newState !== 'open' || !share) return;
+	/** Wide, the other formats drop under the caret; narrow, they are rows of the ⋮ menu. */
+	function placeFormats(event: ToggleEvent): void {
+		if (event.newState !== 'open' || !formats) return;
 		const at = (event.target as HTMLElement).previousElementSibling?.getBoundingClientRect();
 		if (!at) return;
-		share.style.insetBlockStart = `${at.bottom}px`;
-		share.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
+		formats.style.insetBlockStart = `${at.bottom}px`;
+		formats.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
 	}
 
-	function shareAct(verb: () => unknown): void {
-		if (share?.matches(':popover-open')) share.hidePopover();
+	function formatAct(verb: () => unknown): void {
+		if (formats?.matches(':popover-open')) formats.hidePopover();
 		act(verb);
+	}
+
+	/** ⌘P or Ctrl+P is a request for the document on paper, which is the PDF, not the page's
+	 *  chrome the browser would print. */
+	function printKey(event: KeyboardEvent): void {
+		if (event.key !== 'p' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
+			return;
+		if (!writes || !live?.session) return;
+		event.preventDefault();
+		download('pdf');
 	}
 
 	async function copyLink(): Promise<void> {
@@ -683,13 +699,6 @@
 		}
 		copied = true;
 		setTimeout(() => (copied = false), 1500);
-	}
-
-	function saveFile(): void {
-		const at = open;
-		if (!at) return;
-		const name = kept ? nameOf(kept) : picked ? labelOf(picked.name) : at.ref;
-		save(at.doc.toStored(), `${name}.quillmark.json`, 'application/json');
 	}
 
 	/** Open the document the address's fragment carries: the reader's copy of it where
@@ -718,8 +727,8 @@
 		return false;
 	}
 
-	/** Where the app boots: a link's document, else this tab's, else nothing kept, and the
-	 *  example opens with the last-edited document offered. */
+	/** Where the app boots: a link's document, else this tab's, else the last-edited one, and
+	 *  with nothing kept the example opens. An address naming another quill opens it afresh. */
 	async function bootApp(): Promise<boolean> {
 		if (await openLink()) return true;
 		const id = drawer.tabDocument();
@@ -728,7 +737,12 @@
 			await openStored(mine.stored, mine);
 			if (open) return true;
 		}
-		resume = (await drawer.list().catch(() => []))[0];
+		const last = (await drawer.list().catch(() => []))[0];
+		const asked = askedRef()?.split('@')[0];
+		if (last && (asked === undefined || asked === last.quill)) {
+			await openStored(last.stored, last);
+			if (open) return true;
+		}
 		return false;
 	}
 
@@ -819,19 +833,18 @@
 	onbeforeunload={beforeUnload}
 	onpagehide={flush}
 	onhashchange={() => !author && void openLink()}
+	onkeydown={printKey}
 />
 
 <div class="qm-workspace">
 	<header class="qm-bar head">
 		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
-		     form, then the page's verbs at the line's end. Narrow, the form is the title, and
-		     the pane switch and the actions menu take the end: the site's name and every verb
-		     move into the menu, so the form starts under one band. Studio adds its
-		     instruments to the verbs and says whose surface it is over the name. -->
+		     document, then the page's verbs at the line's end. Narrow, the document is the
+		     title, and the pane switch and the actions menu take the end: the site's name and
+		     every verb move into the menu, so the form starts under one band. Studio's head is
+		     the app's, its picker standing where the document's name does and its instruments
+		     among the verbs. -->
 		<div class="site">
-			{#if author}
-				<span class="mark">Quillmark Studio</span>
-			{/if}
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
 				{#if site.description}
@@ -855,21 +868,31 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
 			</button>
 		{/if}
-		<div class="what">
-			{#if catalog}
-				<Picker {catalog} {picked} disabled={busy} onPick={chose} {author} />
-			{/if}
-			{#if kept}
-				<!-- The name in the head is the sign the document is kept. -->
-				<input
-					class="doc-name"
-					aria-label="Document name"
-					data-testid="doc-name"
-					value={kept.name}
-					placeholder={shortDay.format(kept.made)}
-					disabled={readOnly}
-					onchange={(e) => rename(e.currentTarget.value)}
-				/>
+		<div class={['titled', { named: kept?.name }]}>
+			{#if author}
+				{#if catalog}
+					<Picker {catalog} {picked} disabled={busy} onPick={chose} />
+				{/if}
+			{:else if picked}
+				<!-- The document is the head's title and its form a crumb before it; before a
+				     document is kept, what is on screen is the form's own example, and the form
+				     is the title. -->
+				<span class={['form', { crumb: kept }]} data-testid="pick-quill"
+					>{labelOf(picked.name)}</span
+				>
+				{#if kept}
+					<span class="sep" aria-hidden="true">/</span>
+					<!-- The name in the head is the sign the document is kept. -->
+					<input
+						class="doc-name"
+						aria-label="Document name"
+						data-testid="doc-name"
+						value={kept.name}
+						placeholder={shortDay.format(kept.made)}
+						disabled={readOnly}
+						onchange={(e) => rename(e.currentTarget.value)}
+					/>
+				{/if}
 			{/if}
 		</div>
 		<span class="state">
@@ -896,13 +919,6 @@
 				>
 			{:else if badLink}
 				<span class="qm-status" role="status" data-testid="bad-link">That link didn’t open</span>
-			{:else if resume && !edited}
-				<button
-					class="qm-control chip"
-					type="button"
-					data-testid="continue"
-					onclick={() => resume && openKept(resume)}>Continue “{nameOf(resume)}”</button
-				>
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
@@ -1007,60 +1023,63 @@
 					onclick={() => act(openSource)}>Edit source</button
 				>
 			{/if}
-			{#if writes}
-				<!-- What the page is for, so the one filled button on it. Word beside it,
-				     plainer, where the quill writes it. -->
+			{#if !author}
 				<button
-					class="qm-control file primary"
+					class="qm-control file link"
 					type="button"
-					data-testid="download-doc"
-					disabled={!live?.session}
-					onclick={() => act(() => download('pdf'))}>Download PDF</button
+					data-testid="copy-link"
+					disabled={!open}
+					onclick={() => act(copyLink)}>{copied ? 'Copied' : 'Copy link'}</button
 				>
 			{/if}
-			{#if author}
-				{#if words}
+			{#if writes}
+				<!-- What the page is for, so the one filled button on it, and the formats past
+				     it under its caret: a list under the caret where the head is wide, rows of
+				     the menu where it is not. -->
+				<div class={['download', { split: words }]}>
 					<button
-						class="qm-control file"
+						class="qm-control file primary"
 						type="button"
-						data-testid="download-word"
+						data-testid="download-doc"
 						disabled={!live?.session}
-						onclick={() => act(() => download('docx'))}>Download Word</button
-					>
-				{/if}
-			{:else}
-				<!-- Share: a list under its button where the head is wide, rows of the menu where
-				     it is not. -->
-				<button
-					class="qm-control file share-open"
-					type="button"
-					popovertarget="share"
-					data-testid="share"
-					disabled={!open}>Share</button
-				>
-				<div class="share" id="share" popover="auto" bind:this={share} ontoggle={placeShare}>
-					<button
-						class="qm-control file"
-						type="button"
-						data-testid="copy-link"
-						onclick={() => shareAct(copyLink)}>{copied ? 'Copied' : 'Copy link'}</button
-					>
-					<button
-						class="qm-control file"
-						type="button"
-						data-testid="save-file"
-						onclick={() => shareAct(saveFile)}>Save file</button
+						onclick={() => act(() => download('pdf'))}>Download PDF</button
 					>
 					{#if words}
 						<button
-							class="qm-control file"
+							class="qm-control file primary caret"
 							type="button"
-							data-testid="download-word"
+							popovertarget="formats"
+							aria-label="More formats"
+							data-testid="formats"
 							disabled={!live?.session}
-							onclick={() => shareAct(() => download('docx'))}>Download Word</button
 						>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+						</button>
+						<div
+							class="formats"
+							id="formats"
+							popover="auto"
+							bind:this={formats}
+							ontoggle={placeFormats}
+						>
+							<button
+								class="qm-control file"
+								type="button"
+								data-testid="download-word"
+								disabled={!live?.session}
+								onclick={() => formatAct(() => download('docx'))}>Download Word</button
+							>
+						</div>
 					{/if}
 				</div>
+			{:else if words}
+				<button
+					class="qm-control file primary"
+					type="button"
+					data-testid="download-word"
+					disabled={!live?.session}
+					onclick={() => act(() => download('docx'))}>Download Word</button
+				>
 			{/if}
 		</div>
 	</header>
@@ -1075,6 +1094,7 @@
 				<Drawer
 					docs={shelf}
 					current={kept?.id}
+					{forms}
 					{nameOf}
 					{labelOf}
 					onOpen={openKept}
@@ -1201,15 +1221,6 @@
 		background: var(--qmh-surface);
 	}
 
-	/* Whose surface this is, over the name: the label rung in the meta ink, a caption
-	   rather than a brand, since the site's name is what the page is about. */
-	.mark {
-		font-size: var(--qmh-text-meta);
-		font-weight: var(--qmh-weight-mid);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
-	}
-
 	/* The site, as the page's one heading: its name at the title rung and the sentence
 	   under it in the meta ink. The block yields first, its sentence truncating, so the
 	   picker and the verbs keep the line. A rule after it parts the site from the form, as
@@ -1307,14 +1318,35 @@
 		background: var(--qmh-surface-hover);
 	}
 
-	/* The form and, once it is kept, the document's name beside it: the form's label
-	   says what it is, so an unnamed document is named by its day alone. */
-	.what {
+	/* The document's name, with its form as a crumb before it: the form's label says what it
+	   is, so an unnamed document is named by its day alone, in the placeholder's ink. Before
+	   a document is kept, the form is the title. */
+	.titled {
 		display: flex;
 		align-items: center;
-		gap: var(--qmh-space-2);
+		gap: var(--qmh-space);
 		flex: 0 1 auto;
 		min-width: 0;
+	}
+
+	.form {
+		flex: 0 1 auto;
+		min-width: 0;
+		padding-inline: var(--qmh-space);
+		font-weight: var(--qmh-weight-strong);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.form.crumb {
+		flex: 0 0 auto;
+		font-weight: inherit;
+		color: var(--qmh-ink-meta);
+	}
+
+	.sep {
+		color: var(--qmh-ink-meta);
 	}
 
 	.doc-name {
@@ -1328,12 +1360,12 @@
 		background: none;
 		color: var(--qmh-ink);
 		font: inherit;
-		font-weight: var(--qmh-weight-mid);
+		font-weight: var(--qmh-weight-strong);
 		text-overflow: ellipsis;
 	}
 
 	.doc-name::placeholder {
-		color: var(--qmh-ink);
+		color: var(--qmh-ink-meta);
 	}
 
 	.doc-name:hover,
@@ -1347,8 +1379,32 @@
 		white-space: nowrap;
 	}
 
-	/* Share's list, under its button: placed on open, since it is a popover. */
-	.share {
+	/* Download and its caret, one control in two presses: the caret's own rule between them. */
+	.download {
+		display: flex;
+	}
+
+	.split > .primary:first-child {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+
+	.caret {
+		display: grid;
+		place-items: center;
+		padding-inline: var(--qmh-space);
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		border-inline-start-color: color-mix(in oklab, var(--st-primary), var(--qmh-surface) 35%);
+	}
+
+	.caret svg {
+		inline-size: var(--st-glyph);
+		block-size: var(--st-glyph);
+	}
+
+	/* The other formats, under the caret: placed on open, since it is a popover. */
+	.formats {
 		position: fixed;
 		inset: auto;
 		margin: var(--qmh-space) 0 0;
@@ -1359,18 +1415,19 @@
 		box-shadow: var(--st-float);
 	}
 
-	.share:popover-open {
+	.formats:popover-open {
 		display: flex;
 		flex-direction: column;
 	}
 
-	.share .file {
+	.formats .file {
 		border-color: transparent;
 		background: none;
+		color: var(--qmh-ink);
 		text-align: start;
 	}
 
-	.share .file:hover {
+	.formats .file:hover {
 		background: var(--qmh-surface-hover);
 	}
 
@@ -1575,13 +1632,40 @@
 			block-size: var(--qmh-tap);
 		}
 
-		/* The share list is rows of the menu here, and its button goes. */
-		.share-open {
+		/* The menu leads with the file, and the link follows it. */
+		.link {
+			order: 1;
+		}
+
+		/* The other formats are rows of the menu here, and the caret goes. */
+		.caret {
 			display: none;
 		}
 
-		.share {
+		.download,
+		.formats {
 			display: contents;
+		}
+
+		/* A named document's name is the title here, and its crumb goes; an unnamed one keeps
+		   the form before its day. */
+		.named > .form.crumb,
+		.named > .sep {
+			display: none;
+		}
+
+		.form.crumb {
+			flex: 0 1 auto;
+		}
+
+		.form,
+		.doc-name {
+			font-size: var(--qmh-text-title);
+		}
+
+		.doc-name {
+			max-inline-size: 100%;
+			min-block-size: var(--qmh-tap);
 		}
 
 		.state {
