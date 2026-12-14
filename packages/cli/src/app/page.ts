@@ -15,6 +15,7 @@ export async function pageOf(app: App, source: Source, cwd: string, author = fal
 	}
 	return {
 		...siteName(app, rootOf(source)),
+		named: app.name !== undefined,
 		authorControls: author || app.web.authorControls,
 		theme
 	};

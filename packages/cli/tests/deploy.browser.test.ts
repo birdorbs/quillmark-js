@@ -218,7 +218,7 @@ let narrow: Survey;
 /** The app as `build` lays it by default, with the author's controls off. */
 let reader: Picked;
 
-/** What the public app's picker shows, against the labels its page was stamped with. */
+/** What the public app's head names the form, against the labels its page was stamped with. */
 const PICKED = `(async () => {
 	const deadline = Date.now() + 30000;
 	let quill = null;
@@ -231,7 +231,7 @@ const PICKED = `(async () => {
 	const shown = quill?.tagName === 'SELECT' ? quill.selectedOptions[0]?.textContent : quill?.textContent;
 	return {
 		shown: shown?.trim() ?? null,
-		label: labels[name]?.title ?? labels[name]?.description ?? null,
+		label: labels[name]?.title ?? null,
 		version: document.querySelector('[data-testid="pick-version"]') !== null
 	};
 })()`;
@@ -357,8 +357,8 @@ describe('the built client, served under a subpath', () => {
 		expect(narrow.search).toBe(`?quill=${first}`);
 	});
 
-	// The public app names the quill by what the form is, and an author by the name they edit.
-	it('names a quill by its label and hides a lone version in the public app, and not in studio', () => {
+	// The public app names the form by its title, and an author by the name they edit.
+	it('names a form by its title and hides its version in the public app, and not in studio', () => {
 		expect(reader.label).not.toBeNull();
 		expect(reader.shown).toBe(reader.label);
 		expect(reader.version).toBe(false);

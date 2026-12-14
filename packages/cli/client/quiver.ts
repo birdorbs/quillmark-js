@@ -2,23 +2,23 @@
 // with `Quiver.fromBuiltUrl` off the document's own base (INVARIANTS §"A client, and what serves it").
 import { Quiver } from '@quillmark/quiver';
 
-/** The quiver's catalog, flattened for the picker. Sync, because `quillNames` and
+/** The quiver's catalog, flattened for the head and the drawer. Sync, because `quillNames` and
  *  `versionsOf` are: the catalog is materialized as the quiver is built, so the picker
  *  needs no loading state of its own (quiver/INVARIANTS §"getQuill is the seam"). */
 export interface Catalog {
-	/** Every quill it holds, versions newest first, with what the public app calls it. */
+	/** Every quill it holds, versions newest first, with what the app calls it. */
 	quills: { name: string; versions: string[]; title?: string; description?: string }[];
 }
 
-/** What the head names the site after: the name and description the verb that laid the page
- *  stamped into it, from `app.yaml` or the directory's name. */
+/** What the head names the site after: the name and description `app.yaml` gives, stamped
+ *  into the page by the verb that laid it. */
 export interface Site {
 	name: string;
 	description?: string;
 }
 
-/** The site's name off the stamped page, or nothing where the page carries none, as under the
- *  dev server. */
+/** The site's name off the stamped page, or nothing where `app.yaml` names none or the page is
+ *  unstamped, as under the dev server. */
 export function stampedSite(): Site | undefined {
 	const { qmName: name, qmDescription: description } = document.documentElement.dataset;
 	if (name === undefined) return undefined;
@@ -40,7 +40,7 @@ export function openQuiver(): Promise<Quiver> {
 	return Quiver.fromBuiltUrl(new URL('quiver/', document.baseURI).href);
 }
 
-/** The labels the page was stamped with, for the public app's picker; none in studio. */
+/** The labels the page was stamped with, for the app's head and drawer; none in studio. */
 function labels(): Record<string, { title?: string; description?: string }> {
 	const said = document.documentElement.dataset.qmLabels;
 	if (said === undefined) return {};
@@ -49,6 +49,15 @@ function labels(): Record<string, { title?: string; description?: string }> {
 	} catch {
 		return {};
 	}
+}
+
+/** What the app calls a form: its `main.title`, else its name in words. A description is a
+ *  sentence, said beside the label where a form is chosen and never as its name. */
+export function labelOf(catalog: Catalog | undefined, name: string): string {
+	const title = catalog?.quills.find((q) => q.name === name)?.title;
+	if (title) return title;
+	const words = name.replaceAll('_', ' ');
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function catalogOf(quiver: Quiver): Catalog {

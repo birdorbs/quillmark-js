@@ -9,6 +9,7 @@ typst:
 
 schema:
   main:
+    title: Showcase
     ui:
       # Map form, so a group can override its label; `content` and `layout` take
       # none and are humanized from the id instead.

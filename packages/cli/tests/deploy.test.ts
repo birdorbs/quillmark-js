@@ -31,7 +31,7 @@ const CLIENT_HTML =
 	'<!doctype html><html lang="en"><head><title>Quillmark Studio</title></head><body><div id="app"></div></body></html>';
 
 /** The page a deployer lays with no app.yaml and no theme. */
-const PAGE: Page = { name: 'forms', authorControls: false, theme: '' };
+const PAGE: Page = { name: 'forms', named: false, authorControls: false, theme: '' };
 
 /** A client of the shape `vite build` produces: an `index.html` and its assets. */
 async function stubClient(): Promise<string> {
@@ -100,6 +100,7 @@ describe('the layout', () => {
 			page: {
 				name: 'Forms & "notes" $& $\'',
 				description: 'The <office> forms $`.',
+				named: true,
 				authorControls: true,
 				theme
 			},
