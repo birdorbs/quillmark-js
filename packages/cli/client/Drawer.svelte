@@ -2,7 +2,8 @@
   The reader's documents, over the editor's edge: New first, then each document newest edit
   first, the one on screen marked, Duplicate and Delete behind its ⋯. New is where a form is
   chosen: one form starts at once, several are listed under it, each by its label with its
-  description beside.
+  description beside. Empty, it says whose app this is and where a document goes once
+  edited, so a first visit opens on a sentence rather than a bare New.
 -->
 <script lang="ts">
 	import type { Kept } from './drawer';
@@ -16,6 +17,8 @@
 	interface Props {
 		docs: Kept[];
 		current: string | undefined;
+		/** The site's name, said over an empty list. */
+		site?: string;
 		forms: Form[];
 		nameOf: (kept: Kept) => string;
 		labelOf: (quill: string) => string;
@@ -29,6 +32,7 @@
 	let {
 		docs,
 		current,
+		site,
 		forms,
 		nameOf,
 		labelOf,
@@ -85,6 +89,12 @@
 	bind:this={panel}
 	onkeydown={(e) => e.key === 'Escape' && onClose()}
 >
+	{#if docs.length === 0}
+		<div class="empty" data-testid="drawer-empty">
+			{#if site}<p class="whose">{site}</p>{/if}
+			<p class="said">Documents you edit are kept here, in this browser.</p>
+		</div>
+	{/if}
 	<ul class="list">
 		<li class="row">
 			<button
@@ -177,6 +187,22 @@
 		background: var(--qmh-surface);
 		border-inline-end: var(--qmh-border-width) solid var(--qmh-border);
 		box-shadow: var(--st-float);
+	}
+
+	.empty {
+		display: grid;
+		gap: var(--qmh-space-half);
+		/* Its words start where a row's do: the list's inset and the row's own. */
+		padding: var(--qmh-space-4) calc(var(--qmh-space-2) + var(--qmh-space-3)) 0;
+	}
+
+	.empty p {
+		margin: 0;
+		line-height: var(--qmh-leading-tight);
+	}
+
+	.whose {
+		font-weight: var(--qmh-weight-strong);
 	}
 
 	.list {

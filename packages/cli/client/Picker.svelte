@@ -7,8 +7,10 @@
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
   which quill and which version, since an author has to know what they are looking at. It
-  is drawn as the app draws its form, the value alone, so the author judges the head a
-  reader gets; the axes are named for a screen reader.
+  is drawn as the app draws its form, by its title, so the author judges the head a
+  reader gets; the quill's own name follows it in the meta ink beside the version, since
+  that is what the author types into a link or a folder. The axes are named for a screen
+  reader.
 
   Native selects where there is something to pick: the picker is chrome around the
   surface being judged, and a control the platform already draws is the one that
@@ -20,12 +22,14 @@
 	interface Props {
 		catalog: Catalog;
 		picked: { name: string; version: string } | undefined;
+		/** What the app calls a form: its title, else its name in words. */
+		labelOf: (name: string) => string;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
 	}
 
-	let { catalog, picked, disabled, onPick }: Props = $props();
+	let { catalog, picked, labelOf, disabled, onPick }: Props = $props();
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -52,15 +56,18 @@
 				onchange={(e) => pickName(e.currentTarget.value)}
 			>
 				{#each catalog.quills as quill (quill.name)}
-					<option value={quill.name}>{quill.name}</option>
+					<option value={quill.name}>{labelOf(quill.name)}</option>
 				{/each}
 			</select>
 		</label>
 	{:else}
 		<div class="field">
 			<span class="unseen">quill</span>
-			<span class="only name" data-testid="pick-quill">{picked?.name ?? ''}</span>
+			<span class="only name" data-testid="pick-quill">{picked ? labelOf(picked.name) : ''}</span>
 		</div>
+	{/if}
+	{#if picked}
+		<span class="qm-readout ref" data-testid="pick-ref">{picked.name}</span>
 	{/if}
 	{#if versions.length > 1}
 		<label class="field">
@@ -135,8 +142,13 @@
 		overflow: hidden;
 	}
 
-	.version {
+	.version,
+	.ref {
 		color: var(--qmh-ink-meta);
+	}
+
+	.ref {
+		white-space: nowrap;
 	}
 
 	/* Narrow, the quill is the head's title: the title rung, at the touch floor. */

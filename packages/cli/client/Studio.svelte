@@ -908,7 +908,7 @@
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
 			{#if author}
 				{#if catalog}
-					<Picker {catalog} {picked} disabled={busy} onPick={chose} />
+					<Picker {catalog} {picked} {labelOf} disabled={busy} onPick={chose} />
 				{/if}
 			{:else if picked}
 				<!-- The document is the head's title and its form a crumb before it; before a
@@ -1142,6 +1142,7 @@
 				<Drawer
 					docs={shelf}
 					current={kept?.id}
+					site={site?.name}
 					{forms}
 					{nameOf}
 					{labelOf}
@@ -1269,10 +1270,11 @@
 		background: var(--qmh-surface);
 	}
 
-	/* The site, as the page's one heading: its name at the title rung and the sentence
-	   under it in the meta ink. The block yields first, its sentence truncating, so the
-	   picker and the verbs keep the line. A rule after it parts the site from the form, as
-	   a crumb's separator would. */
+	/* The site, as the page's one heading, drawn as meta: its name at the label rung and
+	   the sentence under it, both in the meta ink, so the document's name is the line's one
+	   title. The block yields first, its sentence truncating, so the picker and the verbs
+	   keep the line. A rule after it parts the site from the form, as a crumb's separator
+	   would. */
 	.site {
 		display: flex;
 		flex-direction: column;
@@ -1289,10 +1291,10 @@
 
 	.name {
 		margin: 0;
-		font-size: var(--qmh-text-title);
-		font-weight: var(--qmh-weight-strong);
+		font-size: var(--qmh-text-label);
+		font-weight: var(--qmh-weight-mid);
 		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink);
+		color: var(--qmh-ink-meta);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -1688,6 +1690,12 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+		}
+
+		/* The editor runs to the screen's edges: a phone has no width to spend on ground
+		   either side of the card, and a table's last column is what that ground cost. */
+		.pane > :global(.qm-editor) {
+			padding-inline: 0;
 		}
 
 		.head:has(.docs) {
