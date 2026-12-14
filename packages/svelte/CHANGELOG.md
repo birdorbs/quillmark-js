@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A clicked field draws no focus ring.** A field, a cell or a picker focused by a press keeps the edge the pointer darkened and adds nothing around it; one reached by Tab draws its ring inside its edge, which reads as the edge turning accent, where the ring stood off it. Buttons and checkboxes keep their ring, and forced colours keep it on every control.
+
 **An empty body no longer jumps as it is typed in.** A body the focus enters empty keeps the four lines it opened at until the focus leaves, so the first keystroke, and clearing it again, moves nothing below it.
 
 **A table on a narrow screen scrolls before it breaks a word, and says that it scrolls.** A column of words is never narrower than its longest word. While columns stand past the end, a chevron over the remove's track says so and the cells fade out over a wider step, so a cut-off figure no longer reads as sitting under the remove.

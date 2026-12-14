@@ -46,6 +46,7 @@
 	import { createLifespan } from '../core/teardown.js';
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
+	import { focusModality } from '../core/modality.js';
 	import { schemaOf } from '../core/schema.js';
 	import type {
 		Addr,
@@ -2210,6 +2211,7 @@
 	data-qm-root
 	bind:this={rootEl}
 	{@attach tooltips}
+	{@attach focusModality}
 	onkeydowncapture={onTyped}
 	onpointerdowncapture={onPick}
 	onfocusin={onArrive}
