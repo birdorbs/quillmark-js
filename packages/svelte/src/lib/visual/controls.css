@@ -25,11 +25,24 @@
  Two selectors, because focus lands in two places. Usually on the control
  itself; but the date field's focus lives on a segment, so it rings the field
  around it: a per-segment ring flickers across the field as the caret walks
- it. That is the only distinction, and this pair is the whole of it. */
+ it. That is the only distinction between the two. */
 :where(.qm-focus-ring:focus-visible),
 :where(.qm-focus-ring-within:focus-within) {
 	outline: var(--_qm-ring);
 	outline-offset: var(--_qm-ring-offset);
+}
+/* A box takes its ring inside its own edge, where it reads as the edge turning accent
+ rather than a second border around the first, and only when the keyboard brought the
+ focus (`core/modality.ts`): after a press, the caret and the edge the pointer already
+ darkened say where typing goes. Forced colours keep the ring, the only focus mark a
+ system palette leaves a box. */
+:where(.qm-control-box, .qm-input):where(.qm-focus-ring, .qm-focus-ring-within) {
+	outline-offset: calc(-1 * var(--_qm-ring-width));
+}
+@media not (forced-colors: active) {
+	:where([data-qm-pointer] :is(.qm-control-box, .qm-input)) {
+		outline: none;
+	}
 }
 
 /* The type half, for both recipe families at once. A UA control inherits neither

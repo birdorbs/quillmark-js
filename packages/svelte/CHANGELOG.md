@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A clicked field draws no focus ring.** A field, a cell or a picker focused by a press keeps the edge the pointer darkened and adds nothing around it; one reached by Tab draws its ring inside its edge, which reads as the edge turning accent, where the ring stood off it. Buttons and checkboxes keep their ring, and forced colours keep it on every control.
+
 **A field's "(default)" tag waits for the field.** It arrives with the field's hover or focus, as the guidance marker and Reset do; at rest the value's step off the ink is the sign. It still describes the control.
 
 **On a phone, a field's guidance marker waits for the field.** Where nothing hovers it rests hidden until the field has the focus, which a tap on its label gives, so the first screen no longer stands a glyph beside every label. Reset still rests drawn there.
