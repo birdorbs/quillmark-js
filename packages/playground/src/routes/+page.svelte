@@ -750,7 +750,7 @@
 		<nav class="links" aria-label="Quillmark">
 			<a
 				href="https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#running-the-app"
-				title="Run your own with quillmark serve">Quillmark App</a
+				title="Run your own with quillmark serve">Self-hosted App</a
 			>
 			<a href="https://quillmark.dev/">Docs</a>
 			<a href="https://github.com/birdorbs/quillmark-js">GitHub</a>
