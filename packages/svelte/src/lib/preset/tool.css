@@ -1,0 +1,439 @@
+/*
+ * A tool's chrome: the head a one-screen app puts over its two mounts, and the controls that
+ * stand in it (THEMING §"The head, if you are building a tool"). `shell.css` is the screen's
+ * shape at specificity zero; this is how its head looks, at ordinary specificity as
+ * `recipes.css` is, because a host takes these classes on purpose. Studio, the app and the
+ * playground all draw their head from here. This file mints nothing.
+ *
+ * Every class here lands on the host's DOM. What a head holds (a wordmark, a title, which
+ * verbs) stays the host's; how a head stands, and how its switch, its menu and its one
+ * filled action read, is the same in every tool built on the package.
+ */
+
+/* ── The head ──────────────────────────────────────────────────────────────── */
+
+/* A `.qm-bar` that stands as an app's head: one row at the head's depth at every width,
+   since every row of chrome is height the panes do not get, on the plate with the rule
+   under it running the width of the viewport. A tool has no maximum to hold its content
+   to, so the gutter is the head's own. */
+.qm-head {
+	flex-wrap: nowrap;
+	min-block-size: var(--qmh-head);
+	padding: var(--qmh-space-2) var(--qmh-space-4);
+	border-block-end: var(--qmh-border-width) solid var(--qmh-border);
+	background: var(--qmh-surface);
+}
+
+/* A control that is an icon: square at the head's control height, unboxed until the
+   pointer finds it, and on while what it opens is open. */
+.qm-icon {
+	display: grid;
+	place-items: center;
+	flex: 0 0 auto;
+	inline-size: var(--qmh-control);
+	block-size: var(--qmh-control);
+	padding: 0;
+	border: 0;
+	border-radius: var(--qmh-radius);
+	background: none;
+	color: var(--qmh-ink);
+	cursor: pointer;
+}
+
+.qm-icon:hover,
+.qm-icon[aria-expanded='true'] {
+	background: var(--qmh-surface-hover);
+}
+
+/* The line icons every control here draws: a stroke in the control's ink. */
+.qm-icon svg,
+.qm-flip svg,
+.qm-caret svg {
+	inline-size: var(--qmh-icon);
+	block-size: var(--qmh-icon);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* The head's title as a choice: a select that reads as the name it holds, the page's face
+   at the reading size, unboxed until the pointer finds it, and as wide as its value. It
+   yields, truncating, so the verbs keep the line. */
+.qm-pick {
+	field-sizing: content;
+	inline-size: auto;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	min-block-size: var(--qmh-control);
+	font-size: var(--qmh-text);
+	font-weight: var(--qmh-weight-mid);
+	text-overflow: ellipsis;
+	border-color: transparent;
+	background: transparent;
+}
+
+.qm-pick:hover {
+	background: var(--qmh-surface-hover);
+}
+
+/* ── The pane switch ───────────────────────────────────────────────────────── */
+
+/* The key a head puts in `.qm-switch`: one `role="switch"` rather than two segments, so
+   neither icon is a dead target, and a tap anywhere flips the pane. A recessed track, a
+   raised thumb under the open pane, and radii that nest, the thumb's corner the track's
+   less the gap between them. No stroke on either: the track's tone and the thumb's lift
+   are the two edges. `aria-checked="true"` is the second track; the markup is the track,
+   a `.qm-flip-thumb`, then two `.qm-flip-cell`s. */
+.qm-flip {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	padding: var(--qmh-space-half);
+	border: 0;
+	border-radius: var(--qmh-radius);
+	background: var(--qmh-track);
+	color: inherit;
+	cursor: pointer;
+}
+
+/* The press reaches past the drawn track to the touch floor. */
+.qm-flip::after {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	inset-block: calc((var(--qmh-cell) + var(--qmh-space) - var(--qmh-tap)) / 2);
+}
+
+/* In the head the switch is a key, not a band: its own size rather than even halves, and
+   a shallower track than the floor the band stands its controls at. */
+.qm-head > .qm-switch {
+	flex: 0 0 auto;
+	align-items: center;
+}
+
+.qm-switch > .qm-flip {
+	flex: 0 0 auto;
+	min-block-size: 0;
+}
+
+.qm-flip-thumb {
+	position: absolute;
+	inset-block: var(--qmh-space-half);
+	inset-inline-start: var(--qmh-space-half);
+	inline-size: calc(50% - var(--qmh-space-half));
+	border-radius: calc(var(--qmh-radius) - var(--qmh-space-half));
+	background: var(--qmh-thumb);
+	box-shadow: var(--qmh-lift);
+	transition: translate var(--qmh-slide) var(--qmh-ease-slide);
+}
+
+.qm-flip[aria-checked='true'] > .qm-flip-thumb {
+	translate: 100% 0;
+}
+
+.qm-flip-cell {
+	position: relative;
+	display: grid;
+	place-items: center;
+	inline-size: var(--qmh-cell);
+	block-size: var(--qmh-cell);
+	color: var(--qmh-ink-meta);
+	transition: color var(--qmh-duration) var(--qmh-ease-reverse);
+}
+
+.qm-flip-cell svg {
+	inline-size: var(--qmh-glyph);
+	block-size: var(--qmh-glyph);
+	stroke-width: 1.75;
+}
+
+.qm-flip:not([aria-checked='true']) > .qm-flip-thumb + .qm-flip-cell,
+.qm-flip[aria-checked='true'] > .qm-flip-cell:last-child {
+	color: var(--qmh-ink);
+}
+
+/* Forced colours drop the thumb's fill and lift, so the open pane keeps an outline. */
+@media (forced-colors: active) {
+	.qm-flip:not([aria-checked='true']) > .qm-flip-thumb + .qm-flip-cell,
+	.qm-flip[aria-checked='true'] > .qm-flip-cell:last-child {
+		outline: var(--qmh-border-width) solid CanvasText;
+	}
+}
+
+/* ── The verbs ─────────────────────────────────────────────────────────────── */
+
+/* The head's verbs, one list either way so a control has one place in the markup: a row
+   at the line's end where the head has the room, and a menu under the `.qm-more` where it
+   does not. The list is a `popover` so the narrow head can open it; here its every popover
+   default is taken back, so it lays out as the row it is. */
+.qm-menu {
+	display: flex;
+	align-items: center;
+	gap: var(--qmh-space-2);
+	position: static;
+	inset: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	overflow: visible;
+	inline-size: auto;
+	block-size: auto;
+}
+
+.qm-more {
+	display: none;
+}
+
+.qm-more svg {
+	fill: currentColor;
+	stroke: none;
+}
+
+/* A verb's box at the head's control height, on the head's own plate, outlined, so it
+   reads as a choice rather than as a control turned off. */
+.qm-menu .qm-control {
+	min-block-size: var(--qmh-control);
+	padding-inline: var(--qmh-space-3);
+	font-weight: var(--qmh-weight-mid);
+	text-align: center;
+	white-space: nowrap;
+	background: var(--qmh-surface);
+}
+
+.qm-menu .qm-control:hover:not(:disabled) {
+	background: var(--qmh-surface-hover);
+}
+
+/* The one filled action, which the page is for: the accent where the theme sets one, else
+   the ink. Disabled, it is a plain control in the meta ink. */
+.qm-control.qm-filled {
+	background: var(--qmh-accent);
+	border-color: var(--qmh-accent);
+	color: var(--qmh-on-accent);
+}
+
+.qm-control.qm-filled:hover:not(:disabled) {
+	background: var(--qmh-accent-hover);
+	border-color: var(--qmh-accent-hover);
+}
+
+.qm-control.qm-filled:disabled {
+	background: var(--qmh-surface);
+	border-color: var(--qmh-border);
+	color: var(--qmh-ink-meta);
+}
+
+/* One action in two presses: the verb, and a caret over the formats past it, with the
+   caret's own rule between them. */
+.qm-pair {
+	display: flex;
+}
+
+.qm-pair > .qm-control:first-child {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.qm-menu .qm-caret,
+.qm-caret {
+	display: grid;
+	place-items: center;
+	padding-inline: var(--qmh-space);
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+
+.qm-caret.qm-filled {
+	border-inline-start-color: var(--qmh-accent-seam);
+}
+
+.qm-caret svg {
+	inline-size: var(--qmh-glyph);
+	block-size: var(--qmh-glyph);
+}
+
+/* What a caret opens: a `popover` the host places under it on open, its choices rows on a
+   floating plate. */
+.qm-dropdown {
+	position: fixed;
+	inset: auto;
+	margin: var(--qmh-space) 0 0;
+	padding: var(--qmh-space);
+	border: var(--qmh-border-width) solid var(--qmh-border);
+	border-radius: var(--qmh-radius);
+	background: var(--qmh-surface);
+	box-shadow: var(--qmh-float);
+}
+
+.qm-dropdown:popover-open {
+	display: flex;
+	flex-direction: column;
+}
+
+.qm-menu .qm-dropdown .qm-control,
+.qm-dropdown .qm-control {
+	border-color: transparent;
+	background: none;
+	color: var(--qmh-ink);
+	text-align: start;
+}
+
+.qm-menu .qm-dropdown .qm-control:hover,
+.qm-dropdown .qm-control:hover {
+	background: var(--qmh-surface-hover);
+}
+
+/* A link among the verbs: the label rung in the meta ink, inking on hover. */
+.qm-menu a {
+	font-size: var(--qmh-text-label);
+	font-weight: var(--qmh-weight-mid);
+	line-height: var(--qmh-leading-tight);
+	color: var(--qmh-ink-meta);
+	text-decoration: none;
+	white-space: nowrap;
+	transition: color var(--qmh-duration) var(--qmh-ease-reverse);
+}
+
+.qm-menu a:hover {
+	color: var(--qmh-ink);
+}
+
+/* ── Narrow ────────────────────────────────────────────────────────────────── */
+
+/* Under the shell's threshold the head keeps one row: the icons stand at the touch floor,
+   the title steps up to the title rung, and the verbs go under the ⋮ as a menu. */
+@media (width < 50rem), (height < 30rem) {
+	.qm-head {
+		gap: var(--qmh-space) var(--qmh-space-2);
+		padding-inline: var(--qmh-space-2);
+	}
+
+	.qm-icon {
+		inline-size: var(--qmh-tap);
+		block-size: var(--qmh-tap);
+	}
+
+	.qm-pick {
+		min-block-size: var(--qmh-tap);
+		font-size: var(--qmh-text-title);
+		font-weight: var(--qmh-weight-strong);
+	}
+
+	.qm-more {
+		display: grid;
+	}
+
+	/* Shut until the ⋮ opens it, then a plate under the head's end, its verbs a column of
+	   rows at the touch floor. */
+	.qm-menu:not(:popover-open) {
+		display: none;
+	}
+
+	.qm-menu {
+		position: fixed;
+		inset: auto;
+		inset-block-start: calc(var(--qmh-head) - var(--qmh-space));
+		inset-inline-end: var(--qmh-space-2);
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		inline-size: min(var(--qmh-menu), 100vw - var(--qmh-space-4));
+		padding: var(--qmh-space);
+		border: var(--qmh-border-width) solid var(--qmh-border);
+		border-radius: var(--qmh-radius);
+		background: var(--qmh-surface);
+		box-shadow: var(--qmh-float);
+	}
+
+	.qm-menu .qm-control,
+	.qm-menu .qm-control.qm-filled {
+		min-block-size: var(--qmh-tap);
+		padding-inline: var(--qmh-space-3);
+		border-color: transparent;
+		background: none;
+		color: var(--qmh-ink);
+		text-align: start;
+	}
+
+	.qm-menu .qm-control:hover:not(:disabled),
+	.qm-menu .qm-control.qm-filled:hover:not(:disabled) {
+		border-color: transparent;
+		background: var(--qmh-surface-hover);
+	}
+
+	.qm-menu .qm-control:disabled {
+		color: var(--qmh-ink-meta);
+	}
+
+	/* The one the page is for keeps its weight where it loses its fill. */
+	.qm-menu .qm-filled {
+		font-weight: var(--qmh-weight-strong);
+	}
+
+	/* A switch in a menu is a row with a tick, which the screen reader hears as pressed and
+	   so skips. */
+	.qm-menu .qm-control[aria-pressed='true']::after {
+		content: '✓' / '';
+		float: inline-end;
+	}
+
+	/* The formats past the caret are rows of the menu here, and the caret goes. */
+	.qm-menu .qm-caret {
+		display: none;
+	}
+
+	.qm-menu .qm-pair,
+	.qm-menu .qm-dropdown {
+		display: contents;
+	}
+
+	.qm-menu .qm-readout,
+	.qm-menu a {
+		display: flex;
+		align-items: center;
+		min-block-size: var(--qmh-tap);
+		padding-inline: var(--qmh-space-3);
+		border-radius: var(--qmh-radius-inner);
+	}
+
+	/* A link is a row in the verbs' ink, its parts a word-space apart, since a flex row
+	   drops the space between them. */
+	.qm-menu a {
+		gap: var(--qmh-space);
+		color: var(--qmh-ink);
+	}
+
+	.qm-menu a:hover {
+		background: var(--qmh-surface-hover);
+	}
+}
+
+/* ── The seam ──────────────────────────────────────────────────────────────── */
+
+/* A `.qm-split` that spends the whole screen on its two mounts: the panes meet at a
+   hairline and run to the viewport's edges, with no `.qm-frame` on either. The hairline is
+   the gap, closed to a stroke with the border showing through it, rather than an edge on
+   one pane: a seam drawn on a pane outlives the pane beside it, and under the threshold,
+   where one track shows, it would be left against the viewport. A gap has nothing to
+   leave behind. Each pane stands on the page's ground, so one with nothing mounted yet
+   shows the tone its surface will paint rather than the seam's. */
+.qm-split.qm-seam {
+	gap: var(--qmh-border-width);
+	background: var(--qmh-border);
+}
+
+.qm-seam > * {
+	min-width: 0;
+	min-height: 0;
+	background: var(--qmh-page);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.qm-flip-thumb {
+		transition: none;
+	}
+}
