@@ -1,7 +1,9 @@
 // A document carried whole in the address's fragment, `#doc=1.<base64url>`: its stored JSON,
-// deflate-raw compressed. The fragment never reaches the server.
+// deflate-raw compressed, with the sender's name for it beside as `&name=`. The fragment
+// never reaches the server.
 
 const KEY = 'doc';
+const NAME = 'name';
 const FORMAT = '1';
 
 async function through(
@@ -25,8 +27,13 @@ function fromBase64url(text: string): Uint8Array {
 
 /** The fragment's payload, or undefined where the address carries none. */
 export function linkedPayload(): string | undefined {
-	const hash = window.location.hash.slice(1);
-	return new URLSearchParams(hash).get(KEY) ?? undefined;
+	return new URLSearchParams(window.location.hash.slice(1)).get(KEY) ?? undefined;
+}
+
+/** The name the fragment gives its document, or undefined where it gives none. */
+export function linkedName(): string | undefined {
+	const name = new URLSearchParams(window.location.hash.slice(1)).get(NAME)?.trim();
+	return name || undefined;
 }
 
 /** The stored JSON a payload carries. Throws where it does not decode. */
@@ -49,10 +56,13 @@ export async function encode(stored: string): Promise<string> {
 	return `${FORMAT}.${toBase64url(packed)}`;
 }
 
-/** A link to `stored`, over the address on screen less its fragment. */
-export async function linkTo(stored: string): Promise<string> {
+/** A link to `stored`, named `name` where it has one, over the address on screen less its
+ *  fragment. */
+export async function linkTo(stored: string, name = ''): Promise<string> {
 	const at = new URL(window.location.href);
-	at.hash = `${KEY}=${await encode(stored)}`;
+	const hash = new URLSearchParams({ [KEY]: await encode(stored) });
+	if (name.trim()) hash.set(NAME, name.trim());
+	at.hash = hash.toString();
 	return at.href;
 }
 
