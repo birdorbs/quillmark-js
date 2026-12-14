@@ -12,6 +12,7 @@ quill:
 
 schema:
   main:
+    title: Office letter # what the app calls the form
     description: Write the letter as plain paragraphs.
     body:
       example: |

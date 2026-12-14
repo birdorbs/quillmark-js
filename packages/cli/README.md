@@ -152,7 +152,7 @@ npx quillmark studio --open                   # the quill or quills/ folder you 
 npx quillmark studio letter.quill             # a packed quill, as it is
 ```
 
-**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, else the directory's name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, named as the API names it (`invoice-0.1.0.pdf`), rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
+**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, and the tab after the directory where the file gives no name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, named as the API names it (`invoice-0.1.0.pdf`), rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
 `render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
@@ -188,7 +188,7 @@ It packs the quills once, drafts left out unless `--drafts` or `drafts: true` sa
 
 ### The API
 
-`/api` is the same quills for code, and `GET /api/openapi.json` describes it. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
+`/api` is the same quills for code, and `GET /api/openapi.json` describes it, each quill's document schema included as a component named by the quill, so a client generated from it has a type per quill. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
 
 | Route                   | Does                                                                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

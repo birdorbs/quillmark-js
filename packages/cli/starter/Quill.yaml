@@ -10,6 +10,7 @@ typst:
 
 schema:
   main:
+    title: Letter
     description: A letter from one person to another.
     body:
       example: |

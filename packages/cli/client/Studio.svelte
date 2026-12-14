@@ -49,6 +49,7 @@
 	import {
 		catalogOf,
 		followRepacks,
+		labelOf as formLabel,
 		openQuiver,
 		authorControls,
 		stampedSite,
@@ -59,6 +60,11 @@
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
 	import { save } from './save';
+	import Drawer from './Drawer.svelte';
+	import * as drawer from './drawer';
+	import type { Kept } from './drawer';
+	import { decode, digest, dropFragment, linkedPayload, linkTo } from './doclink';
+	import { hold, type Hold } from './hold';
 
 	/** The dev server's signal that a repack landed. */
 	const REPACKED = 'studio:quiver-repacked';
@@ -228,7 +234,7 @@
 	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
 	 * surfaces go before the old workspace frees its session, and the old document after.
 	 */
-	async function mount(ref: string, carry?: string): Promise<void> {
+	async function mount(ref: string, carry?: string | Document): Promise<void> {
 		if (!engine || !quiver) return;
 		const from = engine;
 		const mine = ++turn;
@@ -264,7 +270,7 @@
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
 			// why. The document waits it out as text.
-			held = carry;
+			held = typeof carry === 'string' ? carry : undefined;
 			thrown = diagnosticsOf(err);
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
@@ -425,17 +431,319 @@
 		await pick(first.name, first.versions[0]);
 	}
 
-	// A reader filling in a form loses it to a stray reload or swipe back, and nothing is
-	// stored to bring it back, so the browser asks first. Studio's reload is the reseed an
-	// author asks for.
+	// The app keeps an edited document, so the browser asks before it unloads only where
+	// the keep failed. Studio's reload is the reseed an author asks for.
 	function beforeUnload(event: BeforeUnloadEvent): void {
-		if (!author && edited) event.preventDefault();
+		if (!author && edited && !kept) event.preventDefault();
 	}
 
 	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
 	function chose(name: string, version: string): void {
 		missed = undefined;
+		leave();
 		void pick(name, version);
+	}
+
+	// ── The drawer ──────────────────────────────────────────────────────────────
+	// The app keeps a document from its first edit, whatever it opened from; studio keeps
+	// nothing (INVARIANTS §"The app keeps what the reader edits").
+
+	/** The kept document on screen; undefined until the reader edits what opened. */
+	let kept = $state.raw<Kept | undefined>();
+	/** Whether another tab holds the document on screen. */
+	let readOnly = $state.raw(false);
+	let holding: Hold | undefined;
+	/** The digest of the link the unkept document on screen came from. */
+	let linked: string | undefined;
+	/** What a link carried, where the reader's copy of it opened instead. */
+	let asSent = $state.raw<{ stored: string; link: string } | undefined>();
+	let shelf = $state.raw<Kept[]>([]);
+	let drawerOpen = $state.raw(false);
+	/** A deleted document, kept for Undo until the toast goes. */
+	let undone = $state.raw<Kept | undefined>();
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/** A link that did not decode, said until the next edit or pick. */
+	let badLink = $state.raw(false);
+
+	const labelOf = (name: string): string => formLabel(catalog, name);
+	/** The forms New offers, each by its label with its description beside. */
+	const forms = $derived(
+		(catalog?.quills ?? []).map((q) => ({
+			name: q.name,
+			label: labelOf(q.name),
+			...(q.description ? { description: q.description } : {})
+		}))
+	);
+	const shortDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+	const nameOf = (doc: Kept): string =>
+		doc.name || `${labelOf(doc.quill)}, ${shortDay.format(doc.made)}`;
+
+	/** Let go of the document on screen, so the next open is not this tab's to reload. */
+	function leave(): void {
+		flush();
+		holding?.release();
+		holding = undefined;
+		kept = undefined;
+		readOnly = false;
+		linked = undefined;
+		asSent = undefined;
+		badLink = false;
+		drawer.sayTabDocument(undefined);
+	}
+
+	function lost(): void {
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		holding = undefined;
+		readOnly = true;
+	}
+
+	/** Open a stored document, the reader's own where `doc` is given. */
+	async function openStored(stored: string, doc?: Kept, steal = false): Promise<void> {
+		if (!quiver || !core) return;
+		let parsed: Document;
+		try {
+			parsed = core.Document.fromStored(stored);
+		} catch (err) {
+			thrown = diagnosticsOf(err);
+			return;
+		}
+		const name = parsed.quillRef.split('@')[0]!;
+		const at = resolved(quiver, parsed.quillRef) ?? resolved(quiver, name);
+		if (!at) {
+			parsed.free();
+			thrown = [{ severity: 'error', message: `${name} isn’t served here` }];
+			return;
+		}
+		missed = undefined;
+		drawerOpen = false;
+		picked = at;
+		held = undefined;
+		kept = doc;
+		readOnly = false;
+		if (doc) {
+			drawer.sayTabDocument(doc.id);
+			holding = await hold(doc.id, steal, lost);
+			if (!holding) readOnly = true;
+		}
+		await mount(`${at.name}@${at.version}`, parsed);
+	}
+
+	async function openKept(doc: Kept): Promise<void> {
+		drawerOpen = false;
+		if (doc.id === kept?.id) return;
+		leave();
+		await openStored(doc.stored, doc);
+	}
+
+	/** Move editing to this tab, from what the other tab last saved. */
+	async function editHere(): Promise<void> {
+		const at = kept;
+		if (!at) return;
+		const latest = (await drawer.get(at.id)) ?? at;
+		await openStored(latest.stored, latest, true);
+	}
+
+	async function openAsSent(): Promise<void> {
+		const sent = asSent;
+		if (!sent) return;
+		leave();
+		linked = sent.link;
+		await openStored(sent.stored);
+	}
+
+	/** The first edit: the document on screen becomes the reader's. */
+	async function keep(): Promise<void> {
+		const at = open;
+		if (!at || !picked) return;
+		const now = Date.now();
+		const doc: Kept = {
+			id: drawer.newId(),
+			quill: picked.name,
+			name: '',
+			stored: at.doc.toStored(),
+			made: now,
+			edited: now,
+			...(linked ? { link: linked } : {})
+		};
+		try {
+			await drawer.put(doc);
+		} catch {
+			return;
+		}
+		kept = doc;
+		asSent = undefined;
+		linked = undefined;
+		drawer.persist();
+		drawer.sayTabDocument(doc.id);
+		dropFragment();
+		holding = await hold(doc.id, false, lost);
+	}
+
+	function flush(): void {
+		if (saveTimer === undefined) return;
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		const at = open;
+		if (!kept || !at || readOnly) return;
+		kept = { ...kept, stored: at.doc.toStored(), edited: Date.now() };
+		void drawer.put(kept);
+	}
+
+	function saveSoon(): void {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(flush, 400);
+	}
+
+	function rename(name: string): void {
+		if (!kept) return;
+		kept = { ...kept, name: name.trim() };
+		void drawer.put(kept);
+	}
+
+	async function toggleDrawer(): Promise<void> {
+		if (drawerOpen) {
+			drawerOpen = false;
+			return;
+		}
+		flush();
+		shelf = await drawer.list().catch(() => []);
+		drawerOpen = true;
+	}
+
+	async function duplicate(doc: Kept): Promise<void> {
+		flush();
+		const now = Date.now();
+		const copy: Kept = {
+			id: drawer.newId(),
+			quill: doc.quill,
+			name: `${nameOf(doc)} copy`,
+			stored: doc.id === kept?.id ? kept.stored : doc.stored,
+			made: now,
+			edited: now
+		};
+		await drawer.put(copy);
+		await openKept(copy);
+	}
+
+	async function trash(doc: Kept): Promise<void> {
+		await drawer.remove(doc.id);
+		shelf = shelf.filter((d) => d.id !== doc.id);
+		undone = doc;
+		clearTimeout(undoTimer);
+		undoTimer = setTimeout(() => (undone = undefined), 6000);
+		if (doc.id === kept?.id) {
+			clearTimeout(saveTimer);
+			saveTimer = undefined;
+			leave();
+			if (picked) await pick(picked.name, picked.version);
+		}
+	}
+
+	async function undo(): Promise<void> {
+		const doc = undone;
+		if (!doc) return;
+		undone = undefined;
+		await drawer.put(doc);
+		shelf = await drawer.list();
+	}
+
+	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
+	function startNew(quill: string): void {
+		drawerOpen = false;
+		missed = undefined;
+		leave();
+		const versions = catalog?.quills.find((q) => q.name === quill)?.versions;
+		if (versions) void pick(quill, versions[0]);
+	}
+
+	// ── The verbs ───────────────────────────────────────────────────────────────
+	/** The other formats, under Download's caret. */
+	let formats: HTMLElement | undefined = $state.raw();
+	let copied = $state.raw(false);
+
+	/** Wide, the other formats drop under the caret; narrow, they are rows of the ⋮ menu. */
+	function placeFormats(event: ToggleEvent): void {
+		if (event.newState !== 'open' || !formats) return;
+		const at = (event.target as HTMLElement).previousElementSibling?.getBoundingClientRect();
+		if (!at) return;
+		formats.style.insetBlockStart = `${at.bottom}px`;
+		formats.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
+	}
+
+	function formatAct(verb: () => unknown): void {
+		if (formats?.matches(':popover-open')) formats.hidePopover();
+		act(verb);
+	}
+
+	/** ⌘P or Ctrl+P is a request for the document on paper, which is the PDF, not the page's
+	 *  chrome the browser would print. */
+	function printKey(event: KeyboardEvent): void {
+		if (event.key !== 'p' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
+			return;
+		if (!writes || !live?.session) return;
+		event.preventDefault();
+		download('pdf');
+	}
+
+	async function copyLink(): Promise<void> {
+		const at = open;
+		if (!at) return;
+		try {
+			await navigator.clipboard.writeText(await linkTo(at.doc.toStored()));
+		} catch {
+			// No clipboard on a plain-http address: the link goes in the address bar to copy.
+			window.history.replaceState(window.history.state, '', await linkTo(at.doc.toStored()));
+			return;
+		}
+		copied = true;
+		setTimeout(() => (copied = false), 1500);
+	}
+
+	/** Open the document the address's fragment carries: the reader's copy of it where
+	 *  they edited it before, else the document as sent. */
+	async function openLink(): Promise<boolean> {
+		const payload = linkedPayload();
+		if (!payload) return false;
+		try {
+			const stored = await decode(payload);
+			const link = digest(payload);
+			const copy = await drawer.byLink(link).catch(() => undefined);
+			leave();
+			if (copy) {
+				await openStored(copy.stored, copy);
+				asSent = { stored, link };
+			} else {
+				await openStored(stored);
+				linked = link;
+			}
+			if (open) return true;
+		} catch {
+			// The head says the link did not open.
+		}
+		badLink = true;
+		dropFragment();
+		return false;
+	}
+
+	/** Where the app boots: a link's document, else this tab's, else the last-edited one, and
+	 *  with nothing kept the example opens. An address naming another quill opens it afresh. */
+	async function bootApp(): Promise<boolean> {
+		if (await openLink()) return true;
+		const id = drawer.tabDocument();
+		const mine = id ? await drawer.get(id).catch(() => undefined) : undefined;
+		if (mine) {
+			await openStored(mine.stored, mine);
+			if (open) return true;
+		}
+		const last = (await drawer.list().catch(() => []))[0];
+		const asked = askedRef()?.split('@')[0];
+		if (last && (asked === undefined || asked === last.quill)) {
+			await openStored(last.stored, last);
+			if (open) return true;
+		}
+		return false;
 	}
 
 	// ── The surfaces ────────────────────────────────────────────────────────────
@@ -443,12 +751,17 @@
 		// The carry's diagnostics describe the document as it arrived; an edit makes
 		// them history, and the schema producer speaks for it from here. The last emit's
 		// refusal goes with them, being about the document that was in hand when it ran.
+		const first = !edited;
 		edited = true;
 		missed = undefined;
+		badLink = false;
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
 		open?.ws.editor.onChange(change);
+		if (author || readOnly) return;
+		if (kept) saveSoon();
+		else if (first) void keep().then(saveSoon);
 	}
 
 	/** The caret and the reveal together: under the threshold a caret placed in the hidden
@@ -489,6 +802,7 @@
 				const ready = await built;
 				if (cancelled) return;
 				engine = ready;
+				if (!author && (await bootApp())) return;
 				await pick(at.name, at.version);
 			} catch (err) {
 				if (!cancelled) {
@@ -515,19 +829,22 @@
 	});
 </script>
 
-<svelte:window onbeforeunload={beforeUnload} />
+<svelte:window
+	onbeforeunload={beforeUnload}
+	onpagehide={flush}
+	onhashchange={() => !author && void openLink()}
+	onkeydown={printKey}
+/>
 
 <div class="qm-workspace">
 	<header class="qm-bar head">
 		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
-		     form, then the page's verbs at the line's end. Narrow, the form is the title, and
-		     the pane switch and the actions menu take the end: the site's name and every verb
-		     move into the menu, so the form starts under one band. Studio adds its
-		     instruments to the verbs and says whose surface it is over the name. -->
+		     document, then the page's verbs at the line's end. Narrow, the document is the
+		     title, and the pane switch and the actions menu take the end: the site's name and
+		     every verb move into the menu, so the form starts under one band. Studio's head is
+		     the app's, its picker standing where the document's name does and its instruments
+		     among the verbs. -->
 		<div class="site">
-			{#if author}
-				<span class="mark">Quillmark Studio</span>
-			{/if}
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
 				{#if site.description}
@@ -538,9 +855,46 @@
 				{/if}
 			{/if}
 		</div>
-		{#if catalog}
-			<Picker {catalog} {picked} disabled={busy} onPick={chose} {author} />
+		{#if !author}
+			<button
+				class={['docs', { on: drawerOpen }]}
+				type="button"
+				aria-label="Documents"
+				aria-expanded={drawerOpen}
+				title="Documents"
+				data-testid="documents"
+				onclick={toggleDrawer}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+			</button>
 		{/if}
+		<div class={['titled', { named: kept?.name }]}>
+			{#if author}
+				{#if catalog}
+					<Picker {catalog} {picked} disabled={busy} onPick={chose} />
+				{/if}
+			{:else if picked}
+				<!-- The document is the head's title and its form a crumb before it; before a
+				     document is kept, what is on screen is the form's own example, and the form
+				     is the title. -->
+				<span class={['form', { crumb: kept }]} data-testid="pick-quill"
+					>{labelOf(picked.name)}</span
+				>
+				{#if kept}
+					<span class="sep" aria-hidden="true">/</span>
+					<!-- The name in the head is the sign the document is kept. -->
+					<input
+						class="doc-name"
+						aria-label="Document name"
+						data-testid="doc-name"
+						value={kept.name}
+						placeholder={shortDay.format(kept.made)}
+						disabled={readOnly}
+						onchange={(e) => rename(e.currentTarget.value)}
+					/>
+				{/if}
+			{/if}
+		</div>
 		<span class="state">
 			{#if phase.kind === 'booting'}
 				<span class="qm-status" data-testid="phase">Opening…</span>
@@ -555,6 +909,16 @@
 					     as text for the repack that fixes it. -->
 					<span class="qm-status" data-testid="held">Document held</span>
 				{/if}
+			{:else if readOnly}
+				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
+					>Edit here</button
+				>
+			{:else if asSent}
+				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
+					>Open as sent</button
+				>
+			{:else if badLink}
+				<span class="qm-status" role="status" data-testid="bad-link">That link didn’t open</span>
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
@@ -659,20 +1023,58 @@
 					onclick={() => act(openSource)}>Edit source</button
 				>
 			{/if}
-			{#if writes}
-				<!-- What the page is for, so the one filled button on it. Word beside it,
-				     plainer, where the quill writes it. -->
+			{#if !author}
 				<button
-					class="qm-control file primary"
+					class="qm-control file link"
 					type="button"
-					data-testid="download-doc"
-					disabled={!live?.session}
-					onclick={() => act(() => download('pdf'))}>Download PDF</button
+					data-testid="copy-link"
+					disabled={!open}
+					onclick={() => act(copyLink)}>{copied ? 'Copied' : 'Copy link'}</button
 				>
 			{/if}
-			{#if words}
+			{#if writes}
+				<!-- What the page is for, so the one filled button on it, and the formats past
+				     it under its caret: a list under the caret where the head is wide, rows of
+				     the menu where it is not. -->
+				<div class={['download', { split: words }]}>
+					<button
+						class="qm-control file primary"
+						type="button"
+						data-testid="download-doc"
+						disabled={!live?.session}
+						onclick={() => act(() => download('pdf'))}>Download PDF</button
+					>
+					{#if words}
+						<button
+							class="qm-control file primary caret"
+							type="button"
+							popovertarget="formats"
+							aria-label="More formats"
+							data-testid="formats"
+							disabled={!live?.session}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+						</button>
+						<div
+							class="formats"
+							id="formats"
+							popover="auto"
+							bind:this={formats}
+							ontoggle={placeFormats}
+						>
+							<button
+								class="qm-control file"
+								type="button"
+								data-testid="download-word"
+								disabled={!live?.session}
+								onclick={() => formatAct(() => download('docx'))}>Download Word</button
+							>
+						</div>
+					{/if}
+				</div>
+			{:else if words}
 				<button
-					class="qm-control file"
+					class="qm-control file primary"
 					type="button"
 					data-testid="download-word"
 					disabled={!live?.session}
@@ -688,8 +1090,22 @@
 		     remount of this block rather than as a prop swap the preview would
 		     refuse to rebind. -->
 		<main class="body">
+			{#if drawerOpen}
+				<Drawer
+					docs={shelf}
+					current={kept?.id}
+					{forms}
+					{nameOf}
+					{labelOf}
+					onOpen={openKept}
+					onDuplicate={duplicate}
+					onDelete={trash}
+					onNew={startNew}
+					onClose={() => (drawerOpen = false)}
+				/>
+			{/if}
 			<div class="qm-split panes" data-qm-show={shown}>
-				<section class="pane" aria-label="Editor">
+				<section class="pane" aria-label="Editor" inert={readOnly}>
 					{#if formless}
 						<!-- An empty card says nothing, so the room it took names the file the form
 						     is drawn from and what to write there. -->
@@ -773,6 +1189,13 @@
 	{/if}
 </div>
 
+{#if undone}
+	<div class="toast" role="status" data-testid="undo-toast">
+		<span>Deleted “{nameOf(undone)}”</span>
+		<button type="button" data-testid="undo" onclick={undo}>Undo</button>
+	</div>
+{/if}
+
 <!-- Mounted only while open, which is what makes every opening a fresh read of the
      document as it then stands. -->
 {#if sourceText !== undefined && picked}
@@ -796,15 +1219,6 @@
 		padding: var(--qmh-space-2) var(--qmh-space-4);
 		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
 		background: var(--qmh-surface);
-	}
-
-	/* Whose surface this is, over the name: the label rung in the meta ink, a caption
-	   rather than a brand, since the site's name is what the page is about. */
-	.mark {
-		font-size: var(--qmh-text-meta);
-		font-weight: var(--qmh-weight-mid);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
 	}
 
 	/* The site, as the page's one heading: its name at the title rung and the sentence
@@ -882,6 +1296,165 @@
 	.whose,
 	.more {
 		display: none;
+	}
+
+	/* The documents button, an icon at the head's control height. */
+	.docs {
+		display: grid;
+		place-items: center;
+		flex: 0 0 auto;
+		inline-size: var(--st-control);
+		block-size: var(--st-control);
+		padding: 0;
+		border: 0;
+		border-radius: var(--qmh-radius);
+		background: none;
+		color: var(--qmh-ink);
+		cursor: pointer;
+	}
+
+	.docs:hover,
+	.docs.on {
+		background: var(--qmh-surface-hover);
+	}
+
+	/* The document's name, with its form as a crumb before it: the form's label says what it
+	   is, so an unnamed document is named by its day alone, in the placeholder's ink. Before
+	   a document is kept, the form is the title. */
+	.titled {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space);
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+
+	.form {
+		flex: 0 1 auto;
+		min-width: 0;
+		padding-inline: var(--qmh-space);
+		font-weight: var(--qmh-weight-strong);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.form.crumb {
+		flex: 0 0 auto;
+		font-weight: inherit;
+		color: var(--qmh-ink-meta);
+	}
+
+	.sep {
+		color: var(--qmh-ink-meta);
+	}
+
+	.doc-name {
+		flex: 0 1 auto;
+		field-sizing: content;
+		min-inline-size: var(--st-name-least);
+		max-inline-size: var(--st-name);
+		padding: var(--qmh-space-half) var(--qmh-space);
+		border: var(--qmh-border-width) solid transparent;
+		border-radius: var(--qmh-radius);
+		background: none;
+		color: var(--qmh-ink);
+		font: inherit;
+		font-weight: var(--qmh-weight-strong);
+		text-overflow: ellipsis;
+	}
+
+	.doc-name::placeholder {
+		color: var(--qmh-ink-meta);
+	}
+
+	.doc-name:hover,
+	.doc-name:focus {
+		border-color: var(--qmh-border);
+	}
+
+	.chip {
+		min-block-size: var(--st-control);
+		padding-inline: var(--qmh-space-3);
+		white-space: nowrap;
+	}
+
+	/* Download and its caret, one control in two presses: the caret's own rule between them. */
+	.download {
+		display: flex;
+	}
+
+	.split > .primary:first-child {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+
+	.caret {
+		display: grid;
+		place-items: center;
+		padding-inline: var(--qmh-space);
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		border-inline-start-color: color-mix(in oklab, var(--st-primary), var(--qmh-surface) 35%);
+	}
+
+	.caret svg {
+		inline-size: var(--st-glyph);
+		block-size: var(--st-glyph);
+	}
+
+	/* The other formats, under the caret: placed on open, since it is a popover. */
+	.formats {
+		position: fixed;
+		inset: auto;
+		margin: var(--qmh-space) 0 0;
+		padding: var(--qmh-space);
+		border: var(--qmh-border-width) solid var(--qmh-border);
+		border-radius: var(--qmh-radius);
+		background: var(--qmh-surface);
+		box-shadow: var(--st-float);
+	}
+
+	.formats:popover-open {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.formats .file {
+		border-color: transparent;
+		background: none;
+		color: var(--qmh-ink);
+		text-align: start;
+	}
+
+	.formats .file:hover {
+		background: var(--qmh-surface-hover);
+	}
+
+	.toast {
+		position: fixed;
+		inset-block-end: var(--qmh-space-4);
+		inset-inline-start: 50%;
+		translate: -50% 0;
+		z-index: 3;
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-3);
+		padding: var(--qmh-space-2) var(--qmh-space-3);
+		border-radius: var(--qmh-radius);
+		background: var(--qmh-ink);
+		color: var(--qmh-surface);
+		box-shadow: var(--st-float);
+	}
+
+	.toast button {
+		padding: var(--qmh-space-half) var(--qmh-space);
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-weight: var(--qmh-weight-strong);
+		cursor: pointer;
 	}
 
 	/* Beside the tools, in the meta ink: a fact about the build, read once and not
@@ -1050,6 +1623,51 @@
 			white-space: nowrap;
 		}
 
+		.head:has(.docs) {
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+
+		.docs {
+			inline-size: var(--qmh-tap);
+			block-size: var(--qmh-tap);
+		}
+
+		/* The menu leads with the file, and the link follows it. */
+		.link {
+			order: 1;
+		}
+
+		/* The other formats are rows of the menu here, and the caret goes. */
+		.caret {
+			display: none;
+		}
+
+		.download,
+		.formats {
+			display: contents;
+		}
+
+		/* A named document's name is the title here, and its crumb goes; an unnamed one keeps
+		   the form before its day. */
+		.named > .form.crumb,
+		.named > .sep {
+			display: none;
+		}
+
+		.form.crumb {
+			flex: 0 1 auto;
+		}
+
+		.form,
+		.doc-name {
+			font-size: var(--qmh-text-title);
+		}
+
+		.doc-name {
+			max-inline-size: 100%;
+			min-block-size: var(--qmh-tap);
+		}
+
 		.state {
 			order: 1;
 			grid-column: 1 / -1;
@@ -1162,6 +1780,7 @@
 
 	/* The workspace's body band: the split, taking everything the head leaves. */
 	.body {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		min-height: 0;

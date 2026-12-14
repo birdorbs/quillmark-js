@@ -9,8 +9,9 @@ interface Carry {
 	/** `seeded`: the schema's seed, for a first open or a different quill picked.
 	 *  `example`: the quill's example document, in the seed's stead.
 	 *  `carried`: the previous document, landed under the schema in hand.
-	 *  `reseeded`: the previous document was refused, so the seed stands in. */
-	how: 'seeded' | 'example' | 'carried' | 'reseeded';
+	 *  `reseeded`: the previous document was refused, so the seed stands in.
+	 *  `restored`: a stored document, conformed to the quill in hand. */
+	how: 'seeded' | 'example' | 'carried' | 'reseeded' | 'restored';
 	/** The `conform::*` diagnostics for the values the schema in hand will not take,
 	 *  or the one refusal that dropped the document or the example. */
 	stranded: Diagnostic[];
@@ -29,7 +30,7 @@ export interface Opened {
 
 /**
  * Open `ref` from `quiver`, over `carry`: the canonical markdown of the document the
- * surfaces were holding, or `undefined` for a fresh document: the quill's example
+ * surfaces were holding, a stored document the open takes ownership of, or `undefined` for a fresh document: the quill's example
  * where `examples` holds and the quill ships one, else the seed.
  *
  * A plate-only change lands the same document verbatim, an additive schema change keeps
@@ -43,14 +44,25 @@ export interface Opened {
 export async function openRef(
 	quiver: Quiver,
 	ref: string,
-	carry: string | undefined,
+	carry: string | Document | undefined,
 	examples: boolean
 ): Promise<Opened> {
 	const quill = await quiver.getQuill(ref);
 
 	let doc: Document | undefined;
 	let landed: Carry = { how: 'seeded', stranded: [] };
-	if (carry !== undefined) {
+	if (typeof carry === 'object') {
+		// A stored document names the version it was written for; one this site no longer
+		// serves lands on the version in hand, and what it will not take is named.
+		try {
+			if (carry.quillRef !== ref) carry.setQuillRef(ref);
+			landed = { how: 'restored', stranded: [...carry.warnings, ...quill.conform(carry)] };
+			doc = carry;
+		} catch (err) {
+			carry.free();
+			throw err;
+		}
+	} else if (carry !== undefined) {
 		try {
 			// Parse conforms against the schema in hand; `warnings` holds the `conform::*` set.
 			doc = quill.parse(carry);

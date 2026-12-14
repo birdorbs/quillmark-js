@@ -1,15 +1,14 @@
 <!--
-  Which quill and which version of it: two axes over the quiver's catalog, which is in memory
-  by the time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no
-  loading state of its own. The site's name is the head's, beside it.
+  Studio's quill and version: two axes over the quiver's catalog, which is in memory by the
+  time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no loading
+  state of its own. The app has none: a reader chooses a form where a document starts, in
+  the drawer's New.
 
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
-  which quill and which version, since an author has to know what they are looking at.
-
-  The public app names a quill by its title, `main.title`, else its description, and prints
-  no version where there is one; an author sees names and versions, since they are what the
-  author edits. The value under either is the name, which `?quill=` links carry.
+  which quill and which version, since an author has to know what they are looking at. It
+  is drawn as the app draws its form, the value alone, so the author judges the head a
+  reader gets; the axes are named for a screen reader.
 
   Native selects where there is something to pick: the picker is chrome around the
   surface being judged, and a control the platform already draws is the one that
@@ -24,18 +23,9 @@
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
-		/** The author's controls: names and every version, rather than labels. */
-		author: boolean;
 	}
 
-	let { catalog, picked, disabled, onPick, author }: Props = $props();
-
-	const labelOf = (name: string | undefined): string => {
-		if (name === undefined) return '';
-		if (author) return name;
-		const quill = catalog.quills.find((q) => q.name === name);
-		return quill?.title ?? quill?.description ?? name;
-	};
+	let { catalog, picked, disabled, onPick }: Props = $props();
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -48,37 +38,35 @@
 	}
 </script>
 
-<div class={['picker', { public: !author }]}>
+<div class="picker">
 	<!-- A `<label>` where there is a control for it to name, a `<div>` where the value is
-	     printed: a label naming nothing is worse than the markup it saves. The public app
-	     names the control for a screen reader alone, since the head already says what the
-	     page is for. -->
+	     printed: a label naming nothing is worse than the markup it saves. -->
 	{#if catalog.quills.length > 1}
 		<label class="field">
-			<span class={['qm-label', { unseen: !author }]}>{author ? 'quill' : 'form'}</span>
+			<span class="unseen">quill</span>
 			<select
-				class="qm-control"
+				class="qm-control name"
 				data-testid="pick-quill"
 				{disabled}
 				value={picked?.name ?? ''}
 				onchange={(e) => pickName(e.currentTarget.value)}
 			>
 				{#each catalog.quills as quill (quill.name)}
-					<option value={quill.name}>{labelOf(quill.name)}</option>
+					<option value={quill.name}>{quill.name}</option>
 				{/each}
 			</select>
 		</label>
 	{:else}
 		<div class="field">
-			{#if author}<span class="qm-label">quill</span>{/if}
-			<span class="qm-readout only" data-testid="pick-quill">{labelOf(picked?.name)}</span>
+			<span class="unseen">quill</span>
+			<span class="only name" data-testid="pick-quill">{picked?.name ?? ''}</span>
 		</div>
 	{/if}
 	{#if versions.length > 1}
 		<label class="field">
-			<span class="qm-label">version</span>
+			<span class="unseen">version</span>
 			<select
-				class="qm-control"
+				class="qm-control version"
 				data-testid="pick-version"
 				{disabled}
 				value={picked?.version ?? ''}
@@ -89,108 +77,76 @@
 				{/each}
 			</select>
 		</label>
-	{:else if author}
+	{:else}
 		<div class="field">
-			<span class="qm-label">version</span>
-			<span class="qm-readout" data-testid="pick-version">{picked?.version ?? ''}</span>
+			<span class="unseen">version</span>
+			<span class="qm-readout version" data-testid="pick-version">{picked?.version ?? ''}</span>
 		</div>
 	{/if}
 </div>
 
 <style>
-	/* Sized by the head rather than by the sentence: a basis of its max-content would be
-	   the sentence's whole length, which is wider than any head and puts the picker on a
-	   line of its own, then the sentence on another. From nothing, it takes what the
-	   head's other parts leave and goes to its own line only when that is narrower than
-	   its controls. */
+	/* It yields: a long name truncates to the room the head leaves rather than pushing the
+	   verbs off the line. */
 	.picker {
-		flex: 1 1 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--qmh-space) var(--qmh-space-2);
-		min-width: min-content;
-	}
-
-	/* Label and value on one line: the label is the value's name, not a heading over
-	   it, and a head band has one line to spend. */
-	.field {
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space);
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+
+	.field {
+		display: flex;
+		align-items: center;
+		min-width: 0;
 		white-space: nowrap;
 	}
 
-	/* The public app's one choice reads as what the page is about: the page's face at the
-	   reading size, unboxed until the pointer finds it, so it sits in the head as the
-	   form's name rather than as a field. It yields: a long title truncates to the room
-	   the head leaves rather than pushing the verbs off the line. */
-	.public,
-	.public .field {
-		min-width: 0;
-		flex: 0 1 auto;
-	}
-
-	.public select,
-	.public .only {
-		font-size: var(--qmh-text);
-		font-weight: var(--qmh-weight-mid);
-		min-width: 0;
+	/* The quill reads as the app's form does: the page's face at the reading size, unboxed
+	   until the pointer finds it. The version follows in the meta ink, a fact beside it. */
+	select,
+	.only {
 		min-block-size: var(--st-control);
-		width: auto;
+		min-width: 0;
 		max-width: 100%;
 		text-overflow: ellipsis;
 	}
 
-	.public select {
+	select {
 		field-sizing: content;
+		width: auto;
 		border-color: transparent;
 		background: transparent;
 	}
 
-	.public select:hover {
+	select:hover {
 		background: var(--qmh-surface-hover);
 	}
 
-	.public .only {
+	.name {
+		font-size: var(--qmh-text);
+		font-weight: var(--qmh-weight-mid);
+	}
+
+	.only {
 		display: flex;
 		align-items: center;
 		overflow: hidden;
-		white-space: nowrap;
 	}
 
-	select {
-		min-block-size: var(--st-control);
+	.version {
+		color: var(--qmh-ink-meta);
 	}
 
-	/* Narrow, the picker is the head's title: the title rung, at the touch floor, and the
-	   author's labels go to the screen reader, since the values say what they are. */
+	/* Narrow, the quill is the head's title: the title rung, at the touch floor. */
 	@media (width < 50rem), (height < 30rem) {
-		.picker {
-			flex-wrap: nowrap;
-			min-width: 0;
-		}
-
-		.field {
-			min-width: 0;
-		}
-
-		.qm-label {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
-
 		select,
-		.public select,
-		.public .only {
+		.only {
 			min-block-size: var(--qmh-tap);
 		}
 
-		.public select,
-		.public .only {
+		.name {
 			font-size: var(--qmh-text-title);
 			font-weight: var(--qmh-weight-strong);
 		}

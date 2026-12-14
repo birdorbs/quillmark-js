@@ -580,8 +580,10 @@
 		grid-column: 1 / -1;
 		min-width: 0;
 	}
-	/* The way back to the default arrives with the field's hover or focus (`FieldLabel`). */
-	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset) {
+	/* The default's tag and the way back to it arrive with the field's hover or focus
+	   (`FieldLabel`). */
+	.qm-field:is(:hover, :focus-within)
+		> :global(.qm-field-label-row > :is(.qm-field-default, .qm-field-reset)) {
 		opacity: 1;
 	}
 	/* A row-sharing field subgrids onto the section's row tracks instead of sizing its
