@@ -2,7 +2,8 @@
  * The deploy as a reader reaches it: a studio the bin laid, served under a subpath and
  * opened in a browser (`scripts/browser.mjs`).
  *
- * The one test that loads what a consumer is served. Every other rule over built output
+ * The test that loads what a consumer is served and reads how it stands; the drawer's is the
+ * other browser test, and it reads what the app keeps. Every other rule over built output
  * reads it as files — a path exists, a stylesheet survived the bundler — and a client
  * whose assets 404 or whose panes stand past the viewport passes all of them. The dev
  * server exhibits neither: it tree-shakes nothing and serves at a root.

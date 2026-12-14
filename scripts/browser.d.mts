@@ -8,3 +8,15 @@ export interface Viewport {
 }
 
 export function load<T>(url: string, expression: string, viewport: Viewport): Promise<T>;
+
+export interface Page {
+	evaluate<T>(expression: string): Promise<T>;
+	reload(): Promise<void>;
+	type(text: string): Promise<void>;
+}
+
+export function visit<T>(
+	url: string,
+	viewport: Viewport,
+	drive: (page: Page) => Promise<T>
+): Promise<T>;
