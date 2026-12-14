@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**The app opens a quill on its example.** `serve` and `build` open each quill on its example document, every field filled with its `example:`, where they opened the blank form, so a first visitor sees what the form is for and what it prints. **Start blank** in the head clears it to the blank form, asking first over edits; a pick or a reload opens on the example again. A quill that declares no example opens on its blank form as before.
+**The app opens a quill on its example.** `serve` and `build` open each quill on its example document, every field filled with its `example:`, where they opened the blank form, so a first visitor sees what the form is for and what it prints. A quill that declares no example opens on its blank form as before.
 
 **`quillmark serve` runs the app over the quills.** In a quill or a `quills/` folder, `npx quillmark serve` packs the quills once, loads every one, and serves the web page where people pick a quill, fill in the form and download it, on `127.0.0.1:4175`; it needs no build and no config. The page opens each quill on its blank form and hides studio's author controls. A quill that does not load stops the start. On any address but this machine it warns that there is no authentication, and it answers only the names `allow_hosts` lists.
 

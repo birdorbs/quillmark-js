@@ -21,8 +21,7 @@
 
   The same client is the app `serve` and `build` lay: the page stamps whether the author's
   controls show (Edit source, the Examples switch, the version stamp and where in the quill's
-  own files a failure is), and without them a quill opens on its example, which Start
-  blank clears to the seed.
+  own files a failure is), and without them a quill opens on its example.
 
   Studio stores no document, so a boot is a seed or the quill's example and a reload is
   the reseed: the carry is what keeps an edited `default:` off a field the document
@@ -229,7 +228,7 @@
 	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
 	 * surfaces go before the old workspace frees its session, and the old document after.
 	 */
-	async function mount(ref: string, carry?: string, example = examples): Promise<void> {
+	async function mount(ref: string, carry?: string): Promise<void> {
 		if (!engine || !quiver) return;
 		const from = engine;
 		const mine = ++turn;
@@ -242,7 +241,7 @@
 		surfaced = undefined;
 		unemitted = [];
 		try {
-			const next = await openRef(quiver, ref, carry, example);
+			const next = await openRef(quiver, ref, carry, examples);
 			if (mine !== turn) return next.doc.free();
 			held = undefined;
 			thrown = [];
@@ -325,15 +324,6 @@
 		if (!at) return;
 		repacked = false;
 		await mount(at.ref);
-	}
-
-	/** The reader's way off the example to the blank form, asking first over their edits. A
-	 *  pick or a reload opens on the example again. */
-	async function startBlank(): Promise<void> {
-		const at = open;
-		if (!at || (edited && !window.confirm('Discard your edits and start from a blank form?')))
-			return;
-		await mount(at.ref, undefined, false);
 	}
 
 	// ── The file ────────────────────────────────────────────────────────────────
@@ -667,15 +657,6 @@
 					data-testid="edit-source"
 					disabled={!carrying}
 					onclick={() => act(openSource)}>Edit source</button
-				>
-			{/if}
-			{#if !author && open?.carry.how === 'example'}
-				<button
-					class="qm-control tool"
-					type="button"
-					data-testid="start-blank"
-					disabled={busy}
-					onclick={() => act(startBlank)}>Start blank</button
 				>
 			{/if}
 			{#if writes}
