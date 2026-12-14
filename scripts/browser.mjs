@@ -60,7 +60,18 @@ function chrome() {
  * anything of its own, so what comes back is whatever the page holds when the
  * expression's promise settles.
  */
-export async function load(url, expression, viewport) {
+export function load(url, expression, viewport) {
+	return visit(url, viewport, (page) => page.evaluate(expression));
+}
+
+/**
+ * One page across steps that a single evaluation cannot span, a reload destroying the
+ * context it runs in. `drive` is handed the page, opened at `url`: `evaluate(expression)`
+ * answers as `load` does, `reload()` resolves once the page has loaded again, and
+ * `type(text)` enters text where the page's focus is, as a keyboard does. The
+ * profile lives as long as `drive` does, so what the page stored survives its reloads.
+ */
+export async function visit(url, viewport, drive) {
 	const profile = await mkdtemp(join(tmpdir(), 'quillmark-chrome-'));
 	const child = spawn(
 		chrome(),
@@ -151,18 +162,27 @@ export async function load(url, expression, viewport) {
 
 		await call('Page.enable');
 		// Armed before the navigation, the event being the answer to it.
-		const loaded = fired('Page.loadEventFired');
-		await call('Page.navigate', { url });
-		await loaded;
+		const arrive = async (method, params) => {
+			const loaded = fired('Page.loadEventFired');
+			await call(method, params);
+			await loaded;
+		};
+		await arrive('Page.navigate', { url });
 
-		const answer = await call('Runtime.evaluate', {
-			expression,
-			awaitPromise: true,
-			returnByValue: true
+		return await drive({
+			async evaluate(expression) {
+				const answer = await call('Runtime.evaluate', {
+					expression,
+					awaitPromise: true,
+					returnByValue: true
+				});
+				if (answer.exceptionDetails !== undefined)
+					throw new Error(answer.exceptionDetails.exception?.description ?? 'the page threw');
+				return answer.result.value;
+			},
+			reload: () => arrive('Page.reload', {}),
+			type: (text) => call('Input.insertText', { text }).then(() => {})
 		});
-		if (answer.exceptionDetails !== undefined)
-			throw new Error(answer.exceptionDetails.exception?.description ?? 'the page threw');
-		return answer.result.value;
 	} finally {
 		process.off('exit', kill);
 		// The group, then the wait: a removal racing the tree's last flush finds a
