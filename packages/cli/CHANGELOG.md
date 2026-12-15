@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.204.0 - 2026-12-15
+
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
 
 **`quillmark studio` is `quillmark serve --watch`.** `serve -w` repacks and reloads the page on every save, packs drafts, shows the author's controls, and leaves a quill that does not load out with its diagnostics rather than stopping, as `studio` did, on `serve`'s port, `4175`, and under every `serve` flag and `app.yaml` key. `quillmark studio` fails with a line naming it.
