@@ -1,7 +1,7 @@
 /**
  * The REST face: `/api` read off the operations table, and `/healthz`. The main process
  * answers `list_quills` and `get_quill` from the quills it loaded at start and never parses a
- * request's document; `validate_document` and `render_document` go to the pool.
+ * request's document; `validate_document`, `render_document` and `link_document` go to the pool.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -30,6 +30,8 @@ export interface ApiOptions {
 	version: string;
 	/** What the OpenAPI document calls the API. */
 	site?: Titled;
+	/** Whether a page served here opens a link: `serve`'s with its web page, not studio's. */
+	links: boolean;
 	/** Called before any `/api` request is read; an answer refuses it. */
 	admit?: (req: IncomingMessage) => Answer | undefined;
 	/** Headers every `/api` answer to `req` carries, such as CORS's. */
@@ -117,7 +119,7 @@ function markdownInput(req: IncomingMessage, body: Buffer): Record<string, unkno
 				? numeric(value)
 				: key === 'pages'
 					? value.split(',').map(numeric)
-					: key === 'blank'
+					: key === 'blank' || key === 'strict'
 						? value === 'true' || value
 						: value;
 	return { ...input, document: body.toString('utf8') };
@@ -375,6 +377,18 @@ function servedOf(catalog: Catalog): Served[] {
 	return served;
 }
 
+const first = (value: string | string[] | undefined): string | undefined =>
+	(Array.isArray(value) ? value[0] : value)?.split(',')[0]?.trim() || undefined;
+
+/** The app's root as the caller reached it, a proxy's forwarded name and scheme first. */
+function rootUrl(req: IncomingMessage): string {
+	const proto =
+		first(req.headers['x-forwarded-proto']) ??
+		('encrypted' in req.socket && req.socket.encrypted ? 'https' : 'http');
+	const host = first(req.headers['x-forwarded-host']) ?? req.headers.host ?? 'localhost';
+	return `${proto}://${host}/`;
+}
+
 const accepts = (req: IncomingMessage, type: string): boolean =>
 	(req.headers.accept ?? '').toLowerCase().includes(type);
 
@@ -437,6 +451,13 @@ export function apiRoute(options: ApiOptions) {
 					'`GET /api/openapi.json` lists the routes.'
 				);
 			if (method !== 'POST') return notAllowed(path, 'POST');
+			if (op.name === 'link_document' && !options.links)
+				return fail(
+					404,
+					'no_link_page',
+					'no page served here opens a link',
+					'A link opens in `quillmark serve` with web.enabled, not in studio.'
+				);
 			const body = await bodyOf(req, limits.request_bytes);
 			if (isAnswer(body)) return body;
 			const input = await inputOf(req, body);
@@ -449,11 +470,14 @@ export function apiRoute(options: ApiOptions) {
 					? pagesRefused(input as Record<string, unknown>)
 					: undefined);
 			if (over !== undefined) return over;
-			return pool.run(
-				op.name as 'validate_document' | 'render_document',
+			const done = await pool.run(
+				op.name as 'validate_document' | 'render_document' | 'link_document',
 				input,
 				accepts(req, 'application/json')
 			);
+			if (op.name !== 'link_document' || done.status !== 200) return done;
+			const linked = done.body as { fragment: string };
+			return { ...done, body: { ...linked, url: `${rootUrl(req)}${linked.fragment}` } };
 		})();
 		if (answer === undefined) return false;
 		if (answer.status === 204) res.writeHead(204, extra).end();
@@ -485,6 +509,7 @@ export interface RestOptions {
 	limits: Limits;
 	version: string;
 	site?: Titled;
+	links: boolean;
 	/** A quill's load failure as text, for the refusal that names it. */
 	describe: (err: unknown) => string;
 	/** Studio's: children start on the first request, one of them, and a failed reload after a
@@ -516,6 +541,7 @@ export async function restRoutes(options: RestOptions): Promise<AppRoutes> {
 			limits: options.limits,
 			version: options.version,
 			site: options.site,
+			links: options.links,
 			admit: options.admit,
 			headers: options.headers
 		}),

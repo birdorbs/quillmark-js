@@ -1,11 +1,12 @@
 /**
- * The two operations that read a request's document, `validate_document` and
- * `render_document`. They run in a child process alone (`worker.ts`), since the engine has no
+ * The operations that read a request's document, `validate_document`, `render_document` and
+ * `link_document`. They run in a child process alone (`worker.ts`), since the engine has no
  * time or memory budget and a trap poisons the instance (INVARIANTS §"The app").
  */
 
 import type { AuthoringDocument, Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver/node';
+import { deflateRawSync } from 'node:zlib';
 import type { Format } from './contract.js';
 
 /** An answer: the HTTP status, and the body as JSON or the bytes of one artifact. */
@@ -37,6 +38,13 @@ export const fail = (
 export interface ValidateInput {
 	document: string | AuthoringDocument;
 	quill?: string;
+	strict?: boolean;
+}
+
+export interface LinkInput {
+	document: string | AuthoringDocument;
+	quill?: string;
+	name?: string;
 }
 
 export interface RenderInput {
@@ -48,6 +56,7 @@ export interface RenderInput {
 	title?: string;
 	pages?: number[];
 	blank?: boolean;
+	strict?: boolean;
 	/** By attachment key; base64 over JSON, bytes after multipart. */
 	attachments?: Record<string, string | Uint8Array>;
 }
@@ -198,7 +207,9 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 		return {
 			status: 200,
 			body: {
-				ok: !diagnostics.some((d) => d.severity === 'error'),
+				ok: input.strict
+					? diagnostics.length === 0
+					: !diagnostics.some((d) => d.severity === 'error'),
 				ref,
 				diagnostics,
 				document: both(quill, doc)
@@ -216,6 +227,48 @@ const EXTENSIONS: Record<Format, string> = { pdf: 'pdf', docx: 'docx', png: 'png
 
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
 
+const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
+	fail(
+		422,
+		'strict_refused',
+		`${ref} takes the document with ${diagnostics.length} warning(s), and \`strict\` refuses any`,
+		'Fix what the diagnostics name, or drop `strict`.',
+		diagnostics
+	);
+
+/** The version of the `#doc=` payload the app's `client/doclink.ts` decodes. */
+const LINK_FORMAT = '1';
+
+/** The app's `#doc=` fragment for a stored document: deflate-raw, base64url, behind its format. */
+export function linkFragment(stored: string, name?: string): string {
+	const payload = `${LINK_FORMAT}.${deflateRawSync(Buffer.from(stored, 'utf8')).toString('base64url')}`;
+	const hash = new URLSearchParams({ doc: payload });
+	if (name?.trim()) hash.set('name', name.trim());
+	return `#${hash.toString()}`;
+}
+
+/** A document as the fragment the app opens it from, with what holding it to its quill says. */
+export async function linkDocument(ctx: Context, input: LinkInput): Promise<Answer> {
+	let doc: Document | undefined;
+	try {
+		const { quill, ref } = await chosen(ctx, input, 'document');
+		doc = parsed(ctx, quill, ref, input);
+		return {
+			status: 200,
+			body: {
+				ok: true,
+				ref,
+				fragment: linkFragment(doc.toStored(), input.name),
+				diagnostics: [...doc.warnings, ...quill.validate(doc)]
+			}
+		};
+	} catch (err) {
+		return answerOf(ctx, err, 422);
+	} finally {
+		doc?.free();
+	}
+}
+
 export async function renderDocument(
 	ctx: Context,
 	input: RenderInput,
@@ -226,6 +279,10 @@ export async function renderDocument(
 	try {
 		const { quill, ref } = await chosen(ctx, input, 'any');
 		doc = parsed(ctx, quill, ref, input);
+		if (input.strict) {
+			const said = [...doc.warnings, ...quill.validate(doc)];
+			if (said.length > 0) return strictly(ref, said);
+		}
 		const supported = await ctx.engine.supportedFormats(quill);
 		if (!supported.includes(format))
 			return fail(
@@ -253,7 +310,8 @@ export async function renderDocument(
 			...(input.pages === undefined ? {} : { pages: input.pages })
 		};
 		const result = await ctx.engine.render(quill, doc, options, input.today, attachments);
-		const diagnostics = [...quill.warnings, ...doc.warnings, ...result.warnings];
+		const diagnostics = [...doc.warnings, ...result.warnings];
+		if (input.strict && diagnostics.length > 0) return strictly(ref, diagnostics);
 		const paged = result.artifacts.length > 1;
 		if (!json) {
 			if (result.artifacts.length !== 1)

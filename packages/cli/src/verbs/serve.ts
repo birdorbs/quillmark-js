@@ -83,6 +83,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					site: siteName(app, rootOf(source)),
 					describe,
 					author: false,
+					links: app.web.enabled,
 					...apiGuard({
 						corsOrigins: app.api.corsOrigins,
 						perMinute: app.limits.requests_per_minute ?? (loopback ? 0 : PUBLIC_RATE)

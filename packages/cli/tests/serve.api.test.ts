@@ -13,6 +13,8 @@ import { get, request } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { init } from '@quillmark/wasm';
+import { decode } from '../client/doclink.js';
 import { FAILURE, OPERATIONS, operation } from '../src/serve/contract.js';
 import { violations } from '../src/serve/schema.js';
 import { scratch } from './helpers/collection.js';
@@ -273,6 +275,54 @@ describe('serve /api', () => {
 		expect((await held(verdict, 'validate_document')).ref).toMatch(/^showcase@/);
 		const wrong = await markdown('api/render?nonesuch=1');
 		expect(wrong.status).toBe(400);
+	}, 60_000);
+
+	it('makes a link the app opens the document from, at the address it was asked by', async () => {
+		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n\nFrom the API.\n';
+		const res = await fetch(new URL('api/link', api), {
+			method: 'POST',
+			headers: {
+				'content-type': 'application/json',
+				'x-forwarded-host': 'forms.example.org',
+				'x-forwarded-proto': 'https'
+			},
+			body: JSON.stringify({ document, name: 'A draft' })
+		});
+		expect(res.status).toBe(200);
+		const link = (await held(res, 'link_document')) as {
+			url: string;
+			fragment: string;
+			diagnostics: { code?: string }[];
+		};
+		expect(link.url).toBe(`https://forms.example.org/${link.fragment}`);
+		expect(link.diagnostics.map((d) => d.code)).toContain('validation::unknown_field');
+		const hash = new URLSearchParams(link.fragment.slice(1));
+		expect(hash.get('name')).toBe('A draft');
+		const { Document } = await init();
+		const opened = Document.fromStored(await decode(hash.get('doc')!));
+		const sent = Document.parse(document);
+		try {
+			expect(opened.toMarkdown()).toBe(sent.toMarkdown());
+		} finally {
+			opened.free();
+			sent.free();
+		}
+	});
+
+	it('refuses a document that draws a warning under strict, and passes it without', async () => {
+		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n';
+		const loose = await post(api, 'api/render', { document });
+		expect(loose.status).toBe(200);
+		const strict = await post(api, 'api/render', { document, strict: true });
+		expect(strict.status).toBe(422);
+		const refused = (await held(strict, 'render_document')) as {
+			error: { code: string };
+			diagnostics: { code?: string }[];
+		};
+		expect(refused.error.code).toBe('serve::strict_refused');
+		expect(refused.diagnostics.map((d) => d.code)).toContain('validation::unknown_field');
+		const verdict = await post(api, 'api/validate', { document, strict: true });
+		expect(((await held(verdict, 'validate_document')) as { ok: boolean }).ok).toBe(false);
 	}, 60_000);
 
 	it('takes attachments as multipart file parts', async () => {
