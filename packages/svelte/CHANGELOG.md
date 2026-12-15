@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.52.0 - 2026-12-15
+
 **A card's panels open one at a time again.** Opening a section closes the one that was open, and the pressed header stays in view as the section above it closes; ⌥/Alt-click or Alt+Enter opens a section beside the open ones, which the header's tooltip says (`strings.groupBeside`). A landing in a closed section opens it alone, and one in an open section leaves the others open.
 
 **A focused table cell rings the whole cell.** The edge and the raised plane take the cell's column and the row's height, the same shape in every column, where they hugged the control: a number's box around its figure, a one-line box in a row another cell wraps. The value stays on the row's first line.
