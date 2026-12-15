@@ -412,11 +412,13 @@ li.ProseMirror-selectednode::after {
    data's shape, and a grip still lines up with its line by construction rather than by
    a measured overlay: it is inside the cell it names.
 
-   Each control comes up alone. A grip or a bar is drawn while the pointer is on that
-   control, while it holds the focus, or while it is the one the gesture is about — a
-   selected line, a lifted one. The target is there the whole time either way, an
-   invisible button being hit-tested like any other, so what the reveal decides is what
-   the table looks like under a passing pointer, not what it answers to. */
+   A line's chrome comes up with the line, the rule a form's table keeps for its rows
+   (`visual/ArrayField.svelte` §`.qm-row-handle`): the cell the pointer is on and the cell
+   the caret is in each draw the grip of every line they cover and the add bar past an edge
+   they meet, a control under the pointer draws itself, and the line a gesture is about —
+   a selected one, a lifted one — stays drawn through it. The target is there the whole
+   time either way, an invisible button being hit-tested like any other, so what the
+   reveal decides is what the table looks like, not what it answers to. */
 
 /* The band, and the whole of what it costs. `padding` opens it on all four sides,
    because each axis begins with a grip and ends with an add bar; the island's negative
@@ -631,8 +633,13 @@ li.ProseMirror-selectednode::after {
    the size of the mark on it, on a control the pointer has to find. */
 .qm-table-grip {
 	color: var(--_qm-ink-label);
-	/* The pointer owns this gesture, not the page's scroll: a grip drags. */
+	/* A grip drags, and says so as the form table's handle does; the pointer owns the
+	   gesture, not the page's scroll. */
+	cursor: grab;
 	touch-action: none;
+}
+.qm-table-grip.qm-table-lifted {
+	cursor: grabbing;
 }
 .qm-table-grip[data-axis='column'] {
 	inset-inline: 0;
@@ -668,23 +675,31 @@ li.ProseMirror-selectednode::after {
 	top: 100%;
 	height: var(--_qm-tap-min);
 }
-/* The reveal is the control's own: one comes up while the
-   pointer is on that control, or while it is what a gesture is about — the selected line's grip, and the lifted one, which is drawn through a drag the
-   pointer has travelled off. A cell under the pointer draws its row's and its column's
-   grips (`table-view.ts` §`onHover`), one pill on each axis and none anywhere else.
+/* The reveal. `data-near` is the pointer's cell's chrome (`table-view.ts` §`onHover`) and
+   `data-caret` the caret's (§`markCaret`); a control under the pointer draws itself, and the
+   selected line's grip and the lifted one stay drawn through a gesture the pointer has
+   travelled off.
 
    Opacity rather than absence, so every control keeps its box and is hit-tested wherever
-   it sits. A grip's reach and a bar's are the pointer's alone and neither holds focus, so
-   neither carries a focus rung: what a keyboard draws a line with is the cell the
-   selection runs through (`table-view.ts` §`cellKeys`), and the wash and the selected
-   grip's tint are what say so. */
+   it sits. Neither family holds focus, so neither carries a focus rung: what a keyboard
+   draws a line with is the cell the selection runs through (`table-view.ts` §`cellKeys`),
+   and the wash and the selected grip's tint are what say so.
+
+   Where nothing hovers, the add bars rest drawn, as a form table's row actions do: a tap
+   on a band it cannot see would otherwise grow the table blind. The grips come up with the
+   caret's cell, which a tap gives. */
 :is(.qm-table-grip, .qm-table-add) {
 	opacity: 0;
 	transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-.qm-table-add:hover,
-.qm-table-grip:is([data-near], :hover, [aria-pressed='true'], .qm-table-lifted) {
+.qm-table-add:is([data-near], [data-caret], :hover),
+.qm-table-grip:is([data-near], [data-caret], :hover, [aria-pressed='true'], .qm-table-lifted) {
 	opacity: 1;
+}
+@media (hover: none) {
+	.qm-table-add {
+		opacity: 1;
+	}
 }
 
 /* A weighted table spans the leaf, laid out fixed, so the stored weights are the
@@ -699,8 +714,10 @@ li.ProseMirror-selectednode::after {
 }
 
 /* A column border's handle: in the band, astride the border after its header cell, the
-   band's height. It draws a rule along the border while the pointer is on it or while
-   it is being dragged, and nothing at rest. */
+   band's height. While the pointer is on it or it is being dragged it draws a rule from
+   the band down the whole border it moves, the grid's height measured onto the frame
+   (`table-view.ts` §`measureRule`), and nothing at rest. The rule takes no presses: past
+   the band it lies over the cells. */
 .qm-table-resize {
 	position: absolute;
 	z-index: 1;
@@ -716,6 +733,10 @@ li.ProseMirror-selectednode::after {
 }
 .qm-table-resize::before {
 	content: '';
+	position: absolute;
+	top: 0;
+	height: calc(100% + var(--_grid-height, 0px));
+	pointer-events: none;
 	width: var(--_qm-ring-width);
 	border-radius: var(--_qm-radius-pill);
 	background: var(--_qm-accent);
