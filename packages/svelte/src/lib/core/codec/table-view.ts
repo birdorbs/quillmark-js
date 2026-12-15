@@ -468,8 +468,12 @@ class TableIslandView implements NodeView {
 	/** The seat the last cell edit was typed in, so the next keystroke there joins its undo
 	 *  step; any other write clears it. */
 	private typedIn: string | undefined;
-	/** The grips of the row and column under the pointer, drawn up. */
+	/** The add bars, by the axis each appends to. */
+	private adds = new Map<Axis, HTMLButtonElement>();
+	/** The line chrome of the cell under the pointer, drawn up. */
 	private near: HTMLButtonElement[] = [];
+	/** The line chrome of the cell the caret is in, drawn up. */
+	private caret: HTMLButtonElement[] = [];
 
 	constructor(
 		private node: PMNode,
@@ -604,28 +608,51 @@ class TableIslandView implements NodeView {
 	};
 
 	/**
-	 * A cell under the pointer draws its row's and column's grips; a control under it is its own
-	 * reveal.
+	 * A cell's line chrome: the grip of every row and column it covers, and the add bar past an
+	 * edge it meets. What the pointer and the caret each draw up.
+	 */
+	private chromeOf(cell: MountedCell | undefined): HTMLButtonElement[] {
+		if (!cell) return [];
+		const props = this.props();
+		const lines: Line[] = [];
+		for (let r = cell.r; r < cell.r + cell.span.rowspan; r++) lines.push({ axis: 'row', index: r });
+		for (let c = cell.c; c < cell.c + cell.span.colspan; c++)
+			lines.push({ axis: 'column', index: c });
+		const chrome = lines.map((line) => this.grips.get(lineKey(line))?.grip);
+		if (cell.r + cell.span.rowspan === rowCount(props)) chrome.push(this.adds.get('row'));
+		if (cell.c + cell.span.colspan === columnCount(props)) chrome.push(this.adds.get('column'));
+		return chrome.filter((el): el is HTMLButtonElement => !!el);
+	}
+
+	/** Draw `next` up under `attr`, and drop it from what held it before. */
+	private reveal(attr: string, held: HTMLButtonElement[], next: HTMLButtonElement[]): void {
+		for (const el of held) if (!next.includes(el)) el.removeAttribute(attr);
+		for (const el of next) el.setAttribute(attr, '');
+	}
+
+	/**
+	 * A cell under the pointer draws its line chrome ({@link TableIslandView.chromeOf}); a
+	 * control under it is its own reveal.
 	 */
 	private readonly onHover = (event: MouseEvent): void => {
 		const target = event.target as Element | null;
 		const box = target?.closest?.(CONTROLS) ? null : target?.closest?.('.qm-table-cell');
-		const cell = box ? this.cells.find((m) => m.box === box) : undefined;
-		const next = cell
-			? [
-					this.grips.get(lineKey({ axis: 'row', index: cell.r }))?.grip,
-					this.grips.get(lineKey({ axis: 'column', index: cell.c }))?.grip
-				].filter((grip): grip is HTMLButtonElement => !!grip)
-			: [];
-		for (const grip of this.near) if (!next.includes(grip)) grip.removeAttribute('data-near');
-		for (const grip of next) grip.setAttribute('data-near', '');
+		const next = this.chromeOf(box ? this.cells.find((m) => m.box === box) : undefined);
+		this.reveal('data-near', this.near, next);
 		this.near = next;
 	};
 
 	private readonly onLeave = (): void => {
-		for (const grip of this.near) grip.removeAttribute('data-near');
+		this.reveal('data-near', this.near, []);
 		this.near = [];
 	};
+
+	/** The caret's cell draws its line chrome as the pointer's does, read once the focus settles. */
+	private markCaret(): void {
+		const next = this.chromeOf(this.cells.find((m) => m.view.hasFocus()));
+		this.reveal('data-caret', this.caret, next);
+		this.caret = next;
+	}
 
 	/** A copy over a held rectangle writes its cells (`table-copy.ts`). Captured, since the
 	 *  caret's cell would otherwise copy its own text selection over them. */
@@ -1332,11 +1359,19 @@ class TableIslandView implements NodeView {
 		const handle = el('span', 'qm-table-resize');
 		handle.setAttribute('aria-hidden', 'true');
 		handle.addEventListener('mousedown', (e) => e.preventDefault());
+		handle.addEventListener('pointerenter', () => this.measureRule());
 		handle.addEventListener('pointerdown', (e) => this.onResizeDown(c, handle, e));
 		handle.addEventListener('dblclick', () => {
 			if (this.props().widths) this.write(setWidths(this.props(), undefined));
 		});
 		return handle;
+	}
+
+	/** The grid's height, which a border's rule runs down from the band (`prose.css`). */
+	private measureRule(): void {
+		const grid = this.frame?.querySelector('.qm-table');
+		if (grid)
+			this.frame?.style.setProperty('--_grid-height', `${grid.getBoundingClientRect().height}px`);
 	}
 
 	private readonly onResizeDown = (c: number, handle: HTMLElement, event: PointerEvent): void => {
@@ -1390,6 +1425,7 @@ class TableIslandView implements NodeView {
 		const widths = this.resized(resize, event.clientX);
 		const total = widths.reduce((a, b) => a + b, 0);
 		this.weigh(widths.map((w) => `${(w / total) * 100}%`));
+		this.measureRule();
 	};
 
 	private readonly onResizeUp = (event: PointerEvent): void => {
@@ -1434,7 +1470,9 @@ class TableIslandView implements NodeView {
 		this.endResize();
 		this.teardownCells();
 		this.grips.clear();
+		this.adds.clear();
 		this.near = [];
+		this.caret = [];
 		this.clusters = [];
 		this.headerCluster = undefined;
 		this.cellCluster = undefined;
@@ -1708,6 +1746,7 @@ class TableIslandView implements NodeView {
 		if (axis === 'row') btn.setAttribute('data-qm-tip-side', 'bottom');
 		btn.tabIndex = -1;
 		btn.appendChild(el('span', 'qm-table-add-bar'));
+		this.adds.set(axis, btn);
 		return btn;
 	}
 
@@ -1757,11 +1796,15 @@ class TableIslandView implements NodeView {
 					this.clearSelection();
 					this.retireIsland();
 					this.paintCellCluster();
+					this.markCaret();
 					this.deps.onCellFocus();
 					return false;
 				},
 				blur: () => {
-					queueMicrotask(() => this.paintCellCluster());
+					queueMicrotask(() => {
+						this.paintCellCluster();
+						this.markCaret();
+					});
 					return false;
 				}
 			}

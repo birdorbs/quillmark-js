@@ -551,6 +551,41 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
+	it('a cell draws the chrome of every line it covers, and the add bar past an edge it meets', () => {
+		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 }));
+		const near = () =>
+			Array.from(field.el.querySelectorAll('[data-near]')).map((g) => g.getAttribute('aria-label'));
+		const merged = field.el.querySelector('.qm-table-cell[colspan]')!;
+		merged.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+		expect(near()).toEqual([
+			'Select column 1',
+			'Select column 2',
+			'Select row 1',
+			'Select row 2',
+			'Add column',
+			'Add row'
+		]);
+		field.destroy();
+	});
+
+	it('the caret’s cell draws its line chrome as the pointer’s does, until the focus leaves', async () => {
+		const { field } = tableLeaf(LETTERED);
+		const drawn = () =>
+			Array.from(field.el.querySelectorAll('[data-caret]')).map((g) =>
+				g.getAttribute('aria-label')
+			);
+		const views = cellViews(field);
+		views[2].focus();
+		expect(drawn()).toEqual(['Select column 1', 'Select row 1']);
+		views[5].focus();
+		await Promise.resolve();
+		expect(drawn()).toEqual(['Select column 2', 'Select row 2', 'Add column', 'Add row']);
+		views[5].dom.blur();
+		await Promise.resolve();
+		expect(drawn()).toEqual([]);
+		field.destroy();
+	});
+
 	it('a grip press carries the caret onto the line, which is where the verbs bind', () => {
 		const { field } = tableLeaf(LETTERED);
 		const views = cellViews(field);
