@@ -65,6 +65,7 @@
 	import type { Kept } from './drawer';
 	import { decode, digest, dropFragment, linkedName, linkedPayload, linkTo } from './doclink';
 	import { hold, type Hold } from './hold';
+	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
 
 	/** The dev server's signal that a repack landed. */
 	const REPACKED = 'studio:quiver-repacked';
@@ -338,6 +339,11 @@
 	let writes = $state.raw(false);
 	/** Whether it writes Word, which a Typst quill does and an acroform one does not. */
 	let words = $state.raw(false);
+	/** Whether the document leaves as a file to reopen, which the app's does and studio's,
+	 *  whose door is the source, does not. */
+	const keeps = !author;
+	/** Whether Download PDF has formats past it, under its caret. */
+	const past = $derived(words || keeps);
 
 	/**
 	 * The document out as the file a reader keeps, named by the reader's name for it, else by
@@ -470,6 +476,8 @@
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
 	/** A link that did not decode, said until the next edit or pick. */
 	let badLink = $state.raw(false);
+	/** Why the file the reader opened did not, said until the next edit or open. */
+	let badFile = $state.raw<string | undefined>();
 
 	const labelOf = (name: string): string => formLabel(catalog, name);
 	/** The forms New offers, each by its label with its description beside. */
@@ -502,6 +510,7 @@
 		sentName = undefined;
 		asSent = undefined;
 		badLink = false;
+		badFile = undefined;
 		drawer.sayTabDocument(undefined);
 	}
 
@@ -683,6 +692,81 @@
 		}
 	}
 
+	/**
+	 * Open a file Save as file wrote, kept at once: the reader chose it, and it is how their
+	 * work returns to a drawer the browser cleared. A file whose document the drawer holds as
+	 * it stands opens that one. A file that does not parse, or names a quill not served, is
+	 * refused and the document on screen stays.
+	 */
+	async function openFile(file: File): Promise<void> {
+		if (!quiver || !core) return;
+		drawerOpen = false;
+		badFile = undefined;
+		let stored: string;
+		let ref: string;
+		let at: { name: string; version: string } | undefined;
+		// The drawer holds a document under the ref it opened on, which is canonical.
+		let landed: string;
+		try {
+			stored = await file.text();
+			const probe = core.Document.fromStored(stored);
+			try {
+				ref = probe.quillRef;
+				at = resolved(quiver, ref) ?? resolved(quiver, ref.split('@')[0]!);
+				if (at) probe.setQuillRef(`${at.name}@${at.version}`);
+				landed = probe.toStored();
+			} finally {
+				probe.free();
+			}
+		} catch {
+			badFile = 'That file didn’t open';
+			return;
+		}
+		if (!at) {
+			badFile = `That file is a “${ref.split('@')[0]}” form, which isn’t here`;
+			return;
+		}
+		flush();
+		const same = (await drawer.list().catch(() => [])).find(
+			(d) => d.stored === stored || d.stored === landed
+		);
+		if (same) return openKept(same);
+		missed = undefined;
+		leave();
+		sentName = nameOfFile(file.name) || undefined;
+		await openStored(stored);
+		if (open) await keep();
+	}
+
+	/** A file dragged over the page is offered the drop. */
+	function dragOver(event: DragEvent): void {
+		if (author || !event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'copy';
+	}
+
+	/** A JSON file dropped is the page's wherever it lands, before the editor under it can
+	 *  take it as text; any other file is the page's where nothing under it took it. */
+	function dropping(event: DragEvent, first: boolean): void {
+		const file = event.dataTransfer?.files[0];
+		if (author || event.defaultPrevented || !file) return;
+		if (first && !/\.json$/i.test(file.name)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		void openFile(file);
+	}
+
+	/** The document on screen as a file, named as the head names it. */
+	function saveFile(): void {
+		const at = open;
+		if (!at || !picked) return;
+		flush();
+		const name = kept
+			? nameOf(kept)
+			: (sentName ?? `${labelOf(picked.name)}, ${shortDay.format(Date.now())}`);
+		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
+	}
+
 	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
 	function startNew(quill: string): void {
 		drawerOpen = false;
@@ -792,6 +876,7 @@
 		edited = true;
 		missed = undefined;
 		badLink = false;
+		badFile = undefined;
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
@@ -871,6 +956,9 @@
 	onpagehide={flush}
 	onhashchange={() => !author && void openLink()}
 	onkeydown={printKey}
+	ondragover={dragOver}
+	ondropcapture={(e) => dropping(e, true)}
+	ondrop={(e) => dropping(e, false)}
 />
 
 <div class="qm-workspace">
@@ -955,6 +1043,8 @@
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
+			{:else if badFile}
+				<span class="qm-status" role="status" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
 					>Open as sent</button
@@ -1084,7 +1174,7 @@
 				<!-- What the page is for, so the one filled button on it, and the formats past
 				     it under its caret: a list under the caret where the head is wide, rows of
 				     the menu where it is not. -->
-				<div class={['download', { 'qm-pair': words }]}>
+				<div class={['download', { 'qm-pair': past }]}>
 					<button
 						class="qm-control qm-filled"
 						type="button"
@@ -1092,14 +1182,14 @@
 						disabled={!live?.session}
 						onclick={() => act(() => download('pdf'))}>Download PDF</button
 					>
-					{#if words}
+					{#if past}
 						<button
 							class="qm-control qm-filled qm-caret"
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
 							data-testid="formats"
-							disabled={!live?.session}
+							disabled={!live?.session && !(keeps && open)}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
 						</button>
@@ -1110,24 +1200,46 @@
 							bind:this={formats}
 							ontoggle={placeFormats}
 						>
-							<button
-								class="qm-control"
-								type="button"
-								data-testid="download-word"
-								disabled={!live?.session}
-								onclick={() => formatAct(() => download('docx'))}>Download Word</button
-							>
+							{#if words}
+								<button
+									class="qm-control"
+									type="button"
+									data-testid="download-word"
+									disabled={!live?.session}
+									onclick={() => formatAct(() => download('docx'))}>Download Word</button
+								>
+							{/if}
+							{#if keeps}
+								<button
+									class="qm-control"
+									type="button"
+									data-testid="save-file"
+									disabled={!open}
+									onclick={() => formatAct(saveFile)}>Save as file</button
+								>
+							{/if}
 						</div>
 					{/if}
 				</div>
-			{:else if words}
-				<button
-					class="qm-control qm-filled"
-					type="button"
-					data-testid="download-word"
-					disabled={!live?.session}
-					onclick={() => act(() => download('docx'))}>Download Word</button
-				>
+			{:else}
+				{#if words}
+					<button
+						class="qm-control qm-filled"
+						type="button"
+						data-testid="download-word"
+						disabled={!live?.session}
+						onclick={() => act(() => download('docx'))}>Download Word</button
+					>
+				{/if}
+				{#if keeps}
+					<button
+						class="qm-control"
+						type="button"
+						data-testid="save-file"
+						disabled={!open}
+						onclick={() => act(saveFile)}>Save as file</button
+					>
+				{/if}
 			{/if}
 		</div>
 	</header>
@@ -1150,6 +1262,7 @@
 					onDuplicate={duplicate}
 					onDelete={trash}
 					onNew={startNew}
+					onOpenFile={(file) => void openFile(file)}
 					onClose={() => (drawerOpen = false)}
 				/>
 			{/if}

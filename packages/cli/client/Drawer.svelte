@@ -3,10 +3,12 @@
   first, the one on screen marked, Duplicate and Delete behind its ⋯. New is where a form is
   chosen: one form starts at once, several are listed under it, each by its label with its
   description beside. Empty, it says whose app this is and where a document goes once
-  edited, so a first visit opens on a sentence rather than a bare New.
+  edited, so a first visit opens on a sentence rather than a bare New. Open file is under New,
+  for a document saved as a file.
 -->
 <script lang="ts">
 	import type { Kept } from './drawer';
+	import { ACCEPT } from './docfile';
 
 	interface Form {
 		name: string;
@@ -26,6 +28,7 @@
 		onDuplicate: (kept: Kept) => void;
 		onDelete: (kept: Kept) => void;
 		onNew: (quill: string) => void;
+		onOpenFile: (file: File) => void;
 		onClose: () => void;
 	}
 
@@ -40,6 +43,7 @@
 		onDuplicate,
 		onDelete,
 		onNew,
+		onOpenFile,
 		onClose
 	}: Props = $props();
 
@@ -75,6 +79,14 @@
 		verb();
 	}
 
+	let picker: HTMLInputElement | undefined = $state.raw();
+
+	function picked(): void {
+		const file = picker?.files?.[0];
+		if (picker) picker.value = '';
+		if (file) onOpenFile(file);
+	}
+
 	let panel: HTMLElement | undefined = $state.raw();
 	$effect(() => {
 		panel?.querySelector<HTMLElement>('button')?.focus();
@@ -104,7 +116,7 @@
 				aria-expanded={forms.length > 1 ? choosing : undefined}
 				onclick={startNew}
 			>
-				<span class="name"><span class="plus" aria-hidden="true">+</span>New</span>
+				<span class="name"><span class="glyph" aria-hidden="true">+</span>New</span>
 			</button>
 		</li>
 		{#if choosing}
@@ -122,6 +134,26 @@
 				</li>
 			{/each}
 		{/if}
+		<li class="row">
+			<button
+				class="open"
+				type="button"
+				data-testid="drawer-open-file"
+				onclick={() => picker?.click()}
+			>
+				<span class="name"><span class="glyph" aria-hidden="true">↑</span>Open file…</span>
+			</button>
+			<input
+				class="picker"
+				type="file"
+				accept={ACCEPT}
+				tabindex="-1"
+				aria-hidden="true"
+				data-testid="drawer-file"
+				bind:this={picker}
+				onchange={picked}
+			/>
+		</li>
 		{#each docs as kept (kept.id)}
 			<li class={['row', { on: kept.id === current }]}>
 				<button
@@ -256,7 +288,7 @@
 		font-weight: var(--qmh-weight-mid);
 	}
 
-	.plus {
+	.glyph {
 		display: inline-block;
 		inline-size: 1em;
 		margin-inline-end: var(--qmh-space);
@@ -264,7 +296,11 @@
 		text-align: center;
 	}
 
-	/* A form under New stands in by the plus's width, so the list reads as New's. */
+	.picker {
+		display: none;
+	}
+
+	/* A form under New stands in by the glyph's width, so the list reads as New's. */
 	.form .open {
 		padding-inline-start: calc(var(--qmh-space-3) + 1em + var(--qmh-space));
 	}
