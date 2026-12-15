@@ -673,9 +673,8 @@
 		color: var(--_qm-ink);
 	}
 	/* An added item's title is its value, an input drawn as the roster's titles are: its
-	 text starts where theirs does, one gap past the tick, and its well comes up under
-	 the pointer and the focus, flush with the tick, so at rest the row reads as the rows
-	 above it. */
+	 text starts where theirs does, one gap past the tick, and its well comes up with the
+	 focus, flush with the tick, so at rest the row reads as the rows above it. */
 	.qm-member-title-input {
 		flex: 1;
 		min-width: 0;
@@ -683,9 +682,6 @@
 		padding-inline-start: var(--_qm-space-2);
 		background: transparent;
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-member-title-input:hover {
-		background: var(--_qm-surface-hover);
 	}
 	.qm-member-title-input:focus {
 		background: var(--_qm-surface-well);

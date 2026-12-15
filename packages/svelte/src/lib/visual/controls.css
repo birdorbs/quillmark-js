@@ -104,8 +104,9 @@
 	caret-color: currentColor;
 }
 /* The box is an edge inside the card's own fill (INVARIANTS §"A plane is a tone, not
- an outline"): a light edge finds a field at a glance, and the field the pointer or
- the focus is on deepens it. Inset, so the edge costs no layout and a focus ring
+ an outline"): a light edge finds a field at a glance, and the field the focus is in
+ deepens it. The pointer changes nothing: the edge already says where a field is,
+ and a deepening under the pointer would only repeat it. Inset, so the edge costs no layout and a focus ring
  draws outside it. */
 :where(.qm-control-box),
 :where(.qm-input) {
@@ -115,7 +116,7 @@
 	background: var(--_qm-surface);
 	box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
 }
-:where(.qm-control-box, .qm-input):where(:hover, :focus-within) {
+:where(.qm-control-box, .qm-input):where(:focus-within) {
 	box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge-active);
 }
 /* A control with an error drawn under it takes the danger hue on its edge and in its

@@ -861,8 +861,8 @@
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 	}
 	/* A hairline across the card on the region's top edge, between the fields and the
-	 page. It is the body's edge, so it rests and deepens as a well's does, under the
-	 pointer or the focus. A body that opens its card stands under nothing to divide it
+	 page. It is the body's edge, so it rests and deepens as a well's does, with the
+	 focus. A body that opens its card stands under nothing to divide it
 	 from. */
 	.qm-card-body > .qm-body-leaf:not(:first-child)::after {
 		content: '';
@@ -872,7 +872,7 @@
 		border-top: var(--_qm-border-width) solid var(--_qm-well-edge);
 		pointer-events: none;
 	}
-	.qm-card-body > .qm-body-leaf:not(:first-child):is(:hover, :focus-within)::after {
+	.qm-card-body > .qm-body-leaf:not(:first-child):focus-within::after {
 		border-top-color: var(--_qm-well-edge-active);
 	}
 	.qm-card-body > .qm-body-leaf:first-child {

@@ -160,7 +160,7 @@
 	/* A field's edge, drawn inside it: the blank on a printed form. It rests light, a
 	   fifth of the ink, so a card of many fields reads as the page and not as its
 	   frames, and deepens to 3:1 against the card at both poles (WCAG 1.4.11) on the
-	   field the pointer or the focus is on. Translucent as `hover` is, so it darkens a
+	   field the focus is in. Translucent as `hover` is, so it darkens a
 	   light card and lightens a dark one by the same measure. */
 	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 20%, transparent);
 	--_qm-well-edge-active: color-mix(in oklab, var(--_qm-fg) 60%, transparent);
