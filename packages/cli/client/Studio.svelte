@@ -52,6 +52,7 @@
 		labelOf as formLabel,
 		openQuiver,
 		authorControls,
+		stampedLinks,
 		stampedSite,
 		type Catalog,
 		type Site
@@ -91,6 +92,7 @@
 	let phase = $state.raw<Phase>({ kind: 'booting' });
 	let catalog = $state.raw<Catalog | undefined>();
 	const site: Site | undefined = stampedSite();
+	const links = stampedLinks();
 	/** Whether the author's controls show; the app hides them. */
 	const author = authorControls();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
@@ -1241,6 +1243,14 @@
 					>
 				{/if}
 			{/if}
+			{#if links.length > 0}
+				<!-- The deployer's links, past the verbs and parted from them by a rule. -->
+				<nav class="links" aria-label="Links" data-testid="links">
+					{#each links as link (link.href)}
+						<a href={link.href} target="_blank" rel="noopener">{link.label}</a>
+					{/each}
+				</nav>
+			{/if}
 		</div>
 	</header>
 
@@ -1434,6 +1444,15 @@
 		display: none;
 	}
 
+	.links {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-4);
+		margin-inline-start: var(--qmh-space-2);
+		padding-inline-start: var(--qmh-space-4);
+		border-inline-start: var(--qmh-border-width) solid var(--qmh-border);
+	}
+
 	/* The document's name, with its form as a crumb before it: the form's label says what it
 	   is, so an unnamed document is named by its day alone, in the placeholder's ink. Before
 	   a document is kept, the form is the title. */
@@ -1623,6 +1642,24 @@
 
 		.state:empty {
 			display: none;
+		}
+
+		.links {
+			order: 2;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0;
+			margin: var(--qmh-space) 0 0;
+			padding: var(--qmh-space) 0 0;
+			border-inline-start: 0;
+			border-block-start: var(--qmh-border-width) solid var(--qmh-border);
+		}
+
+		.links > a {
+			display: flex;
+			align-items: center;
+			min-block-size: var(--qmh-tap);
+			padding-inline: var(--qmh-space-3);
 		}
 
 		/* The menu is where a narrow head keeps the site's name. */

@@ -27,7 +27,12 @@ describe('app.yaml', () => {
 		const dir = await temp.dir();
 		const app = await readApp(dir);
 		expect(app.file).toBeUndefined();
-		expect(app.web).toEqual({ enabled: true, theme: undefined, authorControls: false });
+		expect(app.web).toEqual({
+			enabled: true,
+			theme: undefined,
+			authorControls: false,
+			links: []
+		});
 		expect(app.api).toEqual({ enabled: true, corsOrigins: [] });
 		expect(app.limits).toEqual(defaultLimits());
 		expect(siteName(app, join(dir, 'forms'))).toEqual({ name: 'forms' });
@@ -42,7 +47,7 @@ describe('app.yaml', () => {
 				'drafts: true',
 				'listen: { host: 0.0.0.0, port: 8080 }',
 				'allow_hosts: [forms.example.org]',
-				'web: { author_controls: true }',
+				'web: { author_controls: true, links: { GitHub: "https://github.com/o/r", Docs: "https://o.dev/" } }',
 				'api: { cors_origins: ["https://example.org"] }',
 				'limits: { workers: 2, max_ppi: 150 }'
 			].join('\n'),
@@ -53,7 +58,15 @@ describe('app.yaml', () => {
 		expect(app.drafts).toBe(true);
 		expect(app.listen).toEqual({ host: '0.0.0.0', port: 8080 });
 		expect(app.allowHosts).toEqual(['forms.example.org']);
-		expect(app.web).toEqual({ enabled: true, theme: join(dir, 'app.css'), authorControls: true });
+		expect(app.web).toEqual({
+			enabled: true,
+			theme: join(dir, 'app.css'),
+			authorControls: true,
+			links: [
+				{ label: 'GitHub', href: 'https://github.com/o/r' },
+				{ label: 'Docs', href: 'https://o.dev/' }
+			]
+		});
 		expect(app.api.corsOrigins).toEqual(['https://example.org']);
 		expect(app.limits).toMatchObject({ workers: 2, queue: 32, max_ppi: 150 });
 		expect(siteName(app, dir)).toEqual({
@@ -70,6 +83,12 @@ describe('app.yaml', () => {
 			['drafts: "yes"', /drafts takes true or false/],
 			['limits: { workers: 0 }', /limits.workers takes 1 or more/],
 			['web: { theme: brand.css }', /web.theme names brand.css/],
+			[
+				'web: { links: [https://o.dev] }',
+				/web.links takes labels, each naming an https:\/\/ address/
+			],
+			['web: { links: { Docs: "javascript:alert(1)" } }', /web.links takes labels/],
+			['web: { links: { Docs: "http://o.dev" } }', /web.links takes labels/],
 			['- a list', /holds a list/]
 		] as const)
 			await expect(readApp(await appWith(yaml)), yaml).rejects.toThrow(said);

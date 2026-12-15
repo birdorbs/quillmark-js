@@ -229,11 +229,15 @@ The person running the app configures it in `app.yaml` beside `quills/`, or name
 ```yaml
 name: Office forms
 description: The forms the office fills in.
-quills: ./quills # a quills/ folder, a quill, a .quill or a directory pack wrote
+quills: . # the directory holding quills/, a quill, a .quill or a directory pack wrote
 drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
 allow_hosts: [forms.example.org] # names answered beside localhost
-web: { enabled: true, theme: app.css, author_controls: false }
+web:
+  enabled: true
+  theme: app.css
+  author_controls: false
+  links: { GitHub: https://github.com/you/forms } # labels and https:// addresses, past the verbs
 api: { enabled: true, cors_origins: [https://intranet.example.org] }
 limits:
   workers: 3 # render processes, 1 or more; default the CPU count less one, at most 4
