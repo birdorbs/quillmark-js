@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A focused table cell rings the whole cell.** The edge and the raised plane take the cell's column and the row's height, the same shape in every column, where they hugged the control: a number's box around its figure, a one-line box in a row another cell wraps. The value stays on the row's first line.
+
 **A table field's row lights up by the rule its controls come up by.** The row the pointer is on and the row the focus is in each take the well's tone, where a hovered row stayed bare while another held the focus though its handle and remove had come up. The tone spans the whole row, under the remove and the handle too, where it stopped short of the remove.
 
 **A hairline divides a card's fields from its body.** It runs across the card at the top of the body's region, in a field's edge colour, and deepens as a field's edge does while the pointer or the focus is on the body; a card whose body comes first draws none.
