@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**On a touch screen a tapped button no longer keeps its hover fill, and the tips card's controls sit closer together.** A glyph button, an add strip and a chip draw their hover fill and ink only where the pointer can hover, so the tips card's × no longer shows a filled square after the › tapped into it. Under a coarse pointer the tips card's ‹ and › keep their 44px targets but overhang the counter beside them, so the three controls take about two thirds of the width they did and the tip has more of the line.
+
 ## v0.53.0 - 2026-12-15
 
 **The tips card reads as the editor's, not as the body's next paragraph.** It is a drawer under the main card: the well's tone inside a hairline, inset a little from the card's sides so the card's bottom edge is the seam, its hairline the one that divides a card's fields from its body, where it was a warm tint flush with the card and no edge between them. The tip is drawn in the label face, size and ink, where it was a typewriter face at the body's size. Inline code keeps the mono face inside a hairline and bold takes the written ink. Under forced colours the drawer draws the main card's edge.

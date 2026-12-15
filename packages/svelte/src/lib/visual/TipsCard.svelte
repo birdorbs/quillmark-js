@@ -160,8 +160,23 @@
 		padding: 0;
 		color: inherit;
 	}
-	.qm-tips-btn:hover:not(:disabled) {
-		color: var(--_qm-ink);
+	@media (hover: hover) {
+		.qm-tips-btn:hover:not(:disabled) {
+			color: var(--_qm-ink);
+		}
+	}
+	/* A finger's floor is near twice the glyph row, so at full width the three controls
+	 take a third of a phone's column and the tip wraps beside them. Each target keeps the
+	 floor, but its sides overhang the row by the difference from a line's height, over
+	 the gap and the counter, which take no press. The last box keeps its end on the
+	 column, so its focus ring stays inside the drawer. */
+	@media (pointer: coarse) {
+		.qm-tips-btn {
+			margin-inline: calc((1lh - var(--_qm-tap-min)) / 2);
+		}
+		.qm-tips-btn:last-child {
+			margin-inline-end: 0;
+		}
 	}
 	.qm-tips-count {
 		font-variant-numeric: tabular-nums;
