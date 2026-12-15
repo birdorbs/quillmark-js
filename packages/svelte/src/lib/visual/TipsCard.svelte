@@ -109,10 +109,11 @@
 
 <style>
 	/* A drawer under `main`, not a block beside it: a square top pulled up by the radius
-	 so `main`'s rounded bottom corners sit over it, and inset by that radius, the widest
-	 it can stand with its sides meeting the card where the corner's curve has run flat,
-	 rather than on its slope. Document-level guidance is the main card's, not a card of
-	 its own.
+	 so `main`'s rounded bottom corners sit over it, and inset by three eighths of that
+	 radius: its sides meet the corner's curve low, where it has nearly run flat, so the
+	 drawer stands almost the card's width without the wedge a side meeting the curve's
+	 steep part cuts. A fraction of the radius, so the meeting holds at any radius.
+	 Document-level guidance is the main card's, not a card of its own.
 
 	 What it must never read as is the body's next paragraph. It opens a document the
 	 template seeded, so the body above it is usually empty, and the blank region runs
@@ -127,12 +128,15 @@
 	 Across, the inset and the hairline are taken back from the text column, so the tip
 	 starts on the edge the body's lines do. */
 	.qm-tips {
-		margin: calc(var(--_qm-radius) * -1) var(--_qm-radius) 0;
+		margin: calc(var(--_qm-radius) * -1) calc(var(--_qm-radius) * 3 / 8) 0;
 		border: var(--_qm-border-width) solid var(--_qm-well-edge-card);
 		border-top: none;
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 		padding: calc(var(--_qm-space-3) + var(--_qm-radius))
-			calc(var(--_qm-card-inset) + var(--_qm-column) - var(--_qm-radius) - var(--_qm-border-width))
+			calc(
+				var(--_qm-card-inset) + var(--_qm-column) - var(--_qm-radius) * 3 / 8 -
+					var(--_qm-border-width)
+			)
 			var(--_qm-space-3);
 		background: var(--_qm-surface-sunken);
 		font-family: var(--_qm-font);
