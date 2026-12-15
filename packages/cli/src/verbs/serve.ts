@@ -38,8 +38,12 @@ function portFrom(args: Args, env: string | undefined, file: number | undefined)
 
 /**
  * The app over a set of quills: the web page that fills them in and renders in the browser,
- * and the REST API that validates and renders in child processes, from one server. The quills are packed once, without drafts unless asked, and every one is
- * loaded before the server listens. `app.yaml` configures it, and nothing needs one.
+ * and the REST API that validates and renders in child processes, from one server. The quills
+ * are packed once, without drafts unless asked, and every one is loaded before the server
+ * listens. `--watch` is the author's loop over the same server: drafts packed, a repack on
+ * every save, the author's controls on the page, one render process started on the first
+ * request, and a quill that does not load shown rather than fatal (INVARIANTS §"The local
+ * loop"). `app.yaml` configures it, and nothing needs one.
  */
 async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 	const app = await readApp(io.cwd, args.values.get('--config'));
@@ -57,6 +61,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 			`${app.file}: web.enabled and api.enabled are both false, so nothing is served`
 		);
 
+	const watch = args.switches.has('--watch');
 	const format = await formatter();
 	const { isQuillmarkError } = await import('@quillmark/wasm');
 	const describe = (err: unknown): string =>
@@ -68,12 +73,12 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 
 	const { port: bound, serving } = await runApp({
 		source,
-		drafts: args.switches.has('--drafts') || app.drafts,
-		page: app.web.enabled ? await pageOf(app, source, io.cwd) : undefined,
+		drafts: watch || args.switches.has('--drafts') || app.drafts,
+		page: app.web.enabled ? await pageOf(app, source, io.cwd, watch) : undefined,
 		host,
 		port,
 		allowHosts: names,
-		watch: false,
+		watch,
 		routes: async (quiver) => {
 			if (app.api.enabled)
 				return restRoutes({
@@ -82,11 +87,11 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					version: VERSION,
 					site: siteName(app, rootOf(source)),
 					describe,
-					author: false,
-					links: app.web.enabled,
+					author: watch,
+					links: app.web.enabled && !watch,
 					...apiGuard({ corsOrigins: app.api.corsOrigins })
 				});
-			await loadCatalog(quiver, describe);
+			await loadCatalog(quiver, describe, !watch);
 			return { route: () => false };
 		}
 	});
@@ -106,7 +111,7 @@ export const serveVerb: Verb = {
 	spec: {
 		values: ['--port', '--host', '--config'],
 		repeated: ['--allow-host'],
-		switches: ['--open', '--drafts'],
+		switches: ['--open', '--drafts', '--watch'],
 		words: 1
 	},
 	summary: ['serve', 'Run the app: the web page and the REST API over the quills'],
@@ -124,6 +129,9 @@ export const serveVerb: Verb = {
 		`  -p, --port <n>        Default: PORT, else listen.port, else ${PORT}.`,
 		`      --host <addr>     The address to bind. Default: ${HOST}, this machine only.`,
 		'      --allow-host <h>  Also answer requests for <h>; repeat for more.',
+		'  -w, --watch           Repack and reload the page on every save, with drafts',
+		"                        and the author's controls: the loop while you write a",
+		'                        quill. A broken quill is shown, not fatal.',
 		'  -D, --drafts          Include versions below 0.1.0.',
 		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
 		'      --open            Open it in your browser.',
@@ -134,6 +142,7 @@ export const serveVerb: Verb = {
 		'proxy or a private network. Stop it with Ctrl-C.',
 		'',
 		'Examples:',
+		'  quillmark serve --watch --open',
 		'  quillmark check && quillmark serve --open'
 	].join('\n')
 };

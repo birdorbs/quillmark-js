@@ -15,8 +15,8 @@ export interface Catalog {
 /** A start refused: which quill, and the engine's diagnostics as text. */
 export class LoadFailed extends Error {}
 
-/** The built quiver at `dir`, every quill loaded. Not `strict`, as under studio, a quill that
- *  does not load is left out with a line, since studio shows the author why. */
+/** The built quiver at `dir`, every quill loaded. Not `strict`, as under `--watch`, a quill
+ *  that does not load is left out with a line, since the author's page shows them why. */
 export async function loadCatalog(
 	dir: string,
 	format: (err: unknown) => string,

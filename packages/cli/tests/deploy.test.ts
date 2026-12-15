@@ -13,7 +13,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { STUDIO } from '../src/quill/paths.js';
+import { CLIENT } from '../src/quill/paths.js';
 import {
 	assertClient,
 	assertSafeOut,
@@ -28,7 +28,7 @@ const temp = scratch('quillmark-deploy-');
 afterEach(() => temp.cleanup());
 
 const CLIENT_HTML =
-	'<!doctype html><html lang="en"><head><title>Quillmark Studio</title></head><body><div id="app"></div></body></html>';
+	'<!doctype html><html lang="en"><head><title>Quillmark</title></head><body><div id="app"></div></body></html>';
 
 /** The page a deployer lays with no app.yaml and no theme. */
 const PAGE: Page = { name: 'forms', named: false, authorControls: false, links: [], theme: '' };
@@ -228,12 +228,12 @@ describe('the client this package carries', () => {
 	// compiled bin, which `npm run build` does and the gate runs before the suite.
 	it('is built, and carries no quiver', async () => {
 		expect(
-			existsSync(join(STUDIO, 'index.html')),
-			`no client at ${STUDIO}: run \`npm run build -w packages/cli\``
+			existsSync(join(CLIENT, 'index.html')),
+			`no client at ${CLIENT}: run \`npm run build -w packages/cli\``
 		).toBe(true);
 		// Built, not the tree it is built from: source names `/main.ts`, and a build
 		// rewrites it to the emitted bundle.
-		expect(await readFile(join(STUDIO, 'index.html'), 'utf8')).not.toContain('/main.ts');
-		expect(() => assertClient(STUDIO)).not.toThrow();
+		expect(await readFile(join(CLIENT, 'index.html'), 'utf8')).not.toContain('/main.ts');
+		expect(() => assertClient(CLIENT)).not.toThrow();
 	});
 });

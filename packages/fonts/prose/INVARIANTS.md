@@ -4,7 +4,7 @@ The rules a change to `@quillmark/fonts` must keep, the reason behind each, and 
 
 ## The promise
 
-**The suite's promise is to stored documents.** A `font_family` mark saves a family name, and every host that loads the suite sets that name the same way, so a document written in studio prints the same in an app, in the gate and in a third-party client. Every rule below keeps an old document rendering the same.
+**The suite's promise is to stored documents.** A `font_family` mark saves a family name, and every host that loads the suite sets that name the same way, so a document written in the app prints the same in an app, in the gate and in a third-party client. Every rule below keeps an old document rendering the same.
 
 **Family names are the engine's.** A family is listed under the name Typst reads from the face, which is the name a document saves and the name an upstream copy of the face answers to in any other client. Where that name reads badly, the manifest gives a `label`; a label is display only and can change in any version.
 
@@ -23,4 +23,4 @@ The rules a change to `@quillmark/fonts` must keep, the reason behind each, and 
 
 ## Where the library belongs
 
-**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. Studio, the playground and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.
+**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. The app, the playground and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.

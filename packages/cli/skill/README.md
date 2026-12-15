@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, three reference pages and two PDF-measuring scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and studio.
+Commands, three reference pages and two PDF-measuring scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
@@ -11,7 +11,7 @@ Commands, three reference pages and two PDF-measuring scripts, matched to the qu
 | `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
 | `design/<name>/compare/`  | renders                                                                              |
 
-A version below `0.1.0` is a draft: `studio` and `check` include it, and `build` and `pack` leave it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
+A version below `0.1.0` is a draft: `serve --watch` and `check` include it, and `build` and `pack` leave it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
 
 ## Commands
 
@@ -33,7 +33,7 @@ npx quillmark render <name> design/<name>/fixtures/<doc>.md -o design/<name>/com
 node node_modules/quillmark/skill/scripts/compare.mjs <source.pdf> <render.pdf> --tolerance 1
 
 npx quillmark check --strict             # the gate: every quill under quills/
-npx quillmark studio <name> --open       # studio: the form beside the page it prints
+npx quillmark serve --watch <name> --open  # the form beside the page it prints, redrawn on save
 ```
 
 ## Reading a comparison

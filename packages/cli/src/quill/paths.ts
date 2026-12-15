@@ -6,11 +6,11 @@ import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The client the studio target lays: `vite build`'s output, beside the compiled bin in the
+ * The client the app lays: `vite build`'s output, beside the compiled bin in the
  * one `dist` the tarball carries. Anchored at the package root, since `src/quill/paths.ts` and
  * `dist/quill/paths.js` each sit two levels under it.
  */
-export const STUDIO = fileURLToPath(new URL('../../dist/client/', import.meta.url));
+export const CLIENT = fileURLToPath(new URL('../../dist/client/', import.meta.url));
 
 /** The quill `init` copies. */
 export const STARTER = fileURLToPath(new URL('../../starter/', import.meta.url));

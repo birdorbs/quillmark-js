@@ -29,9 +29,9 @@ What a consumer can change without forking, and what is closed: [svelte/README Â
 ```sh
 npm install                # one install, every package
 npm run dev                # the playground at :5173
-npm run dev:studio         # the studio client at :5173
+npm run dev:app            # the app's client from source at :5173
 npm run build              # quiver, svelte, fonts and collab â†’ quillmark and the playground, in that order
-npm run site               # the fixture quills' studio as a deploy serves it, into ./site
+npm run site               # the fixture quills' app as a deploy serves it, into ./site
 npm test                   # every package's suite
 npm run check              # types, per package
 npm run lint               # prettier, over the repo
@@ -53,7 +53,7 @@ A package whose JS a consumer imports peers `@quillmark/wasm` and never depends 
 
 ## Invariants
 
-The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md) and [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its studio client). Work that is not settled lives in GitHub issues.
+The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md) and [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its client). Work that is not settled lives in GitHub issues.
 
 ## License
 

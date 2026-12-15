@@ -1,7 +1,7 @@
 /**
  * The app's files: the client at the root with its `index.html` stamped, the theme beside it as
  * `app.css`, and the packed quills at `quiver/`, which is where the client looks
- * (`document.baseURI`). `build` lays them all into a directory; `studio` and `serve` lay the
+ * (`document.baseURI`). `build` lays them all into a directory; `serve` lays the
  * page into a work directory served over the client (INVARIANTS §"The deploy layout").
  */
 
@@ -9,7 +9,7 @@ import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build as packQuills, buildQuill, fromBuiltDir } from '@quillmark/quiver/node';
-import { STUDIO, inQuill, within } from '../quill/paths.js';
+import { CLIENT, inQuill, within } from '../quill/paths.js';
 import { APP_CSS, type Link } from './config.js';
 
 /** What a site is built from: a directory holding `quills/`, one quill, its directory or its
@@ -127,7 +127,7 @@ export async function layPage(
 	dir: string,
 	page: Page,
 	quiver: string,
-	client = STUDIO
+	client = CLIENT
 ): Promise<void> {
 	const html = await readFile(join(client, 'index.html'), 'utf8');
 	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
@@ -189,7 +189,7 @@ export async function layOut({
 	out,
 	drafts = false,
 	page,
-	client = STUDIO
+	client = CLIENT
 }: LayOptions): Promise<string> {
 	assertSafeOut(source, out);
 	assertClient(client);

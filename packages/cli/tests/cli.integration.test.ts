@@ -360,7 +360,7 @@ describe('quillmark init', () => {
 			});
 			const at = join(parent, 'My Letters');
 			expect((JSON.parse(stdout) as { next: string }).next).toBe(
-				'cd "My Letters" && npx quillmark studio --open'
+				'cd "My Letters" && npx quillmark serve --watch --open'
 			);
 			expect((await readdir(at)).sort()).toEqual(['Quill.yaml', 'plate.typ']);
 			expect(await readFile(join(at, 'Quill.yaml'), 'utf8')).toMatch(/^ {2}name: my_letters$/m);
@@ -727,8 +727,7 @@ describe('quillmark build', () => {
 		const source = await temp.collection();
 		for (const [args, said] of [
 			[['build', 'quiver'], /quillmark pack -o/],
-			[['build', 'studio'], /drop the word/],
-			[['studio', 'quiver'], /quillmark pack -o/]
+			[['build', 'studio'], /drop the word/]
 		] as const) {
 			const failure = await refused([...args], source);
 			expect(failure.message, args.join(' ')).toMatch(said);
@@ -786,10 +785,10 @@ describe('quillmark pack', () => {
 	});
 });
 
-describe('quillmark studio', () => {
+describe('quillmark serve --watch', () => {
 	it('serves the client at the root and every quill packed beneath it, drafts included', async () => {
 		const source = await temp.collection();
-		const url = await serving(['studio'], source);
+		const url = await serving(['serve', '--watch'], source);
 
 		const index = await fetch(url);
 		expect(index.status).toBe(200);
@@ -813,17 +812,21 @@ describe('quillmark studio', () => {
 			};
 			return quills.map((q) => `${q.name}@${q.version}`);
 		};
-		expect(await refs(await serving(['studio', 'usaf_memo'], source))).toEqual(['usaf_memo@0.0.0']);
+		expect(await refs(await serving(['serve', '-w', 'usaf_memo'], source))).toEqual([
+			'usaf_memo@0.0.0'
+		]);
 
 		await run(process.execPath, [BIN, 'pack', 'showcase', '-o', 'showcase.quill'], { cwd: source });
-		expect(await refs(await serving(['studio', 'showcase.quill'], source))).toEqual([
+		expect(await refs(await serving(['serve', '--watch', 'showcase.quill'], source))).toEqual([
 			'showcase@1.0.0'
 		]);
 	}, 60_000);
 
 	it('serves on where --open finds no browser to open', async () => {
 		// An empty PATH is a machine with no opener, which is a CI runner's case.
-		const url = await serving(['studio', '--open'], await temp.collection(), { PATH: '' });
+		const url = await serving(['serve', '--watch', '--open'], await temp.collection(), {
+			PATH: ''
+		});
 		expect((await fetch(url)).status).toBe(200);
 	}, 60_000);
 
@@ -834,7 +837,7 @@ describe('quillmark studio', () => {
 			'name: Office forms\nweb: { author_controls: false }\n'
 		);
 		await writeFile(join(source, 'app.css'), ':root { --qm-accent: teal; }\n');
-		const url = await serving(['studio'], source);
+		const url = await serving(['serve', '--watch'], source);
 		const html = await (await fetch(url)).text();
 		expect(html).toContain('<title>Office forms</title>');
 		expect(html).toContain('data-qm-author="on"');
@@ -929,10 +932,15 @@ describe('quillmark serve', () => {
 		expect(said).toMatch(/no authentication/);
 	}, 60_000);
 
-	it('names serve when called preview', async () => {
-		const failure = await refused(['preview'], await temp.collection());
-		expect(failure.message).toMatch(/npx quillmark serve/);
-		expect(failure.code).toBe(2);
+	it('names serve when called preview, and serve --watch when called studio', async () => {
+		for (const [verb, said] of [
+			['preview', /npx quillmark serve`/],
+			['studio', /npx quillmark serve --watch/]
+		] as const) {
+			const failure = await refused([verb], await temp.collection());
+			expect(failure.message, verb).toMatch(said);
+			expect(failure.code, verb).toBe(2);
+		}
 	});
 });
 
@@ -989,8 +997,7 @@ describe('how a flag is spelled', () => {
 			['check', '--quiver', '.'],
 			['check', '--drafts'],
 			['build', '--port', '1'],
-			['studio', '-D'],
-			['studio', '-o', 'dist'],
+			['serve', '--watch', '-o', 'dist'],
 			['serve', '-o', 'dist']
 		])
 			expect((await refused(args, source)).message, args.join(' ')).toMatch(/takes no -/);
@@ -1008,7 +1015,7 @@ describe('the bin asked for its version', () => {
 describe('the bin asked for help', () => {
 	it('prints usage and succeeds, with or without a verb', async () => {
 		const at = await temp.dir();
-		for (const args of [['--help'], ['help'], ['check', '--help'], ['studio', 'letter', '-h']]) {
+		for (const args of [['--help'], ['help'], ['check', '--help'], ['serve', 'letter', '-h']]) {
 			const { stdout } = await run(process.execPath, [BIN, ...args], { cwd: at });
 			expect(stdout, args.join(' ')).toMatch(/Usage:/);
 		}

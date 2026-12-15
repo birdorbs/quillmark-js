@@ -10,8 +10,8 @@ import { SETTLE_MS, serialize, settle } from './src/watch.js';
 // the bin's; the two share a manifest and a `dist`, and meet nowhere else: the tool
 // serves these bytes to a tab and imports none of them.
 //
-// The pack, as this repository serves the client over it. `quillmark studio` is the
-// loop an author runs and this is not a second copy of it: the pack is `build`, which
+// The pack, as this repository serves the client over it. `quillmark serve --watch` is
+// the loop an author runs and this is not a second copy of it: the pack is `build`, which
 // lands a generation whole, and what is left here is the two things a dev server adds
 // and a bin has no use for: the first pack before the server exists, and a repack
 // signalled over the socket the page already holds. What this buys over the bin is
@@ -32,7 +32,7 @@ const SOURCE = fileURLToPath(new URL('../../fixtures', import.meta.url));
 const OUT = fileURLToPath(new URL('client/public/quiver', import.meta.url));
 /** The dev-only signal that a repack landed. The client answers it by minting a
  *  fresh `Quiver`; nothing on this side knows what a quill is. */
-const REPACKED = 'studio:quiver-repacked';
+const REPACKED = 'quillmark:quiver-repacked';
 
 /** What this build compiles in: the siblings and the wasm, read off the copies the
  *  bundle takes rather than off declared ranges (`scripts/carried.mjs`). */
@@ -44,7 +44,7 @@ function quiverSource(): Plugin {
 	});
 
 	return {
-		name: 'studio:quiver-source',
+		name: 'quillmark:quiver-source',
 		// `configResolved` rather than `buildStart`, and the reason is the serving
 		// layer: Vite mounts its static middleware only for a public directory that
 		// exists when the server is created, which is before any build hook runs. So
@@ -69,7 +69,7 @@ function quiverSource(): Plugin {
 					// good generation stays served and the failure is a log line.
 					(err: unknown) =>
 						server.config.logger.error(
-							`[studio] quiver pack failed: ${err instanceof Error ? err.message : String(err)}`
+							`[quillmark] quiver pack failed: ${err instanceof Error ? err.message : String(err)}`
 						)
 				);
 			});
@@ -85,7 +85,7 @@ function quiverSource(): Plugin {
  *  running it. `generateBundle` runs on build alone, so a dev server writes nothing. */
 function carriedFile(): Plugin {
 	return {
-		name: 'studio:carried',
+		name: 'quillmark:carried',
 		generateBundle() {
 			this.emitFile({
 				type: 'asset',
@@ -99,7 +99,7 @@ function carriedFile(): Plugin {
 export default defineConfig({
 	root: ROOT,
 	// Relative asset URLs, and the client resolves the quiver off `document.baseURI`
-	// for the same reason: the base is a runtime fact, so a built studio serves from
+	// for the same reason: the base is a runtime fact, so a built page serves from
 	// wherever it is put.
 	base: './',
 	plugins: [

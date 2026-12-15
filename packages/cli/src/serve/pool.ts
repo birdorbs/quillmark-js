@@ -21,7 +21,7 @@ export interface PoolOptions {
 	timeoutMs: number;
 	recycleAfter: number;
 	recycleRssMb: number;
-	/** Start the children on the first job rather than now: studio's, which may never be asked. */
+	/** Start the children on the first job rather than now: `--watch`'s, which may never be asked. */
 	lazy?: boolean;
 }
 

@@ -4,14 +4,14 @@ import { EXIT } from '../report.js';
 import { JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 
 /** A new quill in the named directory, else the working one, named after it: `Quill.yaml`
- *  and `plate.typ`, which pass `check` and open in `studio`. It refuses a directory already
+ *  and `plate.typ`, which pass `check` and open under `serve --watch`. It refuses a directory already
  *  holding either rather than merging into it. */
 async function init(args: Args, io: Io): Promise<Outcome> {
 	const dir = args.words[0] ?? '.';
 	const { at, name, files } = await layStarter(resolve(io.cwd, dir));
 	const steps = [
 		...(resolve(io.cwd, dir) === io.cwd ? [] : [`cd ${JSON.stringify(dir)}`]),
-		'npx quillmark studio --open'
+		'npx quillmark serve --watch --open'
 	];
 	const next = steps.join(' && ');
 	io.out(`quillmark init: quill '${name}' at ${at}`);

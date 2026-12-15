@@ -1,10 +1,10 @@
 <!--
-  Studio, whole: quills worked live. Pick a quill, edit, watch it paint,
+  The page, whole: quills filled in and worked live. Pick a quill, edit, watch it paint,
   read what it will not do.
 
   One document under two surfaces, and the workspace that joins them over the session it
   opens (`createWorkspace`): the editor (left) commits to `open.doc`, the preview (right)
-  paints the session and never mutates it. What is studio's own is around them: under the
+  paints the session and never mutates it. What is the page's own is around them: under the
   threshold a click on the page reveals the editor before the caret lands, and the strip
   over the paint says what refused.
 
@@ -13,17 +13,18 @@
   preview says what refused. The edit that answers it tries the open again.
 
   A repack of the source quiver arrives as one signal, over Vite's socket under the dev
-  server and over `quillmark studio`'s event stream otherwise, and is answered by
+  server and over `quillmark serve --watch`'s event stream otherwise, and is answered by
   minting a fresh `Quiver`: a repack writes a new `quiver.json`, and the quill cache
   lives as long as the quiver does, so the quiver is dropped rather than invalidated.
   The document crosses, which is what
   makes an edit to a schema an edit to the thing the author is holding.
 
-  The same client is the app `serve` and `build` lay: the page stamps whether the author's
+  The page `serve` and `build` lay stamps whether the author's
   controls show (Edit source, the Examples switch, the version stamp and where in the quill's
-  own files a failure is), and without them a quill opens on its example.
+  own files a failure is), and without them a quill opens on its example. `serve --watch`
+  stamps them on.
 
-  Studio stores no document, so a boot is a seed or the quill's example and a reload is
+  The author's page stores no document, so a boot is a seed or the quill's example and a reload is
   the reseed: the carry is what keeps an edited `default:` off a field the document
   holds, and F5 is what puts it back. What
   outlives a boot is which quill, in the URL, since a link names it (`link.ts`), and
@@ -69,7 +70,7 @@
 	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
 
 	/** The dev server's signal that a repack landed. */
-	const REPACKED = 'studio:quiver-repacked';
+	const REPACKED = 'quillmark:quiver-repacked';
 	/** The wasm compiled into this bundle, one of the four the build stamps. */
 	const WASM = __CARRIED__['@quillmark/wasm'];
 
@@ -341,7 +342,7 @@
 	let writes = $state.raw(false);
 	/** Whether it writes Word, which a Typst quill does and an acroform one does not. */
 	let words = $state.raw(false);
-	/** Whether the document leaves as a file to reopen, which the app's does and studio's,
+	/** Whether the document leaves as a file to reopen, which the app's does and the author's,
 	 *  whose door is the source, does not. */
 	const keeps = !author;
 	/** Whether Download PDF has formats past it, under its caret. */
@@ -441,7 +442,7 @@
 	}
 
 	// The app keeps an edited document, so the browser asks before it unloads only where
-	// the keep failed. Studio's reload is the reseed an author asks for.
+	// the keep failed. The author's reload is the reseed they ask for.
 	function beforeUnload(event: BeforeUnloadEvent): void {
 		if (!author && edited && !kept) event.preventDefault();
 	}
@@ -454,8 +455,8 @@
 	}
 
 	// ── The drawer ──────────────────────────────────────────────────────────────
-	// The app keeps a document from its first edit, whatever it opened from; studio keeps
-	// nothing (INVARIANTS §"The app keeps what the reader edits").
+	// The app keeps a document from its first edit, whatever it opened from; the author's page
+	// keeps nothing (INVARIANTS §"The app keeps what the reader edits").
 
 	/** The kept document on screen; undefined until the reader edits what opened. */
 	let kept = $state.raw<Kept | undefined>();
@@ -937,7 +938,7 @@
 		})();
 
 		// The repack signal: the dev server's socket where there is one, the loop's stream
-		// otherwise. A deployed studio has neither, and nothing to repack.
+		// otherwise. A deployed page has neither, and nothing to repack.
 		const hot = import.meta.hot;
 		hot?.on(REPACKED, reload);
 		const unfollow = hot ? undefined : followRepacks(() => void reload());
@@ -968,7 +969,7 @@
 		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
 		     document, then the page's verbs at the line's end. Narrow, the document is the
 		     title, and the pane switch and the actions menu take the end: the site's name and
-		     every verb move into the menu, so the form starts under one band. Studio's head is
+		     every verb move into the menu, so the form starts under one band. The author's head is
 		     the app's, its picker standing where the document's name does and its instruments
 		     among the verbs. -->
 		<div class="site">
@@ -1290,7 +1291,7 @@
 								{#if author}
 									<p>
 										Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
-										<code>quillmark studio</code>
+										<code>quillmark serve --watch</code>
 										repacks on save.
 										<a
 											href="https://quillmark.dev/quills/wrapping-typst-templates/"
@@ -1384,7 +1385,7 @@
 	/* The shell's shape is the preset's, and so is its head: the pinned bands, the head's
 	   plate, depth and rule, the pane switch, the verbs' row and menu and the split
 	   download (THEMING §"The head, if you are building a tool"). What is here is what
-	   studio's head holds: the site, the document's name, the phase, and how the narrow
+	   the page's head holds: the site, the document's name, the phase, and how the narrow
 	   head lays them out. */
 
 	/* The site, as the page's one heading, drawn as meta: its name at the label rung and
@@ -1692,7 +1693,7 @@
 		min-height: 0;
 	}
 
-	/* The split's tracks are the preset's, and so is the seam they meet at: studio spends
+	/* The split's tracks are the preset's, and so is the seam they meet at: the page spends
 	   the screen on the two mounts, so the panes run to the viewport's edges at a hairline,
 	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {

@@ -1,4 +1,4 @@
-// Studio's own failures as diagnostics: a quiver that will not open, a quill that will not
+// The page's own failures as diagnostics: a quiver that will not open, a quill that will not
 // materialize, an emit the engine refused. A `location` names the quill's source and is read
 // off the compile-failure strip.
 import { isQuillmarkError, type Diagnostic, type Location } from '@quillmark/wasm';
