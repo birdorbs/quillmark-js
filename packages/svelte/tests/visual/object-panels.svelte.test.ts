@@ -38,10 +38,21 @@ describe('a card grouped by top-level objects', () => {
 		expect(panel(card, 'Rights').querySelector<HTMLElement>('.qm-group-panel')?.inert).toBe(true);
 	});
 
-	it('opens and closes each panel on its own', () => {
+	it('opens one panel at a time, and closes the open one on its own header', () => {
 		const { card } = credits();
 		const expanded = () => headers(card).map((h) => h.getAttribute('aria-expanded'));
 		headers(card)[1].click();
+		flushSync();
+		expect(expanded()).toEqual(['false', 'true']);
+		headers(card)[1].click();
+		flushSync();
+		expect(expanded()).toEqual(['false', 'false']);
+	});
+
+	it('opens a panel beside the open one on an Alt-click', () => {
+		const { card } = credits();
+		const expanded = () => headers(card).map((h) => h.getAttribute('aria-expanded'));
+		headers(card)[1].dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
 		flushSync();
 		expect(expanded()).toEqual(['true', 'true']);
 		headers(card)[0].click();
@@ -120,6 +131,27 @@ describe('a card grouped by top-level objects', () => {
 			true
 		);
 		expect(mounted.errors).toHaveLength(0);
+		expect(
+			panel(card, 'Publisher').querySelector('.qm-group-header')?.getAttribute('aria-expanded')
+		).toBe('false');
+	});
+
+	it('opens a panel beside the open one on Alt+Enter', () => {
+		const { card } = credits();
+		headers(card)[1].dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true })
+		);
+		flushSync();
+		expect(headers(card).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+	});
+
+	it('leaves the open panels be for a landing inside one of them', async () => {
+		const { mounted, card, at } = credits();
+		headers(card)[1].dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+		flushSync();
+		await mounted.editor.focusField(`cards.credits[${at}].rights.holder`);
+		await settle();
+		expect(headers(card).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
 	});
 
 	it('keeps a legacy `ui.groups` card’s objects as subforms inside its groups', () => {
