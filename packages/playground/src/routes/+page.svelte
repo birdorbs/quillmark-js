@@ -753,7 +753,7 @@
 				title="Run your own with quillmark serve">Self-host</a
 			>
 			<a href="https://quillmark.dev/">Docs</a>
-			<a href="https://github.com/birdorbs/quillmark-js">GitHub</a>
+			<a href="https://github.com/birdorbs/quillmark">GitHub</a>
 		</nav>
 	</div>
 </header>
