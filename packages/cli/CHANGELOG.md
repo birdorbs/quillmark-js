@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
+
 **The app's head carries the deployer's links.** `web.links` in `app.yaml` maps labels to `https://` addresses, which `serve`, `studio` and `build` draw past the verbs, and among the ⋮ menu's rows on a phone, so a public deploy can point at its source or its docs. Any other address is refused.
 
 **Studio marks the field with the focus on the page.** A bar stands in the page's margin beside the active field's value until the focus leaves the editor, and a mouse resting on the page tints the field a click there would land in.

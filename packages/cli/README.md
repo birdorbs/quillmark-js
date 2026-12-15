@@ -1,6 +1,6 @@
 # quillmark
 
-`quillmark` makes quills, the forms people fill in and render to PDF or Word, and runs an app over them. Start one or adopt a Typst project, gate it, look at it in studio, pack it into one file, and serve it to the people who fill it in, or build it into a static site. A Typst project becomes a Word file or a PDF in two commands, [below](#from-a-typst-project).
+`quillmark` makes quills, the forms people fill in and render to PDF or Word, and runs an app over them. Start one or adopt a Typst project, gate it, look at it in studio, pack it into one file, and serve it to the people who fill it in, or build it into a static site.
 
 Quillmark's [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
