@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { request, type Server } from 'node:http';
+import { request, type IncomingHttpHeaders, type Server } from 'node:http';
 import {
 	EVENTS_HEADER,
 	EVENTS_PATH,
@@ -89,13 +89,16 @@ describe('serving', () => {
 });
 
 /** GET `/` of the server at `base`, asked for under `host`. */
-function getAs(base: string, host: string): Promise<{ status: number; body: string }> {
+function getAs(
+	base: string,
+	host: string
+): Promise<{ status: number; body: string; headers: IncomingHttpHeaders }> {
 	return new Promise((ok, no) => {
 		const req = request(base, { headers: { host } }, (res) => {
 			let body = '';
 			res.setEncoding('utf8');
 			res.on('data', (chunk: string) => (body += chunk));
-			res.on('end', () => ok({ status: res.statusCode ?? 0, body }));
+			res.on('end', () => ok({ status: res.statusCode ?? 0, body, headers: res.headers }));
 		});
 		req.on('error', no);
 		req.end();
@@ -167,6 +170,23 @@ describe("a host's cache rules", () => {
 		expect(asset.headers.get('cache-control')).toContain('immutable');
 		for (const path of ['/', '/quiver/quiver.json'])
 			expect((await fetch(`${base}${path}`)).headers.get('cache-control')).toBe('no-cache');
+	});
+});
+
+describe('the headers every answer carries', () => {
+	it('forbids sniffing and keeps the address to the site, on a file, a miss and a refusal', async () => {
+		const base = await serveFixture();
+		const answers = [
+			await fetch(`${base}/`),
+			await fetch(`${base}/assets/missing.js`),
+			await getAs(base, 'elsewhere.example')
+		];
+		expect(answers.map((r) => r.status)).toEqual([200, 404, 403]);
+		for (const { headers } of answers) {
+			const get = (key: string) => (headers instanceof Headers ? headers.get(key) : headers[key]);
+			expect(get('x-content-type-options')).toBe('nosniff');
+			expect(get('referrer-policy')).toBe('same-origin');
+		}
 	});
 });
 

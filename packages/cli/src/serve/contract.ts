@@ -317,7 +317,11 @@ const REFUSALS: Record<string, string> = {
 };
 
 const STATUSES: Record<Operation['name'], string[]> = {
-	'422': 'The document does not parse or render, or draws a warning under `strict`.',
+	list_quills: ['403'],
+	get_quill: ['400', '403', '404'],
+	validate_document: ['400', '403', '404', '413', '415', '500', '503', '504'],
+	render_document: ['400', '403', '404', '413', '415', '422', '500', '503', '504'],
+	link_document: ['400', '403', '404', '413', '415', '422', '500', '503', '504']
 };
 
 const retryAfter = {

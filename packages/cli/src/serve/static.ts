@@ -254,6 +254,8 @@ export function createStaticServer(
 	};
 
 	return createServer(async (req: IncomingMessage, res: ServerResponse) => {
+		res.setHeader('x-content-type-options', 'nosniff');
+		res.setHeader('referrer-policy', 'same-origin');
 		// Before anything is read: a page on another site reaches a loopback port by a name of
 		// its own, and the name it asked by is all that tells its request from the author's.
 		const name = hostnameOf(req.headers.host);
