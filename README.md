@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact; the project and its issues live there. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
+The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), where the project and its issues live. Docs are at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/).
 
 Have a Typst project? [quillmark](packages/cli) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
 
@@ -9,7 +9,7 @@ npx quillmark adopt main.typ
 npx quillmark render -f docx
 ```
 
-`adopt` makes the project a quill where it stands, and `render` writes it to `out/<name>.docx` through Typst's own layout, so templates, show rules and packages carry; it prints a warning for anything Word gets only as a picture or as fixed text. [Adopting a Typst project](packages/cli/README.md#adopting-a-typst-project) says what `adopt` lays, and [Word](https://quillmark.dev/quills/typst-backend/#word) what carries over. Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
+`render` writes `out/<name>.docx` through Typst's own layout, so templates, show rules and packages carry ([what carries over](https://quillmark.dev/quills/typst-backend/#word)). Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
 
 | Package                                |                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,10 +19,6 @@ npx quillmark render -f docx
 | [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.                                |
 | [`quillmark`](packages/cli)            | The quill author's toolchain and the app over quills: one bin to start, gate, look at, pack, serve and build, and the client it lays. |
 | [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                                          |
-
-A quill author types one name, `quillmark`, and pins at most one: the tool carries the loader, the engine and the font suite at exact versions, and its clients are built against the same three, so what the gate renders and what a deploy serves are one release.
-
-A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
 What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
 
@@ -52,6 +48,8 @@ npm run check:registry     # each package's version against the registry's copy
 ```
 
 Everything runs against the reference quill, [`fixtures/quills/showcase/1.0.0`](fixtures/quills/showcase), a dev fixture at the workspace root, never published (beside it sits `usaf_memo`, a held copy of a shipped quill; see [`fixtures/README.md`](fixtures/README.md)): it declares a field for every control the tier draws and three card kinds, so a surface is exercised against a schema rather than against a mock.
+
+A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
 
 ## Invariants
 

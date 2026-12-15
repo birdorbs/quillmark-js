@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues): `package.json`'s `bugs` names it, and the README links Quillmark's repository.
+Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
 
 **The app's head carries the deployer's links.** `web.links` in `app.yaml` maps labels to `https://` addresses, which `serve`, `studio` and `build` draw past the verbs, and among the ⋮ menu's rows on a phone, so a public deploy can point at its source or its docs. Any other address is refused.
 
