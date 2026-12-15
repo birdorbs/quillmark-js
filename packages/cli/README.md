@@ -229,7 +229,7 @@ The person running the app configures it in `app.yaml` beside `quills/`, or name
 ```yaml
 name: Office forms
 description: The forms the office fills in.
-quills: ./quills # a quills/ folder, a quill, a .quill or a directory pack wrote
+quills: . # the directory holding quills/, a quill, a .quill or a directory pack wrote
 drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
 allow_hosts: [forms.example.org] # names answered beside localhost
