@@ -130,6 +130,16 @@
 		e.preventDefault();
 		input.focus();
 	}
+	let bodyField = $state<ProseField | undefined>(undefined);
+	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
+	// caret at the nearest text, so the whole region past the fields is the body's target.
+	function onBodyMousedown(e: MouseEvent): void {
+		if (e.button !== 0) return;
+		const leaf = e.currentTarget as HTMLElement;
+		if (e.target !== leaf && e.target !== leaf.firstElementChild) return;
+		e.preventDefault();
+		bodyField?.focusAt(e.clientX, e.clientY);
+	}
 	function onTitleKeydown(e: KeyboardEvent): void {
 		const el = e.currentTarget as HTMLInputElement;
 		if (e.key === 'Enter') {
@@ -367,8 +377,10 @@
 		 other typed value sits in a well cut into it, and that is what makes it read as
 		 paper instead of as one more field. -->
 			{#if card.hasBody}
-				<div class="qm-body-leaf">
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div class="qm-body-leaf" onmousedown={onBodyMousedown}>
 					<ProseField
+						bind:this={bodyField}
 						{doc}
 						{quill}
 						addr={ops.makeAddr(undefined)}
@@ -835,8 +847,6 @@
 	.qm-group-panel-inner > .qm-fields {
 		padding-block: var(--_qm-space);
 	}
-	/* Air where a rule would rank: the body stands twice the card's block gap off the
-	 payload, so the break reads as a change of kind and not as one more row. */
 	/* The body's region reaches the card's edge: the leaf takes back the card's side and
 	 bottom insets as margin and returns them as padding, so no line moves and the focus
 	 ring below lands on edges the card already has. Its top stands in the middle of the
@@ -849,6 +859,21 @@
 		margin: 0 calc(-1 * var(--_qm-card-inset)) calc(-1 * var(--_qm-space-3));
 		padding: var(--_qm-space-3) var(--_qm-card-inset);
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
+	}
+	/* A hairline across the card on the region's top edge, between the fields and the
+	 page. It is the body's edge, so it rests and deepens as a well's does, under the
+	 pointer or the focus. A body that opens its card stands under nothing to divide it
+	 from. */
+	.qm-card-body > .qm-body-leaf:not(:first-child)::after {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		top: 0;
+		border-top: var(--_qm-border-width) solid var(--_qm-well-edge);
+		pointer-events: none;
+	}
+	.qm-card-body > .qm-body-leaf:not(:first-child):is(:hover, :focus-within)::after {
+		border-top-color: var(--_qm-well-edge-active);
 	}
 	.qm-card-body > .qm-body-leaf:first-child {
 		margin-top: calc(-1 * var(--_qm-space-3) / 2);

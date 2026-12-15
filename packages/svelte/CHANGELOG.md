@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**A hairline divides a card's fields from its body.** It runs across the card at the top of the body's region, in a field's edge colour, and deepens as a field's edge does while the pointer or the focus is on the body; a card whose body comes first draws none.
+
+**A press anywhere in the body's region writes in the body.** The margin around its lines puts the caret at the nearest text, where it landed nowhere.
+
 **A table's controls come up with the line they act on, the way a form table's do.** The cell the pointer is on and the cell the caret is in each draw the grip of every row and column they cover, a merged cell's included, and the add bar past the last row or column they stand in, so adding a line no longer waits for the pointer to find an invisible edge. On a phone, where nothing hovers, the add bars rest drawn and a tapped cell draws its grips, where every control stayed hidden. A grip shows the grab cursor, and a column border's rule runs the table's full height while it is hovered or dragged.
 
 **The preset draws a tool's head.** `.qm-head`, `.qm-pick`, `.qm-icon`, `.qm-flip`, `.qm-menu` with `.qm-more`, `.qm-filled`, `.qm-pair` with `.qm-caret` and `.qm-dropdown`, and `.qm-seam` are the head studio, the served app and the playground share: one row on the plate, the title as a choice, the pane switch, the verbs as a row or a ⋮ menu, and the one filled action with the other formats under its caret (THEMING §"The head, if you are building a tool"). `--qmh-accent` falls back to the ink where it fell back to a grey that read as disabled, and its hover steps toward the plate.
