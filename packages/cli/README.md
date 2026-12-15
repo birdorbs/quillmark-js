@@ -14,7 +14,7 @@ cd my-letter
 npx quillmark serve --open
 ```
 
-`init` lays a quill and `serve` runs the app over it at `http://localhost:4175/`. Nothing is installed, since `npx` runs every verb. From there:
+`init` lays a quill and `serve` runs the Quillmark App over it at `http://localhost:4175/`. Nothing is installed, since `npx` runs every verb. From there:
 
 - **Put it in front of people.** [Running the app](#running-the-app) deploys `serve` on any host that runs Node; [Shipping a static site](#shipping-a-static-site) covers a host that only serves files.
 - **Shape the form.** Edit `Quill.yaml` and `plate.typ` with [studio](#looking-at-it) open, and gate them with [`check`](#gating).
@@ -29,7 +29,7 @@ npx quillmark serve --open
 
 ## Running the app
 
-`serve` runs the app over the quills from one process: the web page and a REST API that validates and renders for code. It needs no build and no config.
+`serve` runs the Quillmark App over the quills from one process: the web page and a REST API that validates and renders for code. It needs no build and no config.
 
 **What people get.** The page lists the quills served. A person picks one, fills in the form beside a live preview, and downloads the page as PDF, or as Word for a Typst quill, rendered in their browser. A document they edit is kept in the browser's **Documents** drawer, one tab editing it at a time; **Save as file** writes it to a `.quillmark.json` that the drawer's **Open file…** or a drop on the page opens again, since a browser may clear what it stores; **Copy link** makes a link carrying the whole document, for someone else to open and finish. The page opens each quill on its example document and shows none of studio's author controls; `web.author_controls: true` shows them.
 
@@ -191,7 +191,7 @@ npx quillmark studio --open                   # the quill or quills/ folder you 
 npx quillmark studio letter.quill             # a packed quill, as it is
 ```
 
-**Studio** is for authors: the app with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, and the tab after the directory where the file gives no name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, named as the API names it (`invoice-0.1.0.pdf`), rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
+**Studio** is for authors: the Quillmark App with the author's controls around it. Its head names the site after the `name` and `description` in `app.yaml`, and the tab after the directory where the file gives no name. Pick a quill, edit, watch it paint, read the errors: `quillmark check` answers _does it work_, studio answers _what is it like to use_. The address bar names what is on screen (`?quill=showcase@1.0.0`), so a link goes to a quill; `?quill=showcase` and `?quill=showcase@1.0` resolve the way `getQuill` resolves them. **Edit source** is the document's canonical markdown, out and back in, and **Download PDF** is the page itself, named as the API names it (`invoice-0.1.0.pdf`), rendered from the compile the preview is painting; **Download Word** beside it writes the same compile as a `.docx` for a Typst quill. Nothing it holds outlives the tab.
 
 `render` is the same look without a browser, for a script or an agent in a loop. It renders through the engine and fonts `check` renders through, and prints each file it writes:
 
@@ -245,7 +245,7 @@ The plugin holds the method; the commands and references it follows ship in this
 
 ## Shipping a static site
 
-`build` writes the app as a static site into `dist/`, for a host that serves files and runs nothing: the same page `serve` serves, without the API. It takes a quill, a `.quill` or a `quills/` folder, and is optional, since `serve` needs no build. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. Of `app.yaml` it reads the name, the quills, `drafts` and the `web` keys.
+`build` writes the Quillmark App as a static site into `dist/`, for a host that serves files and runs nothing: the same page `serve` serves, without the API. It takes a quill, a `.quill` or a `quills/` folder, and is optional, since `serve` needs no build. `dist/` lands at a `quills/` folder's root, or in the working directory, except inside a lone quill, where it lands in `out/dist/`, which the quill never carries. Of `app.yaml` it reads the name, the quills, `drafts` and the `web` keys.
 
 ```sh
 npx quillmark check && npx quillmark build
@@ -381,9 +381,9 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `quillmark check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                 |
 | `quillmark render [target] [doc.md]` | render a quill's example, its blank form or a document to one file               |
 | `quillmark studio [target]`          | open studio on the target, repacking on save                                     |
-| `quillmark serve [target]`           | run the app over the target: the web page and its REST API                       |
+| `quillmark serve [target]`           | run the Quillmark App over the target: its web page and REST API                 |
 | `quillmark pack [target]`            | write one quill as a `.quill`, or a `quills/` folder as a built quiver into `-o` |
-| `quillmark build [target]`           | write the app as a static site into `dist/`; `serve` needs no build              |
+| `quillmark build [target]`           | write the Quillmark App as a static site into `dist/`; `serve` needs no build    |
 | `quillmark docs [<page>]`            | print the reference for building a quill, or list its pages                      |
 
 | Flag                   | Verbs                                               |                                                                                                                                                                                                                                         |
