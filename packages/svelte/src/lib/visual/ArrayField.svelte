@@ -1948,6 +1948,7 @@
 	}
 	.qm-array-table-scroller {
 		--_grip-track: 0px;
+		--_slab: var(--_qm-surface);
 		display: grid;
 		grid-template-columns: var(--_grip-track) var(--table-tracks) auto;
 		justify-content: start;
@@ -1975,12 +1976,17 @@
 	.qm-array-row.qm-array-table-row {
 		align-items: start;
 	}
-	/* The row the focus is in takes the well's tone under its cells, which rest without
-	 one (`ObjectField`), and while the table holds no focus the row the pointer is on
-	 does, so one row reads as the active one; the last row closes the table with the
-	 rule every row opens with. */
-	.qm-array-table:not(:focus-within) .qm-array-table-row:hover > :global(.qm-object-bare),
-	.qm-array-table-row:focus-within > :global(.qm-object-bare) {
+	/* A row the pointer is on or the focus is in takes the well's tone, by the rule its
+	 handle, its remove and its cells' chrome come up by, so a row that offers its
+	 controls is the row that reads as active. The tone is the whole row's, from the
+	 handle's track to the remove's: the slabs the cells scroll under are planes of the
+	 row (`--_slab`), so they take it with the row rather than standing out of it. The
+	 last row closes the table with the rule every row opens with. */
+	.qm-array-row.qm-array-table-row {
+		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-array-row.qm-array-table-row:is(:hover, :focus-within) {
+		--_slab: var(--_qm-surface-well);
 		background: var(--_qm-surface-well);
 	}
 	.qm-array-table-row:last-child > :global(.qm-object-bare)::after {
@@ -2085,8 +2091,8 @@
 	.qm-array-table-head-start {
 		position: sticky;
 		z-index: 1;
-		background: var(--_qm-surface);
-		box-shadow: 0 0 0 var(--_qm-ring-reach) var(--_qm-surface);
+		background: var(--_slab);
+		box-shadow: 0 0 0 var(--_qm-ring-reach) var(--_slab);
 	}
 	.qm-array-table-row > .qm-remove,
 	.qm-array-table-head-end {
@@ -2124,20 +2130,20 @@
 	.qm-array-table-row > .qm-remove::before,
 	.qm-array-table-head-end::before {
 		inset-inline-end: calc(100% + var(--_qm-ring-reach));
-		background: linear-gradient(to right, transparent, var(--_qm-surface));
+		background: linear-gradient(to right, transparent, var(--_slab));
 	}
 	.qm-array-table-row > .qm-row-handle::before,
 	.qm-array-table-head-start::before {
 		inset-inline-start: calc(100% + var(--_qm-ring-reach));
-		background: linear-gradient(to left, transparent, var(--_qm-surface));
+		background: linear-gradient(to left, transparent, var(--_slab));
 	}
 	.qm-array-table-row > .qm-remove:dir(rtl)::before,
 	.qm-array-table-head-end:dir(rtl)::before {
-		background: linear-gradient(to left, transparent, var(--_qm-surface));
+		background: linear-gradient(to left, transparent, var(--_slab));
 	}
 	.qm-array-table-row > .qm-row-handle:dir(rtl)::before,
 	.qm-array-table-head-start:dir(rtl)::before {
-		background: linear-gradient(to right, transparent, var(--_qm-surface));
+		background: linear-gradient(to right, transparent, var(--_slab));
 	}
 	.qm-array-table-scroller[data-overflow] > .qm-array-table-row > .qm-remove::before,
 	.qm-array-table-scroller[data-overflow] .qm-array-table-head-end::before,
@@ -2184,7 +2190,7 @@
 		position: absolute;
 		inset-block: calc(-1 * var(--_qm-ring-reach));
 		width: var(--_qm-ring-reach);
-		background: var(--_qm-surface);
+		background: var(--_slab);
 	}
 	.qm-array-table-row > .qm-remove::after,
 	.qm-array-table-head-end::after {
