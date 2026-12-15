@@ -195,10 +195,15 @@
 	cursor: pointer;
 	transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-:where(.qm-icon-btn:hover:not(:disabled)),
-:where(.qm-add-affordance:hover:not(:disabled)),
-:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
-	background: var(--_qm-surface-hover);
+/* Hover is a pointer's, so a screen with none draws none: a touch browser holds
+ `:hover` on the last element tapped, and the fill would stay on it until the next tap
+ lands elsewhere. */
+@media (hover: hover) {
+	:where(.qm-icon-btn:hover:not(:disabled)),
+	:where(.qm-add-affordance:hover:not(:disabled)),
+	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
+		background: var(--_qm-surface-hover);
+	}
 }
 :where(.qm-icon-btn:disabled),
 :where(.qm-add-affordance:disabled),
@@ -257,9 +262,11 @@
 :where(.qm-chip) {
 	color: var(--_qm-ink-label);
 }
-:where(.qm-add-affordance:hover:not(:disabled)),
-:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
-	color: var(--_qm-ink);
+@media (hover: hover) {
+	:where(.qm-add-affordance:hover:not(:disabled)),
+	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
+		color: var(--_qm-ink);
+	}
 }
 :where(.qm-chip svg),
 :where(.qm-icon-btn svg) {
