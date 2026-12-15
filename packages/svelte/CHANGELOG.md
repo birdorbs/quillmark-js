@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**The tips card reads as the editor's, not as the body's next paragraph.** A hairline divides it from the main card, as one divides a card's fields from its body, and the tip is drawn in the label face, size and ink on the card's own plane, where it was a typewriter face in a warm tint at the body's size. Inline code keeps the mono face inside a hairline and bold takes the written ink. Under forced colours the card draws the main card's edge.
+**The tips card reads as the editor's, not as the body's next paragraph.** It is a drawer under the main card: the well's tone inside a hairline, inset by the card's own inset so the card's bottom edge is the seam, where it was a warm tint flush with the card and no edge between them. The tip is drawn in the label face, size and ink, where it was a typewriter face at the body's size. Inline code keeps the mono face inside a hairline and bold takes the written ink. Under forced colours the drawer draws the main card's edge.
 
 **The tips card pages with ‹ and ›, and a counter says where it stands.** The foot's dots and its Next and Dismiss labels give way to a `2 / 3` counter between two glyphs held on the tip's first line, so paging never moves a control from under the pointer and a long tip runs on beneath them. On the last tip › becomes ×, the dismiss, and it ignores a press for a moment after it appears, so a reader paging quickly does not dismiss by accident. Escape inside the card dismisses from any tip. `VisualStrings` gains `tipsPrevious` and `tipsPosition`, which replaces `tipsDot`; `tipsNext` and `tipsDismiss` read `Next tip` and `Dismiss tips`, being names now and no longer labels beside a glyph.
 
