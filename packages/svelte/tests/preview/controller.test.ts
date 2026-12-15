@@ -243,6 +243,47 @@ describe('a recompile re-locates the followed caret', () => {
 
 // A host reopening its document in another quill hands the preview the new session; the pane
 // is the same pane, so what the reader set on it stands.
+describe('the active field’s mark', () => {
+	const box: FieldRegion = { field: 'main.title', page: 0, rect: [100, 600, 300, 620] };
+	const placing = (boxes: FieldRegion[]): LiveSession =>
+		({
+			...mockSession(1),
+			fieldBoxes: (field: string) => boxes.filter((b) => b.field === field)
+		}) as unknown as LiveSession;
+	const marks = (): number => container.querySelectorAll('.qm-preview-mark').length;
+
+	it('stands across a recompile until it is cleared', () => {
+		const preview = createPreview(placing([box]), { container });
+		expect(preview.markField('main.title')).toBe(true);
+		expect(marks()).toBe(1);
+		preview.refresh(change(1));
+		expect(marks()).toBe(1);
+		preview.markField(undefined);
+		expect(marks()).toBe(0);
+		preview.destroy();
+	});
+
+	it('moves to the field named last', () => {
+		const other: FieldRegion = { ...box, field: 'main.date' };
+		const preview = createPreview(placing([box, other, other]), { container });
+		preview.markField('main.title');
+		preview.markField('main.date');
+		expect(marks()).toBe(2);
+		preview.destroy();
+	});
+
+	it('waits for a compile that places the field', () => {
+		const boxes: FieldRegion[] = [];
+		const preview = createPreview(placing(boxes), { container });
+		expect(preview.markField('main.title')).toBe(false);
+		expect(marks()).toBe(0);
+		boxes.push(box);
+		preview.refresh(change(1));
+		expect(marks()).toBe(1);
+		preview.destroy();
+	});
+});
+
 describe('a new session', () => {
 	it('repaints every mounted page from it, in the slots already standing', () => {
 		const old = { ...mockSession(2), paint: vi.fn() } as unknown as LiveSession;

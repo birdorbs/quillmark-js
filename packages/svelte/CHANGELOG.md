@@ -8,6 +8,8 @@
 
 **The tips card pages with ‹ and ›, and a counter says where it stands.** The foot's dots and its Next and Dismiss labels give way to a `2 / 3` counter between two glyphs held on the tip's first line, so paging never moves a control from under the pointer and a long tip runs on beneath them. On the last tip › becomes ×, the dismiss, and it ignores a press for a moment after it appears, so a reader paging quickly does not dismiss by accident. Escape inside the card dismisses from any tip. `VisualStrings` gains `tipsPrevious` and `tipsPosition`, which replaces `tipsDot`; `tipsNext` and `tipsDismiss` read `Next tip` and `Dismiss tips`, being names now and no longer labels beside a glyph.
 
+**The page and the form point at each other.** A mouse resting on the page takes a pointer cursor and a faint tint over the field a click there would land in; a pointer crossing the page draws nothing. The field with the focus stands marked on the page by a bar in the margin beside its value, in `--qm-accent`, until the focus leaves the editor: `preview.markField(field)` draws it, `<VisualEditor onFocusLeave>` says when to clear it, and `createWorkspace` wires both, a host with its own preview handle adding `markField` to it. A pick that lands on a field out of view, or in the last fifth of the pane, arrives centred; one on a field already in view moves nothing.
+
 ## v0.52.0 - 2026-12-15
 
 **A card's panels open one at a time again.** Opening a section closes the one that was open, and the pressed header stays in view as the section above it closes; ⌥/Alt-click or Alt+Enter opens a section beside the open ones, which the header's tooltip says (`strings.groupBeside`). A landing in a closed section opens it alone, and one in an open section leaves the others open.

@@ -81,6 +81,26 @@ export interface HeldTrip {
 	run?: () => void;
 }
 
+/**
+ * Where a click at viewport `(x, y)` on `slot` lands. Two rungs: `positionAt` over span-tracked
+ * content, then `fieldAt` over every tracked placement. The second carries no `pos`: a fabricated
+ * `0` would be an invented offset.
+ */
+export function landingAt(
+	session: LiveSession,
+	slot: PageSlot,
+	x: number,
+	y: number
+): Landing | undefined {
+	const box = slot.el.getBoundingClientRect();
+	const pt = clickToPdfPt(x - box.left, y - box.top, box.width, box.height, slot.size);
+	const tol = pxToPt(CLICK_SLACK_PX, box.width, slot.size);
+	const hit = session.positionAt(slot.page, pt.x, pt.y, tol);
+	if (hit) return hit;
+	const field = session.fieldAt(slot.page, pt.x, pt.y, tol);
+	return field ? { field } : undefined;
+}
+
 export function createBridge(
 	session: LiveSession,
 	container: HTMLElement,
@@ -94,25 +114,15 @@ export function createBridge(
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
-	// Two rungs: `positionAt` over span-tracked content, then `fieldAt` over every tracked
-	// placement. The second carries no `pos`: a fabricated `0` would
-	// be an invented offset.
 	if (onPick) {
 		for (const { page, el } of slots) {
 			const handleClick = (ev: MouseEvent): void => {
 				// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
 				const slot = slots[page];
 				if (!slot) return;
-				const box = slot.el.getBoundingClientRect();
-				const px = ev.clientX - box.left;
-				const py = ev.clientY - box.top;
-				const pt = clickToPdfPt(px, py, box.width, box.height, slot.size);
-				const tol = pxToPt(CLICK_SLACK_PX, box.width, slot.size);
 				let at: Landing | undefined;
 				try {
-					const hit = session.positionAt(slot.page, pt.x, pt.y, tol);
-					const field = hit ? undefined : session.fieldAt(slot.page, pt.x, pt.y, tol);
-					at = hit ?? (field ? { field } : undefined);
+					at = landingAt(session, slot, ev.clientX, ev.clientY);
 				} catch (err) {
 					return fault(err);
 				}
