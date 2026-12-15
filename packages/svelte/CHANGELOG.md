@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The page and the form point at each other.** A mouse resting on the page takes a pointer cursor and a faint tint over the field a click there would land in; a pointer crossing the page draws nothing. The field with the focus stands marked on the page by a bar in the margin beside its value, in `--qm-accent`, until the focus leaves the editor: `preview.markField(field)` draws it, `<VisualEditor onFocusLeave>` says when to clear it, and `createWorkspace` wires both, a host with its own preview handle adding `markField` to it. A pick that lands on a field out of view, or in the last fifth of the pane, arrives centred; one on a field already in view moves nothing.
+
 ## v0.52.0 - 2026-12-15
 
 **A card's panels open one at a time again.** Opening a section closes the one that was open, and the pressed header stays in view as the section above it closes; ⌥/Alt-click or Alt+Enter opens a section beside the open ones, which the header's tooltip says (`strings.groupBeside`). A landing in a closed section opens it alone, and one in an open section leaves the others open.

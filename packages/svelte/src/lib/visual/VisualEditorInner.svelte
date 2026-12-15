@@ -42,7 +42,7 @@
 	} from '../core/address.js';
 	import { errorMessage, reportError } from '../core/errors.js';
 	import { bloom } from '../core/bloom.js';
-	import { frame, framedTop } from '../core/frame.js';
+	import { frame, framedTop, scrollWatch, type Band } from '../core/frame.js';
 	import { createLifespan } from '../core/teardown.js';
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
@@ -142,6 +142,7 @@
 		doc,
 		quill,
 		onActiveLeafChange,
+		onFocusLeave,
 		onCaretMove,
 		onChange,
 		onError,
@@ -870,7 +871,9 @@
 	}
 	/** The focus left the editor: the reader is no longer writing in it. */
 	function onLeave(e: FocusEvent): void {
-		if (!(e.relatedTarget instanceof Node && rootEl?.contains(e.relatedTarget))) typing = false;
+		if (e.relatedTarget instanceof Node && rootEl?.contains(e.relatedTarget)) return;
+		typing = false;
+		onFocusLeave?.();
 	}
 	/** The open items `el` draws. */
 	function openIds(el: Element): string[] {
@@ -1658,23 +1661,44 @@
 	 * field-level subform, and a row the document has since dropped — over the field's
 	 * box. Async because a row two closed boxes down exists only once the row above it
 	 * has opened and flushed.
+	 *
+	 * A target the landing had to scroll for arrives centred, its neighbours on both sides;
+	 * one already in view stays where it is.
 	 */
 	async function land(found: Landed, pos: number | undefined): Promise<HTMLElement> {
+		const scrolled = scrollWatch(found.control.el);
+		const settle = (box: HTMLElement, caret: boolean): void =>
+			frame(box, {
+				block: scrolled() ? 'center' : 'recenter',
+				extent: caret ? caretBand() : undefined
+			});
 		if (found.steps && found.control.focusPath) {
 			const box = (await found.control.focusPath(found.steps, pos)) ?? found.control.el;
-			if (pos == null) frame(box, { block: 'nearest' });
+			settle(box, pos != null);
 			return box;
 		}
 		if (pos != null) {
 			const prose = leaves.prose(found.key);
 			if (prose) {
 				prose.setCaret(pos);
+				settle(found.control.el, true);
 				return found.control.el;
 			}
 		}
 		found.control.focus();
-		frame(found.control.el, { block: 'nearest' });
+		settle(found.control.el, false);
 		return found.control.el;
+	}
+	/** The line the caret stands on, in viewport px: what a landing in a leaf taller than a line
+	 *  frames in place of the leaf. `undefined` where the selection has no box to read. */
+	function caretBand(): Band | undefined {
+		const sel = rootEl?.ownerDocument.getSelection();
+		if (!sel?.rangeCount) return undefined;
+		const line = sel.getRangeAt(0).getBoundingClientRect();
+		if (line.height) return line;
+		const node = sel.anchorNode;
+		const box = (node instanceof Element ? node : node?.parentElement)?.getBoundingClientRect();
+		return box?.height ? box : undefined;
 	}
 
 	// ── The verbs, as instance exports ──────────────────────────────────────────
@@ -1703,7 +1727,7 @@
 	export async function revealField(field: DocPath): Promise<void> {
 		const found = await revealLeaf(field);
 		if (!found) return missed(`no mounted field at ${field}`, field);
-		frame(found.control.el, { block: 'nearest' });
+		frame(found.control.el, { block: 'recenter' });
 		bloom(found.control.el);
 	}
 	/** Play the arrival wash over the field at `field` and touch nothing else: no focus,

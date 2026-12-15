@@ -29,9 +29,15 @@ export interface VisualEditorProps {
 	 * It fires for a form control as for a prose leaf, which makes it the other half of
 	 * the preview bridge: a control has no caret coordinate to report, so
 	 * `onActiveLeafChange={preview.endFollow}` is what stops the pane following the leaf
-	 * the focus left.
+	 * the focus left. Its `field` is what `preview.markField` marks on the page.
 	 */
 	onActiveLeafChange?: (active: ActiveLeaf) => void;
+	/**
+	 * The focus left the editor for somewhere outside it: no leaf is active until the next
+	 * `onActiveLeafChange`. `onFocusLeave={() => preview.markField(undefined)}` is what takes
+	 * the active field's mark off the page.
+	 */
+	onFocusLeave?: () => void;
 	/**
 	 * A caret move in the active leaf, carrying the canonical `DocPath` the
 	 * preview also speaks: `onCaretMove={preview.focusPosition}` is the whole

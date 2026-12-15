@@ -7,6 +7,8 @@ import { createPaintLoop, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
+import { createHover, type HoverController } from './hover.js';
+import { cutMarks, markField } from './mark.js';
 import { mergePreviewStrings, type PreviewStringsInput } from './strings.js';
 
 export interface PreviewOptions {
@@ -17,7 +19,8 @@ export interface PreviewOptions {
 	/**
 	 * A click resolved to an address ({@link Landing}): a caret where the compile tracks the
 	 * content under the point, the field alone where it tracks only the placement. Does not fire
-	 * where it tracks neither.
+	 * where it tracks neither. Given, a mouse resting on the page tints the field a click there
+	 * would land in.
 	 */
 	onPick?(at: Landing): void;
 	/**
@@ -50,6 +53,13 @@ export interface PreviewController {
 	 * scroll, and the follow stands. `false` when this compile places nothing at that address.
 	 */
 	washField(field: DocPath): boolean;
+	/**
+	 * Mark `field`'s place on the page, in place of any mark standing, until the next call;
+	 * `undefined` clears it. The mark is re-placed at every recompile and moves nothing. `false`
+	 * when this compile places nothing at that address, which a later compile may: the field stays
+	 * the one marked.
+	 */
+	markField(field: DocPath | undefined): boolean;
 	/**
 	 * End the follow: the pane stays where the user left it until the next `focusPosition`. Wire
 	 * `onActiveLeafChange={preview.endFollow}`; a form control reports no caret, so unwired the
@@ -175,15 +185,29 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 	// Rebuilt whenever the page count changes: the listeners are per slot and slots are swapped on
 	// reconcile.
 	let bridge: BridgeController | undefined;
+	let hover: HoverController | undefined;
 	// Outlives the bridge rebuild, so a trip held for a pane with no box crosses it.
 	const held: HeldTrip = {};
 
 	function attach(): void {
 		bridge = createBridge(session, container, paintLoop.slots, opts.onPick, held, fault);
+		if (opts.onPick) hover = createHover(session, container, paintLoop.slots, fault);
 	}
 	function detach(): void {
 		bridge?.destroy();
 		bridge = undefined;
+		hover?.destroy();
+		hover = undefined;
+	}
+
+	let marked: DocPath | undefined;
+	function mark(): boolean {
+		const field = marked;
+		if (field === undefined) {
+			cutMarks(paintLoop.slots);
+			return false;
+		}
+		return guarded(() => markField(session, paintLoop.slots, field), false);
 	}
 
 	function render(pageCount: number, dirtyPages: readonly number[]): void {
@@ -235,8 +259,10 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		refresh(change) {
 			// A plane is laid at the layout it washed; a recompile may have moved the ink under it.
 			cutWashes(paintLoop.slots);
+			hover?.clear();
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
+			mark();
 			follow();
 		},
 		scrollToField(field) {
@@ -256,6 +282,10 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		washField(field) {
 			return guarded(() => washField(session, paintLoop.slots, field), false);
 		},
+		markField(field) {
+			marked = field;
+			return mark();
+		},
 		endFollow() {
 			followed = undefined;
 			cancelFollow();
@@ -274,11 +304,13 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 			const every = Array.from({ length: count }, (_, i) => i);
 			render(count, every);
 			viewport.update();
+			mark();
 			follow();
 		},
 		destroy() {
 			cancelFollow();
 			detach();
+			cutMarks(paintLoop.slots);
 			viewport.destroy();
 			paintLoop.destroy();
 			hideMessage();
