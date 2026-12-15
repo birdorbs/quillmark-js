@@ -25,12 +25,7 @@ export interface Limits {
 	attachment_bytes: number;
 	request_bytes: number;
 	max_ppi: number;
-	/** Absent: unlimited on a loopback address, `PUBLIC_RATE` otherwise. `0` is unlimited. */
-	requests_per_minute?: number;
 }
-
-/** The per-address rate on a public address when `limits.requests_per_minute` is unset. */
-export const PUBLIC_RATE = 120;
 
 /** Requests waiting per worker where `limits.queue` is unset. */
 const QUEUE_PER_WORKER = 16;
@@ -92,8 +87,7 @@ const KEYS: Record<string, Kind> = {
 	'web.author_controls': 'boolean',
 	'api.enabled': 'boolean',
 	'api.cors_origins': 'strings',
-	...Object.fromEntries(Object.keys(defaultLimits()).map((k) => [`limits.${k}`, 'count'])),
-	'limits.requests_per_minute': 'count'
+	...Object.fromEntries(Object.keys(defaultLimits()).map((k) => [`limits.${k}`, 'count']))
 };
 
 const SECTIONS = new Set(['listen', 'web', 'api', 'limits']);

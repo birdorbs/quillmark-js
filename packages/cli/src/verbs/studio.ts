@@ -46,7 +46,7 @@ async function studio(args: Args, io: Io): Promise<Outcome | undefined> {
 				describe: (err) => (err instanceof Error ? err.message : String(err)),
 				author: true,
 				links: false,
-				...apiGuard({ corsOrigins: app.api.corsOrigins, perMinute: 0 })
+				...apiGuard({ corsOrigins: app.api.corsOrigins })
 			})
 	});
 	const url = frontDoor(port);

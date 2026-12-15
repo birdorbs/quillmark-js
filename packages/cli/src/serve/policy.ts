@@ -50,43 +50,12 @@ export function originPolicy(
 	};
 }
 
-/**
- * At most `perMinute` requests from one address, refilled evenly over the minute; `0` is no
- * limit. Answers the seconds to wait, or `0` to go ahead.
- */
-export function rateLimit(
-	perMinute: number,
-	now: () => number = Date.now
-): (address: string) => number {
-	if (perMinute === 0) return () => 0;
-	const perMs = perMinute / 60_000;
-	const buckets = new Map<string, { tokens: number; at: number }>();
-	let swept = now();
-	return (address) => {
-		const t = now();
-		if (t - swept > 60_000) {
-			for (const [key, b] of buckets) if (t - b.at > 60_000) buckets.delete(key);
-			swept = t;
-		}
-		const b = buckets.get(address) ?? { tokens: perMinute, at: t };
-		b.tokens = Math.min(perMinute, b.tokens + (t - b.at) * perMs);
-		b.at = t;
-		buckets.set(address, b);
-		if (b.tokens >= 1) {
-			b.tokens -= 1;
-			return 0;
-		}
-		return Math.max(1, Math.ceil((1 - b.tokens) / perMs / 1000));
-	};
-}
-
-/** The API's admission: the origin policy, then the rate limit by connecting address. */
-export function apiGuard(options: { corsOrigins: readonly string[]; perMinute: number }): {
+/** The API's admission: the origin policy. */
+export function apiGuard(options: { corsOrigins: readonly string[] }): {
 	admit: (req: IncomingMessage) => Answer | undefined;
 	headers: (req: IncomingMessage) => Record<string, string>;
 } {
 	const verdict = originPolicy(options.corsOrigins);
-	const wait = rateLimit(options.perMinute);
 	const of = (req: IncomingMessage): OriginVerdict => verdict(req.headers.origin, req.headers.host);
 	return {
 		headers: (req) => {
@@ -102,18 +71,7 @@ export function apiGuard(options: { corsOrigins: readonly string[]; perMinute: n
 					`pages at ${v.refused} may not call this API`,
 					'List the origin under api.cors_origins in app.yaml.'
 				);
-			if (req.method === 'OPTIONS') return undefined;
-			const seconds = wait(req.socket.remoteAddress ?? '');
-			if (seconds === 0) return undefined;
-			return {
-				...fail(
-					429,
-					'rate_limited',
-					`more than ${options.perMinute} requests a minute from this address`,
-					`Retry after ${seconds} s.`
-				),
-				headers: { 'retry-after': String(seconds) }
-			};
+			return undefined;
 		}
 	};
 }

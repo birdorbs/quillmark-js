@@ -127,7 +127,7 @@ beforeAll(async () => {
 	const strict = await temp.collection();
 	await writeFile(
 		join(strict, 'app.yaml'),
-		'api: { cors_origins: [https://forms.example.org] }\nlimits: { workers: 1, requests_per_minute: 3 }\n'
+		'api: { cors_origins: [https://forms.example.org] }\nlimits: { workers: 1 }\n'
 	);
 	[api, tight, guarded] = await Promise.all([serving(source), serving(small), serving(strict)]);
 }, START_MS);
@@ -429,19 +429,6 @@ describe('serve /api', () => {
 		);
 	});
 
-	it('limits the requests one address makes a minute', async () => {
-		const statuses: number[] = [];
-		let last: Response | undefined;
-		for (let i = 0; i < 4; i++) {
-			last = await fetch(new URL('/api/quills', guarded));
-			statuses.push(last.status);
-		}
-		expect(statuses).toEqual([200, 200, 200, 429]);
-		expect(Number(last!.headers.get('retry-after'))).toBeGreaterThan(0);
-		const body = (await last!.json()) as { error: { code: string } };
-		expect(body.error.code).toBe('serve::rate_limited');
-	});
-
 	it('publishes the operations as OpenAPI, and its health', async () => {
 		const doc = (await (await fetch(new URL('api/openapi.json', api))).json()) as {
 			openapi: string;
@@ -536,6 +523,6 @@ describe('serve /api', () => {
 		expect(printed.get(api.origin)!()).toMatch(
 			/^\d{4}-\d\d-\d\dT\S+Z \S+ POST \/api\/render 200 \d+ms$/m
 		);
-		expect(printed.get(guarded.origin)!()).toMatch(/ 429 \d+ms serve::rate_limited$/m);
+		expect(printed.get(api.origin)!()).toMatch(/ 403 \d+ms serve::origin_refused$/m);
 	}, 120_000);
 });

@@ -1,4 +1,4 @@
-import { AppError, PUBLIC_RATE, readApp, siteName } from '../app/config.js';
+import { AppError, readApp, siteName } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { rootOf } from '../app/lay.js';
 import { runApp } from '../serve/app.js';
@@ -84,10 +84,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					describe,
 					author: false,
 					links: app.web.enabled,
-					...apiGuard({
-						corsOrigins: app.api.corsOrigins,
-						perMinute: app.limits.requests_per_minute ?? (loopback ? 0 : PUBLIC_RATE)
-					})
+					...apiGuard({ corsOrigins: app.api.corsOrigins })
 				});
 			await loadCatalog(quiver, describe);
 			return { route: () => false };
