@@ -25,6 +25,18 @@ export function stampedSite(): Site | undefined {
 	return description === undefined ? { name } : { name, description };
 }
 
+/** The links `app.yaml`'s `web.links` stamped into the page, in its order; none where it
+ *  gives none or the page is unstamped. */
+export function stampedLinks(): { label: string; href: string }[] {
+	const said = document.documentElement.dataset.qmLinks;
+	if (said === undefined) return [];
+	try {
+		return JSON.parse(said) as { label: string; href: string }[];
+	} catch {
+		return [];
+	}
+}
+
 /** Whether the page shows the author's controls: stamped on under `studio` and off under
  *  `serve` and `build` unless `app.yaml` turns them on, and on under the dev server, whose
  *  page is unstamped. */

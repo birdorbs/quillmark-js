@@ -233,7 +233,11 @@ quills: ./quills # a quills/ folder, a quill, a .quill or a directory pack wrote
 drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
 allow_hosts: [forms.example.org] # names answered beside localhost
-web: { enabled: true, theme: app.css, author_controls: false }
+web:
+  enabled: true
+  theme: app.css
+  author_controls: false
+  links: { GitHub: https://github.com/you/forms } # labels and https:// addresses, past the verbs
 api: { enabled: true, cors_origins: [https://intranet.example.org] }
 limits:
   workers: 3 # render processes, 1 or more; default the CPU count less one, at most 4

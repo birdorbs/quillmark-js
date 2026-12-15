@@ -10,7 +10,7 @@ import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build as packQuills, buildQuill, fromBuiltDir } from '@quillmark/quiver/node';
 import { STUDIO, inQuill, within } from '../quill/paths.js';
-import { APP_CSS } from './config.js';
+import { APP_CSS, type Link } from './config.js';
 
 /** What a site is built from: a directory holding `quills/`, one quill, its directory or its
  *  `.quill` file, or a quiver `pack` already built, which `serve` takes as it is. */
@@ -44,6 +44,8 @@ export interface Page {
 	named: boolean;
 	description?: string;
 	authorControls: boolean;
+	/** The links `web.links` gives the head, in the file's order. */
+	links: Link[];
 	/** The theme's text, already checked; empty for none. */
 	theme: string;
 	/** What the picker calls each quill where the author's controls are off, by name: the
@@ -97,6 +99,7 @@ export function stamp(html: string, page: Page): string {
 		...(page.named ? [`data-qm-name="${attr(page.name)}"`] : []),
 		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
 		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
+		...(page.links.length === 0 ? [] : [`data-qm-links="${attr(JSON.stringify(page.links))}"`]),
 		...(page.labels === undefined || Object.keys(page.labels).length === 0
 			? []
 			: [`data-qm-labels="${attr(JSON.stringify(page.labels))}"`])

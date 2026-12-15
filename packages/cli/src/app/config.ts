@@ -53,9 +53,15 @@ export interface App {
 	drafts: boolean;
 	listen: { host?: string; port?: number };
 	allowHosts: string[];
-	web: { enabled: boolean; theme?: string; authorControls: boolean };
+	web: { enabled: boolean; theme?: string; authorControls: boolean; links: Link[] };
 	api: { enabled: boolean; corsOrigins: string[] };
 	limits: Limits;
+}
+
+/** A link the page's head carries past its verbs, as `web.links` gives it. */
+export interface Link {
+	label: string;
+	href: string;
 }
 
 export function defaultLimits(): Limits {
@@ -71,7 +77,7 @@ export function defaultLimits(): Limits {
 	};
 }
 
-type Kind = 'string' | 'boolean' | 'port' | 'count' | 'strings';
+type Kind = 'string' | 'boolean' | 'port' | 'count' | 'strings' | 'links';
 
 /** Every key the file takes, by its path, and what its value must be. */
 const KEYS: Record<string, Kind> = {
@@ -85,6 +91,7 @@ const KEYS: Record<string, Kind> = {
 	'web.enabled': 'boolean',
 	'web.theme': 'string',
 	'web.author_controls': 'boolean',
+	'web.links': 'links',
 	'api.enabled': 'boolean',
 	'api.cors_origins': 'strings',
 	...Object.fromEntries(Object.keys(defaultLimits()).map((k) => [`limits.${k}`, 'count']))
@@ -109,6 +116,22 @@ function fits(kind: Kind, value: unknown): boolean {
 			return Number.isInteger(value) && (value as number) >= 0;
 		case 'strings':
 			return Array.isArray(value) && value.every((v) => typeof v === 'string' && v !== '');
+		case 'links':
+			return (
+				value !== null &&
+				typeof value === 'object' &&
+				!Array.isArray(value) &&
+				Object.entries(value).every(([label, href]) => label !== '' && isHttps(href))
+			);
+	}
+}
+
+function isHttps(href: unknown): boolean {
+	if (typeof href !== 'string') return false;
+	try {
+		return new URL(href).protocol === 'https:';
+	} catch {
+		return false;
 	}
 }
 
@@ -117,7 +140,8 @@ const WANTS: Record<Kind, string> = {
 	boolean: 'true or false',
 	port: 'a port number',
 	count: 'a whole number, 0 or more',
-	strings: 'a list of strings'
+	strings: 'a list of strings',
+	links: 'labels, each naming an https:// address'
 };
 
 /** The flat `section.key` values of a parsed file, each held to its kind. */
@@ -220,7 +244,10 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 		web: {
 			enabled: get('web.enabled') ?? true,
 			theme,
-			authorControls: get('web.author_controls') ?? false
+			authorControls: get('web.author_controls') ?? false,
+			links: Object.entries(get<Record<string, string>>('web.links') ?? {}).map(
+				([label, href]) => ({ label, href })
+			)
 		},
 		api: { enabled: get('api.enabled') ?? true, corsOrigins: get('api.cors_origins') ?? [] },
 		limits

@@ -31,7 +31,7 @@ const CLIENT_HTML =
 	'<!doctype html><html lang="en"><head><title>Quillmark Studio</title></head><body><div id="app"></div></body></html>';
 
 /** The page a deployer lays with no app.yaml and no theme. */
-const PAGE: Page = { name: 'forms', named: false, authorControls: false, theme: '' };
+const PAGE: Page = { name: 'forms', named: false, authorControls: false, links: [], theme: '' };
 
 /** A client of the shape `vite build` produces: an `index.html` and its assets. */
 async function stubClient(): Promise<string> {
@@ -102,6 +102,7 @@ describe('the layout', () => {
 				description: 'The <office> forms $`.',
 				named: true,
 				authorControls: true,
+				links: [{ label: 'Source & "notes"', href: 'https://example.org/?a=1&b=2' }],
 				theme
 			},
 			client: await stubClient()
@@ -114,6 +115,9 @@ describe('the layout', () => {
 		);
 		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
+		expect(html).toContain(
+			'data-qm-links="[{&quot;label&quot;:&quot;Source &amp; \\&quot;notes\\&quot;&quot;,&quot;href&quot;:&quot;https://example.org/?a=1&amp;b=2&quot;}]"'
+		);
 		expect(html).not.toContain('<script');
 		// Last in the head, so the theme orders after the bundle's own sheet.
 		expect(html.indexOf('href="./app.css"')).toBeLessThan(html.indexOf('</head>'));
@@ -127,7 +131,9 @@ describe('the layout', () => {
 		const out = join(await temp.dir(), 'dist');
 		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
 		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe('');
-		expect(await readFile(join(out, 'index.html'), 'utf8')).toContain('data-qm-author="off"');
+		const html = await readFile(join(out, 'index.html'), 'utf8');
+		expect(html).toContain('data-qm-author="off"');
+		expect(html).not.toContain('data-qm-links=');
 		expect(() => stamp('<!doctype html><div></div>', PAGE)).toThrow(/stamp/);
 	});
 

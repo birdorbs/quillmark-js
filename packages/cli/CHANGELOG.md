@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The app's head carries the deployer's links.** `web.links` in `app.yaml` maps labels to `https://` addresses, which `serve`, `studio` and `build` draw past the verbs, and among the ⋮ menu's rows on a phone, so a public deploy can point at its source or its docs. Any other address is refused.
+
 ## v0.203.0 - 2026-12-15
 
 **The app keeps the reader's documents.** A document is kept in the browser from its first edit, whatever it opened from, and a reload returns to it; a new visit opens the last-edited one. The documents button opens the drawer: **New** lists the forms, and each document's ⋯ holds Duplicate and Delete, with Undo. **Copy link** carries the whole document in the link's `#doc=` fragment, with its name beside as `&name=`, and the same link opens the reader's edited copy again, with **Open as sent** beside it. Deleting the document on screen opens the next one, and Undo opens it again. One tab edits a document at a time, and another shows **Edit here**. Leaving no longer asks first, except where the browser would not keep the document.
