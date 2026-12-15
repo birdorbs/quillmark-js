@@ -1,10 +1,10 @@
 <!--
  The ephemeral tips card. Renders the
- `$ext.editor.tips` channel one tip at a time: dots reach any tip in the set, and the
- foot's one button advances until the last, where it becomes the dismiss. Dismissal
- clears the channel in the Document, so the card is gone and does not reappear.
+ `$ext.editor.tips` channel one tip at a time: ‹ and › step through the set, and on the
+ last tip › becomes the dismiss. Dismissal clears the channel in the Document, so the
+ card is gone and does not reappear. Escape inside the card dismisses from any tip.
 
- The cursor is local state, not the channel. Advancing writes nothing: a per-tip
+ The cursor is local state, not the channel. Stepping writes nothing: a per-tip
  write would round-trip the boundary, re-derive the card tree, and dirty the
  document (firing a consumer's autosave) on what is a read gesture. Exactly one
  write happens, at dismissal, and this component unmounts with it, so the cursor
@@ -31,11 +31,17 @@
 	}
 	let { tips, onDismiss, onError }: Props = $props();
 
+	/** How long the dismiss ignores a press after › turned into it. The two share one
+	 *  spot, so a reader paging quickly would otherwise land the press meant for › on
+	 *  a dismissal that cannot be taken back. */
+	const DISMISS_ARM_MS = 400;
+
 	let cursor = $state(0);
 	// Clamped: the channel is consumer-authored and can be re-seeded shorter while
 	// the card is open, which would otherwise index past the end.
 	const index = $derived(Math.min(cursor, tips.length - 1));
 	const isLast = $derived(index >= tips.length - 1);
+	let armedAt = 0;
 
 	// The tip string is derived before the attachment reads it, and that is
 	// load-bearing. Reading `tips[index]` inside the attachment makes the parent's
@@ -51,179 +57,152 @@
 		body.replaceChildren(renderTip(tip, onError));
 	}
 
-	function advance(): void {
-		if (isLast) onDismiss();
-		else cursor = index + 1;
+	function back(): void {
+		cursor = Math.max(index - 1, 0);
+	}
+	function forward(): void {
+		if (!isLast) {
+			cursor = index + 1;
+			if (cursor >= tips.length - 1) armedAt = performance.now();
+		} else if (performance.now() - armedAt >= DISMISS_ARM_MS) onDismiss();
+	}
+	function onkeydown(e: KeyboardEvent): void {
+		if (e.key !== 'Escape' || e.defaultPrevented) return;
+		e.preventDefault();
+		onDismiss();
 	}
 </script>
 
-<aside class="qm-tips" aria-label={t.strings.tipsLabel}>
-	<!-- Advancing swaps the text under a button that keeps focus, so the region
-	     announces rather than the change passing silently. -->
-	<div class="qm-tips-body" aria-live="polite" {@attach paintTip}></div>
-	<div class="qm-tips-foot">
-		<!-- One tip is its own whole set, so a lone dot reports nothing the card does
-		     not already show. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<aside class="qm-tips" aria-label={t.strings.tipsLabel} {onkeydown}>
+	<!-- First in the markup so it floats onto the tip's first line and a long tip runs
+	     on under it: the controls hold one spot whatever the tip's length, so paging
+	     never moves › out from under the pointer. -->
+	<div class="qm-tips-nav">
 		{#if tips.length > 1}
-			<div class="qm-tips-dots">
-				{#each tips as _, i (i)}
-					<button
-						type="button"
-						class="qm-tips-dot qm-focus-ring"
-						aria-label={t.strings.tipsDot(i + 1, tips.length)}
-						aria-current={i === index}
-						onclick={() => (cursor = i)}
-					></button>
-				{/each}
-			</div>
+			<button
+				type="button"
+				class="qm-icon-btn qm-tips-btn qm-focus-ring"
+				aria-label={t.strings.tipsPrevious}
+				data-qm-tip={t.strings.tipsPrevious}
+				disabled={index === 0}
+				onclick={back}><Icon name="chevron-left" /></button
+			>
+			<span class="qm-tips-count">
+				<span aria-hidden="true">{index + 1} / {tips.length}</span>
+				<span class="qm-visually-hidden">{t.strings.tipsPosition(index + 1, tips.length)}</span>
+			</span>
 		{/if}
-		<button type="button" class="qm-icon-btn qm-tips-action qm-focus-ring" onclick={advance}>
-			{#if isLast}
-				{t.strings.tipsDismiss} <Icon name="x" />
-			{:else}
-				{t.strings.tipsNext} <Icon name="arrow-right" />
-			{/if}
-		</button>
+		<!-- One button that changes its name, so focus stays put as › becomes ×. -->
+		<button
+			type="button"
+			class="qm-icon-btn qm-tips-btn qm-focus-ring"
+			aria-label={isLast ? t.strings.tipsDismiss : t.strings.tipsNext}
+			data-qm-tip={isLast ? t.strings.tipsDismiss : t.strings.tipsNext}
+			onclick={forward}><Icon name={isLast ? 'x' : 'chevron-right'} /></button
+		>
 	</div>
+	<!-- Paging swaps the text under a button that keeps focus, so the region announces
+	     rather than the change passing silently. -->
+	<div class="qm-tips-body" aria-live="polite" {@attach paintTip}></div>
 </aside>
 
 <style>
 	/* Attached to `main`, not a block beside it: a square top pulled up by the radius,
-	 so its background fills the notches `main`'s rounded bottom corners cut and `main`
-	 paints over the rest. The two read as one block, which is what document-level
-	 guidance is: the main card's, not a card of its own. Still in-flow, no lift.
+	 so `main`'s rounded bottom corners sit over it and the two share a seam rather than
+	 a gutter. Document-level guidance is the main card's, not a card of its own.
 
-	 No stroke, as `main` draws none: the pair's edge is where the two fills meet the
-	 ground. What shows below the seam is the slip's tint, a step off `main`'s plane, so it
-	 reads as a slip of the card rather than as a second card.
+	 What it must never read as is the body's next paragraph. It opens a document the
+	 template seeded, so the body above it is usually empty, and the blank region runs
+	 straight to its edge. So the seam is a hairline, the one that divides a card's fields
+	 from its body, and the tip is chrome: the label face, size and ink, where the body is
+	 written ink. The plane is the card's own, with no tint: hue is for state, and the
+	 hairline already says where the card's writing ends.
 
-	 The bottom corners are the card's own, so the pair stands in the stack with the same
-	 silhouette as every island beside it: the tint is what says slip, once.
-
-	 Down, the insets are the document's own rhythm and they are measured to the ink, not
-	 to the boxes. The top is a block gap below the seam, what two of the body's paragraphs
-	 take, so the tip reads as the block after the prose; the bottom is the card's inset
-	 rung; and the foot sits at half of either, being the message's own foot rather than
-	 the next thing after it. The control gives its tap floor back as margin for that to
-	 hold: a box standing on the floor rather than on its one-line label carries a rung of
-	 slack at each edge, and spent inside the gap that is enough to make the tightest space
-	 in the card measure as the widest.
-
+	 Down, the top is a block gap below the seam and the bottom the card's inset rung.
 	 Across, the inset is the card's inline one and then its text column, so the tip starts
-	 on the edge the body's lines do and the foot's label ends where a card's delete glyph
-	 does: the face and the tint already set the tip apart, and an indent would say it a
-	 third time. */
+	 on the edge the body's lines do and the last glyph's ink ends where a card's delete
+	 glyph does. */
 	.qm-tips {
+		position: relative;
 		margin-top: calc(var(--_qm-radius) * -1);
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 		padding: calc(var(--_qm-space-3) + var(--_qm-radius))
 			calc(var(--_qm-card-inset) + var(--_qm-column)) var(--_qm-space-3);
-		background: var(--_qm-tips-surface);
-		display: flex;
-		flex-direction: column;
-		gap: var(--_qm-space);
-		font-family: var(--_qm-tips-font);
-		font-size: var(--_qm-text-body);
+		background: var(--_qm-surface);
+		font-family: var(--_qm-font);
+		font-size: var(--_qm-text-label);
 		line-height: var(--_qm-leading-body);
-		color: var(--_qm-tips-ink);
+		color: var(--_qm-ink-label);
+		cursor: default;
 	}
-	/* One line held open, so the foot does not step up under a shorter tip. */
-	.qm-tips-body {
-		min-height: calc(var(--_qm-leading-body) * 1em);
+	.qm-tips::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		top: var(--_qm-radius);
+		border-top: var(--_qm-border-width) solid var(--_qm-well-edge);
+	}
+	/* Centred on the first line, so a one-line tip and its controls share a row. The
+	 last glyph gives its box's slack back as margin, which lands its ink on the column. */
+	.qm-tips-nav {
+		float: right;
+		display: flex;
+		align-items: center;
+		gap: var(--_qm-space);
+		margin-block: calc((1lh - var(--_qm-tap-min)) / 2);
+		margin-inline: var(--_qm-space-2) calc((var(--_qm-tap-min) - var(--_qm-glyph-control)) / -2);
+	}
+	.qm-tips-btn {
+		padding: 0;
+		color: inherit;
+	}
+	.qm-tips-btn:hover:not(:disabled) {
+		color: var(--_qm-ink);
+	}
+	.qm-tips-count {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 	/* The rendered tip is injected DOM (the codec's `toDOM` output), so its element
 	 styles are `:global`: the compiler never sees these tags in the markup. Restated
 	 from `core/codec/prose.css`, which is where they are argued and which cannot reach
-	 here: its selectors are scoped to `.ProseMirror` and a tip is not a view. The one
-	 divergence: `code` takes a chip and a warmer ink where a leaf gives it a face, the
-	 face here being the card's own already. `pre-wrap` keeps the significant space
-	 inside a token like `- `; collapsed, the chip closes on the word after it. */
+	 here: its selectors are scoped to `.ProseMirror` and a tip is not a view. `strong`
+	 and `code` take the written ink, so the word to press stands off the sentence about
+	 it; `code` keeps the mono face and a hairline, reading as a key. `pre-wrap` keeps the
+	 significant space inside a token like `- `; collapsed, the outline closes on the word
+	 after it. */
 	.qm-tips-body :global(p) {
 		margin: 0;
 	}
+	.qm-tips-body :global(strong) {
+		color: var(--_qm-ink);
+	}
 	.qm-tips-body :global(code) {
-		font-family: inherit;
+		font-family: var(--_qm-font-mono);
 		font-size: inherit;
 		white-space: pre-wrap;
-		padding: 0 var(--_qm-space);
+		padding: 0 var(--_qm-space-half);
+		border: var(--_qm-border-width) solid var(--_qm-border);
 		border-radius: var(--_qm-radius-inner);
-		background: var(--_qm-tips-fill);
-		color: var(--_qm-tips-ink-warm);
+		color: var(--_qm-ink);
 	}
 	.qm-tips-body :global(a) {
 		color: inherit;
 		text-decoration: underline;
 	}
-	.qm-tips-foot {
-		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		gap: var(--_qm-space-2);
-	}
-	.qm-tips-dots {
-		display: flex;
-		align-items: center;
-		gap: var(--_qm-space-half);
-		margin-right: auto;
-	}
-	/* Random access to the set, drawn as one cluster: a row of marks spaced to the tap
-	 floor reads as a row of controls. So the target is the mark plus its padding, under
-	 the floor, which 2.5.8 allows on the equivalent-control exception rather than on
-	 the spacing one — the foot's button clears the floor and walks the whole set from
-	 the tip the card opens on, so no tip is reachable only by a dot. State is three
-	 steps of one ink on the recede ladder, never a second hue and never a size: a dot
-	 that grew would move the row it sits in.
-
-	 `color` is restated because a button takes the UA's and not its parent's, so
-	 `currentColor` is the card's ink only once it is inherited; left to the UA it is
-	 `buttontext`, which is the one neutral on a card that carries no neutrals. */
-	.qm-tips-dot {
-		box-sizing: content-box;
-		width: 5px;
-		height: 5px;
-		padding: var(--_qm-space-half);
-		border: none;
-		border-radius: var(--_qm-radius-pill);
-		color: inherit;
-		background: currentColor;
-		background-clip: content-box;
-		opacity: var(--_qm-opacity-idle);
-		cursor: pointer;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-tips-dot:hover {
-		opacity: var(--_qm-opacity-muted);
-	}
-	.qm-tips-dot:focus-visible {
-		opacity: 1;
-	}
-	.qm-tips-dot[aria-current='true'] {
-		opacity: 1;
-	}
-	/* Box and disabled state come from `.qm-icon-btn` (controls.css); what this
-	   overrides is everything the family sets for a glyph among callers of its own
-	   colour, a labelled control on a warm card wanting none of it. The hover included:
-	   the family's neutral step would read as lent from the document above. Unlayered,
-	   so it beats the base rule without out-specifying it.
-
-	   The box is the tap target and the label is what the rhythm measures, so both axes
-	   give the difference back as margin: the inline rung lands the label on the body's
-	   edge above, and the block rung takes the floor's slack out of the foot's height.
-	   The box, and the hover it paints, still reaches past the label the way a control
-	   does. */
-	.qm-tips-action {
-		margin-block: calc(var(--_qm-space) * -1);
-		margin-right: calc(var(--_qm-space-2) * -1);
-		padding: var(--_qm-space-half) var(--_qm-space-2);
-		font-family: inherit;
-		font-size: inherit;
-		color: inherit;
-		transition:
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-tips-action:hover {
-		color: var(--_qm-tips-ink-warm);
-		background: var(--_qm-tips-fill);
+	/* Forced colours drop the plane, so the slip draws the edge `main` draws there and
+	 `main`'s own bottom edge is the seam. */
+	@media (forced-colors: active) {
+		.qm-tips {
+			border: var(--_qm-border-width) solid CanvasText;
+			border-top: none;
+		}
+		.qm-tips::before {
+			content: none;
+		}
+		.qm-tips-btn:disabled {
+			color: GrayText;
+		}
 	}
 </style>

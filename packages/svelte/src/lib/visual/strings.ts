@@ -255,9 +255,13 @@ export interface VisualStrings
 
 	// ── Tips card ─────────────────────────────────────────────────────────────
 	tipsLabel: string;
-	tipsDismiss: string;
+	tipsPrevious: string;
 	tipsNext: string;
-	tipsDot: (index: number, count: number) => string;
+	/** The last tip's forward control, which takes the card away for good. */
+	tipsDismiss: string;
+	/** What the counter's `2 / 3` is heard as. Parametric, so word order stays the
+	 *  translator's. */
+	tipsPosition: (index: number, count: number) => string;
 
 	// ── The unknown-kind recovery shell ───────────────────────────────────────
 	/** The whole sentence, since a translator orders the kind within it. */
@@ -484,9 +488,10 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	linkRemove: 'Remove',
 	linkCancel: 'Cancel',
 	tipsLabel: 'Editor tips',
-	tipsDismiss: 'Dismiss',
-	tipsNext: 'Next',
-	tipsDot: (index, count) => `Tip ${index} of ${count}`,
+	tipsPrevious: 'Previous tip',
+	tipsNext: 'Next tip',
+	tipsDismiss: 'Dismiss tips',
+	tipsPosition: (index, count) => `Tip ${index} of ${count}`,
 	unknownKind: (kind) => `Unknown card type ${kind}. Its content is kept.`,
 	retypeLabel: 'Change to',
 	retypePlaceholder: 'Choose a type…',

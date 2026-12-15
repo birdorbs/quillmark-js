@@ -31,7 +31,7 @@ describe('mergeStrings', () => {
 		expect(merged.cardDelete).toBe('Supprimer la carte');
 		// Every other key is still the package's, including the parametric ones.
 		expect(merged.cardMoveUp).toBe(DEFAULT_VISUAL_STRINGS.cardMoveUp);
-		expect(merged.tipsDot).toBe(DEFAULT_VISUAL_STRINGS.tipsDot);
+		expect(merged.tipsPosition).toBe(DEFAULT_VISUAL_STRINGS.tipsPosition);
 	});
 });
 
