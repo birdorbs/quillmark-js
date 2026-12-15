@@ -109,27 +109,31 @@
 
 <style>
 	/* A drawer under `main`, not a block beside it: a square top pulled up by the radius
-	 so `main`'s rounded bottom corners sit over it, and inset by the card's own inset so
-	 those corners close on the drawer's edge rather than notching it. Document-level
-	 guidance is the main card's, not a card of its own.
+	 so `main`'s rounded bottom corners sit over it, and inset by that radius, the widest
+	 it can stand with its sides meeting the card where the corner's curve has run flat,
+	 rather than on its slope. Document-level guidance is the main card's, not a card of
+	 its own.
 
 	 What it must never read as is the body's next paragraph. It opens a document the
 	 template seeded, so the body above it is usually empty, and the blank region runs
 	 straight to its edge. So the drawer is another plane, the well a field sits in, and
 	 the card's bottom edge on it is the seam; a hairline round its other three sides
-	 keeps it off the page, whose tone the well shares. The tip is chrome: the label face,
+	 keeps it off the page, whose tone the well shares. That hairline is the one between
+	 the card's fields and its body, resolved against the card: the translucent rung would
+	 land on the well a step darker and read as a second line. The tip is chrome: the label face,
 	 size and ink, where the body is written ink. No hue: hue is for state.
 
 	 Down, the top is a block gap below the seam and the bottom the card's inset rung.
 	 Across, the inset and the hairline are taken back from the text column, so the tip
 	 starts on the edge the body's lines do. */
 	.qm-tips {
-		margin: calc(var(--_qm-radius) * -1) var(--_qm-card-inset) 0;
-		border: var(--_qm-border-width) solid var(--_qm-well-edge);
+		margin: calc(var(--_qm-radius) * -1) var(--_qm-radius) 0;
+		border: var(--_qm-border-width) solid var(--_qm-well-edge-card);
 		border-top: none;
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 		padding: calc(var(--_qm-space-3) + var(--_qm-radius))
-			calc(var(--_qm-column) - var(--_qm-border-width)) var(--_qm-space-3);
+			calc(var(--_qm-card-inset) + var(--_qm-column) - var(--_qm-radius) - var(--_qm-border-width))
+			var(--_qm-space-3);
 		background: var(--_qm-surface-sunken);
 		font-family: var(--_qm-font);
 		font-size: var(--_qm-text-label);

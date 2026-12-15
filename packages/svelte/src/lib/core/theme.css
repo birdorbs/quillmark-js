@@ -164,6 +164,9 @@
 	   light card and lightens a dark one by the same measure. */
 	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 20%, transparent);
 	--_qm-well-edge-active: color-mix(in oklab, var(--_qm-fg) 60%, transparent);
+	/* The resting edge as it lands on the card, for a stroke drawn over another plane
+	   that has to read as the same line as one drawn on the card. */
+	--_qm-well-edge-card: color-mix(in oklab, var(--_qm-fg) 20%, var(--_qm-surface));
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
 	   arm is zero, a white card having nowhere further to go, so a floating surface
 	   separates on its hairline and `--_qm-lift` there and the step joins them in
