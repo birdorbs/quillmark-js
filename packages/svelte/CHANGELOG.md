@@ -4,7 +4,9 @@
 
 ## Unreleased
 
-**A hairline divides a card's fields from its body.** It runs across the card at the top of the body's region, in a field's edge colour, and deepens as a field's edge does while the pointer or the focus is on the body; a card whose body comes first draws none.
+**A field's edge deepens with the focus and no longer with the pointer.** A field, a joined array row, the body's hairline and an added item's title rest as they are under the pointer; a table's cell draws no edge until the caret is in it. Buttons, chips and the controls that come up with a row or a field still answer the pointer.
+
+**A hairline divides a card's fields from its body.** It runs across the card at the top of the body's region, in a field's edge colour, and deepens as a field's edge does while the body has the focus; a card whose body comes first draws none.
 
 **A press anywhere in the body's region writes in the body.** The margin around its lines puts the caret at the nearest text, where it landed nowhere.
 
@@ -12,7 +14,7 @@
 
 **The preset draws a tool's head.** `.qm-head`, `.qm-pick`, `.qm-icon`, `.qm-flip`, `.qm-menu` with `.qm-more`, `.qm-filled`, `.qm-pair` with `.qm-caret` and `.qm-dropdown`, and `.qm-seam` are the head studio, the served app and the playground share: one row on the plate, the title as a choice, the pane switch, the verbs as a row or a ⋮ menu, and the one filled action with the other formats under its caret (THEMING §"The head, if you are building a tool"). `--qmh-accent` falls back to the ink where it fell back to a grey that read as disabled, and its hover steps toward the plate.
 
-**A clicked field draws no focus ring.** A field, a cell or a picker focused by a press keeps the edge the pointer darkened and adds nothing around it; one reached by Tab draws its ring inside its edge, which reads as the edge turning accent, where the ring stood off it. Buttons and checkboxes keep their ring, and forced colours keep it on every control.
+**A clicked field draws no focus ring.** A field, a cell or a picker focused by a press keeps the edge the focus darkened and adds nothing around it; one reached by Tab draws its ring inside its edge, which reads as the edge turning accent, where the ring stood off it. Buttons and checkboxes keep their ring, and forced colours keep it on every control.
 
 **An empty body no longer jumps as it is typed in.** A body the focus enters empty keeps the four lines it opened at until the focus leaves, so the first keystroke, and clearing it again, moves nothing below it.
 

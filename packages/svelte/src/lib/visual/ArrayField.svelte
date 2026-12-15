@@ -1593,15 +1593,14 @@
 	}
 	/* Joined rows share one edge: each row stands its edge's width up into the one above,
 	 so the two hairlines draw as one, and only the list's outer corners round. The row
-	 the pointer or the focus is on stands over its neighbours, so its deepened edge is
-	 drawn whole. */
+	 the focus is in stands over its neighbours, so its deepened edge is drawn whole. */
 	.qm-array-rows.joined {
 		gap: 0;
 	}
 	.qm-array-rows.joined > .qm-array-row + .qm-array-row {
 		margin-block-start: calc(-1 * var(--_qm-border-width));
 	}
-	.qm-array-rows.joined > .qm-array-row:is(:hover, :focus-within) {
+	.qm-array-rows.joined > .qm-array-row:focus-within {
 		position: relative;
 		z-index: 1;
 	}
