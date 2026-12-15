@@ -860,16 +860,20 @@
 		padding: var(--_qm-space-3) var(--_qm-card-inset);
 		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 	}
-	/* A hairline on the region's top edge, between the fields and the page, held to the
-	 column the wells and the body's lines start on. A body that opens its card stands under
-	 nothing to divide it from. */
+	/* A hairline across the card on the region's top edge, between the fields and the
+	 page. It is the body's edge, so it rests and deepens as a well's does, under the
+	 pointer or the focus. A body that opens its card stands under nothing to divide it
+	 from. */
 	.qm-card-body > .qm-body-leaf:not(:first-child)::after {
 		content: '';
 		position: absolute;
-		inset-inline: calc(var(--_qm-card-inset) + var(--_qm-column));
+		inset-inline: 0;
 		top: 0;
-		border-top: var(--_qm-border-width) solid var(--_qm-border);
+		border-top: var(--_qm-border-width) solid var(--_qm-well-edge);
 		pointer-events: none;
+	}
+	.qm-card-body > .qm-body-leaf:not(:first-child):is(:hover, :focus-within)::after {
+		border-top-color: var(--_qm-well-edge-active);
 	}
 	.qm-card-body > .qm-body-leaf:first-child {
 		margin-top: calc(-1 * var(--_qm-space-3) / 2);

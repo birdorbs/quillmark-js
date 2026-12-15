@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A hairline divides a card's fields from its body.** It spans the wells' width at the top of the body's region; a card whose body comes first draws none.
+**A hairline divides a card's fields from its body.** It runs across the card at the top of the body's region, in a field's edge colour, and deepens as a field's edge does while the pointer or the focus is on the body; a card whose body comes first draws none.
 
 **A press anywhere in the body's region writes in the body.** The margin around its lines puts the caret at the nearest text, where it landed nowhere.
 
