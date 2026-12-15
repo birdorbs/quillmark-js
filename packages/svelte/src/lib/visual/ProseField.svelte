@@ -155,6 +155,11 @@
 		controller?.focus();
 	}
 
+	/** What a press in the margin around the body calls (`Card`). */
+	export function focusAt(x: number, y: number): void {
+		controller?.setCaretAt(x, y);
+	}
+
 	function mountField(container: HTMLDivElement): () => void {
 		return untrack(() => {
 			const mounted = createField({
