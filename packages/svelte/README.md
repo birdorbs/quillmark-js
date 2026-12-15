@@ -2,7 +2,7 @@
 
 Editor + live-preview components for [Quillmark](https://quillmark.dev/) WASM consumers. A WYSIWYG **VisualEditor**, and a canvas **Preview** that paints the compiled document and round-trips clicks to the editor, over one `@quillmark/wasm` session. Vanilla-TS cores with thin Svelte 5 wrappers.
 
-Quillmark's [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+[Quillmark](https://github.com/birdorbs/quillmark)'s [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 ## Install
 
@@ -481,7 +481,7 @@ The reasons are recorded with the designs they rejected in [this package's INVAR
 
 ### When something you need is missing
 
-A dial appears when a real consumer needs one, and every dial is one more thing a reader has to hold. So before forking, [open an issue](https://github.com/birdorbs/quillmark-js/issues) describing what you are building and what stopped you: the need, not the patch.
+A dial appears when a real consumer needs one, and every dial is one more thing a reader has to hold. So before forking, [open an issue](https://github.com/birdorbs/quillmark/issues) describing what you are building and what stopped you: the need, not the patch.
 
 Meanwhile the supported escape route is a custom shell on the published packages, not a fork: a shell takes each release as an npm update, where a fork takes one only by a merge.
 

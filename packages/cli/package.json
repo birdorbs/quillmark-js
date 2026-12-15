@@ -10,7 +10,7 @@
 		"directory": "packages/cli"
 	},
 	"bugs": {
-		"url": "https://github.com/birdorbs/quillmark-js/issues"
+		"url": "https://github.com/birdorbs/quillmark/issues"
 	},
 	"homepage": "https://quillmark.dev/",
 	"keywords": [

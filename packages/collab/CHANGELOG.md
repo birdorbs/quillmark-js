@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues): `package.json`'s `bugs` names it, and the README links Quillmark's repository.
+
 ## v0.9.1 - 2026-12-05
 
 A binding reads a content record no binding writes as its default rather than holding the field: a block path that does not parse as the root, a block kind that does not as a paragraph, a slot that is not content as an empty paragraph, and a container or island that is not one as absent. Every peer then holds one value for the field, and a card that arrives with such a record no longer stops the binding with `Diverged`.

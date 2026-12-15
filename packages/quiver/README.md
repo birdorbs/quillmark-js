@@ -2,7 +2,7 @@
 
 Load and build collections of quills for rendering with `@quillmark/wasm`.
 
-Quillmark's [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+[Quillmark](https://github.com/birdorbs/quillmark)'s [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 ## Install
 

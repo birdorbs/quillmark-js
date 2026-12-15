@@ -2,7 +2,7 @@
 
 The font suite every Quillmark client hands its engine: openly licensed families a stored document can name and find again in any client that loads the suite.
 
-Quillmark's [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+[Quillmark](https://github.com/birdorbs/quillmark)'s [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
 
 | Family           | Role                                          |
 | ---------------- | --------------------------------------------- |

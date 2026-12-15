@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues): `package.json`'s `bugs` names it, and the README links Quillmark's repository.
+
 **The page and the form point at each other.** A mouse resting on the page takes a pointer cursor and a faint tint over the field a click there would land in; a pointer crossing the page draws nothing. The field with the focus stands marked on the page by a bar in the margin beside its value, in `--qm-accent`, until the focus leaves the editor: `preview.markField(field)` draws it, `<VisualEditor onFocusLeave>` says when to clear it, and `createWorkspace` wires both, a host with its own preview handle adding `markField` to it. A pick that lands on a field out of view, or in the last fifth of the pane, arrives centred; one on a field already in view moves nothing.
 
 ## v0.52.0 - 2026-12-15

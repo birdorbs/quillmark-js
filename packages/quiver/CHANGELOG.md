@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues): `package.json`'s `bugs` names it, and the README links Quillmark's repository.
+
 ## v0.44.0 - 2026-12-05
 
 **Breaking:** the engine peer is `@quillmark/wasm` 0.148 or later. `readQuillTree` leaves out what the root `Quill.yaml`'s `quill.exclude` lists, asking the engine's matcher, and never reads an excluded file.
