@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
+The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), downstream of its `quillmark` artifact; the project and its issues live there. Documentation lives at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/). Quillmark is maintained by [birdorbs](https://birdorbs.com/).
 
 Have a Typst project? [quillmark](packages/cli) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
 
