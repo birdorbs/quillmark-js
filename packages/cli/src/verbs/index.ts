@@ -9,14 +9,12 @@ import { initVerb } from './init.js';
 import { packVerb } from './pack.js';
 import { renderVerb } from './render.js';
 import { serveVerb } from './serve.js';
-import { studioVerb } from './studio.js';
 
 export const VERBS: Record<string, Verb> = {
 	init: initVerb,
 	adopt: adoptVerb,
 	render: renderVerb,
 	check: checkVerb,
-	studio: studioVerb,
 	serve: serveVerb,
 	pack: packVerb,
 	build: buildVerb,
@@ -28,7 +26,7 @@ export const VERBS: Record<string, Verb> = {
 export const GROUPS: [string, string[]][] = [
 	['Make a quill', ['init', 'adopt']],
 	['Prove it', ['check', 'render']],
-	['Run an app', ['studio', 'serve']],
+	['Run an app', ['serve']],
 	['Hand it off', ['pack', 'build']],
 	['Reference', ['docs']]
 ];
@@ -36,7 +34,9 @@ export const GROUPS: [string, string[]][] = [
 /** Verbs that are gone, each with the line naming its replacement. */
 export const VERB_GONE: Record<string, string> = {
 	preview:
-		'quillmark preview is `npx quillmark serve`, which serves the app as a host will and needs no build'
+		'quillmark preview is `npx quillmark serve`, which serves the app as a host will and needs no build',
+	studio:
+		'quillmark studio is `npx quillmark serve --watch`, which repacks and reloads on every save'
 };
 
 /** The word a Typst author reaches for first, with the verbs that do it. */

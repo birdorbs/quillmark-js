@@ -1,8 +1,7 @@
 /**
- * One server for `studio` and `serve`: the quills packed into a work directory of the run's
- * own, the stamped page laid beside them, and the client under both. `studio` is this server
- * with the author's preset: drafts, a watch that repacks on save, and the stream that tells
- * the page a repack landed (INVARIANTS §"The app").
+ * The server `serve` runs: the quills packed into a work directory of the run's own, the
+ * stamped page laid beside them, and the client under both. Under `--watch` it repacks on
+ * save and streams a word to the page when a repack lands (INVARIANTS §"The local loop").
  */
 
 import { rmSync } from 'node:fs';
@@ -20,12 +19,12 @@ import {
 	type Page,
 	type Source
 } from '../app/lay.js';
-import { STUDIO } from '../quill/paths.js';
+import { CLIENT } from '../quill/paths.js';
 import { serialize, watchCollection } from '../watch.js';
 import { EventStream, createStaticServer, listen, type Mount, type Route } from './static.js';
 
-/** What the stream says after each repack lands. Studio answers it by carrying the document
- *  across, as it does the dev server's signal. */
+/** What the stream says after each repack lands. The page answers it by carrying the
+ *  document across, as it does the dev server's signal. */
 export const REPACKED = 'repacked';
 
 export interface AppOptions {
@@ -36,7 +35,7 @@ export interface AppOptions {
 	host: string;
 	port: number;
 	allowHosts: string[];
-	/** Studio's: repack on save, and stream a word to the page when one lands. */
+	/** `--watch`: repack on save, and stream a word to the page when one lands. */
 	watch: boolean;
 	/** The served quiver's directory in, the routes answered ahead of the files out, minted
 	 *  once the first pack has landed. */
@@ -60,7 +59,7 @@ export interface Running {
 /** Pack, lay and listen; the process serves until a signal ends it. */
 export async function runApp(options: AppOptions): Promise<Running> {
 	const { source, drafts, page, watch } = options;
-	if (page !== undefined) assertClient(STUDIO);
+	if (page !== undefined) assertClient(CLIENT);
 	// Its own directory per run, outside the source, so nothing in it is a source change and no
 	// two runs share one (INVARIANTS §"The local loop").
 	const work = await mkdtemp(join(tmpdir(), 'quillmark-app-'));
@@ -80,7 +79,7 @@ export async function runApp(options: AppOptions): Promise<Running> {
 			: [
 					{ prefix: '/quiver', root: quiver },
 					{ prefix: '', root: work },
-					{ prefix: '', root: STUDIO }
+					{ prefix: '', root: CLIENT }
 				];
 	const events = watch ? new EventStream() : undefined;
 	const server = createStaticServer(mounts, {

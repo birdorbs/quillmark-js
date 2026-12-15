@@ -30,7 +30,7 @@ export interface ApiOptions {
 	version: string;
 	/** What the OpenAPI document calls the API. */
 	site?: Titled;
-	/** Whether a page served here opens a link: `serve`'s with its web page, not studio's. */
+	/** Whether a page served here opens a link: `serve`'s with its web page, not under `--watch`. */
 	links: boolean;
 	/** Called before any `/api` request is read; an answer refuses it. */
 	admit?: (req: IncomingMessage) => Answer | undefined;
@@ -456,7 +456,7 @@ export function apiRoute(options: ApiOptions) {
 					404,
 					'no_link_page',
 					'no page served here opens a link',
-					'A link opens in `quillmark serve` with web.enabled, not in studio.'
+					'A link opens in `quillmark serve` with web.enabled, not under --watch.'
 				);
 			const body = await bodyOf(req, limits.request_bytes);
 			if (isAnswer(body)) return body;
@@ -512,7 +512,7 @@ export interface RestOptions {
 	links: boolean;
 	/** A quill's load failure as text, for the refusal that names it. */
 	describe: (err: unknown) => string;
-	/** Studio's: children start on the first request, one of them, and a failed reload after a
+	/** `--watch`'s: children start on the first request, one of them, and a failed reload after a
 	 *  repack keeps the quills last loaded rather than stopping. */
 	author: boolean;
 	admit?: ApiOptions['admit'];

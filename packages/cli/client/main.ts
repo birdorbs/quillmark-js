@@ -2,10 +2,10 @@
 // component's markup (svelte/INVARIANTS §Styling).
 import { mount } from 'svelte';
 import '@quillmark/svelte/preset';
-import './studio.css';
-import Studio from './Studio.svelte';
+import './main.css';
+import App from './App.svelte';
 
-const target = document.getElementById('studio');
-if (!target) throw new Error('studio: #studio mount point missing from index.html');
+const target = document.getElementById('app');
+if (!target) throw new Error('quillmark: #app mount point missing from index.html');
 
-mount(Studio, { target });
+mount(App, { target });

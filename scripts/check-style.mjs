@@ -90,7 +90,7 @@ const SCOPES = [
 		// The dev server's packed quiver, which is generated and gitignored.
 		exclude: ['packages/cli/client/public'],
 		prefix: '--st-',
-		derivation: 'packages/cli/client/studio.css',
+		derivation: 'packages/cli/client/main.css',
 		doc: 'svelte/INVARIANTS §Styling'
 	}
 ];
@@ -300,7 +300,7 @@ function* selectorsOf(root) {
 // ── The bundle half ─────────────────────────────────────────────────────────────
 
 if (process.argv.includes('--built')) {
-	/** The built consumers in this workspace: the studio client quillmark lays into a
+	/** The built consumers in this workspace: the client quillmark lays into a
 	 *  deploy, and what Pages holds. A third-party consumer takes the package the same way.
 	 *  CI names the deploys laid from the tarball as arguments. */
 	const bundles = [

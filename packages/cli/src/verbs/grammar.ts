@@ -22,6 +22,7 @@ const SHORT: Record<string, string> = {
 	'--output': '--out',
 	'-p': '--port',
 	'-D': '--drafts',
+	'-w': '--watch',
 	'-f': '--format'
 };
 
@@ -105,18 +106,6 @@ export interface Verb {
 	help: string;
 }
 
-export const HOST = 'localhost';
-
-export const frontDoor = (port: number): string => `http://${HOST}:${port}/`;
-
-export function portOf(args: Args, fallback: number): number {
-	const said = args.values.get('--port');
-	const port = Number(said ?? fallback);
-	if (!Number.isInteger(port) || port < 0 || port > 65535)
-		throw new Usage(`--port must be a port number, got "${said}"`);
-	return port;
-}
-
 /** The names `--allow-host` adds to the ones a server answers. */
 export const allowHosts = (args: Args): string[] => args.repeated.get('--allow-host') ?? [];
 
@@ -138,18 +127,13 @@ export function openBrowser(url: string): void {
 	}
 }
 
-/** The words `studio` and `build` once took as a target, each with what replaces it. A bare
+/** The words `build` once took as a target, each with what replaces it. A bare
  *  word is a quill's name now, so one of these is read as a target only where it names no
  *  quill. */
 const TARGET_GONE: Record<string, Record<string, string>> = {
 	build: {
-		studio: 'build always lays the studio site: drop the word',
+		studio: 'build always lays the app: drop the word',
 		quiver: 'the packed quills alone are `quillmark pack -o <dir>`'
-	},
-	studio: {
-		studio: 'studio takes a quill or a quills/ folder: drop the word',
-		quiver:
-			'studio always serves the studio client; the packed quills alone are `quillmark pack -o <dir>`'
 	}
 };
 

@@ -19,7 +19,7 @@ If the person has only PDFs or Word files, use `make-quill`. Wrap as much as the
 6. **Write the schema**, with the example file's values as each field's example.
 7. **Write the plate**: the example file `adopt` kept, each literal replaced by a field. Render the template's example and compare it with the reference. They match exactly: a difference is a field wired wrong, never a tolerance. Two exceptions, both reported: a straight quote from a string literal, which a field sets curly, and content left out of the body.
 8. **Stress it.** Render the blank document, a minimal one and a maximal one that runs to a second page, and look at every page. Render the maximal one to a `.docx` too, and read its warnings.
-9. **Gate, then open studio** on the quill, and say what it shows: the form beside the page it prints, redrawn as they type. Report what matches, which fields are not click-to-edit, what the blank page prints, each font substituted, each edit to the vendored copy, what the body left out, and what the Word file carries as a picture or drops.
+9. **Gate, then open it under `npx quillmark serve --watch --open`**, and say what it shows: the form beside the page it prints, redrawn as they type. Report what matches, which fields are not click-to-edit, what the blank page prints, each font substituted, each edit to the vendored copy, what the body left out, and what the Word file carries as a picture or drops.
 
 Then stay. For each change the person asks for: edit, render, and rerun the comparison and the stress documents. When they sign off, promote the draft to `0.1.0`, and only then offer a deploy. On a released quill, a schema change is a new version directory.
 

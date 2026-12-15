@@ -14,7 +14,7 @@
 	"scripts": {
 		"dev": "node scripts/playground.mjs",
 		"probe": "node scripts/playground.mjs --probe",
-		"dev:studio": "npm run dev -w packages/cli",
+		"dev:app": "npm run dev -w packages/cli",
 		"build": "npm run build -w packages/quiver -w packages/svelte -w packages/fonts -w packages/collab && npm run build -w packages/cli -w packages/playground",
 		"site": "cd fixtures && node ../packages/cli/dist/bin/quillmark.js build --drafts --out ../site",
 		"check": "npm run check --workspaces --if-present",

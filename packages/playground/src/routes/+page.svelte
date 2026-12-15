@@ -944,7 +944,7 @@
 </main>
 
 <style>
-	/* The head is the preset's (`.qm-head`), as studio's is: the mark where studio stands its
+	/* The head is the preset's (`.qm-head`), as the app's is: the mark where the app stands its
 	   site, the quill picker as the title, the phase off the end of the line, then the switch,
 	   and the verbs as a row or under the ⋮. What is here is how the playground's parts sit in
 	   it. A rule after the mark parts the site from the form, as a crumb's separator would. */

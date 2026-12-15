@@ -134,7 +134,7 @@ import '@quillmark/svelte/preset';
 </body>
 ```
 
-This is the stylesheet our own apps import: the playground and studio draw with these rules and nothing else, so what you get is what we ship, not a reduction of it.
+This is the stylesheet our own apps import: the playground and the Quillmark App draw with these rules and nothing else, so what you get is what we ship, not a reduction of it.
 
 It carries a `--qmh-*` scale for the page, derived from the same ten dials and calibrated against the surfaces' own steps, so a plate of yours and a card of ours agree about which way "raised" goes. Turning a dial moves both.
 
@@ -190,7 +190,7 @@ The shape is shared, and so is the head below if you want it; what the head hold
 
 ### The head, if you are building a tool
 
-Studio, the app `quillmark serve` runs and the playground draw one head: a row on the plate with the rule under it, the document's title as a choice, a switch that flips the panes under the threshold, and the verbs, which stand in a row where the head has the room and go under a ⋮ where it does not, the one filled action carrying the other formats under its caret. These classes are that head, so a tool of yours reads as the same family:
+The app `quillmark serve` runs and the playground draw one head: a row on the plate with the rule under it, the document's title as a choice, a switch that flips the panes under the threshold, and the verbs, which stand in a row where the head has the room and go under a ⋮ where it does not, the one filled action carrying the other formats under its caret. These classes are that head, so a tool of yours reads as the same family:
 
 ```svelte
 <header class="qm-bar qm-head">

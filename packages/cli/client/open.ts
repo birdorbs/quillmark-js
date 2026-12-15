@@ -1,4 +1,4 @@
-// One quill and one document: what studio mounts the surfaces and the workspace over, and
+// One quill and one document: what the page mounts the surfaces and the workspace over, and
 // what a repack replaces.
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver';
@@ -23,7 +23,7 @@ export interface Opened {
 	/** Borrowed from the quiver, never freed here: `getQuill` hands every caller one quill per
 	 *  ref for the quiver's lifetime, and dropping the quiver drops the last reference. */
 	quill: Quill;
-	/** Studio's own, freed when the document leaves the screen. */
+	/** The page's own, freed when the document leaves the screen. */
 	doc: Document;
 	carry: Carry;
 }

@@ -25,7 +25,7 @@ packages/*/build/
 packages/playground/static/quiver/
 packages/cli/client/public/quiver/
 
-# Studio laid out beside a built quiver, the way a deploy serves it (`npm run site`).
+# The app laid out beside a built quiver, the way a deploy serves it (`npm run site`).
 /site/
 
 # dotenv environment variable files

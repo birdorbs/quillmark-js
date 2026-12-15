@@ -16,6 +16,6 @@ Run everything from the root; a package script is `npm run <script> -w packages/
 
 ## Verification
 
-Vitest is the whole committed suite, real WASM under node; each published package's `vitest.config.ts` documents its setup. What a unit test cannot reach is checked by hand or headlessly on a surface: the playground for `@quillmark/svelte` (`npm run dev` serves it from source, `npm run probe` evaluates an expression against it in a browser; playground/README §"Reaching it from source"), and studio for a quill (cli/INVARIANTS §Studio). Chromium is preinstalled; never run `playwright install`.
+Vitest is the whole committed suite, real WASM under node; each published package's `vitest.config.ts` documents its setup. What a unit test cannot reach is checked by hand or headlessly on a surface: the playground for `@quillmark/svelte` (`npm run dev` serves it from source, `npm run probe` evaluates an expression against it in a browser; playground/README §"Reaching it from source"), and `quillmark serve --watch` for a quill (cli/INVARIANTS §"The local loop"). Chromium is preinstalled; never run `playwright install`.
 
 A committed assertion never restates a value another file defines, and a browser assertion takes one of two shapes: TESTING.md §Assertions.

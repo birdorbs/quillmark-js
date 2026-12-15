@@ -6,9 +6,11 @@
 
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
 
-**The app's head carries the deployer's links.** `web.links` in `app.yaml` maps labels to `https://` addresses, which `serve`, `studio` and `build` draw past the verbs, and among the ⋮ menu's rows on a phone, so a public deploy can point at its source or its docs. Any other address is refused.
+**`quillmark studio` is `quillmark serve --watch`.** `serve -w` repacks and reloads the page on every save, packs drafts, shows the author's controls, and leaves a quill that does not load out with its diagnostics rather than stopping, as `studio` did, on `serve`'s port, `4175`, and under every `serve` flag and `app.yaml` key. `quillmark studio` fails with a line naming it.
 
-**Studio marks the field with the focus on the page.** A bar stands in the page's margin beside the active field's value until the focus leaves the editor, and a mouse resting on the page tints the field a click there would land in.
+**The app's head carries the deployer's links.** `web.links` in `app.yaml` maps labels to `https://` addresses, which `serve` and `build` draw past the verbs, and among the ⋮ menu's rows on a phone, so a public deploy can point at its source or its docs. Any other address is refused.
+
+**The app marks the field with the focus on the page.** A bar stands in the page's margin beside the active field's value until the focus leaves the editor, and a mouse resting on the page tints the field a click there would land in.
 
 ## v0.203.0 - 2026-12-15
 

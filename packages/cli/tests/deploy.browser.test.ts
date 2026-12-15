@@ -1,5 +1,5 @@
 /**
- * The deploy as a reader reaches it: a studio the bin laid, served under a subpath and
+ * The deploy as a reader reaches it: an app the bin laid, served under a subpath and
  * opened in a browser (`scripts/browser.mjs`).
  *
  * The test that loads what a consumer is served and reads how it stands; the drawer's is the
@@ -35,7 +35,7 @@ const BIN = fileURLToPath(new URL('../dist/bin/quillmark.js', import.meta.url));
  * assets or its quiver against the origin rather than the document's base is whole at a
  * root and blank here.
  */
-const PREFIX = '/quillmark-js/studio';
+const PREFIX = '/quillmark-js/app';
 
 /** Both sides of the preset's threshold: two tracks abreast, then one. */
 const WIDE: Viewport = { width: 1440, height: 900 };
@@ -359,7 +359,7 @@ describe('the built client, served under a subpath', () => {
 	});
 
 	// The public app names the form by its title, and an author by the name they edit.
-	it('names a form by its title and hides its version in the public app, and not in studio', () => {
+	it("names a form by its title and hides its version in the public app, and not on the author's page", () => {
 		expect(reader.label).not.toBeNull();
 		expect(reader.shown).toBe(reader.label);
 		expect(reader.version).toBe(false);

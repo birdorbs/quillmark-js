@@ -46,7 +46,7 @@ export interface AdoptOptions {
 	fetch?: Fetch;
 }
 
-/** A draft, which `studio` and `check` include and a build leaves out. */
+/** A draft, which `serve --watch` and `check` include and a build leaves out. */
 const VERSION = '0.0.1';
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';

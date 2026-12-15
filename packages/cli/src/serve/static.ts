@@ -1,5 +1,5 @@
 /**
- * The server `studio` and `serve` answer through. It composes its roots (the client and the
+ * The server `serve` answers through. It composes its roots (the client and the
  * packed quiver) and reads them per request, so a repack needs no word to it; a loop's server
  * adds a stream that tells an open page one landed, and `serve` a route ahead of the files.
  *

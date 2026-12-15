@@ -1,6 +1,6 @@
 // A deploy laid by an unpacked quillmark tarball, as a consumer lays one: the tool's own bin,
-// run from `fixtures/`, builds the studio with its drafts, and the deploy root it writes
-// holds the studio client (`index.html`) and the quiver (`quiver/quiver.json`), then passes
+// run from `fixtures/`, builds the app with its drafts, and the deploy root it writes
+// holds the client (`index.html`) and the quiver (`quiver/quiver.json`), then passes
 // `check-style.mjs --built`. A `files` field that stopped shipping the client passes every
 // worktree check and fails here. Zero deps; run as `node scripts/check-deploy.mjs <tool-dir>`
 // once the tool directory has its `node_modules`, which each caller installs its own way.
@@ -20,7 +20,7 @@ if (!toolArg) {
 }
 const tool = resolve(toolArg);
 const bin = join(tool, 'dist/bin/quillmark.js');
-const studio = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), 'studio-'));
+const site = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), 'site-'));
 
 const fail = (message) => {
 	console.error(process.env.GITHUB_ACTIONS ? `::error::${message}` : `✗ ${message}`);
@@ -34,11 +34,10 @@ const run = (args, cwd) => {
 
 if (!existsSync(bin)) fail('the tarball carries no quillmark bin');
 
-run([bin, 'build', '--drafts', '--out', studio], join(ROOT, 'fixtures'));
+run([bin, 'build', '--drafts', '--out', site], join(ROOT, 'fixtures'));
 
-if (!existsSync(join(studio, 'index.html')))
-	fail('the tarball laid no studio client at the deploy root');
-if (!existsSync(join(studio, 'quiver/quiver.json')))
-	fail('the tarball laid no quiver under the studio deploy');
+if (!existsSync(join(site, 'index.html'))) fail('the tarball laid no client at the deploy root');
+if (!existsSync(join(site, 'quiver/quiver.json')))
+	fail('the tarball laid no quiver under the deploy');
 
-run([join(ROOT, 'scripts/check-style.mjs'), '--built', studio], ROOT);
+run([join(ROOT, 'scripts/check-style.mjs'), '--built', site], ROOT);

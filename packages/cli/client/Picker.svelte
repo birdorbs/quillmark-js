@@ -1,5 +1,5 @@
 <!--
-  Studio's quill and version: two axes over the quiver's catalog, which is in memory by the
+  The page's quill and version: two axes over the quiver's catalog, which is in memory by the
   time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no loading
   state of its own. The app has none: a reader chooses a form where a document starts, in
   the drawer's New.

@@ -1,6 +1,6 @@
 /**
  * `app.yaml`, the deployer's configuration of an app over quills: its name, what it serves,
- * where it listens and the limits it holds requests to. Only `studio`, `serve` and `build`
+ * where it listens and the limits it holds requests to. Only `serve` and `build`
  * read it (INVARIANTS §"The app"). Every key is optional and an unknown one is refused, so a
  * misspelled limit never runs as the default.
  */

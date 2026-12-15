@@ -18,7 +18,7 @@ If the person has the document's Typst source, use `wrap-typst`. If the example 
 5. **Write the schema** in a draft version, `quills/<name>/0.0.1/`, with the first example's content as each field's example.
 6. **Write the plate, then loop**: render the example document, compare it with the first example, fix. Stop inside 1 pt or after five rounds.
 7. **Stress it.** Render the blank document, a minimal one, a maximal one that runs to a second page, and each further example, compared with its source. Look at every page.
-8. **Gate, then open studio** on the quill, and say what it shows: the form beside the page it prints, redrawn as they type. Report what matches, what is substituted and what you guessed.
+8. **Gate, then open it under `npx quillmark serve --watch --open`**, and say what it shows: the form beside the page it prints, redrawn as they type. Report what matches, what is substituted and what you guessed.
 
 Then stay. For each change the person asks for: edit, render, and rerun the comparison and the stress documents. When they sign off, promote the draft to `0.1.0`, and only then offer a deploy. On a released quill, a schema change is a new version directory.
 

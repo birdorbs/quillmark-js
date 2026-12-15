@@ -29,7 +29,7 @@
 
 	let { text, ref, onApply, onClose }: Props = $props();
 
-	/** What the panel opened with, edited or replaced; studio's document is untouched
+	/** What the panel opened with, edited or replaced; the page's document is untouched
 	 *  until `apply`, so closing the panel discards this and nothing else. */
 	// svelte-ignore state_referenced_locally
 	let draft = $state(text);

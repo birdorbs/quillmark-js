@@ -1,4 +1,4 @@
-// The client's type check, run by `svelte-check`: studio's `client/`. The browser half of this
+// The client's type check, run by `svelte-check`: `client/`. The browser half of this
 // package: DOM libs, bundler resolution, and Vite's own client types, none of which the
 // bin's program wants. `tsconfig.json` builds the Node half and `tsconfig.check.json` checks
 // it with the tests and the configs beside it; no file is in both a Node program and this one.

@@ -1,4 +1,4 @@
-// Where studio's quills come from: the built quiver served beside the client, read back
+// Where the page's quills come from: the built quiver served beside the client, read back
 // with `Quiver.fromBuiltUrl` off the document's own base.
 import { Quiver } from '@quillmark/quiver';
 
@@ -37,8 +37,8 @@ export function stampedLinks(): { label: string; href: string }[] {
 	}
 }
 
-/** Whether the page shows the author's controls: stamped on under `studio` and off under
- *  `serve` and `build` unless `app.yaml` turns them on, and on under the dev server, whose
+/** Whether the page shows the author's controls: stamped on under `serve --watch` and off
+ *  under `serve` and `build` unless `app.yaml` turns them on, and on under the dev server, whose
  *  page is unstamped. */
 export function authorControls(): boolean {
 	return document.documentElement.dataset.qmAuthor !== 'off';
@@ -52,7 +52,7 @@ export function openQuiver(): Promise<Quiver> {
 	return Quiver.fromBuiltUrl(new URL('quiver/', document.baseURI).href);
 }
 
-/** The labels the page was stamped with, for the app's head and drawer; none in studio. */
+/** The labels the page was stamped with, for the app's head and drawer; none on the author's page. */
 function labels(): Record<string, { title?: string; description?: string }> {
 	const said = document.documentElement.dataset.qmLabels;
 	if (said === undefined) return {};
@@ -81,14 +81,14 @@ export function catalogOf(quiver: Quiver): Catalog {
 	};
 }
 
-/** The header `quillmark studio` names its stream by, and the event it sends after a repack
+/** The header `quillmark serve --watch` names its stream by, and the event it sends after a repack
  *  lands (`src/serve.ts`, `src/bin/quillmark.ts`). The client shares no module with the
  *  bin, so both are spelled here too. */
 const EVENTS_HEADER = 'x-quillmark-events';
 const REPACKED = 'repacked';
 
 /**
- * Call `onRepack` after each repack `quillmark studio` lands, and return the unsubscribe.
+ * Call `onRepack` after each repack `quillmark serve --watch` lands, and return the unsubscribe.
  *
  * The stream is named by a header on the page itself, so a client a static host serves
  * finds none and asks for nothing. The stream's first open is the boot; a later one is the

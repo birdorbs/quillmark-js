@@ -2,7 +2,7 @@
  * A tool's chrome: the head a one-screen app puts over its two mounts, and the controls that
  * stand in it (THEMING §"The head, if you are building a tool"). `shell.css` is the screen's
  * shape at specificity zero; this is how its head looks, at ordinary specificity as
- * `recipes.css` is, because a host takes these classes on purpose. Studio, the app and the
+ * `recipes.css` is, because a host takes these classes on purpose. The app and the
  * playground all draw their head from here. This file mints nothing.
  *
  * Every class here lands on the host's DOM. What a head holds (a wordmark, a title, which
