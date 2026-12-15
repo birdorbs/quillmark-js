@@ -178,7 +178,8 @@
 				previewRef?.refresh(change);
 			},
 			focusPosition: (at) => previewRef?.focusPosition(at),
-			endFollow: () => previewRef?.endFollow()
+			endFollow: () => previewRef?.endFollow(),
+			markField: (field) => previewRef?.markField(field)
 		};
 
 	// The list `?review` hands the editor, and the item the editor says is under the reader's
@@ -905,6 +906,7 @@
 							doc={ws.doc}
 							quill={ws.quill}
 							onActiveLeafChange={handleActiveLeaf}
+							onFocusLeave={ws.editor.onFocusLeave}
 							onCaretMove={handleCaretMove}
 							onChange={handleChange}
 							onError={handleError}

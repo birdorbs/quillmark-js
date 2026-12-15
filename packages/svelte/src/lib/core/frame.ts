@@ -10,8 +10,12 @@ export interface Band {
 }
 
 export interface FrameOptions {
-	/** `nearest` moves the least that frames the target; `center` centres it where it fits. */
-	block: 'nearest' | 'center';
+	/**
+	 * `nearest` moves the least that frames the target; `center` centres it where it fits;
+	 * `recenter` centres a target that is out of the band or in its last fifth, where what follows
+	 * it is cut off, and leaves any other where it is.
+	 */
+	block: 'nearest' | 'center' | 'recenter';
 	/** Room held clear at the band's foot, where it is more than the scroller's own `scroll-padding`. */
 	foot?: number;
 	behavior?: ScrollBehavior;
@@ -19,6 +23,9 @@ export interface FrameOptions {
 	 *  target has to show with it. */
 	extent?: Band;
 }
+
+/** The share of the band at its foot that `recenter` counts as out of it. */
+const FOOT = 0.2;
 
 /**
  * The scroll, in px down, that frames `target` in `band` with `gap` clear of each edge. `top` is
@@ -37,9 +44,11 @@ export function frameDelta(
 	const high = band.top + gap;
 	const low = band.bottom - gap;
 	const tall = target.bottom - target.top > room;
+	const out = target.top < high || target.bottom > low - room * FOOT;
 	let delta = 0;
 	if (tall) delta = target.top - high;
-	else if (block === 'center') delta = (target.top + target.bottom) / 2 - (high + low) / 2;
+	else if (block === 'center' || (block === 'recenter' && out))
+		delta = (target.top + target.bottom) / 2 - (high + low) / 2;
 	else if (target.top < high) delta = target.top - high;
 	else if (target.bottom > low) delta = target.bottom - low;
 	if (top < target.top && target.bottom - top <= room && top - delta < high) delta = top - high;
@@ -125,6 +134,17 @@ export function frame(target: HTMLElement, opts: FrameOptions): void {
 	);
 	if (Math.abs(delta) < 1) return;
 	(scroller ?? window).scrollBy({ top: delta, behavior: opts.behavior ?? 'instant' });
+}
+
+/**
+ * Whether the scroller `el` sits in has moved since this was called: a focus scrolls its target
+ * into view before a landing can ask whether it was in view, so the landing asks this instead.
+ */
+export function scrollWatch(el: HTMLElement): () => boolean {
+	const scroller = scrollerOf(el);
+	const at = (): number => scroller?.scrollTop ?? window.scrollY;
+	const from = at();
+	return () => Math.abs(at() - from) >= 1;
 }
 
 /** The top a landing frames for `els`, its field's label included where it fits in `band`. */

@@ -12,7 +12,7 @@ import {
 	type OutputFormat,
 	type Quill
 } from '@quillmark/wasm';
-import type { Landing, Place } from '../core/address.js';
+import type { DocPath, Landing, Place } from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
@@ -37,6 +37,8 @@ export interface WorkspacePreview {
 	refresh(change: ChangeSet): void;
 	focusPosition(at: Place): void;
 	endFollow(): void;
+	/** Marks the active field's place on the page. Without it, the page carries no mark. */
+	markField?(field: DocPath | undefined): unknown;
 }
 
 export interface WorkspaceOptions {
@@ -104,6 +106,7 @@ export interface Workspace {
 		readonly onChange: (change: EditorChange) => void;
 		readonly onCaretMove: (at: Place) => void;
 		readonly onActiveLeafChange: (active?: ActiveLeaf) => void;
+		readonly onFocusLeave: () => void;
 		readonly onReviewDrawn: (drawn: ReviewDrawn) => void;
 	};
 	/** Handlers for `<Preview>`, to spread onto it or call from the host's own. */
@@ -447,8 +450,14 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 				const shown = projection.toProjection(at);
 				if (shown) opts.preview()?.focusPosition(shown);
 			},
-			onActiveLeafChange() {
-				if (!disposed) opts.preview()?.endFollow();
+			onActiveLeafChange(active) {
+				if (disposed) return;
+				const preview = opts.preview();
+				preview?.endFollow();
+				preview?.markField?.(active && projection.toProjection(active.field));
+			},
+			onFocusLeave() {
+				if (!disposed) opts.preview()?.markField?.(undefined);
 			},
 			onReviewDrawn(drawn) {
 				const key = drawn.open.join('\n');

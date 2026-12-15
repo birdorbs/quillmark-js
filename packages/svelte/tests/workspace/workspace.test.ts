@@ -122,7 +122,7 @@ function surfaces(project?: (target: Document) => ReviewProjection) {
 			revealReview: vi.fn(),
 			...(project && { projectReview: vi.fn(project) })
 		},
-		preview: { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn() }
+		preview: { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn(), markField: vi.fn() }
 	};
 }
 
@@ -318,6 +318,15 @@ describe('the caret bridge', () => {
 		expect(preview.focusPosition).toHaveBeenCalledWith(place);
 		ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
 		expect(preview.endFollow).toHaveBeenCalledOnce();
+	});
+
+	it('marks the active field on the page until the focus leaves the editor', async () => {
+		const { ws, settled, preview } = open();
+		await settled();
+		ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
+		expect(preview.markField).toHaveBeenLastCalledWith('main.pages');
+		ws.editor.onFocusLeave();
+		expect(preview.markField).toHaveBeenLastCalledWith(undefined);
 	});
 
 	it('crosses nothing while a surface is unmounted', async () => {
