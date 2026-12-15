@@ -9,7 +9,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AppError, defaultLimits, readApp, siteName } from '../src/app/config.js';
 import { DIALS, ThemeError, checkTheme } from '../src/app/theme.js';
-import { isLoopback, originPolicy, rateLimit } from '../src/serve/policy.js';
+import { isLoopback, originPolicy } from '../src/serve/policy.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-app-');
@@ -145,17 +145,5 @@ describe('who may call the API', () => {
 		expect(originPolicy(['*'])('https://any.example', 'x')).toMatchObject({
 			headers: { 'access-control-allow-origin': '*' }
 		});
-	});
-
-	it('refills each address evenly over the minute, and 0 is no limit', () => {
-		let t = 0;
-		const wait = rateLimit(2, () => t);
-		expect([wait('a'), wait('a'), wait('b')]).toEqual([0, 0, 0]);
-		expect(wait('a')).toBe(30);
-		t = 30_000;
-		expect(wait('a')).toBe(0);
-		expect(wait('a')).toBe(30);
-		const free = rateLimit(0);
-		expect(Array.from({ length: 1000 }, () => free('a')).every((s) => s === 0)).toBe(true);
 	});
 });

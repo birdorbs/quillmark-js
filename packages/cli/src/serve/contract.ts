@@ -311,18 +311,13 @@ const REFUSALS: Record<string, string> = {
 	'413': 'Over a size limit.',
 	'415': 'Neither JSON, Markdown nor multipart.',
 	'422': 'The document does not parse or render, or draws a warning under `strict`.',
-	'429': 'Over the per-address rate.',
 	'500': 'The engine failed on this document.',
 	'503': 'Every render process is busy and the queue is full.',
 	'504': 'Over the render timeout.'
 };
 
 const STATUSES: Record<Operation['name'], string[]> = {
-	list_quills: ['403', '429'],
-	get_quill: ['400', '403', '404', '429'],
-	validate_document: ['400', '403', '404', '413', '415', '429', '500', '503', '504'],
-	render_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504'],
-	link_document: ['400', '403', '404', '413', '415', '422', '429', '500', '503', '504']
+	'422': 'The document does not parse or render, or draws a warning under `strict`.',
 };
 
 const retryAfter = {
@@ -381,7 +376,7 @@ function responses(op: Operation): Record<string, unknown> {
 	for (const status of STATUSES[op.name])
 		out[status] = {
 			description: REFUSALS[status],
-			...(status === '429' || status === '503' ? { headers: retryAfter } : {}),
+			...(status === '503' ? { headers: retryAfter } : {}),
 			content: { 'application/json': { schema: failure } }
 		};
 	return out;
