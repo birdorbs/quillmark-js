@@ -734,20 +734,33 @@
 	   wrapped neighbour. The focus draws its cell's edge and lifts it to the raised plane
 	   over the row's wash, and a cell with a state, a diagnostic
 	   or a review item, keeps the whole box at rest. A listbox open off a cell holds
-	   the focus itself, so the trigger says it by `aria-expanded`. */
+	   the focus itself, so the trigger says it by `aria-expanded`.
+
+	   The focus is the cell's, not its control's: the edge and the plane take the
+	   cell's whole track and the row's whole height, the same shape in every column, so
+	   a figure's narrow box or a one-line box in a row another cell wraps draws the cell
+	   a spreadsheet would. The control stays its own size inside it, so its text stays on
+	   the row's first line. */
 	.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
 		background: transparent;
 		box-shadow: none;
 	}
+	.qm-object-bare .qm-object-prop:not(.stated) {
+		border-radius: var(--_qm-radius-inner);
+	}
 	.qm-object-bare
-		.qm-object-prop:not(.stated)
-		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		.qm-object-prop:not(.stated):has(
+			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
+		) {
+		background: var(--_qm-surface-raised);
 		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge-active);
 	}
 	.qm-object-bare
-		.qm-object-prop:not(.stated)
-		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
-		background: var(--_qm-surface-raised);
+		.qm-object-prop:not(.stated):has(
+			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
+		)
+		:global(:is(.qm-input, .qm-control-box)) {
+		box-shadow: none;
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
