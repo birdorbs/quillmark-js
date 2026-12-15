@@ -5,7 +5,7 @@
  reorder re-targets its commits without a remount.
 -->
 <script lang="ts">
-	import { wording } from './strings.js';
+	import { keycap, keyshortcut, wording } from './strings.js';
 
 	// Ambient from the editor root, with the package's English off-tree, so this
 	// component renders standalone too.
@@ -18,6 +18,7 @@
 	import type { CardModel, FieldModel } from './structure.js';
 	import { placeFields, humanize, initialExpandedGroup, kindTitle, mountKey } from './structure.js';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { holdInView } from './hold.js';
 	import type { FieldDomIds } from './domid.js';
 	import Field from './Field.svelte';
 	import FieldHint from './FieldHint.svelte';
@@ -180,24 +181,40 @@
 	 *  return needs no timer. */
 	let animate = $state(true);
 	/**
-	 * Open or close one panel; the others stay as they are. A closing panel goes `inert`
-	 * with whatever it held still focused, and `inert` does not say where focus should go
-	 * (the browser drops it on the body), so the close hands focus to the header, which is
-	 * what reopens the section. Nothing above the header moves, so the header stays where
-	 * it was pressed.
+	 * A closing panel goes `inert` with whatever it held still focused, and `inert` does
+	 * not say where focus should go (the browser drops it on the body), so the close hands
+	 * focus to its header, which is what reopens the section.
 	 */
-	function toggleGroup(group: string): void {
-		animate = true;
-		if (!open.has(group)) return void open.add(group);
+	function close(group: string): void {
 		if (panels[group]?.contains(document.activeElement)) headers[group]?.focus();
 		open.delete(group);
+	}
+	/** Open `group` alone: the section a reader is filling is the one on screen, not a
+	 *  stack of the ones they filled. */
+	function openAlone(group: string): void {
+		for (const g of [...open]) if (g !== group) close(g);
+		open.add(group);
+	}
+	/**
+	 * A header press opens its section alone or closes it; with Alt held it opens the
+	 * section beside the open ones, for the reader comparing two. The header is the anchor:
+	 * a section closing above it is what would carry it off the fold (`hold.ts`).
+	 */
+	function toggleGroup(group: string, beside: boolean): void {
+		animate = true;
+		holdInView(headers[group], () => {
+			if (open.has(group)) close(group);
+			else if (beside) open.add(group);
+			else openAlone(group);
+		});
 	}
 
 	/**
 	 * Open the group holding leaf `key`: a caret placed in a collapsed panel does not
 	 * land at all. `VisualEditor.setCaret` calls this on every card and then waits a
 	 * flush before landing, since `inert` clears when the panel renders open, not when
-	 * the set is written.
+	 * the set is written. A group already open stays as it is, beside whatever was opened
+	 * with it.
 	 *
 	 * The move is instant, because that same flush is when the landing measures its target:
 	 * an animating track still reads its start value there, and the trip would be computed
@@ -212,7 +229,7 @@
 		const section = grouped.find((s) => s.fields.some((f) => ops.leafKey(f.name) === key));
 		if (!section?.group) return;
 		animate = false;
-		open.add(section.group);
+		if (!open.has(section.group)) openAlone(section.group);
 	}
 
 	let el = $state<HTMLElement | undefined>(undefined);
@@ -298,7 +315,7 @@
 						</div>
 					{/each}
 
-					<!-- Each panel opens on its own. Rendered only when a card has groups, so an
+					<!-- One open at a time, or more by Alt. Rendered only when a card has groups, so an
 				     empty stack does not stand a gap under the ungrouped fields. -->
 					{#if grouped.length}
 						<div class={['qm-groups', { 'qm-instant': !animate }]}>
@@ -324,7 +341,17 @@
 											bind:this={headers[group]}
 											aria-expanded={isOpen}
 											aria-controls={panelId}
-											onclick={() => toggleGroup(group)}
+											onclick={(e) => toggleGroup(group, e.altKey)}
+											onkeydown={(e) => {
+												// A browser activates no button on Alt+Enter, so the key twin of the
+												// Alt-click is taken here.
+												if (!e.altKey || (e.key !== 'Enter' && e.key !== ' ')) return;
+												e.preventDefault();
+												toggleGroup(group, true);
+											}}
+											data-qm-tip={t.strings.groupBeside}
+											data-qm-tip-keys={keycap('Alt-Click')}
+											aria-keyshortcuts={keyshortcut('Alt-Enter')}
 										>
 											<Icon
 												name="chevron-right"

@@ -62,6 +62,10 @@ export interface VisualStrings
 	/** The same header where a field inside holds an item of review. */
 	groupReviewed: string;
 
+	/** A panel header's tooltip, beside the Alt-click that opens a section without
+	 *  closing the open ones. */
+	groupBeside: string;
+
 	// ── Review ───────────────────────────────────────────────────────────────
 	/** The answer card's two buttons. */
 	reviewAccept: string;
@@ -392,6 +396,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardAction: (action, card) => `${action}, ${card}`,
 	groupFlagged: ', has an issue',
 	groupReviewed: ', has changes to review',
+	groupBeside: 'Keep others open',
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',

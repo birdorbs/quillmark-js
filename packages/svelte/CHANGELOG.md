@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A card's panels open one at a time again.** Opening a section closes the one that was open, and the pressed header stays in view as the section above it closes; ⌥/Alt-click or Alt+Enter opens a section beside the open ones, which the header's tooltip says (`strings.groupBeside`). A landing in a closed section opens it alone, and one in an open section leaves the others open.
+
 **A focused table cell rings the whole cell.** The edge and the raised plane take the cell's column and the row's height, the same shape in every column, where they hugged the control: a number's box around its figure, a one-line box in a row another cell wraps. The value stays on the row's first line.
 
 **A table field's row lights up by the rule its controls come up by.** The row the pointer is on and the row the focus is in each take the well's tone, where a hovered row stayed bare while another held the focus though its handle and remove had come up. The tone spans the whole row, under the remove and the handle too, where it stopped short of the remove.
