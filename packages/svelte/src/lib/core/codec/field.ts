@@ -241,6 +241,9 @@ export interface FieldController {
 	readonly el: HTMLElement;
 	/** Place the caret at content offset `pos` (preview onPick → offsetToPM → here). */
 	setCaret(pos: number): void;
+	/** Place the caret at the text nearest a viewport point, the point first brought inside
+	 *  the editable: a press in the margin around it lands where a press on its edge would. */
+	setCaretAt(x: number, y: number): void;
 	/**
 	 * External content change → re-hydrate this leaf (gated by reconcile), and re-evaluate its
 	 * hold against the value now stored. Where the hold stands, the difference lands as one
@@ -1064,6 +1067,17 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			// Focus first, then the caret, the order a click arrives in: the other way round the
 			// arrival ends the follow this call just started. Flagged, since PM focuses with
 			// `preventScroll` and an unflagged landing leaves the caret off screen.
+			view.focus();
+			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+		},
+		setCaretAt(x: number, y: number): void {
+			const box = view.dom.getBoundingClientRect();
+			const left = Math.min(Math.max(x, box.left + 1), box.right - 1);
+			const top = Math.min(Math.max(y, box.top + 1), box.bottom - 1);
+			const hit = view.posAtCoords({ left, top });
+			const sel = hit
+				? Selection.near(view.state.doc.resolve(hit.pos))
+				: Selection.atEnd(view.state.doc);
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
 		},
