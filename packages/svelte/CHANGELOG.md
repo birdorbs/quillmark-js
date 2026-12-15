@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The page and the form point at each other.** A mouse resting on the page takes a pointer cursor and a faint tint over the field a click there would land in; a pointer crossing the page draws nothing. The field with the focus stands marked on the page by a bar in the margin beside its value, in `--qm-accent`, until the focus leaves the editor: `preview.markField(field)` draws it, `<VisualEditor onFocusLeave>` says when to clear it, and `createWorkspace` wires both, a host with its own preview handle adding `markField` to it. A pick that lands on a field out of view, or in the last fifth of the pane, arrives centred; one on a field already in view moves nothing.
+
 **The preset draws a tool's head.** `.qm-head`, `.qm-pick`, `.qm-icon`, `.qm-flip`, `.qm-menu` with `.qm-more`, `.qm-filled`, `.qm-pair` with `.qm-caret` and `.qm-dropdown`, and `.qm-seam` are the head studio, the served app and the playground share: one row on the plate, the title as a choice, the pane switch, the verbs as a row or a ⋮ menu, and the one filled action with the other formats under its caret (THEMING §"The head, if you are building a tool"). `--qmh-accent` falls back to the ink where it fell back to a grey that read as disabled, and its hover steps toward the plate.
 
 **A clicked field draws no focus ring.** A field, a cell or a picker focused by a press keeps the edge the pointer darkened and adds nothing around it; one reached by Tab draws its ring inside its edge, which reads as the edge turning accent, where the ring stood off it. Buttons and checkboxes keep their ring, and forced colours keep it on every control.

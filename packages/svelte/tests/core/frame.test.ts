@@ -50,4 +50,19 @@ describe('frameDelta', () => {
 		expect(label - delta).toBe(band.top + gap);
 		expect(target.bottom - delta).toBeLessThanOrEqual(band.bottom - gap);
 	});
+
+	it('recentres a target below the band, and one in the band’s last fifth', () => {
+		const middle = (band.top + band.bottom) / 2;
+		for (const target of [
+			{ top: 900, bottom: 930 },
+			{ top: 550, bottom: 580 }
+		]) {
+			const delta = frameDelta(band, target, target.top, gap, 'recenter');
+			expect((target.top + target.bottom) / 2 - delta).toBe(middle);
+		}
+	});
+
+	it('leaves a target above the last fifth where it is', () => {
+		expect(frameDelta(band, { top: 200, bottom: 230 }, 180, gap, 'recenter')).toBe(0);
+	});
 });

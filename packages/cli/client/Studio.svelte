@@ -1300,6 +1300,7 @@
 							quill={open.quill}
 							diagnostics={live?.diagnostics ?? []}
 							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+							onFocusLeave={open.ws.editor.onFocusLeave}
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
 							onError={handleSurfaceError}

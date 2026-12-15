@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Studio marks the field with the focus on the page.** A bar stands in the page's margin beside the active field's value until the focus leaves the editor, and a mouse resting on the page tints the field a click there would land in.
+
 ## v0.203.0 - 2026-12-15
 
 **The app keeps the reader's documents.** A document is kept in the browser from its first edit, whatever it opened from, and a reload returns to it; a new visit opens the last-edited one. The documents button opens the drawer: **New** lists the forms, and each document's ⋯ holds Duplicate and Delete, with Undo. **Copy link** carries the whole document in the link's `#doc=` fragment, with its name beside as `&name=`, and the same link opens the reader's edited copy again, with **Open as sent** beside it. Deleting the document on screen opens the next one, and Undo opens it again. One tab edits a document at a time, and another shows **Edit here**. Leaving no longer asks first, except where the browser would not keep the document.

@@ -3,7 +3,7 @@
   container div on mount and tears it down on unmount. No logic beyond wiring;
   paint.ts/bridge.ts/controller.ts own the behavior. Exposes the
   `PreviewController` verbs as instance methods (`bind:this`) for a consumer
-  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`endFollow`/`setZoom`
+  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`markField`/`endFollow`/`setZoom`
   imperatively (e.g. after `session.apply` elsewhere).
 -->
 <script lang="ts">
@@ -81,6 +81,11 @@
 	/** `false` when this compile places nothing at `field` ({@link PreviewController}). */
 	export function washField(field: DocPath): boolean {
 		return controller?.washField(field) ?? false;
+	}
+	/** `undefined` clears the mark; `false` when this compile places nothing at `field`
+	 *  ({@link PreviewController}). */
+	export function markField(field: DocPath | undefined): boolean {
+		return controller?.markField(field) ?? false;
 	}
 	/** The follow ends on a focus change ({@link PreviewController}), and the editor's
 	 *  own signal is one: `onActiveLeafChange={preview.endFollow}`. */
@@ -169,6 +174,46 @@
 		border-radius: var(--_qm-radius-inner);
 		background: var(--_qm-accent-wash);
 		opacity: 0;
+	}
+
+	/* The resting pointer's answer (`hover.ts`): the page it rests on says a click lands, and the
+	   field it would land in takes a tint. */
+	:global(:where(.qm-preview-pick)) {
+		cursor: pointer;
+	}
+	:global(:where(.qm-preview-hover, .qm-preview-mark)) {
+		pointer-events: none;
+	}
+	:global(:where(.qm-preview-hover))::after {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--_qm-space-half));
+		border-radius: var(--_qm-radius-inner);
+		background: var(--_qm-page-tint);
+		animation: qm-preview-arrive var(--_qm-duration-slow) var(--_qm-ease-reverse);
+	}
+	@keyframes -global-qm-preview-arrive {
+		from {
+			opacity: 0;
+		}
+	}
+
+	/* The focused field's place (`mark.ts`): a bar in the margin beside each of its boxes, off the
+	   ink by a step, in the hue the field's own focus wears. */
+	:global(:where(.qm-preview-mark))::after {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(-1 * var(--_qm-space) - 2px);
+		width: 2px;
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-accent);
+		animation: qm-preview-arrive var(--_qm-duration-slow) var(--_qm-ease-reverse);
+	}
+	@media (forced-colors: active) {
+		:global(:where(.qm-preview-mark))::after {
+			background: Highlight;
+		}
 	}
 
 	/* Sticky to the pane's bottom edge and stretched across it, so the pill's corner is
