@@ -37,7 +37,7 @@
 				<Mark />
 				<nav class="nav" aria-label="Quillmark">
 					<a class="nav-link" href="https://quillmark.dev/">Docs</a>
-					<a class="nav-link" href="https://github.com/birdorbs/quillmark-js">GitHub</a>
+					<a class="nav-link" href="https://github.com/birdorbs/quillmark">GitHub</a>
 				</nav>
 			</div>
 		</header>
