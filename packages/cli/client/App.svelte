@@ -323,7 +323,7 @@
 			probe?.free();
 		}
 		// A selector is honoured, `usaf_memo@0.3` being how a document pins a line.
-		const at = resolved(quiver!, asked) ?? picked;
+		const at = landing(quiver!, asked) ?? picked;
 		if (!at) return 'there are no quills to open';
 		sourceText = undefined;
 		repacked = false;
@@ -402,6 +402,7 @@
 
 	/** `asked`, else the newest version of its quill, saying so in `swapped`. */
 	function landing(from: Quiver, asked: string): { name: string; version: string } | undefined {
+		swapped = undefined;
 		const at = resolveOrNewest((ref) => from.resolve(ref), asked);
 		if (!at) return undefined;
 		const [name, version] = at.ref.split('@');
@@ -447,6 +448,7 @@
 			phase = { kind: 'failed', message: messageOf(err) };
 			return;
 		}
+		if (swapped && resolved(quiver, swapped.asked)) swapped = undefined;
 		const at = picked;
 		if (at && next.quills.some((q) => q.name === at.name && q.versions.includes(at.version)))
 			return mount(`${at.name}@${at.version}`, carry);
@@ -1089,7 +1091,7 @@
 				<span class="qm-status" role="status" data-testid="swapped"
 					>{author
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
-						: `The version of this form it names isn’t here, so the newest, ${swapped.opened}, is open.`}</span
+						: `The version asked for isn’t here, so the newest, ${swapped.opened}, is open.`}</span
 				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
 				<!-- An open session says so by painting the page, so the only word here is

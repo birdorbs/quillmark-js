@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveOrNewest } from '../client/link.js';
 
-/** A quiver serving one version of `memo`, resolving as `Quiver.resolve` does. */
+/** A quiver serving one exact version of `memo`, throwing on any other ref as `Quiver.resolve` does. */
 function serving(version: string): (ref: string) => string {
 	return (ref) => {
 		const [name, selector] = ref.split('@');
