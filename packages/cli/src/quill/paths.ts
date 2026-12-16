@@ -1,6 +1,5 @@
 /** The paths this package knows: the client, the starter and the reference it ships, and the containment
- *  three refusals turn on (a watcher's own output, a server's mount, and an out that owns
- *  its input). */
+ *  its refusals turn on (a server's mount, and an out that owns its input). */
 
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -44,7 +44,7 @@ npx quillmark serve public/quills                    # a directory pack wrote, a
 
 **Deploy it.** Any host that runs Node 22 or later and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s [static site](#shipping-a-static-site) instead: the same page, without the API.
 
-**What it loads.** It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart.
+**What it loads.** It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, each one it leaves out named in a warning, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart.
 
 **What it answers.** It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. It compresses the page's assets, brotli or gzip, so a first visit is about 12 MB rather than 40. Every answer carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; a header that depends on where the app is embedded or proxied, a `Content-Security-Policy` or `Strict-Transport-Security`, is the proxy's to set. It logs one line per API request, its time, the address it came from, method, path, status and duration, and one for each refusal by name or origin, and never a body.
 
@@ -180,7 +180,7 @@ my-forms/
   app.css              optional: the app's theme
 ```
 
-Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A released version stays, so a document pinned to it keeps resolving; a version below `0.1.0` is a draft, which `check` and `serve --watch` include and `build` and `pack` leave out unless given `--drafts`. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
+Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A released version stays, so a document pinned to it keeps resolving; a version below `0.1.0` is a draft, which `check` and `serve --watch` include and `serve`, `build` and `pack` leave out unless given `--drafts`, naming each in a warning. A folder of drafts alone is refused by those three, since what they would serve or write holds no quill. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
 
 ## Looking at it
 
@@ -272,7 +272,7 @@ npx quillmark check && npx quillmark build --single-file    # dist/index.html, o
 
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
-**`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
+**`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should, names each it left out, and refuses a folder of drafts alone, whose deploy would be a blank page; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
 
 **No base path to configure.** The page resolves its assets and its quills relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `serve` answers with the cache headers below, so the app run locally meets the rules a deploy will.
 

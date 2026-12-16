@@ -1,7 +1,7 @@
 import { readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { join, resolve } from 'node:path';
-import { isQuillDir, layOut, rootOf } from '../app/lay.js';
+import { draftsLeftOut, draftsNote, isQuillDir, layOut, printedNote, rootOf } from '../app/lay.js';
 import { layFile } from '../app/single.js';
 import { OUT, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
@@ -32,15 +32,14 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 			: isQuillDir(source) && within(rootOf(source), dist)
 				? join(rootOf(source), OUT, 'dist')
 				: dist;
+	const drafts = args.switches.has('--drafts') || app.drafts;
+	const left = source.kind === 'quills' ? await draftsLeftOut(source.root, 'build', drafts) : [];
 	const lay = args.switches.has('--single-file') ? layFile : layOut;
-	const at = await lay({
-		source,
-		out,
-		drafts: args.switches.has('--drafts') || app.drafts,
-		page: await pageOf(app, source, io.cwd)
-	});
+	const at = await lay({ source, out, drafts, page: await pageOf(app, source, io.cwd) });
+	const notes = left.length === 0 ? [] : [draftsNote('build', left)];
+	for (const note of notes) io.err(printedNote(note));
 	io.out(`quillmark build: ${at}`);
-	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: [] } };
+	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: notes } };
 }
 
 export const buildVerb: Verb = {

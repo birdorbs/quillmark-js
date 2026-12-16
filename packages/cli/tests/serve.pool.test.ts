@@ -1,11 +1,12 @@
 /**
  * The render pool's replacements other than a timeout's, which `serve.api` reaches over HTTP:
- * after a set number of jobs, and after a child dies unasked. It runs against `dist/`, since the
+ * after a set number of jobs, after a child dies unasked, and after a recycle. It runs against `dist/`, since the
  * pool forks the compiled worker, and reads the children from `ps`.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scratch } from './helpers/collection.js';
@@ -61,6 +62,28 @@ describe('the render pool', () => {
 			for (let i = 0; i < 2; i++)
 				expect((await pool.run('validate_document', job, true)).status).toBe(200);
 			await until(() => pool.ready === 1 && !children().includes(first!));
+			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
+
+	it('answers at once when no child starts, and starts again on a recycle', async () => {
+		const later = join(await temp.dir(), 'quiver');
+		const pool = new Pool({
+			quiver: later,
+			workers: 1,
+			queue: 4,
+			timeoutMs: 30_000,
+			recycleAfter: 200,
+			recycleRssMb: 100_000
+		});
+		try {
+			await expect(pool.whenReady()).rejects.toThrow();
+			expect((await pool.run('validate_document', job, true)).status).toBe(503);
+			await cp(quiver, later, { recursive: true });
+			pool.recycle();
+			await pool.whenReady();
 			expect((await pool.run('validate_document', job, true)).status).toBe(200);
 		} finally {
 			pool.close();
