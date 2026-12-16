@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.
+
+**`serve --watch` repacks only on a change to the quills.** It watches a `quills/` folder's `quills/`, or the lone quill's directory, less each quill's `out/`, so a log, a `dist/` or anything else written beside them no longer repacks it.
+
 **`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
 
 **`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.

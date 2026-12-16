@@ -39,6 +39,8 @@ interface Waiting {
 	done: (answer: Answer) => void;
 }
 
+const NO_WORKERS = (): Answer => fail(503, 'no_workers', 'the render workers do not start');
+
 /** A child's JS heap, apart from the engine's WASM memory, which `RECYCLE_RSS_MB` bounds. */
 const HEAP_MB = 512;
 
@@ -71,8 +73,7 @@ export class Pool {
 		return new Promise((ok, no) => {
 			const check = () => {
 				if (this.ready >= this.#options.workers) return ok();
-				if (this.#failures > this.#options.workers)
-					return no(new Error('the render workers do not start'));
+				if (this.#gaveUp) return no(new Error('the render workers do not start'));
 				setTimeout(check, 50);
 			};
 			check();
@@ -83,6 +84,7 @@ export class Pool {
 	run(op: Job['op'], input: unknown, json: boolean): Promise<Answer> {
 		if (this.#closed) return Promise.resolve(fail(503, 'closing', 'the server is stopping'));
 		if (!this.#started) this.#fill();
+		if (this.#gaveUp) return Promise.resolve(NO_WORKERS());
 		const job: Job = { id: ++this.#next, op, input, json };
 		return new Promise((done) => {
 			const idle = this.#idle();
@@ -101,10 +103,13 @@ export class Pool {
 	}
 
 	/** Replace every child, as after a repack: each finishes its job and the new ones load the
-	 *  quiver as it now stands. */
+	 *  quiver as it now stands, which may start where the last one did not. */
 	recycle(): void {
 		if (!this.#started) return;
-		for (const child of this.#children) this.#retire(child);
+		this.#failures = 0;
+		// The children as they stand: a retirement starts a successor, which joins the set this
+		// loop would otherwise go on to retire.
+		for (const child of [...this.#children]) this.#retire(child);
 		this.#fill();
 	}
 
@@ -123,6 +128,11 @@ export class Pool {
 		);
 	}
 
+	/** Past `workers` failed starts in a row, until a recycle loads another quiver. */
+	get #gaveUp(): boolean {
+		return this.#failures > this.#options.workers;
+	}
+
 	#idle(): Child | undefined {
 		return [...this.#children].find((c) => c.ready && !c.busy && !c.retiring);
 	}
@@ -135,7 +145,7 @@ export class Pool {
 	}
 
 	#spawn(): void {
-		if (this.#failures > this.#options.workers) return;
+		if (this.#gaveUp) return;
 		const process_ = fork(ENTRY, [this.#options.quiver], {
 			serialization: 'advanced',
 			execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
@@ -209,9 +219,7 @@ export class Pool {
 		}
 		if (!child.ready && !child.retiring) this.#failures++;
 		if (!this.#closed) this.#fill();
-		if (this.#failures > this.#options.workers)
-			for (const { done } of this.#waiting.splice(0))
-				done(fail(503, 'no_workers', 'the render workers do not start'));
+		if (this.#gaveUp) for (const { done } of this.#waiting.splice(0)) done(NO_WORKERS());
 		this.#drain();
 	}
 
