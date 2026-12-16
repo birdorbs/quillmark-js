@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`serve` over a `quills/` folder of drafts alone says so.** Where every version is below `0.1.0`, the refusal counts the drafts it left out and names `--drafts` and `--watch`, which serve them. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
+
 ## v0.204.0 - 2026-12-15
 
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
