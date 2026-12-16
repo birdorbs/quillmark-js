@@ -2,7 +2,7 @@ import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
-import { isQuillDir, rootOf } from '../app/lay.js';
+import { draftsLeftOut, draftsNote, isQuillDir, printedNote, rootOf } from '../app/lay.js';
 import { OUT, inQuill, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import { Usage } from '../quill/target.js';
@@ -41,14 +41,18 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 				`quillmark pack writes the quills in ${source.root} as a directory: name it with -o <dir>`
 			);
 		const out = resolve(io.cwd, said);
-		const packed = await packQuills(source.root, out, { drafts: args.switches.has('--drafts') });
+		const drafts = args.switches.has('--drafts');
+		const left = await draftsLeftOut(source.root, 'pack', drafts);
+		const packed = await packQuills(source.root, out, { drafts });
+		const notes = left.length === 0 ? [] : [draftsNote('pack', left)];
+		for (const note of notes) io.err(printedNote(note));
 		io.out(
 			`quillmark pack: ${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(
 				packed.reduce((sum, q) => sum + q.files, 0),
 				packed.reduce((sum, q) => sum + q.bytes, 0)
 			)}, to ${relative(io.cwd, out) || out}`
 		);
-		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: [] } };
+		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: notes } };
 	}
 	if (said !== undefined && !said.endsWith('.quill'))
 		throw new Usage(`-o names the .quill file pack writes, and ${said} is not one`);

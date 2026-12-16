@@ -8,7 +8,7 @@
 
 **`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.
 
-**`serve` over a `quills/` folder of drafts alone says so.** Where every version is below `0.1.0`, the refusal counts the drafts it left out and names `--drafts` and `--watch`, which serve them. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
+**`serve`, `build` and `pack` say which drafts they leave out of a `quills/` folder.** Beside the quills they pack, each warns on stderr, naming the versions below `0.1.0` it left out and `--drafts`, and `build` and `pack` carry the warning in their `--json` reports. Where every version is a draft, each refuses rather than serving or writing an app with no quill, before `build` clears the last deploy; the refusal counts the drafts and names `--drafts`, and `serve`'s names `--watch` too. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
 
 **`build --single-file` writes the app as one page that opens from disk.** `index.html` alone carries the client, the quills, the fonts and the wasm, so a person with no server opens it by a double-click; it keeps documents in the browser as the served app does and offers no Copy link, since a page on disk has no address to send.
 

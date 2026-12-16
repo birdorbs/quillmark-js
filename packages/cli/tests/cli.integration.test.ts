@@ -723,6 +723,24 @@ describe('quillmark build', () => {
 		packed.free();
 	}, 60_000);
 
+	it('names the drafts it leaves out, and refuses a folder of drafts alone without clearing the last deploy', async () => {
+		const source = await temp.collection();
+		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor, and `showcase` is not.
+		const mixed = await run(process.execPath, [BIN, 'build'], { cwd: source });
+		expect(mixed.stderr).toMatch(/left out a draft, below 0\.1\.0: usaf_memo@0\.0\.0/);
+		expect(mixed.stderr).toMatch(/--drafts/);
+		const all = await run(process.execPath, [BIN, 'build', '--drafts'], { cwd: source });
+		expect(all.stderr).not.toMatch(/left out/);
+
+		await rm(join(source, 'quills', 'showcase'), { recursive: true });
+		const empty = await refused(['build'], source);
+		expect(empty.message).toMatch(/no quills to build/);
+		expect(empty.message).toMatch(/draft/);
+		expect(empty.message).toMatch(/--drafts/);
+		expect(empty.code).toBe(1);
+		expect(existsSync(join(source, 'dist', 'quiver', 'quiver.json'))).toBe(true);
+	}, 60_000);
+
 	it('refuses the target words build once took', async () => {
 		const source = await temp.collection();
 		for (const [args, said] of [
@@ -770,6 +788,29 @@ describe('quillmark pack', () => {
 			'usaf_memo@0.0.0'
 		]);
 		for (const { bundle } of quills) expect(existsSync(join(out, bundle))).toBe(true);
+	}, 60_000);
+
+	it('names the drafts it leaves out, under --json too, and refuses a folder of drafts alone', async () => {
+		const source = await temp.collection();
+		const out = join(await temp.dir(), 'packed');
+		const { stdout } = await run(process.execPath, [BIN, 'pack', '-o', out, '--json'], {
+			cwd: source
+		});
+		expect((JSON.parse(stdout) as Report).diagnostics).toEqual([
+			expect.objectContaining({
+				severity: 'warning',
+				code: 'pack::drafts_left_out',
+				message: expect.stringContaining('usaf_memo@0.0.0')
+			})
+		]);
+
+		await rm(join(source, 'quills', 'showcase'), { recursive: true });
+		const fresh = join(await temp.dir(), 'packed');
+		const empty = await refused(['pack', '-o', fresh], source);
+		expect(empty.message).toMatch(/no quills to pack/);
+		expect(empty.message).toMatch(/--drafts/);
+		expect(empty.code).toBe(1);
+		expect(existsSync(fresh)).toBe(false);
 	}, 60_000);
 
 	it('needs -o for a quills/ folder, and -o naming a .quill for one quill', async () => {
