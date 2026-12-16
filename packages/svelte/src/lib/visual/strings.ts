@@ -129,7 +129,7 @@ export interface VisualStrings
 	arrayRowAction: (action: string, row: string) => string;
 	/**
 	 * The count beside the add chip on an array declaring `max:`, the carrier a
-	 * disabled chip has no other way to state: `2 / 3`. Parametric, so a translator
+	 * disabled chip has no other way to state: `2 of 3`. Parametric, so a translator
 	 * spells the separator.
 	 */
 	arrayCount: (count: number, max: number) => string;
@@ -423,7 +423,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayDrag: 'Drag to move',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
-	arrayCount: (count, max) => `${count} / ${max}`,
+	arrayCount: (count, max) => `${count} of ${max}`,
 	textCount: (count, max) => `${count} / ${max}`,
 	elementItem: (index) => `Item ${index}`,
 	elementUntitled: (label, index) => `${label}, item ${index}`,
