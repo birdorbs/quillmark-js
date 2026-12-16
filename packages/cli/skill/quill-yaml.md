@@ -1,6 +1,8 @@
 # Quill.yaml
 
-Only what a first quill needs. The full reference is <https://quillmark.dev/quills/quill-yaml-reference/>.
+Only what a first quill needs. The full reference is <https://quillmark.dev/quills/quill-yaml-reference/>, and a key this page leaves out is there, not missing.
+
+Every key: top level `quill`, `schema` and the backend's section (`typst`: `plate_file`); under `quill`, `name`, `version`, `backend`, `description`, `author`, `license`, `homepage`, `requires`, `exclude`, `ui`; on a kind, `title`, `description`, `fields`, `body` (`description`, `example`), `ui`, and on a card kind `seed`; on a field, `type`, `title`, `description`, `default`, `example`, `values`, `variants`, `items`, `properties`, `members`, `open`, `shape`, `max`, `ui` (`compact`, `blank_title`, `layout`).
 
 ```yaml
 quill:
@@ -36,6 +38,7 @@ schema:
           attachments:
             type: array
             items: { type: text }
+            max: 4 # the most the page holds
             example: [Newcomer Guide]
             description: Each attachment's title. Leave empty for none.
       sender:
@@ -77,6 +80,7 @@ schema:
 - Field order is form order. Ungrouped fields go before every `object`.
 - `body` is not a field name: the document's prose is the Markdown body.
 - A kind, `main` included, takes prose only where it declares `body:`; a bare `body:` is enough. Declare it where the examples carry free prose and the plate prints `$body`. Leave it out of a kind with none, such as a certificate or a form, so the editor offers no body nobody prints.
+- `max:` is what the page holds: elements on an `array`, characters on `text` and `richtext`, markup aside. It never bounds a number. A longer value warns and still renders, the plate deciding what becomes of the rest; a `default:` past it fails the load. A fixed box on a form takes one.
 - A repeated record is an `array` of `object`. A card kind is for a repeated part with prose of its own.
 - `ui: { compact: true }` sets a short `text` field beside its neighbours.
 

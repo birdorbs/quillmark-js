@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, three reference pages and two PDF-measuring scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows this page; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
+Commands, the method, three reference pages and two PDF-measuring scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
@@ -56,6 +56,7 @@ A render warning that something `was ignored` means content was dropped from the
 
 Each prints with `npx quillmark docs <page>`.
 
+- [make-quill.md](make-quill.md), `make-quill`: the steps from example documents to a quill.
 - [quill-yaml.md](quill-yaml.md), `quill-yaml`: the schema.
 - [plate-patterns.md](plate-patterns.md), `plate-patterns`: the plate.
 - [from-typst.md](from-typst.md), `from-typst`: a quill that wraps a Typst template.
