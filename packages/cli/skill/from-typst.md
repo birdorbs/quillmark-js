@@ -6,10 +6,10 @@ The template stays as its author wrote it. `quillmark adopt` lays it inside a qu
 
 ```sh
 # a template on Typst Universe: its own example project, at its latest version or at :<version>
-npx quillmark adopt @preview/<template> -o quills/<name>/0.0.1
+npx quillmark adopt @preview/<template> -o quills/<name>/0.1.0
 
 # a project on disk, by the file that compiles it
-npx quillmark adopt <dir>/main.typ -o quills/<name>/0.0.1 --name <name>
+npx quillmark adopt <dir>/main.typ -o quills/<name>/0.1.0 --name <name>
 ```
 
 Never vendor by hand. `adopt` fetches each `@preview` package the example imports, and each of theirs, copies the fonts the Typst CLI carries where the template sets text in them, and writes `Quill.yaml` with the template's author, licence and home. It writes nothing unless the quill renders, and prints what it laid; `--json` prints the same as data, with the next command under `next`.
@@ -24,9 +24,9 @@ Never vendor by hand. `adopt` fetches each `@preview` package the example import
 
 | Path                                                | Holds                                                            |
 | --------------------------------------------------- | ---------------------------------------------------------------- |
-| `quills/<name>/0.0.1/<entry>.typ`                   | the plate: the example file, named in `Quill.yaml` `plate_file`  |
-| `quills/<name>/0.0.1/packages/<package>-<version>/` | the template and each package it imports, with licence files     |
-| `quills/<name>/0.0.1/assets/fonts/`                 | the fonts, each with its licence text                            |
+| `quills/<name>/0.1.0/<entry>.typ`                   | the plate: the example file, named in `Quill.yaml` `plate_file`  |
+| `quills/<name>/0.1.0/packages/<package>-<version>/` | the template and each package it imports, with licence files     |
+| `quills/<name>/0.1.0/assets/fonts/`                 | the fonts, each with its licence text                            |
 | `design/<name>/source/`                             | the reference render, and any PDF the person compiled with Typst |
 | `design/<name>/fixtures/`                           | the template's example as a document, then the stress documents  |
 
@@ -82,7 +82,7 @@ license = "MIT"
 ```yaml
 quill:
   name: notice
-  version: 0.0.1
+  version: 0.1.0
   backend: typst
   description: A one-page notice
   author: Ada Lovelace # the template's author

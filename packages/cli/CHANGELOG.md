@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill` and `from-typst` pages start a quill at `0.1.0` too, and the README explains drafts only beside `--drafts`, in the deploy section.
+
 **`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
 
 **`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.
