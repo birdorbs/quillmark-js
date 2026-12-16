@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { CLIENT, SINGLE } from '../quill/paths.js';
 import { assertSafeOut, labelsOf, pack, stamp, type Page, type Source } from './lay.js';
+import { assertClearable, mark } from './out.js';
 
 const gzipped = promisify(gzip);
 
@@ -110,23 +111,28 @@ export async function singlePage(
 
 interface LayFileOptions {
 	source: Source;
-	/** The directory the page is written into, owned outright: cleared before it is written. */
+	/** The directory the page is written into: cleared before it is written, where
+	 *  `assertClearable` allows. */
 	out: string;
 	drafts?: boolean;
+	emptyOutDir?: boolean;
 	page: Page;
 	/** Defaults to the single-file client quillmark ships. */
 	client?: string;
 }
 
-/** The app as one `index.html` in `out`, nothing beside it. Returns the page's path. */
+/** The app as one `index.html` in `out`, nothing beside it but the mark. Returns the page's
+ *  path. */
 export async function layFile({
 	source,
 	out,
 	drafts = false,
+	emptyOutDir = false,
 	page,
 	client = SINGLE
 }: LayFileOptions): Promise<string> {
 	assertSafeOut(source, out);
+	await assertClearable(out, 'build', emptyOutDir);
 	const at = resolve(out);
 	// Packed and written beside the out before the clear, as `layOut` does, so a source the
 	// packer refuses leaves the last build standing.
@@ -137,6 +143,7 @@ export async function layFile({
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await writeFile(join(at, 'index.html'), html);
+		await mark(at, 'build');
 	} finally {
 		await rm(packed, { recursive: true, force: true });
 	}

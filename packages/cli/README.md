@@ -251,12 +251,13 @@ The commands, the references and the make-quill method ship in this package unde
 npx quillmark check && npx quillmark build
 ```
 
-| Path                     |                                                        |
-| ------------------------ | ------------------------------------------------------ |
-| `index.html`, `assets/*` | the client, with the site's name stamped into the page |
-| `quiver/`                | the packed quills, where the client looks              |
-| `app.css`                | the theme, empty when none is given                    |
-| `carried.json`           | the quiver, fonts and wasm releases the client carries |
+| Path                     |                                                         |
+| ------------------------ | ------------------------------------------------------- |
+| `index.html`, `assets/*` | the client, with the site's name stamped into the page  |
+| `quiver/`                | the packed quills, where the client looks               |
+| `app.css`                | the theme, empty when none is given                     |
+| `carried.json`           | the quiver, fonts and wasm releases the client carries  |
+| `.quillmark-output`      | the mark that lets the next `build` clear the directory |
 
 **`dist/` is served, not opened.** Opened from disk, its `index.html` is a blank page, since a browser runs no module script and makes no fetch from a `file://` page. Any static server works; Python's serves it on this machine, from the directory holding `dist/`:
 
@@ -264,7 +265,7 @@ npx quillmark check && npx quillmark build
 python3 -m http.server -d dist -b 127.0.0.1    # http://127.0.0.1:8000/
 ```
 
-**`--single-file` is the app for someone with no server.** `build --single-file` writes `index.html` alone, with the client, the quills, the fonts and the wasm inside it, about 20 MB, most of it the render engine, and it opens by a double-click. It keeps documents in the browser as the served app does, and **Save as file** is how they travel; it offers no **Copy link**, since a page on disk has no address another person can open.
+**`--single-file` is the app for someone with no server.** `build --single-file` writes one `index.html`, beside the mark, with the client, the quills, the fonts and the wasm inside it, about 20 MB, most of it the render engine, and it opens by a double-click. It keeps documents in the browser as the served app does, and **Save as file** is how they travel; it offers no **Copy link**, since a page on disk has no address another person can open.
 
 ```sh
 npx quillmark check && npx quillmark build --single-file    # dist/index.html, one file
@@ -374,11 +375,11 @@ npx quillmark pack letter -o letter.quill     # one quill of a quills/ folder
 npx quillmark pack -o public/quills           # a quills/ folder: quiver.json and a .quill per quill
 ```
 
-A `.quill` is the quill's whole tree in one file, fonts included, and `pack` prints how many files it holds and their size, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it owns and clears: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. `serve` and `build` lay the app over these; a site of your own design instead is a shell on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
+A `.quill` is the quill's whole tree in one file, fonts included, and `pack` prints how many files it holds and their size, the file every Quillmark runtime reads (`Quill.fromBundle`, the native CLI). A `quills/` folder packs into the directory `-o` names, which it clears first, as `build` does: `quiver.json` and one `.quill` per quill, what `@quillmark/quiver`'s `Quiver.fromBuiltUrl` loads. `serve` and `build` lay the app over these; a site of your own design instead is a shell on `@quillmark/svelte`'s `createWorkspace` ([A shell on the workspace](../svelte/README.md#a-shell-on-the-workspace)), over what `pack` writes.
 
 Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a quill's root is never part of it, so `pack` run inside a lone quill writes its `.quill` there and `build` its site to `out/dist/`. Everything else in the directory is the quill: a file over 32 MiB, or a tree past 64 MiB or 2048 files, is refused by name.
 
-`build` and a `quills/` folder's `pack` clear what they write, so an `--out` that is, or contains, the source or the working directory is refused rather than deleted, and so is a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
+`build` and a `quills/` folder's `pack` clear the directory they write, so they clear only one quillmark wrote. Each leaves a `.quillmark-output` file in it, and clears a directory that is missing, empty, holds that file, or is a site, a single file or a pack an earlier quillmark wrote; any other is refused, naming what it holds, unless given `--empty-out-dir`. An `--out` that is, or contains, the source, the working directory or your home directory is refused even then, and so is the filesystem root, a repository's root, and a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
 
 ## Reference
 
@@ -414,6 +415,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `-o`, `--out <dir>`    | `build`                                             | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                                                                                                    |
 | `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill                                                                             |
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                                                                                                   |
+| `--empty-out-dir`      | `build`, `pack`                                     | clear `-o` even when it holds files quillmark did not write, which is refused without it                                                                                                                                                |
 | `-D`, `--drafts`       | `build`, `pack`, `serve`                            | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `serve --watch` always packs them                                                                                                              |
 | `-w`, `--watch`        | `serve`                                             | repack and reload the page on every save, with drafts and the author's controls; a quill that does not load is shown rather than fatal                                                                                                  |
 | `-p`, `--port <n>`     | `serve`                                             | the `PORT` variable, else `listen.port` in `app.yaml`, else `4175`                                                                                                                                                                      |
