@@ -18,6 +18,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scratch } from './helpers/collection.js';
 import { visit, type Page } from '../../../scripts/browser.mjs';
+import { MARK } from '../src/app/out.js';
 
 const run = promisify(execFile);
 
@@ -115,8 +116,8 @@ afterAll(async () => {
 });
 
 describe('the single file', () => {
-	it('is one page, nothing beside it', () => {
-		expect(written).toEqual(['index.html']);
+	it('is one page, nothing beside it but the mark', () => {
+		expect(written.sort()).toEqual([MARK, 'index.html'].sort());
 	});
 
 	it('opens from disk on its quills, and renders from the wasm and fonts it carries', () => {

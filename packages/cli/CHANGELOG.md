@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`build` and `pack -o` clear only a directory quillmark wrote.** Each leaves a `.quillmark-output` file in the directory it writes, and the next run clears a directory that is missing, empty or holds that file, or that an earlier quillmark built or packed; any other is refused with exit code `2`, naming what it holds and `--empty-out-dir`, which clears it anyway. The filesystem root, a directory holding your home directory and a repository's root are refused even with it. `build --single-file` is held to the same rule.
+
 **`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a draft.
 
 **`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.

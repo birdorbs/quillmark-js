@@ -18,6 +18,7 @@ import {
 import { CLIENT, inQuill, within } from '../quill/paths.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
+import { MARK, assertClearable, mark } from './out.js';
 
 /** What a site is built from: a directory holding `quills/`, one quill, its directory or its
  *  `.quill` file, or a quiver `pack` already built, which `serve` takes as it is. */
@@ -31,7 +32,11 @@ export type Source =
 export async function pack(source: Source, out: string, drafts: boolean): Promise<void> {
 	if (source.kind === 'quills') await packQuills(source.root, out, { drafts });
 	else if (source.kind === 'quill') await buildQuill(source.path, out);
-	else await cp(source.root, out, { recursive: true });
+	else
+		await cp(source.root, out, {
+			recursive: true,
+			filter: (from) => resolve(from) !== join(resolve(source.root), MARK)
+		});
 }
 
 /**
@@ -193,10 +198,12 @@ export async function layPage(
 
 interface LayOptions {
 	source: Source;
-	/** The deploy's root, owned outright: cleared before it is written. */
+	/** The deploy's root: cleared before it is written, where `assertClearable` allows. */
 	out: string;
 	/** Pack the draft space too. */
 	drafts?: boolean;
+	/** Clear an out holding files quillmark did not write. */
+	emptyOutDir?: boolean;
 	page: Page;
 	/** Defaults to the client quillmark ships; the suite passes a stub. */
 	client?: string;
@@ -244,11 +251,13 @@ export async function layOut({
 	source,
 	out,
 	drafts = false,
+	emptyOutDir = false,
 	page,
 	client = CLIENT
 }: LayOptions): Promise<string> {
 	assertSafeOut(source, out);
 	assertClient(client);
+	await assertClearable(out, 'build', emptyOutDir);
 	const at = resolve(out);
 	// Packed beside the out and moved in after the clear, so a source the packer refuses
 	// leaves the last deploy standing.
@@ -261,6 +270,7 @@ export async function layOut({
 		await cp(client, at, { recursive: true });
 		await layPage(at, page, packed, client);
 		await rename(packed, join(at, 'quiver'));
+		await mark(at, 'build');
 	} finally {
 		await rm(packed, { recursive: true, force: true });
 	}
