@@ -39,7 +39,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc && vite build",
+		"build": "tsc && vite build && vite build --mode single",
 		"prepack": "rm -rf dist && npm run build",
 		"test": "vitest run",
 		"check": "svelte-check --tsconfig ./tsconfig.client.json --fail-on-warnings && tsc --noEmit -p tsconfig.check.json",

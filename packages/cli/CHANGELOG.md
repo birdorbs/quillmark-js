@@ -10,6 +10,8 @@
 
 **`serve` over a `quills/` folder of drafts alone says so.** Where every version is below `0.1.0`, the refusal counts the drafts it left out and names `--drafts` and `--watch`, which serve them. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
 
+**`build --single-file` writes the app as one page that opens from disk.** `index.html` alone carries the client, the quills, the fonts and the wasm, so a person with no server opens it by a double-click; it keeps documents in the browser as the served app does and offers no Copy link, since a page on disk has no address to send.
+
 **The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
 
 ## v0.204.0 - 2026-12-15

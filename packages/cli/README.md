@@ -264,6 +264,12 @@ npx quillmark check && npx quillmark build
 python3 -m http.server -d dist -b 127.0.0.1    # http://127.0.0.1:8000/
 ```
 
+**`--single-file` is the app for someone with no server.** `build --single-file` writes `index.html` alone, with the client, the quills, the fonts and the wasm inside it, about 20 MB, most of it the render engine, and it opens by a double-click. It keeps documents in the browser as the served app does, and **Save as file** is how they travel; it offers no **Copy link**, since a page on disk has no address another person can open.
+
+```sh
+npx quillmark check && npx quillmark build --single-file    # dist/index.html, one file
+```
+
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
 **`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.

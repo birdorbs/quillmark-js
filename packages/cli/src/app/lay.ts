@@ -88,10 +88,15 @@ const attr = (text: string): string =>
 
 /**
  * The client's `index.html` with `page` stamped in: the title, the description and link-preview tags, data
- * attributes on `<html>` the client reads at boot, and a link to `app.css` last in the head so
- * the theme orders after the bundle's own sheet. No script is written.
+ * attributes on `<html>` the client reads at boot, and `sheet` last in the head so the theme
+ * orders after the bundle's own sheet: a link to `app.css` unless given the theme inline. No
+ * script is written.
  */
-export function stamp(html: string, page: Page): string {
+export function stamp(
+	html: string,
+	page: Page,
+	sheet = `<link rel="stylesheet" href="./${APP_CSS}" />`
+): string {
 	const open = /<html\b[^>]*>/i.exec(html);
 	if (open === null || !/<\/head>/i.test(html) || !/<title>[\s\S]*?<\/title>/i.test(html))
 		throw new Error("the client's index.html has no <html>, <head> or <title> to stamp");
@@ -118,7 +123,7 @@ export function stamp(html: string, page: Page): string {
 						])
 			].join('\n\t\t')
 		)
-		.replace(/<\/head>/i, `\t<link rel="stylesheet" href="./${APP_CSS}" />\n\t</head>`);
+		.replace(/<\/head>/i, () => `\t${sheet}\n\t</head>`);
 }
 
 /** The stamped `index.html` and the `app.css` written into `dir`, from the client at `client`;

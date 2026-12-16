@@ -25,6 +25,12 @@ function fromBase64url(text: string): Uint8Array {
 	return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
+/** Whether the page has an address another browser can open. A page opened from disk has
+ *  none, so it offers no link (INVARIANTS §"The single file carries its files"). */
+export function linkable(): boolean {
+	return window.location.protocol !== 'file:';
+}
+
 /** The fragment's payload, or undefined where the address carries none. */
 export function linkedPayload(): string | undefined {
 	return new URLSearchParams(window.location.hash.slice(1)).get(KEY) ?? undefined;

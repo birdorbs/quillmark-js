@@ -65,7 +65,15 @@
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
 	import type { Kept } from './drawer';
-	import { decode, digest, dropFragment, linkedName, linkedPayload, linkTo } from './doclink';
+	import {
+		decode,
+		digest,
+		dropFragment,
+		linkable,
+		linkedName,
+		linkedPayload,
+		linkTo
+	} from './doclink';
 	import { hold, type Hold } from './hold';
 	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
 
@@ -1158,7 +1166,7 @@
 					onclick={() => act(openSource)}>Edit source</button
 				>
 			{/if}
-			{#if !author}
+			{#if !author && linkable()}
 				<button
 					class="qm-control link"
 					type="button"
