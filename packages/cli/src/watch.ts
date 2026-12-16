@@ -5,7 +5,7 @@
 
 import { watch } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { within } from './quill/paths.js';
+import { OUT } from './quill/paths.js';
 
 /** One repack per settled burst: an editor's save arrives as several watcher events. */
 export const SETTLE_MS = 80;
@@ -35,33 +35,30 @@ interface Watcher {
 }
 
 /**
- * Watch a collection's source and call `onChange` once each burst settles.
+ * Watch the quills a pack reads and call `onChange` once each burst settles: `dir` and
+ * everything below it, a quill's root sitting `depth` directories down, `2` in a `quills/`
+ * folder and `0` for a lone quill's directory. Nothing outside `dir` is watched, so a file
+ * written beside `quills/` (a log, a `dist/`) repacks nothing.
  *
- * The pack's own output is filtered out, or a watcher seeing its own writes would repack
- * forever. `node_modules` and `.git` are excluded outright.
+ * No change: a quill's `out/`, which a pack leaves out and a verb run inside the quill
+ * writes to, and anything under `node_modules` or `.git`.
  */
-export function watchCollection(
-	collection: string,
-	ignored: string[],
-	onChange: () => void
-): Watcher {
-	const root = resolve(collection);
-	const excluded = ignored.map((path) => resolve(path));
+export function watchQuills(dir: string, depth: number, onChange: () => void): Watcher {
+	const root = resolve(dir);
 
-	const isOwnWrite = (path: string): boolean => {
-		const abs = resolve(root, path);
+	const unread = (path: string): boolean => {
 		// Segments below the root, not of the absolute path: a collection installed at
 		// `node_modules/@scope/quills` is its own root, and every file under it would
-		// otherwise read as the output a pack writes.
-		const rel = relative(root, abs);
-		if (rel.split(sep).some((part) => part === 'node_modules' || part === '.git')) return true;
-		return excluded.some((at) => within(at, abs));
+		// otherwise read as one the pack leaves out.
+		const parts = relative(root, resolve(root, path)).split(sep);
+		if (parts.some((part) => part === 'node_modules' || part === '.git')) return true;
+		return parts[depth] === OUT;
 	};
 
 	const fire = settle(SETTLE_MS, onChange);
 	const watcher = watch(root, { recursive: true }, (_event, filename) => {
 		// A null filename carries no path to filter on, so it counts as a change.
-		if (filename === null || !isOwnWrite(filename)) fire();
+		if (filename === null || !unread(filename)) fire();
 	});
 	// Unregister before cancelling, or the watcher can re-arm the timer.
 	return {

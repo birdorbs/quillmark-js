@@ -5,6 +5,7 @@
 // property's ordinary control under a header and the remove alone at the row's end.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import type { Document, Quill } from '@quillmark/wasm';
 import { quill, example, quillFromYaml } from '../helpers/fixtures.js';
 import {
@@ -306,16 +307,16 @@ describe('an array declaring max:', () => {
 		const doc = example();
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
-		expect(count(t)).toBe('2 / 3');
+		expect(count(t)).toBe(S.arrayCount(2, 3));
 		expect(addChip(t).disabled).toBe(false);
 		// The chip is described by the count, so focusing it says how many are left.
 		const described = addChip(t).getAttribute('aria-describedby');
-		expect(document.getElementById(described ?? '')?.textContent).toBe('2 / 3');
+		expect(document.getElementById(described ?? '')?.textContent).toBe(S.arrayCount(2, 3));
 
 		addChip(t).click();
 		flushSync();
 		expect(rows(q, doc)).toHaveLength(3);
-		expect(count(t)).toBe('3 / 3');
+		expect(count(t)).toBe(S.arrayCount(3, 3));
 		expect(addChip(t).disabled).toBe(true);
 
 		// No editor gesture commits a fourth: Enter on the last row inserts nothing.
@@ -326,7 +327,7 @@ describe('an array declaring max:', () => {
 		[...t.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')].at(-1)!.click();
 		flushSync();
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(count(t)).toBe('2 / 3');
+		expect(count(t)).toBe(S.arrayCount(2, 3));
 		expect(addChip(t).disabled).toBe(false);
 	});
 });

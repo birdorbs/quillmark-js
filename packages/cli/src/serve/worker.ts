@@ -32,8 +32,15 @@ async function start(dir: string): Promise<Context> {
 	const core = await init();
 	const [quiver, fonts] = await Promise.all([fromBuiltDir(dir), loadSuite()]);
 	const engine = new Engine({ fonts });
-	const [first] = quiver.quillNames();
-	if (first !== undefined) await engine.load(await quiver.getQuill(first));
+	// Loading a quill instantiates the render build. One that does not load is the API's to
+	// refuse, not this child's to fail on, so the next one is tried.
+	for (const name of quiver.quillNames())
+		try {
+			await engine.load(await quiver.getQuill(name));
+			break;
+		} catch {
+			continue;
+		}
 	return { engine, quiver, isQuillmarkError, parse: (markdown) => core.Document.parse(markdown) };
 }
 

@@ -64,30 +64,39 @@ async function refused(
 	);
 }
 
-/** A verb that serves, started, and the front door it prints. */
-async function serving(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<URL> {
+/** A verb that serves, started: the front door it prints, the process, and what it has said. */
+async function started(
+	args: string[],
+	cwd: string,
+	env: NodeJS.ProcessEnv = {}
+): Promise<{ url: URL; child: ChildProcess; said: () => string }> {
 	const child = spawn(process.execPath, [BIN, ...args, '-p', '0'], {
 		cwd,
 		env: { ...process.env, ...env },
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
 	children.push(child);
-	return new Promise<URL>((ok, no) => {
-		let out = '';
+	let out = '';
+	child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+	child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+	const url = await new Promise<URL>((ok, no) => {
 		const timer = setTimeout(() => no(new Error(`no address in: ${out}`)), 45_000);
-		const read = (chunk: Buffer) => {
-			out += chunk.toString();
+		child.stdout.on('data', () => {
 			const match = /http:\/\/\S+/.exec(out);
 			if (match) {
 				clearTimeout(timer);
 				ok(new URL(match[0]));
 			}
-		};
-		child.stdout.on('data', read);
-		child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+		});
 		child.on('exit', (code) => no(new Error(`exited ${code}: ${out}`)));
 		child.on('error', no);
 	});
+	return { url, child, said: () => out };
+}
+
+/** A verb that serves, started, and the front door it prints. */
+async function serving(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<URL> {
+	return (await started(args, cwd, env)).url;
 }
 
 describe('quillmark check', () => {
@@ -376,6 +385,34 @@ describe('quillmark init', () => {
 		},
 		RENDER_MS
 	);
+
+	it(
+		'lays a quill at quills/<name>/<x.y.z>/ named and versioned after the path, which the folder gates',
+		async () => {
+			const parent = await temp.dir();
+			const { stdout } = await run(process.execPath, [BIN, 'init', 'quills/memo/0.0.1', '--json'], {
+				cwd: parent
+			});
+			expect(JSON.parse(stdout)).toMatchObject({ name: 'memo', version: '0.0.1' });
+			const yaml = await readFile(join(parent, 'quills', 'memo', '0.0.1', 'Quill.yaml'), 'utf8');
+			expect(yaml).toMatch(/^ {2}name: memo$/m);
+			expect(yaml).toMatch(/^ {2}version: 0\.0\.1$/m);
+
+			const checked = await run(process.execPath, [BIN, 'check'], { cwd: parent });
+			expect(checked.stdout).toContain('pass  memo@0.0.1');
+		},
+		RENDER_MS
+	);
+
+	it('refuses a version directory under a name that is not snake_case, before writing anything', async () => {
+		const parent = await temp.dir();
+		const failure = await refused(['init', 'quills/My Memo/0.0.1'], parent);
+		expect(failure.code).toBe(2);
+		expect(failure.message).toMatch(
+			/"My Memo" is not a quill's name: use snake_case, such as my_memo/
+		);
+		expect(await readdir(parent)).toEqual([]);
+	});
 
 	it('refuses a directory that already holds a quill, before writing anything', async () => {
 		const at = await temp.dir();
@@ -723,6 +760,24 @@ describe('quillmark build', () => {
 		packed.free();
 	}, 60_000);
 
+	it('names the drafts it leaves out, and refuses a folder of drafts alone without clearing the last deploy', async () => {
+		const source = await temp.collection();
+		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor, and `showcase` is not.
+		const mixed = await run(process.execPath, [BIN, 'build'], { cwd: source });
+		expect(mixed.stderr).toMatch(/left out a draft, below 0\.1\.0: usaf_memo@0\.0\.0/);
+		expect(mixed.stderr).toMatch(/--drafts/);
+		const all = await run(process.execPath, [BIN, 'build', '--drafts'], { cwd: source });
+		expect(all.stderr).not.toMatch(/left out/);
+
+		await rm(join(source, 'quills', 'showcase'), { recursive: true });
+		const empty = await refused(['build'], source);
+		expect(empty.message).toMatch(/no quills to build/);
+		expect(empty.message).toMatch(/draft/);
+		expect(empty.message).toMatch(/--drafts/);
+		expect(empty.code).toBe(1);
+		expect(existsSync(join(source, 'dist', 'quiver', 'quiver.json'))).toBe(true);
+	}, 60_000);
+
 	it('refuses the target words build once took', async () => {
 		const source = await temp.collection();
 		for (const [args, said] of [
@@ -770,6 +825,29 @@ describe('quillmark pack', () => {
 			'usaf_memo@0.0.0'
 		]);
 		for (const { bundle } of quills) expect(existsSync(join(out, bundle))).toBe(true);
+	}, 60_000);
+
+	it('names the drafts it leaves out, under --json too, and refuses a folder of drafts alone', async () => {
+		const source = await temp.collection();
+		const out = join(await temp.dir(), 'packed');
+		const { stdout } = await run(process.execPath, [BIN, 'pack', '-o', out, '--json'], {
+			cwd: source
+		});
+		expect((JSON.parse(stdout) as Report).diagnostics).toEqual([
+			expect.objectContaining({
+				severity: 'warning',
+				code: 'pack::drafts_left_out',
+				message: expect.stringContaining('usaf_memo@0.0.0')
+			})
+		]);
+
+		await rm(join(source, 'quills', 'showcase'), { recursive: true });
+		const fresh = join(await temp.dir(), 'packed');
+		const empty = await refused(['pack', '-o', fresh], source);
+		expect(empty.message).toMatch(/no quills to pack/);
+		expect(empty.message).toMatch(/--drafts/);
+		expect(empty.code).toBe(1);
+		expect(existsSync(fresh)).toBe(false);
 	}, 60_000);
 
 	it('needs -o for a quills/ folder, and -o naming a .quill for one quill', async () => {
@@ -843,6 +921,69 @@ describe('quillmark serve --watch', () => {
 		expect(html).toContain('data-qm-author="on"');
 		expect(await (await fetch(new URL('app.css', url))).text()).toContain('teal');
 	}, 60_000);
+});
+
+describe('quillmark serve --watch over a running render worker', () => {
+	const render = (url: URL, quill: string): Promise<Response> =>
+		fetch(new URL('api/render', url), {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ quill }),
+			signal: AbortSignal.timeout(30_000)
+		});
+	const repacks = (said: string): number => said.split('\n').filter((l) => l === 'repacked').length;
+	async function until(test: () => boolean): Promise<void> {
+		for (let i = 0; i < 200 && !test(); i++) await new Promise((ok) => setTimeout(ok, 50));
+		expect(test()).toBe(true);
+	}
+
+	it(
+		'answers on through a save, a quill that breaks and its fix, and stops on SIGTERM',
+		async () => {
+			const source = await temp.collection();
+			const { url, child, said } = await started(['serve', '--watch'], source);
+			expect((await render(url, 'showcase')).status).toBe(200);
+
+			// `showcase` sorts first, the quill a render worker loads as it starts.
+			const yaml = join(source, 'quills', 'showcase', '1.0.0', 'Quill.yaml');
+			const good = await readFile(yaml, 'utf8');
+			await writeFile(yaml, `${good}broken: [\n`);
+			await until(() => repacks(said()) === 1);
+			expect((await render(url, 'usaf_memo')).status).toBe(200);
+
+			await writeFile(yaml, good);
+			await until(() => repacks(said()) === 2);
+			expect((await render(url, 'showcase')).status).toBe(200);
+			const health = await fetch(new URL('healthz', url), { signal: AbortSignal.timeout(5_000) });
+			expect(await health.json()).toMatchObject({ ok: true });
+
+			const exited = new Promise<number | null>((ok) => child.once('exit', ok));
+			child.kill('SIGTERM');
+			expect(await exited).toBe(0);
+		},
+		RENDER_MS
+	);
+
+	it(
+		"repacks on nothing written beside quills/ or into a quill's out/",
+		async () => {
+			const source = await temp.collection();
+			const { url, said } = await started(['serve', '--watch'], source);
+			expect((await render(url, 'showcase')).status).toBe(200);
+			const quill = join(source, 'quills', 'showcase', '1.0.0');
+			await mkdir(join(quill, 'out'), { recursive: true });
+			for (let i = 0; i < 5; i++) {
+				await writeFile(join(source, 'serve.log'), said());
+				await writeFile(join(quill, 'out', 'showcase.pdf'), String(i));
+				await new Promise((ok) => setTimeout(ok, 100));
+			}
+			await new Promise((ok) => setTimeout(ok, 500));
+			expect(repacks(said())).toBe(0);
+			await writeFile(join(quill, 'plate.typ'), await readFile(join(quill, 'plate.typ')));
+			await until(() => repacks(said()) === 1);
+		},
+		RENDER_MS
+	);
 });
 
 describe('quillmark serve', () => {

@@ -1,32 +1,14 @@
 /**
  * The repack trigger. The pack itself lands whole in quiver, so what is left here is
- * what provokes one: a burst of watcher events collapsed to a single repack, a
- * filter that keeps a pack from feeding itself, and a queue that survives a failure.
+ * what provokes one: a change to what the pack reads and nothing else, a burst of watcher
+ * events collapsed to a single repack, and a queue that survives a failure.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { within } from '../src/quill/paths.js';
-import { serialize, settle, watchCollection } from '../src/watch.js';
+import { serialize, settle, watchQuills } from '../src/watch.js';
 import { scratch } from './helpers/collection.js';
-
-describe('the watch filter', () => {
-	it('the output a pack writes is not a source change', () => {
-		// The default output lives under the collection's `node_modules`, so a watcher
-		// that saw its own writes would repack forever.
-		expect(within('/c/node_modules/.quillmark/quiver', '/c/node_modules/.quillmark/quiver/x')).toBe(
-			true
-		);
-		expect(within('/c/out', '/c/out')).toBe(true);
-		expect(within('/c/out', '/c/quills/memo/1.0.0/Quill.yaml')).toBe(false);
-		// A sibling whose name merely starts the same is outside it.
-		expect(within('/c/out', '/c/outside/x')).toBe(false);
-		// A name that merely starts with two dots is inside; the parent is not.
-		expect(within('/c/out', '/c/out/..name')).toBe(true);
-		expect(within('/c/out', '/c')).toBe(false);
-	});
-});
 
 describe('settle', () => {
 	it('fires once for a burst', async () => {
@@ -48,14 +30,14 @@ describe('settle', () => {
 	});
 });
 
-describe('watchCollection', () => {
+describe('watchQuills', () => {
 	const temp = scratch('quillmark-watch-');
 	afterEach(() => temp.cleanup());
 
 	it('close() ends the scheduled repack, not just the registration', async () => {
 		const at = await temp.dir();
 		let packs = 0;
-		const watcher = watchCollection(at, [], () => packs++);
+		const watcher = watchQuills(at, 0, () => packs++);
 		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');
 		// Inside the settle window, which is the whole of what `close` has to answer
 		// for: the event has landed and the repack has not.
@@ -65,6 +47,23 @@ describe('watchCollection', () => {
 		expect(packs).toBe(0);
 	});
 
+	it('repacks on what a quill holds and on nothing a pack leaves out', async () => {
+		// A log the server writes beside `quills/` would otherwise repack it on every line.
+		const at = await temp.dir();
+		const quill = join(at, 'quills', 'memo', '1.0.0');
+		await mkdir(join(quill, 'out'), { recursive: true });
+		let packs = 0;
+		const watcher = watchQuills(join(at, 'quills'), 2, () => packs++);
+		await writeFile(join(at, 'serve.log'), 'repacked\n');
+		await writeFile(join(quill, 'out', 'memo.pdf'), '%PDF');
+		await new Promise((ok) => setTimeout(ok, 300));
+		expect(packs).toBe(0);
+		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
+		await new Promise((ok) => setTimeout(ok, 300));
+		watcher.close();
+		expect(packs).toBe(1);
+	});
+
 	it('repacks a collection that itself lives under node_modules', async () => {
 		// A quiver is consumed as a dependency, so `serve` is run against a root whose
 		// own path holds the segment the filter refuses. Reading it there answers every
@@ -72,7 +71,7 @@ describe('watchCollection', () => {
 		const at = join(await temp.dir(), 'node_modules', '@acme', 'quills');
 		await mkdir(at, { recursive: true });
 		let packs = 0;
-		const watcher = watchCollection(at, [], () => packs++);
+		const watcher = watchQuills(at, 0, () => packs++);
 		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');
 		await new Promise((ok) => setTimeout(ok, 300));
 		watcher.close();

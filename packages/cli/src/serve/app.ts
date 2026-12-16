@@ -20,7 +20,7 @@ import {
 	type Source
 } from '../app/lay.js';
 import { CLIENT } from '../quill/paths.js';
-import { serialize, watchCollection } from '../watch.js';
+import { serialize, watchQuills } from '../watch.js';
 import { EventStream, createStaticServer, listen, type Mount, type Route } from './static.js';
 
 /** What the stream says after each repack lands. The page answers it by carrying the
@@ -92,8 +92,9 @@ export async function runApp(options: AppOptions): Promise<Running> {
 
 	const root = rootOf(source);
 	const watched = watch && (source.kind === 'quills' || isQuillDir(source));
+	const [quills, depth] = source.kind === 'quills' ? [join(root, 'quills'), 2] : [root, 0];
 	const watcher = watched
-		? watchCollection(root, [join(root, 'dist')], () => {
+		? watchQuills(quills, depth, () => {
 				repack()
 					.then(() => routes?.repacked?.())
 					.then(

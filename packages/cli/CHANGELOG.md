@@ -4,11 +4,19 @@
 
 ## Unreleased
 
+**`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a draft.
+
+**`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.
+
+**`serve --watch` repacks only on a change to the quills.** It watches a `quills/` folder's `quills/`, or the lone quill's directory, less each quill's `out/`, so a log, a `dist/` or anything else written beside them no longer repacks it.
+
 **`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
 
 **`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.
 
-**`serve` over a `quills/` folder of drafts alone says so.** Where every version is below `0.1.0`, the refusal counts the drafts it left out and names `--drafts` and `--watch`, which serve them. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
+**`serve`, `build` and `pack` say which drafts they leave out of a `quills/` folder.** Beside the quills they pack, each warns on stderr, naming the versions below `0.1.0` it left out and `--drafts`, and `build` and `pack` carry the warning in their `--json` reports. Where every version is a draft, each refuses rather than serving or writing an app with no quill, before `build` clears the last deploy; the refusal counts the drafts and names `--drafts`, and `serve`'s names `--watch` too. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
+
+**`build --single-file` writes the app as one page that opens from disk.** `index.html` alone carries the client, the quills, the fonts and the wasm, so a person with no server opens it by a double-click; it keeps documents in the browser as the served app does and offers no Copy link, since a page on disk has no address to send.
 
 **The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
 

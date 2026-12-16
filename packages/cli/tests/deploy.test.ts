@@ -17,6 +17,7 @@ import { CLIENT } from '../src/quill/paths.js';
 import {
 	assertClient,
 	assertSafeOut,
+	draftsLeftOut,
 	layOut,
 	stamp,
 	type Page,
@@ -147,6 +148,26 @@ describe('the layout', () => {
 
 		expect(await refs()).not.toContain('usaf_memo@0.0.0');
 		expect(await refs(true)).toContain('usaf_memo@0.0.0');
+	});
+
+	it('names the drafts a pack leaves out, and refuses a folder it would pack no quill from', async () => {
+		const root = await temp.collection();
+		expect(await draftsLeftOut(root, 'build', false)).toEqual(['usaf_memo@0.0.0']);
+		expect(await draftsLeftOut(root, 'build', true)).toEqual([]);
+
+		await rm(join(root, 'quills', 'showcase'), { recursive: true });
+		await expect(draftsLeftOut(root, 'build', false)).rejects.toThrow(
+			/no quills to build from .*: the one version there is a draft, .*Pass --drafts to build it\.$/
+		);
+		await expect(draftsLeftOut(root, 'serve', false, ', or --watch')).rejects.toThrow(
+			/Pass --drafts to serve it, or --watch\.$/
+		);
+		expect(await draftsLeftOut(root, 'build', true)).toEqual([]);
+
+		await rm(join(root, 'quills', 'usaf_memo'), { recursive: true });
+		await expect(draftsLeftOut(root, 'build', true)).rejects.toThrow(
+			/^there are no quills to build from \S+$/
+		);
 	});
 });
 

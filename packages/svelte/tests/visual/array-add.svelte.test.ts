@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Where a list's add chip stands and when its count draws. The chip stands under the last
-// row, where the row it adds lands, and at the label row's end while the list holds none;
-// the count draws from the cap's last quarter, and always at the cap, where it says why
-// the chip is disabled.
+// Where a list's add chip stands and when its count draws. The chip stands under the
+// rows, where the row it adds lands, and in the same place while the list holds none; the
+// count draws from the cap's last quarter, and always at the cap, where it says why the
+// chip is disabled.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { quillFromYaml } from '../helpers/fixtures.js';
@@ -39,13 +39,9 @@ const chip = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm
 const count = (scope: HTMLElement) => scope.querySelector('.qm-array-count');
 
 describe('the add chip', () => {
-	it('stands on the label row while the list holds no row', () => {
+	it('stands under the rows, empty or not, and stays there on the first add', () => {
 		const flags = open(0);
-		expect(chip(flags).closest('.qm-array-header')).not.toBeNull();
-	});
-
-	it('stands under the last row once there is one, and moves there on the first add', () => {
-		const flags = open(0);
+		expect(chip(flags).closest('.qm-array-foot')).not.toBeNull();
 		chip(flags).click();
 		flushSync();
 		const foot = chip(flags).closest('.qm-array-foot');

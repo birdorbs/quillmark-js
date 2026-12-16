@@ -11,7 +11,7 @@ Commands, the method, three reference pages and two PDF-measuring scripts, match
 | `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
 | `design/<name>/compare/`  | renders                                                                              |
 
-A version below `0.1.0` is a draft: `serve --watch` and `check` include it, and `build` and `pack` leave it out unless given `--drafts`. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
+A version below `0.1.0` is a draft: `serve --watch` and `check` include it, and `serve`, `build` and `pack` leave it out unless given `--drafts`, and refuse a folder of drafts alone. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
 
 ## Commands
 
@@ -19,6 +19,9 @@ The two scripts ship in this package's `skill/scripts/` and read PDFs with pdfjs
 
 ```sh
 npm install --no-save quillmark pdfjs-dist@6
+
+# lay a draft quill, <name>@0.0.1, to write the schema and plate into
+npx quillmark init quills/<name>/0.0.1
 
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillmark/skill/scripts/intake.mjs design/<name>/source/<file>.pdf

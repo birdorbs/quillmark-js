@@ -1,6 +1,5 @@
 /** The paths this package knows: the client, the starter and the reference it ships, and the containment
- *  three refusals turn on (a watcher's own output, a server's mount, and an out that owns
- *  its input). */
+ *  its refusals turn on (a server's mount, and an out that owns its input). */
 
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +10,10 @@ import { fileURLToPath } from 'node:url';
  * `dist/quill/paths.js` each sit two levels under it.
  */
 export const CLIENT = fileURLToPath(new URL('../../dist/client/', import.meta.url));
+
+/** The same client built as one module and its files, which `build --single-file` writes
+ *  into one page. */
+export const SINGLE = fileURLToPath(new URL('../../dist/single/', import.meta.url));
 
 /** The quill `init` copies. */
 export const STARTER = fileURLToPath(new URL('../../starter/', import.meta.url));

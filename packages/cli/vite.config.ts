@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from '@quillmark/quiver/node';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -23,6 +26,13 @@ const ROOT = fileURLToPath(new URL('client', import.meta.url));
 /** Where the client lands, beside the compiled bin under the one `dist` the tarball
  *  carries. Outside Vite's root, so emptying it is stated rather than assumed. */
 const DIST = fileURLToPath(new URL('dist/client', import.meta.url));
+/** The same client as one module and its files, for `build --single-file`, which writes all of
+ *  it into one page (INVARIANTS §"The single file carries its files").
+ *  `--mode single` builds it. */
+const SINGLE = fileURLToPath(new URL('dist/single', import.meta.url));
+/** The scheme the single build names each emitted file by, which the page's own `fetch`
+ *  answers from what it carries (`client/files.ts`, `src/app/single.ts`). */
+const CARRIED_SCHEME = 'quillmark-file:';
 /** The workspace's source quiver. A browser cannot read the source layout, so this
  *  pack is the step every browser consumer of a quiver performs. */
 const SOURCE = fileURLToPath(new URL('../../fixtures', import.meta.url));
@@ -81,6 +91,24 @@ function quiverSource(): Plugin {
 	};
 }
 
+/** The single build's files that the client beside it already carries under the same
+ *  content-hashed name, removed once written, so the tarball holds the wasm and the fonts once:
+ *  `src/app/single.ts` reads each from the client's `assets/` where the single build has none. */
+function shareClientFiles(): Plugin {
+	return {
+		name: 'quillmark:share-client-files',
+		apply: 'build',
+		async writeBundle(options, bundle) {
+			const out = options.dir ?? SINGLE;
+			for (const file of Object.values(bundle)) {
+				if (file.type !== 'asset' || /\.(css|html|json)$/.test(file.fileName)) continue;
+				const shared = join(DIST, 'assets', file.fileName);
+				if (existsSync(shared)) await rm(join(out, file.fileName));
+			}
+		}
+	};
+}
+
 /** The stamp as a file beside the bundle, for a consumer reading the tarball without
  *  running it. `generateBundle` runs on build alone, so a dev server writes nothing. */
 function carriedFile(): Plugin {
@@ -96,7 +124,7 @@ function carriedFile(): Plugin {
 	};
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	root: ROOT,
 	// Relative asset URLs, and the client resolves the quiver off `document.baseURI`
 	// for the same reason: the base is a runtime fact, so a built page serves from
@@ -109,13 +137,36 @@ export default defineConfig({
 			}
 		}),
 		quiverSource(),
-		carriedFile()
+		...(mode === 'single' ? [shareClientFiles()] : [carriedFile()])
 	],
 	// The client is the whole of what lands in `dist/client` and it carries no quiver,
 	// so a public directory left behind by a dev run cannot ride into it. `emptyOutDir`
 	// is explicit because the target sits outside the root, and it clears the client's
 	// own directory rather than the `dist` it shares with the bin.
-	build: { outDir: DIST, emptyOutDir: true, copyPublicDir: false, cssTarget: CSS_TARGET },
+	build:
+		mode === 'single'
+			? {
+					outDir: SINGLE,
+					emptyOutDir: true,
+					copyPublicDir: false,
+					cssTarget: CSS_TARGET,
+					// One module, one sheet and every file at the root, named in the manifest,
+					// since a page opened from disk loads no module but its own inline one.
+					assetsDir: '',
+					assetsInlineLimit: 0,
+					cssCodeSplit: false,
+					manifest: true,
+					// The one module is the whole client by design.
+					chunkSizeWarningLimit: 4096,
+					rolldownOptions: { output: { codeSplitting: false } }
+				}
+			: { outDir: DIST, emptyOutDir: true, copyPublicDir: false, cssTarget: CSS_TARGET },
+	// A page opened from disk has no address its files sit beside, so the single build names
+	// each one by the scheme the page's `fetch` answers rather than relative to the module.
+	experimental:
+		mode === 'single'
+			? { renderBuiltUrl: (filename: string) => `${CARRIED_SCHEME}${filename}` }
+			: {},
 	define: { __CARRIED__: JSON.stringify(CARRIED) },
 	// @quillmark/wasm ships wasm-bindgen's web target: no `.wasm` import and no
 	// top-level await, so a static import is safe and Vite resolves it unaided.
@@ -123,4 +174,4 @@ export default defineConfig({
 	// from the binary `init()` resolves against, which surfaces as
 	// `runtime::init_failed`, so the package stays unbundled.
 	optimizeDeps: { exclude: ['@quillmark/wasm'] }
-});
+}));
