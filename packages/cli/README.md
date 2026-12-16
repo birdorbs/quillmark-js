@@ -258,6 +258,12 @@ npx quillmark check && npx quillmark build
 | `app.css`                | the theme, empty when none is given                    |
 | `carried.json`           | the quiver, fonts and wasm releases the client carries |
 
+**`dist/` is served, not opened.** Opened from disk, its `index.html` is a blank page, since a browser runs no module script and makes no fetch from a `file://` page. Any static server works; Python's serves it on this machine, from the directory holding `dist/`:
+
+```sh
+python3 -m http.server -d dist -b 127.0.0.1    # http://127.0.0.1:8000/
+```
+
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
 **`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
@@ -372,7 +378,7 @@ Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a q
 
 A verb acts on what you name: a quill's directory or `.quill` file, a directory holding `quills/`, a document for `check` and `render` (`letter.md`, whose `$quill:` line names its quill), or a quill's name (`letter`, `letter@0.1`) in the enclosing `quills/` folder. Named nothing, it acts on the quill or `quills/` folder the working directory is in, found by walking up as cargo finds a package; the walk takes a `quills/` only where it holds a quill. A quill needs no folder: a directory holding `Quill.yaml` does everything on its own. An argument with a `/` or a file extension is a path and a bare word a name, so `./letter` forces the path.
 
-`render` and `check` share their grammar with the native `qmcli` binary, and every native invocation means the same here.
+`render` and `check` share their grammar with the native [`qmcli`](https://github.com/birdorbs/quillmark/blob/main/crates/bindings/cli/README.md#installation) binary, which renders without Node, and every native invocation means the same here.
 
 | Verb                                 | What it does                                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
