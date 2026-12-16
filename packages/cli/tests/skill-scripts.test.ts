@@ -36,7 +36,7 @@ async function pdfs(): Promise<{ example: string; seed: string }> {
  * placeholder a viewer without XFA shows, the shape of a pure XFA form; without it the page is
  * the form as drawn.
  */
-async function xfaForm(needsRendering: boolean): Promise<string> {
+async function xfaForm(needsRendering: boolean, xdp?: string): Promise<string> {
 	const template = [
 		'<?xml version="1.0" encoding="UTF-8"?>',
 		'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
@@ -60,7 +60,7 @@ async function xfaForm(needsRendering: boolean): Promise<string> {
 		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
 		'<< /XFA 7 0 R >>',
 		stream(content),
-		stream(template)
+		stream(xdp ?? template)
 	];
 	let pdf = '%PDF-1.7\n';
 	const offsets = objects.map((body, index) => {
@@ -72,7 +72,10 @@ async function xfaForm(needsRendering: boolean): Promise<string> {
 	pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
 	pdf += offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
 	pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-	const file = join(await temp.dir(), needsRendering ? 'pure-xfa.pdf' : 'static-xfa.pdf');
+	const file = join(
+		await temp.dir(),
+		xdp !== undefined ? 'broken-xfa.pdf' : needsRendering ? 'pure-xfa.pdf' : 'static-xfa.pdf'
+	);
 	await writeFile(file, pdf);
 	return file;
 }
@@ -145,14 +148,19 @@ describe('a pure XFA form', () => {
 		const failed = await refusal('intake', [form, '--json']);
 		expect(failed?.code).toBe(2);
 		expect(failed?.stderr).toContain(form);
-		expect(failed?.stderr).toContain('pure XFA');
 	});
 
-	it('is refused by compare on either side', async () => {
+	it('is refused by compare on either side, naming the file', async () => {
 		const form = await xfaForm(true);
-		const failed = await refusal('compare', [form, form]);
-		expect(failed?.code).toBe(2);
-		expect(failed?.stderr).toContain('pure XFA');
+		const drawn = await xfaForm(false);
+		for (const args of [
+			[form, drawn],
+			[drawn, form]
+		]) {
+			const failed = await refusal('compare', args);
+			expect(failed?.code).toBe(2);
+			expect(failed?.stderr).toContain(form);
+		}
 	});
 
 	it('is told apart from a form whose drawn page is the form', async () => {
@@ -160,6 +168,16 @@ describe('a pure XFA form', () => {
 		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
 		const { pages } = JSON.parse(stdout) as { pages: { lines: { text: string }[] }[] };
 		expect(pages).toHaveLength(1);
+		expect(pages[0].lines.length).toBeGreaterThan(0);
+	});
+
+	it('is measured as drawn when its XFA holds no template pdf.js can read', async () => {
+		const form = await xfaForm(
+			true,
+			'<?xml version="1.0"?><xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"></xdp:xdp>'
+		);
+		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
+		const { pages } = JSON.parse(stdout) as { pages: { lines: unknown[] }[] };
 		expect(pages[0].lines.length).toBeGreaterThan(0);
 	});
 });

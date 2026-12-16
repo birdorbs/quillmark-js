@@ -122,8 +122,14 @@ function imagesOf(operators, OPS, height) {
 export async function readPdf(path) {
 	const { getDocument, OPS } = await pdfjs();
 	const data = new Uint8Array(await readFile(path));
-	const task = getDocument({ data, verbosity: 0, fontExtraProperties: true, enableXfa: true });
-	const document = await task.promise;
+	const open = (enableXfa) =>
+		getDocument({ data: data.slice(), verbosity: 0, fontExtraProperties: true, enableXfa });
+	let task = open(true);
+	let document = await task.promise.catch(() => task.destroy().then(() => null));
+	if (!document) {
+		task = open(false);
+		document = await task.promise;
+	}
 	if (document.isPureXfa) {
 		await task.destroy();
 		throw new Error(
