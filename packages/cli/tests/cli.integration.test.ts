@@ -350,10 +350,10 @@ describe('quillmark check, on what a quill says', () => {
 			const at = await starter([]);
 			const yaml = join(at, 'Quill.yaml');
 			const declared = await readFile(yaml, 'utf8');
-			await writeFile(yaml, declared.replace('example: regards', 'example: cheers'));
+			await writeFile(yaml, declared.replace(/^( +example: )\d{4}-\d{2}-\d{2}$/m, '$1cheers'));
 
 			const failure = await refused(['check'], at);
-			expect(failure.message).toMatch(/FAIL {2}letter\n(?:.*\n)*.*cheers/);
+			expect(failure.message).toMatch(/FAIL {2}letter\n.*\[ERROR\].* example /);
 			expect(failure.message).toMatch(/^ +hint: /m);
 		},
 		RENDER_MS
