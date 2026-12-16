@@ -8,7 +8,7 @@
  * not fail: another producer's kerning moves an end by more than a point.
  *
  * Usage: node compare.mjs <source.pdf> <render.pdf> [--tolerance <pt>] [--json]
- * Exits 0 inside the tolerance, 1 outside it, 2 when a file cannot be read.
+ * Exits 0 inside the tolerance, 1 outside it, 2 when a file cannot be read or is a pure XFA form.
  */
 
 import { readPdf } from './pdf-lines.mjs';

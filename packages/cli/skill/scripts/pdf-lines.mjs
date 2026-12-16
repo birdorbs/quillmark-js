@@ -117,12 +117,19 @@ function imagesOf(operators, OPS, height) {
  *   lines: Array<{ text: string, x: number, y: number, right: number, size: number, font: string }>,
  *   images: Array<{ x: number, y: number, width: number, height: number }> }> }>}
  *   Every length in points; `x` and `y` from the page's top-left, `y` at the text baseline.
+ * @throws when the file is a pure XFA form, whose drawn page is a placeholder.
  */
 export async function readPdf(path) {
 	const { getDocument, OPS } = await pdfjs();
 	const data = new Uint8Array(await readFile(path));
-	const task = getDocument({ data, verbosity: 0, fontExtraProperties: true });
+	const task = getDocument({ data, verbosity: 0, fontExtraProperties: true, enableXfa: true });
 	const document = await task.promise;
+	if (document.isPureXfa) {
+		await task.destroy();
+		throw new Error(
+			`${path} is a pure XFA form: its one drawn page is the placeholder a viewer without XFA shows, and its layout is in its XFA template. Such a form is built on the acroform backend, not measured for a plate.`
+		);
+	}
 	const pages = [];
 	for (let number = 1; number <= document.numPages; number++) {
 		const page = await document.getPage(number);

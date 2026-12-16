@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The skill's PDF scripts refuse a pure XFA form.** `intake.mjs` and `compare.mjs` exit 2 with a line naming the file when it is a pure XFA form, whose one drawn page is the placeholder a viewer without XFA shows, rather than measuring that placeholder as the form, and say the form is built on the acroform backend.
+
 ## v0.204.0 - 2026-12-15
 
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
