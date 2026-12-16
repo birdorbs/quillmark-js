@@ -46,7 +46,7 @@
 	import Picker from './Picker.svelte';
 	import Markdown from './Markdown.svelte';
 	import { examplesOn, sayExamples } from './examples';
-	import { askedRef, sayRef } from './link';
+	import { askedRef, resolveOrNewest, sayRef } from './link';
 	import {
 		catalogOf,
 		followRepacks,
@@ -114,6 +114,9 @@
 	let held = $state.raw<string | undefined>();
 	/** The `?quill=` a link asked for that names nothing served, said until the next pick. */
 	let missed = $state.raw<string | undefined>();
+	/** A version a link or document pinned that is not served, and the newest of its quill,
+	 *  opened in its place; said until the next pick or edit. */
+	let swapped = $state.raw<{ asked: string; opened: string } | undefined>();
 	/** Whether the reader has edited the document on screen since it opened. */
 	let edited = $state.raw(false);
 
@@ -397,13 +400,22 @@
 		}
 	}
 
+	/** `asked`, else the newest version of its quill, saying so in `swapped`. */
+	function landing(from: Quiver, asked: string): { name: string; version: string } | undefined {
+		const at = resolveOrNewest((ref) => from.resolve(ref), asked);
+		if (!at) return undefined;
+		const [name, version] = at.ref.split('@');
+		swapped = at.exact ? undefined : { asked, opened: version! };
+		return { name: name!, version: version! };
+	}
+
 	/**
 	 * The quill a boot opens: what the URL asks for where the quiver holds it, else the
 	 * catalog's first; the write below corrects the address bar.
 	 */
 	function firstOpen(from: Quiver, next: Catalog): { name: string; version: string } | undefined {
 		const asked = askedRef();
-		const at = asked === undefined ? undefined : resolved(from, asked);
+		const at = asked === undefined ? undefined : landing(from, asked);
 		if (at) return at;
 		missed = asked;
 		const first = next.quills[0];
@@ -458,6 +470,7 @@
 	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
 	function chose(name: string, version: string): void {
 		missed = undefined;
+		swapped = undefined;
 		leave();
 		void pick(name, version);
 	}
@@ -543,7 +556,7 @@
 			return;
 		}
 		const name = parsed.quillRef.split('@')[0]!;
-		const at = resolved(quiver, parsed.quillRef) ?? resolved(quiver, name);
+		const at = landing(quiver, parsed.quillRef);
 		if (!at) {
 			parsed.free();
 			thrown = [{ severity: 'error', message: `${name} isn’t served here` }];
@@ -782,6 +795,7 @@
 	function startNew(quill: string): void {
 		drawerOpen = false;
 		missed = undefined;
+		swapped = undefined;
 		leave();
 		const versions = catalog?.quills.find((q) => q.name === quill)?.versions;
 		if (versions) void pick(quill, versions[0]);
@@ -886,6 +900,7 @@
 		const first = !edited;
 		edited = true;
 		missed = undefined;
+		swapped = undefined;
 		badLink = false;
 		badFile = undefined;
 		if (carried.length) carried = [];
@@ -1069,6 +1084,12 @@
 					>{author
 						? `No quill named “${missed}” is here, so the first one is open.`
 						: 'The form that link names isn’t here, so the first form is open.'}</span
+				>
+			{:else if swapped !== undefined}
+				<span class="qm-status" role="status" data-testid="swapped"
+					>{author
+						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
+						: `The version of this form it names isn’t here, so the newest, ${swapped.opened}, is open.`}</span
 				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
 				<!-- An open session says so by painting the page, so the only word here is
