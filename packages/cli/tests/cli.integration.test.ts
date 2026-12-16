@@ -386,6 +386,34 @@ describe('quillmark init', () => {
 		RENDER_MS
 	);
 
+	it(
+		'lays a quill at quills/<name>/<x.y.z>/ named and versioned after the path, which the folder gates',
+		async () => {
+			const parent = await temp.dir();
+			const { stdout } = await run(process.execPath, [BIN, 'init', 'quills/memo/0.0.1', '--json'], {
+				cwd: parent
+			});
+			expect(JSON.parse(stdout)).toMatchObject({ name: 'memo', version: '0.0.1' });
+			const yaml = await readFile(join(parent, 'quills', 'memo', '0.0.1', 'Quill.yaml'), 'utf8');
+			expect(yaml).toMatch(/^ {2}name: memo$/m);
+			expect(yaml).toMatch(/^ {2}version: 0\.0\.1$/m);
+
+			const checked = await run(process.execPath, [BIN, 'check'], { cwd: parent });
+			expect(checked.stdout).toContain('pass  memo@0.0.1');
+		},
+		RENDER_MS
+	);
+
+	it('refuses a version directory under a name that is not snake_case, before writing anything', async () => {
+		const parent = await temp.dir();
+		const failure = await refused(['init', 'quills/My Memo/0.0.1'], parent);
+		expect(failure.code).toBe(2);
+		expect(failure.message).toMatch(
+			/"My Memo" is not a quill's name: use snake_case, such as my_memo/
+		);
+		expect(await readdir(parent)).toEqual([]);
+	});
+
 	it('refuses a directory that already holds a quill, before writing anything', async () => {
 		const at = await temp.dir();
 		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');

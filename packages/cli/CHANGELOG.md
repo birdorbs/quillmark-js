@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a draft.
+
 **`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.
 
 **`serve --watch` repacks only on a change to the quills.** It watches a `quills/` folder's `quills/`, or the lone quill's directory, less each quill's `out/`, so a log, a `dist/` or anything else written beside them no longer repacks it.
