@@ -6,10 +6,11 @@
  ({@link ProseValue}), `object` → a summary row that opens onto a subform, or a
  table's row where the array asks for one and the cells are short, a number, an enum, a
  boolean or a date → that type's own control, everything else → a text input. The add
- chip stands under the last row, where the row it adds lands, on the rows' text edge;
- a list with no rows holds it at the label row's end instead, where a line of its own
- would be a second line saying the list is empty. {@link Field} skips its own label for
- array controls and hands this component the label track with it. An array declaring
+ chip stands under the rows, where the row it adds lands, on the list's own edge rather
+ than a row's text edge, so it reads as the list's and never as a line of the last row;
+ an empty list holds it in the same place. Its words are a bare verb under the
+ list's label; its accessible name adds the label, for a reader who reaches the chip by
+ Tab without passing the label. {@link Field} skips its own label for array controls and hands this component the label track with it. An array declaring
  `max:` disables the chip at the cap and draws the count beside it from the last
  quarter of the cap: a disabled button takes no focus, so a `title` reaches neither a
  screen reader nor a touch user, and the count is the carrier; short of the cap's last
@@ -17,8 +18,8 @@
 
  An `object` element collapses: the row is its own summary, a box that opens onto
  {@link ObjectField}. Collapsed, the summary draws the words of the record's first
- one-line text cell, what tells one closed row from the next; a record with none, and
- every open one, is titled `Item` and its 1-based number. The words are no part of the
+ one-line text cell, what tells one row from the next, open or closed, so opening a row
+ leaves its name where it was; a record with none is titled `Item` and its 1-based number. The words are no part of the
  row's name, which keeps the number.
  Open, the summary keeps its chevron and its remove where they stood, and
  lets its box go: a line at the tap rung over the subform, so the one thing a press
@@ -1097,7 +1098,6 @@
 		{:else}
 			<span></span>
 		{/if}
-		{#if rowless}{@render addSlot(t.strings.arrayAdd, t.strings.arrayAdd)}{/if}
 	</div>
 	<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
@@ -1227,7 +1227,7 @@
 							     screen, where this unfolds in place. Same glyph, same rotation and
 							     same rung as a panel header's, so the surface has one disclosure. -->
 							<Icon name="chevron-right" class="qm-el-chevron" size={CHEVRON} />
-							{#if !open.has(id) && preview(k)}
+							{#if preview(k)}
 								<span class="qm-element-preview">{preview(k)}</span>
 							{:else}
 								<span class="qm-element-title">{t.strings.elementItem(k + 1)}</span>
@@ -1379,9 +1379,9 @@
 				)}{/each}
 		</div>
 	{/if}
-	{#if !rowless}<div class={['qm-array-foot', { inset: table || control === 'object' }]}>
-			{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
-		</div>{/if}
+	<div class="qm-array-foot">
+		{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
+	</div>
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
 </div>
@@ -1540,14 +1540,10 @@
 		gap: var(--_qm-space);
 	}
 	/* The array's first line is the row's label line: this component owns the label
-	 track (Field.svelte). Arrays never pack (`packable`), so the chip's tap floor is
-	 free to size the header; a caption on this line would have had to match
-	 `.qm-field-label-row`. */
+	 track (Field.svelte). */
 	.qm-array-header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--_qm-space-2);
 	}
 	.qm-array-add-slot {
 		display: inline-flex;
@@ -1561,18 +1557,13 @@
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
 	}
-	/* The foot's chip sets its words on the rows' text edge, the chip's own inset taken
-	   back from a well's: the row it adds lands with its text there. A record's summary
-	   and a table's first cell stand that edge behind the rows' vertical and the `--_qm-nest`
-	   the grip hangs in. */
+	/* The foot's chip sets its `+` a well's inset in from the field's edge, the chip's own
+	   inset taken back: a line's text, a record's chevron and a table's first cell all
+	   start there, and a record's own fields and summary words stand further in, so the
+	   chip reads as the list's and never as the last row's. */
 	.qm-array-foot {
 		display: flex;
 		margin-inline-start: calc(var(--_qm-space-3) - var(--_qm-space));
-	}
-	.qm-array-foot.inset {
-		margin-inline-start: calc(
-			var(--_qm-vertical-width) + var(--_qm-nest) + var(--_qm-space-3) - var(--_qm-space)
-		);
 	}
 	/* The elements, in a box of their own: the arrival wash blooms here rather than over
 	 the wrapper `Field` hands this component (`washBox`), which is the label's box too.

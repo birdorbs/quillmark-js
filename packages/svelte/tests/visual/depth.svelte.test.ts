@@ -58,7 +58,7 @@ describe('a nested array property', () => {
 		);
 	});
 
-	it('shows a collapsed row its record’s first text cell in place of the title, and its title open', () => {
+	it('heads a row with its record’s first text cell, open or closed', () => {
 		const q = quill();
 		const doc = example();
 		const outer = appendices(mountEditor(q, doc).target);
@@ -73,8 +73,9 @@ describe('a nested array property', () => {
 		expect(titles()).toEqual(tree.map(() => undefined));
 		summaries(outer)[0].click();
 		flushSync();
-		expect(previews()).toEqual([undefined, ...tree.slice(1).map((a) => a.title)]);
-		expect(titles()).toEqual([S.elementItem(1), ...tree.slice(1).map(() => undefined)]);
+		expect(summaries(outer)[0].getAttribute('aria-expanded')).toBe('true');
+		expect(previews()).toEqual(tree.map((a) => a.title));
+		expect(titles()).toEqual(tree.map(() => undefined));
 	});
 
 	it('opens one entry at a time, two rungs in, and commits the whole tree by value', () => {
