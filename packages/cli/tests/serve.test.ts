@@ -21,6 +21,7 @@ import {
 	type Mount,
 	type ServeOptions
 } from '../src/serve/static.js';
+import { within } from '../src/quill/paths.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-serve-');
@@ -269,6 +270,16 @@ describe('the escape refusal', () => {
 		const mounts: Mount[] = [{ prefix: '', root: client }];
 		expect(fileFor(mounts, '/%ZZ')).toBeNull();
 		expect(fileFor(mounts, '/x%00.js')).toBeNull();
+	});
+
+	it('holds a path to its root by whole names, not by how it starts', () => {
+		expect(within('/c/out', '/c/out')).toBe(true);
+		expect(within('/c/out', '/c/quills/memo/1.0.0/Quill.yaml')).toBe(false);
+		// A sibling whose name merely starts the same is outside it.
+		expect(within('/c/out', '/c/outside/x')).toBe(false);
+		// A name that merely starts with two dots is inside; the parent is not.
+		expect(within('/c/out', '/c/out/..name')).toBe(true);
+		expect(within('/c/out', '/c')).toBe(false);
 	});
 
 	it('a directory is not a file', async () => {

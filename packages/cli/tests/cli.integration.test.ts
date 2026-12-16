@@ -64,30 +64,39 @@ async function refused(
 	);
 }
 
-/** A verb that serves, started, and the front door it prints. */
-async function serving(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<URL> {
+/** A verb that serves, started: the front door it prints, the process, and what it has said. */
+async function started(
+	args: string[],
+	cwd: string,
+	env: NodeJS.ProcessEnv = {}
+): Promise<{ url: URL; child: ChildProcess; said: () => string }> {
 	const child = spawn(process.execPath, [BIN, ...args, '-p', '0'], {
 		cwd,
 		env: { ...process.env, ...env },
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
 	children.push(child);
-	return new Promise<URL>((ok, no) => {
-		let out = '';
+	let out = '';
+	child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+	child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+	const url = await new Promise<URL>((ok, no) => {
 		const timer = setTimeout(() => no(new Error(`no address in: ${out}`)), 45_000);
-		const read = (chunk: Buffer) => {
-			out += chunk.toString();
+		child.stdout.on('data', () => {
 			const match = /http:\/\/\S+/.exec(out);
 			if (match) {
 				clearTimeout(timer);
 				ok(new URL(match[0]));
 			}
-		};
-		child.stdout.on('data', read);
-		child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
+		});
 		child.on('exit', (code) => no(new Error(`exited ${code}: ${out}`)));
 		child.on('error', no);
 	});
+	return { url, child, said: () => out };
+}
+
+/** A verb that serves, started, and the front door it prints. */
+async function serving(args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<URL> {
+	return (await started(args, cwd, env)).url;
 }
 
 describe('quillmark check', () => {
@@ -843,6 +852,69 @@ describe('quillmark serve --watch', () => {
 		expect(html).toContain('data-qm-author="on"');
 		expect(await (await fetch(new URL('app.css', url))).text()).toContain('teal');
 	}, 60_000);
+});
+
+describe('quillmark serve --watch over a running render worker', () => {
+	const render = (url: URL, quill: string): Promise<Response> =>
+		fetch(new URL('api/render', url), {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ quill }),
+			signal: AbortSignal.timeout(30_000)
+		});
+	const repacks = (said: string): number => said.split('\n').filter((l) => l === 'repacked').length;
+	async function until(test: () => boolean): Promise<void> {
+		for (let i = 0; i < 200 && !test(); i++) await new Promise((ok) => setTimeout(ok, 50));
+		expect(test()).toBe(true);
+	}
+
+	it(
+		'answers on through a save, a quill that breaks and its fix, and stops on SIGTERM',
+		async () => {
+			const source = await temp.collection();
+			const { url, child, said } = await started(['serve', '--watch'], source);
+			expect((await render(url, 'showcase')).status).toBe(200);
+
+			// `showcase` sorts first, the quill a render worker loads as it starts.
+			const yaml = join(source, 'quills', 'showcase', '1.0.0', 'Quill.yaml');
+			const good = await readFile(yaml, 'utf8');
+			await writeFile(yaml, `${good}broken: [\n`);
+			await until(() => repacks(said()) === 1);
+			expect((await render(url, 'usaf_memo')).status).toBe(200);
+
+			await writeFile(yaml, good);
+			await until(() => repacks(said()) === 2);
+			expect((await render(url, 'showcase')).status).toBe(200);
+			const health = await fetch(new URL('healthz', url), { signal: AbortSignal.timeout(5_000) });
+			expect(await health.json()).toMatchObject({ ok: true });
+
+			const exited = new Promise<number | null>((ok) => child.once('exit', ok));
+			child.kill('SIGTERM');
+			expect(await exited).toBe(0);
+		},
+		RENDER_MS
+	);
+
+	it(
+		"repacks on nothing written beside quills/ or into a quill's out/",
+		async () => {
+			const source = await temp.collection();
+			const { url, said } = await started(['serve', '--watch'], source);
+			expect((await render(url, 'showcase')).status).toBe(200);
+			const quill = join(source, 'quills', 'showcase', '1.0.0');
+			await mkdir(join(quill, 'out'), { recursive: true });
+			for (let i = 0; i < 5; i++) {
+				await writeFile(join(source, 'serve.log'), said());
+				await writeFile(join(quill, 'out', 'showcase.pdf'), String(i));
+				await new Promise((ok) => setTimeout(ok, 100));
+			}
+			await new Promise((ok) => setTimeout(ok, 500));
+			expect(repacks(said())).toBe(0);
+			await writeFile(join(quill, 'plate.typ'), await readFile(join(quill, 'plate.typ')));
+			await until(() => repacks(said()) === 1);
+		},
+		RENDER_MS
+	);
 });
 
 describe('quillmark serve', () => {
