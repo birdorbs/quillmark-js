@@ -32,3 +32,22 @@ export function sayRef(ref: string): void {
 		`${at.pathname}?${rest.join('&')}${at.hash}`
 	);
 }
+
+/** `asked` as `resolve` resolves it, else the newest version of its name, which is not `exact`;
+ *  undefined where neither resolves. */
+export function resolveOrNewest(
+	resolve: (ref: string) => string,
+	asked: string
+): { ref: string; exact: boolean } | undefined {
+	for (const [ref, exact] of [
+		[asked, true],
+		[asked.split('@')[0]!, false]
+	] as const) {
+		try {
+			return { ref: resolve(ref), exact };
+		} catch {
+			// Not served: the next, or nothing.
+		}
+	}
+	return undefined;
+}

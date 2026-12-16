@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`init` lays a one-page letter to build from.** The starter is three fields and a body, in a plate of about twenty lines, and comments in `Quill.yaml` and `plate.typ` say what the plate, the blank form and the example are; it replaced a styled letter of a hundred lines with cards and enclosures.
+
+**A version that is not served opens the newest of its quill, and the app says so.** A `?quill=` link or a document pinned to a version that is not here, such as a draft a build left out, opens the newest version of the same quill with a line naming both, where a link opened the first quill and a document switched without a word.
+
 **`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a draft.
 
 **`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.
