@@ -318,7 +318,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
       - run: npx quillmark@latest check
       - run: npx quillmark@latest build
       - uses: actions/upload-pages-artifact@v3
