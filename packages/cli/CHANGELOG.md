@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a draft.
+
 **`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
 
 **`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.

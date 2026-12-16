@@ -20,6 +20,9 @@ The two scripts ship in this package's `skill/scripts/` and read PDFs with pdfjs
 ```sh
 npm install --no-save quillmark pdfjs-dist@6
 
+# lay a draft quill, <name>@0.0.1, to write the schema and plate into
+npx quillmark init quills/<name>/0.0.1
+
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillmark/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
 

@@ -143,7 +143,7 @@ limits:
 
 ## Starting a quill
 
-`init` lays a quill in the directory, `Quill.yaml` and `plate.typ`, named after the directory in `snake_case` (`my_letter`), and nothing beside them. The quill passes `quillmark check` and opens under `quillmark serve --watch` as laid, declaring `CC0-1.0` as its `license` until you name your own; edit from there. A directory already holding either file is refused rather than merged into.
+`init` lays a quill in the directory, `Quill.yaml` and `plate.typ`, named after the directory in `snake_case` (`my_letter`), and nothing beside them. A directory named for a version, as in `init quills/memo/0.0.1`, lays the quill `memo@0.0.1` in a `quills/` folder, and a `<name>` that is not already snake_case is refused. The quill passes `quillmark check` and opens under `quillmark serve --watch` as laid, declaring `CC0-1.0` as its `license` until you name your own; edit from there. A directory already holding either file is refused rather than merged into.
 
 ## Adopting a Typst project
 
@@ -388,7 +388,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 
 | Verb                                 | What it does                                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| `quillmark init [<dir>]`             | lay a new quill, named after the directory                                             |
+| `quillmark init [<dir>]`             | lay a new quill, named after the directory, or after `<name>/<x.y.z>/`                 |
 | `quillmark adopt [<source>]`         | make a Typst project, or a Typst Universe template, a quill, or top one up             |
 | `quillmark check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                       |
 | `quillmark render [target] [doc.md]` | render a quill's example, its blank form or a document to one file                     |

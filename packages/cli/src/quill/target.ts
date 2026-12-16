@@ -43,7 +43,8 @@ export const isName = (word: string): boolean => NAME.test(word);
 
 const isDocument = (path: string): boolean => /\.(md|markdown)$/i.test(path);
 
-const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+/** A version directory's name under `quills/<name>/`. */
+export const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 const entries = (dir: string): string[] => {
 	try {
