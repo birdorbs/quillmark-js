@@ -44,6 +44,8 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **What can refuse is read before anything is cleared**, so a refused quill leaves the last deploy standing. An `--out` holding the source or the working directory is refused, and so is one inside a quill's directory.
 
+**The single file carries its files.** `build --single-file` writes the app as one `index.html` that opens from disk, since a browser loads no module and fetches nothing beside a `file://` page. A second client build, one module with every file it emits at its root, names each of those files by the `quillmark-file:` scheme, and the page carries them and the packed quills as one gzip stream: its own `fetch` answers that scheme from the stream, `Quiver.fromBuiltFiles` reads the quills from it, and the module and its sheet are inline. A page on disk has no address another person can open, so it offers no Copy link. Rejected: packing `build`'s output into one file after the fact, which rewrites the minified client and its chunk names and breaks with the next client build; and a made-up https base for the page, which makes links to an address nobody can open.
+
 ## The app
 
 **`app.yaml` is the deployer's, and it names no secret.** It configures the app over the quills: its name, which quills, what is served, where it listens and the limits on what it is asked. Every key is optional and an unknown one is refused, since a misspelled limit read as absent runs as the default without a word. `--port` beats `PORT`, which a hosting platform sets, and `PORT` beats `listen.port`.

@@ -2,6 +2,7 @@ import { readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { join, resolve } from 'node:path';
 import { isQuillDir, layOut, rootOf } from '../app/lay.js';
+import { layFile } from '../app/single.js';
 import { OUT, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import {
@@ -15,8 +16,9 @@ import {
 } from './grammar.js';
 
 /** The app as a static site, the client, its theme and the packed quills, laid into `-o`, else
- *  `dist/` at a `quills/` folder's root or in the working directory. Of `app.yaml` it reads the
- *  name, the quills, `drafts` and the `web` keys. */
+ *  `dist/` at a `quills/` folder's root or in the working directory; with `--single-file`, as
+ *  one `index.html` there that opens from disk. Of `app.yaml` it reads the name, the quills,
+ *  `drafts` and the `web` keys. */
 async function build(args: Args, io: Io): Promise<Outcome> {
 	const app = await readApp(io.cwd, args.values.get('--config'));
 	const source = await sourceOf('build', args.words[0], io.cwd, { app: app.quills });
@@ -30,7 +32,8 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 			: isQuillDir(source) && within(rootOf(source), dist)
 				? join(rootOf(source), OUT, 'dist')
 				: dist;
-	const at = await layOut({
+	const lay = args.switches.has('--single-file') ? layFile : layOut;
+	const at = await lay({
 		source,
 		out,
 		drafts: args.switches.has('--drafts') || app.drafts,
@@ -42,7 +45,7 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 
 export const buildVerb: Verb = {
 	run: build,
-	spec: { values: ['--out', '--config'], switches: ['--drafts'], words: 1 },
+	spec: { values: ['--out', '--config'], switches: ['--drafts', '--single-file'], words: 1 },
 	summary: ['build', 'Write the app as a static site; serve needs no build'],
 	help: [
 		'quillmark build: write the app as a static site, for a host that serves files.',
@@ -56,6 +59,8 @@ export const buildVerb: Verb = {
 		'  -o, --out <dir>       Default: dist/ beside quills/, out/dist/ in a quill,',
 		'                        or dist/ here.',
 		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
+		'      --single-file     Write the app as one index.html that opens from disk,',
+		'                        with no server.',
 		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
 		JSON_OPTION,
 		'',

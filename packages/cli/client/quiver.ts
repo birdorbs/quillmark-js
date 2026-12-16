@@ -1,6 +1,7 @@
 // Where the page's quills come from: the built quiver served beside the client, read back
 // with `Quiver.fromBuiltUrl` off the document's own base.
 import { Quiver } from '@quillmark/quiver';
+import { carried, carriedQuiver } from './files';
 
 /** The quiver's catalog, flattened for the head and the drawer. Sync, because `quillNames` and
  *  `versionsOf` are: the catalog is materialized as the quiver is built, so the picker
@@ -45,10 +46,13 @@ export function authorControls(): boolean {
 }
 
 /**
- * A fresh `Quiver` over the served tree. Minted rather than cached: the quill cache lives
- * as long as the quiver, so a repack drops the quiver instead of invalidating it.
+ * A fresh `Quiver` over the served tree, or over the packed quills the page carries. Minted
+ * rather than cached: the quill cache lives as long as the quiver, so a repack drops the
+ * quiver instead of invalidating it.
  */
 export function openQuiver(): Promise<Quiver> {
+	const files = carriedQuiver();
+	if (files) return files.then((f) => Quiver.fromBuiltFiles(f));
 	return Quiver.fromBuiltUrl(new URL('quiver/', document.baseURI).href);
 }
 
@@ -98,6 +102,8 @@ const REPACKED = 'repacked';
 export function followRepacks(onRepack: () => void): () => void {
 	let source: EventSource | undefined;
 	let stopped = false;
+	// A page carrying its files was written once and has no loop to ask.
+	if (carried) return () => {};
 	fetch(document.baseURI, { method: 'HEAD', cache: 'no-store' }).then(
 		(res) => {
 			const at = res.headers.get(EVENTS_HEADER);

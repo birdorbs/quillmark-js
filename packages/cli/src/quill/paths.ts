@@ -12,6 +12,10 @@ import { fileURLToPath } from 'node:url';
  */
 export const CLIENT = fileURLToPath(new URL('../../dist/client/', import.meta.url));
 
+/** The same client built as one module and its files, which `build --single-file` writes
+ *  into one page. */
+export const SINGLE = fileURLToPath(new URL('../../dist/single/', import.meta.url));
+
 /** The quill `init` copies. */
 export const STARTER = fileURLToPath(new URL('../../starter/', import.meta.url));
 
