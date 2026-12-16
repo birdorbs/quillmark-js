@@ -6,6 +6,10 @@
 
 **`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill`, `from-typst` and `wrap-typst` pages and `init --help` start a quill at `0.1.0` too, and drafts are explained once, beside `--drafts` in the README's deploy section.
 
+**`init` lays a one-page letter to build from.** The starter is three fields and a body, in a plate of about twenty lines, and comments in `Quill.yaml` and `plate.typ` say what the plate, the blank form and the example are; it replaced a styled letter of a hundred lines with cards and enclosures.
+
+**A version that is not served opens the newest of its quill, and the app says so.** A `?quill=` link or a document pinned to a version that is not here, such as a draft a build left out, opens the newest version of the same quill with a line naming both, where a link opened the first quill and a document switched without a word.
+
 **`init quills/<name>/<x.y.z>` lays the quill that path names.** A directory named for a version takes its name from the directory above and its version from its own, so `init quills/memo/0.0.1` lays the draft `memo@0.0.1` that the folder's `check` passes, where it laid `project_0_0_1@0.1.0`; a `<name>` that is not snake_case is refused before anything is written. The docs README gives the command for starting a quill in a `quills/` folder.
 
 **`serve --watch` stays up through a save after a render.** A repack after the first render replaced the render worker without end, thousands of processes in seconds, and the server answered nothing, `/healthz` included, and ignored Ctrl-C until killed. A repack now replaces the worker once; a quill that does not load is left out of the API without keeping the worker from starting, and a request that finds no worker able to start is answered `503 no_workers` rather than held.
@@ -21,6 +25,8 @@
 **`build --single-file` writes the app as one page that opens from disk.** `index.html` alone carries the client, the quills, the fonts and the wasm, so a person with no server opens it by a double-click; it keeps documents in the browser as the served app does and offers no Copy link, since a page on disk has no address to send.
 
 **The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
+
+**The skill's PDF scripts refuse a pure XFA form.** `intake.mjs` and `compare.mjs` exit 2 with a line naming the file when it is a pure XFA form, whose one drawn page is the placeholder a viewer without XFA shows, rather than measuring that placeholder as the form, and say the form is built on the acroform backend.
 
 ## v0.204.0 - 2026-12-15
 
