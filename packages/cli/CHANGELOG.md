@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
+
+**`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.
+
 **The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
 
 ## v0.204.0 - 2026-12-15
