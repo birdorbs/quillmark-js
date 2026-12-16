@@ -61,7 +61,6 @@ describe('adopt', () => {
 				'@preview/rule-kit:0.3.0'
 			]);
 			expect(adopted.quill.path).toBe(out);
-			// A draft is left out of every deploy, so an adopted quill starts released.
 			expect(isDraft(adopted.quill.version)).toBe(false);
 			const yaml = await readFile(join(cwd, out, 'Quill.yaml'), 'utf8');
 			expect(yaml).toContain('author: "Ada Lovelace"');

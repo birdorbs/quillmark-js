@@ -12,7 +12,7 @@ If the person has only PDFs or Word files, use `make-quill`. Wrap as much as the
 ## Steps
 
 1. **Set up.** Work in the directory holding the person's `quills/`, or a new one. Run `npx quillmark@latest docs README` and `npx quillmark@latest docs from-typst`, and take every command and mapping from those pages, always as `npx quillmark@latest`.
-2. **Adopt** the template's Typst Universe name, or the project's main file, into a draft version, `quills/<name>/0.0.1`. Never vendor a template, package or font by hand. From the report, ask the person for each font no file supplies, and tell them of any package naming no licence.
+2. **Adopt** the template's Typst Universe name, or the project's main file, into `quills/<name>/0.1.0`. Never vendor a template, package or font by hand. From the report, ask the person for each font no file supplies, and tell them of any package naming no licence.
 3. **Render the reference** before any field exists, and look at every page: it is what the quill must print. Render it to a `.docx` too, and hand the person that Word file now, with its warnings.
 4. **Sort the arguments.** Each argument the example file sets is a field; one it never sets keeps the template's default and stays out of the schema. The content after the call is the body, as Markdown. Layout, such as `#v(1fr)` or a signature block after the prose, stays in the plate, its literals fields like any argument. Content Markdown has no form for is left out and reported.
 5. **Ask once**, in one message, only what the template cannot show: which values are the same for every document from this person, which parts are optional, and what the people filling it call each thing.
@@ -21,7 +21,7 @@ If the person has only PDFs or Word files, use `make-quill`. Wrap as much as the
 8. **Stress it.** Render the blank document, a minimal one and a maximal one that runs to a second page, and look at every page. Render the maximal one to a `.docx` too, and read its warnings.
 9. **Gate, then open it under `npx quillmark serve --watch --open`**, and say what it shows: the form beside the page it prints, redrawn as they type. Report what matches, which fields are not click-to-edit, what the blank page prints, each font substituted, each edit to the vendored copy, what the body left out, and what the Word file carries as a picture or drops.
 
-Then stay. For each change the person asks for: edit, render, and rerun the comparison and the stress documents. When they sign off, promote the draft to `0.1.0`, and only then offer a deploy. On a released quill, a schema change is a new version directory.
+Then stay. For each change the person asks for: edit, render, and rerun the comparison and the stress documents. When they sign off, offer a deploy. Once it is deployed, a schema change is a new version directory.
 
 ## Principles
 
