@@ -46,3 +46,19 @@ export function resolveFile(specifier) {
 }
 
 export const pdfjs = () => requireModule('pdfjs-dist/legacy/build/pdf.mjs');
+
+/**
+ * A PDF opened with its XFA read, or without it where pdf.js cannot parse the XFA, so the file
+ * is read as drawn.
+ * @returns {Promise<{ task: object, document: object }>} `task.destroy()` releases it.
+ */
+export async function openPdf(data, options = {}) {
+	const { getDocument } = await pdfjs();
+	const open = (enableXfa) =>
+		getDocument({ data: data.slice(), verbosity: 0, ...options, enableXfa });
+	const task = open(true);
+	const document = await task.promise.catch(() => task.destroy().then(() => null));
+	if (document) return { task, document };
+	const plain = open(false);
+	return { task: plain, document: await plain.promise };
+}

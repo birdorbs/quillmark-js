@@ -269,6 +269,7 @@ function edgesOf(box, each) {
 export async function xfaPages(document, book) {
 	const pages = [];
 	const dropped = [];
+	let serial = 0;
 	for (let number = 1; number <= document.numPages; number++) {
 		const page = await document.getPage(number);
 		const tree = await page.getXfa();
@@ -411,6 +412,7 @@ export async function xfaPages(document, book) {
 						.trim()
 				: '';
 			const entry = {
+				id: `xfa:${++serial}`,
 				path,
 				page: number - 1,
 				rect: { x: widget.x, y: widget.y, w: widget.w, h: widget.h },
@@ -423,6 +425,7 @@ export async function xfaPages(document, book) {
 					...entry,
 					kind: 'radio',
 					group: context.group ?? path.slice(0, -1),
+					groupId: context.groupId ?? `xfa:${++serial}`,
 					option: control.attributes?.xfaOn ?? name,
 					label: captionText || name
 				});
@@ -507,10 +510,15 @@ export async function xfaPages(document, book) {
 					has(node, 'xfaSubform') || has(node, 'xfaExclgroup')
 						? [...context.path, name].filter(Boolean)
 						: context.path,
-				group: has(node, 'xfaExclgroup') ? [...context.path, name].filter(Boolean) : context.group
+				group: has(node, 'xfaExclgroup') ? [...context.path, name].filter(Boolean) : context.group,
+				groupId: has(node, 'xfaExclgroup') ? `xfa:${++serial}` : context.groupId
 			};
 			const inner = inset(box, own.padding ?? own.margin);
-			const layout = LAYOUTS.find((each) => has(node, each)) ?? 'xfaPosition';
+			const layout = has(node, 'xfaLr')
+				? 'xfaRow'
+				: has(node, 'xfaRl')
+					? 'xfaRlRow'
+					: (LAYOUTS.find((each) => has(node, each)) ?? 'xfaPosition');
 			let cursorX = layout === 'xfaRlTb' || layout === 'xfaRlRow' ? inner.x + inner.w : inner.x;
 			let cursorY = inner.y;
 			let rowHeight = 0;
@@ -521,6 +529,18 @@ export async function xfaPages(document, book) {
 				const h = length(each.height, inner.h);
 				const width = Number.isFinite(w) ? w : inner.w;
 				const height = Number.isFinite(h) ? h : inner.h;
+				if (has(child, 'xfaLr') || has(child, 'xfaRl')) {
+					const lineHeight = Math.max(
+						0,
+						...(child.children ?? [])
+							.filter((cell) => !hidden(cell))
+							.map((cell) => length(style(cell).height, inner.h))
+							.filter(Number.isFinite)
+					);
+					await container(child, { x: inner.x, y: cursorY, w: inner.w, h: lineHeight }, next);
+					cursorY += lineHeight;
+					continue;
+				}
 				const positioned =
 					each.position === 'absolute' ||
 					Number.isFinite(px(each.top)) ||

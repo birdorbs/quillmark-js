@@ -87,7 +87,7 @@ const describe = (...texts) => {
 	return text
 		? String(text)
 				.replace(/\s+/g, ' ')
-				.replace(/^\(?[\dA-Za-z]{1,3}[.)]\s+/, '')
+				.replace(/^\(?(\d{1,3}|[A-Za-z]|[ivxIVX]{2,4})[.)]\s+/, '')
 				.replace(/[:\s]+$/, '')
 				.trim() || undefined
 		: undefined;
@@ -103,10 +103,32 @@ const groups = new Map();
 for (const widget of widgets) {
 	const identity =
 		widget.kind === 'radio'
-			? `radio:${widget.group.join('.')}`
-			: `${widget.kind}:${widget.path.join('.')}`;
+			? `radio:${widget.groupId ?? widget.group.join('.')}`
+			: `${widget.kind}:${widget.id ?? widget.path.join('.')}`;
 	if (!groups.has(identity)) groups.set(identity, []);
 	groups.get(identity).push(widget);
+}
+
+/** A box name in `Form.yaml`, unique among every box the quill places. */
+const boxes = new Set();
+function boxName(base) {
+	let unique = base;
+	for (let n = 2; boxes.has(unique); n++) unique = `${base}_${n}`;
+	boxes.add(unique);
+	return unique;
+}
+
+/**
+ * The value each button of a group stands for: its export value, else its caption or name
+ * where the export values do not tell the buttons apart.
+ */
+function optionsOf(members) {
+	const distinct = (values) => values.every(Boolean) && new Set(values).size === values.length;
+	const exported = members.map((member) => String(member.option ?? '').trim());
+	if (distinct(exported)) return exported;
+	const labelled = members.map((member) => String(member.label ?? member.path.at(-1) ?? '').trim());
+	if (distinct(labelled)) return labelled;
+	return members.map((_, at) => `option_${at + 1}`);
 }
 
 const fields = {};
@@ -117,13 +139,16 @@ let index = 0;
 for (const members of groups.values()) {
 	index++;
 	const [first] = members;
+	const kind =
+		first.kind === 'checkbox' && new Set(members.map((member) => member.option)).size > 1
+			? 'radio'
+			: first.kind;
 	const tooltip = members.map((member) => member.tooltip).find(Boolean);
-	const caption =
-		first.kind === 'radio' ? null : members.map((member) => member.caption).find(Boolean);
+	const caption = kind === 'radio' ? null : members.map((member) => member.caption).find(Boolean);
 	if (first.kind === 'signature') {
 		for (const member of members)
 			unbound.push({
-				name: keyFor(member.path, member.tooltip ?? 'signature', index),
+				name: boxName(keyFor(member.path, member.tooltip ?? 'signature', index)),
 				type: 'signature',
 				page: member.page,
 				rect: rectOf(member.rect),
@@ -132,26 +157,23 @@ for (const members of groups.values()) {
 		continue;
 	}
 	const path = first.kind === 'radio' ? first.group : first.path;
+	const options = kind === 'radio' ? optionsOf(members) : null;
 	const key = keyFor(path, describe(tooltip, caption), index);
 	const spec = {};
-	if (first.kind === 'text' || first.kind === 'multiline') {
+	if (kind === 'text' || kind === 'multiline') {
 		spec.type = 'text';
 		if (members.some((member) => member.kind === 'multiline')) spec.shape = 'lines';
 		const max = members.map((member) => member.maxLen).find((value) => value > 0);
 		if (max) spec.max = max;
-	} else if (first.kind === 'checkbox') spec.type = 'boolean';
-	else if (first.kind === 'choice' || first.kind === 'radio') {
+	} else if (kind === 'checkbox') spec.type = 'boolean';
+	else if (kind === 'choice' || kind === 'radio') {
 		const values = [];
-		const options =
-			first.kind === 'choice' ? first.options : members.map((member) => ({ value: member.option }));
-		for (const option of options) {
-			const value = String(option.value ?? '').trim();
+		for (const value of kind === 'choice'
+			? first.options.map((option) => String(option.value ?? '').trim())
+			: options)
 			if (value && !values.includes(value)) values.push(value);
-		}
 		if (values.length === 0) {
-			report.push(
-				`${key}: a ${first.kind === 'radio' ? 'radio group' : 'dropdown'} with no options, left out`
-			);
+			report.push(`${key}: a dropdown with no options, left out`);
 			continue;
 		}
 		spec.type = 'enum';
@@ -162,12 +184,12 @@ for (const members of groups.values()) {
 	fields[key] = spec;
 	members.forEach((member, at) => {
 		const entry = {
-			name: members.length > 1 ? `${key}_${at + 1}` : key,
+			name: boxName(members.length > 1 ? `${key}_${at + 1}` : key),
 			schema_field: key,
 			page: member.page,
 			rect: rectOf(member.rect)
 		};
-		if (member.kind === 'radio') entry.option = String(member.option).trim();
+		if (kind === 'radio') entry.option = options[at];
 		placed.push(entry);
 	});
 }
@@ -222,15 +244,40 @@ async function background() {
 			kept.addPage(page);
 			const read = form.pages[at];
 			if (!read) return;
-			for (const { box, border, width, fill } of read.decorations) {
-				page.drawRectangle({
-					x: box.x,
-					y: box.y,
-					width: box.w,
-					height: box.h,
-					...(fill ? { color: rgb(...fill) } : {}),
-					...(border ? { borderColor: rgb(...border), borderWidth: width } : { borderWidth: 0 })
-				});
+			for (const { box, border, width, underline, dash, fill } of read.decorations) {
+				if (fill)
+					page.drawRectangle({
+						x: box.x,
+						y: box.y,
+						width: box.w,
+						height: box.h,
+						color: rgb(...fill),
+						borderWidth: 0
+					});
+				if (!border) continue;
+				const stroke = {
+					color: rgb(...border),
+					thickness: width,
+					...(dash ? { dashArray: dash } : {})
+				};
+				const inside = width / 2;
+				const [left, bottom] = [box.x + inside, box.y + inside];
+				const [right, top] = [box.x + box.w - inside, box.y + box.h - inside];
+				const edges = underline
+					? [[left, bottom, right, bottom]]
+					: [
+							[left, bottom, right, bottom],
+							[right, bottom, right, top],
+							[right, top, left, top],
+							[left, top, left, bottom]
+						];
+				for (const [x1, y1, x2, y2] of edges)
+					page.drawLine({
+						start: { x: x1, y: y1 },
+						end: { x: x2, y: y2 },
+						lineCap: LineCapStyle.Projecting,
+						...stroke
+					});
 			}
 		});
 		return kept.save({ useObjectStreams: false, addDefaultPage: false });
@@ -298,7 +345,7 @@ try {
 }
 
 await mkdir(directory, { recursive: true });
-const yaml = (value) => stringify(value, { lineWidth: 0 });
+const yaml = (value) => stringify(value, { lineWidth: 0, version: '1.1' });
 await writeFile(join(directory, 'Quill.yaml'), yaml(quill));
 await writeFile(join(directory, 'Form.yaml'), yaml(spec));
 await writeFile(join(directory, 'form.pdf'), pdf);

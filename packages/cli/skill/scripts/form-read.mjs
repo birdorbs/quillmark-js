@@ -8,11 +8,13 @@
 
 import { readFile } from 'node:fs/promises';
 import { fontBook } from './form-fonts.mjs';
-import { pdfjs } from './pdf-modules.mjs';
+import { openPdf } from './pdf-modules.mjs';
 import { xfaPages } from './xfa-layout.mjs';
 
-/** pdf.js's annotation type for a form field's widget. */
+/** pdf.js's annotation type for a form field's widget, and its border styles. */
 const WIDGET = 20;
+const DASHED = 2;
+const UNDERLINE = 5;
 
 const rgb = (channels) =>
 	channels && channels.length >= 3 ? [...channels].slice(0, 3).map((each) => each / 255) : null;
@@ -34,8 +36,15 @@ async function acroFields(document) {
 		};
 		if (page.rotate)
 			dropped.push(`page ${number} is rotated ${page.rotate}°; its boxes are placed unrotated`);
-		for (const widget of await page.getAnnotations({ intent: 'print' })) {
+		const printed = new Set(
+			(await page.getAnnotations({ intent: 'print' })).map((annotation) => annotation.id)
+		);
+		for (const widget of await page.getAnnotations({ intent: 'any' })) {
 			if (widget.annotationType !== WIDGET) continue;
+			if (!printed.has(widget.id)) {
+				dropped.push(`field ${widget.fieldName ?? '(unnamed)'} does not print, left out`);
+				continue;
+			}
 			const name = widget.fieldName ?? '';
 			const [x1, y1, x2, y2] = widget.rect;
 			const rect = { x: x1 - left, y: top - y2, w: x2 - x1, h: y2 - y1 };
@@ -46,13 +55,15 @@ async function acroFields(document) {
 				tooltip: widget.alternativeText || null
 			};
 			const border = rgb(widget.borderColor);
-			const width = widget.borderStyle?.width ?? 1;
+			const width = widget.borderStyle?.width || (border ? 1 : 0);
 			const fill = rgb(widget.backgroundColor);
 			if (!widget.hidden && ((border && width > 0) || fill))
 				out.decorations.push({
 					box: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 },
 					border: border && width > 0 ? border : null,
 					width,
+					underline: widget.borderStyle?.style === UNDERLINE,
+					dash: widget.borderStyle?.style === DASHED ? (widget.borderStyle.dashArray ?? [3]) : null,
 					fill
 				});
 			if (widget.hidden) dropped.push(`field ${name} is hidden, left out`);
@@ -63,7 +74,7 @@ async function acroFields(document) {
 					maxLen: widget.maxLen > 0 ? widget.maxLen : null
 				});
 			else if (widget.fieldType === 'Btn' && widget.checkBox)
-				out.fields.push({ ...entry, kind: 'checkbox' });
+				out.fields.push({ ...entry, kind: 'checkbox', option: String(widget.exportValue ?? '') });
 			else if (widget.fieldType === 'Btn' && widget.radioButton)
 				out.fields.push({
 					...entry,
@@ -99,10 +110,8 @@ async function acroFields(document) {
  *   dropped: string[], substituted: Map<string, string>, book: object | null }>}
  */
 export async function readForm(path) {
-	const { getDocument } = await pdfjs();
 	const bytes = new Uint8Array(await readFile(path));
-	const task = getDocument({ data: bytes.slice(), verbosity: 0, enableXfa: true });
-	const document = await task.promise;
+	const { task, document } = await openPdf(bytes);
 	try {
 		const { info } = await document.getMetadata().catch(() => ({ info: {} }));
 		const title = typeof info?.Title === 'string' && info.Title.trim() ? info.Title.trim() : null;

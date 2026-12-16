@@ -7,7 +7,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { fontBook } from './form-fonts.mjs';
-import { pdfjs } from './pdf-modules.mjs';
+import { openPdf, pdfjs } from './pdf-modules.mjs';
 import { xfaLinesOf, xfaPages } from './xfa-layout.mjs';
 
 const round = (value) => Math.round(value * 100) / 100;
@@ -105,6 +105,7 @@ function imagesOf(operators, OPS, height) {
 
 /**
  * @param {string} path
+ * @param {{ layout?: boolean }} [options] `layout: false` reads a pure XFA form's kind alone.
  * @returns {Promise<{ form: 'xfa' | null, fields: number, pages: Array<{ number: number, width: number, height: number,
  *   lines: Array<{ text: string, x: number, y: number, right: number, size: number, font: string }>,
  *   images: Array<{ x: number, y: number, width: number, height: number }> }> }>}
@@ -112,20 +113,22 @@ function imagesOf(operators, OPS, height) {
  *   `form` says the file is a pure XFA form; `fields` counts the fillable fields it carries,
  *   signatures aside.
  */
-export async function readPdf(path) {
-	const { getDocument, OPS } = await pdfjs();
-	const data = new Uint8Array(await readFile(path));
-	const open = (enableXfa) =>
-		getDocument({ data: data.slice(), verbosity: 0, fontExtraProperties: true, enableXfa });
-	let task = open(true);
-	let document = await task.promise.catch(() => task.destroy().then(() => null));
-	if (!document) {
-		task = open(false);
-		document = await task.promise;
-	}
-	if (document.isPureXfa) {
-		const { pages } = await xfaPages(document, await fontBook());
+export async function readPdf(path, { layout = true } = {}) {
+	const { OPS } = await pdfjs();
+	const { task, document } = await openPdf(new Uint8Array(await readFile(path)), {
+		fontExtraProperties: true
+	});
+	try {
+		return await contentOf(document, OPS, layout);
+	} finally {
 		await task.destroy();
+	}
+}
+
+async function contentOf(document, OPS, layout) {
+	if (document.isPureXfa) {
+		if (!layout) return { form: 'xfa', fields: 0, pages: [] };
+		const { pages } = await xfaPages(document, await fontBook());
 		return {
 			form: 'xfa',
 			fields: pages.reduce((count, page) => count + page.fields.length, 0),
@@ -170,6 +173,5 @@ export async function readPdf(path) {
 			images: imagesOf(operators, OPS, height)
 		});
 	}
-	await task.destroy();
 	return { form: null, fields: fields.size, pages };
 }

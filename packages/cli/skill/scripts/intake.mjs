@@ -20,7 +20,7 @@ if (!path) {
 
 let pdf;
 try {
-	pdf = await readPdf(path);
+	pdf = await readPdf(path, { layout: false });
 } catch (error) {
 	console.error(error.message);
 	process.exit(2);

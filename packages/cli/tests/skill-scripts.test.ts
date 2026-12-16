@@ -68,6 +68,35 @@ const XFA_TEMPLATE = [
 	'</xdp:xdp>'
 ].join('\n');
 
+/**
+ * A template whose subforms flow left to right: one line of four fields that wraps, and a row
+ * of a field and a yes-or-no pair that repeats three times.
+ */
+const XFA_FLOWED = [
+	'<?xml version="1.0" encoding="UTF-8"?>',
+	'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
+	'<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">',
+	'<subform name="form1" layout="tb">',
+	'<pageSet><pageArea name="Page1"><contentArea x="0.25in" y="0.25in" w="8in" h="10.5in"/>',
+	'<medium stock="letter" short="8.5in" long="11in"/></pageArea></pageSet>',
+	'<subform name="flow" layout="lr-tb" w="8in">',
+	...['a', 'b', 'c'].map(
+		(name) => `<field name="${name}" w="2in" h="0.3in"><ui><textEdit/></ui></field>`
+	),
+	'<field name="d" w="3in" h="0.3in"><ui><textEdit/></ui></field>',
+	'</subform>',
+	'<subform name="row" layout="lr-tb" w="8in"><occur initial="3" max="-1"/>',
+	'<field name="item" w="3in" h="0.3in"><ui><textEdit/></ui></field>',
+	'<exclGroup name="answer" w="2in" h="0.3in" layout="lr-tb">',
+	'<field name="yes" w="1in" h="0.3in"><ui><checkButton shape="round"/></ui></field>',
+	'<field name="no" w="1in" h="0.3in"><ui><checkButton shape="round"/></ui></field>',
+	'</exclGroup>',
+	'</subform>',
+	'</subform>',
+	'</template>',
+	'</xdp:xdp>'
+].join('\n');
+
 /** A PDF of `objects`, numbered from 1, the first its catalog, with a classic xref table. */
 function pdfOf(objects: string[]): string {
 	let pdf = '%PDF-1.7\n';
@@ -89,7 +118,7 @@ function pdfOf(objects: string[]): string {
  * viewer without XFA shows, the shape of a pure XFA form; without it the page is the form as
  * drawn. Its `/DR` names the faces the template sets, as a form's own resources do.
  */
-async function xfaForm(needsRendering: boolean): Promise<string> {
+async function xfaForm(needsRendering: boolean, xdp = XFA_TEMPLATE): Promise<string> {
 	const stream = (body: string) =>
 		`<< /Length ${Buffer.byteLength(body)} >>\nstream\n${body}\nendstream`;
 	const descriptor = (name: string, family: string, flags: number) =>
@@ -103,7 +132,7 @@ async function xfaForm(needsRendering: boolean): Promise<string> {
 		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FontDescriptor 8 0 R >>',
 		'<< /XFA 7 0 R /DR << /Font << /Helv 4 0 R /TNR 9 0 R >> >> >>',
 		stream('BT /F1 12 Tf 72 720 Td (Please wait...) Tj ET'),
-		stream(XFA_TEMPLATE),
+		stream(xdp),
 		descriptor('Helvetica', 'Helvetica', 32),
 		trueType('TimesNewRomanPSMT', 10),
 		descriptor('TimesNewRomanPSMT', 'Times New Roman', 34)
@@ -113,8 +142,11 @@ async function xfaForm(needsRendering: boolean): Promise<string> {
 	return file;
 }
 
-/** A one-page fillable form with a field of each kind, written by pdf-lib. */
-async function fillableForm(): Promise<string> {
+/**
+ * A one-page fillable form with a field of each kind, written by pdf-lib. `numbered` adds a
+ * second box to the name field and a field named as Acrobat names a copy of it.
+ */
+async function fillableForm(numbered = false): Promise<string> {
 	const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
 	const document = await PDFDocument.create();
 	document.setTitle('Leave Request');
@@ -125,6 +157,10 @@ async function fillableForm(): Promise<string> {
 	const name = form.createTextField('employee.name');
 	name.setMaxLength(30);
 	name.addToPage(page, { x: 120, y: 690, width: 200, height: 20, borderColor: rgb(0, 0, 0) });
+	if (numbered) {
+		name.addToPage(page, { x: 340, y: 690, width: 200, height: 20 });
+		form.createTextField('name_2').addToPage(page, { x: 340, y: 600, width: 200, height: 20 });
+	}
 	const reason = form.createTextField('reason');
 	reason.enableMultiline();
 	reason.addToPage(page, { x: 72, y: 560, width: 400, height: 100 });
@@ -152,7 +188,12 @@ async function converted(form: string, name: string) {
 		schema: { main: { fields: Record<string, Record<string, unknown>> } };
 	};
 	const placed = parse(await readFile(join(directory, 'Form.yaml'), 'utf8')) as {
-		fields: { schema_field: string; option?: string }[];
+		fields: {
+			name: string;
+			schema_field: string;
+			rect: { x: number; y: number };
+			option?: string;
+		}[];
 	};
 	return { root, directory, version, quill, placed, stdout };
 }
@@ -251,6 +292,16 @@ describe('a pure XFA form', () => {
 		expect(pages[0].lines.map((line) => line.text)).toEqual(['Please wait...']);
 	});
 
+	it('is measured as drawn when its XFA holds no template pdf.js can read', async () => {
+		const form = await xfaForm(
+			true,
+			'<?xml version="1.0"?><xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"></xdp:xdp>'
+		);
+		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
+		const { pages } = JSON.parse(stdout) as { pages: { lines: unknown[] }[] };
+		expect(pages[0].lines.length).toBeGreaterThan(0);
+	});
+
 	it('is read by compare from its layout, not its placeholder', async () => {
 		const form = await xfaForm(true);
 		const { stdout } = await run(process.execPath, [script('compare'), form, form, '--json']);
@@ -324,6 +375,26 @@ describe('form-to-quill', () => {
 		},
 		RENDER_MS
 	);
+
+	it('places the fields of a flowed XFA form apart, each repeat its own field', async () => {
+		const form = await xfaForm(true, XFA_FLOWED);
+		const { quill, placed } = await converted(form, 'flowed');
+		const spots = new Set(placed.fields.map(({ rect }) => `${rect.x},${rect.y}`));
+		expect(spots.size).toBe(placed.fields.length);
+		const at = (name: string) => placed.fields.find((each) => each.schema_field === name)!.rect;
+		expect(at('b').x).toBeGreaterThan(at('a').x);
+		expect(at('d').y).toBeGreaterThan(at('a').y);
+		const { fields } = quill.schema.main;
+		expect(Object.keys(fields).filter((key) => key.startsWith('item'))).toHaveLength(3);
+		expect(Object.keys(fields).filter((key) => key.startsWith('answer'))).toHaveLength(3);
+	});
+
+	it('names every box apart, beside fields named as Acrobat numbers copies', async () => {
+		const form = await fillableForm(true);
+		const { placed } = await converted(form, 'leave_request');
+		const names = placed.fields.map((each) => each.name);
+		expect(new Set(names).size).toBe(names.length);
+	});
 
 	it('refuses a PDF with no form fields, naming the method for a document', async () => {
 		const document = await xfaForm(false);
