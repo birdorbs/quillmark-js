@@ -4,12 +4,13 @@
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<!-- One shell serves every route and nothing is prerendered, so crawlers and link previews read these tags; each route sets its own title at runtime. -->
+		<!-- One shell serves every route and nothing is prerendered, so crawlers and link previews read these tags, the canonical folding every `?quill=` and `?examples=` address into the one page; each route sets its own title at runtime. -->
 		<title>Quillmark playground: edit a document, watch the page render</title>
 		<meta
 			name="description"
 			content="Try Quillmark in the browser: edit a document in the form its schema builds and watch the typeset page re-render live, with the @quillmark/svelte editor and preview."
 		/>
+		<link rel="canonical" href="https://play.quillmark.dev/" />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="Quillmark" />
 		<meta
