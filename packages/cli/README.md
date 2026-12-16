@@ -44,13 +44,13 @@ npx quillmark serve public/quills                    # a directory pack wrote, a
 
 **Deploy it.** Any host that runs Node 22 or later and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s [static site](#shipping-a-static-site) instead: the same page, without the API.
 
-**What it loads.** It packs the quills once, drafts left out unless `--drafts` or `drafts: true` says otherwise, each one it leaves out named in a warning, and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart.
+**What it loads.** It packs the quills once and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart.
 
 **What it answers.** It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. It compresses the page's assets, brotli or gzip, so a first visit is about 12 MB rather than 40. Every answer carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; a header that depends on where the app is embedded or proxied, a `Content-Security-Policy` or `Strict-Transport-Security`, is the proxy's to set. It logs one line per API request, its time, the address it came from, method, path, status and duration, and one for each refusal by name or origin, and never a body.
 
 **Size the machine for the renders.** Every validate and render runs in a child process, `limits.workers` of them, each about 170 MB at rest, and one render can grow its process's engine memory to 4 GiB, the most a WASM instance holds. Give the container roughly 1.5 GiB per worker plus the main process, and set `limits.workers` to what it has: a process past 1.5 GiB after a job is replaced, and so is one that traps or passes the render timeout, so a document that exhausts the engine costs that process and not the server. There is no rate limit: the workers and the queue bound what the server spends at once, a full queue answers `503`, and how often one caller may ask is the proxy's to decide.
 
-`--watch` is the same server and the same page with the author's preset: drafts, a repack on every save, the controls shown, and a quill that does not load shown rather than fatal ([Looking at it](#looking-at-it)).
+`--watch` is the same server and the same page with the author's preset: a repack on every save, the controls shown, and a quill that does not load shown rather than fatal ([Looking at it](#looking-at-it)).
 
 ### The API
 
@@ -143,7 +143,7 @@ limits:
 
 ## Starting a quill
 
-`init` lays a quill in the directory, `Quill.yaml` and `plate.typ`, named after the directory in `snake_case` (`my_letter`), and nothing beside them: a one-page letter of three fields and a body, whose comments say what the plate, the blank form and the example are. A directory named for a version, as in `init quills/memo/0.0.1`, lays the quill `memo@0.0.1` in a `quills/` folder, and a `<name>` that is not already snake_case is refused. The quill passes `quillmark check` and opens under `quillmark serve --watch` as laid, declaring `CC0-1.0` as its `license` until you name your own; edit from there. A directory already holding either file is refused rather than merged into.
+`init` lays a quill in the directory, `Quill.yaml` and `plate.typ`, named after the directory in `snake_case` (`my_letter`), and nothing beside them: a one-page letter of three fields and a body, whose comments say what the plate, the blank form and the example are. A directory named for a version, as in `init quills/memo/0.1.0`, lays the quill `memo@0.1.0` in a `quills/` folder, and a `<name>` that is not already snake_case is refused. The quill passes `quillmark check` and opens under `quillmark serve --watch` as laid, declaring `CC0-1.0` as its `license` until you name your own; edit from there. A directory already holding either file is refused rather than merged into.
 
 ## Adopting a Typst project
 
@@ -152,7 +152,7 @@ limits:
 ```sh
 npx quillmark adopt main.typ                  # where the project stands
 npx quillmark adopt @preview/basic-resume     # into basic_resume/
-npx quillmark adopt ../thesis/main.typ -o quills/thesis/0.0.1
+npx quillmark adopt ../thesis/main.typ -o quills/thesis/0.1.0
 npx quillmark render basic_resume --blank -o resume.docx
 ```
 
@@ -175,16 +175,16 @@ my-forms/
   quills/
     letter/0.1.0/      Quill.yaml, plate.typ
     letter/1.0.0/
-    memo/0.0.1/
+    memo/0.1.0/
   app.yaml             optional: the app's name, theme and limits
   app.css              optional: the app's theme
 ```
 
-Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A released version stays, so a document pinned to it keeps resolving; a version below `0.1.0` is a draft, which `check` and `serve --watch` include and `serve`, `build` and `pack` leave out unless given `--drafts`, naming each in a warning. A folder of drafts alone is refused by those three, since what they would serve or write holds no quill. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
+Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A version stays once people have documents pinned to it, so those documents keep resolving. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
 
 ## Looking at it
 
-`serve --watch` is what you **look at**: it packs what you name, drafts included, serves the app over it with the author's controls, and repacks whenever you save. The page follows each repack with the document you have open. A lone quill opens with nothing to pick; a `.quill` is served as it is, unwatched. A quill that does not load is left out with its diagnostics rather than stopping the server, since one mid-edit often does not.
+`serve --watch` is what you **look at**: it packs what you name, serves the app over it with the author's controls, and repacks whenever you save. The page follows each repack with the document you have open. A lone quill opens with nothing to pick; a `.quill` is served as it is, unwatched. A quill that does not load is left out with its diagnostics rather than stopping the server, since one mid-edit often does not.
 
 ```sh
 npx quillmark serve --watch --open             # the quill or quills/ folder you are in
@@ -273,7 +273,7 @@ npx quillmark check && npx quillmark build --single-file    # dist/index.html, o
 
 **The gate runs first, here and in every recipe below.** `build` packs files and renders none of them, so a quill whose plate does not compile builds cleanly and reports itself in the client.
 
-**`--drafts` packs the versions below `0.1.0` too.** Without it `build` leaves a `quills/` folder's drafts out, as a deployment should, names each it left out, and refuses a folder of drafts alone, whose deploy would be a blank page; with it a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
+**Drafts stay out of a deploy unless `--drafts` packs them.** A version below `0.1.0` is a draft. `init` and `adopt` start a quill at `0.1.0`, so a draft is one you made on purpose, to keep a quill out of a deploy while it is written. `check` and `serve --watch` include drafts; `serve`, `build` and `pack` leave a `quills/` folder's drafts out unless given `--drafts`, which `serve` and `build` also take as `drafts: true` in `app.yaml`, name each one they left out, and refuse a folder of drafts alone, whose deploy would be a blank page. With `--drafts` a deploy is a preview of the folder as it stands, prototypes included. A quill named on its own is built whatever its version.
 
 **No base path to configure.** The page resolves its assets and its quills relative to the page's own address, so one build serves a root, a subpath (`https://you.github.io/forms/`) and a preview URL with no rebuild, and a `?quill=` link needs no rewrite rule. Serve a subpath with its trailing `/`, which every static host redirects a directory to. `serve` answers with the cache headers below, so the app run locally meets the rules a deploy will.
 
@@ -417,7 +417,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                                                                                                   |
 | `--empty-out-dir`      | `build`, `pack`                                     | clear `-o` even when it holds files quillmark did not write, which is refused without it                                                                                                                                                |
 | `-D`, `--drafts`       | `build`, `pack`, `serve`                            | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `serve --watch` always packs them                                                                                                              |
-| `-w`, `--watch`        | `serve`                                             | repack and reload the page on every save, with drafts and the author's controls; a quill that does not load is shown rather than fatal                                                                                                  |
+| `-w`, `--watch`        | `serve`                                             | repack and reload the page on every save, with the author's controls; a quill that does not load is shown rather than fatal                                                                                                             |
 | `-p`, `--port <n>`     | `serve`                                             | the `PORT` variable, else `listen.port` in `app.yaml`, else `4175`                                                                                                                                                                      |
 | `--host <addr>`        | `serve`                                             | the address to bind, `127.0.0.1` by default; any other prints that there is no authentication                                                                                                                                           |
 | `--config <file>`      | `serve`, `build`                                    | the app's `app.yaml`, `app.yaml` in the working directory by default                                                                                                                                                                    |

@@ -51,6 +51,6 @@ export const initVerb: Verb = {
 		'',
 		'Examples:',
 		'  quillmark init my-letter            A quill named my_letter in my-letter/',
-		'  quillmark init quills/memo/0.0.1    A draft memo@0.0.1 in a quills/ folder'
+		'  quillmark init quills/memo/0.1.0    A quill memo@0.1.0 in a quills/ folder'
 	].join('\n')
 };

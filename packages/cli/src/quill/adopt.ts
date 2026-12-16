@@ -46,8 +46,8 @@ export interface AdoptOptions {
 	fetch?: Fetch;
 }
 
-/** A draft, which `serve --watch` and `check` include and a build leaves out. */
-const VERSION = '0.0.1';
+/** The first released version, as `init` writes, so every verb serves and builds the quill. */
+const VERSION = '0.1.0';
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
 /** The package a render generates from a document's data; `typstWorkspace` returns it. */

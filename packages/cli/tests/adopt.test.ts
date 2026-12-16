@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, readFile, readdir, truncate, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { readQuillTree } from '@quillmark/quiver/node';
+import { isDraft, readQuillTree } from '@quillmark/quiver/node';
 import { adopt } from '../src/quill/adopt.js';
 import { Usage } from '../src/quill/target.js';
 import { gate } from './helpers/verbs.js';
@@ -52,7 +52,7 @@ describe('adopt', () => {
 		async () => {
 			const cwd = await temp.dir();
 			await layStarter(cwd);
-			const out = `quills/plain_letter/0.0.1`;
+			const out = `quills/plain_letter/0.1.0`;
 			const adopted = await adopt({ source: '@preview/plain-letter', out, cwd, fetch: SERVED });
 
 			expect(adopted.source).toBe('@preview/plain-letter:1.2.0');
@@ -61,6 +61,7 @@ describe('adopt', () => {
 				'@preview/rule-kit:0.3.0'
 			]);
 			expect(adopted.quill.path).toBe(out);
+			expect(isDraft(adopted.quill.version)).toBe(false);
 			const yaml = await readFile(join(cwd, out, 'Quill.yaml'), 'utf8');
 			expect(yaml).toContain('author: "Ada Lovelace"');
 			expect(yaml).toContain(`license: "${LETTER.license}"`);

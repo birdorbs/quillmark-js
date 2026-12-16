@@ -6,12 +6,12 @@ Commands, the method, three reference pages and the PDF scripts, matched to the 
 
 | Path                      | Holds                                                                                |
 | ------------------------- | ------------------------------------------------------------------------------------ |
-| `quills/<name>/0.0.1/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
+| `quills/<name>/0.1.0/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
 | `design/<name>/source/`   | the example documents                                                                |
 | `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
 | `design/<name>/compare/`  | renders                                                                              |
 
-A version below `0.1.0` is a draft: `serve --watch` and `check` include it, and `serve`, `build` and `pack` leave it out unless given `--drafts`, and refuse a folder of drafts alone. A new quill starts at `0.0.1` and is promoted to `0.1.0` when the person signs off, before any deploy: rename the directory, set `quill.version` to match, and change each fixture's `$quill: <name>@0.0.1` to `@0.1`.
+A new quill starts at `0.1.0`, as `init` and `adopt` write it, and every verb serves, builds and deploys it. Edit it in place until it is deployed; after that, a schema change is a new version directory.
 
 ## Commands
 
@@ -23,8 +23,8 @@ npm install --no-save quillmark pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fonts
 # a PDF form, fillable or XFA: an acroform quill that fills the form's own fields, at <name>@0.1.0
 node node_modules/quillmark/skill/scripts/form-to-quill.mjs <form.pdf> quills/<name>
 
-# lay a draft quill, <name>@0.0.1, to write the schema and plate into
-npx quillmark init quills/<name>/0.0.1
+# lay a quill, <name>@0.1.0, to write the schema and plate into
+npx quillmark init quills/<name>/0.1.0
 
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillmark/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
