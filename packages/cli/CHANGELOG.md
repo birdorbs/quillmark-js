@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
+
 ## v0.204.0 - 2026-12-15
 
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.
