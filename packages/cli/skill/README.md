@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, the method, three reference pages and two PDF-measuring scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
+Commands, the method, three reference pages and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
@@ -15,10 +15,13 @@ A version below `0.1.0` is a draft: `serve --watch` and `check` include it, and 
 
 ## Commands
 
-The two scripts ship in this package's `skill/scripts/` and read PDFs with pdfjs-dist, which quillmark does not carry, so they run from an install beside them. Install both once in the working directory; a later `npm install` there removes them, and the scripts' error says to run this again:
+The scripts ship in this package's `skill/scripts/` and read and write PDFs with pdfjs-dist and pdf-lib, which quillmark does not carry, so they run from an install beside them. Install them once in the working directory; a later `npm install` there removes them, and the scripts' error says to run this again:
 
 ```sh
-npm install --no-save quillmark pdfjs-dist@6
+npm install --no-save quillmark pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5
+
+# a PDF form, fillable or XFA: an acroform quill that fills the form's own fields, at <name>@0.1.0
+node node_modules/quillmark/skill/scripts/form-to-quill.mjs <form.pdf> quills/<name>
 
 # lay a draft quill, <name>@0.0.1, to write the schema and plate into
 npx quillmark init quills/<name>/0.0.1

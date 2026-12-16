@@ -26,7 +26,9 @@
 
 **The README says `dist/` is served, not opened,** with the command that serves it on this machine, and links the native `qmcli`'s install section, the way to render without Node.
 
-**The skill's PDF scripts refuse a pure XFA form.** `intake.mjs` and `compare.mjs` exit 2 with a line naming the file when it is a pure XFA form, whose one drawn page is the placeholder a viewer without XFA shows, rather than measuring that placeholder as the form, and say the form is built on the acroform backend.
+**`form-to-quill.mjs` makes a PDF form an acroform quill.** The skill's new script reads a fillable or pure XFA form and writes `quills/<name>/0.1.0/`: a `Quill.yaml` field for each form field, typed from it (text with its length and lines, a checkbox as a boolean, a list or a radio group as an enum, its tooltip or caption as the description), a `Form.yaml` placing each, and `form.pdf`, the form's own pages with their fields taken off or, for a pure XFA form, its template's layout drawn with Carlito for Calibri and the font suite's metric twins for the rest. It prints what it substituted and what it could not carry over, then the commands that render and compare the quill. `docs make-quill` sends every PDF form to it. It needs pdf-lib, `@pdf-lib/fontkit` and `@fontsource/carlito` beside pdfjs-dist, all on the README's one install line.
+
+**The skill's PDF scripts read a pure XFA form from its template.** A pure XFA form's one drawn page is the placeholder a viewer without XFA shows, so `compare.mjs` reads the form from its template's layout, as `form-to-quill.mjs` draws it, and `intake.mjs` refuses it with the command that converts it. `intake.mjs` measures a PDF with fillable fields and says on stderr how many it has, with the same command.
 
 ## v0.204.0 - 2026-12-15
 
