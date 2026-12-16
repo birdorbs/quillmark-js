@@ -1,22 +1,14 @@
 /**
  * A PDF as the lines and images a plate has to place: each with its position in points from
- * the page's top-left corner, the way a Typst plate measures.
+ * the page's top-left corner, the way a Typst plate measures. A pure XFA form, whose one drawn
+ * page is a placeholder, is read from its template's layout instead, as `form-to-quill.mjs`
+ * draws it.
  */
 
 import { readFile } from 'node:fs/promises';
-
-const INSTALL = 'npm install --no-save pdfjs-dist@6';
-
-async function pdfjs() {
-	try {
-		return await import('pdfjs-dist/legacy/build/pdf.mjs');
-	} catch (error) {
-		if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-		throw new Error(
-			`pdfjs-dist is not installed. Run \`${INSTALL}\` in the directory whose node_modules holds quillmark.`
-		);
-	}
-}
+import { fontBook } from './form-fonts.mjs';
+import { pdfjs } from './pdf-modules.mjs';
+import { xfaLinesOf, xfaPages } from './xfa-layout.mjs';
 
 const round = (value) => Math.round(value * 100) / 100;
 
@@ -113,11 +105,12 @@ function imagesOf(operators, OPS, height) {
 
 /**
  * @param {string} path
- * @returns {Promise<{ pages: Array<{ number: number, width: number, height: number,
+ * @returns {Promise<{ form: 'xfa' | null, fields: number, pages: Array<{ number: number, width: number, height: number,
  *   lines: Array<{ text: string, x: number, y: number, right: number, size: number, font: string }>,
  *   images: Array<{ x: number, y: number, width: number, height: number }> }> }>}
  *   Every length in points; `x` and `y` from the page's top-left, `y` at the text baseline.
- * @throws when the file is a pure XFA form, whose drawn page is a placeholder.
+ *   `form` says the file is a pure XFA form; `fields` counts the fillable fields it carries,
+ *   signatures aside.
  */
 export async function readPdf(path) {
 	const { getDocument, OPS } = await pdfjs();
@@ -125,16 +118,29 @@ export async function readPdf(path) {
 	const task = getDocument({ data, verbosity: 0, fontExtraProperties: true, enableXfa: true });
 	const document = await task.promise;
 	if (document.isPureXfa) {
+		const { pages } = await xfaPages(document, await fontBook());
 		await task.destroy();
-		throw new Error(
-			`${path} is a pure XFA form: its one drawn page is the placeholder a viewer without XFA shows, and its layout is in its XFA template. Such a form is built on the acroform backend, not measured for a plate.`
-		);
+		return {
+			form: 'xfa',
+			fields: pages.reduce((count, page) => count + page.fields.length, 0),
+			pages: pages.map((page) => ({
+				number: page.number,
+				width: round(page.width),
+				height: round(page.height),
+				lines: xfaLinesOf(page),
+				images: []
+			}))
+		};
 	}
+	const fields = new Set();
 	const pages = [];
 	for (let number = 1; number <= document.numPages; number++) {
 		const page = await document.getPage(number);
 		const [left, bottom, right, top] = page.view;
 		const height = top - bottom;
+		const annotations = await page.getAnnotations();
+		for (const { fieldType, fieldName } of annotations)
+			if (fieldType && fieldType !== 'Sig') fields.add(fieldName);
 		const operators = await page.getOperatorList();
 		const content = await page.getTextContent();
 		const fonts = new Map();
@@ -159,5 +165,5 @@ export async function readPdf(path) {
 		});
 	}
 	await task.destroy();
-	return { pages };
+	return { form: null, fields: fields.size, pages };
 }

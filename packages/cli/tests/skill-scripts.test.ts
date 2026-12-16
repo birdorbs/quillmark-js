@@ -7,10 +7,11 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPdf } from './helpers/verbs.js';
+import { parse, stringify } from 'yaml';
+import { gate, renderPdf } from './helpers/verbs.js';
 import { scratch } from './helpers/collection.js';
 
 const run = promisify(execFile);
@@ -31,37 +32,44 @@ async function pdfs(): Promise<{ example: string; seed: string }> {
 	return { example: await one('example'), seed: await one('blank') };
 }
 
-/**
- * A one-page form whose XFA template holds one field. With `NeedsRendering` its page is the
- * placeholder a viewer without XFA shows, the shape of a pure XFA form; without it the page is
- * the form as drawn.
- */
-async function xfaForm(needsRendering: boolean): Promise<string> {
-	const template = [
-		'<?xml version="1.0" encoding="UTF-8"?>',
-		'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
-		'<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">',
-		'<subform name="form1" layout="tb">',
-		'<pageSet><pageArea name="Page1"><contentArea x="0.25in" y="0.25in" w="8in" h="10.5in"/>',
-		'<medium stock="letter" short="8.5in" long="11in"/></pageArea></pageSet>',
-		'<subform w="8in" h="10.5in"><field name="award" x="0.3in" y="0.44in" w="3in" h="0.3in">',
-		'<ui><textEdit/></ui></field></subform>',
-		'</subform>',
-		'</template>',
-		'</xdp:xdp>'
-	].join('\n');
-	const content = 'BT /F1 12 Tf 72 720 Td (Please wait...) Tj ET';
-	const stream = (body: string) =>
-		`<< /Length ${Buffer.byteLength(body)} >>\nstream\n${body}\nendstream`;
-	const objects = [
-		`<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R${needsRendering ? ' /NeedsRendering true' : ''} >>`,
-		'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-		'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-		'<< /XFA 7 0 R >>',
-		stream(content),
-		stream(template)
-	];
+const XFA_TEMPLATE = [
+	'<?xml version="1.0" encoding="UTF-8"?>',
+	'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
+	'<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">',
+	'<subform name="form1" layout="tb">',
+	'<pageSet><pageArea name="Page1"><contentArea x="0.25in" y="0.25in" w="8in" h="10.5in"/>',
+	'<medium stock="letter" short="8.5in" long="11in"/>',
+	'<draw x="0.25in" y="0.3in" w="8in" h="0.4in"><ui><textEdit/></ui><value><text>NOMINATION FOR AWARD</text></value>',
+	'<font typeface="Arial" size="14pt" weight="bold"/><para hAlign="center"/></draw>',
+	'</pageArea></pageSet>',
+	'<subform w="8in" h="10.5in">',
+	'<draw x="0.3in" y="0.6in" w="3in" h="0.2in"><ui><textEdit/></ui><value><text>1. AWARD</text></value>',
+	'<font typeface="Calibri" size="8pt"/></draw>',
+	'<draw x="0.25in" y="0.55in" w="4in" h="0.6in"><value><rectangle><edge thickness="0.5pt"/></rectangle></value></draw>',
+	'<field name="award" x="0.3in" y="0.8in" w="3.8in" h="0.3in"><ui><textEdit/></ui>',
+	'<font typeface="Calibri" size="10pt"/><value><text maxChars="40"/></value>',
+	'<assist><toolTip>Name of the award</toolTip></assist></field>',
+	'<field name="quarterly" x="4.5in" y="0.8in" w="0.2in" h="0.2in"><ui><checkButton/></ui>',
+	'<items><integer>1</integer><integer>0</integer></items></field>',
+	'<field name="category" x="5in" y="0.8in" w="2in" h="0.3in"><ui><choiceList/></ui>',
+	'<items><text>Airman</text><text>NCO</text></items></field>',
+	'<field name="narrative" x="0.3in" y="1.5in" w="7.8in" h="2in"><ui><textEdit multiLine="1"/></ui>',
+	'<font typeface="Times New Roman" size="12pt"/></field>',
+	'<exclGroup name="level" x="0.3in" y="3.8in" w="4in" h="0.3in">',
+	'<field name="w" x="0in" y="0in" w="1in" h="0.2in"><ui><checkButton shape="round"/></ui><items><text>wing</text></items></field>',
+	'<field name="g" x="1.5in" y="0in" w="1in" h="0.2in"><ui><checkButton shape="round"/></ui><items><text>group</text></items></field>',
+	'</exclGroup>',
+	'<field name="rank" x="0.3in" y="4.3in" w="3in" h="0.5in"><ui><textEdit/></ui>',
+	'<caption placement="top" reserve="0.2in"><value><text>2. GRADE</text></value><font typeface="Arial" size="7pt"/></caption>',
+	'<border><edge thickness="0.5pt"/></border></field>',
+	'</subform>',
+	'</subform>',
+	'</template>',
+	'</xdp:xdp>'
+].join('\n');
+
+/** A PDF of `objects`, numbered from 1, the first its catalog, with a classic xref table. */
+function pdfOf(objects: string[]): string {
 	let pdf = '%PDF-1.7\n';
 	const offsets = objects.map((body, index) => {
 		const offset = Buffer.byteLength(pdf);
@@ -72,9 +80,96 @@ async function xfaForm(needsRendering: boolean): Promise<string> {
 	pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
 	pdf += offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
 	pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+	return pdf;
+}
+
+/**
+ * A one-page form whose XFA template holds a title, a ruled box, a field of each kind and a
+ * captioned field, with no AcroForm fields. With `NeedsRendering` its page is the placeholder a
+ * viewer without XFA shows, the shape of a pure XFA form; without it the page is the form as
+ * drawn. Its `/DR` names the faces the template sets, as a form's own resources do.
+ */
+async function xfaForm(needsRendering: boolean): Promise<string> {
+	const stream = (body: string) =>
+		`<< /Length ${Buffer.byteLength(body)} >>\nstream\n${body}\nendstream`;
+	const descriptor = (name: string, family: string, flags: number) =>
+		`<< /Type /FontDescriptor /FontName /${name} /FontFamily (${family}) /FontWeight 400 /ItalicAngle 0 /Flags ${flags} /FontBBox [-166 -225 1000 931] /Ascent 718 /Descent -207 /CapHeight 718 /StemV 88 >>`;
+	const trueType = (name: string, at: number) =>
+		`<< /Type /Font /Subtype /TrueType /BaseFont /${name} /FirstChar 32 /LastChar 32 /Widths [250] /FontDescriptor ${at} 0 R /Encoding /WinAnsiEncoding >>`;
+	const pdf = pdfOf([
+		`<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R${needsRendering ? ' /NeedsRendering true' : ''} >>`,
+		'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+		'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>',
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FontDescriptor 8 0 R >>',
+		'<< /XFA 7 0 R /DR << /Font << /Helv 4 0 R /TNR 9 0 R >> >> >>',
+		stream('BT /F1 12 Tf 72 720 Td (Please wait...) Tj ET'),
+		stream(XFA_TEMPLATE),
+		descriptor('Helvetica', 'Helvetica', 32),
+		trueType('TimesNewRomanPSMT', 10),
+		descriptor('TimesNewRomanPSMT', 'Times New Roman', 34)
+	]);
 	const file = join(await temp.dir(), needsRendering ? 'pure-xfa.pdf' : 'static-xfa.pdf');
 	await writeFile(file, pdf);
 	return file;
+}
+
+/** A one-page fillable form with a field of each kind, written by pdf-lib. */
+async function fillableForm(): Promise<string> {
+	const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+	const document = await PDFDocument.create();
+	document.setTitle('Leave Request');
+	const font = await document.embedFont(StandardFonts.Helvetica);
+	const page = document.addPage([612, 792]);
+	page.drawText('Leave Request', { x: 72, y: 740, size: 18, font });
+	const form = document.getForm();
+	const name = form.createTextField('employee.name');
+	name.setMaxLength(30);
+	name.addToPage(page, { x: 120, y: 690, width: 200, height: 20, borderColor: rgb(0, 0, 0) });
+	const reason = form.createTextField('reason');
+	reason.enableMultiline();
+	reason.addToPage(page, { x: 72, y: 560, width: 400, height: 100 });
+	form.createCheckBox('paid').addToPage(page, { x: 72, y: 520, width: 12, height: 12 });
+	const kind = form.createDropdown('kind');
+	kind.addOptions(['Annual', 'Sick']);
+	kind.addToPage(page, { x: 72, y: 480, width: 120, height: 20 });
+	const half = form.createRadioGroup('half');
+	half.addOptionToPage('am', page, { x: 72, y: 440, width: 12, height: 12 });
+	half.addOptionToPage('pm', page, { x: 100, y: 440, width: 12, height: 12 });
+	const file = join(await temp.dir(), 'leave.pdf');
+	await writeFile(file, await document.save());
+	return file;
+}
+
+/** The quill `form-to-quill` writes from `form`, under a fresh `quills/` folder. */
+async function converted(form: string, name: string) {
+	const root = await temp.dir();
+	const target = join(root, 'quills', name);
+	const { stdout } = await run(process.execPath, [script('form-to-quill'), form, target]);
+	const [version] = await readdir(target);
+	const directory = join(target, version);
+	const quill = parse(await readFile(join(directory, 'Quill.yaml'), 'utf8')) as {
+		quill: { name: string; version: string; backend: string };
+		schema: { main: { fields: Record<string, Record<string, unknown>> } };
+	};
+	const placed = parse(await readFile(join(directory, 'Form.yaml'), 'utf8')) as {
+		fields: { schema_field: string; option?: string }[];
+	};
+	return { root, directory, version, quill, placed, stdout };
+}
+
+/** `values` rendered through the quill at `root`, compared with `source`. */
+async function renderedAgainst(
+	root: string,
+	name: string,
+	source: string,
+	values: Record<string, unknown>
+) {
+	const out = await temp.dir();
+	const document = join(out, 'document.md');
+	await writeFile(document, `~~~\n$quill: ${name}\n${stringify(values)}~~~\n`);
+	const { file } = await renderPdf(root, name, { path: document }, out);
+	const { stdout } = await run(process.execPath, [script('compare'), source, file, '--json']);
+	return JSON.parse(stdout) as Comparison;
 }
 
 const refusal = (name: string, args: string[]) =>
@@ -85,7 +180,7 @@ const refusal = (name: string, args: string[]) =>
 
 interface Comparison {
 	within: boolean;
-	rows: unknown[];
+	rows: { text: string }[];
 	onlySource: unknown[];
 }
 
@@ -140,19 +235,12 @@ describe('intake', () => {
 });
 
 describe('a pure XFA form', () => {
-	it('is refused by intake, naming the file, rather than measured', async () => {
+	it('is refused by intake, naming the file and the command that converts it', async () => {
 		const form = await xfaForm(true);
 		const failed = await refusal('intake', [form, '--json']);
 		expect(failed?.code).toBe(2);
 		expect(failed?.stderr).toContain(form);
-		expect(failed?.stderr).toContain('pure XFA');
-	});
-
-	it('is refused by compare on either side', async () => {
-		const form = await xfaForm(true);
-		const failed = await refusal('compare', [form, form]);
-		expect(failed?.code).toBe(2);
-		expect(failed?.stderr).toContain('pure XFA');
+		expect(failed?.stderr).toContain('form-to-quill.mjs');
 	});
 
 	it('is told apart from a form whose drawn page is the form', async () => {
@@ -160,6 +248,90 @@ describe('a pure XFA form', () => {
 		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
 		const { pages } = JSON.parse(stdout) as { pages: { lines: { text: string }[] }[] };
 		expect(pages).toHaveLength(1);
-		expect(pages[0].lines.length).toBeGreaterThan(0);
+		expect(pages[0].lines.map((line) => line.text)).toEqual(['Please wait...']);
+	});
+
+	it('is read by compare from its layout, not its placeholder', async () => {
+		const form = await xfaForm(true);
+		const { stdout } = await run(process.execPath, [script('compare'), form, form, '--json']);
+		const result = JSON.parse(stdout) as Comparison;
+		expect(result.within).toBe(true);
+		expect(result.rows.map((row) => row.text)).toContain('NOMINATION FOR AWARD');
+	});
+});
+
+describe('form-to-quill', () => {
+	it(
+		'makes a pure XFA form an acroform quill whose fill lands on the drawn form',
+		async () => {
+			const form = await xfaForm(true);
+			const { root, version, quill, placed } = await converted(form, 'award');
+			expect(quill.quill).toMatchObject({ name: 'award', version, backend: 'acroform' });
+			const { fields } = quill.schema.main;
+			expect(fields.award).toMatchObject({
+				type: 'text',
+				max: 40,
+				description: 'Name of the award'
+			});
+			expect(fields.narrative).toMatchObject({ type: 'text', shape: 'lines' });
+			expect(fields.quarterly).toMatchObject({ type: 'boolean' });
+			expect(fields.category).toMatchObject({ type: 'enum', values: ['Airman', 'NCO'] });
+			expect(fields.level).toMatchObject({ type: 'enum', values: ['wing', 'group'] });
+			expect(fields.rank).toMatchObject({ type: 'text', description: 'GRADE' });
+			expect(
+				placed.fields.filter((each) => each.schema_field === 'level').map((each) => each.option)
+			).toEqual(['wing', 'group']);
+			expect((await gate(root, { strict: true })).fail).toBe(0);
+			const result = await renderedAgainst(root, 'award', form, {
+				award: 'Airman of the Quarter',
+				narrative: 'Led the squadron.',
+				quarterly: true,
+				category: 'NCO',
+				level: 'group',
+				rank: 'SSgt'
+			});
+			expect(result.within).toBe(true);
+			expect(result.onlySource).toEqual([]);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'keeps the pages of a fillable form, its fields taken off, and fills the same boxes',
+		async () => {
+			const form = await fillableForm();
+			const { root, directory, quill, placed } = await converted(form, 'leave_request');
+			const { fields } = quill.schema.main;
+			expect(fields.name).toMatchObject({ type: 'text', max: 30 });
+			expect(fields.reason).toMatchObject({ type: 'text', shape: 'lines' });
+			expect(fields.paid).toMatchObject({ type: 'boolean' });
+			expect(fields.kind).toMatchObject({ type: 'enum', values: ['Annual', 'Sick'] });
+			expect(fields.half).toMatchObject({ type: 'enum', values: ['am', 'pm'] });
+			expect(placed.fields).toHaveLength(6);
+			const { PDFDocument } = await import('pdf-lib');
+			const background = await PDFDocument.load(await readFile(join(directory, 'form.pdf')));
+			expect(background.getForm().getFields()).toEqual([]);
+			expect((await gate(root, { strict: true })).fail).toBe(0);
+			const result = await renderedAgainst(root, 'leave_request', form, {
+				name: 'Ada Lovelace',
+				reason: 'Family visit',
+				paid: true,
+				kind: 'Sick',
+				half: 'pm'
+			});
+			expect(result.within).toBe(true);
+			expect(result.onlySource).toEqual([]);
+		},
+		RENDER_MS
+	);
+
+	it('refuses a PDF with no form fields, naming the method for a document', async () => {
+		const document = await xfaForm(false);
+		const failed = await refusal('form-to-quill', [
+			document,
+			join(await temp.dir(), 'quills', 'memo')
+		]);
+		expect(failed?.code).toBe(2);
+		expect(failed?.stderr).toContain('make-quill');
 	});
 });

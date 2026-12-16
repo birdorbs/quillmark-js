@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * What a source PDF asks of a plate: its page size, the fonts it sets and how much text each
- * carries, the margins its text keeps, and every line and image with its position.
+ * carries, the margins its text keeps, and every line and image with its position. A pure XFA
+ * form is refused, and a PDF with fillable fields is measured with a note, each naming the
+ * command that converts a form: a form is never a plate.
  *
  * Usage: node intake.mjs <source.pdf> [--json]
  */
@@ -23,6 +25,18 @@ try {
 	console.error(error.message);
 	process.exit(2);
 }
+
+const convert = `node form-to-quill.mjs ${path} quills/<name>`;
+if (pdf.form === 'xfa') {
+	console.error(
+		`${path} is a pure XFA form: its quill fills the form's own fields, not a plate measured from it. Run \`${convert}\` beside this script.`
+	);
+	process.exit(2);
+}
+if (pdf.fields)
+	console.error(
+		`${path} has ${pdf.fields} fillable field${pdf.fields === 1 ? '' : 's'}. If it is a form someone fills in, its quill fills those fields: run \`${convert}\` beside this script instead.`
+	);
 
 if (json) {
 	console.log(JSON.stringify(pdf, null, '\t'));
