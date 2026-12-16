@@ -5,7 +5,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, parse, resolve } from 'node:path';
 import { within } from '../quill/paths.js';
@@ -33,19 +33,27 @@ async function isIndex(path: string): Promise<boolean> {
 	}
 }
 
+/** Every name an unmarked `build` laid at a site's root. */
+const LAID = new Set(['index.html', 'assets', 'quiver', 'app.css', 'carried.json', 'studio.json']);
+
 /**
  * Whether the directory at `at`, holding `entries`, is what a quillmark before the mark
- * wrote: a site (`index.html` over `quiver/quiver.json`), a single file (`index.html`
- * alone, carrying its files) or a `quills/` folder's pack (`quiver.json`).
+ * wrote: a site (`index.html` over `quiver/quiver.json`, and nothing a build does not lay),
+ * a single file (`index.html` alone, carrying its files) or a `quills/` folder's pack
+ * (`quiver.json`, and no page). A dotfile, such as one a file manager leaves, is passed over.
  */
 export async function wroteUnmarked(at: string, entries: string[]): Promise<boolean> {
-	if (entries.includes('index.html') && (await isIndex(join(at, 'quiver', 'quiver.json'))))
-		return true;
-	if (await isIndex(join(at, 'quiver.json'))) return true;
-	if (entries.length === 1 && entries[0] === 'index.html')
+	const seen = entries.filter((e) => !e.startsWith('.'));
+	if (seen.includes('index.html') && (await isIndex(join(at, 'quiver', 'quiver.json'))))
+		return seen.every((e) => LAID.has(e));
+	if (await isIndex(join(at, 'quiver.json'))) return !seen.includes('index.html');
+	if (seen.length === 1 && seen[0] === 'index.html')
 		return (await readFile(join(at, 'index.html'), 'utf8')).includes('id="quillmark-files"');
 	return false;
 }
+
+/** `path` with its links followed, where it exists. */
+const real = (path: string): Promise<string> => realpath(path).catch(() => path);
 
 /** `a, b and 3 more`: enough of a directory for its owner to know it. */
 function some(entries: string[]): string {
@@ -64,8 +72,8 @@ export async function assertClearable(
 	verb: Verb,
 	emptyOutDir: boolean
 ): Promise<void> {
-	const at = resolve(out);
-	const home = homedir();
+	const at = await real(resolve(out));
+	const home = await real(homedir());
 	const what =
 		at === parse(at).root
 			? 'the filesystem root'

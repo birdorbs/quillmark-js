@@ -210,9 +210,10 @@ describe('owning the output', () => {
 		const site = join(await temp.dir(), 'dist');
 		await layOut({ source: await quills(), out: site, page: PAGE, client: await stubClient() });
 		await rm(join(site, MARK));
-		await writeFile(join(site, 'stale.txt'), 'from a previous build');
+		await writeFile(join(site, 'assets', 'stale.js'), 'from a previous build');
+		await writeFile(join(site, '.DS_Store'), '');
 		await layOut({ source: await quills(), out: site, page: PAGE, client: await stubClient() });
-		expect(existsSync(join(site, 'stale.txt'))).toBe(false);
+		expect(existsSync(join(site, 'assets', 'stale.js'))).toBe(false);
 
 		await rm(join(site, MARK));
 		const pack = join(site, 'quiver');
@@ -224,9 +225,30 @@ describe('owning the output', () => {
 			'<html><head><script id="quillmark-files" type="application/octet-stream"></script></head></html>'
 		);
 		expect(await wroteUnmarked(single, ['index.html'])).toBe(true);
+		expect(await wroteUnmarked(single, ['.DS_Store', 'index.html'])).toBe(true);
 		await writeFile(join(single, 'index.html'), '<html><head></head></html>');
 		expect(await wroteUnmarked(single, ['index.html'])).toBe(false);
 		await expect(assertClearable(single, 'build', false)).rejects.toThrow(/did not write/);
+	});
+
+	it("refuses an unmarked site of the author's own over a pack, and a page beside a pack", async () => {
+		const site = await temp.dir();
+		await writeFile(join(site, 'index.html'), '<html></html>');
+		await writeFile(join(site, 'style.css'), 'body {}');
+		await layOut({
+			source: await quills(),
+			out: join(site, 'built'),
+			page: PAGE,
+			client: await stubClient()
+		});
+		await cp(join(site, 'built', 'quiver'), join(site, 'quiver'), { recursive: true });
+		await rm(join(site, 'built'), { recursive: true });
+		await expect(assertClearable(site, 'build', false)).rejects.toThrow(/style\.css/);
+
+		await rm(join(site, 'style.css'));
+		await cp(join(site, 'quiver'), site, { recursive: true });
+		await rm(join(site, 'quiver'), { recursive: true });
+		await expect(assertClearable(site, 'pack', false)).rejects.toThrow(/index\.html/);
 	});
 
 	it('refuses the filesystem root, the home directory and a repository root, whatever it is given', async () => {
