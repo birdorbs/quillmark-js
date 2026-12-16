@@ -1,11 +1,9 @@
-import { join } from 'node:path';
-import { fromDir, isDraft } from '@quillmark/quiver/node';
 import { AppError, readApp, siteName } from '../app/config.js';
 import { pageOf } from '../app/page.js';
-import { rootOf } from '../app/lay.js';
+import { draftsLeftOut, draftsNote, printedNote, rootOf } from '../app/lay.js';
 import { runApp } from '../serve/app.js';
 import { restRoutes } from '../serve/api.js';
-import { loadCatalog, NoQuills } from '../serve/catalog.js';
+import { loadCatalog } from '../serve/catalog.js';
 import { apiGuard, isLoopback } from '../serve/policy.js';
 import { Usage } from '../quill/target.js';
 import {
@@ -36,23 +34,6 @@ function portFrom(args: Args, env: string | undefined, file: number | undefined)
 	if (!Number.isInteger(port) || port < 0 || port > 65535)
 		throw new Usage(`${from} must be a port number, got "${said}"`);
 	return port;
-}
-
-/** The refusal of a `quills/` folder that packed nothing, naming the drafts left out of it
- *  and the two ways to serve them; the refusal as it was where there are none. */
-async function draftsLeftOut(err: NoQuills, root: string): Promise<Error> {
-	const quiver = await fromDir(root);
-	const drafts = quiver
-		.quillNames()
-		.reduce((n, name) => n + quiver.versionsOf(name).filter(isDraft).length, 0);
-	if (drafts === 0) return err;
-	const said =
-		drafts === 1
-			? 'the one version there is a draft, below 0.1.0, which serve leaves out. Pass --drafts to serve it'
-			: `the ${drafts} versions there are drafts, below 0.1.0, which serve leaves out. Pass --drafts to serve them`;
-	return new NoQuills(
-		`${err.message} from ${join(root, 'quills')}: ${said}, or --watch while you write a quill.`
-	);
 }
 
 /**
@@ -91,6 +72,10 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 				: String(err);
 
 	const drafts = watch || args.switches.has('--drafts') || app.drafts;
+	const left =
+		source.kind === 'quills' && !drafts
+			? await draftsLeftOut(source.root, 'serve', false, ', or --watch while you write a quill')
+			: [];
 	const { port: bound, serving } = await runApp({
 		source,
 		drafts,
@@ -114,14 +99,11 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 			await loadCatalog(quiver, describe, !watch);
 			return { route: () => false };
 		}
-	}).catch(async (err: unknown) => {
-		throw err instanceof NoQuills && source.kind === 'quills' && !drafts
-			? await draftsLeftOut(err, source.root)
-			: err;
 	});
 	const url = `http://${loopback ? 'localhost' : (names[0] ?? host)}:${bound}/`;
 	io.out(`quillmark serve: ${url}`);
 	io.out(`  ${serving}`);
+	if (left.length > 0) io.err(printedNote(draftsNote('serve', left)));
 	if (!loopback)
 		io.err(
 			`warning: serve has no authentication, and it is listening on ${host}: put it behind a proxy or a private network that decides who reaches it.`
