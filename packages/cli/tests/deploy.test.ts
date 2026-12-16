@@ -12,7 +12,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, join, parse } from 'node:path';
 import { CLIENT } from '../src/quill/paths.js';
 import {
 	assertClient,
@@ -23,6 +24,8 @@ import {
 	type Page,
 	type Source
 } from '../src/app/lay.js';
+import { MARK, assertClearable, wroteUnmarked } from '../src/app/out.js';
+import { layFile } from '../src/app/single.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-deploy-');
@@ -172,13 +175,103 @@ describe('the layout', () => {
 });
 
 describe('owning the output', () => {
-	it('clears it: a previous generation does not bleed through', async () => {
+	it('clears what it wrote: a previous generation does not bleed through', async () => {
 		const out = join(await temp.dir(), 'dist');
-		await mkdir(out, { recursive: true });
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
+		expect(existsSync(join(out, MARK))).toBe(true);
 		await writeFile(join(out, 'stale.txt'), 'from a previous build');
 		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
 
 		expect(existsSync(join(out, 'stale.txt'))).toBe(false);
+		expect(existsSync(join(out, MARK))).toBe(true);
+	});
+
+	it('refuses a directory it did not write, naming what it holds and the switch, unless given it', async () => {
+		const out = await temp.dir();
+		await writeFile(join(out, 'notes.txt'), 'keep me');
+		const lay = async (emptyOutDir: boolean) =>
+			layOut({ source: await quills(), out, emptyOutDir, page: PAGE, client: await stubClient() });
+
+		await expect(lay(false)).rejects.toThrow(/did not write \(notes\.txt\).*--empty-out-dir/);
+		expect(await readFile(join(out, 'notes.txt'), 'utf8')).toBe('keep me');
+		await lay(true);
+		expect(existsSync(join(out, 'notes.txt'))).toBe(false);
+		expect(existsSync(join(out, MARK))).toBe(true);
+	});
+
+	it('refuses a file where the out would be', async () => {
+		const out = join(await temp.dir(), 'dist');
+		await writeFile(out, 'not a directory');
+		await expect(assertClearable(out, 'build', false)).rejects.toThrow(/it is a file/);
+		await expect(assertClearable(out, 'build', true)).resolves.toBeUndefined();
+	});
+
+	it('clears a build, a single file or a pack an older quillmark wrote, with no mark', async () => {
+		const site = join(await temp.dir(), 'dist');
+		await layOut({ source: await quills(), out: site, page: PAGE, client: await stubClient() });
+		await rm(join(site, MARK));
+		await writeFile(join(site, 'assets', 'stale.js'), 'from a previous build');
+		await writeFile(join(site, '.DS_Store'), '');
+		await layOut({ source: await quills(), out: site, page: PAGE, client: await stubClient() });
+		expect(existsSync(join(site, 'assets', 'stale.js'))).toBe(false);
+
+		await rm(join(site, MARK));
+		const pack = join(site, 'quiver');
+		expect(await wroteUnmarked(pack, ['quiver.json'])).toBe(true);
+
+		const single = await temp.dir();
+		await writeFile(
+			join(single, 'index.html'),
+			'<html><head><script id="quillmark-files" type="application/octet-stream"></script></head></html>'
+		);
+		expect(await wroteUnmarked(single, ['index.html'])).toBe(true);
+		expect(await wroteUnmarked(single, ['.DS_Store', 'index.html'])).toBe(true);
+		await writeFile(join(single, 'index.html'), '<html><head></head></html>');
+		expect(await wroteUnmarked(single, ['index.html'])).toBe(false);
+		await expect(assertClearable(single, 'build', false)).rejects.toThrow(/did not write/);
+	});
+
+	it("refuses an unmarked site of the author's own over a pack, and a page beside a pack", async () => {
+		const site = await temp.dir();
+		await writeFile(join(site, 'index.html'), '<html></html>');
+		await writeFile(join(site, 'style.css'), 'body {}');
+		await layOut({
+			source: await quills(),
+			out: join(site, 'built'),
+			page: PAGE,
+			client: await stubClient()
+		});
+		await cp(join(site, 'built', 'quiver'), join(site, 'quiver'), { recursive: true });
+		await rm(join(site, 'built'), { recursive: true });
+		await expect(assertClearable(site, 'build', false)).rejects.toThrow(/style\.css/);
+
+		await rm(join(site, 'style.css'));
+		await cp(join(site, 'quiver'), site, { recursive: true });
+		await rm(join(site, 'quiver'), { recursive: true });
+		await expect(assertClearable(site, 'pack', false)).rejects.toThrow(/index\.html/);
+	});
+
+	it('refuses the filesystem root, the home directory and a repository root, whatever it is given', async () => {
+		const repo = await temp.dir();
+		await mkdir(join(repo, '.git'));
+		await writeFile(join(repo, 'README.md'), 'a project');
+		for (const [out, said] of [
+			[parse(process.cwd()).root, /the filesystem root/],
+			[homedir(), /your home directory/],
+			[repo, /a repository's root/]
+		] as const)
+			for (const verb of ['build', 'pack'] as const)
+				await expect(assertClearable(out, verb, true), out).rejects.toThrow(said);
+		expect(existsSync(join(repo, 'README.md'))).toBe(true);
+	});
+
+	it('refuses a directory it did not write before it lays a single file', async () => {
+		const out = await temp.dir();
+		await writeFile(join(out, 'notes.txt'), 'keep me');
+		await expect(
+			layFile({ source: await quills(), out, page: PAGE, client: await temp.dir() })
+		).rejects.toThrow(/--empty-out-dir/);
+		expect(await readFile(join(out, 'notes.txt'), 'utf8')).toBe('keep me');
 	});
 
 	it('refuses before it deletes', async () => {

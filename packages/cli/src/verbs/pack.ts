@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import { draftsLeftOut, draftsNote, isQuillDir, printedNote, rootOf } from '../app/lay.js';
+import { EMPTY_OUT_DIR, assertClearable, mark } from '../app/out.js';
 import { OUT, inQuill, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import { Usage } from '../quill/target.js';
@@ -42,8 +43,10 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 			);
 		const out = resolve(io.cwd, said);
 		const drafts = args.switches.has('--drafts');
+		await assertClearable(out, 'pack', args.switches.has(EMPTY_OUT_DIR));
 		const left = await draftsLeftOut(source.root, 'pack', drafts);
 		const packed = await packQuills(source.root, out, { drafts });
+		await mark(out, 'pack');
 		const notes = left.length === 0 ? [] : [draftsNote('pack', left)];
 		for (const note of notes) io.err(printedNote(note));
 		io.out(
@@ -85,7 +88,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 
 export const packVerb: Verb = {
 	run: runPack,
-	spec: { values: ['--out'], switches: ['--drafts'], words: 1 },
+	spec: { values: ['--out'], switches: ['--drafts', EMPTY_OUT_DIR], words: 1 },
 	summary: ['pack', 'Pack the quill into one .quill file'],
 	help: [
 		'quillmark pack: pack a quill into one .quill file.',
@@ -97,7 +100,10 @@ export const packVerb: Verb = {
 		'Options:',
 		'  -o, --out <path>      A quill: the .quill file. Default: <name>-<version>.quill',
 		"                        here, in the quill's out/ when run inside it.",
-		'                        A quills/ folder: the directory to write, needed.',
+		'                        A quills/ folder: the directory to write, needed,',
+		'                        cleared first if quillmark wrote it.',
+		'      --empty-out-dir   From a quills/ folder, clear -o even when it holds',
+		'                        files quillmark did not write.',
 		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 		JSON_OPTION,
 		'',

@@ -3,6 +3,7 @@ import { pageOf } from '../app/page.js';
 import { join, resolve } from 'node:path';
 import { draftsLeftOut, draftsNote, isQuillDir, layOut, printedNote, rootOf } from '../app/lay.js';
 import { layFile } from '../app/single.js';
+import { EMPTY_OUT_DIR } from '../app/out.js';
 import { OUT, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import {
@@ -35,7 +36,13 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 	const drafts = args.switches.has('--drafts') || app.drafts;
 	const left = source.kind === 'quills' ? await draftsLeftOut(source.root, 'build', drafts) : [];
 	const lay = args.switches.has('--single-file') ? layFile : layOut;
-	const at = await lay({ source, out, drafts, page: await pageOf(app, source, io.cwd) });
+	const at = await lay({
+		source,
+		out,
+		drafts,
+		emptyOutDir: args.switches.has(EMPTY_OUT_DIR),
+		page: await pageOf(app, source, io.cwd)
+	});
 	const notes = left.length === 0 ? [] : [draftsNote('build', left)];
 	for (const note of notes) io.err(printedNote(note));
 	io.out(`quillmark build: ${at}`);
@@ -44,7 +51,11 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 
 export const buildVerb: Verb = {
 	run: build,
-	spec: { values: ['--out', '--config'], switches: ['--drafts', '--single-file'], words: 1 },
+	spec: {
+		values: ['--out', '--config'],
+		switches: ['--drafts', '--single-file', EMPTY_OUT_DIR],
+		words: 1
+	},
 	summary: ['build', 'Write the app as a static site; serve needs no build'],
 	help: [
 		'quillmark build: write the app as a static site, for a host that serves files.',
@@ -56,7 +67,9 @@ export const buildVerb: Verb = {
 		'',
 		'Options:',
 		'  -o, --out <dir>       Default: dist/ beside quills/, out/dist/ in a quill,',
-		'                        or dist/ here.',
+		'                        or dist/ here. Cleared first, if quillmark wrote it.',
+		'      --empty-out-dir   Clear -o even when it holds files quillmark did not',
+		'                        write, which is refused without it.',
 		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 		'      --single-file     Write the app as one index.html that opens from disk,',
 		'                        with no server.',

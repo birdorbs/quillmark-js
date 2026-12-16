@@ -20,6 +20,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { init } from '@quillmark/wasm';
+import { MARK } from '../src/app/out.js';
 import { scratch } from './helpers/collection.js';
 
 const run = promisify(execFile);
@@ -778,6 +779,30 @@ describe('quillmark build', () => {
 		expect(existsSync(join(source, 'dist', 'quiver', 'quiver.json'))).toBe(true);
 	}, 60_000);
 
+	it('rebuilds over what it wrote, and refuses a directory it did not unless given --empty-out-dir', async () => {
+		const source = await temp.collection();
+		const out = join(await temp.dir(), 'site');
+		await mkdir(out);
+		await writeFile(join(out, 'notes.txt'), 'keep me');
+		for (const args of [
+			['build', '-o', out],
+			['build', '--single-file', '-o', out]
+		]) {
+			const failure = await refused(args, source);
+			expect(failure.message, args.join(' ')).toMatch(/did not write \(notes\.txt\)/);
+			expect(failure.message, args.join(' ')).toMatch(/--empty-out-dir/);
+			expect(failure.code, args.join(' ')).toBe(2);
+			expect(await readFile(join(out, 'notes.txt'), 'utf8')).toBe('keep me');
+		}
+
+		await run(process.execPath, [BIN, 'build', '-o', out, '--empty-out-dir'], { cwd: source });
+		expect(existsSync(join(out, 'notes.txt'))).toBe(false);
+		await run(process.execPath, [BIN, 'build', '--single-file', '-o', out], { cwd: source });
+		expect((await readdir(out)).sort()).toEqual([MARK, 'index.html'].sort());
+		await run(process.execPath, [BIN, 'build', '-o', out], { cwd: source });
+		expect(existsSync(join(out, 'quiver', 'quiver.json'))).toBe(true);
+	}, 60_000);
+
 	it('refuses the target words build once took', async () => {
 		const source = await temp.collection();
 		for (const [args, said] of [
@@ -848,6 +873,25 @@ describe('quillmark pack', () => {
 		expect(empty.message).toMatch(/--drafts/);
 		expect(empty.code).toBe(1);
 		expect(existsSync(fresh)).toBe(false);
+	}, 60_000);
+
+	it('repacks over what it wrote, and refuses a directory it did not unless given --empty-out-dir', async () => {
+		const source = await temp.collection();
+		const out = join(await temp.dir(), 'packed');
+		await mkdir(out);
+		await writeFile(join(out, 'notes.txt'), 'keep me');
+		const failure = await refused(['pack', '-o', out], source);
+		expect(failure.message).toMatch(/did not write \(notes\.txt\)/);
+		expect(failure.message).toMatch(/--empty-out-dir/);
+		expect(failure.code).toBe(2);
+		expect(await readFile(join(out, 'notes.txt'), 'utf8')).toBe('keep me');
+
+		await run(process.execPath, [BIN, 'pack', '-o', out, '--empty-out-dir'], { cwd: source });
+		expect(existsSync(join(out, 'notes.txt'))).toBe(false);
+		expect(existsSync(join(out, MARK))).toBe(true);
+		await run(process.execPath, [BIN, 'pack', '-o', out], { cwd: source });
+		expect(existsSync(join(out, MARK))).toBe(true);
+		expect(existsSync(join(out, 'quiver.json'))).toBe(true);
 	}, 60_000);
 
 	it('needs -o for a quills/ folder, and -o naming a .quill for one quill', async () => {
