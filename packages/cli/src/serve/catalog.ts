@@ -15,6 +15,9 @@ export interface Catalog {
 /** A start refused: which quill, and the engine's diagnostics as text. */
 export class LoadFailed extends Error {}
 
+/** A start refused because the pack held no quill at all. */
+export class NoQuills extends LoadFailed {}
+
 /** The built quiver at `dir`, every quill loaded. Not `strict`, as under `--watch`, a quill
  *  that does not load is left out with a line, since the author's page shows them why. */
 export async function loadCatalog(
@@ -35,6 +38,6 @@ export async function loadCatalog(
 				console.error(`${ref} does not load, so the API leaves it out:\n${format(err)}`);
 			}
 		}
-	if (strict && quills.size === 0) throw new LoadFailed('there are no quills to serve');
+	if (strict && quills.size === 0) throw new NoQuills('there are no quills to serve');
 	return { quiver, quills };
 }

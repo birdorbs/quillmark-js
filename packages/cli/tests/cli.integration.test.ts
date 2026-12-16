@@ -14,7 +14,7 @@
 
 import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -912,6 +912,18 @@ describe('quillmark serve', () => {
 		expect((await refused(['serve', '--host', '0.0.0.0', '-p', '0'], lone)).message).toMatch(
 			/answers only the names it is told/
 		);
+	}, 60_000);
+
+	it('names the drafts it left out, and the flags that serve them, when nothing else is left', async () => {
+		const source = await temp.collection();
+		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor, and `showcase` is not.
+		await rm(join(source, 'quills', 'showcase'), { recursive: true });
+		const empty = await refused(['serve', '-p', '0'], source);
+		expect(empty.message).toMatch(/no quills to serve/);
+		expect(empty.message).toMatch(/draft/);
+		expect(empty.message).toMatch(/--drafts/);
+		expect(empty.message).toMatch(/--watch/);
+		expect(empty.code).toBe(1);
 	}, 60_000);
 
 	it('warns that it has no authentication on a public address', async () => {
