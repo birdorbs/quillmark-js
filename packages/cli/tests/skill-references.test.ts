@@ -175,19 +175,34 @@ describe('the commands the pages and the plugin spell', () => {
 	const BIN = fileURLToPath(new URL('../dist/bin/quillmark.js', import.meta.url));
 	const SKILLS = fileURLToPath(new URL('../../../plugins/quillmark/skills/', import.meta.url));
 
+	const texts = async () => [
+		...(await Promise.all(
+			(await readdir(fileURLToPath(new URL('../skill/', import.meta.url))))
+				.filter((f) => f.endsWith('.md'))
+				.map(page)
+		)),
+		...(await Promise.all(
+			(await readdir(SKILLS)).map((skill) => readFile(join(SKILLS, skill, 'SKILL.md'), 'utf8'))
+		))
+	];
+
+	it('name `docs` pages this quillmark prints', async () => {
+		const named = new Set(
+			(await texts()).flatMap((text) =>
+				[...text.matchAll(/npx quillmark(?:@[\w.]+)? docs ([\w-]+)/g)].map((m) => m[1]!)
+			)
+		);
+		expect(named.size).toBeGreaterThan(0);
+		for (const name of named)
+			await expect(
+				promisify(execFile)(process.execPath, [BIN, 'docs', name]),
+				name
+			).resolves.toMatchObject({ stdout: expect.stringMatching(/^#{1,3} /) });
+	});
+
 	it('name verbs this quillmark has', async () => {
-		const texts = [
-			...(await Promise.all(
-				(await readdir(fileURLToPath(new URL('../skill/', import.meta.url))))
-					.filter((f) => f.endsWith('.md'))
-					.map(page)
-			)),
-			...(await Promise.all(
-				(await readdir(SKILLS)).map((skill) => readFile(join(SKILLS, skill, 'SKILL.md'), 'utf8'))
-			))
-		];
 		const spelled = new Set(
-			texts.flatMap((text) =>
+			(await texts()).flatMap((text) =>
 				[...text.matchAll(/npx quillmark(?:@[\w.]+)? ([a-z]+)/g)].map((m) => m[1]!)
 			)
 		);
