@@ -3,7 +3,7 @@
  * passes, and it carries what the project reaches and nothing it does not.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mkdir, readFile, readdir, truncate, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import { layStarter } from '../src/quill/starter.js';
 import { render } from '../src/render.js';
 import { quillAtPath } from '../src/quill/target.js';
 import { untar } from '../src/quill/tar.js';
+import { fetchBytes } from '../src/quill/universe.js';
 import { scratch } from './helpers/collection.js';
 import { tarball, universe, type Package } from './helpers/universe.js';
 
@@ -303,6 +304,26 @@ describe('adopt', () => {
 			/workspace export/
 		);
 		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
+	});
+});
+
+describe('fetchBytes', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
+	});
+
+	it('names NODE_USE_ENV_PROXY where HTTPS_PROXY is set and the fetch fails, and not once it is set', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
+		vi.stubEnv('HTTPS_PROXY', 'http://proxy.example:3128');
+		vi.stubEnv('NODE_USE_ENV_PROXY', '');
+		await expect(fetchBytes('https://packages.typst.org/x')).rejects.toThrow(
+			/HTTPS_PROXY is set, .*NODE_USE_ENV_PROXY=1/
+		);
+		vi.stubEnv('NODE_USE_ENV_PROXY', '1');
+		await expect(fetchBytes('https://packages.typst.org/x')).rejects.toThrow(
+			/^could not reach https:\/\/packages\.typst\.org\/x$/
+		);
 	});
 });
 

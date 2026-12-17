@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`adopt` names `NODE_USE_ENV_PROXY=1` when it cannot reach Typst Universe and `HTTPS_PROXY` is set**, since Node's fetch goes through the proxy only with it, from Node 22.21.
+
 **`docs` prints the engine's full reference.** `npx quillmark docs quill-yaml-reference`, `typst-backend` and `acroform-backend` print quillmark.dev's Quill.yaml, Typst backend and PDF form pages as the engine this release runs has them, with no network, and the guide's shorter pages point to them where they pointed to the site.
 
 **`check <name>` names the version it checked**, as `pass  letter@0.1.0`, where it printed the name as typed. `docs plate-patterns` says Roboto is the engine's default font and Libertinus Serif is Typst's, which a quill sets text in only where it carries the font.

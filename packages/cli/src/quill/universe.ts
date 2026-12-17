@@ -14,12 +14,25 @@ export const NAMESPACE = 'preview';
 /** `url`'s bytes. Tests hand `adopt` their own, so no test reaches the network. */
 export type Fetch = (url: string) => Promise<Uint8Array>;
 
+/** Why a fetch that failed may not have used the proxy the environment names: Node's fetch
+ *  reads `HTTPS_PROXY` only under `NODE_USE_ENV_PROXY=1` or `--use-env-proxy`. */
+function proxyUnused(): string {
+	const named = ['HTTPS_PROXY', 'https_proxy'].find((name) => process.env[name]);
+	const used =
+		process.env.NODE_USE_ENV_PROXY === '1' ||
+		process.execArgv.includes('--use-env-proxy') ||
+		(process.env.NODE_OPTIONS ?? '').includes('--use-env-proxy');
+	return named === undefined || used
+		? ''
+		: `: ${named} is set, and Node's fetch goes through it only with NODE_USE_ENV_PROXY=1 set too, from Node 22.21`;
+}
+
 export const fetchBytes: Fetch = async (url) => {
 	let response: Response;
 	try {
 		response = await fetch(url);
 	} catch (err) {
-		throw new Error(`could not reach ${url}`, { cause: err });
+		throw new Error(`could not reach ${url}${proxyUnused()}`, { cause: err });
 	}
 	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
 	return new Uint8Array(await response.arrayBuffer());
