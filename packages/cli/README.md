@@ -31,115 +31,14 @@ npx quillmark serve --open
 
 `serve` runs the Quillmark App over the quills from one process: the web page and a REST API that validates and renders for code. It needs no build and no config.
 
-**What people get.** The page lists the quills served. A person picks one, fills in the form beside a live preview, and downloads the page as PDF, or as Word for a Typst quill, rendered in their browser. A document they edit is kept in the browser's **Documents** drawer, one tab editing it at a time; **Save as file** writes it to a `.quillmark.json` that the drawer's **Open file…** or a drop on the page opens again, since a browser may clear what it stores; **Copy link** makes a link carrying the whole document, for someone else to open and finish. The page opens each quill on its example document and shows none of the author's controls; `web.author_controls: true` shows them, and so does `--watch`.
-
-**Run it.** From the quill or the `quills/` folder you are in, or naming one:
-
 ```sh
 npx quillmark check && npx quillmark serve --open    # http://localhost:4175/
 npx quillmark serve public/quills                    # a directory pack wrote, as it is
 ```
 
-**Configure it.** `app.yaml` beside `quills/` names the app, picks what is served, and sets where it listens and the limits on what it is asked; `app.css` beside it sets the page's colours and type. Both are optional, and `check` holds them to what `serve` refuses, so one gate covers a deploy.
-
-**Deploy it.** Any host that runs Node 22 or later and gives it a `PORT` runs `npx quillmark serve --host 0.0.0.0`, with the names it is reached by under `allow_hosts`. There is no authentication: put it behind a proxy or a private network that decides who reaches it. A host that serves files and runs nothing takes `build`'s [static site](#shipping-a-static-site) instead: the same page, without the API.
-
-**What it loads.** It packs the quills once and loads every one before it listens: a quill that does not load stops it, and a new quill or version is served after a restart.
-
-**What it answers.** It binds `127.0.0.1:4175`, this machine alone; on any other address it prints that there is no authentication, and it answers only the names `allow_hosts` lists. It compresses the page's assets, brotli or gzip, so a first visit is about 12 MB rather than 40. Every answer carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; a header that depends on where the app is embedded or proxied, a `Content-Security-Policy` or `Strict-Transport-Security`, is the proxy's to set. It logs one line per API request, its time, the address it came from, method, path, status and duration, and one for each refusal by name or origin, and never a body.
-
-**Size the machine for the renders.** Every validate and render runs in a child process, `limits.workers` of them, each about 170 MB at rest, and one render can grow its process's engine memory to 4 GiB, the most a WASM instance holds. Give the container roughly 1.5 GiB per worker plus the main process, and set `limits.workers` to what it has: a process past 1.5 GiB after a job is replaced, and so is one that traps or passes the render timeout, so a document that exhausts the engine costs that process and not the server. There is no rate limit: the workers and the queue bound what the server spends at once, a full queue answers `503`, and how often one caller may ask is the proxy's to decide.
+quillmark.dev documents the app, and `npx quillmark docs <page>` prints each of its pages offline: [Run Quillmark App](https://quillmark.dev/app/) (`app`), [Deploy Quillmark App](https://quillmark.dev/app/deploy/) (`app-deploy`), [The HTTP API](https://quillmark.dev/app/api/) (`app-api`) and [app.yaml and app.css](https://quillmark.dev/app/config/) (`app-config`).
 
 `--watch` is the same server and the same page with the author's preset: a repack on every save, the controls shown, and a quill that does not load shown rather than fatal ([Looking at it](#looking-at-it)).
-
-### The API
-
-`/api` is the same quills for code, and `GET /api/openapi.json` describes it, each quill's document schema included as a component named by the quill, so a client generated from it has a type per quill. A document is Markdown, which names its own quill, or the authoring JSON `get_quill`'s `schema` describes, with `quill` beside it. Diagnostics are the engine's, each with its `path` in the document.
-
-| Route                   | Does                                                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/quills`       | every quill served, its versions newest first, its title, its description and its formats                                                                                 |
-| `GET /api/quills/{ref}` | one quill: the JSON Schema of its document, its blank form and its example, as Markdown and as JSON                                                                       |
-| `POST /api/validate`    | `{ document, quill?, strict? }` held to the quill: `ok`, the diagnostics and the document back, canonical; a document that fails is still a `200`                         |
-| `POST /api/render`      | `{ document?, quill?, format?, today?, ppi?, title?, pages?, blank?, strict?, attachments? }`: the file's bytes, or every page as base64 under `Accept: application/json` |
-| `POST /api/link`        | `{ document, quill?, name? }`: a `url` that opens the document in the web page, for a person to review, finish and download, with its diagnostics                         |
-| `GET /healthz`          | whether the render workers are ready                                                                                                                                      |
-
-```sh
-curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
-  -d '{"document": "~~~\n$quill: letter\ntitle: Hello\n~~~\n"}' -o letter.pdf
-```
-
-A Markdown document can be the body itself, as `text/markdown`, with the rest of the request in the query; `pages` there is comma-separated:
-
-```sh
-curl -X POST 'localhost:4175/api/render?format=png&pages=0' -H 'content-type: text/markdown' \
-  --data-binary @letter.md -o letter.png
-```
-
-A link carries the document whole in its `#doc=` fragment, which never reaches the server, so the server keeps nothing and the link works as long as the document's quill version is served. `url` is the address the request reached, or the one a proxy names in `X-Forwarded-Host` and `X-Forwarded-Proto`; `fragment` alone goes after the app's root where callers reach it elsewhere. A document with errors still makes a link, since the person opening it is the one who finishes it. With `web.enabled: false` there is no page to open, and the route is a `404`.
-
-```sh
-curl -X POST localhost:4175/api/link -H 'content-type: application/json' \
-  -d '{"quill": "letter", "name": "Offer for J. Doe", "document": {"fields": {"title": "Offer"}}}'
-```
-
-A misspelled field is a warning, not an error, so a render that carries one still succeeds with the field left out. `strict: true` refuses any warning, a `422` with `serve::strict_refused` from render and `ok: false` from validate, as `quillmark check --strict` does. The diagnostics are the document's and the render's; the quill's own, which only its author can fix, are `check`'s to print.
-
-`pages` picks PNG or SVG pages, from 0, each once. A render answered as one file carries `X-Quillmark-Warnings`, how many warnings the JSON answer would list; a page at a listed origin can read it and `Content-Disposition`. Every `GET` answers `HEAD`. Attachments ride as base64 under their keys, or as multipart with the JSON in a `request` part and one file part per key, and those the document does not name are dropped before the render.
-
-A failure is `{ ok: false, error: { code, message, hint }, diagnostics }` with a `serve::` code:
-
-| Status | When                                                                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------------------- |
-| `400`  | the request does not fit; `pages` with PDF or Word, empty, repeated or past the last page is `serve::pages_invalid` |
-| `403`  | a call from a browser page at an origin that is neither the app's own nor listed under `api.cors_origins`           |
-| `404`  | a quill not served                                                                                                  |
-| `405`  | a method the route does not take, with `Allow`                                                                      |
-| `413`  | past a limit                                                                                                        |
-| `422`  | a document that does not parse or render, or draws a warning under `strict`                                         |
-| `503`  | the queue is full, with `Retry-After`                                                                               |
-| `504`  | past the render timeout                                                                                             |
-
-### app.yaml
-
-The person running the app configures it in `app.yaml` beside `quills/`, or names one with `--config`. Every key is optional, and an unknown key is refused. A lone quill serves with none: to configure one, keep `app.yaml` outside it and name it with `--config`, or move the quill under `quills/`, since a file in a quill's directory is packed with it.
-
-```yaml
-name: Office forms
-description: The forms the office fills in.
-quills: . # the directory holding quills/, a quill, a .quill or a directory pack wrote
-drafts: false
-listen: { host: 127.0.0.1, port: 4175 }
-allow_hosts: [forms.example.org] # names answered beside localhost
-web:
-  enabled: true
-  theme: app.css
-  author_controls: false
-  links: { GitHub: https://github.com/you/forms } # labels and https:// addresses, past the verbs
-api: { enabled: true, cors_origins: [https://intranet.example.org] }
-limits:
-  workers: 3 # render processes, 1 or more; default the CPU count less one, at most 4
-  queue: 48 # requests waiting beyond them; default 16 a worker
-  render_timeout_ms: 30000
-  document_bytes: 1048576
-  attachment_bytes: 10485760
-  request_bytes: 26214400
-  max_ppi: 300
-```
-
-`--port` beats the `PORT` variable a hosting platform sets, which beats `listen.port`. `serve` reads every key, `build` reads `name`, `description`, `quills`, `drafts` and the `web` keys and ignores the rest; `check` holds `app.yaml` and its theme in the working directory to what `serve` and `build` would refuse, and `init`, `adopt`, `render` and `pack` read neither file.
-
-### app.css
-
-`app.css` beside `app.yaml`, or the file `web.theme` names, themes the page through the dials [`@quillmark/svelte`'s theming page](../svelte/THEMING.md) documents and nothing else: rules on `:root`, optionally inside `@media`, setting `--qm-bg`, `--qm-fg`, `--qm-accent`, `--qm-danger`, `--qm-review`, `--qm-font`, `--qm-font-mono`, `--qm-font-size`, `--qm-radius`, `--qm-space`, `--qm-tail` and `color-scheme`. Any other selector or property, an `@import`, an `@font-face` or a `url()` is refused with its line, so fonts are the system's.
-
-```css
-:root {
-	--qm-accent: #0b7285;
-	color-scheme: light dark;
-}
-```
 
 ## Starting a quill
 
@@ -279,75 +178,7 @@ npx quillmark check && npx quillmark build --single-file    # dist/index.html, o
 
 ### What a host owes it
 
-Four rules, the same on every host:
-
-| Rule                                          | Why                                                                                                                                      |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| serve `assets/*` immutable                    | hash-named, so revalidating one can only return 304: a wasted round-trip per asset per visit                                             |
-| do not cache `quiver/quiver.json` at the edge | the one name the loader reads that carries no digest, and a stale one pins readers to old quills                                         |
-| a missing path is a 404                       | an SPA fallback — the commonest default there is — answers 200 with the client's HTML, which the loader refuses as not the file it named |
-| serve over https                              | nothing checks the artifact's bytes against their names, so the channel is what answers a corrupted or substituted one                   |
-
-The second rule covers the edge alone. The browser layer is the loader's own — `quiver.json` fetched `no-cache`, every digest-carrying name `force-cache` — so a host that sets no cache header at all is already correct there. An edge serving one generation's `quiver.json` after the next has shipped is the one staleness the addressing cannot catch.
-
-On Vercel, a `vercel.json` at the repository root is the whole of it — a missing path is already a 404 and everything but `assets/*` already revalidates:
-
-```json
-{
-	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"buildCommand": "npx quillmark check && npx quillmark build",
-	"outputDirectory": "dist",
-	"headers": [
-		{
-			"source": "/assets/(.*)",
-			"headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-		}
-	]
-}
-```
-
-Netlify takes the same shape in a root `netlify.toml`: `[build]` for the command and the publish directory, one `[[headers]]` block for `assets/*`. On a host reading `_headers` or `_redirects` out of the served directory itself, write them after the build rather than committing them — `build` clears what it writes, so a file placed there beforehand is gone before the deploy uploads.
-
-For GitHub Pages, the build is the gate, `quillmark build` and an artifact upload:
-
-```yaml
-# .github/workflows/app.yml
-name: App
-on:
-  push:
-    branches: [main]
-permissions:
-  contents: read
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npx quillmark@latest check
-      - run: npx quillmark@latest build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-```
-
-Keep the deploy in your own repository, as above: nothing outside it then holds `pages: write`.
-
-A deploy is frozen at a commit, so the repack loop is the local one, over a working tree.
+[Deploy Quillmark App](https://quillmark.dev/app/deploy/#a-static-site) gives the four rules every host keeps, and a setup for GitHub Pages, Netlify, Vercel and a server of your own (`npx quillmark docs app-deploy`). A deploy is frozen at a commit, so the repack loop is the local one, over a working tree.
 
 ## Pinning a release
 

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`docs` carries quillmark.dev's pages on building a quill and running the app**, copied from the site's source when the release is cut: the Quill.yaml, Typst and PDF form references, Creating Quills, Wrap a Typst Template, versioning, editor regions, Markdown syntax, card YAML, diagnostic codes and the four app pages. `npx quillmark docs` lists each with its description. The `from-typst`, `quill-yaml` and `plate-patterns` pages, and the `serve`, `api`, `app-yaml` and `app-css` sections of the README, are gone: their content is on those pages, and each old name is refused with the page that now holds it, as `docs from-typst` names `wrapping-typst-templates`. The README's app sections point to the site.
+
 **The help and the package description say what the CLI is for in plain words**: build fill-in document forms, render them to PDF or Word, and serve them as an app.
 
 **`adopt` names `NODE_USE_ENV_PROXY=1` when it cannot reach Typst Universe and `HTTPS_PROXY` is set**, since Node's fetch goes through the proxy only with it, from Node 22.21.

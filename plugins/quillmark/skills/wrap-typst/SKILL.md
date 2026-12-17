@@ -11,7 +11,7 @@ If the person has only PDFs or Word files, use `make-quill`. Wrap as much as the
 
 ## Steps
 
-1. **Set up.** Work in the directory holding the person's `quills/`, or a new one. Run `npx quillmark@latest docs README` and `npx quillmark@latest docs from-typst`, and take every command and mapping from those pages, always as `npx quillmark@latest`.
+1. **Set up.** Work in the directory holding the person's `quills/`, or a new one. Run `npx quillmark@latest docs README` and `npx quillmark@latest docs wrapping-typst-templates`, and take every command and mapping from those pages, always as `npx quillmark@latest`.
 2. **Adopt** the template's Typst Universe name, or the project's main file, into `quills/<name>/0.1.0`. Never vendor a template, package or font by hand. From the report, ask the person for each font no file supplies, and tell them of any package naming no licence.
 3. **Render the reference** before any field exists, and look at every page: it is what the quill must print. Render it to a `.docx` too, and hand the person that Word file now, with its warnings.
 4. **Sort the arguments.** Each argument the example file sets is a field; one it never sets keeps the template's default and stays out of the schema. The content after the call is the body, as Markdown. Layout, such as `#v(1fr)` or a signature block after the prose, stays in the plate, its literals fields like any argument. Content Markdown has no form for is left out and reported.

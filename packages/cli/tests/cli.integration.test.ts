@@ -1179,16 +1179,15 @@ describe('quillmark serve', () => {
 });
 
 describe('quillmark docs', () => {
-	it('lists the guide and reference pages, and prints one whole', async () => {
+	it('lists the guide and the site pages, and prints one whole', async () => {
 		const at = await temp.dir();
 		const { stdout } = await run(process.execPath, [BIN, 'docs'], { cwd: at });
 		const listed = [...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1]);
 		expect(listed[0]).toBe('README');
-		expect(listed).toContain('quill-yaml');
 
 		for (const [name, path] of [
-			['quill-yaml', '../skill/quill-yaml.md'],
-			['typst-backend', '../skill/reference/typst-backend.md']
+			['make-quill', '../skill/make-quill.md'],
+			['app-config', '../skill/reference/app-config.md']
 		] as const) {
 			expect(listed, name).toContain(name);
 			const page = await run(process.execPath, [BIN, 'docs', name], { cwd: at });
@@ -1200,23 +1199,10 @@ describe('quillmark docs', () => {
 		expect(failure.code).toBe(2);
 	});
 
-	it("prints the README's sections on running the app", async () => {
-		const at = await temp.dir();
-		const { stdout } = await run(process.execPath, [BIN, 'docs'], { cwd: at });
-		expect([...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1])).toEqual(
-			expect.arrayContaining(['serve', 'api', 'app-yaml', 'app-css'])
-		);
-		const readme = await readFile(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
-		for (const [page, heading] of [
-			['serve', '## Running the app'],
-			['api', '### The API'],
-			['app-yaml', '### app.yaml']
-		] as const) {
-			const printed = (await run(process.execPath, [BIN, 'docs', page], { cwd: at })).stdout;
-			expect(printed.startsWith(`${heading}\n`)).toBe(true);
-			expect(readme).toContain(printed.trimEnd());
-			expect(printed.slice(heading.length)).not.toMatch(/\n#{2,3} /);
-		}
+	it('refuses a renamed page with the name it has now', async () => {
+		const failure = await refused(['docs', 'from-typst'], await temp.dir());
+		expect(failure.code).toBe(2);
+		expect(failure.message).toMatch(/quillmark docs wrapping-typst-templates/);
 	});
 });
 

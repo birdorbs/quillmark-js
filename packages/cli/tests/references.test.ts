@@ -1,33 +1,34 @@
 /**
- * The engine's reference pages under `skill/reference/`: copied from the quillmark release
- * quillmark pins, by `scripts/references.mjs`, and changed only where a terminal cannot use
- * the site's markup. `--check` compares the bytes against the release in CI; this holds the
- * pin and the shape offline.
+ * quillmark.dev's pages under `skill/reference/`: copied from one commit of quillmark's `main`
+ * by `scripts/references.mjs`, and changed only where a terminal cannot use the site's markup.
+ * `--check` compares the bytes against that commit in CI; this holds the shape offline.
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { OUT, PAGES, pinnedTag, stamp, transform } from '../../../scripts/references.mjs';
+import { OUT, PAGES, stamp, stampedCommit, transform } from '../../../scripts/references.mjs';
 
 const page = (body: string) =>
 	`---\ntitle: "A Page"\ndescription: "Said elsewhere."\n---\n\n${body}`;
 
 describe('the copied pages', () => {
-	it('are the pages the script copies, each stamped with the pinned release', async () => {
-		expect((await readdir(OUT)).sort()).toEqual(PAGES.map((name) => `${name}.md`).sort());
-		for (const name of PAGES) {
+	it('are the pages the script copies, each stamped with one commit', async () => {
+		const names = Object.keys(PAGES);
+		expect((await readdir(OUT)).sort()).toEqual(names.map((name) => `${name}.md`).sort());
+		const commit = stampedCommit();
+		for (const name of names) {
 			const lines = (await readFile(join(OUT, `${name}.md`), 'utf8')).split('\n');
 			expect(lines[0], name).toMatch(/^# \S/);
-			expect(lines[2], name).toBe(stamp(pinnedTag(), name));
+			expect(lines[2], name).toBe(stamp(commit, name));
 		}
 	});
 });
 
 describe('a page as the terminal prints it', () => {
-	it('takes its title from the front matter and its stamp under it', () => {
+	it('takes its title from the front matter, its stamp under it, then its description', () => {
 		expect(transform(page('Body.\n'), 'typst-backend', 'v1.2.3')).toBe(
-			`# A Page\n\n${stamp('v1.2.3', 'typst-backend')}\n\nBody.\n`
+			`# A Page\n\n${stamp('v1.2.3', 'typst-backend')}\n\n> Said elsewhere.\n\nBody.\n`
 		);
 	});
 
@@ -46,9 +47,10 @@ describe('a page as the terminal prints it', () => {
 		const out = transform(
 			page(
 				[
-					`[a](${PAGES[0]}.md#x)`,
-					'[b](editor-regions.md#print-with-ink)',
-					'[c](../authoring/card-yaml.md)',
+					'[a](quill-yaml-reference.md#x)',
+					'[b](claude-code.md#from-a-typst-template)',
+					'[c](../integration/llm.md)',
+					'[h](../app/deploy.mdx#a-server)',
 					'[d](../schemas/quill.schema.json)',
 					'[e](../migrations/index.md)',
 					'[f](https://typst.app/)',
@@ -58,15 +60,34 @@ describe('a page as the terminal prints it', () => {
 			'typst-backend',
 			'v1.2.3'
 		);
-		expect(out).toContain(`[a](${PAGES[0]}.md#x)`);
-		expect(out).toContain('[b](https://quillmark.dev/quills/editor-regions/#print-with-ink)');
-		expect(out).toContain('[c](https://quillmark.dev/authoring/card-yaml/)');
+		expect(out).toContain('[a](quill-yaml-reference.md#x)');
+		expect(out).toContain('[b](https://quillmark.dev/quills/claude-code/#from-a-typst-template)');
+		expect(out).toContain('[c](https://quillmark.dev/integration/llm/)');
+		expect(out).toContain('[h](app-deploy.md#a-server)');
 		expect(out).toContain('[d](https://quillmark.dev/schemas/quill.schema.json)');
 		expect(out).toContain(
 			'[e](https://github.com/birdorbs/quillmark/blob/v1.2.3/docs/migrations/index.md)'
 		);
 		expect(out).toContain('[f](https://typst.app/)');
 		expect(out).toContain('[g](#here)');
+	});
+
+	it('turns a tab into a bold label and refuses any other component', () => {
+		const tabs = [
+			"import { Tabs, TabItem } from '@astrojs/starlight/components';",
+			'',
+			'<Tabs>',
+			'<TabItem label="Netlify">',
+			'',
+			'Commit it.',
+			'',
+			'</TabItem>',
+			'</Tabs>'
+		].join('\n');
+		const out = transform(page(tabs), 'app-deploy', 'v1.2.3');
+		expect(out).toContain('\n**Netlify**\n\nCommit it.\n');
+		expect(out).not.toMatch(/import|<\/?Tab/);
+		expect(() => transform(page('<LiveQuill />\n'), 'app', 'v1.2.3')).toThrow(/component/);
 	});
 
 	it('leaves code as it is', () => {

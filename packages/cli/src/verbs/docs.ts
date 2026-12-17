@@ -1,6 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { README, REFERENCE, SKILL } from '../quill/paths.js';
+import { REFERENCE, SKILL } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import { Usage } from '../quill/target.js';
 import { VERSION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
@@ -20,31 +20,26 @@ async function pages(): Promise<Map<string, string>> {
 	]);
 }
 
-/** The README's sections on running the app, by page name: an agent reading the tool learns
- *  `serve` from the one text a person reads. */
-const APP_PAGES: Record<string, string> = {
-	serve: '## Running the app',
-	api: '### The API',
-	'app-yaml': '### app.yaml',
-	'app-css': '### app.css'
+/** Page names an earlier release printed, by the page that now holds what each said. */
+const RENAMED: Record<string, string> = {
+	'from-typst': 'wrapping-typst-templates',
+	'quill-yaml': 'quill-yaml-reference',
+	'plate-patterns': 'typst-backend',
+	serve: 'app',
+	api: 'app-api',
+	'app-yaml': 'app-config',
+	'app-css': 'app-config'
 };
 
-/** The section of `markdown` under `heading`, up to the next heading of any level. */
-function section(markdown: string, heading: string): string {
-	const start = markdown.indexOf(`\n${heading}\n`);
-	if (start === -1) throw new Error(`the README has no ${heading}`);
-	const rest = markdown.slice(start + 1);
-	const end = rest.slice(heading.length).search(/\n#{2,3} /);
-	return `${rest.slice(0, end === -1 ? undefined : heading.length + end).trimEnd()}\n`;
+/** A page's `# ` title, its `> ` description and the commit its stamp names, if any. */
+async function head(path: string): Promise<{ title: string; about?: string; commit?: string }> {
+	const text = await readFile(path, 'utf8');
+	return {
+		title: /^# (.+)$/m.exec(text)?.[1] ?? '',
+		about: /^> (.+)$/m.exec(text)?.[1],
+		commit: /^<!-- birdorbs\/quillmark ([0-9a-f]+),/m.exec(text)?.[1]
+	};
 }
-
-async function appPage(name: string): Promise<string> {
-	return section(await readFile(README, 'utf8'), APP_PAGES[name]!);
-}
-
-/** A page's `# ` title. */
-const titleOf = async (path: string): Promise<string> =>
-	/^# (.+)$/m.exec(await readFile(path, 'utf8'))?.[1] ?? '';
 
 /** One page printed whole, or with none named, the list of them. */
 async function docs(args: Args, io: Io): Promise<Outcome> {
@@ -53,29 +48,27 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 	const all = new Map([...guide, ...reference]);
 	const asked = args.words[0];
 	if (asked === undefined) {
-		const width = Math.max(...[...all.keys(), ...Object.keys(APP_PAGES)].map((n) => n.length)) + 2;
+		const width = Math.max(...[...all.keys()].map((n) => n.length)) + 2;
 		io.out(`quillmark ${VERSION}: the guide to building a quill, in ${SKILL}`);
-		for (const [name, path] of guide) io.out(`  ${name.padEnd(width)}${await titleOf(path)}`);
-		io.out("\nThe full reference, quillmark.dev's pages for the engine this release runs:");
-		for (const [name, path] of reference) io.out(`  ${name.padEnd(width)}${await titleOf(path)}`);
-		io.out('\nRunning the app:');
-		for (const name of Object.keys(APP_PAGES))
-			io.out(`  ${name.padEnd(width)}${/^#+ (.+)$/m.exec(await appPage(name))![1]}`);
+		for (const [name, path] of guide) io.out(`  ${name.padEnd(width)}${(await head(path)).title}`);
+		const heads = await Promise.all(
+			[...reference].map(async ([n, p]) => [n, await head(p)] as const)
+		);
+		const commit = heads[0]?.[1].commit?.slice(0, 12);
+		io.out(`\nquillmark.dev's pages, as birdorbs/quillmark ${commit} has them:`);
+		for (const [name, { title, about }] of heads)
+			io.out(`  ${name.padEnd(width)}${title}${about ? `: ${about}` : ''}`);
 		io.out(
 			`\nPrint one with \`npx quillmark docs <page>\`. The scripts are in ${join(SKILL, 'scripts')}.`
 		);
 		return { code: EXIT.ok, report: { ok: true, files: [], diagnostics: [] } };
 	}
 	const name = asked.replace(/\.md$/i, '');
-	if (Object.hasOwn(APP_PAGES, name)) {
-		process.stdout.write(await appPage(name));
-		return { code: EXIT.ok, report: { ok: true, files: [README], diagnostics: [] } };
-	}
+	if (Object.hasOwn(RENAMED, name))
+		throw new Usage(`quillmark docs ${name} is now \`quillmark docs ${RENAMED[name]}\``);
 	const path = all.get(name) ?? all.get(name.toUpperCase());
 	if (path === undefined)
-		throw new Usage(
-			`quillmark docs has no page ${asked}: ${[...all.keys(), ...Object.keys(APP_PAGES)].join(', ')}`
-		);
+		throw new Usage(`quillmark docs has no page ${asked}: ${[...all.keys()].join(', ')}`);
 	process.stdout.write(await readFile(path, 'utf8'));
 	return { code: EXIT.ok, report: { ok: true, files: [path], diagnostics: [] } };
 }
@@ -95,6 +88,6 @@ export const docsVerb: Verb = {
 		'  <page>                A page to print. Default: list them.',
 		'',
 		'Examples:',
-		'  quillmark docs from-typst\n  quillmark docs quill-yaml-reference\n  quillmark docs app-yaml'
+		'  quillmark docs wrapping-typst-templates\n  quillmark docs quill-yaml-reference\n  quillmark docs app-config'
 	].join('\n')
 };
