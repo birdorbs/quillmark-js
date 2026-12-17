@@ -7,7 +7,7 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import {
 	build as packQuills,
 	buildQuill,
@@ -78,6 +78,21 @@ export const draftsNote = (verb: string, refs: string[]): ReportDiagnostic => ({
 	message: `${verb} left out ${refs.length === 1 ? 'a draft' : `${refs.length} drafts`}, below 0.1.0: ${refs.join(', ')}`,
 	hint: `Pass --drafts to ${verb} ${refs.length === 1 ? 'it' : 'them'}.`
 });
+
+/** The warning that a `Quiver.yaml` from an earlier release sits beside the `quills/` folder at
+ *  `root`, where nothing reads it. */
+export function quiverYamlNote(verb: string, root: string, cwd: string): ReportDiagnostic[] {
+	const file = join(root, 'Quiver.yaml');
+	if (!existsSync(file)) return [];
+	return [
+		{
+			severity: 'warning',
+			code: `${verb}::quiver_yaml_unread`,
+			message: `${relative(cwd, file) || 'Quiver.yaml'} is no longer read`,
+			hint: 'A directory holding quills/ needs no other file: delete Quiver.yaml.'
+		}
+	];
+}
 
 /** A warning as `build`, `pack` and `serve` print it on stderr. */
 export const printedNote = (note: ReportDiagnostic): string =>

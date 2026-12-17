@@ -172,7 +172,7 @@ describe('quillmark check', () => {
 	});
 
 	it(
-		'warns that a Quiver.yaml left beside quills/ is not read, and passes',
+		'warns that a Quiver.yaml left beside quills/ is not read, in check, build and pack',
 		async () => {
 			const source = await temp.collection();
 			await writeFile(join(source, 'Quiver.yaml'), 'name: old\n');
@@ -186,6 +186,17 @@ describe('quillmark check', () => {
 			const strict = await refused(['check', '--strict', '--json'], source);
 			expect(strict.code).toBe(1);
 			expect((JSON.parse(strict.stdout!) as Report).ok).toBe(false);
+
+			const built = await run(process.execPath, [BIN, 'build'], { cwd: source });
+			expect(built.stderr).toMatch(/warning: Quiver\.yaml is no longer read/);
+
+			const out = join(await temp.dir(), 'packed');
+			const packed = await run(process.execPath, [BIN, 'pack', '-o', out, '--json'], {
+				cwd: source
+			});
+			expect((JSON.parse(packed.stdout) as Report).diagnostics).toContainEqual(
+				expect.objectContaining({ severity: 'warning', code: 'pack::quiver_yaml_unread' })
+			);
 		},
 		RENDER_MS
 	);

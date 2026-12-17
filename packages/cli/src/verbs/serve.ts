@@ -1,6 +1,6 @@
 import { AppError, readApp, siteName } from '../app/config.js';
 import { pageOf } from '../app/page.js';
-import { draftsLeftOut, draftsNote, printedNote, rootOf } from '../app/lay.js';
+import { draftsLeftOut, draftsNote, printedNote, quiverYamlNote, rootOf } from '../app/lay.js';
 import { runApp } from '../serve/app.js';
 import { restRoutes } from '../serve/api.js';
 import { loadCatalog } from '../serve/catalog.js';
@@ -103,6 +103,8 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 	const url = `http://${loopback ? 'localhost' : (names[0] ?? host)}:${bound}/`;
 	io.out(`quillmark serve: ${url}`);
 	io.out(`  ${serving}`);
+	if (source.kind === 'quills')
+		for (const note of quiverYamlNote('serve', source.root, io.cwd)) io.err(printedNote(note));
 	if (left.length > 0) io.err(printedNote(draftsNote('serve', left)));
 	if (!loopback)
 		io.err(
