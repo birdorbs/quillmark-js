@@ -131,7 +131,7 @@ describe('quillmark check', () => {
 			expect(byPath.stdout).toContain('pass  quills/usaf_memo/0.0.0');
 
 			const byName = await run(process.execPath, [BIN, 'check', 'usaf_memo'], { cwd: quill });
-			expect(byName.stdout).toContain('pass  usaf_memo (empty, blank, example)');
+			expect(byName.stdout).toContain('pass  usaf_memo@0.0.0 (empty, blank, example)');
 		},
 		RENDER_MS
 	);
@@ -258,7 +258,7 @@ describe('quillmark check', () => {
 			expect(stdout).toMatch(/\[WARN\] the root `example\.md` is an ordinary file/);
 
 			const failure = await refused(['check', 'showcase', '--strict'], source);
-			expect(failure.message).toContain('FAIL  showcase — warnings under --strict');
+			expect(failure.message).toContain('FAIL  showcase@1.0.0 — warnings under --strict');
 			expect(failure.code).toBe(1);
 		},
 		RENDER_MS

@@ -58,6 +58,6 @@ Typst, plus one helper. Compute with `qm.data.x`, print with `qm.ink(..)`, so ev
 
 ## Fonts
 
-A render reads no installed font. `.ttf` and `.otf` files under the quill's `assets/fonts/` load, and `#set text(font: "Family")` names one by the family name inside the file. With none, text sets in Roboto. A wrong name falls back silently and `check` warns `unknown font family`.
+A render reads no installed font. `.ttf` and `.otf` files under the quill's `assets/fonts/` load, and `#set text(font: "Family")` names one by the family name inside the file. With none, text sets in Roboto, the engine's default; Typst's default, Libertinus Serif, is a quill's only where it carries the font, as `adopt` does for a Typst project whose text is set in it. A wrong name falls back silently and `check` warns `unknown font family`.
 
 Carry only fonts the person supplied and may redistribute. Otherwise keep the default and report which source font it stands in for.
