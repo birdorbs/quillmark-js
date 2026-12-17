@@ -1,6 +1,6 @@
 # Markdown Syntax
 
-<!-- birdorbs/quillmark 5364cc8ed680ae3f6d61359dcd19e526cf6e7ae6, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
 
 > Quillmark Markdown is CommonMark with a few GitHub Flavored Markdown extensions and three deviations. Learn what to write in a Quillmark document.
 

@@ -1,6 +1,6 @@
 # card-yaml Blocks
 
-<!-- birdorbs/quillmark 5364cc8ed680ae3f6d61359dcd19e526cf6e7ae6, docs/authoring/card-yaml.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/authoring/card-yaml.md, copied by scripts/references.mjs: change it there -->
 
 > A Quillmark document's fields are YAML between ~~~ lines: the first block names the quill, and each later block starts a card.
 

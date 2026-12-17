@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark 5364cc8ed680ae3f6d61359dcd19e526cf6e7ae6, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the REST API.
 
@@ -20,7 +20,7 @@ Quillmark App deploys two ways. Most forms need only the first.
 npx quillmark check && npx quillmark build -o dist
 ```
 
-`build` writes the app into `dist/`: the page, the packed quills and the theme. Each visitor's browser renders the pages, so there is no server to size, and a root, a subpath and a preview address all work with no base path to set.
+`build` writes the app into `dist/`: the page, the packed quills and the theme. Each visitor's browser renders the pages, so there is no server to size, and a root, a subpath with its trailing `/` and a preview address all work with no base path to set. `dist/` is served, not opened: from disk its page is blank. For someone with no server, `build --single-file` writes the app as one `index.html`, about 20 MB, that opens with a double-click and offers no **Copy link**.
 
 **GitHub Pages**
 
@@ -97,10 +97,12 @@ Commit this as `vercel.json`:
 
 Copy `dist/` to any web server, and hold it to four rules:
 
-- Serve `assets/*` as immutable: its files are named by their content.
-- Never cache `quiver/quiver.json` at a CDN, or visitors stay on old quills.
-- Answer a missing path with a `404`, not with `index.html`.
-- Serve over https.
+- Serve `assets/*` as immutable: its files are named by their content, so revalidating one only costs a round trip.
+- Never cache `quiver/quiver.json` at a CDN: it is the one file named without a digest, so a stale copy keeps visitors on old quills. Browsers already fetch it fresh.
+- Answer a missing path with a `404`, not with `index.html`, which the page refuses in place of the file it asked for.
+- Serve over https, since nothing else checks the files' bytes.
+
+A host that reads `_headers` or `_redirects` from the served folder needs them written after `build`, which clears the folder first.
 
 On a free GitHub Pages, Netlify or Vercel plan the site is public: anyone with its address can open the forms, though what a person types stays in their browser. For a form meant to stay inside your organization, serve `dist/` from a private host or behind your organization's access proxy.
 
@@ -134,13 +136,13 @@ EXPOSE 4175
 CMD ["npx", "quillmark", "serve", "--host", "0.0.0.0"]
 ```
 
-Build it from the folder that holds `quills/`, with the `package.json` and `package-lock.json` that pinning `quillmark` wrote. The server loads the quills when it starts, so a new quill or version ships as a new image. `GET /healthz` reports whether the render workers are ready, for the platform's health check.
+Build it from the folder that holds `quills/`, with the `package.json` and `package-lock.json` that pinning `quillmark` wrote. The server loads the quills when it starts, and a quill that does not load stops it, so a new quill or version ships as a new image. `GET /healthz` reports whether the render workers are ready, for the platform's health check.
 
 ### Who can reach it
 
 **There is no authentication and no rate limit.** Anyone who reaches the address can open every quill served and call the API. Put the app behind a reverse proxy or on a private network that decides who gets in and how often one caller may ask.
 
-The proxy also sets the headers that depend on where the app sits: `Content-Security-Policy` and `Strict-Transport-Security`. Behind one, `/api/link` builds its links from `X-Forwarded-Host` and `X-Forwarded-Proto`.
+The proxy also sets the headers that depend on where the app sits: `Content-Security-Policy` and `Strict-Transport-Security`. The app sends `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` itself, and logs one line per API request and per refused name or origin: its time, address, method, path, status and duration, never a body. Behind one, `/api/link` builds its links from `X-Forwarded-Host` and `X-Forwarded-Proto`.
 
 ### Size the machine
 

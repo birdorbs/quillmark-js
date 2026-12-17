@@ -1,6 +1,6 @@
 # The HTTP API
 
-<!-- birdorbs/quillmark 5364cc8ed680ae3f6d61359dcd19e526cf6e7ae6, docs/app/api.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/app/api.md, copied by scripts/references.mjs: change it there -->
 
 > Validate and render Quillmark documents over HTTP from any language: Quillmark App's REST API lists quills, returns each one's JSON Schema, and renders PDF, Word, PNG or SVG.
 
@@ -27,7 +27,7 @@ curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
 A request carries its document in one of two forms:
 
 - **JSON**, with `quill` beside it: `{"quill": "letter", "document": {"fields": {…}, "body": "…"}}`. `fields` holds each field's value, `body` is Markdown, and `cards` lists any cards in order, each `{kind, fields, body}`. `GET /api/quills/{ref}` returns its JSON Schema.
-- **Markdown**, which names its own quill in `$quill`. It goes in `document` as a string, or as the whole body under `content-type: text/markdown` with the rest of the request in the query.
+- **Markdown**, which names its own quill in `$quill`. It goes in `document` as a string, or as the whole body under `content-type: text/markdown` with the rest of the request in the query, where `pages` is comma-separated.
 
 ```sh
 curl -X POST 'localhost:4175/api/render?format=png&pages=0' -H 'content-type: text/markdown' \
@@ -38,7 +38,7 @@ A quill reference is a name, or a name and a version: `letter`, `letter@1.0`, `l
 
 ## Validate
 
-`POST /api/validate` takes `{ document, quill?, strict? }` and answers `ok`, the diagnostics and the document back in canonical form. A document that fails is still a `200`: the answer is the verdict. Each diagnostic carries its code, its `path` in the document and a hint, as [Diagnostic codes](diagnostic-codes.md) lists.
+`POST /api/validate` takes `{ document, quill?, strict? }` and answers `ok`, the diagnostics and the document back in canonical form. A document that fails is still a `200`: the answer is the verdict, and under `strict: true` any warning makes `ok` false. Each diagnostic carries its code, its `path` in the document and a hint, as [Diagnostic codes](diagnostic-codes.md) lists. The quill's own diagnostics, which only its author can fix, are `quillmark check`'s to print.
 
 Validate holds the document to its schema and does not render it. A warning only typesetting finds, such as a missing image (`image::missing`) or a page that falls short of PDF/UA (`typst::pdf_ua`), comes from `/api/render` alone, so a document can pass a strict validate and still draw a `422` from a strict render.
 
@@ -49,14 +49,16 @@ Validate holds the document to its schema and does not render it. A warning only
 | Key | Sets |
 |---|---|
 | `format` | The output format |
-| `pages` | Which PNG or SVG pages, counted from 0 |
+| `pages` | Which PNG or SVG pages, counted from 0, each once |
 | `ppi` | Pixels per inch for PNG |
 | `today` | The `YYYY-MM-DD` a `today` date renders as |
 | `title` | The PDF or Word document title |
 | `blank` | Render the quill's blank form, with no document |
 | `attachments` | The images a document names, as base64 under their keys |
 
-A misspelled field is a warning, so the render succeeds with the field left out, and `X-Quillmark-Warnings` counts the warnings. A service that builds documents from its own data should send `strict: true`, which refuses any warning with a `422`, so a renamed field fails loudly.
+Attachments can also ride as multipart, with the JSON in a `request` part and one file part per key. Those the document does not name are dropped before the render.
+
+A misspelled field is a warning, so the render succeeds with the field left out, and `X-Quillmark-Warnings` counts the warnings; a page at a listed origin can read it and `Content-Disposition`. A service that builds documents from its own data should send `strict: true`, which refuses any warning with a `422`, so a renamed field fails loudly.
 
 ## Hand a document to a person
 
@@ -67,7 +69,7 @@ curl -X POST localhost:4175/api/link -H 'content-type: application/json' \
   -d '{"quill": "letter", "name": "Offer for J. Doe", "document": {"fields": {"subject": "Offer"}}}'
 ```
 
-The link carries the whole document in its `#doc=` fragment, which a browser never sends, so the server stores nothing. A document with errors still makes a link, since the person opening it is the one who finishes it. This is the hand-off between a service that drafts and a person who signs off.
+The link carries the whole document in its `#doc=` fragment, which a browser never sends, so the server stores nothing, and the link works as long as the document's quill version is served. `url` is built from the address the request reached, or from `X-Forwarded-Host` and `X-Forwarded-Proto`, and `fragment` alone goes after the app's root where callers reach it elsewhere. A document with errors still makes a link, since the person opening it is the one who finishes it. With `web.enabled: false` there is no page to open, and the route answers `404`. This is the hand-off between a service that drafts and a person who signs off.
 
 ## Errors
 
@@ -75,9 +77,10 @@ A failure is `{ ok: false, error: { code, message, hint }, diagnostics }`, and i
 
 | Status | Means |
 |---|---|
-| `400` | The request does not fit |
+| `400` | The request does not fit; `pages` with PDF or Word, empty, repeated or past the last page is `serve::pages_invalid` |
 | `403` | A browser page at an origin `api.cors_origins` does not list |
 | `404` | No such quill is served |
+| `405` | A method the route does not take, with `Allow`; every `GET` also answers `HEAD` |
 | `413` | Past a size limit |
 | `415` | The body is neither JSON, Markdown nor multipart |
 | `422` | The document does not parse or render, or drew a warning under `strict` |
@@ -88,5 +91,3 @@ A failure is `{ ok: false, error: { code, message, hint }, diagnostics }`, and i
 ## From a browser
 
 A page at another origin calls the API only when `api.cors_origins` in `app.yaml` lists that origin. The API has no authentication and no rate limit of its own: [Deploy](app-deploy.md#who-can-reach-it) covers what goes in front of it.
-
-The [quillmark README](https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#the-api) is the reference for every request key and each route's edge cases.

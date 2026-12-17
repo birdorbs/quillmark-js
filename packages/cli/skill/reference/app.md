@@ -1,6 +1,6 @@
 # Run Quillmark App
 
-<!-- birdorbs/quillmark 5364cc8ed680ae3f6d61359dcd19e526cf6e7ae6, docs/app/index.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/app/index.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a document into a web page people fill in: run Quillmark App over your quills with one command, then send your team a link to the form and its PDF.
 
@@ -49,7 +49,7 @@ The link is as public as the host makes it. The site holds the blank form and no
 
 ### 4. Send the link
 
-A visitor opens the link, fills in the form and downloads the PDF. Nothing they type leaves their browser, and the page loads nothing from any other site. **Copy link** gives them a link that carries their document, to hand a draft to someone else.
+A visitor opens the link, fills in the form and downloads the PDF. Nothing they type leaves their browser, and the page loads nothing from any other site. **Copy link** gives them a link that carries their document, to hand a draft to someone else. A document they edit stays in the browser's **Documents** drawer, and since a browser may clear what it stores, **Save as file** writes it to a `.quillmark.json` that **Open file…** or a drop on the page opens again.
 
 ## More than one form
 
