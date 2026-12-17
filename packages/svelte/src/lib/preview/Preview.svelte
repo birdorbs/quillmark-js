@@ -198,21 +198,20 @@
 		}
 	}
 
-	/* The focused field's place (`mark.ts`): a bar in the margin beside each of its boxes, off the
-	   ink by a step, in the hue the field's own focus wears. */
+	/* The focused field's place (`mark.ts`): a faint accent tint over each of its boxes, the hover
+	   tint's shape in the hue the field's own focus wears. Forced colours drop a tint, so there it
+	   is a hairline in the highlight colour. */
 	:global(:where(.qm-preview-mark))::after {
 		content: '';
 		position: absolute;
-		inset-block: 0;
-		inset-inline-start: calc(-1 * var(--_qm-space) - 2px);
-		width: 2px;
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-accent);
+		inset: calc(-1 * var(--_qm-space-half));
+		border-radius: var(--_qm-radius-inner);
+		background: var(--_qm-accent-tint);
 		animation: qm-preview-arrive var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
 	@media (forced-colors: active) {
 		:global(:where(.qm-preview-mark))::after {
-			background: Highlight;
+			outline: var(--_qm-border-width) solid Highlight;
 		}
 	}
 
