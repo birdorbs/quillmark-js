@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // A removal is offered back on a toast: the card or row returns where it left, with what it
-// held, and the document reads as it did before the removal. A card's step outlives its toast.
+// held, and the document reads as it did before the removal. A card's step outlives its toast,
+// for the key alone and only until the next edit.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { core, quill, quillFromYaml, example } from '../helpers/fixtures.js';
@@ -18,8 +19,6 @@ const undoButton = (target: HTMLElement) =>
 	target.querySelector<HTMLButtonElement>('.qm-toast-action')!;
 const deleteButton = (slot: HTMLElement) =>
 	slot.querySelector<HTMLButtonElement>('.qm-card-delete')!;
-const restoreButton = (target: HTMLElement) =>
-	target.querySelector<HTMLButtonElement>('.qm-restore-btn');
 /** A document's markdown less its cards' ids: a card restored after another was added is
  *  minted a new one when the added card took the id it left with. */
 const sansIds = (markdown: string) => markdown.replace(/^\$id: .*\n/gm, '');
@@ -63,7 +62,6 @@ describe('structural undo', () => {
 		expect(slots(target)).toHaveLength(seeded);
 		expect(doc.toMarkdown()).toBe(before);
 		expect(toast(target)).toBeNull();
-		expect(restoreButton(target)).toBeNull();
 	});
 
 	it('answers ⌘Z off a text control, and lapses on its own when not in use', () => {
@@ -120,21 +118,18 @@ describe('structural undo', () => {
 		expect(toast(a.target)).not.toBeNull();
 	});
 
-	it('keeps a removed card past its toast, and puts it back beside the card it left', () => {
-		vi.useFakeTimers();
+	it('puts a removed card back beside the card it left', () => {
 		const doc = example();
 		const before = sansIds(doc.toMarkdown());
 		const { target, editor, errors } = mountEditor(quill(), doc);
 
 		deleteButton(slots(target)[1]).click();
 		flushSync();
-		lapse();
-		expect(toast(target)).toBeNull();
 
 		// A card added above moves every index; the neighbour the removed card left has not moved.
 		const added = editor.insertCard('section', 0)!;
 		flushSync();
-		restoreButton(target)!.click();
+		undoButton(target).click();
 		flushSync();
 		editor.removeCard(added);
 		flushSync();
@@ -142,7 +137,7 @@ describe('structural undo', () => {
 		expect(sansIds(doc.toMarkdown())).toBe(before);
 	});
 
-	it('answers ⌘Z for a kept card only until the next edit lands', () => {
+	it('answers ⌘Z for a removed card past its toast only until the next edit lands', () => {
 		vi.useFakeTimers();
 		const doc = example();
 		const before = doc.toMarkdown();
@@ -158,21 +153,16 @@ describe('structural undo', () => {
 		deleteButton(slots(target)[0]).click();
 		flushSync();
 		lapse();
-		const added = editor.insertCard('section')!;
+		editor.insertCard('section');
 		flushSync();
 		const changed = doc.toMarkdown();
 		press(document.body, 'z', { metaKey: true });
 		flushSync();
 		expect(doc.toMarkdown()).toBe(changed);
-
-		restoreButton(target)!.click();
-		flushSync();
-		editor.removeCard(added);
-		flushSync();
-		expect(sansIds(doc.toMarkdown())).toBe(sansIds(before));
+		expect(target.textContent).not.toMatch(/Restore/);
 	});
 
-	it("leaves a kept card's key through a re-read, which is no edit", () => {
+	it("leaves a removed card's key through a re-read, which is no edit", () => {
 		vi.useFakeTimers();
 		const doc = example();
 		const before = doc.toMarkdown();

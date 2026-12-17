@@ -100,8 +100,6 @@ export interface VisualStrings
 	undoRemoved: (what: string) => string;
 	/** The toast's button, which puts it back. */
 	undoAction: string;
-	/** The standing control that puts a removed card back, named for it: `Restore Findings`. */
-	undoRestore: (what: string) => string;
 
 	// ── The add affordance ────────────────────────────────────────────────────
 	/** The trailing strip's visible words and every strip's accessible name. Words alone,
@@ -419,7 +417,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
 	undoAction: 'Undo',
-	undoRestore: (what) => `Restore ${what}`,
 	addCard: 'Add card',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
