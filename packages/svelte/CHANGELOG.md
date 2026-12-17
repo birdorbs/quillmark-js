@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The focused field is marked on the page by a tint, not a bar.** The field with the focus takes a faint `--qm-accent` tint over its value on the page, the shape the hover tint has, where a bar stood in the margin beside it.
+
 ## v0.54.0 - 2026-12-17
 
 **One-line text takes its direction from what is typed.** A one-line field, a field of lines, a card's title and an open matrix's item title and add box run right to left when their first letter is Arabic or Hebrew, where they stayed left to right on a left-to-right page. A block field and the body keep the page's direction.

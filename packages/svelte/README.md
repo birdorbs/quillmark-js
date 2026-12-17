@@ -397,7 +397,7 @@ onFocusLeave: () => preview.markField(undefined);
 
 Both editor→preview hops or neither. A control reports its focus and no caret — there is no offset a date field could name — so without the second the preview keeps following the leaf the focus left, and every recompile pulls the pane back to it. A prose leaf restarts the follow with its next caret. A host that reads the active leaf for its own chrome calls `endFollow` from its handler.
 
-`markField` is the link at rest: a bar in the page's margin beside the active field's value, standing while the field has the focus and re-placed at every recompile. It marks whatever this compile places at the address and nothing where it places none. With `onPick` given, the preview answers a mouse resting on the page with a pointer cursor and a tint over the field a click there would land in; a pointer crossing the page draws nothing.
+`markField` is the link at rest: a faint accent tint over the active field's value, standing while the field has the focus and re-placed at every recompile. It marks whatever this compile places at the address and nothing where it places none. With `onPick` given, the preview answers a mouse resting on the page with a pointer cursor and a tint over the field a click there would land in; a pointer crossing the page draws nothing.
 
 A pick carries a caret where the compile tracks the content under the point, and the field alone where it tracks only the placement — a scalar the plate prints without tracking. `setCaret` takes both: an absent `pos` reveals and focuses the field, which is the whole of what a click on plate-placed ink can mean. The address may name an array element (`main.keywords[0]`), which lands on that row.
 
