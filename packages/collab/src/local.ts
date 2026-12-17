@@ -10,10 +10,13 @@
 // id touched within the lease, so a tab that closes hands the lead on once its touch lapses. Web
 // Storage has no transactions: two tabs opening a session at once each write one, the later write stands, and
 // the other tab's session ends at its first append; two tabs appending in the same instant can
-// take one entry number, which a conditional append does not catch, and two tabs can each read
+// take one entry number, which a conditional append does not catch, and can each pass the check
+// that refuses an update no client could follow, and two tabs can each read
 // themselves leader for one beat. An entry's `author` is not kept: every tab of an origin is one
 // person.
 import * as Y from 'yjs';
+import type { Quill } from '@quillmark/wasm';
+import { admits } from './admit.js';
 import { covers, type Opened, type Saved, type SessionLog } from './session.js';
 
 export interface LocalLogOpts {
@@ -27,6 +30,9 @@ export interface LocalLogOpts {
 	/** How long a client's touch keeps it present, in ms: `joinSession`'s lease, 5 minutes by
 	 *  default. */
 	lease?: number;
+	/** The room's quill. Given, an append is refused where a client following the session could
+	 *  not take the update ({@link admits}). */
+	quill?: Quill;
 }
 
 export function localLog(opts: LocalLogOpts): Required<SessionLog> {
@@ -118,6 +124,20 @@ export function localLog(opts: LocalLogOpts): Required<SessionLog> {
 			for (const k of entries(epoch)) storage.removeItem(k);
 		},
 		async append(epoch, update) {
+			if (!isOpen(epoch)) return 'closed';
+			const saved = load();
+			if (
+				opts.quill &&
+				saved &&
+				!(await admits({
+					quill: opts.quill,
+					stored: saved.stored,
+					seed: current()!.seed,
+					entries: stored(epoch).map((e) => e.update),
+					update
+				}))
+			)
+				return 'refused';
 			if (!isOpen(epoch)) return 'closed';
 			const at = count(epoch) + 1;
 			write(epoch, at, at, update);

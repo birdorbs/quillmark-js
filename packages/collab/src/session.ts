@@ -37,8 +37,9 @@ export interface Opened {
 	quill: string;
 }
 
-/** How an append went: kept, or refused because the epoch is no longer open. */
-export type Appended = 'appended' | 'closed';
+/** How an append went: kept, refused because the epoch is no longer open, or refused because a
+ *  client following the session could not take the update (`admits`). */
+export type Appended = 'appended' | 'closed' | 'refused';
 
 export interface AppendOpts {
 	/** Who the entry is by. A server store sets it from the caller, whatever is passed. */
@@ -55,7 +56,7 @@ export interface SessionLog {
 	/** Close `epoch` and drop its entries, when it is still the open one. */
 	end(epoch: string): Promise<void>;
 	/** Add an entry to `epoch`'s log. Entries are numbered from 1 in the order they are kept,
-	 *  with no gaps. */
+	 *  with no gaps. A store that checks with `admits` refuses an update it fails. */
 	append(epoch: string, update: Uint8Array, opts?: AppendOpts): Promise<Appended>;
 	/** Mark the client whose Y client id is `client` present in `epoch`, so the session is not
 	 *  idle while it is open, and the client can lead. */
@@ -298,6 +299,8 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 				}
 			}
 			if (appended === 'appended') continue;
+			if (appended === 'refused')
+				report(new Error('the log refused an update no client could follow'));
 			lost = true;
 			end();
 			return;

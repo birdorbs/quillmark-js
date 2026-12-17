@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`admits` says whether a session can take an update, and a store refuses one it fails.** An entry whose card list no Document accepts made every later join of its room reject with `Diverged`; a server store that calls `admits` in its append transaction refuses such an update with `'refused'`, a new `Appended` value, and `localLog` does the same when given the room's `quill`. The client whose append is refused ends with `onEnded(true)` and rejoins. A room that already holds such an entry stays unjoinable until its epoch is ended.
+
 ## v0.9.1 - 2026-12-05
 
 A binding reads a content record no binding writes as its default rather than holding the field: a block path that does not parse as the root, a block kind that does not as a paragraph, a slot that is not content as an empty paragraph, and a container or island that is not one as absent. Every peer then holds one value for the field, and a card that arrives with such a record no longer stops the binding with `Diverged`.
