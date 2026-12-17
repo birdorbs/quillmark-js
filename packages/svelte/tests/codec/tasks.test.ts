@@ -31,7 +31,8 @@ import {
 	pathsOf,
 	quill,
 	startOf,
-	viewOf
+	viewOf,
+	withUnknownIsland
 } from './_util.js';
 
 const TASKS = '- [x] done\n- [ ] open\n- plain';
@@ -51,9 +52,9 @@ const checks = (rt: Content) =>
 		return at && 'checked' in at ? at.checked : 'none';
 	});
 
-function body(markdown: string, holds: boolean[] = []) {
+function body(markdown: string | Content, holds: boolean[] = []) {
 	const doc = quill().seedDocument();
-	doc.replace({}, md(markdown));
+	doc.replace({}, typeof markdown === 'string' ? md(markdown) : markdown);
 	const field = createField({
 		doc,
 		quill: quill(),
@@ -124,7 +125,7 @@ describe('a body holding task items', () => {
 
 	it('a held leaf draws its task items disabled', () => {
 		const holds: boolean[] = [];
-		const { field, view } = body('- [x] done\n\nNoted[^1].\n\n[^1]: Kept.', holds);
+		const { field, view } = body(withUnknownIsland('- [x] done\n\nNoted.'), holds);
 		expect(holds).toEqual([true]);
 		expect(boxes(view).map((b) => b.disabled)).toEqual([true]);
 		field.destroy();

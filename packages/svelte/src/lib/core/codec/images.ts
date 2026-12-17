@@ -18,6 +18,7 @@ import {
 	type NodeViewConstructor
 } from 'prosemirror-view';
 import { mintIslandId } from './islands.js';
+import { atomView, DEFAULT_ATOM_STRINGS, isAtom, type AtomStrings } from './inline-atoms.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
 import { core } from '../lifecycle.js';
 
@@ -65,15 +66,18 @@ export interface ImageStrings {
 const DEFAULT_IMAGE_STRINGS: ImageStrings = { imageAlt: 'Describe the image' };
 
 /**
- * An inline island that draws its picture: an image's, through `store`, with its alt text in an
- * input beside it while the image is selected; any other as its spec.
+ * An inline island's view: an image draws its picture through `store`, with its alt text in an
+ * input beside it while the image is selected; an equation and a footnote draw as atoms with their
+ * own panel (`inline-atoms.ts`); any other, and an image with no store, as its spec.
  */
 export function inlineIslandView(
-	store: AttachmentStore,
-	strings: () => ImageStrings = () => DEFAULT_IMAGE_STRINGS
+	store: AttachmentStore | undefined,
+	strings: () => ImageStrings = () => DEFAULT_IMAGE_STRINGS,
+	atomStrings: () => AtomStrings = () => DEFAULT_ATOM_STRINGS
 ): NodeViewConstructor {
 	return (node, view, getPos) => {
-		if (node.attrs.islandType !== 'image') return specView(node, view);
+		if (isAtom(node)) return atomView(node, view, getPos, atomStrings);
+		if (node.attrs.islandType !== 'image' || !store) return specView(node, view);
 		return new ImageView(node, view, getPos, store, strings);
 	};
 }
