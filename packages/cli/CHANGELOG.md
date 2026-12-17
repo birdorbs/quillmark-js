@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`quillmark` carries `@quillmark/wasm` 0.151.0.** A render holds at most 2 GiB and fails as `runtime::backend_trapped` past it; a PDF that is not PDF/UA-1 warns once however many places fall short; a type mismatch's hint names a schema type, `text` for a string; an unknown font family's hint names the families the plate can name; and `render -o x.docx` takes the document's title, author, description and keywords, and Word's `Title` style for `title()`.
+
 **`docs` carries quillmark.dev's pages on building a quill and running the app**, copied from the site's source when the release is cut: the Quill.yaml, Typst and PDF form references, Creating Quills, Wrap a Typst Template, versioning, editor regions, Markdown syntax, card YAML, diagnostic codes and the four app pages. `npx quillmark docs` lists each with its description. The `from-typst`, `quill-yaml` and `plate-patterns` pages, and the `serve`, `api`, `app-yaml` and `app-css` sections of the README, are gone: their content is on those pages, and each old name is refused with the page that now holds it, as `docs from-typst` names `wrapping-typst-templates`. The README's app sections point to the site.
 
 **The help and the package description say what the CLI is for in plain words**: build fill-in document forms, render them to PDF or Word, and serve them as an app.
@@ -14,11 +16,9 @@
 
 **A `quills/` folder that holds no quill is refused by where the quill belongs.** A `Quill.yaml` one directory short of its version, as `quills/memo/Quill.yaml`, is named with the directory it moves to, `quills/memo/0.1.0/`, by `check`, `serve`, `build` and `pack`, named or found by the walk up, where they said there was no `quills/` here or no quills to serve. Naming the `quills/` folder itself names the directory holding it, and naming `quills/<name>` names one of its versions, where a bare word that named no quill suggested `./<word>`, which was refused in turn. The help says a verb takes a directory holding `quills/`.
 
-**`docs` prints the engine's full reference.** `npx quillmark docs quill-yaml-reference`, `typst-backend` and `acroform-backend` print quillmark.dev's Quill.yaml, Typst backend and PDF form pages as the engine this release runs has them, with no network, and the guide's shorter pages point to them where they pointed to the site.
+**`check <name>` names the version it checked**, as `pass  letter@0.1.0`, where it printed the name as typed.
 
-**`check <name>` names the version it checked**, as `pass  letter@0.1.0`, where it printed the name as typed. `docs plate-patterns` says Roboto is the engine's default font and Libertinus Serif is Typst's, which a quill sets text in only where it carries the font.
-
-**`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill`, `from-typst` and `wrap-typst` pages and `init --help` start a quill at `0.1.0` too, and drafts are explained once, beside `--drafts` in the README's deploy section.
+**`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill` page and `init --help` start a quill at `0.1.0` too, and drafts are explained once, beside `--drafts` in the README's deploy section.
 
 **`build` and `pack -o` clear only a directory quillmark wrote.** Each leaves a `.quillmark-output` file in the directory it writes, and the next run clears a directory that is missing, empty or holds that file, or that an earlier quillmark built or packed; any other is refused with exit code `2`, naming what it holds and `--empty-out-dir`, which clears it anyway. The filesystem root, a directory holding your home directory and a repository's root are refused even with it. `build --single-file` is held to the same rule.
 
@@ -33,8 +33,6 @@
 **`serve --watch` repacks only on a change to the quills.** It watches a `quills/` folder's `quills/`, or the lone quill's directory, less each quill's `out/`, so a log, a `dist/` or anything else written beside them no longer repacks it.
 
 **`npx quillmark docs make-quill` prints the method for building a quill from example documents**, the steps the Claude Code plugin's `make-quill` skill now reads from it, so an agent outside Claude Code has them too.
-
-**`docs quill-yaml` covers `max:`**, the characters or rows a fixed box holds, and names every schema key, each in the full reference.
 
 **`serve`, `build` and `pack` say which drafts they leave out of a `quills/` folder.** Beside the quills they pack, each warns on stderr, naming the versions below `0.1.0` it left out and `--drafts`, and `build` and `pack` carry the warning in their `--json` reports. Where every version is a draft, each refuses rather than serving or writing an app with no quill, before `build` clears the last deploy; the refusal counts the drafts and names `--drafts`, and `serve`'s names `--watch` too. The README's GitHub Pages workflow sets up Node 22, the version `engines` admits.
 
