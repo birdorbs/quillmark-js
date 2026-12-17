@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The help and the package description say what the CLI is for in plain words**: build fill-in document forms, render them to PDF or Word, and serve them as an app.
+
 **`adopt` names `NODE_USE_ENV_PROXY=1` when it cannot reach Typst Universe and `HTTPS_PROXY` is set**, since Node's fetch goes through the proxy only with it, from Node 22.21.
 
 **`serve`'s `strict` refusal counts errors and warnings apart**, as `finds 3 errors and 2 warnings in the document`, where it called every diagnostic a warning.
