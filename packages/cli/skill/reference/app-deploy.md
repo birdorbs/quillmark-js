@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the REST API.
 

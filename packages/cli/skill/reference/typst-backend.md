@@ -1,6 +1,6 @@
 # Typst Backend
 
-<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper and render PDF, SVG, PNG or Word.
 
@@ -359,7 +359,7 @@ Plates compile against Typst 0.15, and a plate reads the exact release as `sys.v
 #assert(sys.version >= version(0, 15), message: "this plate needs Typst 0.15 or later")
 ```
 
-A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/01ecda0d993c1d133dce2b6cdd381f7ab200282e/docs/migrations/index.md) names the new version.
+A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/1caacbb306c281bbefdaf47f06490a51967c3148/docs/migrations/index.md) names the new version.
 
 ## Exporting a Typst project
 
