@@ -5,7 +5,7 @@
 // (the inputrules plugin's entry), falling back to a plain insert when no rule claims
 // the char.
 import { describe, it, expect } from 'vitest';
-import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
+import { EditorState, Selection, TextSelection, type Transaction } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { undoInputRule } from 'prosemirror-inputrules';
 import {
@@ -16,6 +16,8 @@ import {
 	proseLeafPlugins
 } from '$lib/core/codec';
 import type { FieldController, LeafViews } from '$lib/core/codec';
+import type { TableProps } from '@quillmark/wasm';
+import { gridOf, rowCells, rowCount } from '$lib/core/codec/table.js';
 import { md, mount, press, quill, representable } from './_util.js';
 
 function mountView(): EditorView {
@@ -547,5 +549,94 @@ describe('a block shorthand scrolls the caret it places into view', () => {
 		type(view, typed.slice(-1));
 		expect(seen.map((tr) => tr.scrolledIntoView)).toEqual([true]);
 		view.destroy();
+	});
+});
+
+// A pipe table typed line by line is the table a paste of the same lines lands: the Enter
+// closing its delimiter row turns the two lines into a table island, and the caret goes on
+// into the body row the Enter was opening.
+describe('a pipe table typed as markdown', () => {
+	function body() {
+		const doc = quill().seedDocument();
+		doc.replace({}, md('para'));
+		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
+		const views = field as FieldController & LeafViews;
+		const view = views.view;
+		view.focus();
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		press(view, 'Enter');
+		return { field, view, cells: () => views.nestedViews() };
+	}
+
+	/** Each typed line, an Enter after every one. */
+	function lines(view: EditorView, ...typed: string[]): void {
+		for (const line of typed) {
+			type(view, line);
+			press(view, 'Enter');
+		}
+	}
+
+	function tableOf(field: FieldController) {
+		const island = field.getContent().islands?.[0];
+		if (!island) return undefined;
+		const grid = gridOf(island.props as TableProps, island.slots ?? null);
+		return {
+			grid,
+			text: Array.from({ length: rowCount(grid) }, (_, r) => rowCells(grid, r).map((c) => c.text))
+		};
+	}
+
+	it('the Enter after the delimiter row makes the table, and the caret is in its body row', () => {
+		const { field, view, cells } = body();
+		lines(view, '| Role | Name |', '|---|---|');
+		expect(tableOf(field)?.text).toEqual([
+			['Role', 'Name'],
+			['', '']
+		]);
+		expect(view.state.doc.textContent).not.toContain('|');
+		const first = cells()[2]!;
+		expect(first.hasFocus()).toBe(true);
+		type(first, 'Primary');
+		expect(tableOf(field)?.text[1]).toEqual(['Primary', '']);
+		field.destroy();
+	});
+
+	it('the delimiter row sets the alignments, and a header cell keeps its marks and an escaped pipe', () => {
+		const { field, view } = body();
+		lines(view, 'Role | **Unit** | A\\|B', ':--- | ---: | :-:');
+		const table = tableOf(field)!;
+		expect(table.text[0]).toEqual(['Role', 'Unit', 'A|B']);
+		expect(table.grid.header[1]!.marks).toEqual([{ start: 0, end: 4, type: 'strong' }]);
+		expect(table.grid.aligns).toEqual(['left', 'right', 'center']);
+		field.destroy();
+	});
+
+	it('a delimiter row of another column count is an ordinary Enter', () => {
+		const { field, view } = body();
+		lines(view, '| a | b |', '|---|');
+		expect(tableOf(field)).toBeUndefined();
+		expect(view.state.doc.childCount).toBe(4);
+		field.destroy();
+	});
+
+	it('a delimiter row with no pipe row above it is an ordinary Enter', () => {
+		const { field, view } = body();
+		lines(view, 'just a line', '|---|---|');
+		expect(tableOf(field)).toBeUndefined();
+		field.destroy();
+	});
+
+	it('the Enter mid-line is an ordinary Enter', () => {
+		const { field, view } = body();
+		lines(view, '| a | b |');
+		type(view, '|---|---|');
+		view.dispatch(
+			view.state.tr.setSelection(
+				TextSelection.create(view.state.doc, view.state.selection.from - 1)
+			)
+		);
+		press(view, 'Enter');
+		expect(tableOf(field)).toBeUndefined();
+		field.destroy();
 	});
 });

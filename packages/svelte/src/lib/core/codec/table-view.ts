@@ -26,6 +26,7 @@ import { decode } from './decode.js';
 import { FIELD_KEYS, leafBaseKeymap, markKeymap, TABLE_KEYS as T } from './shortcuts.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linkPastePlugin } from './link-paste.js';
+import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
 import { TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
@@ -53,6 +54,7 @@ import {
 	moveColumn,
 	moveRow,
 	normalizeTable,
+	pasteCells,
 	rowCells,
 	rowCount,
 	rowEmpty,
@@ -234,13 +236,18 @@ function chromeButton(className: string, label: string, run: () => void): HTMLBu
 	return btn;
 }
 
-/** A cell's plugin stack: marks, the markdown shorthands and a pasted URL's link, and
- *  nothing that belongs to the field (history, anchors, the ghost). */
-function cellPlugins(keys: Record<string, Command>, outer: () => EditorView) {
+/** A cell's plugin stack: marks, the markdown shorthands, a pasted URL's link and a pasted
+ *  table's cells, and nothing that belongs to the field (history, anchors, the ghost). */
+function cellPlugins(
+	keys: Record<string, Command>,
+	outer: () => EditorView,
+	paste: (grid: TableGrid) => boolean
+) {
 	return [
 		inputRulesPlugin(cellSchema),
 		undoRuleKeymap(),
 		linkPastePlugin(cellSchema.marks.link),
+		cellTablePastePlugin(paste),
 		dragMovePlugin(outer),
 		keymap(keys),
 		keymap(leafBaseKeymap)
@@ -516,7 +523,11 @@ class TableIslandView implements NodeView {
 			const head = mounted.view.state.selection.head;
 			const fresh = EditorState.create({
 				doc: decode(cellContent(stored), cellSchema),
-				plugins: cellPlugins(this.cellKeys(mounted.r, mounted.c), () => this.outer)
+				plugins: cellPlugins(
+					this.cellKeys(mounted.r, mounted.c),
+					() => this.outer,
+					(grid) => this.pasteGrid(mounted.r, mounted.c, grid)
+				)
 			});
 			mounted.view.updateState(fresh);
 			mounted.shown = stored;
@@ -1766,7 +1777,11 @@ class TableIslandView implements NodeView {
 		const view: EditorView = new EditorView(host, {
 			state: EditorState.create({
 				doc: decode(cellContent(seed), cellSchema),
-				plugins: cellPlugins(this.cellKeys(r, c), () => this.outer)
+				plugins: cellPlugins(
+					this.cellKeys(r, c),
+					() => this.outer,
+					(grid) => this.pasteGrid(r, c, grid)
+				)
 			}),
 			attributes: {
 				role: 'textbox',
@@ -1856,6 +1871,24 @@ class TableIslandView implements NodeView {
 		this.typedIn = typedIn;
 		this.outer.dispatch(tr);
 		if (focus) this.focusCell(focus.r, focus.c);
+	}
+
+	/**
+	 * A table pasted in the cell at `(r, c)`, or over a held rectangle, written over the grid from
+	 * that cell or the rectangle's first, as a spreadsheet takes one: one undo step, the caret at
+	 * the end of the last cell written. Each pasted cell is read under the cell's schema, so a mark
+	 * a cell cannot hold is dropped as a cell's own paste drops it.
+	 */
+	private pasteGrid(r: number, c: number, grid: TableGrid): boolean {
+		const held = this.selected;
+		const at = held ? { r: held.r0, c: held.c0 } : { r, c };
+		const cells = Array.from({ length: rowCount(grid) }, (_, y) => rowCells(grid, y));
+		const place = (prior: GridCell, cell: GridCell): GridCell =>
+			cellFromDoc(decode(cellContent({ text: cell.text, marks: cell.marks }), cellSchema), prior);
+		const next = pasteCells(this.props(), at.r, at.c, cells, place);
+		this.clearSelection();
+		this.write(next, { r: at.r + cells.length - 1, c: at.c + columnCount(grid) - 1 });
+		return true;
 	}
 
 	/**

@@ -711,6 +711,35 @@ export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 }
 
 /**
+ * `cells` written over the grid from `(r, c)` rightward and down: the table grows by the rows and
+ * columns they reach past, and a merged cell they touch is split first, so each lands in a cell of
+ * its own. `place` makes each written cell from the one it lands on, which keeps that cell's
+ * layout and ids.
+ */
+export function pasteCells(
+	props: TableGrid,
+	r: number,
+	c: number,
+	cells: GridCell[][],
+	place: (prior: GridCell, cell: GridCell) => GridCell
+): TableGrid {
+	const r1 = r + cells.length - 1;
+	const c1 = c + Math.max(0, ...cells.map((row) => row.length)) - 1;
+	let next = normalizeTable(props);
+	while (rowCount(next) <= r1) next = insertRow(next, next.rows.length);
+	while (columnCount(next) <= c1) next = insertColumn(next, columnCount(next) - 1);
+	for (const { r: y, c: x, span } of spanList(next))
+		if (y <= r1 && y + span.rowspan > r && x <= c1 && x + span.colspan > c)
+			next = splitCell(next, y, x);
+	cells.forEach((row, i) =>
+		row.forEach((cell, j) => {
+			next = withCell(next, r + i, c + j, place(cellAt(next, r + i, c + j), cell));
+		})
+	);
+	return next;
+}
+
+/**
  * The merged cell covering `(r, c)` back to the cells under it: its text stays top-left, the rest
  * are the empty cells it covered.
  */

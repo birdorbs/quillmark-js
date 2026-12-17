@@ -116,7 +116,8 @@ function propsOf(rt: Content): TableGrid {
 function withTable(grid: TableGrid): Content {
 	const rt = md(TABLE_MD);
 	rt.islands![0] = { ...rt.islands![0], ...islandOf(grid) } as Content['islands'] extends
-		(infer I)[] | undefined
+		| (infer I)[]
+		| undefined
 		? I
 		: never;
 	return rt;
@@ -2281,7 +2282,7 @@ describe('a table on the clipboard lands as a table island', () => {
 	});
 });
 
-describe('a table leaves by the clipboard and does not come back by it', () => {
+describe('a table leaves by the clipboard as a table', () => {
 	it('a copy over a held rectangle writes its cells as a table and as tab-separated text', () => {
 		const { field } = tableLeaf(LETTERED);
 		grips(field, 'row')[1].click();
@@ -2325,16 +2326,123 @@ describe('a table leaves by the clipboard and does not come back by it', () => {
 		expect(rt.islands).toHaveLength(1);
 		expect(propsOf(rt)).toEqual(LETTERED);
 	});
+});
 
-	// A cell is one paragraph and holds no island, so a table is its cells' text there.
-	it('a table pasted into a cell is the cell’s own paste, and the table does not grow', () => {
+/** A table on the clipboard as a web page writes one: a cell's text per `<td>`. */
+const htmlTable = (...rows: string[][]): Clipboard => ({
+	'text/html':
+		'<meta charset="utf-8"><table><tbody>' +
+		rows.map((row) => `<tr>${row.map((text) => `<td>${text}</td>`).join('')}</tr>`).join('') +
+		'</tbody></table>'
+});
+
+/** The issue's paste: two rows of two, copied from a document or a sheet. */
+const ROLES = htmlTable(['Role', 'Name'], ['Alternate', 'Notional B']);
+
+describe('a table pasted into a cell fills the grid from that cell', () => {
+	it('its cells land one per cell from the caret’s, as one undo step', () => {
+		const { field } = tableLeaf(LETTERED);
+		const view = cellViews(field)[0]!;
+		view.focus();
+		view.dom.dispatchEvent(clipboard('paste', ROLES).event);
+		expect(grid(leafProps(field))).toEqual([
+			['Role', 'Name'],
+			['Alternate', 'Notional B'],
+			['b1', 'b2']
+		]);
+		expect(leafProps(field).aligns).toEqual(LETTERED.aligns);
+		// The caret ends in the last cell written.
+		expect(caret(field)).toBe(cellViews(field)[3]);
+		undo(outerView(field).state, outerView(field).dispatch);
+		expect(leafProps(field)).toEqual(LETTERED);
+		field.destroy();
+	});
+
+	it('the table grows by the rows and columns the paste reaches past', () => {
 		const { doc, field } = tableLeaf(LETTERED);
-		const view = cellViews(field)[3]; // row 1, column 1
+		const view = cellViews(field)[3]!; // row 1, column 1
 		view.focus();
 		view.dom.dispatchEvent(clipboard('paste', EXCEL).event);
-		expect(shapeEqual(leafProps(field), LETTERED)).toBe(true);
 		expect(doc.main.body.islands).toHaveLength(1);
-		expect(leafProps(field).rows[0][1].text).toBe('Grade Count O-3 12 Line one\u2028Line two 7a2');
+		expect(grid(leafProps(field))).toEqual([
+			['h1', 'h2', ''],
+			['a1', 'Grade', 'Count'],
+			['b1', 'O-3', '12'],
+			['', 'Line one\u2028Line two', '7']
+		]);
+		field.destroy();
+	});
+
+	it('tab-separated text alone fills the grid as its markup does', () => {
+		const { field } = tableLeaf(LETTERED);
+		const view = cellViews(field)[2]!; // row 1, column 0
+		view.focus();
+		view.dom.dispatchEvent(clipboard('paste', { 'text/plain': 'x\ty\r\n' }).event);
+		expect(grid(leafProps(field))).toEqual([
+			['h1', 'h2'],
+			['x', 'y'],
+			['b1', 'b2']
+		]);
+		field.destroy();
+	});
+
+	it('a merged cell the paste touches splits, so each pasted cell lands in its own', () => {
+		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 }));
+		const view = cellViews(field)[0]!;
+		view.focus();
+		view.dom.dispatchEvent(clipboard('paste', ROLES).event);
+		expect(spanGrid(leafProps(field))).toEqual(spanGrid(LETTERED));
+		expect(grid(leafProps(field))).toEqual([
+			['Role', 'Name'],
+			['Alternate', 'Notional B'],
+			['', '']
+		]);
+		field.destroy();
+	});
+
+	it('a held rectangle takes the paste at its first cell', () => {
+		const { field } = tableLeaf(LETTERED);
+		cellViews(field)[1]!.focus();
+		grips(field, 'row')[2]!.click();
+		expect(washed(field)).toEqual(['2,0', '2,1']);
+		caret(field).dom.dispatchEvent(clipboard('paste', htmlTable(['x', 'y'])).event);
+		expect(grid(leafProps(field))).toEqual([
+			['h1', 'h2'],
+			['a1', 'a2'],
+			['x', 'y']
+		]);
+		field.destroy();
+	});
+
+	it('a cell’s marks and a break survive, and the cell keeps its own alignment', () => {
+		const props = withCell(LETTERED, 0, 0, { ...cell('h1'), align: 'center' });
+		const { field } = tableLeaf(props);
+		const view = cellViews(field)[0]!;
+		view.focus();
+		view.dom.dispatchEvent(clipboard('paste', GOOGLE_DOCS).event);
+		const [first, second] = leafProps(field).header;
+		expect(first).toEqual({ text: 'Task', marks: [strong(0, 4)], align: 'center' });
+		expect(second).toEqual({ text: 'Reference', marks: [strong(0, 9)] });
+		expect(leafProps(field).rows[0]![0]!.text).toBe('Submit roster\u2028by Friday');
+		field.destroy();
+	});
+
+	it('a table of one cell, prose beside a table, and a paste as plain text are the cell’s own', () => {
+		const { field } = tableLeaf(LETTERED);
+		const view = cellViews(field)[3]!; // row 1, column 1: `a2`
+		view.focus();
+		view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
+		view.dom.dispatchEvent(clipboard('paste', htmlTable(['one'])).event);
+		const beside = htmlTable(['p', 'q'], ['r', 's']);
+		beside['text/html'] = beside['text/html']!.replace('<table>', '<p>See:</p><table>');
+		view.dom.dispatchEvent(clipboard('paste', beside).event);
+		view.pasteText('t\tu', clipboard('paste').event);
+		expect(shapeEqual(leafProps(field), LETTERED)).toBe(true);
+		const text = leafProps(field).rows[0]![1]!.text;
+		expect(text.startsWith('one')).toBe(true);
+		expect(text).toContain('t\tu');
+		expect(text.endsWith('a2')).toBe(true);
+		expect(grid(leafProps(field))[0]).toEqual(['h1', 'h2']);
 		field.destroy();
 	});
 });
