@@ -32,6 +32,8 @@
 
 **The skill's PDF scripts read a pure XFA form from its template.** A pure XFA form's one drawn page is the placeholder a viewer without XFA shows, so `compare.mjs` reads the form from its template's layout, as `form-to-quill.mjs` draws it, and `intake.mjs` refuses it with the command that converts it. `intake.mjs` measures a PDF with fillable fields and says on stderr how many it has, with the same command.
 
+**`build`, `pack` and `serve` warn about a `Quiver.yaml` beside `quills/`**, as `check` did: nothing reads it, and the warning says it can be deleted. `build` and `pack` carry it in their `--json` reports.
+
 ## v0.204.0 - 2026-12-15
 
 Issues go to [birdorbs/quillmark](https://github.com/birdorbs/quillmark/issues), which `package.json`'s `bugs` names.

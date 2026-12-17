@@ -2,7 +2,14 @@ import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
-import { draftsLeftOut, draftsNote, isQuillDir, printedNote, rootOf } from '../app/lay.js';
+import {
+	draftsLeftOut,
+	draftsNote,
+	isQuillDir,
+	printedNote,
+	quiverYamlNote,
+	rootOf
+} from '../app/lay.js';
 import { EMPTY_OUT_DIR, assertClearable, mark } from '../app/out.js';
 import { OUT, inQuill, within } from '../quill/paths.js';
 import { EXIT } from '../report.js';
@@ -47,7 +54,10 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 		const left = await draftsLeftOut(source.root, 'pack', drafts);
 		const packed = await packQuills(source.root, out, { drafts });
 		await mark(out, 'pack');
-		const notes = left.length === 0 ? [] : [draftsNote('pack', left)];
+		const notes = [
+			...quiverYamlNote('pack', source.root, io.cwd),
+			...(left.length === 0 ? [] : [draftsNote('pack', left)])
+		];
 		for (const note of notes) io.err(printedNote(note));
 		io.out(
 			`quillmark pack: ${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(

@@ -1,7 +1,15 @@
 import { readApp } from '../app/config.js';
 import { pageOf } from '../app/page.js';
 import { join, resolve } from 'node:path';
-import { draftsLeftOut, draftsNote, isQuillDir, layOut, printedNote, rootOf } from '../app/lay.js';
+import {
+	draftsLeftOut,
+	draftsNote,
+	isQuillDir,
+	layOut,
+	printedNote,
+	quiverYamlNote,
+	rootOf
+} from '../app/lay.js';
 import { layFile } from '../app/single.js';
 import { EMPTY_OUT_DIR } from '../app/out.js';
 import { OUT, within } from '../quill/paths.js';
@@ -43,7 +51,10 @@ async function build(args: Args, io: Io): Promise<Outcome> {
 		emptyOutDir: args.switches.has(EMPTY_OUT_DIR),
 		page: await pageOf(app, source, io.cwd)
 	});
-	const notes = left.length === 0 ? [] : [draftsNote('build', left)];
+	const notes = [
+		...(source.kind === 'quills' ? quiverYamlNote('build', source.root, io.cwd) : []),
+		...(left.length === 0 ? [] : [draftsNote('build', left)])
+	];
 	for (const note of notes) io.err(printedNote(note));
 	io.out(`quillmark build: ${at}`);
 	return { code: EXIT.ok, report: { ok: true, files: [at], diagnostics: notes } };

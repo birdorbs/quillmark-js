@@ -4,6 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
 import { APP_YAML, AppError, readApp } from '../app/config.js';
 import { ThemeError, checkTheme } from '../app/theme.js';
+import { quiverYamlNote } from '../app/lay.js';
 import { located } from '../render.js';
 import { EXIT, said, toReport } from '../report.js';
 import {
@@ -80,15 +81,9 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 
 	const results: Checked[] = [];
 	const notes: Diagnostic[] = [];
-	if (target?.kind === 'quills' && existsSync(join(target.root, 'Quiver.yaml')))
-		notes.push(
-			said(
-				'warning',
-				'check::quiver_yaml_unread',
-				`${relative(io.cwd, join(target.root, 'Quiver.yaml')) || 'Quiver.yaml'} is no longer read`,
-				'A directory holding quills/ needs no other file: delete Quiver.yaml.'
-			)
-		);
+	if (target?.kind === 'quills')
+		for (const note of quiverYamlNote('check', target.root, io.cwd))
+			notes.push(said(note.severity, note.code!, note.message, note.hint));
 	notes.push(...(await appNotes(io.cwd)));
 	for (const note of notes) io.err(format(note));
 	if (documents.length === 0) {

@@ -180,7 +180,7 @@ my-forms/
   app.css              optional: the app's theme
 ```
 
-Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A version stays once people have documents pinned to it, so those documents keep resolving. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check` and can be deleted.
+Several quills, or several versions of one, live in a `quills/` folder, each at `quills/<name>/<x.y.z>/` with `quill.name` and `quill.version` in its `Quill.yaml` saying the same. A version stays once people have documents pinned to it, so those documents keep resolving. Nothing else in the folder's directory is read: a `Quiver.yaml` left from an earlier release draws a warning from `check`, `build`, `pack` and `serve` and can be deleted.
 
 ## Looking at it
 
