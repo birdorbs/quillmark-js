@@ -42,6 +42,26 @@ Mount the editor over `session.doc`, and push each local edit after it commits:
 
 `push` takes the card operation the edit was, which `EditorChange.op` carries for an add, a move and a removal, and returns the fields whose new islands took a minted id. `onRemote` hears what another client's edit moved in `session.doc`: card-list operations by index, cards whose kind, title or values changed, and text and content fields, a revised one with the `Delta` (exported from this package) the Document's text took. `onRemote` is first called after `joinSession` returns. `session.save()` saves at once, and `session.leave()` saves and stops; the host frees `session.doc` after it. `onEnded` says the session closed under this client, and whether an edit made here never reached it; a Document under another quill than the one passed is refused with `QuillMismatch`, which names the room's quill.
 
+A host that draws its own form over `@quillmark/wasm` has no editor to call: `onRemote` is called once the change is in `session.doc`, so the form reads its values back from there, and each write through the quill's writer is followed by a `push`, passing the `CardOp` of a card added, moved or removed:
+
+```ts
+const session = await joinSession({
+	log: localLog({ room: 'memo-42' }),
+	quill,
+	initial: () => quill.exampleDocument()!,
+	onRemote: () => form.show(quill.reader(session.doc))
+});
+
+form.onInput((name, value) => {
+	quill.writer(session.doc).set(name, value);
+	session.push();
+});
+form.onAddCard((kind) => {
+	quill.writer(session.doc).addCard(kind);
+	session.push({ op: 'insert', at: session.doc.cardCount - 1 });
+});
+```
+
 `localLog` keeps the room in `localStorage`, so every tab of one origin shares it and a reload rejoins. Given the room's `quill`, it refuses an update `admits` fails, as a server store does. A server keeps the same `SessionLog` protocol: `current`, `open`, `end`, `append`, `touch`, `since`, `subscribe`, `load` and `save`, and leaves `save` out when it saves the log's projection itself. It sets each entry's author from the caller, refuses readers' appends, bounds an update's size, refuses one by client id 0, and refuses with `'refused'` one that `admits` fails, so no entry can leave the room unjoinable; `since` names the leader it elects from the clients present, which writes back a repair that inserts. `checkServerStore` from `@quillmark/collab/conformance` checks all of it and answers what failed. A failed append is retried (`retry`) before the session ends.
 
 The invariants, the reasons behind them and the host rules: [`prose/INVARIANTS.md`](prose/INVARIANTS.md).
