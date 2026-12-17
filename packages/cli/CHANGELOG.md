@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`docs` prints the engine's full reference.** `npx quillmark docs quill-yaml-reference`, `typst-backend` and `acroform-backend` print quillmark.dev's Quill.yaml, Typst backend and PDF form pages as the engine this release runs has them, with no network, and the guide's shorter pages point to them where they pointed to the site.
+
 **`check <name>` names the version it checked**, as `pass  letter@0.1.0`, where it printed the name as typed. `docs plate-patterns` says Roboto is the engine's default font and Libertinus Serif is Typst's, which a quill sets text in only where it carries the font.
 
 **`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill`, `from-typst` and `wrap-typst` pages and `init --help` start a quill at `0.1.0` too, and drafts are explained once, beside `--drafts` in the README's deploy section.

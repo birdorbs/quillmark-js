@@ -1,15 +1,19 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { README, SKILL } from '../quill/paths.js';
+import { README, REFERENCE, SKILL } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import { Usage } from '../quill/target.js';
 import { VERSION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 
-/** The reference pages under `skill/`, by name: `README` and each other page's file name
- *  without `.md`. */
+/** The `.md` pages in `dir`, by file name without `.md`, sorted. */
+async function pagesIn(dir: string): Promise<(readonly [string, string])[]> {
+	const files = (await readdir(dir)).filter((f) => f.endsWith('.md')).sort();
+	return files.map((f) => [f.slice(0, -3), join(dir, f)] as const);
+}
+
+/** The guide's pages under `skill/`, `README` first. */
 async function pages(): Promise<Map<string, string>> {
-	const files = (await readdir(SKILL)).filter((f) => f.endsWith('.md')).sort();
-	const named = files.map((f) => [f.slice(0, -3), join(SKILL, f)] as const);
+	const named = await pagesIn(SKILL);
 	return new Map([
 		...named.filter(([n]) => n === 'README'),
 		...named.filter(([n]) => n !== 'README')
@@ -38,19 +42,25 @@ async function appPage(name: string): Promise<string> {
 	return section(await readFile(README, 'utf8'), APP_PAGES[name]!);
 }
 
-/** One reference page printed whole, or with none named, the list of them. */
+/** A page's `# ` title. */
+const titleOf = async (path: string): Promise<string> =>
+	/^# (.+)$/m.exec(await readFile(path, 'utf8'))?.[1] ?? '';
+
+/** One page printed whole, or with none named, the list of them. */
 async function docs(args: Args, io: Io): Promise<Outcome> {
-	const all = await pages();
+	const guide = await pages();
+	const reference = new Map(await pagesIn(REFERENCE));
+	const all = new Map([...guide, ...reference]);
 	const asked = args.words[0];
 	if (asked === undefined) {
-		io.out(`quillmark ${VERSION}: the reference for building a quill, in ${SKILL}`);
-		for (const [name, path] of all) {
-			const title = /^# (.+)$/m.exec(await readFile(path, 'utf8'))?.[1] ?? '';
-			io.out(`  ${name.padEnd(16)}${title}`);
-		}
+		const width = Math.max(...[...all.keys(), ...Object.keys(APP_PAGES)].map((n) => n.length)) + 2;
+		io.out(`quillmark ${VERSION}: the guide to building a quill, in ${SKILL}`);
+		for (const [name, path] of guide) io.out(`  ${name.padEnd(width)}${await titleOf(path)}`);
+		io.out("\nThe full reference, quillmark.dev's pages for the engine this release runs:");
+		for (const [name, path] of reference) io.out(`  ${name.padEnd(width)}${await titleOf(path)}`);
 		io.out('\nRunning the app:');
 		for (const name of Object.keys(APP_PAGES))
-			io.out(`  ${name.padEnd(16)}${/^#+ (.+)$/m.exec(await appPage(name))![1]}`);
+			io.out(`  ${name.padEnd(width)}${/^#+ (.+)$/m.exec(await appPage(name))![1]}`);
 		io.out(
 			`\nPrint one with \`npx quillmark docs <page>\`. The scripts are in ${join(SKILL, 'scripts')}.`
 		);
@@ -73,15 +83,18 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 export const docsVerb: Verb = {
 	run: docs,
 	spec: { words: 1 },
-	summary: ['docs [<page>]', 'Print the guide to building a quill and running the app'],
+	summary: [
+		'docs [<page>]',
+		'Print the guide and reference for building a quill and running the app'
+	],
 	help: [
-		'quillmark docs: print the guide to building a quill and running the app.',
+		'quillmark docs: print the guide and reference for building a quill and running the app.',
 		'',
 		'Usage: quillmark docs [<page>]',
 		'',
 		'  <page>                A page to print. Default: list them.',
 		'',
 		'Examples:',
-		'  quillmark docs from-typst\n  quillmark docs app-yaml'
+		'  quillmark docs from-typst\n  quillmark docs quill-yaml-reference\n  quillmark docs app-yaml'
 	].join('\n')
 };

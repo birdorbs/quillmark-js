@@ -1,6 +1,6 @@
 # A quill from a Typst template
 
-The template stays as its author wrote it. `quillmark adopt` lays it inside a quill that has no fields yet, and the plate is the template's own example file, where each literal is then swapped for a field. The full reference for packages is <https://quillmark.dev/quills/typst-backend/>.
+The template stays as its author wrote it. `quillmark adopt` lays it inside a quill that has no fields yet, and the plate is the template's own example file, where each literal is then swapped for a field. The full reference for packages is [typst-backend](reference/typst-backend.md) (`npx quillmark docs typst-backend`).
 
 ## Adopt
 

@@ -1,8 +1,9 @@
 # Prettier reads the ignore file at its cwd, not the workspace root's, so a run started
-# here reads this one: the invariants page, the starter quill, the build output, and the quiver packed
-# into the served tree.
+# here reads this one: the invariants page, the starter quill, the engine's copied reference pages,
+# the build output, and the quiver packed into the served tree.
 prose/
 starter/
+skill/reference/
 dist/
 build/
 .svelte-kit/

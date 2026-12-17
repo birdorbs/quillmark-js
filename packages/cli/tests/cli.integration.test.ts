@@ -1153,16 +1153,22 @@ describe('quillmark serve', () => {
 });
 
 describe('quillmark docs', () => {
-	it('lists the reference pages, and prints one whole', async () => {
+	it('lists the guide and reference pages, and prints one whole', async () => {
 		const at = await temp.dir();
 		const { stdout } = await run(process.execPath, [BIN, 'docs'], { cwd: at });
 		const listed = [...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1]);
 		expect(listed[0]).toBe('README');
 		expect(listed).toContain('quill-yaml');
 
-		const page = await run(process.execPath, [BIN, 'docs', 'quill-yaml'], { cwd: at });
-		const file = fileURLToPath(new URL('../skill/quill-yaml.md', import.meta.url));
-		expect(page.stdout).toBe(await readFile(file, 'utf8'));
+		for (const [name, path] of [
+			['quill-yaml', '../skill/quill-yaml.md'],
+			['typst-backend', '../skill/reference/typst-backend.md']
+		] as const) {
+			expect(listed, name).toContain(name);
+			const page = await run(process.execPath, [BIN, 'docs', name], { cwd: at });
+			const file = fileURLToPath(new URL(path, import.meta.url));
+			expect(page.stdout, name).toBe(await readFile(file, 'utf8'));
+		}
 
 		const failure = await refused(['docs', 'nonesuch'], at);
 		expect(failure.code).toBe(2);

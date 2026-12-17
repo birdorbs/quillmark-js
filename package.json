@@ -31,6 +31,7 @@
 		"check:api": "node scripts/check-api.mjs",
 		"check:pack": "npm run check:pack --workspaces --if-present",
 		"check:registry": "node scripts/check-registry.mjs",
+		"check:references": "node scripts/references.mjs --check",
 		"gate:fast": "npm run lint && npm run check && npm run check:docs && npm run check:prose && npm run check:style && npm run check:deps && npm run check:svelte && npm run check:fonts",
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
