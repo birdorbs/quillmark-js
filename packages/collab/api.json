@@ -1,5 +1,6 @@
 {
 	".": {
+		"AdmitsOpts": "type",
 		"AppendOpts": "type",
 		"Appended": "type",
 		"CardOp": "type",
@@ -14,6 +15,7 @@
 		"Saved": "type",
 		"Session": "type",
 		"SessionLog": "type",
+		"admits": "value",
 		"joinSession": "value",
 		"localLog": "value"
 	},

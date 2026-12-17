@@ -1,5 +1,7 @@
 export type { Delta } from './delta.js';
 export type { CardOp, CardRef, DocumentBinding, RemoteChange } from './document.js';
+export { admits } from './admit.js';
+export type { AdmitsOpts } from './admit.js';
 export { joinSession, QuillMismatch } from './session.js';
 export type {
 	Appended,
