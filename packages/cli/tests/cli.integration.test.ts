@@ -364,7 +364,11 @@ describe('quillmark check, on what a quill says', () => {
 	it(
 		'prints a warning repeated across the plate once, with its count, and --json each',
 		async () => {
-			const at = await starter(['$ a $', '$ b $', '$ c $']);
+			const at = await starter([
+				'#text(font: "no-such-family")[a]',
+				'#text(font: "no-such-family")[b]',
+				'#text(font: "no-such-family")[c]'
+			]);
 			const report = JSON.parse(
 				(await run(process.execPath, [BIN, 'render', '-o', 'x.pdf', '--json'], { cwd: at })).stdout
 			) as Report;
