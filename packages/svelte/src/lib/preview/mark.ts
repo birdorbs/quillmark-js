@@ -1,6 +1,6 @@
 // The focused field's place on the page: a plane at each of its boxes, standing while the host
-// says the field is active. The sheet draws it as a bar in the margin beside the ink
-// (`Preview.svelte`), so it covers nothing a reader is reading.
+// says the field is active. The sheet draws it as a faint accent tint over the ink
+// (`Preview.svelte`).
 import type { LiveSession } from '@quillmark/wasm';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import type { PageSlot } from './paint.js';
