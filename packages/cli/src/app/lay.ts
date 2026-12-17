@@ -16,6 +16,7 @@ import {
 	isDraft
 } from '@quillmark/quiver/node';
 import { CLIENT, inQuill, within } from '../quill/paths.js';
+import { noQuillIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
 import { MARK, assertClearable, mark } from './out.js';
@@ -62,7 +63,8 @@ export async function draftsLeftOut(
 				.map(({ name, version }) => `${name}@${version}`);
 	if (versions.length > left.length) return left;
 	const from = join(root, 'quills');
-	if (left.length === 0) throw new Error(`there are no quills to ${verb} from ${from}`);
+	if (left.length === 0)
+		throw new Error(`there are no quills to ${verb} from ${from}: ${noQuillIn(root, root)}`);
 	const them =
 		left.length === 1
 			? `the one version there is a draft, below 0.1.0, which ${verb} leaves out. Pass --drafts to ${verb} it`

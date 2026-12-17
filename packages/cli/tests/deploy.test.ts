@@ -169,7 +169,7 @@ describe('the layout', () => {
 
 		await rm(join(root, 'quills', 'usaf_memo'), { recursive: true });
 		await expect(draftsLeftOut(root, 'build', true)).rejects.toThrow(
-			/^there are no quills to build from \S+$/
+			/^there are no quills to build from \S+: no quill sits at quills\/<quill\.name>\/<quill\.version>\/$/
 		);
 	});
 });

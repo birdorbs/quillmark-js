@@ -189,6 +189,6 @@ export const JSON_OPTION =
 	'      --json            Print one JSON report on stdout and nothing else.';
 export const QUILL_OR_FOLDER = [
 	'  <quill>               A directory holding Quill.yaml, a .quill file, a',
-	"                        quills/ folder, or a quill's name in it. Default: the",
-	'                        quill or quills/ folder you are in.'
+	"                        directory holding quills/, or a quill's name there.",
+	'                        Default: the quill or quills/ folder you are in.'
 ];
