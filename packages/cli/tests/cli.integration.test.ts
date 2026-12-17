@@ -247,7 +247,7 @@ describe('quillmark check', () => {
 			expect(stdout).toMatch(/\[WARN\] the root `example\.md` is an ordinary file/);
 
 			const failure = await refused(['check', 'showcase', '--strict'], source);
-			expect(failure.message).toContain('FAIL  showcase — warnings under --strict');
+			expect(failure.message).toContain('FAIL  showcase@1.0.0 — warnings under --strict');
 			expect(failure.code).toBe(1);
 		},
 		RENDER_MS
