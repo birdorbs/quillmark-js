@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**A table pasted into a table cell fills the grid from that cell.** Rows copied from a spreadsheet, a document or a markdown pipe table land one value per cell, starting at the caret's cell or at the first cell of a held rectangle, where they ran together as one line of text in that cell. The table grows to fit, a merged cell the paste reaches is split, and one undo takes the whole paste back. A one-cell table, a table copied with prose around it and plain text paste into the cell as text, as before.
+
+**A pipe table typed line by line becomes a table.** The Enter that closes a delimiter row (`|---|---|`) under a pipe row with the same number of columns turns the two lines into a table island with one empty body row, and the caret goes into that row's first cell. The header keeps its marks and an escaped pipe, and the delimiter's colons set each column's alignment, as a paste of the same lines does.
+
 **A footnote or an equation no longer holds its field read-only.** Each is an atom in its line, as an inline picture is, so the text around it edits. Selected, an equation hangs an input under its line holding its TeX, and a footnote one holding its note; Enter takes the caret into it, Enter or a blur writes it back as one undo step, Escape puts it back, and an emptied input writes nothing. A note with formatting, several paragraphs or a comment on it shows read-only under its mark, kept as it is. Backspace or Delete beside either selects it first, so the note is in view before the press that deletes it. An equation and a footnote copied in the editor paste back whole, a block markdown paste holding one lands it as its island, and a plain-text copy carries an equation as its TeX between its dollars. A field holding an island of a type this build does not know is still held. `VisualStrings` gains `equationTex`, `footnoteNote`, `footnoteLabel` and `atomHeld`.
 
 ## v0.53.1 - 2026-12-16

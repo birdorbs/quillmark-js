@@ -31,6 +31,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run gate:fast
+      # The engine's reference pages quillmark ships, against the quillmark release it pins,
+      # fetched from GitHub: not in `gate:fast`, which reads nothing off the network.
+      - run: npm run check:references
       - run: npm run build
       - run: npm run check:bundle
       - run: npm run check:pack

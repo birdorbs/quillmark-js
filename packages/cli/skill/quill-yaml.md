@@ -1,6 +1,6 @@
 # Quill.yaml
 
-Only what a first quill needs. The full reference is <https://quillmark.dev/quills/quill-yaml-reference/>, and a key this page leaves out is there, not missing.
+Only what a first quill needs. The full reference is [quill-yaml-reference](reference/quill-yaml-reference.md) (`npx quillmark docs quill-yaml-reference`), and a key this page leaves out is there, not missing.
 
 Every key: top level `quill`, `schema` and the backend's section (`typst`: `plate_file`); under `quill`, `name`, `version`, `backend`, `description`, `author`, `license`, `homepage`, `requires`, `exclude`, `ui`; on a kind, `title`, `description`, `fields`, `body` (`description`, `example`), `ui`, and on a card kind `seed`; on a field, `type`, `title`, `description`, `default`, `example`, `values`, `variants`, `items`, `properties`, `members`, `open`, `shape`, `max`, `ui` (`compact`, `blank_title`, `layout`).
 

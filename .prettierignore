@@ -10,6 +10,10 @@ fixtures/
 packages/cli/starter/
 packages/playground/showcase/
 
+# The engine's reference pages, copied byte for byte from the quillmark repository by
+# scripts/references.mjs, whose --check would fail on any reformatting.
+packages/cli/skill/reference/
+
 # Build output, in every package.
 **/dist/
 **/build/

@@ -1,9 +1,9 @@
-// A table on the clipboard lands as a table island. Two
-// spellings carry one: an HTML `<table>`, and the tab-separated text a spreadsheet writes
-// beside it, which ProseMirror hands over only where the clipboard holds no HTML. Either
-// builds its props through `normalizeTable` and arrives with no id, which the paste's
-// island pass mints (`islands.ts`). Nothing the source styled a table with has a reader
-// here, so a pasted table takes the document's face.
+// A table on the clipboard lands as a table island in a block leaf, and over the grid in a
+// table's cell. Two spellings carry one: an HTML `<table>`, and the tab-separated text a
+// spreadsheet writes beside it, which ProseMirror hands over only where the clipboard holds
+// no HTML. Either builds its props through `normalizeTable`; an island arrives with no id,
+// which the paste's island pass mints (`islands.ts`). Nothing the source styled a table
+// with has a reader here, so a pasted table takes the document's face.
 import { DOMParser, Fragment, Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorProps } from 'prosemirror-view';
@@ -120,7 +120,7 @@ const clipboardParser = new DOMParser(blockSchema, [
 /**
  * A block leaf's table paste: the clipboard's parse for HTML, and for text that is
  * tab-separated. A paste as plain text keeps the text, tabs and all. A cell's own view
- * mounts none of this, so a paste inside a cell is inline.
+ * mounts {@link cellTablePastePlugin} in its place.
  */
 export function tablePastePlugin(): Plugin {
 	return new Plugin({
@@ -137,6 +137,73 @@ export function tablePastePlugin(): Plugin {
 				});
 				return new Slice(Fragment.from(island), 0, 0);
 			}) as EditorProps['clipboardTextParser']
+		}
+	});
+}
+
+/** Markup holding no text a reader sees: what a source writes around the table it copied. */
+const UNSEEN = 'style, script, template, title, meta, link';
+
+/**
+ * The one table a clipboard's markup holds, as table props, or `null` where it holds none, more
+ * than one, or text outside it: a paste of prose and a table together is not a grid.
+ */
+function tableFromHTML(html: string, owner: Document): TableGrid | null {
+	const parser = owner.defaultView?.DOMParser;
+	if (!parser) return null;
+	const { body } = new parser().parseFromString(html, 'text/html');
+	const tables = Array.from(body.querySelectorAll('table')).filter(
+		(table) => !table.parentElement?.closest('table')
+	);
+	if (tables.length !== 1) return null;
+	const [table] = tables as [HTMLTableElement];
+	const outside = body.cloneNode(true) as HTMLElement;
+	outside.querySelectorAll(`table, ${UNSEEN}`).forEach((el) => el.remove());
+	if (outside.textContent?.trim()) return null;
+	return tableFromDOM(table);
+}
+
+/**
+ * A table cell's table paste: a table of more than one cell on the clipboard, as markup or as
+ * tab-separated text, is handed to `land` with the cell's position, which writes it over the grid
+ * from there. A table of one cell, and a paste as plain text, are the cell's own inline paste.
+ *
+ * ProseMirror decides between the clipboard's markup and its text, and only it knows a paste as
+ * plain text, so the table is read where it hands each over: `transformPastedHTML` for the
+ * markup, `clipboardTextParser` for the text. The paste's handler takes what that read left.
+ */
+export function cellTablePastePlugin(land: (grid: TableGrid) => boolean): Plugin {
+	let read: TableGrid | null = null;
+	const take = (): TableGrid | null => {
+		const grid = read;
+		read = null;
+		return grid && (grid.rows.length > 0 || grid.aligns.length > 1) ? grid : null;
+	};
+	return new Plugin({
+		props: {
+			handleDOMEvents: {
+				paste: () => {
+					read = null;
+					return false;
+				},
+				drop: () => {
+					read = null;
+					return false;
+				}
+			},
+			transformPastedHTML: (html, view) => {
+				read = tableFromHTML(html, view.dom.ownerDocument);
+				return html;
+			},
+			// A falsy return declines, as the block leaf's does.
+			clipboardTextParser: ((text, _context, plain): Slice | null => {
+				read = plain ? null : tableFromText(text);
+				return null;
+			}) as EditorProps['clipboardTextParser'],
+			handlePaste: () => {
+				const grid = take();
+				return !!grid && land(grid);
+			}
 		}
 	});
 }
