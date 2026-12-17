@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`adopt` names `NODE_USE_ENV_PROXY=1` when it cannot reach Typst Universe and `HTTPS_PROXY` is set**, since Node's fetch goes through the proxy only with it, from Node 22.21.
+
 **`serve`'s `strict` refusal counts errors and warnings apart**, as `finds 3 errors and 2 warnings in the document`, where it called every diagnostic a warning.
 
 **A `quills/` folder that holds no quill is refused by where the quill belongs.** A `Quill.yaml` one directory short of its version, as `quills/memo/Quill.yaml`, is named with the directory it moves to, `quills/memo/0.1.0/`, by `check`, `serve`, `build` and `pack`, named or found by the walk up, where they said there was no `quills/` here or no quills to serve. Naming the `quills/` folder itself names the directory holding it, and naming `quills/<name>` names one of its versions, where a bare word that named no quill suggested `./<word>`, which was refused in turn. The help says a verb takes a directory holding `quills/`.
