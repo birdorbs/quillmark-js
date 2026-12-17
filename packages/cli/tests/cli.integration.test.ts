@@ -131,7 +131,7 @@ describe('quillmark check', () => {
 			expect(byPath.stdout).toContain('pass  quills/usaf_memo/0.0.0');
 
 			const byName = await run(process.execPath, [BIN, 'check', 'usaf_memo'], { cwd: quill });
-			expect(byName.stdout).toContain('pass  usaf_memo (empty, blank, example)');
+			expect(byName.stdout).toContain('pass  usaf_memo@0.0.0 (empty, blank, example)');
 		},
 		RENDER_MS
 	);

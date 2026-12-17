@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`check <name>` names the version it checked**, as `pass  letter@0.1.0`, where it printed the name as typed. `docs plate-patterns` says Roboto is the engine's default font and Libertinus Serif is Typst's, which a quill sets text in only where it carries the font.
+
 **`adopt` starts a quill at `0.1.0`, the version `init` writes,** where it wrote the draft `0.0.1`, so `serve`, `build` and `pack` serve and deploy an adopted quill without `--drafts`. The `make-quill`, `from-typst` and `wrap-typst` pages and `init --help` start a quill at `0.1.0` too, and drafts are explained once, beside `--drafts` in the README's deploy section.
 
 **`build` and `pack -o` clear only a directory quillmark wrote.** Each leaves a `.quillmark-output` file in the directory it writes, and the next run clears a directory that is missing, empty or holds that file, or that an earlier quillmark built or packed; any other is refused with exit code `2`, naming what it holds and `--empty-out-dir`, which clears it anyway. The filesystem root, a directory holding your home directory and a repository's root are refused even with it. `build --single-file` is held to the same rule.

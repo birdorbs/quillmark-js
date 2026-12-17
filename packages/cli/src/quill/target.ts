@@ -88,8 +88,14 @@ export function quillAtPath(path: string, cwd: string): QuillAt {
 }
 
 function quillInQuiver(quiver: Quiver, ref: string, root: string): QuillAt {
+	let label = ref;
+	try {
+		label = quiver.resolve(ref);
+	} catch {
+		// An unknown ref is reported by `load`, under the ref as it was typed.
+	}
 	return {
-		label: ref,
+		label,
 		locate() {
 			const canonical = quiver.resolve(ref);
 			const at = canonical.indexOf('@');
