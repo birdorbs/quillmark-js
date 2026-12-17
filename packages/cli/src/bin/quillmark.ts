@@ -25,8 +25,8 @@ function usage(verb?: string): string {
 		].join('\n')
 	);
 	return [
-		`quillmark ${VERSION}: make quills, the forms people fill in and render to PDF`,
-		'or Word, and run an app over them.',
+		`quillmark ${VERSION}: build fill-in document forms, render them to PDF or Word,`,
+		'and serve them as an app.',
 		'',
 		'Usage: quillmark <verb> [<quill>] [options]',
 		'',
