@@ -78,3 +78,48 @@ describe('the link declines everywhere the neighbour can be entered', () => {
 		expect(selectedNode(next)).toBe('island_block');
 	});
 });
+
+describe('a delete against an equation or a footnote selects it', () => {
+	const EQUATION = 'Inline $x$ here.';
+	const FOOTNOTE = 'Noted[^1] here.\n\n[^1]: The note.';
+
+	/** A state over `markdown` with the caret on `side` of its first inline island. */
+	function beside(markdown: string, side: -1 | 1): EditorState {
+		const doc = decode(md(markdown), blockSchema);
+		let at = -1;
+		doc.descendants((node, pos) => {
+			if (at < 0 && node.type.name === 'island_inline') at = side < 0 ? pos : pos + node.nodeSize;
+			return at < 0;
+		});
+		return EditorState.create({ doc, selection: TextSelection.create(doc, at) });
+	}
+
+	const islands = (state: EditorState): number => {
+		let count = 0;
+		state.doc.descendants((node) => {
+			if (node.type.name === 'island_inline') count++;
+			return true;
+		});
+		return count;
+	};
+
+	it.each([
+		['an equation', EQUATION],
+		['a footnote', FOOTNOTE]
+	])('Backspace after %s selects it, and the press after that deletes it', (_, markdown) => {
+		const start = beside(markdown, 1);
+		const selected = press(start, 'Backspace');
+		expect(selectedNode(selected)).toBe('island_inline');
+		expect(shape(selected)).toBe(shape(start));
+		expect(islands(press(selected, 'Backspace'))).toBe(0);
+	});
+
+	it.each([
+		['an equation', EQUATION],
+		['a footnote', FOOTNOTE]
+	])('Delete before %s selects it too', (_, markdown) => {
+		const selected = press(beside(markdown, -1), 'Delete');
+		expect(selectedNode(selected)).toBe('island_inline');
+		expect(islands(press(selected, 'Delete'))).toBe(0);
+	});
+});

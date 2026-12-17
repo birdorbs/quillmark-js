@@ -50,6 +50,8 @@ export type { SlashState, SlashStrings } from './slash.js';
 // the visual tier's `strings` set its wording.
 export { DEFAULT_LEAVE_STRINGS } from './leave.js';
 export type { LeaveStrings } from './leave.js';
+export { DEFAULT_ATOM_STRINGS } from './inline-atoms.js';
+export type { AtomStrings } from './inline-atoms.js';
 
 // The review layer a leaf draws over its blocks: the visual tier's `ReviewItem` narrows to the
 // leaf's own.

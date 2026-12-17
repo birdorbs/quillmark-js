@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// An equation and a footnote in a body leaf: atoms the leaf edits beside, each with a panel its
+// selection draws. The panel's input writes the TeX or a plain note back as one undo step; a note
+// it cannot write losing nothing shows read-only.
+import { describe, it, expect } from 'vitest';
+import { NodeSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { undo } from 'prosemirror-history';
+import type { Document } from '@quillmark/wasm';
+import { createField } from '$lib/core/codec';
+import { example, md, mount, press, quill, viewOf } from './_util.js';
+
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+/** A body over `markdown`, its view, and its first inline island selected. */
+function selected(markdown: string): { doc: Document; view: EditorView; destroy(): void } {
+	const doc = example();
+	doc.replace({}, md(markdown));
+	const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
+	const view = viewOf(field);
+	let at = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (at < 0 && node.type.name === 'island_inline') at = pos;
+		return at < 0;
+	});
+	view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+	return { doc, view, destroy: () => field.destroy() };
+}
+
+const panel = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-panel')!;
+const input = (view: EditorView) => view.dom.querySelector<HTMLInputElement>('.qm-atom-input')!;
+const held = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-held')!;
+
+/** Type `value` into the panel's input and commit it as a blur does. */
+function commit(view: EditorView, value: string): void {
+	input(view).value = value;
+	input(view).dispatchEvent(new Event('change'));
+}
+
+describe('an equation', () => {
+	it('shows its TeX in the panel its selection draws', () => {
+		const { view, destroy } = selected('Inline $x^2$ here.');
+		expect(panel(view).hidden).toBe(false);
+		expect(input(view).value).toBe('x^2');
+		expect(input(view).readOnly).toBe(false);
+		const mark = view.dom.querySelector('[data-qm-island="math"]')!;
+		expect(mark.getAttribute('role')).toBe('math');
+		expect(mark.getAttribute('aria-label')).toBe('x^2');
+		destroy();
+	});
+
+	it('writes its TeX back, keeping the rest of the island', () => {
+		const { doc, view, destroy } = selected('Lead\n\n$$\\frac{a}{b}$$');
+		const [before] = doc.main.body.islands!;
+		commit(view, '\\frac{c}{d}');
+		const [after] = doc.main.body.islands!;
+		expect(after).toEqual({ ...before, props: { ...before.props, tex: '\\frac{c}{d}' } });
+		expect(view.dom.querySelector('[data-qm-island="math"]')!.textContent).toBe('$$\\frac{c}{d}$$');
+		destroy();
+	});
+
+	it('one undo takes the commit back', () => {
+		const { doc, view, destroy } = selected('Inline $x^2$ here.');
+		const before = JSON.stringify(doc.main.body);
+		commit(view, 'y^3');
+		expect(JSON.stringify(doc.main.body)).not.toBe(before);
+		undo(view.state, view.dispatch);
+		expect(JSON.stringify(doc.main.body)).toBe(before);
+		destroy();
+	});
+
+	it('an emptied input writes nothing and shows the TeX again', () => {
+		const { doc, view, destroy } = selected('Inline $x^2$ here.');
+		const before = JSON.stringify(doc.main.body);
+		commit(view, '   ');
+		expect(JSON.stringify(doc.main.body)).toBe(before);
+		expect(input(view).value).toBe('x^2');
+		destroy();
+	});
+
+	it('Enter on the selected equation takes the caret into its input', () => {
+		const { view, destroy } = selected('Inline $x^2$ here.');
+		press(view, 'Enter');
+		expect(document.activeElement).toBe(input(view));
+		destroy();
+	});
+});
+
+describe('a footnote', () => {
+	it('shows its note in the panel, named on its mark', () => {
+		const { view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
+		expect(input(view).value).toBe('The note.');
+		expect(held(view).hidden).toBe(true);
+		const mark = view.dom.querySelector('sup[data-qm-island="footnote"]')!;
+		expect(mark.getAttribute('aria-label')).toBe('Footnote: The note.');
+		destroy();
+	});
+
+	it('writes a plain note back, keeping its block', () => {
+		const { doc, view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
+		const [before] = doc.main.body.islands!;
+		commit(view, 'A new note.');
+		const [after] = doc.main.body.islands!;
+		expect(after.slots!.note.text).toBe('A new note.');
+		expect(after.slots!.note.blocks).toEqual(before.slots!.note.blocks);
+		expect(after.id).toBe(before.id);
+		destroy();
+	});
+
+	it('shows a formatted note read-only, and writes nothing over it', () => {
+		const { doc, view, destroy } = selected('Noted[^1] here.\n\n[^1]: The **note**.');
+		const before = JSON.stringify(doc.main.body);
+		expect(input(view).readOnly).toBe(true);
+		expect(input(view).value).toBe('The note.');
+		expect(held(view).hidden).toBe(false);
+		commit(view, 'Overwritten');
+		expect(JSON.stringify(doc.main.body)).toBe(before);
+		destroy();
+	});
+});

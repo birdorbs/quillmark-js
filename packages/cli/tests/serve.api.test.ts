@@ -309,7 +309,7 @@ describe('serve /api', () => {
 		}
 	});
 
-	it('refuses a document that draws a warning under strict, and passes it without', async () => {
+	it('refuses a document that draws a warning under strict, counting each severity, and passes it without', async () => {
 		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n';
 		const loose = await post(api, 'api/render', { document });
 		expect(loose.status).toBe(200);
@@ -321,6 +321,12 @@ describe('serve /api', () => {
 		};
 		expect(refused.error.code).toBe('serve::strict_refused');
 		expect(refused.diagnostics.map((d) => d.code)).toContain('validation::unknown_field');
+		const mistyped = await post(api, 'api/render', {
+			document: document.replace('nonesuch', 'columns: many\nnonesuch'),
+			strict: true
+		});
+		const counted = (await held(mistyped, 'render_document')) as { error: { message: string } };
+		expect(counted.error.message).toMatch(/ 1 error and 1 warning /);
 		const verdict = await post(api, 'api/validate', { document, strict: true });
 		expect(((await held(verdict, 'validate_document')) as { ok: boolean }).ok).toBe(false);
 	}, 60_000);

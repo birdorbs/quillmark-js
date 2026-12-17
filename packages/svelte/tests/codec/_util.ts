@@ -108,6 +108,17 @@ export function md(markdown: string): Content {
 	return core.importMarkdown(markdown).content;
 }
 
+/** `markdown`'s content with an island of a type this build does not know at its end: what
+ *  every leaf holds. */
+export function withUnknownIsland(markdown: string): Content {
+	const rt = md(markdown);
+	return {
+		...rt,
+		text: `${rt.text}\uFFFC`,
+		islands: [...(rt.islands ?? []), { id: 'isl-99', type: 'x-widget', props: {} }]
+	};
+}
+
 /** The reference quill's seeded `title` (inline richtext) content. */
 export function titleContent(): Content {
 	return freshDoc().getStored('title') as Content;

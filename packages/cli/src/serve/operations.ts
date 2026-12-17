@@ -227,12 +227,25 @@ const EXTENSIONS: Record<Format, string> = { pdf: 'pdf', docx: 'docx', png: 'png
 
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
 
+/** `2 errors and 1 warning`: `diagnostics` counted by severity, the empty counts left out. */
+function counted(diagnostics: Diagnostic[]): string {
+	const errors = diagnostics.filter((d) => d.severity === 'error').length;
+	const others = diagnostics.length - errors;
+	return [
+		[errors, 'error'],
+		[others, 'warning']
+	]
+		.filter(([n]) => n !== 0)
+		.map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`)
+		.join(' and ');
+}
+
 const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
 	fail(
 		422,
 		'strict_refused',
-		`${ref} takes the document with ${diagnostics.length} warning(s), and \`strict\` refuses any`,
-		'Fix what the diagnostics name, or drop `strict`.',
+		`${ref} finds ${counted(diagnostics)} in the document, and \`strict\` refuses any diagnostic`,
+		'Fix what the diagnostics name, or drop `strict` to take a document with warnings.',
 		diagnostics
 	);
 

@@ -130,14 +130,13 @@ describe('a block leaf reads markdown text', () => {
 		expect(pasted(text(markdown)).text).toBe(`para\n${markdown}`);
 	});
 
-	// What no leaf edits, no paste mints: the text that would build it is the paste.
 	it.each([
-		['an equation', '- the area\n- $\\pi r^2$'],
-		['a footnote', '- noted[^1]\n\n[^1]: The note.']
-	])('a draft holding %s stays literal', (_, markdown) => {
+		['an equation', '- the area\n- $\\pi r^2$', 'math'],
+		['a footnote', '- noted[^1]\n\n[^1]: The note.', 'footnote']
+	])('a draft holding %s lands it as its island', (_, markdown, type) => {
 		const rt = pasted(text(markdown));
-		expect(rt.islands).toBeUndefined();
-		expect(rt.blocks.every((b) => b.kind === 'para' && !b.path)).toBe(true);
+		expect(rt.islands?.map((island) => island.type)).toEqual([type]);
+		expect(rt.containers?.map((c) => c.kind)).toContain('list');
 	});
 
 	it('nesting past the store’s depth stays literal', () => {
