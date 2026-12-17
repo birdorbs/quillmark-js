@@ -1,6 +1,6 @@
 # plate.typ
 
-Typst, plus one helper. Compute with `qm.data.x`, print with `qm.ink(..)`, so every printed value stays click-to-edit. The full reference is <https://quillmark.dev/quills/typst-backend/>.
+Typst, plus one helper. Compute with `qm.data.x`, print with `qm.ink(..)`, so every printed value stays click-to-edit. The full reference is [typst-backend](reference/typst-backend.md) (`npx quillmark docs typst-backend`).
 
 ```typst
 #import "@local/quillmark-helper:0.2.0" as qm
