@@ -4,11 +4,12 @@
  * or, with nothing named, the quill or `quills/` the working directory is in.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Quill } from '@quillmark/wasm';
 import { fromDir, readQuillTree, type Quiver } from '@quillmark/quiver/node';
+import { parse as parseYaml } from 'yaml';
 
 export const QUILL_YAML = 'Quill.yaml';
 /** The folder of quills, each at `quills/<name>/<x.y.z>/`. */
@@ -66,6 +67,66 @@ export function holdsQuills(dir: string): boolean {
 			(version) => VERSION.test(version) && existsSync(join(folder, name, version, QUILL_YAML))
 		)
 	);
+}
+
+/** Where a quill in a `quills/` folder sits, as quiver's refusals name it. */
+const LAYOUT = `${QUILLS}/<quill.name>/<quill.version>/`;
+
+/** The `quill.name` and `quill.version` the `Quill.yaml` at `file` declares, where it parses. */
+function declared(file: string): { name?: unknown; version?: unknown } {
+	try {
+		const parsed = parseYaml(readFileSync(file, 'utf8')) as {
+			quill?: { name?: unknown; version?: unknown };
+		} | null;
+		return parsed?.quill ?? {};
+	} catch {
+		return {};
+	}
+}
+
+/**
+ * Why the `quills/` folder in `dir` holds no quill, as the clause a refusal ends with: the
+ * directory a `Quill.yaml` short of its version directory belongs in, else where a quill sits.
+ * Paths are relative to `cwd`.
+ */
+export function noQuillIn(dir: string, cwd: string): string {
+	const folder = join(dir, QUILLS);
+	for (const at of [folder, ...entries(folder).map((name) => join(folder, name))]) {
+		const file = join(at, QUILL_YAML);
+		if (!existsSync(file)) continue;
+		const { name, version } = declared(file);
+		const to = join(
+			folder,
+			typeof name === 'string' ? name : at === folder ? '<quill.name>' : basename(at),
+			typeof version === 'string' ? version : '<quill.version>'
+		);
+		return `${relative(cwd, file)} belongs in ${relative(cwd, to)}/, since a quill sits at ${LAYOUT}`;
+	}
+	return `no quill sits at ${join(relative(cwd, dir), LAYOUT)}`;
+}
+
+/** Why the directory `word` names, holding no `Quill.yaml` and no `quills/`, is no quill. */
+function holdsNoQuill(word: string, abs: string, cwd: string): string {
+	if (basename(abs) === QUILLS) {
+		const parent = dirname(abs);
+		return holdsQuills(parent)
+			? `${word} is the ${QUILLS}/ folder itself: name the directory holding it, \`${relative(cwd, parent) || '.'}\``
+			: `${word} holds no quill: ${noQuillIn(parent, cwd)}`;
+	}
+	const version = entries(abs).find(
+		(entry) => VERSION.test(entry) && existsSync(join(abs, entry, QUILL_YAML))
+	);
+	if (version !== undefined)
+		return `${word} holds versions of a quill: name one, as ${join(word, version)}`;
+	return `${word} holds neither ${QUILL_YAML} nor a ${QUILLS}/ folder`;
+}
+
+/** The nearest directory at or above `from` holding a `quills/` folder, a quill in it or not. */
+function enclosingFolder(from: string): string | undefined {
+	for (let dir = resolve(from); ; dir = dirname(dir)) {
+		if (existsSync(join(dir, QUILLS))) return dir;
+		if (dirname(dir) === dir) return undefined;
+	}
 }
 
 const holdsQuillOrQuills = (dir: string): boolean =>
@@ -138,25 +199,37 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 		const found = enclosing(cwd);
 		if (found === undefined) {
 			const typst = typstMain(cwd);
+			const folder = enclosingFolder(cwd);
 			throw new Usage(
 				typst !== undefined
 					? `this is a Typst project, not a quill yet: \`npx quillmark adopt ${typst}\` makes it one, then run this again`
-					: `there is no quill here: no ${QUILL_YAML} or ${QUILLS}/ in this directory or above. Name a quill's directory, a .quill file or a document`
+					: folder !== undefined
+						? `there is no quill here: no ${QUILL_YAML} in this directory or above, and ${noQuillIn(folder, cwd)}. Name a quill's directory, a .quill file or a document`
+						: `there is no quill here: no ${QUILL_YAML} or ${QUILLS}/ in this directory or above. Name a quill's directory, a .quill file or a document`
 			);
 		}
 		return found.holds === 'quill'
 			? { kind: 'quill', quill: quillAtPath(found.dir, cwd) }
 			: { kind: 'quills', root: found.dir, quiver: await fromDir(found.dir) };
 	}
-	if (isName(word) && !holdsQuillOrQuills(resolve(cwd, word))) {
-		const root = enclosingQuills(cwd);
-		if (root === undefined)
-			throw new Usage(
-				`${word} names a quill in a ${QUILLS}/ folder, and ${cwd} is in none: give the quill's path, as ./${word}`
-			);
-		return { kind: 'quill', quill: quillInQuiver(await fromDir(root), word, root) };
-	}
 	const abs = resolve(cwd, word);
+	if (isName(word) && !holdsQuillOrQuills(abs)) {
+		const root = enclosingQuills(cwd);
+		const here = existsSync(abs);
+		if (root !== undefined) {
+			const quiver = await fromDir(root);
+			if (!here || quiver.quillNames().includes(word.split('@')[0]!))
+				return { kind: 'quill', quill: quillInQuiver(quiver, word, root) };
+		}
+		// A word that names no quill and is a file or directory here is refused below as the
+		// path it is.
+		if (!here) {
+			const folder = enclosingFolder(cwd);
+			throw new Usage(
+				`nothing here is named ${word}, and it names no quill in a ${QUILLS}/ folder: ${folder === undefined ? `${cwd} is in none` : noQuillIn(folder, cwd)}`
+			);
+		}
+	}
 	if (/\.typ$/i.test(abs)) {
 		const there = existsSync(abs);
 		const main = there ? word : typstMain(cwd);
@@ -169,7 +242,7 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 		if (existsSync(join(abs, QUILL_YAML))) return { kind: 'quill', quill: quillAtPath(abs, cwd) };
 		if (existsSync(join(abs, QUILLS)))
 			return { kind: 'quills', root: abs, quiver: await fromDir(abs) };
-		throw new Usage(`${word} holds neither ${QUILL_YAML} nor a ${QUILLS}/ folder`);
+		throw new Usage(holdsNoQuill(word, abs, cwd));
 	}
 	if (isDocument(abs)) return { kind: 'document', path: abs };
 	if (!/\.quill$/.test(abs))

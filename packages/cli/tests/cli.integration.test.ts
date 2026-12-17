@@ -14,7 +14,7 @@
 
 import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -169,6 +169,32 @@ describe('quillmark check', () => {
 		const failure = await refused(['check'], join(at, 'quills'));
 		expect(failure.message).toMatch(/there is no quill here/);
 		expect(failure.code).toBe(2);
+	});
+
+	it('names where a quill short of its version directory belongs, and the directory holding quills/', async () => {
+		const at = await temp.dir();
+		const memo = join(at, 'quills', 'memo');
+		await mkdir(memo, { recursive: true });
+		await writeFile(join(memo, 'Quill.yaml'), 'quill:\n  name: memo\n  version: 0.2.0\n');
+		for (const args of [
+			['serve'],
+			['build', 'memo'],
+			['build', './quills'],
+			['pack', '.', '-o', 'out']
+		])
+			expect((await refused(args, at)).message).toMatch(
+				/quills\/memo\/Quill\.yaml belongs in quills\/memo\/0\.2\.0\//
+			);
+
+		await mkdir(join(memo, '0.2.0'));
+		await rename(join(memo, 'Quill.yaml'), join(memo, '0.2.0', 'Quill.yaml'));
+		for (const word of ['quills', './quills'])
+			expect((await refused(['build', word], at)).message).toMatch(
+				/is the quills\/ folder itself: name the directory holding it, `\.`/
+			);
+		expect((await refused(['build', 'quills/memo'], at)).message).toMatch(
+			/name one, as quills\/memo\/0\.2\.0/
+		);
 	});
 
 	it(

@@ -10,6 +10,7 @@ import { EXIT, said, toReport } from '../report.js';
 import {
 	Usage,
 	namesDocument,
+	noQuillIn,
 	quillOfDocument,
 	resolveTarget,
 	type QuillAt,
@@ -34,7 +35,8 @@ function quillsOf(target: Target): QuillAt[] {
 	if (target.kind === 'quills') {
 		const { quiver, root } = target;
 		const names = quiver.quillNames();
-		if (names.length === 0) throw new Error(`${join(root, 'quills')} holds no quills`);
+		if (names.length === 0)
+			throw new Error(`${join(root, 'quills')} holds no quills: ${noQuillIn(root, root)}`);
 		return names.flatMap((name) =>
 			quiver.versionsOf(name).map((version) => {
 				const ref = `${name}@${version}`;
