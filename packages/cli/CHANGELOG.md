@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`serve`'s `strict` refusal counts errors and warnings apart**, as `finds 3 errors and 2 warnings in the document`, where it called every diagnostic a warning.
+
 **A `quills/` folder that holds no quill is refused by where the quill belongs.** A `Quill.yaml` one directory short of its version, as `quills/memo/Quill.yaml`, is named with the directory it moves to, `quills/memo/0.1.0/`, by `check`, `serve`, `build` and `pack`, named or found by the walk up, where they said there was no `quills/` here or no quills to serve. Naming the `quills/` folder itself names the directory holding it, and naming `quills/<name>` names one of its versions, where a bare word that named no quill suggested `./<word>`, which was refused in turn. The help says a verb takes a directory holding `quills/`.
 
 **`docs` prints the engine's full reference.** `npx quillmark docs quill-yaml-reference`, `typst-backend` and `acroform-backend` print quillmark.dev's Quill.yaml, Typst backend and PDF form pages as the engine this release runs has them, with no network, and the guide's shorter pages point to them where they pointed to the site.
