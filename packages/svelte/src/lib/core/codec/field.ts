@@ -531,7 +531,10 @@ function changeCommittable(doc: Document, addr: Addr): boolean {
  * The `contenteditable`'s role and naming attributes, shared with `ProseValue`. A `div` takes no
  * name without a role, so every leaf states itself a textbox, one-line or not by `multiline`.
  * `aria-labelledby` supersedes `aria-label`. A leaf on a schema of paragraphs and hard breaks
- * alone carries `data-qm-lines`, which sets its paragraphs single spaced (`prose.css`).
+ * alone carries `data-qm-lines`, which sets its paragraphs single spaced (`prose.css`). A
+ * one-line leaf and a leaf of lines take their direction from their text (`dir="auto"`). A
+ * block leaf keeps the page's: its first letter would turn every list, quote and table in it,
+ * and a quote's rule and a table's resize are drawn left to right.
  */
 export function proseAttributes(
 	opts: { label?: string; labelledBy?: string; describedBy?: string },
@@ -540,6 +543,7 @@ export function proseAttributes(
 ): Record<string, string> {
 	const attrs: Record<string, string> = { role: 'textbox', 'aria-multiline': String(multiline) };
 	if (lines) attrs['data-qm-lines'] = '';
+	if (!multiline || lines) attrs.dir = 'auto';
 	if (opts.labelledBy) attrs['aria-labelledby'] = opts.labelledBy;
 	else if (opts.label) attrs['aria-label'] = opts.label;
 	if (opts.describedBy) attrs['aria-describedby'] = opts.describedBy;

@@ -280,6 +280,7 @@
 					<span class="qm-card-title-sizer" data-value={shownTitle || card.titlePlaceholder}>
 						<input
 							class="qm-card-title qm-focus-ring"
+							dir="auto"
 							value={shownTitle}
 							placeholder={card.titlePlaceholder}
 							aria-label={t.strings.cardAction(t.strings.cardTitle, named)}

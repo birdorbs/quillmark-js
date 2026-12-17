@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**One-line text takes its direction from what is typed.** A one-line field, a field of lines, a card's title and an open matrix's item title and add box run right to left when their first letter is Arabic or Hebrew, where they stayed left to right on a left-to-right page. A block field and the body keep the page's direction.
+
 **A table pasted into a table cell fills the grid from that cell.** Rows copied from a spreadsheet, a document or a markdown pipe table land one value per cell, starting at the caret's cell or at the first cell of a held rectangle, where they ran together as one line of text in that cell. The table grows to fit, a merged cell the paste reaches is split, and one undo takes the whole paste back. A one-cell table, a table copied with prose around it and plain text paste into the cell as text, as before.
 
 **A pipe table typed line by line becomes a table.** The Enter that closes a delimiter row (`|---|---|`) under a pipe row with the same number of columns turns the two lines into a table island with one empty body row, and the caret goes into that row's first cell. The header keeps its marks and an escaped pipe, and the delimiter's colons set each column's alignment, as a paste of the same lines does.
