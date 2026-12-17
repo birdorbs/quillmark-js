@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A removed card comes back by ⌘/Ctrl+Z alone.** The control at the foot of the cards that named the card removed last and restored it is gone, and with it `VisualStrings`'s `undoRestore`. A removal's toast offers the card back as before, and ⌘/Ctrl+Z off a text control restores it past the toast until the next edit lands; past that edit the card is gone.
+
 ## v0.54.0 - 2026-12-17
 
 **One-line text takes its direction from what is typed.** A one-line field, a field of lines, a card's title and an open matrix's item title and add box run right to left when their first letter is Arabic or Hebrew, where they stayed left to right on a left-to-right page. A block field and the body keep the page's direction.

@@ -1283,12 +1283,10 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		undo.offer(merged.undoRemoved(name), () => restoreCard(gone), {
-			keptAs: merged.undoRestore(name)
-		});
+		undo.offer(merged.undoRemoved(name), () => restoreCard(gone), { card: true });
 		if (held) void focusAfterRemove(i);
 	}
-	/** The removals not yet restored, each the step `undo` keeps for it (`removed.ts`). */
+	/** The removals not yet restored, each the place its step puts it back (`removed.ts`). */
 	const removed = removedCards<ReturnType<typeof doc.card>>();
 	/** The removal's undo: the card back beside the neighbours it left, under a fresh session
 	 *  key (ids are never reused), with the focus on its title. A removal that named the
@@ -2336,17 +2334,6 @@
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->
 	<div class="qm-visually-hidden qm-diag-live" role="status">{spoken}</div>
-	<!-- The way back to a removed card once its toast has gone: the newest kept step, by
-	 name, at the stack's foot, where the control that adds a card is looked for. -->
-	{#if undo.kept}
-		<div class="qm-restore">
-			<button
-				type="button"
-				class="qm-restore-btn qm-tap-floor qm-focus-ring"
-				onclick={() => undo.takeKept()}>{undo.kept.label}</button
-			>
-		</div>
-	{/if}
 	<!-- The removal's undo. The region stands empty between offers so the notice it takes is
 	 announced: a live region inserted along with its text is one a reader may not hear. -->
 	<div class="qm-toast-slot" role="status">
@@ -2516,27 +2503,6 @@
 	.qm-toast-action {
 		border-radius: var(--_qm-radius-pill);
 		font-weight: var(--_qm-weight-mid);
-		color: var(--_qm-ink);
-	}
-	/* Words at the label ink, unboxed: the stack's foot already holds the add strip's label,
-	   and a box would stand this over it. */
-	.qm-restore {
-		display: flex;
-		justify-content: center;
-	}
-	.qm-restore-btn {
-		min-height: var(--_qm-tap-min);
-		padding-inline: var(--_qm-space-2);
-		border: 0;
-		border-radius: var(--_qm-radius-pill);
-		background: transparent;
-		font: inherit;
-		font-size: var(--_qm-text-label);
-		color: var(--_qm-ink-label);
-		cursor: pointer;
-	}
-	.qm-restore-btn:hover {
-		background: var(--_qm-add-fill);
 		color: var(--_qm-ink);
 	}
 	/* A detached root, carrying `data-qm-root` for the derivation core/theme.css applies
