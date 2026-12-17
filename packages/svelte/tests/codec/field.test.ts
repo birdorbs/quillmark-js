@@ -534,7 +534,7 @@ describe('createField accessible name (a11y follow-up)', () => {
 		field.destroy();
 	});
 
-	it('states a textbox, one-line or multi-line as the leaf edits', () => {
+	it('states a textbox as the leaf edits, one line taking its direction from its text', () => {
 		const doc = example();
 		const line = createField({
 			doc,
@@ -545,12 +545,13 @@ describe('createField accessible name (a11y follow-up)', () => {
 			label: 'Title'
 		});
 		const body = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		for (const [field, multiline] of [
-			[line, 'false'],
-			[body, 'true']
+		for (const [field, multiline, dir] of [
+			[line, 'false', 'auto'],
+			[body, 'true', null]
 		] as const) {
 			expect(viewOf(field).dom.getAttribute('role')).toBe('textbox');
 			expect(viewOf(field).dom.getAttribute('aria-multiline')).toBe(multiline);
+			expect(viewOf(field).dom.getAttribute('dir')).toBe(dir);
 			field.destroy();
 		}
 	});

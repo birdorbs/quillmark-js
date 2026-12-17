@@ -54,6 +54,7 @@
 	bind:this={inputEl}
 	class="qm-input qm-focus-ring"
 	type="text"
+	dir="auto"
 	value={local}
 	{id}
 	{placeholder}

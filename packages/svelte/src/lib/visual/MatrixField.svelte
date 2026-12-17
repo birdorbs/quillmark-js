@@ -422,6 +422,7 @@
 					<input
 						class="qm-input qm-focus-ring qm-member-title-input"
 						type="text"
+						dir="auto"
 						id={itemTitleId(item.id)}
 						data-qm-prop={MATRIX_TITLE}
 						aria-label={t.strings.matrixItemTitle(label ?? '', k + 1)}
