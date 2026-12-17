@@ -198,8 +198,8 @@ describe('what the parse rules refuse', () => {
 		expect(parse(html).toString()).toBe('doc(paragraph("keep me"))');
 	});
 
-	// A footnote and an equation are in the vocabulary and read, not edited: no gesture
-	// mints one, so the element's text is what arrives.
+	// An equation with no TeX and a footnote with no note are no entry the store holds, so
+	// the element's text is what arrives.
 	it.each([
 		[
 			'an equation',
@@ -209,6 +209,17 @@ describe('what the parse rules refuse', () => {
 		['a footnote', '<p>a<sup data-qm-island="footnote" data-qm-island-id="isl-0"></sup></p>', 'a']
 	])('%s mints no island, and its text stands', (_name, html, text) => {
 		expect(parse(html).toString()).toBe(`doc(paragraph("${text}"))`);
+	});
+
+	it.each([
+		['an equation', { id: 'isl-0', islandType: 'math', props: { tex: 'x^2', display: true } }],
+		[
+			'a footnote',
+			{ id: 'isl-0', islandType: 'footnote', props: {}, slots: { note: slot('The note.') } }
+		]
+	])('%s crosses whole, its TeX or its note with it', (_name, attrs) => {
+		const before = doc(para(S.text('a'), S.nodes.island_inline.create(attrs)));
+		expect(parse(serialize(before)).eq(before)).toBe(true);
 	});
 
 	// CommonMark admits no line ending in a link destination, so the authored lane

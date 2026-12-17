@@ -19,7 +19,15 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pmMarkFromContent } from '$lib/core/codec/marks.js';
 import { cellSchema } from '$lib/core/codec/schema.js';
 import { cellContent, cellFromDoc, gridOf } from '$lib/core/codec/table.js';
-import { md, normalize, contentEqual, titleContent, bodyContent, quill } from './_util.js';
+import {
+	md,
+	normalize,
+	contentEqual,
+	titleContent,
+	bodyContent,
+	quill,
+	withUnknownIsland
+} from './_util.js';
 
 /** decode → pmToContent, both sides normalized through the real content. */
 function reContent(rt: Content): Content {
@@ -71,9 +79,9 @@ describe('island round-trip (id preserved)', () => {
 	});
 });
 
-// A footnote and an equation are read, not edited: the leaf holding
-// one is held (`fitsLeaf`), so what decode draws of it is never a commit's source.
-describe('constructs read, not edited', () => {
+// A footnote and an equation are atoms a block leaf edits beside, and an island of a type
+// this build does not know is held (`fitsLeaf`).
+describe('footnotes and equations', () => {
 	const block = { inline: false, plaintext: false, islands: true };
 
 	it.each([
@@ -88,7 +96,12 @@ describe('constructs read, not edited', () => {
 		const back = pmToContent(decoded);
 		expect(back.islands).toEqual(rt.islands);
 		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
-		expect(fitsLeaf(rt, block)).toBe(false);
+		expect(fitsLeaf(rt, block)).toBe(true);
+		expect(fitsLeaf(rt, { ...block, islands: false })).toBe(false);
+	});
+
+	it('an island of a type this build does not know holds every leaf', () => {
+		expect(fitsLeaf(withUnknownIsland('Kept.'), block)).toBe(false);
 	});
 });
 

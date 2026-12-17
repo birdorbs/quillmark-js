@@ -185,6 +185,7 @@
 				leaveStrings: () => t.strings,
 				attachments: store,
 				imageStrings: () => t.strings,
+				atomStrings: () => t.strings,
 				onSlash: (next) => {
 					slash = next;
 				},

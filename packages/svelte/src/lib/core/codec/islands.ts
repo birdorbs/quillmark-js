@@ -52,15 +52,15 @@ function islandDOM(node: PMNode): Record<string, string> {
 /**
  * The island types the content model names, each with whether its markup is a block (deciding the
  * node its slot decodes to) and whether a leaf edits it. A `Record` over the boundary's union, so a
- * member added upstream is a missing key here. A footnote and an equation are read, not edited:
- * a leaf holding one is held.
+ * member added upstream is a missing key here. Every known type is edited: a footnote and an
+ * equation are atoms like an image, edited from their own view (`inline-atoms.ts`).
  */
 type KnownIsland = Exclude<ContentIsland['type'], `x-${string}`>;
 const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean }> = {
 	table: { block: true, edited: true },
 	image: { block: false, edited: true },
-	footnote: { block: false, edited: false },
-	math: { block: false, edited: false }
+	footnote: { block: false, edited: true },
+	math: { block: false, edited: true }
 };
 
 /** Whether an island of `type` is block markup: a `table` stands alone in its block. */
@@ -74,16 +74,18 @@ export function isEditedIsland(type: ContentIsland['type']): boolean {
 }
 
 /**
- * An island node's attributes off that DOM, or `false` where the id is absent or the type is one no
- * leaf edits (an unknown name, a footnote, an equation), so the element's text arrives as text. A
- * `props` that is not the JSON written above reads as `null`, one of the wrong shape `undefined` at
- * its reader (`table.ts` §`tableOfNode`): the entry survives as an island of its type.
+ * An island node's attributes off that DOM, or `false` where the id is absent, the type is one no
+ * leaf edits (an unknown name) or of the other spec's shape, or an equation carries no TeX or a
+ * footnote no note, so the element's text arrives as text. A table `props` that is not the JSON
+ * written above reads as `null`, one of the wrong shape `undefined` at its reader (`table.ts`
+ * §`tableOfNode`): the entry survives as an island of its type.
  */
-function islandAttrsFromDOM(el: HTMLElement): IslandNodeAttrs | false {
+function islandAttrsFromDOM(el: HTMLElement, block: boolean): IslandNodeAttrs | false {
 	const id = el.getAttribute('data-qm-island-id');
 	// Asserted off an untrusted attribute and checked against the set on the next line.
 	const type = el.getAttribute('data-qm-island') as ContentIsland['type'] | null;
-	if (id == null || type == null || !isEditedIsland(type)) return false;
+	if (id == null || type == null || !isEditedIsland(type) || isBlockIsland(type) !== block)
+		return false;
 	const json = (name: string): unknown => {
 		const raw = el.getAttribute(name);
 		try {
@@ -92,13 +94,32 @@ function islandAttrsFromDOM(el: HTMLElement): IslandNodeAttrs | false {
 			return null;
 		}
 	};
-	const slots = json('data-qm-island-slots');
-	return {
-		id,
-		islandType: type,
-		props: storableProps(type, json('data-qm-island-props')),
-		slots: typeof slots === 'object' && slots !== null ? (slots as Record<string, Content>) : null
-	};
+	const raw = json('data-qm-island-slots');
+	const slots = typeof raw === 'object' && raw !== null ? (raw as Record<string, Content>) : null;
+	const props = storableProps(type, json('data-qm-island-props'));
+	const tex = (props as { tex?: unknown } | null)?.tex;
+	if (type === 'math' && typeof tex !== 'string') return false;
+	if (type === 'footnote' && !isContent(slots?.note)) return false;
+	return { id, islandType: type, props, slots };
+}
+
+/** Whether `value` has the shape of a `Content`: its text and its block records. */
+function isContent(value: unknown): value is Content {
+	if (typeof value !== 'object' || value === null) return false;
+	const { text, blocks } = value as Record<string, unknown>;
+	return typeof text === 'string' && Array.isArray(blocks);
+}
+
+/**
+ * The text a copy carries for an inline island: an equation its TeX between the dollars that
+ * write it, any other `undefined`.
+ */
+export function islandText(node: PMNode): string | undefined {
+	if (node.type.name !== 'island_inline' || node.attrs.islandType !== 'math') return undefined;
+	const props = node.attrs.props as { tex?: unknown; display?: unknown } | null;
+	if (typeof props?.tex !== 'string') return undefined;
+	const fence = props.display ? '$$' : '$';
+	return `${fence}${props.tex}${fence}`;
 }
 
 /**
@@ -117,7 +138,7 @@ export const islandBlockSpec: NodeSpec = {
 	atom: true,
 	selectable: true,
 	attrs: { ...islandAttrs, block: { default: null } },
-	parseDOM: [{ tag: 'div[data-qm-island]', getAttrs: (el) => islandAttrsFromDOM(el) }],
+	parseDOM: [{ tag: 'div[data-qm-island]', getAttrs: (el) => islandAttrsFromDOM(el, true) }],
 	toDOM: (node) => ['div', islandDOM(node), `[${node.attrs.islandType || 'island'}]`]
 };
 
@@ -128,7 +149,10 @@ export const islandInlineSpec: NodeSpec = {
 	atom: true,
 	selectable: true,
 	attrs: islandAttrs,
-	parseDOM: [{ tag: 'span[data-qm-island]', getAttrs: (el) => islandAttrsFromDOM(el) }],
+	parseDOM: ['span', 'sup'].map((name) => ({
+		tag: `${name}[data-qm-island]`,
+		getAttrs: (el: HTMLElement) => islandAttrsFromDOM(el, false)
+	})),
 	toDOM: inlineIslandDOM
 };
 
@@ -139,15 +163,12 @@ export const islandInlineSpec: NodeSpec = {
 function inlineIslandDOM(node: PMNode): DOMOutputSpec {
 	const attrs = node.attrs as IslandNodeAttrs;
 	const dom = islandDOM(node);
-	const props = attrs.props as { tex?: unknown; display?: unknown } | null;
 	if (attrs.islandType === 'footnote') {
 		const note = attrs.slots?.note?.text;
 		return ['sup', typeof note === 'string' ? { ...dom, title: note } : dom];
 	}
-	if (attrs.islandType === 'math' && typeof props?.tex === 'string') {
-		const fence = props.display ? '$$' : '$';
-		return ['span', dom, `${fence}${props.tex}${fence}`];
-	}
+	const tex = islandText(node);
+	if (tex !== undefined) return ['span', dom, tex];
 	return ['span', dom, `[${attrs.islandType || 'island'}]`];
 }
 

@@ -153,10 +153,11 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
-/* A footnote and an equation are read, not edited, and draw as what
-   their markdown writes: a footnote its reference mark, numbered in reading order off a
-   counter each leaf resets, its note the marker's title (`islands.ts`); an equation its
-   TeX between its dollars, in the code face. */
+/* A footnote and an equation draw as what their markdown writes: a footnote its
+   reference mark, numbered in reading order off a counter each leaf resets, its note the
+   marker's title (`islands.ts`); an equation its TeX between its dollars, in the code
+   face. Each is an atom whose panel, its TeX or its note, hangs below the line while it
+   is selected, as an inline picture's alt input does, so the line keeps its height. */
 .ProseMirror {
 	counter-reset: qm-footnote;
 }
@@ -166,6 +167,29 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror [data-qm-island='math'] {
 	font-family: var(--_qm-font-mono);
+}
+.ProseMirror .qm-atom {
+	position: relative;
+}
+.ProseMirror .qm-atom-panel {
+	position: absolute;
+	inset-block-start: calc(100% + var(--_qm-space));
+	inset-inline-start: 0;
+	inline-size: 20em;
+	z-index: 1;
+}
+.ProseMirror .qm-atom-input {
+	display: block;
+	inline-size: 100%;
+}
+.ProseMirror .qm-atom-held {
+	display: block;
+	margin-block-start: var(--_qm-space-half);
+	font-size: var(--_qm-text-label);
+	color: var(--_qm-ink-label);
+}
+.ProseMirror .qm-atom-held[hidden] {
+	display: none;
 }
 /* A writer's picture alone in its paragraph is a block at its own size, no wider than the
    leaf, its alt input under it while the picture is selected. One that shares its line is a

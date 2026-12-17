@@ -50,7 +50,8 @@ import {
 } from './positions.js';
 import { landedAsSent, lower, pmToContent, scanContent, scanDoc, spliceOf } from './encode.js';
 import { capPlugin, type TextCap } from './cap.js';
-import { islandPastePlugin } from './islands.js';
+import { islandPastePlugin, islandText } from './islands.js';
+import { atomInputKeys, type AtomStrings } from './inline-atoms.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
@@ -132,7 +133,7 @@ export interface CreateFieldOpts {
 	 * Fired when the leaf holds or releases, and at mount when it mounts held. A one-line or `text`
 	 * leaf is held over a value its schema cannot hold (`fitsLeaf`): the decode would join lines
 	 * and drop containers and islands. Any leaf is held over what is read and not edited: a font
-	 * family, a footnote, an equation. A held leaf draws on the block schema,
+	 * family, an island of a type this build does not know. A held leaf draws on the block schema,
 	 * read-only, and commits nothing. Judged on each mount and re-hydrate ({@link
 	 * FieldController.applyExternal}).
 	 */
@@ -158,6 +159,9 @@ export interface CreateFieldOpts {
 	attachments?: AttachmentStore;
 	/** The image chrome's wording, read as it is drawn. Absent leaves the package's English. */
 	imageStrings?: () => ImageStrings;
+	/** The equation and footnote chrome's wording, read as it is drawn. Absent leaves the
+	 *  package's English. */
+	atomStrings?: () => AtomStrings;
 	/** The way out's wording, read as it is drawn (`leave.ts`). Absent leaves the package's English. */
 	leaveStrings?: () => LeaveStrings;
 	/**
@@ -692,9 +696,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		// Islands are block-schema only, so any other leaf mounts no node view at all.
 		nodeViews: block
 			? {
-					...(opts.attachments
-						? { island_inline: inlineIslandView(opts.attachments, opts.imageStrings) }
-						: {}),
+					island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings),
 					island_block: tableNodeView({
 						strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
 						register: (cellView) => {
@@ -782,6 +784,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
+					...(block ? [atomInputKeys()] : []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
 					valueDiff,
@@ -1328,7 +1331,7 @@ function plainClipboardPlugin(schema: Schema): Plugin {
 				return new Slice(Fragment.from(paragraphs.map(line)), 1, 1);
 			},
 			clipboardTextSerializer: (slice) =>
-				slice.content.textBetween(0, slice.content.size, '\n\n', '\n')
+				slice.content.textBetween(0, slice.content.size, '\n\n', (node) => islandText(node) ?? '\n')
 		}
 	});
 }

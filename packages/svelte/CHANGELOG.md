@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A footnote or an equation no longer holds its field read-only.** Each is an atom in its line, as an inline picture is, so the text around it edits. Selected, an equation hangs an input under its line holding its TeX, and a footnote one holding its note; Enter takes the caret into it, Enter or a blur writes it back as one undo step, Escape puts it back, and an emptied input writes nothing. A note with formatting, several paragraphs or a comment on it shows read-only under its mark, kept as it is. Backspace or Delete beside either selects it first, so the note is in view before the press that deletes it. An equation and a footnote copied in the editor paste back whole, a block markdown paste holding one lands it as its island, and a plain-text copy carries an equation as its TeX between its dollars. A field holding an island of a type this build does not know is still held. `VisualStrings` gains `equationTex`, `footnoteNote`, `footnoteLabel` and `atomHeld`.
+
 ## v0.53.1 - 2026-12-16
 
 **On a touch screen a tapped button no longer keeps its hover fill, and the tips card's controls sit closer together.** A glyph button, an add strip and a chip draw their hover fill and ink only where the pointer can hover, so the tips card's × no longer shows a filled square after the › tapped into it. Under a coarse pointer the tips card's ‹ and › keep their 44px targets but overhang the counter beside them, so the three controls take about two thirds of the width they did and the tip has more of the line.

@@ -19,7 +19,8 @@ import {
 	md,
 	viewOf,
 	press,
-	literal
+	literal,
+	withUnknownIsland
 } from './_util.js';
 
 // jsdom lays nothing out, and `setCaret`'s flagged dispatch asks PM for the caret's
@@ -142,18 +143,17 @@ describe('the hold on a body over what no node holds', () => {
 			onHold: (held) => holds.push(held)
 		});
 
-	/** A body over `markdown` holds, `drawn` asserts what it draws, and a keystroke
-	 *  dispatched on it leaves the stored body as it was. */
-	const held = (markdown: string, drawn: (view: EditorView) => void): void => {
+	/** A body over `value` holds, and a keystroke dispatched on it leaves the stored body as
+	 *  it was. */
+	const held = (value: Content): void => {
 		const doc = example();
-		doc.replace({}, md(markdown));
+		doc.replace({}, value);
 		const before = JSON.stringify(doc.main.body);
 		const holds: boolean[] = [];
 		const field = body(doc, holds);
 		const view = viewOf(field);
 		expect(holds).toEqual([true]);
 		expect(view.editable).toBe(false);
-		drawn(view);
 		view.dispatch(view.state.tr.insertText('Z', Selection.atStart(view.state.doc).from));
 		expect(JSON.stringify(doc.main.body)).toBe(before);
 		field.destroy();
@@ -180,18 +180,39 @@ describe('the hold on a body over what no node holds', () => {
 		}
 	});
 
-	it('holds over a footnote, drawing its reference mark with the note as its title', () => {
-		held('Noted[^1] here.\n\n[^1]: The **note**.', (view) => {
+	/** A body over `markdown` edits: a keystroke beside its islands stores, and they stay. */
+	const edits = (markdown: string, drawn: (view: EditorView) => void): void => {
+		const doc = example();
+		doc.replace({}, md(markdown));
+		const islands = JSON.stringify(doc.main.body.islands);
+		const holds: boolean[] = [];
+		const field = body(doc, holds);
+		const view = viewOf(field);
+		expect(holds).toEqual([]);
+		expect(view.editable).toBe(true);
+		drawn(view);
+		view.dispatch(view.state.tr.insertText('Z', 1));
+		expect(doc.main.body.text).toBe(md(`Z${markdown}`).text);
+		expect(JSON.stringify(doc.main.body.islands)).toBe(islands);
+		field.destroy();
+	};
+
+	it('edits beside a footnote, drawing its reference mark with the note as its title', () => {
+		edits('Noted[^1] here.\n\n[^1]: The **note**.', (view) => {
 			const mark = view.dom.querySelector('sup[data-qm-island="footnote"]');
 			expect(mark?.getAttribute('title')).toBe('The note.');
 		});
 	});
 
-	it('holds over an equation, drawing its TeX between the dollars that write it', () => {
-		held('Inline $x^2$ here.\n\n$$\\frac{a}{b}$$', (view) => {
+	it('edits beside an equation, drawing its TeX between the dollars that write it', () => {
+		edits('Inline $x^2$ here.\n\n$$\\frac{a}{b}$$', (view) => {
 			const drawn = [...view.dom.querySelectorAll('[data-qm-island="math"]')];
 			expect(drawn.map((el) => el.textContent)).toEqual(['$x^2$', '$$\\frac{a}{b}$$']);
 		});
+	});
+
+	it('holds over an island of a type this build does not know', () => {
+		held(withUnknownIsland('Kept here.'));
 	});
 });
 

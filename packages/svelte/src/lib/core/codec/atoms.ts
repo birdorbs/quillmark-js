@@ -1,7 +1,9 @@
-// The block-atom link of the body's Backspace/Delete chains: a delete against an
-// island or a divider selects it, and the press after that deletes it. A table is the
-// exception, having cells a caret can enter: the press steps into it instead, so a
-// delete against one edits nothing (§`againstAtom`).
+// The atom link of the body's Backspace/Delete chains: a delete against an island or a
+// divider selects it, and the press after that deletes it. A table is the exception,
+// having cells a caret can enter: the press steps into it instead, so a delete against
+// one edits nothing (§`againstAtom`). An equation or a footnote beside the caret in its
+// line is selected the same way, which draws its panel, and so the note a footnote
+// holds, before the press that deletes it (§`againstInlineAtom`).
 //
 // This is the neighbour half of the rule the leaf already holds for a key typed over a
 // selection: a selection is the subject of the next
@@ -13,9 +15,11 @@
 // It runs last of the links, after the list ones: a Backspace at the start of a list's
 // first item lifts the item, and that stays the item's answer whatever sits above the
 // list.
+import { chainCommands } from 'prosemirror-commands';
 import { NodeSelection, TextSelection, type Command } from 'prosemirror-state';
 import type { ResolvedPos, Schema } from 'prosemirror-model';
 import { tableAt } from './table-view.js';
+import { isAtom } from './inline-atoms.js';
 
 /** The caret, when it sits at a textblock edge with an empty selection: the only place
  *  a delete is about a neighbour rather than about a character. `null` everywhere else,
@@ -73,8 +77,22 @@ function againstAtom(side: -1 | 1): Command {
 	};
 }
 
+/** The press against an equation or a footnote beside an empty caret: select it. */
+function againstInlineAtom(side: -1 | 1): Command {
+	return (state, dispatch) => {
+		const { selection } = state;
+		if (!(selection instanceof TextSelection) || !selection.empty) return false;
+		const $head = selection.$head;
+		const node = side < 0 ? $head.nodeBefore : $head.nodeAfter;
+		if (!node || !isAtom(node)) return false;
+		const at = side < 0 ? $head.pos - node.nodeSize : $head.pos;
+		dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, at)).scrollIntoView());
+		return true;
+	};
+}
+
 /**
- * The block-atom bindings for a block-schema leaf: `{}` for the one-line and plain
+ * The atom bindings for a block-schema leaf: `{}` for the one-line and plain
  * schemas, which hold no block to be against.
  *
  * Both keys are the same command on opposite sides, because what a delete against an
@@ -83,7 +101,7 @@ function againstAtom(side: -1 | 1): Command {
 export function atomKeymap(schema: Schema): Record<string, Command> {
 	if (!schema.nodes.island_block) return {};
 	return {
-		Backspace: againstAtom(-1),
-		Delete: againstAtom(1)
+		Backspace: chainCommands(againstInlineAtom(-1), againstAtom(-1)),
+		Delete: chainCommands(againstInlineAtom(1), againstAtom(1))
 	};
 }
