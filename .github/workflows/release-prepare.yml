@@ -92,6 +92,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/check-fonts.mjs --published
 
+      # quillmark carries quillmark.dev's pages as they stand when it is cut (cli/INVARIANTS
+      # §"What `docs` prints").
+      - name: Copy the site's pages
+        if: inputs.package == 'cli'
+        run: node scripts/references.mjs
+
       - name: Refuse a release already in flight
         run: |
           BRANCH="release/${{ inputs.package }}-v${{ steps.version.outputs.next }}"
@@ -160,6 +166,7 @@ jobs:
           git checkout -b "$BRANCH"
           git add "packages/$PKG/package.json" "packages/$PKG/CHANGELOG.md" package-lock.json
           if [ "$PKG" = quiver ] || [ "$PKG" = fonts ]; then git add packages/cli/package.json; fi
+          if [ "$PKG" = cli ]; then git add packages/cli/skill/reference; fi
           git commit -m "chore(release): ${NAME} v${VERSION}"
           git push -u origin "$BRANCH"
 

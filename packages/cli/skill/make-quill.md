@@ -1,8 +1,8 @@
 # Making a quill from examples
 
-The method for turning one to three example documents, and an optional style guide, into a quill, then adjusting it with the person. The commands are in the README page (`npx quillmark docs README`), the schema in [quill-yaml.md](quill-yaml.md) and the plate in [plate-patterns.md](plate-patterns.md).
+The method for turning one to three example documents, and an optional style guide, into a quill, then adjusting it with the person. The commands are in the README page (`npx quillmark docs README`), the schema in [quill-yaml-reference](reference/quill-yaml-reference.md) and the plate in [typst-backend](reference/typst-backend.md).
 
-If the person has the document's Typst source, follow [from-typst.md](from-typst.md) instead. A PDF form, fillable or XFA, is never redrawn in Typst: its quill is an `acroform` quill, which fills that form's own fields ([acroform-backend](reference/acroform-backend.md), `npx quillmark docs acroform-backend`). Run `form-to-quill.mjs` on it, from the README page's commands, and do what it prints next; then gate the quill and open it under `serve --watch`, as step 8 says. The steps below are for a quill drawn in Typst.
+If the person has the document's Typst source, follow [wrapping-typst-templates](reference/wrapping-typst-templates.md) instead. A PDF form, fillable or XFA, is never redrawn in Typst: its quill is an `acroform` quill, which fills that form's own fields ([acroform-backend](reference/acroform-backend.md), `npx quillmark docs acroform-backend`). Run `form-to-quill.mjs` on it, from the README page's commands, and do what it prints next; then gate the quill and open it under `serve --watch`, as step 8 says. The steps below are for a quill drawn in Typst.
 
 ## Steps
 

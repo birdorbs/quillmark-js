@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, the method, three short pages on the schema, the plate and Typst templates, the engine's full reference and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [from-typst.md](from-typst.md) (`npx quillmark docs from-typst`), with this page's layout, gate and `serve --watch`.
+Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
@@ -57,18 +57,3 @@ Offsets are render minus source: `+x` is too far right, `+y` too low.
 | same start, different width                       | a typed run of spaces collapsed, or the tracking differs             |
 
 A render warning that something `was ignored` means content was dropped from the page.
-
-## Pages
-
-Each prints with `npx quillmark docs <page>`.
-
-- [make-quill.md](make-quill.md), `make-quill`: the steps from example documents to a quill.
-- [quill-yaml.md](quill-yaml.md), `quill-yaml`: the schema.
-- [plate-patterns.md](plate-patterns.md), `plate-patterns`: the plate.
-- [from-typst.md](from-typst.md), `from-typst`: a quill that wraps a Typst template.
-
-The full reference, quillmark.dev's own pages for the engine this package runs, copied from the engine's release:
-
-- [quill-yaml-reference.md](reference/quill-yaml-reference.md), `quill-yaml-reference`: every key of `Quill.yaml`.
-- [typst-backend.md](reference/typst-backend.md), `typst-backend`: how a plate reads a document and compiles.
-- [acroform-backend.md](reference/acroform-backend.md), `acroform-backend`: a quill that fills an existing PDF form.
