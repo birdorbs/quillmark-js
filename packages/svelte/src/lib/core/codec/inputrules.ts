@@ -1,7 +1,7 @@
 // Input rules: the markdown-shorthand plugin the codec owns (`**`/`__`→strong,
 // `*`/`_`→em, `~~`→strike, `` ` ``→code, `# `→heading, `- `/`1. `/`1) `→lists,
-// `> `→blockquote, `---`→divider, a typed URL→link), and the fence, which fires on Enter
-// rather than as typed.
+// `> `→blockquote, `---`→divider, a typed URL→link), and the fence and a pipe table's
+// delimiter row, which fire on Enter rather than as typed.
 // Mark rules are hand-rolled (prosemirror-inputrules ships only node rules); every
 // block rule is one regexp over a command in `blocks.ts`, which is the slash menu's
 // implementation too. These produce transactions the codec already lowers: they add no
@@ -15,11 +15,28 @@
 // otherwise: `- ` / `1. ` at the head of an existing item retypes the item's list, where
 // a wrap would nest and Tab owns the nesting. A marker the item already shows, and `a. `,
 // `(1) `, `(a) ` in a nested item, are taken as typed and change nothing.
+import { chainCommands } from 'prosemirror-commands';
 import { InputRule, inputRules, undoInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
-import type { MarkType, Schema } from 'prosemirror-model';
-import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
+import { Fragment, type MarkType, type Node as PMNode, type Schema } from 'prosemirror-model';
+import {
+	Selection,
+	type Command,
+	type EditorState,
+	type Plugin,
+	type Transaction
+} from 'prosemirror-state';
 import { rendersHref } from './urls.js';
+import { mintIslandId } from './islands.js';
+import { cellSchema } from './schema.js';
+import {
+	cellFromDoc,
+	emptyCell,
+	islandOf,
+	normalizeTable,
+	type GridCell,
+	type TableAlign
+} from './table.js';
 import {
 	consuming,
 	insertDivider,
@@ -165,9 +182,123 @@ const fenceOnEnter: Command = (state, dispatch) => {
 	return true;
 };
 
+/** A pipe table's delimiter row: a run of dashes per column, a colon either side of one
+ *  its alignment, the pipes between them, and one at either end or neither. */
+const DELIMITER = /^ {0,3}\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*\|?[ \t]*$/;
+
+/**
+ * A pipe row's cells, as `[start, end)` offsets into `text` with the whitespace around each
+ * dropped, or `null` where the row holds no pipe. A pipe after a backslash is the cell's text,
+ * and a pipe with nothing but whitespace beyond it on its side is the row's edge.
+ */
+function pipeCells(text: string): [number, number][] | null {
+	const cuts: number[] = [];
+	for (let i = 0; i < text.length; i++) {
+		if (text[i] === '\\') i++;
+		else if (text[i] === '|') cuts.push(i);
+	}
+	if (!cuts.length) return null;
+	const bounds = [-1, ...cuts, text.length];
+	const cells = bounds.slice(1).map((end, k): [number, number] => [bounds[k]! + 1, end]);
+	if (!text.slice(0, cuts[0]).trim()) cells.shift();
+	if (!text.slice(cuts.at(-1)! + 1).trim()) cells.pop();
+	if (!cells.length) return null;
+	return cells.map(([start, end]) => {
+		while (start < end && /[ \t]/.test(text[start]!)) start++;
+		while (end > start && /[ \t]/.test(text[end - 1]!)) end--;
+		return [start, end];
+	});
+}
+
+/** A delimiter cell's alignment: a colon at its left, its right, or both. */
+function alignOf(cell: string): TableAlign {
+	const left = cell.startsWith(':');
+	const right = cell.endsWith(':');
+	return left && right ? 'center' : left ? 'left' : right ? 'right' : 'none';
+}
+
+/** The header cell `[start, end)` of `line` spells: its text and marks, a `\|` its pipe. */
+function headerCell(line: PMNode, [start, end]: [number, number]): GridCell {
+	const text = line.textContent;
+	let content = Fragment.empty;
+	let from = start;
+	for (let i = start; i < end; i++) {
+		if (text[i] !== '\\') continue;
+		if (text[i + 1] === '|') {
+			content = content.append(line.content.cut(from, i));
+			from = i + 1;
+		}
+		i++;
+	}
+	content = content.append(line.content.cut(from, end));
+	const doc = cellSchema.nodeFromJSON({
+		type: 'doc',
+		content: [{ type: 'paragraph', content: content.toJSON() ?? [] }]
+	});
+	return cellFromDoc(doc, emptyCell());
+}
+
+/**
+ * Enter at the end of a pipe table's delimiter row, under a pipe row of as many cells → a table
+ * island in place of the two lines: the row above its header, the delimiter its alignments, and
+ * one empty body row taking the caret, which is where the Enter was going. What a paste of the
+ * same lines reads (`markdown-paste.ts`), which a writer typing one expects too. Declines in a
+ * leaf holding no block island, and over a header line holding anything but text.
+ */
+const tableOnEnter: Command = (state, dispatch, view) => {
+	const { $from, empty } = state.selection;
+	const line = $from.parent;
+	const { paragraph, island_block } = state.schema.nodes;
+	if (!empty || !island_block || line.type !== paragraph) return false;
+	if ($from.parentOffset !== line.content.size || !DELIMITER.test(line.textContent)) return false;
+	const delimiter = pipeCells(line.textContent);
+	const depth = $from.depth;
+	const index = $from.index(depth - 1);
+	const parent = $from.node(depth - 1);
+	const above = index > 0 ? parent.child(index - 1) : undefined;
+	if (!delimiter || !above || above.type !== paragraph) return false;
+	const textOnly = Array.from({ length: above.childCount }, (_, i) => above.child(i)).every(
+		(node) => node.isText
+	);
+	const head = textOnly ? pipeCells(above.textContent) : null;
+	if (!head || head.length !== delimiter.length) return false;
+	if (!parent.canReplaceWith(index - 1, index + 1, island_block)) return false;
+	let header: GridCell[];
+	try {
+		header = head.map((cell) => headerCell(above, cell));
+	} catch {
+		// A mark the cell schema does not hold.
+		return false;
+	}
+	if (!dispatch) return true;
+	const aligns = delimiter.map(([start, end]) => alignOf(line.textContent.slice(start, end)));
+	const table = normalizeTable({ header, rows: [header.map(() => emptyCell())], aligns });
+	const island = island_block.create({
+		id: mintIslandId(state.doc),
+		islandType: 'table',
+		...islandOf(table)
+	});
+	const from = $from.before(depth) - above.nodeSize;
+	const tr = state.tr.replaceWith(from, $from.after(depth), island);
+	// The paragraph after it is the table's exit, as after one the slash menu inserts.
+	const end = from + island.nodeSize;
+	if (!Selection.findFrom(tr.doc.resolve(end), 1, true))
+		tr.insert(end, state.schema.nodes.paragraph.create());
+	tr.setSelection(Selection.near(tr.doc.resolve(end), 1));
+	dispatch(tr.scrollIntoView());
+	// The cells are views of their own, mounted during the dispatch: the body row's first is the
+	// one after the header's.
+	const cells = (view?.nodeDOM(from) as HTMLElement | null)?.querySelectorAll<HTMLElement>(
+		'.qm-table-cell-host .ProseMirror'
+	);
+	cells?.[head.length]?.focus();
+	return true;
+};
+
 /** Backspace on the press right after a rule fired takes the rule back and leaves the
  *  text it consumed, the way a writer who meant the literal `# ` says so; and Enter fires
- *  the fence. Mounted ahead of every other keymap: each declines on any other press. */
+ *  the fence and the pipe table. Mounted ahead of every other keymap: each declines on any
+ *  other press. */
 export function undoRuleKeymap(): Plugin {
-	return keymap({ Backspace: undoInputRule, Enter: fenceOnEnter });
+	return keymap({ Backspace: undoInputRule, Enter: chainCommands(fenceOnEnter, tableOnEnter) });
 }

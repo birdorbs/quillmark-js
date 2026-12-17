@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**A table pasted into a table cell fills the grid from that cell.** Rows copied from a spreadsheet, a document or a markdown pipe table land one value per cell, starting at the caret's cell or at the first cell of a held rectangle, where they ran together as one line of text in that cell. The table grows to fit, a merged cell the paste reaches is split, and one undo takes the whole paste back. A one-cell table, a table copied with prose around it and plain text paste into the cell as text, as before.
+
+**A pipe table typed line by line becomes a table.** The Enter that closes a delimiter row (`|---|---|`) under a pipe row with the same number of columns turns the two lines into a table island with one empty body row, and the caret goes into that row's first cell. The header keeps its marks and an escaped pipe, and the delimiter's colons set each column's alignment, as a paste of the same lines does.
+
 ## v0.53.1 - 2026-12-16
 
 **On a touch screen a tapped button no longer keeps its hover fill, and the tips card's controls sit closer together.** A glyph button, an add strip and a chip draw their hover fill and ink only where the pointer can hover, so the tips card's × no longer shows a filled square after the › tapped into it. Under a coarse pointer the tips card's ‹ and › keep their 44px targets but overhang the counter beside them, so the three controls take about two thirds of the width they did and the tip has more of the line.

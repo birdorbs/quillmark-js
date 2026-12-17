@@ -378,7 +378,8 @@ const SLASH_COMMANDS: Record<string, Command> = {
 	subparagraph: pickSubList(),
 	quote: wrapInQuote(),
 	code: toCodeBlock(),
-	// The one command no shorthand reaches: a pipe row is not a prefix a rule can fire on.
+	// A pipe table typed as markdown reaches one too, on the Enter closing its delimiter row
+	// (`inputrules.ts`); this is the one that starts empty.
 	table: insertBlock((state) =>
 		state.schema.nodes.island_block.create({
 			id: mintIslandId(state.doc),
