@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.55.0 - 2026-12-17
+
 **A removed card comes back by ⌘/Ctrl+Z alone.** The control at the foot of the cards that named the card removed last and restored it is gone, and with it `VisualStrings`'s `undoRestore`. A removal's toast offers the card back as before, and ⌘/Ctrl+Z off a text control restores it past the toast until the next edit lands; past that edit the card is gone.
 
 **The focused field is marked on the page by a tint, not a bar.** The field with the focus takes a faint `--qm-accent` tint over its value on the page, the shape the hover tint has, where a bar stood in the margin beside it.
