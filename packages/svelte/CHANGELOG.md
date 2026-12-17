@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads.
+
 ## v0.55.0 - 2026-12-17
 
 **A removed card comes back by ⌘/Ctrl+Z alone.** The control at the foot of the cards that named the card removed last and restored it is gone, and with it `VisualStrings`'s `undoRestore`. A removal's toast offers the card back as before, and ⌘/Ctrl+Z off a text control restores it past the toast until the next edit lands; past that edit the card is gone.
