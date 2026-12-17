@@ -116,8 +116,7 @@ function propsOf(rt: Content): TableGrid {
 function withTable(grid: TableGrid): Content {
 	const rt = md(TABLE_MD);
 	rt.islands![0] = { ...rt.islands![0], ...islandOf(grid) } as Content['islands'] extends
-		| (infer I)[]
-		| undefined
+		(infer I)[] | undefined
 		? I
 		: never;
 	return rt;
