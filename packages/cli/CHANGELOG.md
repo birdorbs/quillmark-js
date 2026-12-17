@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.205.0 - 2026-12-17
+
 **`quillmark` carries `@quillmark/wasm` 0.151.0.** A render holds at most 2 GiB and fails as `runtime::backend_trapped` past it; a PDF that is not PDF/UA-1 warns once however many places fall short; a type mismatch's hint names a schema type, `text` for a string; an unknown font family's hint names the families the plate can name; and `render -o x.docx` takes the document's title, author, description and keywords, and Word's `Title` style for `title()`.
 
 **`docs` carries quillmark.dev's pages on building a quill and running the app**, copied from the site's source when the release is cut: the Quill.yaml, Typst and PDF form references, Creating Quills, Wrap a Typst Template, versioning, editor regions, Markdown syntax, card YAML, diagnostic codes and the four app pages. `npx quillmark docs` lists each with its description. The `from-typst`, `quill-yaml` and `plate-patterns` pages, and the `serve`, `api`, `app-yaml` and `app-css` sections of the README, are gone: their content is on those pages, and each old name is refused with the page that now holds it, as `docs from-typst` names `wrapping-typst-templates`. The README's app sections point to the site.

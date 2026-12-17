@@ -1,6 +1,6 @@
 # Diagnostic Codes
 
-<!-- birdorbs/quillmark 01ecda0d993c1d133dce2b6cdd381f7ab200282e, docs/reference/diagnostic-codes.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/reference/diagnostic-codes.md, copied by scripts/references.mjs: change it there -->
 
 > Every Quillmark error and warning is a Diagnostic with a stable code. Its shape, how to catch one, and every code by namespace.
 
