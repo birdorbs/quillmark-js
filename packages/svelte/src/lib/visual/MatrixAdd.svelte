@@ -52,6 +52,7 @@
 			{id}
 			class="qm-input qm-focus-ring"
 			type="text"
+			dir="auto"
 			autocomplete="off"
 			aria-label={placeholder}
 			{placeholder}
