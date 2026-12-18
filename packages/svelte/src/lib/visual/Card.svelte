@@ -551,10 +551,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--_qm-space-2);
-		/* On the column, inline only. The block pull is half the card's block inset,
-		 so the header sits that far off the card's edge and the rule. */
+		/* On the column, inline only. The top takes the card's full block inset, so the
+		 title's ink stands as far off the top edge as off the side; the bottom pulls half
+		 of it back, which keeps the name closer to the rule it heads than to the edge. */
 		padding-inline: var(--_qm-column);
-		margin-block: calc(-1 * var(--_qm-space-3) / 2);
+		margin-block-end: calc(-1 * var(--_qm-space-3) / 2);
 	}
 	.qm-card-tag {
 		font-size: var(--_qm-text-label);
@@ -600,16 +601,16 @@
 	 overlaid input tracks its content width. Both carry the same nothing for a box model
 	 and inherit the same type tokens, which is what makes the two measure alike.
 
-	 The type is the title rung, over the group header's: the card holds its sections, so
-	 its name ranks above theirs, at the header's weight: the size ramp ranks, and the
-	 weight stays the chrome's one (INVARIANTS §Styling). */
+	 The type is the title rung, over the group header's, at the strong weight: one size
+	 step alone leaves the card's name and its first section's header reading as siblings,
+	 so the weight carries the rest of the rank. */
 	.qm-card-title-sizer {
 		display: inline-grid;
 		align-items: center;
 		min-width: 0;
 		max-width: 100%;
 		font-size: var(--_qm-text-title);
-		font-weight: var(--_qm-weight-mid);
+		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 		font-family: inherit;
 	}
@@ -682,11 +683,17 @@
 	 and none stands over the body: a rule above the last thing on a card ranks it as a
 	 footnote.
 
-	 It does not inset: a rule is drawn on the edge of the box it faces, and the air is
-	 that box's own. So the section carries what its ink stands off the rule, the rung a
-	 heading stands off a vertical inline. */
+	 It runs edge to edge, as the hairline over the body does, so the card's
+	 horizontals all end on its edge; the inset it crosses is given back as padding. The
+	 air under it is the box's own: the section carries what its ink stands off the rule,
+	 the rung a heading stands off a vertical inline. */
 	.qm-meta-top {
 		border-top: var(--_qm-border-width) solid var(--_qm-border);
+		margin-inline: calc(-1 * var(--_qm-card-inset));
+		padding-inline: var(--_qm-card-inset);
+	}
+	.qm-meta-top > .qm-groups:first-child {
+		padding-top: var(--_qm-space);
 	}
 	/* A section's share of the boundary between sections, one rung at each end. A
 	 panel spends the same rung from its header and its panel, where it also caps the
@@ -949,7 +956,7 @@
 	/* One typographic role with the editable title above. */
 	.qm-card-title-static {
 		font-size: var(--_qm-text-title);
-		font-weight: var(--_qm-weight-mid);
+		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 		color: var(--_qm-ink-label);
 	}
