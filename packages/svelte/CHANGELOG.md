@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads.
+**A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.
 
 ## v0.55.0 - 2026-12-17
 
