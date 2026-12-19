@@ -30,6 +30,11 @@ export interface PreviewOptions {
 	onError?: EditorErrorHandler;
 	/** The surface's strings; unset keys take the package's English. */
 	strings?: PreviewStringsInput;
+	/**
+	 * The page count changed, so the planes {@link PreviewController.layers} lends did too. A host
+	 * that lends them takes the pages out of `role="img"`, whose children a screen reader drops.
+	 */
+	onLayers?(layers: readonly HTMLElement[]): void;
 }
 
 export interface PreviewController {
@@ -78,6 +83,8 @@ export interface PreviewController {
 	 * another quill keeps the reader where they were. The replaced session stays the host's to free.
 	 */
 	setSession(next: LiveSession): void;
+	/** Per page, an empty plane over it a host may fill; the preview never writes into one. */
+	layers(): readonly HTMLElement[];
 	destroy(): void;
 }
 
@@ -222,13 +229,14 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		hideMessage();
 		paintLoop.refresh(dirtyPages, pageCount);
 		for (const slot of paintLoop.slots) {
-			slot.el.setAttribute('role', 'img');
+			slot.el.setAttribute('role', opts.onLayers ? 'group' : 'img');
 			slot.el.setAttribute('aria-label', t.pageLabel(slot.page + 1, pageCount));
 		}
 		if (countChanged || !bridge) {
 			detach();
 			attach();
 		}
+		if (countChanged) opts.onLayers?.(paintLoop.slots.map((s) => s.layer));
 	}
 
 	// Built before the first bridge so its ResizeObserver fires first: a re-shown pane re-fits
@@ -306,6 +314,9 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 			viewport.update();
 			mark();
 			follow();
+		},
+		layers() {
+			return paintLoop.slots.map((s) => s.layer);
 		},
 		destroy() {
 			cancelFollow();

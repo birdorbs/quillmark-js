@@ -10,6 +10,8 @@ export interface PageSlot {
 	readonly page: number;
 	readonly size: PageSize;
 	readonly el: HTMLElement;
+	/** An empty plane over the page a host may fill, at the page's own extent. */
+	readonly layer: HTMLElement;
 }
 
 export interface PaintLoop {
@@ -97,9 +99,20 @@ export function createPaintLoop(
 		const last = slots.at(-1)?.el;
 		if (last) last.after(el);
 		else container.prepend(el);
+		// The lent plane: a query container, so what a host places in it sizes in `cqw` against the
+		// page's drawn width and follows every zoom with no script.
+		const layer = document.createElement('div');
+		layer.className = 'qm-page-layer';
+		Object.assign(layer.style, {
+			position: 'absolute',
+			inset: '0',
+			containerType: 'inline-size',
+			pointerEvents: 'none'
+		});
+		el.appendChild(layer);
 		pageByEl.set(el, page);
 		observer.observe(el);
-		return { page, size, el };
+		return { page, size, el, layer };
 	}
 
 	function sizeSlot(el: HTMLElement, size: PageSize): void {
