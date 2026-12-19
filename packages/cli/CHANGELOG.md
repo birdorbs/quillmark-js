@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`form-to-quill.mjs` sets a pure XFA form's captions where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
+
 ## v0.205.0 - 2026-12-17
 
 **`quillmark` carries `@quillmark/wasm` 0.151.0.** A render holds at most 2 GiB and fails as `runtime::backend_trapped` past it; a PDF that is not PDF/UA-1 warns once however many places fall short; a type mismatch's hint names a schema type, `text` for a string; an unknown font family's hint names the families the plate can name; and `render -o x.docx` takes the document's title, author, description and keywords, and Word's `Title` style for `title()`.
