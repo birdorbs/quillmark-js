@@ -4,7 +4,7 @@
 import type { LiveSession } from '@quillmark/wasm';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import { landingAt } from './bridge.js';
-import type { PageSlot } from './paint.js';
+import { lentTo, type PageSlot } from './paint.js';
 
 const HOVER_CLASS = 'qm-preview-hover';
 const PICK_CLASS = 'qm-preview-pick';
@@ -77,6 +77,7 @@ export function createHover(
 	for (const { page, el } of slots) {
 		const move = (ev: PointerEvent): void => {
 			if (ev.pointerType !== 'mouse') return;
+			if (lentTo(slots[page], ev)) return clear();
 			if (shown !== undefined && on(ev.clientX, ev.clientY)) return;
 			clear();
 			const { clientX, clientY } = ev;

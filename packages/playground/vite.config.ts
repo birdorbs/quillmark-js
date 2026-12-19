@@ -11,8 +11,8 @@ import { CSS_TARGET } from '../../scripts/css-target.mjs';
 //
 // The reference quill is not a bundler input at all: it is packed into
 // `static/quiver/` before dev and build, and fetched at runtime. The one reach
-// outside the app root is the font suite: the workspace symlink resolves
-// `@quillmark/fonts` to its real path, which the dev server serves only when
+// outside the app root is font files, the suite and the faces Fill types in: the workspace symlink resolves
+// each package to its real path, which the dev server serves only when
 // allowed.
 export default defineConfig({
 	plugins: [
@@ -31,7 +31,7 @@ export default defineConfig({
 			}
 		})
 	],
-	server: { fs: { allow: ['../fonts/files'] } },
+	server: { fs: { allow: ['../fonts/files', '../svelte/dist/fill/faces'] } },
 	build: { cssTarget: CSS_TARGET },
 	optimizeDeps: { exclude: ['@quillmark/wasm'] }
 });

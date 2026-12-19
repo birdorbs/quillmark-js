@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+// Fill over a real acroform session: jsdom lays nothing out, so what is asserted is what a box
+// is to the keyboard and a screen reader, and what a gesture on it writes.
+import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
+import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
+import { createFill, type FillController, type FillOptions } from '$lib/fill/surface';
+import { core, loadFixtureTree } from '../helpers/fixtures.js';
+
+let quill: Quill;
+let doc: Document;
+let session: LiveSession;
+let layer: HTMLElement;
+let fill: FillController | undefined;
+const written: string[] = [];
+const picked: string[] = [];
+
+beforeAll(async () => {
+	quill = core.Quill.fromTree(loadFixtureTree('sample_form'));
+	doc = quill.seedDocument();
+	session = await new Engine().open(quill, doc);
+});
+afterAll(() => {
+	session.free();
+	doc.free();
+	quill.free();
+});
+afterEach(() => {
+	fill?.destroy();
+	fill = undefined;
+	layer.remove();
+	written.length = picked.length = 0;
+});
+
+function mount(opts: Partial<FillOptions> = {}): void {
+	layer = document.createElement('div');
+	document.body.appendChild(layer);
+	fill = createFill(session, {
+		quill,
+		doc,
+		preview: { layers: () => [layer], refresh: () => {}, setZoom: () => {}, zoom: () => undefined },
+		onWrite: (field) => written.push(field),
+		onPick: (at) => picked.push(at.field),
+		...opts
+	});
+	fill.lay([layer]);
+}
+
+const stop = (field: string): HTMLElement => {
+	const el = layer.querySelector<HTMLElement>(`[data-field="${field}"]`);
+	if (!el) throw new Error(`no stop at ${field}`);
+	return el;
+};
+const value = (field: string): unknown => quill.reader(doc).get(field);
+
+function type(control: HTMLElement, text: string): void {
+	control.textContent = text;
+	control.dispatchEvent(new Event('input'));
+}
+
+describe('Fill over a form', () => {
+	it('lays a control for every box the session reports, each bound one named', () => {
+		mount();
+		const stops = [...layer.querySelectorAll('.qm-fill-stop')];
+		expect(stops).toHaveLength(session.widgets().length);
+		for (const el of layer.querySelectorAll('[data-field]'))
+			expect(el.getAttribute('aria-label')).toBeTruthy();
+	});
+
+	it('keeps a box nothing in the document fills out of the tab order', () => {
+		mount();
+		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
+		expect(closed.length).toBeGreaterThan(0);
+		for (const el of closed) expect(el.tabIndex).toBe(-1);
+	});
+
+	it('a click on a checkbox is the edit, and the page it compiles says so', () => {
+		mount();
+		const box = stop('main.agree');
+		expect(box.getAttribute('aria-checked')).toBe('false');
+		box.click();
+		expect(value('agree')).toBe(true);
+		expect(written).toEqual(['main.agree']);
+		expect(box.getAttribute('aria-checked')).toBe('true');
+		box.click();
+		expect(value('agree')).toBe(false);
+	});
+
+	it('types in the box, writing each input and clearing on empty', async () => {
+		mount();
+		const box = stop('main.full_name');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control');
+		expect(control?.isContentEditable || control?.contentEditable).toBeTruthy();
+		type(control!, 'Ada');
+		expect(written.at(-1)).toBe('main.full_name');
+		await fill!.close();
+		expect(box.querySelector('.qm-fill-control')).toBeNull();
+		const drawn = session.widgets().findIndex((w) => w.field === 'main.full_name');
+		expect(session.fit(drawn, 'Ada')?.lines).toEqual(['Ada']);
+		expect(box.hasAttribute('data-unanswered')).toBe(false);
+
+		// jsdom focuses no editable block, so the focus never left the box.
+		box.blur();
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
+		await fill!.close();
+		expect(box.hasAttribute('data-unanswered')).toBe(true);
+	});
+
+	it('types a list one item a line', async () => {
+		mount();
+		const box = stop('main.comments');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'one\ntwo');
+		await fill!.close();
+		expect(
+			quill
+				.reader(doc)
+				.resolve()
+				.main.fields.find((f) => f.name === 'comments')?.value
+		).toHaveLength(2);
+	});
+
+	it('picks from a choice in the box', async () => {
+		mount();
+		const box = stop('main.favorite_color');
+		box.focus();
+		const select = box.querySelector<HTMLSelectElement>('select.qm-fill-control')!;
+		const last = select.options[select.options.length - 1].value;
+		select.value = last;
+		select.dispatchEvent(new Event('change'));
+		expect(value('favorite_color')).toBe(last);
+		await fill!.close();
+	});
+
+	it('hands a box its value outgrows to the host, and is inert without one', () => {
+		mount();
+		stop('main.headline').click();
+		expect(picked).toEqual(['main.headline']);
+		expect(written).toEqual([]);
+		fill?.destroy();
+		layer.remove();
+		mount({ onPick: undefined });
+		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it('waits on a host that compiles before it lifts the cover', async () => {
+		let settle = (): void => {};
+		mount({ settle: () => new Promise<void>((done) => (settle = done)) });
+		const box = stop('main.full_name');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Grace');
+		const closing = fill!.close();
+		expect(box.querySelector('.qm-fill-control')).not.toBeNull();
+		settle();
+		await closing;
+		expect(box.querySelector('.qm-fill-control')).toBeNull();
+	});
+
+	it('parks a description beside the box it describes', () => {
+		mount();
+		const box = stop('main.full_name');
+		const parked = document.getElementById(box.getAttribute('aria-describedby') ?? '');
+		expect(parked?.textContent).toBeTruthy();
+		expect(box.querySelector('.qm-fill-help')).not.toBeNull();
+	});
+});

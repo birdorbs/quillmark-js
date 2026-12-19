@@ -30,6 +30,35 @@ function runFrame(): void {
 	for (const cb of due) cb(performance.now());
 }
 
+describe('the planes the preview lends', () => {
+	it('hands a plane a page whenever the pages are rebuilt, and not at a repaint', () => {
+		const lent: number[] = [];
+		const preview = createPreview(mockSession(2), {
+			container,
+			onLayers: (layers) => lent.push(layers.length)
+		});
+		expect(lent).toEqual([2]);
+		preview.refresh(change(2));
+		expect(lent).toEqual([2]);
+		preview.refresh(change(3));
+		preview.setSession(mockSession(3));
+		expect(lent).toEqual([2, 3, 3]);
+		expect(preview.layers().every((layer) => layer.childElementCount === 0)).toBe(true);
+		preview.destroy();
+	});
+
+	it('names a page a group where it lends its plane, since an image has no children', () => {
+		const role = (): string | null | undefined =>
+			container.querySelector('.qm-page-slot')?.getAttribute('role');
+		const plain = createPreview(mockSession(1), { container });
+		expect(role()).toBe('img');
+		plain.destroy();
+		const lending = createPreview(mockSession(1), { container, onLayers: () => {} });
+		expect(role()).toBe('group');
+		lending.destroy();
+	});
+});
+
 describe('preview controller empty-state across page-count transitions', () => {
 	const pages = () => container.querySelectorAll('.qm-page-slot').length;
 	const isEmpty = () => !!container.querySelector('.qm-preview-empty');
