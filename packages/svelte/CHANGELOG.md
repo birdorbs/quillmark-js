@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
+
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.
 
 ## v0.55.0 - 2026-12-17

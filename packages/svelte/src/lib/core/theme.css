@@ -157,16 +157,15 @@
 	--_qm-surface: var(--_qm-bg);
 	--_qm-surface-well: oklab(from var(--_qm-bg) calc(l - (0.04 + 0.0202 * (1 - l))) a b);
 	--_qm-surface-sunken: var(--_qm-surface-well);
-	/* A field's edge, drawn inside it: the blank on a printed form. It rests light, a
-	   fifth of the ink, so a card of many fields reads as the page and not as its
-	   frames, and deepens to 3:1 against the card at both poles (WCAG 1.4.11) on the
-	   field the focus is in. Translucent as `hover` is, so it darkens a
-	   light card and lightens a dark one by the same measure. */
-	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 20%, transparent);
-	--_qm-well-edge-active: color-mix(in oklab, var(--_qm-fg) 60%, transparent);
+	/* A field's edge, drawn inside it: the blank on a printed form. It rests at the label
+	   ink, so an empty field reads as a control on its own, well past 3:1 against the
+	   card (WCAG 1.4.11), and the label over it names it at the same depth. The field the
+	   focus is in takes the full ink. */
+	--_qm-well-edge: var(--_qm-ink-label);
+	--_qm-well-edge-active: var(--_qm-ink);
 	/* The resting edge as it lands on the card, for a stroke drawn over another plane
 	   that has to read as the same line as one drawn on the card. */
-	--_qm-well-edge-card: color-mix(in oklab, var(--_qm-fg) 20%, var(--_qm-surface));
+	--_qm-well-edge-card: color-mix(in oklab, var(--_qm-fg), var(--_qm-surface) 35%);
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
 	   arm is zero, a white card having nowhere further to go, so a floating surface
 	   separates on its hairline and `--_qm-lift` there and the step joins them in
@@ -569,8 +568,8 @@
 }
 
 /* More contrast steps the two rungs that identify a control rather than a list of
-   selectors: a field's edge rests at its active depth, 3:1 against the card, and the
-   ring a pixel wider. */
+   selectors: a field's edge rests at its active depth, the full ink, and the ring a
+   pixel wider. */
 @media (prefers-contrast: more) {
 	:where([data-qm-root]) {
 		--_qm-well-edge: var(--_qm-well-edge-active);
