@@ -496,6 +496,8 @@ async function background() {
 		return kept.save({ useObjectStreams: false, addDefaultPage: false });
 	}
 
+	const { PDFRawStream, decodePDFRawStream, degrees, setCharacterSpacing } =
+		await requireModule('pdf-lib');
 	const fontkit = (await requireModule('@pdf-lib/fontkit')).default;
 	const document = await PDFDocument.create();
 	document.registerFontkit(fontkit);
@@ -505,10 +507,7 @@ async function background() {
 		if (!embedded.has(font.id))
 			embedded.set(
 				font.id,
-				await document.embedFont(font.bytes, {
-					subset: font.woff || font.face.type !== 'CFF',
-					customName: font.face.postscriptName
-				})
+				await document.embedFont(font.bytes, { subset: true, customName: font.face.postscriptName })
 			);
 		return embedded.get(font.id);
 	};
@@ -523,13 +522,24 @@ async function background() {
 				height: fill.h,
 				color: rgb(...fill.colour)
 			});
+		for (const ellipse of read.ellipses)
+			page.drawEllipse({
+				x: ellipse.x + ellipse.w / 2,
+				y: flip(ellipse.y + ellipse.h / 2),
+				xScale: ellipse.w / 2,
+				yScale: ellipse.h / 2,
+				...(ellipse.fill ? { color: rgb(...ellipse.fill) } : {}),
+				...(ellipse.width > 0
+					? { borderColor: rgb(...ellipse.colour), borderWidth: ellipse.width }
+					: {})
+			});
 		for (const stroke of read.strokes)
 			page.drawLine({
 				start: { x: stroke.x1, y: flip(stroke.y1) },
 				end: { x: stroke.x2, y: flip(stroke.y2) },
 				thickness: stroke.width,
 				color: rgb(...stroke.colour),
-				lineCap: LineCapStyle.Projecting,
+				lineCap: stroke.butt ? LineCapStyle.Butt : LineCapStyle.Projecting,
 				...(stroke.dash === 'dash'
 					? { dashArray: [3 * stroke.width, 3 * stroke.width] }
 					: stroke.dash === 'dot'
@@ -537,14 +547,31 @@ async function background() {
 						: {})
 			});
 		for (const line of read.texts)
-			for (const run of line.runs)
+			for (const run of line.runs) {
+				if (run.spacing) page.pushOperators(setCharacterSpacing(run.spacing));
 				page.drawText(run.text, {
 					x: run.x,
-					y: flip(line.baseline),
+					y: flip(run.y ?? line.baseline + (run.shift ?? 0)),
 					size: run.size,
 					font: await embed(run.face),
-					color: rgb(0, 0, 0)
+					color: rgb(...run.colour),
+					...(line.rotate ? { rotate: degrees(-line.rotate) } : {})
 				});
+				if (run.spacing) page.pushOperators(setCharacterSpacing(0));
+			}
+	}
+	await document.flush();
+	// fontkit writes a CFF subset's header with an offset size outside 1 to 4, which FreeType
+	// (Poppler, MuPDF) refuses and PDFium replaces with a sans; 4 holds any offset.
+	for (const [ref, object] of document.context.enumerateIndirectObjects()) {
+		if (!(object instanceof PDFRawStream)) continue;
+		if (object.dict.get(PDFName.of('Subtype')) !== PDFName.of('CIDFontType0C')) continue;
+		const program = decodePDFRawStream(object).decode();
+		program[3] = 4;
+		document.context.assign(
+			ref,
+			document.context.flateStream(program, { Subtype: 'CIDFontType0C' })
+		);
 	}
 	return document.save({ useObjectStreams: false, addDefaultPage: false });
 }
