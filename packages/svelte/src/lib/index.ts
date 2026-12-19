@@ -4,3 +4,4 @@ export * from './core/index.js';
 export * from './visual/index.js';
 export * from './preview/index.js';
 export * from './workspace/index.js';
+export * from './form/index.js';

@@ -40,9 +40,20 @@
 		onError?: EditorErrorHandler;
 		/** The surface's wording, keyed and partial (`PreviewStrings`). */
 		strings?: PreviewStringsInput;
+		/** Once-bound, as `onPick` is ({@link PreviewOptions.onLayers}). */
+		onLayers?: (layers: readonly HTMLElement[]) => void;
 	}
 
-	let { session, margin, onPick, onError, strings, class: className, style }: Props = $props();
+	let {
+		session,
+		margin,
+		onPick,
+		onError,
+		strings,
+		onLayers,
+		class: className,
+		style
+	}: Props = $props();
 
 	let controller: PreviewController | undefined;
 
@@ -58,7 +69,14 @@
 
 	function mountPreview(container: HTMLDivElement): () => void {
 		return untrack(() => {
-			const mounted = createPreview(session, { container, margin, onPick, onError, strings });
+			const mounted = createPreview(session, {
+				container,
+				margin,
+				onPick,
+				onError,
+				strings,
+				onLayers
+			});
 			controller = mounted;
 			return () => {
 				mounted.destroy();
@@ -91,6 +109,9 @@
 	 *  own signal is one: `onActiveLeafChange={preview.endFollow}`. */
 	export function endFollow(): void {
 		controller?.endFollow();
+	}
+	export function layers(): readonly HTMLElement[] {
+		return controller?.layers() ?? [];
 	}
 	/** A fraction of actual size; `undefined` is the default fit ({@link PreviewController}). */
 	export function setZoom(zoom: number | undefined): void {
