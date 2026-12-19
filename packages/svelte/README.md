@@ -176,14 +176,14 @@ In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh
 
 `<Fill>` is the page as the place a reader answers: a `<Preview>` with a control over every box the session's backend reports (`session.widgets()`), which today is an acroform quill's form fields. A quill whose backend reports none gets a plain preview. Each box opens by one of four doors, a rule over the box and the schema field it binds:
 
-| Door     | Which boxes                                                                                             | What the reader does                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Toggle   | A checkbox over a `boolean`, and every radio button                                                     | Clicks, and that is the edit.                                                          |
-| In place | A text box over `text`, a number, or an array of one-line `text`; a dropdown over an `enum`             | Types or picks in the box, on the page, in the face and at the size the PDF will draw. |
-| Pop out  | A box whose field holds more than typed text says: `richtext`, a date, an array whose items span lines  | Activates it, and `onPick` hands the field to the schema's own control, the editor's.  |
-| Closed   | A signature, a box the form leaves for whoever receives the PDF, and a box in a card the document lacks | Nothing: it is out of the tab order, and its tooltip says why.                         |
+| Door     | Which boxes                                                                                             | What the reader does                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Toggle   | A checkbox over a `boolean`, and every radio button                                                     | Clicks, and that is the edit.                                                                                        |
+| In place | A text box over `text`, a number, or an array of one-line `text`; a dropdown over an `enum`             | Types or picks in the box, on the page, in the face and at the size the PDF will draw. Emptying it clears the field. |
+| Pop out  | A box whose field holds more than typed text says: `richtext`, a date, an array whose items span lines  | Activates it, and `onPick` hands the field to the schema's own control, the editor's.                                |
+| Closed   | A signature, a box the form leaves for whoever receives the PDF, and a box in a card the document lacks | Nothing: it is out of the tab order, and its tooltip says why.                                                       |
 
-Tab walks the boxes in reading order. Enter and Escape close a box and leave the focus on it, and Enter opens it again. A box with a `description` shows a glyph at its corner that raises it, as `Mod-/` in the box does. A box too small to read at the current zoom zooms the page while the focus is in Fill, and puts the reader's zoom back after.
+Tab walks the boxes in reading order, a field's radio buttons being one stop that the arrow keys walk. Enter and Escape close a box and leave the focus on it, and Enter opens it again. A box with a `description` shows a glyph at its corner that raises it, as `Mod-/` in the box does. A box too small to read at the current zoom zooms the page while the focus is in Fill, and puts the reader's zoom back after.
 
 ```svelte
 <script lang="ts">

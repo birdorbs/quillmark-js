@@ -22,7 +22,12 @@ export interface Binding {
 	read(): void;
 	/** The cell at `field`, or `undefined` where the schema declares none there. */
 	at(field: DocPath): Bound | undefined;
-	/** Write `value` at `field`, or clear it with `undefined`. Throws what the writer throws. */
+	/**
+	 * Write `value` at `field`, or clear it with `undefined`. A cleared field is removed, so it
+	 * rests as the schema leaves it, except one whose default is not empty: there removing would
+	 * print the default the reader just deleted, so it is written empty. Throws what the writer
+	 * throws.
+	 */
 	write(field: DocPath, value: unknown): void;
 }
 
@@ -74,6 +79,14 @@ function literal(value: unknown): unknown {
 	if ((value as { codec?: unknown }).codec === 'plain')
 		return core().exportMarkdown(value as Parameters<ReturnType<typeof core>['exportMarkdown']>[0]);
 	return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, literal(v)]));
+}
+
+/** What a cleared field is written as, where removing it would bring a default back. */
+function emptied(schema: QuillFieldSchema | undefined): unknown {
+	const held = schema?.default;
+	if (held == null || held === '' || (Array.isArray(held) && held.length === 0)) return undefined;
+	const type = schema?.type.replace(/\?$/, '');
+	return type === 'text' ? '' : type === 'array' ? [] : undefined;
 }
 
 /** `whole` with the leaf at `steps` set to `leaf`, the containers on the way made as needed. */
@@ -146,6 +159,7 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 				const leaf = value === undefined && typeof steps.at(-1) === 'number' ? '' : value;
 				whole = withLeaf(fieldOf(route)?.value, steps, leaf);
 			}
+			if (whole === undefined) whole = emptied(schema[route.kind]?.fields[addr.field]);
 			if (whole === undefined) doc.removeField(addr);
 			else if (addr.card === undefined) writer.set(addr.field, whole);
 			else writer.card(addr.card).set(addr.field, whole);

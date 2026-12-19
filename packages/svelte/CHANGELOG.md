@@ -8,6 +8,8 @@
 
 **The preview lends a plane over each page.** `layers()` and `onLayers` hand a host one empty element a page that scales with it, and a click or a resting pointer on what the host puts there is the host's. `zoom()` reads the zoom the pages hold to.
 
+**The preview zooms to 400%.** A gesture, `Mod +` and `setZoom` reach 400%, where they stopped at 200%, with steps at 300% and 400%: a form's small print is readable under a finger only past 200%.
+
 **A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.

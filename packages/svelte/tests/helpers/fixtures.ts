@@ -14,12 +14,13 @@ const REPO_ROOT = join(HERE, '..', '..', '..', '..');
 
 /**
  * The reference quiver's quills (fixtures/README.md). `showcase` is the default; `usaf_memo` is a
- * copy of a shipped quill, and `sample_form` the playground's copy of quillmark's acroform fixture.
+ * copy of a shipped quill, `sample_form` the playground's copy of quillmark's acroform fixture, and `fill_lab` a form with the boxes that one lacks.
  */
 const ROOTS = {
 	showcase: join(REPO_ROOT, 'fixtures', 'quills', 'showcase', '1.0.0'),
 	usaf_memo: join(REPO_ROOT, 'fixtures', 'quills', 'usaf_memo', '0.0.0'),
-	sample_form: join(REPO_ROOT, 'packages', 'playground', 'showcase', 'sample_form', '0.1.0')
+	sample_form: join(REPO_ROOT, 'packages', 'playground', 'showcase', 'sample_form', '0.1.0'),
+	fill_lab: join(REPO_ROOT, 'packages', 'playground', 'showcase', 'fill_lab', '0.1.0')
 } as const;
 
 export type FixtureName = keyof typeof ROOTS;

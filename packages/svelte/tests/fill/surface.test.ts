@@ -14,16 +14,18 @@ let fill: FillController | undefined;
 const written: string[] = [];
 const picked: string[] = [];
 
-beforeAll(async () => {
-	quill = core.Quill.fromTree(loadFixtureTree('sample_form'));
+async function open(name: 'sample_form' | 'fill_lab'): Promise<void> {
+	quill = core.Quill.fromTree(loadFixtureTree(name));
 	doc = quill.seedDocument();
 	session = await new Engine().open(quill, doc);
-});
-afterAll(() => {
+}
+function free(): void {
 	session.free();
 	doc.free();
 	quill.free();
-});
+}
+beforeAll(() => open('sample_form'));
+afterAll(free);
 afterEach(() => {
 	fill?.destroy();
 	fill = undefined;
@@ -163,5 +165,74 @@ describe('Fill over a form', () => {
 		const parked = document.getElementById(box.getAttribute('aria-describedby') ?? '');
 		expect(parked?.textContent).toBeTruthy();
 		expect(box.querySelector('.qm-fill-help')).not.toBeNull();
+	});
+});
+
+describe('Fill over radio buttons, numbers and card slots', () => {
+	beforeAll(async () => {
+		free();
+		await open('fill_lab');
+	});
+
+	const radios = (): HTMLElement[] => [...layer.querySelectorAll<HTMLElement>('[role="radio"]')];
+	const key = (el: HTMLElement, name: string): boolean =>
+		el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+
+	it("groups a field's radio buttons under one tab stop, and walks them by arrow", () => {
+		mount();
+		const buttons = radios();
+		expect(new Set(buttons.map((b) => b.closest('[role="radiogroup"]'))).size).toBe(1);
+		expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[0]]);
+		expect(buttons.every((b) => b.hasAttribute('data-unanswered'))).toBe(true);
+
+		buttons[0].focus();
+		key(buttons[0], 'ArrowRight');
+		expect(document.activeElement).toBe(buttons[1]);
+		expect(buttons.map((b) => b.getAttribute('aria-checked'))).toEqual(
+			buttons.map((b) => String(b === buttons[1]))
+		);
+		const set = session.widgets().find((w) => w.kind === 'radio' && w.checked);
+		expect(set?.kind === 'radio' && set.option).toBe(value('color'));
+		expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[1]]);
+		expect(buttons.some((b) => b.hasAttribute('data-unanswered'))).toBe(false);
+	});
+
+	it('flags text a number box does not take, and reports no failure', () => {
+		const errors: unknown[] = [];
+		mount({ onError: (err) => errors.push(err) });
+		const box = stop('main.age');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, '7');
+		expect(value('age')).toBe(7);
+		for (const text of ['seven', '7.5']) {
+			type(control, text);
+			expect(box.hasAttribute('data-refused')).toBe(true);
+		}
+		expect(value('age')).toBe(7);
+		expect(errors).toEqual([]);
+	});
+
+	it('empties a box whose field has a default, where removing it would print the default', async () => {
+		mount();
+		const box = stop('main.office');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
+		await fill!.close();
+		expect(
+			quill
+				.reader(doc)
+				.resolve()
+				.main.fields.find((f) => f.name === 'office')?.source
+		).toBe('authored');
+	});
+
+	it('names the card a closed slot waits on by its title', () => {
+		mount();
+		const vacant = session.widgets().filter((w) => w.vacant);
+		expect(vacant.length).toBeGreaterThan(0);
+		const title = quill.schema[vacant[0].vacant!.card].title;
+		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
+		expect(closed.filter((el) => title && el.title.includes(title))).toHaveLength(vacant.length);
 	});
 });

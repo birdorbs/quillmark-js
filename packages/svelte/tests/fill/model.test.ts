@@ -74,7 +74,9 @@ describe('typed text and the value it is', () => {
 	it('clears on empty text, and refuses text that is no number', () => {
 		expect(valueOf('text', '')).toEqual({ clear: true });
 		expect(valueOf('number', '  ')).toEqual({ clear: true });
-		expect(valueOf('number', 'twelve')).toEqual({ refused: true });
+		for (const text of ['twelve', '0x10', '1e3', '1.2.3'])
+			expect(valueOf('number', text)).toEqual({ refused: true });
+		expect(valueOf('number', ' -1.50 ')).toEqual({ value: -1.5 });
 	});
 });
 
@@ -104,7 +106,7 @@ describe('reading order', () => {
 		]);
 	});
 
-	it('keeps each radio button a stop of its own', () => {
+	it("meets a field's radio buttons as one stop", () => {
 		const radio = (option: string, x: number): Widget => ({
 			field: 'main.pick',
 			...at(x, 700),
@@ -115,6 +117,6 @@ describe('reading order', () => {
 		const stops = stopsOf([radio('a', 0), radio('b', 200)], () =>
 			cell({ type: 'enum', values: ['a', 'b'] })
 		);
-		expect(stops).toHaveLength(2);
+		expect(stops.map((s) => s.boxes.length)).toEqual([2]);
 	});
 });

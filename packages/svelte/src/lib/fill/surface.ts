@@ -10,7 +10,8 @@ import { applyPercentRect, rectToPercent } from '../preview/geometry.js';
 import { ACTUAL, MAX_ZOOM } from '../preview/zoom.js';
 import { guidanceText, renderGuidance } from '../visual/guidance.js';
 import { ICONS } from '../visual/icons/nodes.js';
-import { fieldTitle } from '../visual/structure.js';
+import { schemaOf } from '../core/schema.js';
+import { fieldTitle, humanize } from '../visual/structure.js';
 import { createBinding, type Bound } from './binding.js';
 import { ASCENT, familyOf, FILL_FACES, loadFaces, type FillFaces } from './faces.js';
 import { shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
@@ -192,14 +193,35 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		}
 		shape = shapeOf(stops);
 		for (const stop of stops) {
+			const groups = new Map<number, HTMLElement>();
 			stop.boxes.forEach((box, nth) => {
 				const layer = layers[box.widget.page];
 				if (!layer) return;
 				const el = rest(stop, box, nth === 0);
-				layer.appendChild(el);
+				(box.widget.kind === 'radio' ? group(stop, box, layer, groups) : layer).appendChild(el);
 				els.set(box.index, el);
 			});
+			for (const box of stop.boxes) state(stop, box);
 		}
+	}
+
+	/** The element a field's radio buttons on one page are grouped under, for a screen reader. */
+	function group(
+		stop: Stop,
+		box: Box,
+		layer: HTMLElement,
+		groups: Map<number, HTMLElement>
+	): HTMLElement {
+		let el = groups.get(box.widget.page);
+		if (!el) {
+			el = document.createElement('div');
+			el.className = 'qm-fill-group';
+			el.setAttribute('role', 'radiogroup');
+			const cell = stop.field === undefined ? undefined : binding.at(stop.field);
+			if (cell) el.setAttribute('aria-label', fieldTitle(cell.name, cell.schema));
+			groups.set(box.widget.page, layer.appendChild(el));
+		}
+		return el;
 	}
 
 	function sync(): void {
@@ -224,8 +246,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	const pt = (n: number): string => `calc(var(--_qm-fill-pt) * ${n})`;
 
 	function labelOf(stop: Stop, widget: Widget, cell: Bound | undefined): string {
-		const name = cell ? fieldTitle(cell.name, cell.schema) : (widget.tooltip ?? '');
-		return widget.kind === 'radio' ? `${name}: ${widget.option}` : name;
+		if (widget.kind === 'radio') return humanize(widget.option);
+		return cell ? fieldTitle(cell.name, cell.schema) : (widget.tooltip ?? '');
 	}
 
 	/** The element a box rests as: what it is to a pointer, the keyboard and a screen reader. */
@@ -239,6 +261,16 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			button.type = 'button';
 			button.setAttribute('role', widget.kind === 'radio' ? 'radio' : 'checkbox');
 			button.addEventListener('click', () => toggle(box));
+			if (widget.kind === 'radio')
+				button.addEventListener('keydown', (e) => {
+					const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+					if (!step) return;
+					e.preventDefault();
+					const at = stop.boxes.findIndex((b) => b.index === box.index);
+					const next = stop.boxes[(at + step + stop.boxes.length) % stop.boxes.length];
+					els.get(next.index)?.focus();
+					if (!checked(next)) toggle(next);
+				});
 		} else if (stop.door === 'pop-out') {
 			const button = (el = document.createElement('button'));
 			button.type = 'button';
@@ -265,7 +297,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			el = document.createElement('div');
 			el.title =
 				stop.closed === 'vacant' && widget.vacant
-					? t.vacant(widget.vacant.card)
+					? t.vacant(
+							schemaOf(opts.quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card)
+						)
 					: stop.closed === 'signature'
 						? t.signature
 						: t.signer;
@@ -277,12 +311,15 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		if (stop.door !== 'closed') el.tabIndex = lead ? 0 : -1;
 		el.style.pointerEvents = 'auto';
 		place(el, widget);
-		const description =
-			cell?.schema.description ?? (widget.tooltip !== label ? widget.tooltip : '');
-		if (description && stop.door !== 'closed') help(el, box, label, description);
-		els.set(box.index, el);
-		state(stop, box);
+		const name = cell ? fieldTitle(cell.name, cell.schema) : label;
+		const description = cell?.schema.description ?? (widget.tooltip !== name ? widget.tooltip : '');
+		if (description && stop.door !== 'closed' && lead) help(el, box, name, description);
 		return el;
+	}
+
+	function checked(box: Box): boolean {
+		const widget = widgets[box.index];
+		return (widget?.kind === 'checkbox' || widget?.kind === 'radio') && widget.checked;
 	}
 
 	/** What a compile can change of a resting box. */
@@ -292,7 +329,12 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		if (!el || !widget) return;
 		if (stop.door === 'toggle' && (widget.kind === 'checkbox' || widget.kind === 'radio'))
 			el.setAttribute('aria-checked', String(widget.checked));
-		const asks = stop.door === 'in-place' || stop.door === 'pop-out';
+		if (widget.kind === 'radio') {
+			// One tab stop for the group: the button that is set, or the first where none is.
+			const set = stop.boxes.find(checked) ?? stop.boxes[0];
+			el.tabIndex = set.index === box.index ? 0 : -1;
+		}
+		const asks = stop.door === 'in-place' || stop.door === 'pop-out' || widget.kind === 'radio';
 		const cell = stop.field === undefined ? undefined : binding.at(stop.field);
 		el.toggleAttribute('data-unanswered', asks && !cell?.answered);
 	}
@@ -497,9 +539,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		if ('refused' in written) return flag(at, text, drawn, true);
 		try {
 			binding.write(field, 'clear' in written ? undefined : written.value);
-		} catch (err) {
-			flag(at, text, drawn, true);
-			return fault(`writing ${field} was refused`, err, field);
+		} catch {
+			// Text the field does not take is the reader's to finish, not a failure: the box says so.
+			return flag(at, text, drawn, true);
 		}
 		at.text = text;
 		flag(at, text, drawn, false);
@@ -604,6 +646,11 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			if (e.key === 'Escape' && !e.defaultPrevented) {
 				e.preventDefault();
 				fold();
+			} else if (e.key === 'Tab' && zoomed && !beyond(el, e.shiftKey)) {
+				// The focus is leaving Fill, and the zoom it set shows a control of the preview's
+				// that the unzoom takes away: put the zoom back first, so the focus cannot land on it.
+				void shut();
+				unzoom();
 			}
 		});
 		control.addEventListener('blur', () => {
@@ -623,6 +670,17 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		control.focus({ preventScroll: true });
 		caret(control);
 		el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+	}
+
+	/** Whether a stop the keyboard reaches stands after `el`, or before it. */
+	function beyond(el: HTMLElement, back: boolean): boolean {
+		const all = layers.flatMap((layer) => [
+			...layer.querySelectorAll<HTMLElement>('.qm-fill-stop')
+		]);
+		const at = all.indexOf(el);
+		return (back ? all.slice(0, at) : all.slice(at + 1)).some(
+			(stop) => stop.tabIndex === 0 && !(stop as HTMLButtonElement).disabled
+		);
 	}
 
 	/** Close the open box and leave the focus resting on it. */

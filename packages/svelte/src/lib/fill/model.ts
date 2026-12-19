@@ -94,12 +94,14 @@ export function textOf(typed: Typed, value: unknown): string {
 /** What typed text writes: a value, the field cleared, or nothing where it is no value. */
 export type Written = { value: unknown } | { clear: true } | { refused: true };
 
+/** A number as a reader writes one: no hex, no exponent. */
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+
 /** The value `text` is, as the inverse of {@link textOf}. Empty text clears the field. */
 export function valueOf(typed: Typed, text: string): Written {
 	if (typed === 'number') {
 		if (text.trim() === '') return { clear: true };
-		const n = Number(text);
-		return Number.isFinite(n) ? { value: n } : { refused: true };
+		return NUMBER.test(text.trim()) ? { value: Number(text) } : { refused: true };
 	}
 	if (text === '') return { clear: true };
 	return { value: typed === 'lines' ? text.split('\n') : text };
@@ -145,8 +147,8 @@ export function readingOrder(boxes: readonly Box[]): Box[] {
 }
 
 /**
- * The stops of `widgets`, in reading order. A radio button is a stop of its own, since each is
- * its own answer; every other box of one address is one stop, met where its first box stands.
+ * The stops of `widgets`, in reading order: every box of one address is one stop, met where its
+ * first box stands. A field's radio buttons are one stop, since together they are one answer.
  */
 export function stopsOf(
 	widgets: readonly Widget[],
@@ -155,8 +157,7 @@ export function stopsOf(
 	const stops = new Map<string, Stop & { boxes: Box[] }>();
 	for (const box of readingOrder(widgets.map((widget, index) => ({ widget, index })))) {
 		const { widget, index } = box;
-		const address = keyOf(widget, index);
-		const key = widget.kind === 'radio' ? `${address}=${widget.option}` : address;
+		const key = keyOf(widget, index);
 		const stop = stops.get(key);
 		if (stop) stop.boxes.push(box);
 		else

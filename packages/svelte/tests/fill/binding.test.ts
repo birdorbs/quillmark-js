@@ -54,14 +54,21 @@ describe("Fill's binding", () => {
 		expect(binding.at('main.name')?.schema.type).toBe('text');
 	});
 
-	it('tells a default from an answer, and clearing returns to it', () => {
+	it('tells a default from an answer', () => {
 		const binding = bound();
-		const resting = binding.at('main.greeting');
-		expect(resting?.answered).toBe(false);
+		expect(binding.at('main.greeting')?.answered).toBe(false);
 		binding.write('main.greeting', 'Hi');
 		expect(binding.at('main.greeting')).toMatchObject({ value: 'Hi', answered: true });
+	});
+
+	it('clears to nothing held, and to empty where a default would print again', () => {
+		const binding = bound();
+		const resting = binding.at('main.name');
+		binding.write('main.name', 'Ada');
+		binding.write('main.name', undefined);
+		expect(binding.at('main.name')).toEqual(resting);
 		binding.write('main.greeting', undefined);
-		expect(binding.at('main.greeting')).toEqual(resting);
+		expect(binding.at('main.greeting')).toMatchObject({ value: '', answered: true });
 	});
 
 	it('writes inside a field, leaving what is beside the leaf', () => {
