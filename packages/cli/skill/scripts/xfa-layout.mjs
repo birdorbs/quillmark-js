@@ -11,6 +11,21 @@ import { verticalOf, widthOf } from './form-fonts.mjs';
 /** pdf.js sets every XFA font at 99% of its declared size. */
 const PDFJS_FONT_SCALE = 0.99;
 
+/**
+ * The declared size of a font pdf.js styles as `fontSize`: the shortest decimal whose 99% it
+ * writes to two places as that value, since dividing the rounded value back sets a caption that
+ * just fits its box a hair too wide.
+ */
+function sizeOf(fontSize) {
+	const styled = px(fontSize);
+	if (!Number.isFinite(styled)) return NaN;
+	for (let places = 0; places <= 4; places++) {
+		const size = Math.round((styled / PDFJS_FONT_SCALE) * 10 ** places) / 10 ** places;
+		if ((size * PDFJS_FONT_SCALE).toFixed(2) === styled.toFixed(2)) return size;
+	}
+	return styled / PDFJS_FONT_SCALE;
+}
+
 /** The least line height pdf.js gives XFA text, as a multiple of its size. */
 const LINE_HEIGHT = 1.2;
 
@@ -90,7 +105,7 @@ function paragraphsOf(node, inherited) {
 		const own = style(each);
 		const next = {
 			family: own.fontFamily ?? font.family,
-			size: Number.isFinite(px(own.fontSize)) ? px(own.fontSize) / PDFJS_FONT_SCALE : font.size,
+			size: Number.isFinite(sizeOf(own.fontSize)) ? sizeOf(own.fontSize) : font.size,
 			bold: own.fontWeight ? /bold|[6-9]00/.test(own.fontWeight) : font.bold,
 			italic: own.fontStyle ? own.fontStyle === 'italic' : font.italic,
 			align: own.textAlign ?? font.align
@@ -121,7 +136,7 @@ function fontOf(node, inherited) {
 	const own = style(node);
 	return {
 		family: own.fontFamily ?? inherited.family,
-		size: Number.isFinite(px(own.fontSize)) ? px(own.fontSize) / PDFJS_FONT_SCALE : inherited.size,
+		size: Number.isFinite(sizeOf(own.fontSize)) ? sizeOf(own.fontSize) : inherited.size,
 		bold: own.fontWeight ? /bold|[6-9]00/.test(own.fontWeight) : inherited.bold,
 		italic: own.fontStyle ? own.fontStyle === 'italic' : inherited.italic,
 		align: own.textAlign ?? inherited.align
@@ -143,11 +158,8 @@ function verticalAlign(node) {
 	return found === 'center' ? 'center' : found === 'end' || found === 'flex-end' ? 'end' : 'start';
 }
 
-/**
- * Text broken into lines inside a box: each line its runs, each run its face, size and x, and
- * the line its baseline, all in points.
- */
-async function setText(node, box, font, book) {
+/** Text broken into lines a width wide, each line its runs and height, and the lines' height. */
+async function breakLines(node, width, font, book) {
 	const paragraphs = paragraphsOf(node, font);
 	const lines = [];
 	for (const paragraph of paragraphs) {
@@ -167,12 +179,12 @@ async function setText(node, box, font, book) {
 				line = { runs: [], width: 0, align: paragraph.align };
 			};
 			for (const word of words) {
-				const width = widthOf(word.face, word.text, word.size);
+				const advance = widthOf(word.face, word.text, word.size);
 				if (word.space && line.runs.length === 0) continue;
-				if (!word.space && line.width + width > box.w + 0.01 && line.runs.length > 0) flush();
+				if (!word.space && line.width + advance > width + 0.01 && line.runs.length > 0) flush();
 				if (word.space && line.runs.length === 0) continue;
-				line.runs.push({ ...word, width });
-				line.width += width;
+				line.runs.push({ ...word, width: advance });
+				line.width += advance;
 			}
 			flush();
 		}
@@ -193,6 +205,15 @@ async function setText(node, box, font, book) {
 		line.ascent = (line.height - content) / 2 + Math.max(...metrics.map((each) => each.ascent));
 		height += line.height;
 	}
+	return { lines, height };
+}
+
+/**
+ * Text broken into lines inside a box: each line its runs, each run its face, size and x, and
+ * the line its baseline, all in points.
+ */
+async function setText(node, box, font, book) {
+	const { lines, height } = await breakLines(node, box.w, font, book);
 	const align = verticalAlign(node);
 	let top =
 		box.y + (align === 'center' ? (box.h - height) / 2 : align === 'end' ? box.h - height : 0);
@@ -221,6 +242,15 @@ async function setText(node, box, font, book) {
 		placed.push({ baseline, runs: runs.filter((run) => run.text !== '') });
 	}
 	return placed;
+}
+
+/** A draw's text without its shapes, or null when it holds none. */
+function textOf(node) {
+	const hasText = (each) =>
+		(typeof each.value === 'string' && each.value.trim() !== '') ||
+		(each.children ?? []).some(hasText);
+	const children = (node.children ?? []).filter((child) => child.name !== 'svg');
+	return children.some(hasText) ? { ...node, children } : null;
 }
 
 function edgesOf(box, each) {
@@ -456,15 +486,35 @@ export async function xfaPages(document, book) {
 				if (child.name === 'svg') svg(child, inner, name);
 				else if (child.name === 'img') drop(`${name ?? 'a draw'} is an image, not drawn`);
 			}
-			const hasText = (each) =>
-				(typeof each.value === 'string' && each.value.trim() !== '') ||
-				(each.children ?? []).some(hasText);
-			if ((node.children ?? []).some((child) => child.name !== 'svg' && hasText(child)))
-				await text(
-					{ ...node, children: (node.children ?? []).filter((child) => child.name !== 'svg') },
-					inner,
-					fontOf(node, context.font)
+			const words = textOf(node);
+			if (words) await text(words, inner, fontOf(node, context.font));
+		};
+
+		/**
+		 * A box's height as the viewer's stylesheet holds it between its least and most. A growable
+		 * draw's text is measured again in the face it is set in: pdf.js grows the box by its own
+		 * metrics, which break a line that the face fits.
+		 */
+		const heightOf = async (node, box, font) => {
+			const own = style(node);
+			const least = px(own.minHeight);
+			const most = px(own.maxHeight);
+			const drawn = (node.children ?? []).find((child) => has(child, 'xfaDraw') && !hidden(child));
+			const words = Number.isFinite(least) && drawn ? textOf(drawn) : null;
+			let fitted = box.h;
+			if (words) {
+				const padding = sides(style(drawn).padding ?? style(drawn).margin);
+				const lines = await breakLines(
+					words,
+					box.w - padding[1] - padding[3],
+					fontOf(drawn, font),
+					book
 				);
+				fitted = lines.height + padding[0] + padding[2];
+			}
+			if (Number.isFinite(most)) fitted = Math.min(fitted, most);
+			if (Number.isFinite(least)) fitted = Math.max(fitted, least);
+			return fitted;
 		};
 
 		const wrapper = async (node, box, context) => {
@@ -528,7 +578,11 @@ export async function xfaPages(document, book) {
 				const w = length(each.width, inner.w);
 				const h = length(each.height, inner.h);
 				const width = Number.isFinite(w) ? w : inner.w;
-				const height = Number.isFinite(h) ? h : inner.h;
+				const height = await heightOf(
+					child,
+					{ w: width, h: Number.isFinite(h) ? h : inner.h },
+					next.font
+				);
 				if (has(child, 'xfaLr') || has(child, 'xfaRl')) {
 					const lineHeight = Math.max(
 						0,

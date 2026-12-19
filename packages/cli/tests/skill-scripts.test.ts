@@ -97,6 +97,33 @@ const XFA_FLOWED = [
 	'</xdp:xdp>'
 ].join('\n');
 
+/**
+ * Two captions sharing a row, each a draw that grows from the same least height and sits in
+ * its middle: the second as wide as its text, which pdf.js measures a hair wider and breaks.
+ */
+const XFA_SNUG = [
+	'<?xml version="1.0" encoding="UTF-8"?>',
+	'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
+	'<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">',
+	'<subform name="form1" layout="tb">',
+	'<pageSet><pageArea name="Page1"><contentArea x="0.25in" y="0.25in" w="8in" h="10.5in"/>',
+	'<medium stock="letter" short="8.5in" long="11in"/></pageArea></pageSet>',
+	'<subform w="8in" h="10.5in">',
+	...[
+		['0.3in', '2in', 'RANK/NAME OF NOMINEE'],
+		['4in', '39.374mm', 'MAJCOM, FLDCOM, FOA OR DRU']
+	].map(
+		([x, w, text]) =>
+			`<draw x="${x}" y="0.5in" w="${w}" minH="0.129in"><ui><textEdit/></ui><value><text>${text}</text></value>` +
+			'<font typeface="Arial" size="7pt"/><para vAlign="middle"/></draw>'
+	),
+	'<field name="majcom" x="4in" y="0.65in" w="2in" h="0.2in"><ui><textEdit/></ui></field>',
+	'</subform>',
+	'</subform>',
+	'</template>',
+	'</xdp:xdp>'
+].join('\n');
+
 /** A PDF of `objects`, numbered from 1, the first its catalog, with a classic xref table. */
 function pdfOf(objects: string[]): string {
 	let pdf = '%PDF-1.7\n';
@@ -387,6 +414,22 @@ describe('form-to-quill', () => {
 		const { fields } = quill.schema.main;
 		expect(Object.keys(fields).filter((key) => key.startsWith('item'))).toHaveLength(3);
 		expect(Object.keys(fields).filter((key) => key.startsWith('answer'))).toHaveLength(3);
+	});
+
+	it('draws a caption that just fits its box on one line, level with its row', async () => {
+		const form = await xfaForm(true, XFA_SNUG);
+		const { directory } = await converted(form, 'snug');
+		const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+		const data = new Uint8Array(await readFile(join(directory, 'form.pdf')));
+		const document = await getDocument({ data, verbosity: 0 }).promise;
+		const { items } = await (await document.getPage(1)).getTextContent();
+		const baselines = new Map<string, number[]>();
+		for (const item of items)
+			if ('str' in item && item.str.trim() !== '')
+				baselines.set(item.str, [...(baselines.get(item.str) ?? []), item.transform[5]]);
+		await document.loadingTask.destroy();
+		expect([...baselines.keys()]).toEqual(['RANK/NAME OF NOMINEE', 'MAJCOM, FLDCOM, FOA OR DRU']);
+		expect(new Set([...baselines.values()].flat()).size).toBe(1);
 	});
 
 	it('names every box apart, beside fields named as Acrobat numbers copies', async () => {
