@@ -124,6 +124,48 @@ const XFA_SNUG = [
 	'</xdp:xdp>'
 ].join('\n');
 
+/**
+ * A sheet of what an XFA page shows beyond plain captions and boxes: a shaded banner in white,
+ * check buttons, values the form ships with, a read-only field, fields of kinds a quill cannot
+ * carry, a hanging paragraph with a coloured span and a character no stand-in face holds, a
+ * turned stamp, a field set into the text above it, and after the sheet a subform the viewer
+ * flows without a wrapper.
+ */
+const XFA_SHEET = [
+	'<?xml version="1.0" encoding="UTF-8"?>',
+	'<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">',
+	'<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">',
+	'<subform name="form1" layout="tb">',
+	'<pageSet><pageArea name="Page1"><contentArea x="0.25in" y="0.25in" w="8in" h="10.5in"/>',
+	'<medium stock="letter" short="8.5in" long="11in"/></pageArea></pageSet>',
+	'<subform name="sheet" w="8in" h="5in">',
+	'<draw name="banner" x="0in" y="0in" w="8in" h="0.3in"><border><edge presence="hidden"/><fill><color value="0,0,0"/></fill></border><ui><textEdit/></ui><value><text>SECTION I</text></value><font typeface="Arial" size="10pt" weight="bold"><fill><color value="255,255,255"/></fill></font><para hAlign="center" vAlign="middle"/></draw>',
+	'<field name="agree" x="0in" y="0.4in" w="2in" h="0.25in"><ui><checkButton/></ui><caption placement="right" reserve="1.7in"><value><text>I agree</text></value></caption><items><integer>1</integer><integer>0</integer></items><value><integer>1</integer></value></field>',
+	'<exclGroup name="tier" x="2.5in" y="0.4in" w="3in" h="0.25in">',
+	'<field name="gold" x="0in" y="0in" w="1in" h="0.25in"><ui><checkButton shape="round"/></ui><items><text>gold</text></items></field>',
+	'<field name="silver" x="1.2in" y="0in" w="1in" h="0.25in"><ui><checkButton shape="round"/></ui><items><text>silver</text></items><value><text>silver</text></value></field>',
+	'</exclGroup>',
+	'<field name="org" x="0in" y="0.8in" w="3in" h="0.3in"><ui><textEdit/></ui><value><text>Department of the Air Force</text></value></field>',
+	'<field name="formNo" access="readOnly" x="3.5in" y="0.8in" w="2in" h="0.3in"><ui><textEdit/></ui><value><text>FORM-1234</text></value></field>',
+	'<field name="unit" x="6in" y="0.8in" w="1.5in" h="0.3in"><ui><choiceList/></ui><items><text>EA</text><text>BX</text></items><value><text>BX</text></value></field>',
+	'<field x="0in" y="1.2in" w="2in" h="0.3in"><ui><textEdit/></ui></field>',
+	'<field name="ssn" x="2.5in" y="1.2in" w="2in" h="0.3in"><ui><textEdit><comb numberOfCells="9"/></textEdit></ui><value><text maxChars="9"/></value></field>',
+	'<field name="born" x="5in" y="1.2in" w="1.5in" h="0.3in"><ui><dateTimeEdit/></ui><validate nullTest="error"/></field>',
+	'<field name="colours" x="0in" y="1.6in" w="2in" h="0.6in"><ui><choiceList open="multiSelect"/></ui><items><text>Red</text><text>Green</text></items></field>',
+	'<field name="signed" x="2.5in" y="1.6in" w="2in" h="0.4in"><ui><signature/></ui></field>',
+	'<draw name="note" x="0in" y="2.3in" w="7.5in" h="0.8in"><ui><textEdit/></ui><value><exData contentType="text/html"><body xmlns="http://www.w3.org/1999/xhtml"><p style="margin-left:0.5in;text-indent:-0.25in">Hanging <span style="color:#ff0000;text-decoration:underline">red</span> paragraph that runs long enough to wrap onto a second line inside its seven and a half inch box, and then some more words.</p><p>✓ done</p></body></exData></value><font typeface="Arial" size="9pt"/></draw>',
+	'<draw name="stamp" x="7.8in" y="4.5in" w="1.5in" h="0.2in" rotate="90"><ui><textEdit/></ui><value><text>FORM ID 123</text></value><font typeface="Times New Roman" size="7pt"/></draw>',
+	'<draw name="label" x="0in" y="3.3in" w="3in" h="0.2in"><ui><textEdit/></ui><value><text>Name of the employee (typed)</text></value><font typeface="Arial" size="9pt"/></draw>',
+	'<field name="employee" x="0in" y="3.43in" w="3in" h="0.3in"><ui><textEdit/></ui></field>',
+	'</subform>',
+	'<subform name="rest" layout="tb" w="8in"><breakBefore targetType="pageArea" target="Page1"/>',
+	'<draw name="restTitle" w="3in" h="0.3in"><ui><textEdit/></ui><value><text>CONTINUED</text></value></draw><field name="after" w="3in" h="9in"><ui><textEdit/></ui></field>',
+	'</subform>',
+	'</subform>',
+	'</template>',
+	'</xdp:xdp>'
+].join('\n');
+
 /** A PDF of `objects`, numbered from 1, the first its catalog, with a classic xref table. */
 function pdfOf(objects: string[]): string {
 	let pdf = '%PDF-1.7\n';
@@ -447,5 +489,187 @@ describe('form-to-quill', () => {
 		]);
 		expect(failed?.code).toBe(2);
 		expect(failed?.stderr).toContain('make-quill');
+	});
+});
+
+interface Run {
+	text: string;
+	x: number;
+	width: number;
+	colour: number[];
+	underline: boolean;
+}
+interface Line {
+	baseline: number;
+	rotate?: number;
+	runs: Run[];
+}
+interface Box {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+interface ReadField {
+	kind: string;
+	path: string[];
+	rect: Box;
+	value?: unknown;
+	unnamed?: boolean;
+}
+interface ReadPage {
+	fields: ReadField[];
+	texts: Line[];
+	strokes: { x1: number; y1: number; x2: number; y2: number; colour: number[] }[];
+	fills: (Box & { colour: number[] })[];
+	ellipses: Box[];
+}
+
+/** `form` as `form-to-quill` reads it: each page's fields, text, rules and fills. */
+async function readXfa(form: string) {
+	const { readForm } = await import(script('form-read'));
+	return (await readForm(form)) as { pages: ReadPage[]; dropped: string[] };
+}
+
+const textOf = (line: Line) => line.runs.map((run) => run.text).join('');
+const lineWith = (page: ReadPage, text: string) =>
+	page.texts.find((line) => textOf(line).includes(text))!;
+const fieldAt = (page: ReadPage, name: string) =>
+	page.fields.find((field) => field.path.at(-1) === name)!;
+const inside = (box: Box, x: number, y: number) =>
+	x >= box.x - 0.5 && x <= box.x + box.w + 0.5 && y >= box.y - 0.5 && y <= box.y + box.h + 0.5;
+
+describe('an XFA background', () => {
+	it('draws a box round each check box and a ring round each radio button', async () => {
+		const [page] = (await readXfa(await xfaForm(true, XFA_SHEET))).pages;
+		const box = fieldAt(page, 'agree').rect;
+		const edges = page.strokes.filter(
+			(stroke) => inside(box, stroke.x1, stroke.y1) && inside(box, stroke.x2, stroke.y2)
+		);
+		expect(edges.length).toBeGreaterThanOrEqual(4);
+		for (const name of ['gold', 'silver']) {
+			const { x, y, w, h } = fieldAt(page, name).rect;
+			expect(
+				page.ellipses.some(
+					(ring) =>
+						Math.abs(ring.x + ring.w / 2 - (x + w / 2)) < 0.01 &&
+						Math.abs(ring.y + ring.h / 2 - (y + h / 2)) < 0.01
+				)
+			).toBe(true);
+		}
+	});
+
+	it('fills a shaded draw under its text, set in the colour the draw gives it', async () => {
+		const [page] = (await readXfa(await xfaForm(true, XFA_SHEET))).pages;
+		const banner = lineWith(page, 'SECTION I');
+		const [run] = banner.runs;
+		const fill = page.fills.find((each) => inside(each, run.x, banner.baseline))!;
+		expect(fill).toBeDefined();
+		expect(run.colour).not.toEqual(fill.colour);
+		expect(run.colour).not.toEqual(lineWith(page, 'Hanging').runs[0].colour);
+	});
+
+	it('flows a subform the viewer leaves unwrapped after the one before it', async () => {
+		const { pages } = await readXfa(await xfaForm(true, XFA_SHEET));
+		const [page] = pages;
+		const after = lineWith(page, 'CONTINUED').baseline;
+		const sheet = page.fields.filter((field) => field.path.includes('sheet'));
+		for (const field of sheet) expect(after).toBeGreaterThan(field.rect.y + field.rect.h);
+	});
+
+	it('indents a hanging paragraph, underlines its span and leaves out a glyph no face has', async () => {
+		const { pages, dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
+		const [page] = pages;
+		const first = lineWith(page, 'Hanging');
+		const second = page.texts[page.texts.indexOf(first) + 1];
+		expect(second.runs[0].x).toBeGreaterThan(first.runs[0].x);
+		const red = first.runs.find((run) => run.text.includes('red'))!;
+		expect(red.colour).not.toEqual(first.runs[0].colour);
+		expect(
+			page.strokes.some(
+				(stroke) =>
+					stroke.y1 === stroke.y2 &&
+					stroke.y1 > first.baseline &&
+					stroke.x1 === red.x &&
+					stroke.colour.join() === red.colour.join()
+			)
+		).toBe(true);
+		expect(page.texts.some((line) => textOf(line).includes('✓'))).toBe(false);
+		expect(dropped.some((line) => line.includes('✓') && line.includes('note'))).toBe(true);
+	});
+
+	it('carries the values a form ships with, and draws a read-only one as fixed text', async () => {
+		const { pages, dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
+		const [page] = pages;
+		expect(fieldAt(page, 'agree').value).toBe(true);
+		expect(fieldAt(page, 'silver').value).toBe(true);
+		expect(fieldAt(page, 'gold').value).toBeNull();
+		expect(fieldAt(page, 'org').value).toBe('Department of the Air Force');
+		expect(fieldAt(page, 'unit').value).toBe('BX');
+		expect(page.fields.some((field) => field.path.at(-1) === 'formNo')).toBe(false);
+		expect(lineWith(page, 'FORM-1234')).toBeDefined();
+		expect(dropped.some((line) => line.includes('read-only') && line.includes('formNo'))).toBe(
+			true
+		);
+		expect(page.fields.filter((field) => field.unnamed)).toHaveLength(1);
+	});
+
+	it('lists the field traits a quill cannot carry, and keeps a signature as its box', async () => {
+		const { stdout, directory } = await converted(await xfaForm(true, XFA_SHEET), 'sheet');
+		for (const [trait, name] of [
+			['comb', 'ssn'],
+			['required', 'born'],
+			['date', 'born'],
+			['multi-select', 'colours']
+		])
+			expect(stdout.split('\n').some((line) => line.includes(trait) && line.includes(name))).toBe(
+				true
+			);
+		const spec = parse(await readFile(join(directory, 'Form.yaml'), 'utf8')) as {
+			widgets?: { type: string }[];
+		};
+		expect(spec.widgets?.map((widget) => widget.type)).toContain('signature');
+	});
+
+	it('names a field whose box runs into the ink of the text above it', async () => {
+		const { dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
+		expect(dropped.some((line) => line.includes('overlap') && line.includes('employee'))).toBe(
+			true
+		);
+		expect(dropped.some((line) => line.includes('overlap') && line.includes('org'))).toBe(false);
+	});
+
+	it('turns a turned draw and embeds every face as renderers read it', async () => {
+		const form = await xfaForm(true, XFA_SHEET);
+		const [page] = (await readXfa(form)).pages;
+		expect(lineWith(page, 'FORM ID 123').rotate).toBeTruthy();
+		const { xfaLinesOf } = await import(script('xfa-layout'));
+		expect(
+			(xfaLinesOf(page) as { text: string }[]).some((line) => line.text.includes('FORM ID'))
+		).toBe(false);
+		const { directory } = await converted(form, 'sheet');
+		const bytes = await readFile(join(directory, 'form.pdf'));
+		const { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } = await import('pdf-lib');
+		const pdf = await PDFDocument.load(bytes);
+		const programs = pdf.context
+			.enumerateIndirectObjects()
+			.map(([, object]) => object)
+			.filter(
+				(object): object is import('pdf-lib').PDFRawStream =>
+					object instanceof PDFRawStream &&
+					object.dict.get(PDFName.of('Subtype')) === PDFName.of('CIDFontType0C')
+			);
+		expect(programs.length).toBeGreaterThan(0);
+		for (const program of programs) {
+			const offsetSize = decodePDFRawStream(program).decode()[3];
+			expect(offsetSize).toBeGreaterThanOrEqual(1);
+			expect(offsetSize).toBeLessThanOrEqual(4);
+		}
+		const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+		const document = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+		const { items } = await (await document.getPage(1)).getTextContent();
+		await document.loadingTask.destroy();
+		const stamp = items.find((item) => 'str' in item && item.str.includes('FORM ID'));
+		expect(stamp && 'transform' in stamp && stamp.transform[1]).not.toBe(0);
 	});
 });
