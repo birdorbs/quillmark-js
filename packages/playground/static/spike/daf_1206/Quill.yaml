@@ -1,0 +1,47 @@
+quill:
+  name: daf_1206
+  version: 0.1.0
+  backend: acroform
+  description: DAF Form 1206, filled in as its own PDF form
+schema:
+  main:
+    title: DAF Form 1206
+    fields:
+      award:
+        type: text
+        description: AWARD
+      category:
+        type: text
+        description: CATEGORY (If Applicable)
+      award_period:
+        type: text
+        description: AWARD PERIOD
+      rank_name:
+        type: text
+        description: RANK/NAME OF NOMINEE (First, Middle Initial, Last)
+      majcom_foa_dru:
+        type: text
+        description: MAJCOM, FOA, OR DRU
+      dafsc:
+        type: text
+        description: DAFSC/DUTY TITLE
+      nominee_telephone:
+        type: text
+        description: NOMINEE'S TELEPHONE (DSN & Commercial)
+      office_address:
+        type: text
+        description: UNIT/OFFICE SYMBOL/STREET ADDRESS/BASE/STATE/ZIP CODE
+      commander:
+        type: text
+        description: RANK/NAME OF UNIT COMMANDER (First, Middle Initial, Last)/COMMANDER'S TELEPHONE (DSN & Commercial)
+      specific_accomplishments:
+        type: text
+        shape: lines
+        description: SPECIFIC ACCOMPLISHMENTS (Use single-spaced, bullet format)
+      p2_name:
+        type: text
+        description: RANK/NAME OF NOMINEE (First, Middle Initial, Last)
+      p2_specific_accomplishments:
+        type: text
+        shape: lines
+        description: SPECIFIC ACCOMPLISHMENTS (Use single-spaced, bullet format) (Continued)

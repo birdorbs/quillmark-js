@@ -17,6 +17,28 @@
 	let commits = $state(0);
 
 	const base = `${resolve('/')}spike/`;
+
+	/** What each spike quill opens filled with, so the page shows typed values at rest. */
+	const EXAMPLES: Record<string, Record<string, unknown>> = {
+		sample_form: {
+			full_name: 'Ada Lovelace',
+			comments: ['Prefers the analytical engine.', 'Available Mondays.'],
+			agree: true
+		},
+		daf_1206: {
+			award: 'Annual Award Program',
+			category: 'Company Grade Officer',
+			award_period: '1 Jan 2026 - 31 Dec 2026',
+			rank_name: 'Capt Casey B. Sample',
+			majcom_foa_dru: 'ACC',
+			dafsc: '17D3 / Flight Commander',
+			nominee_telephone: 'DSN 555-0100 / Comm (555) 555-0100',
+			office_address: '99 CS/SCX, 100 Example Ave, Sample AFB, NV 89000',
+			commander: 'Lt Col Jordan A. Example / DSN 555-0199 / Comm (555) 555-0199',
+			specific_accomplishments:
+				'LEADERSHIP AND JOB PERFORMANCE IN PRIMARY DUTY\n- Led an 8-member team that rebuilt the base network core; restored service to 2,100 users in six hours\n- Re-certified the cross-domain link ahead of schedule; well-known end-to-end checks passed first time'
+		}
+	};
 	const faces = {
 		Helvetica: `${base}form-helvetica.woff2`,
 		Times: `${base}form-times.woff2`,
@@ -31,6 +53,7 @@
 					import('@quillmark/svelte')
 				]);
 				const { Quill } = await svelte.init();
+				const name = new URL(location.href).searchParams.get('quill') ?? 'sample_form';
 				const files = ['Quill.yaml', 'Form.yaml', 'form.pdf'];
 				const tree = new Map(
 					await Promise.all(
@@ -38,18 +61,14 @@
 							async (f) =>
 								[
 									f,
-									new Uint8Array(await (await fetch(`${base}sample_form/${f}`)).arrayBuffer())
+									new Uint8Array(await (await fetch(`${base}${name}/${f}`)).arrayBuffer())
 								] as const
 						)
 					)
 				);
 				const q = Quill.fromTree(tree);
 				const d = q.seedDocument();
-				q.writer(d).setAll({
-					full_name: 'Ada Lovelace',
-					comments: ['Prefers the analytical engine.', 'Available Mondays.'],
-					agree: true
-				});
+				q.writer(d).setAll(EXAMPLES[name] ?? {});
 				session = await new Engine().open(q, d);
 				quill = q;
 				doc = d;

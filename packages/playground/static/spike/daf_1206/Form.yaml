@@ -1,0 +1,98 @@
+schema: quillmark/form@0.3.0
+fields:
+  - name: award
+    schema_field: award
+    page: 0
+    rect:
+      x: 21.74
+      'y': 31.8
+      w: 284.6
+      h: 14.03
+  - name: category
+    schema_field: category
+    page: 0
+    rect:
+      x: 310.52
+      'y': 31.8
+      w: 112.03
+      h: 14.03
+  - name: award_period
+    schema_field: award_period
+    page: 0
+    rect:
+      x: 425.52
+      'y': 31.8
+      w: 167.83
+      h: 14.03
+  - name: rank_name
+    schema_field: rank_name
+    page: 0
+    rect:
+      x: 21.74
+      'y': 54.73
+      w: 326.3
+      h: 14.03
+  - name: majcom_foa_dru
+    schema_field: majcom_foa_dru
+    page: 0
+    rect:
+      x: 351.12
+      'y': 54.73
+      w: 242.23
+      h: 14.03
+  - name: dafsc
+    schema_field: dafsc
+    page: 0
+    rect:
+      x: 21.74
+      'y': 78.49
+      w: 263.7
+      h: 14.03
+  - name: nominee_telephone
+    schema_field: nominee_telephone
+    page: 0
+    rect:
+      x: 288.12
+      'y': 78.49
+      w: 305.23
+      h: 14.03
+  - name: office_address
+    schema_field: office_address
+    page: 0
+    rect:
+      x: 21.74
+      'y': 102.07
+      w: 570.84
+      h: 12.89
+  - name: commander
+    schema_field: commander
+    page: 0
+    rect:
+      x: 21.74
+      'y': 124.31
+      w: 571.11
+      h: 14.03
+  - name: specific_accomplishments
+    schema_field: specific_accomplishments
+    page: 0
+    rect:
+      x: 20.85
+      'y': 148.45
+      w: 573.51
+      h: 618.57
+  - name: p2_name
+    schema_field: p2_name
+    page: 1
+    rect:
+      x: 21.74
+      'y': 39.65
+      w: 571.61
+      h: 14.03
+  - name: p2_specific_accomplishments
+    schema_field: p2_specific_accomplishments
+    page: 1
+    rect:
+      x: 20.85
+      'y': 63.69
+      w: 573.51
+      h: 704.73
