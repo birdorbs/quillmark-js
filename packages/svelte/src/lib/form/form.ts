@@ -2,7 +2,17 @@
 // typed in place in the form's own face at the size and baseline the engine reports, so the raster
 // that replaces it on commit draws the same text in the same place.
 import type { ChangeSet, Document, FormWidget, LiveSession, Quill, TextFit } from '@quillmark/wasm';
+import { mount as mountComponent, unmount, type Component } from 'svelte';
+import FieldHintComponent from '../visual/FieldHint.svelte';
+import { guidanceText, raiseGuidance } from '../visual/guidance.js';
 import { mainFieldName, stopsOf, type Box, type Stop } from './stops.js';
+
+/** The editor's guidance glyph, mounted by hand into a stop the page owns. */
+const FieldHint = FieldHintComponent as unknown as Component<{
+	description: string;
+	label: string;
+	describedBy?: string;
+}>;
 
 /** CSS px per PDF pt at 100%, as the preview counts it. */
 const ACTUAL = 96 / 72;
@@ -89,6 +99,7 @@ export function createFormView(opts: FormViewOptions): FormView {
 	let stops: Stop[] = [];
 	let layers: readonly HTMLElement[] = [];
 	const elements = new Map<number, HTMLElement>();
+	const hints: Record<string, unknown>[] = [];
 	let open: OpenStop | undefined;
 	let zoomedFrom: number | undefined;
 
@@ -184,6 +195,7 @@ export function createFormView(opts: FormViewOptions): FormView {
 
 	function mount(next: readonly HTMLElement[]): void {
 		layers = next;
+		for (const hint of hints.splice(0)) void unmount(hint);
 		for (const el of elements.values()) el.remove();
 		elements.clear();
 		widgets = session.widgets();
@@ -230,8 +242,35 @@ export function createFormView(opts: FormViewOptions): FormView {
 		if (unanswered(stop.field)) el.dataset.unanswered = '';
 		place(el, w);
 		const help = helpFor(stop);
-		if (help && stop.door !== 'closed') el.dataset.help = help;
+		if (help && stop.door !== 'closed') hintFor(el, help, label, box.index);
 		return el;
+	}
+
+	/**
+	 * The editor's own guidance glyph at the box's corner: hidden until the box is hovered or
+	 * open, and the description only on the glyph's hover, a tap, or `Mod-/` in the box. The
+	 * description is parked beside it, so a reader hears it on focus whether it is raised or not.
+	 */
+	function hintFor(el: HTMLElement, help: string, label: string, index: number): void {
+		const id = `qm-form-help-${index}`;
+		const parked = document.createElement('span');
+		parked.id = id;
+		parked.hidden = true;
+		parked.textContent = guidanceText(help);
+		el.setAttribute('aria-describedby', id);
+		const corner = document.createElement('span');
+		corner.className = 'qm-form-hint';
+		// A press would take focus off the open control and close it.
+		corner.addEventListener('pointerdown', (e) => e.preventDefault());
+		corner.addEventListener('click', (e) => e.stopPropagation());
+		el.append(parked, corner);
+		el.addEventListener('keydown', raiseGuidance);
+		hints.push(
+			mountComponent(FieldHint, {
+				target: corner,
+				props: { description: help, label, describedBy: id }
+			})
+		);
 	}
 
 	function toggle(box: Box): void {
@@ -472,6 +511,7 @@ export function createFormView(opts: FormViewOptions): FormView {
 		},
 		destroy() {
 			if (open) clearTimeout(open.pending);
+			for (const hint of hints.splice(0)) void unmount(hint);
 			for (const el of elements.values()) el.remove();
 			elements.clear();
 			session = undefined as unknown as LiveSession;

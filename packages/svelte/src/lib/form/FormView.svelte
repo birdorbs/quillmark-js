@@ -117,22 +117,16 @@
 		white-space: pre-wrap;
 		overflow-wrap: break-word;
 	}
-	:global(:where(.qm-form-box[data-open][data-help]))::after {
-		content: attr(data-help);
+	/* The guidance glyph rides the box's top-right corner, over the page's rule rather than the
+	   value under it. */
+	:global(:where(.qm-form-hint)) {
 		position: absolute;
-		top: calc(100% + var(--_qm-space-2));
-		left: 0;
-		z-index: 2;
-		max-width: var(--_qm-measure);
-		padding: var(--_qm-space-2) var(--_qm-space-3);
-		border-radius: var(--_qm-radius);
+		top: 0;
+		right: 0;
+		z-index: 1;
+		display: flex;
+		transform: translate(50%, -50%);
+		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-surface-popover);
-		box-shadow: var(--_qm-lift);
-		color: var(--_qm-ink);
-		font: inherit;
-		font-family: var(--_qm-font);
-		font-size: var(--_qm-text-label);
-		line-height: var(--_qm-leading-body);
-		pointer-events: none;
 	}
 </style>

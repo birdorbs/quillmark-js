@@ -284,6 +284,7 @@
 	:global(.qm-array-table:is(:hover, :focus-within) .qm-array-table-col > .qm-field-label-row)
 		> .qm-field-hint,
 	:global(.qm-group:is(:hover, :focus-within) > .qm-group-head) > .qm-field-hint,
+	:global(.qm-form-box:is(:hover, :focus-within, [data-open]) > .qm-form-hint) > .qm-field-hint,
 	.qm-field-hint:hover,
 	.qm-field-hint:focus-visible,
 	.qm-field-hint[aria-expanded='true'] {
