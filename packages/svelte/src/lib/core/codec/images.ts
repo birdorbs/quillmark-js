@@ -13,10 +13,15 @@ import {
 import {
 	Decoration,
 	DecorationSet,
-	type EditorView,
+	EditorView,
 	type NodeView,
 	type NodeViewConstructor
 } from 'prosemirror-view';
+import { EditorState as CaptionState } from 'prosemirror-state';
+import type { Content } from '@quillmark/wasm';
+import { decode } from './decode.js';
+import { pmToContent } from './encode.js';
+import { blockSchema } from './schema.js';
 import { mintIslandId } from './islands.js';
 import { atomView, DEFAULT_ATOM_STRINGS, isAtom, type AtomStrings } from './inline-atoms.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
@@ -97,6 +102,9 @@ class ImageView implements NodeView {
 	#node: PMNode;
 	#url: string | undefined;
 	#key: string | undefined;
+	#caption: HTMLElement;
+	#captionView: EditorView | undefined;
+	#captionJson = '';
 
 	constructor(
 		node: PMNode,
@@ -125,7 +133,9 @@ class ImageView implements NodeView {
 			else this.#alt.value = this.#altOf(this.#node);
 			this.view.focus();
 		});
-		this.dom.append(this.#img, this.#alt);
+		this.#caption = document.createElement('span');
+		this.#caption.className = 'qm-image-caption';
+		this.dom.append(this.#img, this.#alt, this.#caption);
 		this.update(node);
 	}
 
@@ -161,6 +171,7 @@ class ImageView implements NodeView {
 		this.#alt.placeholder = words;
 		this.#alt.setAttribute('aria-label', words);
 		if (key !== this.#key) this.#load(key);
+		this.#syncCaption(node);
 		return true;
 	}
 
@@ -175,7 +186,62 @@ class ImageView implements NodeView {
 	}
 
 	stopEvent(e: Event): boolean {
-		return e.target === this.#alt;
+		return e.target === this.#alt || this.#caption.contains(e.target as Node);
+	}
+
+	/** The caption's content as the node holds it, `undefined` where it has none. */
+	#captionOf(node: PMNode): Content | undefined {
+		const key = (node.attrs.props as { caption?: unknown } | null)?.caption;
+		const slots = node.attrs.slots as Record<string, Content> | null;
+		return typeof key === 'string' ? slots?.[key] : undefined;
+	}
+
+	/** Mount or refresh the caption's own editor: one paragraph that holds text, marks, equations
+	 *  and references, written back onto the image node as its `caption` slot on each change. */
+	#syncCaption(node: PMNode): void {
+		const held = this.#captionOf(node);
+		const json = JSON.stringify(held ?? null);
+		if (json === this.#captionJson && this.#captionView) return;
+		this.#captionJson = json;
+		const content: Content = held ?? { text: '', blocks: [{ id: 'b0', kind: 'para' }] };
+		const doc = decode(content, blockSchema);
+		if (this.#captionView) {
+			this.#captionView.updateState(CaptionState.create({ doc }));
+			return;
+		}
+		this.#captionView = new EditorView(this.#caption, {
+			state: CaptionState.create({ doc }),
+			nodeViews: { island_inline: (n, v, g) => atomView(n, v, g, () => DEFAULT_ATOM_STRINGS) },
+			dispatchTransaction: (tr) => {
+				const view = this.#captionView!;
+				view.updateState(view.state.apply(tr));
+				if (tr.docChanged) this.#commitCaption(pmToContent(view.state.doc));
+			}
+		});
+		(this.#caption as unknown as { qmView: EditorView }).qmView = this.#captionView;
+	}
+
+	#commitCaption(caption: Content): void {
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		const attrs = this.#node.attrs;
+		const props = { ...(attrs.props ?? {}) } as Record<string, unknown>;
+		const slots = { ...((attrs.slots as Record<string, Content> | null) ?? {}) };
+		if (caption.text === '') {
+			delete props.caption;
+			delete slots.caption;
+		} else {
+			props.caption = 'caption';
+			slots.caption = caption;
+		}
+		this.#captionJson = JSON.stringify(slots.caption ?? null);
+		this.view.dispatch(
+			this.view.state.tr.setNodeMarkup(pos, undefined, {
+				...attrs,
+				props,
+				slots: Object.keys(slots).length ? slots : null
+			})
+		);
 	}
 
 	#load(key: string): void {
@@ -204,6 +270,7 @@ class ImageView implements NodeView {
 	}
 
 	destroy(): void {
+		this.#captionView?.destroy();
 		this.#key = undefined;
 		this.#release();
 	}

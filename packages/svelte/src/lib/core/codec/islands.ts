@@ -60,7 +60,8 @@ const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean }> = {
 	table: { block: true, edited: true },
 	image: { block: false, edited: true },
 	footnote: { block: false, edited: true },
-	math: { block: false, edited: true }
+	math: { block: false, edited: true },
+	ref: { block: false, edited: true }
 };
 
 /** Whether an island of `type` is block markup: a `table` stands alone in its block. */

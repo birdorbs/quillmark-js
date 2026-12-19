@@ -29,13 +29,16 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 };
 
 /** The island types this file draws. */
-export type AtomType = 'math' | 'footnote';
+export type AtomType = 'math' | 'footnote' | 'ref';
+
+/** Each name's printed number, from the last render, and every name the document holds. */
+export const names: { numbers: Record<string, string>; all: string[] } = { numbers: {}, all: [] };
 
 /** Whether `node` is an inline island of a type this file draws. */
 export function isAtom(node: PMNode | null | undefined): boolean {
 	if (node?.type.name !== 'island_inline') return false;
 	const type = (node.attrs as IslandNodeAttrs).islandType;
-	return type === 'math' || type === 'footnote';
+	return type === 'math' || type === 'footnote' || type === 'ref';
 }
 
 /**
@@ -124,6 +127,11 @@ class AtomView implements NodeView {
 		return (node.attrs as IslandNodeAttrs).slots?.note;
 	}
 
+	#to(node: PMNode): string {
+		const to = (node.attrs.props as { to?: unknown } | null)?.to;
+		return typeof to === 'string' ? to : '';
+	}
+
 	#tex(node: PMNode): string | undefined {
 		const tex = (node.attrs.props as { tex?: unknown } | null)?.tex;
 		return typeof tex === 'string' ? tex : undefined;
@@ -131,11 +139,13 @@ class AtomView implements NodeView {
 
 	/** What the input holds for `node`: its TeX, or its note's text. */
 	#value(node: PMNode): string {
+		if (this.#type === 'ref') return this.#to(node);
 		return this.#type === 'math' ? (this.#tex(node) ?? '') : noteLine(this.#note(node));
 	}
 
 	/** Whether the input edits `node` losing nothing: TeX on one line, or a plain note. */
 	#editable(node: PMNode): boolean {
+		if (this.#type === 'ref') return true;
 		if (this.#type === 'footnote') return plainNote(this.#note(node));
 		const tex = this.#tex(node);
 		return tex !== undefined && !/[\n\u2028]/.test(tex);
@@ -153,8 +163,14 @@ class AtomView implements NodeView {
 		}
 		const attrs = node.attrs as IslandNodeAttrs;
 		const note = this.#note(node);
+		if (this.#type === 'ref' && !/^[A-Za-z][A-Za-z0-9_:.-]*[A-Za-z0-9]$|^[A-Za-z]$/.test(value)) {
+			this.#input.value = this.#value(node);
+			return;
+		}
 		const next: IslandNodeAttrs =
-			this.#type === 'footnote' && note
+			this.#type === 'ref'
+				? { ...attrs, props: { ...(attrs.props as object), to: value } }
+				: this.#type === 'footnote' && note
 				? { ...attrs, slots: { ...attrs.slots, note: { ...note, text: value } } }
 				: { ...attrs, props: { ...(attrs.props as object), tex: value } };
 		this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, next));
@@ -172,7 +188,26 @@ class AtomView implements NodeView {
 		mark.setAttribute('data-qm-island-slots', JSON.stringify(attrs.slots ?? null));
 		const editable = this.#editable(node);
 		const value = this.#value(node);
-		if (this.#type === 'math') {
+		if (this.#type === 'ref') {
+			const to = this.#to(node);
+			const number = names.numbers[to];
+			mark.textContent = number ?? `@${to}`;
+			mark.classList.toggle('qm-ref-dangling', number === undefined && !names.all.includes(to));
+			mark.setAttribute('role', 'link');
+			mark.setAttribute('aria-label', number ? `${number} (${to})` : to);
+			this.#input.placeholder = 'Name';
+			this.#input.setAttribute('aria-label', 'Name');
+			let list = this.#panel.querySelector('datalist');
+			if (!list) {
+				list = document.createElement('datalist');
+				list.id = `qm-names-${attrs.id}`;
+				this.#panel.append(list);
+				this.#input.setAttribute('list', list.id);
+			}
+			list.replaceChildren(
+				...names.all.map((n) => Object.assign(document.createElement('option'), { value: n }))
+			);
+		} else if (this.#type === 'math') {
 			const tex = this.#tex(node) ?? '';
 			const fence = (attrs.props as { display?: unknown } | null)?.display ? '$$' : '$';
 			mark.textContent = `${fence}${tex}${fence}`;
