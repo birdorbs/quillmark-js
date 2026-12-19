@@ -49,56 +49,163 @@ try {
 
 const round = (value) => Math.round(value * 100) / 100;
 
-/** A word list as a schema key: lower snake_case, starting with a letter. */
-const slug = (text) =>
+/** A label's words, lower case: a camel-cased name split where a new word starts. */
+const wordsOf = (text) =>
 	String(text ?? '')
 		.normalize('NFKD')
 		.replace(/\[\d+\]/g, '')
-		.replace(/([a-z\d])([A-Z])/g, '$1 $2')
+		.replace(/([a-z\d])([A-Z][a-z])/g, '$1 $2')
+		.replace(/([A-Z])([A-Z][a-z]{2,})/g, '$1 $2')
 		.replace(/[^A-Za-z\d]+/g, ' ')
 		.trim()
 		.toLowerCase()
 		.split(/\s+/)
-		.filter(Boolean)
-		.slice(0, 6)
-		.join('_');
+		.filter(Boolean);
+
+/** A word list as a schema key: lower snake_case, starting with a letter. */
+const slug = (text) => wordsOf(text).slice(0, 6).join('_');
 
 /** A name a form tool gave a field by default, which says nothing about what it holds. */
 const GENERIC =
-	/^(text|text_?field|field|fill(_?in)?|check_?box|button|radio_?button|radio|drop_?down|list_?box|combo_?box|date_?field|date_?time_?field|numeric_?field|decimal_?field|untitled|signature_?field|group|subform)(_?\d+)*$/;
+	/^(text|text_?field|field|fill(_?in)?|check_?box|button|radio_?button|radio|drop_?down(_?list)?|list_?box|combo_?box|date_?field|date_?time_?field|numeric_?field|decimal_?field|untitled|signature_?field|group|subform)(_?\d+)*$/;
 
-const taken = new Set();
-function keyFor(path, tooltip, index) {
+/** The words a field's key is made of: its own name, else its label; none where neither says anything. */
+function keyWords(path, label) {
 	const segments = path.map((segment) => slug(segment)).filter(Boolean);
-	let key = segments.at(-1) ?? '';
-	if (!key || GENERIC.test(key) || /^\d/.test(key)) key = slug(tooltip);
-	if (!key || GENERIC.test(key)) key = `field_${index}`;
+	const own = segments.at(-1) ?? '';
+	if (own && !GENERIC.test(own) && !/^\d/.test(own)) return own.split('_');
+	const words = wordsOf(label);
+	if (words.length && !GENERIC.test(words.slice(0, 6).join('_'))) return words;
+	const parent = segments.at(-2);
+	return /^\d+$/.test(own) && parent && !GENERIC.test(parent) ? [...parent.split('_'), own] : [];
+}
+
+const MAX_KEY = 48;
+const keyOf = (words, index) => {
+	let key = words.slice(0, 6).join('_') || `field_${index}`;
 	if (/^\d/.test(key)) key = `field_${key}`;
-	key = key.slice(0, 48).replace(/_+$/, '');
+	return key.slice(0, MAX_KEY).replace(/_+$/, '');
+};
+
+const taken = new Set(['body']);
+function claim(key) {
 	let unique = key;
-	for (let n = 2; taken.has(unique); n++) unique = `${key}_${n}`;
+	for (let n = 2; taken.has(unique); n++)
+		unique = `${key.slice(0, MAX_KEY - String(n).length - 1).replace(/_+$/, '')}_${n}`;
 	taken.add(unique);
 	return unique;
 }
 
-/** What a field holds, in the form's own words: its tooltip, else the caption printed by it. */
+/**
+ * Keys for labels that share their first words, each told apart by the words where the labels
+ * differ, after as many shared words as name what they have in common.
+ */
+function distinguished(lists, index) {
+	const keys = lists.map((words, at) => keyOf(words, index[at]));
+	const sharing = new Map();
+	keys.forEach((key, at) => {
+		if (lists[at].length) sharing.set(key, [...(sharing.get(key) ?? []), at]);
+	});
+	for (const members of sharing.values()) {
+		if (members.length < 2) continue;
+		const words = members.map((at) => lists[at]);
+		const shortest = Math.min(...words.map((each) => each.length));
+		let head = 0;
+		while (head < shortest && words.every((each) => each[head] === words[0][head])) head++;
+		let tail = 0;
+		while (
+			tail < shortest - head &&
+			words.every((each) => each.at(-1 - tail) === words[0].at(-1 - tail))
+		)
+			tail++;
+		for (const at of members) {
+			const differing = lists[at].slice(head, lists[at].length - tail).slice(0, 3);
+			if (differing.length)
+				keys[at] = keyOf([...lists[at].slice(0, Math.min(head, 3)), ...differing], index[at]);
+		}
+	}
+	return keys;
+}
+
+/** What a field holds, in the form's own words, its numbering left off. */
 const describe = (...texts) => {
 	const text = texts.find((each) => each && String(each).trim());
 	return text
 		? String(text)
 				.replace(/\s+/g, ' ')
-				.replace(/^\(?(\d{1,3}|[A-Za-z]|[ivxIVX]{2,4})[.)]\s+/, '')
+				.replace(/^\(?(\d{1,3}[a-z]?|[A-Za-z]|[ivxIVX]{2,4})[.)]\s+/, '')
 				.replace(/[:\s]+$/, '')
 				.trim() || undefined
 		: undefined;
 };
 
+/** Characters Windows-1252 holds, the encoding the backend's drawn preview sets text in. */
+const CP1252 = String.raw`\t\n\x20-\x7e\xa0-\xff\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178`;
+const WINDOWS_1252 = new RegExp(`^[${CP1252}]*$`);
+const OUTSIDE_1252 = new RegExp(`[^${CP1252}]`, 'g');
+
+/**
+ * Whether the backend prints `value` in a box `rect` at a size a reader can read: it sets
+ * Helvetica at 65% of the box's height, between 4 and 12 pt, shrinking a line to the box's
+ * width or wrapped lines to its height, and warns below 6 pt.
+ */
+let helvetica;
+try {
+	const { PDFDocument, StandardFonts } = await requireModule('pdf-lib');
+	helvetica = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+} catch (error) {
+	console.error(error.message);
+	process.exit(2);
+}
+function readable(value, { w, h }, lines) {
+	const width = (text) => helvetica.widthOfTextAtSize(text.replace(OUTSIDE_1252, '?'), 1);
+	const room = w - 4;
+	let size = Math.min(Math.max(h * 0.65, 4), 12);
+	if (!lines) {
+		const widest = Math.max(...value.split('\n').map(width));
+		if (widest * size > room) size = Math.floor((room / widest) * 100) / 100;
+		return size >= 6;
+	}
+	const wrapped = (at) => {
+		let count = 0;
+		for (const paragraph of value.split('\n')) {
+			let line = '';
+			count++;
+			for (const word of paragraph.split(' ')) {
+				const next = line ? `${line} ${word}` : word;
+				if (line && width(next) * at > room) {
+					count++;
+					line = word;
+				} else line = next;
+			}
+		}
+		return count;
+	};
+	while (size >= 6 && 1 + size + (wrapped(size) - 1) * size * 1.2 > h) size -= 0.5;
+	return size >= 6;
+}
+
 const rectOf = ({ x, y, w, h }) => ({ x: round(x), y: round(y), w: round(w), h: round(h) });
 
-/** Each form field once, in page then reading order, with every box it fills. */
-const widgets = form.pages
+/**
+ * Each form field once, in page then reading order, with every box it fills. Boxes whose
+ * heights mostly overlap read as one row, left to right, so a box a fraction of a point higher
+ * than its neighbour does not jump ahead of it.
+ */
+const rows = [];
+for (const widget of form.pages
 	.flatMap((page) => page.fields)
-	.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+	.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x)) {
+	const { y, h } = widget.rect;
+	const row = rows.findLast(
+		(each) =>
+			each.page === widget.page &&
+			Math.min(y + h, each.y + each.h) - Math.max(y, each.y) >= 0.5 * Math.max(h, each.h)
+	);
+	if (row) row.members.push(widget);
+	else rows.push({ page: widget.page, y, h, members: [widget] });
+}
+const widgets = rows.flatMap((row) => row.members.sort((a, b) => a.rect.x - b.rect.x));
 const groups = new Map();
 for (const widget of widgets) {
 	const identity =
@@ -131,24 +238,50 @@ function optionsOf(members) {
 	return members.map((_, at) => `option_${at + 1}`);
 }
 
+/** Whether a button ships checked: its own `true`, or its group's value naming its option. */
+const checked = (member) =>
+	member.value === true || (typeof member.value === 'string' && member.value === member.option);
+
+/** Keys as a list, cut to the first few where there are many. */
+const named = (keys, few = 6) =>
+	keys.length > few
+		? `${keys.slice(0, few).join(', ')} and ${keys.length - few} more`
+		: keys.join(', ');
+
 const fields = {};
 const placed = [];
 const unbound = [];
 const report = [];
+const traits = new Map();
+const filled = [];
+const outside = [];
+const bound = [...groups.values()].filter(([first]) => first.kind !== 'signature');
+const labelsOf = (members) => {
+	const [first] = members;
+	const tooltip = members.map((member) => member.tooltip).find(Boolean);
+	const lone = first.kind === 'radio' && members.length === 1;
+	const caption =
+		first.kind === 'radio' && !lone ? null : members.map((member) => member.caption).find(Boolean);
+	const path = first.kind === 'radio' ? first.group : first.unnamed ? [] : first.path;
+	return { tooltip, caption, path, lone };
+};
+const keys = distinguished(
+	bound.map((members) => {
+		const { tooltip, caption, path } = labelsOf(members);
+		return keyWords(path, describe(tooltip, caption));
+	}),
+	bound.map((members) => [...groups.values()].indexOf(members) + 1)
+);
 let index = 0;
 for (const members of groups.values()) {
 	index++;
 	const [first] = members;
-	const kind =
-		first.kind === 'checkbox' && new Set(members.map((member) => member.option)).size > 1
-			? 'radio'
-			: first.kind;
-	const tooltip = members.map((member) => member.tooltip).find(Boolean);
-	const caption = kind === 'radio' ? null : members.map((member) => member.caption).find(Boolean);
 	if (first.kind === 'signature') {
 		for (const member of members)
 			unbound.push({
-				name: boxName(keyFor(member.path, member.tooltip ?? 'signature', index)),
+				name: boxName(
+					keyOf(keyWords(member.unnamed ? [] : member.path, member.tooltip ?? 'signature'), index)
+				),
 				type: 'signature',
 				page: member.page,
 				rect: rectOf(member.rect),
@@ -156,17 +289,38 @@ for (const members of groups.values()) {
 			});
 		continue;
 	}
-	const path = first.kind === 'radio' ? first.group : first.path;
+	const { tooltip, caption, lone } = labelsOf(members);
+	const kind = lone
+		? 'checkbox'
+		: first.kind === 'checkbox' && new Set(members.map((member) => member.option)).size > 1
+			? 'radio'
+			: first.kind;
 	const options = kind === 'radio' ? optionsOf(members) : null;
-	const key = keyFor(path, describe(tooltip, caption), index);
+	const key = claim(keys[bound.indexOf(members)]);
 	const spec = {};
+	const shipped = members.map((member) => member.value).find((value) => value != null);
+	let initial;
 	if (kind === 'text' || kind === 'multiline') {
 		spec.type = 'text';
-		if (members.some((member) => member.kind === 'multiline')) spec.shape = 'lines';
+		const lines = members.some((member) => member.kind === 'multiline');
+		if (lines) spec.shape = 'lines';
 		const max = members.map((member) => member.maxLen).find((value) => value > 0);
 		if (max) spec.max = max;
-	} else if (kind === 'checkbox') spec.type = 'boolean';
-	else if (kind === 'choice' || kind === 'radio') {
+		if (typeof shipped === 'string') initial = lines ? shipped : shipped.replace(/\s*\n\s*/g, ' ');
+		if (initial && max && initial.length > max) {
+			report.push(`${key}: its default is longer than its ${max} characters, not carried`);
+			initial = undefined;
+		}
+		if (initial && !members.every((member) => readable(initial, member.rect, lines))) {
+			report.push(
+				`${key}: its default "${initial}" prints too small to read in its box, not carried`
+			);
+			initial = undefined;
+		}
+	} else if (kind === 'checkbox') {
+		spec.type = 'boolean';
+		if (members.some(checked)) initial = true;
+	} else if (kind === 'choice' || kind === 'radio') {
 		const values = [];
 		for (const value of kind === 'choice'
 			? first.options.map((option) => String(option.value ?? '').trim())
@@ -178,9 +332,38 @@ for (const members of groups.values()) {
 		}
 		spec.type = 'enum';
 		spec.values = values;
+		if (kind === 'radio') {
+			const at = members.findIndex(checked);
+			if (at !== -1) initial = options[at];
+		} else if (typeof shipped === 'string' && shipped.trim()) {
+			const wanted = shipped.trim();
+			initial =
+				first.options.find((option) => option.value === wanted || option.label === wanted)?.value ||
+				undefined;
+			if (!values.includes(initial)) {
+				report.push(`${key}: its default "${wanted}" is none of its options, not carried`);
+				initial = undefined;
+			} else if (!members.every((member) => readable(initial, member.rect, false))) {
+				report.push(
+					`${key}: its default "${initial}" prints too small to read in its box, not carried`
+				);
+				initial = undefined;
+			}
+		}
+		if (!values.every((value) => WINDOWS_1252.test(value))) outside.push(key);
 	}
-	const description = describe(tooltip, caption);
-	if (description) spec.description = description;
+	const title = describe(caption);
+	const told = describe(tooltip);
+	if (title) spec.title = title;
+	if (told && told.toLowerCase() !== title?.toLowerCase()) spec.description = told;
+	if (initial !== undefined) {
+		spec.default = initial;
+		if (typeof initial === 'string' && !WINDOWS_1252.test(initial) && !outside.includes(key))
+			outside.push(key);
+	}
+	if (members.some((member) => member.filled)) filled.push(key);
+	for (const trait of new Set(members.flatMap((member) => member.traits ?? [])))
+		traits.set(trait, [...(traits.get(trait) ?? []), key]);
 	fields[key] = spec;
 	members.forEach((member, at) => {
 		const entry = {
@@ -190,9 +373,34 @@ for (const members of groups.values()) {
 			rect: rectOf(member.rect)
 		};
 		if (kind === 'radio') entry.option = options[at];
+		if (spec.title && !spec.description) entry.tooltip = spec.title;
 		placed.push(entry);
 	});
 }
+
+/** What each trait a form field carries becomes in the quill. */
+const TRAITS = {
+	'read-only': 'Read-only, filled like any other field',
+	required: 'Required, not marked so in the quill',
+	password: 'Password, filled as plain text',
+	comb: 'Comb, one character per cell, filled as plain text',
+	centred: 'Centred, filled left-aligned',
+	'right-aligned': 'Right-aligned, filled left-aligned',
+	'list box': 'List box, made a dropdown: its options no longer show on the page',
+	'multi-select': 'Multi-select list, made a dropdown of one choice',
+	editable: 'Dropdown a writer could type into, made a fixed choice'
+};
+const CHANGED = new Set(['list box', 'multi-select', 'editable']);
+for (const [trait, holders] of traits)
+	report.push(
+		`${TRAITS[trait]} (${holders.length}): ${named(holders, CHANGED.has(trait) ? holders.length : 6)}`
+	);
+if (filled.length)
+	report.push(`Filled in, the value not carried as a default (${filled.length}): ${named(filled)}`);
+if (outside.length)
+	report.push(
+		`${named(outside)}: a default or option holds characters outside Windows-1252, which the form's drawn preview shows as "?"`
+	);
 
 const title = form.title ?? basename(source).replace(/\.pdf$/i, '');
 const quill = {
@@ -237,6 +445,7 @@ async function background() {
 				if (annot?.get?.(PDFName.of('Subtype'))?.toString() === '/Widget') annots.remove(each);
 			}
 			if (annots.size() === 0) page.node.delete(PDFName.of('Annots'));
+			else page.node.set(PDFName.of('Annots'), document.context.obj(annots.asArray()));
 		}
 		const kept = await PDFDocument.create({ updateMetadata: false });
 		const copied = await kept.copyPages(document, document.getPageIndices());
@@ -244,7 +453,7 @@ async function background() {
 			kept.addPage(page);
 			const read = form.pages[at];
 			if (!read) return;
-			for (const { box, border, width, underline, dash, fill } of read.decorations) {
+			for (const { box, border, width, underline, dash, cells, fill } of read.decorations) {
 				if (fill)
 					page.drawRectangle({
 						x: box.x,
@@ -269,7 +478,11 @@ async function background() {
 							[left, bottom, right, bottom],
 							[right, bottom, right, top],
 							[right, top, left, top],
-							[left, top, left, bottom]
+							[left, top, left, bottom],
+							...Array.from({ length: cells > 1 ? cells - 1 : 0 }, (_, at) => {
+								const x = box.x + ((at + 1) * box.w) / cells;
+								return [x, bottom, x, top];
+							})
 						];
 				for (const [x1, y1, x2, y2] of edges)
 					page.drawLine({
