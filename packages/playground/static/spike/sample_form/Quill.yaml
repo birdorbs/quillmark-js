@@ -2,14 +2,14 @@ quill:
   name: sample_form
   version: 0.1.0
   backend: acroform
-  description: "Demo PDF form filled by the Typst-free acroform backend, over every field type it binds."
+  description: 'Demo PDF form filled by the Typst-free acroform backend, over every field type it binds.'
 
 schema:
   main:
     fields:
       full_name:
         type: text
-        default: ""
+        default: ''
         description: Full legal name of the applicant. Binds the FullName text field.
 
       comments:
@@ -17,7 +17,7 @@ schema:
         items:
           type: text
         default: []
-        description: "Free-form comments; each element becomes one line of the Comments field."
+        description: 'Free-form comments; each element becomes one line of the Comments field.'
 
       agree:
         type: boolean
@@ -35,11 +35,11 @@ schema:
 
       headline:
         type: richtext
-        default: ""
-        description: "One-paragraph richtext bound to the single-line Headline text field; lowered to plain text."
+        default: ''
+        description: 'One-paragraph richtext bound to the single-line Headline text field; lowered to plain text.'
 
       bio:
         type: richtext
         shape: blocks
-        default: ""
-        description: "Multiline richtext bound to the multiline Bio field; lowered to plain text (markup dropped, islands stripped)."
+        default: ''
+        description: 'Multiline richtext bound to the multiline Bio field; lowered to plain text (markup dropped, islands stripped).'

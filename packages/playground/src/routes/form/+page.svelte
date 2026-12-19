@@ -84,8 +84,8 @@
 	.form-spike {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 16px;
+		gap: var(--qmh-space-2);
+		padding: var(--qmh-space-4);
 		height: calc(100vh - 120px);
 	}
 	.pane {

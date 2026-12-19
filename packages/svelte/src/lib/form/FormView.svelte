@@ -58,44 +58,42 @@
 />
 
 <style>
+	/* The resting stops draw only the editor's own tints: the page under them is the render. */
 	:global(:where(.qm-form-box)) {
 		box-sizing: border-box;
 		margin: 0;
 		padding: 0;
 		border: 0;
 		background: transparent;
-		border-radius: 1px;
-		outline-offset: 1px;
+		border-radius: var(--_qm-radius-inner);
 	}
-	:global(:where(.qm-form-field, .qm-form-toggle)) {
+	:global(:where(.qm-form-field)) {
 		cursor: text;
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_qm-accent, #3b6cf6) 18%, transparent);
 	}
 	:global(:where(.qm-form-toggle)) {
 		cursor: pointer;
 	}
 	:global(:where(.qm-form-box[data-unanswered])) {
-		background: color-mix(in srgb, var(--_qm-accent, #3b6cf6) 6%, transparent);
+		background: var(--_qm-accent-tint);
 	}
 	:global(:where(.qm-form-box:hover)) {
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_qm-accent, #3b6cf6) 45%, transparent);
+		background: var(--_qm-page-tint);
 	}
 	:global(:where(.qm-form-box:focus-visible, .qm-form-box[data-open])) {
-		outline: 2px solid var(--_qm-accent, #3b6cf6);
-		box-shadow: none;
+		outline: var(--_qm-ring);
+		outline-offset: var(--_qm-ring-offset);
 		background: transparent;
 	}
 	:global(:where(.qm-form-box[data-open][data-overflows='true'])) {
-		outline-color: var(--_qm-danger, #c33);
+		outline-color: var(--_qm-danger);
 	}
 	:global(:where(.qm-form-closed)) {
-		background: repeating-linear-gradient(
-			-45deg,
-			transparent 0 4px,
-			color-mix(in srgb, currentColor 6%, transparent) 4px 5px
-		);
+		background: var(--_qm-surface-well);
+		opacity: var(--_qm-opacity-muted);
 		cursor: not-allowed;
 	}
+	/* Geometry and face come from the engine's fit (form.ts); what is left keeps the browser
+	   from setting the text any way the appearance does not. */
 	:global(:where(.qm-form-control)) {
 		position: absolute;
 		box-sizing: border-box;
@@ -103,10 +101,9 @@
 		border: 0;
 		border-radius: 0;
 		outline: none;
-		resize: none;
 		overflow: hidden;
-		color: #000;
-		caret-color: #000;
+		/* mint: the appearance stream fills value text in black (`0 g`), whatever the theme */
+		color: black;
 		font-kerning: none;
 		font-variant-ligatures: none;
 		font-synthesis: none;
@@ -123,16 +120,19 @@
 	:global(:where(.qm-form-box[data-open][data-help]))::after {
 		content: attr(data-help);
 		position: absolute;
-		top: calc(100% + 6px);
+		top: calc(100% + var(--_qm-space-2));
 		left: 0;
 		z-index: 2;
-		max-width: 36ch;
-		padding: 6px 8px;
-		border-radius: 6px;
-		background: var(--_qm-surface-popover, #fff);
-		box-shadow: var(--_qm-lift, 0 2px 8px rgb(0 0 0 / 0.2));
-		color: var(--_qm-ink, #222);
-		font: 12px/1.4 var(--_qm-font, system-ui);
+		max-width: var(--_qm-measure);
+		padding: var(--_qm-space-2) var(--_qm-space-3);
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-surface-popover);
+		box-shadow: var(--_qm-lift);
+		color: var(--_qm-ink);
+		font: inherit;
+		font-family: var(--_qm-font);
+		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-body);
 		pointer-events: none;
 	}
 </style>
