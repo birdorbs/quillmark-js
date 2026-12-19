@@ -74,7 +74,7 @@ export interface PreviewController {
 	endFollow(): void;
 	/**
 	 * Draw every page at `zoom`, a fraction of actual size (`1` is 100%), held between the pane's
-	 * floor and 400%; `undefined` is the default, the widest page fitting the pane's width up to
+	 * floor and 300%; `undefined` is the default, the widest page fitting the pane's width up to
 	 * 125%.
 	 */
 	setZoom(zoom: number | undefined): void;

@@ -9,7 +9,7 @@ export const ACTUAL = 96 / 72;
 const FIT_CAP = 1.25;
 
 /** The furthest a gesture zooms in. */
-export const MAX_ZOOM = 4;
+export const MAX_ZOOM = 3;
 
 /**
  * How much of the pane the page still fills, on its limiting axis, at the furthest a gesture zooms
@@ -18,7 +18,7 @@ export const MAX_ZOOM = 4;
 const FLOOR_FILL = 0.9;
 
 /** What `Mod +` and `Mod −` step through. */
-export const STEPS = [0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3, 4] as const;
+export const STEPS = [0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3] as const;
 
 /**
  * How far, as a log of the zoom's ratio to a hold, a continuous gesture carries past it before it
