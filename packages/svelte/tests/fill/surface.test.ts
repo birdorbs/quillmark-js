@@ -170,6 +170,22 @@ describe('Fill over a form', () => {
 		expect(value('favorite_color')).toBe('');
 	});
 
+	it('opens a box resting with the focus again at a press', async () => {
+		mount();
+		const box = stop('main.full_name');
+		box.focus();
+		box
+			.querySelector<HTMLElement>('.qm-fill-control')!
+			.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			);
+		expect(document.activeElement).toBe(box);
+		expect(box.hasAttribute('data-open')).toBe(false);
+		box.click();
+		expect(box.hasAttribute('data-open')).toBe(true);
+		await fill!.close();
+	});
+
 	it('parks a description beside the box it describes', () => {
 		mount();
 		const box = stop('main.full_name');

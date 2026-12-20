@@ -100,7 +100,11 @@ function emptied(schema: QuillFieldSchema | undefined): unknown {
 	const held = schema?.default;
 	if (held == null || held === '' || (Array.isArray(held) && held.length === 0)) return undefined;
 	const type = typeOf(schema);
-	return type === 'text' || type === 'enum' ? '' : type === 'array' ? [] : undefined;
+	return type === 'text' || type === 'enum' || type === 'date'
+		? ''
+		: type === 'array'
+			? []
+			: undefined;
 }
 
 /** `whole` with the leaf at `steps` set to `leaf`, the containers on the way made as needed. */

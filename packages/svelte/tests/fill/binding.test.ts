@@ -17,6 +17,9 @@ schema:
       greeting:
         type: text
         default: Hello
+      due:
+        type: date
+        default: "2026-01-01"
       count:
         type: integer
       lines:
@@ -69,6 +72,8 @@ describe("Fill's binding", () => {
 		expect(binding.at('main.name')).toEqual(resting);
 		binding.write('main.greeting', undefined);
 		expect(binding.at('main.greeting')).toMatchObject({ value: '', answered: true });
+		binding.write('main.due', undefined);
+		expect(binding.at('main.due')).toMatchObject({ value: '', answered: true });
 	});
 
 	it('writes inside a field, leaving what is beside the leaf', () => {

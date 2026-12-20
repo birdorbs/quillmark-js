@@ -25,6 +25,8 @@ const COVER_INSET_PT = 0.75;
 const READABLE_PX = 13;
 /** The same, under a finger: below it a phone's browser zooms the whole host page itself. */
 const READABLE_TOUCH_PX = 16;
+/** The room, in CSS px, an open box keeps around it in the pane, for the caption beside it. */
+const CAPTION_ROOM_PX = 40;
 /** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
 const KEYBOARD_ROOM_PX = 12;
 /** How near the page's top edge, in PDF pt, a box's description goes under it, not over. */
@@ -367,6 +369,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 				if (quiet === el) quiet = undefined;
 				else unfold(stop.key, box.index);
 				pressed = undefined;
+			});
+			// A box resting with the focus takes none from a press, so the press opens it.
+			el.addEventListener('click', () => {
+				if (document.activeElement === el) unfold(stop.key, box.index);
 			});
 			el.addEventListener('keydown', (e) => {
 				if (e.target === el && e.key === 'Enter') {
@@ -766,7 +772,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	function reveal(): void {
 		const el = open?.el;
 		if (!el) return;
-		el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+		// From its start, where the text goes, with room for the caption the form prints by it.
+		el.style.scrollMargin = `${CAPTION_ROOM_PX}px`;
+		el.scrollIntoView?.({ block: 'nearest', inline: 'start' });
 		const seen = window.visualViewport;
 		if (!seen) return;
 		const under =
