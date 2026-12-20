@@ -10,6 +10,15 @@ export interface PageSlot {
 	readonly page: number;
 	readonly size: PageSize;
 	readonly el: HTMLElement;
+	/** A plane over the page, lent to the host: the preview puts nothing in it. */
+	readonly layer: HTMLElement;
+}
+
+/** Whether `ev` came from what a host put in `slot`'s lent plane, which owns its pointer. */
+export function lentTo(slot: PageSlot | undefined, ev: Event): boolean {
+	return (
+		ev.target instanceof Node && ev.target !== slot?.layer && !!slot?.layer.contains(ev.target)
+	);
 }
 
 export interface PaintLoop {
@@ -97,9 +106,21 @@ export function createPaintLoop(
 		const last = slots.at(-1)?.el;
 		if (last) last.after(el);
 		else container.prepend(el);
+		// A query container, so what a host places in the plane sizes in `cqw` against the page's
+		// drawn width and follows every zoom with no script. It takes no pointer itself: a click
+		// between a host's elements reaches the page.
+		const layer = document.createElement('div');
+		layer.className = 'qm-page-layer';
+		Object.assign(layer.style, {
+			position: 'absolute',
+			inset: '0',
+			containerType: 'inline-size',
+			pointerEvents: 'none'
+		});
+		el.appendChild(layer);
 		pageByEl.set(el, page);
 		observer.observe(el);
-		return { page, size, el };
+		return { page, size, el, layer };
 	}
 
 	function sizeSlot(el: HTMLElement, size: PageSize): void {

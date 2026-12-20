@@ -1,0 +1,354 @@
+// @vitest-environment jsdom
+// Fill over a real acroform session: jsdom lays nothing out, so what is asserted is what a box
+// is to the keyboard and a screen reader, and what a gesture on it writes.
+import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
+import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
+import { createFill, type FillController, type FillOptions } from '$lib/fill/surface';
+import { core, loadFixtureTree } from '../helpers/fixtures.js';
+
+let quill: Quill;
+let doc: Document;
+let session: LiveSession;
+let layer: HTMLElement;
+let fill: FillController | undefined;
+const written: string[] = [];
+const picked: string[] = [];
+
+async function open(name: 'sample_form' | 'fill_lab'): Promise<void> {
+	quill = core.Quill.fromTree(loadFixtureTree(name));
+	doc = quill.seedDocument();
+	session = await new Engine().open(quill, doc);
+}
+function free(): void {
+	session.free();
+	doc.free();
+	quill.free();
+}
+beforeAll(() => open('sample_form'));
+afterAll(free);
+afterEach(() => {
+	fill?.destroy();
+	fill = undefined;
+	layer.remove();
+	written.length = picked.length = 0;
+});
+
+function mount(opts: Partial<FillOptions> = {}): void {
+	layer = document.createElement('div');
+	document.body.appendChild(layer);
+	fill = createFill(session, {
+		quill,
+		doc,
+		preview: { layers: () => [layer], refresh: () => {}, setZoom: () => {}, zoom: () => undefined },
+		onWrite: (field) => written.push(field),
+		onPick: (at) => picked.push(at.field),
+		...opts
+	});
+	fill.lay([layer]);
+}
+
+const stop = (field: string): HTMLElement => {
+	const el = layer.querySelector<HTMLElement>(`[data-field="${field}"]`);
+	if (!el) throw new Error(`no stop at ${field}`);
+	return el;
+};
+const value = (field: string): unknown => quill.reader(doc).get(field);
+
+function type(control: HTMLElement, text: string): void {
+	control.textContent = text;
+	control.dispatchEvent(new Event('input'));
+}
+
+describe('Fill over a form', () => {
+	it('lays a control for every box the session reports, each bound one named', () => {
+		mount();
+		const stops = [...layer.querySelectorAll('.qm-fill-stop')];
+		expect(stops).toHaveLength(session.widgets().length);
+		for (const el of layer.querySelectorAll('[data-field]'))
+			expect(el.getAttribute('aria-label')).toBeTruthy();
+	});
+
+	it('keeps a box nothing in the document fills out of the tab order', () => {
+		mount();
+		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
+		expect(closed.length).toBeGreaterThan(0);
+		for (const el of closed) expect(el.tabIndex).toBe(-1);
+	});
+
+	it('a click on a checkbox is the edit, and the page it compiles says so', () => {
+		mount();
+		const box = stop('main.agree');
+		expect(box.getAttribute('aria-checked')).toBe('false');
+		box.click();
+		expect(value('agree')).toBe(true);
+		expect(written).toEqual(['main.agree']);
+		expect(box.getAttribute('aria-checked')).toBe('true');
+		box.click();
+		expect(value('agree')).toBe(false);
+	});
+
+	it('types in the box, writing each input and clearing on empty', async () => {
+		mount();
+		const box = stop('main.full_name');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control');
+		expect(control?.isContentEditable || control?.contentEditable).toBeTruthy();
+		type(control!, 'Ada');
+		expect(written.at(-1)).toBe('main.full_name');
+		await fill!.close();
+		expect(box.querySelector('.qm-fill-control')).toBeNull();
+		const drawn = session.widgets().findIndex((w) => w.field === 'main.full_name');
+		expect(session.fit(drawn, 'Ada')?.lines).toEqual(['Ada']);
+		expect(box.hasAttribute('data-unanswered')).toBe(false);
+
+		// jsdom focuses no editable block, so the focus never left the box.
+		box.blur();
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
+		await fill!.close();
+		expect(box.hasAttribute('data-unanswered')).toBe(true);
+	});
+
+	it('types a list one item a line', async () => {
+		mount();
+		const box = stop('main.comments');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'one\ntwo');
+		await fill!.close();
+		expect(
+			quill
+				.reader(doc)
+				.resolve()
+				.main.fields.find((f) => f.name === 'comments')?.value
+		).toHaveLength(2);
+	});
+
+	it('picks from a choice in the box', async () => {
+		mount();
+		const box = stop('main.favorite_color');
+		box.focus();
+		const select = box.querySelector<HTMLSelectElement>('select.qm-fill-control')!;
+		const last = select.options[select.options.length - 1].value;
+		select.value = last;
+		select.dispatchEvent(new Event('change'));
+		expect(value('favorite_color')).toBe(last);
+		await fill!.close();
+	});
+
+	it('hands a box its value outgrows to the host, and is inert without one', () => {
+		mount();
+		stop('main.headline').click();
+		expect(picked).toEqual(['main.headline']);
+		expect(written).toEqual([]);
+		fill?.destroy();
+		layer.remove();
+		mount({ onPick: undefined });
+		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+	});
+
+	it('waits on a host that compiles before it lifts the cover', async () => {
+		let settle = (): void => {};
+		mount({ settle: () => new Promise<void>((done) => (settle = done)) });
+		const box = stop('main.full_name');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Grace');
+		const closing = fill!.close();
+		expect(box.querySelector('.qm-fill-control')).not.toBeNull();
+		settle();
+		await closing;
+		expect(box.querySelector('.qm-fill-control')).toBeNull();
+	});
+
+	it('clears a choice by its blank, which rests blank over a default', async () => {
+		mount();
+		const box = stop('main.favorite_color');
+		box.focus();
+		const select = box.querySelector('select')!;
+		select.value = '';
+		select.dispatchEvent(new Event('change'));
+		await fill!.close();
+		expect(value('favorite_color')).toBe('');
+	});
+
+	it('opens a box resting with the focus again at a press', async () => {
+		mount();
+		const box = stop('main.full_name');
+		box.focus();
+		box
+			.querySelector<HTMLElement>('.qm-fill-control')!
+			.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+			);
+		expect(document.activeElement).toBe(box);
+		expect(box.hasAttribute('data-open')).toBe(false);
+		box.click();
+		expect(box.hasAttribute('data-open')).toBe(true);
+		await fill!.close();
+	});
+
+	it('parks a description beside the box it describes', () => {
+		mount();
+		const box = stop('main.full_name');
+		const parked = document.getElementById(box.getAttribute('aria-describedby') ?? '');
+		expect(parked?.textContent).toBeTruthy();
+		expect(box.querySelector('.qm-fill-help')).not.toBeNull();
+	});
+});
+
+describe('Fill over radio buttons, numbers and card slots', () => {
+	beforeAll(async () => {
+		free();
+		await open('fill_lab');
+	});
+
+	const radios = (): HTMLElement[] => [...layer.querySelectorAll<HTMLElement>('[role="radio"]')];
+	const key = (el: HTMLElement, name: string, mods: KeyboardEventInit = {}): boolean =>
+		el.dispatchEvent(
+			new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...mods })
+		);
+
+	it("groups a field's radio buttons under one tab stop, and walks them by arrow", () => {
+		mount();
+		const buttons = radios();
+		expect(new Set(buttons.map((b) => b.closest('[role="radiogroup"]'))).size).toBe(1);
+		expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[0]]);
+		expect(buttons.every((b) => b.hasAttribute('data-unanswered'))).toBe(true);
+
+		buttons[0].focus();
+		key(buttons[0], 'ArrowRight');
+		expect(document.activeElement).toBe(buttons[1]);
+		expect(buttons.map((b) => b.getAttribute('aria-checked'))).toEqual(
+			buttons.map((b) => String(b === buttons[1]))
+		);
+		const set = session.widgets().find((w) => w.kind === 'radio' && w.checked);
+		expect(set?.kind === 'radio' && set.option).toBe(value('color'));
+		expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[1]]);
+		expect(buttons.some((b) => b.hasAttribute('data-unanswered'))).toBe(false);
+	});
+
+	it('flags text a number box does not take, and reports no failure', () => {
+		const errors: unknown[] = [];
+		mount({ onError: (err) => errors.push(err) });
+		const box = stop('main.age');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, '7');
+		expect(value('age')).toBe(7);
+		for (const text of ['seven', '7.5']) {
+			type(control, text);
+			expect(box.hasAttribute('data-refused')).toBe(true);
+		}
+		expect(value('age')).toBe(7);
+		expect(errors).toEqual([]);
+	});
+
+	it('empties a box whose field has a default, where removing it would print the default', async () => {
+		mount();
+		const box = stop('main.office');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
+		await fill!.close();
+		expect(
+			quill
+				.reader(doc)
+				.resolve()
+				.main.fields.find((f) => f.name === 'office')?.source
+		).toBe('authored');
+	});
+
+	it('ticks a matrix member by its checkbox, and unticks it out of the document', () => {
+		mount();
+		const box = stop('main.quals.alpha');
+		expect(box.getAttribute('role')).toBe('checkbox');
+		box.click();
+		expect(box.getAttribute('aria-checked')).toBe('true');
+		expect(value('quals')).toHaveProperty('alpha');
+		stop('main.quals.alpha').click();
+		expect(value('quals')).toBeUndefined();
+	});
+
+	it("types a matrix member's column in its box, which holds the member", async () => {
+		mount();
+		const box = stop('main.quals.bravo.detail');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '2024');
+		await fill!.close();
+		expect(value('quals')).toEqual({ bravo: { detail: '2024' } });
+		expect(stop('main.quals.bravo').getAttribute('aria-checked')).toBe('true');
+		expect(fill!.undo()).toBe(true);
+		expect(value('quals')).toBeUndefined();
+	});
+
+	it('types a date in its box as the document writes one, and flags what is none', () => {
+		mount();
+		const box = stop('main.when');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, 'tomorrow-ish');
+		expect(box.hasAttribute('data-refused')).toBe(true);
+		expect(value('when')).toBeUndefined();
+		type(control, '2026-01-05');
+		expect(box.hasAttribute('data-refused')).toBe(false);
+		expect(value('when')).toBe('2026-01-05');
+	});
+
+	it('opens an unanswered box with what the page draws in it', () => {
+		mount();
+		const text = (field: string): string | null => {
+			const box = stop(field);
+			box.focus();
+			return box.querySelector<HTMLElement>('.qm-fill-control')!.textContent;
+		};
+		expect(text('main.count')).toBe('');
+		expect(text('main.age')).not.toBe('');
+	});
+
+	it("takes back a box's typing as one step, then a toggle, and puts each back", async () => {
+		const can: { undo: boolean; redo: boolean }[] = [];
+		mount({ onHistory: (now) => can.push(now) });
+		const was = { color: value('color'), remarks: value('remarks') };
+		const box = stop('main.remarks');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, 'a');
+		type(control, 'ab');
+		await fill!.close();
+		radios()[2].click();
+		const picked = value('color');
+		expect(can.at(-1)).toEqual({ undo: true, redo: false });
+
+		key(radios()[2], 'z', { ctrlKey: true });
+		expect(value('color')).toBe(was.color);
+		expect(value('remarks')).toBe('ab');
+		expect(fill!.undo()).toBe(true);
+		expect(value('remarks')).toBe(was.remarks);
+		expect(document.activeElement).toBe(stop('main.remarks'));
+		expect(stop('main.remarks').querySelector('.qm-fill-control')).toBeNull();
+		expect(fill!.undo()).toBe(false);
+		expect(can.at(-1)).toEqual({ undo: false, redo: true });
+
+		expect(fill!.redo()).toBe(true);
+		expect(value('remarks')).toBe('ab');
+		expect(fill!.redo()).toBe(true);
+		expect(value('color')).toBe(picked);
+		expect(fill!.redo()).toBe(false);
+	});
+
+	it('drops a step whose field another writer has changed since', () => {
+		mount();
+		stop('main.quals.alpha').click();
+		quill.writer(doc).set('quals', { alpha: true, bravo: true });
+		expect(fill!.undo()).toBe(false);
+		expect(value('quals')).toEqual({ alpha: true, bravo: true });
+		doc.removeField('quals');
+	});
+
+	it('names the card a closed slot waits on by its title', () => {
+		mount();
+		const vacant = session.widgets().filter((w) => w.vacant);
+		expect(vacant.length).toBeGreaterThan(0);
+		const title = quill.schema[vacant[0].vacant!.card].title;
+		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
+		expect(closed.filter((el) => title && el.title.includes(title))).toHaveLength(vacant.length);
+	});
+});

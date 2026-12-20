@@ -21,7 +21,8 @@ function mockSlots(scale = 1): PageSlot[] {
 			height: PAGE.heightPt * scale
 		}) as unknown as DOMRect;
 	document.body.appendChild(el);
-	return [{ page: 0, size: PAGE, el } as unknown as PageSlot];
+	const layer = el.appendChild(document.createElement('div'));
+	return [{ page: 0, size: PAGE, el, layer }];
 }
 
 function click(el: HTMLElement, x: number, y: number): void {
@@ -60,6 +61,22 @@ describe('the click ladder', () => {
 
 		expect(picks).toEqual([{ field: 'main.signature_block' }]);
 		expect(picks[0].pos).toBeUndefined();
+		bridge.destroy();
+	});
+
+	it('leaves a click on what a host put in the lent plane to the host', () => {
+		const session = {
+			positionAt: () => undefined,
+			fieldAt: () => 'main.signature_block'
+		} as unknown as LiveSession;
+		const slots = mockSlots();
+		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
+		const lent = slots[0].layer.appendChild(document.createElement('button'));
+
+		click(lent, 100, 100);
+		expect(picks).toEqual([]);
+		click(slots[0].layer, 100, 100);
+		expect(picks).toHaveLength(1);
 		bridge.destroy();
 	});
 

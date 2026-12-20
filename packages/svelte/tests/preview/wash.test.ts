@@ -12,7 +12,7 @@ function mockSlots(count: number): PageSlot[] {
 	return Array.from({ length: count }, (_, page) => {
 		const el = document.createElement('div');
 		document.body.appendChild(el);
-		return { page, size: PAGE, el } as unknown as PageSlot;
+		return { page, size: PAGE, el, layer: el.appendChild(document.createElement('div')) };
 	});
 }
 

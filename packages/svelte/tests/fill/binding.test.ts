@@ -1,0 +1,116 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import type { Document, Quill } from '@quillmark/wasm';
+import { createBinding } from '$lib/fill/binding';
+import { quillFromYaml } from '../helpers/fixtures.js';
+
+const YAML = `
+quill:
+  name: bound
+  version: 0.1.0
+  backend: typst
+  description: fields for Fill's binding
+schema:
+  main:
+    fields:
+      name:
+        type: text
+      greeting:
+        type: text
+        default: Hello
+      due:
+        type: date
+        default: "2026-01-01"
+      count:
+        type: integer
+      lines:
+        type: array
+        items:
+          type: text
+      contact:
+        type: object
+        properties:
+          email:
+            type: text
+  row:
+    fields:
+      label:
+        type: text
+`;
+
+let quill: Quill;
+let doc: Document;
+function bound() {
+	quill = quillFromYaml(YAML);
+	doc = quill.seedDocument();
+	return createBinding(quill, doc);
+}
+afterEach(() => {
+	doc.free();
+	quill.free();
+});
+
+describe("Fill's binding", () => {
+	it('reads a text field as the string it spells, and writes one back', () => {
+		const binding = bound();
+		binding.write('main.name', 'Ada');
+		expect(binding.at('main.name')).toMatchObject({ value: 'Ada', answered: true, name: 'name' });
+		expect(binding.at('main.name')?.schema.type).toBe('text');
+	});
+
+	it('tells a default from an answer', () => {
+		const binding = bound();
+		expect(binding.at('main.greeting')?.answered).toBe(false);
+		binding.write('main.greeting', 'Hi');
+		expect(binding.at('main.greeting')).toMatchObject({ value: 'Hi', answered: true });
+	});
+
+	it('clears to nothing held, and to empty where a default would print again', () => {
+		const binding = bound();
+		const resting = binding.at('main.name');
+		binding.write('main.name', 'Ada');
+		binding.write('main.name', undefined);
+		expect(binding.at('main.name')).toEqual(resting);
+		binding.write('main.greeting', undefined);
+		expect(binding.at('main.greeting')).toMatchObject({ value: '', answered: true });
+		binding.write('main.due', undefined);
+		expect(binding.at('main.due')).toMatchObject({ value: '', answered: true });
+	});
+
+	it('writes inside a field, leaving what is beside the leaf', () => {
+		const binding = bound();
+		binding.write('main.lines', ['one', 'two']);
+		binding.write('main.lines[1]', 'second');
+		binding.write('main.lines[3]', 'fourth');
+		expect(binding.at('main.lines')?.value).toEqual(['one', 'second', '', 'fourth']);
+		binding.write('main.lines[0]', undefined);
+		expect(binding.at('main.lines[0]')).toMatchObject({ value: '', answered: false });
+		binding.write('main.contact.email', 'a@example.com');
+		expect(binding.at('main.contact.email')).toMatchObject({
+			value: 'a@example.com',
+			answered: true,
+			name: 'email'
+		});
+	});
+
+	it('writes a card by its place in the document', () => {
+		const binding = bound();
+		quill.writer(doc).addCard('row');
+		binding.read();
+		binding.write('cards.row[0].label', 'first');
+		expect(binding.at('cards.row[0].label')).toMatchObject({ value: 'first', kind: 'row' });
+	});
+
+	it('throws what the writer refuses, and leaves the document as it was', () => {
+		const binding = bound();
+		binding.write('main.count', 3);
+		expect(() => binding.write('main.count', 'three')).toThrow();
+		expect(binding.at('main.count')?.value).toBe(3);
+	});
+
+	it('answers nothing for an address the schema does not declare', () => {
+		const binding = bound();
+		expect(binding.at('main.missing')).toBeUndefined();
+		expect(binding.at('main.name.deeper')).toBeUndefined();
+		expect(binding.at('not a path')).toBeUndefined();
+	});
+});

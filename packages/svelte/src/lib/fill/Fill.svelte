@@ -1,0 +1,314 @@
+<!--
+  Fill's Svelte wrapper: a `Preview` with `createFill` laid over the planes it lends. No logic
+  beyond wiring; `surface.ts` owns the behaviour. Carries the preview's verbs, so a workspace
+  takes it as its preview, and `refresh` is where Fill learns the session compiled.
+-->
+<script lang="ts">
+	import { onDestroy, untrack } from 'svelte';
+	import Preview from '../preview/Preview.svelte';
+	import { guardRebind } from '../core/rebind.svelte.js';
+	import { createFill, type FillController, type FillOptions } from './surface.js';
+	import type { FillFaces } from './faces.js';
+	import type { FillStringsInput } from './strings.js';
+	import type { PreviewStringsInput } from '../preview/strings.js';
+	import type { ChangeSet, Document, LiveSession, Quill } from '@quillmark/wasm';
+	import type { DocPath, Landing, Place } from '../core/address.js';
+	import type { EditorErrorHandler } from '../core/errors.js';
+
+	/**
+	 * Remount contract, as the preview's: `session` is live, and every other prop binds once,
+	 * when the surface mounts. `quill` and `doc` are borrowed.
+	 */
+	interface Props {
+		quill: Quill;
+		doc: Document;
+		session: LiveSession;
+		class?: string;
+		style?: string;
+		margin?: number;
+		/** Fill wrote `field` in the document ({@link FillOptions.onWrite}). */
+		onWrite?: (field: DocPath) => void;
+		/** The host compiles ({@link FillOptions.settle}); unset, Fill compiles the session. */
+		settle?: () => Promise<void>;
+		/** A click on the page outside a box Fill opens, and a box edited through the schema's
+		 *  control: the editor's `setCaret` takes either. */
+		onPick?: (at: Landing) => void;
+		/** Whether Fill has a write to take back and one to put back ({@link FillOptions.onHistory}). */
+		onHistory?: FillOptions['onHistory'];
+		onError?: EditorErrorHandler;
+		faces?: Partial<FillFaces>;
+		strings?: FillStringsInput;
+		previewStrings?: PreviewStringsInput;
+	}
+
+	let {
+		quill,
+		doc,
+		session,
+		class: className,
+		style,
+		margin,
+		onWrite,
+		settle,
+		onPick,
+		onHistory,
+		onError,
+		faces,
+		strings,
+		previewStrings
+	}: Props = $props();
+
+	let preview: Preview | undefined = $state();
+	let fill: FillController | undefined;
+	let lent: readonly HTMLElement[] = [];
+
+	guardRebind(
+		() => ({ quill, doc, onWrite, settle, faces, strings }),
+		'Remount Fill ({#key}) to rebind.'
+	);
+
+	function onLayers(layers: readonly HTMLElement[]): void {
+		lent = layers;
+		fill?.lay(layers);
+	}
+
+	$effect(() => {
+		const over = preview;
+		if (!over) return;
+		untrack(() => {
+			fill = createFill(session, {
+				quill,
+				doc,
+				preview: over,
+				onWrite,
+				settle,
+				onPick,
+				onHistory,
+				onError,
+				faces,
+				strings
+			});
+			fill.lay(lent);
+		});
+		return () => {
+			fill?.destroy();
+			fill = undefined;
+		};
+	});
+
+	$effect(() => {
+		const next = session;
+		untrack(() => fill?.setSession(next));
+	});
+
+	onDestroy(() => fill?.destroy());
+
+	/** Repaint, then read the compile's boxes: the host's hop after each `session.update`. */
+	export function refresh(change: ChangeSet): void {
+		preview?.refresh(change);
+		fill?.sync();
+	}
+	/** Close the open box; resolves once the page under it is current. */
+	export function close(): Promise<void> {
+		return fill?.close() ?? Promise.resolve();
+	}
+	/** Take back Fill's newest write; `false` where there is none. */
+	export function undo(): boolean {
+		return fill?.undo() ?? false;
+	}
+	/** Put back the write `undo` took last. */
+	export function redo(): boolean {
+		return fill?.redo() ?? false;
+	}
+	export function scrollToField(field: DocPath): boolean {
+		return preview?.scrollToField(field) ?? false;
+	}
+	export function focusPosition(at: Place): void {
+		preview?.focusPosition(at);
+	}
+	export function washField(field: DocPath): boolean {
+		return preview?.washField(field) ?? false;
+	}
+	export function markField(field: DocPath | undefined): boolean {
+		return preview?.markField(field) ?? false;
+	}
+	export function endFollow(): void {
+		preview?.endFollow();
+	}
+	export function setZoom(zoom: number | undefined): void {
+		preview?.setZoom(zoom);
+	}
+</script>
+
+<Preview
+	bind:this={preview}
+	{session}
+	{margin}
+	{onPick}
+	{onError}
+	strings={previewStrings}
+	{onLayers}
+	class="qm-fill {className ?? ''}"
+	{style}
+/>
+
+<style>
+	/* Every box is the page's own: at rest Fill draws a tint and nothing else, and the raster
+	   under it is the render. `:global(:where(…))` keeps each rule at zero rank
+	   (INVARIANTS §Styling); only `.qm-fill` is promised. */
+	:global(:where(.qm-fill-stop)) {
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		appearance: none;
+	}
+	:global(:where(.qm-fill-in-place)) {
+		cursor: text;
+	}
+	:global(:where(.qm-fill-in-place[data-kind='choice'], .qm-fill-toggle, .qm-fill-pop-out)) {
+		cursor: pointer;
+	}
+	:global(:where(.qm-fill-pop-out:disabled, .qm-fill-closed)) {
+		cursor: default;
+	}
+
+	/* The tints multiply, so they tone the page's own ink and rules rather than veil them. */
+	:global(:where(.qm-fill-stop))::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		mix-blend-mode: multiply;
+		transition: background-color var(--_qm-duration-fast);
+	}
+	:global(:where(.qm-fill-stop[data-unanswered]))::before {
+		background: var(--_qm-accent-tint);
+	}
+	:global(:where(.qm-fill-stop:not(.qm-fill-closed, :disabled):hover))::before {
+		background: var(--_qm-page-tint);
+	}
+	/* No ring: one around a box crosses the form's own rules and its neighbours. The focused
+	   box takes the accent's tint and a rule along its foot, drawn inside it. */
+	:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open])) {
+		outline: none;
+	}
+	:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open]))::before {
+		z-index: 1;
+		background: var(--_qm-accent-tint);
+		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-accent);
+		mix-blend-mode: normal;
+	}
+	:global(:where(.qm-fill-stop[data-open]))::before {
+		background: transparent;
+	}
+	:global(:where(.qm-fill-stop[data-open]:is([data-overflows], [data-refused])))::before {
+		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-danger);
+	}
+	:global(
+		:where(.qm-fill-stop[data-open][data-unencodable]:not([data-overflows], [data-refused]))
+	)::before {
+		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-review);
+	}
+	@media (forced-colors: active) {
+		:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open])) {
+			outline: var(--_qm-border-width) solid Highlight;
+		}
+	}
+
+	/* The face, the size and the origin come from the engine's fit (`surface.ts`). What is here
+	   keeps a browser from setting the text any way the page's own drawing does not. */
+	:global(:where(.qm-fill-control)) {
+		position: absolute;
+		box-sizing: border-box;
+		margin: 0;
+		border: 0;
+		border-radius: 0;
+		outline: none;
+		overflow: hidden;
+		/* mint: a form's value is drawn in black whatever the theme, as the PDF draws it */
+		color: black;
+		font-kerning: none;
+		font-variant-ligatures: none;
+		font-synthesis: none;
+		/* mint: the PDF draws a value in the face's regular weight, which the files are */
+		font-weight: normal;
+		font-style: normal;
+		letter-spacing: 0;
+		word-spacing: 0;
+		text-align: start;
+		text-rendering: geometricPrecision;
+		white-space: pre;
+		appearance: none;
+		cursor: text;
+	}
+	:global(:where(.qm-fill-control[data-multiline='true'])) {
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+	}
+	:global(:where(select.qm-fill-control)) {
+		cursor: pointer;
+	}
+	:global(:where(.qm-fill-status)) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* The glyph rides the box's top corner, over the form's rule rather than the value, and
+	   shows while the box is pointed at or open. */
+	:global(:where(.qm-fill-help)) {
+		position: absolute;
+		top: 0;
+		inset-inline-end: 0;
+		z-index: 2;
+		display: none;
+		width: var(--_qm-glyph-control);
+		height: var(--_qm-glyph-control);
+		transform: translate(50%, -50%);
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-surface);
+		color: var(--_qm-ink-label);
+		cursor: pointer;
+	}
+	:global(:where(.qm-fill-help > svg)) {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	:global(:where(.qm-fill-stop:is(:hover, :focus-visible, [data-open]) > .qm-fill-help)),
+	:global(:where(.qm-fill-help[aria-expanded='true'])) {
+		display: block;
+	}
+	:global(:where(.qm-fill-help:hover, .qm-fill-help[aria-expanded='true'])) {
+		color: var(--_qm-accent);
+	}
+
+	/* Opaque, since it lies over the page's own print: a translucent surface there reads as
+	   two texts at once. */
+	:global(:where(.qm-fill-guide)) {
+		z-index: 3;
+		box-sizing: border-box;
+		max-width: min(var(--_qm-measure), 90cqw);
+		margin-block: var(--_qm-space);
+		padding: var(--_qm-space-2) var(--_qm-space-3);
+		border: var(--_qm-border-width) solid var(--_qm-border);
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-surface-raised);
+		box-shadow: var(--_qm-lift);
+		color: var(--_qm-ink);
+		font-family: var(--_qm-font);
+		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-body);
+	}
+	:global(:where(.qm-fill-guide p)) {
+		margin: 0;
+	}
+</style>

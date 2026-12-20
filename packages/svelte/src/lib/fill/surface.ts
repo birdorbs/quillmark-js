@@ -1,0 +1,902 @@
+// Fill: the page as the place a reader answers. Every box the session's backend reports is a
+// real control in the plane the preview lends, opened by the door `model.ts` gives it and
+// written through `binding.ts`. Text is typed in the box in the face, at the size and on the
+// baseline the engine reports (`session.fit`), over a cover the page repaints under, so the
+// raster that replaces it on close draws the same words in the same place. Framework-free.
+import type { ChangeSet, Document, LiveSession, Quill, TextFit, Widget } from '@quillmark/wasm';
+import type { DocPath, Landing } from '../core/address.js';
+import { errorMessage, reportError, type EditorErrorHandler } from '../core/errors.js';
+import { applyPercentRect, rectToPercent } from '../preview/geometry.js';
+import { ACTUAL, MAX_ZOOM } from '../preview/zoom.js';
+import { guidanceText, renderGuidance } from '../visual/guidance.js';
+import { ICONS } from '../visual/icons/nodes.js';
+import { schemaOf } from '../core/schema.js';
+import { fieldTitle, humanize } from '../visual/structure.js';
+import { createBinding, type Bound } from './binding.js';
+import { ASCENT, familyOf, FILL_FACES, loadFaces, type FillFaces } from './faces.js';
+import { shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
+import { mergeFillStrings, type FillStringsInput } from './strings.js';
+
+/** How long typing rests before Fill compiles it, where no host compiles for it. */
+const SETTLE_MS = 120;
+/** How far the cover stands inside the box, so the form's own rule around it still shows. */
+const COVER_INSET_PT = 0.75;
+/** The least size, in CSS px, an empty box's text may take before opening it zooms the page. */
+const READABLE_PX = 13;
+/** The same, under a finger: below it a phone's browser zooms the whole host page itself. */
+const READABLE_TOUCH_PX = 16;
+/** The room, in CSS px, an open box keeps around it in the pane, for the caption beside it. */
+const CAPTION_ROOM_PX = 40;
+/** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
+const KEYBOARD_ROOM_PX = 12;
+/** How near the page's top edge, in PDF pt, a box's description goes under it, not over. */
+const GUIDE_ROOM_PT = 60;
+
+/** The preview verbs Fill calls: a mounted `<Preview>` and a `PreviewController` carry them. */
+export interface FillPreview {
+	layers(): readonly HTMLElement[];
+	refresh(change: ChangeSet): void;
+	setZoom(zoom: number | undefined): void;
+	zoom(): number | undefined;
+}
+
+export interface FillOptions {
+	/** Borrowed: Fill frees neither. */
+	quill: Quill;
+	doc: Document;
+	preview: FillPreview;
+	/**
+	 * Fill wrote `field` in the document. A host with another surface over the document re-reads
+	 * it there, and a host that compiles ({@link settle}) schedules one.
+	 */
+	onWrite?(field: DocPath): void;
+	/**
+	 * The host compiles: resolves once the page shows the document as written, after the host has
+	 * called {@link FillController.sync}. A workspace's `flush` is one. Without it Fill compiles
+	 * the session itself and refreshes the preview.
+	 */
+	settle?(): Promise<void>;
+	/**
+	 * A box whose value is edited through the schema's control was activated: the editor's
+	 * `setCaret` takes it. Without it such a box is inert.
+	 */
+	onPick?(at: Landing): void;
+	/** Whether Fill has a write of its own to take back, and one to put back, after each change. */
+	onHistory?(can: FillHistory): void;
+	onError?: EditorErrorHandler;
+	/** Where the form faces are, for a host that serves them itself; unset takes the package's. */
+	faces?: Partial<FillFaces>;
+	strings?: FillStringsInput;
+}
+
+export interface FillHistory {
+	undo: boolean;
+	redo: boolean;
+}
+
+export interface FillController {
+	/** Lay the stops into `layers`, the preview's planes, in place of any laid before. */
+	lay(layers: readonly HTMLElement[]): void;
+	/** The session compiled: read its widgets and the document again. */
+	sync(): void;
+	/** Read `next` from here on; the planes the preview lends for it are laid by `lay`. */
+	setSession(next: LiveSession): void;
+	/** Close the open box. Resolves once the page under it is current. */
+	close(): Promise<void>;
+	/**
+	 * Take back Fill's newest write, a box's typing since it opened being one: the field rests as
+	 * the document held it before. `false` where there is none. `Mod-Z` on a resting box is this.
+	 */
+	undo(): boolean;
+	/** Put back the write `undo` took last, until Fill writes again. */
+	redo(): boolean;
+	destroy(): void;
+}
+
+/** One write of Fill's, as the document held the field before it and after. */
+interface Step {
+	field: DocPath;
+	before: unknown;
+	after: unknown;
+	/** The open box still writing it, so its keystrokes are one step. */
+	live?: Open;
+}
+
+interface Open {
+	stop: Stop;
+	box: Box;
+	el: HTMLElement;
+	control: HTMLElement;
+	/** The text last written, so an input that changes nothing writes nothing. */
+	text: string;
+	watch?: ResizeObserver;
+}
+
+const count = (text: string, ch: string): number => text.split(ch).length - 1;
+
+function glyph(): SVGSVGElement {
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = document.createElementNS(ns, 'svg');
+	const frame = {
+		viewBox: '0 0 24 24',
+		fill: 'none',
+		stroke: 'currentColor',
+		'stroke-width': '2',
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round',
+		'aria-hidden': 'true'
+	};
+	for (const [name, value] of Object.entries(frame)) svg.setAttribute(name, value);
+	for (const [tag, attrs] of ICONS.info) {
+		const node = document.createElementNS(ns, tag);
+		for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+		svg.appendChild(node);
+	}
+	return svg;
+}
+
+let serial = 0;
+
+export function createFill(initial: LiveSession, opts: FillOptions): FillController {
+	let session = initial;
+	const { preview } = opts;
+	const t = mergeFillStrings(opts.strings);
+	const binding = createBinding(opts.quill, opts.doc);
+	const id = `qm-fill-${++serial}`;
+
+	let layers: readonly HTMLElement[] = [];
+	let widgets: Widget[] = [];
+	let stops: Stop[] = [];
+	let shape = '';
+	const els = new Map<number, HTMLElement>();
+	const lifts = new Map<HTMLElement, () => void>();
+	let open: Open | undefined;
+	/** A stop taking focus without opening: the one a closing box hands the focus back to. */
+	let quiet: HTMLElement | undefined;
+	let pressed: { x: number; y: number } | undefined;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let zoomed: { from: number | undefined; to: number | undefined } | undefined;
+	let destroyed = false;
+
+	function fault(what: string, err: unknown, path?: DocPath): void {
+		reportError(opts.onError, {
+			code: path ? 'commit-refused' : 'paint-failed',
+			severity: 'error',
+			message: `${what}: ${errorMessage(err)}`,
+			cause: err,
+			path
+		});
+	}
+
+	// ── History ──────────────────────────────────────────────────────────────
+
+	const done: Step[] = [];
+	const undone: Step[] = [];
+
+	const told = (): void => opts.onHistory?.({ undo: done.length > 0, redo: undone.length > 0 });
+
+	/** Write `value` at `field`, as one step or as more of the step `live` is writing. */
+	function commit(field: DocPath, value: unknown, live?: Open): void {
+		const before = binding.held(field);
+		binding.write(field, value);
+		const last = done.at(-1);
+		if (live && last?.live === live) last.after = binding.held(field);
+		else done.push({ field, before, after: binding.held(field), live });
+		undone.length = 0;
+		told();
+	}
+
+	function step(from: Step[], to: Step[], side: 'before' | 'after'): boolean {
+		void shut();
+		const other = side === 'before' ? 'after' : 'before';
+		const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+		let taken = from.pop();
+		// A field written since, by the editor or the host, is no longer the step's to put back.
+		while (taken && !same(binding.held(taken.field), taken[other])) taken = from.pop();
+		if (!taken) {
+			told();
+			return false;
+		}
+		try {
+			binding.put(taken.field, taken[side]);
+		} catch (err) {
+			from.push(taken);
+			fault(`writing ${taken.field} was refused`, err, taken.field);
+			return false;
+		}
+		taken.live = undefined;
+		to.push(taken);
+		told();
+		wrote(taken.field, true);
+		const land = (): void => {
+			const el = [...els.values()].find((e) => e.dataset.field === taken.field);
+			if (!el || destroyed) return;
+			quiet = el;
+			el.focus({ preventScroll: true });
+			quiet = undefined;
+			el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+		};
+		if (opts.settle) void opts.settle().then(land, land);
+		else land();
+		return true;
+	}
+
+	const undo = (): boolean => step(done, undone, 'before');
+	const redo = (): boolean => step(undone, done, 'after');
+
+	// ── Compile ──────────────────────────────────────────────────────────────
+
+	function compile(): void {
+		clearTimeout(timer);
+		timer = undefined;
+		try {
+			preview.refresh(session.update(opts.doc));
+		} catch (err) {
+			fault('compiling the document failed', err);
+		}
+		sync();
+	}
+
+	function wrote(field: DocPath, now: boolean): void {
+		opts.onWrite?.(field);
+		if (opts.settle) {
+			if (now) void opts.settle();
+			return;
+		}
+		if (now) return compile();
+		clearTimeout(timer);
+		timer = setTimeout(compile, SETTLE_MS);
+	}
+
+	// ── Laying ───────────────────────────────────────────────────────────────
+
+	function read(): Stop[] {
+		binding.read();
+		widgets = session.widgets();
+		return stopsOf(widgets, binding.at);
+	}
+
+	function clear(): void {
+		lift();
+		hideGuide();
+		for (const el of els.values()) el.remove();
+		els.clear();
+	}
+
+	function lay(next: readonly HTMLElement[]): void {
+		if (destroyed) return;
+		shut();
+		clear();
+		layers = next;
+		try {
+			stops = read();
+		} catch (err) {
+			stops = [];
+			fault('reading the form failed', err);
+		}
+		shape = shapeOf(stops);
+		for (const stop of stops) {
+			const groups = new Map<number, HTMLElement>();
+			stop.boxes.forEach((box, nth) => {
+				const layer = layers[box.widget.page];
+				if (!layer) return;
+				const el = rest(stop, box, nth === 0);
+				(box.widget.kind === 'radio' ? group(stop, box, layer, groups) : layer).appendChild(el);
+				els.set(box.index, el);
+			});
+			for (const box of stop.boxes) state(stop, box);
+		}
+	}
+
+	/** The element a field's radio buttons on one page are grouped under, for a screen reader. */
+	function group(
+		stop: Stop,
+		box: Box,
+		layer: HTMLElement,
+		groups: Map<number, HTMLElement>
+	): HTMLElement {
+		let el = groups.get(box.widget.page);
+		if (!el) {
+			el = document.createElement('div');
+			el.className = 'qm-fill-group';
+			el.setAttribute('role', 'radiogroup');
+			const cell = stop.field === undefined ? undefined : binding.at(stop.field);
+			if (cell) el.setAttribute('aria-label', fieldTitle(cell.name, cell.schema));
+			groups.set(box.widget.page, layer.appendChild(el));
+		}
+		return el;
+	}
+
+	function sync(): void {
+		if (destroyed) return;
+		let next: Stop[];
+		try {
+			next = read();
+		} catch (err) {
+			return fault('reading the form failed', err);
+		}
+		if (shapeOf(next) !== shape) return lay(layers);
+		stops = next;
+		for (const stop of stops) for (const box of stop.boxes) state(stop, box);
+	}
+
+	function place(el: HTMLElement, widget: Widget): void {
+		const size = session.pageSize(widget.page);
+		applyPercentRect(el, rectToPercent(widget.rect, size));
+		el.style.setProperty('--_qm-fill-pt', `calc(100cqw / ${size.widthPt})`);
+	}
+
+	const pt = (n: number): string => `calc(var(--_qm-fill-pt) * ${n})`;
+
+	function labelOf(stop: Stop, widget: Widget, cell: Bound | undefined): string {
+		if (widget.kind === 'radio') return humanize(widget.option);
+		return cell ? fieldTitle(cell.name, cell.schema) : (widget.tooltip ?? '');
+	}
+
+	/** The element a box rests as: what it is to a pointer, the keyboard and a screen reader. */
+	function rest(stop: Stop, box: Box, lead: boolean): HTMLElement {
+		const { widget } = box;
+		const cell = stop.field === undefined ? undefined : binding.at(stop.field);
+		const label = labelOf(stop, widget, cell);
+		let el: HTMLElement;
+		if (stop.door === 'toggle') {
+			const button = (el = document.createElement('button'));
+			button.type = 'button';
+			button.setAttribute('role', widget.kind === 'radio' ? 'radio' : 'checkbox');
+			button.addEventListener('click', () => toggle(box));
+			if (widget.kind === 'radio')
+				button.addEventListener('keydown', (e) => {
+					const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+					if (!step) return;
+					e.preventDefault();
+					const at = stop.boxes.findIndex((b) => b.index === box.index);
+					const next = stop.boxes[(at + step + stop.boxes.length) % stop.boxes.length];
+					els.get(next.index)?.focus();
+					if (!checked(next)) toggle(next);
+				});
+		} else if (stop.door === 'pop-out') {
+			const button = (el = document.createElement('button'));
+			button.type = 'button';
+			button.disabled = !opts.onPick;
+			button.addEventListener('click', () => {
+				if (stop.field !== undefined) opts.onPick?.({ field: stop.field });
+			});
+		} else if (stop.door === 'in-place') {
+			el = document.createElement('div');
+			el.setAttribute('role', widget.kind === 'choice' ? 'combobox' : 'textbox');
+			el.addEventListener('pointerdown', (e) => (pressed = { x: e.clientX, y: e.clientY }));
+			el.addEventListener('focus', () => {
+				if (quiet === el) quiet = undefined;
+				else unfold(stop.key, box.index);
+				pressed = undefined;
+			});
+			// A box resting with the focus takes none from a press, so the press opens it.
+			el.addEventListener('click', () => {
+				if (document.activeElement === el) unfold(stop.key, box.index);
+			});
+			el.addEventListener('keydown', (e) => {
+				if (e.target === el && e.key === 'Enter') {
+					e.preventDefault();
+					unfold(stop.key, box.index);
+				}
+			});
+		} else {
+			el = document.createElement('div');
+			el.title =
+				stop.closed === 'vacant' && widget.vacant
+					? t.vacant(
+							schemaOf(opts.quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card)
+						)
+					: stop.closed === 'signature'
+						? t.signature
+						: t.signer;
+		}
+		el.addEventListener('keydown', (e) => {
+			if (e.target !== el || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+			const key = e.key.toLowerCase();
+			if (key !== 'z' && key !== 'y') return;
+			e.preventDefault();
+			if (key === 'y' || e.shiftKey) redo();
+			else undo();
+		});
+		el.className = `qm-fill-stop qm-fill-${stop.door}`;
+		el.dataset.kind = widget.kind;
+		if (stop.field !== undefined) el.dataset.field = stop.field;
+		if (label) el.setAttribute('aria-label', label);
+		if (stop.door !== 'closed') el.tabIndex = lead ? 0 : -1;
+		el.style.pointerEvents = 'auto';
+		place(el, widget);
+		const name = cell ? fieldTitle(cell.name, cell.schema) : label;
+		const description = cell?.schema.description ?? (widget.tooltip !== name ? widget.tooltip : '');
+		if (description && stop.door !== 'closed' && lead) help(el, box, name, description);
+		return el;
+	}
+
+	function checked(box: Box): boolean {
+		const widget = widgets[box.index];
+		return (widget?.kind === 'checkbox' || widget?.kind === 'radio') && widget.checked;
+	}
+
+	/** What a compile can change of a resting box. */
+	function state(stop: Stop, box: Box): void {
+		const el = els.get(box.index);
+		const widget = widgets[box.index];
+		if (!el || !widget) return;
+		if (stop.door === 'toggle' && (widget.kind === 'checkbox' || widget.kind === 'radio'))
+			el.setAttribute('aria-checked', String(widget.checked));
+		if (widget.kind === 'radio') {
+			// One tab stop for the group: the button that is set, or the first where none is.
+			const set = stop.boxes.find(checked) ?? stop.boxes[0];
+			el.tabIndex = set.index === box.index ? 0 : -1;
+		}
+		const asks = stop.door === 'in-place' || stop.door === 'pop-out' || widget.kind === 'radio';
+		const cell = stop.field === undefined ? undefined : binding.at(stop.field);
+		el.toggleAttribute('data-unanswered', asks && !cell?.answered);
+	}
+
+	// ── Guidance ─────────────────────────────────────────────────────────────
+
+	let guide: { el: HTMLElement; trigger: HTMLElement; hover: boolean } | undefined;
+
+	function hideGuide(): void {
+		guide?.el.remove();
+		guide?.trigger.setAttribute('aria-expanded', 'false');
+		guide = undefined;
+	}
+
+	function showGuide(box: Box, trigger: HTMLElement, description: string, hover: boolean): void {
+		hideGuide();
+		const { widget } = box;
+		const layer = layers[widget.page];
+		if (!layer) return;
+		const size = session.pageSize(widget.page);
+		const at = rectToPercent(widget.rect, size);
+		const el = document.createElement('div');
+		el.className = 'qm-fill-guide';
+		el.setAttribute('aria-hidden', 'true');
+		el.appendChild(renderGuidance(description));
+		el.style.position = 'absolute';
+		el.style.left = `${at.left}%`;
+		el.style.pointerEvents = 'auto';
+		if (size.heightPt - widget.rect[3] < GUIDE_ROOM_PT) el.style.top = `${at.top + at.height}%`;
+		else el.style.bottom = `${100 - at.top}%`;
+		layer.appendChild(el);
+		trigger.setAttribute('aria-expanded', 'true');
+		guide = { el, trigger, hover };
+	}
+
+	/**
+	 * A box's description: parked beside it, so a reader hears it on focus, and raised over the
+	 * box from a glyph at its corner by a hover, a tap, or `Mod-/` in the box.
+	 */
+	function help(el: HTMLElement, box: Box, label: string, description: string): void {
+		const parked = document.createElement('span');
+		parked.id = `${id}-about-${box.index}`;
+		parked.hidden = true;
+		parked.textContent = guidanceText(description);
+		el.setAttribute('aria-describedby', parked.id);
+		const trigger = document.createElement('span');
+		trigger.className = 'qm-fill-help';
+		trigger.setAttribute('role', 'button');
+		trigger.setAttribute('aria-label', t.about(label));
+		trigger.setAttribute('aria-expanded', 'false');
+		trigger.appendChild(glyph());
+		const raised = (): boolean => guide?.trigger === trigger;
+		// A press would take the focus off an open box and close it.
+		trigger.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+		});
+		trigger.addEventListener('click', (e) => {
+			e.stopPropagation();
+			if (raised() && !guide?.hover) hideGuide();
+			else showGuide(box, trigger, description, false);
+		});
+		trigger.addEventListener('pointerenter', (e) => {
+			if (e.pointerType === 'mouse' && !raised()) showGuide(box, trigger, description, true);
+		});
+		trigger.addEventListener('pointerleave', () => {
+			if (raised() && guide?.hover) hideGuide();
+		});
+		el.addEventListener('keydown', (e) => {
+			if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing) {
+				e.preventDefault();
+				trigger.click();
+			} else if (e.key === 'Escape' && raised()) {
+				e.stopPropagation();
+				hideGuide();
+			}
+		});
+		el.append(parked, trigger);
+	}
+
+	// ── Toggle ───────────────────────────────────────────────────────────────
+
+	function toggle(box: Box): void {
+		const widget = widgets[box.index];
+		const field = widget?.field;
+		if (field === undefined) return;
+		let value: unknown;
+		if (widget.kind === 'checkbox') value = !widget.checked;
+		else if (widget.kind === 'radio') value = widget.checked ? undefined : widget.option;
+		else return;
+		try {
+			commit(field, value);
+		} catch (err) {
+			return fault(`writing ${field} was refused`, err, field);
+		}
+		wrote(field, true);
+	}
+
+	// ── In place ─────────────────────────────────────────────────────────────
+
+	/** The tone of the page inside `widget`'s box, for the cover to stand in. */
+	function paper(widget: Widget): string {
+		const canvas = layers[widget.page]?.parentElement?.querySelector('canvas');
+		try {
+			const ctx = canvas?.getContext('2d');
+			if (!canvas || !ctx) return 'white';
+			const size = session.pageSize(widget.page);
+			const k = canvas.width / size.widthPt;
+			const [x0, , , y1] = widget.rect;
+			const [r, g, b] = ctx.getImageData(
+				Math.round((x0 + 1) * k),
+				Math.round((size.heightPt - y1 + 1) * k),
+				1,
+				1
+			).data;
+			return `rgb(${r} ${g} ${b})`;
+		} catch {
+			return 'white';
+		}
+	}
+
+	const textIn = (control: HTMLElement): string =>
+		control instanceof HTMLSelectElement
+			? control.value
+			: (control.textContent ?? '').replace(/\n$/, '');
+
+	/** A block's last line shows only with something after its break. */
+	const shown = (text: string): string => (text.endsWith('\n') ? `${text}\n` : text);
+
+	/** Set `control` as the page would draw `text`: the face, the size, the origin, the lines. */
+	function fit(at: Open, text: string): TextFit | undefined {
+		const widget = widgets[at.box.index];
+		if (!widget || (widget.kind !== 'text' && widget.kind !== 'choice')) return undefined;
+		const drawn = session.fit(at.box.index, text);
+		if (!drawn) return undefined;
+		const { control, el } = at;
+		const height = widget.rect[3] - widget.rect[1];
+		const above = (drawn.leading - drawn.size) / 2 + ASCENT * drawn.size;
+		const edge = pt(drawn.x - COVER_INSET_PT);
+		Object.assign(control.style, {
+			fontFamily: `'${familyOf(widget.face)}', sans-serif`,
+			fontSize: pt(drawn.size),
+			lineHeight: pt(drawn.leading),
+			paddingLeft: edge,
+			paddingRight: edge
+		});
+		const drop = (px: number): void => {
+			const y = `calc(${pt(height - drawn.baseline - above - COVER_INSET_PT)} + ${px}px)`;
+			control.style.paddingTop = `max(0px, ${y})`;
+			control.style.marginTop = `min(0px, ${y})`;
+		};
+		drop(0);
+		// A browser's line layout rounds the half-leading and the ascent to whole pixels, so the
+		// baseline it sets lands up to a pixel off the engine's. A zero-height mark on a first
+		// line set the same way reads where it sits.
+		const probe = document.createElement('div');
+		probe.className = control.className;
+		probe.style.cssText = control.style.cssText;
+		probe.style.visibility = 'hidden';
+		const mark = document.createElement('span');
+		Object.assign(mark.style, { display: 'inline-block', width: '1px', height: '0' });
+		probe.append('x', mark);
+		el.appendChild(probe);
+		const box = el.getBoundingClientRect();
+		const k = box.height / height;
+		if (k > 0) drop((height - drawn.baseline) * k - (mark.getBoundingClientRect().top - box.top));
+		probe.remove();
+		return drawn;
+	}
+
+	function flag(at: Open, text: string, drawn: TextFit | undefined, refused: boolean): void {
+		const widget = widgets[at.box.index];
+		const max = widget?.kind === 'text' ? widget.maxLen : undefined;
+		const says = {
+			refused,
+			overflows: !!drawn?.overflows || (max !== undefined && text.length > max),
+			unencodable: !!drawn && count(drawn.lines.join(''), '?') > count(text, '?')
+		};
+		let said = '';
+		for (const key of ['refused', 'overflows', 'unencodable'] as const) {
+			at.el.toggleAttribute(`data-${key}`, says[key]);
+			if (says[key] && !said)
+				said = key === 'refused' && at.stop.typed === 'date' ? t.date : t[key];
+		}
+		const status = at.el.querySelector('.qm-fill-status');
+		if (status && status.textContent !== said) status.textContent = said;
+		if (says.refused) at.control.setAttribute('aria-invalid', 'true');
+		else at.control.removeAttribute('aria-invalid');
+	}
+
+	function typed(at: Open): void {
+		const { stop } = at;
+		const field = stop.field;
+		if (field === undefined) return;
+		const text = textIn(at.control);
+		const drawn = fit(at, text);
+		if (text === at.text) return flag(at, text, drawn, false);
+		const written = stop.typed
+			? valueOf(stop.typed, text)
+			: text
+				? { value: text }
+				: { clear: true };
+		if ('refused' in written) return flag(at, text, drawn, true);
+		try {
+			commit(field, 'clear' in written ? undefined : written.value, at);
+		} catch {
+			// Text the field does not take is the reader's to finish, not a failure: the box says so.
+			return flag(at, text, drawn, true);
+		}
+		at.text = text;
+		flag(at, text, drawn, false);
+		wrote(field, at.control instanceof HTMLSelectElement);
+	}
+
+	function editable(widget: Widget & { kind: 'text' }, text: string): HTMLElement {
+		// An editable block, not a `textarea`: a browser lays a textarea's first line out apart
+		// from a block's, so a probe beside it could not say where its baseline sits.
+		const control = document.createElement('div');
+		control.contentEditable = 'plaintext-only';
+		if (control.contentEditable !== 'plaintext-only') {
+			control.contentEditable = 'true';
+			control.addEventListener('paste', (e) => {
+				e.preventDefault();
+				document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+			});
+		}
+		const multiline = widget.multiline || text.includes('\n');
+		control.textContent = shown(text);
+		control.spellcheck = false;
+		control.setAttribute('role', 'textbox');
+		control.setAttribute('aria-multiline', String(multiline));
+		control.dataset.multiline = String(multiline);
+		control.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' && !multiline && !e.isComposing) {
+				e.preventDefault();
+				fold();
+			}
+		});
+		control.addEventListener('beforeinput', (e) => {
+			if (!multiline && (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak'))
+				e.preventDefault();
+		});
+		return control;
+	}
+
+	function picker(widget: Widget & { kind: 'choice' }, value: string): HTMLElement {
+		const control = document.createElement('select');
+		for (const option of widget.options)
+			control.add(new Option(option, option, false, option === value));
+		return control;
+	}
+
+	function caret(control: HTMLElement): void {
+		if (control instanceof HTMLSelectElement) return;
+		const selection = getSelection();
+		if (!selection) return;
+		let range: Range | undefined;
+		if (pressed) {
+			const at = document.caretPositionFromPoint?.(pressed.x, pressed.y);
+			if (at && control.contains(at.offsetNode)) {
+				range = document.createRange();
+				range.setStart(at.offsetNode, at.offset);
+				range.collapse(true);
+			}
+		}
+		if (!range) {
+			range = document.createRange();
+			range.selectNodeContents(control);
+			if (pressed) range.collapse(false);
+		}
+		selection.removeAllRanges();
+		selection.addRange(range);
+	}
+
+	/** Open the box at `index` of the stop `key`: its control over a cover, on the page. */
+	function unfold(key: string, index: number): void {
+		if (open?.box.index === index) return;
+		shut();
+		const stop = stops.find((s) => s.key === key);
+		const box = stop?.boxes.find((b) => b.index === index);
+		const widget = widgets[index];
+		const el = els.get(index);
+		if (!stop || !box || !el || stop.field === undefined) return;
+		lifts.get(el)?.();
+		const value = binding.at(stop.field)?.value;
+		let control: HTMLElement;
+		let text: string;
+		if (widget.kind === 'choice') {
+			text = typeof value === 'string' && widget.options.includes(value) ? value : '';
+			control = picker(widget, text);
+		} else if (widget.kind === 'text' && stop.typed) {
+			text = textOf(stop.typed, value);
+			control = editable(widget, text);
+		} else return;
+		control.className = 'qm-fill-control';
+		control.style.inset = pt(COVER_INSET_PT);
+		control.style.background = paper(widget);
+		for (const name of ['aria-label', 'aria-describedby']) {
+			const said = el.getAttribute(name);
+			if (said) control.setAttribute(name, said);
+		}
+		const status = document.createElement('span');
+		status.className = 'qm-fill-status';
+		status.setAttribute('role', 'status');
+		const at: Open = { stop, box, el, control, text };
+		control.addEventListener(control instanceof HTMLSelectElement ? 'change' : 'input', () =>
+			typed(at)
+		);
+		control.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape' && !e.defaultPrevented) {
+				e.preventDefault();
+				fold();
+			} else if (e.key === 'Tab' && zoomed && !beyond(el, e.shiftKey)) {
+				// The focus is leaving Fill, and the zoom it set shows a control of the preview's
+				// that the unzoom takes away: put the zoom back first, so the focus cannot land on it.
+				void shut();
+				unzoom();
+			}
+		});
+		control.addEventListener('blur', () => {
+			if (open === at) void close();
+		});
+		el.setAttribute('data-open', '');
+		el.tabIndex = -1;
+		el.prepend(control, status);
+		open = at;
+		flag(at, text, fit(at, text), false);
+		zoom(at);
+		if (typeof ResizeObserver !== 'undefined') {
+			// The page's scale moved under the open box: the pixels the baseline rounds to did too.
+			at.watch = new ResizeObserver(() => fit(at, textIn(control)));
+			at.watch.observe(el);
+		}
+		control.focus({ preventScroll: true });
+		caret(control);
+		reveal();
+	}
+
+	/** Bring the open box into the pane, and over an on-screen keyboard where one stands. */
+	function reveal(): void {
+		const el = open?.el;
+		if (!el) return;
+		// From its start, where the text goes, with room for the caption the form prints by it.
+		el.style.scrollMargin = `${CAPTION_ROOM_PX}px`;
+		el.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+		const seen = window.visualViewport;
+		if (!seen) return;
+		const under =
+			el.getBoundingClientRect().bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height;
+		if (under <= 0) return;
+		let pane: HTMLElement | null = el.parentElement;
+		while (
+			pane &&
+			!(
+				pane.scrollHeight > pane.clientHeight &&
+				/auto|scroll/.test(getComputedStyle(pane).overflowY)
+			)
+		)
+			pane = pane.parentElement;
+		const from = pane?.scrollTop ?? 0;
+		pane?.scrollBy(0, under);
+		const left = under - ((pane?.scrollTop ?? 0) - from);
+		if (left > 0) window.scrollBy(0, left);
+	}
+
+	/** Whether a stop the keyboard reaches stands after `el`, or before it. */
+	function beyond(el: HTMLElement, back: boolean): boolean {
+		const all = layers.flatMap((layer) => [
+			...layer.querySelectorAll<HTMLElement>('.qm-fill-stop')
+		]);
+		const at = all.indexOf(el);
+		return (back ? all.slice(0, at) : all.slice(at + 1)).some(
+			(stop) => stop.tabIndex === 0 && !(stop as HTMLButtonElement).disabled
+		);
+	}
+
+	/** Close the open box and leave the focus resting on it. */
+	function fold(): void {
+		const at = open;
+		if (!at) return;
+		quiet = at.el;
+		void close();
+		at.el.focus({ preventScroll: true });
+		quiet = undefined;
+	}
+
+	function lift(): void {
+		for (const run of [...lifts.values()]) run();
+	}
+
+	/** Close the open box now, the cover standing until the page under it is current. */
+	function shut(): Promise<void> {
+		const at = open;
+		if (!at) return Promise.resolve();
+		open = undefined;
+		if (!(at.control instanceof HTMLSelectElement)) typed(at);
+		at.watch?.disconnect();
+		if (guide && at.el.contains(guide.trigger)) hideGuide();
+		at.el.removeAttribute('data-open');
+		for (const key of ['refused', 'overflows', 'unencodable']) at.el.removeAttribute(`data-${key}`);
+		at.el.tabIndex = at.stop.boxes[0]?.index === at.box.index ? 0 : -1;
+		at.control.setAttribute('inert', '');
+		const run = (): void => {
+			lifts.delete(at.el);
+			at.control.remove();
+			at.el.querySelector('.qm-fill-status')?.remove();
+		};
+		lifts.set(at.el, run);
+		setTimeout(unzoom);
+		if (!opts.settle) {
+			if (timer !== undefined) compile();
+			run();
+			return Promise.resolve();
+		}
+		return opts.settle().then(run, run);
+	}
+
+	function close(): Promise<void> {
+		return shut();
+	}
+
+	// ── Focus zoom ───────────────────────────────────────────────────────────
+
+	/** Draw the page large enough to read what is typed in `at`, until the focus leaves Fill. */
+	function zoom(at: Open): void {
+		const widget = widgets[at.box.index];
+		const layer = layers[widget.page];
+		const size = session.fit(at.box.index, '')?.size;
+		if (!layer || !size) return;
+		const drawn = (size * layer.clientWidth) / session.pageSize(widget.page).widthPt;
+		const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+		const least = coarse ? READABLE_TOUCH_PX : READABLE_PX;
+		if (drawn >= least - 0.5) return;
+		const to = Math.min(MAX_ZOOM, least / (size * ACTUAL));
+		zoomed ??= { from: preview.zoom(), to };
+		zoomed.to = to;
+		preview.setZoom(to);
+	}
+
+	function unzoom(): void {
+		if (!zoomed || open || destroyed) return;
+		// A zoom the reader set since is theirs to keep.
+		if (preview.zoom() === zoomed.to) preview.setZoom(zoomed.from);
+		zoomed = undefined;
+	}
+
+	window.visualViewport?.addEventListener('resize', reveal);
+
+	void loadFaces(document, { ...FILL_FACES, ...opts.faces }).then(() => {
+		if (open) fit(open, textIn(open.control));
+	});
+
+	return {
+		lay,
+		sync,
+		setSession(next) {
+			session = next;
+		},
+		close,
+		undo,
+		redo,
+		destroy() {
+			window.visualViewport?.removeEventListener('resize', reveal);
+			void shut();
+			destroyed = true;
+			clearTimeout(timer);
+			clear();
+		}
+	};
+}
