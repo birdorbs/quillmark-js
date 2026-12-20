@@ -44,6 +44,7 @@
 		WorkspaceState
 	} from '@quillmark/svelte';
 	import Picker from './Picker.svelte';
+	import { keptImages, Refused, tabImages } from './images';
 	import Markdown from './Markdown.svelte';
 	import { examplesOn, sayExamples } from './examples';
 	import { askedRef, resolveOrNewest, sayRef } from './link';
@@ -104,6 +105,8 @@
 	const links = stampedLinks();
 	/** Whether the author's controls show; the app hides them. */
 	const author = authorControls();
+	/** Where the pictures a reader adds live: the app keeps them as it keeps the document. */
+	const images = author ? tabImages() : keptImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
@@ -274,6 +277,7 @@
 				editor: () => editorRef,
 				preview: () => previewRef,
 				diagnostics: () => [...carried, ...unemitted],
+				attachments: images,
 				onState: (state) => {
 					if (open?.ws === ws) track(state, open, mine);
 				}
@@ -504,6 +508,8 @@
 	let badLink = $state.raw(false);
 	/** Why the file the reader opened did not, said until the next edit or open. */
 	let badFile = $state.raw<string | undefined>();
+	/** Why the picture the reader chose was not added, said until the next edit or open. */
+	let badImage = $state.raw<string | undefined>();
 
 	const labelOf = (name: string): string => formLabel(catalog, name);
 	/** The forms New offers, each by its label with its description beside. */
@@ -537,6 +543,7 @@
 		asSent = undefined;
 		badLink = false;
 		badFile = undefined;
+		badImage = undefined;
 		drawer.sayTabDocument(undefined);
 	}
 
@@ -905,6 +912,7 @@
 		swapped = undefined;
 		badLink = false;
 		badFile = undefined;
+		badImage = undefined;
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
@@ -925,6 +933,8 @@
 	/** Both surfaces report here; only `commit-lost` and `paint-failed` reach the strip. */
 	function handleSurfaceError(err: EditorError): void {
 		if (err.code === 'commit-lost' || err.code === 'paint-failed') surfaced = err;
+		else if (err.code === 'image-refused')
+			badImage = err.cause instanceof Refused ? err.cause.message : 'The image wasn’t added';
 	}
 
 	function handlePreviewError(err: EditorError): void {
@@ -1071,6 +1081,8 @@
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
+			{:else if badImage}
+				<span class="qm-status" role="status" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
 				<span class="qm-status" role="status" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
@@ -1348,6 +1360,7 @@
 							onError={handleSurfaceError}
 							{fonts}
 							{fontLabels}
+							attachments={images}
 						/>
 					{/if}
 				</section>

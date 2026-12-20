@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The app keeps the pictures a reader adds.** An `image` field takes a PNG or JPEG through its picker, with alt text beside it, and a picture pasted into a block text field lands in the text; the page keeps each in the browser beside its documents, and the preview, Download PDF and Download Word draw it. A picture over 10 MB or of another type is refused by a line in the head. A link and a saved `.quillmark.json` carry the picture's name, not the picture, so another browser draws it as missing. The author's page under `serve --watch` keeps a picture for the tab.
+
 **`form-to-quill.mjs` sets a pure XFA form's captions where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
 
 **`form-to-quill.mjs` draws what a pure XFA form shows and lists what it cannot carry.** Check boxes and radio buttons get a box or a ring, shaded boxes keep their fill, text keeps its colour, underline, superscript, letter spacing and justification, a paragraph keeps its margins, indent and spacing, and turned text is turned. A subform pdf.js leaves unwrapped follows the content before it, where it was drawn over it. The Times New Roman stand-in embeds as a font Poppler, MuPDF and PDFium read. A read-only field's value is drawn as fixed text, a signature field becomes a signature box, and a character the stand-in face lacks is left out and named.
