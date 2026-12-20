@@ -3,8 +3,16 @@
  * beside it, and named by one install line when one is missing.
  */
 
-export const INSTALL =
-	'npm install --no-save pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5';
+import { readFileSync } from 'node:fs';
+
+/**
+ * Names quillmark too, at the release these scripts ship in: `--no-save` prunes every package
+ * the directory's own manifest does not list, quillmark and these scripts among them.
+ */
+const { version } = JSON.parse(
+	readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+);
+export const INSTALL = `npm install --no-save quillmark@${version} pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5`;
 
 const missing = (error) =>
 	error?.code === 'ERR_MODULE_NOT_FOUND' || error?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
