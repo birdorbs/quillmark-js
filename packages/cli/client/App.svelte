@@ -661,6 +661,13 @@
 		input.blur();
 	}
 
+	let docsToggle: HTMLButtonElement | undefined = $state.raw();
+
+	function closeDrawer(restore: boolean): void {
+		drawerOpen = false;
+		if (restore) docsToggle?.focus();
+	}
+
 	async function toggleDrawer(): Promise<void> {
 		if (drawerOpen) {
 			drawerOpen = false;
@@ -1013,7 +1020,9 @@
 				class="qm-icon docs"
 				type="button"
 				aria-label="Documents"
+				aria-controls="documents"
 				aria-expanded={drawerOpen}
+				bind:this={docsToggle}
 				title="Documents"
 				data-testid="documents"
 				onclick={toggleDrawer}
@@ -1305,7 +1314,7 @@
 					onDelete={trash}
 					onNew={startNew}
 					onOpenFile={(file) => void openFile(file)}
-					onClose={() => (drawerOpen = false)}
+					onClose={closeDrawer}
 				/>
 			{/if}
 			<div class="qm-split qm-seam panes" data-qm-show={shown}>
@@ -1383,7 +1392,9 @@
 		     source it failed at under it. -->
 		<main class="vacant">
 			{#if phase.kind === 'failed'}
-				<p class="reason" data-testid="reason">{phase.message}</p>
+				<p class={['reason', { lines: phase.message.includes('\n') }]} data-testid="reason">
+					{phase.message}
+				</p>
 				{#if author && placed?.location}
 					<!-- A `Quill.yaml` mid-edit is what lands here, and the line it failed at is
 					     what the author does next. -->
@@ -1826,5 +1837,15 @@
 		max-width: var(--qmh-measure);
 		color: var(--qmh-alert);
 		overflow-wrap: anywhere;
+	}
+
+	/* A message of several lines is a compiler's, its source excerpt and caret laid out in
+	   columns, so its lines and their columns are kept. */
+	.reason.lines {
+		max-width: none;
+		font-family: var(--qmh-font-mono);
+		font-size: var(--qmh-text-label);
+		line-height: var(--qmh-leading-tight);
+		white-space: pre-wrap;
 	}
 </style>
