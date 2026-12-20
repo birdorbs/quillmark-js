@@ -72,14 +72,13 @@ Nothing is written unless the quill renders. A directory holding `packages/` and
 A PDF form, fillable or XFA, becomes an `acroform` quill that fills the form's own fields rather than a page redrawn in Typst. It is laid in a new directory named after the file, or where `-o` names:
 
 ```sh
-npm install --no-save quillmark pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5
 npx quillmark adopt leave-request.pdf -o quills/leave/0.1.0 --name leave
 npx quillmark render leave -o leave-example.pdf
 ```
 
 The quill holds three files: `Quill.yaml`, a field for each form field, typed from it (text with its length and lines, a check box as a boolean, a list or a radio group as an enum, its caption as the title and its tooltip as the description, its shipped value as the default); `Form.yaml`, placing each field's boxes; and `form.pdf`, the background the fields are filled over. A fillable form's background is its own pages with the fields taken off; a pure XFA form's is drawn from its template's layout, with Carlito for Calibri and the font suite's metric twins for the faces it names. `adopt` prints each face it substituted and each thing it could not carry over, such as a comb, a password or a list box made a dropdown, and nothing is written unless the quill renders. The keys come from the form's own field names, so give each field a plain name in `Quill.yaml` and rename its `schema_field` in `Form.yaml` to match. A PDF with no form fields is a document, refused with the method that builds its quill from it as an example.
 
-Reading and drawing a PDF takes pdfjs-dist, pdf-lib, fontkit and Carlito, which quillmark does not carry: install them beside it with the line above, which names quillmark too since `--no-save` removes what the directory's own `package.json` does not list. Without them `adopt` stops and prints that line.
+quillmark carries what reading and drawing a PDF takes, so nothing else is installed: the parts of pdf.js, pdf-lib and fontkit the converter uses, bundled into about 3 MB, and Carlito's Latin faces, with each one's licence in `dist/pdf/licenses/`.
 
 ## Several quills
 

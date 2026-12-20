@@ -15,10 +15,10 @@ A new quill starts at `0.1.0`, as `init` and `adopt` write it, and every verb se
 
 ## Commands
 
-The scripts ship in this package's `skill/scripts/` and, with `adopt <form.pdf>`, read and write PDFs with pdfjs-dist and pdf-lib, which quillmark does not carry, so they run from an install beside them. Install them once in the working directory; a later `npm install` there removes them, and the error says to run this again:
+The scripts ship in this package's `skill/scripts/` and read and write PDFs with the pdf.js and pdf-lib quillmark carries, so they run from quillmark installed in the working directory. Install it once; a later `npm install` there removes it:
 
 ```sh
-npm install --no-save quillmark pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5
+npm install --no-save quillmark
 
 # a PDF form, fillable or XFA: an acroform quill that fills the form's own fields, at <name>@0.1.0
 npx quillmark adopt <form.pdf> -o quills/<name>/0.1.0 --name <name>

@@ -713,9 +713,20 @@ describe('adopt <form.pdf>', () => {
 		expect(failed?.message).toContain('field notes does not print');
 	});
 
-	it('names quillmark in the install line, so the install does not remove it', async () => {
-		const { INSTALL } = (await import(script('pdf-modules'))) as { INSTALL: string };
-		expect(INSTALL.split(' ')).toContainEqual(expect.stringMatching(/^quillmark@/));
+	it('reads the PDF packages from the bundle quillmark carries, not from node_modules', async () => {
+		const { requireModule, resolveFile } = (await import(script('pdf-modules'))) as {
+			requireModule: (specifier: string) => Promise<unknown>;
+			resolveFile: (specifier: string) => URL;
+		};
+		const carried = new URL('../dist/pdf/', import.meta.url);
+		const { modules } = (await import(new URL('libs.js', carried).href)) as {
+			modules: Record<string, unknown>;
+		};
+		for (const specifier of Object.keys(modules))
+			expect(await requireModule(specifier)).toBe(modules[specifier]);
+		expect(resolveFile('@fontsource/carlito/files/carlito-latin-700-italic.woff').href).toBe(
+			new URL('carlito/carlito-latin-700-italic.woff', carried).href
+		);
 	});
 });
 
