@@ -1,51 +1,18 @@
-#!/usr/bin/env node
 /**
- * A PDF form as an acroform quill: `Quill.yaml` with a field per form field, `Form.yaml`
- * placing each one, and `form.pdf`, the background the acroform backend fills. A fillable
- * form's background is its own pages with their fields taken off; a pure XFA form's is drawn
- * from its template's layout, its captions set in open faces with the metrics of the ones it
- * names. What could not be carried over is listed, never dropped silently.
- *
- * Usage: node form-to-quill.mjs <form.pdf> <quills/name> [--force]
- * Writes <quills/name>/0.1.0/. Exits 0 when written, 2 when the form cannot be read or the
- * version directory already exists without --force.
+ * A PDF form as an acroform quill, for `quillmark adopt <form.pdf>`: `Quill.yaml` with a field
+ * per form field, `Form.yaml` placing each one, and `form.pdf`, the background the acroform
+ * backend fills. A fillable form's background is its own pages with their fields taken off; a
+ * pure XFA form's is drawn from its template's layout, its captions set in open faces with the
+ * metrics of the ones it names. What could not be carried over is listed, never dropped
+ * silently.
  */
 
-import { mkdir, stat, writeFile } from 'node:fs/promises';
-import { basename, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import { stringify } from 'yaml';
 import { readForm } from './form-read.mjs';
 import { requireModule } from './pdf-modules.mjs';
 
-const VERSION = '0.1.0';
 const FORM_SCHEMA = 'quillmark/form@0.3.0';
-
-const args = process.argv.slice(2);
-const force = args.includes('--force');
-const [source, target] = args.filter((arg) => !arg.startsWith('--'));
-if (!source || !target) {
-	console.error('Usage: node form-to-quill.mjs <form.pdf> <quills/name> [--force]');
-	process.exit(2);
-}
-const name = basename(target);
-if (!/^[a-z][a-z0-9_]*$/.test(name)) {
-	console.error(`${name} is not a quill name: use snake_case, as quills/<name>.`);
-	process.exit(2);
-}
-const directory = join(target, VERSION);
-if (!force && (await stat(directory).catch(() => null))) {
-	console.error(`${directory} exists; pass --force to write over it.`);
-	process.exit(2);
-}
-
-let form;
-try {
-	form = await readForm(source);
-} catch (error) {
-	console.error(error.message);
-	process.exit(2);
-}
 
 const round = (value) => Math.round(value * 100) / 100;
 
@@ -86,15 +53,6 @@ const keyOf = (words, index) => {
 	if (/^\d/.test(key)) key = `field_${key}`;
 	return key.slice(0, MAX_KEY).replace(/_+$/, '');
 };
-
-const taken = new Set(['body']);
-function claim(key) {
-	let unique = key;
-	for (let n = 2; taken.has(unique); n++)
-		unique = `${key.slice(0, MAX_KEY - String(n).length - 1).replace(/_+$/, '')}_${n}`;
-	taken.add(unique);
-	return unique;
-}
 
 /**
  * Keys for labels that share their first words, each told apart by the words where the labels
@@ -149,15 +107,7 @@ const OUTSIDE_1252 = new RegExp(`[^${CP1252}]`, 'g');
  * Helvetica at 65% of the box's height, between 4 and 12 pt, shrinking a line to the box's
  * width or wrapped lines to its height, and warns below 6 pt.
  */
-let helvetica;
-try {
-	const { PDFDocument, StandardFonts } = await requireModule('pdf-lib');
-	helvetica = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
-} catch (error) {
-	console.error(error.message);
-	process.exit(2);
-}
-function readable(value, { w, h }, lines) {
+function readable(helvetica, value, { w, h }, lines) {
 	const width = (text) => helvetica.widthOfTextAtSize(text.replace(OUTSIDE_1252, '?'), 1);
 	const room = w - 4;
 	let size = Math.min(Math.max(h * 0.65, 4), 12);
@@ -188,44 +138,6 @@ function readable(value, { w, h }, lines) {
 const rectOf = ({ x, y, w, h }) => ({ x: round(x), y: round(y), w: round(w), h: round(h) });
 
 /**
- * Each form field once, in page then reading order, with every box it fills. Boxes whose
- * heights mostly overlap read as one row, left to right, so a box a fraction of a point higher
- * than its neighbour does not jump ahead of it.
- */
-const rows = [];
-for (const widget of form.pages
-	.flatMap((page) => page.fields)
-	.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x)) {
-	const { y, h } = widget.rect;
-	const row = rows.findLast(
-		(each) =>
-			each.page === widget.page &&
-			Math.min(y + h, each.y + each.h) - Math.max(y, each.y) >= 0.5 * Math.max(h, each.h)
-	);
-	if (row) row.members.push(widget);
-	else rows.push({ page: widget.page, y, h, members: [widget] });
-}
-const widgets = rows.flatMap((row) => row.members.sort((a, b) => a.rect.x - b.rect.x));
-const groups = new Map();
-for (const widget of widgets) {
-	const identity =
-		widget.kind === 'radio'
-			? `radio:${widget.groupId ?? widget.group.join('.')}`
-			: `${widget.kind}:${widget.id ?? widget.path.join('.')}`;
-	if (!groups.has(identity)) groups.set(identity, []);
-	groups.get(identity).push(widget);
-}
-
-/** A box name in `Form.yaml`, unique among every box the quill places. */
-const boxes = new Set();
-function boxName(base) {
-	let unique = base;
-	for (let n = 2; boxes.has(unique); n++) unique = `${base}_${n}`;
-	boxes.add(unique);
-	return unique;
-}
-
-/**
  * The value each button of a group stands for: its export value, else its caption or name
  * where the export values do not tell the buttons apart.
  */
@@ -248,136 +160,6 @@ const named = (keys, few = 6) =>
 		? `${keys.slice(0, few).join(', ')} and ${keys.length - few} more`
 		: keys.join(', ');
 
-const fields = {};
-const placed = [];
-const unbound = [];
-const report = [];
-const traits = new Map();
-const filled = [];
-const outside = [];
-const bound = [...groups.values()].filter(([first]) => first.kind !== 'signature');
-const labelsOf = (members) => {
-	const [first] = members;
-	const tooltip = members.map((member) => member.tooltip).find(Boolean);
-	const lone = first.kind === 'radio' && members.length === 1;
-	const caption =
-		first.kind === 'radio' && !lone ? null : members.map((member) => member.caption).find(Boolean);
-	const path = first.kind === 'radio' ? first.group : first.unnamed ? [] : first.path;
-	return { tooltip, caption, path, lone };
-};
-const keys = distinguished(
-	bound.map((members) => {
-		const { tooltip, caption, path } = labelsOf(members);
-		return keyWords(path, describe(tooltip, caption));
-	}),
-	bound.map((members) => [...groups.values()].indexOf(members) + 1)
-);
-let index = 0;
-for (const members of groups.values()) {
-	index++;
-	const [first] = members;
-	if (first.kind === 'signature') {
-		for (const member of members)
-			unbound.push({
-				name: boxName(
-					keyOf(keyWords(member.unnamed ? [] : member.path, member.tooltip ?? 'signature'), index)
-				),
-				type: 'signature',
-				page: member.page,
-				rect: rectOf(member.rect),
-				...(describe(member.tooltip) ? { tooltip: describe(member.tooltip) } : {})
-			});
-		continue;
-	}
-	const { tooltip, caption, lone } = labelsOf(members);
-	const kind = lone
-		? 'checkbox'
-		: first.kind === 'checkbox' && new Set(members.map((member) => member.option)).size > 1
-			? 'radio'
-			: first.kind;
-	const options = kind === 'radio' ? optionsOf(members) : null;
-	const key = claim(keys[bound.indexOf(members)]);
-	const spec = {};
-	const shipped = members.map((member) => member.value).find((value) => value != null);
-	let initial;
-	if (kind === 'text' || kind === 'multiline') {
-		spec.type = 'text';
-		const lines = members.some((member) => member.kind === 'multiline');
-		if (lines) spec.shape = 'lines';
-		const max = members.map((member) => member.maxLen).find((value) => value > 0);
-		if (max) spec.max = max;
-		if (typeof shipped === 'string') initial = lines ? shipped : shipped.replace(/\s*\n\s*/g, ' ');
-		if (initial && max && initial.length > max) {
-			report.push(`${key}: its default is longer than its ${max} characters, not carried`);
-			initial = undefined;
-		}
-		if (initial && !members.every((member) => readable(initial, member.rect, lines))) {
-			report.push(
-				`${key}: its default "${initial}" prints too small to read in its box, not carried`
-			);
-			initial = undefined;
-		}
-	} else if (kind === 'checkbox') {
-		spec.type = 'boolean';
-		if (members.some(checked)) initial = true;
-	} else if (kind === 'choice' || kind === 'radio') {
-		const values = [];
-		for (const value of kind === 'choice'
-			? first.options.map((option) => String(option.value ?? '').trim())
-			: options)
-			if (value && !values.includes(value)) values.push(value);
-		if (values.length === 0) {
-			report.push(`${key}: a dropdown with no options, left out`);
-			continue;
-		}
-		spec.type = 'enum';
-		spec.values = values;
-		if (kind === 'radio') {
-			const at = members.findIndex(checked);
-			if (at !== -1) initial = options[at];
-		} else if (typeof shipped === 'string' && shipped.trim()) {
-			const wanted = shipped.trim();
-			initial =
-				first.options.find((option) => option.value === wanted || option.label === wanted)?.value ||
-				undefined;
-			if (!values.includes(initial)) {
-				report.push(`${key}: its default "${wanted}" is none of its options, not carried`);
-				initial = undefined;
-			} else if (!members.every((member) => readable(initial, member.rect, false))) {
-				report.push(
-					`${key}: its default "${initial}" prints too small to read in its box, not carried`
-				);
-				initial = undefined;
-			}
-		}
-		if (!values.every((value) => WINDOWS_1252.test(value))) outside.push(key);
-	}
-	const title = describe(caption);
-	const told = describe(tooltip);
-	if (title) spec.title = title;
-	if (told && told.toLowerCase() !== title?.toLowerCase()) spec.description = told;
-	if (initial !== undefined) {
-		spec.default = initial;
-		if (typeof initial === 'string' && !WINDOWS_1252.test(initial) && !outside.includes(key))
-			outside.push(key);
-	}
-	if (members.some((member) => member.filled)) filled.push(key);
-	for (const trait of new Set(members.flatMap((member) => member.traits ?? [])))
-		traits.set(trait, [...(traits.get(trait) ?? []), key]);
-	fields[key] = spec;
-	members.forEach((member, at) => {
-		const entry = {
-			name: boxName(members.length > 1 ? `${key}_${at + 1}` : key),
-			schema_field: key,
-			page: member.page,
-			rect: rectOf(member.rect)
-		};
-		if (kind === 'radio') entry.option = options[at];
-		if (spec.title && !spec.description) entry.tooltip = spec.title;
-		placed.push(entry);
-	});
-}
-
 /** What each trait a form field carries becomes in the quill. */
 const TRAITS = {
 	'read-only': 'Read-only, filled like any other field',
@@ -391,40 +173,9 @@ const TRAITS = {
 	editable: 'Dropdown a writer could type into, made a fixed choice'
 };
 const CHANGED = new Set(['list box', 'multi-select', 'editable']);
-for (const [trait, holders] of traits)
-	report.push(
-		`${TRAITS[trait]} (${holders.length}): ${named(holders, CHANGED.has(trait) ? holders.length : 6)}`
-	);
-if (filled.length)
-	report.push(`Filled in, the value not carried as a default (${filled.length}): ${named(filled)}`);
-if (outside.length)
-	report.push(
-		`${named(outside)}: a default or option holds characters outside Windows-1252, which the form's drawn preview shows as "?"`
-	);
-
-const title = form.title ?? basename(source).replace(/\.pdf$/i, '');
-const quill = {
-	quill: {
-		name,
-		version: VERSION,
-		backend: 'acroform',
-		description: `${title}, filled in as its own PDF form`
-	},
-	schema: {
-		main: {
-			title,
-			fields
-		}
-	}
-};
-const spec = {
-	schema: FORM_SCHEMA,
-	fields: placed,
-	...(unbound.length ? { widgets: unbound } : {})
-};
 
 /** The background: a fillable form's own pages without their fields, or the XFA layout drawn. */
-async function background() {
+async function background(form, source) {
 	const { PDFDocument, PDFName, rgb, LineCapStyle } = await requireModule('pdf-lib');
 	if (form.kind === 'acroform') {
 		let document;
@@ -576,43 +327,250 @@ async function background() {
 	return document.save({ useObjectStreams: false, addDefaultPage: false });
 }
 
-let pdf;
-try {
-	pdf = await background();
-} catch (error) {
-	console.error(error.message);
-	process.exit(2);
+/**
+ * The quill `form` at `source` makes, named `name` at `version`: its three files, what it holds,
+ * and a line for each thing substituted or not carried over.
+ * @param {string} source
+ * @param {{ name: string, version: string }} quill
+ */
+export async function formQuill(source, { name, version }) {
+	const form = await readForm(source);
+	const { PDFDocument, StandardFonts } = await requireModule('pdf-lib');
+	const helvetica = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+
+	const taken = new Set(['body']);
+	function claim(key) {
+		let unique = key;
+		for (let n = 2; taken.has(unique); n++)
+			unique = `${key.slice(0, MAX_KEY - String(n).length - 1).replace(/_+$/, '')}_${n}`;
+		taken.add(unique);
+		return unique;
+	}
+
+	/**
+	 * Each form field once, in page then reading order, with every box it fills. Boxes whose
+	 * heights mostly overlap read as one row, left to right, so a box a fraction of a point higher
+	 * than its neighbour does not jump ahead of it.
+	 */
+	const rows = [];
+	for (const widget of form.pages
+		.flatMap((page) => page.fields)
+		.sort((a, b) => a.page - b.page || a.rect.y - b.rect.y || a.rect.x - b.rect.x)) {
+		const { y, h } = widget.rect;
+		const row = rows.findLast(
+			(each) =>
+				each.page === widget.page &&
+				Math.min(y + h, each.y + each.h) - Math.max(y, each.y) >= 0.5 * Math.max(h, each.h)
+		);
+		if (row) row.members.push(widget);
+		else rows.push({ page: widget.page, y, h, members: [widget] });
+	}
+	const widgets = rows.flatMap((row) => row.members.sort((a, b) => a.rect.x - b.rect.x));
+	const groups = new Map();
+	for (const widget of widgets) {
+		const identity =
+			widget.kind === 'radio'
+				? `radio:${widget.groupId ?? widget.group.join('.')}`
+				: `${widget.kind}:${widget.id ?? widget.path.join('.')}`;
+		if (!groups.has(identity)) groups.set(identity, []);
+		groups.get(identity).push(widget);
+	}
+
+	/** A box name in `Form.yaml`, unique among every box the quill places. */
+	const boxes = new Set();
+	function boxName(base) {
+		let unique = base;
+		for (let n = 2; boxes.has(unique); n++) unique = `${base}_${n}`;
+		boxes.add(unique);
+		return unique;
+	}
+
+	const fields = {};
+	const placed = [];
+	const unbound = [];
+	const report = [];
+	const traits = new Map();
+	const filled = [];
+	const outside = [];
+	const bound = [...groups.values()].filter(([first]) => first.kind !== 'signature');
+	const labelsOf = (members) => {
+		const [first] = members;
+		const tooltip = members.map((member) => member.tooltip).find(Boolean);
+		const lone = first.kind === 'radio' && members.length === 1;
+		const caption =
+			first.kind === 'radio' && !lone
+				? null
+				: members.map((member) => member.caption).find(Boolean);
+		const path = first.kind === 'radio' ? first.group : first.unnamed ? [] : first.path;
+		return { tooltip, caption, path, lone };
+	};
+	const keys = distinguished(
+		bound.map((members) => {
+			const { tooltip, caption, path } = labelsOf(members);
+			return keyWords(path, describe(tooltip, caption));
+		}),
+		bound.map((members) => [...groups.values()].indexOf(members) + 1)
+	);
+	let index = 0;
+	for (const members of groups.values()) {
+		index++;
+		const [first] = members;
+		if (first.kind === 'signature') {
+			for (const member of members)
+				unbound.push({
+					name: boxName(
+						keyOf(keyWords(member.unnamed ? [] : member.path, member.tooltip ?? 'signature'), index)
+					),
+					type: 'signature',
+					page: member.page,
+					rect: rectOf(member.rect),
+					...(describe(member.tooltip) ? { tooltip: describe(member.tooltip) } : {})
+				});
+			continue;
+		}
+		const { tooltip, caption, lone } = labelsOf(members);
+		const kind = lone
+			? 'checkbox'
+			: first.kind === 'checkbox' && new Set(members.map((member) => member.option)).size > 1
+				? 'radio'
+				: first.kind;
+		const options = kind === 'radio' ? optionsOf(members) : null;
+		const key = claim(keys[bound.indexOf(members)]);
+		const spec = {};
+		const shipped = members.map((member) => member.value).find((value) => value != null);
+		let initial;
+		if (kind === 'text' || kind === 'multiline') {
+			spec.type = 'text';
+			const lines = members.some((member) => member.kind === 'multiline');
+			if (lines) spec.shape = 'lines';
+			const max = members.map((member) => member.maxLen).find((value) => value > 0);
+			if (max) spec.max = max;
+			if (typeof shipped === 'string')
+				initial = lines ? shipped : shipped.replace(/\s*\n\s*/g, ' ');
+			if (initial && max && initial.length > max) {
+				report.push(`${key}: its default is longer than its ${max} characters, not carried`);
+				initial = undefined;
+			}
+			if (initial && !members.every((member) => readable(helvetica, initial, member.rect, lines))) {
+				report.push(
+					`${key}: its default "${initial}" prints too small to read in its box, not carried`
+				);
+				initial = undefined;
+			}
+		} else if (kind === 'checkbox') {
+			spec.type = 'boolean';
+			if (members.some(checked)) initial = true;
+		} else if (kind === 'choice' || kind === 'radio') {
+			const values = [];
+			for (const value of kind === 'choice'
+				? first.options.map((option) => String(option.value ?? '').trim())
+				: options)
+				if (value && !values.includes(value)) values.push(value);
+			if (values.length === 0) {
+				report.push(`${key}: a dropdown with no options, left out`);
+				continue;
+			}
+			spec.type = 'enum';
+			spec.values = values;
+			if (kind === 'radio') {
+				const at = members.findIndex(checked);
+				if (at !== -1) initial = options[at];
+			} else if (typeof shipped === 'string' && shipped.trim()) {
+				const wanted = shipped.trim();
+				initial =
+					first.options.find((option) => option.value === wanted || option.label === wanted)
+						?.value || undefined;
+				if (!values.includes(initial)) {
+					report.push(`${key}: its default "${wanted}" is none of its options, not carried`);
+					initial = undefined;
+				} else if (!members.every((member) => readable(helvetica, initial, member.rect, false))) {
+					report.push(
+						`${key}: its default "${initial}" prints too small to read in its box, not carried`
+					);
+					initial = undefined;
+				}
+			}
+			if (!values.every((value) => WINDOWS_1252.test(value))) outside.push(key);
+		}
+		const title = describe(caption);
+		const told = describe(tooltip);
+		if (title) spec.title = title;
+		if (told && told.toLowerCase() !== title?.toLowerCase()) spec.description = told;
+		if (initial !== undefined) {
+			spec.default = initial;
+			if (typeof initial === 'string' && !WINDOWS_1252.test(initial) && !outside.includes(key))
+				outside.push(key);
+		}
+		if (members.some((member) => member.filled)) filled.push(key);
+		for (const trait of new Set(members.flatMap((member) => member.traits ?? [])))
+			traits.set(trait, [...(traits.get(trait) ?? []), key]);
+		fields[key] = spec;
+		members.forEach((member, at) => {
+			const entry = {
+				name: boxName(members.length > 1 ? `${key}_${at + 1}` : key),
+				schema_field: key,
+				page: member.page,
+				rect: rectOf(member.rect)
+			};
+			if (kind === 'radio') entry.option = options[at];
+			if (spec.title && !spec.description) entry.tooltip = spec.title;
+			placed.push(entry);
+		});
+	}
+
+	for (const [trait, holders] of traits)
+		report.push(
+			`${TRAITS[trait]} (${holders.length}): ${named(holders, CHANGED.has(trait) ? holders.length : 6)}`
+		);
+	if (filled.length)
+		report.push(
+			`Filled in, the value not carried as a default (${filled.length}): ${named(filled)}`
+		);
+	if (outside.length)
+		report.push(
+			`${named(outside)}: a default or option holds characters outside Windows-1252, which the form's drawn preview shows as "?"`
+		);
+
+	const title = form.title ?? basename(source).replace(/\.pdf$/i, '');
+	const quill = {
+		quill: {
+			name,
+			version,
+			backend: 'acroform',
+			description: `${title}, filled in as its own PDF form`
+		},
+		schema: {
+			main: {
+				title,
+				fields
+			}
+		}
+	};
+	const spec = {
+		schema: FORM_SCHEMA,
+		fields: placed,
+		...(unbound.length ? { widgets: unbound } : {})
+	};
+
+	const pdf = await background(form, source);
+	const yaml = (value) => stringify(value, { lineWidth: 0, version: '1.1' });
+	const types = {};
+	for (const each of Object.values(fields)) types[each.type] = (types[each.type] ?? 0) + 1;
+	return {
+		kind: form.kind,
+		files: new Map([
+			['Quill.yaml', new TextEncoder().encode(yaml(quill))],
+			['Form.yaml', new TextEncoder().encode(yaml(spec))],
+			['form.pdf', pdf]
+		]),
+		pages: form.pages.length,
+		fields: types,
+		boxes: placed.length,
+		signatures: unbound.length,
+		notes: [
+			...[...form.substituted].map(([typeface, family]) => `${typeface} is set in ${family}.`),
+			...form.dropped,
+			...report
+		]
+	};
 }
-
-await mkdir(directory, { recursive: true });
-const yaml = (value) => stringify(value, { lineWidth: 0, version: '1.1' });
-await writeFile(join(directory, 'Quill.yaml'), yaml(quill));
-await writeFile(join(directory, 'Form.yaml'), yaml(spec));
-await writeFile(join(directory, 'form.pdf'), pdf);
-
-const kinds = {};
-for (const each of Object.values(fields)) kinds[each.type] = (kinds[each.type] ?? 0) + 1;
-console.log(
-	`${directory}: ${form.kind === 'xfa' ? 'an XFA form, its background drawn from its layout' : 'a fillable form, its pages kept'}; ${form.pages.length} page${form.pages.length === 1 ? '' : 's'}, ${Object.keys(fields).length} fields (${Object.entries(
-		kinds
-	)
-		.map(([type, count]) => `${count} ${type}`)
-		.join(
-			', '
-		)}), ${placed.length} boxes${unbound.length ? `, ${unbound.length} signature boxes` : ''}.`
-);
-for (const [named, family] of form.substituted) console.log(`  ${named} is set in ${family}.`);
-for (const line of [...form.dropped, ...report]) console.log(`  ${line}`);
-const comparePath = fileURLToPath(new URL('compare.mjs', import.meta.url));
-const compare = relative(process.cwd(), comparePath).startsWith('..')
-	? comparePath
-	: relative(process.cwd(), comparePath);
-const rendered = `${name}-example.pdf`;
-console.log(
-	[
-		'Next:',
-		`  1. In Quill.yaml, give each field a plain name, a description and an example; in Form.yaml, rename its schema_field to match.`,
-		`  2. npx quillmark render ${name} -o ${rendered}`,
-		`  3. node ${compare} ${source} ${rendered} --tolerance 1, and look at every page of ${rendered}.`
-	].join('\n')
-);

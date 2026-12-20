@@ -1,6 +1,6 @@
 # quillmark
 
-`quillmark` runs the Quillmark App over your forms: a web page where people pick a form, fill it in, watch the page and download it as PDF or Word, and a REST API that validates and renders the same forms for code. It also makes the forms it serves: start one or adopt a Typst project, gate it in CI, and watch it redraw as you edit.
+`quillmark` runs the Quillmark App over your forms: a web page where people pick a form, fill it in, watch the page and download it as PDF or Word, and a REST API that validates and renders the same forms for code. It also makes the forms it serves: start one or adopt a Typst project or a PDF form, gate it in CI, and watch it redraw as you edit.
 
 Each form is a quill, a document format: the fields a document fills in and the plate that prints them, a Typst file that typesets new pages or an existing PDF form whose fields an `acroform` quill fills. A quill is a directory holding `Quill.yaml`, and a `.quill` is that directory packed into one file. Several quills, or several versions of one, sit in a `quills/` folder at `quills/<name>/<x.y.z>/`, and that folder packed is a quiver: `quiver.json` and one `.quill` per quill. [Creating Quills](https://quillmark.dev/quills/creating-quills/) walks through a quill one file at a time, and the [Glossary](https://quillmark.dev/getting-started/glossary/) defines the rest of the terms.
 
@@ -66,6 +66,20 @@ npx quillmark adopt                           # top up the quill at or above the
 ```
 
 Nothing is written unless the quill renders. A directory holding `packages/` and no `Quill.yaml` is refused, as is a main file other than the plate `Quill.yaml` names, a `--name` other than its name, an `--out` that is not empty, a Universe package that is a library with no template, and a package outside `@preview`.
+
+## Adopting a PDF form
+
+A PDF form, fillable or XFA, becomes an `acroform` quill that fills the form's own fields rather than a page redrawn in Typst. It is laid in a new directory named after the file, or where `-o` names:
+
+```sh
+npm install --no-save quillmark pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5
+npx quillmark adopt leave-request.pdf -o quills/leave/0.1.0 --name leave
+npx quillmark render leave -o leave-example.pdf
+```
+
+The quill holds three files: `Quill.yaml`, a field for each form field, typed from it (text with its length and lines, a check box as a boolean, a list or a radio group as an enum, its caption as the title and its tooltip as the description, its shipped value as the default); `Form.yaml`, placing each field's boxes; and `form.pdf`, the background the fields are filled over. A fillable form's background is its own pages with the fields taken off; a pure XFA form's is drawn from its template's layout, with Carlito for Calibri and the font suite's metric twins for the faces it names. `adopt` prints each face it substituted and each thing it could not carry over, such as a comb, a password or a list box made a dropdown, and nothing is written unless the quill renders. The keys come from the form's own field names, so give each field a plain name in `Quill.yaml` and rename its `schema_field` in `Form.yaml` to match. A PDF with no form fields is a document, refused with the method that builds its quill from it as an example.
+
+Reading and drawing a PDF takes pdfjs-dist, pdf-lib, fontkit and Carlito, which quillmark does not carry: install them beside it with the line above, which names quillmark too since `--no-save` removes what the directory's own `package.json` does not list. Without them `adopt` stops and prints that line.
 
 ## Several quills
 
@@ -221,7 +235,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | Verb                                 | What it does                                                                           |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `quillmark init [<dir>]`             | lay a new quill, named after the directory, or after `<name>/<x.y.z>/`                 |
-| `quillmark adopt [<source>]`         | make a Typst project, or a Typst Universe template, a quill, or top one up             |
+| `quillmark adopt [<source>]`         | make a Typst project, a Typst Universe template or a PDF form a quill, or top one up   |
 | `quillmark check [target] [doc.md…]` | the gate: a quill renders, or documents fit their quill's schema                       |
 | `quillmark render [target] [doc.md]` | render a quill's example, its blank form or a document to one file                     |
 | `quillmark serve [target]`           | run the Quillmark App over the target: its web page and REST API; `-w` repacks on save |
@@ -244,8 +258,8 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `-o`, `--out <file>`   | `pack`                                              | one quill's `.quill`, `<name>-<version>.quill` in the working directory by default, or in the quill's `out/` inside it                                                                                                                  |
 | `-o`, `--out <dir>`    | `pack`                                              | a `quills/` folder's built quiver, `quiver.json` and a `.quill` per quill; required                                                                                                                                                     |
 | `-o`, `--out <dir>`    | `build`                                             | the deploy directory: `dist` at a `quills/` folder, `out/dist` in a lone quill, else `dist` in the working directory                                                                                                                    |
-| `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template is laid in a new directory named after the quill                                                                             |
-| `--name <name>`        | `adopt`                                             | the quill's name, the package's or the project directory's in `snake_case` by default                                                                                                                                                   |
+| `-o`, `--out <dir>`    | `adopt`                                             | where the quill is laid; without one a project on disk is adopted where it stands, and a Universe template or a PDF form is laid in a new directory named after the quill                                                               |
+| `--name <name>`        | `adopt`                                             | the quill's name, the package's, the project directory's or the PDF's in `snake_case` by default                                                                                                                                        |
 | `--empty-out-dir`      | `build`, `pack`                                     | clear `-o` even when it holds files quillmark did not write, which is refused without it                                                                                                                                                |
 | `-D`, `--drafts`       | `build`, `pack`, `serve`                            | admit versions below `0.1.0` from a `quills/` folder; `check` renders every version, and `serve --watch` always packs them                                                                                                              |
 | `-w`, `--watch`        | `serve`                                             | repack and reload the page on every save, with the author's controls; a quill that does not load is shown rather than fatal                                                                                                             |

@@ -32,6 +32,8 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **Only `adopt` reaches the network, and only Typst Universe.** A fetched package is vendored into the quill and kept nowhere else, so a render still fetches nothing. A render that misses a `@preview` package, or a family `@quillmark/fonts` lays, names `adopt` in that diagnostic's hint instead, so what renders is what the quill holds and packs. A package under another namespace is the adopter's to lay.
 
+**A PDF form's readers are installed beside quillmark, not carried.** `adopt <form.pdf>` and the skill's PDF scripts load pdfjs-dist, pdf-lib, fontkit and Carlito from the install beside quillmark, and stop with the one install line `pdf-modules.mjs` holds when one is missing, since about 65 MB of PDF code would ride in every install that serves or renders and never converts a form. The converter is `skill/scripts/form-quill.mjs`, beside the readers it shares with `intake` and `compare`, and the bin imports it from there. Rejected: a converter script beside `adopt`, which was a second command for making a quill, with its own name rules, layout and next steps.
+
 **No installed font is read.** A family no file supplies is reported for the person to supply, so no font leaves a machine by this tool's hand. The faces the Typst CLI embeds come out of `@quillmark/fonts` with their licence texts, since a bare Typst document expects them, New Computer Modern as the TrueType build a Word file can embed, and so do the TeX Gyre families templates name.
 
 ### What `docs` prints
