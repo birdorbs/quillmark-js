@@ -13,6 +13,8 @@ export interface FillStrings {
 	unencodable: string;
 	/** On a box whose text is not a value its field takes. */
 	refused: string;
+	/** On a date box whose text is not a date as the document writes one. */
+	date: string;
 }
 
 /** The package's English. */
@@ -23,7 +25,8 @@ export const DEFAULT_FILL_STRINGS: FillStrings = {
 	about: (label) => `About ${label}`,
 	overflows: 'Some of this text does not fit the box.',
 	unencodable: 'A character here prints as a question mark.',
-	refused: 'This is not a value the field takes.'
+	refused: 'This is not a value the field takes.',
+	date: 'Write the date as YYYY-MM-DD.'
 };
 
 /** A consumer's wording: any subset, the rest the package's. */

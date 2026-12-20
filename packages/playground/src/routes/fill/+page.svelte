@@ -2,7 +2,8 @@
   Fill beside Edit, on one workspace: the page as the place a reader answers, and the schema's
   own controls for what a box cannot hold. The workspace takes Fill as its preview, compiles
   what either surface writes, and each surface re-reads what the other wrote. `?solo` mounts Fill
-  alone, compiling its own session. Reached by its address (README §Routes).
+  alone, compiling its own session; the buttons under it are Fill's own undo, for a reader with
+  no keyboard. Reached by its address (README §Routes).
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
@@ -24,6 +25,7 @@
 	let own = $state.raw<LiveSession>();
 	let error = $state<string>();
 	let writes = $state(0);
+	let can = $state.raw({ undo: false, redo: false });
 
 	let editor = $state.raw<ReturnType<Surfaces['VisualEditor']>>();
 	let fill = $state.raw<ReturnType<Surfaces['Fill']>>();
@@ -102,6 +104,7 @@
 					{session}
 					onWrite={solo ? () => writes++ : onWrite}
 					settle={ws?.flush}
+					onHistory={(next) => (can = next)}
 					onPick={ws?.preview.onPick}
 					onError={ws?.preview.onError}
 				/>
@@ -122,7 +125,23 @@
 			</section>
 		{/if}
 	</div>
-	<p class="qm-readout" data-testid="writes">writes: {writes}</p>
+	<div class="foot">
+		<button
+			class="qm-control"
+			type="button"
+			data-testid="undo"
+			disabled={!can.undo}
+			onclick={() => fill?.undo()}>Undo</button
+		>
+		<button
+			class="qm-control"
+			type="button"
+			data-testid="redo"
+			disabled={!can.redo}
+			onclick={() => fill?.redo()}>Redo</button
+		>
+		<p class="qm-readout" data-testid="writes">writes: {writes}</p>
+	</div>
 </main>
 
 <style>
@@ -146,6 +165,12 @@
 	.pane {
 		height: var(--pg-demo);
 		min-width: 0;
+	}
+
+	.foot {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-2);
 	}
 
 	.qm-readout {

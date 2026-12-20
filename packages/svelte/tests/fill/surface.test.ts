@@ -159,6 +159,17 @@ describe('Fill over a form', () => {
 		expect(box.querySelector('.qm-fill-control')).toBeNull();
 	});
 
+	it('clears a choice by its blank, which rests blank over a default', async () => {
+		mount();
+		const box = stop('main.favorite_color');
+		box.focus();
+		const select = box.querySelector('select')!;
+		select.value = '';
+		select.dispatchEvent(new Event('change'));
+		await fill!.close();
+		expect(value('favorite_color')).toBe('');
+	});
+
 	it('parks a description beside the box it describes', () => {
 		mount();
 		const box = stop('main.full_name');
@@ -175,8 +186,10 @@ describe('Fill over radio buttons, numbers and card slots', () => {
 	});
 
 	const radios = (): HTMLElement[] => [...layer.querySelectorAll<HTMLElement>('[role="radio"]')];
-	const key = (el: HTMLElement, name: string): boolean =>
-		el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+	const key = (el: HTMLElement, name: string, mods: KeyboardEventInit = {}): boolean =>
+		el.dispatchEvent(
+			new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...mods })
+		);
 
 	it("groups a field's radio buttons under one tab stop, and walks them by arrow", () => {
 		mount();
@@ -225,6 +238,84 @@ describe('Fill over radio buttons, numbers and card slots', () => {
 				.resolve()
 				.main.fields.find((f) => f.name === 'office')?.source
 		).toBe('authored');
+	});
+
+	it('ticks a matrix member by its checkbox, and unticks it out of the document', () => {
+		mount();
+		const box = stop('main.quals.alpha');
+		expect(box.getAttribute('role')).toBe('checkbox');
+		box.click();
+		expect(box.getAttribute('aria-checked')).toBe('true');
+		expect(value('quals')).toHaveProperty('alpha');
+		stop('main.quals.alpha').click();
+		expect(value('quals')).toBeUndefined();
+	});
+
+	it("types a matrix member's column in its box, which holds the member", async () => {
+		mount();
+		const box = stop('main.quals.bravo.detail');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '2024');
+		await fill!.close();
+		expect(value('quals')).toEqual({ bravo: { detail: '2024' } });
+		expect(stop('main.quals.bravo').getAttribute('aria-checked')).toBe('true');
+		expect(fill!.undo()).toBe(true);
+		expect(value('quals')).toBeUndefined();
+	});
+
+	it('types a date in its box as the document writes one, and flags what is none', () => {
+		mount();
+		const box = stop('main.when');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, 'tomorrow-ish');
+		expect(box.hasAttribute('data-refused')).toBe(true);
+		expect(value('when')).toBeUndefined();
+		type(control, '2026-01-05');
+		expect(box.hasAttribute('data-refused')).toBe(false);
+		expect(value('when')).toBe('2026-01-05');
+	});
+
+	it('opens an unanswered box with what the page draws in it', () => {
+		mount();
+		const text = (field: string): string | null => {
+			const box = stop(field);
+			box.focus();
+			return box.querySelector<HTMLElement>('.qm-fill-control')!.textContent;
+		};
+		expect(text('main.count')).toBe('');
+		expect(text('main.age')).not.toBe('');
+	});
+
+	it("takes back a box's typing as one step, then a toggle, and puts each back", async () => {
+		const can: { undo: boolean; redo: boolean }[] = [];
+		mount({ onHistory: (now) => can.push(now) });
+		const was = { color: value('color'), remarks: value('remarks') };
+		const box = stop('main.remarks');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, 'a');
+		type(control, 'ab');
+		await fill!.close();
+		radios()[2].click();
+		const picked = value('color');
+		expect(can.at(-1)).toEqual({ undo: true, redo: false });
+
+		key(radios()[2], 'z', { ctrlKey: true });
+		expect(value('color')).toBe(was.color);
+		expect(value('remarks')).toBe('ab');
+		expect(fill!.undo()).toBe(true);
+		expect(value('remarks')).toBe(was.remarks);
+		expect(document.activeElement).toBe(stop('main.remarks'));
+		expect(stop('main.remarks').querySelector('.qm-fill-control')).toBeNull();
+		expect(fill!.undo()).toBe(false);
+		expect(can.at(-1)).toEqual({ undo: false, redo: true });
+
+		expect(fill!.redo()).toBe(true);
+		expect(value('remarks')).toBe('ab');
+		expect(fill!.redo()).toBe(true);
+		expect(value('color')).toBe(picked);
+		expect(fill!.redo()).toBe(false);
 	});
 
 	it('names the card a closed slot waits on by its title', () => {

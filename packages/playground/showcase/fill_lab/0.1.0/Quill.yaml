@@ -34,6 +34,17 @@ schema:
         description: A date.
       remarks:
         type: text
+      count:
+        type: integer?
+        description: An optional count, blank until answered.
+      quals:
+        type: matrix
+        members:
+          alpha: Alpha
+          bravo: Bravo
+        properties:
+          detail:
+            type: text
   ref:
     title: Reference
     fields:

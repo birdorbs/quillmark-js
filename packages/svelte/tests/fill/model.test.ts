@@ -25,6 +25,10 @@ describe('the door a box opens by', () => {
 			door: 'in-place',
 			typed: 'number'
 		});
+		expect(doorOf(text('main.a'), cell({ type: 'date' }))).toEqual({
+			door: 'in-place',
+			typed: 'date'
+		});
 		expect(
 			doorOf(text('main.a'), cell({ type: 'array', items: { type: 'text' } }, ['one', 'two']))
 		).toEqual({ door: 'in-place', typed: 'lines' });
@@ -33,7 +37,7 @@ describe('the door a box opens by', () => {
 	it('pops out where the box holds less than the value', () => {
 		for (const schema of [
 			{ type: 'richtext' },
-			{ type: 'date' },
+			{ type: 'datetime' },
 			{ type: 'array', items: { type: 'number' } }
 		] as QuillFieldSchema[])
 			expect(doorOf(text('main.a'), cell(schema)).door).toBe('pop-out');

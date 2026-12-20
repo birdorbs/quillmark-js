@@ -15,7 +15,7 @@ import type { QuillFieldSchema, Widget } from '@quillmark/wasm';
 export type Door = 'toggle' | 'in-place' | 'pop-out' | 'closed';
 
 /** How an in-place stop's text is its field's value. */
-export type Typed = 'text' | 'number' | 'lines';
+export type Typed = 'text' | 'number' | 'date' | 'lines';
 
 /** Why a closed stop is closed. */
 export type Closed = 'signer' | 'signature' | 'vacant';
@@ -51,8 +51,9 @@ const oneLine = (value: unknown): boolean => typeof value === 'string' && !value
 
 /**
  * The door `widget` opens by, given the cell its address resolves to. A text box is typed in
- * where the typed string is the value exactly: text, a number, or a list of one-line strings.
- * Anything richer (a date, marked-up prose, a list whose items hold more than a line) pops out.
+ * where the typed string is the value exactly: text, a number, a date as the document writes
+ * one, or a list of one-line strings. Anything richer (marked-up prose, a list whose items hold
+ * more than a line) pops out.
  */
 export function doorOf(
 	widget: Widget,
@@ -73,6 +74,7 @@ export function doorOf(
 		case 'text':
 			if (type === 'text') return { door: 'in-place', typed: 'text' };
 			if (type === 'number' || type === 'integer') return { door: 'in-place', typed: 'number' };
+			if (type === 'date') return { door: 'in-place', typed: 'date' };
 			if (
 				type === 'array' &&
 				cell.schema.items &&
@@ -103,6 +105,7 @@ export function valueOf(typed: Typed, text: string): Written {
 		if (text.trim() === '') return { clear: true };
 		return NUMBER.test(text.trim()) ? { value: Number(text) } : { refused: true };
 	}
+	if (typed === 'date') return text.trim() === '' ? { clear: true } : { value: text.trim() };
 	if (text === '') return { clear: true };
 	return { value: typed === 'lines' ? text.split('\n') : text };
 }

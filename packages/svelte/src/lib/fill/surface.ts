@@ -25,6 +25,8 @@ const COVER_INSET_PT = 0.75;
 const READABLE_PX = 13;
 /** The same, under a finger: below it a phone's browser zooms the whole host page itself. */
 const READABLE_TOUCH_PX = 16;
+/** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
+const KEYBOARD_ROOM_PX = 12;
 /** How near the page's top edge, in PDF pt, a box's description goes under it, not over. */
 const GUIDE_ROOM_PT = 60;
 
@@ -57,10 +59,17 @@ export interface FillOptions {
 	 * `setCaret` takes it. Without it such a box is inert.
 	 */
 	onPick?(at: Landing): void;
+	/** Whether Fill has a write of its own to take back, and one to put back, after each change. */
+	onHistory?(can: FillHistory): void;
 	onError?: EditorErrorHandler;
 	/** Where the form faces are, for a host that serves them itself; unset takes the package's. */
 	faces?: Partial<FillFaces>;
 	strings?: FillStringsInput;
+}
+
+export interface FillHistory {
+	undo: boolean;
+	redo: boolean;
 }
 
 export interface FillController {
@@ -72,7 +81,23 @@ export interface FillController {
 	setSession(next: LiveSession): void;
 	/** Close the open box. Resolves once the page under it is current. */
 	close(): Promise<void>;
+	/**
+	 * Take back Fill's newest write, a box's typing since it opened being one: the field rests as
+	 * the document held it before. `false` where there is none. `Mod-Z` on a resting box is this.
+	 */
+	undo(): boolean;
+	/** Put back the write `undo` took last, until Fill writes again. */
+	redo(): boolean;
 	destroy(): void;
+}
+
+/** One write of Fill's, as the document held the field before it and after. */
+interface Step {
+	field: DocPath;
+	before: unknown;
+	after: unknown;
+	/** The open box still writing it, so its keystrokes are one step. */
+	live?: Open;
 }
 
 interface Open {
@@ -140,6 +165,55 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			path
 		});
 	}
+
+	// ── History ──────────────────────────────────────────────────────────────
+
+	const done: Step[] = [];
+	const undone: Step[] = [];
+
+	const told = (): void => opts.onHistory?.({ undo: done.length > 0, redo: undone.length > 0 });
+
+	/** Write `value` at `field`, as one step or as more of the step `live` is writing. */
+	function commit(field: DocPath, value: unknown, live?: Open): void {
+		const before = binding.held(field);
+		binding.write(field, value);
+		const last = done.at(-1);
+		if (live && last?.live === live) last.after = binding.held(field);
+		else done.push({ field, before, after: binding.held(field), live });
+		undone.length = 0;
+		told();
+	}
+
+	function step(from: Step[], to: Step[], side: 'before' | 'after'): boolean {
+		void shut();
+		const taken = from.pop();
+		if (!taken) return false;
+		try {
+			binding.put(taken.field, taken[side]);
+		} catch (err) {
+			from.push(taken);
+			fault(`writing ${taken.field} was refused`, err, taken.field);
+			return false;
+		}
+		taken.live = undefined;
+		to.push(taken);
+		told();
+		wrote(taken.field, true);
+		const land = (): void => {
+			const el = [...els.values()].find((e) => e.dataset.field === taken.field);
+			if (!el || destroyed) return;
+			quiet = el;
+			el.focus({ preventScroll: true });
+			quiet = undefined;
+			el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+		};
+		if (opts.settle) void opts.settle().then(land, land);
+		else land();
+		return true;
+	}
+
+	const undo = (): boolean => step(done, undone, 'before');
+	const redo = (): boolean => step(undone, done, 'after');
 
 	// ── Compile ──────────────────────────────────────────────────────────────
 
@@ -304,6 +378,14 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 						? t.signature
 						: t.signer;
 		}
+		el.addEventListener('keydown', (e) => {
+			if (e.target !== el || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+			const key = e.key.toLowerCase();
+			if (key !== 'z' && key !== 'y') return;
+			e.preventDefault();
+			if (key === 'y' || e.shiftKey) redo();
+			else undo();
+		});
 		el.className = `qm-fill-stop qm-fill-${stop.door}`;
 		el.dataset.kind = widget.kind;
 		if (stop.field !== undefined) el.dataset.field = stop.field;
@@ -426,7 +508,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		else if (widget.kind === 'radio') value = widget.checked ? undefined : widget.option;
 		else return;
 		try {
-			binding.write(field, value);
+			commit(field, value);
 		} catch (err) {
 			return fault(`writing ${field} was refused`, err, field);
 		}
@@ -516,7 +598,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		let said = '';
 		for (const key of ['refused', 'overflows', 'unencodable'] as const) {
 			at.el.toggleAttribute(`data-${key}`, says[key]);
-			if (says[key] && !said) said = t[key];
+			if (says[key] && !said)
+				said = key === 'refused' && at.stop.typed === 'date' ? t.date : t[key];
 		}
 		const status = at.el.querySelector('.qm-fill-status');
 		if (status && status.textContent !== said) status.textContent = said;
@@ -538,7 +621,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 				: { clear: true };
 		if ('refused' in written) return flag(at, text, drawn, true);
 		try {
-			binding.write(field, 'clear' in written ? undefined : written.value);
+			commit(field, 'clear' in written ? undefined : written.value, at);
 		} catch {
 			// Text the field does not take is the reader's to finish, not a failure: the box says so.
 			return flag(at, text, drawn, true);
@@ -669,7 +752,32 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		}
 		control.focus({ preventScroll: true });
 		caret(control);
+		reveal();
+	}
+
+	/** Bring the open box into the pane, and over an on-screen keyboard where one stands. */
+	function reveal(): void {
+		const el = open?.el;
+		if (!el) return;
 		el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+		const seen = window.visualViewport;
+		if (!seen) return;
+		const under =
+			el.getBoundingClientRect().bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height;
+		if (under <= 0) return;
+		let pane: HTMLElement | null = el.parentElement;
+		while (
+			pane &&
+			!(
+				pane.scrollHeight > pane.clientHeight &&
+				/auto|scroll/.test(getComputedStyle(pane).overflowY)
+			)
+		)
+			pane = pane.parentElement;
+		const from = pane?.scrollTop ?? 0;
+		pane?.scrollBy(0, under);
+		const left = under - ((pane?.scrollTop ?? 0) - from);
+		if (left > 0) window.scrollBy(0, left);
 	}
 
 	/** Whether a stop the keyboard reaches stands after `el`, or before it. */
@@ -753,6 +861,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		zoomed = undefined;
 	}
 
+	window.visualViewport?.addEventListener('resize', reveal);
+
 	void loadFaces(document, { ...FILL_FACES, ...opts.faces }).then(() => {
 		if (open) fit(open, textIn(open.control));
 	});
@@ -764,7 +874,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			session = next;
 		},
 		close,
+		undo,
+		redo,
 		destroy() {
+			window.visualViewport?.removeEventListener('resize', reveal);
 			void shut();
 			destroyed = true;
 			clearTimeout(timer);

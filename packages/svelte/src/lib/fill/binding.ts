@@ -29,6 +29,10 @@ export interface Binding {
 	 * throws.
 	 */
 	write(field: DocPath, value: unknown): void;
+	/** What the document itself holds in the card field `field` lies in, `undefined` for nothing. */
+	held(field: DocPath): unknown;
+	/** Put back what {@link held} read: the card field `field` lies in, whole. */
+	put(field: DocPath, held: unknown): void;
 }
 
 type Step = string | number;
@@ -60,11 +64,21 @@ function routeOf(path: DocPath): Route | undefined {
 	return undefined;
 }
 
-const stepInto = (
-	schema: QuillFieldSchema | undefined,
-	step: Step
-): QuillFieldSchema | undefined =>
-	typeof step === 'number' ? schema?.items : schema?.properties?.[step];
+const typeOf = (schema: QuillFieldSchema | undefined): string | undefined =>
+	schema?.type.replace(/\?$/, '');
+
+/**
+ * The schema one step inside `schema`. A matrix's member is a tick with the matrix's columns
+ * inside it: held or not, so a `boolean` to the box that binds it.
+ */
+function stepInto(schema: QuillFieldSchema | undefined, step: Step): QuillFieldSchema | undefined {
+	if (typeof step === 'number') return schema?.items;
+	if (typeOf(schema) !== 'matrix') return schema?.properties?.[step];
+	const title = schema?.members?.[step];
+	return title === undefined
+		? undefined
+		: { type: 'boolean', title, properties: schema?.properties };
+}
 
 const valueInto = (value: unknown, step: Step): unknown =>
 	value != null && typeof value === 'object' ? (value as Record<Step, unknown>)[step] : undefined;
@@ -85,8 +99,8 @@ function literal(value: unknown): unknown {
 function emptied(schema: QuillFieldSchema | undefined): unknown {
 	const held = schema?.default;
 	if (held == null || held === '' || (Array.isArray(held) && held.length === 0)) return undefined;
-	const type = schema?.type.replace(/\?$/, '');
-	return type === 'text' ? '' : type === 'array' ? [] : undefined;
+	const type = typeOf(schema);
+	return type === 'text' || type === 'enum' ? '' : type === 'array' ? [] : undefined;
 }
 
 /** `whole` with the leaf at `steps` set to `leaf`, the containers on the way made as needed. */
@@ -123,6 +137,22 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 		return held && { value: literal(held.value), authored: held.source === 'authored' };
 	}
 
+	/** The document's own value of the card field `route` lies in: no default, no blank. */
+	function stored(route: Route): unknown {
+		try {
+			return reader.get(route.addr);
+		} catch {
+			return undefined;
+		}
+	}
+
+	function store({ addr }: Route, whole: unknown): void {
+		if (whole === undefined) doc.removeField(addr);
+		else if (addr.card === undefined) writer.set(addr.field, whole);
+		else writer.card(addr.card).set(addr.field, whole);
+		resolved = undefined;
+	}
+
 	return {
 		read() {
 			resolved = undefined;
@@ -153,17 +183,29 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 			const route = routeOf(field);
 			if (!route) throw new Error(`${field} names no field`);
 			const { addr, steps } = route;
+			const top = schema[route.kind]?.fields[addr.field];
 			let whole = value;
 			if (steps.length) {
+				let leaf = value;
 				// A cleared list item stays an empty line, so the items after it keep their boxes.
-				const leaf = value === undefined && typeof steps.at(-1) === 'number' ? '' : value;
-				whole = withLeaf(fieldOf(route)?.value, steps, leaf);
+				if (value === undefined && typeof steps.at(-1) === 'number') leaf = '';
+				// A matrix member is unticked by leaving the document.
+				if (value === false && steps.length === 1 && typeOf(top) === 'matrix') leaf = undefined;
+				// Over what the document holds, so a write beside a default does not store the default.
+				whole = withLeaf(stored(route) ?? fieldOf(route)?.value, steps, leaf);
+				if (typeOf(top) === 'matrix' && Object.keys(whole as object).length === 0)
+					whole = undefined;
 			}
-			if (whole === undefined) whole = emptied(schema[route.kind]?.fields[addr.field]);
-			if (whole === undefined) doc.removeField(addr);
-			else if (addr.card === undefined) writer.set(addr.field, whole);
-			else writer.card(addr.card).set(addr.field, whole);
-			resolved = undefined;
+			store(route, whole ?? emptied(top));
+		},
+		held(field) {
+			const route = routeOf(field);
+			return route && stored(route);
+		},
+		put(field, held) {
+			const route = routeOf(field);
+			if (!route) throw new Error(`${field} names no field`);
+			store(route, held);
 		}
 	};
 }

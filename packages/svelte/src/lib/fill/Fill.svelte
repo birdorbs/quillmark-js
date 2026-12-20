@@ -33,6 +33,8 @@
 		/** A click on the page outside a box Fill opens, and a box edited through the schema's
 		 *  control: the editor's `setCaret` takes either. */
 		onPick?: (at: Landing) => void;
+		/** Whether Fill has a write to take back and one to put back ({@link FillOptions.onHistory}). */
+		onHistory?: FillOptions['onHistory'];
 		onError?: EditorErrorHandler;
 		faces?: Partial<FillFaces>;
 		strings?: FillStringsInput;
@@ -49,6 +51,7 @@
 		onWrite,
 		settle,
 		onPick,
+		onHistory,
 		onError,
 		faces,
 		strings,
@@ -80,6 +83,7 @@
 				onWrite,
 				settle,
 				onPick,
+				onHistory,
 				onError,
 				faces,
 				strings
@@ -107,6 +111,14 @@
 	/** Close the open box; resolves once the page under it is current. */
 	export function close(): Promise<void> {
 		return fill?.close() ?? Promise.resolve();
+	}
+	/** Take back Fill's newest write; `false` where there is none. */
+	export function undo(): boolean {
+		return fill?.undo() ?? false;
+	}
+	/** Put back the write `undo` took last. */
+	export function redo(): boolean {
+		return fill?.redo() ?? false;
 	}
 	export function scrollToField(field: DocPath): boolean {
 		return preview?.scrollToField(field) ?? false;
