@@ -109,6 +109,27 @@ describe('Fill over a form', () => {
 		expect(box.hasAttribute('data-unanswered')).toBe(true);
 	});
 
+	it('compiles the typing in a box once, as it closes, where no host compiles', async () => {
+		let compiles = 0;
+		mount({
+			preview: {
+				layers: () => [layer],
+				refresh: () => compiles++,
+				setZoom: () => {},
+				zoom: () => undefined
+			}
+		});
+		const box = stop('main.full_name');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		type(control, 'A');
+		type(control, 'Ad');
+		await new Promise((r) => setTimeout(r, 300));
+		expect(compiles).toBe(0);
+		await fill!.close();
+		expect(compiles).toBe(1);
+	});
+
 	it('types a list one item a line', async () => {
 		mount();
 		const box = stop('main.comments');

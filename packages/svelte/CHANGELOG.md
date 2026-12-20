@@ -10,6 +10,8 @@
 
 **The preview zooms to 300%.** A gesture, `Mod +` and `setZoom` reach 300%, where they stopped at 200%, with a step at 300%: a form's small print is readable under a finger only past 200%.
 
+**The preview scrolls on iOS without waiting on a paint.** Where the browser sends gesture events, a pinch zooms through them and the preview's touch listeners no longer hold a scroll back. A page whose raster would hold more than 2²² device pixels paints at 2× on a denser screen, and none holds more than 2²⁴, so a zoomed page on a phone paints in a third of the time and never past what iOS draws a canvas at. A zoom repaints the pages on screen first and the rest a frame apiece.
+
 **A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.

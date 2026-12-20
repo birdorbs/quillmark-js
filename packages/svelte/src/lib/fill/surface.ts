@@ -17,13 +17,12 @@ import { ASCENT, familyOf, FILL_FACES, loadFaces, type FillFaces } from './faces
 import { shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
 import { mergeFillStrings, type FillStringsInput } from './strings.js';
 
-/** How long typing rests before Fill compiles it, where no host compiles for it. */
-const SETTLE_MS = 120;
 /** How far the cover stands inside the box, so the form's own rule around it still shows. */
 const COVER_INSET_PT = 0.75;
-/** The least size, in CSS px, an empty box's text may take before opening it zooms the page. */
+/** The least size, in CSS px, a box's text may take before opening it zooms the page. */
 const READABLE_PX = 13;
-/** The same, under a finger: below it a phone's browser zooms the whole host page itself. */
+/** The same, under a finger: below it iOS zooms the whole host page itself as the box takes the
+ *  focus, and never zooms it back. */
 const READABLE_TOUCH_PX = 16;
 /** The room, in CSS px, an open box keeps around it in the pane, for the caption beside it. */
 const CAPTION_ROOM_PX = 40;
@@ -31,6 +30,12 @@ const CAPTION_ROOM_PX = 40;
 const KEYBOARD_ROOM_PX = 12;
 /** How near the page's top edge, in PDF pt, a box's description goes under it, not over. */
 const GUIDE_ROOM_PT = 60;
+/** How far down the pane, as a fraction of it, an open box may stand under a finger: an
+ *  on-screen keyboard rising over the rest would hide it. */
+const TOUCH_REACH = 0.4;
+
+const coarse = (): boolean =>
+	typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 /** The preview verbs Fill calls: a mounted `<Preview>` and a `PreviewController` carry them. */
 export interface FillPreview {
@@ -110,6 +115,8 @@ interface Open {
 	/** The text last written, so an input that changes nothing writes nothing. */
 	text: string;
 	watch?: ResizeObserver;
+	/** The reader has touched or wheeled the page since the box opened: where it stands is theirs. */
+	steered?: boolean;
 }
 
 const count = (text: string, ch: string): number => text.split(ch).length - 1;
@@ -154,7 +161,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	/** A stop taking focus without opening: the one a closing box hands the focus back to. */
 	let quiet: HTMLElement | undefined;
 	let pressed: { x: number; y: number } | undefined;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** Typing Fill has written and not compiled: it compiles when its box closes. */
+	let pending = false;
 	let zoomed: { from: number | undefined; to: number | undefined } | undefined;
 	let destroyed = false;
 
@@ -227,8 +235,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	// ── Compile ──────────────────────────────────────────────────────────────
 
 	function compile(): void {
-		clearTimeout(timer);
-		timer = undefined;
+		pending = false;
 		try {
 			preview.refresh(session.update(opts.doc));
 		} catch (err) {
@@ -243,9 +250,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			if (now) void opts.settle();
 			return;
 		}
-		if (now) return compile();
-		clearTimeout(timer);
-		timer = setTimeout(compile, SETTLE_MS);
+		// Typing compiles when its box closes, not as it rests: each compile repaints the page
+		// whole, which on a phone holds the reader's typing and scrolling for most of a second.
+		if (now) compile();
+		else pending = true;
 	}
 
 	// ── Laying ───────────────────────────────────────────────────────────────
@@ -756,8 +764,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.tabIndex = -1;
 		el.prepend(control, status);
 		open = at;
-		flag(at, text, fit(at, text), false);
-		zoom(at);
+		const drawn = fit(at, text);
+		flag(at, text, drawn, false);
+		zoom(at, drawn);
 		if (typeof ResizeObserver !== 'undefined') {
 			// The page's scale moved under the open box: the pixels the baseline rounds to did too.
 			at.watch = new ResizeObserver(() => fit(at, textIn(control)));
@@ -765,22 +774,12 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		}
 		control.focus({ preventScroll: true });
 		caret(control);
-		reveal();
+		reveal(true);
 	}
 
-	/** Bring the open box into the pane, and over an on-screen keyboard where one stands. */
-	function reveal(): void {
-		const el = open?.el;
-		if (!el) return;
-		// From its start, where the text goes, with room for the caption the form prints by it.
-		el.style.scrollMargin = `${CAPTION_ROOM_PX}px`;
-		el.scrollIntoView?.({ block: 'nearest', inline: 'start' });
-		const seen = window.visualViewport;
-		if (!seen) return;
-		const under =
-			el.getBoundingClientRect().bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height;
-		if (under <= 0) return;
-		let pane: HTMLElement | null = el.parentElement;
+	/** The nearest ancestor of `el` that scrolls it up and down. */
+	function scroller(el: HTMLElement): HTMLElement | null {
+		let pane = el.parentElement;
 		while (
 			pane &&
 			!(
@@ -789,6 +788,31 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			)
 		)
 			pane = pane.parentElement;
+		return pane;
+	}
+
+	/**
+	 * Bring the open box into the pane, and over an on-screen keyboard where one stands. Under a
+	 * finger a box that has just opened goes up the pane, out of the way of the keyboard about to
+	 * rise over it, as a native reader puts a field it zooms to.
+	 */
+	function reveal(opening = false): void {
+		const el = open?.el;
+		if (!el) return;
+		// From its start, where the text goes, with room for the caption the form prints by it.
+		el.style.scrollMargin = `${CAPTION_ROOM_PX}px`;
+		const pane = scroller(el);
+		let block: ScrollLogicalPosition = 'nearest';
+		if (opening && pane && coarse()) {
+			const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+			if (top < CAPTION_ROOM_PX || top > pane.clientHeight * TOUCH_REACH) block = 'start';
+		}
+		el.scrollIntoView?.({ block, inline: 'start' });
+		const seen = window.visualViewport;
+		if (!seen) return;
+		const under =
+			el.getBoundingClientRect().bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height;
+		if (under <= 0) return;
 		const from = pane?.scrollTop ?? 0;
 		pane?.scrollBy(0, under);
 		const left = under - ((pane?.scrollTop ?? 0) - from);
@@ -840,7 +864,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		lifts.set(at.el, run);
 		setTimeout(unzoom);
 		if (!opts.settle) {
-			if (timer !== undefined) compile();
+			if (pending) compile();
 			run();
 			return Promise.resolve();
 		}
@@ -853,19 +877,28 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 
 	// ── Focus zoom ───────────────────────────────────────────────────────────
 
-	/** Draw the page large enough to read what is typed in `at`, until the focus leaves Fill. */
-	function zoom(at: Open): void {
+	/**
+	 * Draw the page large enough to read what is typed in `at`, at the smaller of the size its
+	 * text takes now and the size it takes empty, until the focus leaves Fill. Under a finger the
+	 * zoom is the reader's from here on, as a native reader leaves the zoom it sets for a field:
+	 * zooming back at each close moves the whole page twice for every box. The size is the
+	 * browser's own test, so under a finger it is cleared by a margin, never met.
+	 */
+	function zoom(at: Open, now: TextFit | undefined): void {
 		const widget = widgets[at.box.index];
 		const layer = layers[widget.page];
-		const size = session.fit(at.box.index, '')?.size;
-		if (!layer || !size) return;
+		const sizes = [session.fit(at.box.index, '')?.size, now?.size].filter((n) => !!n);
+		if (!layer || !sizes.length) return;
+		const size = Math.min(...(sizes as number[]));
 		const drawn = (size * layer.clientWidth) / session.pageSize(widget.page).widthPt;
-		const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-		const least = coarse ? READABLE_TOUCH_PX : READABLE_PX;
-		if (drawn >= least - 0.5) return;
-		const to = Math.min(MAX_ZOOM, least / (size * ACTUAL));
-		zoomed ??= { from: preview.zoom(), to };
-		zoomed.to = to;
+		const touch = coarse();
+		const least = touch ? READABLE_TOUCH_PX : READABLE_PX;
+		if (drawn >= (touch ? least : least - 0.5)) return;
+		const to = Math.min(MAX_ZOOM, (touch ? least + 0.5 : least) / (size * ACTUAL));
+		if (!touch) {
+			zoomed ??= { from: preview.zoom(), to };
+			zoomed.to = to;
+		}
 		preview.setZoom(to);
 	}
 
@@ -876,7 +909,22 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		zoomed = undefined;
 	}
 
-	window.visualViewport?.addEventListener('resize', reveal);
+	// The visual viewport shrinking is an on-screen keyboard rising, which can cover the box; one
+	// growing, or one the reader has scrolled since the box opened, is left alone, since a reveal
+	// then pulls the page back from under the reader's finger.
+	let tall = window.visualViewport?.height ?? 0;
+	function viewed(): void {
+		const height = window.visualViewport?.height ?? 0;
+		const rose = height < tall - 1;
+		tall = height;
+		if (rose && open && !open.steered) reveal();
+	}
+	function steer(): void {
+		if (open) open.steered = true;
+	}
+	window.visualViewport?.addEventListener('resize', viewed);
+	for (const type of ['touchstart', 'wheel'])
+		document.addEventListener(type, steer, { capture: true, passive: true });
 
 	void loadFaces(document, { ...FILL_FACES, ...opts.faces }).then(() => {
 		if (open) fit(open, textIn(open.control));
@@ -892,10 +940,11 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		undo,
 		redo,
 		destroy() {
-			window.visualViewport?.removeEventListener('resize', reveal);
+			window.visualViewport?.removeEventListener('resize', viewed);
+			for (const type of ['touchstart', 'wheel'])
+				document.removeEventListener(type, steer, { capture: true });
 			void shut();
 			destroyed = true;
-			clearTimeout(timer);
 			clear();
 		}
 	};

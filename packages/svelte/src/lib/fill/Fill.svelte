@@ -189,8 +189,12 @@
 	:global(:where(.qm-fill-stop[data-unanswered]))::before {
 		background: var(--_qm-accent-tint);
 	}
-	:global(:where(.qm-fill-stop:not(.qm-fill-closed, :disabled):hover))::before {
-		background: var(--_qm-page-tint);
+	/* A pointer's rest only where one rests: on a touch screen WebKit takes a tap whose hover
+	   reveals something as that hover alone, and the box would need a second tap to open. */
+	@media (hover: hover) {
+		:global(:where(.qm-fill-stop:not(.qm-fill-closed, :disabled):hover))::before {
+			background: var(--_qm-page-tint);
+		}
 	}
 	/* No ring: one around a box crosses the form's own rules and its neighbours. The focused
 	   box takes the accent's tint and a rule along its foot, drawn inside it. */
@@ -263,7 +267,7 @@
 	}
 
 	/* The glyph rides the box's top corner, over the form's rule rather than the value, and
-	   shows while the box is pointed at or open. */
+	   shows while the box is open, focused from the keyboard, or pointed at where a pointer rests. */
 	:global(:where(.qm-fill-help)) {
 		position: absolute;
 		top: 0;
@@ -283,12 +287,20 @@
 		width: 100%;
 		height: 100%;
 	}
-	:global(:where(.qm-fill-stop:is(:hover, :focus-visible, [data-open]) > .qm-fill-help)),
+	:global(:where(.qm-fill-stop:is(:focus-visible, [data-open]) > .qm-fill-help)),
 	:global(:where(.qm-fill-help[aria-expanded='true'])) {
 		display: block;
 	}
-	:global(:where(.qm-fill-help:hover, .qm-fill-help[aria-expanded='true'])) {
+	:global(:where(.qm-fill-help[aria-expanded='true'])) {
 		color: var(--_qm-accent);
+	}
+	@media (hover: hover) {
+		:global(:where(.qm-fill-stop:hover > .qm-fill-help)) {
+			display: block;
+		}
+		:global(:where(.qm-fill-help:hover)) {
+			color: var(--_qm-accent);
+		}
 	}
 
 	/* Opaque, since it lies over the page's own print: a translucent surface there reads as

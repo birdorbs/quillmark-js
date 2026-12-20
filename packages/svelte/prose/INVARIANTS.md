@@ -66,6 +66,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The preview is a pure view.** It paints and reads geometry off a `LiveSession` the consumer opened, and never mutates it, so one session can take edits from any source. Every option but the session is bound once; a swap of one is the consumer's remount.
 
+**A scroll on iOS never waits on the page's thread.** WebKit holds back a scroll that starts over a cancelable `touchmove` listener until the thread has answered it, and that thread paints a page whole, so where the browser sends gesture events their pinch zooms and the touches are only read, passively. A page's raster drops from the screen's density toward 2× once it would hold more than 2²² device pixels, and the pages a zoom leaves stale repaint one off-screen page a frame. Rejected: a passive listener added once a second finger lands, which WebKit does not consult for a touch already under way.
+
 **A lent plane's pointer is the host's.** The preview puts nothing in the plane it lends over a page, and a click or a resting pointer on what a host put there neither picks nor tints (`lentTo`): a box Fill opens would otherwise also send the reader to the editor.
 
 ## Fill
@@ -77,6 +79,10 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 **Typed text is set by the engine's fit, not by CSS.** The open box takes its face, size, origin and leading from `session.fit`, in the faces the rasterizer draws a base-14 font with, registered with their ascent and descent pinned (`faces.ts`), and a probe corrects the baseline by what the browser's line layout rounds away. So the page that replaces the text on close draws it in the same place. An editable block carries it, since a browser lays a `textarea`'s first line out apart from a block's and no probe beside it can say where its baseline sits.
 
 **Fill takes back its own writes, and no one else's.** A step holds the card field as the document held it before the write and after, and taking it back puts the first in place whole, so a field Fill emptied over a default goes back to unanswered, not to empty. A step whose field holds anything but what the step left is dropped untaken, since putting the field back whole would take another writer's change with it. A box's typing from opening to closing is one step: inside the open box the browser's own undo already steps by keystroke. Rejected: one history for the document, which the editor closes too (README §"What is closed, and why"): its undo is each field's own, and a step of Fill's that reverted an editor's write would take back what its reader cannot see.
+
+**A tap opens a box.** Nothing a box shows changes at a hover alone where no pointer rests (`@media (hover: hover)`): WebKit on a touch screen takes a tap whose hover reveals something, as the help glyph does, as that hover, and the box would need a second tap. Under a finger the zoom that makes a box readable clears iOS's 16 px, below which the browser zooms the host page itself and never zooms it back, and stays when the box closes, as a native reader's does: zooming back at each close moves the page twice for every box.
+
+**Where no host compiles, a box's typing compiles as it closes.** Each compile repaints the page whole, and on a phone one at a zoomed box's scale holds the reader's typing and scrolling for most of a second, so a compile as typing rests stalls every pause.
 
 **The cover lifts only once the page is current.** A closing box keeps its typed text over the page until the compile that holds it has painted, so no frame shows the value it replaced.
 
