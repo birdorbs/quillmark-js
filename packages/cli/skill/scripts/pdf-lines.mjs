@@ -12,6 +12,9 @@ import { xfaLinesOf, xfaPages } from './xfa-layout.mjs';
 
 const round = (value) => Math.round(value * 100) / 100;
 
+/** pdf.js's annotation type for a form field's widget. */
+const WIDGET = 20;
+
 /** A subset font is named `ABCDEF+Family-Style`; the tag says nothing about the face. */
 const fontName = (name) => (name ?? '').replace(/^[A-Z]{6}\+/, '');
 
@@ -76,13 +79,18 @@ const multiply = (m, n) => [
 ];
 
 /** Where each raster image lands: an image paints the unit square under the transform in
- *  force, so its box is that square's corners. */
-function imagesOf(operators, OPS, height) {
+ *  force, so its box is that square's corners. A form field's own appearance is left out, as a
+ *  quill's background leaves its fields out. */
+function imagesOf(operators, OPS, height, widgets) {
 	const images = [];
 	const stack = [];
 	let matrix = [1, 0, 0, 1, 0, 0];
+	let inWidget = false;
 	operators.fnArray.forEach((fn, index) => {
-		if (fn === OPS.save) stack.push(matrix);
+		if (fn === OPS.beginAnnotation) inWidget = widgets.has(operators.argsArray[index][0]);
+		else if (fn === OPS.endAnnotation) inWidget = false;
+		else if (inWidget) return;
+		else if (fn === OPS.save) stack.push(matrix);
 		else if (fn === OPS.restore) matrix = stack.pop() ?? matrix;
 		else if (fn === OPS.transform) matrix = multiply(matrix, operators.argsArray[index]);
 		else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) {
@@ -150,6 +158,9 @@ async function contentOf(document, OPS, layout) {
 		const annotations = await page.getAnnotations();
 		for (const { fieldType, fieldName } of annotations)
 			if (fieldType && fieldType !== 'Sig') fields.add(fieldName);
+		const widgets = new Set(
+			annotations.filter((each) => each.annotationType === WIDGET).map((each) => each.id)
+		);
 		const operators = await page.getOperatorList();
 		const content = await page.getTextContent();
 		const fonts = new Map();
@@ -170,7 +181,7 @@ async function contentOf(document, OPS, layout) {
 			width: round(right - left),
 			height: round(height),
 			lines: linesOf(shifted, fonts, height),
-			images: imagesOf(operators, OPS, height)
+			images: imagesOf(operators, OPS, height, widgets)
 		});
 	}
 	return { form: null, fields: fields.size, pages };

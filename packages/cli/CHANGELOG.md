@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**`form-to-quill.mjs` sets a pure XFA form's captions where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
+
+**`form-to-quill.mjs` draws what a pure XFA form shows and lists what it cannot carry.** Check boxes and radio buttons get a box or a ring, shaded boxes keep their fill, text keeps its colour, underline, superscript, letter spacing and justification, a paragraph keeps its margins, indent and spacing, and turned text is turned. A subform pdf.js leaves unwrapped follows the content before it, where it was drawn over it. The Times New Roman stand-in embeds as a font Poppler, MuPDF and PDFium read. A read-only field's value is drawn as fixed text, a signature field becomes a signature box, and a character the stand-in face lacks is left out and named.
+
+**`form-to-quill.mjs` converts fillable forms it refused or broke.** A background keeps its links with an inline `/Annots`; a widget with no size or off its page is left out and named; a field whose annotation sets no flags is kept; fields with no name are each their own; no field is keyed `body`; and a form whose fields are all left out is told why. A field's default value becomes its `default`, a caption becomes its `title` with the tooltip kept as `description`, a comb field keeps its dividers, a lone radio button is a boolean, fields read in rows left to right, and keys that collide take the words that tell them apart. List boxes, multi-select lists, and read-only, required, password, comb and aligned fields are listed with what they became.
+
+**`compare.mjs` skips images a form field draws**, so a button's icon does not fail the comparison of a converted form, and the install line a script prints names `quillmark`, where running it removed the package.
+
 ## v0.205.0 - 2026-12-17
 
 **`quillmark` carries `@quillmark/wasm` 0.151.0.** A render holds at most 2 GiB and fails as `runtime::backend_trapped` past it; a PDF that is not PDF/UA-1 warns once however many places fall short; a type mismatch's hint names a schema type, `text` for a string; an unknown font family's hint names the families the plate can name; and `render -o x.docx` takes the document's title, author, description and keywords, and Word's `Title` style for `title()`.
