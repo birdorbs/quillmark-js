@@ -207,12 +207,42 @@ describe('Fill over a form', () => {
 		await fill!.close();
 	});
 
-	it('parks a description beside the box it describes', () => {
+	it('parks a description beside the box it describes, and shows it in a note while open', async () => {
 		mount();
 		const box = stop('main.full_name');
 		const parked = document.getElementById(box.getAttribute('aria-describedby') ?? '');
 		expect(parked?.textContent).toBeTruthy();
-		expect(box.querySelector('.qm-fill-help')).not.toBeNull();
+		expect(document.querySelector('.qm-fill-note')).toBeNull();
+		box.focus();
+		const note = document.querySelector<HTMLElement>('.qm-fill-note');
+		expect(note?.textContent).toContain(parked!.textContent);
+		expect(note?.getAttribute('aria-hidden')).toBe('true');
+		await fill!.close();
+		expect(note?.isConnected).toBe(false);
+	});
+
+	it("takes neither the focus nor the caret at a press on a box's note, and hushes on Mod-/", async () => {
+		mount();
+		const box = stop('main.full_name');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		const note = document.querySelector<HTMLElement>('.qm-fill-note')!;
+		const press = new Event('pointerdown', { bubbles: true, cancelable: true });
+		note.querySelector('.qm-fill-note-hide')!.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(true);
+		note.querySelector<HTMLElement>('.qm-fill-note-hide')!.click();
+		expect(note.hasAttribute('data-hushed')).toBe(true);
+		const toggle = (): boolean =>
+			control.dispatchEvent(
+				new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true, cancelable: true })
+			);
+		expect(toggle()).toBe(false);
+		expect(note.hasAttribute('data-hushed')).toBe(false);
+		toggle();
+		expect(note.hasAttribute('data-hushed')).toBe(true);
+		toggle();
+		expect(box.hasAttribute('data-open')).toBe(true);
+		await fill!.close();
 	});
 });
 

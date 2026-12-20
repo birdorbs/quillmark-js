@@ -266,51 +266,22 @@
 		white-space: nowrap;
 	}
 
-	/* The glyph rides the box's top corner, over the form's rule rather than the value, and
-	   shows while the box is open, focused from the keyboard, or pointed at where a pointer rests. */
-	:global(:where(.qm-fill-help)) {
-		position: absolute;
-		top: 0;
-		inset-inline-end: 0;
-		z-index: 2;
-		display: none;
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
-		transform: translate(50%, -50%);
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-surface);
-		color: var(--_qm-ink-label);
-		cursor: pointer;
-	}
-	:global(:where(.qm-fill-help > svg)) {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-	:global(:where(.qm-fill-stop:is(:focus-visible, [data-open]) > .qm-fill-help)),
-	:global(:where(.qm-fill-help[aria-expanded='true'])) {
-		display: block;
-	}
-	:global(:where(.qm-fill-help[aria-expanded='true'])) {
-		color: var(--_qm-accent);
-	}
-	@media (hover: hover) {
-		:global(:where(.qm-fill-stop:hover > .qm-fill-help)) {
-			display: block;
-		}
-		:global(:where(.qm-fill-help:hover)) {
-			color: var(--_qm-accent);
-		}
-	}
-
-	/* Opaque, since it lies over the page's own print: a translucent surface there reads as
-	   two texts at once. */
-	:global(:where(.qm-fill-guide)) {
+	/* A box's note: in the top layer, laid by `surface.ts` in the part of the pane the reader
+	   sees, so it is the same size and in reach at any zoom. Opaque, since it can lie over the
+	   page's own print: a translucent surface there reads as two texts at once. */
+	:global(:where(.qm-fill-note)) {
+		position: fixed;
+		inset: auto;
 		z-index: 3;
 		box-sizing: border-box;
-		max-width: min(var(--_qm-measure), 90cqw);
-		margin-block: var(--_qm-space);
-		padding: var(--_qm-space-2) var(--_qm-space-3);
+		display: flex;
+		align-items: flex-start;
+		width: max-content;
+		max-width: min(var(--_qm-measure), var(--_qm-fill-note-room, 100vw));
+		max-height: var(--_qm-fill-note-tall, 40vh);
+		margin: 0;
+		padding: 0;
+		overflow: visible;
 		border: var(--_qm-border-width) solid var(--_qm-border);
 		border-radius: var(--_qm-radius);
 		background: var(--_qm-surface-raised);
@@ -319,8 +290,64 @@
 		font-family: var(--_qm-font);
 		font-size: var(--_qm-text-label);
 		line-height: var(--_qm-leading-body);
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		animation: qm-preview-arrive var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	:global(:where(.qm-fill-guide p)) {
+	:global(:where(.qm-fill-note[data-away])) {
+		visibility: hidden;
+	}
+	:global(:where(.qm-fill-note-body)) {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-height: inherit;
+		box-sizing: border-box;
+		overflow: auto;
+		overscroll-behavior: contain;
+		padding: var(--_qm-space-2) 0 var(--_qm-space-2) var(--_qm-space-3);
+	}
+	:global(:where(.qm-fill-note-body p)) {
 		margin: 0;
+	}
+	:global(:where(.qm-fill-note button)) {
+		flex: none;
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		min-width: var(--_qm-tap-min);
+		min-height: var(--_qm-tap-min);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--_qm-radius);
+		background: transparent;
+		color: var(--_qm-ink-label);
+		cursor: pointer;
+		appearance: none;
+	}
+	:global(:where(.qm-fill-note button > svg)) {
+		width: var(--_qm-glyph-control);
+		height: var(--_qm-glyph-control);
+	}
+	@media (hover: hover) {
+		:global(:where(.qm-fill-note button:hover)) {
+			color: var(--_qm-accent);
+		}
+	}
+	:global(:where(.qm-fill-note-chip, .qm-fill-note[data-hushed] > :not(.qm-fill-note-chip))) {
+		display: none;
+	}
+	:global(:where(.qm-fill-note[data-hushed] > .qm-fill-note-chip)) {
+		display: grid;
+		border-radius: var(--_qm-radius-pill);
+	}
+	:global(:where(.qm-fill-note[data-hushed])) {
+		border-radius: var(--_qm-radius-pill);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(:where(.qm-fill-note)) {
+			animation: none;
+		}
 	}
 </style>
