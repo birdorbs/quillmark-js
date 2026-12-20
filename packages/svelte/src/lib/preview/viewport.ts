@@ -246,6 +246,12 @@ export function createViewport(
 	// fraction of its page, under the fingers' midpoint. Placed afresh on each move rather
 	// than stepped, since the scroll offsets round. The spread zooms only once it has
 	// moved past `PINCH_SLOP`, so a two-finger drag pans and leaves the fit alone.
+	//
+	// Where the browser sends gesture events (iOS), they zoom, and the touches are only read:
+	// WebKit holds back every scroll that starts over a cancelable `touchmove` listener until
+	// the page's thread has answered it, so one would make each scroll wait out a paint.
+	const gestures = typeof window !== 'undefined' && 'GestureEvent' in window;
+	let fingered: { x: number; y: number } | undefined;
 	interface Pinch {
 		spread: number;
 		raw: number;
@@ -274,12 +280,15 @@ export function createViewport(
 	function onTouches(e: TouchEvent): void {
 		pinch = undefined;
 		const t = fingers(e);
+		fingered = t.length === 2 ? midpoint(t) : undefined;
+		if (gestures) return;
 		const b = bounds();
 		const held = t.length === 2 && b ? grip(midpoint(t)) : undefined;
 		if (held) pinch = { spread: spread(t), raw: from(b!).raw, zooming: false, ...held };
 	}
 	function onTouchMove(e: TouchEvent): void {
 		const t = fingers(e);
+		if (t.length === 2) fingered = midpoint(t);
 		if (!pinch || t.length !== 2) return;
 		e.preventDefault();
 		const mid = midpoint(t);
@@ -302,8 +311,8 @@ export function createViewport(
 		container.scrollTop += r.top + pinch.fy * r.height - mid.y;
 	}
 
-	// Safari's trackpad pinch. iOS sends these beside the touches, which are the ones read
-	// there; either way the page zoom is cancelled.
+	// Safari's pinch, on a trackpad and on iOS, where it holds the fingers' midpoint the touches
+	// last gave; either way the page zoom is cancelled.
 	let gesture: number | undefined;
 	function onGestureStart(e: Event): void {
 		e.preventDefault();
@@ -315,7 +324,8 @@ export function createViewport(
 		if (gesture === undefined || pinch) return;
 		const { scale, clientX, clientY } = e as GestureEvent;
 		const start = gesture;
-		const at = Number.isFinite(clientX + clientY) ? { x: clientX, y: clientY } : anchor();
+		const at =
+			fingered ?? (Number.isFinite(clientX + clientY) ? { x: clientX, y: clientY } : anchor());
 		glideTo(() => start * scale, at.x, at.y);
 	}
 	function onGestureEnd(e: Event): void {
@@ -338,7 +348,7 @@ export function createViewport(
 		[container, 'wheel', onWheel as EventListener, { passive: false }],
 		[window, 'keydown', onKeyDown as EventListener],
 		[container, 'touchstart', onTouches as EventListener, { passive: true }],
-		[container, 'touchmove', onTouchMove as EventListener, { passive: false }],
+		[container, 'touchmove', onTouchMove as EventListener, { passive: gestures }],
 		[container, 'touchend', onTouches as EventListener],
 		[container, 'touchcancel', onTouches as EventListener],
 		[container, 'gesturestart', onGestureStart],

@@ -43,6 +43,13 @@ const PAGE_GAP = 'var(--_qm-space-4)';
 // fractional raster smears small text where a 2× one downsamples cleanly.
 const MIN_DENSITY = 2;
 
+// A page is painted whole on the page's thread, at a cost that grows with its pixels, and a zoomed
+// page on a phone's 3× screen asks for tens of millions. So past `DENSE_RASTER_PX` a raster drops
+// from the screen's density toward `MIN_DENSITY`, and none holds more than `MAX_RASTER_PX`, the
+// most iOS Safari drew a canvas at before 18.
+const DENSE_RASTER_PX = 2 ** 22;
+const MAX_RASTER_PX = 2 ** 24;
+
 export function createPaintLoop(
 	initial: LiveSession,
 	container: HTMLElement,
@@ -130,7 +137,11 @@ export function createPaintLoop(
 	// Device px per PDF pt: the layout scale, else the slot's own width, times density.
 	function rasterScale(slot: PageSlot): number {
 		const layoutScale = scale ?? (slot.el.clientWidth || slot.size.widthPt) / slot.size.widthPt;
-		return layoutScale * Math.max(window.devicePixelRatio || 1, MIN_DENSITY);
+		const area = slot.size.widthPt * slot.size.heightPt;
+		const css = area * layoutScale ** 2;
+		const screen = Math.max(window.devicePixelRatio || 1, MIN_DENSITY);
+		const density = Math.min(screen, Math.max(MIN_DENSITY, Math.sqrt(DENSE_RASTER_PX / css)));
+		return Math.min(layoutScale * density, Math.sqrt(MAX_RASTER_PX / area));
 	}
 
 	function paintSlot(slot: PageSlot): void {
@@ -219,12 +230,18 @@ export function createPaintLoop(
 	// excludes.
 
 	// Repaint mounted pages whose raster scale moved; a canvas stretches with its slot and goes
-	// soft otherwise.
+	// soft otherwise. The pages on screen paint first, and a page off it waits a frame for each
+	// one before it, so the thread a scroll waits on is never held by more than one page it
+	// cannot see.
 	function repaint(): void {
-		for (const page of canvases.keys()) {
+		const stale = [...canvases.keys()].filter((page) => {
 			const slot = slots[page];
-			if (slot && rastered.get(page) !== rasterScale(slot)) paintSlot(slot);
-		}
+			return slot && rastered.get(page) !== rasterScale(slot);
+		});
+		const shown = stale.filter((page) => visible.has(page));
+		const now = shown.length ? shown : stale.slice(0, 1);
+		for (const page of now) paintSlot(slots[page]);
+		if (stale.length > now.length) scheduleRepaint();
 	}
 
 	// One repaint for a burst: on the next frame, or once `settle` passes with no later
