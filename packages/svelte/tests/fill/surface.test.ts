@@ -318,6 +318,15 @@ describe('Fill over radio buttons, numbers and card slots', () => {
 		expect(fill!.redo()).toBe(false);
 	});
 
+	it('drops a step whose field another writer has changed since', () => {
+		mount();
+		stop('main.quals.alpha').click();
+		quill.writer(doc).set('quals', { alpha: true, bravo: true });
+		expect(fill!.undo()).toBe(false);
+		expect(value('quals')).toEqual({ alpha: true, bravo: true });
+		doc.removeField('quals');
+	});
+
 	it('names the card a closed slot waits on by its title', () => {
 		mount();
 		const vacant = session.widgets().filter((w) => w.vacant);

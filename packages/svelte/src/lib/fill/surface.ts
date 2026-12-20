@@ -186,8 +186,15 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 
 	function step(from: Step[], to: Step[], side: 'before' | 'after'): boolean {
 		void shut();
-		const taken = from.pop();
-		if (!taken) return false;
+		const other = side === 'before' ? 'after' : 'before';
+		const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+		let taken = from.pop();
+		// A field written since, by the editor or the host, is no longer the step's to put back.
+		while (taken && !same(binding.held(taken.field), taken[other])) taken = from.pop();
+		if (!taken) {
+			told();
+			return false;
+		}
 		try {
 			binding.put(taken.field, taken[side]);
 		} catch (err) {
