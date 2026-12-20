@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`quillmark` carries `@quillmark/wasm` 0.152.0.** `check` warns `acroform::field_without_box` for each schema field of a PDF form quill that no box on the form binds, which fails under `--strict`; a multiline form value ends a line after a hyphen between words and after an en or em dash; and a live session lists a form's boxes, which `<Fill>` reads.
+
 **`form-to-quill.mjs` sets a pure XFA form's captions where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
 
 **`form-to-quill.mjs` draws what a pure XFA form shows and lists what it cannot carry.** Check boxes and radio buttons get a box or a ring, shaded boxes keep their fill, text keeps its colour, underline, superscript, letter spacing and justification, a paragraph keeps its margins, indent and spacing, and turned text is turned. A subform pdf.js leaves unwrapped follows the content before it, where it was drawn over it. The Times New Roman stand-in embeds as a font Poppler, MuPDF and PDFium read. A read-only field's value is drawn as fixed text, a signature field becomes a signature box, and a character the stand-in face lacks is left out and named.
