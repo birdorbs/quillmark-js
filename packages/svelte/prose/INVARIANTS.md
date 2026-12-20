@@ -66,6 +66,20 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The preview is a pure view.** It paints and reads geometry off a `LiveSession` the consumer opened, and never mutates it, so one session can take edits from any source. Every option but the session is bound once; a swap of one is the consumer's remount.
 
+**A lent plane's pointer is the host's.** The preview puts nothing in the plane it lends over a page, and a click or a resting pointer on what a host put there neither picks nor tints (`lentTo`): a box Fill opens would otherwise also send the reader to the editor.
+
+## Fill
+
+**The page is where the reader points, and the schema is what they edit.** Fill draws a control over each box `session.widgets()` reports and writes through the typed writer at the box's address, so a value is refused by the same rule in the box as in the editor's control, and neither surface holds a copy of the document. Fill never calls a session's `update` where the host compiles (`settle`), so one compile serves both surfaces.
+
+**The door is a rule, not the author's choice.** `doorOf` reads the widget and the schema leaf it binds: a box is typed in place only where the typed string is the value exactly, and anything the box would flatten (marked-up prose, a list item that spans lines) is edited through the schema's control. Rejected: typing plain text into a `richtext` box, which drops the field's marks at the first keystroke; and a per-field switch in the quill, which every author would have to learn in order to get the default.
+
+**Typed text is set by the engine's fit, not by CSS.** The open box takes its face, size, origin and leading from `session.fit`, in the faces the rasterizer draws a base-14 font with, registered with their ascent and descent pinned (`faces.ts`), and a probe corrects the baseline by what the browser's line layout rounds away. So the page that replaces the text on close draws it in the same place. An editable block carries it, since a browser lays a `textarea`'s first line out apart from a block's and no probe beside it can say where its baseline sits.
+
+**Fill takes back its own writes, and no one else's.** A step holds the card field as the document held it before the write and after, and taking it back puts the first in place whole, so a field Fill emptied over a default goes back to unanswered, not to empty. A step whose field holds anything but what the step left is dropped untaken, since putting the field back whole would take another writer's change with it. A box's typing from opening to closing is one step: inside the open box the browser's own undo already steps by keystroke. Rejected: one history for the document, which the editor closes too (README §"What is closed, and why"): its undo is each field's own, and a step of Fill's that reverted an editor's write would take back what its reader cannot see.
+
+**The cover lifts only once the page is current.** A closing box keeps its typed text over the page until the compile that holds it has painted, so no frame shows the value it replaced.
+
 ## Hosting
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.

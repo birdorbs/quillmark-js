@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+**`<Fill>` makes the page the place a reader answers.** Over a quill whose backend reports its boxes, an acroform quill today, every form field is a control on the page: a checkbox or a radio button toggles, a text box or a dropdown is typed or picked in where it stands, in the face and at the size the PDF will draw, and a box whose field holds more than typed text hands it to the editor through `onPick`. A date is typed as the document writes one, and a matrix member's checkbox ticks it. `Mod-Z` on a resting box takes back Fill's newest write, as `undo()` does for a host's button, and `redo()` puts it back. It carries the preview's verbs, so a workspace takes it as its preview, and compiles the session itself where it is given no `settle`. `createFill` is the same surface without Svelte. Needs a `@quillmark/wasm` with `session.widgets()` and `session.fit()`.
+
+**The preview lends a plane over each page.** `layers()` and `onLayers` hand a host one empty element a page that scales with it, and a click or a resting pointer on what the host puts there is the host's. `zoom()` reads the zoom the pages hold to.
+
+**The preview zooms to 300%.** A gesture, `Mod +` and `setZoom` reach 300%, where they stopped at 200%, with a step at 300%: a form's small print is readable under a finger only past 200%.
+
 **A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.

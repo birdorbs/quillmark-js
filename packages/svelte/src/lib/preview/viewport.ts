@@ -20,6 +20,8 @@ export interface Viewport {
 	/** A fraction of actual size, held against the pane's floor; `undefined` is the
 	 *  default fit. */
 	setZoom(zoom: number | undefined): void;
+	/** What the pages hold to: `undefined` at the default fit. */
+	zoom(): number | undefined;
 	destroy(): void;
 }
 
@@ -364,6 +366,7 @@ export function createViewport(
 			if (bounds()) step(() => valid);
 			else zoom = valid;
 		},
+		zoom: () => zoom,
 		destroy() {
 			for (const [target, type, fn] of listeners) target.removeEventListener(type, fn);
 			resizeObserver?.disconnect();

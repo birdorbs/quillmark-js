@@ -14,7 +14,8 @@ function slot(): PageSlot {
 	el.getBoundingClientRect = () =>
 		({ left: 0, top: 0, width: PAGE.widthPt, height: PAGE.heightPt }) as DOMRect;
 	document.body.appendChild(el);
-	return { page: 0, size: PAGE, el } as unknown as PageSlot;
+	const layer = el.appendChild(document.createElement('div'));
+	return { page: 0, size: PAGE, el, layer };
 }
 
 /** A session that places `main.title` at {@link BOX} and answers a pointer inside it. */
@@ -58,6 +59,17 @@ describe('a pointer on the page', () => {
 		rested();
 		expect(tints(page.el)).toBe(1);
 		expect(page.el.classList.contains('qm-preview-pick')).toBe(true);
+		hover.destroy();
+	});
+
+	it('drops the tint when the pointer moves onto what a host put in the lent plane', () => {
+		const hover = createHover(session(), container, [page], () => {});
+		move(page.el, INSIDE.x, INSIDE.y);
+		rested();
+		expect(tints(page.el)).toBe(1);
+		move(page.layer.appendChild(document.createElement('button')), INSIDE.x, INSIDE.y);
+		rested();
+		expect(tints(page.el)).toBe(0);
 		hover.destroy();
 	});
 

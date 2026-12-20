@@ -3,12 +3,12 @@
   container div on mount and tears it down on unmount. No logic beyond wiring;
   paint.ts/bridge.ts/controller.ts own the behavior. Exposes the
   `PreviewController` verbs as instance methods (`bind:this`) for a consumer
-  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`markField`/`endFollow`/`setZoom`
+  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`markField`/`endFollow`/`setZoom`/`layers`
   imperatively (e.g. after `session.apply` elsewhere).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { createPreview, type PreviewController } from './controller.js';
+	import { createPreview, type PreviewController, type PreviewOptions } from './controller.js';
 	import { guardRebind } from '../core/rebind.svelte.js';
 	import type { PreviewStringsInput } from './strings.js';
 	import type { LiveSession, ChangeSet } from '@quillmark/wasm';
@@ -18,7 +18,7 @@
 	/**
 	 * Remount contract. `session` is live: a new one is shown in place (`setSession`),
 	 * the zoom and the scroll standing. Every other prop `createPreview` closed over
-	 * (`margin`, `onPick`, `onError`, `strings`) binds once, when its container mounts;
+	 * (`margin`, `onPick`, `onError`, `strings`, `onLayers`) binds once, when its container mounts;
 	 * a later change is not observed, and each reports `rebind-ignored` when swapped.
 	 * Drive in-place edits through the `refresh(change)` method, not a prop change.
 	 *
@@ -40,14 +40,25 @@
 		onError?: EditorErrorHandler;
 		/** The surface's wording, keyed and partial (`PreviewStrings`). */
 		strings?: PreviewStringsInput;
+		/** The planes over the pages, whenever they are rebuilt ({@link PreviewOptions.onLayers}). */
+		onLayers?: (layers: readonly HTMLElement[]) => void;
 	}
 
-	let { session, margin, onPick, onError, strings, class: className, style }: Props = $props();
+	let {
+		session,
+		margin,
+		onPick,
+		onError,
+		strings,
+		onLayers,
+		class: className,
+		style
+	}: Props = $props();
 
 	let controller: PreviewController | undefined;
 
 	guardRebind(
-		() => ({ margin, onPick, onError, strings }),
+		() => ({ margin, onPick, onError, strings, onLayers }),
 		'Remount the preview ({#key}) to rebind.'
 	);
 
@@ -58,7 +69,14 @@
 
 	function mountPreview(container: HTMLDivElement): () => void {
 		return untrack(() => {
-			const mounted = createPreview(session, { container, margin, onPick, onError, strings });
+			const mounted = createPreview(session, {
+				container,
+				margin,
+				onPick,
+				onError,
+				strings,
+				onLayers
+			});
 			controller = mounted;
 			return () => {
 				mounted.destroy();
@@ -95,6 +113,14 @@
 	/** A fraction of actual size; `undefined` is the default fit ({@link PreviewController}). */
 	export function setZoom(zoom: number | undefined): void {
 		controller?.setZoom(zoom);
+	}
+	/** `undefined` at the default fit ({@link PreviewController}). */
+	export function zoom(): number | undefined {
+		return controller?.zoom();
+	}
+	/** One plane per page for a host to fill ({@link PreviewController}). */
+	export function layers(): readonly HTMLElement[] {
+		return controller?.layers() ?? [];
 	}
 </script>
 

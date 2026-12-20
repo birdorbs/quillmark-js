@@ -26,7 +26,7 @@ Nothing to import and nothing to set. The package pulls its own stylesheet, and 
 
 **Something drawn over the bottom of the pane**: set `scroll-padding-block-end` on the `.qm-pane` element to the height it covers. A caret revealed in a rich-text field, by typing or by a landing, keeps its line of clearance above that inset, as the browser's own focus scroll does for a form control. `scroll-padding-block-start` does the same at the top. The scroll tail is `--qm-tail`, `40vh` unless you set it: where what you draw can stand taller than the tail, set it to that height and the gap you want over it, so the last card still scrolls clear.
 
-**Placing and sizing**: each surface carries a stable root class (`.qm-editor`, `.qm-preview`), so you can place it from your own stylesheet without a wrapper. Each also takes a `class` prop that merges onto the same element, which is the better handle when you have one to give.
+**Placing and sizing**: each surface carries a stable root class (`.qm-editor`, `.qm-preview`, and `.qm-fill` beside `.qm-preview` on a `<Fill>`), so you can place it from your own stylesheet without a wrapper. Each also takes a `class` prop that merges onto the same element, which is the better handle when you have one to give.
 
 A surface's width is the one you give it. Each contains its own inline size, so what a document holds — a table is as wide as its columns — scrolls inside the mount rather than widening the column the mount stands in.
 
@@ -245,7 +245,7 @@ A blanket `:focus-visible` of yours outranks ours, including on the controls tha
 A stylesheet you write against a mounted surface, or one an author writes over an app someone else built, may aim at these and nothing else:
 
 - the ten dials (§"The dials");
-- the surface roots, `.qm-editor` and `.qm-preview`, and `.qm-pane`;
+- the surface roots, `.qm-editor`, `.qm-preview` and `.qm-fill`, and `.qm-pane`;
 - `data-qm-card="<kind>"`, on the box of every card the editor draws, its value the card's kind and `main` for the main card;
 - the preset's classes, on your own DOM, if you import it (§"Match ours").
 

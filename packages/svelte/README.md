@@ -16,11 +16,11 @@ npm install @quillmark/svelte
 
 A page imports from the root. `/preview` imports less where less is the point, and the preset is a stylesheet.
 
-| Import                      | What it is                                                                                                                                                                                                                         |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` for a shell. |
-| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                   |
-| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                    |
+| Import                      | What it is                                                                                                                                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@quillmark/svelte`         | Everything a page mounts: `<VisualEditor>`, `<Preview>` and `createPreview`, `<Fill>` and `createFill`, review and wording, `init`, the `DocPath`/`Place` address vocabulary and `EditorError` channel the surfaces share, and `createWorkspace` for a shell. |
+| `@quillmark/svelte/preview` | `createPreview` and `<Preview>`, with `init` and the shared address and error types, for a page that only displays a document. It reaches nothing editor-side, so the page ships no ProseMirror.                                                              |
+| `@quillmark/svelte/preset`  | The opt-in stylesheet for the page around a surface ([THEMING.md](THEMING.md)).                                                                                                                                                                               |
 
 Code with no page, a worker or a plain Node server, mounts no surface, so it imports `init` from `@quillmark/wasm` directly: this package's entries reach the surfaces' stylesheets. Tree-shaking the root is no substitute for `/preview`: the package is `sideEffects: true`, since its components import stylesheets, so a bundler keeps what the root reaches.
 
@@ -164,9 +164,59 @@ const preview = createPreview(session, {
 preview.refresh(session.update(doc)); // repaint dirtyPages ∩ visible
 ```
 
-In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh`, `scrollToField`, `focusPosition`, `washField`, `markField`, `endFollow`, `setZoom`) via `bind:this`.
+In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh`, `scrollToField`, `focusPosition`, `washField`, `markField`, `endFollow`, `setZoom`, `zoom`, `layers`) via `bind:this`.
 
-`<Preview>` takes a new `session` in place: the pages repaint from it, and the zoom, the scroll and the followed caret stand (`setSession` on the controller). Every other prop binds **once**, at mount: swapping `margin`, `onPick`, `onError` or `strings` in place changes nothing on screen and reports `rebind-ignored` through `onError` at `dev` severity, naming the prop. Remount to change those; drive in-place edits through `refresh(change)`. `class` and `style` land on the root element and stay live.
+`<Preview>` takes a new `session` in place: the pages repaint from it, and the zoom, the scroll and the followed caret stand (`setSession` on the controller). Every other prop binds **once**, at mount: swapping `margin`, `onPick`, `onError`, `strings` or `onLayers` in place changes nothing on screen and reports `rebind-ignored` through `onError` at `dev` severity, naming the prop. Remount to change those; drive in-place edits through `refresh(change)`. `class` and `style` land on the root element and stay live.
+
+### A plane over each page
+
+`preview.layers()` lends one empty element per page, over its raster and under the preview's own tints, for a host that draws on the page. A plane scales with its page: it is a query container, so a length in `cqw` inside it follows every zoom with no script. It takes no pointer itself, so a click between the host's elements still reaches `onPick`, and a click or a resting pointer on one of them is the host's alone. `onLayers` hands the planes over again whenever the pages under them are rebuilt, at a page count that changed or a session that was swapped, and with it a page is a `group` to a screen reader rather than an `img`, whose children it would drop. `preview.zoom()` reads the zoom the pages hold to, `undefined` at the default fit, for a host that zooms and puts the reader's zoom back.
+
+## Fill
+
+`<Fill>` is the page as the place a reader answers: a `<Preview>` with a control over every box the session's backend reports (`session.widgets()`), which today is an acroform quill's form fields. A quill whose backend reports none gets a plain preview. Each box opens by one of four doors, a rule over the box and the schema field it binds:
+
+| Door     | Which boxes                                                                                                  | What the reader does                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Toggle   | A checkbox over a `boolean` or a matrix member, and every radio button                                       | Clicks, and that is the edit.                                                                                                                                                  |
+| In place | A text box over `text`, a number, a `date`, or an array of one-line `text`; a dropdown over an `enum`        | Types or picks in the box, on the page, in the face and at the size the PDF will draw. A date is typed as the document writes one, `YYYY-MM-DD`. Emptying it clears the field. |
+| Pop out  | A box whose field holds more than typed text says: `richtext`, a `datetime`, an array whose items span lines | Activates it, and `onPick` hands the field to the schema's own control, the editor's.                                                                                          |
+| Closed   | A signature, a box the form leaves for whoever receives the PDF, and a box in a card the document lacks      | Nothing: it is out of the tab order, and its tooltip says why.                                                                                                                 |
+
+Tab walks the boxes in reading order, a field's radio buttons being one stop that the arrow keys walk. Enter and Escape close a box and leave the focus on it, and Enter opens it again. A box with a `description` shows a glyph at its corner that raises it, as `Mod-/` in the box does. A box too small to read at the current zoom zooms the page while the focus is in Fill, and puts the reader's zoom back after; an open box stays over an on-screen keyboard.
+
+`Mod-Z` on a resting box takes back Fill's newest write, and `Mod-Shift-Z` or `Mod-Y` puts it back: a box's typing from opening to closing is one step, a click on a checkbox another. In an open box they are the browser's own, over the text typed there. `undo()` and `redo()` are the same steps for a host's buttons, which a reader on a phone needs, and `onHistory` says after each change whether there is one to take. The steps are Fill's writes alone: what the editor or the host wrote is not among them.
+
+```svelte
+<script lang="ts">
+	import { createWorkspace, Fill, VisualEditor } from '@quillmark/svelte';
+	// engine, quill, doc and the workspace as in "A shell on the workspace", with
+	// `preview: () => fill`.
+	let editor = $state.raw<ReturnType<typeof VisualEditor>>();
+	let fill = $state.raw<ReturnType<typeof Fill>>();
+</script>
+
+{#if now.session}
+	<Fill
+		bind:this={fill}
+		{quill}
+		{doc}
+		session={now.session}
+		onWrite={(field) => {
+			editor?.refresh();
+			editor?.applyExternal(field);
+			ws.wrote();
+		}}
+		settle={ws.flush}
+		{...ws.preview}
+	/>
+{/if}
+<VisualEditor bind:this={editor} {doc} {quill} diagnostics={now.diagnostics} {...ws.editor} />
+```
+
+`<Fill>` carries the preview's verbs, so a workspace takes it as its preview, and its `refresh(change)` is also where Fill reads the compile's boxes. It writes the document through the typed writer, as the editor's controls do, and calls `onWrite` with the field at each write: the shell re-reads that field in the editor and tells the workspace. `settle` is how the page becomes current, a workspace's `flush`: a box that closes keeps its typed text over the page until it resolves, so the reader never sees the value they replaced. Without `settle`, Fill compiles the session itself, 120 ms after the last keystroke and at once for a toggle, and needs no workspace or editor: `<Fill {quill} {doc} {session} />` is a whole form filler, whose pop-out boxes are inert.
+
+The faces a form's values are drawn in ship with the package as three WOFF2 files, which a bundler emits as assets; `faces` takes other URLs for a host that serves them itself. `strings` takes Fill's wording and `previewStrings` the preview's. Every prop but `session` binds once, as the preview's do. `createFill(session, { quill, doc, preview, … })` is the same surface without Svelte, over a `PreviewController` whose `onLayers` calls its `lay`.
 
 ## Visual editor
 
