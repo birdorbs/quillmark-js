@@ -674,6 +674,13 @@
 		input.blur();
 	}
 
+	let docsToggle: HTMLButtonElement | undefined = $state.raw();
+
+	function closeDrawer(restore: boolean): void {
+		drawerOpen = false;
+		if (restore) docsToggle?.focus();
+	}
+
 	async function toggleDrawer(): Promise<void> {
 		if (drawerOpen) {
 			drawerOpen = false;
@@ -1025,12 +1032,27 @@
 
 <div class="qm-workspace">
 	<header class="qm-bar qm-head head">
-		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
-		     document, then the page's verbs at the line's end. Narrow, the document is the
+		<!-- One head for both presets, one row at every width. Wide, it reads the documents
+		     toggle, the site, the document, then the page's verbs at the line's end. Narrow, the document is the
 		     title, and the pane switch and the actions menu take the end: the site's name and
 		     every verb move into the menu, so the form starts under one band. The author's head is
 		     the app's, its picker standing where the document's name does and its instruments
 		     among the verbs. -->
+		{#if !author}
+			<button
+				class="qm-icon docs"
+				type="button"
+				aria-label="Documents"
+				aria-controls="documents"
+				aria-expanded={drawerOpen}
+				bind:this={docsToggle}
+				title="Documents"
+				data-testid="documents"
+				onclick={toggleDrawer}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
+			</button>
+		{/if}
 		<div class="site">
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
@@ -1042,19 +1064,6 @@
 				{/if}
 			{/if}
 		</div>
-		{#if !author}
-			<button
-				class="qm-icon docs"
-				type="button"
-				aria-label="Documents"
-				aria-expanded={drawerOpen}
-				title="Documents"
-				data-testid="documents"
-				onclick={toggleDrawer}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
-			</button>
-		{/if}
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
 			{#if author}
 				{#if catalog}
@@ -1341,7 +1350,7 @@
 					onDelete={trash}
 					onNew={startNew}
 					onOpenFile={(file) => void openFile(file)}
-					onClose={() => (drawerOpen = false)}
+					onClose={closeDrawer}
 				/>
 			{/if}
 			<div class={['qm-split qm-seam panes', { form }]} data-qm-show={form ? 1 : shown}>
@@ -1434,7 +1443,9 @@
 		     source it failed at under it. -->
 		<main class="vacant">
 			{#if phase.kind === 'failed'}
-				<p class="reason" data-testid="reason">{phase.message}</p>
+				<p class={['reason', { lines: phase.message.includes('\n') }]} data-testid="reason">
+					{phase.message}
+				</p>
 				{#if author && placed?.location}
 					<!-- A `Quill.yaml` mid-edit is what lands here, and the line it failed at is
 					     what the author does next. -->
@@ -1569,6 +1580,7 @@
 	}
 
 	.doc-name {
+		box-sizing: border-box;
 		flex: 0 1 auto;
 		field-sizing: content;
 		min-inline-size: var(--st-name-least);
@@ -1611,10 +1623,17 @@
 		visibility: hidden;
 	}
 
+	/* A verb the state offers stands as the head's verbs do. */
 	.chip {
 		min-block-size: var(--qmh-control);
 		padding-inline: var(--qmh-space-3);
+		font-weight: var(--qmh-weight-mid);
 		white-space: nowrap;
+		background: var(--qmh-surface);
+	}
+
+	.chip:hover {
+		background: var(--qmh-surface-hover);
 	}
 
 	/* Download with nothing under a caret is a pair of one. */
@@ -1628,6 +1647,9 @@
 		inset-inline-start: 50%;
 		translate: -50% 0;
 		z-index: 3;
+		inline-size: max-content;
+		max-inline-size: calc(100vw - 2 * var(--qmh-space-4));
+		box-sizing: border-box;
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space-3);
@@ -1882,5 +1904,15 @@
 		max-width: var(--qmh-measure);
 		color: var(--qmh-alert);
 		overflow-wrap: anywhere;
+	}
+
+	/* A message of several lines is a compiler's, its source excerpt and caret laid out in
+	   columns, so its lines and their columns are kept. */
+	.reason.lines {
+		max-width: none;
+		font-family: var(--qmh-font-mono);
+		font-size: var(--qmh-text-label);
+		line-height: var(--qmh-leading-tight);
+		white-space: pre-wrap;
 	}
 </style>

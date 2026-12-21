@@ -78,7 +78,7 @@
 >
 	<div class="qm-panel plate">
 		<header class="head">
-			<h2 class="qm-label">{ref}</h2>
+			<h2 class="qm-readout ref">{ref}</h2>
 			<button class="qm-control" type="button" data-testid="markdown-close" onclick={onClose}
 				>Close</button
 			>
@@ -116,7 +116,7 @@
 			<!-- Inert until the text differs from the document: applying what is already
 			     mounted would reseed a session to land the document it is holding. -->
 			<button
-				class="qm-control"
+				class="qm-control qm-filled apply"
 				type="button"
 				data-testid="markdown-apply"
 				disabled={!dirty}
@@ -185,16 +185,42 @@
 		overflow: auto;
 	}
 
+	/* The identifier as the head's picker shows it, never case-folded. */
+	.ref {
+		margin: 0;
+		color: var(--qmh-ink-meta);
+	}
+
 	.row {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--qmh-space-2);
 	}
 
+	/* The plate's controls stand as the head's verbs do: a pointer's size, and the touch
+	   floor under the threshold. */
+	.plate .qm-control {
+		min-block-size: var(--qmh-control);
+		padding-inline: var(--qmh-space-3);
+		font-weight: var(--qmh-weight-mid);
+	}
+
+	/* The verb the panel is for, at the row's end. */
+	.apply {
+		margin-inline-start: auto;
+	}
+
+	@media (width < 50rem), (height < 30rem) {
+		.plate .qm-control {
+			min-block-size: var(--qmh-tap);
+		}
+	}
+
 	/* A file input draws a control of its own, which is the one control here the page did
 	   not draw. The label is the button and the input covers it, transparent: the platform
 	   keeps the keyboard and the picker, and the page keeps the look. */
 	.file {
+		box-sizing: border-box;
 		position: relative;
 		display: inline-flex;
 		align-items: center;
