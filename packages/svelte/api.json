@@ -57,6 +57,7 @@
 		"WorkspacePreview": "type",
 		"WorkspaceState": "type",
 		"WorkspaceStatus": "type",
+		"attachmentKey": "value",
 		"createFill": "value",
 		"createPreview": "value",
 		"createWorkspace": "value",

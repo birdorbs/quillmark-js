@@ -84,7 +84,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
 
-**A key names one picture for good.** The workspace hands a session each key's bytes once, and an image in the editor loads again only when its key changes, so an `AttachmentStore` answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds: a key copied into another document names the same picture or none. Rejected: asking the store for every key at each compile, which costs a fetch a picture a keystroke so that a host may reuse a name; and keys a writer names, such as `photo.png`, which two documents spell alike for two pictures.
+**A key names one picture for good.** The workspace hands a session each key's bytes once, and an image in the editor loads again only when its key changes, so an `AttachmentStore` answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds: a key copied into another document names the same picture or none. `attachmentKey` mints one from the bytes' SHA-256, so every host that uses it names one picture by one key, and a store holding a picture already keeps it once; a random key keeps the rule too, and names one picture pasted twice by two keys. Rejected: asking the store for every key at each compile, which costs a fetch a picture a keystroke so that a host may reuse a name; and keys a writer names, such as `photo.png`, which two documents spell alike for two pictures.
 
 ## The workspace
 

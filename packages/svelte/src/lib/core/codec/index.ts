@@ -33,7 +33,7 @@ export { joinLines, pastedLines } from './line-paste.js';
 export type { TextCap } from './cap.js';
 
 // Writer-supplied images: the host's store, which turns image authoring on.
-export { imageUrl, IMAGE_TYPES } from './images.js';
+export { attachmentKey, imageUrl, IMAGE_TYPES } from './images.js';
 export type { AttachmentStore } from './images.js';
 
 // The table island's chrome vocabulary: the visual tier's `strings` set extends it,

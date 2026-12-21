@@ -30,7 +30,7 @@ import { core } from '../lifecycle.js';
  * A key names one picture for good. The editor and the workspace read a key's bytes once and
  * hold them, so a store answers a new key for each picture it keeps and never keeps other bytes
  * under a key it answered, and its keys are unique across everything it holds, so a key copied
- * into another document names the same picture or none.
+ * into another document names the same picture or none. {@link attachmentKey} mints such keys.
  */
 export interface AttachmentStore {
 	/** Keep `file`'s bytes, answering the key a document names them by: an attachment key, a
@@ -50,6 +50,19 @@ export function imageType(bytes: Uint8Array): (typeof IMAGE_TYPES)[number] | und
 		return 'image/png';
 	if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
 	return undefined;
+}
+
+/**
+ * The key a store mints for `bytes`: `images/` and the first 128 bits of their SHA-256 in hex,
+ * then `.png` or `.jpg` by the bytes' own header, so the same picture always takes the same key
+ * and a different one never does. `undefined` for bytes no render draws.
+ */
+export async function attachmentKey(bytes: Uint8Array): Promise<string | undefined> {
+	const type = imageType(bytes);
+	if (!type) return undefined;
+	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice()));
+	const hex = [...digest.subarray(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
+	return `images/${hex}.${type === 'image/png' ? 'png' : 'jpg'}`;
 }
 
 /**

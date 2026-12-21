@@ -16,6 +16,8 @@
 
 **An `AttachmentStore`'s key names one picture for good.** The editor and the workspace read a key's bytes once and hold them, so a store answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds. The contract was assumed and is now stated; a store that reused a key showed the old picture in the editor and the preview until the page reloaded.
 
+**`attachmentKey(bytes)` mints a store's key.** It answers `images/` and the first 128 bits of the bytes' SHA-256 in hex, with `.png` or `.jpg` by their header, so every host that uses it names one picture by one key; `undefined` for bytes no render draws.
+
 ## v0.55.0 - 2026-12-17
 
 **A removed card comes back by ⌘/Ctrl+Z alone.** The control at the foot of the cards that named the card removed last and restored it is gone, and with it `VisualStrings`'s `undoRestore`. A removal's toast offers the card back as before, and ⌘/Ctrl+Z off a text control restores it past the toast until the next edit lands; past that edit the card is gone.
