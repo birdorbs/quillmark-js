@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**The Documents button leads the head, the second tab says why it is read-only, and the undo line holds one row.** Where `app.yaml` names the site, the Documents button stands at the head's start, over the edge its drawer opens from, rather than after the site's name. A tab showing a document another tab is editing says **Open in another tab** beside **Edit here**, which now matches the head's other verbs. The deleted document's undo line no longer wraps on a phone, and the document's name field in a phone's head stands at the touch floor rather than 6px over it.
+**The Documents button leads the head, and the undo line holds one row.** Where `app.yaml` names the site, the Documents button stands at the head's start, over the edge its drawer opens from, rather than after the site's name. **Edit here**, in a tab showing a document another tab is editing, matches the head's other verbs. The deleted document's undo line no longer wraps on a phone, and the document's name field in a phone's head stands at the touch floor rather than 6px over it.
 
 **The app's chrome is tighter and closes where it is expected to.** The head is 17px shorter on every screen. The documents drawer closes on a press outside it, and Escape returns focus to the Documents button. Edit source's buttons stand at the head's control height, the touch floor on a phone, with Apply filled at the row's end, and its title shows the quill's reference as written rather than in capitals. A quill that fails to open shows a compiler's message with its lines and columns kept.
 

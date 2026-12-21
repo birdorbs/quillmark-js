@@ -1087,7 +1087,6 @@
 					<span class="qm-status" data-testid="held">Document held</span>
 				{/if}
 			{:else if readOnly}
-				<span class="qm-status" data-testid="elsewhere">Open in another tab</span>
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
