@@ -749,10 +749,7 @@
 		<!-- The site past the tool: the docs, the source, and the app this is the bare
 		     framework of. -->
 		<nav class="links" aria-label="Quillmark">
-			<a
-				href="https://github.com/birdorbs/quillmark-js/tree/main/packages/cli#running-the-app"
-				title="Run your own with quillmark serve">Self-host</a
-			>
+			<a href="https://quillmark.dev/app/" title="Run your own with quillmark serve">Self-host</a>
 			<a href="https://quillmark.dev/">Docs</a>
 			<a href="https://github.com/birdorbs/quillmark">GitHub</a>
 		</nav>

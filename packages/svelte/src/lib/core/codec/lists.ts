@@ -14,7 +14,7 @@
 // 1` in a region no edit touched.
 import { NodeRange } from 'prosemirror-model';
 import type { Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
-import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { liftListItem, sinkListItem, wrapInList } from 'prosemirror-schema-list';
 import { EditorState, Selection, TextSelection } from 'prosemirror-state';
 import type { Command, Transaction } from 'prosemirror-state';
 import { canJoin, findWrapping, liftTarget } from 'prosemirror-transform';
@@ -23,6 +23,8 @@ import { withinNesting } from './nesting.js';
 import { toggleList } from './list-toggle.js';
 import { splitTaskItem, toggleTask } from './tasks.js';
 import { joinAll, joinLists, touching } from './touching.js';
+import { isList } from './list-node.js';
+import { announce, heldDown } from './leave.js';
 import { LIST_KEYS } from './shortcuts.js';
 
 /**
@@ -204,13 +206,15 @@ function lineOut(itemType: NodeType): Command {
 }
 
 /**
- * Shift-Tab → `liftListItem` in a nested list. A top-level item has no level above it inside the
- * list: the key is claimed and does nothing, so a press too many while backing out of a sub-list
- * renumbers nothing. Leaving the list is Backspace's. Outside every item the key declines.
+ * Shift-Tab → `liftListItem`: a nested item one level out, a top-level item out of its list to a
+ * paragraph, the undo of {@link nestBlocks}. A list it splits counts its tail from 1, and a sub-list
+ * the lift leaves touching a list of its kind below joins it. A held-down key stops at the top
+ * level, so a press too many while backing out of a sub-list renumbers nothing; so does a
+ * continuation line alone, whose item keeps its marker. Outside every item the key declines.
  */
 function outdent(itemType: NodeType): Command {
 	const lift = liftListItem(itemType);
-	return (state, dispatch) => {
+	return (state, dispatch, view) => {
 		const { $from, $to } = state.selection;
 		const range = $from.blockRange(
 			$to,
@@ -218,6 +222,19 @@ function outdent(itemType: NodeType): Command {
 		);
 		if (!range) return false;
 		if (range.$from.node(range.depth - 1).type === itemType) return lift(state, dispatch);
+		if (heldDown(view)) return true;
+		const continuation = $from.sameParent($to) && $from.depth >= 2 && $from.index(-1) > 0;
+		if (continuation && $from.node(-1).type === itemType) return true;
+		let lifted: Transaction | undefined;
+		if (!lift(state, (tr) => (lifted = tr)) || !lifted) return true;
+		if (!dispatch) return true;
+		const tr = lifted;
+		const tailPos = tr.mapping.map(range.end - 1);
+		const tail = tr.doc.resolve(tailPos).nodeAfter;
+		if (tail?.firstChild?.type === itemType && tail.attrs.start != null && tail.attrs.start !== 1)
+			tr.setNodeMarkup(tailPos, null, { ...tail.attrs, start: 1 });
+		joinLists(tr, tailPos);
+		dispatch(announce(state, tr, 'lifted').scrollIntoView());
 		return true;
 	};
 }
@@ -467,9 +484,40 @@ function sinkWithin(itemType: NodeType): Command {
 }
 
 /**
- * Tab on a block right after a list, outside every item → the block moves into the list's last
- * item, keeping its kind. Declined past `MAX_NESTING_DEPTH`, and over a selection that leaves the
- * block.
+ * Tab on paragraphs outside every item, under a paragraph at the body's top level or under a list
+ * anywhere → each paragraph an item one level in, as `- ` typed at its head makes it: of the list
+ * right above or below, which it joins, else of a bulleted list of its own. In a body whose
+ * paragraphs are numbered, that is a paragraph made the subparagraph of the one above. A heading,
+ * a fence, the first block and a block under anything else keep the key held. Declined past
+ * `MAX_NESTING_DEPTH`.
+ */
+function nestBlocks(itemType: NodeType, paragraph: NodeType, bullet: NodeType): Command {
+	return (state, dispatch) => {
+		const { $from, $to } = state.selection;
+		const range = $from.blockRange($to);
+		if (!range || range.parent.type === itemType || range.parent.firstChild?.type === itemType)
+			return false;
+		for (let i = range.startIndex; i < range.endIndex; i++)
+			if (range.parent.child(i).type !== paragraph) return false;
+		const above = range.parent.maybeChild(range.startIndex - 1);
+		const below = range.parent.maybeChild(range.endIndex);
+		const under = above?.type === paragraph && range.depth === 0;
+		if (!isList(above) && !under) return false;
+		const kind = isList(above) ? above.type : isList(below) ? below.type : bullet;
+		let wrapped: Transaction | undefined;
+		if (!wrapInList(kind)(state, (tr) => (wrapped = tr)) || !wrapped) return false;
+		const tr = wrapped;
+		joinAll(tr, [tr.mapping.map(range.start, -1), tr.mapping.map(range.end, 1)]);
+		if (!withinNesting(tr.doc)) return false;
+		dispatch?.(announce(state, tr, 'nested').scrollIntoView());
+		return true;
+	};
+}
+
+/**
+ * Tab on a block other than a paragraph right after a list, outside every item → the block moves
+ * into the list's last item, keeping its kind. Declined past `MAX_NESTING_DEPTH`, and over a
+ * selection that leaves the block.
  */
 function sinkIntoList(itemType: NodeType): Command {
 	return (state, dispatch) => {
@@ -498,8 +546,9 @@ function sinkIntoList(itemType: NodeType): Command {
  *
  * `Tab` / `Shift-Tab` hold the list link of the body's Tab chain; surfaces owning Tab more locally
  * prepend a link in `keymap.ts`. `Tab` sinks an unnumbered
- * line alone into a sub-list, any other line its whole item, and a block right after a list into
- * the list's last item. `Mod-Shift-7` / `Mod-Shift-8` are the list toggle (`list-toggle.ts`).
+ * line alone into a sub-list, any other line its whole item, paragraphs under a paragraph or a list
+ * into items one level in, and another block right after a list into the list's last item.
+ * `Shift-Tab` lifts an item one level out, a top-level one to a paragraph. `Mod-Shift-7` / `Mod-Shift-8` are the list toggle (`list-toggle.ts`).
  * `LIST_KEYS.task` ticks the task item around the caret (`toggleTask`).
  *
  * `Enter` is a chain in precedence order: the empty line above an unnumbered one, an empty top-level
@@ -525,6 +574,7 @@ export function listKeymap(schema: Schema): Record<string, Command> {
 		[LIST_KEYS.indent]: chainCommands(
 			sinkLine(itemType),
 			sinkWithin(itemType),
+			nestBlocks(itemType, paragraph, schema.nodes.bullet_list),
 			sinkIntoList(itemType)
 		),
 		[LIST_KEYS.outdent]: outdent(itemType),

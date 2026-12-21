@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**Tab nests a paragraph, and Shift-Tab takes it back out.** Tab on a paragraph under another paragraph makes it a list item, joining a list right above or below and taking its kind, else a bulleted list; over several paragraphs each becomes an item. A quill that numbers paragraphs prints it as the subparagraph of the one above. Tab on a paragraph right after a list makes it the list's next item, where it continued the last one. Shift-Tab on a top-level item takes it out to a paragraph, where it did nothing, and a held-down Shift-Tab stops at the top level. The leaf's status region says what each did, the Tab naming the way out; `LeaveStrings` gains `leaveNested` and `leaveLifted`.
+
+**A `.qm-head` stands at `--qmh-head`, 56px, at every width.** Its padding and rule were added on top of the depth, so it stood 73px, and the narrow head's ⋮ menu opened over the head's lower edge and the ⋮ itself; the head now counts both, and the menu tucks under it. Under the threshold a `.qm-icon` is drawn at the control height, level with the pane switch, and pressed at the touch floor, as the switch is.
+
 **`<Fill>` makes the page the place a reader answers.** Over a quill whose backend reports its boxes, an acroform quill today, every form field is a control on the page: a checkbox or a radio button toggles, a text box or a dropdown is typed or picked in where it stands, in the face and at the size the PDF will draw, and a box whose field holds more than typed text hands it to the editor through `onPick`. A date is typed as the document writes one, and a matrix member's checkbox ticks it. `Mod-Z` on a resting box takes back Fill's newest write, as `undo()` does for a host's button, and `redo()` puts it back. It carries the preview's verbs, so a workspace takes it as its preview, and compiles the session itself where it is given no `settle`. An open box's `description` stands under the field's name in a note at the foot of what the reader sees at any zoom, unless it only repeats that name. `createFill` is the same surface without Svelte. Needs a `@quillmark/wasm` with `session.widgets()` and `session.fit()`.
 
 **The preview lends a plane over each page.** `layers()` and `onLayers` hand a host one empty element a page that scales with it, and a click or a resting pointer on what the host puts there is the host's. `zoom()` reads the zoom the pages hold to.
@@ -15,6 +19,8 @@
 **A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.
+
+**A previewed page is centred where scrollbars take up space.** `.qm-preview` reserves the scrollbar's width on both edges, where it reserved one and the page stood off centre by half a scrollbar.
 
 ## v0.55.0 - 2026-12-17
 

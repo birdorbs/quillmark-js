@@ -16,12 +16,14 @@ import {
 import { startOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 describe('Tab stays in the body', () => {
 	it.each([
 		['a paragraph', 'a', 0],
 		['a heading', '# a', 0],
-		['a paragraph a block stands between it and the list', '- a\n\nb\n\nc', 2]
+		['a paragraph under a heading', '# h\n\nb', 1]
 	])('in %s, Tab and Shift-Tab are claimed and change nothing', (_name, markdown, index) => {
 		const state = startOf(markdown, index);
 		for (const key of ['Tab', 'Shift-Tab']) {
@@ -90,6 +92,24 @@ describe('Escape hands the next Tab to the browser', () => {
 		expect(left(view, 'Shift', init)).toBe(true);
 		expect(left(view, 'Tab', init)).toBe(true);
 		expect(view.state.doc.eq(doc)).toBe(true);
+	});
+
+	it('says what a Tab that made a paragraph an item did, and the way out', () => {
+		const { view, hint, doc } = mounted('a\n\nb', 1);
+		expect(left(view, 'Tab')).toBe(false);
+		expect(view.state.doc.eq(doc)).toBe(false);
+		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveNested);
+	});
+
+	it('says so when Shift-Tab takes an item out of its list, and not on a held-down key', () => {
+		const held = mounted('- a', 0);
+		expect(left(held.view, 'Tab', { shiftKey: true, repeat: true })).toBe(false);
+		expect(held.view.state.doc.eq(held.doc)).toBe(true);
+
+		const { view, hint, doc } = mounted('- a', 0);
+		expect(left(view, 'Tab', { shiftKey: true })).toBe(false);
+		expect(view.state.doc.eq(doc)).toBe(false);
+		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveLifted);
 	});
 
 	it('hands Tab back to the body on any other key, and on a blur', () => {
