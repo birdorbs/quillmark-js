@@ -9,12 +9,11 @@ import { errorMessage, reportError, type EditorErrorHandler } from '../core/erro
 import { applyPercentRect, rectToPercent } from '../preview/geometry.js';
 import { ACTUAL, MAX_ZOOM } from '../preview/zoom.js';
 import { guidanceText, renderGuidance } from '../visual/guidance.js';
-import { ICONS } from '../visual/icons/nodes.js';
 import { schemaOf } from '../core/schema.js';
 import { fieldTitle, humanize } from '../visual/structure.js';
 import { createBinding, type Bound } from './binding.js';
 import { ASCENT, familyOf, FILL_FACES, loadFaces, type FillFaces } from './faces.js';
-import { shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
+import { adds, shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
 import { mergeFillStrings, type FillStringsInput } from './strings.js';
 
 /** How far the cover stands inside the box, so the form's own rule around it still shows. */
@@ -28,9 +27,9 @@ const READABLE_TOUCH_PX = 16;
 const CAPTION_ROOM_PX = 40;
 /** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
 const KEYBOARD_ROOM_PX = 12;
-/** The room, in CSS px, a box's note keeps from the box and from the edges of the screen. */
+/** The room, in CSS px, the preview's zoom pill keeps over a box's note. */
 const NOTE_GAP_PX = 8;
-/** The most of the screen's height, as a fraction of it, a box's note takes before it scrolls. */
+/** The most of the screen's height, as a fraction of it, an opened note takes before it scrolls. */
 const NOTE_REACH = 0.4;
 /** How far down the pane, as a fraction of it, an open box may stand under a finger: an
  *  on-screen keyboard rising over the rest would hide it. */
@@ -122,27 +121,6 @@ interface Open {
 }
 
 const count = (text: string, ch: string): number => text.split(ch).length - 1;
-
-function glyph(icon: keyof typeof ICONS): SVGSVGElement {
-	const ns = 'http://www.w3.org/2000/svg';
-	const svg = document.createElementNS(ns, 'svg');
-	const frame = {
-		viewBox: '0 0 24 24',
-		fill: 'none',
-		stroke: 'currentColor',
-		'stroke-width': '2',
-		'stroke-linecap': 'round',
-		'stroke-linejoin': 'round',
-		'aria-hidden': 'true'
-	};
-	for (const [name, value] of Object.entries(frame)) svg.setAttribute(name, value);
-	for (const [tag, attrs] of ICONS[icon]) {
-		const node = document.createElementNS(ns, tag);
-		for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-		svg.appendChild(node);
-	}
-	return svg;
-}
 
 let serial = 0;
 
@@ -418,8 +396,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.style.pointerEvents = 'auto';
 		place(el, widget);
 		const name = cell ? fieldTitle(cell.name, cell.schema) : label;
-		const description = cell?.schema.description ?? (widget.tooltip !== name ? widget.tooltip : '');
-		if (description && stop.door !== 'closed') describe(el, box, description, lead);
+		const description = cell?.schema.description ?? widget.tooltip ?? '';
+		if (stop.door !== 'closed' && adds(description, name))
+			describe(el, box, name, description, lead);
 		return el;
 	}
 
@@ -447,26 +426,38 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 
 	// ── Note ─────────────────────────────────────────────────────────────────
 
-	/** Each described box's description, by the element it rests as. */
-	const about = new Map<HTMLElement, string>();
-	/** The reader put the notes away: each stands as a chip until they bring them back. */
-	let hushed = false;
+	/** Each described box's name and description, by the element it rests as. */
+	const about = new Map<HTMLElement, { name: string; description: string }>();
 	let note:
-		{ el: HTMLElement; body: HTMLElement; for?: HTMLElement; watch?: ResizeObserver } | undefined;
+		| {
+				el: HTMLElement;
+				body: HTMLElement;
+				more: HTMLButtonElement;
+				for?: HTMLElement;
+				watch?: { disconnect(): void }[];
+		  }
+		| undefined;
 	let frame = 0;
+	let raised: { el: HTMLElement } | undefined;
 
 	/**
 	 * A box's description: parked beside it, so a reader hears it on focus, and shown in a note
 	 * while the box is open or, for a box that does not open, while it has the focus or was last
 	 * pressed.
 	 */
-	function describe(el: HTMLElement, box: Box, description: string, lead: boolean): void {
-		about.set(el, description);
+	function describe(
+		el: HTMLElement,
+		box: Box,
+		name: string,
+		description: string,
+		lead: boolean
+	): void {
+		about.set(el, { name, description });
 		el.addEventListener('keydown', (e) => {
 			if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing) {
 				e.preventDefault();
-				hush(!hushed);
 				if (note?.for !== el) noteFor(el);
+				else widen(!note.el.hasAttribute('data-wide'));
 			} else if (e.key === 'Escape' && note?.for === el && open?.el !== el) {
 				e.stopPropagation();
 				noteFor(undefined);
@@ -488,20 +479,13 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.append(parked);
 	}
 
-	function noteButton(icon: keyof typeof ICONS, title: string, run: () => void): HTMLElement {
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.tabIndex = -1;
-		button.title = title;
-		button.appendChild(glyph(icon));
-		button.addEventListener('click', run);
-		return button;
-	}
-
-	function hush(next: boolean): void {
-		hushed = next;
-		note?.el.toggleAttribute('data-hushed', hushed);
-		later();
+	/** Open the note to all of its description, or cut it short again. */
+	function widen(wide: boolean): void {
+		if (!note) return;
+		note.el.toggleAttribute('data-wide', wide);
+		note.more.textContent = wide ? t.lessNote : t.moreNote;
+		position();
+		if (open && open.el === note.for) reveal();
 	}
 
 	/**
@@ -510,42 +494,58 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	 * the caret from the box.
 	 */
 	function noteFor(el: HTMLElement | undefined): void {
-		const description = el && about.get(el);
+		const said = el && about.get(el);
 		if (note && note.for === el && (!el || note.el.isConnected)) return;
-		note?.watch?.disconnect();
-		if (!el || !description) {
+		for (const watch of note?.watch ?? []) watch.disconnect();
+		if (!el || !said) {
 			if (note) {
 				note.for = undefined;
 				note.el.remove();
 			}
+			raise(null);
 			return;
 		}
 		if (!note) {
-			const box = document.createElement('div');
-			box.className = 'qm-fill-note';
-			box.setAttribute('aria-hidden', 'true');
-			box.addEventListener('pointerdown', (e) => e.preventDefault());
-			box.addEventListener('mousedown', (e) => e.preventDefault());
+			const strip = document.createElement('div');
+			strip.className = 'qm-fill-note';
+			strip.setAttribute('aria-hidden', 'true');
+			strip.addEventListener('pointerdown', (e) => e.preventDefault());
+			strip.addEventListener('mousedown', (e) => e.preventDefault());
 			const body = document.createElement('div');
 			body.className = 'qm-fill-note-body';
-			const chip = noteButton('info', t.showNote, () => hush(false));
-			chip.className = 'qm-fill-note-chip';
-			const away = noteButton('x', t.hideNote, () => hush(true));
-			away.className = 'qm-fill-note-hide';
-			box.append(body, away, chip);
-			note = { el: box, body };
+			const more = document.createElement('button');
+			more.type = 'button';
+			more.tabIndex = -1;
+			more.className = 'qm-fill-note-more';
+			more.addEventListener('click', () => widen(!strip.hasAttribute('data-wide')));
+			strip.append(body, more);
+			note = { el: strip, body, more };
 		}
 		note.for = el;
-		note.body.replaceChildren(renderGuidance(description));
-		note.el.toggleAttribute('data-hushed', hushed);
-		(el.closest('[data-qm-root]') ?? document.body).appendChild(note.el);
+		const name = document.createElement('strong');
+		name.className = 'qm-fill-note-name';
+		name.textContent = said.name;
+		note.body.replaceChildren(name, ' ', renderGuidance(said.description));
+		note.body.scrollTop = 0;
+		note.el.removeAttribute('data-wide');
+		note.more.textContent = t.moreNote;
+		const pane = el.closest<HTMLElement>('[data-qm-root]');
+		(pane ?? document.body).appendChild(note.el);
 		if (note.el.popover !== undefined) {
 			note.el.popover = 'manual';
 			note.el.showPopover();
 		}
+		// The pane's size moves the note, and so does the zoom pill coming to stand in its corner.
+		note.watch = [];
 		if (typeof ResizeObserver !== 'undefined') {
-			note.watch = new ResizeObserver(later);
-			note.watch.observe(el);
+			const sized = new ResizeObserver(later);
+			sized.observe(pane ?? el);
+			note.watch.push(sized);
+		}
+		if (pane && typeof MutationObserver !== 'undefined') {
+			const drawn = new MutationObserver(later);
+			drawn.observe(pane, { childList: true, subtree: true });
+			note.watch.push(drawn);
 		}
 		position();
 	}
@@ -563,10 +563,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	}
 
 	/**
-	 * Lay the note in what the reader sees of the pane, whatever the zoom and the scroll: under
-	 * the box from its start, over it where there is no room under it, and where there is room on
-	 * neither side, at the edge of the screen away from the caret. A hushed note's chip stands at
-	 * the end of the box as far as it is seen.
+	 * Lay the note along the foot of what the reader sees of the pane, whatever the zoom and the
+	 * scroll: over an on-screen keyboard, and under the preview's zoom pill, which rises to stand
+	 * over it. Cut short, it offers the rest where there is any.
 	 */
 	function position(): void {
 		frame = 0;
@@ -587,40 +586,38 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 				vv ? vv.offsetTop + vv.height : innerHeight
 			)
 		};
-		const r = target.getBoundingClientRect();
-		const gone = r.right <= v.left || r.left >= v.right || r.bottom <= v.top || r.top >= v.bottom;
+		const gone = v.right <= v.left || v.bottom <= v.top;
 		note.el.toggleAttribute('data-away', gone);
-		if (gone) return;
+		if (gone) return raise(null);
 		const { style } = note.el;
-		style.setProperty(
-			'--_qm-fill-note-room',
-			`${Math.max(0, v.right - v.left - 2 * NOTE_GAP_PX)}px`
-		);
 		style.setProperty('--_qm-fill-note-tall', `${Math.max(0, (v.bottom - v.top) * NOTE_REACH)}px`);
-		const w = note.el.offsetWidth;
-		const h = note.el.offsetHeight;
-		const across = (x: number): number =>
-			Math.max(v.left + NOTE_GAP_PX, Math.min(x, v.right - NOTE_GAP_PX - w));
-		const left = across(hushed ? Math.min(r.right, v.right - NOTE_GAP_PX) - w : r.left);
-		const caret = caretAt();
-		const from = caret ? caret.top + caret.height / 2 : r.top;
-		let top: number;
-		if (r.bottom + NOTE_GAP_PX + h <= v.bottom - NOTE_GAP_PX) top = r.bottom + NOTE_GAP_PX;
-		else if (r.top - NOTE_GAP_PX - h >= v.top + NOTE_GAP_PX) top = r.top - NOTE_GAP_PX - h;
-		else if (from > (v.top + v.bottom) / 2) top = v.top + NOTE_GAP_PX;
-		else top = v.bottom - NOTE_GAP_PX - h;
-		// The preview's zoom pill stands at the pane's corner: the note stands over it, not on it.
-		const pill = pane.querySelector('.qm-preview-zoom')?.getBoundingClientRect();
-		if (
-			pill?.width &&
-			left < pill.right &&
-			left + w > pill.left &&
-			top < pill.bottom &&
-			top + h > pill.top
-		)
-			top = pill.top - NOTE_GAP_PX - h;
-		style.left = `${left}px`;
+		style.left = `${v.left}px`;
+		style.width = `${v.right - v.left}px`;
+		const wide = note.el.hasAttribute('data-wide');
+		note.more.hidden = !wide && note.body.scrollHeight <= note.body.clientHeight + 1;
+		const top = v.bottom - note.el.offsetHeight;
 		style.top = `${top}px`;
+		raise(pane.querySelector<HTMLElement>('.qm-preview-zoom'), top, v.bottom);
+	}
+
+	/** Stand the preview's zoom pill over a note laid on it, and back where no note is. */
+	function raise(pill: HTMLElement | null, top = 0, foot = 0): void {
+		if (raised && raised.el !== pill) raised.el.style.translate = '';
+		raised = undefined;
+		if (!pill) return;
+		const at = pill.getBoundingClientRect();
+		const by = Number.parseFloat(pill.style.translate.split(' ')[1] ?? '0');
+		const rest = { top: at.top - by, bottom: at.bottom - by };
+		const under = at.width > 0 && rest.bottom > top && rest.top < foot;
+		pill.style.translate = under ? `0 ${top - NOTE_GAP_PX - rest.bottom}px` : '';
+		if (under) raised = { el: pill };
+	}
+
+	/** Where the pane's foot stands for the open box: over its note, where that is shown. */
+	function footOf(el: HTMLElement, seen: VisualViewport): number {
+		const foot = seen.offsetTop + seen.height;
+		if (note?.for !== el || !note.el.isConnected || note.el.hasAttribute('data-away')) return foot;
+		return Math.min(foot, note.el.getBoundingClientRect().top);
 	}
 
 	/** A press anywhere but the note and its box puts away the note of a box that does not open. */
@@ -886,8 +883,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		}
 		control.focus({ preventScroll: true });
 		caret(control);
-		reveal(true);
 		noteFor(el);
+		reveal(true);
 	}
 
 	/** The nearest ancestor of `el` that scrolls it up and down. */
@@ -926,10 +923,11 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		const box = el.getBoundingClientRect();
 		const caret = caretAt();
 		// A box taller than what the keyboard leaves keeps its caret in view, or else its start.
+		const foot = footOf(el, seen);
 		const under = caret
-			? caret.bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height
+			? caret.bottom + KEYBOARD_ROOM_PX - foot
 			: Math.min(
-					box.bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height,
+					box.bottom + KEYBOARD_ROOM_PX - foot,
 					box.top -
 						CAPTION_ROOM_PX -
 						Math.max(seen.offsetTop, pane?.getBoundingClientRect().top ?? 0)
@@ -1079,6 +1077,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			for (const [on, type] of follows) on?.removeEventListener(type, later, { capture: true });
 			document.removeEventListener('pointerdown', elsewhere, { capture: true });
 			cancelAnimationFrame(frame);
+			raise(null);
 			void shut();
 			destroyed = true;
 			clear();

@@ -185,3 +185,19 @@ export function shapeOf(stops: readonly Stop[]): string {
 		)
 		.join('\n');
 }
+
+const words = (s: string): string =>
+	s
+		.normalize('NFKC')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+
+/**
+ * Whether a box's description says more than its name does: one that is the name again, or a
+ * run of the name's own words, is the caption the form already prints by the box.
+ */
+export function adds(description: string, name: string): boolean {
+	const said = words(description);
+	return said !== '' && !` ${words(name)} `.includes(` ${said} `);
+}
