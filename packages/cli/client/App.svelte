@@ -1008,23 +1008,12 @@
 
 <div class="qm-workspace">
 	<header class="qm-bar qm-head head">
-		<!-- One head for both presets, one row at every width. Wide, it reads the site, the
-		     document, then the page's verbs at the line's end. Narrow, the document is the
+		<!-- One head for both presets, one row at every width. Wide, it reads the documents
+		     toggle, the site, the document, then the page's verbs at the line's end. Narrow, the document is the
 		     title, and the pane switch and the actions menu take the end: the site's name and
 		     every verb move into the menu, so the form starts under one band. The author's head is
 		     the app's, its picker standing where the document's name does and its instruments
 		     among the verbs. -->
-		<div class="site">
-			{#if site}
-				<h1 class="name" data-testid="site-name">{site.name}</h1>
-				{#if site.description}
-					<!-- Its title holds it untruncated. -->
-					<p class="said" data-testid="site-said" title={site.description}>
-						{site.description}
-					</p>
-				{/if}
-			{/if}
-		</div>
 		{#if !author}
 			<button
 				class="qm-icon docs"
@@ -1040,6 +1029,17 @@
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
 			</button>
 		{/if}
+		<div class="site">
+			{#if site}
+				<h1 class="name" data-testid="site-name">{site.name}</h1>
+				{#if site.description}
+					<!-- Its title holds it untruncated. -->
+					<p class="said" data-testid="site-said" title={site.description}>
+						{site.description}
+					</p>
+				{/if}
+			{/if}
+		</div>
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
 			{#if author}
 				{#if catalog}
@@ -1087,6 +1087,7 @@
 					<span class="qm-status" data-testid="held">Document held</span>
 				{/if}
 			{:else if readOnly}
+				<span class="qm-status" data-testid="elsewhere">Open in another tab</span>
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
@@ -1542,6 +1543,7 @@
 	}
 
 	.doc-name {
+		box-sizing: border-box;
 		flex: 0 1 auto;
 		field-sizing: content;
 		min-inline-size: var(--st-name-least);
@@ -1584,10 +1586,17 @@
 		visibility: hidden;
 	}
 
+	/* A verb the state offers stands as the head's verbs do. */
 	.chip {
 		min-block-size: var(--qmh-control);
 		padding-inline: var(--qmh-space-3);
+		font-weight: var(--qmh-weight-mid);
 		white-space: nowrap;
+		background: var(--qmh-surface);
+	}
+
+	.chip:hover {
+		background: var(--qmh-surface-hover);
 	}
 
 	/* Download with nothing under a caret is a pair of one. */
@@ -1601,6 +1610,9 @@
 		inset-inline-start: 50%;
 		translate: -50% 0;
 		z-index: 3;
+		inline-size: max-content;
+		max-inline-size: calc(100vw - 2 * var(--qmh-space-4));
+		box-sizing: border-box;
 		display: flex;
 		align-items: center;
 		gap: var(--qmh-space-3);
