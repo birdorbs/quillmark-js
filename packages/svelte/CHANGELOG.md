@@ -14,6 +14,8 @@
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.
 
+**An `AttachmentStore`'s key names one picture for good.** The editor and the workspace read a key's bytes once and hold them, so a store answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds. The contract was assumed and is now stated; a store that reused a key showed the old picture in the editor and the preview until the page reloaded.
+
 ## v0.55.0 - 2026-12-17
 
 **A removed card comes back by ⌘/Ctrl+Z alone.** The control at the foot of the cards that named the card removed last and restored it is gone, and with it `VisualStrings`'s `undoRestore`. A removal's toast offers the card back as before, and ⌘/Ctrl+Z off a text control restores it past the toast until the next edit lands; past that edit the card is gone.

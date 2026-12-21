@@ -26,10 +26,16 @@ import { core } from '../lifecycle.js';
  * Where a writer's images live: the host's, keyed by the attachment key a document names. The
  * editor turns image authoring on only where a host passes one, and reads a key's bytes only to
  * draw them.
+ *
+ * A key names one picture for good. The editor and the workspace read a key's bytes once and
+ * hold them, so a store answers a new key for each picture it keeps and never keeps other bytes
+ * under a key it answered, and its keys are unique across everything it holds, so a key copied
+ * into another document names the same picture or none.
  */
 export interface AttachmentStore {
 	/** Keep `file`'s bytes, answering the key a document names them by: an attachment key, a
-	 *  relative path such as `images/2f9c.png`. Reject to refuse the picture. */
+	 *  relative path such as `images/2f9c.png`, never one it answered for other bytes. Reject to
+	 *  refuse the picture. */
 	store(file: File): Promise<string>;
 	/** The bytes under `key`, `undefined` where the store holds none. */
 	get(key: string): Promise<Uint8Array | undefined>;
