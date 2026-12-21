@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**A PDF form opens on its page, which the reader fills in place.** The app's preview of an `acroform` quill is `<Fill>`: a box on the page takes typing, a tick or a pick, and the editor on the left re-reads what it wrote. The editor starts folded away so the page takes the whole body, and the panel button at the head's start, or a click on the page outside a box, brings it back; under the narrow threshold the form opens on the page side of the switch. A Typst quill opens as before, both panes showing, and the same button folds its editor.
+**A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.
 
 **The app keeps the pictures a reader adds.** An `image` field takes a PNG or JPEG through its picker, with alt text beside it, and a picture pasted into a block text field lands in the text; the page keeps each in the browser beside its documents, and the preview, Download PDF and Download Word draw it. A picture over 10 MB or of another type is refused by a line in the head. A link and a saved `.quillmark.json` carry the picture's name, not the picture, so another browser draws it as missing. The author's page under `serve --watch` keeps a picture for the tab.
 
