@@ -307,7 +307,7 @@
 
 /* ── Narrow ────────────────────────────────────────────────────────────────── */
 
-/* Under the shell's threshold the head keeps one row: the icons stand at the touch floor,
+/* Under the shell's threshold the head keeps one row: the icons press at the touch floor,
    the title steps up to the title rung, and the verbs go under the ⋮ as a menu. */
 @media (width < 50rem), (height < 30rem) {
 	.qm-head {
@@ -315,9 +315,17 @@
 		padding-inline: var(--qmh-space-2);
 	}
 
+	/* An icon is drawn at the switch's height, so the two keys at the line's end stand
+	   level, and its press reaches past the drawn box to the touch floor, as the switch's
+	   does. */
 	.qm-icon {
-		inline-size: var(--qmh-tap);
-		block-size: var(--qmh-tap);
+		position: relative;
+	}
+
+	.qm-icon::after {
+		content: '';
+		position: absolute;
+		inset: calc((var(--qmh-control) - var(--qmh-tap)) / 2);
 	}
 
 	.qm-pick {
