@@ -29,7 +29,8 @@
 		onDelete: (kept: Kept) => void;
 		onNew: (quill: string) => void;
 		onOpenFile: (file: File) => void;
-		onClose: () => void;
+		/** `restore` is whether focus goes back to the control that opened the drawer. */
+		onClose: (restore: boolean) => void;
 	}
 
 	let {
@@ -91,15 +92,26 @@
 	$effect(() => {
 		panel?.querySelector<HTMLElement>('button')?.focus();
 	});
+
+	/** A press anywhere but the drawer and its toggle closes it, and the press goes on to land. */
+	function outside(event: PointerEvent): void {
+		const at = event.target;
+		if (!(at instanceof Element) || !panel || panel.contains(at)) return;
+		if (at.closest(`[aria-controls="${panel.id}"]`)) return;
+		onClose(false);
+	}
 </script>
+
+<svelte:window onpointerdown={outside} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
 	class="drawer"
+	id="documents"
 	aria-label="Documents"
 	data-testid="drawer"
 	bind:this={panel}
-	onkeydown={(e) => e.key === 'Escape' && onClose()}
+	onkeydown={(e) => e.key === 'Escape' && onClose(true)}
 >
 	{#if docs.length === 0}
 		<div class="empty" data-testid="drawer-empty">

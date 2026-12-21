@@ -139,7 +139,8 @@
 
 	   A flex column, so the zoom pill's dock can take the space under pages shorter than
 	   the pane and stand at its corner (viewport.ts). The gutter is reserved, so a
-	   scrollbar arriving with a taller zoom narrows nothing the default fits against.
+	   scrollbar arriving with a taller zoom narrows nothing the default fits against, and
+	   on both edges, so a page stands centred in the pane.
 	   Scroll anchoring is off because the viewport holds the reader's place itself, on
 	   every zoom and re-fit, and the browser's correction would land on top of it.
 	   `touch-action` leaves a pinch to the viewport, which zooms the pages rather than
@@ -159,7 +160,7 @@
 		contain: inline-size;
 		height: 100%;
 		overflow: auto;
-		scrollbar-gutter: stable;
+		scrollbar-gutter: stable both-edges;
 		overflow-anchor: none;
 		touch-action: pan-x pan-y;
 		padding: var(--_qm-space-4);
