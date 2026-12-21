@@ -28,8 +28,10 @@ const READABLE_TOUCH_PX = 16;
 const CAPTION_ROOM_PX = 40;
 /** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
 const KEYBOARD_ROOM_PX = 12;
-/** How near the page's top edge, in PDF pt, a box's description goes under it, not over. */
-const GUIDE_ROOM_PT = 60;
+/** The room, in CSS px, a box's note keeps from the box and from the edges of the screen. */
+const NOTE_GAP_PX = 8;
+/** The most of the screen's height, as a fraction of it, a box's note takes before it scrolls. */
+const NOTE_REACH = 0.4;
 /** How far down the pane, as a fraction of it, an open box may stand under a finger: an
  *  on-screen keyboard rising over the rest would hide it. */
 const TOUCH_REACH = 0.4;
@@ -121,7 +123,7 @@ interface Open {
 
 const count = (text: string, ch: string): number => text.split(ch).length - 1;
 
-function glyph(): SVGSVGElement {
+function glyph(icon: keyof typeof ICONS): SVGSVGElement {
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = document.createElementNS(ns, 'svg');
 	const frame = {
@@ -134,7 +136,7 @@ function glyph(): SVGSVGElement {
 		'aria-hidden': 'true'
 	};
 	for (const [name, value] of Object.entries(frame)) svg.setAttribute(name, value);
-	for (const [tag, attrs] of ICONS.info) {
+	for (const [tag, attrs] of ICONS[icon]) {
 		const node = document.createElementNS(ns, tag);
 		for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
 		svg.appendChild(node);
@@ -266,7 +268,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 
 	function clear(): void {
 		lift();
-		hideGuide();
+		noteFor(undefined);
+		about.clear();
 		for (const el of els.values()) el.remove();
 		els.clear();
 	}
@@ -416,7 +419,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		place(el, widget);
 		const name = cell ? fieldTitle(cell.name, cell.schema) : label;
 		const description = cell?.schema.description ?? (widget.tooltip !== name ? widget.tooltip : '');
-		if (description && stop.door !== 'closed' && lead) help(el, box, name, description);
+		if (description && stop.door !== 'closed') describe(el, box, description, lead);
 		return el;
 	}
 
@@ -442,80 +445,189 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.toggleAttribute('data-unanswered', asks && !cell?.answered);
 	}
 
-	// ── Guidance ─────────────────────────────────────────────────────────────
+	// ── Note ─────────────────────────────────────────────────────────────────
 
-	let guide: { el: HTMLElement; trigger: HTMLElement; hover: boolean } | undefined;
-
-	function hideGuide(): void {
-		guide?.el.remove();
-		guide?.trigger.setAttribute('aria-expanded', 'false');
-		guide = undefined;
-	}
-
-	function showGuide(box: Box, trigger: HTMLElement, description: string, hover: boolean): void {
-		hideGuide();
-		const { widget } = box;
-		const layer = layers[widget.page];
-		if (!layer) return;
-		const size = session.pageSize(widget.page);
-		const at = rectToPercent(widget.rect, size);
-		const el = document.createElement('div');
-		el.className = 'qm-fill-guide';
-		el.setAttribute('aria-hidden', 'true');
-		el.appendChild(renderGuidance(description));
-		el.style.position = 'absolute';
-		el.style.left = `${at.left}%`;
-		el.style.pointerEvents = 'auto';
-		if (size.heightPt - widget.rect[3] < GUIDE_ROOM_PT) el.style.top = `${at.top + at.height}%`;
-		else el.style.bottom = `${100 - at.top}%`;
-		layer.appendChild(el);
-		trigger.setAttribute('aria-expanded', 'true');
-		guide = { el, trigger, hover };
-	}
+	/** Each described box's description, by the element it rests as. */
+	const about = new Map<HTMLElement, string>();
+	/** The reader put the notes away: each stands as a chip until they bring them back. */
+	let hushed = false;
+	let note:
+		{ el: HTMLElement; body: HTMLElement; for?: HTMLElement; watch?: ResizeObserver } | undefined;
+	let frame = 0;
 
 	/**
-	 * A box's description: parked beside it, so a reader hears it on focus, and raised over the
-	 * box from a glyph at its corner by a hover, a tap, or `Mod-/` in the box.
+	 * A box's description: parked beside it, so a reader hears it on focus, and shown in a note
+	 * while the box is open or, for a box that does not open, while it has the focus or was last
+	 * pressed.
 	 */
-	function help(el: HTMLElement, box: Box, label: string, description: string): void {
+	function describe(el: HTMLElement, box: Box, description: string, lead: boolean): void {
+		about.set(el, description);
+		el.addEventListener('keydown', (e) => {
+			if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing) {
+				e.preventDefault();
+				hush(!hushed);
+				if (note?.for !== el) noteFor(el);
+			} else if (e.key === 'Escape' && note?.for === el && open?.el !== el) {
+				e.stopPropagation();
+				noteFor(undefined);
+			}
+		});
+		if (el instanceof HTMLButtonElement) {
+			el.addEventListener('focus', () => noteFor(el));
+			el.addEventListener('click', () => noteFor(el));
+			el.addEventListener('blur', () => {
+				if (note?.for === el) noteFor(undefined);
+			});
+		}
+		if (!lead) return;
 		const parked = document.createElement('span');
 		parked.id = `${id}-about-${box.index}`;
 		parked.hidden = true;
 		parked.textContent = guidanceText(description);
 		el.setAttribute('aria-describedby', parked.id);
-		const trigger = document.createElement('span');
-		trigger.className = 'qm-fill-help';
-		trigger.setAttribute('role', 'button');
-		trigger.setAttribute('aria-label', t.about(label));
-		trigger.setAttribute('aria-expanded', 'false');
-		trigger.appendChild(glyph());
-		const raised = (): boolean => guide?.trigger === trigger;
-		// A press would take the focus off an open box and close it.
-		trigger.addEventListener('pointerdown', (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-		});
-		trigger.addEventListener('click', (e) => {
-			e.stopPropagation();
-			if (raised() && !guide?.hover) hideGuide();
-			else showGuide(box, trigger, description, false);
-		});
-		trigger.addEventListener('pointerenter', (e) => {
-			if (e.pointerType === 'mouse' && !raised()) showGuide(box, trigger, description, true);
-		});
-		trigger.addEventListener('pointerleave', () => {
-			if (raised() && guide?.hover) hideGuide();
-		});
-		el.addEventListener('keydown', (e) => {
-			if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing) {
-				e.preventDefault();
-				trigger.click();
-			} else if (e.key === 'Escape' && raised()) {
-				e.stopPropagation();
-				hideGuide();
+		el.append(parked);
+	}
+
+	function noteButton(icon: keyof typeof ICONS, title: string, run: () => void): HTMLElement {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.tabIndex = -1;
+		button.title = title;
+		button.appendChild(glyph(icon));
+		button.addEventListener('click', run);
+		return button;
+	}
+
+	function hush(next: boolean): void {
+		hushed = next;
+		note?.el.toggleAttribute('data-hushed', hushed);
+		later();
+	}
+
+	/**
+	 * Show the note for the box resting as `el`, or none. It lies in the top layer, out of the
+	 * pane's scroll and the page's zoom, and the reader's press on it takes neither the focus nor
+	 * the caret from the box.
+	 */
+	function noteFor(el: HTMLElement | undefined): void {
+		const description = el && about.get(el);
+		if (note && note.for === el && (!el || note.el.isConnected)) return;
+		note?.watch?.disconnect();
+		if (!el || !description) {
+			if (note) {
+				note.for = undefined;
+				note.el.remove();
 			}
-		});
-		el.append(parked, trigger);
+			return;
+		}
+		if (!note) {
+			const box = document.createElement('div');
+			box.className = 'qm-fill-note';
+			box.setAttribute('aria-hidden', 'true');
+			box.addEventListener('pointerdown', (e) => e.preventDefault());
+			box.addEventListener('mousedown', (e) => e.preventDefault());
+			const body = document.createElement('div');
+			body.className = 'qm-fill-note-body';
+			const chip = noteButton('info', t.showNote, () => hush(false));
+			chip.className = 'qm-fill-note-chip';
+			const away = noteButton('x', t.hideNote, () => hush(true));
+			away.className = 'qm-fill-note-hide';
+			box.append(body, away, chip);
+			note = { el: box, body };
+		}
+		note.for = el;
+		note.body.replaceChildren(renderGuidance(description));
+		note.el.toggleAttribute('data-hushed', hushed);
+		(el.closest('[data-qm-root]') ?? document.body).appendChild(note.el);
+		if (note.el.popover !== undefined) {
+			note.el.popover = 'manual';
+			note.el.showPopover();
+		}
+		if (typeof ResizeObserver !== 'undefined') {
+			note.watch = new ResizeObserver(later);
+			note.watch.observe(el);
+		}
+		position();
+	}
+
+	function later(): void {
+		if (!frame && note?.for) frame = requestAnimationFrame(position);
+	}
+
+	/** Where the open box's caret stands on the screen, where the browser says. */
+	function caretAt(): DOMRect | undefined {
+		const selection = getSelection();
+		if (!open || !selection?.rangeCount || !open.control.contains(selection.anchorNode)) return;
+		const at = selection.getRangeAt(0).getBoundingClientRect();
+		return at.height ? at : undefined;
+	}
+
+	/**
+	 * Lay the note in what the reader sees of the pane, whatever the zoom and the scroll: under
+	 * the box from its start, over it where there is no room under it, and where there is room on
+	 * neither side, at the edge of the screen away from the caret. A hushed note's chip stands at
+	 * the end of the box as far as it is seen.
+	 */
+	function position(): void {
+		frame = 0;
+		const target = note?.for;
+		if (!note || !target?.isConnected) return;
+		const pane = target.closest<HTMLElement>('[data-qm-root]') ?? document.documentElement;
+		const p = pane.getBoundingClientRect();
+		const vv = window.visualViewport;
+		const v = {
+			left: Math.max(p.left + pane.clientLeft, vv?.offsetLeft ?? 0),
+			top: Math.max(p.top + pane.clientTop, vv?.offsetTop ?? 0),
+			right: Math.min(
+				p.left + pane.clientLeft + pane.clientWidth,
+				vv ? vv.offsetLeft + vv.width : innerWidth
+			),
+			bottom: Math.min(
+				p.top + pane.clientTop + pane.clientHeight,
+				vv ? vv.offsetTop + vv.height : innerHeight
+			)
+		};
+		const r = target.getBoundingClientRect();
+		const gone = r.right <= v.left || r.left >= v.right || r.bottom <= v.top || r.top >= v.bottom;
+		note.el.toggleAttribute('data-away', gone);
+		if (gone) return;
+		const { style } = note.el;
+		style.setProperty(
+			'--_qm-fill-note-room',
+			`${Math.max(0, v.right - v.left - 2 * NOTE_GAP_PX)}px`
+		);
+		style.setProperty('--_qm-fill-note-tall', `${Math.max(0, (v.bottom - v.top) * NOTE_REACH)}px`);
+		const w = note.el.offsetWidth;
+		const h = note.el.offsetHeight;
+		const across = (x: number): number =>
+			Math.max(v.left + NOTE_GAP_PX, Math.min(x, v.right - NOTE_GAP_PX - w));
+		const left = across(hushed ? Math.min(r.right, v.right - NOTE_GAP_PX) - w : r.left);
+		const caret = caretAt();
+		const from = caret ? caret.top + caret.height / 2 : r.top;
+		let top: number;
+		if (r.bottom + NOTE_GAP_PX + h <= v.bottom - NOTE_GAP_PX) top = r.bottom + NOTE_GAP_PX;
+		else if (r.top - NOTE_GAP_PX - h >= v.top + NOTE_GAP_PX) top = r.top - NOTE_GAP_PX - h;
+		else if (from > (v.top + v.bottom) / 2) top = v.top + NOTE_GAP_PX;
+		else top = v.bottom - NOTE_GAP_PX - h;
+		// The preview's zoom pill stands at the pane's corner: the note stands over it, not on it.
+		const pill = pane.querySelector('.qm-preview-zoom')?.getBoundingClientRect();
+		if (
+			pill?.width &&
+			left < pill.right &&
+			left + w > pill.left &&
+			top < pill.bottom &&
+			top + h > pill.top
+		)
+			top = pill.top - NOTE_GAP_PX - h;
+		style.left = `${left}px`;
+		style.top = `${top}px`;
+	}
+
+	/** A press anywhere but the note and its box puts away the note of a box that does not open. */
+	function elsewhere(e: PointerEvent): void {
+		const target = note?.for;
+		if (!target || target === open?.el || !(e.target instanceof Node)) return;
+		if (!note!.el.contains(e.target) && !target.contains(e.target)) noteFor(undefined);
 	}
 
 	// ── Toggle ───────────────────────────────────────────────────────────────
@@ -775,6 +887,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		control.focus({ preventScroll: true });
 		caret(control);
 		reveal(true);
+		noteFor(el);
 	}
 
 	/** The nearest ancestor of `el` that scrolls it up and down. */
@@ -810,8 +923,17 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.scrollIntoView?.({ block, inline: 'start' });
 		const seen = window.visualViewport;
 		if (!seen) return;
-		const under =
-			el.getBoundingClientRect().bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height;
+		const box = el.getBoundingClientRect();
+		const caret = caretAt();
+		// A box taller than what the keyboard leaves keeps its caret in view, or else its start.
+		const under = caret
+			? caret.bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height
+			: Math.min(
+					box.bottom + KEYBOARD_ROOM_PX - seen.offsetTop - seen.height,
+					box.top -
+						CAPTION_ROOM_PX -
+						Math.max(seen.offsetTop, pane?.getBoundingClientRect().top ?? 0)
+				);
 		if (under <= 0) return;
 		const from = pane?.scrollTop ?? 0;
 		pane?.scrollBy(0, under);
@@ -851,7 +973,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		open = undefined;
 		if (!(at.control instanceof HTMLSelectElement)) typed(at);
 		at.watch?.disconnect();
-		if (guide && at.el.contains(guide.trigger)) hideGuide();
+		if (note?.for === at.el) noteFor(undefined);
 		at.el.removeAttribute('data-open');
 		for (const key of ['refused', 'overflows', 'unencodable']) at.el.removeAttribute(`data-${key}`);
 		at.el.tabIndex = at.stop.boxes[0]?.index === at.box.index ? 0 : -1;
@@ -925,6 +1047,17 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	window.visualViewport?.addEventListener('resize', viewed);
 	for (const type of ['touchstart', 'wheel'])
 		document.addEventListener(type, steer, { capture: true, passive: true });
+	// The note follows its box through every scroll, zoom and keyboard, and a tall box's caret.
+	const follows: [EventTarget | undefined, string][] = [
+		[document, 'scroll'],
+		[document, 'selectionchange'],
+		[window, 'resize'],
+		[window.visualViewport ?? undefined, 'resize'],
+		[window.visualViewport ?? undefined, 'scroll']
+	];
+	for (const [on, type] of follows)
+		on?.addEventListener(type, later, { capture: true, passive: true });
+	document.addEventListener('pointerdown', elsewhere, { capture: true, passive: true });
 
 	void loadFaces(document, { ...FILL_FACES, ...opts.faces }).then(() => {
 		if (open) fit(open, textIn(open.control));
@@ -943,6 +1076,9 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			window.visualViewport?.removeEventListener('resize', viewed);
 			for (const type of ['touchstart', 'wheel'])
 				document.removeEventListener(type, steer, { capture: true });
+			for (const [on, type] of follows) on?.removeEventListener(type, later, { capture: true });
+			document.removeEventListener('pointerdown', elsewhere, { capture: true });
+			cancelAnimationFrame(frame);
 			void shut();
 			destroyed = true;
 			clear();

@@ -5,8 +5,10 @@ export interface FillStrings {
 	signature: string;
 	/** A box in a card the document does not hold yet, by the card's kind. */
 	vacant: (kind: string) => string;
-	/** The name of the button that shows a box's description, by the box's name. */
-	about: (label: string) => string;
+	/** The button that puts away the note a box's description shows in. */
+	hideNote: string;
+	/** The chip that brings the notes back. */
+	showNote: string;
 	/** Heard and shown on a box whose text the page cuts off. */
 	overflows: string;
 	/** On a box holding a character the PDF's own font cannot draw. */
@@ -22,7 +24,8 @@ export const DEFAULT_FILL_STRINGS: FillStrings = {
 	signer: 'Filled in on the finished PDF',
 	signature: 'Signed on the finished PDF',
 	vacant: (kind) => `Add a ${kind} to fill this in`,
-	about: (label) => `About ${label}`,
+	hideNote: 'Hide notes',
+	showNote: 'Show the note',
 	overflows: 'Some of this text does not fit the box.',
 	unencodable: 'A character here prints as a question mark.',
 	refused: 'This is not a value the field takes.',
