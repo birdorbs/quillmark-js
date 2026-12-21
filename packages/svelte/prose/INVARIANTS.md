@@ -58,6 +58,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A `text` field writes its whole literal string through `writer.set`.** A content object would round-trip through markdown and change what the author typed.
 
+**Tab and Shift-Tab undo each other at every level, the top one included.** Tab makes paragraphs under a paragraph or a list items one level in, and Shift-Tab takes a top-level item out to a paragraph, because in a quill that numbers paragraphs and letters the items under them, a list is a paragraph's subparagraphs, and a writer who demotes 2. to 1a. by Tab expects Shift-Tab to promote it back. A key held down stops at the top level, and a body's Tab never leaves it: Escape then Tab does, and a Tab that edits says so in the leaf's status region, since a keyboard passing through presses the same key. Rejected: the top-level Shift-Tab doing nothing, which left Backspace as the only way out of a list; Tab after a list continuing the last item, where a writer wanted the next one and Backspace at the item's head still makes the continuation; and a quill opting in, since nesting is the body's structure, not one quill's numbering.
+
 **Markdown never represents an edit.** It reaches a field only at serialize, paste and copy.
 
 **A leaf re-hydrates only on an external change**, gated by canonical-content equality scoped to that field. Content normalizes on write, so `decode ∘ lower` is idempotent only up to normalization, and caret continuity across a leaf's own edits is PM's step mapping.
