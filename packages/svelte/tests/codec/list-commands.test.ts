@@ -64,15 +64,27 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		);
 	});
 
-	it('Shift-Tab on a top-level item is claimed and does nothing — no level above it', () => {
-		for (const [markdown, index] of [
-			['1. a\n2. b\n3. c', 1],
-			['1. a\n2. b', 0]
-		] as const) {
-			const state = startOf(markdown, index);
-			expect(keys['Shift-Tab'](state), markdown).toBe(true);
-			expect(press(state, 'Shift-Tab').doc.toString(), markdown).toBe(state.doc.toString());
-		}
+	it('Shift-Tab on a top-level item lifts it out to a paragraph, the tail counting from 1', () => {
+		const next = expectPress(
+			startOf('3. a\n4. b\n5. c', 1),
+			'Shift-Tab',
+			'doc(ordered_list(list_item(paragraph("a"))), paragraph("b"), ordered_list(list_item(paragraph("c"))))'
+		);
+		expect(next.doc.child(0).attrs.start).toBe(3);
+		expect(next.doc.child(2).attrs.start).toBe(1);
+		expectPress(
+			startOf('1. a\n2. b', 0),
+			'Shift-Tab',
+			'doc(paragraph("a"), ordered_list(list_item(paragraph("b"))))'
+		);
+	});
+
+	it('Shift-Tab lifting an item with a sub-list joins the sub-list to the list below of its kind', () => {
+		expectPress(
+			startOf('- a\n    - x\n- b', 0),
+			'Shift-Tab',
+			'doc(paragraph("a"), bullet_list(list_item(paragraph("x")), list_item(paragraph("b"))))'
+		);
 	});
 
 	it('Shift-Tab on a top-level continuation line does nothing, the item above keeping its marker', () => {
@@ -80,11 +92,16 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		expect(press(state, 'Shift-Tab').doc.toString()).toBe(state.doc.toString());
 	});
 
-	it('Shift-Tab pressed once too many out of a sub-list stops at the top level', () => {
-		const once = press(startOf('1. a\n    1. b\n2. c', 1), 'Shift-Tab');
-		expect(press(once, 'Shift-Tab').doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("a")), list_item(paragraph("b")), list_item(paragraph("c"))))'
-		);
+	it('Shift-Tab undoes the Tab that made a paragraph an item', () => {
+		for (const [markdown, index] of [
+			['a\n\nb', 1],
+			['a\n\nb\n\nc', 1],
+			['- a\n\nb', 1]
+		] as const) {
+			const state = startOf(markdown, index);
+			const back = press(press(state, 'Tab'), 'Shift-Tab');
+			expect(back.doc.toString(), markdown).toBe(state.doc.toString());
+		}
 	});
 
 	it('outdenting a middle item splits the parent list around it', () => {
@@ -125,33 +142,80 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		);
 	});
 
+	it('Tab on a paragraph under a paragraph makes it the first item of a bulleted list', () => {
+		const next = expectPress(
+			after('a\n\nbc', 'b'),
+			'Tab',
+			'doc(paragraph("a"), bullet_list(list_item(paragraph("bc"))))'
+		);
+		expect(next.selection.$from.parent.textContent).toBe('bc');
+		expect(next.selection.$from.parentOffset).toBe(1);
+		expectPress(
+			atBlock(docOf(p('a'), p()), 1),
+			'Tab',
+			'doc(paragraph("a"), bullet_list(list_item(paragraph)))'
+		);
+	});
+
+	it('Tab on a paragraph joins the list right below it, taking its kind', () => {
+		expectPress(
+			startOf('a\n\nb\n\n1. c', 1),
+			'Tab',
+			'doc(paragraph("a"), ordered_list(list_item(paragraph("b")), list_item(paragraph("c"))))'
+		);
+	});
+
+	it('Tab over several paragraphs makes each an item of its own', () => {
+		const doc = decode(md('a\n\nb\n\nc'), blockSchema);
+		const [, b, c] = [1, 4, 7];
+		const state = EditorState.create({ doc, selection: TextSelection.create(doc, b, c + 1) });
+		expectPress(
+			state,
+			'Tab',
+			'doc(paragraph("a"), bullet_list(list_item(paragraph("b")), list_item(paragraph("c"))))'
+		);
+	});
+
+	it('Tab declines on a heading, the first block, under a heading, and under a paragraph in a quote', () => {
+		for (const [markdown, index] of [
+			['a\n\n# h', 1],
+			['# h\n\nb', 1],
+			['> a\n>\n> b', 1]
+		] as const) {
+			expect(run(startOf(markdown, index), keys['Tab']), markdown).toBe(null);
+		}
+	});
+
 	it('Tab outside a list, with no list before it, declines the key', () => {
 		const state = after('plain text', 'plain');
 		expect(run(state, keys['Tab'])).toBe(null);
 		expect(run(state, keys['Shift-Tab'])).toBe(null);
 	});
 
-	it('Tab on a paragraph after a list moves it into the last item as its unnumbered line', () => {
+	it('Tab on a paragraph after a list makes it the list’s next item', () => {
 		const next = expectPress(
 			after('1. a\n2. b\n\ncd', 'c'),
 			'Tab',
-			'doc(ordered_list(list_item(paragraph("a")), list_item(paragraph("b"), paragraph("cd"))))'
+			'doc(ordered_list(list_item(paragraph("a")), list_item(paragraph("b")), list_item(paragraph("cd"))))'
 		);
 		expect(next.selection.$from.parent.textContent).toBe('cd');
 		expect(next.selection.$from.parentOffset).toBe(1);
 	});
 
-	it('Tab moves a block after a list inside a quote, the quote kept', () => {
+	it('Tab on a paragraph after a list inside a quote makes it an item there, the quote kept', () => {
 		expectPress(
 			startOf('> - a\n>\n> b', 1),
 			'Tab',
-			'doc(blockquote(bullet_list(list_item(paragraph("a"), paragraph("b")))))'
+			'doc(blockquote(bullet_list(list_item(paragraph("a")), list_item(paragraph("b")))))'
 		);
 	});
 
-	it('Tab declines on a block a paragraph stands between it and the list', () => {
-		const state = startOf('- a\n\nb\n\nc', 2);
-		expect(run(state, keys['Tab'])).toBe(null);
+	it('Tab moves a heading after a list into the last item, keeping its kind', () => {
+		expectPress(
+			startOf('- a\n\n# h', 1),
+			'Tab',
+			'doc(bullet_list(list_item(paragraph("a"), heading("h"))))'
+		);
 	});
 });
 
