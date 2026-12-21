@@ -4,9 +4,10 @@
 
   One document under two surfaces, and the workspace that joins them over the session it
   opens (`createWorkspace`): the editor (left) commits to `open.doc`, the preview (right)
-  paints the session and never mutates it. What is the page's own is around them: under the
-  threshold a click on the page reveals the editor before the caret lands, and the strip
-  over the paint says what refused.
+  paints the session and never mutates it, except a form's, which is `Fill` and writes the
+  boxes it draws as the editor does. What is the page's own is around them: the editor's
+  track folds away, as a form opens; a click on the page reveals the editor, folded or under
+  the threshold, before the caret lands; and the strip over the paint says what refused.
 
   A document the engine refuses reaches no session, and the editor needs none: it mounts
   on the quill and the document alone, drawing the card the refusal named, while the
@@ -35,8 +36,9 @@
 	import { onMount, tick } from 'svelte';
 	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, Fill, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
+		DocPath,
 		EditorChange,
 		EditorError,
 		Landing,
@@ -192,11 +194,24 @@
 	let repacked = $state.raw(false);
 
 	// Surface handles the workspace reaches the two surfaces through.
-	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
-	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
+	let editorRef: ReturnType<typeof VisualEditor> | undefined = $state.raw();
+	let previewRef: ReturnType<typeof Preview> | ReturnType<typeof Fill> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
+
+	/** Whether the editor's track is folded away, leaving the preview the whole body; read only
+	 *  above the preset's threshold, where `shown` is not. */
+	let folded = $state.raw(false);
+
+	/** Whether the quill on screen is a form, whose page is where the reader answers: its
+	 *  preview is `Fill`, and it opens on the page alone. */
+	const form = $derived(open?.quill.backendId === 'acroform');
+
+	/** Whether the last quill mounted was a form. The panes take a form's resting arrangement
+	 *  when the kind changes, and keep the reader's own across a repack or a document of the
+	 *  same kind. */
+	let wasForm: boolean | undefined;
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();
@@ -282,6 +297,12 @@
 					if (open?.ws === ws) track(state, open, mine);
 				}
 			});
+			const isForm = next.quill.backendId === 'acroform';
+			if (isForm !== wasForm) {
+				wasForm = isForm;
+				folded = isForm;
+				shown = isForm ? 2 : 1;
+			}
 			open = { ...next, ws };
 			live = ws.state;
 			edited = false;
@@ -903,9 +924,25 @@
 
 	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
-		// The carry's diagnostics describe the document as it arrived; an edit makes
-		// them history, and the schema producer speaks for it from here. The last emit's
-		// refusal goes with them, being about the document that was in hand when it ran.
+		const first = edit();
+		open?.ws.editor.onChange(change);
+		saveEdit(first);
+	}
+
+	/** Fill wrote `field`: the editor re-reads it, and the workspace compiles what it wrote. */
+	function handleFill(field: DocPath): void {
+		const first = edit();
+		editorRef?.refresh();
+		editorRef?.applyExternal(field);
+		open?.ws.wrote();
+		saveEdit(first);
+	}
+
+	/** What any write to the document clears. The carry's diagnostics describe the document as
+	 *  it arrived; an edit makes them history, and the schema producer speaks for it from here.
+	 *  The last emit's refusal goes with them, being about the document that was in hand when
+	 *  it ran. Answers whether this write is the document's first. */
+	function edit(): boolean {
 		const first = !edited;
 		edited = true;
 		missed = undefined;
@@ -916,17 +953,21 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
-		open?.ws.editor.onChange(change);
+		return first;
+	}
+
+	/** Save the reader's write; the document's `first` write keeps it before the save. */
+	function saveEdit(first: boolean): void {
 		if (author || readOnly) return;
 		if (kept) saveSoon();
 		else if (first) void keep().then(saveSoon);
 	}
 
-	/** The caret and the reveal together: under the threshold a caret placed in the hidden
-	 *  track needs the reveal first, which `setCaret` already waits out. Above it the write
-	 *  is a no-op. */
+	/** The caret and the reveal together: a caret placed in a hidden or folded track needs
+	 *  the reveal first, which `setCaret` already waits out. */
 	function handlePick(at: Landing): void {
 		shown = 1;
+		folded = false;
 		open?.ws.preview.onPick(at);
 	}
 
@@ -1007,6 +1048,23 @@
 		     every verb move into the menu, so the form starts under one band. The author's head is
 		     the app's, its picker standing where the document's name does and its instruments
 		     among the verbs. -->
+		{#if open}
+			<!-- The editor's track folds away above the threshold, the preview taking the body; under
+			     it the switch is the fold. -->
+			<button
+				class="qm-icon fold"
+				type="button"
+				aria-label="Editor"
+				aria-pressed={!folded}
+				title={folded ? 'Show the editor' : 'Hide the editor'}
+				data-testid="fold-editor"
+				onclick={() => (folded = !folded)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg
+				>
+			</button>
+		{/if}
 		<div class="site">
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
@@ -1320,7 +1378,7 @@
 					onClose={() => (drawerOpen = false)}
 				/>
 			{/if}
-			<div class="qm-split qm-seam panes" data-qm-show={shown}>
+			<div class={['qm-split qm-seam panes', { folded }]} data-qm-show={shown}>
 				<section class="pane" aria-label="Editor" inert={readOnly}>
 					{#if formless}
 						<!-- An empty card says nothing, so the room it took names the file the form
@@ -1379,7 +1437,20 @@
 							<span class="what">{halt.message}</span>
 						</div>
 					{/if}
-					{#if live?.session}
+					{#if live?.session && form && !readOnly}
+						<!-- A form's page is where its reader answers. A document another tab holds
+						     takes the plain paint, since a box would write it. -->
+						<Fill
+							bind:this={previewRef}
+							quill={open.quill}
+							doc={open.doc}
+							session={live.session}
+							onWrite={handleFill}
+							settle={open.ws.flush}
+							onPick={handlePick}
+							onError={handlePreviewError}
+						/>
+					{:else if live?.session}
 						<Preview
 							bind:this={previewRef}
 							session={live.session}
@@ -1626,6 +1697,10 @@
 			grid-template-columns: minmax(0, 1fr) auto auto;
 		}
 
+		.fold {
+			display: none;
+		}
+
 		.site {
 			position: absolute;
 			inline-size: 1px;
@@ -1742,6 +1817,18 @@
 	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {
 		flex: 1 1 0;
+	}
+
+	/* Folded, the preview is the body's one track. Above the threshold only: under it the split
+	   is already one track, and `data-qm-show` says which. */
+	@media (width >= 50rem) and (height >= 30rem) {
+		.panes.folded {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.panes.folded > :first-child {
+			display: none;
+		}
 	}
 
 	/* The editor's room when there is no form to draw, on the ground the editor paints, with
