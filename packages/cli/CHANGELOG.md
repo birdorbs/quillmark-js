@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The Documents button leads the head, and the undo line holds one row.** Where `app.yaml` names the site, the Documents button stands at the head's start, over the edge its drawer opens from, rather than after the site's name. **Edit here**, in a tab showing a document another tab is editing, matches the head's other verbs. The deleted document's undo line no longer wraps on a phone, and the document's name field in a phone's head stands at the touch floor rather than 6px over it.
+
 **The app's chrome is tighter and closes where it is expected to.** The head is 17px shorter on every screen. The documents drawer closes on a press outside it, and Escape returns focus to the Documents button. Edit source's buttons stand at the head's control height, the touch floor on a phone, with Apply filled at the row's end, and its title shows the quill's reference as written rather than in capitals. A quill that fails to open shows a compiler's message with its lines and columns kept.
 
 **The app keeps the pictures a reader adds.** An `image` field takes a PNG or JPEG through its picker, with alt text beside it, and a picture pasted into a block text field lands in the text; the page keeps each in the browser beside its documents, and the preview, Download PDF and Download Word draw it. A picture over 10 MB or of another type is refused by a line in the head. A link and a saved `.quillmark.json` carry the picture's name, not the picture, so another browser draws it as missing. The author's page under `serve --watch` keeps a picture for the tab.
