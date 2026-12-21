@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { QuillFieldSchema, Widget } from '@quillmark/wasm';
-import { doorOf, readingOrder, stopsOf, textOf, valueOf, type Cell } from '$lib/fill/model';
+import { adds, doorOf, readingOrder, stopsOf, textOf, valueOf, type Cell } from '$lib/fill/model';
 
 const at = (x: number, top: number, w = 100, h = 20, page = 0): Pick<Widget, 'page' | 'rect'> => ({
 	page,
@@ -122,5 +122,19 @@ describe('reading order', () => {
 			cell({ type: 'enum', values: ['a', 'b'] })
 		);
 		expect(stops.map((s) => s.boxes.length)).toEqual([2]);
+	});
+});
+
+describe('a description that says more than the name', () => {
+	it('is none that is the name again, or a run of its words, however it is spelled', () => {
+		expect(adds('RANK/NAME OF NOMINEE', 'Rank / name of nominee')).toBe(false);
+		expect(adds('Name of nominee', 'Rank/Name of nominee (First, Middle Initial, Last)')).toBe(
+			false
+		);
+		expect(adds('', 'Award')).toBe(false);
+	});
+	it('is one with a word the name lacks, or part of one of its words', () => {
+		expect(adds('Award period, as YYYYMMDD', 'Award period')).toBe(true);
+		expect(adds('Name', 'Surname')).toBe(true);
 	});
 });
