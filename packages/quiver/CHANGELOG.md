@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A build no longer deletes the quills it reads.** `build` refuses an `outDir` inside the source's `quills/`, and `buildQuill` one that is a directory of the quill's own other than its `out/`; each was cleared to make room for the output. The refusal of an `outDir` that holds the source or the working directory now follows links, and covers a directory whose name starts with `..`.
+
 ## v0.44.0 - 2026-12-05
 
 **Breaking:** the engine peer is `@quillmark/wasm` 0.148 or later. `readQuillTree` leaves out what the root `Quill.yaml`'s `quill.exclude` lists, asking the engine's matcher, and never reads an excluded file.

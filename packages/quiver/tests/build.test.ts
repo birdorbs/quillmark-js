@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, writeFile, readFile, access, readdir, rename } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, access, readdir, rename, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
@@ -282,6 +282,36 @@ describe('buildQuiver — outDir guard', () => {
 		await access(join(process.cwd(), 'package.json'));
 	});
 
+	it('refuses an outDir among the quills, however it is spelled', async () => {
+		const src = await fresh();
+		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
+		const link = join(await temp.dir(), 'link');
+		await symlink(src, link);
+
+		for (const out of [
+			join(src, 'quills'),
+			join(src, 'quills', 'memo'),
+			join(src, 'quills', 'site'),
+			join(link, 'quills', 'memo'),
+			link
+		])
+			await expect(buildQuiver(src, out)).rejects.toThrow(
+				expect.objectContaining({ code: 'transport_error' })
+			);
+		await access(join(src, 'quills', 'memo', '1.0.0', 'Quill.yaml'));
+	});
+
+	it('refuses an outDir that holds a source whose name starts with two dots', async () => {
+		const parent = await fresh();
+		const src = join(parent, '..quiver');
+		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
+
+		await expect(buildQuiver(src, parent)).rejects.toThrow(
+			expect.objectContaining({ code: 'transport_error' })
+		);
+		await access(join(src, 'quills'));
+	});
+
 	it('allows an outDir nested inside the source quiver', async () => {
 		const src = await fresh();
 		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
@@ -405,6 +435,20 @@ describe('buildQuill — one quill named outright', () => {
 		);
 		const files = unzipSync(new Uint8Array(await readFile(join(out, entry.bundle))));
 		expect(Object.keys(files).sort()).toEqual(['Quill.yaml', 'plate.typ']);
+	});
+
+	it('refuses a directory of the quill, and rebuilds its out/', async () => {
+		const quill = await lone('1.0.0');
+		await mkdir(join(quill, 'assets'));
+		await writeFile(join(quill, 'assets', 'seal.txt'), 'seal');
+
+		await expect(buildQuill(quill, join(quill, 'assets'))).rejects.toThrow(
+			expect.objectContaining({ code: 'transport_error' })
+		);
+		await access(join(quill, 'assets', 'seal.txt'));
+		await buildQuill(quill, join(quill, 'out'));
+		await buildQuill(quill, join(quill, 'out'));
+		expect(await refsOf(join(quill, 'out'))).toEqual(['letter@1.0.0']);
 	});
 
 	it('carries a .quill file as its bytes', async () => {
