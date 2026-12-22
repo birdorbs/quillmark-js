@@ -294,6 +294,21 @@ describe('adopt', () => {
 		RENDER_MS
 	);
 
+	it(
+		'tops up a quill whose plate reads its data through the helper',
+		async () => {
+			const cwd = await temp.dir();
+			await layStarter(cwd);
+			await writeFile(
+				join(cwd, 'plate.typ'),
+				`${await readFile(join(cwd, 'plate.typ'), 'utf8')}\n#import "@preview/rule-kit:0.3.0": *\n`
+			);
+			const topped = await adopt({ cwd, fetch: SERVED });
+			expect(topped.packages.length).toBeGreaterThan(0);
+		},
+		RENDER_MS
+	);
+
 	it('refuses a library and a workspace export', async () => {
 		const cwd = await temp.dir();
 		await expect(
