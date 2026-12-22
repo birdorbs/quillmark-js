@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+**A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
+
+**A comment stays with its text through list keys, a table's cells and undo.** Tab, Shift-Tab and moving a block carry the comments on it, where they were dropped; merging or clearing cells and pasting a copy of a table no longer leave a comment twice or on text that is gone; and an undo does not bring back a comment that has since been placed again.
+
+**A linked image or equation keeps its link.** A mark over an inline image, equation or footnote survives an edit of the field, where the first edit removed it.
+
+**An invalid cell no longer loses the edits beside it.** While a cell of a list or a record is refused, edits to its other cells stand in the control and are saved with the commit that mends it, where each was dropped.
+
+**Undo of an accepted proposal leaves a later change alone.** ⌘Z after Accept reopens the item, and puts the old value back only where the field still holds the accepted one, where it wrote over what a host or another person had stored since.
+
+**`<Fill>` saves no part of a number it does not take.** Typing `1,000` stored `1`, `12.50 USD` stored `12.5`, and closing the box took the warning away. The field now keeps what it held, and the box stays marked and opens on the typed text again.
+
 ## v0.56.0 - 2026-12-22
 
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.

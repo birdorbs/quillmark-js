@@ -238,7 +238,7 @@
 	:global(:where(.qm-fill-stop[data-open]))::before {
 		background: transparent;
 	}
-	:global(:where(.qm-fill-stop[data-open]:is([data-overflows], [data-refused])))::before {
+	:global(:where(.qm-fill-stop:is([data-open][data-overflows], [data-refused])))::before {
 		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-danger);
 	}
 	:global(
