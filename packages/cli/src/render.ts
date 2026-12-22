@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, readFile, realpath, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic, Document, Quill } from '@quillmark/wasm';
 import type { OutputFormat } from '@quillmark/wasm';
@@ -39,6 +39,8 @@ export interface RenderRequest {
 export interface Rendered {
 	/** The files written, in page order; empty under `-o -`. */
 	files: string[];
+	/** The files beside them that read as pages of this render and are not. */
+	others: string[];
 	/** The bytes, when they go to stdout. */
 	stdout?: Uint8Array;
 	diagnostics: Diagnostic[];
@@ -140,6 +142,8 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	const { doc, what } = await documentOf(quill, req);
 	const said: Diagnostic[] = [...quill.warnings, ...doc.warnings];
 	let artifacts: { bytes: Uint8Array }[];
+	const read = [req.quill.locate(), ...req.fonts.map((f) => resolve(req.cwd, f))];
+	if (req.document !== undefined) read.push(req.document);
 	try {
 		const own = await Promise.all(
 			req.fonts.map(async (f) => new Uint8Array(await readFile(resolve(req.cwd, f))))
@@ -153,6 +157,8 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 		const images = imagesDir(req);
 		const attachments =
 			images === undefined ? undefined : await readAttachments(images, quill.references(doc));
+		if (images !== undefined)
+			for (const key of attachments?.keys() ?? []) read.push(join(images, key));
 		const result = await engine.render(quill, doc, options, req.today, attachments);
 		artifacts = result.artifacts;
 		said.push(...result.warnings.map((d) => attachmentHint(d, images, req.cwd)));
@@ -178,7 +184,7 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 			throw new Usage(
 				`${format} renders ${artifacts.length} pages, one file each, and -o - carries one; give -o a file to write the pages`
 			);
-		return { files: [], stdout: artifacts[0]!.bytes, diagnostics, what };
+		return { files: [], others: [], stdout: artifacts[0]!.bytes, diagnostics, what };
 	}
 	const out =
 		req.out !== undefined
@@ -193,10 +199,12 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 					req.quill.locate()
 				);
 	const files = artifacts.length === 1 ? [out] : artifacts.map((_, i) => pagePath(out, i + 1));
+	await refuseSources(files, read, req.cwd);
 	await mkdir(dirname(out), { recursive: true });
 	await Promise.all(files.map((file, i) => writeFile(file, artifacts[i]!.bytes)));
-	if (PAGED.includes(format)) await removeStale(out, artifacts.length);
-	return { files: files.map((f) => relative(req.cwd, f) || f), diagnostics, what };
+	const others = PAGED.includes(format) ? await otherPages(out, artifacts.length) : [];
+	const shownFrom = (paths: string[]) => paths.map((f) => relative(req.cwd, f) || f);
+	return { files: shownFrom(files), others: shownFrom(others), diagnostics, what };
 }
 
 /** Where an image's `src` is read: `--attachments`, else the named document's directory. */
@@ -291,22 +299,29 @@ export async function withAdoptHints(
 	);
 }
 
-/** Removes the pages an earlier render to `out` wrote and this one did not: the unnumbered
- *  `out` where there are now several pages, and the numbered run above `pages`, stopping at
- *  the first number that is not a file. */
-async function removeStale(out: string, pages: number): Promise<void> {
-	if (pages > 1) await removeFile(out);
-	for (let n = pages > 1 ? pages + 1 : 1; await removeFile(pagePath(out, n)); n++);
+/** The files that read as pages of a render of `pages` to `out` and are not: the unnumbered
+ *  `out` beside numbered pages, and the numbered run above `pages`, stopping at the first
+ *  number that is not a file. An earlier render left them, or they are the author's own. */
+async function otherPages(out: string, pages: number): Promise<string[]> {
+	const found = pages > 1 && (await isFile(out)) ? [out] : [];
+	for (let n = pages > 1 ? pages + 1 : 1; await isFile(pagePath(out, n)); n++)
+		found.push(pagePath(out, n));
+	return found;
 }
 
-async function removeFile(path: string): Promise<boolean> {
-	try {
-		if (!(await lstat(path)).isFile()) return false;
-		await unlink(path);
-		return true;
-	} catch (err) {
-		if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false;
-		throw err;
+const isFile = async (path: string): Promise<boolean> =>
+	existsSync(path) && (await stat(path)).isFile();
+
+/** Refuses `files` where one is a file at `read`, through any link. */
+async function refuseSources(files: string[], read: string[], cwd: string): Promise<void> {
+	const real = async (path: string) => (existsSync(path) ? await realpath(path) : undefined);
+	const sources = new Set(await Promise.all(read.map(real)));
+	for (const file of files) {
+		const at = await real(file);
+		if (at !== undefined && sources.has(at))
+			throw new Usage(
+				`the output ${relative(cwd, file) || file} is a file this render reads: name another with -o`
+			);
 	}
 }
 

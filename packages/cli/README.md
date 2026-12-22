@@ -101,7 +101,7 @@ npx quillmark render draft.md -f docx             # a document of your own, as d
 npx quillmark render quills/letter/0.1.0 draft.md -o out.pdf
 ```
 
-Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never becomes part of the quill: run from inside one, `render` writes into the quill's `out/`, which no load or pack reads. A file you write into the quill yourself, as `-o paper.docx` does, is part of it unless `quill.exclude` in `Quill.yaml` lists it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. A render to the same `-o` removes the pages an earlier one left that it did not write, so the files beside it are this render's. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
+Without `-o`, the file lands beside the document, or in the working directory named after the quill, except that it never becomes part of the quill: run from inside one, `render` writes into the quill's `out/`, which no load or pack reads. A file you write into the quill yourself, as `-o paper.docx` does, is part of it unless `quill.exclude` in `Quill.yaml` lists it. Pages of PNG or SVG are numbered, `out-1.png`, `out-2.png`. A render deletes nothing: pages an earlier, longer one left stay, and a line on stderr names them. An output that is a file the render reads, such as the document or one of its pictures, is refused. The warnings the document and the render carry print to stderr, and a document that does not render fails with its diagnostics.
 
 ## Gating
 
