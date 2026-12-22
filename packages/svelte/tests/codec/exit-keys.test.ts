@@ -112,6 +112,33 @@ describe('Escape hands the next Tab to the browser', () => {
 		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveLifted);
 	});
 
+	it('says it again on a press that says the same words again', async () => {
+		const { view, hint } = mounted('a');
+		const writes: string[] = [];
+		new MutationObserver((records) => {
+			for (const r of records) r.addedNodes.forEach((n) => writes.push(n.textContent ?? ''));
+		}).observe(hint, { childList: true });
+		left(view, 'Tab');
+		left(view, 'Tab');
+		await Promise.resolve();
+		expect(writes).toEqual([DEFAULT_LEAVE_STRINGS.leaveTaught, DEFAULT_LEAVE_STRINGS.leaveTaught]);
+	});
+
+	it('says what a Tab or Shift-Tab inside a list did, and names the way out on a first item', () => {
+		const { view, hint } = mounted('- a\n- b', 1);
+		left(view, 'Tab');
+		expect(view.state.doc.child(0).firstChild!.childCount).toBe(2);
+		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveIndented);
+		left(view, 'Tab', { shiftKey: true });
+		expect(view.state.doc.child(0).childCount).toBe(2);
+		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveOutdented);
+
+		const first = mounted('- a\n- b', 0);
+		expect(left(first.view, 'Tab')).toBe(false);
+		expect(first.view.state.doc.eq(first.doc)).toBe(true);
+		expect(first.hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveTaught);
+	});
+
 	it('hands Tab back to the body on any other key, and on a blur', () => {
 		const typed = mounted('a');
 		left(typed.view, 'Escape');

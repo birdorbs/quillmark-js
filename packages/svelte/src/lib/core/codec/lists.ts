@@ -24,8 +24,15 @@ import { toggleList } from './list-toggle.js';
 import { splitTaskItem, toggleTask } from './tasks.js';
 import { joinAll, joinLists, touching } from './touching.js';
 import { isList } from './list-node.js';
-import { announce, heldDown } from './leave.js';
+import { announce, heldDown, teachLeave } from './leave.js';
 import { LIST_KEYS } from './shortcuts.js';
+
+/** A key the list claims and does nothing with: the leaf names the way out, as for a Tab the
+ *  body holds (`leave.ts`). */
+const held: Command = (state, dispatch) => {
+	teachLeave(state, dispatch);
+	return true;
+};
 
 /**
  * The caret's enclosing `list_item` when it sits at the very start of that item's first block,
@@ -210,7 +217,8 @@ function lineOut(itemType: NodeType): Command {
  * paragraph, the undo of {@link nestBlocks}. A list it splits counts its tail from 1, and a sub-list
  * the lift leaves touching a list of its kind below joins it. A held-down key stops at the top
  * level, so a press too many while backing out of a sub-list renumbers nothing; so does a
- * continuation line alone, whose item keeps its marker. Outside every item the key declines.
+ * continuation line alone, whose item keeps its marker. Either names the way out. Outside every
+ * item the key declines.
  */
 function outdent(itemType: NodeType): Command {
 	const lift = liftListItem(itemType);
@@ -221,12 +229,13 @@ function outdent(itemType: NodeType): Command {
 			(node) => node.childCount > 0 && node.firstChild!.type === itemType
 		);
 		if (!range) return false;
-		if (range.$from.node(range.depth - 1).type === itemType) return lift(state, dispatch);
-		if (heldDown(view)) return true;
+		if (range.$from.node(range.depth - 1).type === itemType)
+			return lift(state, dispatch && ((tr) => dispatch(announce(state, tr, 'outdented'))));
+		if (heldDown(view)) return held(state, dispatch);
 		const continuation = $from.sameParent($to) && $from.depth >= 2 && $from.index(-1) > 0;
-		if (continuation && $from.node(-1).type === itemType) return true;
+		if (continuation && $from.node(-1).type === itemType) return held(state, dispatch);
 		let lifted: Transaction | undefined;
-		if (!lift(state, (tr) => (lifted = tr)) || !lifted) return true;
+		if (!lift(state, (tr) => (lifted = tr)) || !lifted) return held(state, dispatch);
 		if (!dispatch) return true;
 		const tr = lifted;
 		const tailPos = tr.mapping.map(range.end - 1);
@@ -460,14 +469,14 @@ function sinkLine(itemType: NodeType): Command {
 		if (tr.doc.resolve(end).nodeAfter?.type === list && canJoin(tr.doc, end)) tr.join(end);
 		if (tr.doc.resolve(at).nodeBefore?.type === list && canJoin(tr.doc, at)) tr.join(at);
 		if (!withinNesting(tr.doc)) return false;
-		dispatch?.(tr.scrollIntoView());
+		dispatch?.(announce(state, tr, 'indented').scrollIntoView());
 		return true;
 	};
 }
 
 /**
  * Tab → `sinkListItem`, declined past `MAX_NESTING_DEPTH` (`nesting.ts`). On a first item the key
- * is claimed and does nothing.
+ * is claimed, changing nothing and naming the way out.
  */
 function sinkWithin(itemType: NodeType): Command {
 	const sink = sinkListItem(itemType);
@@ -475,10 +484,11 @@ function sinkWithin(itemType: NodeType): Command {
 		let sunk: Transaction | undefined;
 		if (!sink(state, (tr) => (sunk = tr)) || !sunk) {
 			const { $from } = state.selection;
-			return $from.depth >= 2 && $from.node(-1).type === itemType && $from.index(-2) === 0;
+			const first = $from.depth >= 2 && $from.node(-1).type === itemType && $from.index(-2) === 0;
+			return first && held(state, dispatch);
 		}
 		if (!withinNesting(sunk.doc)) return false;
-		dispatch?.(sunk);
+		dispatch?.(announce(state, sunk, 'indented'));
 		return true;
 	};
 }

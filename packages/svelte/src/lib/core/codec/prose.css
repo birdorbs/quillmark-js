@@ -394,17 +394,18 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* The way out's hint (`leave.ts`): a status region beside the editable, in the corner of
-   the box the leaf stands in, over the text's last line rather than under it, so its
-   coming and going moves nothing. Empty at rest and still in the tree, which is what
-   lets a reader hear the words arrive. */
+/* The way out's hint (`leave.ts`): a status region beside the editable, hung just under
+   the end corner of the box the leaf stands in, so it covers none of the text being
+   written and its coming and going moves nothing. Empty at rest and still in the tree,
+   which is what lets a reader hear the words arrive. */
 :where(:has(> .qm-leave-hint)) {
 	position: relative;
 }
 .qm-leave-hint {
 	position: absolute;
-	inset-block-end: var(--_qm-space);
+	inset-block-start: calc(100% + var(--_qm-space));
 	inset-inline-end: var(--_qm-space);
+	z-index: 1;
 	padding: var(--_qm-space-half) var(--_qm-space-2);
 	border-radius: var(--_qm-radius-pill);
 	background: var(--_qm-surface-raised);
