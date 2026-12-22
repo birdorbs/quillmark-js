@@ -1,6 +1,6 @@
 # Editor Regions
 
-<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/quills/editor-regions.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8cb0f6005df85e09066b8418f277db14f87dbac8, docs/quills/editor-regions.md, copied by scripts/references.mjs: change it there -->
 
 > Keep each mark on a rendered page linked to the field that printed it, so a click in a live preview opens that field: qm.ink and qm.region.
 

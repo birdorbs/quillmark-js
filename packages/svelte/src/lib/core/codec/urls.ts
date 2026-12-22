@@ -1,4 +1,4 @@
-// URLs at the model's edge. A link's `href` and an image island's `url` are the two
+// URLs at the model's edge. A link's `href` and an image island's `src` are the two
 // values a document carries that a renderer follows, and both enter the model from
 // outside it — a paste's markup, the link prompt. One module because the two rules are
 // one rule: what renders, and what the store will take.

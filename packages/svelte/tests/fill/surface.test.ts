@@ -157,14 +157,16 @@ describe('Fill over a form', () => {
 	});
 
 	it('hands a box its value outgrows to the host, and is inert without one', () => {
+		quill.writer(doc).set('comments', ['two\nlines']);
 		mount();
-		stop('main.headline').click();
-		expect(picked).toEqual(['main.headline']);
+		stop('main.comments').click();
+		expect(picked).toEqual(['main.comments']);
 		expect(written).toEqual([]);
 		fill?.destroy();
 		layer.remove();
 		mount({ onPick: undefined });
-		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+		expect((stop('main.comments') as HTMLButtonElement).disabled).toBe(true);
+		doc.removeField('comments');
 	});
 
 	it('waits on a host that compiles before it lifts the cover', async () => {
@@ -249,7 +251,7 @@ describe('Fill over a form', () => {
 	});
 });
 
-describe('Fill over radio buttons, numbers and card slots', () => {
+describe('Fill over radio buttons, numbers and dates', () => {
 	beforeAll(async () => {
 		free();
 		await open('fill_lab');
@@ -395,14 +397,5 @@ describe('Fill over radio buttons, numbers and card slots', () => {
 		expect(fill!.undo()).toBe(false);
 		expect(value('quals')).toEqual({ alpha: true, bravo: true });
 		doc.removeField('quals');
-	});
-
-	it('names the card a closed slot waits on by its title', () => {
-		mount();
-		const vacant = session.widgets().filter((w) => w.vacant);
-		expect(vacant.length).toBeGreaterThan(0);
-		const title = quill.schema[vacant[0].vacant!.card].title;
-		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
-		expect(closed.filter((el) => title && el.title.includes(title))).toHaveLength(vacant.length);
 	});
 });

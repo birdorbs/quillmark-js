@@ -1,4 +1,4 @@
-// Writer-supplied images in a prose leaf. An image island's `url` is an attachment key: the
+// Writer-supplied images in a prose leaf. An image island's `src` is an attachment key: the
 // bytes are the host's, reached through the store it passes. With a store,
 // an image island draws its picture and a pasted PNG or JPEG lands as one; without, the island
 // draws its tag and a pasted file lands as nothing.
@@ -153,8 +153,8 @@ class ImageView implements NodeView {
 	update(node: PMNode): boolean {
 		if (!isImage(node)) return false;
 		this.#node = node;
-		const props = (node.attrs.props ?? {}) as { url?: unknown };
-		const key = typeof props.url === 'string' ? props.url : '';
+		const props = (node.attrs.props ?? {}) as { src?: unknown };
+		const key = typeof props.src === 'string' ? props.src : '';
 		const alt = this.#altOf(node);
 		this.dom.setAttribute('data-qm-island', 'image');
 		this.dom.setAttribute('data-qm-island-id', node.attrs.id as string);
@@ -331,7 +331,7 @@ export function imagePaste(store: AttachmentStore, onError?: EditorErrorHandler)
 								const node = view.state.schema.nodes.island_inline.create({
 									id: mintIslandId(tr.doc),
 									islandType: 'image',
-									props: { url: key, alt: '' }
+									props: { src: key, alt: '' }
 								});
 								tr.insert(pos, node);
 								pos += node.nodeSize;
