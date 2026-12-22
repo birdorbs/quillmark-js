@@ -2,7 +2,7 @@
 // Fill over a real acroform session: jsdom lays nothing out, so what is asserted is what a box
 // is to the keyboard and a screen reader, and what a gesture on it writes.
 import { describe, it, expect, vi, afterAll, afterEach, beforeAll } from 'vitest';
-import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
+import { Engine, type Document, type LiveSession, type Quill, type Widget } from '@quillmark/wasm';
 import {
 	createFill,
 	type FillController,
@@ -169,19 +169,12 @@ describe('Fill over a form', () => {
 
 	it('hands a box its value outgrows to the host, and is inert without one', () => {
 		// A text field drawn as a checkbox, which no typing or tick answers.
-		const widgets = session
-			.widgets()
-			.map((w) =>
-				w.field === 'main.headline'
-					? ({
-							field: w.field,
-							page: w.page,
-							rect: w.rect,
-							kind: 'checkbox',
-							checked: false
-						} as const)
-					: w
-			);
+		const asCheckbox = ({ field, page, rect }: Widget): Widget => {
+			return { field, page, rect, kind: 'checkbox', checked: false };
+		};
+		const widgets = session.widgets();
+		const at = widgets.findIndex((w) => w.field === 'main.headline');
+		widgets[at] = asCheckbox(widgets[at]);
 		const drawn = vi.spyOn(session, 'widgets').mockReturnValue(widgets);
 		mount();
 		stop('main.headline').click();
