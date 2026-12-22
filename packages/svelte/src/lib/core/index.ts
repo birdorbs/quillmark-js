@@ -11,6 +11,8 @@ export { init } from './lifecycle.js';
 // preview surfaces and the editor lands, whose caret is optional. Declared here because the preview
 // and the editor both name a place in their hooks.
 export type { DocPath, Landing, Place } from './address.js';
+// What a preview shows: a live session or a worker one.
+export type { PreviewSession } from './session.js';
 // The text change `applyExternal` maps the caret through.
 export type { Delta } from './codec/positions.js';
 

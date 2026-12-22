@@ -3,7 +3,8 @@
 // is never pooled across pages). Builds the page slots bridge.ts listens on, caches `pageSize`, and
 // reconciles the slot count across an `apply`. Every slot is drawn at the one scale `setScale`
 // hands it, and a scale change or DPR change repaints mounted pages.
-import type { LiveSession, PageSize } from '@quillmark/wasm';
+import type { PageSize } from '@quillmark/wasm';
+import { take, type PreviewSession } from '../core/session.js';
 
 /** One page's DOM slot: the box bridge.ts measures against, plus its cached geometry. */
 export interface PageSlot {
@@ -27,7 +28,7 @@ export interface PaintLoop {
 	/** Reconcile slot count to `pageCount`, re-cache geometry, repaint mounted `dirtyPages`. */
 	refresh(dirtyPages: readonly number[], pageCount: number): void;
 	/** Read every page from `next` from here on; the caller's next `refresh` repaints them. */
-	setSession(next: LiveSession): void;
+	setSession(next: PreviewSession): void;
 	/**
 	 * Draw every page at `scale` CSS px per PDF pt and repaint the mounted ones on the next frame,
 	 * or once `settle` ms pass without another call (a gesture's request, the stretched raster
@@ -53,10 +54,10 @@ const DENSE_RASTER_PX = 2 ** 22;
 const MAX_RASTER_PX = 2 ** 24;
 
 export function createPaintLoop(
-	initial: LiveSession,
+	initial: PreviewSession,
 	container: HTMLElement,
 	margin: number,
-	// Notified when a slot's `session.paint` throws; the throw is swallowed so one bad page never
+	// Notified when a slot's `session.paint` fails; the failure is swallowed so one bad page never
 	// aborts the band sweep.
 	onPaintError?: (page: number, err: unknown) => void
 ): PaintLoop {
@@ -167,15 +168,26 @@ export function createPaintLoop(
 			canvases.set(slot.page, canvas);
 		}
 		const at = rasterScale(slot);
-		try {
-			session.paint(ctx, slot.page, at);
-			rastered.set(slot.page, at);
-		} catch (err) {
-			// Unmount the half-mounted canvas so the page stays a retryable unmounted slot, and let
-			// the sweep move on.
-			unmountPage(slot.page);
-			onPaintError?.(slot.page, err);
-		}
+		// Recorded as asked for, so a repaint asks for no raster a Worker is already drawing.
+		rastered.set(slot.page, at);
+		const { page } = slot;
+		const from = session;
+		const held = (): boolean => canvases.get(page) === canvas;
+		take(
+			() => from.paint(ctx, page, at),
+			() => {
+				// A replaced session's raster, landing after its successor's.
+				if (from !== session && held()) paintSlot(slots[page]);
+			},
+			(err) => {
+				// A page unmounted while a Worker drew it: a compile dropped it, or it left the band.
+				if (from !== session || !held()) return;
+				// Unmount the half-mounted canvas so the page stays a retryable unmounted slot, and let
+				// the sweep move on.
+				unmountPage(page);
+				onPaintError?.(page, err);
+			}
+		);
 	}
 
 	function unmountPage(page: number): void {

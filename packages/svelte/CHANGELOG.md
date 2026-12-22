@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
+
 ## v0.56.0 - 2026-12-22
 
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.

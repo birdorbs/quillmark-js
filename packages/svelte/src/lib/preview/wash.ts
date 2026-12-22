@@ -1,8 +1,8 @@
 // The arrival wash on the page: a plane over each of a field's boxes, played by `core/bloom.ts` and
 // removed once it has decayed, so the preview is left with no ink of its own.
-import type { LiveSession } from '@quillmark/wasm';
 import { bloom } from '../core/bloom.js';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
+import type { PreviewSession } from '../core/session.js';
 import type { PageSlot } from './paint.js';
 
 const WASH_CLASS = 'qm-preview-wash';
@@ -21,7 +21,7 @@ export function cutWashes(slots: readonly PageSlot[], field?: string): void {
  * on the same address is cut first, so two quick washes do not stack alphas.
  */
 export function washField(
-	session: LiveSession,
+	session: PreviewSession,
 	slots: readonly PageSlot[],
 	field: string
 ): boolean {

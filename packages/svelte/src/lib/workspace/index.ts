@@ -5,6 +5,7 @@ export { createWorkspace } from './workspace.js';
 export type {
 	Workspace,
 	WorkspaceEditor,
+	WorkspaceEngine,
 	WorkspaceOptions,
 	WorkspacePreview,
 	WorkspaceState,

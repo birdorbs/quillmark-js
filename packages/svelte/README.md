@@ -117,7 +117,19 @@ A host that opens several documents keys this shell on the document and guards i
 
 `ws.editor` and `ws.preview` are handler objects: spread them, or call one from a handler of the shell's own, as one that also saves each edit does with `onChange={(change) => { save(); ws.editor.onChange(change); }}`. The surfaces are read through getters because a preview mounts only once a session stands, so its ref arrives late. `onState` hands over a new `state` on every change: the `session` to mount the preview over, `diagnostics` for the editor, `formats` the backend emits, `review`, which is `none`, `shown` (the preview compiles the open review's projection) or `failed` (the projection did not compile, so the preview shows the document), and `status`, which is `opening`, `ready`, `refused` (the engine refused the last open or compile with `refused`; a session that stands still paints its last good compile, and the next edit after a refused open opens again), `paint-failed` (until the next edit) or `trapped`. `diagnostics` takes the shell's own as a getter, merged once each at every compile.
 
-`trapped` is terminal: the render build trapped (`runtime::backend_trapped`), so its state is undefined, the session is dropped for the preview to unmount and then freed, and nothing compiles or opens again until the page reloads; editing continues, on the core build. The engine latches the trap for its build, so a workspace standing beside the one that trapped, or created after it, meets the trap at its next call and ends `trapped` too, as does one whose host met the trap outside it.
+#### Compiling off the page's thread
+
+A compile and a paint hold the thread they run on, and on a long document or a slow machine a writer feels each as a key that lands late. Hand the workspace a `WorkerEngine` in place of the `Engine`, and both run in a Web Worker:
+
+```ts
+import { WorkerEngine } from '@quillmark/wasm';
+
+const ws = createWorkspace({ engine: new WorkerEngine({ fonts }), quill, doc, editor, preview });
+```
+
+The rest of the shell stands as it is. `state.session` is then a `WorkerSession`, which `<Preview>` and `createPreview` take as they take a `LiveSession`. Edits made while the Worker compiles cost one more compile between them, of the last. A shell that wires the surfaces itself awaits: `preview.refresh(await session.update(doc))`. `<Fill>` takes a `LiveSession` alone. The Worker needs a browser and, under a Content-Security-Policy, `worker-src 'self'`.
+
+`trapped` is terminal: the render build trapped (`runtime::backend_trapped`), so its state is undefined, the session is dropped for the preview to unmount and then freed, and nothing compiles or opens again until the page reloads; editing continues, on the core build. The engine latches the trap for its build, so a workspace standing beside the one that trapped, or created after it, meets the trap at its next call and ends `trapped` too, as does one whose host met the trap outside it. Over a `WorkerEngine` the trap ends the Worker and not the page, so a shell offers the writer a fresh workspace over the same document, on the same engine, where a reload was the only way on.
 
 `ws.wrote(structural)` is the door for a write the shell made to the document itself: `true` compiles at once, as a card operation does, and otherwise the compile debounces as a keystroke's. `ws.flush()` runs a pending compile now and resolves once the page is current, for a shell that marks the page. `ws.render(format)` compiles a pending edit, waits on the open, and resolves `undefined` where the document does not compile, so a download is the document in hand, never a proposal the reader has not accepted, even while the preview shows one. `ws.doc` and `ws.quill` are the handles the editor mounts over. `ws.dispose(unmounted)` hands `onState` a state with no session, awaits `unmounted` so the surfaces go first, then frees the session.
 
