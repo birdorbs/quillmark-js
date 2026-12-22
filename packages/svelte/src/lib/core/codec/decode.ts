@@ -330,16 +330,22 @@ function buildInline(
 	let active: ContentMark[] = [];
 	let key = '';
 	let unresolved = true;
+	const resolve = (pos: number) => {
+		if (!unresolved && !edges.has(pos)) return;
+		active = spanning.filter((m) => m.start <= pos && pos < m.end);
+		key = markSetKey(active);
+		unresolved = false;
+	};
 	for (let k = 0; k < seg.text.length; k++) {
 		const ch = seg.text[k];
 		const pos = segStart + k;
 		if (ch === ISLAND_SLOT) {
 			flush();
 			const attrs = islandAttrs(cursor);
+			resolve(pos);
 			if (attrs && host !== 'inline' && host !== 'plain' && schema.nodes.island_inline)
-				out.push(schema.nodes.island_inline.create(attrs));
+				out.push(schema.nodes.island_inline.create(attrs, null, buildMarkSet(schema, active)));
 			runKey = '\0slot';
-			unresolved = true;
 			continue;
 		}
 		if (ch === HARD_BREAK && breaks) {
@@ -349,11 +355,7 @@ function buildInline(
 			unresolved = true;
 			continue;
 		}
-		if (unresolved || edges.has(pos)) {
-			active = spanning.filter((m) => m.start <= pos && pos < m.end);
-			key = markSetKey(active);
-			unresolved = false;
-		}
+		resolve(pos);
 		if (key !== runKey && runText.length) flush();
 		if (key !== runKey) {
 			runKey = key;

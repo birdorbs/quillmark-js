@@ -135,10 +135,12 @@
 
 	// Where the reverted text differs from the last settled one, a browser fires `change`
 	// on leaving; that one commits nothing. An entry that settled outside the grammar was
-	// handed up as a string and refused, so taking it back settles the held value again,
-	// which clears the refusal drawn on the field.
+	// handed up as a string and refused, so taking it back settles the value held before it
+	// again, which clears the refusal drawn on the field. A cell of a container reads the
+	// refused entry back as its value (`VisualEditorInner` `drafts`), so that value is kept.
 	let reverted = false;
 	let offered = false;
+	let held: number | undefined;
 	// The text Enter last settled, which the browser's `change` on leaving would settle again.
 	let settled: string | undefined;
 	function onKey(e: KeyboardEvent): void {
@@ -153,14 +155,14 @@
 	function revert(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		const el = e.currentTarget as HTMLInputElement;
-		if (el.value === resting) return;
+		if (el.value === resting && !offered) return;
 		e.preventDefault();
-		local = el.value = resting;
 		reverted = true;
 		if (offered) {
 			offered = false;
-			onCommit(value);
-		}
+			local = el.value = held != null ? String(held) : (fallback ?? '');
+			onCommit(held);
+		} else local = el.value = resting;
 	}
 
 	// Parse a settled entry and emit it; `local` is owned by `oninput`. Blank →
@@ -174,20 +176,23 @@
 		}
 		const raw = el.value;
 		const entry = raw.trim();
-		offered = false;
 		if (undone && unwrittenText != null && raw === unwrittenText) {
+			offered = false;
 			undone = false;
 			if (value != null) onCommit(undefined);
 			return;
 		}
 		if (entry === '') {
+			offered = false;
 			onCommit(undefined);
 			local = el.value = fallback ?? '';
 			return;
 		}
 		// Finite as well: a digit run past `Number.MAX_VALUE` reads as `Infinity`.
 		const n = whole.test(entry) ? Number(entry) : NaN;
-		offered = !Number.isFinite(n);
+		const refused = !Number.isFinite(n);
+		if (refused && !offered) held = value;
+		offered = refused;
 		if (!offered) committed = n;
 		onCommit(offered ? raw : n);
 	}

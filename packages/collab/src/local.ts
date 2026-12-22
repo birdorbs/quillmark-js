@@ -148,8 +148,16 @@ export function localLog(opts: LocalLogOpts): Required<SessionLog> {
 			if (all.length > compactAt) {
 				const from = Math.min(...all.map((e) => e.from));
 				const to = Math.max(...all.map((e) => e.to));
-				write(epoch, from, to, Y.mergeUpdates(all.map((e) => e.update)));
-				for (const e of all) storage.removeItem(e.key);
+				let merged: Uint8Array | undefined;
+				try {
+					merged = Y.mergeUpdates(all.map((e) => e.update));
+				} catch {
+					// An entry that is no update merges with nothing, so every entry stays as it stands.
+				}
+				if (merged) {
+					write(epoch, from, to, merged);
+					for (const e of all) storage.removeItem(e.key);
+				}
 			}
 			return 'appended';
 		},

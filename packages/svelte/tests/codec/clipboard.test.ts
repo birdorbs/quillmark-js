@@ -267,7 +267,7 @@ describe('an island payload of the wrong shape reaches no reader', () => {
 		['rows that are not rows', '{"columns":[],"rows":"nope"}'],
 		['columns that are not ids', '{"columns":[7],"rows":[]}'],
 		['nothing at all', 'null']
-	])('%s draws the placeholder instead', (_name, props) => {
+	])('%s reads as no table', (_name, props) => {
 		expect(tableOfNode(island(props).child(0))).toBeUndefined();
 	});
 

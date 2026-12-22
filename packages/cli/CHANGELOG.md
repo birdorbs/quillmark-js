@@ -6,6 +6,16 @@
 
 **The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
 
+**A deeply nested request no longer stops `serve`.** A request to the API nested more than 256 levels deep is refused with a 400, where one of about 8 KB held a render worker until its timeout and a few more ended the server. A worker the system kills while idle is replaced, where a request sent to it before its exit was reported could end the server.
+
+**The app keeps saving where another document does not open.** A link or a drawer row naming a form that is not served, or a link that is not a document, leaves the document on screen as it was, where what was typed into it afterwards was lost.
+
+**A document opens from the drawer as it was last saved**, where one another tab had saved since the drawer was listed opened as listed and the next edit wrote over the other tab's. Duplicate and Undo take the saved one too, and following a link to the document on screen no longer makes it read only.
+
+**`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
+
+**`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
+
 ## v0.206.0 - 2026-12-22
 
 **A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.
