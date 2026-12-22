@@ -186,16 +186,40 @@ const isAnswer = (value: unknown): value is Answer =>
 	'status' in value &&
 	('body' in value || 'bytes' in value);
 
+/** How deep a request nests. The engine holds a document's value to 128 levels, so this is past
+ *  any document it takes, and far short of where walking or serializing one overflows the stack. */
+const MAX_DEPTH = 256;
+
+/** Whether `input` nests past `MAX_DEPTH`, walked a level at a time rather than recursively. */
+function tooDeep(input: unknown): boolean {
+	let level = [input];
+	for (let depth = 0; level.length > 0; depth++) {
+		if (depth > MAX_DEPTH) return true;
+		const next: unknown[] = [];
+		for (const value of level)
+			if (typeof value === 'object' && value !== null && !(value instanceof Uint8Array))
+				for (const inner of Object.values(value)) next.push(inner);
+		level = next;
+	}
+	return false;
+}
+
 /** The input held to its operation's schema, attachments' bytes aside. */
 function refused(op: Operation, input: unknown): Answer | undefined {
+	if (tooDeep(input))
+		return fail(
+			400,
+			'invalid_request',
+			`the request nests more than ${MAX_DEPTH} levels deep`,
+			`GET /api/openapi.json describes ${op.name}.`
+		);
+	const attachments = (input as { attachments?: unknown } | null)?.attachments;
 	const held =
-		typeof input === 'object' && input !== null && 'attachments' in input
+		typeof attachments === 'object' && attachments !== null
 			? {
-					...input,
+					...(input as object),
 					attachments: Object.fromEntries(
-						Object.entries((input as { attachments: Record<string, unknown> }).attachments).map(
-							([k, v]) => [k, typeof v === 'string' ? v : '']
-						)
+						Object.entries(attachments).map(([k, v]) => [k, v instanceof Uint8Array ? '' : v])
 					)
 				}
 			: input;
