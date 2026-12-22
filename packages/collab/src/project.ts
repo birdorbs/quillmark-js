@@ -23,6 +23,7 @@ import {
 	SLOT_PREFIX,
 	offsets,
 	parsed,
+	plain,
 	type Attrs,
 	type YBlock,
 	type YField
@@ -86,7 +87,9 @@ function shaped(raw: RawContent): boolean {
 
 /** The records of `field`; `strict`, each refused record as its default. */
 function readOf(field: YField, strict: boolean): Read {
-	const containers = [...field.containers.entries()].map(([id, record]) => containerOf(id, record));
+	const containers = [...field.containers.entries()].map(([id, record]) =>
+		containerOf(id, plain(record))
+	);
 	const blocks = field.blocks.map((b) => contentBlock(b, strict));
 	const base = field.codec ? { codec: field.codec } : {};
 	if (!strict)
@@ -95,7 +98,7 @@ function readOf(field: YField, strict: boolean): Read {
 			attrs: field.attrs,
 			blocks,
 			containers,
-			islands: field.islands.map((m) => islandOf(m)!),
+			islands: field.islands.map((m) => (m && islandOf(m)) as ContentIsland),
 			...base
 		};
 	const chars: string[] = [];
@@ -104,7 +107,8 @@ function readOf(field: YField, strict: boolean): Read {
 	let k = 0;
 	field.chars.forEach((ch, i) => {
 		if (ch === SLOT) {
-			const island = islandOf(field.islands[k++], true);
+			const map = field.islands[k++];
+			const island = map && islandOf(map, true);
 			if (!island) return;
 			islands.push(island);
 		}
@@ -154,7 +158,7 @@ export function islandOf(map: Y.Map<unknown>, strict = false): ContentIsland | u
 	const slots: Record<string, Content> = {};
 	for (const [key, value] of map.entries())
 		if (key.startsWith(SLOT_PREFIX)) {
-			const slot = structuredClone(value) as Content;
+			const slot = plain(value) as Content;
 			slots[key.slice(SLOT_PREFIX.length)] =
 				strict && !shaped(slot) ? { text: '', blocks: [{ id: '', kind: 'para' }] } : slot;
 		}
@@ -162,7 +166,7 @@ export function islandOf(map: Y.Map<unknown>, strict = false): ContentIsland | u
 	const island = {
 		id: typeof id === 'string' ? id : '',
 		type: map.get('type'),
-		props: structuredClone(map.get('props')),
+		props: plain(map.get('props')),
 		...(Object.keys(slots).length ? { slots } : {})
 	} as ContentIsland;
 	if (strict && !shaped({ text: SLOT, blocks: [{ id: 'b', kind: 'para' }], islands: [island] }))
