@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.56.0 - 2026-12-22
+
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.
 
 **Tab nests a paragraph, and Shift-Tab takes it back out.** Tab on a paragraph under another paragraph makes it a list item, joining a list right above or below and taking its kind, else a bulleted list; over several paragraphs each becomes an item. A quill that numbers paragraphs prints it as the subparagraph of the one above. Tab on a paragraph right after a list makes it the list's next item, where it continued the last one. Shift-Tab on a top-level item takes it out to a paragraph, where it did nothing, and a held-down Shift-Tab stops at the top level. The leaf's status region says what each did, the Tab naming the way out; `LeaveStrings` gains `leaveNested` and `leaveLifted`.
