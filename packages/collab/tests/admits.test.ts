@@ -44,6 +44,7 @@ it('admits an update a follower takes, and not one whose card list no Document a
 	const base = { quill: q, stored, seed, entries: [] };
 	expect(await admits({ ...base, update: Y.encodeStateAsUpdate(new Y.Doc()) })).toBe(true);
 	expect(await admits({ ...base, update: unknownCard([seed]) })).toBe(false);
+	expect(await admits({ ...base, update: new Uint8Array([255, 255, 255]) })).toBe(false);
 });
 
 it('a localLog given the quill refuses such an update, and the room stays joinable', async () => {

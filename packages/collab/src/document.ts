@@ -36,6 +36,7 @@ import {
 	canonical,
 	contentRoot,
 	contentTypes,
+	plain,
 	present,
 	readField
 } from './shape.js';
@@ -143,7 +144,9 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	const writeAddr = (addr: Addr): Addr =>
 		typeof addr.card === 'number' ? { ...addr, card: doc.cardId(addr.card) } : addr;
 	const schemaOf = (c: CardRef, kind?: string): QuillCardSchema | undefined =>
-		c === MAIN ? schemas.main : schemas[kind ?? doc.card(c).kind];
+		c === MAIN ? schemas.main : kindSchema(kind ?? doc.card(c).kind);
+	const kindSchema = (kind: string): QuillCardSchema | undefined =>
+		Object.hasOwn(schemas, kind) ? schemas[kind] : undefined;
 	const refs = (): CardRef[] => [MAIN, ...ids.map((_, i) => i)];
 
 	/** The form `schema` declares for field `name`; an undeclared field is a value. */
@@ -156,7 +159,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	/** The form a field arrives in from Y; `undefined` where Y holds none. */
 	const arrived = (map: Y.Map<unknown>, key: string): Form | undefined => {
 		if (map.get(present(key)) === 'content') return 'content';
-		return map.has(key) ? 'value' : undefined;
+		return plain(map.get(key)) === undefined ? undefined : 'value';
 	};
 
 	/** A content field's value in the Document, as content; `undefined` where it is absent. */
@@ -333,7 +336,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			}
 			if (form === 'value') {
 				seen.add(item.key);
-				if (canonical(map.get(item.key)) !== canonical(item.value))
+				if (canonical(plain(map.get(item.key))) !== canonical(item.value))
 					map.set(item.key, structuredClone(item.value));
 				continue;
 			}
@@ -395,11 +398,9 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			const map = ydoc.getMap<unknown>(name);
 			if (hit(name)) pullCard(c, change);
 			if (hitRoot(contentRoot(name))) pullBody(c, change);
-			for (const key of [...map.keys()]) {
-				if (!key.startsWith('@')) continue;
-				const field = key.slice(1);
-				if (hitRoot(contentRoot(name, field))) pullField(c, field, change);
-			}
+			for (const field of yFields(name))
+				if (arrived(map, field) === 'content' && hitRoot(contentRoot(name, field)))
+					pullField(c, field, change);
 		}
 		writeBack(reminted, claims);
 		const session = ydoc.getMap<unknown>(SESSION).get('quill');
@@ -410,13 +411,21 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		return change;
 	}
 
+	/** The Y ids of the cards `$cards` lists, each where it first stands. An entry that is no card
+	 *  name, which could name a root of another shape, or that names a map with no kind is none. */
+	function listed(): string[] {
+		return [...new Set<unknown>(order.toArray())].filter(
+			(id): id is string =>
+				typeof id === 'string' &&
+				CARD_NAME.test(id) &&
+				id !== MAIN &&
+				typeof ydoc.getMap(id).get(KIND) === 'string'
+		);
+	}
+
 	function pullCards(change: RemoteChange, inserted: Set<string>): void {
-		const seen = new Set<string>();
-		const target = order.toArray().filter((id) => {
-			if (seen.has(id) || typeof ydoc.getMap(id).get(KIND) !== 'string') return false;
-			seen.add(id);
-			return true;
-		});
+		const target = listed();
+		const seen = new Set(target);
 		const want = cardIds(target);
 		try {
 			for (let i = ids.length - 1; i >= 0; i--) {
@@ -490,14 +499,15 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		const map = ydoc.getMap<unknown>(name);
 		const form = arrived(map, key);
 		if (form === 'content') return projectRoot(contentRoot(name, key));
-		return form === 'value' ? structuredClone(map.get(key)) : undefined;
+		return form === 'value' ? plain(map.get(key)) : undefined;
 	}
-	/** The field names Y holds for card `name`, in either form. */
+	/** The field names Y holds a value for in card `name`, in either form. */
 	function yFields(name: string): string[] {
 		const out = new Set<string>();
-		for (const key of ydoc.getMap<unknown>(name).keys()) {
-			if (key.startsWith('$')) continue;
-			out.add(key.startsWith('@') ? key.slice(1) : key);
+		const map = ydoc.getMap<unknown>(name);
+		for (const key of map.keys()) {
+			const field = key.startsWith('@') ? key.slice(1) : key;
+			if (FIELD_NAME.test(field) && arrived(map, field)) out.add(field);
 		}
 		return [...out];
 	}
@@ -506,7 +516,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	function cardFromY(name: string, id: string): CardInput {
 		const map = ydoc.getMap<unknown>(name);
 		const kind = map.get(KIND) as string;
-		const schema = schemas[kind];
+		const schema = kindSchema(kind);
 		const order = Object.keys(schema?.fields ?? {});
 		const held = yFields(name);
 		const keys = [
@@ -672,7 +682,13 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 				touched.add(name);
 		if (!touched.size) return;
 		const holding = held.size > 0;
-		const change = pull(touched);
+		let change: RemoteChange;
+		try {
+			change = pull(touched);
+		} catch (e) {
+			diverged = true;
+			return report(new Diverged(e));
+		}
 		if (holding !== held.size > 0)
 			try {
 				opts.onHolding?.(!holding);
@@ -691,7 +707,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		// Adopt the Y ids by position where the kinds line up, so the cards keep what has no Y
 		// form (comments, other `$ext` namespaces, anchors), and project the rest in.
 		// Cards that do not line up are the Document's own and leave, so the list is Y's alone.
-		const target = order.toArray();
+		const target = listed();
 		const adopted =
 			target.length === doc.cardCount &&
 			target.every((id, i) => ydoc.getMap(id).get(KIND) === doc.card(i).kind);
@@ -770,6 +786,14 @@ const isContent = (v: unknown): v is Content =>
 	v !== null &&
 	typeof (v as Content).text === 'string' &&
 	Array.isArray((v as Content).blocks);
+
+/** A Y name a card takes. None holds the marks other roots are named by, and one with a suffix
+ *  added is still a card id. */
+const CARD_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+
+/** A key of a card's map that names a field, whether or not the Document takes it: one holding the
+ *  marks roots are named by would name a root of another shape. */
+const FIELD_NAME = /^[^$@/#]+$/;
 
 const CARD_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 

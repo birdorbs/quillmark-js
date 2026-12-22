@@ -184,6 +184,49 @@ describe('sessions', () => {
 		expect(text(c).includes('stale')).toBe(false);
 	});
 
+	it('counts an edit whose write is still out as the session ends as lost', async () => {
+		const origin = new Origin();
+		const log = localLog({ room: 'r', ...origin.tab() });
+		let hint = () => {};
+		let answer: (() => void) | undefined;
+		const ended: boolean[] = [];
+		const a = await joinSession({
+			log: {
+				...log,
+				subscribe: (onChange) => ((hint = onChange), log.subscribe(onChange)),
+				append: () => new Promise((resolve) => (answer = () => resolve('closed')))
+			},
+			quill: quill(),
+			initial: () => quill().exampleDocument()!,
+			saveDelay: 60_000,
+			onEnded: (lost) => ended.push(lost)
+		});
+		type(a, 'stale ');
+		await settle();
+		await log.end(a.epoch);
+		hint();
+		await settle();
+		expect(ended).toEqual([true]);
+		answer!();
+		await settle();
+		expect(ended).toEqual([true]);
+	});
+
+	it('passes over an entry that is no update, and takes those beside it', async () => {
+		const origin = new Origin();
+		const tab = open(origin);
+		const a = await tab.join();
+		const b = await open(origin).join();
+		const log = localLog({ room: 'r', ...origin.tab() });
+		await log.append(a.epoch, new Uint8Array([255, 255, 255]));
+		type(b, 'after ');
+		await settle();
+		expect(text(a).startsWith('after ')).toBe(true);
+		expect(tab.ended.lost).toBeUndefined();
+		const c = await open(origin).join();
+		expect(snapshot(c.doc)).toBe(snapshot(b.doc));
+	});
+
 	it('ends a session whose write failed past its retries, rather than leave its later edits stranded', async () => {
 		const origin = new Origin();
 		const tab = open(origin, { retry: [1] });

@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
 import type { CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
-import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';
+import { CARDS, MAIN, SLOT, contentRoot, contentTypes, readField } from '../src/shape.js';
 import { withoutAnchors } from '../src/write.js';
 import {
 	core,
@@ -205,7 +205,7 @@ function contentRoots(p: Peer): { addr: Addr; card: string; root: string }[] {
 		const at: Addr = k ? { card: k - 1 } : {};
 		const out = [{ addr: at, card, root: contentRoot(card) }];
 		for (const [key, form] of p.ydoc.getMap<unknown>(card).entries())
-			if (key.startsWith('@') && form === 'content')
+			if (key.startsWith('@') && form === 'content' && !BAD_KEY.includes(key))
 				out.push({
 					addr: { ...at, field: key.slice(1) },
 					card,
@@ -337,14 +337,34 @@ const MISPLACED = ['onText', 'onLine', 'onSlot'] as const;
 /** Writes no binding makes that the projection reads as defaults: records that do not parse or
  *  have the wrong shape, and block ids that are not strings or that another block holds. */
 const MALFORMED = ['path', 'kind', 'meta', 'id', 'island', 'slot', 'container', 'mark'] as const;
-type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number];
+/** Writes no binding makes that hold no record at all where one stands: an embed that is no map, a
+ *  shared type or a value JSON has no form of inside a record, and a name that is another root's. */
+const SHAPELESS = ['embed', 'foreign', 'type', 'cards', 'key', 'value'] as const;
+/** Entries of `$cards` that name no card, two of them roots of another shape. */
+const BAD_CARD = [7, null, { a: 1 }, '', CARDS, MAIN, `${MAIN}/$body`, 'nobody'];
+/** Keys of a card's map that name no field, though each is a content root's name. */
+const BAD_KEY = ['@$body', '@$body#block0', '@$body#containers', '@', '@@x', '/'];
+type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number] | (typeof SHAPELESS)[number];
+
+/** The main card and each composable card `ydoc` lists. */
+function cardsOf(ydoc: Y.Doc): string[] {
+	const listed = ydoc.getArray<unknown>(CARDS).toArray();
+	return [
+		MAIN,
+		...listed.filter(
+			(c): c is string => typeof c === 'string' && !BAD_CARD.includes(c) && ydoc.getMap(c).size > 0
+		)
+	];
+}
 
 /** Every content root `ydoc` holds: each card's body, and each field its map marks content. */
 function rootsOf(ydoc: Y.Doc): string[] {
-	return [MAIN, ...ydoc.getArray<string>(CARDS).toArray()].flatMap((card) => [
+	return cardsOf(ydoc).flatMap((card) => [
 		contentRoot(card),
 		...[...ydoc.getMap<unknown>(card).entries()].flatMap(([key, form]) =>
-			key.startsWith('@') && form === 'content' ? [contentRoot(card, key.slice(1))] : []
+			key.startsWith('@') && form === 'content' && !BAD_KEY.includes(key)
+				? [contentRoot(card, key.slice(1))]
+				: []
 		)
 	]);
 }
@@ -352,7 +372,8 @@ function rootsOf(ydoc: Y.Doc): string[] {
 /** One write of a kind in `kinds` to a random content root of `ydoc`, as a client that skips
  *  the binding can make. */
 function hostile(r: Rng, ydoc: Y.Doc, kinds: readonly Hostile[]): void {
-	const { text, meta, containers } = contentTypes(ydoc, r.pick(rootsOf(ydoc)));
+	const root = r.pick(rootsOf(ydoc));
+	const { text, meta, containers } = contentTypes(ydoc, root);
 	const lines: number[] = [];
 	const chars: number[] = [];
 	const embeds: { at: number; map: Y.Map<unknown> }[] = [];
@@ -362,7 +383,8 @@ function hostile(r: Rng, ydoc: Y.Doc, kinds: readonly Hostile[]): void {
 			for (let k = 0; k < op.insert.length; k++)
 				(op.insert[k] === '\n' ? lines : chars).push(at + k);
 			at += op.insert.length;
-		} else embeds.push({ at: at++, map: op.insert as Y.Map<unknown> });
+		} else if (op.insert instanceof Y.Map) embeds.push({ at: at++, map: op.insert });
+		else at++;
 	}
 	/** Set `attrs` on a random block's record: a `\n`, or block 0's map. */
 	const record = (attrs: Record<string, unknown>) => {
@@ -412,6 +434,41 @@ function hostile(r: Rng, ydoc: Y.Doc, kinds: readonly Hostile[]): void {
 				if (chars.length)
 					text.format(r.pick(chars), 1, r.pick([{ link: 42 }, { font_family: {} }]));
 				return;
+			case 'embed': {
+				const where = r.int(text.length + 1);
+				if (r.next() < 0.3) return text.insert(where, SLOT);
+				return text.insertEmbed(where, r.pick([{ id: 'isl-0' }, new Y.Text(), new Y.Array()]));
+			}
+			case 'foreign': {
+				// Values among the characters, as a client that reads the root as an array leaves them.
+				const as = new Y.Doc({ gc: false });
+				as.clientID = 1000 + r.int(1e6);
+				Y.applyUpdate(as, Y.encodeStateAsUpdate(ydoc));
+				const array = as.getArray(root);
+				array.insert(r.int(array.length + 1), [1, true]);
+				Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(as, Y.encodeStateVector(ydoc)));
+				return as.destroy();
+			}
+			case 'type': {
+				const value = r.pick([new Y.Map([['kind', 'quote']]), new Y.Text('x'), 10n]);
+				if (!embeds.length) return containers.set(r.pick(['c0', 'rogue']), value);
+				const { map } = r.pick(embeds);
+				return map.set(r.pick([...map.keys(), 'props']), value);
+			}
+			case 'cards': {
+				const order = ydoc.getArray<unknown>(CARDS);
+				return order.insert(r.int(order.length + 1), [r.pick(BAD_CARD)]);
+			}
+			case 'key':
+				return ydoc.getMap(r.pick(cardsOf(ydoc))).set(r.pick(BAD_KEY), r.pick(['content', 1]));
+			case 'value': {
+				const map = ydoc.getMap<unknown>(r.pick(cardsOf(ydoc)));
+				const keys = [...map.keys()].filter((k) => /^[a-z]/.test(k));
+				return map.set(
+					r.pick([...keys, 'extra']),
+					r.pick([new Y.Map([['a', 1]]), 10n, new Y.Text()])
+				);
+			}
 			case 'container':
 				return containers.set(r.pick(['c0', 'rogue']), r.pick(['nope', 7, { kind: 'nope' }]));
 		}
@@ -501,6 +558,14 @@ describe('three peers beside a peer that writes what no binding writes', () => {
 		}
 		console.log(`fuzz beside a malformed peer: ${SEEDS} seeds, ${edits} edits landed`);
 		expect(edits).toBeGreaterThan(0);
+		expect(failures.slice(0, 10)).toEqual([]);
+	});
+
+	it(`converge past what stands where a record or a name should, over ${SEEDS} seeds`, () => {
+		const q = quill();
+		const failures: string[] = [];
+		for (let seed = 1; seed <= SEEDS; seed++)
+			failures.push(...divergences(seed, run(seed, q, SHAPELESS).all));
 		expect(failures.slice(0, 10)).toEqual([]);
 	});
 });
