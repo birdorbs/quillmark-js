@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.56.0 - 2026-12-22
+
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.
 
 **An `image` inside an `object`, a variant, a matrix member or an array takes a picture.** It drew a text box that held no picker, where only a card's own `image` field drew the picture, its buttons and its alt text.
