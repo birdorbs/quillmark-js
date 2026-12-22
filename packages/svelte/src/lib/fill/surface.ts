@@ -27,8 +27,6 @@ const READABLE_TOUCH_PX = 16;
 const CAPTION_ROOM_PX = 40;
 /** The room, in CSS px, an open box keeps over the edge of what an on-screen keyboard leaves. */
 const KEYBOARD_ROOM_PX = 12;
-/** The room, in CSS px, the preview's zoom pill keeps over a box's note. */
-const NOTE_GAP_PX = 8;
 /** The most of the screen's height, as a fraction of it, an opened note takes before it scrolls. */
 const NOTE_REACH = 0.4;
 /** How far down the pane, as a fraction of it, an open box may stand under a finger: an
@@ -40,10 +38,11 @@ const coarse = (): boolean =>
 
 /** The preview verbs Fill calls: a mounted `<Preview>` and a `PreviewController` carry them. */
 export interface FillPreview {
-	layers(): readonly HTMLElement[];
 	refresh(change: ChangeSet): void;
 	setZoom(zoom: number | undefined): void;
 	zoom(): number | undefined;
+	paperAt(page: number, x: number, y: number): string | undefined;
+	keepClear(strip: { top: number; bottom: number } | undefined): void;
 }
 
 export interface FillOptions {
@@ -51,6 +50,8 @@ export interface FillOptions {
 	quill: Quill;
 	doc: Document;
 	preview: FillPreview;
+	/** Lay no box: the page is the preview's alone ({@link FillController.setReadOnly}). */
+	readOnly?: boolean;
 	/**
 	 * Fill wrote `field` in the document. A host with another surface over the document re-reads
 	 * it there, and a host that compiles ({@link settle}) schedules one.
@@ -85,8 +86,15 @@ export interface FillController {
 	lay(layers: readonly HTMLElement[]): void;
 	/** The session compiled: read its widgets and the document again. */
 	sync(): void;
-	/** Read `next` from here on; the planes the preview lends for it are laid by `lay`. */
-	setSession(next: LiveSession): void;
+	/**
+	 * Read `next` from here on, `over` another quill and document where given. Called before the
+	 * preview shows `next`, whose planes `lay` then takes. An open box is dropped, what it wrote
+	 * standing in the document it wrote, and another document starts with no history.
+	 */
+	setSession(next: LiveSession, over?: { quill: Quill; doc: Document }): void;
+	/** Take every box off the page, or lay them again. The open box closes, and `undo` and `redo`
+	 *  take nothing until the boxes are back. */
+	setReadOnly(on: boolean): void;
 	/** Close the open box. Resolves once the page under it is current. */
 	close(): Promise<void>;
 	/**
@@ -127,8 +135,9 @@ let serial = 0;
 export function createFill(initial: LiveSession, opts: FillOptions): FillController {
 	let session = initial;
 	const { preview } = opts;
+	let { quill, doc, readOnly = false } = opts;
 	const t = mergeFillStrings(opts.strings);
-	const binding = createBinding(opts.quill, opts.doc);
+	let binding = createBinding(quill, doc);
 	const id = `qm-fill-${++serial}`;
 
 	let layers: readonly HTMLElement[] = [];
@@ -161,7 +170,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	const done: Step[] = [];
 	const undone: Step[] = [];
 
-	const told = (): void => opts.onHistory?.({ undo: done.length > 0, redo: undone.length > 0 });
+	const told = (): void =>
+		opts.onHistory?.({ undo: !readOnly && done.length > 0, redo: !readOnly && undone.length > 0 });
 
 	/** Write `value` at `field`, as one step or as more of the step `live` is writing. */
 	function commit(field: DocPath, value: unknown, live?: Open): void {
@@ -175,6 +185,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	}
 
 	function step(from: Step[], to: Step[], side: 'before' | 'after'): boolean {
+		if (readOnly) return false;
 		void shut();
 		const other = side === 'before' ? 'after' : 'before';
 		const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -217,7 +228,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	function compile(): void {
 		pending = false;
 		try {
-			preview.refresh(session.update(opts.doc));
+			preview.refresh(session.update(doc));
 		} catch (err) {
 			fault('compiling the document failed', err);
 		}
@@ -257,10 +268,12 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		shut();
 		clear();
 		layers = next;
+		stops = [];
+		shape = '';
+		if (readOnly) return;
 		try {
 			stops = read();
 		} catch (err) {
-			stops = [];
 			fault('reading the form failed', err);
 		}
 		shape = shapeOf(stops);
@@ -297,7 +310,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	}
 
 	function sync(): void {
-		if (destroyed) return;
+		if (destroyed || readOnly) return;
 		let next: Stop[];
 		try {
 			next = read();
@@ -373,9 +386,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			el = document.createElement('div');
 			el.title =
 				stop.closed === 'vacant' && widget.vacant
-					? t.vacant(
-							schemaOf(opts.quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card)
-						)
+					? t.vacant(schemaOf(quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card))
 					: stop.closed === 'signature'
 						? t.signature
 						: t.signer;
@@ -434,11 +445,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 				body: HTMLElement;
 				more: HTMLButtonElement;
 				for?: HTMLElement;
-				watch?: { disconnect(): void }[];
+				watch?: ResizeObserver;
 		  }
 		| undefined;
 	let frame = 0;
-	let raised: { el: HTMLElement } | undefined;
 
 	/**
 	 * A box's description: parked beside it, so a reader hears it on focus, and shown in a note
@@ -496,13 +506,13 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	function noteFor(el: HTMLElement | undefined): void {
 		const said = el && about.get(el);
 		if (note && note.for === el && (!el || note.el.isConnected)) return;
-		for (const watch of note?.watch ?? []) watch.disconnect();
+		note?.watch?.disconnect();
 		if (!el || !said) {
 			if (note) {
 				note.for = undefined;
 				note.el.remove();
 			}
-			raise(null);
+			preview.keepClear(undefined);
 			return;
 		}
 		if (!note) {
@@ -535,17 +545,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			note.el.popover = 'manual';
 			note.el.showPopover();
 		}
-		// The pane's size moves the note, and so does the zoom pill coming to stand in its corner.
-		note.watch = [];
+		// The pane's size moves the note.
 		if (typeof ResizeObserver !== 'undefined') {
-			const sized = new ResizeObserver(later);
-			sized.observe(pane ?? el);
-			note.watch.push(sized);
-		}
-		if (pane && typeof MutationObserver !== 'undefined') {
-			const drawn = new MutationObserver(later);
-			drawn.observe(pane, { childList: true, subtree: true });
-			note.watch.push(drawn);
+			note.watch = new ResizeObserver(later);
+			note.watch.observe(pane ?? el);
 		}
 		position();
 	}
@@ -588,7 +591,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		};
 		const gone = v.right <= v.left || v.bottom <= v.top;
 		note.el.toggleAttribute('data-away', gone);
-		if (gone) return raise(null);
+		if (gone) return preview.keepClear(undefined);
 		const { style } = note.el;
 		style.setProperty('--_qm-fill-note-tall', `${Math.max(0, (v.bottom - v.top) * NOTE_REACH)}px`);
 		style.left = `${v.left}px`;
@@ -597,20 +600,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		note.more.hidden = !wide && note.body.scrollHeight <= note.body.clientHeight + 1;
 		const top = v.bottom - note.el.offsetHeight;
 		style.top = `${top}px`;
-		raise(pane.querySelector<HTMLElement>('.qm-preview-zoom'), top, v.bottom);
-	}
-
-	/** Stand the preview's zoom pill over a note laid on it, and back where no note is. */
-	function raise(pill: HTMLElement | null, top = 0, foot = 0): void {
-		if (raised && raised.el !== pill) raised.el.style.translate = '';
-		raised = undefined;
-		if (!pill) return;
-		const at = pill.getBoundingClientRect();
-		const by = Number.parseFloat(pill.style.translate.split(' ')[1] ?? '0');
-		const rest = { top: at.top - by, bottom: at.bottom - by };
-		const under = at.width > 0 && rest.bottom > top && rest.top < foot;
-		pill.style.translate = under ? `0 ${top - NOTE_GAP_PX - rest.bottom}px` : '';
-		if (under) raised = { el: pill };
+		preview.keepClear({ top, bottom: v.bottom });
 	}
 
 	/** Where the pane's foot stands for the open box: over its note, where that is shown. */
@@ -648,24 +638,8 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	// ── In place ─────────────────────────────────────────────────────────────
 
 	/** The tone of the page inside `widget`'s box, for the cover to stand in. */
-	function paper(widget: Widget): string {
-		const canvas = layers[widget.page]?.parentElement?.querySelector('canvas');
-		try {
-			const ctx = canvas?.getContext('2d');
-			if (!canvas || !ctx) return 'white';
-			const size = session.pageSize(widget.page);
-			const k = canvas.width / size.widthPt;
-			const [x0, , , y1] = widget.rect;
-			const [r, g, b] = ctx.getImageData(
-				Math.round((x0 + 1) * k),
-				Math.round((size.heightPt - y1 + 1) * k),
-				1,
-				1
-			).data;
-			return `rgb(${r} ${g} ${b})`;
-		} catch {
-			return 'white';
-		}
+	function paper({ page, rect: [x0, , , y1] }: Widget): string {
+		return preview.paperAt(page, x0 + 1, y1 - 1) ?? 'white';
 	}
 
 	const textIn = (control: HTMLElement): string =>
@@ -991,6 +965,16 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		return opts.settle().then(run, run);
 	}
 
+	/** Let go of the open box with nothing read, written or compiled: what it stood over is gone. */
+	function drop(): void {
+		const at = open;
+		if (!at) return;
+		open = undefined;
+		at.watch?.disconnect();
+		at.control.remove();
+		setTimeout(unzoom);
+	}
+
 	function close(): Promise<void> {
 		return shut();
 	}
@@ -1064,8 +1048,30 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	return {
 		lay,
 		sync,
-		setSession(next) {
+		setSession(next, over) {
+			const moved = over && (over.quill !== quill || over.doc !== doc);
+			if (next === session && !moved) return;
+			const swapped = next !== session;
+			drop();
 			session = next;
+			if (moved) {
+				if (over.doc !== doc) {
+					pending = false;
+					done.length = undone.length = 0;
+				}
+				({ quill, doc } = over);
+				binding = createBinding(quill, doc);
+				told();
+			}
+			if (swapped) clear();
+			else lay(layers);
+		},
+		setReadOnly(on) {
+			if (on === readOnly) return;
+			void shut();
+			readOnly = on;
+			told();
+			lay(layers);
 		},
 		close,
 		undo,
@@ -1077,7 +1083,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			for (const [on, type] of follows) on?.removeEventListener(type, later, { capture: true });
 			document.removeEventListener('pointerdown', elsewhere, { capture: true });
 			cancelAnimationFrame(frame);
-			raise(null);
+			preview.keepClear(undefined);
 			void shut();
 			destroyed = true;
 			clear();

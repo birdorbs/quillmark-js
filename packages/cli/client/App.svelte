@@ -3,10 +3,9 @@
   read what it will not do.
 
   One document under two surfaces, and the workspace that joins them over the session it
-  opens (`createWorkspace`): the editor (left) commits to `open.doc`, the preview (right)
-  paints the session and never mutates it. A form is the exception: its page is the one
-  surface, `Fill` alone, which writes the boxes it draws, since an acroform quill declares
-  nothing a box cannot take. What is the page's own is around them: under the threshold a
+  opens (`createWorkspace`): the editor (left) commits to `open.doc`, and `Fill` (right)
+  paints the session, with a control over each form box. A form is `Fill` alone, since an
+  acroform quill declares nothing a box cannot take. What is the page's own is around them: under the threshold a
   click on the page reveals the editor before the caret lands, and the strip over the paint
   says what refused.
 
@@ -37,7 +36,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { createWorkspace, Fill, init, Preview, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, Fill, init, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
@@ -195,7 +194,7 @@
 
 	// Surface handles the workspace reaches the two surfaces through.
 	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
-	let previewRef: ReturnType<typeof Preview> | ReturnType<typeof Fill> | undefined = $state.raw();
+	let previewRef: ReturnType<typeof Fill> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
@@ -1414,23 +1413,18 @@
 							<span class="what">{halt.message}</span>
 						</div>
 					{/if}
-					{#if live?.session && form && !readOnly}
-						<!-- A form's page is where its reader answers. A document another tab holds
-						     takes the plain paint, since a box would write it. -->
+					{#if live?.session}
+						<!-- Over a quill with no form boxes `Fill` is the preview alone. A document another
+						     tab holds shows no boxes, since one would write it. -->
 						<Fill
 							bind:this={previewRef}
 							quill={open.quill}
 							doc={open.doc}
 							session={live.session}
+							{readOnly}
 							onWrite={handleFill}
 							settle={open.ws.flush}
-							onError={handlePreviewError}
-						/>
-					{:else if live?.session}
-						<Preview
-							bind:this={previewRef}
-							session={live.session}
-							onPick={handlePick}
+							onPick={form ? undefined : handlePick}
 							onError={handlePreviewError}
 						/>
 					{/if}
