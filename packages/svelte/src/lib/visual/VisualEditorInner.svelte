@@ -179,6 +179,9 @@
 	setAttachments({
 		get store() {
 			return attachmentStore;
+		},
+		get onError() {
+			return onError;
 		}
 	});
 

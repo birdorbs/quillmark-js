@@ -156,6 +156,7 @@
 	import EnumField from './EnumField.svelte';
 	import BooleanField from './BooleanField.svelte';
 	import DateField from './DateField.svelte';
+	import ImageField from './ImageField.svelte';
 	import ObjectField from './ObjectField.svelte';
 	import ProseValue from './ProseValue.svelte';
 	import FieldLabel from './FieldLabel.svelte';
@@ -1353,6 +1354,8 @@
 							label={rowName(k)}
 							onCommit={(v) => commitRow(k, v)}
 						/>
+					{:else if control === 'image'}
+						<ImageField value={rowShown(k)} onCommit={(v) => commitRow(k, v)} />
 					{:else}
 						<TextField
 							bind:this={els[id]}

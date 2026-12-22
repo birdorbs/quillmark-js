@@ -485,7 +485,6 @@
 					value={display}
 					id={domIds.control}
 					{describedBy}
-					{onError}
 					onCommit={answerOrCommit}
 				/>
 			{:else if field.control === 'array'}

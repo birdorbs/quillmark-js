@@ -77,6 +77,7 @@
 	import NumberField from './NumberField.svelte';
 	import BooleanField from './BooleanField.svelte';
 	import DateField from './DateField.svelte';
+	import ImageField from './ImageField.svelte';
 	import ProseValue from './ProseValue.svelte';
 	import ArrayField from './ArrayField.svelte';
 	import MatrixField from './MatrixField.svelte';
@@ -445,6 +446,13 @@
 							value={shown as string | undefined}
 							fallback={sub.default != null ? String(sub.default) : undefined}
 							datetime={baseType(sub) === 'datetime'}
+							onCommit={commitCell}
+						/>
+					{:else if kind === 'image'}
+						<ImageField
+							value={shown}
+							id={ids?.control}
+							describedBy={describes}
 							onCommit={commitCell}
 						/>
 					{:else if kind === 'text'}
