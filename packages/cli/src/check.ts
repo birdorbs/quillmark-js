@@ -25,7 +25,7 @@ export interface Checked {
 	diagnostics: Diagnostic[];
 	/** For a document under `--regions`: the filled fields no click reaches, and those only
 	 *  an enclosing field's region reaches. */
-	regions?: { unreachable: string[]; coarse: [string, string][] };
+	regions?: { unreachable: string[]; coarse: { field: string; coveredBy: string }[] };
 }
 
 /** An error's own words, with its cause's indented beneath. */
@@ -129,7 +129,7 @@ export async function checkDocument(
 						unreachable: coverage.filter((c) => c.coveredBy === undefined).map((c) => c.field),
 						coarse: coverage
 							.filter((c) => c.coveredBy !== undefined && c.coveredBy !== c.field)
-							.map((c) => [c.field, c.coveredBy!])
+							.map((c) => ({ field: c.field, coveredBy: c.coveredBy! }))
 					};
 					out.push(...session.warnings);
 				} finally {
