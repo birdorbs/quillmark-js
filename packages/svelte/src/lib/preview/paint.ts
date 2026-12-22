@@ -34,6 +34,8 @@ export interface PaintLoop {
 	 * standing in).
 	 */
 	setScale(scale: number, settle?: number): void;
+	/** The colour `page`'s raster holds at (`x`, `y`) in PDF points, bottom-left origin. */
+	paperAt(page: number, x: number, y: number): string | undefined;
 	destroy(): void;
 }
 
@@ -304,6 +306,19 @@ export function createPaintLoop(
 			scale = next;
 			for (const slot of slots) sizeSlot(slot.el, slot.size);
 			scheduleRepaint(settle);
+		},
+		paperAt(page, x, y) {
+			const canvas = canvases.get(page);
+			const slot = slots[page];
+			if (!canvas || !slot) return undefined;
+			try {
+				const k = canvas.width / slot.size.widthPt;
+				const at = [Math.round(x * k), Math.round((slot.size.heightPt - y) * k)] as const;
+				const [r, g, b, a] = canvas.getContext('2d')!.getImageData(...at, 1, 1).data;
+				return a ? `rgb(${r} ${g} ${b})` : undefined;
+			} catch {
+				return undefined;
+			}
 		},
 		destroy() {
 			if (rafId) cancelAnimationFrame(rafId);

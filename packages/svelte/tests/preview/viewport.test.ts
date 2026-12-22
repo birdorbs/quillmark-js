@@ -62,6 +62,25 @@ describe('the preview zoom', () => {
 		expect(widths()).toEqual(fit);
 	});
 
+	it('stands the pill over a strip that would cover it, one laid before the zoom too', () => {
+		const rect = Element.prototype.getBoundingClientRect;
+		Element.prototype.getBoundingClientRect = () => new DOMRect(400, 680, 60, 30);
+		try {
+			preview.keepClear({ top: 670, bottom: 720 });
+			preview.setZoom(1);
+			const raised = pill()!.style.translate;
+			expect(parseFloat(raised.split(' ')[1])).toBeLessThan(670 - 710);
+			preview.keepClear({ top: 0, bottom: 100 });
+			expect(pill()!.style.translate).toBe('');
+			preview.keepClear({ top: 670, bottom: 720 });
+			expect(pill()!.style.translate).toBe(raised);
+			preview.keepClear(undefined);
+			expect(pill()!.style.translate).toBe('');
+		} finally {
+			Element.prototype.getBoundingClientRect = rect;
+		}
+	});
+
 	it('steps on the zoom keys of the pane holding the focus, and resets on Mod-0', () => {
 		const fit = widths();
 		zoomKey('=');

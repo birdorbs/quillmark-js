@@ -3,7 +3,12 @@
 // is to the keyboard and a screen reader, and what a gesture on it writes.
 import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
 import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
-import { createFill, type FillController, type FillOptions } from '$lib/fill/surface';
+import {
+	createFill,
+	type FillController,
+	type FillOptions,
+	type FillPreview
+} from '$lib/fill/surface';
 import { core, loadFixtureTree } from '../helpers/fixtures.js';
 
 let quill: Quill;
@@ -33,13 +38,21 @@ afterEach(() => {
 	written.length = picked.length = 0;
 });
 
+const still: FillPreview = {
+	refresh: () => {},
+	setZoom: () => {},
+	zoom: () => undefined,
+	paperAt: () => undefined,
+	keepClear: () => {}
+};
+
 function mount(opts: Partial<FillOptions> = {}): void {
 	layer = document.createElement('div');
 	document.body.appendChild(layer);
 	fill = createFill(session, {
 		quill,
 		doc,
-		preview: { layers: () => [layer], refresh: () => {}, setZoom: () => {}, zoom: () => undefined },
+		preview: still,
 		onWrite: (field) => written.push(field),
 		onPick: (at) => picked.push(at.field),
 		...opts
@@ -113,10 +126,8 @@ describe('Fill over a form', () => {
 		let compiles = 0;
 		mount({
 			preview: {
-				layers: () => [layer],
-				refresh: () => compiles++,
-				setZoom: () => {},
-				zoom: () => undefined
+				...still,
+				refresh: () => compiles++
 			}
 		});
 		const box = stop('main.full_name');
@@ -224,6 +235,48 @@ describe('Fill over a form', () => {
 		expect(note?.getAttribute('aria-hidden')).toBe('true');
 		await fill!.close();
 		expect(note?.isConnected).toBe(false);
+	});
+
+	it('takes its boxes off a read-only page, history and all, and lays them again', async () => {
+		const can: boolean[] = [];
+		mount({ onHistory: ({ undo }) => can.push(undo) });
+		const laid = layer.childElementCount;
+		stop('main.agree').click();
+		const ticked = value('agree');
+		fill!.setReadOnly(true);
+		expect(layer.childElementCount).toBe(0);
+		fill!.sync();
+		expect(layer.childElementCount).toBe(0);
+		expect(fill!.undo()).toBe(false);
+		expect(value('agree')).toBe(ticked);
+		fill!.setReadOnly(false);
+		expect(layer.childElementCount).toBe(laid);
+		expect(can).toEqual([true, false, true]);
+		expect(fill!.undo()).toBe(true);
+	});
+
+	it('moves to another document, dropping the open box and the history of the last', async () => {
+		mount();
+		const next = quill.seedDocument();
+		const over = await new Engine().open(quill, next);
+		try {
+			const box = stop('main.full_name');
+			box.focus();
+			type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Ada');
+			fill!.setSession(over, { quill, doc: next });
+			fill!.lay([layer]);
+			expect(layer.querySelector('.qm-fill-control')).toBeNull();
+			expect(value('full_name')).toBe('Ada');
+			expect(fill!.undo()).toBe(false);
+			const before = value('agree');
+			stop('main.agree').click();
+			expect(quill.reader(next).get('agree')).toBe(true);
+			expect(value('agree')).toBe(before);
+		} finally {
+			fill!.destroy();
+			over.free();
+			next.free();
+		}
 	});
 
 	it("takes neither the focus nor the caret at a press on a box's note, and opens it on Mod-/", async () => {

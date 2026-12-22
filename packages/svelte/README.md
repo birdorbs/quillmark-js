@@ -164,13 +164,15 @@ const preview = createPreview(session, {
 preview.refresh(session.update(doc)); // repaint dirtyPages ∩ visible
 ```
 
-In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh`, `scrollToField`, `focusPosition`, `washField`, `markField`, `endFollow`, `setZoom`, `zoom`, `layers`) via `bind:this`.
+In Svelte, `<Preview {session} onPick={…} />` exposes the same verbs (`refresh`, `scrollToField`, `focusPosition`, `washField`, `markField`, `endFollow`, `setZoom`, `zoom`, `layers`, `paperAt`, `keepClear`) via `bind:this`.
 
 `<Preview>` takes a new `session` in place: the pages repaint from it, and the zoom, the scroll and the followed caret stand (`setSession` on the controller). Every other prop binds **once**, at mount: swapping `margin`, `onPick`, `onError`, `strings` or `onLayers` in place changes nothing on screen and reports `rebind-ignored` through `onError` at `dev` severity, naming the prop. Remount to change those; drive in-place edits through `refresh(change)`. `class` and `style` land on the root element and stay live.
 
 ### A plane over each page
 
-`preview.layers()` lends one empty element per page, over its raster and under the preview's own tints, for a host that draws on the page. A plane scales with its page: it is a query container, so a length in `cqw` inside it follows every zoom with no script. It takes no pointer itself, so a click between the host's elements still reaches `onPick`, and a click or a resting pointer on one of them is the host's alone. `onLayers` hands the planes over again whenever the pages under them are rebuilt, at a page count that changed or a session that was swapped, and with it a page is a `group` to a screen reader rather than an `img`, whose children it would drop. `preview.zoom()` reads the zoom the pages hold to, `undefined` at the default fit, for a host that zooms and puts the reader's zoom back.
+`preview.layers()` lends one empty element per page, over its raster and under the preview's own tints, for a host that draws on the page. A plane scales with its page: it is a query container, so a length in `cqw` inside it follows every zoom with no script. It takes no pointer itself, so a click between the host's elements still reaches `onPick`, and a click or a resting pointer on one of them is the host's alone. `onLayers` hands the planes over again whenever the pages under them are rebuilt, at a page count that changed or a session that was swapped. A page is an `img` to a screen reader, and a `group` while its plane holds anything, since an image's children are dropped.
+
+Three verbs serve a host that draws there. `zoom()` reads the zoom the pages hold to, `undefined` at the default fit, for a host that zooms and puts the reader's zoom back. `paperAt(page, x, y)` is the colour drawn at a point in PDF points, for a cover that matches the page. `keepClear({ top, bottom })` stands the zoom pill over a strip the host lays across the pane's foot, and `keepClear(undefined)` puts it back.
 
 ## Fill
 
@@ -214,9 +216,11 @@ Tab walks the boxes in reading order, a field's radio buttons being one stop tha
 <VisualEditor bind:this={editor} {doc} {quill} diagnostics={now.diagnostics} {...ws.editor} />
 ```
 
-`<Fill>` carries the preview's verbs, so a workspace takes it as its preview, and its `refresh(change)` is also where Fill reads the compile's boxes. It writes the document through the typed writer, as the editor's controls do, and calls `onWrite` with the field at each write: the shell re-reads that field in the editor and tells the workspace. `settle` is how the page becomes current, a workspace's `flush`: a box that closes keeps its typed text over the page until it resolves, so the reader never sees the value they replaced. Without `settle`, Fill compiles the session itself, when a box's typing closes and at once for a toggle, and needs no workspace or editor: `<Fill {quill} {doc} {session} />` is a whole form filler, whose pop-out boxes are inert.
+`<Fill>` carries the preview's verbs, all but `keepClear`, which its own note uses, so a workspace takes it as its preview, and its `refresh(change)` is also where Fill reads the compile's boxes. It writes the document through the typed writer, as the editor's controls do, and calls `onWrite` with the field at each write: the shell re-reads that field in the editor and tells the workspace. `settle` is how the page becomes current, a workspace's `flush`: a box that closes keeps its typed text over the page until it resolves, so the reader never sees the value they replaced. Without `settle`, Fill compiles the session itself, when a box's typing closes and at once for a toggle, and needs no workspace or editor: `<Fill {quill} {doc} {session} />` is a whole form filler, whose pop-out boxes are inert.
 
-The faces a form's values are drawn in ship with the package as three WOFF2 files, which a bundler emits as assets; `faces` takes other URLs for a host that serves them itself. `strings` takes Fill's wording and `previewStrings` the preview's. Every prop but `session` binds once, as the preview's do. `createFill(session, { quill, doc, preview, … })` is the same surface without Svelte, over a `PreviewController` whose `onLayers` calls its `lay`.
+The faces a form's values are drawn in ship with the package as three WOFF2 files, which a bundler emits as assets; `faces` takes other URLs for a host that serves them itself. `strings` takes Fill's wording and `previewStrings` the preview's. `session`, `quill`, `doc` and `readOnly` are live, and every other prop binds once, as the preview's do.
+
+`readOnly` takes the boxes off the page and leaves the preview, so a host mounts `<Fill>` alone for a form, a quill with no boxes and a document its reader may not write. Another document is taken in place, the reader's zoom and scroll standing: swap `doc`, and `quill` where it changes, in the same update as the session opened over them. An open box is dropped with what it wrote standing in the document it wrote, and Fill's undo starts again. `createFill(session, { quill, doc, preview, … })` is the same surface without Svelte, over a `PreviewController` whose `onLayers` calls its `lay`; call its `setSession` before the preview's.
 
 ## Visual editor
 
