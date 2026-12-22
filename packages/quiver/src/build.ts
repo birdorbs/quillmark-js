@@ -4,9 +4,9 @@
 
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, join, relative, isAbsolute, resolve, sep } from 'node:path';
 import { QuiverError, transport } from './errors.js';
 import { BUNDLE_EXTENSION, packFiles } from './bundle.js';
 import { FORMAT, INDEX } from './format.js';
@@ -31,6 +31,9 @@ const NAME_DIGEST_LENGTH = 32;
 /** Font file extensions recognised by the builder (case-insensitive). */
 const FONT_EXT = /\.(ttf|otf|ttc|otc|woff|woff2)$/i;
 
+/** The directory at a quill's root that is no part of the quill (quillmark `OUT_DIR`). */
+const OUT_DIR = 'out';
+
 /** The two trees a build owns beside its output: where a generation is assembled, and
  *  where the one it replaces waits to be deleted. Siblings of outDir, so the swap is a
  *  rename rather than a copy across filesystems. */
@@ -39,40 +42,55 @@ const stagesOf = (out: string): { stage: string; prev: string } => ({
 	prev: `${out}.prev`
 });
 
+/** `path` resolved with its links followed, as far as it exists. */
+function followed(path: string): string {
+	const at = resolve(path);
+	try {
+		return realpathSync(at);
+	} catch {
+		const up = dirname(at);
+		return up === at ? at : join(followed(up), basename(at));
+	}
+}
+
+/** True when `at` is `abs` or an ancestor of it. */
+function within(at: string, abs: string): boolean {
+	const rel = relative(at, abs);
+	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
 /**
  * The build deletes each of the three trees it owns, so an outDir that is, or contains,
- * the source quiver or the working directory deletes the thing the caller was building
+ * the source or the working directory deletes the thing the caller was building
  * from. `quillmark pack -o .` and a mistyped `-o ..` are both one keystroke away,
  * and the failure is unrecoverable, so an outDir that owns the caller is refused up
- * front. The staging siblings are checked too: they are named off outDir and cleared
- * with it, so a caller who avoids one spelling has not avoided the others.
+ * front, links followed. The staging siblings are checked too: they are named off outDir
+ * and cleared with it, so a caller who avoids one spelling has not avoided the others.
  *
- * An outDir *inside* sourceDir stays allowed: the scan reads the source before
- * any write, and `dist/` under a quiver root is the ordinary layout.
+ * An outDir that stands among the source's own files is refused as well, which `among` says of
+ * it. Elsewhere inside sourceDir is allowed: the scan reads the source before any write, and
+ * `dist/` under a quiver root is the ordinary layout.
  *
  * Throws `transport_error`.
  */
-function assertSafeOutDir(sourceDir: string, outDir: string): void {
+function assertSafeOutDir(source: string, outDir: string, among: (out: string) => boolean): void {
 	const out = resolve(outDir);
 	const { stage, prev } = stagesOf(out);
+	const owned = [out, stage, prev].map(followed);
+	const owns = (target: string): boolean => owned.some((dir) => within(dir, followed(target)));
 
-	/** True when one of the owned trees is `target` or an ancestor of it. */
-	const owns = (target: string): boolean =>
-		[out, stage, prev].some((dir) => {
-			const rel = relative(dir, resolve(target));
-			return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-		});
-
-	const what = owns(sourceDir)
-		? 'the source'
+	const what = owns(source)
+		? 'holds the source'
 		: owns(process.cwd())
-			? 'the working directory'
-			: undefined;
+			? 'holds the working directory'
+			: among(owned[0]!)
+				? 'is part of the source'
+				: undefined;
 
 	if (what !== undefined) {
 		throw new QuiverError(
 			'transport_error',
-			`Refusing to build into "${outDir}": the build clears that directory and two staging siblings beside it, and this one holds ${what} ("${out}"). Point --out somewhere the build can own outright.`
+			`Refusing to build into "${outDir}": the build clears that directory and two staging siblings beside it, and this one ${what} ("${out}"). Point --out somewhere the build can own outright.`
 		);
 	}
 }
@@ -129,7 +147,8 @@ export async function buildQuiver(
 	outDir: string,
 	options: BuildOptions = {}
 ): Promise<PackedQuill[]> {
-	assertSafeOutDir(sourceDir, outDir);
+	const quills = followed(join(sourceDir, 'quills'));
+	assertSafeOutDir(sourceDir, outDir, (out) => within(quills, out));
 	const catalog = await scanSourceQuiver(sourceDir);
 	const packed: PackedQuill[] = [];
 	await generation(outDir, async (put) => {
@@ -157,7 +176,17 @@ export async function buildQuiver(
  * where a `.quill` file does not open as a zip; `transport_error` as `buildQuiver` does.
  */
 export async function buildQuill(source: string, outDir: string): Promise<PackedQuill> {
-	assertSafeOutDir(source, outDir);
+	const quill = followed(source);
+	// A directory of the quill's that holds no build is the quill's, but for its `out/`.
+	assertSafeOutDir(
+		source,
+		outDir,
+		(out) =>
+			within(quill, out) &&
+			!within(join(quill, OUT_DIR), out) &&
+			existsSync(out) &&
+			!existsSync(join(out, INDEX))
+	);
 	const bundle = /\.quill$/i.test(source);
 	let bytes: Uint8Array;
 	let yaml: Uint8Array | undefined;
