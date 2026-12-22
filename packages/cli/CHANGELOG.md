@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.206.0 - 2026-12-22
+
 **A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.
 
 **The Documents button leads the head, and the undo line holds one row.** Where `app.yaml` names the site, the Documents button stands at the head's start, over the edge its drawer opens from, rather than after the site's name. **Edit here**, in a tab showing a document another tab is editing, matches the head's other verbs. The deleted document's undo line no longer wraps on a phone, and the document's name field in a phone's head stands at the touch floor rather than 6px over it.
