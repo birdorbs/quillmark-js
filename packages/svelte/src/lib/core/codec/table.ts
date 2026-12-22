@@ -588,9 +588,14 @@ export function moveColumn(props: TableGrid, c: number, by: number): TableGrid {
 	});
 }
 
+/** `cell` holding no text, and nothing that stood on it. */
+function blankCell({ anchors: _anchors, ...cell }: GridCell): GridCell {
+	return { ...cell, text: '', marks: [] };
+}
+
 /**
- * Every cell in the inclusive rectangle emptied, alignment kept (a cell its own, a column its
- * alignment and width): a delete over a block covering no whole rank. A rectangle spanning one axis
+ * Every cell in the inclusive rectangle emptied, its anchors with its text, alignment kept (a cell
+ * its own, a column its alignment and width): a delete over a block covering no whole rank. A rectangle spanning one axis
  * deletes ranks and one spanning both is the table, so what reaches here is a proper sub-rectangle.
  */
 export function clearCells(
@@ -601,9 +606,7 @@ export function clearCells(
 	c1: number
 ): TableGrid {
 	const blank = (cells: GridCell[], r: number): GridCell[] =>
-		cells.map((cell, c) =>
-			r >= r0 && r <= r1 && c >= c0 && c <= c1 ? { ...cell, text: '', marks: [] } : cell
-		);
+		cells.map((cell, c) => (r >= r0 && r <= r1 && c >= c0 && c <= c1 ? blankCell(cell) : cell));
 	return normalizeTable({
 		...props,
 		header: blank(props.header, 0),
@@ -680,7 +683,7 @@ export function canMerge(props: TableGrid, block: CellBlock): boolean {
 
 /**
  * The block's cells as one, at its top-left: the text of each drawn cell holding any, in reading
- * order, a line apiece, every other slot an empty one the span covers, alignment kept. The top-left
+ * order with its anchors, a line apiece, every other slot an empty one the span covers, alignment kept. The top-left
  * cell's alignment is the merged cell's. A block {@link canMerge} refuses comes back as it was.
  */
 export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
@@ -690,21 +693,27 @@ export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 	const rows = allRows(props);
 	let text = '';
 	const marks: GridCell['marks'] = [];
+	const anchors: NonNullable<GridCell['anchors']> = [];
 	for (let r = r0; r <= r1; r++)
 		for (let c = c0; c <= c1; c++) {
 			const cell = rows[r]![c]!;
-			if (!grid[r]![c] || cell.text === '') continue;
-			if (text) text += HARD_BREAK;
+			if (!grid[r]![c]) continue;
+			if (text && cell.text) text += HARD_BREAK;
 			const at = text.length;
 			text += cell.text;
 			for (const m of cell.marks) marks.push({ ...m, start: m.start + at, end: m.end + at });
+			for (const a of cell.anchors ?? [])
+				anchors.push({ ...a, start: a.start + at, end: a.end + at });
 		}
 	const merged = rows.map((row, r) =>
 		row.map((cell, c) => {
 			if (r < r0 || r > r1 || c < c0 || c > c1) return cell;
-			const layout = withSpan({ ...cell, text: '', marks: [] }, { colspan: 1, rowspan: 1 });
+			const layout = withSpan(blankCell(cell), { colspan: 1, rowspan: 1 });
 			if (r !== r0 || c !== c0) return layout;
-			return withSpan({ ...layout, text, marks }, { colspan: c1 - c0 + 1, rowspan: r1 - r0 + 1 });
+			return withSpan(
+				{ ...layout, text, marks, ...(anchors.length && { anchors }) },
+				{ colspan: c1 - c0 + 1, rowspan: r1 - r0 + 1 }
+			);
 		})
 	);
 	return fromRows(props, merged);
