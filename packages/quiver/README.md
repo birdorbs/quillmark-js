@@ -72,7 +72,7 @@ import { build } from '@quillmark/quiver/node';
 await build('./node_modules/@org/my-quiver', './public/quivers/my-quiver');
 ```
 
-`build` owns its output path outright: it assembles a generation in `<outDir>.stage`, moves it in whole, and deletes the one it replaced. A reader fetching mid-build sees the previous generation rather than a torn tree, and a build that throws leaves it serving. An `outDir` that is, or contains, the source or the working directory is refused with a `transport_error` rather than deleted.
+`build` owns its output path outright: it assembles a generation in `<outDir>.stage`, moves it in whole, and deletes the one it replaced. A reader fetching mid-build sees the previous generation rather than a torn tree, and a build that throws leaves it serving. An `outDir` that is, or contains, the source or the working directory, or that is inside the source's `quills/`, is refused with a `transport_error` rather than deleted, links followed. `buildQuill` refuses a directory of the quill's own, but for its `out/`.
 
 `buildQuill(source, out)` writes the same output for one quill: a directory holding `Quill.yaml`, or a `.quill` file carried as its bytes. The artifact holds that quill alone, at the name and version its `Quill.yaml` declares, and returns the entry it wrote, whose `bundle` is the quill's `.quill` file in `out`. The draft floor is a collection's, so a quill named outright is built whatever its version.
 

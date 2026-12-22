@@ -60,7 +60,8 @@ export function holdsTab(schema: Schema): boolean {
 }
 
 /** The last link of a document body: Tab and Shift-Tab held wherever no surface took
- *  them, and Escape handing the next one to the browser (`leave.ts`). `{}` where the body does not hold Tab. */
+ *  them, and Escape handing the next one to the browser (`leave.ts`). `{}` where the
+ *  body does not hold Tab. */
 function exitKeymap(schema: Schema): Record<string, Command> {
 	if (!holdsTab(schema)) return {};
 	const held: Command = () => true;

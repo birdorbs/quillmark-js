@@ -15,7 +15,7 @@ import {
 	fromDir,
 	isDraft
 } from '@quillmark/quiver/node';
-import { CLIENT, inQuill, within } from '../quill/paths.js';
+import { CLIENT, inQuill, followed, within } from '../quill/paths.js';
 import { noQuillIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
@@ -228,22 +228,24 @@ interface LayOptions {
 
 /**
  * The out is cleared before it is written, so an out that is or contains the source or the
- * working directory is refused. An out nested inside a `quills/` folder's root, like `dist/`,
- * is allowed; one inside a quill's directory is not, since everything there but `out/` is the
- * quill and the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands
- * outside a quill").
+ * working directory is refused, links followed. An out nested inside a `quills/` folder's root,
+ * like `dist/`, is allowed; one at or under `quills/` itself is the source, and one inside a
+ * quill's directory is not, since everything there but `out/` is the quill and the next pack
+ * would carry the site inside it (INVARIANTS §"A build or a pack lands outside a quill").
  */
-export function assertSafeOut(source: Source, out: string): void {
-	const at = resolve(out);
-	const root = resolve(rootOf(source));
-	const what = within(at, root)
-		? 'the source'
-		: within(at, process.cwd())
-			? 'the working directory'
-			: undefined;
+export function assertSafeOut(source: Source, out: string, verb: 'build' | 'pack' = 'build'): void {
+	const at = followed(out);
+	const root = followed(rootOf(source));
+	const held = source.kind === 'quills' && within(followed(join(root, 'quills')), at);
+	const what =
+		held || within(at, root)
+			? 'the source'
+			: within(at, followed(process.cwd()))
+				? 'the working directory'
+				: undefined;
 	if (what !== undefined)
 		throw new Error(
-			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point -o at a directory the deploy owns.`
+			`Refusing to ${verb} into "${out}": a ${verb} clears its output, and this one ${held ? 'is inside' : 'holds'} ${what} ("${at}"). Point -o at a directory the deploy owns.`
 		);
 	if (isQuillDir(source) && inQuill(root, at))
 		throw new Error(

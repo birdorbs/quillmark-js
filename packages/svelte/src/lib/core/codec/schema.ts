@@ -16,6 +16,7 @@ import { Schema } from 'prosemirror-model';
 import type { MarkSpec, NodeSpec, NodeType, TagParseRule } from 'prosemirror-model';
 import { islandBlockSpec, islandInlineSpec } from './islands.js';
 import { taskBody, taskChecked, taskDOM } from './tasks.js';
+import { storesFamily, storesLang } from './storable.js';
 import { rendersHref, storableUrl } from './urls.js';
 
 // ── Marks spelled as style ──────────────────────────────────────────────────
@@ -91,7 +92,7 @@ const marks: Record<string, MarkSpec> = {
 				tag: 'span[data-qm-family]',
 				getAttrs: (el) => {
 					const name = el.getAttribute('data-qm-family');
-					return name ? { name } : false;
+					return name && storesFamily(name) ? { name } : false;
 				}
 			}
 		],
@@ -139,14 +140,14 @@ const LANG_CLASS = /(?:^|\s)lang(?:uage)?-(\S+)/;
 
 /**
  * The language a `<pre>` states: `data-lang` (what `toDOM` writes), else the class convention on
- * the `pre` or its `code`. `null` for none or an empty value.
+ * the `pre` or its `code`. `null` for none, or one the store holds no code block of.
  */
 function fenceLang(pre: HTMLElement): string | null {
 	const stated = pre.getAttribute('data-lang');
-	if (stated) return stated;
+	if (stated) return storesLang(stated) ? stated : null;
 	for (const el of [pre, pre.firstElementChild]) {
 		const match = el && LANG_CLASS.exec(el.getAttribute('class') ?? '');
-		if (match) return match[1]!;
+		if (match && storesLang(match[1]!)) return match[1]!;
 	}
 	return null;
 }

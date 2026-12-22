@@ -163,6 +163,8 @@ export class Pool {
 			} else this.#answered(child, message.answer, message.rss);
 		});
 		process_.on('exit', () => this.#exited(child));
+		// A fork the system refuses emits this and no `exit`.
+		process_.on('error', () => this.#gone(child));
 	}
 
 	#assign(child: Child, job: Job, done: (answer: Answer) => void): void {
@@ -180,7 +182,23 @@ export class Pool {
 		}, this.#options.timeoutMs);
 		child.busy = { job, done, timer };
 		child.jobs++;
-		child.process.send(job);
+		try {
+			// A child killed while idle may not have reported its exit yet, so the write to it fails.
+			child.process.send(job, (err) => {
+				if (err) this.#gone(child);
+			});
+		} catch {
+			// The job does not serialize, and the child never saw it.
+			clearTimeout(timer);
+			child.busy = undefined;
+			done(fail(400, 'invalid_request', 'the request cannot be passed to a render worker'));
+		}
+	}
+
+	/** A child that can no longer be reached, whether or not it goes on to report an exit. */
+	#gone(child: Child): void {
+		child.process.kill();
+		this.#exited(child);
 	}
 
 	#answered(child: Child, answer: Answer, rss: number): void {
@@ -208,7 +226,7 @@ export class Pool {
 	}
 
 	#exited(child: Child): void {
-		this.#children.delete(child);
+		if (!this.#children.delete(child)) return;
 		const busy = child.busy;
 		if (busy !== undefined) {
 			clearTimeout(busy.timer);

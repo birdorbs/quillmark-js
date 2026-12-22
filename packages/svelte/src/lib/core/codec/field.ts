@@ -20,7 +20,8 @@ import {
 	PluginKey,
 	Selection,
 	TextSelection,
-	type Command
+	type Command,
+	type Transaction
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
 import { lineClearance, revealProps } from './reveal.js';
@@ -370,7 +371,8 @@ const GHOSTS = 100;
  * AnchorEdit} meta. The store's rule, so the commit has nothing to reconcile: a range keeps its
  * edges, text typed at either landing outside it, and a point stays left of text typed at it. A
  * range whose text is wholly deleted goes, and comes back with its text when history puts the
- * deleted slice back ({@link Ghost}); a point never goes. A range draws as a span carrying
+ * deleted slice back ({@link Ghost}); a point never goes. An anchor in a block a transaction moves,
+ * deleting it in one step and inserting it in a later one, goes with the block ({@link landing}). A range draws as a span carrying
  * `data-qm-anchor`, its id, for a host to style and measure; a point draws nothing.
  */
 function anchorPlugin(seed: AnchorPos[]): Plugin<AnchorState> {
@@ -382,16 +384,30 @@ function anchorPlugin(seed: AnchorPos[]): Plugin<AnchorState> {
 				let { anchors, ghosts } = held;
 				if (tr.docChanged) {
 					const undoing = isHistoryTransaction(tr);
-					for (const map of tr.mapping.maps)
-						({ anchors, ghosts } = mapAnchors(map, anchors, ghosts, undoing));
+					const landed: AnchorPos[][] = tr.steps.map(() => []);
+					tr.mapping.maps.forEach((map, i) => {
+						const staying = anchors.filter((a) => {
+							const to = landing(tr, i, a);
+							if (to) landed[to.step]!.push(to.anchor);
+							return !to;
+						});
+						({ anchors, ghosts } = mapAnchors(map, staying, ghosts, undoing));
+						anchors.push(...landed[i]!);
+					});
 				}
 				const edit = tr.getMeta(anchorKey) as AnchorEdit | undefined;
-				if (edit?.op === 'add')
+				// An id stands once: one placed again is not also brought back by an undo.
+				const placed = (ids: string[]) => ghosts.filter((g) => !ids.includes(g.id));
+				if (edit?.op === 'add') {
 					anchors = [...anchors, { id: edit.id, start: edit.start, end: edit.end }];
-				else if (edit?.op === 'remove') {
+					ghosts = placed([edit.id]);
+				} else if (edit?.op === 'remove') {
 					anchors = anchors.filter((a) => a.id !== edit.id);
 					ghosts = ghosts.filter((g) => g.id !== edit.id);
-				} else if (edit?.op === 'reset') anchors = edit.anchors;
+				} else if (edit?.op === 'reset') {
+					anchors = edit.anchors;
+					ghosts = placed(anchors.map((a) => a.id));
+				}
 				return { anchors, ghosts: ghosts.slice(-GHOSTS) };
 			}
 		},
@@ -422,6 +438,55 @@ function rangeOf(
 		if (!hit && oldStart <= from && to <= oldEnd) hit = { oldStart, oldEnd, newStart, newEnd };
 	});
 	return hit;
+}
+
+/** The textblocks wholly inside `[from, to]` of `doc` that read as `block` does, by position. */
+function twins(doc: PMNode, from: number, to: number, block: PMNode): number[] {
+	const out: number[] = [];
+	doc.nodesBetween(from, to, (node, pos) => {
+		if (!node.isTextblock) return true;
+		const inside = from <= pos && pos + node.nodeSize <= to;
+		if (inside && node.type === block.type && node.content.eq(block.content)) out.push(pos);
+		return false;
+	});
+	return out;
+}
+
+/**
+ * Where the anchor `a`, standing before step `i` of `tr`, lands where that step deletes the blocks
+ * its ends stand in and a later one inserts them: the later step, and the anchor after it. A block
+ * is known by its type and content, and of several alike by its place among them, since an undo's
+ * steps carry the block as it was before the store named it. `undefined` for one that moves nowhere.
+ */
+function landing(
+	tr: Transaction,
+	i: number,
+	a: AnchorPos
+): { step: number; anchor: AnchorPos } | undefined {
+	const maps = tr.mapping.maps;
+	const cut = i + 1 < maps.length && rangeOf(maps[i]!, a.start, a.end);
+	if (!cut) return undefined;
+	const { oldStart, oldEnd } = cut;
+	const doc = tr.docs[i]!;
+	for (let step = i + 1; step < maps.length; step++) {
+		const after = tr.docs[step + 1] ?? tr.doc;
+		let anchor: AnchorPos | undefined;
+		maps[step]!.forEach((_from, _to, newStart, newEnd) => {
+			const at = (pos: number): number | undefined => {
+				const $pos = doc.resolve(pos);
+				if (!$pos.parent.isTextblock) return undefined;
+				const nth = twins(doc, oldStart, oldEnd, $pos.parent).indexOf($pos.before());
+				const to = nth < 0 ? undefined : twins(after, newStart, newEnd, $pos.parent)[nth];
+				return to === undefined ? undefined : to + 1 + $pos.parentOffset;
+			};
+			const start = at(a.start);
+			const end = a.end === a.start ? start : at(a.end);
+			if (!anchor && start !== undefined && end !== undefined && start <= end)
+				anchor = { id: a.id, start, end };
+		});
+		if (anchor) return { step, anchor };
+	}
+	return undefined;
 }
 
 /** One step's map over the anchors and ghosts: a range the step deletes whole becomes a ghost,
@@ -1272,7 +1337,7 @@ export function proseLeafPlugins(
 		undoStepPlugin(),
 		...(opts.cap ? [capPlugin(opts.cap)] : []),
 		...(opts.afterHistory ?? []),
-		linebreakPlugin(schema)
+		linebreakPlugin()
 	];
 	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashHint));
 	if (!opts.inline && holdsTab(schema))

@@ -109,4 +109,53 @@ describe('the render pool', () => {
 			pool.close();
 		}
 	}, 60_000);
+
+	it('refuses a job it cannot pass to a child, and answers on', async () => {
+		const pool = new Pool({
+			quiver,
+			workers: 1,
+			queue: 4,
+			timeoutMs: 30_000,
+			recycleAfter: 200,
+			recycleRssMb: 100_000
+		});
+		// The first is assigned to the idle child, and the rest wait and are drained.
+		const unsendable = { document: () => {} };
+		try {
+			await pool.whenReady();
+			const [ran, ...refused] = await Promise.all([
+				pool.run('validate_document', job, true),
+				pool.run('validate_document', unsendable, true),
+				pool.run('validate_document', unsendable, true)
+			]);
+			expect(ran!.status).toBe(200);
+			expect(refused.map((a) => a.status)).toEqual([400, 400]);
+			expect((await pool.run('validate_document', unsendable, true)).status).toBe(400);
+			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
+
+	it('answers a job sent to a child killed before its exit is reported, and answers on', async () => {
+		const pool = new Pool({
+			quiver,
+			workers: 1,
+			queue: 4,
+			timeoutMs: 30_000,
+			recycleAfter: 200,
+			recycleRssMb: 100_000
+		});
+		try {
+			await pool.whenReady();
+			process.kill(children()[0]!, 'SIGKILL');
+			// Held on this thread, so the child is gone and its `exit` is not delivered yet.
+			execFileSync('sleep', ['0.3']);
+			expect((await pool.run('validate_document', job, true)).status).toBe(500);
+			await until(() => pool.ready === 1);
+			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
 });
