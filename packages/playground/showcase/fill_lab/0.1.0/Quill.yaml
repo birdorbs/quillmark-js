@@ -3,7 +3,7 @@ quill:
   version: 0.1.0
   backend: acroform
   requires: ">=0.127"
-  description: "Review lab for Fill: radios, numbers, defaults, overflow, tiny boxes, dates and card slots."
+  description: "Review lab for Fill: radios, numbers, defaults, overflow, tiny boxes, and dates."
 
 schema:
   main:
@@ -45,7 +45,3 @@ schema:
         properties:
           detail:
             type: text
-  ref:
-    title: Reference
-    fields:
-      name: { type: text }

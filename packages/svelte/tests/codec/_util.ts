@@ -290,3 +290,23 @@ export function pasteEvent(data: Record<string, string> = {}): ClipboardEvent {
 	});
 	return event as ClipboardEvent;
 }
+
+/** A zero rect for every measure ProseMirror takes, handed to `beforeAll`, which calls what it
+ *  answers when the file ends: files share a worker's DOM, and a caret rect left behind reads as
+ *  layout to the next one. */
+export function stubRects(): () => void {
+	const rects = [new DOMRect()] as unknown as DOMRectList;
+	const protos = [Element.prototype, Range.prototype];
+	const held = protos.map((p) => Object.getOwnPropertyDescriptors(p));
+	for (const p of protos) {
+		p.getClientRects = () => rects;
+		p.getBoundingClientRect = () => new DOMRect();
+	}
+	return () =>
+		protos.forEach((p, i) => {
+			for (const name of ['getClientRects', 'getBoundingClientRect'] as const) {
+				if (held[i][name]) Object.defineProperty(p, name, held[i][name]);
+				else delete (p as Partial<Element>)[name];
+			}
+		});
+}

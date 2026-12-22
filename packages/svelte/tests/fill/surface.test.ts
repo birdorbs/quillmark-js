@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Fill over a real acroform session: jsdom lays nothing out, so what is asserted is what a box
 // is to the keyboard and a screen reader, and what a gesture on it writes.
-import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
-import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
+import { describe, it, expect, vi, afterAll, afterEach, beforeAll } from 'vitest';
+import { Engine, type Document, type LiveSession, type Quill, type Widget } from '@quillmark/wasm';
 import {
 	createFill,
 	type FillController,
@@ -168,6 +168,14 @@ describe('Fill over a form', () => {
 	});
 
 	it('hands a box its value outgrows to the host, and is inert without one', () => {
+		// A text field drawn as a checkbox, which no typing or tick answers.
+		const asCheckbox = ({ field, page, rect }: Widget): Widget => {
+			return { field, page, rect, kind: 'checkbox', checked: false };
+		};
+		const widgets = session.widgets();
+		const at = widgets.findIndex((w) => w.field === 'main.headline');
+		widgets[at] = asCheckbox(widgets[at]);
+		const drawn = vi.spyOn(session, 'widgets').mockReturnValue(widgets);
 		mount();
 		stop('main.headline').click();
 		expect(picked).toEqual(['main.headline']);
@@ -176,6 +184,7 @@ describe('Fill over a form', () => {
 		layer.remove();
 		mount({ onPick: undefined });
 		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+		drawn.mockRestore();
 	});
 
 	it('waits on a host that compiles before it lifts the cover', async () => {
@@ -302,7 +311,7 @@ describe('Fill over a form', () => {
 	});
 });
 
-describe('Fill over radio buttons, numbers and card slots', () => {
+describe('Fill over radio buttons, numbers and dates', () => {
 	beforeAll(async () => {
 		free();
 		await open('fill_lab');
@@ -448,14 +457,5 @@ describe('Fill over radio buttons, numbers and card slots', () => {
 		expect(fill!.undo()).toBe(false);
 		expect(value('quals')).toEqual({ alpha: true, bravo: true });
 		doc.removeField('quals');
-	});
-
-	it('names the card a closed slot waits on by its title', () => {
-		mount();
-		const vacant = session.widgets().filter((w) => w.vacant);
-		expect(vacant.length).toBeGreaterThan(0);
-		const title = quill.schema[vacant[0].vacant!.card].title;
-		const closed = [...layer.querySelectorAll<HTMLElement>('.qm-fill-closed')];
-		expect(closed.filter((el) => title && el.title.includes(title))).toHaveLength(vacant.length);
 	});
 });

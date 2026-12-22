@@ -123,13 +123,13 @@ export function islandText(node: PMNode): string | undefined {
 }
 
 /**
- * `props` with the one key the authored lane refuses made storable: an `image`'s `url` carrying a
+ * `props` with the one key the authored lane refuses made storable: an `image`'s `src` carrying a
  * line ending, which a write refuses.
  */
 function storableProps(type: ContentIsland['type'], props: unknown): unknown {
 	if (type !== 'image' || typeof props !== 'object' || props === null) return props;
-	const url = (props as { url?: unknown }).url;
-	return typeof url === 'string' ? { ...props, url: storableUrl(url) } : props;
+	const src = (props as { src?: unknown }).src;
+	return typeof src === 'string' ? { ...props, src: storableUrl(src) } : props;
 }
 
 /** Block island node (a table): a `U+FFFC` slot alone in its `para` block. Atom. */

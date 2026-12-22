@@ -1,6 +1,6 @@
 # Diagnostic Codes
 
-<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/reference/diagnostic-codes.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8cb0f6005df85e09066b8418f277db14f87dbac8, docs/reference/diagnostic-codes.md, copied by scripts/references.mjs: change it there -->
 
 > Every Quillmark error and warning is a Diagnostic with a stable code. Its shape, how to catch one, and every code by namespace.
 
@@ -116,10 +116,12 @@ Loading a quill: `Quill.yaml`, its files, its seeds, the `.quill` bundle that ca
 - `quill::array_missing_items`
 - `quill::array_properties_not_supported`
 - `quill::bodiless_card_kind`
+- `quill::body_unsupported`
 - `quill::bundle_invalid`
 - `quill::bundle_path`
 - `quill::bundle_too_large`
 - `quill::bundle_unsupported`
+- `quill::card_kinds_unsupported`
 - `quill::default_format_violation`
 - `quill::default_held_stored`
 - `quill::default_not_in_enum`
@@ -202,6 +204,7 @@ Loading a quill: `Quill.yaml`, its files, its seeds, the `.quill` bundle that ca
 - `quill::unknown_group`
 - `quill::unknown_key`
 - `quill::unknown_section`
+- `quill::untypable_field`
 - `quill::variant_empty`
 - `quill::variant_field_collision`
 - `quill::variant_placement`
@@ -321,7 +324,7 @@ A Word export. Each warns that the Word file carries less than the PDF shows; no
 - `docx::link_internal`: a link goes to a place in the document that the Word file has no bookmark for, such as a bare page position, so its text is kept without the link. A reference, citation or link to a heading, figure, equation or bibliography entry links to a bookmark on it.
 - `docx::link_script`: a link's target names a scheme other than `http`, `https`, `mailto` and `tel`, so its text is kept without the link.
 - `docx::list_marker_replaced`: a list's marker is not text, so its items carry a bullet, or its numbering is not a pattern Word can count, so its numbers are kept as printed.
-- `docx::page_number_frozen`: a page's header or footer prints the page's own number where the export finds one, but Word cannot count that number in any of its formats, so no `PAGE` field is written and it stays as printed text. The export finds the number in a run `pdf.artifact(kind: "page-number")` tags, in a run that is the number alone, and in text that other pages print around their own numbers. A number anywhere else, such as in a date or in an untagged `Page 1` on a one-page document, is text the export cannot tell from a page number, so it stays printed text and is not reported.
+- `docx::page_number_frozen`: a page's header or footer prints the page's own number where the export finds one, but Word cannot count that number in any of its formats, so no `PAGE` field is written and it stays as printed text. The export finds the number where the source prints the page counter, as `counter(page).display()` or `here().page()` does, in a run `pdf.artifact(kind: "page-number")` tags, in a run that is the number alone, and in text that other pages print around their own numbers. A number anywhere else, such as in a date, is text the export cannot tell from a page number, so it stays printed text and is not reported.
 - `docx::rasterized`: an equation that holds content other than math, such as a box, a dashed or rotated curve, a curve in a box in running text, a gradient or pattern paint, an image that is neither PNG nor JPEG, or a rotated, skewed, mirrored, unevenly scaled or clipped group is carried as a picture of its ink where it shows on the page, at 300 dpi or at the density that keeps its longer side within a PNG render's limit.
 - `docx::toc_frozen`: a table of contents prints page numbers with a prefix Word's `PAGE` field cannot print, so its field is locked against an update.
 - `docx::unstructured_text`: text that no element tags, so nothing says where its paragraphs begin, is set as one paragraph per printed line.
@@ -340,6 +343,7 @@ A Word export. Each warns that the Word file carries less than the PDF shows; no
 Opening an `acroform` quill and binding `Form.yaml`.
 
 - `acroform::dangling_binding`
+- `acroform::field_without_box`: a schema field no `Form.yaml` widget binds, a warning `Engine::check` draws.
 - `acroform::field_page_out_of_range`
 - `acroform::invalid_field_rect`
 - `acroform::invalid_form_spec`
@@ -504,8 +508,8 @@ A code missing from the table carries no args, and a consumer falls back on it. 
 | `image::invalid_key` | `key`, `scheme`? | structured |
 | `image::missing` | `key` | structured |
 | `image::unsupported` | `key` | structured |
-| `image::too_large` | `key`, `pixels`, `limit` | structured |
-| `image::over_budget` | `key`, `pixels`, `limit` | structured |
+| `image::too_large` | `key`, `bytes`, `limit` | structured |
+| `image::over_budget` | `key`, `bytes`, `limit` | structured |
 | `docx::form_field_declined` | `count`, `pages`, `kinds` | structured |
 | `docx::ink_dropped` | `count`, `pages` | structured |
 | `docx::shape_dropped` | `count`, `pages` | structured |

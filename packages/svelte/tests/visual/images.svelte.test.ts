@@ -197,7 +197,7 @@ describe('a pasted image', () => {
 		expect(doc.toMarkdown()).toContain('![](img-1.png)');
 		const island = body.querySelector<HTMLElement>('[data-qm-island="image"]');
 		expect(JSON.parse(island?.getAttribute('data-qm-island-props') ?? 'null')).toEqual({
-			url: 'img-1.png',
+			src: 'img-1.png',
 			alt: ''
 		});
 	});

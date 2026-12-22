@@ -1,6 +1,6 @@
 # Typst Backend
 
-<!-- birdorbs/quillmark 1caacbb306c281bbefdaf47f06490a51967c3148, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8cb0f6005df85e09066b8418f277db14f87dbac8, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper and render PDF, SVG, PNG or Word.
 
@@ -222,7 +222,7 @@ A plate draws any file of its quill by path: `"assets/logo.svg"` relative to the
 
 A picture the writer supplies is an attachment: bytes the app hands the session under a key, never a file of the quill or a web address. A key is a relative path of ASCII letters, digits, `.`, `-` and `_` segments joined by `/`, none empty, `.` or `..`, at most 255 bytes, such as `images/logo.png`. `quill.references(doc)` lists the keys a document names. The CLI reads them from the files beside the document.
 
-An attachment draws when it is a PNG or JPEG within 50 megapixels an image and 200 a session. Otherwise it draws nothing and warns.
+An attachment draws when it is a PNG or JPEG that decodes within 200 MB an image and 800 MB a session, counting four bytes a pixel at 8 bits a channel and eight past it: an 8-bit image of 50 megapixels, or a 16-bit one of 25. Otherwise it draws nothing and warns.
 
 An [`image` field](quill-yaml-reference.md#field-types) draws where the plate calls `qm.image`, with any argument Typst's `image` takes:
 
@@ -327,7 +327,9 @@ Every quill on this backend exports to Word unchanged: ask for `docx` (`OutputFo
 
 Where a plate draws structure itself, such as its own list, it marks it with a hint from `qm.hints`, which leaves the PDF unchanged. The [`quillmark-docx` documentation](https://docs.rs/quillmark-docx) lists each hint and what differs in Word. A package that must also work without Quillmark vendors `crates/quillmark-docx/src/from_typst/hints.typ` from the Quillmark repository unchanged.
 
-A page number takes Typst's own tag rather than a hint: `Page #pdf.artifact(kind: "page-number", context counter(page).display())` is a `PAGE` field in Word on every page. Untagged, a number is a field where it stands alone or where other pages print the same text around their own numbers, so a number only one page prints, as on a one-page document, stays printed text.
+A page number needs no hint: a number the plate prints from the page counter, as `Page #context counter(page).display()`, `#context here().page()` or a function of the plate's own file that returns one, is a `PAGE` field in Word on every page, and `counter(page).final()` beside it is the page count. A number reached some other way, such as through a package's function that returns the bare value, takes Typst's own tag, `pdf.artifact(kind: "page-number", ..)`, or is a field where it stands alone or where other pages print the same text around their own numbers.
+
+A number the plate prints from the page counter or tags in roman numerals or letters, as `counter(page).display("i")` prints it, is a field in that format, whatever the page's own numbering is.
 
 ## Document title
 
@@ -359,7 +361,7 @@ Plates compile against Typst 0.15, and a plate reads the exact release as `sys.v
 #assert(sys.version >= version(0, 15), message: "this plate needs Typst 0.15 or later")
 ```
 
-A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/1caacbb306c281bbefdaf47f06490a51967c3148/docs/migrations/index.md) names the new version.
+A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/8cb0f6005df85e09066b8418f277db14f87dbac8/docs/migrations/index.md) names the new version.
 
 ## Exporting a Typst project
 

@@ -8,7 +8,7 @@ import { DEFAULT_LEAVE_STRINGS, createField } from '$lib/core/codec';
 import type { FieldController, LeafViews, SlashState } from '$lib/core/codec';
 import { filterItems } from '$lib/core/codec/slash.js';
 import type { Document, TableProps } from '@quillmark/wasm';
-import { mount, press, quill, md } from './_util.js';
+import { mount, press, quill, md, stubRects } from './_util.js';
 import { levelsOf } from './_util.js';
 
 /** Whether the body's exit link took an Escape: the leaf's hint names the key it waits for. */
@@ -18,13 +18,7 @@ const leaving = (view: EditorView): boolean =>
 // jsdom has no layout, and ProseMirror measures: the caret it scrolls into view
 // after a structural key, and the trigger the menu anchors on. One stub for both,
 // since neither number is what these tests assert.
-beforeAll(() => {
-	const rects = [new DOMRect()] as unknown as DOMRectList;
-	Element.prototype.getClientRects = () => rects;
-	Element.prototype.getBoundingClientRect = () => new DOMRect();
-	Range.prototype.getClientRects = () => rects;
-	Range.prototype.getBoundingClientRect = () => new DOMRect();
-});
+beforeAll(stubRects);
 
 /** A body leaf over `markdown`, with the menu's reports captured. */
 function leaf(markdown = 'para') {

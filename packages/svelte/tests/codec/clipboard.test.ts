@@ -234,12 +234,12 @@ describe('what the parse rules refuse', () => {
 		expect(() => doc.replace({}, projected)).not.toThrow();
 	});
 
-	it("an image island's url carrying one arrives the same way", () => {
-		const props = JSON.stringify({ url: 'http://a\nb/c', alt: 'x' });
+	it("an image island's src carrying one arrives the same way", () => {
+		const props = JSON.stringify({ src: 'http://a\nb/c', alt: 'x' });
 		const back = parse(
 			`<p><span data-qm-island="image" data-qm-island-id="isl-0" data-qm-island-props='${props}'></span></p>`
 		);
-		expect(back.child(0).child(0).attrs.props).toEqual({ url: 'http://a%0Ab/c', alt: 'x' });
+		expect(back.child(0).child(0).attrs.props).toEqual({ src: 'http://a%0Ab/c', alt: 'x' });
 	});
 
 	// A `start` the store would normalize away is one the leaf would go on drawing: a
