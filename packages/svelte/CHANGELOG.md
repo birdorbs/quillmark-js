@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
+
 ## v0.56.0 - 2026-12-22
 
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.

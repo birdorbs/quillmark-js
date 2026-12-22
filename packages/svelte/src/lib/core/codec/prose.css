@@ -394,31 +394,16 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* The way out's hint (`leave.ts`): a status region beside the editable, hung just under
-   the end corner of the box the leaf stands in, so it covers none of the text being
-   written and its coming and going moves nothing. Empty at rest and still in the tree,
-   which is what lets a reader hear the words arrive. */
-:where(:has(> .qm-leave-hint)) {
-	position: relative;
-}
+/* The way out (`leave.ts`): the leaf's description, heard and not drawn. Clipped rather
+   than `display: none`, which takes it out of the tree and leaves `aria-describedby`
+   naming nothing. */
 .qm-leave-hint {
 	position: absolute;
-	inset-block-start: calc(100% + var(--_qm-space));
-	inset-inline-end: var(--_qm-space);
-	z-index: 1;
-	padding: var(--_qm-space-half) var(--_qm-space-2);
-	border-radius: var(--_qm-radius-pill);
-	background: var(--_qm-surface-raised);
-	box-shadow: var(--_qm-lift);
-	font-size: var(--_qm-text-label);
-	font-style: normal;
-	line-height: 1;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 	white-space: nowrap;
-	color: var(--_qm-ink-label-raised);
-	pointer-events: none;
-}
-.qm-leave-hint:empty {
-	opacity: 0;
 }
 
 /* ── The table island ────────────────────────────────────────────────────────
