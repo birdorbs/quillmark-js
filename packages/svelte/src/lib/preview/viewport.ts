@@ -14,6 +14,12 @@ import {
 	type Pane
 } from './zoom.js';
 
+/** A band across the window, by its edges in client coordinates. */
+export interface Strip {
+	readonly top: number;
+	readonly bottom: number;
+}
+
 export interface Viewport {
 	/** Re-fit: the pane's box, or the pages' sizes after a recompile, moved. */
 	update(): void;
@@ -22,6 +28,9 @@ export interface Viewport {
 	setZoom(zoom: number | undefined): void;
 	/** What the pages hold to: `undefined` at the default fit. */
 	zoom(): number | undefined;
+	/** Stand the pill over `strip`, in client coordinates, where it would lie under it;
+	 *  `undefined` puts it back. */
+	keepClear(strip: Strip | undefined): void;
 	destroy(): void;
 }
 
@@ -32,6 +41,8 @@ const IDLE_MS = 1200;
 const SETTLE_MS = 150;
 /** How near the pill, in CSS px, the pointer brings it back. */
 const CORNER_REACH_PX = 64;
+/** The room, in CSS px, the pill keeps over a strip it stands clear of. */
+const STRIP_GAP_PX = 8;
 /** What a wheel delta multiplies the zoom by, per unit of each `deltaMode`: a mouse
  *  notch is about 100 px or 3 lines, which this lands near a fifth either way. */
 const WHEEL_RATE = [0.0025, 0.08, 0.25] as const;
@@ -117,7 +128,17 @@ export function createViewport(
 		pill.setAttribute('aria-label', `${pct}, ${resetLabel}`);
 		if (dock.isConnected) return;
 		container.appendChild(dock);
+		stand();
 		wake();
+	}
+
+	let strip: Strip | undefined;
+	function stand(): void {
+		pill.style.translate = '';
+		if (!strip || !dock.isConnected) return;
+		const at = pill.getBoundingClientRect();
+		if (at.width > 0 && at.bottom > strip.top && at.top < strip.bottom)
+			pill.style.translate = `0 ${strip.top - STRIP_GAP_PX - at.bottom}px`;
 	}
 
 	// A pill under the pointer stays: hidden, it lets the click through to the page.
@@ -377,6 +398,10 @@ export function createViewport(
 			else zoom = valid;
 		},
 		zoom: () => zoom,
+		keepClear(next) {
+			strip = next;
+			stand();
+		},
 		destroy() {
 			for (const [target, type, fn] of listeners) target.removeEventListener(type, fn);
 			resizeObserver?.disconnect();

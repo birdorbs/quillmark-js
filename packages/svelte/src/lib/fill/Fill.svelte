@@ -16,13 +16,17 @@
 	import type { EditorErrorHandler } from '../core/errors.js';
 
 	/**
-	 * Remount contract, as the preview's: `session` is live, and every other prop binds once,
-	 * when the surface mounts. `quill` and `doc` are borrowed.
+	 * Remount contract: `session`, `quill`, `doc` and `readOnly` are live, the zoom and the scroll
+	 * standing across a swap, and every other prop binds once, when the surface mounts. A `doc` or
+	 * `quill` is swapped in the same update as the session opened over it. `quill` and `doc` are
+	 * borrowed.
 	 */
 	interface Props {
 		quill: Quill;
 		doc: Document;
 		session: LiveSession;
+		/** Show the page without its boxes, as the preview draws it. */
+		readOnly?: boolean;
 		class?: string;
 		style?: string;
 		margin?: number;
@@ -39,12 +43,15 @@
 		faces?: Partial<FillFaces>;
 		strings?: FillStringsInput;
 		previewStrings?: PreviewStringsInput;
+		/** The planes over the pages, whenever they are rebuilt, Fill's boxes laid in them. */
+		onLayers?: (layers: readonly HTMLElement[]) => void;
 	}
 
 	let {
 		quill,
 		doc,
 		session,
+		readOnly = false,
 		class: className,
 		style,
 		margin,
@@ -55,7 +62,8 @@
 		onError,
 		faces,
 		strings,
-		previewStrings
+		previewStrings,
+		onLayers
 	}: Props = $props();
 
 	let preview: Preview | undefined = $state();
@@ -63,13 +71,17 @@
 	let lent: readonly HTMLElement[] = [];
 
 	guardRebind(
-		() => ({ quill, doc, onWrite, settle, faces, strings }),
+		() => ({ onWrite, settle, onHistory, onError, faces, strings }),
 		'Remount Fill ({#key}) to rebind.'
 	);
 
-	function onLayers(layers: readonly HTMLElement[]): void {
+	// The preview takes a new session in its own effect, before this component's, and lends the
+	// planes for it there: Fill moves to that session first, so it never reads the replaced one.
+	function lay(layers: readonly HTMLElement[]): void {
 		lent = layers;
+		untrack(() => fill?.setSession(session, { quill, doc }));
 		fill?.lay(layers);
+		onLayers?.(layers);
 	}
 
 	$effect(() => {
@@ -80,6 +92,7 @@
 				quill,
 				doc,
 				preview: over,
+				readOnly,
 				onWrite,
 				settle,
 				onPick,
@@ -98,7 +111,13 @@
 
 	$effect(() => {
 		const next = session;
-		untrack(() => fill?.setSession(next));
+		const over = { quill, doc };
+		untrack(() => fill?.setSession(next, over));
+	});
+
+	$effect(() => {
+		const on = readOnly;
+		untrack(() => fill?.setReadOnly(on));
 	});
 
 	onDestroy(() => fill?.destroy());
@@ -138,6 +157,15 @@
 	export function setZoom(zoom: number | undefined): void {
 		preview?.setZoom(zoom);
 	}
+	export function zoom(): number | undefined {
+		return preview?.zoom();
+	}
+	export function layers(): readonly HTMLElement[] {
+		return preview?.layers() ?? [];
+	}
+	export function paperAt(page: number, x: number, y: number): string | undefined {
+		return preview?.paperAt(page, x, y);
+	}
 </script>
 
 <Preview
@@ -147,7 +175,7 @@
 	{onPick}
 	{onError}
 	strings={previewStrings}
-	{onLayers}
+	onLayers={lay}
 	class="qm-fill {className ?? ''}"
 	{style}
 />

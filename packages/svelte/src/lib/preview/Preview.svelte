@@ -3,7 +3,7 @@
   container div on mount and tears it down on unmount. No logic beyond wiring;
   paint.ts/bridge.ts/controller.ts own the behavior. Exposes the
   `PreviewController` verbs as instance methods (`bind:this`) for a consumer
-  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`markField`/`endFollow`/`setZoom`/`layers`
+  that drives `refresh`/`scrollToField`/`focusPosition`/`washField`/`markField`/`endFollow`/`setZoom`
   imperatively (e.g. after `session.apply` elsewhere).
 -->
 <script lang="ts">
@@ -121,6 +121,14 @@
 	/** One plane per page for a host to fill ({@link PreviewController}). */
 	export function layers(): readonly HTMLElement[] {
 		return controller?.layers() ?? [];
+	}
+	/** The colour drawn on `page` at a point in PDF points ({@link PreviewController}). */
+	export function paperAt(page: number, x: number, y: number): string | undefined {
+		return controller?.paperAt(page, x, y);
+	}
+	/** Stand the zoom pill over a strip across the pane's foot ({@link PreviewController}). */
+	export function keepClear(strip: { top: number; bottom: number } | undefined): void {
+		controller?.keepClear(strip);
 	}
 </script>
 

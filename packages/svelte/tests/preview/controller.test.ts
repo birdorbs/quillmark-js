@@ -47,15 +47,21 @@ describe('the planes the preview lends', () => {
 		preview.destroy();
 	});
 
-	it('names a page a group where it lends its plane, since an image has no children', () => {
-		const role = (): string | null | undefined =>
-			container.querySelector('.qm-page-slot')?.getAttribute('role');
-		const plain = createPreview(mockSession(1), { container });
-		expect(role()).toBe('img');
-		plain.destroy();
-		const lending = createPreview(mockSession(1), { container, onLayers: () => {} });
-		expect(role()).toBe('group');
-		lending.destroy();
+	it('names a page a group while its plane holds anything, since an image has no children', async () => {
+		const preview = createPreview(mockSession(1), { container });
+		const role = async (): Promise<string | null | undefined> => {
+			await Promise.resolve();
+			return container.querySelector('.qm-page-slot')?.getAttribute('role');
+		};
+		expect(await role()).toBe('img');
+		const mark = document.createElement('div');
+		preview.layers()[0].append(mark);
+		expect(await role()).toBe('group');
+		preview.refresh(change(1));
+		expect(await role()).toBe('group');
+		mark.remove();
+		expect(await role()).toBe('img');
+		preview.destroy();
 	});
 });
 
