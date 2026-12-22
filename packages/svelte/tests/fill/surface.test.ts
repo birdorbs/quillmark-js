@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Fill over a real acroform session: jsdom lays nothing out, so what is asserted is what a box
 // is to the keyboard and a screen reader, and what a gesture on it writes.
-import { describe, it, expect, afterAll, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, afterAll, afterEach, beforeAll } from 'vitest';
 import { Engine, type Document, type LiveSession, type Quill } from '@quillmark/wasm';
 import {
 	createFill,
@@ -168,16 +168,30 @@ describe('Fill over a form', () => {
 	});
 
 	it('hands a box its value outgrows to the host, and is inert without one', () => {
-		quill.writer(doc).set('comments', ['two\nlines']);
+		// A text field drawn as a checkbox, which no typing or tick answers.
+		const widgets = session
+			.widgets()
+			.map((w) =>
+				w.field === 'main.headline'
+					? ({
+							field: w.field,
+							page: w.page,
+							rect: w.rect,
+							kind: 'checkbox',
+							checked: false
+						} as const)
+					: w
+			);
+		const drawn = vi.spyOn(session, 'widgets').mockReturnValue(widgets);
 		mount();
-		stop('main.comments').click();
-		expect(picked).toEqual(['main.comments']);
+		stop('main.headline').click();
+		expect(picked).toEqual(['main.headline']);
 		expect(written).toEqual([]);
 		fill?.destroy();
 		layer.remove();
 		mount({ onPick: undefined });
-		expect((stop('main.comments') as HTMLButtonElement).disabled).toBe(true);
-		doc.removeField('comments');
+		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+		drawn.mockRestore();
 	});
 
 	it('waits on a host that compiles before it lifts the cover', async () => {
