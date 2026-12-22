@@ -342,9 +342,10 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		expect(buttons.some((b) => b.hasAttribute('data-unanswered'))).toBe(false);
 	});
 
-	it('flags text a number box does not take, and reports no failure', () => {
+	it('flags text a number box does not take, holding none of it, and reports no failure', () => {
 		const errors: unknown[] = [];
 		mount({ onError: (err) => errors.push(err) });
+		const before = value('age');
 		const box = stop('main.age');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
@@ -353,9 +354,53 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		for (const text of ['seven', '7.5']) {
 			type(control, text);
 			expect(box.hasAttribute('data-refused')).toBe(true);
+			expect(value('age')).toBe(before);
 		}
-		expect(value('age')).toBe(7);
 		expect(errors).toEqual([]);
+	});
+
+	it('closes on refused text with the field as it was, and opens on the text again', async () => {
+		mount();
+		const box = stop('main.age');
+		const before = value('age');
+		const control = (): HTMLElement => box.querySelector<HTMLElement>('.qm-fill-control')!;
+		box.focus();
+		for (const text of ['1', '1,', '1,0', '1,000']) type(control(), text);
+		await fill!.close();
+		expect(value('age')).toBe(before);
+		expect(box.hasAttribute('data-refused')).toBe(true);
+		expect(box.title).not.toBe('');
+
+		box.blur();
+		box.focus();
+		expect(control().textContent).toBe('1,000');
+		expect(control().getAttribute('aria-invalid')).toBe('true');
+		type(control(), '1000');
+		await fill!.close();
+		expect(value('age')).toBe(1000);
+		expect(box.hasAttribute('data-refused')).toBe(false);
+		expect(box.title).toBe('');
+	});
+
+	it('drops refused text on Escape, and once the field is written elsewhere', async () => {
+		mount();
+		const box = stop('main.age');
+		const control = (): HTMLElement => box.querySelector<HTMLElement>('.qm-fill-control')!;
+		const before = value('age');
+		box.focus();
+		type(control(), 'seven');
+		key(control(), 'Escape');
+		expect(box.hasAttribute('data-refused')).toBe(false);
+		expect(value('age')).toBe(before);
+
+		box.blur();
+		box.focus();
+		type(control(), 'seven');
+		await fill!.close();
+		expect(box.hasAttribute('data-refused')).toBe(true);
+		quill.writer(doc).set('age', 61);
+		fill!.sync();
+		expect(box.hasAttribute('data-refused')).toBe(false);
 	});
 
 	it('empties a box whose field has a default, where removing it would print the default', async () => {

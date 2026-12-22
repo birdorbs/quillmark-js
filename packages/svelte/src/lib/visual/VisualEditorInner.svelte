@@ -88,6 +88,7 @@
 	import type { CardId, CardOp, ChangeSource } from './signals.js';
 	import {
 		REVIEW_KEYS,
+		valueEqual,
 		type FieldController,
 		type LeafProjection,
 		type LeafViews
@@ -227,6 +228,39 @@
 	// card reorder.
 	const commitErrors = new SvelteMap<string, RoutedDiagnostic>();
 
+	// A container commits whole, so one cell the writer refuses refuses its neighbours' edits
+	// with it. The value it refused stands as the field's draft: its controls read it, so the
+	// next cell's commit carries every edit since, and the one that mends the field stores them
+	// all. A draft answers only for the stored value it was made over.
+	interface Draft {
+		card: CardId;
+		name: string;
+		value: object;
+		over: unknown;
+	}
+	const drafts = new SvelteMap<string, Draft>();
+	function draftOf(key: string, stored: unknown): object | undefined {
+		const draft = drafts.get(key);
+		return draft && valueEqual(draft.over, stored) ? draft.value : undefined;
+	}
+	/** `card` with each field's draft in its value's place. */
+	function drafted(card: CardModel): CardModel {
+		let { values } = card;
+		for (const [key, { card: id, name }] of drafts) {
+			const draft = id === card.id && draftOf(key, card.values[name]);
+			if (draft) values = { ...values, [name]: draft };
+		}
+		return values === card.values ? card : { ...card, values };
+	}
+	/** The field's value as its control is handed it, read anew. */
+	function fieldValue(id: CardId, isMain: boolean, name: string): unknown {
+		const at = isMain ? 0 : cardIndexOf(id);
+		if (at < 0) return undefined;
+		const stored = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
+		return draftOf(key, stored) ?? stored;
+	}
+
 	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'main'));
 
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
@@ -287,7 +321,7 @@
 		const running = run?.key === key && now - run.at < RUN_MS;
 		run = { key, at: now };
 		const at = cardIndexOf(id);
-		const shown = isMain ? model.main : model.cards[at];
+		const shown = isMain ? standing.main : standing.cards[at];
 		if (!running || value === undefined || !shown || !Object.hasOwn(shown.values, name))
 			return rederive();
 		const fresh = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems);
@@ -473,8 +507,9 @@
 	 * under it writes. A text leaf re-reads what was written. A place inside the field is written
 	 * as the whole value with that place alone changed, down the lane an edit of the place takes.
 	 * Returns the write back to the value it replaced, which the journal runs before any older
-	 * answer's, or `undefined` where the writer refused the value, which the field then says as it
-	 * says any refused commit.
+	 * answer's and which leaves a field holding anything but what the answer wrote, or
+	 * `undefined` where the writer refused the value, which the field then says as it says any
+	 * refused commit.
 	 */
 	function takeField(item: FieldProposal, edit?: { value: unknown }): (() => void) | undefined {
 		const key = reviewed(item.field);
@@ -485,8 +520,7 @@
 		const leaf = fieldKeyToString(key);
 		const addr = makeAddr(id, isMain, name);
 		const write = (value: unknown): boolean => {
-			commitScalar(id, isMain, name, value);
-			if (commitErrors.has(leaf)) return false;
+			if (!commitScalar(id, isMain, name, value)) return false;
 			leaves.prose(leaf)?.applyExternal();
 			return true;
 		};
@@ -498,22 +532,20 @@
 			if (!addrForFieldPath(item.field)) {
 				const steps = reviewing.at(leaf).nested?.find((e) => e.item.id === item.id)?.steps;
 				if (!steps) return undefined;
-				const value = current();
+				const value = fieldValue(id, isMain, name);
 				after = putsIn(item, steps)
 					? valueInserting(value, steps, membersOf(item))
 					: valueWith(value, steps, to(valueIn(value, steps)));
-			} else after = to(current());
+			} else after = to(fieldValue(id, isMain, name));
 			if (!write(after)) return undefined;
-			return () => void write(before);
+			const left = doc.getStored(addr);
+			// The journal hears no write a host makes, so the step answers for what it left.
+			return () => {
+				if (!isMain && cardIndexOf(id) < 0) return;
+				if (valueEqual(doc.getStored(addr), left)) write(before);
+			};
 		} finally {
 			reviewing.writing(false);
-		}
-
-		/** The field's value as its control is handed it, read anew. */
-		function current(): unknown {
-			const at = isMain ? 0 : cardIndexOf(id);
-			if (at < 0) return undefined;
-			return fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
 		}
 	}
 	/**
@@ -1088,7 +1120,7 @@
 	// positional path, so it survives a later card reorder. Nothing gates: the document
 	// is unchanged on throw, per the boundary's transactional contract, and editing
 	// continues.
-	function commitScalar(id: string, isMain: boolean, name: string, value: unknown): void {
+	function commitScalar(id: string, isMain: boolean, name: string, value: unknown): boolean {
 		const key: FieldKey = { card: isMain ? undefined : id, field: name };
 		const keyStr = fieldKeyToString(key);
 		try {
@@ -1103,7 +1135,7 @@
 					doc.removeField(name);
 				} else {
 					const i = cardIndexOf(id);
-					if (i < 0) return;
+					if (i < 0) return false;
 					doc.removeField({ card: i, field: name });
 				}
 			} else {
@@ -1112,13 +1144,15 @@
 					w.set(name, value);
 				} else {
 					const i = cardIndexOf(id);
-					if (i < 0) return;
+					if (i < 0) return false;
 					w.card(i).set(name, value);
 				}
 			}
 			commitErrors.delete(keyStr);
+			drafts.delete(keyStr);
 			fieldCommitted(id, isMain, name, value);
 			report('field', id, makeAddr(id, isMain, name));
+			return true;
 		} catch (e) {
 			const diagnostic: Diagnostic = (isQuillmarkError(e) ? e.diagnostics[0] : undefined) ?? {
 				severity: 'error',
@@ -1134,7 +1168,18 @@
 				cause: e,
 				path: pathFor(makeAddr(id, isMain, name))
 			});
+			return false;
 		}
+	}
+	/** A control's commit: a container the writer refuses stands as the field's draft. */
+	function commitControl(id: string, isMain: boolean, name: string, value: unknown): void {
+		if (commitScalar(id, isMain, name, value)) return;
+		if (typeof value !== 'object' || value === null) return;
+		const at = isMain ? 0 : cardIndexOf(id);
+		if (at < 0) return;
+		const over = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
+		drafts.set(key, { card: id, name, value, over });
 	}
 
 	// ── Structure mutators (resolve id→index here, then reorder ids in lockstep) ──
@@ -1332,6 +1377,7 @@
 		const prefix = `${id}:`;
 		const stale = [...commitErrors.keys()].filter((k) => k.startsWith(prefix));
 		for (const k of stale) commitErrors.delete(k);
+		for (const [key, draft] of drafts) if (draft.card === id) drafts.delete(key);
 	}
 	/** Hand the focus a removed card held to the title of the card before it, else the
 	 *  one that took its place, else the strip that adds one: a focused node the flush
@@ -1444,7 +1490,9 @@
 			leafKey,
 			domIds: (field?: string) => fieldDomIds(uid, leafKey(field)),
 			panelId: (group: string) => groupPanelId(uid, isMain ? undefined : id, group),
-			commit: (name: string, value: unknown) => commitScalar(id, isMain, name, value),
+			commit: (name: string, value: unknown) => commitControl(id, isMain, name, value),
+			drafted: (name: string, value: unknown) =>
+				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
 			remove: () => removeCardById(id),
 			retype: (kind: string) => retypeCardById(id, kind),
@@ -1543,11 +1591,18 @@
 		};
 	});
 
-	const model = $derived({
+	/** The tree as the document holds it. */
+	const standing = $derived({
 		tips: tree.tips,
 		main: patched.main ?? tree.main,
 		cards: tree.cards.map((c) => patched[c.id] ?? c)
 	});
+	/** The tree as it draws, each refused draft in its field's place. */
+	const model = $derived(
+		drafts.size
+			? { ...standing, main: drafted(standing.main), cards: standing.cards.map(drafted) }
+			: standing
+	);
 
 	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and
@@ -2093,7 +2148,7 @@
 			if (!held) {
 				const at = isMain ? 0 : cardIndexOf(cardId);
 				if (at < 0) continue;
-				const value = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[key.field];
+				const value = fieldValue(cardId, isMain, key.field);
 				out.set(leaf, (held = { cardId, isMain, name: key.field, value, ids: [] }));
 			}
 			if (addrForFieldPath(item.field)) held.value = reviewing.writes(item, held.value);

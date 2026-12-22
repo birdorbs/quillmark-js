@@ -11,51 +11,62 @@
 // already drawing.
 //
 // One spelling, held over the document rather than at each command that can open one,
-// so a paste and a drop are covered alongside the keys.
+// so a paste and a drop are covered alongside the keys. The other line ends text arrives
+// with (`storable.ts`) are the same boundary, and the characters a document holds none
+// of go: a leaf holding either is one whose every later commit the store refuses.
 //
 // Shift-Enter is the one gesture that is *about* opening a break, and it binds here
 // rather than beside the block shapes: a break is inline, and the key that mints one
 // belongs with the pass that normalizes every other route to one.
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command } from 'prosemirror-state';
+import type { Transform } from 'prosemirror-transform';
+import { FOREIGN, isLineEnd } from './storable.js';
 import { takesLineBreak } from './schema.js';
 import { BODY_KEYS } from './shortcuts.js';
 
 /**
- * Rewrite every `\n` a transaction leaves in a non-`code` textblock: to a `hard_break`
- * where the block takes one, to a space where it does not.
- *
- * Reads the schema rather than a flag: the inline schemas declare neither node, and
- * nothing puts a `\n` in one — a paste parses its whitespace away and the keys type
- * characters.
+ * Rewrite, on `tr`, each character its document's text cannot hold: a line end to a
+ * `hard_break` where the block takes one, to a space where it does not and to the `\n` a
+ * code block's lines end in, and any other to nothing. Whether it wrote anything.
  */
-export function linebreakPlugin(schema: Schema): Plugin {
+export function storeText(tr: Transform): boolean {
+	const schema = tr.doc.type.schema;
 	const br = schema.nodes.hard_break;
+	const at: { from: number; to: number; fill: PMNode | null }[] = [];
+	tr.doc.descendants((node, pos, parent) => {
+		if (!node.isText || !parent) return true;
+		const code = !!parent.type.spec.code;
+		// A space carries the marks the line end it stands in for was under, the way
+		// PM's own `clearIncompatible` fills one: without them a bolded break
+		// leaves an unbolded space, and one mark becomes two in the store.
+		const fill = code
+			? schema.text('\n')
+			: br && takesLineBreak(parent.type)
+				? br.create()
+				: schema.text(' ', parent.type.allowedMarks(node.marks));
+		for (const match of (node.text ?? '').matchAll(FOREIGN)) {
+			// A code block's newlines are its content (`whitespace: 'pre'`).
+			if (code && match[0] === '\n') continue;
+			const from = pos + match.index;
+			at.push({ from, to: from + match[0].length, fill: isLineEnd(match[0]) ? fill : null });
+		}
+		return true;
+	});
+	// Last first, so a character dropped moves none still to be written.
+	for (const { from, to, fill } of at.reverse())
+		if (fill) tr.replaceWith(from, to, fill);
+		else tr.delete(from, to);
+	return at.length > 0;
+}
+
+/** {@link storeText} over every document a transaction leaves. */
+export function linebreakPlugin(): Plugin {
 	return new Plugin({
 		appendTransaction(trs, _before, state) {
-			if (!br || !trs.some((tr) => tr.docChanged)) return null;
-			const at: { pos: number; fill: PMNode }[] = [];
-			state.doc.descendants((node, pos, parent) => {
-				// A code block's newlines are its content (`whitespace: 'pre'`).
-				if (node.type.spec.code) return false;
-				if (!node.isText || !parent) return true;
-				// A space carries the marks the `\n` it stands in for was under, the way
-				// PM's own `clearIncompatible` fills one: without them a bolded break
-				// leaves an unbolded space, and one mark becomes two in the store.
-				const fill = takesLineBreak(parent.type)
-					? br.create()
-					: schema.text(' ', parent.type.allowedMarks(node.marks));
-				const text = node.text ?? '';
-				for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1))
-					at.push({ pos: pos + i, fill });
-				return true;
-			});
-			if (!at.length) return null;
-			// A break, a space and the `\n` either replaces are all one position wide, so
-			// an earlier replacement leaves every later one addressed.
+			if (!trs.some((tr) => tr.docChanged)) return null;
 			const tr = state.tr;
-			for (const it of at) tr.replaceWith(it.pos, it.pos + 1, it.fill);
-			return tr;
+			return storeText(tr) ? tr : null;
 		}
 	});
 }

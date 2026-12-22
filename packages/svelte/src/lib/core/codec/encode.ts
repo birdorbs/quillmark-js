@@ -266,8 +266,10 @@ function scanInline(acc: Acc, block: PMNode, contentStart: number): void {
 			acc.runs.push({ kind: 'nl', pmStart: pm, pmEnd: pm + 1, at: acc.text.length });
 			appendText(acc, HARD_BREAK);
 		} else if (child.type.name === 'island_inline') {
-			acc.runs.push({ kind: 'atom', pmStart: pm, at: acc.text.length });
+			const at = acc.text.length;
+			acc.runs.push({ kind: 'atom', pmStart: pm, at });
 			appendText(acc, ISLAND_SLOT);
+			pushMarks(acc, at, child.marks);
 			acc.islands.push(islandEntryFromNode(child.attrs as IslandNodeAttrs));
 		}
 		pm += child.nodeSize;
@@ -280,6 +282,11 @@ function emitText(acc: Acc, s: string, pmStart: number, marks: readonly Mark[]):
 	const at = acc.text.length;
 	acc.runs.push({ kind: 'text', pmStart, at, s });
 	appendText(acc, s);
+	pushMarks(acc, at, marks);
+}
+
+/** The formatting `marks` of the node whose text runs from `at` to the end. */
+function pushMarks(acc: Acc, at: number, marks: readonly Mark[]): void {
 	for (const mark of marks)
 		acc.rawMarks.push({ start: at, end: acc.text.length, ...contentDescriptorFromPM(mark) });
 }

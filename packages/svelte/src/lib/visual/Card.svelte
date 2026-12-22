@@ -35,6 +35,8 @@
 		domIds: (field?: string) => FieldDomIds;
 		panelId: (group: string) => string;
 		commit: (name: string, value: unknown) => void;
+		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
+		drafted: (name: string, value: unknown) => boolean;
 		move: (dir: -1 | 1) => void;
 		remove: () => void;
 		retype: (kind: string) => void;
@@ -439,6 +441,7 @@
 				{span}
 				{tail}
 				value={card.values[f.name]}
+				drafted={ops.drafted(f.name, card.values[f.name])}
 				provenance={card.provenance[f.name]}
 				{doc}
 				{quill}
