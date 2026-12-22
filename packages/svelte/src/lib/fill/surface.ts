@@ -121,8 +121,10 @@ interface Open {
 	box: Box;
 	el: HTMLElement;
 	control: HTMLElement;
-	/** The text last written, so an input that changes nothing writes nothing. */
+	/** The text the field holds, so an input that changes nothing writes nothing. */
 	text: string;
+	/** The text the field held as the box opened. */
+	opened: string;
 	watch?: ResizeObserver;
 	/** The reader has touched or wheeled the page since the box opened: where it stands is theirs. */
 	steered?: boolean;
@@ -170,6 +172,19 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	const done: Step[] = [];
 	const undone: Step[] = [];
 
+	const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+	/** Text a box closed on that its field does not take, and what the field holds in its place. */
+	const refusals = new Map<DocPath, { text: string; held: unknown }>();
+
+	/** The refused text `field` still waits on: none once anyone has written the field. */
+	function refusalOf(field: DocPath | undefined): string | undefined {
+		const refusal = field === undefined ? undefined : refusals.get(field);
+		if (!refusal || same(binding.held(field!), refusal.held)) return refusal?.text;
+		refusals.delete(field!);
+		return undefined;
+	}
+
 	const told = (): void =>
 		opts.onHistory?.({ undo: !readOnly && done.length > 0, redo: !readOnly && undone.length > 0 });
 
@@ -184,11 +199,25 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		told();
 	}
 
+	/** Take back what `at` has written since it opened: what stands in it now is no value. */
+	function retract(at: Open): void {
+		const last = done.at(-1);
+		if (!last || last.live !== at || !same(binding.held(last.field), last.after)) return;
+		try {
+			binding.put(last.field, last.before);
+		} catch (err) {
+			return fault(`writing ${last.field} was refused`, err, last.field);
+		}
+		done.pop();
+		at.text = at.opened;
+		told();
+		wrote(last.field, false);
+	}
+
 	function step(from: Step[], to: Step[], side: 'before' | 'after'): boolean {
 		if (readOnly) return false;
 		void shut();
 		const other = side === 'before' ? 'after' : 'before';
-		const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 		let taken = from.pop();
 		// A field written since, by the editor or the host, is no longer the step's to put back.
 		while (taken && !same(binding.held(taken.field), taken[other])) taken = from.pop();
@@ -418,6 +447,15 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		return (widget?.kind === 'checkbox' || widget?.kind === 'radio') && widget.checked;
 	}
 
+	/** Say on a resting box that the text it closed on is not in the document. */
+	function mark(el: HTMLElement, stop: Stop): void {
+		const refused = refusalOf(stop.field) !== undefined;
+		el.toggleAttribute('data-refused', refused);
+		el.title = refused ? refusedSays(stop) : '';
+	}
+
+	const refusedSays = (stop: Stop): string => (stop.typed === 'date' ? t.date : t.refused);
+
 	/** What a compile can change of a resting box. */
 	function state(stop: Stop, box: Box): void {
 		const el = els.get(box.index);
@@ -433,6 +471,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		const asks = stop.door === 'in-place' || stop.door === 'pop-out' || widget.kind === 'radio';
 		const cell = stop.field === undefined ? undefined : binding.at(stop.field);
 		el.toggleAttribute('data-unanswered', asks && !cell?.answered);
+		if (stop.door === 'in-place' && open?.el !== el) mark(el, stop);
 	}
 
 	// ── Note ─────────────────────────────────────────────────────────────────
@@ -702,8 +741,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		let said = '';
 		for (const key of ['refused', 'overflows', 'unencodable'] as const) {
 			at.el.toggleAttribute(`data-${key}`, says[key]);
-			if (says[key] && !said)
-				said = key === 'refused' && at.stop.typed === 'date' ? t.date : t[key];
+			if (says[key] && !said) said = key === 'refused' ? refusedSays(at.stop) : t[key];
 		}
 		const status = at.el.querySelector('.qm-fill-status');
 		if (status && status.textContent !== said) status.textContent = said;
@@ -723,12 +761,17 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			: text
 				? { value: text }
 				: { clear: true };
-		if ('refused' in written) return flag(at, text, drawn, true);
+		// Text the field does not take is the reader's to finish, not a failure: the box says so, and
+		// the field holds none of the text's beginning.
+		const refuse = (): void => {
+			retract(at);
+			flag(at, text, drawn, true);
+		};
+		if ('refused' in written) return refuse();
 		try {
 			commit(field, 'clear' in written ? undefined : written.value, at);
 		} catch {
-			// Text the field does not take is the reader's to finish, not a failure: the box says so.
-			return flag(at, text, drawn, true);
+			return refuse();
 		}
 		at.text = text;
 		flag(at, text, drawn, false);
@@ -806,6 +849,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		if (!stop || !box || !el || stop.field === undefined) return;
 		lifts.get(el)?.();
 		const value = binding.at(stop.field)?.value;
+		const refused = refusalOf(stop.field);
 		let control: HTMLElement;
 		let text: string;
 		if (widget.kind === 'choice') {
@@ -813,7 +857,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			control = picker(widget, text);
 		} else if (widget.kind === 'text' && stop.typed) {
 			text = textOf(stop.typed, value);
-			control = editable(widget, text);
+			control = editable(widget, refused ?? text);
 		} else return;
 		control.className = 'qm-fill-control';
 		control.style.inset = pt(COVER_INSET_PT);
@@ -825,13 +869,14 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		const status = document.createElement('span');
 		status.className = 'qm-fill-status';
 		status.setAttribute('role', 'status');
-		const at: Open = { stop, box, el, control, text };
+		const at: Open = { stop, box, el, control, text, opened: text };
 		control.addEventListener(control instanceof HTMLSelectElement ? 'change' : 'input', () =>
 			typed(at)
 		);
 		control.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape' && !e.defaultPrevented) {
 				e.preventDefault();
+				if (el.hasAttribute('data-refused')) control.textContent = shown(at.text);
 				fold();
 			} else if (e.key === 'Tab' && zoomed && !beyond(el, e.shiftKey)) {
 				// The focus is leaving Fill, and the zoom it set shows a control of the preview's
@@ -847,8 +892,10 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.tabIndex = -1;
 		el.prepend(control, status);
 		open = at;
-		const drawn = fit(at, text);
-		flag(at, text, drawn, false);
+		el.title = '';
+		const drawn = fit(at, textIn(control));
+		if (refused === undefined) flag(at, text, drawn, false);
+		else typed(at);
 		zoom(at, drawn);
 		if (typeof ResizeObserver !== 'undefined') {
 			// The page's scale moved under the open box: the pixels the baseline rounds to did too.
@@ -944,10 +991,19 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		if (!at) return Promise.resolve();
 		open = undefined;
 		if (!(at.control instanceof HTMLSelectElement)) typed(at);
+		if (at.stop.field !== undefined) {
+			if (at.stop.typed && at.el.hasAttribute('data-refused'))
+				refusals.set(at.stop.field, {
+					text: textIn(at.control),
+					held: binding.held(at.stop.field)
+				});
+			else refusals.delete(at.stop.field);
+		}
 		at.watch?.disconnect();
 		if (note?.for === at.el) noteFor(undefined);
 		at.el.removeAttribute('data-open');
-		for (const key of ['refused', 'overflows', 'unencodable']) at.el.removeAttribute(`data-${key}`);
+		for (const key of ['overflows', 'unencodable']) at.el.removeAttribute(`data-${key}`);
+		mark(at.el, at.stop);
 		at.el.tabIndex = at.stop.boxes[0]?.index === at.box.index ? 0 : -1;
 		at.control.setAttribute('inert', '');
 		const run = (): void => {
@@ -1058,6 +1114,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 				if (over.doc !== doc) {
 					pending = false;
 					done.length = undone.length = 0;
+					refusals.clear();
 				}
 				({ quill, doc } = over);
 				binding = createBinding(quill, doc);

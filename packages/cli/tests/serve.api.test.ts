@@ -389,6 +389,26 @@ describe('serve /api', () => {
 		expect(form.status).toBe(415);
 	});
 
+	it('refuses a request nested past any document, and answers on', async () => {
+		const deep = `${'['.repeat(4000)}${']'.repeat(4000)}`;
+		for (const body of [
+			`{"quill":"showcase","document":{"fields":{"x":${deep}}}}`,
+			`{"quill":"showcase","attachments":{"x":${deep}}}`,
+			'{"quill":"showcase","attachments":null}',
+			'{"quill":"showcase","attachments":{"x":[]}}'
+		]) {
+			const res = await fetch(new URL('api/render', api), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body
+			});
+			expect(res.status, body.slice(0, 60)).toBe(400);
+			const failed = (await held(res, 'render_document')) as { error: { code: string } };
+			expect(failed.error.code).toBe('serve::invalid_request');
+		}
+		expect((await post(api, 'api/render', { quill: 'showcase' })).status).toBe(200);
+	}, 60_000);
+
 	it('holds a request to the limits app.yaml sets', async () => {
 		const big = await post(tight, 'api/render', { document: 'x'.repeat(4096) });
 		expect(big.status).toBe(413);

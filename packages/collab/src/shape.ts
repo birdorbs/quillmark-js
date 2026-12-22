@@ -57,12 +57,12 @@ export interface YBlock {
 export type Attrs = Record<string, unknown>;
 
 /** One content field's Y state, one entry per USV character. `islands[k]` is the map behind the
- *  `k`th slot. */
+ *  `k`th slot, `undefined` where what stands there is none. */
 export interface YField {
 	chars: string[];
 	attrs: Attrs[];
 	blocks: YBlock[];
-	islands: Y.Map<unknown>[];
+	islands: (Y.Map<unknown> | undefined)[];
 	containers: Y.Map<unknown>;
 	codec?: 'plain';
 }
@@ -96,7 +96,7 @@ export function readField(types: ContentTypes): YField {
 	const { text, meta, containers } = types;
 	const chars: string[] = [];
 	const attrs: Attrs[] = [];
-	const islands: Y.Map<unknown>[] = [];
+	const islands: (Y.Map<unknown> | undefined)[] = [];
 	const blocks: YBlock[] = [blockOf(Object.fromEntries(meta.entries()))];
 	for (const op of text.toDelta() as { insert: string | object; attributes?: Attrs }[]) {
 		const a = op.attributes ?? {};
@@ -105,11 +105,12 @@ export function readField(types: ContentTypes): YField {
 				chars.push(ch);
 				attrs.push(a);
 				if (ch === '\n') blocks.push(blockOf(a));
+				else if (ch === SLOT) islands.push(undefined);
 			}
 		} else {
 			chars.push(SLOT);
 			attrs.push(a);
-			islands.push(op.insert as Y.Map<unknown>);
+			islands.push(op.insert instanceof Y.Map ? op.insert : undefined);
 		}
 	}
 	return {
@@ -141,6 +142,17 @@ function pathOf(value: unknown): string[] {
 export function parsed(text: string): unknown {
 	try {
 		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+/** A copy of `value` as JSON holds it; `undefined` for what JSON holds no form of, a shared type
+ *  among them. */
+export function plain(value: unknown): unknown {
+	if (value instanceof Y.AbstractType || value instanceof Y.Doc) return undefined;
+	try {
+		return JSON.parse(JSON.stringify(value));
 	} catch {
 		return undefined;
 	}

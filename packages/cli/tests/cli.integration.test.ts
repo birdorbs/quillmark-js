@@ -49,7 +49,7 @@ beforeAll(() => {
 interface Report {
 	ok: boolean;
 	files: string[];
-	diagnostics: { severity: string; code?: string; message: string; file?: string }[];
+	diagnostics: { severity: string; code?: string; message: string; path?: string; file?: string }[];
 	checked: { what: string; ok: boolean }[];
 }
 
@@ -159,6 +159,7 @@ describe('quillmark check', () => {
 				['good.md', true],
 				['bad.md', false]
 			]);
+			expect(report.diagnostics.map((d) => d.path)).toContain('main.nonesuch');
 		},
 		RENDER_MS
 	);

@@ -115,7 +115,7 @@ Given a quill, it loads it and renders its three documents: the empty one, with 
 
 Given documents, it holds each to its quill's schema instead, printing every diagnostic; `--regions` also renders each one and lists the filled fields no click on the page reaches.
 
-A failure prints every diagnostic as `quillmark render` does, with its code, `file:line:col` and hint. A pass prints the warnings it carried beneath it, a font the plate names but nothing bundles among them; `--strict` fails on them. `--json` prints them as one report for an agent or a CI step to read.
+A failure prints every diagnostic as `quillmark render` does, with its code, `file:line:col` and hint. A pass prints the warnings it carried beneath it, a font the plate names but nothing bundles among them; `--strict` fails on them. `--json` prints them as one report for an agent or a CI step to read, each naming the field at fault as `path` where it has one.
 
 On vitest, jest or `node:test`, spawn the bin rather than rebuilding the loop against the library. The gate stays one implementation, and the case gates what CI gates:
 
@@ -210,7 +210,7 @@ A `.quill` is the quill's whole tree in one file, fonts included, and `pack` pri
 
 Nothing `pack` or `build` lays by default becomes part of a quill. `out/` at a quill's root is never part of it, so `pack` run inside a lone quill writes its `.quill` there and `build` its site to `out/dist/`. Everything else in the directory is the quill: a file over 32 MiB, or a tree past 64 MiB or 2048 files, is refused by name.
 
-`build` and a `quills/` folder's `pack` clear the directory they write, so they clear only one quillmark wrote. Each leaves a `.quillmark-output` file in it, and clears a directory that is missing, empty, holds that file, or is a site, a single file or a pack an earlier quillmark wrote; any other is refused, naming what it holds, unless given `--empty-out-dir`. An `--out` that is, or contains, the source, the working directory or your home directory is refused even then, and so is the filesystem root, a repository's root, and a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
+`build` and a `quills/` folder's `pack` clear the directory they write, so they clear only one quillmark wrote. Each leaves a `.quillmark-output` file in it, and clears a directory that is missing, empty, holds that file, or is a site, a single file or a pack an earlier quillmark wrote; any other is refused, naming what it holds, unless given `--empty-out-dir`. An `--out` that is, or contains, the source, the working directory or your home directory is refused even then, and so is one at or under the source's `quills/`, the filesystem root, a repository's root, and a `build` into a quill's own directory outside its `out/`. Everything that can refuse, a quill the packer refuses above all, is read before the clear, so a refused build leaves the last one standing.
 
 ## Reference
 

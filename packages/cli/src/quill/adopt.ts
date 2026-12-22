@@ -298,10 +298,12 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 				const wanted = `@${namespace}/${packageName}:${version}`;
 				if (vendored.has(wanted)) continue;
 				vendored.add(wanted);
-				if (`@${namespace}/${packageName}` === HELPER)
+				if (`@${namespace}/${packageName}` === HELPER) {
+					if (adopted !== undefined) continue;
 					throw new Error(
 						`${path} imports ${wanted}, which a render generates from a document's data: this is a workspace export, whose quill already exists`
 					);
+				}
 				const dir = `${PACKAGES}/${packageName}-${version}`;
 				if (project.has(`${dir}/typst.toml`)) continue;
 				if (namespace !== NAMESPACE)

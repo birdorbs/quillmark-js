@@ -559,59 +559,89 @@
 		readOnly = true;
 	}
 
-	/** Open a stored document, the reader's own where `doc` is given. */
-	async function openStored(stored: string, doc?: Kept, steal = false): Promise<void> {
-		if (!quiver || !core) return;
+	/** A stored document parsed, with the quill it opens on; undefined, with the reason on
+	 *  screen, where it does not parse or its form is not served. */
+	function arriving(
+		stored: string
+	): { parsed: Document; at: { name: string; version: string } } | undefined {
 		let parsed: Document;
 		try {
-			parsed = core.Document.fromStored(stored);
+			parsed = core!.Document.fromStored(stored);
 		} catch (err) {
 			thrown = diagnosticsOf(err);
-			return;
+			return undefined;
 		}
-		const name = parsed.quillRef.split('@')[0]!;
-		const at = landing(quiver, parsed.quillRef);
-		if (!at) {
-			parsed.free();
-			thrown = [{ severity: 'error', message: `${name} isn’t served here` }];
-			return;
+		const was = swapped;
+		const at = landing(quiver!, parsed.quillRef);
+		if (at) return { parsed, at };
+		swapped = was;
+		thrown = [{ severity: 'error', message: `${parsed.quillRef.split('@')[0]} isn’t served here` }];
+		parsed.free();
+		return undefined;
+	}
+
+	/** What a stored document opens as: the reader's own `doc`, whose lock `steal` takes from
+	 *  another tab, or an unkept one with the link and the name it came by. */
+	interface Opening {
+		doc?: Kept;
+		steal?: boolean;
+		link?: string;
+		name?: string;
+	}
+
+	/**
+	 * Open a stored document in place of the one on screen. One that does not open leaves that
+	 * one as it stands, still saving. Answers whether it opened.
+	 */
+	async function openStored(stored: string, as: Opening = {}): Promise<boolean> {
+		if (!quiver || !core) return false;
+		const { doc } = as;
+		let mine = doc;
+		let taken: Hold | undefined;
+		let stolen = false;
+		if (doc) {
+			// The lock before the read: the tab that held it may have saved since `doc` was listed.
+			taken = await hold(doc.id, as.steal ?? false, () => {
+				stolen = true;
+				if (kept?.id === doc.id) lost();
+			});
+			mine = await latest(doc);
 		}
+		const next = arriving(mine?.stored ?? stored);
+		if (!next) {
+			taken?.release();
+			return false;
+		}
+		if (!mine || mine.id !== kept?.id) leave();
+		linked = as.link;
+		sentName = as.name;
 		missed = undefined;
 		drawerOpen = false;
-		picked = at;
+		picked = next.at;
 		held = undefined;
-		kept = doc;
-		readOnly = false;
-		if (doc) {
-			drawer.sayTabDocument(doc.id);
-			holding = await hold(doc.id, steal, lost);
-			if (!holding) readOnly = true;
-		}
-		await mount(`${at.name}@${at.version}`, parsed);
+		kept = mine;
+		holding = stolen ? undefined : taken;
+		readOnly = mine !== undefined && !holding;
+		if (mine) drawer.sayTabDocument(mine.id);
+		await mount(`${next.at.name}@${next.at.version}`, next.parsed);
+		return true;
 	}
 
 	async function openKept(doc: Kept): Promise<void> {
 		drawerOpen = false;
 		if (doc.id === kept?.id) return;
-		leave();
-		await openStored(doc.stored, doc);
+		await openStored(doc.stored, { doc });
 	}
 
 	/** Move editing to this tab, from what the other tab last saved. */
 	async function editHere(): Promise<void> {
-		const at = kept;
-		if (!at) return;
-		const latest = (await drawer.get(at.id)) ?? at;
-		await openStored(latest.stored, latest, true);
+		const doc = kept;
+		if (doc) await openStored(doc.stored, { doc, steal: true });
 	}
 
 	async function openAsSent(): Promise<void> {
 		const sent = asSent;
-		if (!sent) return;
-		leave();
-		linked = sent.link;
-		sentName = sent.name;
-		await openStored(sent.stored);
+		if (sent) await openStored(sent.stored, { link: sent.link, name: sent.name });
 	}
 
 	/** The first edit: the document on screen becomes the reader's. */
@@ -690,6 +720,10 @@
 		drawerOpen = true;
 	}
 
+	/** `doc` as the drawer holds it now: another tab may have saved it since it was listed. */
+	const latest = async (doc: Kept): Promise<Kept> =>
+		(await drawer.get(doc.id).catch(() => undefined)) ?? doc;
+
 	async function duplicate(doc: Kept): Promise<void> {
 		flush();
 		const now = Date.now();
@@ -697,7 +731,7 @@
 			id: drawer.newId(),
 			quill: doc.quill,
 			name: `${nameOf(doc)} copy`,
-			stored: doc.id === kept?.id ? kept.stored : doc.stored,
+			stored: doc.id === kept?.id ? kept.stored : (await latest(doc)).stored,
 			made: now,
 			edited: now
 		};
@@ -706,10 +740,11 @@
 	}
 
 	async function trash(doc: Kept): Promise<void> {
+		const saved = await latest(doc);
 		await drawer.remove(doc.id);
 		shelf = shelf.filter((d) => d.id !== doc.id);
 		// The open one as it stands, edits since the drawer was listed included.
-		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : doc;
+		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : saved;
 		clearTimeout(undoTimer);
 		undoTimer = setTimeout(() => (undone = undefined), 6000);
 		undidOpen = doc.id === kept?.id;
@@ -719,8 +754,8 @@
 		saveTimer = undefined;
 		leave();
 		const next = shelf[0];
-		if (next) await openStored(next.stored, next);
-		else if (picked) await pick(picked.name, picked.version);
+		const opened = next !== undefined && (await openStored(next.stored, { doc: next }));
+		if (!opened && picked) await pick(picked.name, picked.version);
 		drawerOpen = true;
 	}
 
@@ -731,8 +766,7 @@
 		await drawer.put(doc);
 		shelf = await drawer.list();
 		if (undidOpen) {
-			leave();
-			await openStored(doc.stored, doc);
+			await openStored(doc.stored, { doc });
 			drawerOpen = true;
 		}
 	}
@@ -776,11 +810,8 @@
 			(d) => d.stored === stored || d.stored === landed
 		);
 		if (same) return openKept(same);
-		missed = undefined;
-		leave();
-		sentName = nameOfFile(file.name) || undefined;
-		await openStored(stored);
-		if (open) await keep();
+		const landedIn = await openStored(stored, { name: nameOfFile(file.name) || undefined });
+		if (landedIn && open) await keep();
 	}
 
 	/** A file dragged over the page is offered the drop. */
@@ -876,16 +907,13 @@
 			const link = digest(payload);
 			const name = linkedName();
 			const copy = await drawer.byLink(link).catch(() => undefined);
-			leave();
-			if (copy) {
-				await openStored(copy.stored, copy);
-				asSent = { stored, link, ...(name ? { name } : {}) };
-			} else {
-				await openStored(stored);
-				linked = link;
-				sentName = name;
-			}
-			if (open) return true;
+			// The copy on screen already is the reader's, its lock this tab's.
+			const opened =
+				copy !== undefined && copy.id === kept?.id
+					? true
+					: await openStored(stored, copy ? { doc: copy } : { link, name });
+			if (opened && copy) asSent = { stored, link, ...(name ? { name } : {}) };
+			if (opened && open) return true;
 		} catch {
 			// The head says the link did not open.
 		}
@@ -901,13 +929,13 @@
 		const id = drawer.tabDocument();
 		const mine = id ? await drawer.get(id).catch(() => undefined) : undefined;
 		if (mine) {
-			await openStored(mine.stored, mine);
+			await openStored(mine.stored, { doc: mine });
 			if (open) return true;
 		}
 		const last = (await drawer.list().catch(() => []))[0];
 		const asked = askedRef()?.split('@')[0];
 		if (last && (asked === undefined || asked === last.quill)) {
-			await openStored(last.stored, last);
+			await openStored(last.stored, { doc: last });
 			if (open) return true;
 		}
 		return false;

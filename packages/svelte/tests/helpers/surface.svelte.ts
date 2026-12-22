@@ -220,7 +220,10 @@ export function paste(el: HTMLElement, text: string): void {
 
 /** The note a held leaf draws, inside its own box and naming nothing but itself. */
 export function heldNote(leaf: HTMLElement): HTMLElement | null {
-	const note = document.getElementById(leaf.getAttribute('aria-describedby') ?? '');
+	const ids = (leaf.getAttribute('aria-describedby') ?? '').split(' ');
+	const note = ids
+		.map((id) => document.getElementById(id))
+		.find((el) => el && !el.matches('.qm-leave-hint'));
 	return note && leaf.closest('.qm-control-box')?.contains(note) ? note : null;
 }
 

@@ -68,60 +68,51 @@ describe('Escape hands the next Tab to the browser', () => {
 			new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
 		);
 
-	it('stands a status region beside the editable, empty at rest', () => {
-		const { hint } = mounted('a');
-		expect(hint.getAttribute('role')).toBe('status');
-		expect(hint.textContent).toBe('');
+	it('names the way out in the editable’s description, and draws nothing', () => {
+		const { view, hint } = mounted('a');
+		expect(view.dom.getAttribute('aria-describedby')?.split(' ')).toContain(hint.id);
+		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveHint);
+		expect(hint.getAttribute('role')).toBeNull();
 	});
 
-	it('names the way out on a Tab the body held', () => {
-		const { view, hint, doc } = mounted('a');
-		expect(left(view, 'Tab')).toBe(false);
-		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveTaught);
-		expect(view.state.doc.eq(doc)).toBe(true);
+	it('keeps the description beside the leaf’s own as an update rewrites them', () => {
+		const { view, hint } = mounted('a');
+		view.dom.setAttribute('aria-describedby', 'note');
+		view.dispatch(view.state.tr.insertText('b'));
+		expect(view.dom.getAttribute('aria-describedby')).toBe(`note ${hint.id}`);
 	});
 
 	it.each([
 		['Tab', {}],
 		['Shift-Tab', { shiftKey: true }]
 	])('leaves %s to the browser after Escape, the focus kept until then', (_name, init) => {
-		const { view, hint, doc } = mounted('a');
+		const { view, doc } = mounted('a');
+		expect(left(view, 'Tab', init)).toBe(false);
 		expect(left(view, 'Escape')).toBe(false);
 		expect(view.hasFocus()).toBe(true);
-		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveArmed);
 		expect(left(view, 'Shift', init)).toBe(true);
 		expect(left(view, 'Tab', init)).toBe(true);
 		expect(view.state.doc.eq(doc)).toBe(true);
 	});
 
-	it('says what a Tab that made a paragraph an item did, and the way out', () => {
-		const { view, hint, doc } = mounted('a\n\nb', 1);
-		expect(left(view, 'Tab')).toBe(false);
-		expect(view.state.doc.eq(doc)).toBe(false);
-		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveNested);
-	});
-
-	it('says so when Shift-Tab takes an item out of its list, and not on a held-down key', () => {
+	it('stops a held-down Shift-Tab at the top level', () => {
 		const held = mounted('- a', 0);
 		expect(left(held.view, 'Tab', { shiftKey: true, repeat: true })).toBe(false);
 		expect(held.view.state.doc.eq(held.doc)).toBe(true);
-
-		const { view, hint, doc } = mounted('- a', 0);
+		const { view, doc } = mounted('- a', 0);
 		expect(left(view, 'Tab', { shiftKey: true })).toBe(false);
 		expect(view.state.doc.eq(doc)).toBe(false);
-		expect(hint.textContent).toBe(DEFAULT_LEAVE_STRINGS.leaveLifted);
 	});
 
 	it('hands Tab back to the body on any other key, and on a blur', () => {
 		const typed = mounted('a');
 		left(typed.view, 'Escape');
 		left(typed.view, 'ArrowRight');
-		expect(typed.hint.textContent).toBe('');
 		expect(left(typed.view, 'Tab')).toBe(false);
 
 		const blurred = mounted('a');
 		left(blurred.view, 'Escape');
 		blurred.view.dom.dispatchEvent(new FocusEvent('blur'));
-		expect(blurred.hint.textContent).toBe('');
+		expect(left(blurred.view, 'Tab')).toBe(false);
 	});
 });

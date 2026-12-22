@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, parse } from 'node:path';
@@ -315,6 +315,19 @@ describe('owning the output', () => {
 			/the working directory/
 		);
 		expect(() => assertSafeOut(at('/work/forms'), '/work/forms/dist')).not.toThrow();
+	});
+
+	it('refuses an out at or under quills/, and one that reaches the source through a link', async () => {
+		const root = await temp.collection();
+		const source: Source = { kind: 'quills', root };
+		for (const out of ['quills', join('quills', 'showcase'), join('quills', 'new')])
+			for (const verb of ['build', 'pack'] as const)
+				expect(() => assertSafeOut(source, join(root, out), verb), out).toThrow(/the source/);
+		const link = join(await temp.dir(), 'link');
+		await symlink(root, link);
+		expect(() => assertSafeOut(source, link)).toThrow(/the source/);
+		expect(() => assertSafeOut(source, join(link, 'quills'))).toThrow(/the source/);
+		expect(() => assertSafeOut(source, join(link, 'dist'))).not.toThrow();
 	});
 
 	it("refuses an out inside a quill's directory, which its next pack would carry", async () => {

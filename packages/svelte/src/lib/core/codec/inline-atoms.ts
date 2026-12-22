@@ -7,6 +7,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView, NodeView } from 'prosemirror-view';
 import type { Content } from '@quillmark/wasm';
+import { storableText } from './storable.js';
 import { HARD_BREAK, ISLAND_SLOT, type IslandNodeAttrs } from './islands.js';
 
 /** What the equation and footnote chrome says. */
@@ -59,9 +60,11 @@ export function noteLine(note: Content | undefined): string {
 		.trim();
 }
 
-/** A typed value as the store holds a line: line endings and hard breaks as spaces. */
+/** A typed value as the store holds a line: a run of line ends a space. */
 function oneLine(value: string): string {
-	return value.replace(/[\r\n\u2028]+/g, ' ').trim();
+	return storableText(value)
+		.replace(/\u2028+/g, ' ')
+		.trim();
 }
 
 /** The node view for an equation or a footnote. */

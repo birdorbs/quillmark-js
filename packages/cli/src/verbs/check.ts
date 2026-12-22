@@ -162,7 +162,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 			const { unreachable, coarse } = result.regions;
 			io.out(`  ${unreachable.length} unreachable, ${coarse.length} coarse`);
 			for (const field of unreachable) io.out(`    unreachable  ${field}`);
-			for (const [field, by] of coarse) io.out(`    coarse       ${field} ← ${by}`);
+			for (const c of coarse) io.out(`    coarse       ${c.field} ← ${c.coveredBy}`);
 		}
 	}
 	io.out(`\n${passed}/${results.length} passed`);

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import {
+	assertSafeOut,
 	draftsLeftOut,
 	draftsNote,
 	isQuillDir,
@@ -50,6 +51,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 			);
 		const out = resolve(io.cwd, said);
 		const drafts = args.switches.has('--drafts');
+		assertSafeOut(source, out, 'pack');
 		await assertClearable(out, 'pack', args.switches.has(EMPTY_OUT_DIR));
 		const left = await draftsLeftOut(source.root, 'pack', drafts);
 		const packed = await packQuills(source.root, out, { drafts });

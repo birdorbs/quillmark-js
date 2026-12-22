@@ -1,7 +1,8 @@
 /** The paths this package knows: the client, the starter and the reference it ships, and the containment
  *  its refusals turn on (a server's mount, and an out that owns its input). */
 
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -33,6 +34,17 @@ export const OUT = 'out';
  *  quill and not within its `out/`. */
 export function inQuill(quill: string, abs: string): boolean {
 	return within(quill, abs) && !within(join(quill, OUT), abs);
+}
+
+/** `path` resolved with its links followed, as far as it exists. */
+export function followed(path: string): string {
+	const at = resolve(path);
+	try {
+		return realpathSync(at);
+	} catch {
+		const up = dirname(at);
+		return up === at ? at : join(followed(up), basename(at));
+	}
 }
 
 /** True when `at` is `abs` or an ancestor of it. */
