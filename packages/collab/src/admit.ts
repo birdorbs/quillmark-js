@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 import type { Quill } from '@quillmark/wasm';
 import { init } from './core.js';
 import { bindDocument, Diverged, type DocumentBinding } from './document.js';
+import { follow } from './session.js';
 
 export interface AdmitsOpts {
 	/** The quill the room's Document is under. */
@@ -33,7 +34,7 @@ export async function admits(opts: AdmitsOpts): Promise<boolean> {
 	let diverged = false;
 	let binding: DocumentBinding | undefined;
 	try {
-		Y.applyUpdate(ydoc, Y.mergeUpdates([opts.seed, ...opts.entries]));
+		follow(ydoc, [opts.seed, ...opts.entries], () => {});
 		binding = bindDocument({
 			doc,
 			quill: opts.quill,

@@ -227,6 +227,20 @@ describe('sessions', () => {
 		expect(snapshot(c.doc)).toBe(snapshot(b.doc));
 	});
 
+	it('goes on taking edits past the size it compacts at, over an entry that is no update', async () => {
+		const origin = new Origin();
+		const writer = open(origin, { compactAt: 2 });
+		const a = await writer.join();
+		await localLog({ room: 'r', ...origin.tab() }).append(a.epoch, new Uint8Array([255, 255, 255]));
+		for (let i = 0; i < 4; i++) {
+			type(a, `${i} `);
+			await settle();
+		}
+		expect(writer.ended.lost).toBeUndefined();
+		const b = await open(origin).join();
+		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
+	});
+
 	it('ends a session whose write failed past its retries, rather than leave its later edits stranded', async () => {
 		const origin = new Origin();
 		const tab = open(origin, { retry: [1] });

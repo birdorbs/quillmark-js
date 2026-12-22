@@ -37,7 +37,7 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 **An update that never reaches the log ends the session** (`onEnded(lost)`), since every later update builds on it. Appends are retried freely, because applying an update twice changes nothing. An append still unanswered as the session ends counts as lost: a false alarm costs a look, and a loss reported as none costs the edit. Rejected: waiting for the answer, which leaves the host's reader typing into a session that takes nothing.
 
-**An entry that is no update is passed over, alone.** Every client skips the same bytes, so they still agree; dropping the batch it came in, or refusing the join, loses the edits beside it.
+**An entry that is no update is passed over, alone.** Every client skips the same bytes, so they still agree; dropping the batch it came in, or refusing the join, loses the edits beside it. A store reads it the same way: `admits` follows the log past it, and `localLog` merges nothing over it, since a store that stops at it takes no edit after it.
 
 **A save covers or is dropped.** A store keeps a save only when it covers the held one, so a stale tab never overwrites a newer save, and a client holding a remote value its Document refused does not save.
 

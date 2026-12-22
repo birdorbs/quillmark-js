@@ -183,7 +183,7 @@ const RETRY = [500, 2000, 8000];
 
 /** Apply log entries to `ydoc`. One that is no update is passed over, as every client passes over
  *  it, and the rest land. */
-function follow(ydoc: Y.Doc, updates: Uint8Array[], report: (e: unknown) => void): void {
+export function follow(ydoc: Y.Doc, updates: Uint8Array[], report: (e: unknown) => void): void {
 	try {
 		Y.applyUpdate(ydoc, Y.mergeUpdates(updates), LOG);
 	} catch {
