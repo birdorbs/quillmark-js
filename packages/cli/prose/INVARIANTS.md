@@ -18,7 +18,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **stdout carries the result and stderr the diagnostics**, so `render -o -` pipes and a file list reads in a script.
 
-**`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `file`, `line`, `col`, `hint`) and `next`, with a verb's own facts beside them. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on, and neither does `docs`, whose output is a page.
+**`--json` prints one object and nothing else**: `ok`, `files`, `diagnostics` (each with `severity`, `code`, `message`, `path`, `file`, `line`, `column`, `hint`, `args`) and `next`, with a verb's own facts beside them. A key may be added and a reader ignores one it does not know; removing or renaming one is a break. A refusal under `--json` is a report too. The serving verbs take none, since they print an address and run on, and neither does `docs`, whose output is a page.
 
 **`0` is done, `1` the thing is wrong, and `2` the invocation is wrong**, so a CI step or an agent tells a broken quill from a mistyped command. An old spelling fails with a line naming its replacement rather than running as an alias, since both tools are pre-1.0.
 

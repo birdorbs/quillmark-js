@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
+
 ## v0.206.0 - 2026-12-22
 
 **A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.

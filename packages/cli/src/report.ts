@@ -12,10 +12,14 @@ export interface ReportDiagnostic {
 	severity: 'error' | 'warning';
 	code?: string;
 	message: string;
+	/** The field, card or body at fault, as the engine's `Diagnostic.path` spells it. */
+	path?: string;
 	file?: string;
 	line?: number;
-	col?: number;
+	column?: number;
 	hint?: string;
+	/** The facts the message interpolates, as `Diagnostic.args`. */
+	args?: Diagnostic['args'];
 }
 
 export interface Report {
@@ -29,12 +33,14 @@ export interface Report {
 export function toReport(d: Diagnostic): ReportDiagnostic {
 	const out: ReportDiagnostic = { severity: d.severity, message: d.message };
 	if (d.code !== undefined) out.code = d.code;
+	if (d.path !== undefined) out.path = d.path;
 	if (d.location !== undefined) {
 		out.file = d.location.file;
 		out.line = d.location.line;
-		out.col = d.location.column;
+		out.column = d.location.column;
 	}
 	if (d.hint !== undefined) out.hint = d.hint;
+	if (d.args !== undefined && Object.keys(d.args).length > 0) out.args = d.args;
 	return out;
 }
 
