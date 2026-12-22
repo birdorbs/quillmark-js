@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
 import type { CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
-import { CARDS, MAIN, SLOT, contentRoot, contentTypes, readField } from '../src/shape.js';
+import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';
 import { withoutAnchors } from '../src/write.js';
 import {
 	core,
