@@ -8,6 +8,8 @@
 
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.
 
+**An `image` inside an `object`, a variant, a matrix member or an array takes a picture.** It drew a text box that held no picker, where only a card's own `image` field drew the picture, its buttons and its alt text.
+
 **Tab nests a paragraph, and Shift-Tab takes it back out.** Tab on a paragraph under another paragraph makes it a list item, joining a list right above or below and taking its kind, else a bulleted list; over several paragraphs each becomes an item. A quill that numbers paragraphs prints it as the subparagraph of the one above. Tab on a paragraph right after a list makes it the list's next item, where it continued the last one. Shift-Tab on a top-level item takes it out to a paragraph, where it did nothing, and a held-down Shift-Tab stops at the top level. The leaf's status region says what each did, the Tab naming the way out; `LeaveStrings` gains `leaveNested` and `leaveLifted`.
 
 **A `.qm-head` stands at `--qmh-head`, 56px, at every width.** Its padding and rule were added on top of the depth, so it stood 73px, and the narrow head's ⋮ menu opened over the head's lower edge and the ⋮ itself; the head now counts both, and the menu tucks under it. Under the threshold a `.qm-icon` is drawn at the control height, level with the pane switch, and pressed at the touch floor, as the switch is.

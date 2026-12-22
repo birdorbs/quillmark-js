@@ -37,6 +37,17 @@ schema:
     fields:
       photo:
         type: image
+      story:
+        type: object
+        properties:
+          portrait:
+            type: image
+          caption:
+            type: text
+      gallery:
+        type: array
+        items:
+          type: image
 `;
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -92,11 +103,12 @@ function stray(): AttachmentStore {
 }
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: pictured@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
-const photo = (): unknown =>
+const stored = (name: string): unknown =>
 	q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === 'photo')!.value;
+		.main.fields.find((r: ResolvedField) => r.name === name)!.value;
+const photo = (): unknown => stored('photo');
 
 function choose(scope: HTMLElement, file: File): void {
 	const input = scope.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -160,6 +172,31 @@ describe('an image field', () => {
 		await settle();
 		expect(errors.map((e) => [e.code, e.severity])).toEqual([['image-key-invalid', 'dev']]);
 		expect(photo()).toEqual({ src: 'a.png' });
+	});
+
+	it('takes a picture inside an object, keeping the cells beside it', async () => {
+		const scope = field(open(memory(), answering('story:', '  caption: Kept')), 'Story');
+		choose(scope, png());
+		await settle();
+		expect(stored('story')).toMatchObject({ portrait: { src: 'img-1.png' } });
+		expect(doc.toMarkdown()).toContain('Kept');
+		button(scope, S.imageRemove)!.click();
+		flushSync();
+		expect(doc.toMarkdown()).not.toContain('portrait');
+	});
+
+	it('takes a picture into a list of them', async () => {
+		const scope = field(open(memory(), answering('gallery:', '  - src: a.png')), 'Gallery');
+		choose(scope, png());
+		await settle();
+		expect(stored('gallery')).toEqual([{ src: 'img-1.png' }]);
+	});
+
+	it('reports a picture refused inside an object', async () => {
+		const scope = field(open(refusing()), 'Story');
+		choose(scope, png());
+		await settle();
+		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
 	});
 
 	it('shows its key read only without a store', () => {
