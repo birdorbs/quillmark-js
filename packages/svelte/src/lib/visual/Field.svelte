@@ -27,17 +27,20 @@
 		ResolvedField
 	} from '@quillmark/wasm';
 	import type { EditorErrorHandler } from '../core/errors.js';
+	import { valueEqual } from '../core/codec/index.js';
 	import { seatValueLeaves, stepsTo, type LandingBox, type LeafRegistry } from './leaves.js';
 	import type { FieldModel, FieldSpan, RunTail } from './structure.js';
 	import {
 		VARIANT_DISCRIMINANT,
 		arrayLayout,
 		baseType,
+		declaredContent,
 		ghostDefault,
 		isContainer,
 		optionalCell,
 		printedText,
 		renderedBoolean,
+		schemaAt,
 		stringifyGhost,
 		textCap,
 		titleText
@@ -61,7 +64,7 @@
 	import ReviewProposal from './ReviewProposal.svelte';
 	import ReviewRows from './ReviewRows.svelte';
 	import { review } from './review.svelte.js';
-	import { numberProposal, shownValue, textsOf } from './review.js';
+	import { numberProposal, shownValue, textsOf, valueIn } from './review.js';
 
 	interface Props {
 		field: FieldModel;
@@ -70,6 +73,9 @@
 		/** Where a cell takes the row its run's length would leave it alone in. */
 		tail?: RunTail;
 		value: unknown;
+		/** `value` is one the document does not hold: a container the writer refused, which its
+		 *  cells read until a commit lands (`VisualEditorInner`). */
+		drafted?: boolean;
 		/** This field's resolved provenance row (FIELD_PROVENANCE): the ghost's
 		 * source. Feeds the placeholder / fallback only, never `value`. */
 		provenance?: ResolvedField;
@@ -108,6 +114,7 @@
 		span,
 		tail,
 		value,
+		drafted = false,
 		provenance,
 		doc,
 		quill,
@@ -227,10 +234,16 @@
 	 *
 	 * The reader is held, as the codec's is (`field.ts`): a `{quill, doc}` pair reads
 	 * live, so every call through it sees the commit before it, and an array of prose
-	 * elements is one handle across the boundary rather than one per element. */
+	 * elements is one handle across the boundary rather than one per element. A cell a draft
+	 * changed is read off the draft, which no reader holds. */
 	const reader = $derived(quill.reader(doc));
 	function contentAt(path: PathStep[]): Content | undefined {
-		return reader.getContentAt(addr, path);
+		const held = drafted ? valueIn(value, path) : undefined;
+		if (!drafted || valueEqual(held, valueIn(doc.getStored(addr), path)))
+			return reader.getContentAt(addr, path);
+		if (held && typeof held === 'object') return held as Content;
+		const leaf = schemaAt(field.schema, path);
+		return leaf && declaredContent(held, baseType(leaf) === 'richtext');
 	}
 
 	// ── Focus: one answer, two callers (`leaves.ts`) ─────────────────────────────
