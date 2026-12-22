@@ -24,7 +24,7 @@ import { toggleList } from './list-toggle.js';
 import { splitTaskItem, toggleTask } from './tasks.js';
 import { joinAll, joinLists, touching } from './touching.js';
 import { isList } from './list-node.js';
-import { announce, heldDown } from './leave.js';
+import { heldDown } from './leave.js';
 import { LIST_KEYS } from './shortcuts.js';
 
 /**
@@ -234,7 +234,7 @@ function outdent(itemType: NodeType): Command {
 		if (tail?.firstChild?.type === itemType && tail.attrs.start != null && tail.attrs.start !== 1)
 			tr.setNodeMarkup(tailPos, null, { ...tail.attrs, start: 1 });
 		joinLists(tr, tailPos);
-		dispatch(announce(state, tr, 'lifted').scrollIntoView());
+		dispatch(tr.scrollIntoView());
 		return true;
 	};
 }
@@ -509,7 +509,7 @@ function nestBlocks(itemType: NodeType, paragraph: NodeType, bullet: NodeType): 
 		const tr = wrapped;
 		joinAll(tr, [tr.mapping.map(range.start, -1), tr.mapping.map(range.end, 1)]);
 		if (!withinNesting(tr.doc)) return false;
-		dispatch?.(announce(state, tr, 'nested').scrollIntoView());
+		dispatch?.(tr.scrollIntoView());
 		return true;
 	};
 }

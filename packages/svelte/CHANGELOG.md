@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
+
 **A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
 
 **A comment stays with its text through list keys, a table's cells and undo.** Tab, Shift-Tab and moving a block carry the comments on it, where they were dropped; merging or clearing cells and pasting a copy of a table no longer leave a comment twice or on text that is gone; and an undo does not bring back a comment that has since been placed again.
