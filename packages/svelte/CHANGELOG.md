@@ -28,7 +28,7 @@
 
 **What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
 
-**A section is marked by a line.** It is as tall as the section's name while shut, and runs beside its fields while open, where a chevron stood before the name.
+**A shut section is a pill**, and a card's shut sections stand side by side, where each took a line behind a chevron. An open one takes the whole width, with a line beside its fields.
 
 **One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
 

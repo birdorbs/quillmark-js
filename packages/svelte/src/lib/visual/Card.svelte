@@ -698,13 +698,17 @@
 		flex-direction: column;
 		gap: var(--_qm-space-2);
 	}
-	.qm-card-meta,
-	.qm-groups {
+	.qm-card-meta {
 		display: flex;
 		flex-direction: column;
-	}
-	.qm-card-meta {
 		gap: var(--_qm-space-2);
+	}
+	/* Shut sections stand side by side and wrap; the open one takes the row whole. The lines
+	 need no gap, a head standing taller than its pill. */
+	.qm-groups {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: calc(var(--_qm-space) + var(--_qm-space-half));
 	}
 	/* The danger ink at the size a glyph's stroke reads at beside a word: a mark, not a
 	 badge, so it says something under here is wrong and leaves the saying to the fields. */
@@ -734,36 +738,30 @@
 		--row-gap: var(--_qm-space-3);
 		row-gap: var(--row-gap);
 	}
-	/* A section's line, on the column, says whether it is open: as tall as the name while it
-	 is shut, and down to the last field's foot while it is open, in the ink of the name it
-	 stands by. On the group, whose height the panel's track animates, so the line draws
-	 out and in with the fields; a border, which forced colours keep. */
+	/* A shut section is as wide as its name: the panel under it contributes no width, being
+	 a size container. */
 	.qm-group {
+		--name-line: calc(var(--_qm-text-body) * var(--_qm-leading-tight));
+		--head: max(var(--_qm-tap-min), calc(var(--name-line) + 5 * var(--_qm-space)));
 		position: relative;
-		--line-inset: max(
-			var(--_qm-space-2),
-			calc((var(--_qm-tap-min) - var(--_qm-text-body) * var(--_qm-leading-tight)) / 2)
-		);
+		max-width: 100%;
 	}
-	.qm-group::before {
+	.qm-group.qm-open {
+		flex: 0 0 100%;
+	}
+	/* The open section's line, from its name to its last field's foot. On the group, whose
+	 height the panel's track animates, so it draws out with the fields; a border, which
+	 forced colours keep. */
+	.qm-group.qm-open::before {
 		content: '';
 		position: absolute;
-		inset-block: var(--line-inset);
+		inset-block: calc((var(--head) - var(--name-line)) / 2) var(--_qm-space-3);
 		inset-inline-start: 0;
-		border-inline-start: calc(2 * var(--_qm-border-width)) solid var(--_qm-divider);
+		border-inline-start: calc(2 * var(--_qm-border-width)) solid var(--_qm-ink-label);
 		pointer-events: none;
-		transition: border-color var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
-	.qm-group:has(.qm-group-header:hover)::before {
-		border-color: var(--_qm-ink-label);
-	}
-	.qm-group.qm-open::before {
-		inset-block-end: var(--_qm-space-3);
-		border-color: var(--_qm-ink-label);
-	}
-	/* A row of the accordion. It lies on the page as the labels do, a step over them in size
-	 and set in behind its line, so it reads as neither a label nor a heading of the body:
-	 a heading in the text is bold and starts on the column. */
+	/* A pill while shut and a plain name while open. Both set the name in by one step, so it
+	 stands on the edge its fields keep. */
 	.qm-group-header {
 		display: flex;
 		align-items: center;
@@ -771,16 +769,27 @@
 		min-width: 0;
 		border: none;
 		background: transparent;
-		padding: var(--_qm-space-2) 0;
-		padding-inline-start: var(--_qm-nest);
+		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		font-weight: var(--_qm-weight-mid);
 		line-height: var(--_qm-leading-tight);
 		cursor: pointer;
-		color: var(--_qm-ink-label);
 		text-align: start;
-		transition: color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		transition:
+			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
+			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-group:not(.qm-open) .qm-group-header {
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-surface-pill);
+		color: var(--_qm-ink-default);
+	}
+	@media (hover: hover) {
+		.qm-group:not(.qm-open) .qm-group-header:hover {
+			background: var(--_qm-surface-band);
+			color: var(--_qm-ink);
+		}
 	}
 	/* The header row: the press target, and beside it the guidance marker a headed
 	 section carries (`FieldHint`), which is its own control and so not inside the
@@ -792,30 +801,30 @@
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space);
-		min-height: var(--_qm-tap-min);
+		min-height: var(--head);
 	}
 	.qm-group-header::after {
 		content: '';
 		position: absolute;
 		inset: 0;
 	}
-	/* Open shares hover's ink step, the line's length being the other cue. */
-	.qm-group-header:hover,
 	.qm-group.qm-open .qm-group-header {
 		color: var(--_qm-ink);
 	}
 	.qm-group-panel {
 		display: grid;
 		grid-template-rows: 0fr;
-		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
+	/* The opening alone is eased: a shut section is a pill's width from its first frame, and
+	 its fields would fold to that width on the way out. */
 	.qm-group.qm-open .qm-group-panel {
 		grid-template-rows: 1fr;
+		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
 	/* A reveal's landing measures its target one flush after asking, where a track mid-flight
 	 still reads its start value, so nothing about the panels animates for it
 	 (`revealLeaf`). */
-	.qm-groups.qm-instant .qm-group-panel {
+	.qm-groups.qm-instant .qm-group.qm-open .qm-group-panel {
 		transition: none;
 	}
 	/* Two boxes because the track is the only thing that animates: a field sits at its open
@@ -895,6 +904,12 @@
 	}
 	/* The placeholder's GrayText would read the automatic title as disabled. */
 	@media (forced-colors: active) {
+		.qm-group:not(.qm-open) .qm-group-header {
+			outline: var(--_qm-border-width) solid ButtonText;
+		}
+		.qm-group:not(.qm-open) .qm-group-header:focus-visible {
+			outline: var(--_qm-ring);
+		}
 		.qm-card-title::placeholder {
 			color: CanvasText;
 		}

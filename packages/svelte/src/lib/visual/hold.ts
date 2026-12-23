@@ -14,7 +14,7 @@ import { rungMs, rungStyle } from '../core/rungs.js';
  * scroller takes back what the anchor moved. Where it has no room to, near the top of the page,
  * the header rises with the page.
  *
- * Per frame, because both panels move over the motion rung: a trip taken once is taken
+ * Per frame, because the opening panel moves over the motion rung: a trip taken once is taken
  * against a track that has not moved yet, the same flush a reveal's landing measures in
  * (`Card.revealLeaf`). `instant`, because a host's `scroll-behavior: smooth` would
  * otherwise animate each frame's correction toward the one before it.
