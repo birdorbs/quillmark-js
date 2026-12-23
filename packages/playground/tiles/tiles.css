@@ -179,3 +179,128 @@
 		border: 1px solid CanvasText;
 	}
 }
+
+/* The sections, three ways beside the shipped one. All three drop the nesting stroke and the
+   indent it stands in, so a section's tiles share the edges of the tiles above it, and stand
+   the chevron at the end of the row, where a select's stands. */
+.tiles:is(.sections-heading, .sections-tray, .sections-single) {
+	& .qm-groups {
+		margin-inline: var(--_qm-column);
+		gap: 8px;
+	}
+	& .qm-group {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--_qm-radius);
+		transition:
+			background-color 200ms,
+			box-shadow 200ms;
+	}
+	& .qm-group-head {
+		min-height: 44px;
+		padding-inline: var(--tile-pad) 36px;
+	}
+	& .qm-group-header {
+		padding-inline: 0;
+	}
+	& .qm-group-header .qm-group-chevron {
+		position: absolute;
+		inset-inline-end: var(--tile-pad);
+		transform: rotate(90deg);
+	}
+	& .qm-group.qm-open .qm-group-header .qm-group-chevron {
+		transform: rotate(-90deg);
+	}
+	& .qm-group-panel-inner {
+		margin-inline: 0;
+		padding-inline: 0;
+	}
+	& .qm-group-panel-inner > .qm-fields {
+		padding-block: 0;
+	}
+}
+
+/* Heading: the name in the card title's voice, on a hairline, its tiles flush under it. */
+.tiles.sections-heading {
+	& .qm-groups {
+		gap: 0;
+	}
+	& .qm-group {
+		border-radius: 0;
+		border-top: 1px solid var(--tile-edge);
+	}
+	& .qm-group-head {
+		padding-inline-start: 0;
+	}
+	& .qm-group-header {
+		color: var(--_qm-ink);
+		font-weight: 600;
+	}
+	& .qm-group-header .qm-group-chevron {
+		inset-inline-end: 4px;
+		color: var(--_qm-ink-label);
+	}
+	& .qm-group.qm-open .qm-group-panel-inner > .qm-fields {
+		padding-block-end: 16px;
+	}
+}
+
+/* Tray and one tile: a shut section is a tile like any other. */
+.tiles:is(.sections-tray, .sections-single) .qm-group {
+	background: var(--tile-fill);
+	box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+.tiles:is(.sections-tray, .sections-single) .qm-group-header {
+	color: var(--_qm-ink);
+}
+
+/* Tray: open, it sinks, and holds its fields as tiles. */
+.tiles.sections-tray {
+	& .qm-group.qm-open {
+		background: light-dark(#fff, #1d1d1f);
+	}
+	& .qm-group-panel-inner {
+		padding-inline: 8px;
+	}
+	& .qm-group.qm-open .qm-group-panel-inner > .qm-fields {
+		padding-block-end: 8px;
+	}
+}
+
+/* One tile: open, the tile grows, and its fields are ruled rows inside it. */
+.tiles.sections-single {
+	& .qm-group-panel-inner > .qm-fields,
+	& .qm-group-panel-inner .qm-object-flat > .qm-object-grid {
+		--row-gap: 0px;
+		column-gap: 0;
+	}
+	& .qm-group-panel-inner > .qm-fields > .qm-field:not(:has(.qm-object-flat)),
+	& .qm-group-panel-inner .qm-object-flat > .qm-object-grid > .qm-object-prop {
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	/* Ruled past its own width, for a short field with no neighbour; the panel clips it. */
+	& .qm-group-panel-inner > .qm-fields > .qm-field:not(:has(.qm-object-flat))::before,
+	& .qm-group-panel-inner .qm-object-flat > .qm-object-grid > .qm-object-prop::before {
+		content: '';
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		width: 100vw;
+		height: 1px;
+		background: var(--tile-edge);
+		pointer-events: none;
+	}
+	& .qm-group-panel-inner > .qm-fields > .qm-field:not(:has(.qm-object-flat)):focus-within,
+	& .qm-group-panel-inner .qm-object-flat > .qm-object-grid > .qm-object-prop:focus-within {
+		background: var(--tile-live);
+		box-shadow: inset 0 0 0 1.5px var(--tile-live-edge);
+		border-radius: var(--_qm-radius-inner);
+	}
+	& .qm-group-panel-inner {
+		border-end-start-radius: var(--_qm-radius);
+		border-end-end-radius: var(--_qm-radius);
+	}
+}

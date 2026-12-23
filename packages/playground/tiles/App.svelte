@@ -73,7 +73,14 @@
 	let dark = $state(
 		themed ? themed === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
 	);
+	const SECTIONS = [
+		['now', 'Today'],
+		['heading', 'Heading'],
+		['tray', 'Tray'],
+		['single', 'One tile']
+	] as const;
 	let tiles = $state(true);
+	let sections = $state<(typeof SECTIONS)[number][0]>('single');
 	let paged = $state(matchMedia('(min-width: 60rem)').matches);
 	let picked = $state<string>(DOCS[0][0]);
 	let open = $state.raw<Open>();
@@ -135,9 +142,17 @@
 		</div>
 		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
+		{#if tiles}
+			<div class="pair wide" role="group" aria-label="Section style">
+				{#each SECTIONS as [name, title] (name)}
+					<button aria-pressed={sections === name} onclick={() => (sections = name)}>{title}</button
+					>
+				{/each}
+			</div>
+		{/if}
 	</header>
 	<main>
-		<section class={['edit', { tiles }]} aria-label="Editor">
+		<section class={['edit', tiles && ['tiles', `sections-${sections}`]]} aria-label="Editor">
 			{#if error}
 				<p class="note">This document didn't open: {error}</p>
 			{:else if open && now}
@@ -218,12 +233,24 @@
 	.pair {
 		display: flex;
 	}
+	.wide {
+		flex: 1 0 100%;
+	}
+	header .wide button {
+		flex: 1;
+		padding: 0 4px;
+	}
+	.pair button {
+		border-radius: 0;
+	}
+	.pair button + button {
+		border-left: 0;
+	}
 	.pair button:first-child {
 		border-radius: 8px 0 0 8px;
 	}
 	.pair button:last-child {
 		border-radius: 0 8px 8px 0;
-		border-left: 0;
 	}
 	.pair button[aria-pressed='true'] {
 		background: var(--qm-fg);
@@ -259,6 +286,12 @@
 		margin: 0;
 	}
 	@media (width >= 60rem) {
+		.wide {
+			flex: none;
+		}
+		header .wide button {
+			padding: 0 12px;
+		}
 		.paged main {
 			grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
 		}
