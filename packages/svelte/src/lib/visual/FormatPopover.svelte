@@ -6,7 +6,7 @@
  field's or a by-value one (an array's element, a subform's cell), reached through
  its views. A non-empty selection in the active leaf
  raises it over that leaf's selection rect, or in a table cell under the cell's row,
- which it would otherwise cover; each button dispatches a PM `toggleMark`
+ which it would otherwise cover; each button dispatches a mark toggle
  command straight at the leaf's `EditorView`, whose own `dispatchTransaction` commits
  the result as it commits a keystroke: a field's lowers it to `markOps` through
  `apply` (field.ts), a by-value leaf's hands the re-encoded value to its parent
@@ -79,7 +79,6 @@
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
 	const t = wording();
-	import { toggleMark } from 'prosemirror-commands';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { NodeSelection, type Command } from 'prosemirror-state';
 	import type { EditorView } from 'prosemirror-view';
@@ -90,7 +89,10 @@
 	import {
 		FIELD_KEYS,
 		LIST_KEYS,
+		carriesMark,
 		hasMarks,
+		listsAll,
+		markToggle,
 		rangeAnchor,
 		toggleList,
 		type RangeAnchor
@@ -152,6 +154,9 @@
 	]);
 
 	let open = $state(false);
+	/** The buttons whose formatting the whole selection carries, by their icon. One carried
+	 *  in part is not among them: a press puts it on the rest. */
+	let pressed = $state<readonly IconName[]>([]);
 	/** Whether the leaf under the selection holds lists: a body does, a one-line field
 	 *  and a table cell do not. */
 	let listable = $state(false);
@@ -173,7 +178,7 @@
 	 *  without it is no longer the leaf's `focusedView`. */
 	let surfaceView: EditorView | undefined;
 	/** A pointer is down outside this surface: the selection is still being made. */
-	let pressed = false;
+	let pointing = false;
 	/** The surface is being worked from the keyboard: entered by its key, until the focus
 	 *  goes back to the text or anywhere else. */
 	let keyed = false;
@@ -215,7 +220,7 @@
 		// Costs nothing to hold: the anchor minted below goes on measuring while this
 		// returns early, so a surface frozen here still tracks the selection it covers.
 		if (insidePopover) return;
-		if (pressed) return;
+		if (pointing) return;
 		const view = activeLeafView();
 		// A non-empty selection that is not a node's. Select-all is one: an `AllSelection`,
 		// which spans text like any range. A node selection covers a leaf block (an island,
@@ -245,7 +250,7 @@
 		portalTarget = view.dom.closest<HTMLElement>('[data-qm-root]') ?? undefined;
 		listable = !!view.state.schema.nodes.list_item;
 		markable = !!view.state.schema.marks.font_family;
-		family = familyInSelection(view.state);
+		readState(view);
 		surfaceView = view;
 		const { from, to } = view.state.selection;
 		const cell = view.dom.closest('.qm-table-cell');
@@ -253,6 +258,17 @@
 		anchor = row ? across(rangeAnchor(view, from, to), [row, cell!]) : rangeAnchor(view, from, to);
 		side = row ? 'bottom' : 'top';
 		open = true;
+	}
+
+	/** What the selection carries, for the controls to state. Apart from `sync`, which
+	 *  leaves a surface holding the focus as it is, since an action from there changes it. */
+	function readState({ state }: EditorView): void {
+		const { marks } = state.schema;
+		pressed = [
+			...MARKS.filter((m) => marks[m.name] && carriesMark(state, marks[m.name])),
+			...LISTS.filter((l) => listsAll(state, l.ordered))
+		].map((b) => b.icon);
+		family = familyInSelection(state);
 	}
 
 	/** Whitespace alone is a selection the pointer makes by accident, at the end of a
@@ -295,12 +311,12 @@
 		// A press on the surface is not a selection gesture, and lowering it here would
 		// take the button out from under the pointer before its click.
 		if (contentEl?.contains(e.target as Node)) return;
-		pressed = true;
+		pointing = true;
 		open = false;
 	}
 	function onPointerUp(): void {
-		if (!pressed) return;
-		pressed = false;
+		if (!pointing) return;
+		pointing = false;
 		released = true;
 		deferredSync();
 	}
@@ -335,6 +351,7 @@
 	/** After an action: back to the text, unless the surface is being worked from the
 	 *  keyboard, where the next action is one more key away. */
 	function settle(view: EditorView): void {
+		readState(view);
 		if (!keyed) view.focus();
 		sync();
 	}
@@ -423,7 +440,7 @@
 			linkPromptOpen = true;
 			return;
 		}
-		toggleMark(type)(view.state, view.dispatch);
+		markToggle(type)(view.state, view.dispatch);
 		settle(view);
 	}
 
@@ -613,6 +630,7 @@
 										data-qm-tip-keys={keycap(m.keys)}
 										aria-label={m.label}
 										aria-keyshortcuts={keyshortcut(m.keys)}
+										aria-pressed={pressed.includes(m.icon)}
 										onmousedown={keepFocus}
 										onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
 									>
@@ -644,6 +662,7 @@
 											data-qm-tip-keys={keycap(l.keys)}
 											aria-label={l.label}
 											aria-keyshortcuts={keyshortcut(l.keys)}
+											aria-pressed={pressed.includes(l.icon)}
 											onmousedown={keepFocus}
 											onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
 										>
@@ -676,10 +695,7 @@
 	}
 	/* Chrome, type, target floor, hover fill and disabled recede come from
 	 `.qm-icon-btn` (controls.css). The ink is stated because the family deliberately
-	 declares none: its callers disagree, and a popover over content reads at the card's.
-
-	 No state for a mark the selection already carries: a run may carry one over part of
-	 itself, which a two-state button has no third face for. */
+	 declares none: its callers disagree, and a popover over content reads at the card's. */
 	.qm-format-divider {
 		align-self: stretch;
 		width: var(--_qm-border-width);
@@ -689,6 +705,10 @@
 	.qm-mark-btn {
 		padding: var(--_qm-space) var(--_qm-space-2);
 		color: var(--_qm-ink);
+	}
+	.qm-mark-btn[aria-pressed='true'] {
+		background: var(--_qm-accent-tint);
+		color: var(--_qm-accent);
 	}
 	/* The link input's box, a pick rather than a typed value. */
 	.qm-font-select {
