@@ -4,11 +4,12 @@
 //
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
-// keystroke. It is instant: no `scroll-behavior` on the container.
+// keystroke. Down the page it glides (`glide.ts`), and no `scroll-behavior` is on the container.
 import type { FieldRegion } from '@quillmark/wasm';
 import { enclosing, type Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
+import { createGlide, type Glide } from './glide.js';
 import { cutWashes, washBoxes } from './wash.js';
 import {
 	boxesForField,
@@ -147,7 +148,8 @@ export function createBridge(
 	/** Takes a read of the session that threw from a listener, which has no caller to throw to. */
 	fault: (err: unknown) => void = (err) => {
 		throw err;
-	}
+	},
+	glide: Glide = createGlide(container)
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
@@ -170,21 +172,27 @@ export function createBridge(
 		}
 	}
 
-	// Where the % rect `pct` on `slot` currently sits: a throwaway absolute marker, measured and
-	// removed.
+	// Where the % rect `pct` on `slot` sits once the pane has settled: a throwaway absolute marker,
+	// measured and removed. Read mid-glide as it stands, the next keystroke would send the pane
+	// somewhere else.
 	function measure(slot: PageSlot, pct: PercentRect): DOMRect {
 		const marker = document.createElement('div');
 		applyPercentRect(marker, pct);
 		slot.el.appendChild(marker);
 		const rect = marker.getBoundingClientRect();
 		marker.remove();
-		return rect;
+		const left = glide.left();
+		return left ? new DOMRect(rect.x, rect.y - left, rect.width, rect.height) : rect;
 	}
 
-	// Centre `target` vertically in `port`; the cross axis takes the minimum trip.
-	function centre(target: DOMRect, port: DOMRect): void {
-		container.scrollTop += target.top + target.height / 2 - (port.top + port.height / 2);
+	// Centre `target` vertically in `port`; the cross axis takes the minimum trip. A pane just shown
+	// opens where it is wanted, since no one saw it stand anywhere else.
+	function centre(target: DOMRect, port: DOMRect, arriving: boolean): void {
+		down(target.top + target.height / 2 - (port.top + port.height / 2), arriving);
 		reveal(target, port);
+	}
+	function down(by: number, arriving: boolean): void {
+		glide.by(by, arriving ? 'once' : undefined);
 	}
 	function reveal(target: DOMRect, port: DOMRect): void {
 		if (target.left < port.left) container.scrollLeft += target.left - port.left - GUTTER;
@@ -195,7 +203,10 @@ export function createBridge(
 	// ResizeObserver.
 	if (typeof ResizeObserver !== 'undefined') {
 		const observer = new ResizeObserver(() => {
-			if (!hasBox(container.getBoundingClientRect())) return cutWashes(slots);
+			if (!hasBox(container.getBoundingClientRect())) {
+				glide.stop();
+				return cutWashes(slots);
+			}
 			if (!held.run) return;
 			const trip = held.run;
 			held.run = undefined;
@@ -209,7 +220,7 @@ export function createBridge(
 		unlisten.push(() => observer.disconnect());
 	}
 
-	function scrollToField(field: string): boolean {
+	function scrollToField(field: string, arriving = false): boolean {
 		cancel();
 		const box = boxesForField(field, session.fieldBoxes(field), () => session.regions())[0];
 		if (!box) return false;
@@ -218,11 +229,11 @@ export function createBridge(
 		const port = container.getBoundingClientRect();
 		// Placed, so `true`; a pane with no box yet is not a no.
 		if (!hasBox(port)) {
-			held.run = () => void scrollToField(field);
+			held.run = () => void scrollToField(field, true);
 			return true;
 		}
 		// A discrete act, so it centres every time.
-		centre(measure(slot, rectToPercent(box.rect, slot.size)), port);
+		centre(measure(slot, rectToPercent(box.rect, slot.size)), port, arriving);
 		return true;
 	}
 
@@ -270,9 +281,9 @@ export function createBridge(
 		const middle = port.top + port.height / 2;
 		const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom);
 		const nearest = rects.reduce((a, b) => (away(b) < away(a) ? b : a));
-		if (nearest.height < port.height) return centre(nearest, port);
+		if (nearest.height < port.height) return centre(nearest, port, arriving);
 		// Taller than the pane, so it is read from its head.
-		container.scrollTop += nearest.top - port.top - GUTTER;
+		down(nearest.top - port.top - GUTTER, arriving);
 		reveal(nearest, port);
 	}
 
@@ -337,11 +348,11 @@ export function createBridge(
 		const travel = Math.abs(target.top + target.height / 2 - (port.top + port.height / 2));
 		if (arriving || travel > port.height) washBoxes(slots, field, [lineOf(region, field)]);
 		if (clearOfTheFold(target, port)) return reveal(target, port);
-		if (!inView(target, port)) return centre(target, port);
+		if (!inView(target, port)) return centre(target, port, arriving);
 		// Still in view, so the least trip down too: the line under the reader's eye stays there.
 		const room = clearance(target, port);
 		const above = target.top - room - port.top;
-		container.scrollTop += above < 0 ? above : target.bottom + room - port.bottom;
+		down(above < 0 ? above : target.bottom + room - port.bottom, arriving);
 		reveal(target, port);
 	}
 

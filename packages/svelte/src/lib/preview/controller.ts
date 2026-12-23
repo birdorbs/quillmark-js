@@ -5,6 +5,7 @@ import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
 import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
+import { createGlide } from './glide.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport, type Strip } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
@@ -224,6 +225,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	let hover: HoverController | undefined;
 	// Outlives the bridge rebuild, so a trip held for a pane with no box crosses it.
 	const held: HeldTrip = {};
+	const glide = createGlide(container);
 
 	function attach(): void {
 		const from = session;
@@ -238,7 +240,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			((at: Landing): void => {
 				if (current()) opts.onPick?.(at);
 			});
-		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed);
+		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, glide);
 		if (pick) hover = createHover(from, container, paintLoop.slots, failed);
 	}
 	function detach(): void {
@@ -336,6 +338,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		// put on a page is that thing's.
 		if ((ev.type === 'pointerdown' || ev.type === 'keydown') && ev.target !== container) return;
 		if (ev.type === 'keydown' && !SCROLL_KEYS.has((ev as KeyboardEvent).key)) return;
+		glide.stop();
 		// Both zoom.
 		if (ev.type === 'wheel' && (ev as WheelEvent).ctrlKey) return;
 		if (ev.type === 'touchmove' && (ev as TouchEvent).touches?.length > 1) return;
@@ -378,6 +381,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		},
 		endFollow,
 		setZoom(zoom) {
+			glide.stop();
 			viewport.setZoom(zoom);
 		},
 		zoom: () => viewport.zoom(),
@@ -386,6 +390,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		keepClear: (strip) => viewport.keepClear(strip),
 		setSession(next) {
 			if (next === session) return;
+			glide.stop();
 			cutWashes(paintLoop.slots);
 			session = next;
 			paintLoop.setSession(next);
@@ -400,6 +405,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		},
 		destroy() {
 			destroyed = true;
+			glide.stop();
 			for (const type of HAND) container.removeEventListener(type, byHand);
 			cancelFollow();
 			detach();
