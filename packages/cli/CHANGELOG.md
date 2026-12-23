@@ -18,6 +18,8 @@
 
 **`serve` exits when its port is taken**, where it printed the error and hung, and **`--watch` follows a `quills/` folder that is moved away and back**, as a branch switch does, where it went quiet.
 
+**`check --regions` renders a document with its images**, where it warned `image::missing` for each one beside the document, and so failed under `--strict`.
+
 **`build` deletes nothing beside its output.** It packed into `<out>.quiver`, clearing whatever stood there.
 
 **A document link that unpacks past 16 MB is refused**, where a link of about 1 MB could unpack to 1 GB and end the tab.
