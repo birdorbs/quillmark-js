@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
+
+**Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
+
 **The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
 
 **`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.
