@@ -21,8 +21,8 @@ import {
 
 /**
  * Every trip is held while the pane has no box to measure against; the last one held runs when it
- * has one again. A follow washes where it landed when the pane was hidden or travelled to it, and
- * when `arriving` says a recompile cut that wash short.
+ * has one again. A follow washes where it landed when the pane was hidden or travelled to it.
+ * `washed` is how far that wash had played when a recompile cut it, for the follow to resume.
  */
 export interface BridgeController {
 	/**
@@ -34,12 +34,12 @@ export interface BridgeController {
 	 * nearest one comes. A field this compile places nowhere is followed to what it sits in: its
 	 * row, its list, its card, and a card that prints nothing to the end of what comes before it.
 	 */
-	followField(field: string, arriving?: boolean): void;
+	followField(field: string, washed?: number): void;
 	/**
 	 * Bring the caret rect at `field`/`pos` into view; a no-op off-content or when already clear of
 	 * the fold.
 	 */
-	focusPosition(field: string, pos: number, arriving?: boolean): void;
+	focusPosition(field: string, pos: number, washed?: number): void;
 	/** Drop the caret trip still waiting on the session. */
 	cancel(): void;
 	destroy(): void;
@@ -77,11 +77,12 @@ const CLICK_SLACK_PX = 2;
  */
 export function clearOfTheFold(target: VerticalSpan, port: VerticalSpan): boolean {
 	if (target.height >= port.height) return target.top <= port.top && target.bottom >= port.bottom;
-	const clearance = Math.min(
-		Math.max(target.height, MIN_CLEARANCE),
-		(port.height - target.height) / 3
-	);
-	return target.top - clearance >= port.top && target.bottom + clearance <= port.bottom;
+	const room = clearance(target, port);
+	return target.top - room >= port.top && target.bottom + room <= port.bottom;
+}
+
+function clearance(target: VerticalSpan, port: VerticalSpan): number {
+	return Math.min(Math.max(target.height, MIN_CLEARANCE), (port.height - target.height) / 3);
 }
 
 /** What a target revealed across keeps between it and the pane's edge, in CSS px. */
@@ -264,18 +265,18 @@ export function createBridge(
 		return [{ ...last, rect: [x0, y0, x1, Math.min(y1, y0 + FOOT_PT)] }];
 	}
 
-	function followField(field: string, arriving = false): void {
+	function followField(field: string, washed?: number): void {
 		cancel();
 		const port = container.getBoundingClientRect();
 		if (!hasBox(port)) {
-			held.run = () => followField(field, true);
+			held.run = () => followField(field, 0);
 			return;
 		}
 		const middle = port.top + port.height / 2;
 		const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom, 0);
 		let nearest: DOMRect | undefined;
 		const { boxes, own } = placed(field);
-		if (own && arriving) washBoxes(slots, field, boxes);
+		if (own && washed !== undefined) washBoxes(slots, field, boxes, washed);
 		for (const box of boxes) {
 			const slot = slots[box.page];
 			if (!slot) continue;
@@ -284,7 +285,7 @@ export function createBridge(
 			if (!nearest || away(rect) < away(nearest)) nearest = rect;
 		}
 		if (!nearest) return;
-		if (own && !arriving) washBoxes(slots, field, boxes);
+		if (own && washed === undefined) washBoxes(slots, field, boxes);
 		// A box too tall to centre whole is read from its head.
 		if (nearest.height > port.height * (1 - SHOWN)) {
 			container.scrollTop += nearest.top - port.top - port.height * (SHOWN / 4);
@@ -301,10 +302,10 @@ export function createBridge(
 		next = undefined;
 	}
 
-	function focusPosition(field: string, pos: number, arriving = false): void {
+	function focusPosition(field: string, pos: number, washed?: number): void {
 		cancel();
 		if (asked) {
-			next = () => focusPosition(field, pos, arriving);
+			next = () => focusPosition(field, pos, washed);
 			return;
 		}
 		const trip = (asked = { wanted: true });
@@ -316,7 +317,7 @@ export function createBridge(
 		void take(
 			() => session.locate(field, pos),
 			(region) => {
-				if (over() && region) land(region, field, pos, arriving);
+				if (over() && region) land(region, field, pos, washed);
 			},
 			(err) => {
 				if (over()) fault(err);
@@ -333,26 +334,38 @@ export function createBridge(
 		return { page, rect: [across?.rect[0] ?? x0, y0, across?.rect[2] ?? x1, y1] };
 	}
 
-	function land(region: FieldRegion, field: string, pos: number, arriving: boolean): void {
+	function land(region: FieldRegion, field: string, pos: number, washed?: number): void {
 		const slot = slots[region.page];
 		if (!slot) return;
 		// Held before the fold test, which would call a zero-sized pane clear. The request is held,
 		// so it re-locates against the compile current on return.
 		const port = container.getBoundingClientRect();
 		if (!hasBox(port)) {
-			held.run = () => focusPosition(field, pos, true);
+			held.run = () => focusPosition(field, pos, 0);
 			return;
 		}
-		if (arriving) washBoxes(slots, field, [lineOf(region, field)]);
+		const line = lineOf(region, field);
+		if (washed !== undefined) washBoxes(slots, field, [line], washed);
 		// Called per keystroke, so it moves the pane only when the caret has left the fold; across,
 		// the least trip.
 		const target = measure(slot, rectToPercent(region.rect, slot.size));
-		if (clearOfTheFold(target, port)) return reveal(target, port);
+		const span = measure(slot, rectToPercent(line.rect, slot.size));
+		const across = span.width + 2 * GUTTER <= port.width ? span : target;
+		if (clearOfTheFold(target, port)) return reveal(across, port);
+		// Still in view: the least trip down too, so the line under the reader's eye stays there.
+		if (inView(target, port)) {
+			const room = clearance(target, port);
+			const above = target.top - room - port.top;
+			container.scrollTop += above < 0 ? above : target.bottom + room - port.bottom;
+			return reveal(across, port);
+		}
 		// A caret typed past the fold is half a pane from its centre; one further off was not
 		// followed there by eye.
-		const travel = Math.abs(target.top + target.height / 2 - (port.top + port.height / 2));
-		if (travel > port.height && !arriving) washBoxes(slots, field, [lineOf(region, field)]);
-		centre(target, port);
+		const middle = port.top + port.height / 2;
+		const travel = Math.abs(target.top + target.height / 2 - middle);
+		if (travel > port.height && washed === undefined) washBoxes(slots, field, [line]);
+		container.scrollTop += target.top + target.height / 2 - middle;
+		reveal(across, port);
 	}
 
 	return {

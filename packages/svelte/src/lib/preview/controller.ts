@@ -7,7 +7,7 @@ import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport, type Strip } from './viewport.js';
-import { cutWashes, washField, washing } from './wash.js';
+import { cutWashes, playedTo, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
 import { cutMarks, markField } from './mark.js';
 import { mergePreviewStrings, type PreviewStringsInput } from './strings.js';
@@ -313,15 +313,15 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	// so the moves of one frame share one locate. `refresh` locates at once and supersedes it.
 	let pending: number | undefined;
 	let entering: ReturnType<typeof setTimeout> | undefined;
-	function follow(arriving = false): void {
+	function follow(washed?: number): void {
 		cancelFollow();
 		if (!followed) return;
 		const { field, pos } = followed;
 		guarded(
 			() =>
 				pos === undefined
-					? bridge?.followField(field, arriving)
-					: bridge?.focusPosition(field, pos, arriving),
+					? bridge?.followField(field, washed)
+					: bridge?.focusPosition(field, pos, washed),
 			undefined
 		);
 	}
@@ -352,13 +352,13 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	return {
 		refresh(change) {
 			// A plane is laid at the layout it washed; a recompile may have moved the ink under it.
-			const arriving = !!followed && washing(paintLoop.slots, followed.field);
+			const washed = followed && playedTo(paintLoop.slots, followed.field);
 			cutWashes(paintLoop.slots);
 			hover?.clear();
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
 			mark();
-			follow(arriving);
+			follow(washed);
 		},
 		scrollToField(field) {
 			const placed = guarded(() => bridge?.scrollToField(field) ?? false, false);
@@ -380,7 +380,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			if (followed?.field === field && followed.pos !== undefined) return;
 			cancelFollow();
 			followed = { field };
-			if (from === 'now') entering = setTimeout(follow, CARET_MS);
+			if (from === 'now') entering = setTimeout(() => follow(), CARET_MS);
 		},
 		washField(field) {
 			return guarded(() => washField(session, paintLoop.slots, field), false);

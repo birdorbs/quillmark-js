@@ -243,6 +243,16 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
+	it('the reader scrolling the pane ends it', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.focusPosition({ field: 'main.body', pos: 3 });
+		runFrame();
+		container.dispatchEvent(new Event('wheel'));
+		preview.refresh(change(1));
+		expect(located).toEqual([['main.body', 3]]);
+		preview.destroy();
+	});
+
 	it('a destroyed preview locates nothing it was asked for', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
