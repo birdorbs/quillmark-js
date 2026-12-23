@@ -4,13 +4,21 @@
 
 ## Unreleased
 
+**A date that does not exist is refused, with its digits kept.** Typing 04/31/2026 saved 04/01/2026, and 02/31/2026 saved a date in the year 1202.
+
+**A refused value is marked where it is.** A number and a text box take the red edge a date did, and a list, a table or an object marks the cell at fault. `formatDiagnostic` hears a refused cell as its own `validation::*` diagnostic at its own `path`, where it heard one `edit::field_coercion_failed` for the field; a refused scalar's `args` gain `value`.
+
+**One mark, one meaning.** The accent ring is keyboard focus alone, the box or row being typed in has the dark edge, pink is only a refused value, and a bibliography's warning is no longer red. A character count darkens at its limit and turns red past it.
+
+**Shorter words, and one word for each thing.** Errors say what to enter, a card is "deleted", a listing is "Code" and a heading "Heading" in the `@` menu, and a value that is not among a field's choices, holds several lines or holds formatting is said plainly. New strings: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`. `noCardKinds` and `arrayDrag` are gone.
+
 **An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
 
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
 
 **A paper is written in the editor, from a blank quill, with no markdown and no labels.** `/` inserts a subheading, a display equation, a footnote, a picture from the disk and a reference beside what it offered. `@` lists the bibliography's entries and what the body holds, a figure, a table, a listing, an equation or a heading, and picking one writes the reference and labels its target where it had no label. A table, a code block or a picture shows **Add a caption** under it while the caret is in it, and a figure its place on the page. `$x$`, `$$x$$`, `[@key]`, `@key` and `: ` under a block become what they spell as they are typed or pasted; two sums of money in a sentence stay money. The TeX box grows with its text, and an equation or a footnote left empty goes with its selection. `VisualStrings` holds the words of each: the keys opening `ref`, `figure`, `caption`, `image` and `bibliography`, and `slashName` answers for each new item.
 
-**A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
+**A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Authors in the sentence**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
 
 **What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes. The `bibliography` field takes a `.bib` file by a button or a drop.
 
@@ -56,9 +64,9 @@
 
 **A number field saves the number typed, or refuses it.** A character the field did not take was dropped as it was typed and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1 500` saved 1, and a comma became a point, so `1,500` saved 1.5. Every character now lands, and what is not a number stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
 
-**A refused edit says what the field needs**, as "Needs a whole number, without commas, like 1500.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
+**A refused edit says what the field needs**, as "Enter a whole number.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
 
-**A number past a field's `min` or `max` says the bound**, as "Needs to be from 1 to 9." `diagOutOfRange` is a new string.
+**A number past a field's `min` or `max` says the bound**, as "Enter 1 to 9." `diagOutOfRange` is a new string.
 
 **Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
 

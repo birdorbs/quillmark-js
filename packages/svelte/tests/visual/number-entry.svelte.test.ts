@@ -199,7 +199,7 @@ schema:
 		.main.fields.find((r: ResolvedField) => r.name === 'pages')!;
 	expect(row.source).toBe('default');
 	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
-	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagTypeMismatch('integer'));
+	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberComma('1000'));
 
 	// Escape takes the refused entry back, and the refusal with it, writing nothing.
 	const input = pages.querySelector('input')!;

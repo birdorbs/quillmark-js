@@ -1,5 +1,5 @@
 <!--
- Inline diagnostic display. Errors only, non-gating:
+ Inline diagnostic display. Non-gating:
  purely additive, never disables the field it sits under. Shared by `Field.svelte`
  (a scalar/prose field) and `Card.svelte` (the body leaf, which has no
  `Field.svelte` wrapper), so a card's body diagnostics render the same way a
@@ -19,21 +19,31 @@
 
 	interface Props {
 		diagnostics: Diagnostic[] | undefined;
+		/** The label of the cell the diagnostic at `i` is about, where the cell is not drawn. */
+		cellOf?: (i: number) => string | undefined;
 	}
-	let { diagnostics }: Props = $props();
+	let { diagnostics, cellOf }: Props = $props();
+
+	function said(d: Diagnostic, i: number): string {
+		const text = diagnosticText(d, t.formatDiagnostic, t.strings);
+		const cell = cellOf?.(i);
+		return cell ? t.strings.diagInside(cell, text) : text;
+	}
 
 	const CONTROLS =
 		'[contenteditable="true"], input, button.qm-select, [role="switch"], [role="checkbox"], [role="spinbutton"]';
 
 	const listId = $props.id();
 
+	const refused = $derived(!!diagnostics?.some((d) => d.severity === 'error'));
+
 	/** Under a field's or a property's own control, the list marks that control
-	 *  `aria-invalid` for as long as it stands, so the state reaches assistive tech with
+	 *  `aria-invalid` for as long as an error stands in it, so the state reaches assistive tech with
 	 *  the ring the stack draws (controls.css), and names itself as the control's error
 	 *  message, read after the description the control already carries. */
 	function markInvalid(node: HTMLElement) {
 		const stack = node.parentElement;
-		if (!stack?.matches('.qm-field-stack, .qm-prop-stack')) return;
+		if (!refused || !stack?.matches('.qm-field-stack, .qm-prop-stack')) return;
 		const marked = [...stack.querySelectorAll<HTMLElement>(CONTROLS)];
 		for (const el of marked) {
 			el.setAttribute('aria-invalid', 'true');
@@ -60,7 +70,7 @@
 	     region says it. -->
 	<div class="qm-diag-list" id={listId} {@attach markInvalid}>
 		{#each diagnostics as d, i (i)}
-			<span class="qm-diag-line">{diagnosticText(d, t.formatDiagnostic, t.strings)}</span>
+			<span class={['qm-diag-line', { error: d.severity === 'error' }]}>{said(d, i)}</span>
 		{/each}
 	</div>
 {/if}
@@ -73,6 +83,9 @@
 	}
 	.qm-diag-line {
 		font-size: var(--_qm-text-label);
+		color: var(--_qm-ink-label);
+	}
+	.qm-diag-line.error {
 		color: var(--_qm-danger);
 	}
 </style>

@@ -37,7 +37,7 @@ import {
 	type SlashStrings,
 	type TableChromeStrings
 } from '../core/codec/index.js';
-import type { BodyPlaceholder } from './structure.js';
+import { humanize, type BodyPlaceholder } from './structure.js';
 
 /**
  * The table, equation, footnote, reference, figure and image chrome, the two menus, the shortcut
@@ -114,6 +114,8 @@ export interface VisualStrings
 	// ── Structural undo (the toast a removal raises) ─────────────────────────
 	/** The toast's notice, named for what went: `Authors 2 removed`. */
 	undoRemoved: (what: string) => string;
+	/** The same notice where a card went, the word its control's own: `Findings deleted`. */
+	undoDeleted: (what: string) => string;
 	/** The toast's button, which puts it back. */
 	undoAction: string;
 
@@ -132,9 +134,6 @@ export interface VisualStrings
 	 *  a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
-	/** The drag handle on an `object` row: its tooltip, which draws the keys that move the
-	 *  row beside it. */
-	arrayDrag: string;
 	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
 	 *  last: the words say what typing there does. */
 	arrayStanding: string;
@@ -173,15 +172,34 @@ export interface VisualStrings
 	/** `validation::type_mismatch` and `edit::field_coercion_failed`: the value is not the
 	 *  declared type (`args.expected`, `args.target`). */
 	diagTypeMismatch: (expected: string) => string;
+	/** Either of those on a number typed with commas that spells one without them, `plain`. */
+	diagNumberComma: (plain: string) => string;
 	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
 	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
 	/** `validation::out_of_range`: the number is past a bound the field declares (`args.min`,
 	 *  `args.max`), each absent where the field declares none on that side. */
 	diagOutOfRange: (min: number | undefined, max: number | undefined) => string;
-	/** Any other `edit::` code: the write was refused, and the engine's own account of it
-	 *  goes to `onError`. */
+	/** `validation::enum_violation`: the value is none of the choices, `value` as the choices
+	 *  are drawn (`args.value`). */
+	diagNotAChoice: (value: string) => string;
+	/** The same code on an open matrix (`args.open`): an item added beside the roster has no
+	 *  title. */
+	diagNoTitle: string;
+	/** `validation::not_single_line` and `edit::field_not_single_line`: more than one line in
+	 *  a field of one. */
+	diagOneLine: string;
+	/** `validation::not_plain` and `validation::not_lines`: formatting the field cannot hold. */
+	diagFormatting: string;
+	/** `bibliography::invalid_entry`: an entry that does not read as BibTeX, by its key where it
+	 *  has one and the line it starts on (`args.key`, `args.line`). */
+	diagEntryLeftOut: (key: string | undefined, line: number) => string;
+	/** Any other `edit::` code, and a value of a shape the field does not store: the engine's
+	 *  own account of a refused write goes to `onError`. */
 	diagRefused: string;
+	/** A message drawn away from the cell it is about, on a closed row: the cell's label and
+	 *  the message. */
+	diagInside: (cell: string, message: string) => string;
 	/** What a screen reader hears once the errors the fields draw have changed and come to
 	 *  rest: each error's field label and its text, in the page's order, and none once the
 	 *  last has cleared. */
@@ -297,7 +315,6 @@ export interface VisualStrings
 	unknownKind: (kind: string) => string;
 	retypeLabel: string;
 	retypePlaceholder: string;
-	noCardKinds: string;
 
 	// ── The card body ─────────────────────────────────────────────────────────
 	/** The body leaf's accessible name: no label names it, the body being the one
@@ -332,7 +349,8 @@ export interface VisualStrings
  *   `path` names a spelling the user never typed.
  * - **`edit::field_coercion_failed`**: the type re-words from `args.target`, the offending
  *   value from the app's own control state, being in neither document (unchanged on throw)
- *   nor schema.
+ *   nor schema. A refused scalar's `args.value` is that value; a refused container's cells
+ *   arrive as `validation::*` instead, each at its own `path`.
  * - **`parse::yaml_error_with_location`, `invalid_structure`**: does not re-word. No
  *   `path`; `args` names the block (`blockIndex`) and `location` places the failure in
  *   the document's own coordinates, Quillmark prose riding under no key: the parser's own
@@ -450,12 +468,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewOn: 'On',
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
+	undoDeleted: (what) => `${what} deleted`,
 	undoAction: 'Undo',
 	addCard: 'Add card',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
-	arrayDrag: 'Drag to move',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
 	arrayCount: (_, max) => `Up to ${max}`,
@@ -464,25 +482,33 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	elementUntitled: (label, index) => `${label}, item ${index}`,
 	diagTypeMismatch: (expected) =>
 		expected === 'boolean'
-			? 'Needs to be on or off.'
+			? 'Choose on or off.'
 			: expected === 'integer'
-				? 'Needs a whole number, without commas, like 1500.'
+				? 'Enter a whole number.'
 				: expected === 'number'
-					? 'Needs a number, without commas, like 1500 or 12.5.'
-					: `Needs a ${expected} value.`,
+					? 'Enter a number.'
+					: "This field can't hold that.",
+	diagNumberComma: (plain) => `Leave out the comma: ${plain}.`,
 	diagFormatViolation: (format) =>
 		format === 'date'
-			? 'Not a real date. Check the day and month, or press Today.'
+			? 'Enter a real date.'
 			: format === 'datetime'
-				? 'Not a real date and time. Check the day, month and time.'
+				? 'Enter a real date and time.'
 				: `Doesn't match the ${format} format.`,
 	diagOutOfRange: (min, max) =>
 		min === undefined
-			? `Needs to be ${max} or less.`
+			? `Enter ${max} or less.`
 			: max === undefined
-				? `Needs to be ${min} or more.`
-				: `Needs to be from ${min} to ${max}.`,
-	diagRefused: 'This is not a value the field takes.',
+				? `Enter ${min} or more.`
+				: `Enter ${min} to ${max}.`,
+	diagNotAChoice: (value) => `${value} isn't one of the choices.`,
+	diagNoTitle: 'Enter a title.',
+	diagOneLine: 'Enter one line.',
+	diagFormatting: "This field can't have formatting.",
+	diagEntryLeftOut: (key, line) =>
+		`${key ? `Entry ${key} (line ${line})` : `The entry on line ${line}`} is left out. Check its braces and quotes.`,
+	diagRefused: "This field can't hold that.",
+	diagInside: (cell, message) => `${cell}: ${message}`,
 	diagAnnounced: (issues) => {
 		if (issues.length === 0) return 'No issues.';
 		if (issues.length === 1) return `${issues[0].field}: ${issues[0].message}`;
@@ -494,7 +520,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	fieldDefault: '(default)',
 	fieldReset: 'Reset',
 	enumUnsetTag: 'Default',
-	enumReset: 'Reset to default',
+	enumReset: 'Reset',
 	enumClear: 'Clear',
 	matrixHeld: (held) => `${held} selected`,
 	matrixAdd: (list) => (list ? `Add to ${list}` : 'Add'),
@@ -510,7 +536,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	imageMissing: 'Image not found',
 	imageOff: 'No image',
 	optionalGhost: 'Optional',
-	proseHeld: "This field has formatting it can't edit here. It is kept as it is.",
+	proseHeld: "This formatting can't be edited here.",
 	fieldGuidance: (label) => `${label} guidance`,
 	formatGroup: 'Formatting',
 	formatBold: 'Bold',
@@ -535,10 +561,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	tipsNext: 'Next tip',
 	tipsDismiss: 'Dismiss tips',
 	tipsPosition: (index, count) => `Tip ${index} of ${count}`,
-	unknownKind: (kind) => `Unknown card type ${kind}. Its content is kept.`,
+	unknownKind: () => "This format has no card like this. It won't print, but its text is kept.",
 	retypeLabel: 'Change to',
 	retypePlaceholder: 'Choose a type…',
-	noCardKinds: 'This document declares no card types — delete this card to remove it.',
 	bodyLabel: 'Body',
 	bodyGhost: 'Write…',
 	bodyPlaceholder: () => undefined
@@ -592,6 +617,17 @@ export function diagnosticText(
 	return (format ? format(d) : undefined) ?? (strings && builtIn(d, strings)) ?? d.message;
 }
 
+/** A value that is not `expected`, by the comma in it where that is what is wrong. */
+function misTyped(expected: string, value: string | undefined, strings: VisualStrings): string {
+	if ((expected === 'number' || expected === 'integer') && value?.includes(',')) {
+		const plain = value.replace(/,/g, '').trim();
+		const n = Number(plain);
+		if (plain && (expected === 'integer' ? Number.isInteger(n) : Number.isFinite(n)))
+			return strings.diagNumberComma(plain);
+	}
+	return strings.diagTypeMismatch(expected);
+}
+
 function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 	const args = (d.args ?? {}) as Record<string, unknown>;
 	const str = (k: string): string | undefined =>
@@ -601,7 +637,25 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 	switch (d.code) {
 		case 'validation::type_mismatch': {
 			const expected = str('expected');
-			return expected ? strings.diagTypeMismatch(expected) : undefined;
+			if (!expected) return undefined;
+			return misTyped(expected, str('sourceToken')?.replace(/^"|"$/g, ''), strings);
+		}
+		case 'validation::enum_violation': {
+			if (args.open) return strings.diagNoTitle;
+			const value = str('value');
+			return value ? strings.diagNotAChoice(humanize(value)) : strings.diagRefused;
+		}
+		case 'validation::not_single_line':
+		case 'edit::field_not_single_line':
+			return strings.diagOneLine;
+		case 'validation::not_plain':
+		case 'validation::not_lines':
+			return strings.diagFormatting;
+		case 'validation::held_stored':
+			return strings.diagRefused;
+		case 'bibliography::invalid_entry': {
+			const line = num('line');
+			return line === undefined ? undefined : strings.diagEntryLeftOut(str('key'), line);
 		}
 		case 'validation::format_violation': {
 			const format = str('format');
@@ -619,7 +673,7 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 				case 'boolean':
 				case 'integer':
 				case 'number':
-					return strings.diagTypeMismatch(args.target);
+					return misTyped(args.target, str('value'), strings);
 			}
 			return strings.diagRefused;
 		default:

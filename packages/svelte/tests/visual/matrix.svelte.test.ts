@@ -289,7 +289,7 @@ describe('an open matrix', () => {
 		expect(document.activeElement).toBe(addBox(m));
 	});
 
-	it("draws the engine's refusal of an emptied title under its item", () => {
+	it('asks for an emptied title under its item', () => {
 		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { kerning: { title: 'Kerning' } });
@@ -306,7 +306,9 @@ describe('an open matrix', () => {
 
 		const m = matrix(mountEditor(q, doc, { diagnostics }).target);
 		const item = m.querySelector<HTMLElement>('.qm-member.added')!;
-		expect(item.querySelector('.qm-diag-line')?.textContent).toBe(diagnostics[0].message);
+		expect(item.querySelector('.qm-diag-line')?.textContent).toBe(
+			DEFAULT_VISUAL_STRINGS.diagNoTitle
+		);
 	});
 
 	it("draws added items after the roster in id order, the plate's order", () => {

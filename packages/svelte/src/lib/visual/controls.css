@@ -35,12 +35,13 @@
  rather than a second border around the first, and only when the keyboard brought the
  focus (`core/modality.ts`): after a press, the caret and the edge the pointer already
  darkened say where typing goes. Forced colours keep the ring, the only focus mark a
- system palette leaves a box. */
+ system palette leaves a box. A card's title is typed in too and draws no box, so a press
+ leaves it the caret alone, as it leaves a field drawn as a title. */
 :where(.qm-control-box, .qm-input):where(.qm-focus-ring, .qm-focus-ring-within) {
 	outline-offset: calc(-1 * var(--_qm-ring-width));
 }
 @media not (forced-colors: active) {
-	:where([data-qm-pointer] :is(.qm-control-box, .qm-input)) {
+	:where([data-qm-pointer] :is(.qm-control-box, .qm-input, .qm-link-input, .qm-card-title)) {
 		outline: none;
 	}
 }
@@ -143,8 +144,9 @@
 /* A control with an error drawn under it takes the danger hue on its edge and in its
  fill, so the field the message is about is the one that changed. The message stays
  beside it: colour is never the whole of the state. */
-:where(.qm-field-stack:has(> .qm-diag-list) .qm-control-box),
-:where(.qm-prop-stack:has(> .qm-diag-list) .qm-control-box) {
+:where(
+	:is(.qm-field-stack, .qm-prop-stack):has(> .qm-diag-list .error) :is(.qm-control-box, .qm-input)
+) {
 	box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
 	background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
 }
@@ -176,7 +178,7 @@
 /* The second recipe, and it is not the box above: a field is a box because you
  type into it. A button rests with no fill; the surface arrives on hover, off the
  rung the enum listbox already highlights with. Deliberately no `color`: the
- callers disagree on purpose (the array remove takes danger under the pointer, the
+ callers disagree on purpose (the array remove takes danger ink under the pointer, the
  tips foot inherits, a chip takes the label tone), and a base colour here would flatten
  that distinction rather than share a recipe.
 
