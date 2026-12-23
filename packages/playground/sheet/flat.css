@@ -1,7 +1,7 @@
 /* The flat page, over the shipped editor: one surface, no cards. Fields rise off it, a run of
    one-line fields as one panel of rows and anything longer as a tile; the body lies on it as
    the page's own text. It reaches the editor's interior DOM, which is no contract, so this
-   sheet is a spike's and not a host's. `flat.ts` sets `data-row`, `data-title`, `data-peek`. */
+   sheet is a spike's and not a host's. `flat.ts` sets `data-row` and `data-title`. */
 
 .flat {
 	--qm-bg: light-dark(#fafafa, #1a1a1c);
@@ -176,7 +176,7 @@
 	color: var(--_qm-ink);
 }
 
-/* Sections: the settings' voice, a step under the text, and shut, each says what it holds. */
+/* Sections. None says what it holds; the three ways to head one follow. */
 .flat .qm-groups {
 	gap: 0;
 	margin: 4px var(--_qm-column) 0;
@@ -187,32 +187,18 @@
 	border: 0;
 }
 .flat .qm-group-head {
-	min-height: 36px;
 	padding-inline: 0;
 }
 .flat .qm-group-header {
 	flex: none;
 	padding: 4px 0;
-	font-size: 0.875rem;
-	font-weight: 550;
+	color: var(--_qm-ink);
 }
 .flat .qm-group-header .qm-group-chevron {
-	/* The glyph's own side bearing, so its stroke stands on the panels' edge. */
-	margin-inline-start: -4px;
+	color: var(--_qm-ink-label);
 }
 .flat .qm-group:not(.qm-open) .qm-field-hint {
 	display: none;
-}
-.flat .qm-group:not(.qm-open) .qm-group-head::after {
-	content: attr(data-peek);
-	flex: 1;
-	min-width: 0;
-	margin-inline-start: 8px;
-	overflow: hidden;
-	font-size: 0.875rem;
-	color: color-mix(in oklab, var(--_qm-ink-label) 85%, var(--qm-bg));
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .flat .qm-group-panel-inner {
 	margin-inline: 0;
@@ -220,6 +206,112 @@
 }
 .flat .qm-group-panel-inner > .qm-fields {
 	padding-block: 2px 10px;
+}
+
+/* Bold: the name alone, its chevron ahead of it. */
+.heads-bold .qm-group-head {
+	min-height: 34px;
+}
+.heads-bold .qm-group-header {
+	font-weight: 650;
+}
+.heads-bold .qm-group-header .qm-group-chevron {
+	/* The glyph's own side bearing, so its stroke stands on the panels' edge. */
+	margin-inline-start: -4px;
+}
+
+/* Chips: the names in a run, raised as the fields are, and the picked one's fields under it.
+   The groups give up their boxes so every chip falls ahead of every panel. */
+.heads-chips .qm-groups {
+	flex-flow: row wrap;
+	gap: 8px;
+	margin-block: 4px 0;
+}
+.heads-chips .qm-group {
+	display: contents;
+}
+.heads-chips .qm-group-head {
+	order: 1;
+	min-height: 36px;
+	padding-inline: 14px;
+	border: 1px solid var(--edge);
+	border-radius: 18px;
+	background: var(--fill);
+	box-shadow: var(--lift);
+}
+.heads-chips .qm-group-header {
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+.heads-chips .qm-group-header .qm-group-chevron {
+	display: none;
+}
+.heads-chips .qm-group.qm-open .qm-group-head {
+	--_qm-ink-label: var(--qm-bg);
+	border-color: var(--qm-fg);
+	background: var(--qm-fg);
+}
+.heads-chips .qm-group.qm-open .qm-group-header {
+	color: var(--qm-bg);
+}
+.heads-chips .qm-group-panel {
+	order: 2;
+	flex: 0 0 100%;
+	min-width: 0;
+	transition: none;
+}
+.heads-chips .qm-group:not(.qm-open) .qm-group-panel {
+	display: none;
+}
+.heads-chips .qm-group-panel-inner > .qm-fields {
+	padding-block: 0 4px;
+}
+
+/* The ring goes round what is pressed, the whole chip or row. */
+:is(.heads-chips, .heads-panel) .qm-group-header:focus-visible {
+	outline: none;
+}
+:is(.heads-chips, .heads-panel) .qm-group-head:has(> .qm-group-header:focus-visible) {
+	border-radius: var(--ring-corner, 18px);
+	outline: var(--_qm-ring);
+	outline-offset: var(--ring-gap, 2px);
+}
+.heads-panel {
+	--ring-corner: var(--_qm-radius);
+	--ring-gap: -2px;
+}
+
+/* Panel: one raised surface holds every section, each a row that unfolds in place. */
+.heads-panel .qm-groups {
+	margin-block: 4px;
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+	background: var(--fill);
+	box-shadow: var(--lift);
+}
+.heads-panel .qm-group + .qm-group {
+	border-block-start: 1px solid color-mix(in oklab, var(--edge) 70%, var(--fill));
+}
+.heads-panel .qm-group-head {
+	min-height: 44px;
+	padding-inline: var(--pad);
+}
+.heads-panel .qm-group-header {
+	font-weight: 500;
+}
+.heads-panel .qm-group.qm-open .qm-group-header {
+	font-weight: 650;
+}
+.heads-panel .qm-group-header .qm-group-chevron {
+	position: absolute;
+	inset-inline-end: var(--pad);
+	transform: rotate(90deg);
+}
+.heads-panel .qm-group.qm-open .qm-group-header .qm-group-chevron {
+	transform: rotate(-90deg);
+}
+.heads-panel .qm-group-panel-inner > .qm-fields {
+	padding-block: 0 8px;
 }
 
 /* A field stands on one of two raised surfaces: a row of a panel, or a tile. */
@@ -465,6 +557,23 @@
 .flat .qm-fields > .qm-field:not([data-row], [data-title]):has(> .qm-field-stack > .qm-diag-list) {
 	background: color-mix(in oklab, var(--_qm-danger) 12%, var(--fill));
 	border-color: var(--_qm-danger);
+}
+
+/* In the one panel, a field has no surface of its own. */
+.heads-panel .qm-groups [data-row]:not([data-row='nested']),
+.heads-panel .qm-groups .qm-fields > .qm-field:not([data-row], [data-title], :has(.qm-object-flat)),
+.heads-panel .qm-groups .qm-object-flat > .qm-object-grid > .qm-object-prop:not([data-row]) {
+	margin-block: 0;
+	border-color: transparent;
+	background: transparent;
+	box-shadow: none;
+}
+.heads-panel
+	.qm-groups
+	.qm-fields
+	> .qm-field:not([data-row], [data-title], :has(.qm-object-flat)):focus-within {
+	border-color: var(--live-edge);
+	background: var(--live);
 }
 
 /* The body, which is the page. */

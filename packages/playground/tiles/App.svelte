@@ -191,10 +191,7 @@
 			if (text) said.push(text);
 			if (said.length === 4) break;
 		}
-		if (said.length) return said.join(' · ');
-		return solo && panel.querySelector('[data-default], [data-ghosted]:not([data-ghosted=hint])')
-			? 'Defaults'
-			: 'Nothing filled in';
+		return said.join(' · ') || 'Nothing filled in';
 	}
 
 	let pane = $state<HTMLElement>();
@@ -226,6 +223,12 @@
 		}
 		requestAnimationFrame(hold);
 	}
+	const HEADS = [
+		['chips', 'Chips'],
+		['panel', 'Panel'],
+		['bold', 'Bold']
+	] as const;
+	let heads = $state<(typeof HEADS)[number][0]>('chips');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -258,19 +261,19 @@
 		watch.observe(within, { childList: true, characterData: true, subtree: true });
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
-		const release = keepOpen(within);
 		settle();
 		return () => {
 			watch.disconnect();
 			within.removeEventListener('scroll', where);
 			within.removeEventListener('focusout', left);
 			clearTimeout(after);
-			release();
 		};
 	});
+	// Chips show one section at a time, which is the editor's own press.
+	$effect(() => (solo && pane && heads !== 'chips' ? keepOpen(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
-		if (!pane || !tiles) return;
+		if (!pane || !tiles || solo) return;
 		let due = 0;
 		const peek = () => {
 			clearTimeout(due);
@@ -283,7 +286,7 @@
 		const settle = () => {
 			peek();
 			const stacks = pane?.querySelectorAll('.qm-groups').length ?? 0;
-			if (solo || stacks === cards) return;
+			if (stacks === cards) return;
 			cards = stacks;
 			arrange();
 		};
@@ -315,6 +318,13 @@
 		{/if}
 		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
+		{#if solo}
+			<div class="pair wide" role="group" aria-label="Section headers">
+				{#each HEADS as [name, title] (name)}
+					<button aria-pressed={heads === name} onclick={() => (heads = name)}>{title}</button>
+				{/each}
+			</div>
+		{/if}
 		{#if tiles && !solo}
 			<div class="pair wide" role="group" aria-label="Section style">
 				{#each SECTIONS as [name, title] (name)}
@@ -329,7 +339,9 @@
 			bind:this={pane}
 			class={[
 				'edit',
-				solo ? 'flat' : tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
+				solo
+					? ['flat', `heads-${heads}`]
+					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"
 		>
