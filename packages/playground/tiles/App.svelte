@@ -223,7 +223,12 @@
 		}
 		requestAnimationFrame(hold);
 	}
-	let chips = $state(false);
+	const FIELDS = [
+		['rows', 'Rows'],
+		['chips', 'Chips'],
+		['steady', 'Steady chips']
+	] as const;
+	let fields = $state<(typeof FIELDS)[number][0]>('rows');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -314,8 +319,9 @@
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
 		{#if solo}
 			<div class="pair wide" role="group" aria-label="Fields">
-				<button aria-pressed={!chips} onclick={() => (chips = false)}>Rows</button>
-				<button aria-pressed={chips} onclick={() => (chips = true)}>Chips</button>
+				{#each FIELDS as [name, title] (name)}
+					<button aria-pressed={fields === name} onclick={() => (fields = name)}>{title}</button>
+				{/each}
 			</div>
 		{/if}
 		{#if tiles && !solo}
@@ -333,7 +339,7 @@
 			class={[
 				'edit',
 				solo
-					? ['flat', { chips }]
+					? ['flat', fields]
 					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"

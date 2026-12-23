@@ -324,6 +324,18 @@
 	inset-inline-end: calc(var(--pad) + 24px);
 }
 
+/* Its press is no wider than its word, so one meant for the value never clears it. */
+.flat [data-row] > .qm-field-label-row > .qm-field-reset::after {
+	inset: calc(-1 * var(--row)) calc(-1 * var(--pad)) calc(-1 * var(--row)) 0;
+	width: auto;
+	min-width: 0;
+	height: auto;
+	transform: none;
+}
+.flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset::after {
+	inset-block: -6px 0;
+}
+
 /* The value draws no box of its own, and its press reaches the row's edge. */
 .flat
 	:where(.qm-field:not([data-title]))
@@ -537,10 +549,93 @@
 	margin-inline-start: -8px;
 }
 .flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset {
-	position: static;
+	position: relative;
+	inset: auto;
 	order: 1;
 	margin-block-start: var(--row);
 	background: none;
+}
+
+/* Steady chips: a chip's width comes from the kind of value it takes, never from the value, so
+   nothing beside it moves while it is typed in, and every line fills the page. The label stands
+   over the value, and what a field offers while it is edited stands on the label's line. */
+.flat.steady .qm-fields,
+.flat.steady .qm-object-flat > .qm-object-grid {
+	flex-flow: row wrap;
+	align-items: stretch;
+	gap: 8px;
+}
+.flat.steady .qm-fields > .qm-field.qm-field,
+.flat.steady .qm-object-flat > .qm-object-grid > .qm-object-prop.qm-object-prop {
+	--span: 100%;
+	flex: 1 0 var(--span);
+	box-sizing: border-box;
+	min-width: 0;
+	max-width: 100%;
+	margin-block: 0;
+}
+.flat.steady .qm-fields > [data-row].qm-field.qm-field,
+.flat.steady .qm-object-flat > .qm-object-grid > [data-row].qm-object-prop.qm-object-prop {
+	display: block;
+	padding: 6px var(--pad);
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+	box-shadow: var(--lift);
+}
+.flat.steady .qm-fields > [data-span='short'].qm-field.qm-field,
+.flat.steady .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
+	--span: calc(50% - 4px);
+}
+@media (width >= 40rem) {
+	.flat.steady
+		.qm-fields
+		> [data-span='long'].qm-field.qm-field:not(:has(.qm-variant > .qm-object)),
+	.flat.steady .qm-object-flat > .qm-object-grid > [data-span='long'].qm-object-prop {
+		--span: calc(50% - 4px);
+	}
+	.flat.steady .qm-fields > [data-span='short'].qm-field.qm-field,
+	.flat.steady .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
+		--span: calc(25% - 6px);
+	}
+}
+.flat.steady [data-row]:not([data-row='nested']) {
+	--row: 0px;
+}
+.flat.steady [data-row='nested'] {
+	--row: 8px;
+}
+.flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 20px;
+	padding: 0;
+}
+.flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset {
+	position: relative;
+	inset: auto;
+	margin-inline-start: auto;
+	padding: 0;
+	background: none;
+}
+.flat.steady [data-row]:not([data-row='nested']) :is(.qm-control-box, .qm-input) {
+	min-height: 24px;
+	line-height: 1.5rem;
+}
+.flat.steady
+	[data-row]:not([data-row='nested'])
+	:is(.qm-prose, .qm-prose-value).qm-control-box
+	> .ProseMirror {
+	min-height: 24px;
+	line-height: 1.5rem;
+}
+.flat.steady [data-row]:not([data-row='nested']) .qm-toggle-wrap {
+	min-height: 24px;
 }
 
 /* The body, which is the page. */

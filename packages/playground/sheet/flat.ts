@@ -3,6 +3,9 @@
 
 const ONE_LINE =
 	'.qm-prose:not(.qm-prose-block), .qm-prose-value, .qm-input, .qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-variant';
+// What a value can come to is known from its control: these stay short whatever is entered.
+const SHORT = '.qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-input';
+const LONG = '.qm-variant > .qm-object, .qm-date-segment:nth-of-type(6)';
 const TOP = '.qm-fields > .qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
 
 function oneLine(el: Element): boolean {
@@ -26,6 +29,7 @@ export function markRows(pane: HTMLElement): void {
 	for (const el of all) {
 		if (!rows.has(el)) {
 			delete el.dataset.row;
+			delete el.dataset.span;
 			continue;
 		}
 		const input = el.querySelector<HTMLInputElement>('.qm-input');
@@ -34,6 +38,7 @@ export function markRows(pane: HTMLElement): void {
 			el.dataset.row = 'nested';
 			continue;
 		}
+		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
 		el.dataset.row = before ? (after ? 'mid' : 'last') : after ? 'first' : 'only';
