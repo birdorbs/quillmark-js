@@ -1,8 +1,9 @@
 // A document carried whole in the address's fragment, `#doc=1.<base64url>`: its stored JSON,
-// deflate-raw compressed, with the sender's name for it beside as `&name=`. The fragment
-// never reaches the server.
+// deflate-raw compressed, with the digest of that JSON beside as `&id=` and the sender's name
+// for it as `&name=`. The fragment never reaches the server.
 
 const KEY = 'doc';
+const ID = 'id';
 const NAME = 'name';
 const FORMAT = '1';
 
@@ -55,8 +56,15 @@ export function linkedName(): string | undefined {
 	return name || undefined;
 }
 
-/** The stored JSON a payload carries. Throws where it does not decode. */
-export async function decode(payload: string): Promise<string> {
+/** The digest the fragment gives for its document, or undefined where it gives none, as a link
+ *  from an earlier release does not. */
+export function linkedId(): string | undefined {
+	return new URLSearchParams(window.location.hash.slice(1)).get(ID) ?? undefined;
+}
+
+/** The stored JSON a payload carries. Throws where it does not decode, or is not the document
+ *  `id` names: a wrong character in a payload can still unpack, to other words. */
+export async function decode(payload: string, id?: string): Promise<string> {
 	const dot = payload.indexOf('.');
 	if (payload.slice(0, dot) !== FORMAT)
 		throw new Error(`unknown link format ${payload.slice(0, dot)}`);
@@ -65,7 +73,10 @@ export async function decode(payload: string): Promise<string> {
 		new DecompressionStream('deflate-raw'),
 		MAX_BYTES
 	);
-	return new TextDecoder().decode(raw);
+	const stored = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+	if (id !== undefined && id !== digest(stored))
+		throw new Error('the link does not carry the document it names');
+	return stored;
 }
 
 export async function encode(stored: string): Promise<string> {
@@ -80,19 +91,20 @@ export async function encode(stored: string): Promise<string> {
  *  fragment. */
 export async function linkTo(stored: string, name = ''): Promise<string> {
 	const at = new URL(window.location.href);
-	const hash = new URLSearchParams({ [KEY]: await encode(stored) });
+	const hash = new URLSearchParams({ [KEY]: await encode(stored), [ID]: digest(stored) });
 	if (name.trim()) hash.set(NAME, name.trim());
 	at.hash = hash.toString();
 	return at.href;
 }
 
-/** What a kept copy remembers its link by: a 53-bit hash, since `crypto.subtle` is absent
- *  on a plain-http address and nothing here needs a digest that resists forgery. */
-export function digest(payload: string): string {
+/** What a link names its stored JSON by, and a kept copy its link's payload: a 53-bit hash,
+ *  since `crypto.subtle` is absent on a plain-http address and nothing here needs a digest that
+ *  resists forgery. */
+export function digest(text: string): string {
 	let h1 = 0xdeadbeef;
 	let h2 = 0x41c6ce57;
-	for (let i = 0; i < payload.length; i++) {
-		const c = payload.charCodeAt(i);
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
 		h1 = Math.imul(h1 ^ c, 2654435761);
 		h2 = Math.imul(h2 ^ c, 1597334677);
 	}
