@@ -69,6 +69,9 @@ function draw(katex: Katex, into: HTMLElement, tex: string, display: boolean): b
 	return false;
 }
 
+/** Pixels past its box that are a letter's slant and not more equation. */
+const OVERHANG = 4;
+
 /** One equation's mark, holding the drawing of the last TeX it was given. */
 export class MathMark {
 	#tex = '';
@@ -115,8 +118,8 @@ export class MathMark {
 	/** Mark each end the drawing runs past its box, which `prose.css` fades. */
 	#clipped(): void {
 		const { scrollLeft, scrollWidth, clientWidth } = this.dom;
-		this.dom.toggleAttribute('data-qm-clip-start', scrollLeft > 1);
-		this.dom.toggleAttribute('data-qm-clip-end', scrollWidth - clientWidth - scrollLeft > 1);
+		this.dom.toggleAttribute('data-qm-clip-start', scrollLeft > OVERHANG);
+		this.dom.toggleAttribute('data-qm-clip-end', scrollWidth - clientWidth - scrollLeft > OVERHANG);
 	}
 
 	/** Keep the ends marked as the box is laid out, resized and scrolled. */
