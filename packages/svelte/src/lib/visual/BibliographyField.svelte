@@ -176,7 +176,7 @@
 	async function add(files: Iterable<File>): Promise<void> {
 		const texts = await Promise.all([...files].map((f) => f.text()));
 		if (!texts.length) return;
-		if (take(texts.filter((text) => !text.includes('\0')).join('\n\n'))) return;
+		if (take(texts.filter((text) => !/\x00/.test(text)).join('\n\n'))) return;
 		adding = true;
 	}
 	async function chosen(e: Event & { currentTarget: HTMLInputElement }): Promise<void> {
