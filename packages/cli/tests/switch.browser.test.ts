@@ -1,7 +1,8 @@
 /**
  * What the app does with the reader's document while another is opened over it (INVARIANTS
  * §"The app keeps what the reader edits"): a link that does not open, or is damaged, leaves the
- * one on screen saving, and a document another tab saved since the drawer listed it opens as saved.
+ * one on screen saving, or at boot is said over the reader's own, an address naming another form
+ * leaves that one in the drawer, and a document another tab saved since the drawer listed it opens as saved.
  *
  * It runs against `dist/`, so it needs the package built, both halves.
  */
@@ -122,6 +123,27 @@ const OPEN_ONE_SAVED_SINCE = inPage(`
 	return (await until(() => by('doc-name') && holds(${JSON.stringify(ELSEWHERE)}))) !== null;
 `);
 
+/** Put `beside` after the page's address, for a reload to boot on. */
+const address = (beside: string): string =>
+	inPage(
+		`history.replaceState(null, '', location.pathname + ${JSON.stringify(beside)}); return true;`
+	);
+
+const BOOTED = inPage(`
+	await until(() => field() && !by('phase'));
+	return {
+		kept: by('doc-name') !== null,
+		badLink: by('bad-link') !== null,
+		missed: by('missed') !== null
+	};
+`);
+
+interface Booted {
+	kept: boolean;
+	badLink: boolean;
+	missed: boolean;
+}
+
 interface Followed {
 	moved: boolean;
 	said: boolean;
@@ -137,6 +159,8 @@ let second: boolean;
 let damaged: Followed;
 let listed: boolean;
 let elsewhere: boolean;
+let onDamaged: Booted;
+let onAnother: Booted;
 
 beforeAll(async () => {
 	const collection = await temp.collection();
@@ -156,6 +180,12 @@ beforeAll(async () => {
 		damaged = await page.evaluate<Followed>(FOLLOW_A_DAMAGED_LINK);
 		listed = await page.evaluate<boolean>(LEAVE_AND_LIST);
 		elsewhere = await page.evaluate<boolean>(OPEN_ONE_SAVED_SINCE);
+		await page.evaluate(address('#doc=1.damaged&id=0'));
+		await page.reload();
+		onDamaged = await page.evaluate<Booted>(BOOTED);
+		await page.evaluate(address('?quill=nowhere'));
+		await page.reload();
+		onAnother = await page.evaluate<Booted>(BOOTED);
 	});
 }, LOAD_MS);
 
@@ -177,6 +207,16 @@ describe('opening over a kept document', () => {
 		expect(damaged.moved, 'the link carries other words').toBe(true);
 		expect(damaged.said, 'the head says the link did not open').toBe(true);
 		expect(damaged.holds, 'the document stays on screen').toBe(true);
+	});
+
+	it('says a link was damaged over the document that boots in its place', () => {
+		expect(onDamaged.kept, 'the reader’s document opens').toBe(true);
+		expect(onDamaged.badLink, 'the head says the link did not open').toBe(true);
+	});
+
+	it('does not answer an address naming another form with this tab’s document', () => {
+		expect(onAnother.kept).toBe(false);
+		expect(onAnother.missed, 'the head says the form is not served').toBe(true);
 	});
 
 	it('opens a document as another tab last saved it, not as the drawer listed it', () => {

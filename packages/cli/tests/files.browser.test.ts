@@ -1,6 +1,6 @@
 /**
  * The app's document file as a reader meets it (INVARIANTS §"A file carries the document"): a
- * public build served and driven in one browser profile, through an edit, Save as file, a
+ * public build served and driven in one browser profile, through an edit, Download editable copy, a
  * delete, the file dropped back on the page, a file that is no document, and a reload.
  *
  * What it may assert is what TESTING.md §Assertions allows: presence against absence. The one
@@ -75,7 +75,7 @@ const AIM = `(async () => {
 	return document.activeElement === at;
 })()`;
 
-/** Save as file, with the download caught on its way out: the file's text and its name. */
+/** Download editable copy, with the download caught on its way out: the file's text and its name. */
 const SAVE = `(async () => {
 	${PRELUDE}
 	await until(() => by('doc-name'));
