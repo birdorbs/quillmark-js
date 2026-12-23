@@ -235,8 +235,11 @@
 	   and the numbers follow: a peak passes over paper and can be strong, where a
 	   tint is held under body text and cannot. Translucent, so it
 	   stacks over whichever surface rung the cell already draws instead of replacing
-	   it. */
-	--_qm-accent-tint: color-mix(in oklab, var(--_qm-accent) 12%, transparent);
+	   it. A dark surface takes more of it to show the same. */
+	--_qm-accent-tint: light-dark(
+		color-mix(in oklab, var(--_qm-accent) 12%, transparent),
+		color-mix(in oklab, var(--_qm-accent) 22%, transparent)
+	);
 	/* The accent at the default rung: a mark's fill where the `default:` supplies it, a
 	   switch's checked track and a held tick's box, stepped toward the field by the
 	   ratio `default` steps the ink. What is drawn over it in the field's colour, the

@@ -59,6 +59,7 @@ export type { FigurePlacement, FigureStrings } from './figure-chrome.js';
 // the visual tier's `strings` set its wording.
 export { DEFAULT_LEAVE_STRINGS } from './leave.js';
 export type { LeaveStrings } from './leave.js';
+export { inlineMath } from './math.js';
 export { DEFAULT_ATOM_STRINGS } from './inline-atoms.js';
 export type { AtomStrings } from './inline-atoms.js';
 
