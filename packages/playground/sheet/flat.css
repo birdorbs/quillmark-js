@@ -16,11 +16,12 @@
 	--row: 10px;
 	--label: 6.75rem;
 	position: relative;
+	container: pane / inline-size;
 	background: var(--qm-bg);
 	scroll-padding-block: 64px 32px;
 }
-@media (width >= 40rem) {
-	.flat {
+@container pane (width >= 40rem) {
+	.flat > * {
 		--label: 11rem;
 		--row: 8px;
 	}
@@ -71,7 +72,7 @@
 	margin-block-start: 0;
 }
 
-@media (width >= 40rem) {
+@container pane (width >= 40rem) {
 	.flat [data-title] .ProseMirror {
 		font-size: 1.75rem;
 	}
@@ -241,6 +242,7 @@
 .flat .qm-object-flat > .qm-object-grid > .qm-object-prop:not([data-row]) {
 	display: flex;
 	flex-direction: column;
+	align-items: stretch;
 	gap: 2px;
 	margin-block: 4px;
 	padding: 8px var(--pad);
@@ -383,7 +385,7 @@
 	opacity: 1;
 	pointer-events: auto;
 }
-@media (width < 40rem) {
+@container pane (width < 40rem) {
 	/* Its glyph alone, where a date and a way back already fill the row. */
 	.flat [data-row]:has(.qm-field-reset) .qm-date-today {
 		gap: 0;
@@ -562,7 +564,7 @@
 .flat.steady .qm-fields,
 .flat.steady .qm-object-flat > .qm-object-grid {
 	flex-flow: row wrap;
-	align-items: stretch;
+	align-items: flex-start;
 	gap: 8px;
 }
 .flat.steady .qm-fields > .qm-field.qm-field,
@@ -570,7 +572,8 @@
 	--span: 100%;
 	flex: 1 0 var(--span);
 	box-sizing: border-box;
-	min-width: 0;
+	/* `flat.ts` measures what the label and the widest choice need. */
+	min-width: min(100%, var(--need, 0px));
 	max-width: 100%;
 	margin-block: 0;
 }
@@ -586,7 +589,7 @@
 .flat.steady .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
 	--span: calc(50% - 4px);
 }
-@media (width >= 40rem) {
+@container pane (width >= 40rem) {
 	.flat.steady
 		.qm-fields
 		> [data-span='long'].qm-field.qm-field:not(:has(.qm-variant > .qm-object)),
@@ -617,11 +620,8 @@
 	white-space: nowrap;
 }
 .flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset {
-	position: relative;
-	inset: auto;
-	margin-inline-start: auto;
-	padding: 0;
-	background: none;
+	inset-block-start: 6px;
+	background: var(--live);
 }
 .flat.steady [data-row]:not([data-row='nested']) :is(.qm-control-box, .qm-input) {
 	min-height: 24px;
@@ -636,6 +636,13 @@
 }
 .flat.steady [data-row]:not([data-row='nested']) .qm-toggle-wrap {
 	min-height: 24px;
+}
+
+.flat.steady
+	[data-row]:not([data-row='nested'], :hover, :focus-within)
+	> .qm-field-label-row
+	> .qm-field-reset {
+	visibility: hidden;
 }
 
 /* The body, which is the page. */

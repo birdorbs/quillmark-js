@@ -10,7 +10,14 @@
 	import { loadSuite } from '@quillmark/fonts';
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
-	import { dropTips, keepOpen, markRows, numberCards, raiseTitle } from '../sheet/flat';
+	import {
+		dropTips,
+		keepOpen,
+		markRows,
+		widestChoices,
+		numberCards,
+		raiseTitle
+	} from '../sheet/flat';
 	import './tiles.css';
 	import '../sheet/flat.css';
 
@@ -236,6 +243,7 @@
 		if (!pane || !solo || !open) return;
 		const name = DOCS.find(([id]) => id === picked)?.[3] ?? '';
 		const within = pane;
+		const choices = widestChoices(open.quill.schema);
 		let title: HTMLElement | undefined;
 		const where = () => {
 			if (!title?.isConnected) return void (placed = false);
@@ -246,7 +254,7 @@
 		const settle = () => {
 			title = raiseTitle(within, name);
 			place = title?.querySelector('.ProseMirror')?.textContent ?? '';
-			markRows(within);
+			markRows(within, choices);
 			numberCards(within);
 			dropTips(within);
 			where();

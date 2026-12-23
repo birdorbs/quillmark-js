@@ -16,9 +16,57 @@ function oneLine(el: Element): boolean {
 	return !!host && [...host.children].some((child) => child.matches(ONE_LINE));
 }
 
+interface Shape {
+	title?: string;
+	values?: string[];
+	[part: string]: unknown;
+}
+
+/** The longest choice each `enum` in a quill's schema offers, under the label its field wears. */
+export function widestChoices(schema: unknown): Map<string, string> {
+	const words = (key: string) => {
+		const said = key.replace(/_/g, ' ');
+		return said[0].toUpperCase() + said.slice(1);
+	};
+	const found = new Map<string, string>();
+	const walk = (node: unknown, key: string) => {
+		if (!node || typeof node !== 'object') return;
+		const shape = node as Shape;
+		if (Array.isArray(shape.values)) {
+			const label = shape.title ?? words(key);
+			for (const choice of shape.values.map(words))
+				if (choice.length > (found.get(label)?.length ?? 0)) found.set(label, choice);
+		}
+		for (const [name, part] of Object.entries(node)) walk(part, name);
+	};
+	walk(schema, 'schema');
+	return found;
+}
+
+const ink = document.createElement('canvas').getContext('2d')!;
+function wide(el: Element, text: string): number {
+	const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
+	ink.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+	return ink.measureText(text).width;
+}
+
+/** What a chip cannot be narrower than: its label and the mark that explains it, and the value
+ *  its control could come to. */
+function need(el: HTMLElement, choices: Map<string, string>): number {
+	const label = el.querySelector('.qm-field-label')!;
+	const name = label.textContent?.trim() ?? '';
+	const select = el.querySelector('.qm-select');
+	const value = select
+		? wide(select, choices.get(name) ?? '') + 24
+		: el.querySelector('.qm-date-wrap')
+			? wide(el.querySelector('.qm-date-segment') ?? label, '00 / 00 / 0000') + 24
+			: 0;
+	return Math.ceil(Math.max(wide(label, name) + 22, value)) + 28;
+}
+
 /** Marks each field that fits a label-and-value row, and where it stands in its run, so a run
  *  of them draws as one raised panel. */
-export function markRows(pane: HTMLElement): void {
+export function markRows(pane: HTMLElement, choices: Map<string, string>): void {
 	const rows = new Set<Element>();
 	const all = [
 		...pane.querySelectorAll<HTMLElement>(
@@ -39,6 +87,7 @@ export function markRows(pane: HTMLElement): void {
 			continue;
 		}
 		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
+		el.style.setProperty('--need', `${need(el, choices)}px`);
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
 		el.dataset.row = before ? (after ? 'mid' : 'last') : after ? 'first' : 'only';
@@ -51,7 +100,7 @@ export function raiseTitle(pane: HTMLElement, name: string): HTMLElement | undef
 	const held = pane.querySelector<HTMLElement>('.qm-main [data-title]');
 	if (held) return held;
 	const body = pane.querySelector('.qm-main > .qm-card-body');
-	const field = [...(body?.querySelectorAll<HTMLElement>('.qm-field') ?? [])].find(
+	const field = [...(body?.querySelectorAll<HTMLElement>('.qm-field, .qm-object-prop') ?? [])].find(
 		(el) => el.querySelector('.qm-field-label')?.textContent?.trim() === name
 	);
 	if (!body || !field) return;
