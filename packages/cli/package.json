@@ -1,7 +1,7 @@
 {
 	"name": "quillmark",
 	"version": "0.206.0",
-	"description": "Turn a document template into a fill-in form and a PDF or Word file, with a local app and API.",
+	"description": "Document templates with typed fields: build one, serve it as a form and an API, and get PDF or Word.",
 	"type": "module",
 	"license": "Apache-2.0",
 	"repository": {

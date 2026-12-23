@@ -1,6 +1,8 @@
 # quillmark-js
 
-The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), where the project and its issues live. Docs are at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/).
+**Fill in a form, send JSON or write Markdown. Get the same finished PDF or Word document.**
+
+[Quillmark](https://github.com/birdorbs/quillmark) is an open-source framework for document templates with typed fields. This repository holds its JavaScript packages: the form editor, the app and the command line. The engine and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark). Docs are at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/).
 
 Have a Typst project? [quillmark](packages/cli) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
 
@@ -22,7 +24,7 @@ npx quillmark render -f docx
 
 What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
 
-[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents, or wraps an existing Typst template as one. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`. It carries the method alone: every command and reference it follows ships inside `quillmark`, so they match the release a quiver pins ([quillmark's README](packages/cli/README.md#building-a-quill-with-claude-code)).
+[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents, or wraps an existing Typst template as one. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`. It carries the method alone: every command and reference it follows ships inside `quillmark`, so they match the release that runs ([quillmark's README](packages/cli/README.md#building-a-quill-with-claude-code)).
 
 ## Development
 

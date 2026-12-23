@@ -18,6 +18,8 @@
 
 **`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
 
+**The author's page names the right reference.** The help beside a quill with no fields says to run `npx quillmark docs wrapping-typst-templates`, where it named a page `docs` refuses.
+
 ## v0.206.0 - 2026-12-22
 
 **A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.
