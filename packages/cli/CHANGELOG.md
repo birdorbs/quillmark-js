@@ -19,6 +19,7 @@
 - **`check --json` counts `app.yaml`.** `checked` gains an entry for it where the file exists, and its diagnostic comes last.
 - **A `Quill.yaml` outside `quills/<name>/<x.y.z>/` warns as `quill_skipped`**, so `check --strict` fails on a folder holding one, where the file was passed over in silence.
 - **`init quills/<name>` lays `quills/<name>/0.1.0/`**, and refuses a name a quill cannot carry, such as `my-memo`, with exit 2. `adopt … -o quills/<name>/<x.y.z>` takes the name and the version from the path.
+- **A PDF form opens in the editor beside its page**, as every other quill does, where its page took the typing in its boxes and no editor showed. A click on the page goes to the field, and on a phone the head's switch shows the page. Documents, links and downloads are as they were.
 - **The app's menu says Download editable copy**, where it said Save as file, and Open original, where it said Open as sent. A test or a guide that names either is stale.
 
 ### New

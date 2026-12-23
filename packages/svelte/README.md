@@ -135,18 +135,19 @@ One workspace is one document. To open another, mount the component again with `
 | A form over a document                                    | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
 | The page beside it                                        | `Preview`                                                                                                              |
 | A page to look at, with no editor                         | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
-| An existing PDF form, filled in on the page               | `Fill` in place of `Preview`. It works alone, or beside the editor with `onWrite` and `settle`                         |
 | Images in documents                                       | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
 | Typing that a long document does not slow down            | `WorkerEngine` from `@quillmark/wasm` in place of `Engine`, below                                                      |
 | A choice of fonts                                         | `fonts`, from `engine.fontFaces(quill)`                                                                                |
 | An assistant's edits, accepted or dismissed by the writer | `review`, below                                                                                                        |
 | Several people in one document                            | [`@quillmark/collab`](../collab)                                                                                       |
 
+Experimental: `Fill` in place of `Preview` puts a control over each box of a PDF form's page, and needs a session from an `Engine`. It can change or go in any release, and [Quillmark App](../cli) does not use it. To fill in a PDF form, use `VisualEditor` beside `Preview`, as for any quill.
+
 Code that mounts no component, such as a worker or a server, imports `init` from `@quillmark/wasm` instead of from here.
 
 ## Compile in a Web Worker
 
-A compile holds the page's thread, so in a long document or on a slow machine a key can land late. `new WorkerEngine({ fonts })` in place of `new Engine({ fonts })` compiles and draws the page in a Web Worker, and the rest of the shell stays as it is. A shell with no workspace awaits each update: `preview.refresh(await session.update(doc))`. `Fill` needs a session from an `Engine`. If your site sets a Content-Security-Policy, allow `worker-src 'self'`.
+A compile holds the page's thread, so in a long document or on a slow machine a key can land late. `new WorkerEngine({ fonts })` in place of `new Engine({ fonts })` compiles and draws the page in a Web Worker, and the rest of the shell stays as it is. A shell with no workspace awaits each update: `preview.refresh(await session.update(doc))`. If your site sets a Content-Security-Policy, allow `worker-src 'self'`.
 
 ## Review
 

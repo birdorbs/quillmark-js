@@ -3,9 +3,8 @@
   read what it will not do.
 
   One document under two surfaces, and the workspace that joins them over the session it
-  opens (`createWorkspace`): the editor (left) commits to `open.doc`, and `Fill` (right)
-  paints the session, with a control over each form box. A form is `Fill` alone, since an
-  acroform quill declares nothing a box cannot take. What is the page's own is around them: under the threshold a
+  opens (`createWorkspace`): the editor (left) commits to `open.doc`, and the preview (right)
+  paints the session. What is the page's own is around them: under the threshold a
   click on the page reveals the editor before the caret lands, and the strip over the paint
   says what refused.
 
@@ -36,7 +35,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { createWorkspace, Fill, init, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
@@ -146,9 +145,9 @@
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
 	/** How many fields the engine refused, where each refusal is one the editor draws on its
-	 *  field; else 0. A form's page has no editor to draw one. */
+	 *  field; else 0. */
 	const unfit = $derived.by(() => {
-		if (!open || form) return 0;
+		if (!open) return 0;
 		const { schema } = open.quill;
 		const errors = (live?.refused ?? []).filter((d) => d.severity === 'error');
 		const drawn = ({ path }: Diagnostic): boolean => {
@@ -221,15 +220,11 @@
 
 	// Surface handles the workspace reaches the two surfaces through.
 	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
-	let previewRef: ReturnType<typeof Fill> | undefined = $state.raw();
+	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. An app
 	 *  that keeps nothing always boots on a finished example, so there the page leads. */
 	let shown = $state.raw<1 | 2>(author || stores ? 1 : 2);
-
-	/** Whether the quill on screen is a form, whose page is where the reader answers: `Fill`
-	 *  is the body's one surface, with no editor beside it. */
-	const form = $derived(open?.quill.backendId === 'acroform');
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();
@@ -998,13 +993,6 @@
 		saveEdit(first);
 	}
 
-	/** Fill wrote a box: the workspace compiles what it wrote. */
-	function handleFill(): void {
-		const first = edit();
-		open?.ws.wrote();
-		saveEdit(first);
-	}
-
 	/** What any write to the document clears. The carry's diagnostics describe the document as
 	 *  it arrived; an edit makes them history, and the schema producer speaks for it from here.
 	 *  The last emit's refusal goes with them, being about the document that was in hand when
@@ -1245,7 +1233,7 @@
 				>
 			{/if}
 		</span>
-		{#if open && !form}
+		{#if open}
 			<!-- The preset draws this only under its threshold, where the split shows one
 			     track. One switch rather than two segments, so neither icon is a dead target:
 			     a tap anywhere flips the pane, and the thumb says which is open. -->
@@ -1445,54 +1433,52 @@
 					onClose={closeDrawer}
 				/>
 			{/if}
-			<div class={['qm-split qm-seam panes', { form }]} data-qm-show={form ? 1 : shown}>
-				{#if !form}
-					<section class="pane" aria-label="Editor" inert={readOnly}>
-						{#if formless}
-							<!-- An empty card says nothing, so the room it took names the file the form
-							     is drawn from and what to write there. -->
-							<div class="formless">
-								<div class="qm-panel qm-measure note" data-testid="formless">
+			<div class="qm-split qm-seam panes" data-qm-show={shown}>
+				<section class="pane" aria-label="Editor" inert={readOnly}>
+					{#if formless}
+						<!-- An empty card says nothing, so the room it took names the file the form
+						     is drawn from and what to write there. -->
+						<div class="formless">
+							<div class="qm-panel qm-measure note" data-testid="formless">
+								<p>
+									This form is empty because <code>Quill.yaml</code> declares no field and no body for
+									it.
+								</p>
+								{#if author}
 									<p>
-										This form is empty because <code>Quill.yaml</code> declares no field and no body for
-										it.
+										Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
+										<code>quillmark serve --watch</code>
+										repacks on save.
+										<a
+											href="https://quillmark.dev/quills/wrapping-typst-templates/"
+											target="_blank"
+											rel="noreferrer">Wrapping a Typst template</a
+										>
+										walks through it, and so does
+										<code>npx quillmark docs wrapping-typst-templates</code>.
 									</p>
-									{#if author}
-										<p>
-											Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
-											<code>quillmark serve --watch</code>
-											repacks on save.
-											<a
-												href="https://quillmark.dev/quills/wrapping-typst-templates/"
-												target="_blank"
-												rel="noreferrer">Wrapping a Typst template</a
-											>
-											walks through it, and so does
-											<code>npx quillmark docs wrapping-typst-templates</code>.
-										</p>
-									{/if}
-								</div>
+								{/if}
 							</div>
-						{:else}
-							<VisualEditor
-								class="qm-pane"
-								bind:this={editorRef}
-								doc={open.doc}
-								quill={open.quill}
-								diagnostics={live?.diagnostics ?? []}
-								onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-								onFocusLeave={() => open?.ws.editor.onFocusLeave()}
-								onCaretMove={open.ws.editor.onCaretMove}
-								onChange={handleChange}
-								onError={handleSurfaceError}
-								{fonts}
-								{fontLabels}
-								attachments={images}
-							/>
-						{/if}
-					</section>
-				{/if}
-				<section class="pane paint" aria-label={form ? 'Form' : 'Preview'}>
+						</div>
+					{:else}
+						<VisualEditor
+							class="qm-pane"
+							bind:this={editorRef}
+							doc={open.doc}
+							quill={open.quill}
+							diagnostics={live?.diagnostics ?? []}
+							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+							onFocusLeave={() => open?.ws.editor.onFocusLeave()}
+							onCaretMove={open.ws.editor.onCaretMove}
+							onChange={handleChange}
+							onError={handleSurfaceError}
+							{fonts}
+							{fontLabels}
+							attachments={images}
+						/>
+					{/if}
+				</section>
+				<section class="pane paint" aria-label="Preview">
 					{#if halt}
 						<!-- A document that reaches no paint is a state of the paint, not a row under
 						     it: the failure at the surface it is about, carrying the place to open.
@@ -1508,17 +1494,10 @@
 						</div>
 					{/if}
 					{#if live?.session}
-						<!-- Over a quill with no form boxes `Fill` is the preview alone. A document another
-						     tab holds shows no boxes, since one would write it. -->
-						<Fill
+						<Preview
 							bind:this={previewRef}
-							quill={open.quill}
-							doc={open.doc}
 							session={live.session}
-							{readOnly}
-							onWrite={handleFill}
-							settle={open.ws.flush}
-							onPick={form ? undefined : handlePick}
+							onPick={handlePick}
 							onError={handlePreviewError}
 						/>
 					{/if}
@@ -1918,11 +1897,6 @@
 	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {
 		flex: 1 1 0;
-	}
-
-	/* A form's page is the body's one track at every width. */
-	.panes.form {
-		grid-template-columns: minmax(0, 1fr);
 	}
 
 	/* The editor's room when there is no form to draw, on the ground the editor paints, with

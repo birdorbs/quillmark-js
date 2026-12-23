@@ -130,6 +130,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## Fill
 
+**Fill is experimental, and a PDF form is filled in through the editor.** The package exports and tests `Fill`, marked `@experimental`, so its API can change in any release, and Quillmark App and the README's table of surfaces offer the editor beside the preview for every quill, since Fill stays hidden until it is ready to be the way a reader answers a form. Whatever a form can hold is therefore answerable in the editor alone. The rules below hold wherever Fill is mounted.
+
 **The page is where the reader points, and the schema is what they edit.** Fill draws a control over each box `session.widgets()` reports and writes through the typed writer at the box's address, so a value is refused by the same rule in the box as in the editor's control, and neither surface holds a copy of the document. Fill never calls a session's `update` where the host compiles (`settle`), so one compile serves both surfaces.
 
 **The door is a rule, not the author's choice.** `doorOf` reads the widget and the schema leaf it binds: a box is typed in place only where the typed string is the value exactly, and anything the box would flatten (marked-up prose, a list item that spans lines) is edited through the schema's control. Rejected: typing plain text into a `richtext` box, which drops the field's marks at the first keystroke; and a per-field switch in the quill, which every author would have to learn in order to get the default.

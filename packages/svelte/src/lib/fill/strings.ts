@@ -1,3 +1,4 @@
+/** @experimental */
 export interface FillStrings {
 	/** A box nothing in the document fills: the person who receives the PDF fills it. */
 	signer: string;

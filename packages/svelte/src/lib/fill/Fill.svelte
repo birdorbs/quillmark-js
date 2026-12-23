@@ -3,6 +3,12 @@
   beyond wiring; `surface.ts` owns the behaviour. Carries the preview's verbs, so a workspace
   takes it as its preview, and `refresh` is where Fill learns the session compiled.
 -->
+<!--
+@component
+A PDF form's page with a control over each of its boxes.
+
+@experimental
+-->
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import Preview from '../preview/Preview.svelte';

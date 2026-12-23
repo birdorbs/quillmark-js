@@ -45,6 +45,7 @@ export interface FillPreview {
 	keepClear(strip: { top: number; bottom: number } | undefined): void;
 }
 
+/** @experimental */
 export interface FillOptions {
 	/** Borrowed: Fill frees neither. */
 	quill: Quill;
@@ -156,6 +157,7 @@ const count = (text: string, ch: string): number => text.split(ch).length - 1;
 
 let serial = 0;
 
+/** @experimental */
 export function createFill(initial: LiveSession, opts: FillOptions): FillController {
 	let session = initial;
 	const { preview } = opts;

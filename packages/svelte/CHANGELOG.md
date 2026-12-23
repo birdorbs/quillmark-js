@@ -26,6 +26,7 @@ The editor writes an academic paper, with figures, equations, citations and cros
 - **Error wording changed, so a translation of these strings is stale**: `diagRefused`, `diagOutOfRange`, the number, date and switch refusals, `proseHeld`, `referenceRefused`, `referenceInSentence`, `figurePlacementOption`, `imageWidthOption`, and `renderFailed` and `refused` in `<Preview>` and `<Fill>`. New to add: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`, and `dateFormat` in `FillStrings`.
 - **`formatDiagnostic` hears a refused cell as its own `validation::*` diagnostic at the cell's `path`**, where it heard one `edit::field_coercion_failed` for the field. A host that matches on that code for a list, a table or an object matches the `validation::*` codes too.
 - **A warning no longer marks its control.** It draws in the label's ink and sets no `aria-invalid`, so a host's style or test that found a warning by the danger ring finds none.
+- **`<Fill>` is experimental**, with `createFill`, `FillOptions` and `FillStrings`: its API can change or go in any release, and Quillmark App no longer mounts it. The exports are as they were. To fill in a PDF form, mount `VisualEditor` beside `<Preview>`.
 - **Over `<Fill>`'s boxes `markField` draws a rule along the box's foot**, where it tinted the box. The tint there means unanswered.
 
 ### New
@@ -70,12 +71,14 @@ The editor writes an academic paper, with figures, equations, citations and cros
 - **The first tap in an equation's, a citation's or a picture's panel types there**, where the text went into the body. The bibliography no longer zooms the page on an iPhone.
 - **Backspace held in an empty caption stops at the block above it.**
 - **Shorter words, and one word for each thing.** Errors say what to enter, a card is "deleted", a listing is "Code" and a heading "Heading" in the `@` menu, and a value that is not among a field's choices, holds several lines or holds formatting is said plainly. New strings: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`. `noCardKinds` and `arrayDrag` are gone.
-- **`<Fill>` says what is wrong with a box.** Text a box refuses, cuts off or prints as a question mark shows its reason in the note at the foot of the page, where only the red line showed, and the line stays on the closed box until the text is mended. A date box shows `YYYY-MM-DD` as it opens. `dateFormat` is a new string.
-- **A tap on a `<Fill>` box beside the editor types in that box.** On a phone, the zoom that opened it could send the tap to another field in the editor.
-- **On a `<Fill>` page a tint means unanswered.** The box with the focus, there or in the editor, takes an accent line along its foot instead. A signature box says that it is signed on the finished PDF at a tap and to a screen reader, and on a touch screen every box's note names it.
+- **Fixes to the experimental `<Fill>`:**
+  - **`<Fill>` says what is wrong with a box.** Text a box refuses, cuts off or prints as a question mark shows its reason in the note at the foot of the page, where only the red line showed, and the line stays on the closed box until the text is mended. A date box shows `YYYY-MM-DD` as it opens. `dateFormat` is a new string.
+  - **A tap on a `<Fill>` box beside the editor types in that box.** On a phone, the zoom that opened it could send the tap to another field in the editor.
+  - **On a `<Fill>` page a tint means unanswered.** The box with the focus, there or in the editor, takes an accent line along its foot instead. A signature box says that it is signed on the finished PDF at a tap and to a screen reader, and on a touch screen every box's note names it.
+  - **`<Fill>` saves no part of a number it does not take.** `1,000` stored `1`, and closing the box took the warning away. The field keeps what it held, and the box stays marked and opens on the typed text again.
+  - **`<Fill>` closes over an engine that has crashed**, where an open box threw from its teardown. The box keeps saving what is typed and reports the crash to `onError`.
 - **A page the preview cannot draw says what to do**: "This page can't be shown. Reload to try again."
 - **A number field saves the number typed, or refuses it.** A character it did not take was dropped and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1,500` saved 1.5. What is not a number now stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
-- **`<Fill>` saves no part of a number it does not take.** `1,000` stored `1`, and closing the box took the warning away. The field keeps what it held, and the box stays marked and opens on the typed text again.
 - **A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, and markup it refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
 - **An equation in a one-line field or a table cell survives an edit**, where the edit deleted it, or stopped the body saving. Equations and references draw and edit there as in a body, and in titles and list rows.
 - **An invalid cell no longer loses the edits beside it.** They stand in the control and are saved with the commit that mends the cell.
@@ -86,7 +89,6 @@ The editor writes an academic paper, with figures, equations, citations and cros
 - **A refusal goes with the value it refused**, when another writer changes the field or its card becomes a kind whose field takes the value.
 - **A list keeps the caret in its row when another writer adds or removes one above**, and another writer's edit no longer reopens a slash menu that was dismissed.
 - **An image the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, draws the page without the image, and draws it again when the image comes. `flush` and `render` still wait for it.
-- **`<Fill>` closes over an engine that has crashed**, where an open box threw from its teardown. The box keeps saving what is typed and reports the crash to `onError`.
 - **An editor in a pane scrolls down and never sideways.** A wide table in a body ends inside the pane and scrolls in its own box, and a table on a phone scrolls before it splits a word.
 - **A panel that opens under the last line in view scrolls into view.**
 - **`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
