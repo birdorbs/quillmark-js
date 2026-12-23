@@ -25,9 +25,11 @@ import {
 	DEFAULT_SHORTCUT_STRINGS,
 	DEFAULT_SLASH_STRINGS,
 	DEFAULT_TABLE_STRINGS,
+	DEFAULT_FIGURE_STRINGS,
 	DEFAULT_IMAGE_STRINGS,
 	DEFAULT_REF_STRINGS,
 	type AtomStrings,
+	type FigureStrings,
 	type ImageStrings,
 	type LeaveStrings,
 	type RefStrings,
@@ -38,7 +40,7 @@ import {
 import type { BodyPlaceholder } from './structure.js';
 
 /**
- * The table, equation, footnote, reference and image chrome, the two menus, the shortcut
+ * The table, equation, footnote, reference, figure and image chrome, the two menus, the shortcut
  * list and the leave hint take their keys from the codec, which owns the models. Extending
  * rather than restating them is what keeps one English list: a consumer overrides an
  * island handle's name beside the card controls' and the codec still has a default
@@ -50,6 +52,7 @@ export interface VisualStrings
 		AtomStrings,
 		SlashStrings,
 		RefStrings,
+		FigureStrings,
 		ImageStrings,
 		ShortcutStrings,
 		LeaveStrings {
@@ -401,6 +404,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_ATOM_STRINGS,
 	...DEFAULT_SLASH_STRINGS,
 	...DEFAULT_REF_STRINGS,
+	...DEFAULT_FIGURE_STRINGS,
 	...DEFAULT_IMAGE_STRINGS,
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,

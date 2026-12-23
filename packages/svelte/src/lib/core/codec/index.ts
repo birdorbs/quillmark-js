@@ -53,6 +53,8 @@ export type { SlashState, SlashStrings } from './slash.js';
 export { DEFAULT_REF_STRINGS } from './refs.js';
 export type { Bibliography, RefKind, RefMenuState, RefRow, RefScope, RefStrings } from './refs.js';
 export { bibEntries } from './bibtex.js';
+export { DEFAULT_FIGURE_STRINGS } from './figure-chrome.js';
+export type { FigurePlacement, FigureStrings } from './figure-chrome.js';
 
 // The body's way out by the keyboard: the codec owns the keys and the hint's element,
 // the visual tier's `strings` set its wording.

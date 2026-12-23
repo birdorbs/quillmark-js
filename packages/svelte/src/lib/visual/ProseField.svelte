@@ -202,6 +202,7 @@
 				onSlash: (next) => {
 					slash = next;
 				},
+				figureStrings: () => t.strings,
 				refs: () => refScope,
 				refStrings: () => t.strings,
 				onRefs: (next) => {

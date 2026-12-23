@@ -53,6 +53,12 @@ import { landedAsSent, lower, pmToContent, scanContent, scanDoc, spliceOf } from
 import { capPlugin, type TextCap } from './cap.js';
 import { islandPastePlugin, islandText } from './islands.js';
 import { atomKeymap } from './atoms.js';
+import {
+	DEFAULT_FIGURE_STRINGS,
+	figureChromePlugin,
+	figureView,
+	type FigureStrings
+} from './figure-chrome.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
 import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
@@ -178,6 +184,9 @@ export interface CreateFieldOpts {
 	/** The equation and footnote chrome's wording, read as it is drawn. Absent leaves the
 	 *  package's English. */
 	atomStrings?: () => AtomStrings;
+	/** The figure and caption controls' wording, read as they are drawn. Absent leaves the
+	 *  package's English. */
+	figureStrings?: () => FigureStrings;
 	/**
 	 * What the leaf's references can name past its own content, and which name nothing, read live
 	 * (`refs.ts`): its presence is what makes a block leaf write references. {@link
@@ -813,6 +822,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings)
 			}),
 			...(block && {
+				figure: figureView,
 				island_block: tableNodeView({
 					strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
 					atomStrings: opts.atomStrings,
@@ -896,6 +906,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				slashHint: () => (opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashHint,
 				refs,
 				onRefs,
+				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
 				// Always installed, so a leaf that mounts without a ghost can still be
@@ -1385,6 +1396,8 @@ export function proseLeafPlugins(
 		 *  writes none. */
 		refs?: RefHost;
 		onRefs?: (state: RefMenuState | undefined, view: EditorView) => void;
+		/** The figure controls' wording, read live; absent draws none. */
+		figureStrings?: () => FigureStrings;
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
@@ -1410,6 +1423,7 @@ export function proseLeafPlugins(
 	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashHint));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs) list.push(refMarksPlugin(opts.refs));
+	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
 	if (!opts.noInputRules) list.push(inputRulesPlugin(schema), undoRuleKeymap());

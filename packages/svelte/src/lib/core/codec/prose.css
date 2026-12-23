@@ -90,6 +90,7 @@ li.ProseMirror-selectednode::after {
 /* A figure is its content and its caption in one frame, the edge a control's box draws: what
    moves, copies and is deleted as one. The caption is the frame's label line. */
 .ProseMirror figure {
+	position: relative;
 	padding: var(--_qm-space-3);
 	border: var(--_qm-border-width) solid var(--_qm-border);
 	border-radius: var(--_qm-radius-inner);
@@ -99,7 +100,15 @@ li.ProseMirror-selectednode::after {
 	color: var(--_qm-ink-label);
 }
 
-/* What an atom's panel stands on: a surface over the text. */
+/* The empty caption's ghost, drawn as a leaf's is. */
+.ProseMirror .qm-caption-empty::before {
+	content: attr(data-caption);
+	float: inline-start;
+	height: 0;
+	pointer-events: none;
+}
+
+/* What a figure's controls and an atom's panel stand on: a surface over the text. */
 .ProseMirror .qm-island-panel {
 	box-sizing: border-box;
 	padding: var(--_qm-space);
@@ -123,7 +132,9 @@ li.ProseMirror-selectednode::after {
 
 /* A choice in the leaf's chrome: a native select, unboxed as a chip is, its own arrow kept to
    the glyph rung. */
-.ProseMirror .qm-picker {
+.ProseMirror .qm-picker,
+.ProseMirror .qm-figure-add,
+.ProseMirror .qm-caption-add {
 	box-sizing: border-box;
 	min-block-size: var(--_qm-tap-min);
 	padding: 0 var(--_qm-space);
@@ -142,14 +153,55 @@ li.ProseMirror-selectednode::after {
 	background: var(--_qm-surface-raised);
 	color: var(--_qm-ink);
 }
-.ProseMirror .qm-picker[hidden] {
+.ProseMirror :is(.qm-picker, .qm-figure-add)[hidden] {
 	display: none;
 }
 @media (hover: hover) {
-	.ProseMirror .qm-picker:hover {
+	.ProseMirror :is(.qm-picker, .qm-figure-add, .qm-caption-add):hover {
 		background: var(--_qm-surface-hover);
 		color: var(--_qm-ink);
 	}
+}
+
+/* A figure's controls stand on the leaf without a place in it: the bar astride the figure's top
+   edge, half in the gap above it and half in its own inset, and the caption line in the gap under
+   its block. Neither is drawn while the focus is out of the leaf, nor by a press on the leaf's
+   margin, which moves no caret. */
+.ProseMirror:not(:focus-within) .qm-figure-chrome {
+	display: none;
+}
+.ProseMirror .qm-figure-chrome {
+	font-family: var(--_qm-font);
+	font-style: normal;
+	user-select: none;
+	z-index: 1;
+}
+.ProseMirror .qm-figure-bar {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: var(--_qm-space-2);
+	translate: 0 -50%;
+	display: flex;
+	gap: var(--_qm-space-half);
+	margin: 0;
+	border: var(--_qm-border-width) solid var(--_qm-border);
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-surface-raised);
+}
+.ProseMirror .qm-caption-line {
+	position: relative;
+	block-size: 0;
+	margin: 0;
+}
+.ProseMirror .qm-caption-add {
+	position: absolute;
+	inset-block-start: calc((var(--_qm-space-3) - var(--_qm-tap-min)) / 2);
+	inset-inline-start: 0;
+}
+/* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
+   empty: the caption line takes it. */
+.ProseMirror p:has(> [data-qm-island='image']) + .qm-caption-line .qm-caption-add {
+	inset-block-start: calc(-1 * var(--_qm-tap-min));
 }
 
 /* ── The positive half ───────────────────────────────────────────────────────
@@ -525,7 +577,7 @@ li.ProseMirror-selectednode::after {
    inset from the prose edge instead of a tap target plus one.
 
    `margin-top: 0` overrides the sibling-gap rule rather than going negative: the band
-   absorbs the gap above. A negative margin
+   absorbs the gap above; the one below stands, the caption line's place. A negative margin
    would hang the band over the neighbouring block, and an `opacity: 0` control is still
    hit-tested, so it would take that block's presses. The `.ProseMirror` qualifier is what makes the override hold
    wherever the island lands: the gap rule's container arm outweighs a bare class, and

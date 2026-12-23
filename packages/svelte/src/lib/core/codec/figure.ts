@@ -5,6 +5,7 @@
 import { chainCommands } from 'prosemirror-commands';
 import type { Node as PMNode, ResolvedPos, Schema } from 'prosemirror-model';
 import { Selection, TextSelection, type Command } from 'prosemirror-state';
+import { dropCaption } from './figure-chrome.js';
 import { inCaption } from './schema.js';
 
 /** Whether the caret's block stands directly in a figure. */
@@ -91,7 +92,7 @@ export function figureKeymap(schema: Schema): Record<string, Command> {
 	if (!schema.nodes.figure) return {};
 	return {
 		Enter: chainCommands(leaveCaption, leaveFigure),
-		Backspace: chainCommands(dropEmptyFigure, againstCaption(-1)),
+		Backspace: chainCommands(dropEmptyFigure, dropCaption, againstCaption(-1)),
 		Delete: againstCaption(1)
 	};
 }
