@@ -1,5 +1,6 @@
 // The click bridge: a click on a page slot resolves pixel -> PDF-pt -> an address, surfaced through
-// `onPick`. Also the editor->preview scroll commands, which measure an ephemeral marker at the
+// `onPick`, one on a jump goes where it leads, and one on a link out asks whether to open it or edit
+// its text. Also the editor->preview scroll commands, which measure an ephemeral marker at the
 // target's % position.
 //
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
@@ -8,9 +9,10 @@
 import type { FieldRegion } from '@quillmark/wasm';
 import { enclosing, type Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
+import type { Destination, LinkPlace } from './links.js';
 import { lentTo, type PageSlot } from './paint.js';
 import { createGlide, type Glide } from './glide.js';
-import { cutWashes, washBoxes } from './wash.js';
+import { cutWashes, washBoxes, washPlace } from './wash.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -33,6 +35,8 @@ export interface BridgeController {
 	 * Bring the caret rect at `field`/`pos` into view; a no-op off-content or while it is in view.
 	 */
 	focusPosition(field: string, pos: number): void;
+	/** Glide to a place in the document, centred, and wash its line. */
+	goTo(place: LinkPlace): void;
 	/**
 	 * Bring an edit into view: its caret where `pos` gives one, else the nearest of `field`'s boxes,
 	 * and nothing while any of them is in view. A field this compile places nowhere is followed to
@@ -145,6 +149,21 @@ export function landingAt(
 	);
 }
 
+/** A click that means the link, wherever it lands: held with a modifier that opens a link anywhere
+ *  else, or made by a keyboard or a screen reader, which aim at no point. */
+const meansTheLink = (ev: MouseEvent): boolean =>
+	ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.detail === 0;
+
+/** What a click on a link reads and does ({@link createBridge}). */
+export interface LinkClicks {
+	from(ev: Event): Destination | undefined;
+	/** `keyed` where no pointer pressed the link. */
+	go(place: LinkPlace, keyed: boolean): void;
+	/** Offer to open the link out at `anchor` once called back, and to `edit` its text where a field
+	 *  owns it. */
+	ask(slot: PageSlot, anchor: HTMLAnchorElement): (edit?: () => void) => void;
+}
+
 export function createBridge(
 	session: PreviewSession,
 	container: HTMLElement,
@@ -155,27 +174,54 @@ export function createBridge(
 	fault: (err: unknown) => void = (err) => {
 		throw err;
 	},
-	glide: Glide = createGlide(container)
+	glide: Glide = createGlide(container),
+	links?: LinkClicks
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
-	if (onPick) {
-		for (const { page, el } of slots) {
-			const handleClick = (ev: MouseEvent): void => {
-				// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
-				const slot = slots[page];
-				if (!slot || lentTo(slot, ev)) return;
-				void take(
-					() => landingAt(session, slot, ev.clientX, ev.clientY),
-					(at) => {
-						if (at) onPick(at);
-					},
-					fault
-				);
-			};
-			el.addEventListener('click', handleClick);
-			unlisten.push(() => el.removeEventListener('click', handleClick));
-		}
+	/** A link out is left to its anchor, which the browser opens. */
+	function follow(to: Destination, ev: MouseEvent): void {
+		if (!('place' in to)) return;
+		ev.preventDefault();
+		links?.go(to.place, ev.detail === 0);
+	}
+
+	/** Ask what a click on a link out is for: a finger has no modifier to say it with. */
+	function ask(slot: PageSlot, anchor: HTMLAnchorElement, ev: MouseEvent): void {
+		ev.preventDefault();
+		// A browser hands a link the taps near it, so the text read is the link's nearest.
+		const box = anchor.getBoundingClientRect();
+		const x = Math.min(Math.max(ev.clientX, box.left + 1), box.right - 1);
+		const y = (box.top + box.bottom) / 2;
+		const offer = links?.ask(slot, anchor);
+		take(
+			() => landingAt(session, slot, x, y),
+			(at) => offer?.(at && onPick && (() => onPick(at))),
+			fault
+		);
+	}
+
+	for (const { page, el } of slots) {
+		const handleClick = (ev: MouseEvent): void => {
+			// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
+			const slot = slots[page];
+			if (!slot || lentTo(slot, ev)) return;
+			const link = links?.from(ev);
+			if (link) {
+				if (!onPick || 'place' in link || meansTheLink(ev)) return follow(link, ev);
+				return ask(slot, ev.target as HTMLAnchorElement, ev);
+			}
+			if (!onPick) return;
+			void take(
+				() => landingAt(session, slot, ev.clientX, ev.clientY),
+				(at) => {
+					if (at) onPick(at);
+				},
+				fault
+			);
+		};
+		el.addEventListener('click', handleClick);
+		unlisten.push(() => el.removeEventListener('click', handleClick));
 	}
 
 	// Where the % rect `pct` on `slot` sits once the pane has settled: a throwaway absolute marker,
@@ -245,6 +291,21 @@ export function createBridge(
 		// A discrete act, so it centres every time.
 		centre(measure(slot, rectToPercent(box.rect, slot.size)), port, arriving);
 		return true;
+	}
+
+	function goTo(place: LinkPlace, arriving = false): void {
+		cancel();
+		const slot = slots[place.page];
+		if (!slot) return;
+		const port = container.getBoundingClientRect();
+		if (!hasBox(port)) {
+			held.run = () => goTo(place, true);
+			return;
+		}
+		const { x, y } = place;
+		const target = measure(slot, rectToPercent([x, y, x, y], slot.size));
+		centre(target, port, arriving);
+		washPlace(slots, place);
 	}
 
 	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind
@@ -355,6 +416,7 @@ export function createBridge(
 	return {
 		scrollToField,
 		focusPosition,
+		goTo,
 		followEdit,
 		cancel,
 		destroy() {

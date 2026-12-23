@@ -203,6 +203,104 @@
 		color: var(--_qm-danger);
 	}
 
+	/* A link on the page (`links.ts`) draws nothing but the focus it takes. */
+	:global(:where(.qm-page-link:focus-visible)) {
+		outline: var(--_qm-ring);
+		outline-offset: var(--_qm-ring-offset);
+		border-radius: var(--_qm-radius-inner);
+	}
+
+	/* A clicked link's address and what to do with it (`bubble.ts`): a floating surface, over the
+	   page it stands on and the next one down. One row, to cover little of the page: a long address
+	   gives way from its end, which keeps the site's name, and the actions keep their width. Open
+	   is filled, being what a click on a link usually wants. */
+	:global(:where(.qm-link-bubble)) {
+		position: absolute;
+		z-index: 1;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: var(--_qm-space);
+		width: max-content;
+		padding: var(--_qm-space);
+		border: var(--_qm-border-width) solid var(--_qm-border);
+		border-radius: calc(var(--_qm-radius) + var(--_qm-space));
+		background: var(--_qm-surface-raised);
+		box-shadow: var(--_qm-lift);
+		color: var(--_qm-ink);
+		font-family: var(--_qm-font);
+		font-size: var(--_qm-text-body);
+		line-height: var(--_qm-leading-body);
+		animation: qm-link-ask var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	@keyframes -global-qm-link-ask {
+		from {
+			opacity: 0;
+			transform: scale(0.94);
+		}
+	}
+	:global(:where(.qm-link-bubble > span)) {
+		min-width: 0;
+		padding-inline: var(--_qm-space-2);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-size: var(--_qm-text-label);
+		color: var(--_qm-ink-label-raised);
+	}
+	:global(:where(.qm-link-bubble > :is(a, button))) {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		min-height: max(var(--_qm-tap-min), 2.25em);
+		padding: 0 var(--_qm-space-3);
+		border: 0;
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-surface-pill);
+		color: inherit;
+		font: inherit;
+		font-weight: var(--_qm-weight-mid);
+		white-space: nowrap;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	:global(:where(.qm-link-bubble > a)) {
+		background: var(--_qm-ink);
+		color: var(--_qm-surface-raised);
+	}
+	@media (hover: hover) {
+		:global(:where(.qm-link-bubble > button:hover)) {
+			background: color-mix(in oklab, var(--_qm-ink) 15%, transparent);
+		}
+		:global(:where(.qm-link-bubble > a:hover)) {
+			background: var(--_qm-ink-default);
+		}
+	}
+	:global(:where(.qm-link-bubble > :is(a, button):focus-visible)) {
+		outline: var(--_qm-ring);
+		outline-offset: var(--_qm-ring-offset);
+	}
+	/* The link the bubble speaks for, in the tint a focused field's place wears. */
+	:global(:where(.qm-link-asked)) {
+		border-radius: var(--_qm-radius-inner);
+		background: var(--_qm-accent-tint);
+	}
+	@media (forced-colors: active) {
+		:global(:where(.qm-link-asked)) {
+			outline: var(--_qm-border-width) solid Highlight;
+		}
+		:global(:where(.qm-link-bubble > :is(a, button))) {
+			border: var(--_qm-border-width) solid ButtonText;
+		}
+	}
+
+	/* A page takes the focus only as the place a jump led to, which its wash shows. */
+	:global(:where(.qm-page-slot:focus)) {
+		outline: none;
+	}
+
 	/* The arrival wash on the page (`wash.ts`): a plane at a field's box, its tone the editor's,
 	   reaching a hair past the ink's tight box and rounded, as a control's wash is a box's own. Over
 	   the canvas by tree order, the canvas being a slot's first child. */
