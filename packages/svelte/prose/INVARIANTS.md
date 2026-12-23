@@ -66,7 +66,9 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A figure's caption joins nothing.** A figure is isolating, and no key carries text across the caption's edges, because a join there would turn a line of the figure into its caption or the caption into prose; Enter in the caption leaves the figure instead.
 
-**A reference is edited as the markdown that spells it, and the engine reads it back.** Text that is not exactly one reference is refused and kept in the input. Rejected: a reader of the syntax here, which falls behind the engine's.
+**A reference is drawn by what it names, and never by a number.** The words are the `@` menu's, laid over the node as a decoration and read again as a caption, a heading or an entry changes, so nothing stored, copied or put on the node holds them. The plate alone decides whether a figure is "Fig. 1" or "Table I", and a number of the editor's own would be wrong wherever a quill counts another way. A key that names nothing keeps its markdown. Rejected: the markdown everywhere, which shows a writer a label nobody typed.
+
+**A reference is edited as the engine spells and reads it.** The panel's controls for a reference to one thing, and its input for any other, each end in markdown the engine reads back as exactly one reference, or the commit is refused. The controls stand only where they hold everything the reference does, so no commit drops a word they do not show. Rejected: a reader or a writer of the syntax here, which falls behind the engine's.
 
 **An applied commit leaves new block ids to the store.** A commit that lands as a change sends each block the store does not hold as a placeholder, and the nodes then take the ids the store holds, because the store does not mint an id it retired except on a write against the value it was minted on, which in practice is an undo: a writer naming a retired id, a model among them, is refused rather than landing on a stranger. The projection's own id for a new block is provisional, and a `replace` writes it as it stands.
 
