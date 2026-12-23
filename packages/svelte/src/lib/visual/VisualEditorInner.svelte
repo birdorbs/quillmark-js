@@ -125,8 +125,7 @@
 		routeAndResolve,
 		mergeDiagnostics,
 		unresolvedRefs,
-		type FieldKey,
-		type RoutedDiagnostic
+		type FieldKey
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
 	import { createLeafRegistry, type ActiveProse, type FieldControl } from './leaves.js';
@@ -234,7 +233,10 @@
 	// id-keyed rather than positional so an error stays pinned to its field across a
 	// card reorder.
 	/** A refusal answers only for the stored value it left standing, `over`. */
-	const commitErrors = new SvelteMap<string, RoutedDiagnostic & { over: unknown }>();
+	const commitErrors = new SvelteMap<
+		string,
+		{ key: FieldKey; diagnostics: Diagnostic[]; over: unknown }
+	>();
 
 	// A container commits whole, so one cell the writer refuses refuses its neighbours' edits
 	// with it. The value it refused stands as the field's draft: its controls read it, so the
@@ -1191,11 +1193,17 @@
 			report('field', id, makeAddr(id, isMain, name));
 			return true;
 		} catch (e) {
-			const diagnostic: Diagnostic = (isQuillmarkError(e) ? e.diagnostics[0] : undefined) ?? {
+			const refusal: Diagnostic = (isQuillmarkError(e) ? e.diagnostics[0] : undefined) ?? {
 				severity: 'error',
 				message: errorMessage(e)
 			};
-			commitErrors.set(keyStr, { key, diagnostic, over: storedValue(id, isMain, name) });
+			const cells = refusedCells(makeAddr(id, isMain, name), value);
+			const args = typeof value === 'string' ? { ...refusal.args, value } : refusal.args;
+			commitErrors.set(keyStr, {
+				key,
+				diagnostics: cells.length ? cells : [{ ...refusal, ...(args && { args }) }],
+				over: storedValue(id, isMain, name)
+			});
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
 			reportError(onError, {
@@ -1206,6 +1214,28 @@
 				path: pathFor(makeAddr(id, isMain, name))
 			});
 			return false;
+		}
+	}
+	/** The cells a container is refused for. The refusal names the field alone, so a copy of the
+	 *  document holding the value is validated, which names each cell by its path. */
+	function refusedCells(addr: Addr, value: unknown): Diagnostic[] {
+		if (typeof value !== 'object' || value === null) return [];
+		const path = pathFor(addr);
+		if (!path) return [];
+		const copy = doc.clone();
+		try {
+			copy.unchecked.storeField(addr, value);
+			return quill
+				.validate(copy)
+				.filter(
+					(d) =>
+						d.severity === 'error' &&
+						(d.path?.startsWith(`${path}.`) || d.path?.startsWith(`${path}[`))
+				);
+		} catch {
+			return [];
+		} finally {
+			copy.free();
 		}
 	}
 	/** A control's commit: a container the writer refuses stands as the field's draft. */
@@ -1364,7 +1394,7 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		undo.offer(merged.undoRemoved(name), () => restoreCard(gone), { card: true });
+		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), { card: true });
 		if (held) void focusAfterRemove(i);
 	}
 	/** The removals not yet restored, each the place its step puts it back (`removed.ts`). */
@@ -1518,11 +1548,13 @@
 	const diagByKey = $derived.by(() => {
 		const fromValidate = routeAndResolve(validation, cardIds);
 		const fromExternal = routeAndResolve(diagnostics, cardIds);
-		const refused = [...commitErrors.values()].filter(({ key, over }) => {
-			const card =
-				key.card === undefined ? standing.main : standing.cards[cardIndexOf(key.card as CardId)];
-			return !!key.field && valueEqual(card?.values[key.field], over);
-		});
+		const refused = [...commitErrors.values()]
+			.filter(({ key, over }) => {
+				const card =
+					key.card === undefined ? standing.main : standing.cards[cardIndexOf(key.card as CardId)];
+				return !!key.field && valueEqual(card?.values[key.field], over);
+			})
+			.flatMap(({ key, diagnostics }) => diagnostics.map((diagnostic) => ({ key, diagnostic })));
 		return mergeDiagnostics(fromValidate, fromExternal, refused);
 	});
 	function opsFor(id: string, isMain: boolean) {

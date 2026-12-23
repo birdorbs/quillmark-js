@@ -1,6 +1,6 @@
 # @quillmark/svelte
 
-A form editor and a live page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor draws the form the quill declares, the preview shows the page it prints, and a click on the page lands in its field.
+A form editor and a live page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor draws the form the quill declares, and the preview shows the page it prints.
 
 [Try it on quillmark.dev](https://quillmark.dev/embed/editor/).
 
@@ -135,18 +135,19 @@ One workspace is one document. To open another, mount the component again with `
 | A form over a document                                    | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
 | The page beside it                                        | `Preview`                                                                                                              |
 | A page to look at, with no editor                         | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
-| An existing PDF form, filled in on the page               | `Fill` in place of `Preview`. It works alone, or beside the editor with `onWrite` and `settle`                         |
-| Pictures in documents                                     | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
+| Images in documents                                       | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
 | Typing that a long document does not slow down            | `WorkerEngine` from `@quillmark/wasm` in place of `Engine`, below                                                      |
 | A choice of fonts                                         | `fonts`, from `engine.fontFaces(quill)`                                                                                |
-| An assistant's edits, accepted or dismissed by the reader | `review`, below                                                                                                        |
+| An assistant's edits, accepted or dismissed by the writer | `review`, below                                                                                                        |
 | Several people in one document                            | [`@quillmark/collab`](../collab)                                                                                       |
+
+Experimental: `Fill` in place of `Preview` puts a control over each box of a PDF form's page, and needs a session from an `Engine`. It can change or go in any release, and [Quillmark App](../cli) does not use it. To fill in a PDF form, use `VisualEditor` beside `Preview`, as for any quill.
 
 Code that mounts no component, such as a worker or a server, imports `init` from `@quillmark/wasm` instead of from here.
 
 ## Compile in a Web Worker
 
-A compile holds the page's thread, so in a long document or on a slow machine a key can land late. `new WorkerEngine({ fonts })` in place of `new Engine({ fonts })` compiles and draws the page in a Web Worker, and the rest of the shell stays as it is. A shell with no workspace awaits each update: `preview.refresh(await session.update(doc))`. `Fill` needs a session from an `Engine`. If your site sets a Content-Security-Policy, allow `worker-src 'self'`.
+A compile holds the page's thread, so in a long document or on a slow machine a key can land late. `new WorkerEngine({ fonts })` in place of `new Engine({ fonts })` compiles and draws the page in a Web Worker, and the rest of the shell stays as it is. A shell with no workspace awaits each update: `preview.refresh(await session.update(doc))`. If your site sets a Content-Security-Policy, allow `worker-src 'self'`.
 
 ## Review
 
@@ -159,13 +160,13 @@ const { items } = proposalsBetween(quill, base, answer);
 review = items;
 ```
 
-Accepting an item writes it to the document as if the reader had typed it, and undo takes it back. What the reader typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, while saving and downloading read the document alone. Set the list when an answer arrives and clear it when the reader is done. To offer "undo everything", save `doc.toStored()` before you set it.
+Accepting an item writes it to the document as if the writer had typed it, and undo takes it back. What the writer typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, while saving and downloading read the document alone. Set the list when an answer arrives and clear it when the writer is done. To offer "undo everything", save `doc.toStored()` before you set it.
 
 ## Papers
 
 A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert one and `@` to point at a work in the bibliography or at a figure, table, equation or heading, and never types a label.
 
-Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill's main card has a `bibliography` field, and `/` offers a picture when you pass `attachments`.
+Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill's main card has a `bibliography` field, and `/` offers an image when you pass `attachments`.
 
 ## Customizing
 
@@ -188,7 +189,6 @@ These have no setting:
 - The control drawn for each field type, the icons, and the DOM inside a component.
 - Keyboard shortcuts. `editorShortcuts()` lists them for a help screen.
 - Undo. It works per text field and per list, not across the whole document.
-- Touch. The editor is designed for a keyboard and a pointer.
 
 [INVARIANTS](prose/INVARIANTS.md) records the reasons. If something you need is missing, [open an issue](https://github.com/birdorbs/quillmark/issues) that says what you are building.
 

@@ -1,12 +1,21 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
-import { checkDocument, checkQuill, failed, message, relocate, type Checked } from '../check.js';
+import {
+	alike,
+	checkDocument,
+	checkQuill,
+	failed,
+	message,
+	relocate,
+	type Checked
+} from '../check.js';
 import { APP_YAML, AppError, readApp } from '../app/config.js';
 import { ThemeError, checkTheme } from '../app/theme.js';
-import { quiverYamlNote } from '../app/lay.js';
+import { unreadNotes } from '../app/lay.js';
 import { located } from '../render.js';
-import { EXIT, said, toReport } from '../report.js';
+import { readNamedText } from '../quill/paths.js';
+import { EXIT, formatter, said, toReport } from '../report.js';
 import {
 	Usage,
 	namesDocument,
@@ -17,7 +26,6 @@ import {
 	type Target
 } from '../quill/target.js';
 import {
-	formatter,
 	indent,
 	printed,
 	JSON_OPTION,
@@ -51,18 +59,22 @@ function quillsOf(target: Target): QuillAt[] {
 	return [];
 }
 
-/** What `serve` and `build` would refuse in the working directory's `app.yaml` and its theme. */
-async function appNotes(cwd: string): Promise<Diagnostic[]> {
+/** The working directory's `app.yaml`, where there is one, and what `serve` and `build` would
+ *  refuse in it and its theme. */
+async function checkApp(cwd: string): Promise<Checked[]> {
 	if (!existsSync(join(cwd, APP_YAML))) return [];
+	const checked: Checked = { what: APP_YAML, covered: [], diagnostics: [] };
 	try {
 		const app = await readApp(cwd);
 		if (app.web.theme !== undefined)
 			checkTheme(await readFile(app.web.theme, 'utf8'), relative(cwd, app.web.theme));
-		return [];
 	} catch (err) {
 		if (!(err instanceof AppError || err instanceof ThemeError)) throw err;
-		return [said('error', 'check::app_invalid', err.message.replaceAll(`${cwd}${sep}`, ''))];
+		checked.diagnostics.push(
+			said('error', 'check::app_invalid', err.message.replaceAll(`${cwd}${sep}`, ''))
+		);
 	}
+	return [checked];
 }
 
 async function check(args: Args, io: Io): Promise<Outcome> {
@@ -84,9 +96,8 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 	const results: Checked[] = [];
 	const notes: Diagnostic[] = [];
 	if (target?.kind === 'quills')
-		for (const note of quiverYamlNote('check', target.root, io.cwd))
+		for (const note of unreadNotes('check', target.root, io.cwd))
 			notes.push(said(note.severity, note.code!, note.message, note.hint));
-	notes.push(...(await appNotes(io.cwd)));
 	for (const note of notes) io.err(format(note));
 	if (documents.length === 0) {
 		for (const quill of quillsOf(target!)) results.push(await checkQuill(engine, quill, io.cwd));
@@ -95,20 +106,15 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 			let quill: QuillAt;
 			if (target?.kind === 'quill') quill = target.quill;
 			else {
+				const what = relative(io.cwd, path) || path;
 				let markdown: string;
 				try {
-					markdown = await readFile(path, 'utf8');
+					markdown = await readNamedText(path, what);
 				} catch (err) {
 					results.push({
-						what: relative(io.cwd, path) || path,
+						what,
 						covered: [],
-						diagnostics: [
-							{
-								severity: 'error',
-								code: 'check::unreadable_document',
-								message: `the document could not be read: ${message(err)}`
-							} as Diagnostic
-						]
+						diagnostics: [said('error', 'check::unreadable_document', message(err))]
 					});
 					continue;
 				}
@@ -122,17 +128,11 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 				} catch (err) {
 					const { isQuillmarkError } = await import('@quillmark/wasm');
 					results.push({
-						what: relative(io.cwd, path) || path,
+						what,
 						covered: [],
 						diagnostics: isQuillmarkError(err)
-							? relocate(err.diagnostics, relative(io.cwd, path) || path)
-							: [
-									{
-										severity: 'error',
-										code: 'check::unreadable_document',
-										message: message(err)
-									} as Diagnostic
-								]
+							? relocate(err.diagnostics, what)
+							: [said('error', 'check::unreadable_document', message(err))]
 					});
 					continue;
 				}
@@ -141,11 +141,13 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 		}
 	}
 
+	results.push(...(await checkApp(io.cwd)));
+
 	let passed = 0;
 	for (const result of results) {
 		const fails = failed(result, strict);
 		const covered = result.covered.length > 0 ? ` (${result.covered.join(', ')})` : '';
-		const text = printed(result.diagnostics, (d) =>
+		const text = printed(alike(result.diagnostics), (d) =>
 			format(result.quill === undefined ? d : located(d, result.quill, io.cwd))
 		).join('\n');
 		if (fails) {
@@ -160,15 +162,15 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 		}
 		if (result.regions !== undefined) {
 			const { unreachable, coarse } = result.regions;
-			io.out(`  ${unreachable.length} unreachable, ${coarse.length} coarse`);
-			for (const field of unreachable) io.out(`    unreachable  ${field}`);
-			for (const c of coarse) io.out(`    coarse       ${c.field} ← ${c.coveredBy}`);
+			if (unreachable.length + coarse.length === 0)
+				io.out('  every filled field opens from the page');
+			for (const field of unreachable) io.out(`  no click on the page opens ${field}`);
+			for (const c of coarse) io.out(`  a click on ${c.field} opens ${c.coveredBy}`);
 		}
 	}
 	io.out(`\n${passed}/${results.length} passed`);
-	const ok = passed === results.length && !notes.some((d) => d.severity === 'error' || strict);
-	if (passed === results.length && !ok)
-		io.err(strict ? 'FAIL  warnings under --strict' : 'FAIL  the app');
+	const ok = passed === results.length && !(strict && notes.length > 0);
+	if (passed === results.length && !ok) io.err('FAIL  warnings under --strict');
 	return {
 		code: ok ? EXIT.ok : EXIT.wrong,
 		report: {
@@ -189,7 +191,7 @@ async function check(args: Args, io: Io): Promise<Outcome> {
 export const checkVerb: Verb = {
 	run: check,
 	spec: { switches: ['--strict', '--regions'], words: Infinity },
-	summary: ['check', 'Check the quill renders, or documents against its fields'],
+	summary: 'Check that it renders, or that documents fit it',
 	help: [
 		'quillmark check: check a quill renders, or documents against its fields.',
 		'',
@@ -205,9 +207,6 @@ export const checkVerb: Verb = {
 		'      --regions         Also report the filled fields no click on the page',
 		'                        reaches.',
 		JSON_OPTION,
-		'',
-		'Exit 0 when everything passes, 1 when something fails, 2 when the command',
-		'is wrong.',
 		'',
 		'Examples:',
 		'  quillmark check                     The quill you are in',

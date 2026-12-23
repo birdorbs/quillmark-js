@@ -134,3 +134,31 @@ schema:
 	doc.free();
 	q.free();
 });
+
+it('words a list in a field of lines as a value it cannot hold, bold being one it can', () => {
+	const q = quillFromYaml(`quill:
+  name: lines
+  version: 1.0.0
+  backend: typst
+  description: A field of lines
+typst:
+  plate_file: plate.typ
+schema:
+  main:
+    fields:
+      address: { type: richtext, shape: lines }
+`);
+	const doc = q.seedDocument();
+	const said = (value: string) => {
+		doc.unchecked.storeField('address', core.importMarkdown(value).content);
+		return q
+			.validate(doc)
+			.filter((d) => d.path === 'main.address' && d.severity === 'error')
+			.map((d) => [d.code, diagnosticText(d, undefined, DEFAULT_VISUAL_STRINGS)]);
+	};
+	expect(said('**1 Main St**')).toEqual([]);
+	expect(said('- one\n- two')).toEqual([
+		['validation::not_lines', DEFAULT_VISUAL_STRINGS.diagRefused]
+	]);
+	doc.free();
+});

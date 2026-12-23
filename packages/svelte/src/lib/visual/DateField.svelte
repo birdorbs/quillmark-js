@@ -65,9 +65,15 @@
  A year is typed a digit at a time, and the primitive reads each as a whole year: `1`,
  `19`, `199` on the way to `1999`. A year under four digits is held as an emptied value
  is, so the document never dates itself to year 1 between keystrokes, and leaving on one
- puts the stored date back. The same holds a digit that spills into the year from the day:
- a `3` typed in February can start no day there, so the primitive moves on, and the `1`
- of a `31` lands in the year.
+ puts the stored date back.
+
+ A day is kept as typed. The primitive holds a day inside the month: a `3` typed in February
+ moves on and the `1` of a `31` lands in the year, April's `31` is a `1`, and a month or a year typed after the day cuts the day to it. So a day past the month is the field's own (`typedDay`),
+ drawn over whatever day the primitive holds, until a month and a year that have it make a
+ date of it, as 29 February waits on its year. Leaving with no such date puts back the value
+ the focus found, then hands the text up for the writer to refuse: its message draws, and the
+ digits stand to be mended (`refused`), at full ink over a default. A value another writer
+ stores meanwhile drops the typed day and is the one put back.
 
  The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
@@ -77,7 +83,7 @@
  Today toggle and back, so the toggle is out of the tab order and still under the keys.
 -->
 <script lang="ts">
-	import { flushSync } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import { DateField as BitsDateField } from 'bits-ui';
 	import {
 		getLocalTimeZone,
@@ -160,8 +166,11 @@
 	const spell = (d: DateValue | undefined): string =>
 		d ? (datetime ? d.toString().replace(/:00$/, '') : d.toString()) : '';
 
+	/** A date handed up to be refused: its text, the value under it, and what the primitive is
+	 *  held at meanwhile. */
+	let refused = $state<{ text: string; over: string | undefined; at: string } | undefined>();
 	const unread = $derived(
-		value && value !== TODAY && !toDateValue(span(value)!) ? value : undefined
+		value && !refused && value !== TODAY && !toDateValue(span(value)!) ? value : undefined
 	);
 	const fallbackDate = $derived(toDateValue(span(fallback) ?? ''));
 	/** Where an empty segment counts from: the default, else, for a `datetime`, the
@@ -181,12 +190,33 @@
 	let partial = $state(false);
 	/** The first year four typed digits can spell. */
 	const WHOLE_YEAR = 1000;
+	/** A day its month may lack, as typed (see the header). */
+	let typedDay = $state<string | undefined>(undefined);
+	/** The date the primitive last reported: the month and the year of a typed day. */
+	let reported: DateValue | undefined;
+	/** The digit a second one would join, in the day's segment. */
+	let dayKey = '';
+	/** The day a month's or a year's digit was typed over. */
+	let dayBefore: number | undefined;
+	/** The value the focus found, or another writer's since. */
+	let entered: string | undefined;
+	/** The value last read, and the one last handed up. */
+	let seen = untrack(() => value);
+	let committed = seen;
+	function commit(next: string | undefined): void {
+		committed = next;
+		onCommit(next);
+	}
 	/** Remounts the primitive when bumped (see the header). */
 	let generation = $state(0);
 	// Driven controlled (`value` + `onValueChange`, never `bind:`) so reconciliation
 	// stays the package's.
 	let local = $derived(
-		held ? '' : (span(value) ?? (seat && fallbackDate ? spell(fallbackDate) : ''))
+		refused
+			? refused.at
+			: held
+				? ''
+				: (span(value) ?? (seat && fallbackDate ? spell(fallbackDate) : ''))
 	);
 	const parsed = $derived(toDateValue(local));
 	// The date the empty segments ghost, or undefined when there is nothing to ghost:
@@ -195,18 +225,25 @@
 	// honestly: the ghost would claim it unset. Held as the parsed value rather than
 	// a boolean so the substitution below narrows on the one fact it needs.
 	const ghost = $derived(value == null && local === '' && !held ? fallbackDate : undefined);
-	const seated = $derived(value == null && seat && local !== '');
+	const seated = $derived(value == null && seat && local !== '' && !refused);
 	/** Who put `today` here, while the field follows the render date. */
 	const follows = $derived(
-		local === TODAY ? 'authored' : value == null && fallback === TODAY ? 'default' : undefined
+		refused
+			? undefined
+			: local === TODAY
+				? 'authored'
+				: value == null && fallback === TODAY
+					? 'default'
+					: undefined
 	);
 
 	function write(next: string): void {
+		typedDay = refused = undefined;
 		held = false;
 		partial = false;
 		local = next;
 		seat = false;
-		onCommit(next);
+		commit(next);
 	}
 	function toggle(): void {
 		write(follows ? renderDate().toString() : TODAY);
@@ -220,10 +257,126 @@
 		write(TODAY);
 	}
 
+	const DIGIT = /^\d$/;
+	const dayEl = (): HTMLElement | undefined =>
+		segmentEls().find((el) => el.dataset.segment === 'day');
+	/** A key of this component's own, which the primitive reads and {@link onDayKey} does not. */
+	let relaying = false;
+	function relay(el: HTMLElement, key: string): void {
+		relaying = true;
+		el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		relaying = false;
+		flushSync();
+	}
+	/** The keys that set the day, or the month or year it is of, ahead of the primitive's reading. */
+	function onDayKey(e: KeyboardEvent): void {
+		const el = e.target as HTMLElement;
+		const part = el.dataset.segment;
+		if (relaying || e.ctrlKey || e.metaKey || e.altKey) return;
+		if ((part === 'month' || part === 'year') && DIGIT.test(e.key)) {
+			const day = typedDay ?? (dayEl()?.hasAttribute('data-ghosted') ? '' : dayEl()?.textContent);
+			dayBefore = Number(day) || undefined;
+		}
+		if (part !== 'day') return;
+		const claim = () => {
+			e.preventDefault();
+			e.stopPropagation();
+		};
+		if (!DIGIT.test(e.key)) {
+			dayKey = '';
+			if (typedDay === undefined || !/^(Backspace|Arrow(Up|Down))$/.test(e.key)) return;
+			typedDay = undefined;
+			if (e.key !== 'Backspace') return;
+			claim();
+			flushSync();
+			for (let n = 0; n < 2 && !el.hasAttribute('data-ghosted'); n++) relay(el, e.key);
+			return;
+		}
+		const last = Number(el.getAttribute('aria-valuemax'));
+		if (dayKey && Number(dayKey + e.key) > last) {
+			claim();
+			const day = Number(dayKey + e.key);
+			typedDay = day <= 31 ? String(day) : e.key;
+			dayKey = '';
+			const all = segmentEls();
+			all[all.indexOf(el) + 1]?.focus();
+			weigh();
+			return;
+		}
+		typedDay = undefined;
+		if (dayKey || e.key !== '3' || last >= 30) {
+			dayKey = dayKey ? '' : e.key;
+			return;
+		}
+		claim();
+		dayKey = typedDay = e.key;
+		relay(el, '1');
+	}
+	/** A month or a year typed after the day has cut the day the primitive holds. */
+	function keepDay(day: number | undefined): void {
+		if (dayBefore && day && day < dayBefore) typedDay ??= String(dayBefore);
+	}
+	/** The date the typed day makes, `undefined` until its month and year have it. */
+	function typedDate(): DateValue | undefined {
+		if (!reported || reported.year < WHOLE_YEAR) return undefined;
+		const day = Number(typedDay);
+		return day <= reported.calendar.getDaysInMonth(reported) ? reported.set({ day }) : undefined;
+	}
+	/** Write the date the typed day makes. The primitive goes on holding its own day under it, so
+	 *  the typed one stays drawn until the focus leaves. */
+	function weigh(): void {
+		const date = typedDate();
+		if (!date) return;
+		const next = spell(date);
+		if (next === spell(parsed) && !refused) return;
+		refused = undefined;
+		held = partial = false;
+		local = next;
+		commit(next);
+	}
+	function putBack(): void {
+		typedDay = refused = undefined;
+		held = partial = seat = false;
+		generation++;
+	}
+	/** Leaving with a typed day drawn. */
+	function leaveTyped(day: string): void {
+		if (typedDate() || !reported || reported.year < WHOLE_YEAR) {
+			if (refused) commit(refused.over);
+			return putBack();
+		}
+		const text = spell(reported).replace(/-\d\d(?=T|$)/, `-${day.padStart(2, '0')}`);
+		if (refused?.text === text) return;
+		refused = { text, over: entered, at: local };
+		seat = false;
+		if (value !== entered) commit(entered);
+		commit(text);
+	}
+	/** Another writer's value stands over what is typed here. */
+	function yieldTo(next: string | undefined): void {
+		entered = committed = next;
+		reported = toDateValue(span(next) ?? '');
+		dayKey = '';
+		dayBefore = undefined;
+		if (refused) putBack();
+		else typedDay = undefined;
+	}
+	$effect.pre(() => {
+		const next = value;
+		untrack(() => {
+			if (next === seen) return;
+			seen = next;
+			const own = refused ? next === refused.text || next === refused.over : next === committed;
+			if (!own) yieldTo(next);
+		});
+	});
+
 	/** Focus moving between segments is neither an entry nor a leaving. */
 	const within = (e: FocusEvent): boolean => !!wrapEl?.contains(e.relatedTarget as Node | null);
 	function enter(e: FocusEvent): void {
 		stop = (e.target as HTMLElement).dataset.segment ?? TODAY;
+		dayKey = '';
+		if (!within(e)) entered = refused ? refused.over : value;
 		if (!within(e) && value == null && fallbackDate) seat = true;
 	}
 	/** One step past the last segment is the toggle, and one step back returns. */
@@ -247,11 +400,13 @@
 	/** Every segment empty: the blank, written at once. */
 	function clear(): void {
 		const blank = fallbackDate ? '' : undefined;
-		if (value !== blank) onCommit(blank);
+		if (value !== blank || refused) commit(blank);
+		refused = undefined;
 	}
 	function leave(e: FocusEvent): void {
 		if (within(e)) return;
 		stop = undefined;
+		if (typedDay !== undefined) return leaveTyped(typedDay);
 		const seated = seat;
 		seat = false;
 		const emptied = held;
@@ -259,7 +414,10 @@
 		const typing = partial;
 		partial = false;
 		if (emptied && !filled()) clear();
-		else if (typing || (!value && (emptied || (!seated && filled())))) generation++;
+		else if (refused) {
+			commit(refused.over);
+			putBack();
+		} else if (typing || (!value && (emptied || (!seated && filled())))) generation++;
 	}
 	/** The keystroke that empties the last segment, after the primitive has drawn it. */
 	function settle(): void {
@@ -324,7 +482,10 @@
 	bind:this={wrapEl}
 	onfocusin={enter}
 	onfocusout={leave}
-	onkeydowncapture={shortcut}
+	onkeydowncapture={(e) => {
+		shortcut(e);
+		onDayKey(e);
+	}}
 >
 	{#key generation}
 		<BitsDateField.Root
@@ -336,8 +497,11 @@
 				// leaves. The primitive reports its own value again as a segment loses
 				// focus, which is no edit, and over a seated default or `today` would
 				// write it.
+				reported = d;
+				if (d) keepDay(d.day);
+				if (typedDay !== undefined) return weigh();
 				const next = spell(d);
-				if (next === spell(parsed)) {
+				if (next === spell(parsed) && !refused) {
 					partial = false;
 					return;
 				}
@@ -348,8 +512,9 @@
 				partial = d.year < WHOLE_YEAR;
 				if (partial) return;
 				held = false;
+				refused = undefined;
 				local = next;
-				onCommit(next);
+				commit(next);
 			}}
 		>
 			<!-- `data-ghosted` states the rung the way the enum trigger does. The date
@@ -365,6 +530,11 @@
 				data-ghosted={ghost ? '' : undefined}
 				data-default={seated || follows ? '' : undefined}
 				onkeydown={(e: KeyboardEvent) => {
+					if (dayBefore) {
+						flushSync();
+						keepDay(Number(dayEl()?.textContent));
+						dayBefore = undefined;
+					}
 					settle();
 					step(e);
 				}}
@@ -376,7 +546,10 @@
 					{@const twelve = segments.some((seg) => seg.part === 'dayPeriod')}
 					{@const first = segments.find((seg) => seg.part !== 'literal')?.part}
 					{#each segments as seg, i (i)}
-						{@const shown = segmentText(seg.part, seg.value, hour, twelve)}
+						{@const typed = seg.part === 'day' ? typedDay : undefined}
+						{@const shown = typed
+							? { text: stop === 'day' ? typed : typed.padStart(2, '0'), ghosted: undefined }
+							: segmentText(seg.part, seg.value, hour, twelve)}
 						<BitsDateField.Segment
 							class="qm-date-segment"
 							part={seg.part}
@@ -385,7 +558,8 @@
 							{#snippet child({ props })}
 								{@const roving =
 									seg.part === 'literal' ? {} : { tabindex: seg.part === (stop ?? first) ? 0 : -1 }}
-								<span {...props} {...roving}>{shown.text}</span>
+								{@const day = typed && { 'aria-valuenow': Number(typed), 'aria-valuetext': typed }}
+								<span {...props} {...roving} {...day}>{shown.text}</span>
 							{/snippet}
 						</BitsDateField.Segment>
 					{/each}

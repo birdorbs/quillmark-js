@@ -89,6 +89,32 @@ describe('Fill over a form', () => {
 		for (const el of closed) expect(el.tabIndex).toBe(-1);
 	});
 
+	it('names a box nothing in the document fills by why it is closed, and says it at a press', () => {
+		mount();
+		const box = layer.querySelector<HTMLElement>('.qm-fill-closed')!;
+		const why = box.getAttribute('aria-label');
+		expect(why).toBeTruthy();
+		box.click();
+		expect(why).toContain(document.querySelector('.qm-fill-note-body')?.textContent?.trim());
+	});
+
+	it('takes the click that ends the press opening a box, wherever the zoom has it land', async () => {
+		mount();
+		const landed = vi.fn();
+		document.body.addEventListener('click', landed);
+		const click = (): boolean =>
+			document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+		const box = stop('main.full_name');
+		box.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		box.focus();
+		click();
+		expect(landed).not.toHaveBeenCalled();
+		click();
+		expect(landed).toHaveBeenCalledOnce();
+		document.body.removeEventListener('click', landed);
+		await fill!.close();
+	});
+
 	it('a click on a checkbox is the edit, and the page it compiles says so', () => {
 		mount();
 		const box = stop('main.agree');
@@ -202,6 +228,7 @@ describe('Fill over a form', () => {
 		layer.remove();
 		mount({ onPick: undefined });
 		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
+		expect(stop('main.headline').hasAttribute('data-unanswered')).toBe(false);
 		drawn.mockRestore();
 	});
 
@@ -387,7 +414,6 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		await fill!.close();
 		expect(value('age')).toBe(before);
 		expect(box.hasAttribute('data-refused')).toBe(true);
-		expect(box.title).not.toBe('');
 
 		box.blur();
 		box.focus();
@@ -397,7 +423,52 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		await fill!.close();
 		expect(value('age')).toBe(1000);
 		expect(box.hasAttribute('data-refused')).toBe(false);
-		expect(box.title).toBe('');
+	});
+
+	it('says what is wrong in the note in place of the description, while it is', () => {
+		mount();
+		const box = stop('main.age');
+		const about = document.getElementById(box.getAttribute('aria-describedby') ?? '')!.textContent!;
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		const note = document.querySelector<HTMLElement>('.qm-fill-note')!;
+		const heard = (): string => box.querySelector('.qm-fill-status')!.textContent!;
+		type(control, 'seven');
+		expect(heard()).not.toBe('');
+		expect(note.textContent).toContain(heard());
+		expect(note.textContent).not.toContain(about);
+		type(control, '7');
+		expect(heard()).toBe('');
+		expect(note.textContent).toContain(about);
+	});
+
+	it('raises a note for what is wrong on a box with nothing else to say', () => {
+		mount();
+		const box = stop('main.remarks');
+		box.focus();
+		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
+		const note = (): Element | null => document.querySelector('.qm-fill-note');
+		expect(note()).toBeNull();
+		type(control, '漢');
+		expect(note()?.textContent).toContain(box.querySelector('.qm-fill-status')!.textContent);
+		type(control, 'a');
+		expect(note()).toBeNull();
+	});
+
+	it('keeps the mark of a text the page cuts off on the closed box until it fits', async () => {
+		mount();
+		const box = stop('main.tiny');
+		const marked = (): boolean => box.hasAttribute('data-overflows');
+		box.focus();
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'far too long '.repeat(20));
+		await fill!.close();
+		expect(marked()).toBe(true);
+		fill!.lay([layer]);
+		expect(stop('main.tiny').hasAttribute('data-overflows')).toBe(true);
+		quill.writer(doc).set('tiny', 'a');
+		session.update(doc);
+		fill!.sync();
+		expect(stop('main.tiny').hasAttribute('data-overflows')).toBe(false);
 	});
 
 	it('drops refused text on Escape, and once the field is written elsewhere', async () => {

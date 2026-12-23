@@ -9,6 +9,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { Engine, type Document, type Quill } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
@@ -38,10 +39,12 @@ describe('the recovery shell', () => {
 		expect(shells(target)).toHaveLength(1);
 		const card = target.querySelector<HTMLElement>('.qm-card.qm-unschemable')!;
 		expect(card).not.toBeNull();
-		// Humanized in the title, verbatim in the note.
+		// Humanized in the title, and the note beside it.
 		expect(card.querySelector('.qm-card-title-static')?.textContent).toBe(humanize('legacy_kind'));
 		expect(card.getAttribute('aria-label')).toBe(humanize('legacy_kind'));
-		expect(card.querySelector('.qm-recovery-note')?.textContent).toContain('legacy_kind');
+		expect(card.querySelector('.qm-recovery-note')?.textContent?.trim()).toBe(
+			DEFAULT_VISUAL_STRINGS.unknownKind('legacy_kind')
+		);
 		// The two exits, both drawn: retype offers every kind the quill declares, and delete
 		// sits on the header a declared card carries.
 		const options = [

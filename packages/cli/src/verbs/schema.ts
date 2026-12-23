@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises';
 import { quillOfDocument, resolveTarget, Usage } from '../quill/target.js';
+import { readNamedText } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import type { Args, Io, Outcome, Verb } from './grammar.js';
 
@@ -14,7 +14,7 @@ async function schema(args: Args, io: Io): Promise<Outcome> {
 	const at =
 		target.kind === 'quill'
 			? target.quill
-			: await quillOfDocument(target.path, await readFile(target.path, 'utf8'), io.cwd);
+			: await quillOfDocument(target.path, await readNamedText(target.path, word!), io.cwd);
 	const quill = await at.load();
 	process.stdout.write(`${JSON.stringify(quill.authoringSchema, null, 2)}\n`);
 	return { code: EXIT.ok, report: { ok: true, files: [], diagnostics: [] } };
@@ -23,7 +23,7 @@ async function schema(args: Args, io: Io): Promise<Outcome> {
 export const schemaVerb: Verb = {
 	run: schema,
 	spec: { words: 1 },
-	summary: ['schema', "Print the quill's fields as a JSON Schema"],
+	summary: "Print a quill's fields as a JSON Schema",
 	help: [
 		"quillmark schema: print a quill's fields as a JSON Schema, for a program or a",
 		'language model that writes documents for it.',

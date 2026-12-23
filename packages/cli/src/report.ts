@@ -81,3 +81,14 @@ export const said = (
 	hint?: string
 ): Diagnostic =>
 	({ severity, code, message, ...(hint === undefined ? {} : { hint }) }) as Diagnostic;
+
+/** The engine's printer of a diagnostic, its severity spelled as the CLI's own lines spell it. A
+ *  parser's message may open with the severity itself. */
+export async function formatter(): Promise<(d: Diagnostic) => string> {
+	const { init } = await import('@quillmark/wasm');
+	const { formatDiagnostic } = await init();
+	return (d) =>
+		formatDiagnostic(d).replace(/^\[(ERROR|WARN)\] (?:error: )?/, (_, tag) =>
+			tag === 'ERROR' ? 'error: ' : 'warning: '
+		);
+}

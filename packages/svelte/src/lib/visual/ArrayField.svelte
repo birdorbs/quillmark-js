@@ -525,6 +525,11 @@
 			});
 		}
 	});
+	/** The label of the record's cell `key`. */
+	function cellTitle(key: PathStep | undefined): string | undefined {
+		const sub = typeof key === 'string' ? items?.properties?.[key] : undefined;
+		return sub && fieldTitle(key as string, sub);
+	}
 	function toggleRow(id: string): void {
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
@@ -1233,6 +1238,7 @@
 			<div
 				class={['qm-array-rows qm-wash', { empty: rowless }]}
 				data-default={defaulted ? '' : undefined}
+				style:--chevron={`${CHEVRON}px`}
 				bind:this={rowsEl}
 			>
 				<!-- A row animates its moves, so it is its keyed block's only child, and a member a review
@@ -1301,8 +1307,12 @@
 							<ReviewRows entries={ownReview(k).filter((e) => e.item !== removal(k))} member />
 						{:else}
 							<!-- A collapsed row draws no cell, so what its cells would have said is said
-						     under the head, where the row can be seen: the message names the leaf. -->
-							<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
+						     under the head, where the row can be seen, each after its cell's label. -->
+							{@const hidden = routed.below.get(k)}
+							<DiagnosticList
+								diagnostics={hidden?.map((d) => d.diagnostic)}
+								cellOf={(i) => cellTitle(hidden?.[i]?.steps[0])}
+							/>
 							<ReviewRows entries={rowKept(k)} member />
 						{/if}
 					</div>
@@ -1574,7 +1584,7 @@
 		<span
 			class="qm-row-handle"
 			aria-hidden="true"
-			data-qm-tip={t.strings.arrayDrag}
+			data-qm-tip=""
 			data-qm-tip-keys={keycap('Alt-↑/↓')}
 			onpointerdown={(e) => drag.down(e, k)}
 			onpointermove={drag.move}
@@ -1651,6 +1661,21 @@
 		background: transparent;
 		box-shadow: none;
 	}
+	/* The row the focus is in and the one with an error draw the edge a box of their own would. */
+	.qm-tile
+		> .qm-array-rows.joined
+		> .qm-array-row
+		> :global(:is(.qm-input, .qm-control-box):focus-within) {
+		border-radius: var(--_qm-radius-inner);
+		box-shadow: inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active);
+	}
+	.qm-array-row:has(> :global(.qm-diag-list .error)) > :global(:is(.qm-input, .qm-control-box)),
+	.qm-array-row:has(> :global(.qm-diag-list .error))
+		> :global(:is(.qm-select-wrap, .qm-date-wrap) .qm-control-box) {
+		border-radius: var(--_qm-radius-inner);
+		background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
+		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
+	}
 	/* The default's rows are what prints and nothing written: every value they draw takes
 	   the default rung (theme.css), a checked switch's track included, and the first
 	   gesture, writing them, takes it off. */
@@ -1710,7 +1735,7 @@
 	 the field"): a destructive control is offered by the row the pointer is on or the
 	 focus is in, not by every row at once, holding its box meanwhile and arriving by
 	 opacity, and resting drawn where nothing hovers. Hover is where the remove says
-	 destructive, ink with fill, a tint alone being a wash under a label-toned glyph. */
+	 destructive, by its ink alone: the danger fill says a value is refused. */
 	.qm-row-actions {
 		position: absolute;
 		inset-block: 0;
@@ -1749,11 +1774,11 @@
 		}
 	}
 	.qm-remove:hover:not(:disabled) {
-		background: var(--_qm-danger-tint);
+		background: var(--_qm-surface-hover);
 		color: var(--_qm-danger);
 	}
 	/* The handle is a table grip's twin (prose.css §"One grip per line"): a pill carrying
-	 the grip's marks, over the row's leading pad, which holds no text and so no caret to
+	 the grip's marks, over the row's leading pad and a gap short of its text, which holds no text and so no caret to
 	 place. The pill rests at nothing, as the remove does, and comes up with the row the
 	 pointer is on or the focus is in, staying up through the drag it carries; with no hover,
 	 the row the focus is in alone. The pointer owns the gesture, not the page's
@@ -1779,7 +1804,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 100%;
+		width: calc(100% - var(--_qm-space));
+		margin-inline-end: auto;
 		height: var(--_qm-tap-min);
 		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-surface-band);
@@ -1793,6 +1819,7 @@
 		margin-block-start: calc((var(--_qm-box-line) - var(--_qm-tap-min)) / 2);
 	}
 	.qm-row-handle-bar :global(svg) {
+		flex: none;
 		width: var(--_qm-space-3);
 		height: var(--_qm-space-3);
 	}
@@ -1837,6 +1864,9 @@
 	.qm-element > :global(:is(.qm-object, .qm-diag-list)) {
 		padding-inline: var(--_qm-space-5) var(--_qm-space-3);
 		padding-block-end: var(--_qm-space-3);
+	}
+	.qm-element:not(.open) > :global(.qm-diag-list) {
+		padding-inline-start: calc(var(--_qm-nest) + var(--chevron) + var(--_qm-space));
 	}
 	/* The slabs measure the head, not the row: an open element is the head plus
 	 everything it unfolded, and the controls belong to the line they sit on rather than
@@ -2102,7 +2132,7 @@
 	}
 	.qm-array-table-row > .qm-row-handle > .qm-row-handle-bar {
 		flex: none;
-		width: var(--_qm-nest);
+		width: calc(var(--_qm-nest) - var(--_qm-space));
 	}
 	/* While cells stand past an edge, the slab beside it fades them in over a step rather
 	 than cutting them at its edge: the column the cut hides is still there. */

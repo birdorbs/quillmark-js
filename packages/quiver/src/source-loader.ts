@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { init, type QuillExclude } from '@quillmark/wasm';
 import type { Stats } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { LineCounter, YAMLParseError, parse as parseYaml } from 'yaml';
 import { QuiverError, transport } from './errors.js';
 import { QUILL_NAME_RULE, isQuillName } from './ref.js';
 import { isCanonicalSemver, compareSemver } from './semver.js';
@@ -56,11 +56,28 @@ function refuseUnnamedQuill(quillName: string): void {
  * the quill loads.
  */
 export function declaredBy(raw: Uint8Array): { name?: unknown; version?: unknown } {
-	let parsed: unknown;
 	try {
-		parsed = parseYaml(new TextDecoder().decode(raw), { schema: 'failsafe' });
+		return parseDeclared(raw);
 	} catch {
 		return {};
+	}
+}
+
+/** {@link declaredBy}, throwing `quiver_invalid` with the place and the reason where the file does
+ *  not parse: for a build that has no other source for the name and version. */
+export function parseDeclared(raw: Uint8Array): { name?: unknown; version?: unknown } {
+	const lineCounter = new LineCounter();
+	let parsed: unknown;
+	try {
+		parsed = parseYaml(new TextDecoder().decode(raw), {
+			schema: 'failsafe',
+			prettyErrors: false,
+			lineCounter
+		});
+	} catch (err) {
+		if (!(err instanceof YAMLParseError)) throw err;
+		const { line, col } = lineCounter.linePos(err.pos[0]);
+		throw new QuiverError('quiver_invalid', `Quill.yaml:${line}:${col}: ${err.message}`);
 	}
 	const quill = (parsed as { quill?: unknown } | null)?.quill;
 	return typeof quill === 'object' && quill !== null ? quill : {};

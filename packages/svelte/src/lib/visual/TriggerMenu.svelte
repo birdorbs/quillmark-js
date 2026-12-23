@@ -163,8 +163,9 @@
 	   from. What is here is this menu's own: a measure, so a long label does not stretch
 	   the surface across the card, and a scroll for a filtered list that stays long. */
 	.qm-trigger-menu {
+		box-sizing: border-box;
 		min-width: 11rem;
-		max-width: 26rem;
+		max-width: min(26rem, var(--bits-popover-content-available-width));
 		max-height: min(25rem, var(--bits-popover-content-available-height));
 		overflow-y: auto;
 	}

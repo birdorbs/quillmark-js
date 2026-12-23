@@ -715,7 +715,7 @@
 		opacity: 1;
 	}
 	.qm-member-remove:hover {
-		background: var(--_qm-danger-tint);
+		background: var(--_qm-surface-hover);
 		color: var(--_qm-danger);
 	}
 	/* The default's set is what prints and nothing written: its titles, its ticks and

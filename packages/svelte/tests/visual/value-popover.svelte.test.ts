@@ -170,8 +170,8 @@ const labels = (popover: HTMLElement): (string | null)[] =>
 	[...popover.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
 /** The list toggles, after the marks, over a leaf that holds lists. */
 const LISTS = [
-	DEFAULT_VISUAL_STRINGS.formatNumberedList,
-	DEFAULT_VISUAL_STRINGS.formatBulletedList
+	DEFAULT_VISUAL_STRINGS.formatBulletedList,
+	DEFAULT_VISUAL_STRINGS.formatNumberedList
 ];
 const SIX = [
 	DEFAULT_VISUAL_STRINGS.formatBold,

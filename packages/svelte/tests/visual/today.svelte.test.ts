@@ -27,6 +27,9 @@ schema:
       stamped:
         type: date
         default: today
+      leap:
+        type: date
+        default: 2026-02-14
       logged:
         type: datetime
 `;
@@ -243,5 +246,37 @@ describe('the tab order', () => {
 		press(toggle(dated), 'ArrowLeft');
 		expect(document.activeElement).toBe(last);
 		expect(stops(dated)).toEqual([last]);
+	});
+});
+
+describe('a refused date over a `default: today`', () => {
+	it('draws as written, with the toggle off and writing `today`', () => {
+		const stamped = field(open(), 'Stamped');
+		segment(stamped, 'month').focus();
+		flushSync();
+		for (const digit of '0231') press(document.activeElement as HTMLElement, digit);
+		(document.activeElement as HTMLElement).blur();
+		flushSync();
+		expect(segment(stamped, 'day').textContent?.trim()).toBe('31');
+		expect(stamped.querySelector('.qm-date')!.hasAttribute('data-default')).toBe(false);
+		expect(toggle(stamped).getAttribute('aria-pressed')).toBe('false');
+		expect(stored('stamped')).toBeUndefined();
+
+		toggle(stamped).click();
+		flushSync();
+		expect(stored('stamped')).toBe('today');
+		expect(stamped.querySelector('.qm-diag-list')).toBeNull();
+	});
+
+	it('draws as written where the default’s month refuses the day', () => {
+		const leap = field(open(), 'Leap');
+		segment(leap, 'day').focus();
+		flushSync();
+		for (const digit of '31') press(document.activeElement as HTMLElement, digit);
+		(document.activeElement as HTMLElement).blur();
+		flushSync();
+		expect(digits(leap)).toBe('2026-02-31');
+		expect(leap.querySelector('.qm-date')!.hasAttribute('data-default')).toBe(false);
+		expect(stored('leap')).toBeUndefined();
 	});
 });

@@ -89,6 +89,99 @@ describe('adopt', () => {
 	);
 
 	it(
+		'names and versions a quill laid at <name>/<x.y.z>/ after the path, and by --name over it',
+		async () => {
+			const cwd = await temp.dir();
+			const lay = async (out: string, name?: string) =>
+				(await adopt({ source: '@preview/plain-letter', out, name, cwd, fetch: SERVED })).quill;
+			expect(await lay('quills/cv/0.3.0')).toMatchObject({ name: 'cv', version: '0.3.0' });
+			expect(await lay('quills/note/0.3.0', 'mine')).toMatchObject({
+				name: 'mine',
+				version: '0.3.0'
+			});
+			const yaml = await readFile(join(cwd, 'quills/cv/0.3.0/Quill.yaml'), 'utf8');
+			expect(yaml).toMatch(/^ {2}name: "cv"\n {2}version: 0\.3\.0$/m);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'lays every source at the version directory quills/<name> lacks, which the folder gates',
+		async () => {
+			const cwd = await temp.dir();
+			await mkdir(join(cwd, 'paper'));
+			await writeFile(join(cwd, 'paper/main.typ'), 'Plain words.\n');
+			const { quill } = await adopt({
+				source: '@preview/plain-letter',
+				out: 'quills/letter',
+				cwd,
+				fetch: SERVED
+			});
+			expect(quill).toMatchObject({ name: 'letter', path: join('quills/letter', quill.version) });
+			await adopt({ source: 'paper/main.typ', out: 'quills/paper', cwd, fetch: SERVED });
+			await adopt({
+				source: '@preview/plain-letter',
+				cwd: join(cwd, 'quills'),
+				fetch: SERVED
+			});
+
+			const { fail, said } = await gate(cwd, { strict: true });
+			expect(fail, said.join('\n')).toBe(0);
+			expect((await readdir(join(cwd, 'quills'))).sort()).toEqual([
+				'letter',
+				'paper',
+				'plain_letter'
+			]);
+		},
+		RENDER_MS
+	);
+
+	it(
+		'copies a quill to quills/<name> under the version its Quill.yaml declares',
+		async () => {
+			const cwd = await temp.dir();
+			const from = await adopt({
+				source: '@preview/plain-letter',
+				out: 'letter/0.3.0',
+				cwd,
+				fetch: SERVED
+			});
+			const { quill } = await adopt({
+				source: from.quill.path,
+				out: 'quills/letter',
+				cwd,
+				fetch: SERVED
+			});
+			expect(quill.path).toBe(join('quills/letter', from.quill.version));
+		},
+		RENDER_MS
+	);
+
+	it(
+		'names a project standing at <Name>/<x.y.z>/ after its folder in snake_case, and refuses that folder as an -o',
+		async () => {
+			const cwd = await temp.dir();
+			await mkdir(join(cwd, 'My-Thesis/1.2.0'), { recursive: true });
+			await writeFile(join(cwd, 'My-Thesis/1.2.0/main.typ'), 'Plain words.\n');
+			const laid = adopt({
+				source: '@preview/plain-letter',
+				out: 'My-Letter/1.2.0',
+				cwd,
+				fetch: SERVED
+			});
+			await expect(laid).rejects.toThrow(Usage);
+			await expect(laid).rejects.toThrow(/my_letter.*--name/);
+			const { quill } = await adopt({
+				source: 'main.typ',
+				cwd: join(cwd, 'My-Thesis/1.2.0'),
+				fetch: SERVED
+			});
+			expect(quill).toMatchObject({ name: 'my_thesis', version: '1.2.0', path: '.' });
+		},
+		RENDER_MS
+	);
+
+	it(
 		'adopts a local project where it stands, carrying only the Typst faces it sets text in',
 		async () => {
 			const cwd = await temp.dir();
