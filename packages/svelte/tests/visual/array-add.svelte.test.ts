@@ -49,6 +49,14 @@ describe('the add chip', () => {
 		const rows = flags.querySelector('.qm-array-rows')!;
 		expect(rows.compareDocumentPosition(foot!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
+
+	it('is in no box until the list holds a row, a box being where a value goes', () => {
+		const flags = open(0);
+		expect(chip(flags).closest('.qm-tile')).toBeNull();
+		chip(flags).click();
+		flushSync();
+		expect(chip(flags).closest('.qm-tile')).not.toBeNull();
+	});
 });
 
 describe('the count', () => {

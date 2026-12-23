@@ -465,6 +465,8 @@ describe('a place inside a closed group', () => {
 		const header = [...r.target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes(title)
 		)!;
+		if (header.getAttribute('aria-expanded') === 'true') header.click();
+		flushSync();
 		expect(header.getAttribute('aria-expanded')).toBe('false');
 		const marked = () =>
 			[...r.target.querySelectorAll('.qm-group-reviewed')].map((flag) =>

@@ -61,15 +61,14 @@ describe('strings on the mounted surface', () => {
 			strings: { addCard: 'Ajouter une carte' }
 		});
 
-		// The strip queried is the one ahead of the first card, which draws nothing where
-		// the words would be, so the wording lands on it as an `aria-label`.
+		// The one queried stands on the rule over the first card, which draws no words, so the
+		// wording lands on it as an `aria-label`.
 		const add = target.querySelector('.qm-add-btn');
 		expect(add?.getAttribute('aria-label')).toBe('Ajouter une carte');
-		expect(add?.textContent).toBe('');
-		expect(add?.querySelector('svg')).toBeNull();
-		// The append point states the words themselves after a `+`.
+		expect(add?.textContent?.trim()).toBe('');
+		// The append point states the words themselves.
 		const append = [...target.querySelectorAll('.qm-add-btn')].at(-1);
-		expect(append?.textContent).toBe('+ Ajouter une carte');
+		expect(append?.textContent?.trim()).toBe('Ajouter une carte');
 
 		// An untouched key still reads the package's English on the same surface.
 		const tips = [...target.querySelectorAll('[data-qm-tip]')].map((el) =>
@@ -78,7 +77,7 @@ describe('strings on the mounted surface', () => {
 		expect(tips).toContain(DEFAULT_VISUAL_STRINGS.cardMoveUp);
 	});
 
-	it('draws the `+` on an add control itself, the string being its words and its name', () => {
+	it('draws the plus on an add control itself, the string being its words and its name', () => {
 		const { target } = open({
 			strings: { addCard: 'Ajouter une carte', arrayAdd: 'Ajouter', arrayAddTo: () => 'Ajouter' }
 		});
@@ -86,7 +85,8 @@ describe('strings on the mounted surface', () => {
 		const chip = target.querySelector('.qm-add-el')!;
 		expect(append.getAttribute('aria-label')).toBe('Ajouter une carte');
 		expect(chip.getAttribute('aria-label')).toBe('Ajouter');
-		expect(chip.textContent).toBe(append.textContent!.replace('Ajouter une carte', 'Ajouter'));
+		expect(append.textContent?.trim()).toBe('Ajouter une carte');
+		expect(chip.textContent?.trim()).toMatch(/Ajouter$/);
 		for (const words of [
 			DEFAULT_VISUAL_STRINGS.addCard,
 			DEFAULT_VISUAL_STRINGS.arrayAdd,

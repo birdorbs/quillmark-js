@@ -369,91 +369,93 @@
 			{t.strings.matrixHeld(heldCount, members.length + added.length)}
 		</span>
 	</div>
-	<div
-		class={['qm-matrix-roster qm-wash', { 'qm-tracks': compact, compact }]}
-		data-default={defaulted ? '' : undefined}
-		bind:this={rosterEl}
-	>
-		{#each members as m (m.id)}
-			{@const on = shownHeld(m.id)}
-			<div
-				class={['qm-member qm-wash', { held: on, open: on && isOpen(m.id) }]}
-				data-qm-prop={m.id}
-				bind:this={memberEls[m.id]}
-			>
-				<div class="qm-member-head">
-					<!-- A real checkbox with its face drawn here: the UA's face is shadow DOM no
+	<div class="qm-matrix-tile qm-tile">
+		<div
+			class={['qm-matrix-roster qm-wash', { 'qm-tracks': compact, compact }]}
+			data-default={defaulted ? '' : undefined}
+			bind:this={rosterEl}
+		>
+			{#each members as m (m.id)}
+				{@const on = shownHeld(m.id)}
+				<div
+					class={['qm-member qm-wash', { held: on, open: on && isOpen(m.id) }]}
+					data-qm-prop={m.id}
+					bind:this={memberEls[m.id]}
+				>
+					<div class="qm-member-head">
+						<!-- A real checkbox with its face drawn here: the UA's face is shadow DOM no
 					     dial reaches, so the input is `appearance: none` and the box and the
 					     mark beside it read the rungs. The mark is the surface's one check
 					     glyph, shown by the input's own state. -->
-					<span class="qm-tick">
+						<span class="qm-tick">
+							<input
+								type="checkbox"
+								class="qm-tick-input qm-focus-ring"
+								id={tickId(m.id)}
+								checked={on}
+								bind:this={tickEls[m.id]}
+								onchange={(e) => tick(m.id, e.currentTarget.checked, e.currentTarget)}
+							/>
+							<Icon name="check" class="qm-tick-mark" />
+						</span>
+						<ReviewRows entries={reviewed.below.get(m.id)?.filter((e) => !e.steps.length)} />
+						<label class="qm-member-title" id={titleId(m.id)} for={tickId(m.id)}>{m.title}</label>
+						{#if on && hasColumns}
+							{@render disclosure(m.id, m.title)}
+						{/if}
+					</div>
+					{@render columns(m.id, m.title, on)}
+				</div>
+			{/each}
+			{#each added as item, k (item.id)}
+				{@const name = item.title || t.strings.matrixItemTitle(label ?? '', k + 1)}
+				<div
+					class={['qm-member qm-wash held added', { open: isOpen(item.id) }]}
+					data-qm-prop={item.id}
+					bind:this={memberEls[item.id]}
+				>
+					<div class="qm-member-head">
+						<!-- Held by being present: the tick is fixed, and the remove is its untick. -->
+						<span class="qm-tick" aria-hidden="true">
+							<span class="qm-tick-input qm-tick-fixed"></span>
+							<Icon name="check" class="qm-tick-mark" />
+						</span>
 						<input
-							type="checkbox"
-							class="qm-tick-input qm-focus-ring"
-							id={tickId(m.id)}
-							checked={on}
-							bind:this={tickEls[m.id]}
-							onchange={(e) => tick(m.id, e.currentTarget.checked, e.currentTarget)}
+							class="qm-input qm-focus-ring qm-member-title-input"
+							type="text"
+							dir="auto"
+							id={itemTitleId(item.id)}
+							data-qm-prop={MATRIX_TITLE}
+							aria-label={t.strings.matrixItemTitle(label ?? '', k + 1)}
+							value={item.title}
+							bind:this={titleEls[item.id]}
+							oninput={(e) => retitle(item.id, e.currentTarget.value)}
 						/>
-						<Icon name="check" class="qm-tick-mark" />
-					</span>
-					<ReviewRows entries={reviewed.below.get(m.id)?.filter((e) => !e.steps.length)} />
-					<label class="qm-member-title" id={titleId(m.id)} for={tickId(m.id)}>{m.title}</label>
-					{#if on && hasColumns}
-						{@render disclosure(m.id, m.title)}
-					{/if}
+						<span class="qm-member-title" id={titleId(item.id)} hidden>{name}</span>
+						{#if hasColumns}
+							{@render disclosure(item.id, name)}
+						{/if}
+						<button
+							type="button"
+							class="qm-icon-btn qm-focus-ring qm-member-remove"
+							data-qm-tip={t.strings.matrixRemove(name)}
+							aria-label={t.strings.matrixRemove(name)}
+							onclick={() => removeItem(item.id, name)}><Icon name="x" /></button
+						>
+					</div>
+					{@render columns(item.id, name, true)}
 				</div>
-				{@render columns(m.id, m.title, on)}
-			</div>
-		{/each}
-		{#each added as item, k (item.id)}
-			{@const name = item.title || t.strings.matrixItemTitle(label ?? '', k + 1)}
-			<div
-				class={['qm-member qm-wash held added', { open: isOpen(item.id) }]}
-				data-qm-prop={item.id}
-				bind:this={memberEls[item.id]}
-			>
-				<div class="qm-member-head">
-					<!-- Held by being present: the tick is fixed, and the remove is its untick. -->
-					<span class="qm-tick" aria-hidden="true">
-						<span class="qm-tick-input qm-tick-fixed"></span>
-						<Icon name="check" class="qm-tick-mark" />
-					</span>
-					<input
-						class="qm-input qm-focus-ring qm-member-title-input"
-						type="text"
-						dir="auto"
-						id={itemTitleId(item.id)}
-						data-qm-prop={MATRIX_TITLE}
-						aria-label={t.strings.matrixItemTitle(label ?? '', k + 1)}
-						value={item.title}
-						bind:this={titleEls[item.id]}
-						oninput={(e) => retitle(item.id, e.currentTarget.value)}
-					/>
-					<span class="qm-member-title" id={titleId(item.id)} hidden>{name}</span>
-					{#if hasColumns}
-						{@render disclosure(item.id, name)}
-					{/if}
-					<button
-						type="button"
-						class="qm-icon-btn qm-focus-ring qm-member-remove"
-						data-qm-tip={t.strings.matrixRemove(name)}
-						aria-label={t.strings.matrixRemove(name)}
-						onclick={() => removeItem(item.id, name)}><Icon name="x" /></button
-					>
-				</div>
-				{@render columns(item.id, name, true)}
-			</div>
-		{/each}
+			{/each}
+		</div>
+		{#if schema.open}
+			<MatrixAdd
+				bind:this={addEl}
+				id={`${base}-add`}
+				label={t.strings.matrixAdd(label ?? '')}
+				onAdd={add}
+			/>
+		{/if}
 	</div>
-	{#if schema.open}
-		<MatrixAdd
-			bind:this={addEl}
-			id={`${base}-add`}
-			placeholder={t.strings.matrixAdd(label ?? '')}
-			onAdd={add}
-		/>
-	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} />
 </div>
@@ -485,7 +487,7 @@
 {/snippet}
 
 <!-- A held item's disclosure: its details' first line of words, muted after the name,
-     and the chevron that unfolds them, the way a record row opens. -->
+     and the triangle that unfolds them, the way a record row opens. -->
 {#snippet disclosure(id: string, title: string)}
 	{@const words = isOpen(id) ? undefined : tail(id)}
 	<button
@@ -496,7 +498,7 @@
 		onclick={() => toggle(id)}
 	>
 		<span class="qm-member-tail">{words ?? ''}</span>
-		<Icon name="chevron-right" class="qm-member-chevron" size={CHEVRON} />
+		<Icon name="chevron-right" class="qm-disclosure qm-member-triangle" size={CHEVRON} />
 	</button>
 {/snippet}
 
@@ -520,26 +522,42 @@
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
 	}
+	/* The members and the add line under them, in the field's one box. */
+	.qm-matrix-tile {
+		display: flex;
+		flex-direction: column;
+	}
 	/* The roster, one member to a row in declaration order, rounded for the wash
-	 (`washBox`) to the rung a row's box draws, as an array's rows are. */
+	 (`washBox`) to the box it fills. */
 	.qm-matrix-roster {
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
 		min-width: 0;
-		border-radius: var(--_qm-radius-inner);
+		padding: var(--_qm-space) var(--_qm-space-3);
+		border-radius: var(--_qm-radius);
 	}
 	/* Compact, the members stand abreast in reading order at the count the ladder gives
 	 the width (`.qm-tracks`, controls.css), a held member's columns unfolding inside its
 	 own track. */
 	.qm-matrix-roster.compact {
 		display: grid;
-		grid-template-columns: repeat(var(--cols), 1fr);
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		align-items: start;
 		column-gap: var(--_qm-space-2);
 	}
 	/* A member is a row, rounded for the wash a landing on it blooms to the rung the
 	 rows around it draw. */
+	/* An added item's title is typed and as long as it is typed, so it has the whole line. So
+	 has an open member where half a line is too narrow for its fields. */
+	.qm-matrix-roster.compact > .qm-member.added {
+		grid-column: 1 / -1;
+	}
+	@container (max-width: 30rem) {
+		.qm-matrix-roster.compact > .qm-member.open {
+			grid-column: 1 / -1;
+		}
+	}
 	.qm-member {
 		display: flex;
 		flex-direction: column;
@@ -554,7 +572,7 @@
 		margin-block: var(--_qm-space);
 	}
 	/* The rest of the line is the disclosure: the details' words at the label ink, cut
-	 to the line, then the chevron, which turns down as the details open. */
+	 to the line, then the triangle, which turns down as the details open. */
 	.qm-member-summary {
 		flex: 1;
 		min-width: 0;
@@ -581,20 +599,15 @@
 		font-size: var(--_qm-text-body);
 		line-height: var(--_qm-leading-tight);
 	}
-	.qm-member-summary :global(.qm-member-chevron) {
-		flex-shrink: 0;
-		stroke-width: var(--_qm-glyph-stroke);
+	.qm-member-summary :global(.qm-member-triangle) {
 		opacity: var(--_qm-opacity-rest);
 		transition:
 			transform var(--_qm-duration-slow) var(--_qm-ease-reverse),
 			opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-member-summary:hover :global(.qm-member-chevron),
-	.qm-member-summary:focus-visible :global(.qm-member-chevron) {
+	.qm-member-summary:hover :global(.qm-member-triangle),
+	.qm-member-summary:focus-visible :global(.qm-member-triangle) {
 		opacity: 1;
-	}
-	.qm-member-summary[aria-expanded='true'] :global(.qm-member-chevron) {
-		transform: rotate(90deg);
 	}
 	/* The tick and its title on one line, the line holding the tap floor a tick alone
 	 would not reach: the title is the target, the `for` carrying its press to the input. */
@@ -674,18 +687,17 @@
 		color: var(--_qm-ink);
 	}
 	/* An added item's title is its value, an input drawn as the roster's titles are: its
-	 text starts where theirs does, one gap past the tick, and its well comes up with the
+	 text starts where theirs does, one gap past the tick, and its box comes up with the
 	 focus, flush with the tick, so at rest the row reads as the rows above it. */
 	.qm-member-title-input {
 		flex: 1;
 		min-width: 0;
 		margin-inline-start: calc(-1 * var(--_qm-space-2));
 		padding-inline-start: var(--_qm-space-2);
-		background: transparent;
-		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-member-title-input:focus {
-		background: var(--_qm-surface-well);
+	.qm-member-title-input:not(:focus) {
+		background: transparent;
+		box-shadow: none;
 	}
 	/* The remove is an array row's cross: offered by the row
 	 the pointer or the focus is in, and destructive under the pointer. */

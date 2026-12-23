@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A card-level object's properties, and those of an object nested in it, are placed as a
 // card's fields are, so a field moved into a group keeps its row; a record's cells pack
-// wherever they are short.
+// wherever they are short. A cell with no neighbour takes the row in either.
 import { describe, it, expect, afterEach } from 'vitest';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, openRow, unmountAll } from '../helpers/surface.svelte.js';
@@ -39,6 +39,8 @@ schema:
           properties:
             title: { type: text }
             started: { type: date }
+            notes: { type: richtext, shape: lines }
+            ended: { type: date }
         default: []
 `;
 
@@ -73,6 +75,6 @@ describe('object properties', () => {
 
 		const jobs = field(target, 'Jobs');
 		openRow(jobs, 0);
-		expect(wide(jobs)).toEqual({ title: false, started: false });
+		expect(wide(jobs)).toEqual({ title: false, started: false, notes: true, ended: true });
 	});
 });

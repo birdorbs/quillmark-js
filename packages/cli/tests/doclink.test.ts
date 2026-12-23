@@ -5,7 +5,15 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decode, digest, encode, linkedName, linkedPayload, linkTo } from '../client/doclink.js';
+import {
+	decode,
+	digest,
+	encode,
+	linkedId,
+	linkedName,
+	linkedPayload,
+	linkTo
+} from '../client/doclink.js';
 
 /** Non-ASCII on purpose: the payload is UTF-8 bytes, and `btoa` takes Latin-1 alone. */
 const STORED = JSON.stringify({ quill: 'memo@1.0.0', body: 'Héllo — wörld' });
@@ -91,6 +99,41 @@ describe('a bad link', () => {
 		['carries nothing', `${version}.`]
 	])('throws where its body %s', async (_, payload) => {
 		await expect(decode(payload)).rejects.toThrow();
+	});
+});
+
+describe('a link with a wrong character', () => {
+	const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+	/** What the page opens from `fragment`, or undefined where it opens nothing. */
+	async function opens(fragment: string, checked: boolean): Promise<string | undefined> {
+		at(`https://example.test/app/${fragment}`);
+		return decode(linkedPayload() ?? '', checked ? linkedId() : undefined).catch(() => undefined);
+	}
+
+	it('opens the document that was sent or none, where unchecked it can open another', async () => {
+		at('https://example.test/app/');
+		const { hash } = new URL(await linkTo(STORED));
+		expect(await opens(hash, true)).toBe(STORED);
+		const unchecked = new Set<string | undefined>();
+		const checked = new Set<string | undefined>();
+		for (let i = 1; i < hash.length; i++) {
+			const typos = [...ALPHABET].filter((c) => c !== hash[i]);
+			// Changed, dropped, and typed twice.
+			for (const typed of [...typos, '', hash[i]! + hash[i]!]) {
+				const typo = hash.slice(0, i) + typed + hash.slice(i + 1);
+				unchecked.add(await opens(typo, false));
+				checked.add(await opens(typo, true));
+			}
+		}
+		expect(unchecked.size).toBeGreaterThan(2);
+		expect([...checked].filter((stored) => stored !== undefined && stored !== STORED)).toEqual([]);
+	}, 60_000);
+
+	it('opens one that carries no digest, as links already sent do', async () => {
+		at(`https://example.test/app/#doc=${SENT}`);
+		expect(linkedId()).toBeUndefined();
+		expect(await decode(linkedPayload()!, linkedId())).toBe(STORED);
 	});
 });
 

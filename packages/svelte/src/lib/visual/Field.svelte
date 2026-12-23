@@ -34,19 +34,23 @@
 		VARIANT_DISCRIMINANT,
 		arrayLayout,
 		baseType,
+		blankValue,
 		declaredContent,
 		ghostDefault,
 		isContainer,
+		mayStayBlank,
 		takesLines,
 		optionalCell,
 		printedText,
 		renderedBoolean,
+		restsBlank,
 		schemaAt,
 		stringifyGhost,
 		textCap,
 		titleText
 	} from './structure.js';
 	import { wording } from './strings.js';
+	import { undoChord } from './listhistory.js';
 	import { deepen } from './diagnostics.js';
 	import type { FieldDomIds } from './domid.js';
 	import ProseField from './ProseField.svelte';
@@ -110,6 +114,9 @@
 		/** The section's header names this field and parks its description, under this
 		 * field's own label and description ids ({@link GroupSection.head}). */
 		headed?: boolean;
+		/** Drawn as the title of its card or of the page: its label over the value at a
+		 *  heading's size, in no box ({@link CardModel.titleField}). */
+		heading?: boolean;
 	}
 	let {
 		field,
@@ -132,7 +139,8 @@
 		onError,
 		leaves,
 		diagnostics,
-		headed = false
+		headed = false,
+		heading = false
 	}: Props = $props();
 
 	const t = wording();
@@ -169,7 +177,7 @@
 	// A prose leaf commits past the derive (`VisualEditorInner` `proseChanged`), so its
 	// row stands as the last derive left it. The leaf's commit says whether the field is
 	// written since, and holds until the next derive hands a row that answers.
-	let since = $state.raw<{ row: ResolvedField | undefined; written: boolean }>();
+	let since = $state.raw<{ row: ResolvedField | undefined; written: boolean; blank: boolean }>();
 	const written = $derived(
 		since && since.row === provenance ? since.written : provenance?.source === 'authored'
 	);
@@ -178,11 +186,20 @@
 	);
 	const resettable = $derived(scalar && written && declared !== undefined);
 	const defaultId = $derived(`${domIds.control}-default`);
+	// Said while the field is blank and may stay so, a fact about the form a filled field has
+	// no more use for. A field with a default to print is not blank on the page.
+	const spare = $derived(
+		mayStayBlank(field.schema) &&
+			!proposed &&
+			(since && since.row === provenance ? since.blank : restsBlank(field.schema, value))
+	);
 	function proseCommitted(at: Addr): void {
-		since = { row: provenance, written: doc.getStored(at) != null };
+		const stored = doc.getStored(at);
+		since = { row: provenance, written: stored != null, blank: blankValue(stored) };
+		dropped = undefined;
 		onChange?.(at);
 	}
-	const none = $derived(optional && value == null ? t.strings.optionalGhost : undefined);
+	const ghosted = $derived(spare ? t.strings.optionalGhost : undefined);
 	// A variant resolves as one rung whose value is the whole container, so the
 	// discriminant's ghost is that container's own discriminant cell.
 	const ghostMember = $derived(
@@ -291,9 +308,28 @@
 	/** Back to the default: the field unset, and the focus on its control, the button
 	 *  that held it leaving with the written value. */
 	function reset(): void {
+		const held = doc.getStored(addr);
 		since = undefined;
 		onCommitScalar(undefined);
+		dropped = { value: held };
 		focusControl();
+	}
+	/** The value the last Reset took, which Undo puts back from Reset's own place. It stands
+	 *  until the field is written again or the focus leaves it, so it is never an offer to
+	 *  lose what was typed since. */
+	let dropped = $state.raw<{ value: unknown }>();
+	function undoReset(): void {
+		if (!dropped) return;
+		const { value: held } = dropped;
+		dropped = undefined;
+		since = undefined;
+		onCommitScalar(held);
+		focusControl();
+	}
+	/** A control's own commit, which ends the offer. */
+	function commit(v: unknown): void {
+		dropped = undefined;
+		onCommitScalar(v);
 	}
 
 	/**
@@ -363,7 +399,7 @@
 	 *  accepts it, any other dismisses it. */
 	function answerOrCommit(v: unknown): void {
 		if (proposed && reviewing.answerWith(proposed.id, v)) return;
-		onCommitScalar(v);
+		commit(v);
 	}
 	/** The items naming a place inside this field: a record's and a list's own controls draw
 	 *  them where they are, any other's under this one. */
@@ -377,7 +413,23 @@
 	);
 </script>
 
-<div class={['qm-field', { cell: span === 'cell' }]} data-tail={tail}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
+ ahead of the control's own history, which never held it. -->
+<div
+	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': heading }]}
+	data-tail={tail}
+	onfocusout={(e) => {
+		const to = e.relatedTarget;
+		if (!(to instanceof Node && e.currentTarget.contains(to))) dropped = undefined;
+	}}
+	onkeydowncapture={(e) => {
+		if (!dropped || undoChord(e) !== 'undo') return;
+		e.preventDefault();
+		e.stopPropagation();
+		undoReset();
+	}}
+>
 	{#if !ownsLabel && !headed}
 		<FieldLabel
 			label={field.label}
@@ -390,7 +442,8 @@
 			{countId}
 			{defaulted}
 			{defaultId}
-			onReset={resettable ? reset : undefined}
+			onReset={resettable && !dropped ? reset : undefined}
+			onUndoReset={dropped ? undoReset : undefined}
 		/>
 	{/if}
 	<!-- The control and what hangs under it, in one grid cell: the diagnostics stack
@@ -417,7 +470,7 @@
 					plaintext={field.plaintext}
 					paragraphs={field.paragraphs}
 					fallback={printed ? (ghost as Content) : undefined}
-					placeholder={proposed ? undefined : none}
+					placeholder={proposed ? undefined : heading ? t.strings.titleGhost : ghosted}
 					emptyUnsets={optional}
 					labelledBy={domIds.label}
 					describedBy={proseDescribedBy}
@@ -439,6 +492,7 @@
 					fallback={(ghost as string | undefined) ?? declared}
 					blankTitle={field.schema.ui?.blank_title}
 					{optional}
+					blank={spare}
 					id={domIds.control}
 					labelledBy={domIds.label}
 					{describedBy}
@@ -453,12 +507,13 @@
 					value={display as Record<string, unknown> | undefined}
 					schema={field.schema}
 					{ghostMember}
+					blank={spare}
 					label={field.label}
 					id={domIds.control}
 					labelledBy={domIds.label}
 					{describedBy}
 					{contentAt}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 					{optionAllowed}
 					{enumDisallowed}
 					diagnostics={deep}
@@ -470,10 +525,10 @@
 					proposed={numbered}
 					integer={baseType(field.schema) === 'integer'}
 					fallback={declared}
-					placeholder={none}
+					placeholder={ghosted}
 					id={domIds.control}
 					{describedBy}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 				/>
 			{:else if field.control === 'boolean'}
 				<BooleanField
@@ -514,9 +569,10 @@
 					description={field.description}
 					labelId={domIds.label}
 					descriptionId={domIds.description}
+					blank={spare}
 					idBase={domIds.control}
 					{contentAt}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 					diagnostics={deep}
 					review={nestedReview}
 				/>
@@ -534,7 +590,7 @@
 					labelledBy={domIds.label}
 					{describedBy}
 					{contentAt}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 					diagnostics={deep}
 					review={nestedReview}
 				/>
@@ -549,7 +605,7 @@
 					descriptionId={domIds.description}
 					idBase={domIds.control}
 					{contentAt}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 					diagnostics={deep}
 					review={nestedReview}
 				/>
@@ -565,10 +621,10 @@
 				<TextField
 					value={display as string | undefined}
 					fallback={declared}
-					placeholder={none}
+					placeholder={ghosted}
 					id={domIds.control}
 					{describedBy}
-					onCommit={onCommitScalar}
+					onCommit={commit}
 				/>
 			{/if}
 		</div>
@@ -602,11 +658,27 @@
 		grid-column: 1 / -1;
 		min-width: 0;
 	}
-	/* The default's tag and the way back to it arrive with the field's hover or focus
-	   (`FieldLabel`). */
-	.qm-field:is(:hover, :focus-within)
-		> :global(.qm-field-label-row > :is(.qm-field-default, .qm-field-reset)) {
+	/* The way back to a default arrives with the field's hover or focus (`FieldLabel`). */
+	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset) {
+		pointer-events: auto;
 		opacity: 1;
+	}
+	/* A heading is the value itself, at the size of what it names: the page's, or a card's
+	 (`.qm-card-header`). In no box, so its label over it is what says it is a field. */
+	.qm-field-heading :global(.qm-control-box) {
+		padding: 0;
+		border-radius: var(--_qm-radius-inner);
+		background: transparent;
+		box-shadow: none;
+		font-size: var(--_qm-text-heading);
+		font-weight: var(--_qm-weight-strong);
+		line-height: var(--_qm-leading-tight);
+	}
+	.qm-field-heading :global(.ProseMirror) {
+		min-height: calc(1em * var(--_qm-leading-tight));
+	}
+	:global(.qm-card-header) .qm-field-heading :global(.qm-control-box) {
+		font-size: var(--_qm-text-title);
 	}
 	/* A row-sharing field subgrids onto the section's row tracks instead of sizing its
 	 own: two tracks, the label and the control's stack, taken from the parent, so
@@ -652,6 +724,6 @@
 	   wash's corners are the box's rather than square over a rounded one; on an array or
 	   a subform it bounds a group, where there is no single box for it to disagree with. */
 	.qm-field-control {
-		border-radius: var(--_qm-radius-inner);
+		border-radius: var(--_qm-radius);
 	}
 </style>
