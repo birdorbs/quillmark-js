@@ -56,6 +56,8 @@
 
 **A refused edit says what the field needs**, as "Needs a whole number, without commas, like 1500.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
 
+**A number past a field's `min` or `max` says the bound**, as "Needs to be from 1 to 9." `diagOutOfRange` is a new string.
+
 **Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
 
 **Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.

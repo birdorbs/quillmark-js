@@ -5,7 +5,7 @@
 // from, and it is only sound advice while these hold.
 import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
-import { core, quill } from '../helpers/fixtures.js';
+import { core, quill, quillFromYaml } from '../helpers/fixtures.js';
 import { routeAndResolve } from '$lib/visual/diagnostics';
 import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
 
@@ -102,4 +102,35 @@ describe('a refused write', () => {
 		expect(said('revisions', [{ pages: 'x' }])).toBe(diagTypeMismatch('integer'));
 		expect(said('contact', 'x')).toBe(diagRefused);
 	});
+});
+
+it('words a number past a bound by the bounds its field declares', () => {
+	const q = quillFromYaml(`quill:
+  name: bounds
+  version: 1.0.0
+  backend: typst
+  description: Bounded numbers
+typst:
+  plate_file: plate.typ
+schema:
+  main:
+    fields:
+      low: { type: number, min: 1, default: 2 }
+      high: { type: integer, max: 9 }
+      both: { type: integer, min: 1, max: 9, default: 2 }
+`);
+	const doc = q.seedDocument();
+	doc.unchecked.storeField('low', 0);
+	doc.unchecked.storeField('high', 10);
+	doc.unchecked.storeField('both', 10);
+	const { diagOutOfRange } = DEFAULT_VISUAL_STRINGS;
+	const said = q
+		.validate(doc)
+		.filter((d) => d.severity === 'error')
+		.map((d) => diagnosticText(d, undefined, DEFAULT_VISUAL_STRINGS));
+	expect(said.sort()).toEqual(
+		[diagOutOfRange(1, undefined), diagOutOfRange(undefined, 9), diagOutOfRange(1, 9)].sort()
+	);
+	doc.free();
+	q.free();
 });
