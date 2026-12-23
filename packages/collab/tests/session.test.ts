@@ -286,6 +286,30 @@ describe('sessions', () => {
 		expect(await a.save()).toBe(false);
 	});
 
+	it('saves no edit the log has not taken', async () => {
+		const origin = new Origin();
+		const tab = open(origin, { retry: [100] });
+		const a = await tab.join();
+		const was = snapshot(a.doc);
+		origin.full = true;
+		type(a, 'nowhere ');
+		expect(await a.save()).toBe(false);
+		expect(tab.ended.lost).toBe(true);
+		origin.full = false;
+		expect(snapshot((await open(origin).join()).doc)).toBe(was);
+	});
+
+	it('saves an edit once the log takes it', async () => {
+		const origin = new Origin();
+		const a = await open(origin, { retry: [100] }).join();
+		origin.full = true;
+		type(a, 'late ');
+		const saved = a.save();
+		await settle();
+		origin.full = false;
+		expect(await saved).toBe(true);
+	});
+
 	it('joins from a save the log has moved past', async () => {
 		const origin = new Origin();
 		const a = await open(origin).join();
