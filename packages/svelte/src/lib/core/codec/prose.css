@@ -917,8 +917,8 @@ li.ProseMirror-selectednode::after {
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		box-shadow var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-/* A table it adds is read and not edited: the grid at the lines and insets the table's own
-   view draws, scrolling in its own box where it is wider than the leaf. */
+/* A table it adds is read and not edited: the insets of the table's own view, its lines
+   in the review's ink over the tint, scrolling in its own box where it is wider than the leaf. */
 .ProseMirror .qm-review-add[data-qm-island] {
 	overflow-x: auto;
 }
@@ -926,7 +926,7 @@ li.ProseMirror-selectednode::after {
 	border-collapse: collapse;
 }
 .ProseMirror .qm-review-add :is(th, td) {
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-review-line);
 	padding: var(--_qm-space) var(--_qm-space-2);
 	vertical-align: top;
 	text-align: start;
