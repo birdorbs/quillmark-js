@@ -160,6 +160,7 @@ export function pressAnywhere(pane: HTMLElement): () => void {
 		const target = event.target as Element;
 		const chip = target.closest<HTMLElement>('[data-row]:not([data-row="nested"])');
 		if (event.button || !chip || chip.querySelector('.qm-toggle')) return;
+		if (target.closest('label') && chip.querySelector('.qm-select')) return chip;
 		const act = target.closest(ACTS);
 		return act && chip.contains(act) ? undefined : chip;
 	};
@@ -174,9 +175,17 @@ export function pressAnywhere(pane: HTMLElement): () => void {
 		armed = undefined;
 		if (!chip || chip !== chipAt(event)) return;
 		const date = chip.querySelector<HTMLElement>('.qm-date [role="spinbutton"]');
-		if (chip.contains(document.activeElement)) return;
+		event.preventDefault();
+		if (chip.contains(document.activeElement) && !chip.querySelector('.qm-select')) return;
+		const select = chip.querySelector<HTMLElement>('.qm-select');
 		if (date) date.focus();
-		else chip.querySelector<HTMLElement>('.qm-field-label')?.click();
+		else if (select) {
+			// The list opens on a pointer that lands on it, or on this key: a click does neither.
+			select.focus();
+			select.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+			);
+		} else chip.querySelector<HTMLElement>('.qm-field-label')?.click();
 	};
 	pane.addEventListener('mousedown', down);
 	pane.addEventListener('click', click);
