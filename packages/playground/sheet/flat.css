@@ -661,7 +661,9 @@
 }
 
 /* A list with nothing in it asks once: its one line is where the first item is typed. */
-.flat .qm-field:has(.qm-array-row.standing .qm-prose-placeholder) .qm-array-foot {
+.flat
+	.qm-array:has(> .qm-array-rows > .qm-array-row.standing .qm-prose-placeholder)
+	> .qm-array-foot {
 	display: none;
 }
 .flat .qm-array-row.standing .qm-prose-placeholder[data-placeholder]::after {
@@ -669,6 +671,16 @@
 }
 .flat .qm-array-rows.joined > .qm-array-row.standing > :is(.qm-input, .qm-control-box) {
 	box-shadow: none;
+}
+
+/* A tip is the page's margin note: a rule parts it from the text, and its ink from the reader's. */
+.flat .qm-tips {
+	margin: 12px var(--_qm-column) 0;
+	padding: 10px 0;
+	border: 0;
+	border-block-start: 1px solid var(--_qm-border);
+	border-radius: 0;
+	background: none;
 }
 
 /* The body, which is the page. */

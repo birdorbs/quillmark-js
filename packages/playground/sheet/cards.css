@@ -43,3 +43,15 @@
 .flat .qm-card-title {
 	letter-spacing: inherit;
 }
+
+/* A name too long to stand beside its card's controls puts them on the next line, so its number
+   is never the part that goes. */
+.flat .qm-card:not(.qm-main) > .qm-card-header {
+	flex-wrap: wrap;
+}
+.flat .qm-card:not(.qm-main) > .qm-card-header > .qm-card-rename {
+	flex: 1 1 auto;
+}
+.flat .qm-card:not(.qm-main) > .qm-card-header > .qm-card-header-right {
+	margin-inline-start: auto;
+}
