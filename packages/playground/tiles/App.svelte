@@ -23,6 +23,7 @@
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import { headCards } from '../sheet/cards';
+	import { undoReset } from '../sheet/undo';
 	import './tiles.css';
 	import '../sheet/flat.css';
 	import '../sheet/column.css';
@@ -37,7 +38,7 @@
 		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
 		['showcase', 'All fields', 'showcase', 'Title'],
 		['air_force_memo', 'Air Force memo', 'real_usaf_memo', 'Subject'],
-		['citation', 'Medal citation', 'real_medal_citation', ''],
+		['citation', 'Medal citation', 'real_medal_citation', 'Recipient'],
 		['resume', 'Resume', 'real_classic_resume', 'Name'],
 		['blank_memo', 'Blank memo', 'real_usaf_memo', 'Subject'],
 		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
@@ -285,7 +286,7 @@
 		};
 		const settle = () => {
 			title = raiseTitle(within, name);
-			place = title?.querySelector('.ProseMirror')?.textContent ?? '';
+			place = title?.querySelector('.ProseMirror')?.textContent || 'Top of the document';
 			headCards(within, 'Title');
 			markRows(within, choices);
 			fitLabels(within, labels);
@@ -305,6 +306,7 @@
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
 		stood = undefined;
+		within.scrollTop = 0;
 		settle();
 		openNeeded(within);
 		const unpick = pickSamples(within);
@@ -317,6 +319,24 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	let undo: ReturnType<typeof undoReset> | undefined;
+	$effect(() => {
+		const held = open;
+		if (!solo || !pane || !held) return;
+		const mine = undoReset(pane, {
+			doc: held.doc,
+			quill: held.quill,
+			wrote: (path) => {
+				editor?.applyExternal(path);
+				held.ws.wrote();
+			}
+		});
+		undo = mine;
+		return () => {
+			undo = undefined;
+			mine.stop();
+		};
+	});
 	$effect(() => (solo && pane ? pressAnywhere(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
@@ -414,6 +434,10 @@
 						diagnostics={now.diagnostics}
 						strings={solo ? { bodyGhost: 'Start writing…' } : undefined}
 						{...held.ws.editor}
+						onChange={(change) => {
+							held.ws.editor.onChange(change);
+							undo?.changed(change.path);
+						}}
 					/>
 				{/each}
 			{:else}

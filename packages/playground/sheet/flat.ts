@@ -106,6 +106,7 @@ export function fitLabels(pane: HTMLElement, labels: [string, number][]): void {
 /** Marks each field that fits a label-and-value row, and where it stands in its run, so a run
  *  of them draws as one raised panel. */
 export function markRows(pane: HTMLElement, choices: Map<string, string>): void {
+	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	const rows = new Set<Element>();
 	const all = [
 		...pane.querySelectorAll<HTMLElement>(
@@ -121,14 +122,15 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 		}
 		const input = el.querySelector<HTMLInputElement>('.qm-input');
 		if (input && !input.placeholder) input.placeholder = 'Empty';
+		const least = need(el, choices);
+		const short = el.querySelector('.qm-date-wrap, .qm-input, .qm-select');
+		el.dataset.box = short && least.value <= 10 * rem ? 'short' : '';
 		if (!el.matches(TOP)) {
 			el.dataset.row = 'nested';
 			continue;
 		}
 		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
-		const least = need(el, choices);
 		el.style.setProperty('--need', `${least.chip}px`);
-		el.style.setProperty('--value', `${least.value}px`);
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
 		el.dataset.row = before ? (after ? 'mid' : 'last') : after ? 'first' : 'only';
