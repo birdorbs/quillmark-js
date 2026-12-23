@@ -224,11 +224,11 @@
 		requestAnimationFrame(hold);
 	}
 	const HEADS = [
-		['chips', 'Chips'],
+		['tabs', 'Tabs'],
 		['panel', 'Panel'],
 		['bold', 'Bold']
 	] as const;
-	let heads = $state<(typeof HEADS)[number][0]>('chips');
+	let heads = $state<(typeof HEADS)[number][0]>('tabs');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -269,8 +269,8 @@
 			clearTimeout(after);
 		};
 	});
-	// Chips show one section at a time, which is the editor's own press.
-	$effect(() => (solo && pane && heads !== 'chips' ? keepOpen(pane) : undefined));
+	// Tabs show one section at a time, which is the editor's own press.
+	$effect(() => (solo && pane && heads !== 'tabs' ? keepOpen(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;

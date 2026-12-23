@@ -220,67 +220,55 @@
 	margin-inline-start: -4px;
 }
 
-/* Chips: the names in a run, raised as the fields are, and the picked one's fields under it.
-   The groups give up their boxes so every chip falls ahead of every panel. */
-.heads-chips .qm-groups {
+/* Tabs: the names as words in a run, the picked one underlined and its fields under it. No name
+   is raised: a raised shape is a field.
+   The groups give up their boxes so every name falls ahead of every panel. */
+.heads-tabs .qm-groups {
 	flex-flow: row wrap;
-	gap: 8px;
-	margin-block: 4px 0;
+	gap: 0 20px;
 }
-.heads-chips .qm-group {
+.heads-tabs .qm-group {
 	display: contents;
 }
-.heads-chips .qm-group-head {
+.heads-tabs .qm-group-head {
 	order: 1;
-	min-height: 36px;
-	padding-inline: 14px;
-	border: 1px solid var(--edge);
-	border-radius: 18px;
-	background: var(--fill);
-	box-shadow: var(--lift);
+	min-height: 40px;
 }
-.heads-chips .qm-group-header {
+.heads-tabs .qm-group-header {
+	padding: 4px 0;
 	font-size: 0.9375rem;
-	font-weight: 500;
+	font-weight: 550;
+	color: var(--_qm-ink-label);
 }
-.heads-chips .qm-group-header .qm-group-chevron {
+.heads-tabs .qm-group-header .qm-group-chevron {
 	display: none;
 }
-.heads-chips .qm-group.qm-open .qm-group-head {
-	--_qm-ink-label: var(--qm-bg);
-	border-color: var(--qm-fg);
-	background: var(--qm-fg);
+.heads-tabs .qm-group.qm-open .qm-group-header {
+	color: var(--_qm-ink);
+	box-shadow: 0 2px 0 var(--_qm-ink);
 }
-.heads-chips .qm-group.qm-open .qm-group-header {
-	color: var(--qm-bg);
-}
-.heads-chips .qm-group-panel {
+.heads-tabs .qm-group-panel {
 	order: 2;
 	flex: 0 0 100%;
 	min-width: 0;
 	transition: none;
 }
-.heads-chips .qm-group:not(.qm-open) .qm-group-panel {
+.heads-tabs .qm-group:not(.qm-open) .qm-group-panel {
 	display: none;
 }
-.heads-chips .qm-group-panel-inner > .qm-fields {
-	padding-block: 0 4px;
+.heads-tabs .qm-group-panel-inner > .qm-fields {
+	padding-block: 4px;
 }
 
-/* The ring goes round what is pressed, the whole chip or row. */
-:is(.heads-chips, .heads-panel) .qm-group-header:focus-visible {
+/* The ring goes round what is pressed, the whole row. */
+.heads-panel .qm-group-header:focus-visible {
 	outline: none;
 }
-:is(.heads-chips, .heads-panel) .qm-group-head:has(> .qm-group-header:focus-visible) {
-	border-radius: var(--ring-corner, 18px);
+.heads-panel .qm-group-head:has(> .qm-group-header:focus-visible) {
+	border-radius: var(--_qm-radius);
 	outline: var(--_qm-ring);
-	outline-offset: var(--ring-gap, 2px);
+	outline-offset: -2px;
 }
-.heads-panel {
-	--ring-corner: var(--_qm-radius);
-	--ring-gap: -2px;
-}
-
 /* Panel: one raised surface holds every section, each a row that unfolds in place. */
 .heads-panel .qm-groups {
 	margin-block: 4px;
