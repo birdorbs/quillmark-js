@@ -28,9 +28,9 @@
 
 **What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
 
-**A section is marked by a line.** It is as tall as the section's name while shut, and runs beside its fields while open, where a chevron stood before the name.
+**An open section draws a line beside its fields**, from its name to its last field. A shut one draws none.
 
-**One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
+**One mark opens in place.** A section, a list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
 
 **An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
 

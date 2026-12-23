@@ -323,8 +323,8 @@
 	transform: translate(-50%, -50%);
 }
 
-/* What opens a row in place: a solid triangle, turned down while it is open, on a record
- and a ticked item alike. A stroked chevron is a picker's, whose list floats. */
+/* What opens in place: a solid triangle, turned down while it is open, on a section, a
+ record and a ticked item alike. A stroked chevron is a picker's, whose list floats. */
 :where(.qm-disclosure) {
 	flex-shrink: 0;
 	display: block;
