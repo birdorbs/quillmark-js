@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.57.0 - 2026-12-23
+
 The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.1, and a host that themes or translates it has changes to make.
 
 ### Breaking
