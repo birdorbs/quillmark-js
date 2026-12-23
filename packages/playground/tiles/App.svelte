@@ -11,7 +11,9 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import {
+		columnLabels,
 		dropTips,
+		fitLabels,
 		keepOpen,
 		markRows,
 		widestChoices,
@@ -33,7 +35,9 @@
 		['invoice', 'Invoice', 'invoice', 'Invoice number'],
 		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
 		['showcase', 'All fields', 'showcase', 'Title'],
-		['blank_memo', 'Blank memo', 'usaf_memo', 'Subject'],
+		['air_force_memo', 'Air Force memo', 'real_usaf_memo', 'Subject'],
+		['citation', 'Medal citation', 'real_medal_citation', ''],
+		['blank_memo', 'Blank memo', 'real_usaf_memo', 'Subject'],
 		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
 	] as const;
 
@@ -238,11 +242,11 @@
 		requestAnimationFrame(hold);
 	}
 	const FIELDS = [
-		['chips', 'Chips'],
 		['column', 'Column'],
+		['chips', 'Chips'],
 		['rows', 'Rows']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('chips');
+	let fields = $state<(typeof FIELDS)[number][0]>('column');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -251,6 +255,7 @@
 		const name = DOCS.find(([id]) => id === picked)?.[3] ?? '';
 		const within = pane;
 		const choices = widestChoices(open.quill.schema);
+		const labels = columnLabels(open.quill.schema);
 		let title: HTMLElement | undefined;
 		const where = () => {
 			if (!title?.isConnected) return void (placed = false);
@@ -262,6 +267,7 @@
 			title = raiseTitle(within, name);
 			place = title?.querySelector('.ProseMirror')?.textContent ?? '';
 			markRows(within, choices);
+			fitLabels(within, labels);
 			numberCards(within);
 			dropTips(within);
 			invite(within, open!.quill.schema);
