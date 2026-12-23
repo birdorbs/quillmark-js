@@ -671,6 +671,21 @@ li.ProseMirror-selectednode::after {
 	width: max-content;
 	max-width: 100%;
 }
+/* An atom's panel in a cell has room under the grid, which the scroller would clip it at: lent, so
+   nothing below moves, and a press on it goes to what it lies over. */
+.qm-table-scroller:has(.qm-atom-panel:not([hidden])) {
+	position: relative;
+	z-index: 2;
+	--_room: 12rem;
+	padding-block-end: var(--_room);
+	margin-block-end: calc(var(--_qm-tap-min) - var(--_room));
+}
+.qm-table-island:has(.qm-atom-panel:not([hidden])) {
+	pointer-events: none;
+}
+.qm-table-island:has(.qm-atom-panel:not([hidden])) .qm-table-frame {
+	pointer-events: auto;
+}
 /* The containing block for everything out of flow, and the reason it exists rather
    than the scroller serving: an absolute inside a scroll container is placed against a
    padding box the scroll then slides out from under it, so a cap pinned to the grid's
