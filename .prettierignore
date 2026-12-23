@@ -18,3 +18,4 @@ packages/cli/skill/reference/
 **/dist/
 **/build/
 **/.svelte-kit/
+packages/playground/everyday/more
