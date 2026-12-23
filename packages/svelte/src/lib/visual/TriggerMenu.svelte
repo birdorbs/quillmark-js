@@ -25,7 +25,7 @@
 -->
 <script lang="ts">
 	import { Popover } from 'bits-ui';
-	import type { RangeAnchor } from '../core/codec/index.js';
+	import { inlineMath, type RangeAnchor } from '../core/codec/index.js';
 	import './controls.css';
 
 	interface Row {
@@ -35,6 +35,8 @@
 		detail?: string;
 		/** At the row's end, muted: what kind of thing it is. */
 		kind?: string;
+		/** An equation's TeX, drawn in place of its name. */
+		tex?: string;
 	}
 	interface Props {
 		/** The live menu, or `undefined` when closed: the codec's report channel. */
@@ -82,6 +84,8 @@
 		if (top < port.top) surface.scrollTop -= port.top - top;
 		else if (bottom > port.bottom) surface.scrollTop += bottom - port.bottom;
 	}
+
+	const drawn = (tex: string) => (into: HTMLElement) => into.replaceChildren(inlineMath(tex));
 
 	/** Swallow the item's own mousedown: without it the browser focuses the item and
 	 *  blurs the leaf, taking the trigger run's caret with it. */
@@ -138,7 +142,9 @@
 								onclick={() => onPick(row.id)}
 								onpointermove={() => i !== menu?.index && onPoint(row.id)}
 							>
-								<span class={['qm-trigger-name', { alone: !row.detail }]}>{row.name}</span>
+								<span class={['qm-trigger-name', { alone: !row.detail }]}
+									>{#if row.tex}<span {@attach drawn(row.tex)}></span>{:else}{row.name}{/if}</span
+								>
 								{#if row.detail}<span class="qm-trigger-detail">{row.detail}</span>{/if}
 								{#if row.kind}<span class="qm-trigger-end">{row.kind}</span>{/if}
 							</button>

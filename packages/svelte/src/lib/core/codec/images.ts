@@ -145,6 +145,8 @@ export function syncPicker(
 class ImageView implements NodeView {
 	dom: HTMLElement;
 	#img: HTMLImageElement;
+	/** The picture's own box, which its width is set on and its selection is drawn over. */
+	#box: HTMLElement;
 	#panel: HTMLElement;
 	#alt: HTMLInputElement;
 	#width: HTMLSelectElement;
@@ -164,6 +166,9 @@ class ImageView implements NodeView {
 		this.dom.contentEditable = 'false';
 		this.#img = document.createElement('img');
 		this.#img.className = 'qm-image';
+		this.#box = document.createElement('span');
+		this.#box.className = 'qm-image-box';
+		this.#box.append(this.#img);
 		this.#alt = document.createElement('input');
 		this.#alt.type = 'text';
 		this.#alt.className = 'qm-input qm-focus-ring qm-image-alt';
@@ -182,7 +187,7 @@ class ImageView implements NodeView {
 		this.#panel.className = 'qm-island-panel qm-image-panel';
 		this.#panel.hidden = true;
 		this.#panel.append(this.#alt, this.#width);
-		this.dom.append(this.#img, this.#panel);
+		this.dom.append(this.#box, this.#panel);
 		this.update(node);
 	}
 
@@ -224,7 +229,8 @@ class ImageView implements NodeView {
 		this.#alt.placeholder = strings.imageAlt;
 		this.#alt.setAttribute('aria-label', strings.imageAlt);
 		const width = typeof props.width === 'number' ? props.width : undefined;
-		this.#img.style.inlineSize = width === undefined ? '' : `${width}%`;
+		this.#box.toggleAttribute('data-share', width !== undefined);
+		this.#box.style.setProperty('--_share', width === undefined ? null : `${width}%`);
 		syncPicker(this.#width, strings.imageWidth, String(width), (value) =>
 			strings.imageWidthOption(value === 'undefined' ? undefined : Number(value))
 		);

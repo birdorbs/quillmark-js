@@ -31,7 +31,13 @@ import {
 import { rendersHref } from './urls.js';
 import { captionAbove } from './figure-chrome.js';
 import { openAtom } from './inline-atoms.js';
-import { mathFromSource, mintIslandId, placeInline, refFromSource } from './islands.js';
+import {
+	ISLAND_SLOT,
+	mathFromSource,
+	mintIslandId,
+	placeInline,
+	refFromSource
+} from './islands.js';
 import { namesSomething, placeRef, refHost } from './refs.js';
 import { cellSchema } from './schema.js';
 import { insertEquation } from './slash.js';
@@ -141,14 +147,21 @@ export function isSum(tex: string, before = '', after = ''): boolean {
 
 /** `$x$`, the second dollar just typed. TeX opening on a digit waits for what follows, as the
  *  engine reads `$20-$30` as two sums. */
-const INLINE_MATH = /(^|[^$\\])(\$([^\s$\uFFFC](?:[^$\uFFFC]*[^\s$\uFFFC])?)\$)$/;
-const DIGIT_MATH = /(^|[^$\\])(\$(\d(?:[^$\uFFFC]*[^\s$\uFFFC])?)\$)([^\d$])$/;
+const INLINE_MATH = /(^|[^$\\])(\$(?!\s)((?:\\[^\uFFFC]|[^$\\\uFFFC])+)(?<!\s)\$)$/;
+const DIGIT_MATH = /(^|[^$\\])(\$(\d(?:\\[^\uFFFC]|[^$\\\uFFFC])*)(?<!\s)\$)([^\d$])$/;
+/** `\$x$`, whose backslash says the dollars are dollars, as markdown reads one. */
+const ESCAPED_MATH = /(?:^|[^\\])\\(\$(?!\s)(?:\\[^\uFFFC]|[^$\\\uFFFC])+(?<!\s)\$)$/;
 const DISPLAY_MATH = /(?:^|[^$\\])(\$\$([^$\uFFFC]*[^\s$\uFFFC][^$\uFFFC]*)\$\$)$/;
 
 /** The dollar shorthands, over a schema holding an equation. */
 function mathRules(schema: Schema): InputRule[] {
 	const place = (state: EditorState, from: number, to: number, source: string) => {
-		const props = mathFromSource(source);
+		// An open backtick before it is code being typed, whose dollars are its own.
+		const $from = state.doc.resolve(from);
+		const before = $from.parent.textBetween(0, $from.parentOffset, undefined, ISLAND_SLOT);
+		if (before.split('`').length % 2 === 0) return null;
+		// The engine reads a bare percent sign as a comment, and the rest of the TeX goes with it.
+		const props = mathFromSource(source.replace(/\\.|%/g, (at) => (at === '%' ? '\\%' : at)));
 		if (!props) return null;
 		const tr = placeInline(state.tr, from, to, 'math', props);
 		return tr.setSelection(TextSelection.create(tr.doc, from + 1));
@@ -168,6 +181,14 @@ function mathRules(schema: Schema): InputRule[] {
 				if (isSum(tex!, lead, next)) return null;
 				const from = start + lead!.length;
 				return place(state, from, end, source!)?.insertText(next!, from + 1) ?? null;
+			},
+			{ inCodeMark: false }
+		),
+		new InputRule(
+			ESCAPED_MATH,
+			(state, [, source], _start, end) => {
+				const from = end + 1 - source!.length;
+				return state.tr.insertText('$', end).delete(from - 1, from);
 			},
 			{ inCodeMark: false }
 		)

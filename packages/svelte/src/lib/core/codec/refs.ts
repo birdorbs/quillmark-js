@@ -116,6 +116,8 @@ export interface RefRow {
 	detail?: string;
 	/** At the row's end; absent on a work, whose title says it is one. */
 	kind?: string;
+	/** The TeX of a row that is an equation, which draws in place of its name. */
+	tex?: string;
 	target: { key: string } | { at: Target } | { focus: () => void };
 }
 
@@ -292,7 +294,14 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 	for (const at of refTargets(leafDoc(host, state))) {
 		const kind = strings.refKind(at.kind);
 		if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
-		out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
+		const tex = at.kind === 'equation' && inLine(at.text) ? at.text : undefined;
+		out.push({
+			id: String(at.pos),
+			name: at.text || kind,
+			kind,
+			...(tex && { tex }),
+			target: { at }
+		});
 	}
 	if (!typed && !query && bibliography && !entries.length)
 		out.push({
@@ -436,9 +445,12 @@ function cut(name: string): string {
 
 /** How many words of its caption or heading a reference to the leaf's own draws. The kind before
  *  them says which thing it is, and a sentence of several references otherwise runs to twice the
- *  length it prints at. An equation keeps its TeX, which tells two apart at its end as often as
- *  at its start. */
+ *  length it prints at. An equation of one row is drawn, and one of several keeps its TeX, which
+ *  tells two apart at its end as often as at its start. */
 const WORDS = 3;
+
+/** Whether an equation's drawing sits in a line of words: it has one row. */
+const inLine = (tex: string): boolean => !/\\\\|\\begin\b/.test(tex);
 
 function brief(text: string): string {
 	const words = text.split(/\s+/);
@@ -466,8 +478,9 @@ function described(found: Target | BibEntry, strings: RefStrings): string {
 
 /** What an inline reference's decoration carries to the view that draws it (`inline-atoms.ts`). */
 export interface RefDrawing {
-	/** Its words, by the names the `@` menu lists. */
+	/** Its words, by the names the `@` menu lists, a slot in them for each equation of `tex`. */
 	drawn?: string;
+	tex?: string[];
 	/** What its one key names; absent where it has several or the one names nothing. */
 	names?: 'work' | 'target';
 }
@@ -490,10 +503,15 @@ function drawing(
 		const within = [first.year, items[0]!.suffix].filter(Boolean).join(', ');
 		return { names, drawn: within ? strings.refSentence(who, within) : who };
 	}
+	const tex: string[] = [];
 	const target = (it: Target) => {
 		const kind = strings.refKind(it.kind);
 		// A caption's full stop would end the sentence that refers to it.
 		const text = it.text.replace(/\.$/, '');
+		if (it.kind === 'equation' && inLine(text)) {
+			tex.push(text);
+			return strings.refNamed(kind, ISLAND_SLOT);
+		}
 		return text ? cut(strings.refNamed(kind, it.kind === 'equation' ? text : brief(text))) : kind;
 	};
 	const parts = items.map(({ key, suffix }, i) => {
@@ -502,7 +520,7 @@ function drawing(
 		return suffix ? `${name}, ${suffix}` : name;
 	});
 	const line = parts.join('; ');
-	return { names, drawn: found.every((it) => it && !isEntry(it)) ? line : `[${line}]` };
+	return { names, tex, drawn: found.every((it) => it && !isEntry(it)) ? line : `[${line}]` };
 }
 
 /**

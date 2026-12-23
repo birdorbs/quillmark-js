@@ -22,6 +22,9 @@ const SCHEME = 'quillmark-file:';
 /** Where the packed quills sit among the carried files, as they sit beside a built site. */
 const QUIVER = 'quiver/';
 
+/** A font a sheet names by that scheme. */
+const SHEET_FONT = /url\(["']?quillmark-file:([^)"']+\.woff2)["']?\)/g;
+
 interface ManifestEntry {
 	file: string;
 	isEntry?: boolean;
@@ -84,21 +87,29 @@ export async function singlePage(
 			throw new Error(`the single-file client's index.html does not load ${file}`);
 	}
 
+	const from = (file: string) =>
+		existsSync(join(client, file)) ? join(client, file) : join(shared, 'assets', file);
+
+	// A sheet's `url()` never passes the page's `fetch`, so what a sheet names it holds itself.
+	let css = (await Promise.all(sheets.map((s) => readFile(join(client, s), 'utf8')))).join('\n');
+	const named = new Set([...css.matchAll(SHEET_FONT)].map((m) => m[1]!));
+	const held = new Map(
+		await Promise.all([...named].map(async (f) => [f, await readFile(from(f), 'base64')] as const))
+	);
+	css = css.replace(SHEET_FONT, (_, f: string) => `url(data:font/woff2;base64,${held.get(f)})`);
+
 	const labelled = page.authorControls ? page : { ...page, labels: await labelsOf(quiver) };
-	const read = async (path: string, from: string): Promise<[string, Buffer]> => [
+	const read = async (path: string, at: string): Promise<[string, Buffer]> => [
 		path,
-		await readFile(from)
+		await readFile(at)
 	];
 	const files = await Promise.all([
-		...assets.map((f) =>
-			read(f, existsSync(join(client, f)) ? join(client, f) : join(shared, 'assets', f))
-		),
+		...assets.filter((f) => !named.has(f)).map((f) => read(f, from(f))),
 		...(await walk(quiver)).map((f) => read(`${QUIVER}${f}`, join(quiver, f)))
 	]);
 	const packed = await gzipped(Buffer.concat(files.map(([, bytes]) => bytes)), { level: 9 });
 	const index = JSON.stringify(files.map(([path, bytes]) => [path, bytes.length]));
 
-	const css = (await Promise.all(sheets.map((s) => readFile(join(client, s), 'utf8')))).join('\n');
 	const js = await readFile(join(client, entry.file), 'utf8');
 	const head = [
 		`<style>${inline(css, 'style')}</style>`,
