@@ -345,16 +345,17 @@
 			{#if error}
 				<p class="note">This document didn't open: {error}</p>
 			{:else if open && now}
-				{#key open}
+				<!-- Each document's own handlers, held through its teardown, where `open` is already gone. -->
+				{#each [open] as held (held)}
 					<VisualEditor
 						bind:this={editor}
-						doc={open.doc}
-						quill={open.quill}
+						doc={held.doc}
+						quill={held.quill}
 						diagnostics={now.diagnostics}
 						strings={solo ? { bodyGhost: 'Start writing…' } : undefined}
-						{...open.ws.editor}
+						{...held.ws.editor}
 					/>
-				{/key}
+				{/each}
 			{:else}
 				<p class="note">Opening the editor…</p>
 			{/if}

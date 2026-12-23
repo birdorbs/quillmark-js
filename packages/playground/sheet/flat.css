@@ -480,8 +480,8 @@
 	padding-inline: 0 max(0px, calc(100% - var(--_qm-measure)));
 	line-height: 1.6;
 }
-.flat .qm-card:not(.qm-main) .qm-body-leaf .ProseMirror {
-	min-height: 3.2em;
+.flat .qm-card:not(.qm-main) {
+	--_qm-paper-lines: 2;
 }
 .flat .qm-body-leaf .ProseMirror .qm-prose-placeholder[data-placeholder]::after {
 	font-style: normal;
