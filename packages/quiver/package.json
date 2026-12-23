@@ -1,6 +1,6 @@
 {
 	"name": "@quillmark/quiver",
-	"version": "0.44.0",
+	"version": "0.45.0",
 	"description": "Load a collection of Quillmark document templates (quills), by name and version, in Node or the browser.",
 	"type": "module",
 	"license": "Apache-2.0",
