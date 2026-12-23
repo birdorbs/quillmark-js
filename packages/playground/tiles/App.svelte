@@ -11,8 +11,10 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import { dropTips, keepOpen, markRows, numberCards, raiseTitle } from '../sheet/flat';
+	import { pressLine } from '../sheet/column';
 	import './tiles.css';
 	import '../sheet/flat.css';
+	import '../sheet/column.css';
 
 	/** `solo` is the flat page alone, with no switch to another look. */
 	let { solo = false }: { solo?: boolean } = $props();
@@ -226,9 +228,10 @@
 	const FIELDS = [
 		['rows', 'Rows'],
 		['chips', 'Chips'],
-		['steady', 'Steady chips']
+		['steady', 'Steady chips'],
+		['column', 'Column']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('rows');
+	let fields = $state<(typeof FIELDS)[number][0]>('column');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -270,6 +273,7 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane ? pressLine(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;
