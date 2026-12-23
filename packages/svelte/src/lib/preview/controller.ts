@@ -223,9 +223,11 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	// Outlives the bridge rebuild, so a trip held for a pane with no box crosses it.
 	const held: HeldTrip = {};
 	const glide = createGlide(container);
-	// The reader's hand outranks a glide.
+	// The reader's hand outranks a glide. Heard on the way down, ahead of a link whose own key starts one.
 	const HAND = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
-	for (const type of HAND) container.addEventListener(type, glide.stop, { passive: true });
+	for (const type of HAND) {
+		container.addEventListener(type, glide.stop, { passive: true, capture: true });
+	}
 
 	function attach(): void {
 		const from = session;
@@ -250,9 +252,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 				bridge?.goTo(place);
 				if (keyed) readFrom(place.page);
 			},
-			ask(slot, anchor, edit) {
-				if (current() && anchor.isConnected) bubble.show(slot, anchor, edit);
-			}
+			ask: bubble.ask
 		};
 		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, clicks, glide);
 		if (pick)
@@ -394,6 +394,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			if (next === session) return;
 			cutWashes(paintLoop.slots);
 			bubble.close();
+			glide.stop();
 			session = next;
 			paintLoop.setSession(next);
 			links.setSession(next);
@@ -413,7 +414,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			laid.disconnect();
 			bubble.destroy();
 			glide.stop();
-			for (const type of HAND) container.removeEventListener(type, glide.stop);
+			for (const type of HAND) container.removeEventListener(type, glide.stop, true);
 			cutMarks(paintLoop.slots);
 			viewport.destroy();
 			paintLoop.destroy();

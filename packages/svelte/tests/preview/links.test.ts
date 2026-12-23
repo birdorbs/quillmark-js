@@ -112,12 +112,34 @@ describe('a click on a link out beside an editor', () => {
 	});
 
 	it('marks every line of a link broken over two, and no other link', () => {
-		mount([web(), web(), jump()], typed, { onPick: vi.fn() });
+		const { target } = web();
+		const lines = [web(), { page: 0, rect: [72, 584, 180, 596], target }] as PageLink[];
+		const footer = { page: 0, rect: [72, 40, 180, 52], target } as PageLink;
+		mount([...lines, footer], typed, { onPick: vi.fn() });
 		click({}, 1);
 		const marked = () => anchors().map((a) => a.classList.contains('qm-link-asked'));
 		expect(marked()).toEqual([true, true, false]);
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 		expect(marked()).toEqual([false, false, false]);
+	});
+
+	it('asks nothing once a recompile, a press elsewhere or Escape comes before a Worker answers', async () => {
+		const links = [web()];
+		const worker = inWorker({ ...mockSession(1), links: () => links, ...typed } as LiveSession);
+		const shown = (preview = createPreview(worker.session, { container, onPick: vi.fn() }));
+		for (const leave of [
+			() => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })),
+			() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+			() => {
+				links[0] = jump(0);
+				shown.refresh(change(1));
+			}
+		]) {
+			click();
+			leave();
+			for (let turn = 0; turn < 3; turn++) await worker.turn();
+			expect(bubble()).toBeNull();
+		}
 	});
 
 	it('asks once a Worker says whose text it is', async () => {
@@ -197,9 +219,28 @@ it('lays each compile’s links on the anchors standing, a page no compile dirti
 	expect(container.querySelector('.qm-page-slot')?.getAttribute('role')).toBe('img');
 });
 
-it('a link broken over lines is one link to a screen reader', () => {
-	mount([web(), web(), web('https://other.example/')]);
+it('a link broken over lines is one link to a screen reader, and one repeated lower down is two', () => {
+	const { target } = web();
+	const box = (rect: PageLink['rect']): PageLink => ({ page: 0, rect, target });
+	mount([box([300, 600, 400, 612]), box([72, 584, 180, 596]), box([72, 40, 180, 52])]);
 	expect(anchors().map((a) => a.getAttribute('aria-hidden'))).toEqual([null, 'true', null]);
+});
+
+it('a jump from the keyboard glides the whole way, its own key not stopping it', () => {
+	const frame = vi.spyOn(globalThis, 'cancelAnimationFrame');
+	container.style.setProperty('--_qm-glide', '300ms');
+	Object.defineProperty(container, 'scrollHeight', { value: 9000 });
+	Object.defineProperty(container, 'clientHeight', { value: 400 });
+	mount([jump()]);
+	container.getBoundingClientRect = () =>
+		({ left: 0, top: 100, right: 400, bottom: 500, width: 400, height: 400 }) as DOMRect;
+	container.scrollTop = 1000;
+	const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+	anchors()[0]!.dispatchEvent(key);
+	expect(frame).not.toHaveBeenCalled();
+	container.dispatchEvent(new WheelEvent('wheel'));
+	expect(frame).toHaveBeenCalledOnce();
+	frame.mockRestore();
 });
 
 it('opens only an absolute address of a scheme a document may name', () => {

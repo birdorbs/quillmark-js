@@ -3,7 +3,7 @@
 // the middle click and the link menu. What a click on one does is the bridge's (`bridge.ts`).
 import type { PageLink } from '@quillmark/wasm';
 import type { PreviewSession } from '../core/session.js';
-import { applyPercentRect, hitRect, rectToPercent } from './geometry.js';
+import { applyPercentRect, hitRect, rectToPercent, type PdfRect } from './geometry.js';
 import type { PageSlot } from './paint.js';
 
 const LINK_CLASS = 'qm-page-link';
@@ -37,6 +37,14 @@ function destinationOf({ target }: PageLink): Destination | undefined {
 }
 
 const same = (a: Destination, b: Destination): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Whether `next` is the line under `above` in one run of text: close below it, and starting no
+ *  further along. Two links to one address, as a header's and a footer's, are not. */
+function wraps(above: PdfRect, next: PdfRect): boolean {
+	const drop = above[1] - next[3];
+	const line = next[3] - next[1];
+	return drop > -line / 2 && drop < line && next[0] <= above[0] + 1;
+}
 
 export interface LinksController {
 	/** Lay the current compile's links. Every page's, since a target moves without its page. */
@@ -122,6 +130,7 @@ export function createLinks(
 				const plane = planeOf(slot);
 				let count = 0;
 				let before: Destination | undefined;
+				let above: PdfRect | undefined;
 				const rects = links.map((link) => link.rect);
 				for (const [i, link] of links.entries()) {
 					const to = destinationOf(link);
@@ -130,11 +139,12 @@ export function createLinks(
 					// click, and one with the focus keeps it.
 					const a = (plane.children[count] ?? plane.appendChild(make())) as HTMLAnchorElement;
 					// A link broken over lines is a box a line, and one link to a keyboard.
-					set(a, to, before !== undefined && same(before, to));
+					set(a, to, !!before && !!above && same(before, to) && wraps(above, link.rect));
 					// A link out keeps to its ink: the text around it is the writer's to click.
 					const rect = 'place' in to ? hitRect(rects, i, coarse) : link.rect;
 					applyPercentRect(a, rectToPercent(rect, slot.size));
 					before = to;
+					above = link.rect;
 					count++;
 				}
 				while (plane.children.length > count) plane.lastElementChild?.remove();

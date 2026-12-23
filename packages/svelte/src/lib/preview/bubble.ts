@@ -18,9 +18,11 @@ export interface BubbleWords {
 }
 
 export interface LinkBubble {
-	/** Stand it at `anchor`, a link's, in the place of any other. `edit` is absent where no field
-	 *  owns the link's text. */
-	show(slot: PageSlot, anchor: HTMLAnchorElement, edit?: () => void): void;
+	/** Answers what stands it at `anchor`, a link's, in the place of any other. A Worker says whose
+	 *  the text is a turn later, and a close in between calls the offer off: the anchor may be
+	 *  another link's by then. `edit` is absent where no field owns the text. */
+	ask(slot: PageSlot, anchor: HTMLAnchorElement): (edit?: () => void) => void;
+	/** Take it down, and call off one still to come. */
 	close(): void;
 	destroy(): void;
 }
@@ -43,76 +45,87 @@ function linesOf(anchor: Element): Element[] {
 export function createLinkBubble(container: HTMLElement, words: BubbleWords): LinkBubble {
 	let el: HTMLElement | undefined;
 	let asked: Element[] = [];
+	let turn = 0;
 
 	function close(): void {
+		turn++;
 		el?.remove();
 		el = undefined;
 		for (const line of asked) line.classList.remove(ASKED_CLASS);
 		asked = [];
 	}
 	const pressed = (ev: Event): void => {
-		if (el && !(ev.target instanceof Node && el.contains(ev.target))) close();
+		if (!(ev.target instanceof Node && el?.contains(ev.target))) close();
 	};
 	const keyed = (ev: KeyboardEvent): void => {
 		if (ev.key === 'Escape') close();
 	};
+	function show(slot: PageSlot, anchor: HTMLAnchorElement, edit?: () => void): void {
+		close();
+		const bubble = (el = document.createElement('div'));
+		bubble.className = BUBBLE_CLASS;
+		bubble.setAttribute('role', 'group');
+		bubble.setAttribute('aria-label', anchor.href);
+		// The page under it reads a click and a resting pointer as its own.
+		for (const type of ['click', 'pointermove'])
+			bubble.addEventListener(type, (ev) => ev.stopPropagation());
+
+		asked = linesOf(anchor);
+		for (const line of asked) line.classList.add(ASKED_CLASS);
+
+		const address = document.createElement('span');
+		address.textContent = shown(anchor.href);
+		const open = document.createElement('a');
+		open.href = anchor.href;
+		open.target = anchor.target;
+		open.rel = anchor.rel;
+		open.textContent = words.open;
+		open.addEventListener('click', () => setTimeout(close));
+		bubble.append(address, open);
+		if (edit) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = words.edit;
+			button.addEventListener('click', () => {
+				close();
+				edit();
+			});
+			bubble.append(button);
+		}
+		slot.el.appendChild(bubble);
+		const port = container.getBoundingClientRect();
+		bubble.style.maxWidth = `min(${MOST_REM}rem, ${port.width - 2 * EDGE_PX}px)`;
+
+		// The boxes before the bubble's own entrance scales it.
+		const width = bubble.offsetWidth;
+		const height = bubble.offsetHeight;
+		const page = slot.el.getBoundingClientRect();
+		const link = anchor.getBoundingClientRect();
+		const most = port.right - EDGE_PX - width;
+		const centred = link.left + (link.width - width) / 2;
+		const left = Math.max(port.left + EDGE_PX, Math.min(centred, most));
+		// Clear of every line of the link, under the last or over the first; by the one clicked where
+		// neither is in the pane.
+		const ends = asked.map((line) => line.getBoundingClientRect());
+		const under = Math.max(...ends.map((end) => end.bottom)) + GAP_PX;
+		const over = Math.min(...ends.map((end) => end.top)) - GAP_PX - height;
+		const inPane = (top: number): boolean => top >= port.top && top + height <= port.bottom;
+		const top = [under, over].find(inPane) ?? link.bottom + GAP_PX;
+		const below = top !== over;
+		bubble.style.transformOrigin = `${link.left + link.width / 2 - left}px ${below ? '0' : '100%'}`;
+		bubble.style.left = `${((left - page.left) / page.width) * 100}%`;
+		bubble.style.top = `${((top - page.top) / page.height) * 100}%`;
+	}
 	document.addEventListener('pointerdown', pressed, true);
 	document.addEventListener('keydown', keyed, true);
 
 	return {
-		show(slot, anchor, edit) {
+		ask(slot, anchor) {
 			close();
-			const bubble = (el = document.createElement('div'));
-			bubble.className = BUBBLE_CLASS;
-			bubble.setAttribute('role', 'group');
-			bubble.setAttribute('aria-label', anchor.href);
-			// The page under it reads a click and a resting pointer as its own.
-			for (const type of ['click', 'pointermove'])
-				bubble.addEventListener(type, (ev) => ev.stopPropagation());
-
-			asked = linesOf(anchor);
-			for (const line of asked) line.classList.add(ASKED_CLASS);
-
-			const address = document.createElement('span');
-			address.textContent = shown(anchor.href);
-			const open = document.createElement('a');
-			open.href = anchor.href;
-			open.target = anchor.target;
-			open.rel = anchor.rel;
-			open.textContent = words.open;
-			open.addEventListener('click', () => setTimeout(close));
-			bubble.append(address, open);
-			if (edit) {
-				const button = document.createElement('button');
-				button.type = 'button';
-				button.textContent = words.edit;
-				button.addEventListener('click', () => {
-					close();
-					edit();
-				});
-				bubble.append(button);
-			}
-			slot.el.appendChild(bubble);
-			const port = container.getBoundingClientRect();
-			bubble.style.maxWidth = `min(${MOST_REM}rem, ${port.width - 2 * EDGE_PX}px)`;
-
-			// The boxes before the bubble's own entrance scales it.
-			const width = bubble.offsetWidth;
-			const height = bubble.offsetHeight;
-			const page = slot.el.getBoundingClientRect();
-			const link = anchor.getBoundingClientRect();
-			const most = port.right - EDGE_PX - width;
-			const centred = link.left + (link.width - width) / 2;
-			const left = Math.max(port.left + EDGE_PX, Math.min(centred, most));
-			// Clear of every line of the link: under the last, or over the first where that is off the pane.
-			const ends = asked.map((line) => line.getBoundingClientRect());
-			const under = Math.max(...ends.map((end) => end.bottom)) + GAP_PX;
-			const over = Math.min(...ends.map((end) => end.top)) - GAP_PX - height;
-			const below = under + height <= port.bottom || over < port.top;
-			const top = below ? under : over;
-			bubble.style.transformOrigin = `${link.left + link.width / 2 - left}px ${below ? '0' : '100%'}`;
-			bubble.style.left = `${((left - page.left) / page.width) * 100}%`;
-			bubble.style.top = `${((top - page.top) / page.height) * 100}%`;
+			const mine = turn;
+			return (edit) => {
+				if (mine === turn) show(slot, anchor, edit);
+			};
 		},
 		close,
 		destroy() {

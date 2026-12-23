@@ -131,8 +131,9 @@ export interface LinkClicks {
 	from(ev: Event): Destination | undefined;
 	/** `keyed` where no pointer pressed the link. */
 	go(place: LinkPlace, keyed: boolean): void;
-	/** Offer to open the link out at `anchor`, and to `edit` its text where a field owns it. */
-	ask(slot: PageSlot, anchor: HTMLAnchorElement, edit?: () => void): void;
+	/** Offer to open the link out at `anchor` once called back, and to `edit` its text where a field
+	 *  owns it. */
+	ask(slot: PageSlot, anchor: HTMLAnchorElement): (edit?: () => void) => void;
 }
 
 export function createBridge(
@@ -164,9 +165,10 @@ export function createBridge(
 		const box = anchor.getBoundingClientRect();
 		const x = Math.min(Math.max(ev.clientX, box.left + 1), box.right - 1);
 		const y = (box.top + box.bottom) / 2;
+		const offer = links?.ask(slot, anchor);
 		take(
 			() => landingAt(session, slot, x, y),
-			(at) => links?.ask(slot, anchor, at && onPick && (() => onPick(at))),
+			(at) => offer?.(at && onPick && (() => onPick(at))),
 			fault
 		);
 	}
@@ -327,7 +329,6 @@ export function createBridge(
 		cancel,
 		destroy() {
 			cancel();
-			glide.stop();
 			for (const off of unlisten) off();
 		}
 	};
