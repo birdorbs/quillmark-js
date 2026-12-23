@@ -20,6 +20,7 @@
 		raiseTitle
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
+	import { undoReset } from '../sheet/undo';
 	import './tiles.css';
 	import '../sheet/flat.css';
 	import '../sheet/column.css';
@@ -288,6 +289,24 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	let undo: ReturnType<typeof undoReset> | undefined;
+	$effect(() => {
+		const held = open;
+		if (!solo || !pane || !held) return;
+		const mine = undoReset(pane, {
+			doc: held.doc,
+			quill: held.quill,
+			wrote: (path) => {
+				editor?.applyExternal(path);
+				held.ws.wrote();
+			}
+		});
+		undo = mine;
+		return () => {
+			undo = undefined;
+			mine.stop();
+		};
+	});
 	$effect(() => (solo && pane ? pressAnywhere(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
@@ -384,6 +403,10 @@
 						diagnostics={now.diagnostics}
 						strings={solo ? { bodyGhost: 'Start writing…' } : undefined}
 						{...held.ws.editor}
+						onChange={(change) => {
+							held.ws.editor.onChange(change);
+							undo?.changed(change.path);
+						}}
 					/>
 				{/each}
 			{:else}

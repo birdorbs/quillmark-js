@@ -602,9 +602,10 @@
 	position: static;
 }
 .flat.chips [data-row]:not([data-row='nested']) .qm-date-today {
-	inset: auto 4px 4px auto;
-	width: 28px;
-	height: 28px;
+	inset: auto 4px -3px auto;
+	width: 22px;
+	height: 22px;
+	background: none;
 	justify-content: center;
 	padding: 0;
 	gap: 0;
@@ -669,6 +670,63 @@
 }
 .flat .qm-array-rows.joined > .qm-array-row.standing > :is(.qm-input, .qm-control-box) {
 	box-shadow: none;
+}
+
+/* A section is cut at its edge and never scrolls inside it: a focused control past the edge
+   would otherwise slide the whole section sideways, with nothing to slide it back. */
+.flat .qm-group-panel-inner {
+	min-height: 0;
+	overflow: clip;
+	overflow-clip-margin: 3px;
+}
+.flat .qm-date {
+	flex-wrap: wrap;
+}
+
+/* The way back from a Reset, in Reset's place (`undo.ts`). */
+.flat .undo-reset {
+	position: relative;
+	margin-inline-start: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--_qm-ink);
+	font: inherit;
+	font-size: var(--_qm-text-label);
+	font-weight: 600;
+	line-height: 1.25rem;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+.flat .undo-reset::after {
+	content: '';
+	position: absolute;
+	inset: -10px -12px -4px;
+}
+.flat .undo-reset:focus-visible {
+	outline: 2px solid var(--live-edge);
+	outline-offset: 2px;
+}
+.flat:not(.chips) [data-row] > .qm-field-label-row > .undo-reset {
+	position: absolute;
+	inset-block-start: var(--row);
+	inset-inline-end: var(--pad);
+	z-index: 1;
+}
+.flat.column [data-row] > .qm-field-label-row > .undo-reset {
+	inset-inline-end: 0;
+}
+/* Undo has Today's place while it stands. */
+.flat [data-row]:has(> .qm-field-label-row > .undo-reset) .qm-date-today {
+	display: none;
+}
+.flat .said {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 }
 
 /* The body, which is the page. */

@@ -301,3 +301,15 @@
 		box-shadow: var(--lift);
 	}
 }
+/* A name longer than its column breaks rather than running under the value. */
+.flat.column .qm-field-label-row > .qm-field-label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+/* Only the value is raised, so only the value can turn red. */
+.flat.column
+	[data-row]:has(.qm-diag-list)
+	:is(.qm-control-box, .qm-input):not(.qm-array-table *, :focus, :focus-within) {
+	border-color: var(--_qm-danger);
+	background: color-mix(in oklab, var(--_qm-danger) 12%, var(--fill));
+}
