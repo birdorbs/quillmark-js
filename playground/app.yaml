@@ -1,5 +1,5 @@
 name: Quillmark playground
-description: Edit a form, get a PDF or Word file. Nothing leaves your browser.
+description: Edit a form, get a PDF or Word file. Nothing is saved or sent.
 quills: .
 web:
   documents: false
