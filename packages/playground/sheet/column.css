@@ -1,0 +1,303 @@
+/* Column, over `flat.css`: labels lie on the page in one column and only values are raised, each
+   as wide as what it says and all from one left edge. A field keeps a line of its own, so a
+   value grows into room nothing else stands in. */
+
+.flat.column {
+	--label: 6.5rem;
+	--chip: 9px;
+	--row: 7px;
+	--gap: 6px;
+}
+@container pane (width >= 32rem) {
+	.flat.column > * {
+		--label: 10rem;
+	}
+}
+.flat.column .qm-fields,
+.flat.column .qm-object-flat > .qm-object-grid,
+.flat.column .qm-object:not(.qm-object-flat, .qm-object-bare) > .qm-object-grid {
+	gap: var(--gap);
+}
+
+/* The field is the page's; its value is what stands off it. */
+.flat.column .qm-fields > .qm-field.qm-field:not([data-title], :has(.qm-object-flat)),
+.flat.column .qm-object-flat > .qm-object-grid > .qm-object-prop.qm-object-prop {
+	margin-block: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+}
+.flat.column [data-row].qm-field::before,
+.flat.column [data-row].qm-object-prop::before {
+	display: none;
+}
+.flat.column .qm-field:not([data-title]) {
+	--_qm-surface: var(--fill);
+	--_qm-surface-well: color-mix(in oklab, var(--_qm-fg) 6%, var(--fill));
+	--_qm-surface-raised: light-dark(#fff, #47474d);
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 18%, transparent);
+}
+.flat.column [data-row].qm-field.qm-field,
+.flat.column [data-row].qm-object-prop.qm-object-prop {
+	grid-template-rows: auto;
+	grid-row: auto;
+	position: relative;
+	row-gap: var(--gap);
+}
+.flat.column [data-row] > .qm-field-label-row {
+	min-height: 0;
+	margin: 0;
+	padding-block: calc(var(--row) + 1px);
+}
+.flat.column
+	[data-row]:has(> .qm-field-label-row > .qm-field-reset)
+	> :is(.qm-field-stack, .qm-prop-stack) {
+	padding-inline-end: 48px;
+}
+
+/* A value, raised. */
+.flat.column
+	[data-row]
+	:is(.qm-control-box, .qm-input, .qm-toggle-wrap):not(.qm-array-table *, .qm-matrix *) {
+	box-sizing: border-box;
+	width: fit-content;
+	min-width: 4rem;
+	max-width: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: var(--row) var(--chip);
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+	background: var(--fill);
+	box-shadow: var(--lift);
+}
+.flat.column [data-row] .qm-input:not(.qm-array-table *) {
+	field-sizing: content;
+}
+.flat.column [data-row] :is(.qm-prose, .qm-prose-value).qm-control-box:not(.qm-array-table *) {
+	padding: 0;
+}
+.flat.column [data-row] :is(.qm-prose, .qm-prose-value).qm-control-box > .ProseMirror {
+	padding: var(--row) var(--chip);
+}
+.flat.column [data-row] .qm-toggle-wrap {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	min-height: calc(1.25rem + 2 * var(--row) + 2px);
+	padding-block: 0;
+}
+.flat.column [data-row] .qm-select-wrap {
+	display: block;
+	max-width: 100%;
+}
+.flat.column
+	[data-row]
+	:is(.qm-control-box, .qm-input, .qm-toggle-wrap):not(.qm-array-table *):is(
+		:focus,
+		:focus-within,
+		[data-state='open']
+	) {
+	border-color: var(--live-edge);
+	background: var(--live);
+	box-shadow: 0 0 0 1px var(--live-edge);
+}
+@media (hover: hover) {
+	.flat.column
+		[data-row]
+		:is(.qm-control-box, .qm-input):not(.qm-array-table *, :focus, :focus-within):hover {
+		border-color: color-mix(in oklab, var(--edge), var(--live-edge));
+	}
+}
+
+/* What a field offers while it is edited stands past its value, on the page. */
+.flat.column [data-row] > .qm-field-label-row > .qm-field-reset,
+.flat.column [data-row]:has(.qm-select-wrap) > .qm-field-label-row > .qm-field-reset {
+	inset-block-start: calc(var(--row) + 1px);
+	inset-inline-end: 0;
+	background: none;
+}
+.flat.column [data-row]:hover:not(:focus-within) > .qm-field-label-row > .qm-field-reset {
+	background: none;
+}
+.flat.column [data-row] .qm-date {
+	position: relative;
+}
+.flat.column [data-row] .qm-date-today,
+.flat.column [data-row]:has(.qm-field-reset) .qm-date-today {
+	inset-block-start: var(--row);
+	inset-inline: 100% auto;
+	margin-inline-start: 8px;
+	padding: 0;
+	background: none;
+}
+
+/* What a choice unfolds, and a record's members, stand in the same two columns. */
+.flat.column [data-row='nested'] > .qm-field-label-row {
+	padding-inline-start: 12px;
+}
+
+/* A list, a table and long text: the label on the page over a tile that holds the value and
+   what adds to it, or beside it where the page has the width. */
+.flat.column .qm-fields > .qm-field.qm-field:not([data-row], [data-title]) > .qm-field-label-row,
+.flat.column .qm-array-header {
+	min-height: 0;
+	margin: 0;
+	padding-block: 6px 4px;
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-rows,
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot,
+.flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block {
+	box-sizing: border-box;
+	margin: 0;
+	padding-inline: var(--chip);
+	border: 1px solid var(--edge);
+	background: var(--fill);
+}
+.flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block {
+	padding-block: 4px;
+	border-radius: var(--_qm-radius);
+	box-shadow: var(--lift);
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-rows {
+	padding-block-start: 2px;
+	border-block-end: 0;
+	border-radius: var(--_qm-radius) var(--_qm-radius) 0 0;
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot {
+	padding-block: 2px 4px;
+	border-block-start: 0;
+	border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
+	box-shadow: var(--lift);
+}
+.flat.column
+	.qm-field
+	> .qm-field-stack
+	> .qm-field-control
+	> .qm-array:focus-within
+	> :is(.qm-array-rows, .qm-array-foot),
+.flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block:focus-within {
+	border-color: var(--live-edge);
+	background: var(--live);
+}
+@container pane (width >= 32rem) {
+	.flat.column
+		.qm-fields
+		> .qm-field.qm-field:not([data-row], [data-title]):has(> .qm-field-stack .qm-prose-block),
+	.flat.column
+		.qm-field
+		> .qm-field-stack
+		> .qm-field-control
+		> .qm-array:not(:has(> .qm-array-table, > .qm-array-rows > .qm-element)) {
+		display: grid;
+		grid-template-columns: var(--label) minmax(0, 1fr);
+		column-gap: 12px;
+		align-items: start;
+	}
+	.flat.column
+		.qm-array:not(:has(> .qm-array-table, > .qm-array-rows > .qm-element))
+		> .qm-array-header {
+		grid-row: 1 / 3;
+	}
+	.flat.column
+		.qm-array:not(:has(> .qm-array-table, > .qm-array-rows > .qm-element))
+		> .qm-array-foot {
+		grid-column: 2;
+	}
+	.flat.column .qm-fields > .qm-field.qm-field:not([data-row], [data-title]) > .qm-field-label-row,
+	.flat.column .qm-array-header {
+		padding-block-start: 8px;
+	}
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot {
+	padding-inline-start: calc(var(--chip) - 4px);
+}
+/* A list with no rows is its add control alone. */
+.flat.column
+	.qm-field
+	> .qm-field-stack
+	> .qm-field-control
+	> .qm-array:has(> .qm-array-rows.empty)
+	> .qm-array-foot {
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+}
+.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-table {
+	padding-block-start: 8px;
+}
+.flat.column .qm-matrix {
+	gap: 0;
+}
+.flat.column .qm-matrix-header {
+	padding-block: 6px 4px;
+}
+.flat.column .qm-matrix > :is(.qm-matrix-roster, .qm-matrix-add) {
+	box-sizing: border-box;
+	padding: 6px var(--chip);
+	border: 1px solid var(--edge);
+	background: var(--fill);
+}
+.flat.column .qm-matrix > .qm-matrix-roster {
+	border-radius: var(--_qm-radius);
+}
+.flat.column .qm-matrix:has(> .qm-matrix-add) > .qm-matrix-roster {
+	border-block-end: 0;
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+}
+.flat.column .qm-matrix > .qm-matrix-add {
+	border-block-start: 0;
+	border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
+	box-shadow: var(--lift);
+}
+.flat.column [data-row] .qm-toggle-wrap.qm-toggle-wrap:not(.qm-array-table *, .qm-matrix *) {
+	min-width: 0;
+}
+/* A label over its value stands off the field above it. */
+.flat.column
+	.qm-fields
+	> *
+	+ .qm-field.qm-field:not([data-row], [data-title], :has(.qm-object-flat)) {
+	margin-block-start: 4px;
+}
+/* Where the page is too narrow for two columns, a small phone or a large text size, the label
+   stands over its value. */
+.flat.column .qm-editor {
+	container: column / inline-size;
+}
+@container column (width < 19rem) {
+	.flat.column [data-row].qm-field.qm-field,
+	.flat.column [data-row].qm-object-prop.qm-object-prop {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		row-gap: 0;
+	}
+	.flat.column [data-row] > .qm-field-label-row {
+		padding-block: 4px 3px;
+	}
+	.flat.column [data-row] > .qm-field-label-row > .qm-field-reset.qm-field-reset {
+		inset-block-start: 4px;
+	}
+	.flat.column
+		[data-row]:has(> .qm-field-label-row > .qm-field-reset)
+		> :is(.qm-field-stack, .qm-prop-stack) {
+		padding-inline-end: 0;
+	}
+}
+/* A list with nothing in it is its one line to type in. */
+.flat.column .qm-array:has(> .qm-array-rows > .qm-array-row.standing .qm-prose-placeholder) {
+	& > .qm-array-rows.qm-array-rows.qm-array-rows {
+		padding-block: 2px;
+		border-block-end: 1px solid var(--edge);
+		border-radius: var(--_qm-radius);
+		box-shadow: var(--lift);
+	}
+}
