@@ -313,7 +313,7 @@
 		focusControl();
 	}
 	/** The value the last Reset took, which Undo puts back from Reset's own place. It stands
-	 *  until the field is written again or the focus leaves it, so it is never an offer to
+	 *  until the field is typed in or written again, or the focus leaves it, so it is never an offer to
 	 *  lose what was typed since. */
 	let dropped = $state.raw<{ value: unknown }>();
 	function undoReset(): void {
@@ -417,6 +417,7 @@
 <div
 	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': heading }]}
 	data-tail={tail}
+	oninput={() => (dropped = undefined)}
 	onfocusout={(e) => {
 		const to = e.relatedTarget;
 		if (!(to instanceof Node && e.currentTarget.contains(to))) dropped = undefined;

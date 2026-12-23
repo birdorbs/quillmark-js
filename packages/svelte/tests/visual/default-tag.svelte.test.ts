@@ -205,6 +205,21 @@ describe('a field written over its default', () => {
 		press(input(pages), 'z', { ctrlKey: true });
 		expect(row('pages').source).toBe('authored');
 	});
+
+	it('leaves the undo chord to the control once it is typed in', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		const el = input(pages);
+		el.value = '57';
+		el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+		flushSync();
+		expect(reset(pages)).toBeNull();
+		press(el, 'z', { ctrlKey: true });
+		expect(el.value).toBe('57');
+		expect(row('pages').source).toBe('default');
+	});
 });
 
 describe('a field that may stay blank', () => {

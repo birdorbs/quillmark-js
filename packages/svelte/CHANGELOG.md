@@ -22,6 +22,10 @@
 
 **Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
 
+**A number field saves the number typed, or refuses it.** A character the field did not take was dropped as it was typed and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1 500` saved 1, and a comma became a point, so `1,500` saved 1.5. Every character now lands, and what is not a number stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
+
+**A refused edit says what the field needs**, as "Needs a whole number, without commas, like 1500.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
+
 **Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
 
 **Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
