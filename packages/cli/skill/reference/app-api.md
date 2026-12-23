@@ -69,7 +69,7 @@ curl -X POST localhost:4175/api/link -H 'content-type: application/json' \
   -d '{"quill": "letter", "name": "Offer for J. Doe", "document": {"fields": {"recipient": "J. Doe"}}}'
 ```
 
-The link carries the whole document in its `#doc=` fragment, so the server stores nothing. Once the document's quill version is no longer served, the link opens it in the newest one, with a note. A document with errors still makes a link. `url` is built from the address the request reached, or from `X-Forwarded-Host` and `X-Forwarded-Proto` behind a proxy. With [`web.enabled: false`](app-config.md#the-web-page) the route answers `404`.
+The link carries the whole document in its `#doc=` fragment, so the server stores nothing, and a digest of it as `&id=`, so the page refuses a link that was changed or cut on the way. Pass on the whole `url` or `fragment`. Once the document's quill version is no longer served, the link opens it in the newest one, with a note. A document with errors still makes a link. `url` is built from the address the request reached, or from `X-Forwarded-Host` and `X-Forwarded-Proto` behind a proxy. With [`web.enabled: false`](app-config.md#the-web-page) the route answers `404`.
 
 ## Errors
 

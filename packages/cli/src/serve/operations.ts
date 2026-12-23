@@ -252,10 +252,26 @@ const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
 /** The version of the `#doc=` payload the app's `client/doclink.ts` decodes. */
 const LINK_FORMAT = '1';
 
-/** The app's `#doc=` fragment for a stored document: deflate-raw, base64url, behind its format. */
+/** `digest` in the app's `client/doclink.ts`, which refuses a link whose `id` is not its
+ *  document's. */
+function digest(text: string): string {
+	let h1 = 0xdeadbeef;
+	let h2 = 0x41c6ce57;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		h1 = Math.imul(h1 ^ c, 2654435761);
+		h2 = Math.imul(h2 ^ c, 1597334677);
+	}
+	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** The app's `#doc=` fragment for a stored document: deflate-raw, base64url, behind its format,
+ *  with the document's digest beside. */
 export function linkFragment(stored: string, name?: string): string {
 	const payload = `${LINK_FORMAT}.${deflateRawSync(Buffer.from(stored, 'utf8')).toString('base64url')}`;
-	const hash = new URLSearchParams({ doc: payload });
+	const hash = new URLSearchParams({ doc: payload, id: digest(stored) });
 	if (name?.trim()) hash.set('name', name.trim());
 	return `#${hash.toString()}`;
 }

@@ -299,7 +299,7 @@ describe('serve /api', () => {
 		const hash = new URLSearchParams(link.fragment.slice(1));
 		expect(hash.get('name')).toBe('A draft');
 		const { Document } = await init();
-		const opened = Document.fromStored(await decode(hash.get('doc')!));
+		const opened = Document.fromStored(await decode(hash.get('doc')!, hash.get('id')!));
 		const sent = Document.parse(document);
 		try {
 			expect(opened.toMarkdown()).toBe(sent.toMarkdown());
