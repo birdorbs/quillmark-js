@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile, readFile, access, readdir, rename, symlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { buildQuill, buildQuiver } from '../src/build.js';
@@ -218,10 +218,35 @@ describe('buildQuiver — the generation lands whole', () => {
 		const { quills } = (await indexOf(out)) as { quills: Array<{ bundle: string }> };
 		expect(quills.length).toBeGreaterThan(0);
 		for (const quill of quills) await access(join(out, quill.bundle));
-		// The two siblings hold a generation mid-assembly and the one it replaced. Both
-		// are gone by the time a build resolves, so a repack loop does not grow a disk.
-		await expect(access(`${out}.stage`)).rejects.toThrow();
-		await expect(access(`${out}.prev`)).rejects.toThrow();
+		// What a build assembles in is gone by the time it resolves, so a repack loop does
+		// not grow a disk.
+		expect(await readdir(dirname(out))).toEqual(['quiver']);
+	});
+
+	it('leaves every directory beside its outDir as it stands', async () => {
+		const out = join(await fresh(), 'quiver');
+		const own = ['.stage', '.prev', '.build'].map((suffix) => `${out}${suffix}`);
+		for (const dir of own) {
+			await mkdir(dir, { recursive: true });
+			await writeFile(join(dir, 'mine.txt'), 'mine');
+		}
+		await buildQuiver(SAMPLE_FIXTURE, out);
+		await buildQuiver(SAMPLE_FIXTURE, out);
+		for (const dir of own) expect(await readdir(dir)).toEqual(['mine.txt']);
+	});
+
+	it('builds under way at once each land whole or fail', async () => {
+		const out = join(await fresh(), 'quiver');
+		const src = await fresh();
+		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
+		await Promise.allSettled(
+			[SAMPLE_FIXTURE, src, SAMPLE_FIXTURE, src].map((from) => buildQuiver(from, out))
+		);
+		const { quills } = (await indexOf(out)) as { quills: Array<{ bundle: string }> };
+		expect((await readdir(out)).sort()).toEqual(
+			['quiver.json', ...quills.map((q) => q.bundle)].sort()
+		);
+		expect(await readdir(dirname(out))).toEqual(['quiver']);
 	});
 
 	it('a failed build leaves the last good generation serving', async () => {
