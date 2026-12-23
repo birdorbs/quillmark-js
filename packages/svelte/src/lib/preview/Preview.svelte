@@ -100,8 +100,8 @@
 		controller?.focusPosition(at);
 	}
 	/** Follow a field that reports no caret ({@link PreviewController}). */
-	export function followField(field: DocPath): void {
-		controller?.followField(field);
+	export function followField(field: DocPath, from?: 'now' | 'recompile'): void {
+		controller?.followField(field, from);
 	}
 	/** `false` when this compile places nothing at `field` ({@link PreviewController}). */
 	export function washField(field: DocPath): boolean {

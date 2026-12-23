@@ -8,6 +8,13 @@ import type { PageSlot } from './paint.js';
 
 const WASH_CLASS = 'qm-preview-wash';
 
+/** Whether a wash is playing on `field`. */
+export function washing(slots: readonly PageSlot[], field: string): boolean {
+	return slots.some(({ el }) =>
+		[...el.querySelectorAll<HTMLElement>(`.${WASH_CLASS}`)].some((p) => p.dataset.field === field)
+	);
+}
+
 /** Cut every plane still playing on `field`, or on any field when `field` is unset. */
 export function cutWashes(slots: readonly PageSlot[], field?: string): void {
 	for (const { el } of slots) {

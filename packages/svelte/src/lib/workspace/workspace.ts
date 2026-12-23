@@ -13,7 +13,14 @@ import {
 	type Quill,
 	type RenderResult
 } from '@quillmark/wasm';
-import { cardOfPath, pathOnCard, type DocPath, type Landing, type Place } from '../core/address.js';
+import {
+	cardOfPath,
+	enclosing,
+	pathOnCard,
+	type DocPath,
+	type Landing,
+	type Place
+} from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
@@ -41,9 +48,9 @@ export interface WorkspacePreview {
 	refresh(change: ChangeSet): void;
 	focusPosition(at: Place): void;
 	endFollow(): void;
-	/** Follows the active field where it reports no caret. Without it, the page follows carets
-	 *  alone. */
-	followField?(field: DocPath): void;
+	/** Follows the active field where it reports no caret, `'recompile'` once the edit it holds is
+	 *  on the page. Without it, the page follows carets alone. */
+	followField?(field: DocPath, from?: 'now' | 'recompile'): void;
 	/** Marks the active field's place on the page. Without it, the page carries no mark. */
 	markField?(field: DocPath | undefined): unknown;
 }
@@ -160,6 +167,12 @@ const keyOf = (d: Diagnostic): string =>
 		d.message
 	].join(' ');
 
+/** Whether `path` is `field` or a place inside it. */
+function within(path: DocPath, field: DocPath): boolean {
+	for (let at: DocPath | undefined = path; at; at = enclosing(at)) if (at === field) return true;
+	return false;
+}
+
 /** The index `card` has once `op` is done, `card` not being the one it removes. */
 function indexAfter(op: CardOp, card: number): number {
 	if (op.op === 'insert') return op.at <= card ? card + 1 : card;
@@ -240,33 +253,42 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 	let review: WorkspaceState['review'] = 'none';
 	/** The field the focus is in, as the document names it. */
 	let active: DocPath | undefined;
-	/** The clicks on the page still landing in the editor. */
-	let landings = 0;
+	/** The last click on the page, while it is still landing in the editor. */
+	let landing: object | undefined;
 	/** Bring `field` into view on the page. */
-	function follow(field: DocPath | undefined): void {
+	function follow(field: DocPath | undefined, from: 'now' | 'recompile'): void {
 		const shown = field && projection.toProjection(field);
-		if (shown) opts.preview()?.followField?.(shown);
+		if (shown) opts.preview()?.followField?.(shown, from);
 	}
 	function land(editor: WorkspaceEditor, at: Landing): Awaitable<unknown> {
-		landings++;
+		const mine = (landing = {});
+		const landed = (): void => {
+			if (landing === mine) landing = undefined;
+		};
 		return take<unknown, void>(
 			() => editor.setCaret(at) as Awaitable<unknown>,
-			() => void landings--,
+			landed,
 			(err) => {
-				landings--;
+				landed();
 				throw err;
 			}
 		);
 	}
-	/** Bring what an edit changed into view, where no caret does. */
+	/** Bring what an edit changed into view once it is on the page, where no caret does. The focus
+	 *  names the row an array's edit was made in, unless the edit is to another field: an undo, or a
+	 *  box that commits as it loses the focus. */
 	function followChange({ source, op, path }: EditorChange): void {
-		if (source === 'field') return follow(active);
+		if (source !== 'structure')
+			return follow(
+				active && path && within(active, path) ? active : (path ?? active),
+				'recompile'
+			);
 		if (!op) return;
 		reindex(op);
 		const preview = opts.preview();
 		preview?.endFollow();
 		preview?.markField?.(active && projection.toProjection(active));
-		if (op.op !== 'remove') follow(path);
+		if (op.op !== 'remove') follow(path, 'recompile');
 	}
 	/** The active field under the index its card has after `op`; none once its card is gone. */
 	function reindex(op: CardOp): void {
@@ -630,14 +652,13 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		doc,
 		editor: {
 			onChange(change) {
-				// Ahead of the compile, which a live session answers in this call and lands with the
-				// one trip.
+				// Ahead of the compile, which a live session answers in this call.
 				if (!disposed) followChange(change);
 				wrote(change.source === 'structure');
 			},
 			onCaretMove(at) {
 				// The reader clicked what they were looking at, so the page stays under the pointer.
-				if (disposed || landings) return;
+				if (disposed || landing) return;
 				const shown = projection.toProjection(at);
 				if (shown) opts.preview()?.focusPosition(shown);
 			},
@@ -647,7 +668,7 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 				const preview = opts.preview();
 				preview?.endFollow();
 				preview?.markField?.(active && projection.toProjection(active));
-				if (!landings) follow(active);
+				if (!landing) follow(active, 'now');
 			},
 			onFocusLeave() {
 				active = undefined;

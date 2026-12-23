@@ -6,10 +6,10 @@
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
 // keystroke. It is instant: no `scroll-behavior` on the container.
 import type { FieldRegion } from '@quillmark/wasm';
-import { enclosing, type Landing } from '../core/address.js';
+import { cardOfPath, enclosing, type Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
-import { washBoxes } from './wash.js';
+import { cutWashes, washBoxes } from './wash.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -21,7 +21,8 @@ import {
 
 /**
  * Every trip is held while the pane has no box to measure against; the last one held runs when it
- * has one again, and washes where a follow landed, the reader having seen none of it move.
+ * has one again. A follow washes where it landed when the pane was hidden or travelled to it, and
+ * when `arriving` says a recompile cut that wash short.
  */
 export interface BridgeController {
 	/**
@@ -31,14 +32,14 @@ export interface BridgeController {
 	/**
 	 * Bring `field` into view: nothing moves while any of its boxes is in view, and otherwise the
 	 * nearest one comes. A field this compile places nowhere is followed to what it sits in: its
-	 * row, its list, its card. A no-op where none of those is placed.
+	 * row, its list, its card, and a card that prints nothing to the end of what comes before it.
 	 */
-	followField(field: string): void;
+	followField(field: string, arriving?: boolean): void;
 	/**
 	 * Bring the caret rect at `field`/`pos` into view; a no-op off-content or when already clear of
 	 * the fold.
 	 */
-	focusPosition(field: string, pos: number): void;
+	focusPosition(field: string, pos: number, arriving?: boolean): void;
 	/** Drop the caret trip still waiting on the session. */
 	cancel(): void;
 	destroy(): void;
@@ -82,6 +83,12 @@ export function clearOfTheFold(target: VerticalSpan, port: VerticalSpan): boolea
 	);
 	return target.top - clearance >= port.top && target.bottom + clearance <= port.bottom;
 }
+
+/** What a target revealed across keeps between it and the pane's edge, in CSS px. */
+const GUTTER = 16;
+
+/** How much of a box's foot stands for where it ends, in PDF points. */
+const FOOT_PT = 14;
 
 /** The part of a box, against the pane's, that has to show for the box to count as in view. */
 const SHOWN = 1 / 3;
@@ -182,15 +189,16 @@ export function createBridge(
 		reveal(target, port);
 	}
 	function reveal(target: DOMRect, port: DOMRect): void {
-		if (target.left < port.left) container.scrollLeft += target.left - port.left;
-		else if (target.right > port.right) container.scrollLeft += target.right - port.right;
+		if (target.left < port.left) container.scrollLeft += target.left - port.left - GUTTER;
+		else if (target.right > port.right) container.scrollLeft += target.right - port.right + GUTTER;
 	}
 
 	// Runs the held trip once the pane has a box again. Guarded for jsdom, which has no
 	// ResizeObserver.
 	if (typeof ResizeObserver !== 'undefined') {
 		const observer = new ResizeObserver(() => {
-			if (!held.run || !hasBox(container.getBoundingClientRect())) return;
+			if (!hasBox(container.getBoundingClientRect())) return cutWashes(slots);
+			if (!held.run) return;
 			const trip = held.run;
 			held.run = undefined;
 			try {
@@ -220,12 +228,40 @@ export function createBridge(
 		return true;
 	}
 
-	function placed(field: string): readonly FieldRegion[] {
+	/** Where `field` is on the page, and whether what stands there is its own. */
+	function placed(field: string): { boxes: readonly FieldRegion[]; own: boolean } {
+		// Read once however far the climb goes, since a read marshals every placement.
+		let read: readonly FieldRegion[] | undefined;
+		const regions = (): readonly FieldRegion[] => (read ??= session.regions());
 		for (let at: string | undefined = field; at; at = enclosing(at)) {
-			const boxes = boxesForField(at, session.fieldBoxes(at), () => session.regions());
-			if (boxes.length) return boxes;
+			const boxes = boxesForField(at, session.fieldBoxes(at), regions);
+			if (boxes.length) return { boxes, own: true };
 		}
-		return [];
+		const card = cardOfPath(field);
+		return { boxes: card === undefined ? [] : before(card, regions()), own: false };
+	}
+
+	/** The last box printed by what comes before `card`: the nearest card that prints, else the
+	 *  body. */
+	function before(card: number, regions: readonly FieldRegion[]): readonly FieldRegion[] {
+		let nearest = -1;
+		let boxes: FieldRegion[] = [];
+		for (const region of regions) {
+			const at = cardOfPath(region.field);
+			if (at === undefined || at >= card || at < nearest) continue;
+			if (at > nearest) boxes = [];
+			nearest = at;
+			boxes.push(region);
+		}
+		const from = boxes.length ? boxes : session.fieldBoxes('main.body');
+		const last = from.reduce<FieldRegion | undefined>(
+			(a, b) => (!a || b.page > a.page || (b.page === a.page && b.rect[1] < a.rect[1]) ? b : a),
+			undefined
+		);
+		if (!last) return [];
+		// Its foot alone: a card following a long body starts where the body ends.
+		const [x0, y0, x1, y1] = last.rect;
+		return [{ ...last, rect: [x0, y0, x1, Math.min(y1, y0 + FOOT_PT)] }];
 	}
 
 	function followField(field: string, arriving = false): void {
@@ -238,8 +274,8 @@ export function createBridge(
 		const middle = port.top + port.height / 2;
 		const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom, 0);
 		let nearest: DOMRect | undefined;
-		const boxes = placed(field);
-		if (arriving) washBoxes(slots, field, boxes);
+		const { boxes, own } = placed(field);
+		if (own && arriving) washBoxes(slots, field, boxes);
 		for (const box of boxes) {
 			const slot = slots[box.page];
 			if (!slot) continue;
@@ -248,6 +284,7 @@ export function createBridge(
 			if (!nearest || away(rect) < away(nearest)) nearest = rect;
 		}
 		if (!nearest) return;
+		if (own && !arriving) washBoxes(slots, field, boxes);
 		// A box too tall to centre whole is read from its head.
 		if (nearest.height > port.height * (1 - SHOWN)) {
 			container.scrollTop += nearest.top - port.top - port.height * (SHOWN / 4);
@@ -310,14 +347,18 @@ export function createBridge(
 		// Called per keystroke, so it moves the pane only when the caret has left the fold; across,
 		// the least trip.
 		const target = measure(slot, rectToPercent(region.rect, slot.size));
-		if (clearOfTheFold(target, port)) reveal(target, port);
-		else centre(target, port);
+		if (clearOfTheFold(target, port)) return reveal(target, port);
+		// A caret typed past the fold is half a pane from its centre; one further off was not
+		// followed there by eye.
+		const travel = Math.abs(target.top + target.height / 2 - (port.top + port.height / 2));
+		if (travel > port.height && !arriving) washBoxes(slots, field, [lineOf(region, field)]);
+		centre(target, port);
 	}
 
 	return {
 		scrollToField,
-		followField: (field) => followField(field),
-		focusPosition: (field, pos) => focusPosition(field, pos),
+		followField,
+		focusPosition,
 		cancel,
 		destroy() {
 			cancel();
