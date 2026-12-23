@@ -150,13 +150,12 @@
 		if (!open) return 0;
 		const { schema } = open.quill;
 		const errors = (live?.refused ?? []).filter((d) => d.severity === 'error');
-		const drawn = ({ path }: Diagnostic): boolean => {
-			if (!path) return false;
-			const [head, field] = core!.parseDocPath(path);
+		const places = errors.map(({ path }) => (path ? core!.parseDocPath(path).slice(0, 2) : []));
+		const drawn = ([head, field]: (typeof places)[number]): boolean => {
 			const kind = head?.seg === 'main' ? 'main' : head?.seg === 'card' ? head.kind : undefined;
 			return !!kind && field?.seg === 'field' && schema[kind]?.fields[field.name] !== undefined;
 		};
-		return errors.every(drawn) ? new Set(errors.map((d) => d.path)).size : 0;
+		return places.every(drawn) ? new Set(places.map((place) => JSON.stringify(place))).size : 0;
 	});
 
 	/**
@@ -1523,14 +1522,17 @@
 	{/if}
 </div>
 
-{#if said}
-	<div class="toast" role="status" data-testid="toast">{said}</div>
-{:else if undone}
-	<div class="toast" role="status" data-testid="undo-toast">
-		<span>Deleted “{nameOf(undone)}”</span>
-		<button type="button" data-testid="undo" onclick={undo}>Undo</button>
-	</div>
-{/if}
+<div class="toasts">
+	{#if said}
+		<div class="toast" role="status" data-testid="toast">{said}</div>
+	{/if}
+	{#if undone}
+		<div class="toast" role="status" data-testid="undo-toast">
+			<span>Deleted “{nameOf(undone)}”</span>
+			<button type="button" data-testid="undo" onclick={undo}>Undo</button>
+		</div>
+	{/if}
+</div>
 
 <!-- Mounted only while open, which is what makes every opening a fresh read of the
      document as it then stands. -->
@@ -1698,12 +1700,19 @@
 		display: flex;
 	}
 
-	.toast {
+	.toasts {
 		position: fixed;
 		inset-block-end: var(--qmh-space-4);
 		inset-inline-start: 50%;
 		translate: -50% 0;
 		z-index: 3;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--qmh-space-2);
+	}
+
+	.toast {
 		inline-size: max-content;
 		max-inline-size: calc(100vw - 2 * var(--qmh-space-4));
 		box-sizing: border-box;
