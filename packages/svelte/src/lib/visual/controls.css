@@ -512,7 +512,8 @@
  system palette. The system's own strokes stand in for both. */
 @media (forced-colors: active) {
 	:where(.qm-control-box),
-	:where(.qm-input) {
+	:where(.qm-input),
+	:where(.qm-tile) {
 		border: var(--_qm-border-width) solid CanvasText;
 	}
 	:where(.qm-chip),
