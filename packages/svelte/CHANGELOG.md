@@ -12,6 +12,16 @@
 
 **A selected picture has a width as well as its alt text**, in one panel.
 
+**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation keeps its TeX and a citation its entry.
+
+**A heading and a subheading draw larger than the text**, each a step of the scale over the leaf's size, where every level drew at the body's. A level past the second keeps the body's size.
+
+**A list of one record that names itself rests as its row.** It drew open, as a list of one record with nothing to show collapsed still does.
+
+**The preview leaves a body unmarked.** `markField` with a body's path takes the standing mark off and places none, where it tinted the body's whole box for as long as the caret was in it.
+
+**A panel that opens under the last line in view scrolls into view**, where an equation's, a footnote's or a reference's opened past the pane's edge.
+
 **A paper survives an edit, and the peer is `@quillmark/wasm` 0.154.0 or newer.** Figures and their captions, heading labels and `{.unnumbered}`, cross-references, citations, superscripts and subscripts are kept and drawn, where an edit anywhere in a body dropped a figure and a label, and a body holding a reference was read-only. A figure is its content over its caption, outlined while the caret is in it; Enter in the caption leaves it. A copy of something labelled, or the second half of a split heading, lets go of the label. A label's own text, and the numbering of a heading or an equation, are written in the document's markdown: no control changes them. Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn.
 
 **A reference is edited in a panel, as an equation is.** Markdown typed there that is no single reference, such as `[@a] [@b]`, is refused in place. `AtomStrings` gains `referenceText` and `referenceRefused`.
@@ -20,7 +30,7 @@
 
 **The `/` menu shows names alone.** A row drew the command typed for it beside its name; the query now matches the name as drawn, in whatever language `slashName` words it, as well as the command.
 
-**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines.
+**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines. It rests at two lines and grows to six while the caret is in it.
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 

@@ -499,8 +499,13 @@
 	function elementName(k: number): string {
 		return label != null ? t.strings.elementUntitled(label, k + 1) : t.strings.elementItem(k + 1);
 	}
-	// A list of one record opens it. Keyed on the count moving, so a press that closes
-	// the one row holds until the count moves again; `pre`, so a mount draws it open.
+	/** What a collapsed row shows of its record: the cell a card's title reads. */
+	const preview = (k: number): string | undefined =>
+		firstShortText(items?.properties, (arr[k] ?? {}) as Record<string, unknown>);
+	// A list of one record opens it where the record has nothing to show collapsed: one that
+	// names itself rests as its row, as each of several does, and leaves its lines to what
+	// follows the list. Keyed on the count moving, so a press that closes the one row holds
+	// until the count moves again; `pre`, so a mount draws it open.
 	let seenCount = -1;
 	$effect.pre(() => {
 		const n = ids.length;
@@ -508,16 +513,15 @@
 		seenCount = n;
 		if (n === 1 && control === 'object' && !table) {
 			const only = ids[0];
-			untrack(() => open.add(only));
+			untrack(() => {
+				if (!preview(0)) open.add(only);
+			});
 		}
 	});
 	function toggleRow(id: string): void {
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
 	}
-	/** What a collapsed row shows of its record: the cell a card's title reads. */
-	const preview = (k: number): string | undefined =>
-		firstShortText(items?.properties, (arr[k] ?? {}) as Record<string, unknown>);
 	const rowName = (k: number): string | undefined =>
 		label != null ? `${label} ${k + 1}` : undefined;
 	/** A row control's name: its action, and the row, where the row has a name. */

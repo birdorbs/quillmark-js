@@ -1,8 +1,8 @@
 <!--
  A `bibliography` field: the text of a `.bib` file, in a box that takes a paste, a file dropped
  on it, or one chosen from the disk. A file's text goes after what the box holds, so a second
- one adds to the first. The box is short while it is empty and stops growing at a few lines: a
- `.bib` file is long, and pasted rather than read.
+ one adds to the first. The box rests short and stops growing at a few lines while it is edited:
+ a `.bib` file is long, pasted rather than read, and stands over the body a writer is in.
 -->
 <script lang="ts">
 	import './controls.css';

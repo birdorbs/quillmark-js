@@ -502,14 +502,22 @@ li.ProseMirror-selectednode::after {
 	opacity: 1;
 }
 
-/* Six levels, one weight, no size step. The quill reads no level at all, so a size
-   ramp here would be the editor predicting a hierarchy the paper does not set; the
-   level stays in the model, which is where the codec round-trips it. It is also all
-   the ramp could carry: this leaf renders at `--_qm-text-paper`, the top of the ramp,
-   and minting six more is the drift the scale exists to prevent. */
+/* Six levels, one weight, and a step each for the two a writer picks by name. A leaf shows
+   that one line is a heading and the next a subheading, which a paper's sections turn on;
+   the sizes are the scale's ratio over the leaf's own and no prediction of the page's.
+   Past the second level a heading keeps the leaf's size: the level stays in the model,
+   which is where the codec round-trips it. */
 .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 	font-size: inherit;
 	font-weight: var(--_qm-weight-strong);
+}
+.ProseMirror h1 {
+	/* mint: two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	font-size: calc(1.125em * 1.125);
+}
+.ProseMirror h2 {
+	/* mint: one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	font-size: 1.125em;
 }
 
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data

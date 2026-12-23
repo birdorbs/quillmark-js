@@ -29,8 +29,9 @@
 		 * name is the field label plus its 1-based index. A field's own input takes
 		 * `id` instead and is named by the `<label for>` beside it. */
 		label?: string;
-		/** Several lines of literal text, a line end one of its characters. The box grows with them
-		 *  to a few, and a reader drags it past that. */
+		/** Several lines of literal text, a line end one of its characters. The box rests at two
+		 *  lines, grows with them to a few while the caret is in it, and a reader drags it past
+		 *  that. */
 		multiline?: boolean;
 		/** `<label for>` target. Set → the label names this input, so `aria-label`
 		 * comes off: two names is where implementations disagree about which wins. */
@@ -58,6 +59,7 @@
 	const defaulted = $derived(value == null && !!fallback && local === fallback);
 
 	let inputEl: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
+	let focused = $state(false);
 	/** Take the caret: what a parent placing focus on this control calls. */
 	export function focus(): void {
 		inputEl?.focus();
@@ -72,7 +74,7 @@
 	<textarea
 		bind:this={inputEl}
 		class="qm-input qm-focus-ring qm-text-lines"
-		rows={Math.min(6, Math.max(2, local.split('\n').length))}
+		rows={focused ? Math.min(6, Math.max(2, local.split('\n').length)) : 2}
 		spellcheck="false"
 		dir="auto"
 		value={local}
@@ -81,6 +83,8 @@
 		data-default={defaulted ? '' : undefined}
 		aria-label={id ? undefined : label}
 		aria-describedby={describedBy}
+		onfocus={() => (focused = true)}
+		onblur={() => (focused = false)}
 		oninput={onInput}></textarea>
 {:else}
 	<input
