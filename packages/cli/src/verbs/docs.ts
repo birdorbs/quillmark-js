@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { REFERENCE, SKILL } from '../quill/paths.js';
 import { EXIT } from '../report.js';
 import { Usage } from '../quill/target.js';
-import { VERSION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
+import type { Args, Io, Outcome, Verb } from './grammar.js';
 
 /** The `.md` pages in `dir`, by file name without `.md`, sorted. */
 async function pagesIn(dir: string): Promise<(readonly [string, string])[]> {
@@ -39,15 +39,15 @@ const GONE: Record<string, string> = {
 		'https://github.com/birdorbs/quillmark/blob/main/prose/references/diagnostic-codes.md'
 };
 
-/** A page's `# ` title, its `> ` description and the commit its stamp names, if any. */
-async function head(path: string): Promise<{ title: string; about?: string; commit?: string }> {
-	const text = await readFile(path, 'utf8');
-	return {
-		title: /^# (.+)$/m.exec(text)?.[1] ?? '',
-		about: /^> (.+)$/m.exec(text)?.[1],
-		commit: /^<!-- birdorbs\/quillmark ([0-9a-f]+),/m.exec(text)?.[1]
-	};
-}
+/** The stamp `scripts/references.mjs` writes under a site page's title. */
+const STAMP = /^<!-- birdorbs\/quillmark .*-->\n\n?/m;
+
+/** The list's groups: the site's pages on quills and on the app, then the guide an agent follows. */
+const GROUPS: [string, (name: string, guide: boolean) => boolean][] = [
+	['Building a quill', (name, guide) => !guide && !/^app\b/.test(name)],
+	['Running the app', (name, guide) => !guide && /^app\b/.test(name)],
+	['For coding agents', (_, guide) => guide]
+];
 
 /** One page printed whole, or with none named, the list of them. */
 async function docs(args: Args, io: Io): Promise<Outcome> {
@@ -57,15 +57,14 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 	const asked = args.words[0];
 	if (asked === undefined) {
 		const width = Math.max(...[...all.keys()].map((n) => n.length)) + 2;
-		io.out(`quillmark ${VERSION}: the guide to building a quill, in ${SKILL}`);
-		for (const [name, path] of guide) io.out(`  ${name.padEnd(width)}${(await head(path)).title}`);
-		const heads = await Promise.all(
-			[...reference].map(async ([n, p]) => [n, await head(p)] as const)
-		);
-		const commit = heads[0]?.[1].commit?.slice(0, 12);
-		io.out(`\nquillmark.dev's pages, as birdorbs/quillmark ${commit} has them:`);
-		for (const [name, { title, about }] of heads)
-			io.out(`  ${name.padEnd(width)}${title}${about ? `: ${about}` : ''}`);
+		for (const [title, holds] of GROUPS) {
+			io.out(title);
+			for (const [name, path] of all) {
+				if (!holds(name, guide.has(name))) continue;
+				const heading = /^# (.+)$/m.exec(await readFile(path, 'utf8'))?.[1] ?? '';
+				io.out(`  ${name.padEnd(width)}${heading}`);
+			}
+		}
 		io.out(
 			`\nPrint one with \`npx quillmark docs <page>\`. The scripts are in ${join(SKILL, 'scripts')}.`
 		);
@@ -79,19 +78,16 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 		throw new Usage(`quillmark docs has no page ${name}: it is at ${GONE[name]}`);
 	if (path === undefined)
 		throw new Usage(`quillmark docs has no page ${asked}: ${[...all.keys()].join(', ')}`);
-	process.stdout.write(await readFile(path, 'utf8'));
+	process.stdout.write((await readFile(path, 'utf8')).replace(STAMP, ''));
 	return { code: EXIT.ok, report: { ok: true, files: [path], diagnostics: [] } };
 }
 
 export const docsVerb: Verb = {
 	run: docs,
 	spec: { words: 1 },
-	summary: [
-		'docs [<page>]',
-		'Print the guide and reference for building a quill and running the app'
-	],
+	summary: 'Print the guides',
 	help: [
-		'quillmark docs: print the guide and reference for building a quill and running the app.',
+		'quillmark docs: print the guides to building a quill and running the app.',
 		'',
 		'Usage: quillmark docs [<page>]',
 		'',

@@ -23,7 +23,7 @@ export interface PreviewStrings {
 
 /** The package's English. */
 export const DEFAULT_PREVIEW_STRINGS: PreviewStrings = {
-	renderFailed: 'Preview failed to render.',
+	renderFailed: "This page can't be shown. Reload to try again.",
 	noPages: 'No pages to preview.',
 	restored: 'Preview restored.',
 	resetZoom: 'reset zoom',

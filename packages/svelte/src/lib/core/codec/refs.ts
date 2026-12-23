@@ -60,8 +60,11 @@ export type RefKind = 'figure' | 'table' | 'listing' | 'equation' | 'section';
 export interface RefStrings {
 	/** The `@` menu's accessible name. */
 	refLabel: string;
-	/** What kind of thing a row of the leaf's own is, at the row's end. */
+	/** What kind of thing a reference to one of the leaf's own names, drawn before its name. */
 	refKind: (kind: RefKind) => string;
+	/** The same kind at the end of its row in the `@` menu, by the word the `/` menu makes it
+	 *  under. */
+	refRowKind: (kind: RefKind) => string;
 	/** A bibliography entry's name, by its authors' family names and its year, either of which it
 	 *  may not give. */
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
@@ -84,9 +87,12 @@ const KINDS: Record<RefKind, string> = {
 	section: 'Section'
 };
 
+const ROW_KINDS: Partial<Record<RefKind, string>> = { listing: 'Code', section: 'Heading' };
+
 export const DEFAULT_REF_STRINGS: RefStrings = {
 	refLabel: 'Refer to',
 	refKind: (kind) => KINDS[kind],
+	refRowKind: (kind) => ROW_KINDS[kind] ?? KINDS[kind],
 	refCitation: ([first = '', second, ...more], year) => {
 		const who = more.length ? `${first} et al.` : second ? `${first} and ${second}` : first;
 		return [who, year].filter(Boolean).join(', ');
@@ -292,8 +298,9 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 		});
 	}
 	for (const at of refTargets(leafDoc(host, state))) {
-		const kind = strings.refKind(at.kind);
-		if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
+		const kind = strings.refRowKind(at.kind);
+		if (!matches(query, [at.text, kind, strings.refKind(at.kind), at.label, PREFIX[at.kind]]))
+			continue;
 		const tex = at.kind === 'equation' && inLine(at.text) ? at.text : undefined;
 		out.push({
 			id: String(at.pos),

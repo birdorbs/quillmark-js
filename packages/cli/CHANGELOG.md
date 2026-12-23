@@ -4,49 +4,56 @@
 
 ## Unreleased
 
-**Equations draw typeset in the form.** They read as their TeX between dollars. The page fetches the drawing code and its fonts the first time a document shows an equation, and the single file carries them.
+`quillmark` carries `@quillmark/wasm` 0.154.1, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
 
-**`quillmark` carries `@quillmark/wasm` 0.154.0.** A body holds captioned figures, labels, cross-references, citations of a `bibliography` field, superscripts and subscripts, and an equation stands in a one-line field, a table cell or a footnote. A `number` or `integer` field takes `min` and `max`, and a render that refuses a value reports every invalid value in the document. A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. A document is saved under a newer storage version, so a `.quillmark.json` or a link this release makes does not open in an earlier one; every earlier file and link opens here.
+### Breaking
 
-**`adopt` makes a PDF form an acroform quill.** `quillmark adopt form.pdf` reads a fillable or pure XFA form and lays `Quill.yaml`, `Form.yaml` and `form.pdf` in a new directory named after the file, or where `-o` names, prints what the form became and each thing it substituted or could not carry, and writes nothing unless the quill renders. It needs nothing installed beside quillmark. `skill/scripts/form-to-quill.mjs` is gone, and `intake.mjs`, the README page and `make-quill` name `adopt` instead.
+- **The engine is `@quillmark/wasm` 0.154.1.** A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. Run `quillmark check` on each quill. The engine's [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md) has the rest.
+- **A document is saved under a newer storage version.** A `.quillmark.json` or a link this release makes does not open in an earlier one. Every earlier file and link opens here.
+- **The `--json` report renames two keys.** A diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair.
+- **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages. It now leaves them and names them on stderr, so a script reads the paths `render` prints rather than a pattern. An output that is the document, one of its images or a `--font` is refused, where it was overwritten.
+- **`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
+- **`docs` has fewer, shorter pages.** `docs card-yaml`, `docs editor-regions` and `docs diagnostic-codes` exit 2 and name where each went: `markdown-syntax`, `typst-backend` and GitHub.
+- **`skill/scripts/form-to-quill.mjs` is gone**, for `quillmark adopt form.pdf`.
+- **Output a script may read has changed.** Every diagnostic opens `error:` or `warning:`, where the engine's opened `[ERROR]` or `[WARN]`. `build`, `pack`, `init` and `adopt` print `wrote <path>` or the quill and a path relative to the working directory, where they printed `quillmark <verb>:` and an absolute path. `serve` prints `serving <url>`. `render` still prints the path alone.
+- **`check --json` counts `app.yaml`.** `checked` gains an entry for it where the file exists, and its diagnostic comes last.
+- **A `Quill.yaml` outside `quills/<name>/<x.y.z>/` warns as `quill_skipped`**, so `check --strict` fails on a folder holding one, where the file was passed over in silence.
+- **`init quills/<name>` and `adopt … -o quills/<name>` lay `quills/<name>/0.1.0/`**, where they laid the quill in `quills/<name>/` itself. `adopt … -o <name>/<x.y.z>` takes the name and the version from the path. Under either verb a folder whose name a quill cannot carry, such as `quills/my-memo`, exits 2, unless `adopt` is given `--name`.
+- **A PDF form opens in the editor beside its page**, as every other quill does, where its page took the typing in its boxes and no editor showed. A click on the page goes to the field, and on a phone the head's switch shows the page. Documents, links and downloads are as they were.
+- **The app's menu says Download editable copy**, where it said Save as file, and Open original, where it said Open as sent. A test or a guide that names either is stale.
 
-**A damaged document link is refused.** About one wrong character in ten in a link opened a valid document with other words in it. **Copy link** and `POST /api/link` now write the document's digest beside it as `&id=`, and the page refuses a link whose document does not match, saying to copy it again. Links already sent carry no `id` and open as they did.
+### New
 
-**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
+- **Links on the page work in Quillmark App.** A contents entry, a reference or a footnote's mark goes to where it leads, and a click on a web, mail or phone link shows its address with **Open** and, where the editor holds its text, **Edit text**.
+- **Equations draw typeset in the form.** They read as their TeX between dollars. The page fetches the drawing code and its fonts the first time a document shows an equation, and the single file carries them.
+- **A body holds what a paper needs:** captioned figures, labels, cross-references, citations of a `bibliography` field, superscripts and subscripts. An equation stands in a one-line field, a table cell or a footnote. A `number` or `integer` field takes `min` and `max`, and a render that refuses a value reports every invalid value in the document.
+- **`adopt` makes a PDF form an acroform quill.** `quillmark adopt form.pdf` reads a fillable or pure XFA form and lays `Quill.yaml`, `Form.yaml` and `form.pdf` in a new directory named after the file, or where `-o` names. It prints what the form became and each thing it substituted or could not carry, and writes nothing unless the quill renders. It needs nothing installed beside quillmark.
+- **`quillmark schema [<quill>]` prints the quill's authoring schema**, the JSON Schema of its fields and card kinds, so an agent reads it, writes a document and runs `check`.
+- **`web.documents: false` in `app.yaml` makes an app that keeps nothing**, for a public demo or a shared computer. The head offers the forms in a picker, and a reload starts from the example. It is `true` by default, which changes nothing.
+- **The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes.
+- **The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and offers the document as a file, the next edit tries again, and the page asks before it closes.
 
-**Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
+### Fixed
 
-**`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
-
-**The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
-
-**`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.
-
-**A request to the API is never taken for an answer.** A JSON body carrying `status` and `body` was sent back as the server's response, with the type it named, so a page elsewhere that `api.cors_origins` admits could have the app's own origin serve its HTML.
-
-**`serve` exits when its port is taken**, where it printed the error and hung, and **`--watch` follows a `quills/` folder that is moved away and back**, as a branch switch does, where it went quiet.
-
-**`check --regions` renders a document with its images**, where it warned `image::missing` for each one beside the document, and so failed under `--strict`.
-
-**`build` deletes nothing beside its output.** It packed into `<out>.quiver`, clearing whatever stood there.
-
-**A document link that unpacks past 16 MB is refused**, where a link of about 1 MB could unpack to 1 GB and end the tab.
-
-**A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages, whoever wrote it. It now leaves them and names them on stderr, so a script that picks up pages by a pattern reads the paths `render` prints instead. An output that is the document, one of its pictures or a `--font` is refused, where it was overwritten.
-
-**The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
-
-**`quillmark schema [<quill>]` prints the quill's authoring schema.** The JSON Schema of its fields and card kinds goes to stdout, so an agent reads it, writes a document and runs `check`, where it had to call the library.
-
-**A deeply nested request no longer stops `serve`.** A request to the API nested more than 256 levels deep is refused with a 400, where one of about 8 KB held a render worker until its timeout and a few more ended the server. A worker the system kills while idle is replaced, where a request sent to it before its exit was reported could end the server.
-
-**The app keeps saving where another document does not open.** A link or a drawer row naming a form that is not served, or a link that is not a document, leaves the document on screen as it was, where what was typed into it afterwards was lost.
-
-**A document opens from the drawer as it was last saved**, where one another tab had saved since the drawer was listed opened as listed and the next edit wrote over the other tab's. Duplicate and Undo take the saved one too, and following a link to the document on screen no longer makes it read only.
-
-**`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
-
-**`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
+- **`init` and `adopt` lay a new quill where a `quills/` folder reads it.** `init quills/memo` and `adopt form.pdf -o quills/memo` lay `quills/memo/0.1.0/`, and so does either run inside `quills/`. `adopt … -o quills/leave/0.2.0` takes the name and version from the path, as `init` does, and `--name` still wins. A project adopted where it stands stays there, and in `My-Thesis/1.2.0/` is named `my_thesis`, at `1.2.0`. `check`, `build`, `pack` and `serve` warn of a `Quill.yaml` in `quills/` outside a version directory, which `check --strict` fails on. Both verbs' next step after a new quill or form is `serve <quill> --watch --open`, and a Typst project with no fields is pointed at `docs wrapping-typst-templates`.
+- **`check` reports each cause once, and counts `app.yaml`.** Documents of a quill that fail for one cause share one line; `--json` still lists each. A working directory's `app.yaml` is an item of its own, in the total and in `--json`'s `checked`. `check` gives the same hints as `render` for a missing font or package.
+- **A broken `Quill.yaml` is named by its line under `serve --watch`, `pack` and `build`**, as `Quill.yaml:38:4: …`, where a lone quill was said to have no name.
+- **Shorter, plainer output.** Every diagnostic opens `error:` or `warning:`, where the engine's opened `[ERROR]` or `[WARN]`. `build`, `pack`, `init` and `adopt` print paths from the working directory, without the verb's name. A missing file, a directory given as a file and a taken port say so in words. `--help` fits a screen, and `docs` lists titles in groups and prints a page without its copy stamp.
+- **A link that does not open says so over a returning reader's document**, where a damaged link opened their last document without a word, and an address naming another form, as `?quill=invoice`, opens that form in a tab that already holds a document.
+- **The app says one thing at a time.** **Copy link** confirms in a toast at every width, and says where the link is when the browser refuses the clipboard. A value a field refuses is explained on the field, and the preview says how many fields to fix. A document open in another tab says so beside **Edit here**.
+- **Save as file is Download editable copy**, beside Download PDF and Download Word, and writes the same `.quillmark.json`. **Open as sent** is **Open original**.
+- **On a phone the form keeps a gutter**, a table of its own running to the screen's edges over it, and the head keeps one row while a document opens.
+- **A damaged document link is refused.** About one wrong character in ten in a link opened a valid document with other words in it. **Copy link** and `POST /api/link` now write the document's digest beside it as `&id=`, and the app refuses a link whose document does not match. Links already sent carry no `id` and open as they did.
+- **A document link that unpacks past 16 MB is refused**, where a link of about 1 MB could unpack to 1 GB and end the tab.
+- **The app keeps saving where another document does not open.** A link or a drawer row that does not open leaves the document on screen as it was, where what was typed into it afterwards was lost.
+- **A document opens from the drawer as it was last saved**, where one another tab had saved since opened as listed, and the next edit wrote over the other tab's. Duplicate and Undo take the saved one too, and following a link to the document on screen no longer makes it read only.
+- **A request to the API is never taken for an answer.** A JSON body carrying `status` and `body` was sent back as the server's response, so a page `api.cors_origins` admits could have the app's own origin serve its HTML.
+- **`serve` caps what a request can cost it.** One nested more than 256 levels deep is refused with a 400, where a few of about 8 KB ended the server. One whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`. One whose client left while it waited is dropped, one that did not reach a worker that stopped goes to the next, and a worker the system kills while idle is replaced.
+- **`serve` exits when its port is taken**, where it printed the error and hung, and **`--watch` follows a `quills/` folder that is moved away and back**, as a branch switch does.
+- **`check --regions` renders a document with its images**, where it warned `image::missing` for each, and so failed under `--strict`.
+- **`build` deletes nothing beside its output**, where it cleared whatever stood at `<out>.quiver`.
+- **`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
+- **Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
 
 ## v0.206.0 - 2026-12-22
 

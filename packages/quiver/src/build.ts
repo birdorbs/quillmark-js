@@ -13,7 +13,7 @@ import { FORMAT, INDEX } from './format.js';
 import { isFont, isZip } from './signature.js';
 import { isCanonicalSemver, isDraft } from './semver.js';
 import { QUILL_NAME_RULE, isQuillName } from './ref.js';
-import { declaredBy, scanSourceQuiver, readQuillTree } from './source-loader.js';
+import { parseDeclared, scanSourceQuiver, readQuillTree } from './source-loader.js';
 
 /** Options for {@link buildQuiver}. */
 export interface BuildOptions {
@@ -161,8 +161,8 @@ export async function buildQuiver(
  *
  * Returns the one entry written, whose `bundle` is that quill's `.quill` file in outDir.
  *
- * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
- * where a `.quill` file does not open as a zip; `transport_error` as `buildQuiver` does.
+ * Throws `quiver_invalid` where `Quill.yaml` does not parse, naming the line, where the quill
+ * declares no quill name or no `x.y.z` version, or where a `.quill` file does not open as a zip; `transport_error` as `buildQuiver` does.
  */
 export async function buildQuill(source: string, outDir: string): Promise<PackedQuill> {
 	const quill = followed(source);
@@ -201,7 +201,7 @@ export async function buildQuill(source: string, outDir: string): Promise<Packed
 	}
 	if (yaml === undefined)
 		throw new QuiverError('quiver_invalid', `"${source}" holds no Quill.yaml at its root`);
-	const { name, version } = declaredBy(yaml);
+	const { name, version } = parseDeclared(yaml);
 	if (typeof name !== 'string' || !isQuillName(name))
 		throw new QuiverError(
 			'quiver_invalid',

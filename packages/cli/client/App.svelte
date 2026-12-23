@@ -3,9 +3,8 @@
   read what it will not do.
 
   One document under two surfaces, and the workspace that joins them over the session it
-  opens (`createWorkspace`): the editor (left) commits to `open.doc`, and `Fill` (right)
-  paints the session, with a control over each form box. A form is `Fill` alone, since an
-  acroform quill declares nothing a box cannot take. What is the page's own is around them: under the threshold a
+  opens (`createWorkspace`): the editor (left) commits to `open.doc`, and the preview (right)
+  paints the session. What is the page's own is around them: under the threshold a
   click on the page reveals the editor before the caret lands, and the strip over the paint
   says what refused.
 
@@ -36,7 +35,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
-	import { createWorkspace, Fill, init, VisualEditor } from '@quillmark/svelte';
+	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
@@ -145,6 +144,20 @@
 
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
+	/** How many fields the engine refused, where each refusal is one the editor draws on its
+	 *  field; else 0. */
+	const unfit = $derived.by(() => {
+		if (!open) return 0;
+		const { schema } = open.quill;
+		const errors = (live?.refused ?? []).filter((d) => d.severity === 'error');
+		const places = errors.map(({ path }) => (path ? core!.parseDocPath(path).slice(0, 2) : []));
+		const drawn = ([head, field]: (typeof places)[number]): boolean => {
+			const kind = head?.seg === 'main' ? 'main' : head?.seg === 'card' ? head.kind : undefined;
+			return !!kind && field?.seg === 'field' && schema[kind]?.fields[field.name] !== undefined;
+		};
+		return places.every(drawn) ? new Set(places.map((place) => JSON.stringify(place))).size : 0;
+	});
+
 	/**
 	 * What the strip over the paint stands for. Five failures reach it and one is shown, in
 	 * this order: a render build that trapped, a compile or open the engine refused, what a
@@ -158,6 +171,12 @@
 				said: 'Engine stopped',
 				at: undefined,
 				message: 'The render engine failed and cannot recover. Reload the page to preview again.'
+			};
+		if (unfit)
+			return {
+				said: `Fix ${unfit} field${unfit === 1 ? '' : 's'} to update the preview.`,
+				at: undefined,
+				message: undefined
 			};
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
@@ -200,15 +219,11 @@
 
 	// Surface handles the workspace reaches the two surfaces through.
 	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
-	let previewRef: ReturnType<typeof Fill> | undefined = $state.raw();
+	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. An app
 	 *  that keeps nothing always boots on a finished example, so there the page leads. */
 	let shown = $state.raw<1 | 2>(author || stores ? 1 : 2);
-
-	/** Whether the quill on screen is a form, whose page is where the reader answers: `Fill`
-	 *  is the body's one surface, with no editor beside it. */
-	const form = $derived(open?.quill.backendId === 'acroform');
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();
@@ -763,6 +778,7 @@
 		shelf = shelf.filter((d) => d.id !== doc.id);
 		// The open one as it stands, edits since the drawer was listed included.
 		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : saved;
+		said = undefined;
 		clearTimeout(undoTimer);
 		undoTimer = setTimeout(() => (undone = undefined), 6000);
 		undidOpen = doc.id === kept?.id;
@@ -789,7 +805,7 @@
 	}
 
 	/**
-	 * Open a file Save as file wrote, kept at once: the reader chose it, and it is how their
+	 * Open a file Download editable copy wrote, kept at once: the reader chose it, and it is how their
 	 * work returns to a drawer the browser cleared. A file whose document the drawer holds as
 	 * it stands opens that one. A file that does not parse, or names a quill not served, is
 	 * refused and the document on screen stays.
@@ -815,11 +831,11 @@
 				probe.free();
 			}
 		} catch {
-			badFile = 'That file didn’t open';
+			badFile = 'That isn’t a file from this app.';
 			return;
 		}
 		if (!at) {
-			badFile = `That file is a “${ref.split('@')[0]}” form, which isn’t here`;
+			badFile = `That file is a “${ref.split('@')[0]}” form, which isn’t available here.`;
 			return;
 		}
 		flush();
@@ -873,9 +889,17 @@
 	// ── The verbs ───────────────────────────────────────────────────────────────
 	/** The other formats, under Download's caret. */
 	let formats: HTMLElement | undefined = $state.raw();
-	let copied = $state.raw(false);
+	/** What Copy link did, said in the toast for a moment. */
+	let said = $state.raw<string | undefined>();
+	let saidTimer: ReturnType<typeof setTimeout> | undefined;
 
-	/** Wide, the other formats drop under the caret; narrow, they are rows of the ⋮ menu. */
+	function say(text: string, ms: number): void {
+		said = text;
+		clearTimeout(saidTimer);
+		saidTimer = setTimeout(() => (said = undefined), ms);
+	}
+
+	/** Wide, the other formats drop under the caret; narrow, they are rows of the ⋯ menu. */
 	function placeFormats(event: ToggleEvent): void {
 		if (event.newState !== 'open' || !formats) return;
 		const at = (event.target as HTMLElement).previousElementSibling?.getBoundingClientRect();
@@ -908,10 +932,9 @@
 		} catch {
 			// No clipboard on a plain-http address: the link goes in the address bar to copy.
 			window.history.replaceState(window.history.state, '', link);
-			return;
+			return say('Couldn’t copy. The link is in the address bar.', 6000);
 		}
-		copied = true;
-		setTimeout(() => (copied = false), 1500);
+		say('Link copied', 2000);
 	}
 
 	/** Open the document the address's fragment carries: the reader's copy of it where
@@ -943,20 +966,20 @@
 	}
 
 	/** Where the app boots: a link's document, else this tab's, else the last-edited one, and
-	 *  with nothing kept the example opens. An address naming another quill opens it afresh. */
+	 *  with nothing kept the example opens. An address naming another quill opens it afresh, and
+	 *  a link that did not open is still said over what opened in its place. */
 	async function bootApp(): Promise<boolean> {
 		if (await openLink()) return true;
 		if (!stores) return false;
+		const bad = badLink;
+		const asked = askedRef()?.split('@')[0];
 		const id = drawer.tabDocument();
 		const mine = id ? await drawer.get(id).catch(() => undefined) : undefined;
-		if (mine) {
-			await openStored(mine.stored, { doc: mine });
-			if (open) return true;
-		}
 		const last = (await drawer.list().catch(() => []))[0];
-		const asked = askedRef()?.split('@')[0];
-		if (last && (asked === undefined || asked === last.quill)) {
-			await openStored(last.stored, { doc: last });
+		for (const doc of [mine, last]) {
+			if (!doc || (asked !== undefined && asked !== doc.quill)) continue;
+			await openStored(doc.stored, { doc });
+			badLink = bad;
 			if (open) return true;
 		}
 		return false;
@@ -966,13 +989,6 @@
 	function handleChange(change: EditorChange): void {
 		const first = edit();
 		open?.ws.editor.onChange(change);
-		saveEdit(first);
-	}
-
-	/** Fill wrote a box: the workspace compiles what it wrote. */
-	function handleFill(): void {
-		const first = edit();
-		open?.ws.wrote();
 		saveEdit(first);
 	}
 
@@ -1019,7 +1035,7 @@
 	function handleSurfaceError(err: EditorError): void {
 		if (err.code === 'commit-lost' || err.code === 'paint-failed') surfaced = err;
 		else if (err.code === 'image-refused')
-			badImage = err.cause instanceof Refused ? err.cause.message : 'The image wasn’t added';
+			badImage = err.cause instanceof Refused ? err.cause.message : 'The image wasn’t added.';
 	}
 
 	function handlePreviewError(err: EditorError): void {
@@ -1083,6 +1099,14 @@
 	ondropcapture={(e) => dropping(e, true)}
 	ondrop={(e) => dropping(e, false)}
 />
+
+{#snippet unopened(why: 'damaged' | 'unopened')}
+	<span class="qm-status" role="status" data-testid="bad-link"
+		>{why === 'damaged'
+			? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
+			: 'That link didn’t open.'}</span
+	>
+{/snippet}
 
 <div class="qm-workspace">
 	<header class="qm-bar qm-head head">
@@ -1150,12 +1174,12 @@
 				{/if}
 			{/if}
 		</div>
-		<span class="state">
+		<span class={['state', { opening: busy }]}>
 			{#if phase.kind === 'booting'}
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
 				<span class="qm-status" data-testid="phase">Opening{author ? ` ${phase.ref}` : ''}…</span>
-			{:else if phase.kind === 'failed'}
+			{:else if phase.kind === 'failed' && !unfit}
 				<!-- The head says the state; what went wrong is a sentence, and it belongs
 				     where the panes were rather than on one line of chrome. -->
 				<span class="qm-status qm-status-error" data-testid="phase">Open failed</span>
@@ -1165,40 +1189,40 @@
 					<span class="qm-status" data-testid="held">Document held</span>
 				{/if}
 			{:else if readOnly}
+				{#if badLink}{@render unopened(badLink)}{/if}
+				<span class="qm-status" role="status">Open in another tab</span>
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
 			{:else if unsaved}
 				<span class="qm-status qm-status-error" role="status" data-testid="unsaved"
-					>Not saved: this browser refused it. Save as file keeps it.</span
+					>Not saved. This browser is out of space or blocking storage. Download an editable copy to
+					keep it.</span
 				>
 			{:else if badImage}
 				<span class="qm-status" role="status" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
 				<span class="qm-status" role="status" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
+				<span class="qm-status">Your edited copy</span>
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
-					>Open as sent</button
+					>Open original</button
 				>
 			{:else if badLink}
-				<span class="qm-status" role="status" data-testid="bad-link"
-					>{badLink === 'damaged'
-						? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
-						: 'That link didn’t open'}</span
-				>
+				{@render unopened(badLink)}
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
 				<span class="qm-status" role="status" data-testid="missed"
 					>{author
 						? `No quill named “${missed}” is here, so the first one is open.`
-						: 'The form that link names isn’t here, so the first form is open.'}</span
+						: 'That form isn’t available here.'}</span
 				>
 			{:else if swapped !== undefined}
 				<span class="qm-status" role="status" data-testid="swapped"
 					>{author
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
-						: `The version asked for isn’t here, so the newest, ${swapped.opened}, is open.`}</span
+						: `Opened in the newest version, ${swapped.opened}.`}</span
 				>
 			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
 				<!-- An open session says so by painting the page, so the only word here is
@@ -1208,7 +1232,7 @@
 				>
 			{/if}
 		</span>
-		{#if open && !form}
+		{#if open}
 			<!-- The preset draws this only under its threshold, where the split shows one
 			     track. One switch rather than two segments, so neither icon is a dead target:
 			     a tap anywhere flips the pane, and the thumb says which is open. -->
@@ -1219,7 +1243,7 @@
 					role="switch"
 					aria-label="Preview"
 					aria-checked={shown === 2}
-					title={shown === 2 ? 'Show the form' : 'Show the preview'}
+					title={shown === 2 ? 'Show the editor' : 'Show the preview'}
 					data-testid="show-preview"
 					onclick={() => (shown = shown === 2 ? 1 : 2)}
 				>
@@ -1243,7 +1267,7 @@
 				</button>
 			</div>
 		{/if}
-		<!-- The verbs: inline where the head has the room, and a menu under the ⋮ where it
+		<!-- The verbs: inline where the head has the room, and a menu under the ⋯ where it
 		     does not. One list either way, so a control has one place in the markup. -->
 		<button
 			class="qm-icon qm-more"
@@ -1254,9 +1278,9 @@
 			data-testid="more"
 		>
 			<svg viewBox="0 0 24 24" aria-hidden="true"
-				><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
-					cx="12"
-					cy="19"
+				><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle
+					cx="19"
+					cy="12"
 					r="1.5"
 				/></svg
 			>
@@ -1302,14 +1326,8 @@
 					type="button"
 					data-testid="copy-link"
 					disabled={!open}
-					onclick={() => act(copyLink)}
+					onclick={() => act(copyLink)}>Copy link</button
 				>
-					<!-- Both words hold the box, so saying Copied moves nothing. -->
-					<span class="says">
-						<span class={{ gone: copied }}>Copy link</span>
-						<span class={{ gone: !copied }}>Copied</span>
-					</span>
-				</button>
 			{/if}
 			{#if writes}
 				<!-- What the page is for, so the one filled button on it, and the formats past
@@ -1356,7 +1374,7 @@
 									type="button"
 									data-testid="save-file"
 									disabled={!open}
-									onclick={() => formatAct(saveFile)}>Save as file</button
+									onclick={() => formatAct(saveFile)}>Download editable copy</button
 								>
 							{/if}
 						</div>
@@ -1378,7 +1396,7 @@
 						type="button"
 						data-testid="save-file"
 						disabled={!open}
-						onclick={() => act(saveFile)}>Save as file</button
+						onclick={() => act(saveFile)}>Download editable copy</button
 					>
 				{/if}
 			{/if}
@@ -1403,7 +1421,6 @@
 				<Drawer
 					docs={shelf}
 					current={kept?.id}
-					site={site?.name}
 					{forms}
 					{nameOf}
 					{labelOf}
@@ -1415,54 +1432,52 @@
 					onClose={closeDrawer}
 				/>
 			{/if}
-			<div class={['qm-split qm-seam panes', { form }]} data-qm-show={form ? 1 : shown}>
-				{#if !form}
-					<section class="pane" aria-label="Editor" inert={readOnly}>
-						{#if formless}
-							<!-- An empty card says nothing, so the room it took names the file the form
-							     is drawn from and what to write there. -->
-							<div class="formless">
-								<div class="qm-panel qm-measure note" data-testid="formless">
+			<div class="qm-split qm-seam panes" data-qm-show={shown}>
+				<section class="pane" aria-label="Editor" inert={readOnly}>
+					{#if formless}
+						<!-- An empty card says nothing, so the room it took names the file the form
+						     is drawn from and what to write there. -->
+						<div class="formless">
+							<div class="qm-panel qm-measure note" data-testid="formless">
+								<p>
+									This form is empty because <code>Quill.yaml</code> declares no field and no body for
+									it.
+								</p>
+								{#if author}
 									<p>
-										This form is empty because <code>Quill.yaml</code> declares no field and no body for
-										it.
+										Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
+										<code>quillmark serve --watch</code>
+										repacks on save.
+										<a
+											href="https://quillmark.dev/quills/wrapping-typst-templates/"
+											target="_blank"
+											rel="noreferrer">Wrapping a Typst template</a
+										>
+										walks through it, and so does
+										<code>npx quillmark docs wrapping-typst-templates</code>.
 									</p>
-									{#if author}
-										<p>
-											Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
-											<code>quillmark serve --watch</code>
-											repacks on save.
-											<a
-												href="https://quillmark.dev/quills/wrapping-typst-templates/"
-												target="_blank"
-												rel="noreferrer">Wrapping a Typst template</a
-											>
-											walks through it, and so does
-											<code>npx quillmark docs wrapping-typst-templates</code>.
-										</p>
-									{/if}
-								</div>
+								{/if}
 							</div>
-						{:else}
-							<VisualEditor
-								class="qm-pane"
-								bind:this={editorRef}
-								doc={open.doc}
-								quill={open.quill}
-								diagnostics={live?.diagnostics ?? []}
-								onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-								onFocusLeave={() => open?.ws.editor.onFocusLeave()}
-								onCaretMove={open.ws.editor.onCaretMove}
-								onChange={handleChange}
-								onError={handleSurfaceError}
-								{fonts}
-								{fontLabels}
-								attachments={images}
-							/>
-						{/if}
-					</section>
-				{/if}
-				<section class="pane paint" aria-label={form ? 'Form' : 'Preview'}>
+						</div>
+					{:else}
+						<VisualEditor
+							class="qm-pane"
+							bind:this={editorRef}
+							doc={open.doc}
+							quill={open.quill}
+							diagnostics={live?.diagnostics ?? []}
+							onActiveLeafChange={open.ws.editor.onActiveLeafChange}
+							onFocusLeave={() => open?.ws.editor.onFocusLeave()}
+							onCaretMove={open.ws.editor.onCaretMove}
+							onChange={handleChange}
+							onError={handleSurfaceError}
+							{fonts}
+							{fontLabels}
+							attachments={images}
+						/>
+					{/if}
+				</section>
+				<section class="pane paint" aria-label="Preview">
 					{#if halt}
 						<!-- A document that reaches no paint is a state of the paint, not a row under
 						     it: the failure at the surface it is about, carrying the place to open.
@@ -1474,21 +1489,14 @@
 							{#if halt.at}
 								<span class="qm-readout at">{halt.at}</span>
 							{/if}
-							<span class="what">{halt.message}</span>
+							{#if halt.message}<span class="what">{halt.message}</span>{/if}
 						</div>
 					{/if}
 					{#if live?.session}
-						<!-- Over a quill with no form boxes `Fill` is the preview alone. A document another
-						     tab holds shows no boxes, since one would write it. -->
-						<Fill
+						<Preview
 							bind:this={previewRef}
-							quill={open.quill}
-							doc={open.doc}
 							session={live.session}
-							{readOnly}
-							onWrite={handleFill}
-							settle={open.ws.flush}
-							onPick={form ? undefined : handlePick}
+							onPick={handlePick}
 							onError={handlePreviewError}
 						/>
 					{/if}
@@ -1514,12 +1522,17 @@
 	{/if}
 </div>
 
-{#if undone}
-	<div class="toast" role="status" data-testid="undo-toast">
-		<span>Deleted “{nameOf(undone)}”</span>
-		<button type="button" data-testid="undo" onclick={undo}>Undo</button>
-	</div>
-{/if}
+<div class="toasts">
+	{#if said}
+		<div class="toast" role="status" data-testid="toast">{said}</div>
+	{/if}
+	{#if undone}
+		<div class="toast" role="status" data-testid="undo-toast">
+			<span>Deleted “{nameOf(undone)}”</span>
+			<button type="button" data-testid="undo" onclick={undo}>Undo</button>
+		</div>
+	{/if}
+</div>
 
 <!-- Mounted only while open, which is what makes every opening a fresh read of the
      document as it then stands. -->
@@ -1669,18 +1682,6 @@
 		white-space: nowrap;
 	}
 
-	.says {
-		display: inline-grid;
-	}
-
-	.says > span {
-		grid-area: 1 / 1;
-	}
-
-	.says > .gone {
-		visibility: hidden;
-	}
-
 	/* A verb the state offers stands as the head's verbs do. */
 	.chip {
 		min-block-size: var(--qmh-control);
@@ -1699,12 +1700,19 @@
 		display: flex;
 	}
 
-	.toast {
+	.toasts {
 		position: fixed;
 		inset-block-end: var(--qmh-space-4);
 		inset-inline-start: 50%;
 		translate: -50% 0;
 		z-index: 3;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--qmh-space-2);
+	}
+
+	.toast {
 		inline-size: max-content;
 		max-inline-size: calc(100vw - 2 * var(--qmh-space-4));
 		box-sizing: border-box;
@@ -1736,8 +1744,8 @@
 	}
 
 	/* Narrow, as the preset's threshold is: the site's block goes to the screen reader
-	   and the menu, the form's picker is the title, and the switch and the ⋮ end the
-	   line. The phase drops to a line of its own under it, which is rare and says news. */
+	   and the menu, the form's picker is the title, and the switch and the ⋯ end the
+	   line. A notice drops to a line of its own under it, which is rare. */
 	@media (width < 50rem), (height < 30rem) {
 		.head {
 			display: grid;
@@ -1753,14 +1761,28 @@
 			white-space: nowrap;
 		}
 
-		/* The editor runs to the screen's edges: a phone has no width to spend on ground
-		   either side of the card, and a table's last column is what that ground cost. */
-		.pane > :global(.qm-editor) {
-			padding-inline: 0;
+		/* A table of the card's own runs over the editor's gutter to the screen's edges, for its
+		   columns; one inside a section or another field stands in that field's column. */
+		.pane
+			:global(
+				.qm-section
+					> .qm-fields
+					> .qm-field
+					> *
+					> *
+					> .qm-array
+					> .qm-array-tile:has(> .qm-array-table)
+			) {
+			margin-inline: calc(-1 * var(--qmh-space-4));
+			border-radius: 0;
 		}
 
 		.head:has(.docs) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+
+		.head > .qm-more {
+			grid-column: -2;
 		}
 
 		/* The menu leads with the file, and the link follows it. */
@@ -1802,6 +1824,30 @@
 			grid-column: 1 / -1;
 			justify-content: flex-start;
 			padding-inline: var(--qmh-space-2);
+		}
+
+		/* An open says so where the title goes, so the head keeps one row through it. */
+		.titled:has(+ .opening),
+		.opening {
+			grid-row: 1;
+			grid-column: 1;
+		}
+
+		.docs ~ .titled:has(+ .opening),
+		.docs ~ .opening {
+			grid-column: 2;
+		}
+
+		.titled:has(+ .opening) {
+			visibility: hidden;
+		}
+
+		.opening {
+			padding-inline: var(--qmh-space);
+		}
+
+		.opening > .qm-status {
+			font-size: var(--qmh-text-title);
 		}
 
 		.state:empty {
@@ -1860,11 +1906,6 @@
 	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {
 		flex: 1 1 0;
-	}
-
-	/* A form's page is the body's one track at every width. */
-	.panes.form {
-		grid-template-columns: minmax(0, 1fr);
 	}
 
 	/* The editor's room when there is no form to draw, on the ground the editor paints, with

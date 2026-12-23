@@ -54,7 +54,7 @@ describe('structural undo', () => {
 		deleteButton(slots(target)[0]).click();
 		flushSync();
 		expect(slots(target)).toHaveLength(seeded - 1);
-		expect(toast(target)?.textContent).toMatch(/removed\s*Undo$/);
+		expect(toast(target)?.textContent).toMatch(/deleted\s*Undo$/);
 
 		undoButton(target).click();
 		flushSync();

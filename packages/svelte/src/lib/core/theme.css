@@ -259,9 +259,8 @@
 		color-mix(in oklab, var(--_qm-review) 75%, transparent),
 		color-mix(in oklab, var(--_qm-review) 60%, transparent)
 	);
-	/* The danger hue held: what a destructive control fills with where the family's
-	   neutral hover rung would read as one more button. Mixed at the accent tint's
-	   strength, so a held tint is a held tint whichever hue it carries. */
+	/* The danger hue held: what a field whose value is refused fills with. Mixed at the accent
+	   tint's strength, so a held tint is a held tint whichever hue it carries. */
 	--_qm-danger-tint: color-mix(in oklab, var(--_qm-danger) 12%, transparent);
 	/* The label ink held: what a trigger fills with whose own ink never steps, so
 	   the fill arriving under it is that tone at a strength a surface reads

@@ -21,7 +21,7 @@ import {
 } from 'prosemirror-state';
 import { ReplaceAroundStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
-import { dropCaption } from './figure-chrome.js';
+import { dropCaption, inEmptyCaption } from './figure-chrome.js';
 import { blockOf, captionOf, isSound } from './figure-shape.js';
 import { isRemote } from './remote.js';
 import { inCaption } from './schema.js';
@@ -140,8 +140,22 @@ function unwrap(tr: Transaction, pos: number): void {
  * picture deleted from over its caption, takes the figure away and keeps what it held.
  */
 export function figurePlugin(): Plugin {
+	/** The Backspace held down began in an empty caption, so its repeats stop at the block. */
+	let spent = false;
 	return new Plugin({
 		props: {
+			handleDOMEvents: {
+				keydown(view, event) {
+					if (event.key !== 'Backspace') return false;
+					const empty = inEmptyCaption(view.state);
+					if (empty || !event.repeat) {
+						spent = empty;
+						return false;
+					}
+					if (spent) event.preventDefault();
+					return spent;
+				}
+			},
 			handleTextInput(view: EditorView, _from, _to, text) {
 				const tr = lineBeside(view.state);
 				if (!tr) return false;

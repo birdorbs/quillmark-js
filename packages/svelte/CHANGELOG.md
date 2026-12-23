@@ -4,141 +4,98 @@
 
 ## Unreleased
 
-**The page shows every edit, and moves for nothing else.** Under `createWorkspace`, changing any field, a list row, a switch or a date brings its place on the page into view, as adding or moving a card does, where only typing in a text field did. Entering a field and moving the caret no longer move the page, and scrolling the page by hand holds it until the next edit. It moves the least that brings the edit in with a few lines to spare, where it centred the caret, and not at all for one on screen. It glides there, or goes at once under reduced motion. `WorkspacePreview` takes `followEdit` where it took `focusPosition` and `endFollow`; `<Preview>`, `<Fill>` and `createPreview` have it.
-
-**An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
-
-**The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
-
-**A paper is written in the editor, from a blank quill, with no markdown and no labels.** `/` inserts a subheading, a display equation, a footnote, a picture from the disk and a reference beside what it offered. `@` lists the bibliography's entries and what the body holds, a figure, a table, a listing, an equation or a heading, and picking one writes the reference and labels its target where it had no label. A table, a code block or a picture shows **Add a caption** under it while the caret is in it, and a figure its place on the page. `$x$`, `$$x$$`, `[@key]`, `@key` and `: ` under a block become what they spell as they are typed or pasted; two sums of money in a sentence stay money. The TeX box grows with its text, and an equation or a footnote left empty goes with its selection. `VisualStrings` holds the words of each: the keys opening `ref`, `figure`, `caption`, `image` and `bibliography`, and `slashName` answers for each new item.
-
-**An equation draws typeset in the editor.** It read as its TeX between dollars. A display equation stands centred on a line of its own and scrolls where it is wider than the text; the drawing follows the TeX as it is typed in the panel. A command the drawing does not know shows as its name inside the equation, and TeX it cannot read shows as its source; the page may still print either. [KaTeX](https://katex.org) is a new dependency, about 80 KB compressed with its fonts apart, fetched the first time a document shows an equation. A host whose `font-src` is restricted allows its own origin and `data:`.
-
-**A press on an equation, a footnote or a reference puts the caret in its panel.** The panel opened with the focus still in the text, so what was typed next landed after the equation, and a finger on the panel's input closed it. An arrow key still only selects. Shift+Enter in a display equation's input begins a row, and Backspace in an emptied input removes the equation or the footnote.
-
-**What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
-
-**The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there. A press beside a display equation leaves it too. On a phone the box no longer zooms the page or corrects the TeX, a tap on blank space closes it, its return key reads Done, and a second tap on the equation keeps the caret in the box.
-
-**Emptying the box of an equation, a footnote or a reference removes it**, by any way out but Escape. It came back unless Backspace was pressed once more. Tab leaves the box as Enter does.
-
-**An equation's TeX survives a save whatever is typed.** A bare `$` or `%` is escaped, an open brace is closed, and a backslash with nothing after it goes. `50% x` was cut at the percent sign, and `a$b` reopened as an equation and loose text. Dollars or `\(…\)` pasted round the TeX come off. In the text, `\$x$` and `$x$` in backticks stay as written, where the first kept its backslash and the second became an equation.
-
-**Equations are drawn wherever they are named.** The `@` menu and a reference draw an equation of one row, where they showed its TeX. An empty equation reads "Equation". `/` offers **Inline equation** beside **Equation**. The arrow keys stop on a display equation from either side. An equation wider than the text fades at the end it is cut. `AtomStrings` gains `equationBlank`, and `slashName` answers for `inline-equation`.
-
-**A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
-
-**What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes. The `bibliography` field takes a `.bib` file by a button or a drop.
-
-**A selected picture has a width as well as its alt text**, in one panel.
-
-**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation is drawn and a citation keeps its entry.
-
-**A heading and a subheading draw larger than the text**, each a step of the scale over the leaf's size, where every level drew at the body's. A level past the second keeps the body's size.
-
-**A list of one record that names itself rests as its row.** It drew open, as a list of one record with nothing to show collapsed still does.
-
-**The preview leaves a body unmarked.** `markField` with a body's path takes the standing mark off and places none, where it tinted the body's whole box for as long as the caret was in it.
-
-**A panel that opens under the last line in view scrolls into view**, where an equation's, a footnote's or a reference's opened past the pane's edge.
-
-**A paper survives an edit, and the peer is `@quillmark/wasm` 0.154.0 or newer.** Figures and their captions, heading labels and `{.unnumbered}`, cross-references, citations, superscripts and subscripts are kept and drawn, where an edit anywhere in a body dropped a figure and a label, and a body holding a reference was read-only. A figure is its content over its caption, outlined while the caret is in it; Enter in the caption leaves it. A copy of something labelled, or the second half of a split heading, lets go of the label. A label's own text, and the numbering of a heading or an equation, are written in the document's markdown: no control changes them. Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn.
-
-**A reference is edited in a panel, as an equation is.** Markdown typed there that is no single reference, such as `[@a] [@b]`, is refused in place. `AtomStrings` gains `referenceText` and `referenceRefused`.
-
-**Equations and references stay in titles, list rows and table cells.** An edit of a one-line field or a cell deleted the equation in it, and an edit beside such a cell stopped the body saving. Each draws and edits there as in a body, and copies as its markdown.
-
-**The `/` menu shows names alone.** A row drew the command typed for it beside its name; the query now matches the name as drawn, in whatever language `slashName` words it, as well as the command.
-
-**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines. It rests at two lines and grows to six while the caret is in it.
-
-**The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
-
-**A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
-
-**A long card title is read whole.** It wraps, at any width, where it was cut at the controls. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
-
-**`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
-
-**A field that may stay blank says so.** "Optional" stands in its box while it is empty, a dropdown and a list included, where a few read `None`. `optionalGhost` is the string.
-
-**A label has its whole row.** "(default)" is no longer drawn after it, since a default's value already reads fainter than a written one; a screen reader still hears it. Reset stands over the row's end while the field is pointed at or in use.
-
-**A list's items are parted by a line**, as a table's rows are, and so is its `+ Add`.
-
-**A body is never less than three lines tall**, empty or written, where it was four while empty and shrank to its text once written.
-
-**Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
-
-**A number field saves the number typed, or refuses it.** A character the field did not take was dropped as it was typed and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1 500` saved 1, and a comma became a point, so `1,500` saved 1.5. Every character now lands, and what is not a number stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
-
-**A refused edit says what the field needs**, as "Needs a whole number, without commas, like 1500.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
-
-**A number past a field's `min` or `max` says the bound**, as "Needs to be from 1 to 9." `diagOutOfRange` is a new string.
-
-**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
-
-**Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
-
-**What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
-
-**A shut section is a pill**, and a card's shut sections stand side by side, where each took a line behind a chevron. An open one takes the whole width, with a line beside its fields.
-
-**One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
-
-**An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
-
-**A table on a phone scrolls before it splits a word.** A column of words was cut to its header's width, so a longer word broke across two lines.
-
-**Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
-
-**A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
-
-**New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
-
-**Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark glide the preview to where they lead and wash the line; one from the keyboard takes the focus to that page. A click on a web, mail or phone link shows its address with **Open** and, where its text is in the editor, **Edit text**, which is what a click on it did. ⌘-click or Ctrl-click opens it at once, and a preview with no `onPick` opens every link on a click. `PreviewStrings` gains `linkLabel`, `openLink` and `editLinkText`, and a page that holds a link is a `group` to a screen reader. The `@quillmark/wasm` peer needs `LiveSession.links`.
-
-**`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
-
-**The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.
-
-**A table a proposal adds is drawn as a table**, read-only, where it read `[table]` until it was accepted.
-
-**Redo brings back the text of a split row.** In a list, undoing past the Enter that split a row dropped what was typed after it; redo now returns the row, then its text.
-
-**A folded row and a card's title read as printed text.** The words come without their Markdown, where a row showed `Two *typos*` with its asterisks.
-
-**The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
-
-**A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
-
-**A comment stays with its text through list keys, a table's cells and undo.** Tab, Shift-Tab and moving a block carry the comments on it, where they were dropped; merging or clearing cells and pasting a copy of a table no longer leave a comment twice or on text that is gone; and an undo does not bring back a comment that has since been placed again.
-
-**A linked image or equation keeps its link.** A mark over an inline image, equation or footnote survives an edit of the field, where the first edit removed it.
-
-**An invalid cell no longer loses the edits beside it.** While a cell of a list or a record is refused, edits to its other cells stand in the control and are saved with the commit that mends it, where each was dropped.
-
-**Undo of an accepted proposal leaves a later change alone.** ⌘Z after Accept reopens the item, and puts the old value back only where the field still holds the accepted one, where it wrote over what a host or another person had stored since.
-
-**`<Fill>` saves no part of a number it does not take.** Typing `1,000` stored `1`, `12.50 USD` stored `12.5`, and closing the box took the warning away. The field now keeps what it held, and the box stays marked and opens on the typed text again.
-
-**A picture the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, then draws the page without the picture, and draws it again when the picture comes; `flush` and `render` still wait for it. A picture that arrived late cleared its warning and left the page as it was.
-
-**`<Fill>` closes over an engine that has crashed.** An open box threw from its teardown when the engine was gone, which kept a host from drawing its "reload" state. The box now keeps saving what is typed and reports the crash to `onError`.
-
-**A refusal goes with the value it refused.** The error under a field clears when another writer changes the field, or when its card becomes a kind whose field takes the value, where it stood until the next edit.
-
-**A proposal that would pass a field's `max` is not marked accepted.** Accept leaves it open, and `answerReview` leaves it out of what it answered, where the item closed and the text never changed.
-
-**Undoing a card's removal brings back the review items that name it by position.** They were left undrawn.
-
-**A list keeps the caret in its row when another writer adds or removes one above.** The rows alike at each end keep their controls, where the caret moved a row. Undo after pasting several lines into a list that was never written unsets it, where the lines stayed.
-
-**`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
-
-**A copy as text keeps a line break and an equation.** A break in a paragraph or a table cell copies as a line end and an equation as its TeX, where both were left out.
-
-**Another writer's edit no longer reopens a slash menu that was dismissed.**
+The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.1, and a host that themes or translates it has changes to make.
+
+### Breaking
+
+- **The peer is `@quillmark/wasm` 0.154.1 or newer.** Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn. The engine's own breaks, a stored document's new version among them, are in its [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md).
+- **`--qm-bg` colours a field**, where it coloured a card. The page the fields stand on is derived a step darker, so to match your own page set a `background` on `.qm-editor`.
+- **Alt-click no longer opens a section beside the open one**, and the `groupBeside` string is gone. A card keeps one section open.
+- **`LeaveStrings` is `leaveHint` alone**, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`. The pill that named the way out of a body is gone. A screen reader hears the hint on arriving, and `.qm-leave-hint` is never drawn.
+- **Two strings changed what they are for.** `matrixAdd` is an accessible name alone. `optionalGhost` stands in every empty box that may stay empty, a dropdown and a list included, and reads "Optional".
+- **A translation has new strings to add**, and shows English for each one it leaves out:
+  - Cards: `cardNumbered`, `cardTitleNote`, `titleGhost`.
+  - Errors: `diagRefused`, `diagOutOfRange`.
+  - References: `refLabel`, `refKind`, `refCitation`, `refNoEntries`, `refNamed`, `refSentence`, `refUnresolved`, `referenceText`, `referenceDetail`, `referenceInSentence`, `referenceRefused`.
+  - Figures and images: `figureLabel`, `figurePlacement`, `figurePlacementOption`, `captionAdd`, `captionGhost`, `imageWidth`, `imageWidthOption`.
+  - The bibliography: `bibliographyGhost`, `bibliographyAdd`.
+  - Links on the preview, in `PreviewStrings`: `linkLabel`, `openLink`, `editLinkText`.
+  - `slashName` also answers for each new item of the `/` menu.
+- **A `.qm-pane` never scrolls sideways.** A host's own content wider than the pane needs a scroller of its own.
+- **`markField` with a body's path takes the standing mark off and places none**, where it tinted the body's whole box.
+- **`noCardKinds` and `arrayDrag` are gone from `VisualStrings`.** Delete either from a strings object that sets it. A card of an unknown kind says one line, `unknownKind`, and a row's grip names its keys alone.
+- **Error wording changed, so a translation of these strings is stale**: the number, date and switch refusals, `proseHeld`, and `renderFailed` and `refused` in `<Preview>` and `<Fill>`. New to add: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`, and `dateFormat` in `FillStrings`.
+- **`formatDiagnostic` hears a refused cell as its own `validation::*` diagnostic at the cell's `path`**, where it heard one `edit::field_coercion_failed` for the field. A host that matches on that code for a list, a table or an object matches the `validation::*` codes too.
+- **A warning no longer marks its control.** It draws in the label's ink and sets no `aria-invalid`, so a host's style or test that found a warning by the danger ring finds none.
+- **`<Fill>` is experimental**, with `createFill`, `FillOptions` and `FillStrings`: its API can change or go in any release, and Quillmark App no longer mounts it. The exports are as they were. To fill in a PDF form, mount `VisualEditor` beside `<Preview>`.
+- **Over `<Fill>`'s boxes `markField` draws a rule along the box's foot**, where it tinted the box. The tint there means unanswered.
+- **The page shows every edit, and moves for nothing else.** Under `createWorkspace`, changing any field, a list row, a switch or a date brings its place on the page into view, as adding or moving a card does, where only typing in a text field did. Entering a field and moving the caret no longer move the page, and scrolling the page by hand holds it until the next edit. It moves the least that brings the edit in with a few lines to spare, where it centred the caret, and not at all for one on screen. It glides there, or goes at once under reduced motion. `WorkspacePreview` takes `followEdit` where it took `focusPosition` and `endFollow`; `<Preview>`, `<Fill>` and `createPreview` have it.
+
+### New
+
+- **An equation draws typeset in the editor.** It read as its TeX between dollars. A display equation stands centred on a line of its own and scrolls where it is wider than the text; the drawing follows the TeX as it is typed in the panel. A command the drawing does not know shows as its name inside the equation, and TeX it cannot read shows as its source; the page may still print either. [KaTeX](https://katex.org) is a new dependency, about 80 KB compressed with its fonts apart, fetched the first time a document shows an equation. A host whose `font-src` is restricted allows its own origin and `data:`.
+- **A press on an equation, a footnote or a reference puts the caret in its panel.** The panel opened with the focus still in the text, so what was typed next landed after the equation, and a finger on the panel's input closed it. An arrow key still only selects. Shift+Enter in a display equation's input begins a row, and Backspace in an emptied input removes the equation or the footnote.
+- **What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
+- **The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there. A press beside a display equation leaves it too. On a phone the box no longer zooms the page or corrects the TeX, a tap on blank space closes it, its return key reads Done, and a second tap on the equation keeps the caret in the box.
+- **Emptying the box of an equation, a footnote or a reference removes it**, by any way out but Escape. It came back unless Backspace was pressed once more. Tab leaves the box as Enter does.
+- **An equation's TeX survives a save whatever is typed.** A bare `$` or `%` is escaped, an open brace is closed, and a backslash with nothing after it goes. `50% x` was cut at the percent sign, and `a$b` reopened as an equation and loose text. Dollars or `\(…\)` pasted round the TeX come off. In the text, `\$x$` and `$x$` in backticks stay as written, where the first kept its backslash and the second became an equation.
+- **Equations are drawn wherever they are named.** The `@` menu and a reference draw an equation of one row, where they showed its TeX. An empty equation reads "Equation". `/` offers **Inline equation** beside **Equation**. The arrow keys stop on a display equation from either side. An equation wider than the text fades at the end it is cut. `AtomStrings` gains `equationBlank`, and `slashName` answers for `inline-equation`.
+- **A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation is drawn and a citation keeps its entry.
+- **A paper is written in the editor, from a blank quill, with no markdown and no labels.**
+  - `/` inserts a subheading, a display equation, a footnote, an image from the disk and a reference beside what it offered. Its rows show names alone, and the query matches the name as drawn or the command.
+  - `@` lists the bibliography's entries and the body's figures, tables, listings, equations and headings. Picking one writes the reference, and labels its target where it had no label.
+  - A reference draws as what it names, `[@vaswani2017]` as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, with a long name cut to three words. The document and a copy's text hold the markdown. Selecting one opens a panel with a page or other detail, or its markdown where it cites several works.
+  - A table, a code block or an image takes a caption, a figure its place on the page, and an image its width beside its alt text.
+  - `$x$`, `$$x$$`, `[@key]`, `@key` and `: ` under a block become what they spell as they are typed or pasted. Two sums of money in a sentence stay money.
+  - A `bibliography` field is a box of several lines, which takes a pasted or dropped `.bib` file, or one from a button.
+  - A reference the compile could not resolve is underlined, and a `bibliography::` warning draws under its field. Both read the `diagnostics` a host already passes.
+  - Labels, `{.unnumbered}`, superscripts and subscripts are kept through an edit and drawn. A label's own text and a heading's or an equation's numbering are written in the document's markdown: no control changes them. A copy of something labelled lets go of the label.
+- **Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark glide the preview to where they lead and wash the line; one from the keyboard takes the focus to that page. A click on a web, mail or phone link shows its address with **Open** and, where its text is in the editor, **Edit text**, which is what a click on it did. ⌘-click or Ctrl-click opens it at once, and a preview with no `onPick` opens every link on a click. A page that holds a link is a `group` to a screen reader.
+- **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
+- **`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
+- **`VisualEditorVerbs` types what `bind:this` reaches**, with a comment on each verb.
+- **The editor is one page.** A card starts under a rule and its title, labels stand over their fields, and only a field is raised. A list, a table and a matrix are one box each, and an empty list is no box. A body reads as the page's own text, at least three lines tall, with its first two levels of heading larger than the text.
+- **A card's sections.** A shut section is a pill beside the others, and an open one takes the whole width with its fields set in. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
+- **A card's title.** A long one wraps, and in a `.qm-pane` it stays at the top while the card is read. Two cards a kind names alike are numbered, as `Routing indorsement 2`, which is neither printed nor stored. A title that is not one of the card's fields says that it is not printed. A card's controls are always in sight, and a card that is the only one has no move controls.
+- **Short fields share a line on a phone too**, a list's record included. `ui.compact` on a field is still the last word.
+- **Labels and counts.** "(default)" is heard by a screen reader and no longer drawn, since a default's value already reads fainter. A matrix reads `2 selected`, and a list nearing its limit `Up to 3`.
+- **Reset can be undone**, by the Undo in its place or by ⌘Z, until the field is edited or left.
+- **The format bar shows the formatting that is on**, to the eye and as `aria-pressed`. Over a selection that is bold in part, Bold and ⌘B make the rest bold, where they took the bold off; the other marks answer alike.
+- **A refused edit says what the field needs**, where it drew the engine's sentence, and a number past a field's `min` or `max` says the bound. `formatDiagnostic` still comes first, and `onError` still carries the engine's words.
+- **A table a proposal adds is drawn as a table**, read-only, where it read `[table]` until it was accepted.
+- **A folded row and a card's title read as printed text**, without their Markdown.
+
+### Fixed
+
+- **A date that does not exist is refused, with its digits kept.** Typing 04/31/2026 saved 04/01/2026, and 02/31/2026 saved a date in the year 1202.
+- **A refused value is marked where it is.** A number and a text box take the red edge a date did, and a list, a table or an object marks the cell at fault. `formatDiagnostic` hears a refused cell as its own `validation::*` diagnostic at its own `path`, where it heard one `edit::field_coercion_failed` for the field; a refused scalar's `args` gain `value`.
+- **One mark, one meaning.** The accent ring is keyboard focus alone, the box or row being typed in has the dark edge, pink is only a refused value, and a bibliography's warning is no longer red. A character count darkens at its limit and turns red past it.
+- **The format bar, its link prompt and the `@` menu fit a phone.** The bar scrolls sideways where it is wider than the pane, its font picker last. Escape in the link prompt goes back to the selection.
+- **The first tap in an equation's, a citation's or a picture's panel types there**, where the text went into the body. A tap outside closes the panel, blank space included, and a button tapped right after typing in it acts on what was typed. The bibliography no longer zooms the page on an iPhone.
+- **Backspace held in an empty caption stops at the block above it.**
+- **Shorter words, and one word for each thing.** Errors say what to enter, a card is "deleted", a listing is "Code" and a heading "Heading" in the `@` menu, and a value that is not among a field's choices, holds several lines or holds formatting is said plainly. New strings: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`. `noCardKinds` and `arrayDrag` are gone.
+- **Fixes to the experimental `<Fill>`:**
+  - **`<Fill>` says what is wrong with a box.** Text a box refuses, cuts off or prints as a question mark shows its reason in the note at the foot of the page, where only the red line showed, and the line stays on the closed box until the text is mended. A date box shows `YYYY-MM-DD` as it opens. `dateFormat` is a new string.
+  - **A tap on a `<Fill>` box beside the editor types in that box.** On a phone, the zoom that opened it could send the tap to another field in the editor.
+  - **On a `<Fill>` page a tint means unanswered.** The box with the focus, there or in the editor, takes an accent line along its foot instead. A signature box says that it is signed on the finished PDF at a tap and to a screen reader, and on a touch screen every box's note names it.
+  - **`<Fill>` saves no part of a number it does not take.** `1,000` stored `1`, and closing the box took the warning away. The field keeps what it held, and the box stays marked and opens on the typed text again.
+  - **`<Fill>` closes over an engine that has crashed**, where an open box threw from its teardown. The box keeps saving what is typed and reports the crash to `onError`.
+- **A page the preview cannot draw says what to do**: "This page can't be shown. Reload to try again."
+- **A number field saves the number typed, or refuses it.** A character it did not take was dropped and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1,500` saved 1.5. What is not a number now stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
+- **A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, and markup it refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
+- **An equation in a one-line field or a table cell survives an edit**, where the edit deleted it, or stopped the body saving. Equations and references draw and edit there as in a body, and in titles and list rows.
+- **An invalid cell no longer loses the edits beside it.** They stand in the control and are saved with the commit that mends the cell.
+- **A comment stays with its text** through Tab, Shift-Tab, moving a block, merging or clearing cells and pasting a copy of a table. An undo does not bring back a comment that has since been placed again.
+- **A linked image, equation or footnote keeps its link** through an edit of the field.
+- **Undo and redo.** ⌘Z after Accept reopens the item and leaves alone a value a host or another person has stored since. Redo brings back the text of a split row. Undoing a card's removal brings back the review items that name it by position. Undo after pasting several lines into a list never written unsets it.
+- **A proposal that would pass a field's `max` is not marked accepted.** Accept leaves it open, and `answerReview` leaves it out of what it answered.
+- **A refusal goes with the value it refused**, when another writer changes the field or its card becomes a kind whose field takes the value.
+- **A list keeps the caret in its row when another writer adds or removes one above**, and another writer's edit no longer reopens a slash menu that was dismissed.
+- **An image the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, draws the page without the image, and draws it again when the image comes. `flush` and `render` still wait for it.
+- **An editor in a pane scrolls down and never sideways.** A wide table in a body ends inside the pane and scrolls in its own box, and a table on a phone scrolls before it splits a word.
+- **A panel that opens under the last line in view scrolls into view.**
+- **`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
+- **A copy as text keeps a line break and an equation**, as a line end and as its TeX.
 
 ## v0.56.0 - 2026-12-22
 

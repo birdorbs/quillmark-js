@@ -140,16 +140,16 @@
 
 	const LISTS: { ordered: boolean; icon: IconName; label: string; keys: string }[] = $derived([
 		{
-			ordered: true,
-			icon: 'list-ordered',
-			label: t.strings.formatNumberedList,
-			keys: LIST_KEYS.numbered
-		},
-		{
 			ordered: false,
 			icon: 'list',
 			label: t.strings.formatBulletedList,
 			keys: LIST_KEYS.bulleted
+		},
+		{
+			ordered: true,
+			icon: 'list-ordered',
+			label: t.strings.formatNumberedList,
+			keys: LIST_KEYS.numbered
 		}
 	]);
 
@@ -329,8 +329,8 @@
 		clearTimeout(settling);
 	});
 
-	// Any close path that bypasses `sync` (e.g. Escape while the link input holds
-	// focus: bits-ui flips `open` itself) must not leave a stale prompt for the
+	// Any close path that bypasses `sync` (a press outside: bits-ui flips `open`
+	// itself) must not leave a stale prompt for the
 	// next open.
 	$effect(() => {
 		if (!open) {
@@ -543,11 +543,16 @@
 			onOpenAutoFocus={(e: Event) => e.preventDefault()}
 			onCloseAutoFocus={(e: Event) => e.preventDefault()}
 			onEscapeKeydown={(e: KeyboardEvent) => {
-				// Worked from the keyboard, Escape is the way back to the text, not a
-				// dismissal that would leave the focus on a control going away.
-				if (!keyed || linkPromptOpen) return;
-				e.preventDefault();
-				leaveBar();
+				// Escape in the prompt or in a bar worked from the keyboard is the way back
+				// to the text, not a dismissal that would leave the focus on a control
+				// going away.
+				if (linkPromptOpen) {
+					e.preventDefault();
+					cancelLink();
+				} else if (keyed) {
+					e.preventDefault();
+					leaveBar();
+				}
 			}}
 		>
 			<!-- The `child` snippet, so the surface is the primitive's content node
@@ -635,6 +640,22 @@
 										onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
 									>
 								{/each}
+								{#if listable}
+									<span class="qm-format-divider" aria-hidden="true"></span>
+									{#each LISTS as l (l.icon)}
+										<button
+											type="button"
+											class="qm-icon-btn qm-mark-btn qm-focus-ring"
+											data-qm-tip={l.label}
+											data-qm-tip-keys={keycap(l.keys)}
+											aria-label={l.label}
+											aria-keyshortcuts={keyshortcut(l.keys)}
+											aria-pressed={pressed.includes(l.icon)}
+											onmousedown={keepFocus}
+											onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
+										>
+									{/each}
+								{/if}
 								{#if fontable}
 									<span class="qm-format-divider" aria-hidden="true"></span>
 									<select
@@ -651,22 +672,6 @@
 											<option value={name}>{fontLabels[name] ?? name}</option>
 										{/each}
 									</select>
-								{/if}
-								{#if listable}
-									<span class="qm-format-divider" aria-hidden="true"></span>
-									{#each LISTS as l (l.icon)}
-										<button
-											type="button"
-											class="qm-icon-btn qm-mark-btn qm-focus-ring"
-											data-qm-tip={l.label}
-											data-qm-tip-keys={keycap(l.keys)}
-											aria-label={l.label}
-											aria-keyshortcuts={keyshortcut(l.keys)}
-											aria-pressed={pressed.includes(l.icon)}
-											onmousedown={keepFocus}
-											onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
-										>
-									{/each}
 								{/if}
 							</div>
 						{/if}
@@ -687,11 +692,23 @@
 	   `.qm-popover-surface` (controls.css); this surface's own is a row and an inset. */
 	.qm-format-popover {
 		display: flex;
+		box-sizing: border-box;
+		max-width: var(--bits-popover-content-available-width);
 		padding: var(--_qm-space);
 	}
+	/* Wider than the pane, the row scrolls under the finger, the font picker its last. */
 	.qm-format-buttons {
 		display: flex;
 		gap: var(--_qm-space-half);
+		min-width: 0;
+		margin: calc(-1 * var(--_qm-ring-reach));
+		padding: var(--_qm-ring-reach);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+	.qm-format-buttons > :global(*) {
+		flex-shrink: 0;
 	}
 	/* Chrome, type, target floor, hover fill and disabled recede come from
 	 `.qm-icon-btn` (controls.css). The ink is stated because the family deliberately
@@ -727,6 +744,7 @@
 		display: flex;
 		gap: var(--_qm-space);
 		align-items: stretch;
+		min-width: 0;
 	}
 	/* The box's recipe without `.qm-input`, which adds the `width: 100%` that would
 	   stretch this to the popover. The fill is the box's own rung and there is no
@@ -739,7 +757,11 @@
 		border-radius: var(--_qm-radius-inner);
 		background: var(--_qm-surface-well);
 		color: var(--_qm-ink);
-		min-width: 12rem;
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+	.qm-link-input:focus {
+		box-shadow: inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active);
 	}
 	.qm-link-input::placeholder {
 		color: var(--_qm-ink-label);

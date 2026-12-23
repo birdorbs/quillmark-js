@@ -121,6 +121,12 @@ describe('a bibliography', () => {
 				}
 			]
 		});
-		expect(field(target, 'Sources').textContent).toContain('Dropped one entry');
+		const scope = field(target, 'Sources');
+		const list = scope.querySelector('.qm-diag-list')!;
+		expect(list.textContent).toContain('Dropped one entry');
+		const box = scope.querySelector('textarea')!;
+		expect(box.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
+		expect(box.hasAttribute('aria-invalid')).toBe(false);
+		expect(box.hasAttribute('aria-errormessage')).toBe(false);
 	});
 });

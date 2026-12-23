@@ -91,8 +91,8 @@ export async function build(
  * Returns the entry written, with the files the quill holds and their unpacked bytes; its
  * `bundle` is the quill's `.quill` file in outDir.
  *
- * Throws `quiver_invalid` where the quill declares no quill name or no `x.y.z` version, or
- * a `.quill` does not open; `transport_error` as `build` does.
+ * Throws `quiver_invalid` where `Quill.yaml` does not parse, naming the line, where it declares
+ * no quill name or no `x.y.z` version, or where a `.quill` does not open; `transport_error` as `build` does.
  */
 export async function buildQuill(source: string, outDir: string): Promise<PackedQuill> {
 	return buildOne(source, outDir);

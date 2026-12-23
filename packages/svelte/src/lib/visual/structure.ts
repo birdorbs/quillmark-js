@@ -776,7 +776,7 @@ export function commitDiscriminant(
 
 /** `foo_bar` → `Foo bar`. */
 export function humanize(name: string): string {
-	const spaced = name.replace(/_/g, ' ').trim();
+	const spaced = name.replace(/_/g, ' ').trim().replace(/^us\b/i, 'US');
 	return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : spaced;
 }
 

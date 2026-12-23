@@ -5,7 +5,7 @@
 // (the table island's) and chrome built with one are served by the same listeners on the root
 // they stand in, and a control costs no listener of its own:
 //
-//   data-qm-tip        the control's name
+//   data-qm-tip        the control's name, empty where its shortcut alone is worth saying
 //   data-qm-tip-keys   its shortcut, as the platform prints it
 //   data-qm-tip-side   on the control or an ancestor: the box the tip stands clear of, and
 //                      `bottom` to stand under it. A floating row of controls names itself here,
@@ -109,9 +109,9 @@ function install(root: HTMLElement): () => void {
 	function raise(control: Element, arriving = true): void {
 		pending = undefined;
 		const name = control.getAttribute(TIP);
-		if (!name || !control.isConnected) return;
 		const keys = control.getAttribute(KEYS);
-		tip.replaceChildren(name);
+		if (!(name || keys) || !control.isConnected) return;
+		tip.replaceChildren(name ?? '');
 		if (keys) {
 			const cap = doc.createElement('kbd');
 			cap.textContent = keys;

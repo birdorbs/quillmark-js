@@ -1,14 +1,14 @@
 import { AppError, readApp, siteName } from '../app/config.js';
 import { pageOf } from '../app/page.js';
-import { draftsLeftOut, draftsNote, printedNote, quiverYamlNote, rootOf } from '../app/lay.js';
+import { draftsLeftOut, draftsNote, printedNote, rootOf, unreadNotes } from '../app/lay.js';
 import { runApp } from '../serve/app.js';
 import { restRoutes } from '../serve/api.js';
 import { loadCatalog } from '../serve/catalog.js';
 import { apiGuard, isLoopback } from '../serve/policy.js';
 import { Usage } from '../quill/target.js';
+import { formatter } from '../report.js';
 import {
 	allowHosts,
-	formatter,
 	openBrowser,
 	sourceOf,
 	VERSION,
@@ -38,7 +38,7 @@ function portFrom(args: Args, env: string | undefined, file: number | undefined)
 
 /**
  * The app over a set of quills: the web page that fills them in and renders in the browser,
- * and the REST API that validates and renders in child processes, from one server. The quills
+ * and the HTTP API that validates and renders in child processes, from one server. The quills
  * are packed once, without drafts unless asked, and every one is loaded before the server
  * listens. `--watch` is the author's loop over the same server: drafts packed, a repack on
  * every save, the author's controls on the page, one render process started on the first
@@ -76,7 +76,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 		source.kind === 'quills' && !drafts
 			? await draftsLeftOut(source.root, 'serve', false, ', or --watch while you write a quill')
 			: [];
-	const { port: bound, serving } = await runApp({
+	const running = runApp({
 		source,
 		drafts,
 		page: app.web.enabled ? await pageOf(app, source, io.cwd, watch) : undefined,
@@ -100,11 +100,15 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 			return { route: () => false };
 		}
 	});
+	const { port: bound, serving } = await running.catch((err: NodeJS.ErrnoException) => {
+		if (err.code === 'EADDRINUSE') throw new Error(`port ${port} is in use: pass --port <n>`);
+		throw err;
+	});
 	const url = `http://${loopback ? 'localhost' : (names[0] ?? host)}:${bound}/`;
-	io.out(`quillmark serve: ${url}`);
+	io.out(`serving ${url}`);
 	io.out(`  ${serving}`);
 	if (source.kind === 'quills')
-		for (const note of quiverYamlNote('serve', source.root, io.cwd)) io.err(printedNote(note));
+		for (const note of unreadNotes('serve', source.root, io.cwd)) io.err(printedNote(note));
 	if (left.length > 0) io.err(printedNote(draftsNote('serve', left)));
 	if (!loopback)
 		io.err(
@@ -122,10 +126,10 @@ export const serveVerb: Verb = {
 		switches: ['--open', '--drafts', '--watch'],
 		words: 1
 	},
-	summary: ['serve', 'Run the app: the web page and the REST API over the quills'],
+	summary: 'Run the app: the web page and the HTTP API',
 	help: [
 		'quillmark serve: run the app over the quills, a web page that fills them in',
-		'and a REST API that renders them, from this process. It needs no build.',
+		'and an HTTP API that renders them.',
 		'',
 		'Usage: quillmark serve [<quills>] [options]',
 		'',
@@ -139,15 +143,11 @@ export const serveVerb: Verb = {
 		'      --allow-host <h>  Also answer requests for <h>; repeat for more.',
 		'  -w, --watch           Repack and reload the page on every save, with the',
 		"                        author's controls: the loop while you write a quill.",
-		'                        A broken quill is shown, not fatal.',
 		'  -D, --drafts          Include versions below 0.1.0, as --watch does.',
 		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
 		'      --open            Open it in your browser.',
 		'',
-		'Every quill is loaded before it listens, and one that does not load stops it.',
 		'The API is under /api; GET /api/openapi.json describes it.',
-		'There is no authentication: on any address but this machine, put it behind a',
-		'proxy or a private network. Stop it with Ctrl-C.',
 		'',
 		'Examples:',
 		'  quillmark serve --watch --open',
