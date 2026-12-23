@@ -52,22 +52,6 @@ interface Named extends Shape {
 	variants?: Record<string, Record<string, Named>>;
 }
 
-/** Every label a value can stand beside, with how far in it starts. A list or a table names
- *  itself over its value, so its label is no part of the column. */
-export function columnLabels(schema: Record<string, Named>): [string, number][] {
-	const found: [string, number][] = [];
-	const walk = (fields: Record<string, Named> | undefined, inset: number) => {
-		for (const [key, field] of Object.entries(fields ?? {})) {
-			const nested = field.type?.startsWith('object');
-			if (nested) walk(field.properties, field.ui?.group ? 12 : inset);
-			else if (!field.type?.startsWith('array')) found.push([field.title ?? words(key), inset]);
-			for (const part of Object.values(field.variants ?? {})) walk(part, 12);
-		}
-	};
-	for (const kind of Object.values(schema)) walk(kind.fields, 0);
-	return found;
-}
-
 const ink = document.createElement('canvas').getContext('2d')!;
 function wide(el: Element, text: string): number {
 	const { fontWeight, fontSize, fontFamily } = getComputedStyle(el);
@@ -92,17 +76,6 @@ function need(el: HTMLElement, choices: Map<string, string>): { chip: number; va
 	};
 }
 
-/** Sets the label column to the widest label it can hold on a line. It is read off the schema, so
- *  opening a section or adding a card never moves the edge the values stand on. */
-export function fitLabels(pane: HTMLElement, labels: [string, number][]): void {
-	const label = pane.querySelector('[data-row] .qm-field-label');
-	if (!label) return;
-	const most = 7.25 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-	const widths = labels.map(([name, inset]) => Math.ceil(wide(label, name)) + inset + 1);
-	const fits = Math.max(0, ...widths.filter((width) => width <= most));
-	pane.style.setProperty('--name', `${fits || most}px`);
-}
-
 /** Marks each field that fits a label-and-value row, and where it stands in its run, so a run
  *  of them draws as one raised panel. */
 export function markRows(pane: HTMLElement, choices: Map<string, string>): void {
@@ -124,7 +97,8 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 		if (input && !input.placeholder) input.placeholder = 'Empty';
 		const least = need(el, choices);
 		const short = el.querySelector('.qm-date-wrap, .qm-input, .qm-select');
-		el.dataset.box = short && least.value <= 10 * rem ? 'short' : '';
+		const line = el.parentElement!.clientWidth;
+		el.dataset.box = short && least.value <= Math.max(10 * rem, line / 2 - 5) ? 'short' : '';
 		if (!el.matches(TOP)) {
 			el.dataset.row = 'nested';
 			continue;

@@ -10,9 +10,7 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import {
-		columnLabels,
 		dropTips,
-		fitLabels,
 		keepOpen,
 		markRows,
 		numberCards,
@@ -194,7 +192,6 @@
 		const mode = look;
 		const title = DOCS.find(([id]) => id === showing)?.[2] ?? '';
 		const choices = widestChoices(quill.schema);
-		const labels = columnLabels(quill.schema);
 		const where = () => {
 			const head = within.querySelector<HTMLElement>('.qm-main [data-title]');
 			const top = within.getBoundingClientRect().top;
@@ -210,7 +207,6 @@
 			if (title) raiseTitle(within, title);
 			headCards(within, 'Title');
 			markRows(within, choices);
-			fitLabels(within, labels);
 			if (mode === 'sized') sizeChips(within, quill.schema);
 			numberCards(within);
 			dropTips(within);

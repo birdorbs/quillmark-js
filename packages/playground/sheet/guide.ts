@@ -62,9 +62,17 @@ const texts = (seed: unknown): string[] =>
 const bare = (text: string) => text.replace(/\s+/g, '');
 const article = (noun: string) => (/^[aeiou]/i.test(noun) ? 'an' : 'a');
 
+/** How wide a name is on one line, wrapped or not. */
+function inked(name: Element): number {
+	const range = document.createRange();
+	range.selectNodeContents(name);
+	return [...range.getClientRects()].reduce((sum, line) => sum + line.width, 0);
+}
+
 /** Says in each unanswered field whether the document needs it, and marks the text a new card
  *  arrives holding as a sample until it is typed over. */
 export function invite(pane: HTMLElement, schema: QuillSchema): void {
+	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	for (const field of pane.querySelectorAll<HTMLElement>(FIELD)) {
 		const kind = kindOf(field, schema);
 		const own = kind && schemaOf(field, kind);
@@ -76,6 +84,11 @@ export function invite(pane: HTMLElement, schema: QuillSchema): void {
 			own.type.endsWith('?');
 		const ask = !blank(field) ? '' : spare ? 'spare' : none ? 'need' : '';
 		if (field.dataset.ask !== ask) field.dataset.ask = ask;
+		// Where the word wraps under a long label it stays once the field is filled: a line that
+		// went at the first keystroke would move the fields below.
+		const name = field.querySelector('.qm-field-label > span');
+		const room = field.querySelector('.qm-field-label-row')?.clientWidth;
+		if (name && room) field.toggleAttribute('data-spare', spare && inked(name) + 5.5 * rem > room);
 		// A date and a list draw a hint of their own where the word would stand.
 		field.toggleAttribute('data-ask-label', !!field.querySelector('.qm-date, .qm-array-foot'));
 		const label = field.querySelector('.qm-field-label')?.textContent?.trim() ?? '';

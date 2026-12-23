@@ -11,9 +11,7 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import {
-		columnLabels,
 		dropTips,
-		fitLabels,
 		keepOpen,
 		markRows,
 		widestChoices,
@@ -274,7 +272,6 @@
 		const name = DOCS.find(([id]) => id === picked)?.[3] ?? '';
 		const within = pane;
 		const choices = widestChoices(open.quill.schema);
-		const labels = columnLabels(open.quill.schema);
 		let title: HTMLElement | undefined;
 		const where = () => {
 			if (!title?.isConnected) return void (placed = false);
@@ -289,7 +286,6 @@
 			place = title?.querySelector('.ProseMirror')?.textContent || 'Top of the document';
 			headCards(within, 'Title');
 			markRows(within, choices);
-			fitLabels(within, labels);
 			numberCards(within);
 			dropTips(within);
 			invite(within, open!.quill.schema);
@@ -305,6 +301,9 @@
 		watch.observe(within, { childList: true, characterData: true, subtree: true });
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
+		// Whether a choice's longest word fits half the line turns on how wide the pane is.
+		const sized = new ResizeObserver(left);
+		sized.observe(within);
 		stood = undefined;
 		within.scrollTop = 0;
 		settle();
@@ -313,6 +312,7 @@
 		return () => {
 			unpick();
 			watch.disconnect();
+			sized.disconnect();
 			within.removeEventListener('scroll', where);
 			within.removeEventListener('focusout', left);
 			clearTimeout(after);
