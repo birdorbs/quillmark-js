@@ -10,13 +10,17 @@
 
 **A press on an equation, a footnote or a reference puts the caret in its panel.** The panel opened with the focus still in the text, so what was typed next landed after the equation, and a finger on the panel's input closed it. An arrow key still only selects. Shift+Enter in a display equation's input begins a row, and Backspace in an emptied input removes the equation or the footnote.
 
+**What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
+
+**Equations are drawn wherever they are named.** The `@` menu and a reference draw an equation of one row, where they showed its TeX. An empty equation reads "Equation". `/` offers **Inline equation** beside **Equation**. The arrow keys stop on a display equation from either side. An equation wider than the text fades at the end it is cut. `AtomStrings` gains `equationBlank`, and `slashName` answers for `inline-equation`.
+
 **A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
 
 **What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes. The `bibliography` field takes a `.bib` file by a button or a drop.
 
 **A selected picture has a width as well as its alt text**, in one panel.
 
-**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation keeps its TeX and a citation its entry.
+**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation is drawn and a citation keeps its entry.
 
 **A heading and a subheading draw larger than the text**, each a step of the scale over the leaf's size, where every level drew at the body's. A level past the second keeps the body's size.
 

@@ -73,8 +73,17 @@ function draw(katex: Katex, into: HTMLElement, tex: string, display: boolean): b
 export class MathMark {
 	#tex = '';
 	#display = false;
+	#sized: ResizeObserver | undefined;
 
-	constructor(readonly dom: HTMLElement) {}
+	/** `blank` names an equation with no TeX yet, which has nothing else to show. */
+	constructor(
+		readonly dom: HTMLElement,
+		readonly blank: () => string = () => ''
+	) {}
+
+	destroy(): void {
+		this.#sized?.disconnect();
+	}
 
 	/**
 	 * Draw `tex`: its source until KaTeX is in and where KaTeX does not read it. While it is being
@@ -84,7 +93,13 @@ export class MathMark {
 	set(tex: string, display: boolean, typed = false): void {
 		this.#tex = tex;
 		this.#display = display;
-		if (!tex.trim()) return this.#spell();
+		if (display) this.watch();
+		this.dom.toggleAttribute('data-qm-blank', !tex.trim());
+		if (!tex.trim()) {
+			this.dom.removeAttribute('data-qm-source');
+			this.dom.textContent = this.blank();
+			return;
+		}
 		if (!loaded) {
 			this.#spell();
 			void load().then((katex) => {
@@ -94,6 +109,22 @@ export class MathMark {
 		}
 		if (draw(loaded, this.dom, tex, display)) this.dom.removeAttribute('data-qm-source');
 		else if (!typed) this.#spell();
+		this.#clipped();
+	}
+
+	/** Mark each end the drawing runs past its box, which `prose.css` fades. */
+	#clipped(): void {
+		const { scrollLeft, scrollWidth, clientWidth } = this.dom;
+		this.dom.toggleAttribute('data-qm-clip-start', scrollLeft > 1);
+		this.dom.toggleAttribute('data-qm-clip-end', scrollWidth - clientWidth - scrollLeft > 1);
+	}
+
+	/** Keep the ends marked as the box is laid out, resized and scrolled. */
+	watch(): void {
+		if (this.#sized || typeof ResizeObserver === 'undefined') return;
+		this.#sized = new ResizeObserver(() => this.#clipped());
+		this.#sized.observe(this.dom);
+		this.dom.addEventListener('scroll', () => this.#clipped(), { passive: true });
 	}
 
 	#spell(): void {
@@ -101,4 +132,16 @@ export class MathMark {
 		this.dom.textContent = `${fence}${this.#tex}${fence}`;
 		this.dom.toggleAttribute('data-qm-source', true);
 	}
+}
+
+/** `tex` drawn in a line, for words that name an equation: a reference's, a menu row's. */
+export function inlineMath(tex: string, doc: Document = document): HTMLElement {
+	const dom = doc.createElement('span');
+	dom.className = 'qm-math-name';
+	dom.setAttribute('role', 'math');
+	dom.setAttribute('aria-label', tex);
+	const mark = new MathMark(dom);
+	mark.watch();
+	mark.set(tex, false);
+	return dom;
 }

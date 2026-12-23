@@ -114,6 +114,7 @@ describe('the vocabulary is the block shapes a pick fills, one implementation be
 			'code',
 			'table',
 			'equation',
+			'inline-equation',
 			'footnote'
 		]);
 		field.destroy();
@@ -182,7 +183,14 @@ describe('a name is offered only where its command would run', () => {
 	it("offers the lists and the islands past a block's head, the rest turning the block", () => {
 		const { field, view, state } = leaf('para');
 		typeAt(field, view, 4, ' /');
-		expect(state()?.items).toEqual(['list', 'numbered-list', 'table', 'equation', 'footnote']);
+		expect(state()?.items).toEqual([
+			'list',
+			'numbered-list',
+			'table',
+			'equation',
+			'inline-equation',
+			'footnote'
+		]);
 		field.destroy();
 	});
 
@@ -200,7 +208,13 @@ describe('a name is offered only where its command would run', () => {
 	it("offers the same inside an item's first block, where a wrap would nest the item's own text", () => {
 		const { field, view, state } = leaf('- alpha beta');
 		typeAt(field, view, 6, '/');
-		expect(state()?.items).toEqual(['numbered-list', 'table', 'equation', 'footnote']);
+		expect(state()?.items).toEqual([
+			'numbered-list',
+			'table',
+			'equation',
+			'inline-equation',
+			'footnote'
+		]);
 		field.destroy();
 	});
 

@@ -321,7 +321,7 @@ describe('a reference draws', () => {
 		['@{vaswani} [p. 7]', 'Vaswani et al. (2017, p. 7)'],
 		['[@bare]', '[bare]'],
 		['@tbl:mine', 'Table: Totals by year'],
-		['[@eq:one, left]', 'Equation: a+b, left'],
+		['[@eq:one, left]', 'Equation: $a+b$, left'],
 		['@sec:thanks', 'Section: Thanks'],
 		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]'],
 		['[@nobody, p. 7]', '[@nobody, p. 7]']

@@ -117,6 +117,35 @@ describe("an equation's input", () => {
 	});
 });
 
+describe('an arrow key against a display equation', () => {
+	/** Heading, equation, text: the caret at the end of the heading. */
+	function above() {
+		const at = selected('# Over\n\n$$a$$\n\nUnder');
+		at.view.endOfTextblock = () => true;
+		const end = at.view.state.doc.firstChild!.nodeSize - 1;
+		at.view.dispatch(at.view.state.tr.setSelection(Selection.near(at.view.state.doc.resolve(end))));
+		return at;
+	}
+	const onEquation = ({ state }: EditorView) =>
+		state.selection instanceof NodeSelection && state.selection.node.type.name === 'island_inline';
+
+	it.each(['ArrowRight', 'ArrowDown'])('%s from the text above selects it', (key) => {
+		const { view, destroy } = above();
+		press(view, key);
+		expect(onEquation(view)).toBe(true);
+		destroy();
+	});
+
+	it.each(['ArrowLeft', 'ArrowUp'])('%s off it goes to the text above', (key) => {
+		const { view, destroy } = above();
+		press(view, 'ArrowRight');
+		press(view, key);
+		expect(onEquation(view)).toBe(false);
+		expect(view.state.selection.$from.parent.textContent).toBe('Over');
+		destroy();
+	});
+});
+
 describe('a footnote', () => {
 	it('shows its note in the panel, named on its mark', () => {
 		const { view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
@@ -171,7 +200,7 @@ describe('an atom the insert menu places', () => {
 		return { doc, view, destroy: () => field.destroy() };
 	}
 
-	it.each(['equation', 'footnote'])('%s opens on its input', (name) => {
+	it.each(['equation', 'inline-equation', 'footnote'])('%s opens on its input', (name) => {
 		const { view, destroy } = placed(name);
 		expect(panel(view).hidden).toBe(false);
 		expect(document.activeElement).toBe(input(view));
