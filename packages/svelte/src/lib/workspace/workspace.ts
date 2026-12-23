@@ -13,7 +13,7 @@ import {
 	type Quill,
 	type RenderResult
 } from '@quillmark/wasm';
-import type { DocPath, Landing, Place } from '../core/address.js';
+import { enclosing, type DocPath, type Landing, type Place } from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
@@ -39,8 +39,8 @@ export interface WorkspaceEditor {
  *  them. */
 export interface WorkspacePreview {
 	refresh(change: ChangeSet): void;
-	focusPosition(at: Place): void;
-	endFollow(): void;
+	/** Brings an edit into view once a recompile holds it. */
+	followEdit(at: Landing): void;
 	/** Marks the active field's place on the page. Without it, the page carries no mark. */
 	markField?(field: DocPath | undefined): unknown;
 }
@@ -147,6 +147,12 @@ export interface Workspace<S extends PreviewSession = LiveSession> {
 	dispose(unmounted?: () => Promise<void>): Promise<void>;
 }
 
+/** Whether `path` is `field` or a place inside it. */
+function within(path: DocPath, field: DocPath): boolean {
+	for (let at: DocPath | undefined = path; at; at = enclosing(at)) if (at === field) return true;
+	return false;
+}
+
 /** What makes two diagnostics the same one: one message at two lines of a plate is two. */
 const keyOf = (d: Diagnostic): string =>
 	[
@@ -225,6 +231,38 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 	/** The map between the document's places and those of what the session last compiled. */
 	let projection = SAME;
 	let review: WorkspaceState['review'] = 'none';
+	/** The field the focus is in, and the caret last reported, as the document names them. */
+	let active: DocPath | undefined;
+	let caret: Place | undefined;
+	/** Whether a prose edit is being reported, whose caret the editor names next in the same call. */
+	let typing = false;
+
+	function follow(at: Landing): void {
+		const shown = projection.toProjection(at);
+		if (shown) opts.preview()?.followEdit(shown);
+	}
+
+	/** Have the page show what an edit changed. */
+	function show({ source, op, path }: EditorChange): void {
+		if (source === 'structure') {
+			// Both name another card once the cards have moved.
+			if (op) {
+				active = undefined;
+				opts.preview()?.markField?.(undefined);
+			}
+			if (op && op.op !== 'remove' && path) follow({ field: path });
+			return;
+		}
+		if (!path) return;
+		if (source === 'prose') {
+			typing = true;
+			queueMicrotask(() => (typing = false));
+			return follow(caret?.field === path ? caret : { field: path });
+		}
+		// The focus names the row an array's edit was made in, unless the edit is to another field: an
+		// undo, or a box that commits as it loses the focus.
+		follow({ field: active && within(active, path) ? active : path });
+	}
 	/** The attach in flight, which the compile it holds back waits on. */
 	let supplying: Promise<void> | undefined;
 	/** The compile a Worker is running, which the next one waits on. */
@@ -579,18 +617,16 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		doc,
 		editor: {
 			onChange(change) {
+				if (!disposed) show(change);
 				wrote(change.source === 'structure');
 			},
 			onCaretMove(at) {
-				if (disposed) return;
-				const shown = projection.toProjection(at);
-				if (shown) opts.preview()?.focusPosition(shown);
+				caret = at;
+				if (typing && !disposed) follow(at);
 			},
-			onActiveLeafChange(active) {
-				if (disposed) return;
-				const preview = opts.preview();
-				preview?.endFollow();
-				preview?.markField?.(active && projection.toProjection(active.field));
+			onActiveLeafChange(leaf) {
+				active = leaf?.field;
+				if (!disposed) opts.preview()?.markField?.(active && projection.toProjection(active));
 			},
 			onFocusLeave() {
 				if (!disposed) opts.preview()?.markField?.(undefined);
