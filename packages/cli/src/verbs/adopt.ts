@@ -1,8 +1,9 @@
 import { stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { adopt as adoptProject, type Converted } from '../quill/adopt.js';
-import { EXIT, toReport } from '../report.js';
-import { formatter, JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
+import { inPath } from '../quill/paths.js';
+import { EXIT, formatter, toReport } from '../report.js';
+import { JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 
 /** What adopt laid in the quill, by its top-level entry, and their size: an adopted project
  *  is the user's own directory, and what it gained is theirs to commit or ignore. */
@@ -56,21 +57,22 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 	const format = await formatter();
 	for (const said of adopted.warnings) io.err(format(said));
 	const { quill, packages, fonts, form } = adopted;
-	io.out(`quillmark adopt ${adopted.source}: quill '${quill.name}' at ${quill.path}`);
+	io.out(`quill ${quill.name}@${quill.version} ${inPath(quill.path)}, from ${adopted.source}`);
 	if (form !== undefined) {
 		io.out(described(form));
 		for (const note of form.notes) io.out(`  ${note}`);
 	}
 	for (const { spec, license } of packages)
-		io.out(`  vendored ${spec} (${license ?? 'no licence named'})`);
-	for (const family of fonts) io.out(`  carried ${family}`);
+		io.out(`  added ${spec} (${license ?? 'no licence named'})`);
+	for (const family of fonts) io.out(`  added the font ${family}`);
 	io.out(
 		adopted.files.length > 0
 			? await wrote(adopted.files, quill.path, io.cwd)
 			: '  wrote nothing: every package and font it reaches is in place'
 	);
-	io.out(`\nNext:\n  ${adopted.next}`);
-	const { warnings, files, next, ...rest } = adopted;
+	const { warnings, files, next, fieldless, ...rest } = adopted;
+	io.out(`\nNext:\n  ${next}`);
+	if (fieldless) io.out('\nIt has no fields yet: `npx quillmark docs wrapping-typst-templates`');
 	return {
 		code: EXIT.ok,
 		report: { ok: true, files, diagnostics: warnings.map(toReport), next, ...rest }
@@ -80,16 +82,14 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 export const adoptVerb: Verb = {
 	run: adopt,
 	spec: { values: ['--out', '--name'], words: 1 },
-	summary: ['adopt <main.typ | form.pdf>', 'Make a Typst project or a PDF form a quill'],
+	summary: 'Turn a Typst project or a PDF form into a quill',
 	help: [
 		'quillmark adopt: make a Typst project, a Typst Universe template, or a PDF form a quill.',
 		'',
 		'Usage: quillmark adopt [<main.typ> | <form.pdf> | <quill> | @preview/<name>[:<version>]] [options]',
 		'',
-		"  <main.typ>            The project's main file. The quill is the directory",
-		'                        holding it, adopted where it stands: adopt adds',
-		'                        Quill.yaml, the packages it imports and the fonts it',
-		'                        needs, and changes no file of yours.',
+		"  <main.typ>            The project's main file; adds Quill.yaml, packages and",
+		'                        fonts beside it.',
 		'  <quill>               A quill adopt made: adds what its plate has come to',
 		'                        import. Default: the quill you are in.',
 		'  <form.pdf>            A PDF form, fillable or XFA, as an acroform quill that',
@@ -101,17 +101,16 @@ export const adoptVerb: Verb = {
 		'Options:',
 		'  -o, --out <dir>       Lay the quill in <dir> instead, an empty or new',
 		'                        directory.',
-		"      --name <name>     The quill's name, snake_case. Default: the",
-		"                        directory's name.",
+		"      --name <name>     The quill's name, snake_case. Default: <name> from",
+		'                        <name>/<x.y.z>/, which gives the version too, else',
+		"                        the PDF's, the template's or the project directory's.",
 		JSON_OPTION,
 		'',
-		'Everything in the directory becomes the quill: move out what is not part of it.',
-		'Run it again after adding an import or a font, and it adds what is missing;',
-		'Quill.yaml is kept as it is, and nothing is removed.',
+		'Run it again after adding an import or a font, and it adds what is missing.',
 		'',
 		'Examples:',
 		'  quillmark adopt main.typ            This project, here',
-		'  quillmark adopt form.pdf -o quills/leave/0.1.0 --name leave',
+		'  quillmark adopt form.pdf -o quills/leave/0.1.0',
 		'  quillmark adopt @preview/charged-ieee'
 	].join('\n')
 };

@@ -9,44 +9,31 @@
 import type { Diagnostic } from '@quillmark/wasm';
 import { message } from '../check.js';
 import { Usage } from '../quill/target.js';
-import { EXIT, toReport, type Report } from '../report.js';
-import { VERSION, formatter, parse, type Io } from '../verbs/grammar.js';
+import { EXIT, formatter, toReport, type Report } from '../report.js';
+import { VERSION, parse, type Io } from '../verbs/grammar.js';
 import { GROUPS, JSON_VERBS, VERBS, VERB_GONE, VERB_HABIT } from '../verbs/index.js';
 
 function usage(verb?: string): string {
 	if (verb !== undefined && Object.hasOwn(VERBS, verb)) return VERBS[verb]!.help;
-	const verbs = GROUPS.map(([title, names]) =>
-		[
-			title,
-			...names.map((name) => {
-				const [said, does] = VERBS[name]!.summary;
-				return `  ${said.padEnd(20)}${does}`;
-			})
-		].join('\n')
-	);
+	const width = Math.max(...Object.keys(VERBS).map((name) => name.length)) + 3;
+	const verbs = GROUPS.flatMap(([title, names]) => [
+		title,
+		...names.map((name) => `  ${name.padEnd(width)}${VERBS[name]!.summary}`)
+	]);
 	return [
 		`quillmark ${VERSION}: build fill-in document forms, render them to PDF or Word,`,
 		'and serve them as an app.',
 		'',
 		'Usage: quillmark <verb> [<quill>] [options]',
 		'',
-		verbs.join('\n\n'),
+		...verbs,
 		'',
-		'A verb works on the quill you are in unless you name one: a directory',
-		'holding Quill.yaml, a .quill file, a directory holding quills/, or a',
-		"quill's name there, the quill at quills/<name>/<version>/. letter and",
-		'letter@0.1 are names, ./letter is a path.',
+		'<quill> is a directory, a .quill file, or a name in quills/ (letter, letter@0.1).',
+		'Default: the quill you are in.',
 		'',
-		'Exit 0 when it is done, 1 when the quill or the document is wrong, 2 when',
-		'the command is wrong.',
+		"quillmark <verb> --help lists a verb's options.",
 		'',
-		'Run quillmark <verb> --help for its options.',
-		'',
-		'Give us a star if this was useful: https://github.com/birdorbs/quillmark',
-		'',
-		'Example: a Typst project as a quill, rendered to Word',
-		'  quillmark adopt main.typ',
-		'  quillmark render -f docx'
+		'Give us a star if this was useful: https://github.com/birdorbs/quillmark'
 	].join('\n');
 }
 

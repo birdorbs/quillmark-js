@@ -13,7 +13,7 @@ import type { OutputFormat } from '@quillmark/wasm';
 import { loadSuite, texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { unique } from './report.js';
 import { Usage, type QuillAt } from './quill/target.js';
-import { OUT } from './quill/paths.js';
+import { OUT, readNamed, readNamedText, shellWord } from './quill/paths.js';
 
 const FORMATS: readonly OutputFormat[] = ['pdf', 'svg', 'png', 'docx'];
 /** The formats that render one file a page. */
@@ -146,7 +146,7 @@ export async function render(req: RenderRequest): Promise<Rendered> {
 	if (req.document !== undefined) read.push(req.document);
 	try {
 		const own = await Promise.all(
-			req.fonts.map(async (f) => new Uint8Array(await readFile(resolve(req.cwd, f))))
+			req.fonts.map(async (f) => new Uint8Array(await readNamed(resolve(req.cwd, f), f)))
 		);
 		const engine = new Engine({ fonts: [...own, ...(await loadSuite())] });
 		const options = {
@@ -257,8 +257,8 @@ const UNKNOWN_FAMILY = 'unknown font family: ';
 
 /**
  * `diagnostics` with a hint naming what fixes a package or font the quill directory at `quill`
- * lacks: `adopt` fetches a `@preview` package and carries a family `@quillmark/fonts` lays,
- * and any other family's files go in `assets/fonts/`. Render itself fetches nothing. A `.quill`
+ * lacks: `adopt` adds a `@preview` package and a family `@quillmark/fonts` lays, and any other
+ * family's files go in `assets/fonts/`. The verb that reports it fetches nothing. A `.quill`
  * file is no directory adopt tops up, and its diagnostics keep the engine's hints.
  */
 export async function withAdoptHints(
@@ -268,8 +268,7 @@ export async function withAdoptHints(
 ): Promise<Diagnostic[]> {
 	if (!existsSync(quill) || !(await stat(quill)).isDirectory()) return diagnostics;
 	const path = relative(cwd, quill).split(sep).join('/');
-	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
-	const adopt = ['npx quillmark adopt', ...(path === '' ? [] : [shown])].join(' ');
+	const adopt = `\`${['npx quillmark adopt', ...(path === '' ? [] : [shellWord(path)])].join(' ')}\` adds it`;
 	const fonts = `${path === '' ? '' : `${path}/`}assets/fonts/`;
 	let carried: Set<string> | undefined;
 	const carries = async (family: string): Promise<boolean> => {
@@ -284,14 +283,12 @@ export async function withAdoptHints(
 		diagnostics.map(async (d) => {
 			const spec = d.args?.package;
 			if (d.code === PACKAGE_NOT_FOUND && typeof spec === 'string' && spec.startsWith('@preview/'))
-				return { ...d, hint: `${adopt} fetches the packages it imports` };
+				return { ...d, hint: adopt };
 			if (d.message.startsWith(UNKNOWN_FAMILY)) {
 				const family = d.message.slice(UNKNOWN_FAMILY.length);
 				return {
 					...d,
-					hint: (await carries(family))
-						? `${adopt} carries it into ${fonts}`
-						: `adopt carries no font of this family: put its files in ${fonts}`
+					hint: (await carries(family)) ? adopt : `put the font's files in ${fonts}`
 				};
 			}
 			return d;
@@ -348,11 +345,10 @@ async function documentOf(
 	quill: Quill,
 	req: RenderRequest
 ): Promise<{ doc: Document; what: string }> {
-	if (req.document !== undefined)
-		return {
-			doc: quill.parse(await readFile(req.document, 'utf8')),
-			what: relative(req.cwd, req.document) || req.document
-		};
+	if (req.document !== undefined) {
+		const what = relative(req.cwd, req.document) || req.document;
+		return { doc: quill.parse(await readNamedText(req.document, what)), what };
+	}
 	if (!req.blank) {
 		const example = quill.exampleDocument();
 		if (example) return { doc: example, what: 'example' };

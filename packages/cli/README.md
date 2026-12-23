@@ -1,6 +1,6 @@
 # quillmark
 
-`npx quillmark` turns a document template into a form people fill in, and renders what they enter as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and a REST API for code.
+`npx quillmark` turns a document template into a form people fill in, and renders what they enter as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and an HTTP API for code.
 
 The template is a quill: a directory holding `Quill.yaml`, which declares the fields, and a layout that prints them, in Typst or over an existing PDF form. [Concepts](https://quillmark.dev/getting-started/concepts/) defines the other terms.
 
@@ -43,10 +43,10 @@ A PDF form, fillable or XFA, becomes a quill that fills the form's own fields:
 
 ```sh
 npx quillmark adopt leave-request.pdf
-npx quillmark render leave_request -o example.pdf
+npx quillmark serve leave_request --watch --open
 ```
 
-`adopt` lays the quill in a new directory named after the file, or where `-o` names, and leaves your PDF as it is. It prints each font it substituted and each thing it could not carry over. The field names come from the form, so rename the unclear ones: a field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [PDF Form Quills](https://quillmark.dev/quills/acroform-backend/) describes the files.
+`adopt` lays the quill in a new directory named after the file, or where `-o` names, such as `-o quills/leave/0.1.0`, and leaves your PDF as it is. It prints each font it substituted and each thing it could not carry over. The field names come from the form, so rename the unclear ones: a field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [PDF Form Quills](https://quillmark.dev/quills/acroform-backend/) describes the files.
 
 ## Building a quill with Claude Code
 

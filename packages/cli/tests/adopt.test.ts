@@ -89,6 +89,23 @@ describe('adopt', () => {
 	);
 
 	it(
+		'names and versions a quill laid at <name>/<x.y.z>/ after the path, and by --name over it',
+		async () => {
+			const cwd = await temp.dir();
+			const lay = async (out: string, name?: string) =>
+				(await adopt({ source: '@preview/plain-letter', out, name, cwd, fetch: SERVED })).quill;
+			expect(await lay('quills/cv/0.3.0')).toMatchObject({ name: 'cv', version: '0.3.0' });
+			expect(await lay('quills/note/0.3.0', 'mine')).toMatchObject({
+				name: 'mine',
+				version: '0.3.0'
+			});
+			const yaml = await readFile(join(cwd, 'quills/cv/0.3.0/Quill.yaml'), 'utf8');
+			expect(yaml).toMatch(/^ {2}name: "cv"\n {2}version: 0\.3\.0$/m);
+		},
+		RENDER_MS
+	);
+
+	it(
 		'adopts a local project where it stands, carrying only the Typst faces it sets text in',
 		async () => {
 			const cwd = await temp.dir();

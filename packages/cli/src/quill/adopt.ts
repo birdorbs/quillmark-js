@@ -14,7 +14,10 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
 import { texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { readQuillTree } from '@quillmark/quiver/node';
-import { within } from './paths.js';
+import { formatter } from '../report.js';
+import { fieldless } from '../render.js';
+import { identity, snakeCase } from './identity.js';
+import { openIn, shellWord, within } from './paths.js';
 import { Usage, typstMain } from './target.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
@@ -25,7 +28,7 @@ export interface Adopted {
 	quill: { name: string; version: string; path: string; plate?: string };
 	/** The project's main file, the PDF form, or the Universe package as `@preview/name:version`. */
 	source: string;
-	/** Each package vendored, in the order it was reached. */
+	/** Each package added, in the order it was reached. */
 	packages: { spec: string; license?: string }[];
 	/** Each of the Typst CLI's families carried into `assets/fonts/`. */
 	fonts: string[];
@@ -36,6 +39,8 @@ export interface Adopted {
 	files: string[];
 	/** What to run or do next. */
 	next: string;
+	/** Whether the quill declares nothing a document fills, as a fresh Typst adoption does. */
+	fieldless: boolean;
 }
 
 /** A PDF form as `form-quill.mjs` reads it, less the files it writes. */
@@ -65,8 +70,6 @@ export interface AdoptOptions {
 	fetch?: Fetch;
 }
 
-/** The first released version, as `init` writes, so every verb serves and builds the quill. */
-const VERSION = '0.1.0';
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
 /** The package a render generates from a document's data; `typstWorkspace` returns it. */
@@ -80,15 +83,6 @@ const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?
 const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
 const UNKNOWN_FAMILY = 'unknown font family: ';
 const ESCAPES_ROOT = 'would escape the project root';
-
-/** `name` as a quill name: lowercase ASCII, digits and `_`, opening with a letter. */
-export function snakeCase(name: string): string {
-	const out = name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '_')
-		.replace(/^_+|_+$/g, '');
-	return /^[a-z]/.test(out) ? out : `project_${out}`.replace(/_+$/, '');
-}
 
 async function writeTree(root: string, files: Files): Promise<void> {
 	for (const [path, bytes] of files) {
@@ -119,10 +113,14 @@ function withNamespace(manifest: string, namespace: string): string {
 
 const yaml = (value: string): string => JSON.stringify(value);
 
-function quillYaml(name: string, plate: string, listed: Listed | undefined): string {
+function quillYaml(
+	{ name, version }: { name: string; version: string },
+	plate: string,
+	listed: Listed | undefined
+): string {
 	const quill = [
 		`name: ${yaml(name)}`,
-		`version: ${VERSION}`,
+		`version: ${version}`,
 		'backend: typst',
 		`description: ${yaml(listed?.description ?? `Adopted from the Typst project ${plate}.`)}`
 	];
@@ -149,6 +147,14 @@ function quillYaml(name: string, plate: string, listed: Listed | undefined): str
 	].join('\n');
 }
 
+/** A quill the project already holds. */
+interface Existing {
+	name: string;
+	version: string;
+	plate: string;
+	fieldless: boolean;
+}
+
 /** `dir` where it holds `Quill.yaml`. */
 function quillDirectory(dir: string): string | undefined {
 	return existsSync(join(dir, 'Quill.yaml')) ? dir : undefined;
@@ -162,8 +168,8 @@ function enclosingQuill(from: string): string | undefined {
 	}
 }
 
-/** The name and plate an existing `Quill.yaml` declares, read as a render reads them. */
-async function declared(project: Files): Promise<{ name: string; plate: string }> {
+/** What an existing `Quill.yaml` declares, read as a render reads it. */
+async function declared(project: Files): Promise<Existing> {
 	const { init, Engine, typstWorkspace } = await import('@quillmark/wasm');
 	const { Quill } = await init();
 	const quill = Quill.fromTree(project);
@@ -171,10 +177,17 @@ async function declared(project: Files): Promise<{ name: string; plate: string }
 	try {
 		if (quill.backendId !== 'typst')
 			throw new Error(
-				`the quill's backend is ${quill.backendId}, and adopt tops up a Typst quill alone`
+				quill.backendId === 'acroform'
+					? 'this quill is a PDF form: there is nothing to add'
+					: `adopt adds to a Typst quill, and this quill's backend is ${quill.backendId}`
 			);
 		const { plateFile } = await typstWorkspace(new Engine(), quill, doc);
-		return { name: quill.metadata.name, plate: plateFile };
+		return {
+			name: quill.metadata.name,
+			version: quill.metadata.version,
+			plate: plateFile,
+			fieldless: fieldless(quill)
+		};
 	} finally {
 		doc.free();
 		quill.free();
@@ -189,14 +202,6 @@ async function assertEmpty(out: string): Promise<void> {
 		throw new Error(`${out} is not empty; name an empty or new directory`);
 }
 
-/** The quill name `name` asks for, else one made from `fallback`. */
-function quillNameOf(name: string | undefined, fallback: string): string {
-	const quillName = name ?? snakeCase(fallback);
-	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
-		throw new Error(`a quill's name is snake_case, and "${quillName}" is not`);
-	return quillName;
-}
-
 /** A PDF form as an acroform quill, rendered once before anything is written. */
 async function adoptForm(
 	source: string,
@@ -205,8 +210,9 @@ async function adoptForm(
 	const at = resolve(cwd, source);
 	if (!existsSync(at) || !(await stat(at)).isFile())
 		throw new Usage(`${source} is not a file: name the PDF form to make a quill of`);
-	const quillName = quillNameOf(name, basename(at).replace(/\.pdf$/i, ''));
-	const target = resolve(cwd, out ?? quillName);
+	const stem = basename(at).replace(/\.pdf$/i, '');
+	const target = resolve(cwd, out ?? name ?? snakeCase(stem));
+	const quillId = identity(target, stem, name);
 	await assertEmpty(target);
 	const said = relative(cwd, at).split(sep).join('/') || basename(at);
 
@@ -216,10 +222,11 @@ async function adoptForm(
 			quill: { name: string; version: string }
 		) => Promise<Converted & { files: Files }>;
 	};
-	const { files, ...form } = await formQuill(at, { name: quillName, version: VERSION });
+	const { files, ...form } = await formQuill(at, quillId);
 
 	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
-	const { Quill, formatDiagnostic } = await init();
+	const { Quill } = await init();
+	const format = await formatter();
 	const warnings: Diagnostic[] = [];
 	const quill = Quill.fromTree(files);
 	const doc = quill.seedDocument();
@@ -229,7 +236,7 @@ async function adoptForm(
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
 		throw new Error(
-			`${said} does not convert to a quill that renders, and nothing was written\n${err.diagnostics.map((d) => formatDiagnostic(d)).join('\n')}`
+			`${said} does not convert to a quill that renders, and nothing was written\n${err.diagnostics.map(format).join('\n')}`
 		);
 	} finally {
 		doc.free();
@@ -238,23 +245,16 @@ async function adoptForm(
 
 	await writeTree(target, files);
 	const path = relative(cwd, target) || '.';
-	const inQuiver = path.split(sep).join('/') === `quills/${quillName}/${VERSION}`;
-	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
 	return {
-		quill: { name: quillName, version: VERSION, path },
+		quill: { ...quillId, path },
 		source: said,
 		packages: [],
 		fonts: [],
 		warnings,
 		form,
 		files: [...files.keys()].map((file) => relative(cwd, join(target, file)).split(sep).join('/')),
-		next: [
-			'npx quillmark render',
-			inQuiver ? quillName : shown === '.' ? [] : shown,
-			`-o ${quillName}-example.pdf`
-		]
-			.flat()
-			.join(' ')
+		next: openIn(path),
+		fieldless: false
 	};
 }
 
@@ -281,8 +281,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	let named: string;
 	/** What to do where the plate reads a file above the quill, for a project on disk. */
 	let escaped: string | undefined;
-	/** The quill's own name and plate, where the project already holds a `Quill.yaml`. */
-	let adopted: { name: string; plate: string } | undefined;
+	/** The quill itself, where the project already holds a `Quill.yaml`. */
+	let adopted: Existing | undefined;
 
 	const spec = source === undefined ? null : UNIVERSE_SPEC.exec(source);
 	if (spec !== null) {
@@ -373,10 +373,13 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		said = relative(cwd, join(root, plate)).split(sep).join('/') || plate;
 		named = basename(root);
 	}
-	const quillName = adopted?.name ?? quillNameOf(name, named);
+	const quillId =
+		adopted === undefined
+			? identity(target, named, name)
+			: { name: adopted.name, version: adopted.version };
 
 	if (adopted === undefined)
-		laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillName, plate, template)));
+		laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillId, plate, template)));
 
 	const packages: Adopted['packages'] = [];
 	const warnings: Diagnostic[] = [];
@@ -426,7 +429,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	}
 
 	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
-	const { Quill, formatDiagnostic } = await init();
+	const { Quill } = await init();
+	const format = await formatter();
 	const engine = new Engine();
 	const tree = new Map([...project, ...laid]);
 	/** The pages `tree` renders to, as a digest, and what the render said. */
@@ -463,7 +467,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		whole = await pages(withFamilies(every));
 	} catch (err) {
 		if (!isQuillmarkError(err)) throw err;
-		const lines = err.diagnostics.map((d) => formatDiagnostic(d));
+		const lines = err.diagnostics.map(format);
 		if (escaped && err.diagnostics.some((d) => d.message.includes(ESCAPES_ROOT)))
 			lines.push(escaped);
 		throw new Error(
@@ -491,7 +495,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 			diagnostic.message.startsWith(UNKNOWN_FAMILY)
 				? {
 						...diagnostic,
-						hint: `No file supplies this family, so its text sets in another: put the font's files in ${FONTS}/.`
+						hint: `put the font's files in ${relative(cwd, join(target, FONTS)).split(sep).join('/')}/`
 					}
 				: diagnostic
 		);
@@ -501,10 +505,8 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 	await writeTree(target, written);
 
 	const path = relative(cwd, target) || '.';
-	const inQuiver = path.split(sep).join('/') === `quills/${quillName}/${VERSION}`;
-	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
 	return {
-		quill: { name: quillName, version: VERSION, path, plate },
+		quill: { ...quillId, path, plate },
 		source: said,
 		packages,
 		fonts,
@@ -512,8 +514,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		files: [...written.keys()].map((file) =>
 			relative(cwd, join(target, file)).split(sep).join('/')
 		),
-		next: ['npx quillmark render', inQuiver ? quillName : shown === '.' ? [] : shown, '-f docx']
-			.flat()
-			.join(' ')
+		next: ['npx quillmark render', ...(path === '.' ? [] : [shellWord(path)]), '-f docx'].join(' '),
+		fieldless: adopted?.fieldless ?? true
 	};
 }

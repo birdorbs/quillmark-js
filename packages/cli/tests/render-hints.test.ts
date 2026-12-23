@@ -1,13 +1,14 @@
 /**
- * The hints `render` adds to what a quill lacks: the command that fetches a `@preview` package
- * or carries a family, and where any other family's files go.
+ * The hints `render` and `check` add to what a quill lacks: the command that adds a `@preview`
+ * package or a family, and where any other family's files go.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Diagnostic } from '@quillmark/wasm';
+import { Engine, type Diagnostic } from '@quillmark/wasm';
 import { typstFonts } from '@quillmark/fonts/node';
+import { checkQuill } from '../src/check.js';
 import { render, withAdoptHints } from '../src/render.js';
 import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
@@ -45,7 +46,7 @@ describe('render hints', () => {
 			join(cwd, 'src'),
 			cwd
 		);
-		expect(preview!.hint).toMatch(/^npx quillmark adopt src /);
+		expect(preview!.hint).toBe('`npx quillmark adopt src` adds it');
 		expect(local!.hint).toBeUndefined();
 	});
 
@@ -56,7 +57,7 @@ describe('render hints', () => {
 			join(cwd, 'src'),
 			join(cwd, 'src')
 		);
-		expect(hinted!.hint).toMatch(/^npx quillmark adopt fetches/);
+		expect(hinted!.hint).toBe('`npx quillmark adopt` adds it');
 	});
 
 	it(
@@ -75,10 +76,12 @@ describe('render hints', () => {
 			});
 			const hintOf = (family: string): string | undefined =>
 				diagnostics.find((d) => d.message.toLowerCase().endsWith(family.toLowerCase()))?.hint;
-			expect(hintOf(carried!)).toMatch(
-				/^npx quillmark adopt src carries it into src\/assets\/fonts\//
-			);
-			expect(hintOf('Nosuch Family')).toMatch(/put its files in src\/assets\/fonts\/$/);
+			expect(hintOf(carried!)).toContain('`npx quillmark adopt src`');
+			expect(hintOf('Nosuch Family')).toMatch(/in src\/assets\/fonts\/$/);
+
+			const checked = await checkQuill(new Engine(), quillAtPath('src', cwd), cwd);
+			for (const family of [carried!, 'Nosuch Family'])
+				expect(checked.diagnostics.map((d) => d.hint)).toContain(hintOf(family));
 		},
 		RENDER_MS
 	);
