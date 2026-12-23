@@ -122,4 +122,5 @@ export { listKeymap } from './lists.js';
 
 // The list toggle the keymap binds to Mod-Shift-7/8, and the selection toolbar's list
 // buttons run (`visual/FormatPopover.svelte`).
-export { toggleList } from './list-toggle.js';
+export { listsAll, toggleList } from './list-toggle.js';
+export { carriesMark, markToggle } from './mark-toggle.js';

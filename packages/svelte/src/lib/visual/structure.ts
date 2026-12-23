@@ -14,6 +14,7 @@ import {
 	type Resolved
 } from '@quillmark/wasm';
 import type { TextCap } from '../core/codec/index.js';
+import { ISLAND_SLOT } from '../core/codec/islands.js';
 import { core } from '../core/lifecycle.js';
 
 /** The control a field type maps to. */
@@ -653,7 +654,12 @@ export function firstShortText(
 		return (kind === 'text' || kind === 'prose') && shortCell(sub);
 	});
 	if (!named) return undefined;
-	return titleText(own(values, named[0])).trim() || undefined;
+	const value = own(values, named[0]);
+	const text =
+		typeof value === 'string' && baseType(named[1]) === 'richtext'
+			? titleText(declaredContent(value, true))
+			: titleText(value);
+	return text.trim() || undefined;
 }
 
 /**
@@ -981,14 +987,21 @@ export function fieldValues(items: readonly PayloadItem[]): Record<string, unkno
 }
 
 /** A field value as title text. A text field rests as the authored string or as
- *  `Content`, whose `text` is the same words; a scalar reads as
+ *  `Content`, whose `text` is the same words, an equation in it its TeX between dollars and
+ *  any other island nothing; a scalar reads as
  *  itself; a variant container reads as its discriminant member, the one cell of it
  *  that names the world; any other container as nothing. */
 export function titleText(v: unknown): string {
 	if (v == null) return '';
 	if (typeof v !== 'object') return String(v);
-	const text = (v as Partial<Content>).text;
-	if (typeof text === 'string') return text;
+	const { text, islands } = v as Partial<Content>;
+	if (typeof text === 'string') {
+		let k = 0;
+		return text.replaceAll(ISLAND_SLOT, () => {
+			const island = islands?.[k++];
+			return island?.type === 'math' ? `$${island.props.tex}$` : '';
+		});
+	}
 	const member = (v as Record<string, unknown>)[VARIANT_DISCRIMINANT];
 	return typeof member === 'string' ? member : '';
 }

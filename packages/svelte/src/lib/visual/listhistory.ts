@@ -2,6 +2,8 @@
 // join, a spill, a move) lives in no leaf's history, so the list keeps its steps itself. A
 // step is taken back only while the rows stand as the step left them: an edit in a row since
 // is the row's to undo first, and once its own undo brings the rows back, the step is next.
+// Taking a step back can unmount the row whose undo led there and its redo with it, so what the
+// rows held before that undo is kept as a step past the one taken back, which redo walks to.
 
 /** Where the focus was in the list: the row holding it, and a prose row's caret. */
 export interface ListFocus {
@@ -27,6 +29,9 @@ export interface ListStep {
 export interface ListHistory {
 	/** Record a step, dropping every step undone before it. */
 	record(step: ListStep): void;
+	/** A chord the list leaves to a row, the rows standing as `rows`. The function returned
+	 *  takes the values the row's own step left. */
+	left(rows: ListRows): (values: unknown[]) => void;
 	/** The latest step that can be undone. */
 	latest(): ListStep | undefined;
 	/** Take the latest step back (`redo` false) or forward again, where `values` still stand
@@ -45,10 +50,20 @@ const DEPTH = 100;
 export function listHistory(same: (a: unknown[], b: unknown[]) => boolean): ListHistory {
 	let done: ListStep[] = [];
 	let undone: ListStep[] = [];
+	/** The run of chords left to rows: the rows where it began, and the values it stands at. */
+	let run: { from: ListRows; at: unknown[] } | undefined;
 	return {
 		record(step) {
 			done = [...done.slice(1 - DEPTH), step];
 			undone = [];
+			run = undefined;
+		},
+		left(rows) {
+			if (!run || !same(rows.values, run.at)) run = { from: rows, at: rows.values };
+			const now = run;
+			return (values) => {
+				now.at = values;
+			};
 		},
 		latest: () => done.at(-1),
 		take(redo, values) {
@@ -61,8 +76,10 @@ export function listHistory(same: (a: unknown[], b: unknown[]) => boolean): List
 				done = [...done, step];
 			} else {
 				done = done.slice(0, -1);
-				undone = [...undone, step];
+				const typed = run && same(values, run.at) && !same(run.from.values, values);
+				undone = [...undone, ...(typed ? [{ before: from, after: run!.from }] : []), step];
 			}
+			run = undefined;
 			return to;
 		}
 	};
