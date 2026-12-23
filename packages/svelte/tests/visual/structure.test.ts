@@ -14,6 +14,7 @@ import {
 	cardSections,
 	initialExpandedGroup,
 	placeFields,
+	firstShortText,
 	titleText,
 	fieldValues,
 	cardTitle,
@@ -231,6 +232,11 @@ describe('titleText + cardTitle', () => {
 		expect(titleText(['a', 'b'])).toBe('');
 		expect(titleText(12)).toBe('12');
 		expect(titleText(undefined)).toBe('');
+	});
+	it('reads a richtext cell held as Markdown as the words it prints', () => {
+		const cells = { note: f({ type: 'richtext' }) };
+		const words = (note: string) => firstShortText(cells, { note });
+		expect(words('Two *typos*, one ![dot](dot.png)and $x^2$')).toBe('Two typos, one and $x^2$');
 	});
 	it('reads a variant container by its discriminant member', () => {
 		expect(titleText({ value: 'float', side: 'end' })).toBe('float');

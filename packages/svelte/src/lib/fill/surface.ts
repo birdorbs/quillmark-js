@@ -55,6 +55,16 @@ export interface FillOptions {
 	/**
 	 * Fill wrote `field` in the document. A host with another surface over the document re-reads
 	 * it there, and a host that compiles ({@link settle}) schedules one.
+	 *
+	 * @example Beside an editor, on a workspace whose `preview` getter answers this Fill and
+	 * whose `flush` is `settle`:
+	 * ```ts
+	 * onWrite: (field) => {
+	 * 	editor.refresh();
+	 * 	editor.applyExternal(field);
+	 * 	ws.wrote();
+	 * }
+	 * ```
 	 */
 	onWrite?(field: DocPath): void;
 	/**

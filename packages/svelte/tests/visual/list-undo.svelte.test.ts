@@ -56,6 +56,38 @@ describe('a list’s undo', () => {
 		expect(document.activeElement).toBe(rows(target)[1]);
 	});
 
+	it('redoes what was typed after a split, once undo has gone back past it', async () => {
+		const { target, editor, stored } = open(['abcdef']);
+		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await tick();
+		press(rows(target)[0], 'Enter', { cancelable: true });
+		await settle();
+		await editor.setCaret({ field: 'main.errata[1]', pos: 0, granularity: 'cluster' });
+		await tick();
+		paste(rows(target)[1], 'new ');
+		await settle();
+		expect(stored()).toEqual(['abc', 'new def']);
+
+		undo(rows(target)[1]);
+		await settle();
+		expect(stored()).toEqual(['abc', 'def']);
+		undo(rows(target)[1]);
+		await settle();
+		expect(stored()).toEqual(['abcdef']);
+
+		redo(rows(target)[0]);
+		await settle();
+		expect(stored()).toEqual(['abc', 'def']);
+		redo(rows(target)[1]);
+		await settle();
+		expect(stored()).toEqual(['abc', 'new def']);
+		undo(rows(target)[1]);
+		await settle();
+		undo(rows(target)[1]);
+		await settle();
+		expect(stored()).toEqual(['abcdef']);
+	});
+
 	it('takes a paste over several rows back whole, in one step', async () => {
 		const { target, editor, stored } = open(['abcdef']);
 		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });

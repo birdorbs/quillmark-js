@@ -80,6 +80,7 @@ export const adoptVerb: Verb = {
 		"                        directory's name.",
 		JSON_OPTION,
 		'',
+		'Everything in the directory becomes the quill: move out what is not part of it.',
 		'Run it again after adding an import or a font, and it adds what is missing;',
 		'Quill.yaml is kept as it is, and nothing is removed.',
 		'',

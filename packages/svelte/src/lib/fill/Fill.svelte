@@ -24,6 +24,8 @@
 	interface Props {
 		quill: Quill;
 		doc: Document;
+		/** The boxes are the ones the quill's backend reports (`session.widgets()`), which today
+		 *  only an `acroform` quill does: over any other, Fill is a plain preview. */
 		session: LiveSession;
 		/** Show the page without its boxes, as the preview draws it. */
 		readOnly?: boolean;

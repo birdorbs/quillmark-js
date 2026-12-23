@@ -15,13 +15,12 @@ import {
 	press,
 	settle,
 	unmountAll,
-	type EditorRef,
 	type Mounted
 } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
-interface Batch extends Mounted<EditorRef> {
+interface Batch extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 	drawn: ReviewDrawn[];

@@ -1200,6 +1200,27 @@ describe('quillmark serve', () => {
 	});
 });
 
+describe('quillmark schema', () => {
+	it("prints the quill's schema and nothing else, for a quill or a document of one", async () => {
+		const source = await temp.collection();
+		await writeFile(join(source, 'memo.md'), '~~~\n$quill: usaf_memo\n~~~\n');
+		const [named, document] = await Promise.all(
+			['usaf_memo', 'memo.md'].map((word) =>
+				run(process.execPath, [BIN, 'schema', word], { cwd: source })
+			)
+		);
+		const schema = JSON.parse(named!.stdout) as { properties: Record<string, unknown> };
+		expect(Object.keys(schema.properties)).toContain('fields');
+		expect(document!.stdout).toBe(named!.stdout);
+	});
+
+	it('refuses a folder of quills, naming them', async () => {
+		const err = await refused(['schema'], await temp.collection());
+		expect(err.code).toBe(2);
+		expect(err.message).toContain('showcase, usaf_memo');
+	});
+});
+
 describe('quillmark docs', () => {
 	it('lists the guide and the site pages, and prints one whole', async () => {
 		const at = await temp.dir();

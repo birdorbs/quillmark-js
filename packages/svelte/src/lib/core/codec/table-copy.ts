@@ -96,8 +96,9 @@ export function tableText(props: TableGrid, range = whole(props)): string {
 const base = DOMSerializer.fromSchema(blockSchema);
 
 /** The island's own element with the table inside it: a paste in the editor matches the
- *  element and reads `props`, and every other reader finds the table. */
-const islandSerializer = new DOMSerializer(
+ *  element and reads `props`, and every other reader finds the table, a proposal's among
+ *  them (`review.ts`). */
+export const islandSerializer = new DOMSerializer(
 	{
 		...base.nodes,
 		island_block: (node) => {

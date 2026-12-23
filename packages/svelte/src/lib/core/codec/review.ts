@@ -36,6 +36,8 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { arriving, HARD_BREAK, ISLAND_SLOT } from './islands.js';
 import type { CaretSpan } from './review-caret.js';
 import { wordDiff, type DiffHunk } from './review-diff.js';
+import { blockSchema } from './schema.js';
+import { islandSerializer } from './table-copy.js';
 
 /**
  * One proposal over a prose leaf, by the blocks that place it.
@@ -697,7 +699,8 @@ function draw(state: EditorState, channel: ReviewChannel, bases: Bases): Drawn {
 	const lighting = new Set<string>();
 	if (!items.length) return { decos, lighting, spans: [], plans, outdated, undrawn };
 	const { doc } = state;
-	const serializer = DOMSerializer.fromSchema(state.schema);
+	const serializer =
+		state.schema === blockSchema ? islandSerializer : DOMSerializer.fromSchema(state.schema);
 	const lights = (id: string, make: (on: boolean) => Decoration): void => {
 		lighting.add(id);
 		decos.push({ id, make });
@@ -860,7 +863,7 @@ function draw(state: EditorState, channel: ReviewChannel, bases: Bases): Drawn {
 						},
 						{
 							side: ahead ? -1000 + n : 1 + n,
-							key: `add:${item.id}:${n}:${on}:${piece.node.toString()}`
+							key: `add:${item.id}:${n}:${on}:${JSON.stringify(piece.node)}`
 						}
 					)
 				);

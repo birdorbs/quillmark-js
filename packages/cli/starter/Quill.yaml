@@ -1,5 +1,5 @@
-# A quill is a form: this file names its fields, and plate.typ prints them.
-# `npx quillmark docs quill-yaml` lists every key.
+# A quill is a document template: this file names its fields, plate.typ prints them.
+# `npx quillmark docs quill-yaml-reference` lists every key.
 quill:
   name: letter
   version: 0.1.0
