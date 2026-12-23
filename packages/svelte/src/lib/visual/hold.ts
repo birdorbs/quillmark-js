@@ -35,7 +35,7 @@ export function holdStill(anchor: HTMLElement | undefined, change: () => void): 
 	if (rung === undefined) return;
 	const until = performance.now() + rung;
 	const heard = new AbortController();
-	for (const scroll of ['wheel', 'touchmove'])
+	for (const scroll of ['wheel', 'touchmove', 'keydown', 'pointerdown'])
 		window.addEventListener(scroll, () => heard.abort(), {
 			capture: true,
 			passive: true,

@@ -219,7 +219,7 @@
 		return (
 			was !== undefined &&
 			was.group !== group &&
-			e.timeStamp - was.at < 400 &&
+			e.timeStamp - was.at < 500 &&
 			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16
 		);
 	}
@@ -364,6 +364,7 @@
 											bind:this={headers[group]}
 											aria-expanded={isOpen}
 											aria-controls={panelId}
+											aria-describedby={headHint ? headIds?.description : undefined}
 											onclick={(e) => toggleGroup(group, e)}
 										>
 											{section.label}
