@@ -21,6 +21,7 @@ import {
 	canonical,
 	lineAttrs,
 	markAttrs,
+	plain,
 	readField,
 	slotKey,
 	units,
@@ -42,6 +43,7 @@ export type Mint = () => string;
 export function writeContent(types: ContentTypes, next: Content, mint: Mint): Map<string, string> {
 	const renamed = new Map<string, string>();
 	const { text, meta, containers } = types;
+	dropForeign(text);
 	const cur = readField(types);
 	const islands = next.islands ?? [];
 	const a = cur.chars;
@@ -49,8 +51,12 @@ export function writeContent(types: ContentTypes, next: Content, mint: Mint): Ma
 
 	const aSlots = slotsOf(a);
 	const bSlots = slotsOf(b);
+	const held = cur.islands.map((m) => {
+		const id = m?.get('id');
+		return typeof id === 'string' ? id : '';
+	});
 	const pairs = commonRun(
-		cur.islands.map((m) => m.get('id') as string),
+		held,
 		islands.map((i) => i.id)
 	);
 
@@ -107,9 +113,9 @@ export function writeContent(types: ContentTypes, next: Content, mint: Mint): Ma
 	stretch(a0, a.length, b0, b.length);
 
 	// The island behind each new slot: a kept one keeps its map.
-	const used = new Set(cur.islands.map((m) => m.get('id') as string));
+	const used = new Set(held);
 	const keptMap = new Map<number, Y.Map<unknown>>();
-	for (const [ka, kb] of pairs) keptMap.set(kb, cur.islands[ka]);
+	for (const [ka, kb] of pairs) keptMap.set(kb, cur.islands[ka]!);
 	const slotIndex = new Map<number, number>();
 	bSlots.forEach((pos, k) => slotIndex.set(pos, k));
 
@@ -153,7 +159,7 @@ export function writeContent(types: ContentTypes, next: Content, mint: Mint): Ma
 	for (const [kb, map] of keptMap) {
 		const island = islands[kb];
 		if (map.get('type') !== island.type) map.set('type', island.type);
-		if (canonical(map.get('props')) !== canonical(island.props))
+		if (canonical(plain(map.get('props'))) !== canonical(island.props))
 			map.set('props', structuredClone(island.props));
 		writeSlots(map, island);
 	}
@@ -189,7 +195,7 @@ export function writeContent(types: ContentTypes, next: Content, mint: Mint): Ma
 	const named = new Set<string>();
 	for (const { id, ...record } of next.containers ?? []) {
 		named.add(id);
-		if (canonical(containers.get(id)) !== canonical(record)) containers.set(id, record);
+		if (canonical(plain(containers.get(id))) !== canonical(record)) containers.set(id, record);
 	}
 	for (const id of [...containers.keys()]) if (!named.has(id)) containers.delete(id);
 
@@ -267,6 +273,24 @@ function slotsOf(chars: string[]): number[] {
 	return out;
 }
 
+/** Delete what stands in `text` that is neither characters nor an embed, which a read passes over:
+ *  it takes a place, so an offset past it would land early. */
+function dropForeign(text: Y.Text): void {
+	let at = 0;
+	const found: { at: number; length: number }[] = [];
+	for (let item = text._start; item; item = item.right) {
+		if (item.deleted || !item.countable) continue;
+		const { content } = item;
+		const read =
+			content instanceof Y.ContentString ||
+			content instanceof Y.ContentEmbed ||
+			content instanceof Y.ContentType;
+		if (!read) found.push({ at, length: item.length });
+		at += item.length;
+	}
+	for (const { at, length } of found.reverse()) text.delete(at, length);
+}
+
 /** The island's map. An id the store minted by position, or one the field already used, is
  *  replaced by a minted one. */
 function islandMap(
@@ -295,7 +319,7 @@ function writeSlots(map: Y.Map<unknown>, island: ContentIsland): void {
 	const slots = island.slots ?? {};
 	for (const [id, content] of Object.entries(slots)) {
 		const value = withoutAnchors(content);
-		if (canonical(map.get(slotKey(id))) !== canonical(value)) map.set(slotKey(id), value);
+		if (canonical(plain(map.get(slotKey(id)))) !== canonical(value)) map.set(slotKey(id), value);
 	}
 	for (const key of [...map.keys()])
 		if (key.startsWith(SLOT_PREFIX) && !Object.hasOwn(slots, key.slice(SLOT_PREFIX.length)))

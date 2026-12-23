@@ -133,20 +133,6 @@
 	// type), so the box a leaf draws and the schema it holds cannot disagree.
 	const block = $derived(!inline);
 
-	/** A body the focus entered empty: it keeps the height it opened at until the focus
-	 *  leaves, so neither the first keystroke nor clearing it again moves what is below. */
-	let opened = $state(false);
-	const EMPTY =
-		':scope > .ProseMirror:has(> :only-child > br.ProseMirror-trailingBreak:only-child)';
-	function onFocusIn(e: FocusEvent): void {
-		if (!unframed || opened) return;
-		opened = (e.currentTarget as HTMLElement).querySelector(EMPTY) != null;
-	}
-	function onFocusOut(e: FocusEvent): void {
-		const field = e.currentTarget as HTMLElement;
-		if (!field.contains(e.relatedTarget as Node | null)) opened = false;
-	}
-
 	let controller: FieldController | undefined;
 
 	/** What the label's click calls. The controller's focus, not the container's, which
@@ -247,13 +233,10 @@
 		{
 			'qm-control-box': !unframed,
 			'qm-focus-ring-within': !unframed,
-			'qm-prose-block': block,
-			opened
+			'qm-prose-block': block
 		}
 	]}
 	data-leaf-key={leafKey}
-	onfocusin={onFocusIn}
-	onfocusout={onFocusOut}
 >
 	{#if held}
 		<span id={heldId} class="qm-prose-held-note">{t.strings.proseHeld}</span>
@@ -285,18 +268,11 @@
 		font-size: var(--_qm-text-paper);
 		font-family: var(--_qm-font-paper);
 	}
-	/* Paper opens with room to write in: an empty body is the largest target on its card
-	 where one line box made it the smallest. Only while it is empty and the focus is
-	 elsewhere, its one textblock holding nothing but the break ProseMirror stands in an
-	 empty line, so a written body ends on its last line rather than reserving lines it
-	 does not hold. A body the focus entered empty keeps that height until the focus
-	 leaves (`opened`), and one it entered written keeps its own, so no keystroke moves
-	 what is below it: the height changes as the focus arrives or leaves, never under
-	 the caret. The leaf's own editable only: a table cell is an editable inside it, and
-	 holds its one line. */
-	.qm-prose-block:not(.qm-control-box, :focus-within)
-		> :global(.ProseMirror:has(> :only-child > br.ProseMirror-trailingBreak:only-child)),
-	.qm-prose-block.opened:not(.qm-control-box) > :global(.ProseMirror) {
+	/* Paper keeps room to write in, empty or written: an empty body would else be the
+	 smallest target on its card, and a floor that holds at every length leaves what is
+	 below it still while the first lines are typed or cleared. The leaf's own editable
+	 only: a table cell is an editable inside it, and holds its one line. */
+	.qm-prose-block:not(.qm-control-box) > :global(.ProseMirror) {
 		min-height: calc(var(--_qm-paper-lines) * 1em * var(--_qm-leading-body));
 	}
 	/* A ring around the one surface in a card that is paper reads as form chrome, so the

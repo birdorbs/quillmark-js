@@ -12,11 +12,12 @@
 		"packages/*"
 	],
 	"scripts": {
-		"dev": "node scripts/playground.mjs",
-		"probe": "node scripts/playground.mjs --probe",
+		"dev": "node scripts/harness.mjs",
+		"probe": "node scripts/harness.mjs --probe",
 		"dev:app": "npm run dev -w packages/cli",
-		"build": "npm run build -w packages/quiver -w packages/svelte -w packages/fonts -w packages/collab && npm run build -w packages/cli -w packages/playground",
+		"build": "npm run build -w packages/quiver -w packages/svelte -w packages/fonts -w packages/collab && npm run build -w packages/cli -w packages/harness",
 		"site": "cd fixtures && node ../packages/cli/dist/bin/quillmark.js build --drafts --out ../site",
+		"playground": "node scripts/playground.mjs",
 		"check": "npm run check --workspaces --if-present",
 		"test": "npm run test --workspaces --if-present",
 		"lint": "prettier --check .",
@@ -36,10 +37,10 @@
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
-		"@quillmark/wasm": "0.151.0"
+		"@quillmark/wasm": "0.153.0"
 	},
 	"devDependencies": {
-		"@quillmark/wasm": "0.151.0",
+		"@quillmark/wasm": "0.153.0",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
 		"prettier-plugin-svelte": "^4.1.0"

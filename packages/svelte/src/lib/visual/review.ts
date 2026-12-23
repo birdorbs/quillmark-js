@@ -101,6 +101,10 @@ export const onField = (item: object): item is FieldProposal => 'field' in item 
  * - `dismiss`: a proposal turned down. Nothing is written.
  * - `reopen`: an accept or a dismissal undone by ⌘Z. The editor has taken back what an accept
  *   wrote, and the item is open again.
+ *
+ * ⌘Z from anywhere in the editor reopens the answers given since the reader's last edit, newest
+ * first. Past that edit, a taken text proposal still reopens by undo in its own field, and a
+ * card, a field's value and a dismissal are final.
  */
 export interface ReviewEvent {
 	id: string;
@@ -137,6 +141,10 @@ export interface ReviewDrawn {
  * (`VisualEditor.projectReview`). A proposal that adds or takes out a card moves the index of
  * every card after it, and one that adds or rewrites words moves the offsets after them, so a
  * host bridging the editor to a preview of the copy routes each hop through this.
+ *
+ * A workspace does the rest. A host without one compiles the copy for its preview alone, frees
+ * it, shows the document where the copy does not compile, and projects again whenever
+ * {@link ReviewDrawn.open} changes. What saves, shares or prints reads the document.
  */
 export interface ReviewProjection {
 	/** The proposals written, every one the editor draws, in the page's order. */

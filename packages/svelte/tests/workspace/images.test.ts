@@ -1,9 +1,9 @@
 // The workspace hands the session the bytes a document's images name (svelte/INVARIANTS §Hosting):
 // the open carries each key the document names, and an edit naming a key the session was never
-// handed attaches it before it compiles. A key the session lacks warns `image::missing`, so the
-// compile's warnings say which keys it drew.
+// handed attaches it before it compiles, unless the store is slow to answer. A key the session lacks
+// warns `image::missing`, so the compile's warnings say which keys it drew.
 import { afterEach, describe, expect, it } from 'vitest';
-import { Engine, type Document } from '@quillmark/wasm';
+import { Engine, type ChangeSet, type Document } from '@quillmark/wasm';
 import { createWorkspace, type Workspace, type WorkspaceState } from '$lib/workspace';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { core } from '../helpers/fixtures.js';
@@ -67,7 +67,11 @@ afterEach(async () => {
 	held = [];
 });
 
-function open(attachments: AttachmentStore, src?: string) {
+function open(
+	attachments: AttachmentStore,
+	src?: string,
+	refresh: (change: ChangeSet) => void = () => {}
+) {
 	const doc = quill.seedDocument();
 	if (src) quill.writer(doc).set('photo', { src });
 	const waiting: { until: (s: WorkspaceState) => boolean; resolve: () => void }[] = [];
@@ -77,7 +81,7 @@ function open(attachments: AttachmentStore, src?: string) {
 		doc,
 		attachments,
 		editor: () => undefined,
-		preview: () => undefined,
+		preview: () => ({ refresh, focusPosition: () => {}, endFollow: () => {} }),
 		onState: (state) => {
 			for (const w of [...waiting])
 				if (w.until(state)) {
@@ -138,6 +142,44 @@ describe('a workspace with an attachment store', () => {
 		ws.wrote(true);
 		await ws.flush();
 		expect(late.asked).toEqual(['late.png', 'late.png']);
+		expect(missing(ws.state)).toBe(false);
+	});
+
+	it('draws the page without a picture the store is slow over, and again once it comes', async () => {
+		let answer!: (bytes: Uint8Array) => void;
+		const slow: AttachmentStore = {
+			async store() {
+				throw new Error('nothing stores here');
+			},
+			get: () => new Promise((resolve) => (answer = resolve))
+		};
+		const painted: ChangeSet[] = [];
+		const { ws, doc, until } = open(slow, undefined, (change) => painted.push(change));
+		await until((s) => s.status === 'ready');
+		quill.writer(doc).set('photo', { src: 'slow.png' });
+		ws.wrote(true);
+		await until(missing);
+		painted.length = 0;
+
+		answer(PNG);
+		await ws.flush();
+		expect(missing(ws.state)).toBe(false);
+		expect(painted.some((change) => change.dirtyPages.length > 0)).toBe(true);
+	});
+
+	it('opens without a picture the store is slow over', async () => {
+		let answer!: (bytes: Uint8Array) => void;
+		const slow: AttachmentStore = {
+			async store() {
+				throw new Error('nothing stores here');
+			},
+			get: () => new Promise((resolve) => (answer = resolve))
+		};
+		const { ws, until } = open(slow, 'slow.png');
+		await until((s) => s.status === 'ready');
+		expect(missing(ws.state)).toBe(true);
+		answer(PNG);
+		await ws.flush();
 		expect(missing(ws.state)).toBe(false);
 	});
 });

@@ -36,7 +36,7 @@ import { breakKeymap } from './breaks.js';
 import { codeKeymap } from './code.js';
 import { listKeymap } from './lists.js';
 import { listMoveKeymap } from './list-move.js';
-import { armLeave, teachLeave } from './leave.js';
+import { armLeave } from './leave.js';
 import { slashKeymap } from './slash.js';
 import { BODY_KEYS } from './shortcuts.js';
 
@@ -60,14 +60,11 @@ export function holdsTab(schema: Schema): boolean {
 }
 
 /** The last link of a document body: Tab and Shift-Tab held wherever no surface took
- *  them, each naming the way out, and Escape handing the next one to the browser
- *  (`leave.ts`). `{}` where the body does not hold Tab. */
+ *  them, and Escape handing the next one to the browser (`leave.ts`). `{}` where the
+ *  body does not hold Tab. */
 function exitKeymap(schema: Schema): Record<string, Command> {
 	if (!holdsTab(schema)) return {};
-	const held: Command = (state, dispatch) => {
-		teachLeave(state, dispatch);
-		return true;
-	};
+	const held: Command = () => true;
 	return { Tab: held, 'Shift-Tab': held, [BODY_KEYS.leave]: armLeave };
 }
 

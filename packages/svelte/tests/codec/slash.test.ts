@@ -4,27 +4,24 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { DEFAULT_LEAVE_STRINGS, createField } from '$lib/core/codec';
+import { createField } from '$lib/core/codec';
 import type { FieldController, LeafViews, SlashState } from '$lib/core/codec';
+import { remoteKey } from '$lib/core/codec/remote.js';
 import { filterItems } from '$lib/core/codec/slash.js';
 import type { Document, TableProps } from '@quillmark/wasm';
-import { mount, press, quill, md } from './_util.js';
+import { mount, press, quill, md, stubRects } from './_util.js';
 import { levelsOf } from './_util.js';
 
-/** Whether the body's exit link took an Escape: the leaf's hint names the key it waits for. */
+/** Whether the body's exit link took an Escape: the view leaves the next Tab to the browser. */
 const leaving = (view: EditorView): boolean =>
-	view.dom.nextElementSibling?.textContent === DEFAULT_LEAVE_STRINGS.leaveArmed;
+	view.dom.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+	);
 
 // jsdom has no layout, and ProseMirror measures: the caret it scrolls into view
 // after a structural key, and the trigger the menu anchors on. One stub for both,
 // since neither number is what these tests assert.
-beforeAll(() => {
-	const rects = [new DOMRect()] as unknown as DOMRectList;
-	Element.prototype.getClientRects = () => rects;
-	Element.prototype.getBoundingClientRect = () => new DOMRect();
-	Range.prototype.getClientRects = () => rects;
-	Range.prototype.getBoundingClientRect = () => new DOMRect();
-});
+beforeAll(stubRects);
 
 /** A body leaf over `markdown`, with the menu's reports captured. */
 function leaf(markdown = 'para') {
@@ -394,6 +391,15 @@ describe('a dismissal edits no text; a pick consumes exactly the run', () => {
 		// caret would overrule that on the next keystroke.
 		expect(state()).toBeUndefined();
 		expect(field.getContent().text).toBe('/tab');
+		field.destroy();
+	});
+
+	it('another writer’s edit does not raise a dismissed run again', () => {
+		const { field, view, state } = leaf('para');
+		typeAt(field, view, 4, ' /');
+		press(view, 'Escape');
+		view.dispatch(view.state.tr.insertText('X', 1).setMeta(remoteKey, true));
+		expect(state()).toBeUndefined();
 		field.destroy();
 	});
 

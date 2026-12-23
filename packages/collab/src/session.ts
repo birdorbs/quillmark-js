@@ -106,7 +106,8 @@ export interface JoinSessionOpts {
 	onError?(error: unknown): void;
 	/**
 	 * The session this client joined is over, and nothing it does reaches anyone: rejoin. `lost`
-	 * is whether an edit made here never reached the log, an edit the rejoin does not hold.
+	 * is whether an edit made here did not reach the log, or had not been answered for as the
+	 * session ended: an edit the rejoin may not hold.
 	 */
 	onEnded?(lost: boolean): void;
 }
@@ -180,9 +181,28 @@ async function settled(
 const LEASE = 5 * 60_000;
 const RETRY = [500, 2000, 8000];
 
+/** Apply log entries to `ydoc`. One that is no update is passed over, as every client passes over
+ *  it, and the rest land. */
+export function follow(ydoc: Y.Doc, updates: Uint8Array[], report: (e: unknown) => void): void {
+	let merged: Uint8Array | undefined;
+	try {
+		merged = Y.mergeUpdates(updates);
+		Y.applyUpdate(ydoc, merged, LOG);
+	} catch (e) {
+		// Updates that merge are each an update, so the throw is out of applying them.
+		if (merged) report(e);
+		for (const update of updates)
+			try {
+				Y.applyUpdate(ydoc, update, LOG);
+			} catch (e) {
+				report(e);
+			}
+	}
+}
+
 function snapshotOf(updates: Uint8Array[]): Uint8Array {
 	const ydoc = new Y.Doc();
-	Y.applyUpdate(ydoc, Y.mergeUpdates(updates));
+	follow(ydoc, updates, () => {});
 	const out = Y.encodeSnapshot(Y.snapshot(ydoc));
 	ydoc.destroy();
 	return out;
@@ -232,7 +252,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	if (!read) throw new Error('the session closed while joining');
 
 	const ydoc = new Y.Doc({ gc: false });
-	Y.applyUpdate(ydoc, Y.mergeUpdates([opened.seed, ...read.updates]), LOG);
+	follow(ydoc, [opened.seed, ...read.updates], (e) => opts.onError?.(e));
 	let cursor = read.cursor;
 	const doc = Document.fromStored(saved.stored);
 
@@ -241,12 +261,15 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	let ready = false;
 	const report = (e: unknown) => opts.onError?.(e);
 	let refused: unknown;
+	const queue: Uint8Array[] = [];
+	/** An append is out, and the log has not said it kept it. */
+	let sending = false;
 	const end = () => {
 		if (ended) return;
 		ended = true;
 		if (!ready) return;
 		stop();
-		opts.onEnded?.(lost);
+		opts.onEnded?.(lost || sending || queue.length > 0);
 	};
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -257,6 +280,8 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	async function save(): Promise<boolean> {
 		clearTimeout(timer);
 		timer = undefined;
+		// An edit the log never takes would stand in the save, past an epoch that lacks it.
+		while (flushing) await flushing;
 		if (ended || !log.save || binding?.holding) return false;
 		try {
 			return await log.save({
@@ -274,14 +299,19 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	// on it, so one missing would hold all of them back from every other client. Updates made
 	// while an append is out go together in the next, and a failed append is tried again: an
 	// update applied twice changes nothing, so a retry of one that landed unseen is harmless.
-	const queue: Uint8Array[] = [];
 	let flushing: Promise<void> | undefined;
 	const delays = opts.retry ?? RETRY;
 	const onUpdate = (update: Uint8Array, origin: unknown) => {
 		schedule();
 		if (origin === LOG) return;
 		queue.push(update);
-		flushing ??= flush().finally(() => (flushing = undefined));
+		send();
+	};
+	const send = () => {
+		flushing ??= flush().finally(() => {
+			flushing = undefined;
+			if (queue.length && !ended) send();
+		});
 	};
 	async function flush(): Promise<void> {
 		while (queue.length) {
@@ -289,6 +319,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 			const updates = queue.splice(0);
 			const update = updates.length === 1 ? updates[0] : Y.mergeUpdates(updates);
 			let appended: Appended | undefined;
+			sending = true;
 			for (let attempt = 0; appended === undefined; attempt++) {
 				try {
 					appended = await log.append(epoch, update, { author: opts.author });
@@ -298,7 +329,8 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 					await new Promise((r) => setTimeout(r, delays[attempt]));
 				}
 			}
-			if (appended === 'appended') continue;
+			sending = appended !== 'appended';
+			if (!sending) continue;
 			if (appended === 'refused')
 				report(new Error('the log refused an update no client could follow'));
 			lost = true;
@@ -347,7 +379,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 					const next = await log.since(epoch, cursor);
 					if (!next) return end();
 					cursor = next.cursor;
-					if (next.updates.length && !ended) Y.applyUpdate(ydoc, Y.mergeUpdates(next.updates), LOG);
+					if (next.updates.length && !ended) follow(ydoc, next.updates, report);
 					if (!ended && binding) binding.leader = next.leader === ydoc.clientID;
 				} catch (e) {
 					report(e);

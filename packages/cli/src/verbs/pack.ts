@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { build as packQuills, buildQuill } from '@quillmark/quiver/node';
 import {
+	assertSafeOut,
 	draftsLeftOut,
 	draftsNote,
 	isQuillDir,
@@ -50,6 +51,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 			);
 		const out = resolve(io.cwd, said);
 		const drafts = args.switches.has('--drafts');
+		assertSafeOut(source, out, 'pack');
 		await assertClearable(out, 'pack', args.switches.has(EMPTY_OUT_DIR));
 		const left = await draftsLeftOut(source.root, 'pack', drafts);
 		const packed = await packQuills(source.root, out, { drafts });
@@ -116,6 +118,8 @@ export const packVerb: Verb = {
 		'                        files quillmark did not write.',
 		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 		JSON_OPTION,
+		'',
+		'A quill holds at most 2048 files, 32 MiB each and 64 MiB in all.',
 		'',
 		'Examples:',
 		'  quillmark pack                      out/letter-1.0.0.quill, in a quill',

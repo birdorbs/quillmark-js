@@ -184,6 +184,63 @@ describe('sessions', () => {
 		expect(text(c).includes('stale')).toBe(false);
 	});
 
+	it('counts an edit whose write is still out as the session ends as lost', async () => {
+		const origin = new Origin();
+		const log = localLog({ room: 'r', ...origin.tab() });
+		let hint = () => {};
+		let answer: (() => void) | undefined;
+		const ended: boolean[] = [];
+		const a = await joinSession({
+			log: {
+				...log,
+				subscribe: (onChange) => ((hint = onChange), log.subscribe(onChange)),
+				append: () => new Promise((resolve) => (answer = () => resolve('closed')))
+			},
+			quill: quill(),
+			initial: () => quill().exampleDocument()!,
+			saveDelay: 60_000,
+			onEnded: (lost) => ended.push(lost)
+		});
+		type(a, 'stale ');
+		await settle();
+		await log.end(a.epoch);
+		hint();
+		await settle();
+		expect(ended).toEqual([true]);
+		answer!();
+		await settle();
+		expect(ended).toEqual([true]);
+	});
+
+	it('passes over an entry that is no update, and takes those beside it', async () => {
+		const origin = new Origin();
+		const tab = open(origin);
+		const a = await tab.join();
+		const b = await open(origin).join();
+		const log = localLog({ room: 'r', ...origin.tab() });
+		await log.append(a.epoch, new Uint8Array([255, 255, 255]));
+		type(b, 'after ');
+		await settle();
+		expect(text(a).startsWith('after ')).toBe(true);
+		expect(tab.ended.lost).toBeUndefined();
+		const c = await open(origin).join();
+		expect(snapshot(c.doc)).toBe(snapshot(b.doc));
+	});
+
+	it('goes on taking edits past the size it compacts at, over an entry that is no update', async () => {
+		const origin = new Origin();
+		const writer = open(origin, { compactAt: 2 });
+		const a = await writer.join();
+		await localLog({ room: 'r', ...origin.tab() }).append(a.epoch, new Uint8Array([255, 255, 255]));
+		for (let i = 0; i < 4; i++) {
+			type(a, `${i} `);
+			await settle();
+		}
+		expect(writer.ended.lost).toBeUndefined();
+		const b = await open(origin).join();
+		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
+	});
+
 	it('ends a session whose write failed past its retries, rather than leave its later edits stranded', async () => {
 		const origin = new Origin();
 		const tab = open(origin, { retry: [1] });
@@ -227,6 +284,30 @@ describe('sessions', () => {
 		type(a, 'held ');
 		await settle();
 		expect(await a.save()).toBe(false);
+	});
+
+	it('saves no edit the log has not taken', async () => {
+		const origin = new Origin();
+		const tab = open(origin, { retry: [100] });
+		const a = await tab.join();
+		const was = snapshot(a.doc);
+		origin.full = true;
+		type(a, 'nowhere ');
+		expect(await a.save()).toBe(false);
+		expect(tab.ended.lost).toBe(true);
+		origin.full = false;
+		expect(snapshot((await open(origin).join()).doc)).toBe(was);
+	});
+
+	it('saves an edit once the log takes it', async () => {
+		const origin = new Origin();
+		const a = await open(origin, { retry: [100] }).join();
+		origin.full = true;
+		type(a, 'late ');
+		const saved = a.save();
+		await settle();
+		origin.full = false;
+		expect(await saved).toBe(true);
 	});
 
 	it('joins from a save the log has moved past', async () => {

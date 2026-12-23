@@ -5,9 +5,10 @@
 // A key a surface takes only to decline, hold or pass on (Backspace at a block edge, the
 // body's Tab hold, a code fence's Tab) is not a shortcut a writer looks up, and stays a
 // literal in its keymap.
-import { baseKeymap, exitCode, toggleMark } from 'prosemirror-commands';
+import { baseKeymap, exitCode } from 'prosemirror-commands';
 import type { Schema } from 'prosemirror-model';
 import type { Command } from 'prosemirror-state';
+import { markToggle } from './mark-toggle.js';
 
 /** Every prose leaf, a table cell included: history and the marks. `link` and `formatBar`
  *  bind in the formatting popover, the surface one prompts from and the other enters. */
@@ -79,11 +80,11 @@ export const leafBaseKeymap: Record<string, Command> = {
 /** The mark toggles, each bound only where the schema declares its mark. */
 export function markKeymap(schema: Schema): Record<string, Command> {
 	const map: Record<string, Command> = {};
-	if (schema.marks.strong) map[FIELD_KEYS.bold] = toggleMark(schema.marks.strong);
-	if (schema.marks.em) map[FIELD_KEYS.italic] = toggleMark(schema.marks.em);
-	if (schema.marks.underline) map[FIELD_KEYS.underline] = toggleMark(schema.marks.underline);
-	if (schema.marks.strike) map[FIELD_KEYS.strike] = toggleMark(schema.marks.strike);
-	if (schema.marks.code) map[FIELD_KEYS.code] = toggleMark(schema.marks.code);
+	if (schema.marks.strong) map[FIELD_KEYS.bold] = markToggle(schema.marks.strong);
+	if (schema.marks.em) map[FIELD_KEYS.italic] = markToggle(schema.marks.em);
+	if (schema.marks.underline) map[FIELD_KEYS.underline] = markToggle(schema.marks.underline);
+	if (schema.marks.strike) map[FIELD_KEYS.strike] = markToggle(schema.marks.strike);
+	if (schema.marks.code) map[FIELD_KEYS.code] = markToggle(schema.marks.code);
 	return map;
 }
 
@@ -149,8 +150,8 @@ export const DEFAULT_SHORTCUT_STRINGS: ShortcutStrings = {
 	shortcutExitCode: 'Leave a code block',
 	shortcutNumberedList: 'Numbered list',
 	shortcutBulletedList: 'Bulleted list',
-	shortcutIndent: 'Nest under the item above',
-	shortcutOutdent: 'Move back up a level',
+	shortcutIndent: 'Nest under the line above',
+	shortcutOutdent: 'Move back out a level',
 	shortcutTask: 'Check or uncheck a task',
 	shortcutMoveItem: 'Move the item up or down',
 	shortcutNextCell: 'Next cell, adding a row past the last',

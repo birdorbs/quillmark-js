@@ -10,6 +10,15 @@ export interface PageSlot {
 	readonly page: number;
 	readonly size: PageSize;
 	readonly el: HTMLElement;
+	/** A plane over the page, lent to the host: the preview puts nothing in it. */
+	readonly layer: HTMLElement;
+}
+
+/** Whether `ev` came from what a host put in `slot`'s lent plane, which owns its pointer. */
+export function lentTo(slot: PageSlot | undefined, ev: Event): boolean {
+	return (
+		ev.target instanceof Node && ev.target !== slot?.layer && !!slot?.layer.contains(ev.target)
+	);
 }
 
 export interface PaintLoop {
@@ -25,6 +34,8 @@ export interface PaintLoop {
 	 * standing in).
 	 */
 	setScale(scale: number, settle?: number): void;
+	/** The colour `page`'s raster holds at (`x`, `y`) in PDF points, bottom-left origin. */
+	paperAt(page: number, x: number, y: number): string | undefined;
 	destroy(): void;
 }
 
@@ -33,6 +44,13 @@ const PAGE_GAP = 'var(--_qm-space-4)';
 // The least raster density, in device pixels per CSS pixel: glyphs rasterize unhinted, so a 1× or
 // fractional raster smears small text where a 2× one downsamples cleanly.
 const MIN_DENSITY = 2;
+
+// A page is painted whole on the page's thread, at a cost that grows with its pixels, and a zoomed
+// page on a phone's 3× screen asks for tens of millions. So past `DENSE_RASTER_PX` a raster drops
+// from the screen's density toward `MIN_DENSITY`, and none holds more than `MAX_RASTER_PX`, the
+// most iOS Safari drew a canvas at before 18.
+const DENSE_RASTER_PX = 2 ** 22;
+const MAX_RASTER_PX = 2 ** 24;
 
 export function createPaintLoop(
 	initial: LiveSession,
@@ -97,9 +115,21 @@ export function createPaintLoop(
 		const last = slots.at(-1)?.el;
 		if (last) last.after(el);
 		else container.prepend(el);
+		// A query container, so what a host places in the plane sizes in `cqw` against the page's
+		// drawn width and follows every zoom with no script. It takes no pointer itself: a click
+		// between a host's elements reaches the page.
+		const layer = document.createElement('div');
+		layer.className = 'qm-page-layer';
+		Object.assign(layer.style, {
+			position: 'absolute',
+			inset: '0',
+			containerType: 'inline-size',
+			pointerEvents: 'none'
+		});
+		el.appendChild(layer);
 		pageByEl.set(el, page);
 		observer.observe(el);
-		return { page, size, el };
+		return { page, size, el, layer };
 	}
 
 	function sizeSlot(el: HTMLElement, size: PageSize): void {
@@ -109,7 +139,11 @@ export function createPaintLoop(
 	// Device px per PDF pt: the layout scale, else the slot's own width, times density.
 	function rasterScale(slot: PageSlot): number {
 		const layoutScale = scale ?? (slot.el.clientWidth || slot.size.widthPt) / slot.size.widthPt;
-		return layoutScale * Math.max(window.devicePixelRatio || 1, MIN_DENSITY);
+		const area = slot.size.widthPt * slot.size.heightPt;
+		const css = area * layoutScale ** 2;
+		const screen = Math.max(window.devicePixelRatio || 1, MIN_DENSITY);
+		const density = Math.min(screen, Math.max(MIN_DENSITY, Math.sqrt(DENSE_RASTER_PX / css)));
+		return Math.min(layoutScale * density, Math.sqrt(MAX_RASTER_PX / area));
 	}
 
 	function paintSlot(slot: PageSlot): void {
@@ -198,12 +232,18 @@ export function createPaintLoop(
 	// excludes.
 
 	// Repaint mounted pages whose raster scale moved; a canvas stretches with its slot and goes
-	// soft otherwise.
+	// soft otherwise. The pages on screen paint first, and a page off it waits a frame for each
+	// one before it, so the thread a scroll waits on is never held by more than one page it
+	// cannot see.
 	function repaint(): void {
-		for (const page of canvases.keys()) {
+		const stale = [...canvases.keys()].filter((page) => {
 			const slot = slots[page];
-			if (slot && rastered.get(page) !== rasterScale(slot)) paintSlot(slot);
-		}
+			return slot && rastered.get(page) !== rasterScale(slot);
+		});
+		const shown = stale.filter((page) => visible.has(page));
+		const now = shown.length ? shown : stale.slice(0, 1);
+		for (const page of now) paintSlot(slots[page]);
+		if (stale.length > now.length) scheduleRepaint();
 	}
 
 	// One repaint for a burst: on the next frame, or once `settle` passes with no later
@@ -266,6 +306,19 @@ export function createPaintLoop(
 			scale = next;
 			for (const slot of slots) sizeSlot(slot.el, slot.size);
 			scheduleRepaint(settle);
+		},
+		paperAt(page, x, y) {
+			const canvas = canvases.get(page);
+			const slot = slots[page];
+			if (!canvas || !slot) return undefined;
+			try {
+				const k = canvas.width / slot.size.widthPt;
+				const at = [Math.round(x * k), Math.round((slot.size.heightPt - y) * k)] as const;
+				const [r, g, b, a] = canvas.getContext('2d')!.getImageData(...at, 1, 1).data;
+				return a ? `rgb(${r} ${g} ${b})` : undefined;
+			} catch {
+				return undefined;
+			}
 		},
 		destroy() {
 			if (rafId) cancelAnimationFrame(rafId);

@@ -14,12 +14,23 @@ import {
 	type Pane
 } from './zoom.js';
 
+/** A band across the window, by its edges in client coordinates. */
+export interface Strip {
+	readonly top: number;
+	readonly bottom: number;
+}
+
 export interface Viewport {
 	/** Re-fit: the pane's box, or the pages' sizes after a recompile, moved. */
 	update(): void;
 	/** A fraction of actual size, held against the pane's floor; `undefined` is the
 	 *  default fit. */
 	setZoom(zoom: number | undefined): void;
+	/** What the pages hold to: `undefined` at the default fit. */
+	zoom(): number | undefined;
+	/** Stand the pill over `strip`, in client coordinates, where it would lie under it;
+	 *  `undefined` puts it back. */
+	keepClear(strip: Strip | undefined): void;
 	destroy(): void;
 }
 
@@ -30,6 +41,8 @@ const IDLE_MS = 1200;
 const SETTLE_MS = 150;
 /** How near the pill, in CSS px, the pointer brings it back. */
 const CORNER_REACH_PX = 64;
+/** The room, in CSS px, the pill keeps over a strip it stands clear of. */
+const STRIP_GAP_PX = 8;
 /** What a wheel delta multiplies the zoom by, per unit of each `deltaMode`: a mouse
  *  notch is about 100 px or 3 lines, which this lands near a fifth either way. */
 const WHEEL_RATE = [0.0025, 0.08, 0.25] as const;
@@ -115,7 +128,17 @@ export function createViewport(
 		pill.setAttribute('aria-label', `${pct}, ${resetLabel}`);
 		if (dock.isConnected) return;
 		container.appendChild(dock);
+		stand();
 		wake();
+	}
+
+	let strip: Strip | undefined;
+	function stand(): void {
+		pill.style.translate = '';
+		if (!strip || !dock.isConnected) return;
+		const at = pill.getBoundingClientRect();
+		if (at.width > 0 && at.bottom > strip.top && at.top < strip.bottom)
+			pill.style.translate = `0 ${strip.top - STRIP_GAP_PX - at.bottom}px`;
 	}
 
 	// A pill under the pointer stays: hidden, it lets the click through to the page.
@@ -244,6 +267,12 @@ export function createViewport(
 	// fraction of its page, under the fingers' midpoint. Placed afresh on each move rather
 	// than stepped, since the scroll offsets round. The spread zooms only once it has
 	// moved past `PINCH_SLOP`, so a two-finger drag pans and leaves the fit alone.
+	//
+	// Where the browser sends gesture events (iOS), they zoom, and the touches are only read:
+	// WebKit holds back every scroll that starts over a cancelable `touchmove` listener until
+	// the page's thread has answered it, so one would make each scroll wait out a paint.
+	const gestures = typeof window !== 'undefined' && 'GestureEvent' in window;
+	let fingered: { x: number; y: number } | undefined;
 	interface Pinch {
 		spread: number;
 		raw: number;
@@ -272,12 +301,15 @@ export function createViewport(
 	function onTouches(e: TouchEvent): void {
 		pinch = undefined;
 		const t = fingers(e);
+		fingered = t.length === 2 ? midpoint(t) : undefined;
+		if (gestures) return;
 		const b = bounds();
 		const held = t.length === 2 && b ? grip(midpoint(t)) : undefined;
 		if (held) pinch = { spread: spread(t), raw: from(b!).raw, zooming: false, ...held };
 	}
 	function onTouchMove(e: TouchEvent): void {
 		const t = fingers(e);
+		if (t.length === 2) fingered = midpoint(t);
 		if (!pinch || t.length !== 2) return;
 		e.preventDefault();
 		const mid = midpoint(t);
@@ -300,8 +332,8 @@ export function createViewport(
 		container.scrollTop += r.top + pinch.fy * r.height - mid.y;
 	}
 
-	// Safari's trackpad pinch. iOS sends these beside the touches, which are the ones read
-	// there; either way the page zoom is cancelled.
+	// Safari's pinch, on a trackpad and on iOS, where it holds the fingers' midpoint the touches
+	// last gave; either way the page zoom is cancelled.
 	let gesture: number | undefined;
 	function onGestureStart(e: Event): void {
 		e.preventDefault();
@@ -313,7 +345,8 @@ export function createViewport(
 		if (gesture === undefined || pinch) return;
 		const { scale, clientX, clientY } = e as GestureEvent;
 		const start = gesture;
-		const at = Number.isFinite(clientX + clientY) ? { x: clientX, y: clientY } : anchor();
+		const at =
+			fingered ?? (Number.isFinite(clientX + clientY) ? { x: clientX, y: clientY } : anchor());
 		glideTo(() => start * scale, at.x, at.y);
 	}
 	function onGestureEnd(e: Event): void {
@@ -336,7 +369,7 @@ export function createViewport(
 		[container, 'wheel', onWheel as EventListener, { passive: false }],
 		[window, 'keydown', onKeyDown as EventListener],
 		[container, 'touchstart', onTouches as EventListener, { passive: true }],
-		[container, 'touchmove', onTouchMove as EventListener, { passive: false }],
+		[container, 'touchmove', onTouchMove as EventListener, { passive: gestures }],
 		[container, 'touchend', onTouches as EventListener],
 		[container, 'touchcancel', onTouches as EventListener],
 		[container, 'gesturestart', onGestureStart],
@@ -363,6 +396,11 @@ export function createViewport(
 			const valid = next !== undefined && Number.isFinite(next) && next > 0 ? next : undefined;
 			if (bounds()) step(() => valid);
 			else zoom = valid;
+		},
+		zoom: () => zoom,
+		keepClear(next) {
+			strip = next;
+			stand();
 		},
 		destroy() {
 			for (const [target, type, fn] of listeners) target.removeEventListener(type, fn);

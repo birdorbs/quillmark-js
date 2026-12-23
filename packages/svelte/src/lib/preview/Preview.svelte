@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { createPreview, type PreviewController } from './controller.js';
+	import { createPreview, type PreviewController, type PreviewOptions } from './controller.js';
 	import { guardRebind } from '../core/rebind.svelte.js';
 	import type { PreviewStringsInput } from './strings.js';
 	import type { LiveSession, ChangeSet } from '@quillmark/wasm';
@@ -18,7 +18,7 @@
 	/**
 	 * Remount contract. `session` is live: a new one is shown in place (`setSession`),
 	 * the zoom and the scroll standing. Every other prop `createPreview` closed over
-	 * (`margin`, `onPick`, `onError`, `strings`) binds once, when its container mounts;
+	 * (`margin`, `onPick`, `onError`, `strings`, `onLayers`) binds once, when its container mounts;
 	 * a later change is not observed, and each reports `rebind-ignored` when swapped.
 	 * Drive in-place edits through the `refresh(change)` method, not a prop change.
 	 *
@@ -40,14 +40,25 @@
 		onError?: EditorErrorHandler;
 		/** The surface's wording, keyed and partial (`PreviewStrings`). */
 		strings?: PreviewStringsInput;
+		/** The planes over the pages, whenever they are rebuilt ({@link PreviewOptions.onLayers}). */
+		onLayers?: (layers: readonly HTMLElement[]) => void;
 	}
 
-	let { session, margin, onPick, onError, strings, class: className, style }: Props = $props();
+	let {
+		session,
+		margin,
+		onPick,
+		onError,
+		strings,
+		onLayers,
+		class: className,
+		style
+	}: Props = $props();
 
 	let controller: PreviewController | undefined;
 
 	guardRebind(
-		() => ({ margin, onPick, onError, strings }),
+		() => ({ margin, onPick, onError, strings, onLayers }),
 		'Remount the preview ({#key}) to rebind.'
 	);
 
@@ -58,7 +69,14 @@
 
 	function mountPreview(container: HTMLDivElement): () => void {
 		return untrack(() => {
-			const mounted = createPreview(session, { container, margin, onPick, onError, strings });
+			const mounted = createPreview(session, {
+				container,
+				margin,
+				onPick,
+				onError,
+				strings,
+				onLayers
+			});
 			controller = mounted;
 			return () => {
 				mounted.destroy();
@@ -96,6 +114,22 @@
 	export function setZoom(zoom: number | undefined): void {
 		controller?.setZoom(zoom);
 	}
+	/** `undefined` at the default fit ({@link PreviewController}). */
+	export function zoom(): number | undefined {
+		return controller?.zoom();
+	}
+	/** One plane per page for a host to fill ({@link PreviewController}). */
+	export function layers(): readonly HTMLElement[] {
+		return controller?.layers() ?? [];
+	}
+	/** The colour drawn on `page` at a point in PDF points ({@link PreviewController}). */
+	export function paperAt(page: number, x: number, y: number): string | undefined {
+		return controller?.paperAt(page, x, y);
+	}
+	/** Stand the zoom pill over a strip across the pane's foot ({@link PreviewController}). */
+	export function keepClear(strip: { top: number; bottom: number } | undefined): void {
+		controller?.keepClear(strip);
+	}
 </script>
 
 <div {@attach mountPreview} class="qm-preview {className ?? ''}" {style} data-qm-root></div>
@@ -113,7 +147,8 @@
 
 	   A flex column, so the zoom pill's dock can take the space under pages shorter than
 	   the pane and stand at its corner (viewport.ts). The gutter is reserved, so a
-	   scrollbar arriving with a taller zoom narrows nothing the default fits against.
+	   scrollbar arriving with a taller zoom narrows nothing the default fits against, and
+	   on both edges, so a page stands centred in the pane.
 	   Scroll anchoring is off because the viewport holds the reader's place itself, on
 	   every zoom and re-fit, and the browser's correction would land on top of it.
 	   `touch-action` leaves a pinch to the viewport, which zooms the pages rather than
@@ -133,7 +168,7 @@
 		contain: inline-size;
 		height: 100%;
 		overflow: auto;
-		scrollbar-gutter: stable;
+		scrollbar-gutter: stable both-edges;
 		overflow-anchor: none;
 		touch-action: pan-x pan-y;
 		padding: var(--_qm-space-4);

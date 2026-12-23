@@ -299,7 +299,7 @@ describe('serve /api', () => {
 		const hash = new URLSearchParams(link.fragment.slice(1));
 		expect(hash.get('name')).toBe('A draft');
 		const { Document } = await init();
-		const opened = Document.fromStored(await decode(hash.get('doc')!));
+		const opened = Document.fromStored(await decode(hash.get('doc')!, hash.get('id')!));
 		const sent = Document.parse(document);
 		try {
 			expect(opened.toMarkdown()).toBe(sent.toMarkdown());
@@ -389,6 +389,26 @@ describe('serve /api', () => {
 		expect(form.status).toBe(415);
 	});
 
+	it('refuses a request nested past any document, and answers on', async () => {
+		const deep = `${'['.repeat(4000)}${']'.repeat(4000)}`;
+		for (const body of [
+			`{"quill":"showcase","document":{"fields":{"x":${deep}}}}`,
+			`{"quill":"showcase","attachments":{"x":${deep}}}`,
+			'{"quill":"showcase","attachments":null}',
+			'{"quill":"showcase","attachments":{"x":[]}}'
+		]) {
+			const res = await fetch(new URL('api/render', api), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body
+			});
+			expect(res.status, body.slice(0, 60)).toBe(400);
+			const failed = (await held(res, 'render_document')) as { error: { code: string } };
+			expect(failed.error.code).toBe('serve::invalid_request');
+		}
+		expect((await post(api, 'api/render', { quill: 'showcase' })).status).toBe(200);
+	}, 60_000);
+
 	it('holds a request to the limits app.yaml sets', async () => {
 		const big = await post(tight, 'api/render', { document: 'x'.repeat(4096) });
 		expect(big.status).toBe(413);
@@ -410,6 +430,49 @@ describe('serve /api', () => {
 		const slow = await post(tight, 'api/render', { quill: 'showcase' });
 		expect(slow.status).toBe(504);
 		await held(slow, 'render_document');
+	}, 60_000);
+
+	it('reads a body spelled as an answer as the request it is', async () => {
+		for (const body of [
+			{ status: 200, body: 'mine' },
+			{ status: 200, bytes: { mimeType: 'text/html', data: '<p>mine</p>', filename: 'a.html' } }
+		])
+			expect((await post(api, 'api/validate', body)).status).toBe(400);
+	});
+
+	it('refuses a body past what the requests in hand may hold, until one is let go', async () => {
+		const holding = () => {
+			const req = request(new URL('api/validate', tight), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' }
+			});
+			req.on('error', () => {});
+			req.write('x'.repeat(2000));
+			return req;
+		};
+		const holders = Array.from({ length: 2 }, holding);
+		const status = async () =>
+			(await post(tight, 'api/validate', { document: 'x'.repeat(400), nonesuch: 1 })).status;
+		const until = async (wanted: number) => {
+			let last;
+			for (let i = 0; i < 100 && last !== wanted; i++) {
+				last = await status();
+				if (last !== wanted) await new Promise((ok) => setTimeout(ok, 20));
+			}
+			return last;
+		};
+		expect(await until(503)).toBe(503);
+		for (const req of holders) req.destroy();
+		expect(await until(400)).toBe(400);
+	});
+
+	it('exits where its port is taken', async () => {
+		const child = spawn(process.execPath, [BIN, 'serve', '-p', api.port], {
+			cwd: await temp.collection(),
+			stdio: 'ignore'
+		});
+		children.push(child);
+		expect(await new Promise((ok) => child.on('exit', ok))).toBeGreaterThan(0);
 	}, 60_000);
 
 	it('answers pages from its own origin and the listed ones, and refuses the rest', async () => {

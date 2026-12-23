@@ -15,7 +15,6 @@ import {
 	openField,
 	press as key,
 	settle,
-	type EditorRef,
 	type Mounted,
 	unmountAll
 } from '../helpers/surface.svelte.js';
@@ -25,7 +24,7 @@ afterEach(unmountAll);
 
 const main = quill().schema.main;
 
-interface Nested extends Mounted<EditorRef> {
+interface Nested extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 	drawn: ReviewDrawn[];
@@ -466,6 +465,8 @@ describe('a place inside a closed group', () => {
 		const header = [...r.target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes(title)
 		)!;
+		if (header.getAttribute('aria-expanded') === 'true') header.click();
+		flushSync();
 		expect(header.getAttribute('aria-expanded')).toBe('false');
 		const marked = () =>
 			[...r.target.querySelectorAll('.qm-group-reviewed')].map((flag) =>

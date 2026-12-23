@@ -8,11 +8,7 @@
  a subform is collapsed rows again, so an open row under an open row is one figure two
  rungs in.
 
- The nesting is a vertical at `--_qm-border`, the ladder's last stroke: an open section's
- vertical one `--_qm-nest` in from the card's edge where the field is in one, this one a
- rung further, the properties a rung inside it.
-
- One figure wherever it mounts, and where its stroke lands is the stacker's. A
+ The nesting is a step in, one `--_qm-nest`, under the control the object belongs to. A
  variant's cells and a matrix member's columns sit at the depth a field-level subform
  sits at: each stands beside the cell it is stored with — the discriminant, the tick —
  rather than inside it, so the box says which world or which member and not how deep.
@@ -32,8 +28,6 @@
  `bare` is the table's row: the same cells with no labels and no figure of their own,
  laid onto the tracks the table's header names ({@link ArrayField}). `flat` is a
  panel's object: the cells keep their labels and lose the figure, the panel being it.
- `hung` is a list record's: the rung without the stroke, which the row draws over its
- summary as well.
 -->
 <script lang="ts">
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
@@ -48,6 +42,7 @@
 		leafFlags,
 		mountKey,
 		optionalCell,
+		restsBlank,
 		own,
 		placeFields,
 		printedText,
@@ -77,6 +72,7 @@
 	import NumberField from './NumberField.svelte';
 	import BooleanField from './BooleanField.svelte';
 	import DateField from './DateField.svelte';
+	import ImageField from './ImageField.svelte';
 	import ProseValue from './ProseValue.svelte';
 	import ArrayField from './ArrayField.svelte';
 	import MatrixField from './MatrixField.svelte';
@@ -113,17 +109,13 @@
 		contentAt: (path: PathStep[]) => Content | undefined;
 		onCommit: (obj: Record<string, unknown>) => void;
 		/** A table's row: the cells alone, on the tracks the table's header names, with
-		 * no labels and no vertical of their own. */
+		 * no labels of their own. */
 		bare?: boolean;
-		/** A panel's object: no vertical and no rung, the properties at the depth of the
+		/** A panel's object: no step in, the properties at the depth of the
 		 * panel's field list. */
 		flat?: boolean;
-		/** A list record's subform: the rung in, and no vertical, the row's own running
-		 * past its summary and this. */
-		hung?: boolean;
-		/** A card-level object, or one nested in it: its properties are placed as a
-		 * card's fields are (`placeFields`), so moving a field into a group leaves its row
-		 * as it was. Unset,
+		/** A card-level object, or one nested in it: a property shares a row where a card's
+		 * field would, so moving a field into a group leaves its row as it was. Unset,
 		 * every short cell packs: an array's record, a variant's world and a matrix
 		 * member's columns are one record's cells, not a card's fields. */
 		placed?: boolean;
@@ -156,7 +148,6 @@
 		onCommit,
 		bare = false,
 		flat = false,
-		hung = false,
 		placed = false,
 		onCellKey,
 		diagnostics,
@@ -172,11 +163,15 @@
 	const obj = $derived((value ?? {}) as Record<string, unknown>);
 	const has = (key: string): boolean => Object.hasOwn(properties ?? {}, key);
 	const placements = $derived(
-		placed
-			? new Map(
-					placeFields(fieldModels({ fields: properties ?? {} })).map((p) => [p.field.name, p])
+		bare
+			? undefined
+			: new Map(
+					placeFields(
+						fieldModels({ fields: properties ?? {} }).map((f) =>
+							placed ? f : { ...f, compact: true }
+						)
+					).map((p) => [p.field.name, p])
 				)
-			: undefined
 	);
 	const routed = $derived(splitDeep(diagnostics));
 	const foot = $derived(unrouted(routed, (step) => typeof step === 'string' && has(step)));
@@ -189,10 +184,10 @@
 			.flatMap(([step, list]) => list.map((e) => ({ steps: [step, ...e.steps], item: e.item })))
 	]);
 
-	/** What an unset optional cell ghosts, which is what it prints: `none`. An answered
-	 *  cell ghosts nothing, an empty answer printing empty. */
-	const noneOf = (key: string, sub: QuillFieldSchema): string | undefined =>
-		obj[key] == null && optionalCell(sub) ? t.strings.optionalGhost : undefined;
+	/** What an empty cell that may stay so ghosts. A table's blank cells are left blank where
+	 *  their column's default is, a word in each of them being a column of the same word. */
+	const ghostOf = (key: string, sub: QuillFieldSchema): string | undefined =>
+		(optionalCell(sub) || !bare) && restsBlank(sub, obj[key]) ? t.strings.optionalGhost : undefined;
 	/** A scalar cell's `default:` as the text an unset cell holds, where it prints. */
 	const textDefault = (sub: QuillFieldSchema): string | undefined => printedText(sub.default);
 	/** A content cell's `default:` as the content an unset leaf holds, where it prints. */
@@ -322,7 +317,7 @@
 
 <div
 	bind:this={rootEl}
-	class={['qm-object', { 'qm-object-bare': bare, 'qm-object-flat': flat, 'qm-object-hung': hung }]}
+	class={['qm-object', { 'qm-object-bare': bare, 'qm-object-flat': flat }]}
 	role="group"
 	aria-labelledby={labelledBy}
 	aria-describedby={describedBy}
@@ -362,7 +357,7 @@
 			<!-- A container takes the full span at every depth: its rows are the document's
 			     to count, and a track beside it would stand in a column of whitespace
 			     (`packable`). A block prose cell spans it too, and keeps its label row, as
-			     does a placed cell `placeFields` gives the whole row. -->
+			     does a cell `placeFields` gives the whole row. -->
 			{@const block = kind === 'prose' && !shortCell(sub)}
 			{@const cap = kind === 'prose' ? textCap(sub) : undefined}
 			{@const countId = cap && ids ? `${ids.control}-count` : undefined}
@@ -410,6 +405,7 @@
 							fallback={sub.default as string | undefined}
 							blankTitle={sub.ui?.blank_title}
 							optional={optionalCell(sub)}
+							blank={!ownItem && !bare && restsBlank(sub, obj[key])}
 							onCommit={commitCell}
 							proposing={!!shownItem}
 							optionAllowed={optionAllowed && ((v) => optionAllowed(v, [key]))}
@@ -424,7 +420,7 @@
 							proposed={numberOwn}
 							integer={baseType(sub) === 'integer'}
 							fallback={textDefault(sub)}
-							placeholder={noneOf(key, sub)}
+							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
 						/>
 					{:else if kind === 'boolean'}
@@ -447,6 +443,13 @@
 							datetime={baseType(sub) === 'datetime'}
 							onCommit={commitCell}
 						/>
+					{:else if kind === 'image'}
+						<ImageField
+							value={shown}
+							id={ids?.control}
+							describedBy={describes}
+							onCommit={commitCell}
+						/>
 					{:else if kind === 'text'}
 						<TextField
 							label={named}
@@ -454,7 +457,7 @@
 							describedBy={describes}
 							value={shown as string | undefined}
 							fallback={textDefault(sub)}
-							placeholder={noneOf(key, sub)}
+							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
 							onKey={onCellKey ? (e) => onCellKey(e, key) : undefined}
 						/>
@@ -473,7 +476,7 @@
 							fallback={contentDefault(sub)}
 							plaintext={leafFlags(sub).plaintext}
 							paragraphs={leafFlags(sub).paragraphs}
-							placeholder={ownItem ? undefined : noneOf(key, sub)}
+							placeholder={ownItem ? undefined : ghostOf(key, sub)}
 							{block}
 							label={named}
 							labelledBy={ids?.label}
@@ -500,6 +503,7 @@
 							description={sub.description}
 							labelId={ids?.label}
 							descriptionId={describes}
+							blank={!ownItem && restsBlank(sub, obj[key])}
 							idBase={ids?.control}
 							contentAt={(path) => contentAt([key, ...path])}
 							onCommit={(v) => commitProp(key, v)}
@@ -544,6 +548,7 @@
 							value={obj[key] as Record<string, unknown> | undefined}
 							schema={sub}
 							ghostMember={sub.default as string | undefined}
+							blank={!ownItem && restsBlank(sub, obj[key])}
 							optionAllowed={optionAllowed && ((v) => optionAllowed(v, [key]))}
 							{enumDisallowed}
 							label={fieldTitle(key, sub)}
@@ -579,23 +584,14 @@
 </div>
 
 <style>
-	/* The vertical and the rung between it and the properties, `--_qm-nest` being the step
-	   the card and the section hold too.
-
-	   `--_qm-border`: this is the stroke that structures (INVARIANTS §"A plane is a
-	   tone"), the one the section's vertical reads.
-
-	   `padding-block` is the stroke's end caps, the same rung and the same reason as a
-	   section's (`Card.svelte`). A cap and not a leading gap: what stands the subform off
-	   the label or the box above it is still that stacker's own.
+	/* A subform is indented whole, one `--_qm-nest`, under the control that holds it: a choice's
+	   own fields, a record's, a member's. The step is what says the depth, and no stroke does.
 
 	   A query container over its own width: the capacity its grid steps is the width the
-	   properties get, which three rungs in is three `--_qm-nest` and three verticals
-	   narrower than the section's, and a subform reading the section's count over that
-	   box draws four tracks where two fit. The ladder itself is the one shared recipe
-	   (`.qm-tracks`, controls.css), so this container and the section's step at the same
-	   widths. Not on a table's row, which is a subgrid of the table and sizes nothing of
-	   its own. */
+	   properties get, narrower than the section's by each step it stands in, and a subform
+	   reading the section's count over that box draws two tracks where one fits. The ladder
+	   itself is the one shared recipe (`.qm-tracks`, controls.css). Not on a table's row,
+	   which is a subgrid of the table and sizes nothing of its own. */
 	.qm-object {
 		display: flex;
 		flex-direction: column;
@@ -608,18 +604,14 @@
 		padding-inline-start: var(--_qm-nest);
 		padding-block: var(--_qm-space);
 	}
-	/* A list record's vertical is its row's (`ArrayField`), which holds the summary too. */
-	.qm-object:not(.qm-object-bare, .qm-object-flat, .qm-object-hung) {
-		border-inline-start: var(--_qm-vertical-width) solid var(--_qm-border);
-	}
 	/* The tracks are this subform's own count over its own width (`.qm-tracks`); the
 	   edges are not the section's: the inset is the nesting, and a cell lining up with the
 	   field above it would claim a depth it is not at. */
 	.qm-object-grid {
 		display: grid;
-		grid-template-columns: repeat(var(--cols), 1fr);
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		column-gap: var(--_qm-space-2);
-		--row-gap: var(--_qm-space-2);
+		--row-gap: var(--_qm-space-3);
 		row-gap: var(--row-gap);
 	}
 	/* Flat, the rows keep the rhythm of the list the subform stands in: a section's
@@ -638,7 +630,7 @@
 		display: grid;
 		grid-row: span 2;
 		grid-template-rows: subgrid;
-		row-gap: var(--_qm-space-half);
+		row-gap: var(--_qm-space);
 		align-items: start;
 		min-width: 0;
 	}
@@ -648,32 +640,23 @@
 		gap: var(--_qm-space);
 		min-width: 0;
 	}
-	/* A record of one cell takes half the capacity: at full capacity a single track reads
-	   as truncated, and there are no sibling properties for it to line up with. A placed
-	   property's span is `placeFields`', which strands a lone one to the whole row as it
-	   does a card's field. */
-	.qm-object-prop:only-child {
-		grid-column: span var(--cols-half);
-	}
-	/* A block prose property holds paragraphs, so a track beside it stands in whitespace
-	   once it grows (`packable`); its label still rides the row above it. A placed
-	   property `placeFields` gives the whole row spans it the same way. */
-	/* A placed run's last cell where its capacity would leave it alone (`RunTail`). */
+	/* A run's last cell where its capacity would leave it alone (`RunTail`). */
 	.qm-object-prop[data-tail='odd'] {
 		grid-column: var(--tail-odd);
 	}
 	.qm-object-prop[data-tail='lone'] {
 		grid-column: var(--tail-lone);
 	}
-	.qm-object-prop.qm-prop-wide,
-	.qm-object-prop.qm-prop-wide:only-child {
+	/* A block prose property holds paragraphs, so a track beside it stands in whitespace
+	   once it grows (`packable`); its label still rides the row above it. A property
+	   `placeFields` gives the whole row spans it the same way. */
+	.qm-object-prop.qm-prop-wide {
 		grid-column: 1 / -1;
 	}
 	/* A container property takes the whole row and its own rows: its label rides inside
 	   the control it draws (a repeater's header, a matrix's) or above a subform of its
 	   own, and neither is a track a scalar's label shares. */
-	.qm-object-prop.qm-prop-full,
-	.qm-object-prop.qm-prop-full:only-child {
+	.qm-object-prop.qm-prop-full {
 		grid-column: 1 / -1;
 		grid-row: auto;
 		grid-template-rows: none;
@@ -753,7 +736,7 @@
 			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
 		) {
 		background: var(--_qm-surface-raised);
-		box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge-active);
+		box-shadow: inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active);
 	}
 	.qm-object-bare
 		.qm-object-prop:not(.stated):has(
@@ -764,7 +747,8 @@
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
-	.qm-object-bare .qm-object-prop.words {
+	.qm-object-bare .qm-object-prop.words,
+	.qm-object-bare .qm-object-prop.words > .qm-prop-stack {
 		min-width: min-content;
 	}
 	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */

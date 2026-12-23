@@ -124,6 +124,32 @@ describe('the format bar’s key', () => {
 		expect(errors).toEqual([]);
 	});
 
+	it('states a mark the whole selection carries, and puts one it carries in part on the rest', async () => {
+		const { leaf, marks } = await entered();
+		const bold = () => controls()[0];
+		expect(bold().getAttribute('aria-pressed')).toBe('false');
+		bold().click();
+		flushSync();
+		expect(bold().getAttribute('aria-pressed')).toBe('true');
+
+		const p = leaf.querySelector('p')!;
+		const range = document.createRange();
+		range.selectNodeContents(p);
+		leaf.focus();
+		window.getSelection()!.removeAllRanges();
+		window.getSelection()!.addRange(range);
+		document.dispatchEvent(new Event('selectionchange'));
+		flushSync();
+		barKey(leaf);
+		await settle();
+		expect(bold().getAttribute('aria-pressed')).toBe('false');
+		bold().click();
+		flushSync();
+		expect(marks()).toHaveLength(1);
+		expect(marks()[0]).toMatchObject({ start: 0, end: p.textContent!.length });
+		expect(bold().getAttribute('aria-pressed')).toBe('true');
+	});
+
 	it('walks the controls by Tab and wraps at either end, the picker among them', async () => {
 		await entered();
 		const all = controls();

@@ -224,7 +224,7 @@ describe('generative keymap → lower → apply', () => {
 			let stored = doc.main.body;
 			let state = EditorState.create({
 				doc: decode(stored, blockSchema),
-				plugins: [linebreakPlugin(blockSchema)]
+				plugins: [linebreakPlugin()]
 			});
 			for (let step = 0; step < 10; step++) {
 				const where = `seed ${seed} step ${step}\n${source}`;

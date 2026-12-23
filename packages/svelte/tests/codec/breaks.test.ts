@@ -27,7 +27,7 @@ function sel(markdown: string, from: number, to: number): EditorState {
 	return EditorState.create({
 		doc,
 		selection: TextSelection.create(doc, from, to),
-		plugins: [linebreakPlugin(blockSchema)]
+		plugins: [linebreakPlugin()]
 	});
 }
 
@@ -66,7 +66,7 @@ describe('a block that holds no break takes a space', () => {
 				blockSchema.text('a\nb', [blockSchema.marks.strong.create()])
 			])
 		]);
-		const state = EditorState.create({ doc, plugins: [linebreakPlugin(blockSchema)] });
+		const state = EditorState.create({ doc, plugins: [linebreakPlugin()] });
 		// `appendTransaction` runs on a doc change, so a keystroke is what triggers it.
 		const next = state.apply(state.tr.insertText('X', 1));
 		expect(shape(next)).toBe('doc(heading(strong("Xa b")))');
@@ -79,7 +79,7 @@ describe('what it leaves alone', () => {
 		const state = EditorState.create({
 			doc,
 			selection: TextSelection.create(doc, 3),
-			plugins: [linebreakPlugin(blockSchema)]
+			plugins: [linebreakPlugin()]
 		});
 		expect(shape(press(state, 'Enter'))).toBe('doc(code_block("al\\npha\\nbeta"))');
 	});
@@ -128,7 +128,7 @@ describe('Shift-Enter', () => {
 		const state = EditorState.create({
 			doc,
 			selection: NodeSelection.create(doc, 0),
-			plugins: [linebreakPlugin(blockSchema)]
+			plugins: [linebreakPlugin()]
 		});
 		expect(claims(state, 'Shift-Enter')).toBe(true);
 		expect(shape(press(state, 'Shift-Enter'))).toBe(shape(state));

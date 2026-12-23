@@ -382,7 +382,7 @@ describe('inline runs against the per-code-point definition', () => {
 			text: 'ab￼cd',
 			blocks: [{ id: 'b0', kind: 'para' }],
 			marks: [{ start: 2, end: 5, type: 'strong' }],
-			islands: [{ id: 'i1', type: 'image', props: { url: 'u', alt: '' } }]
+			islands: [{ id: 'i1', type: 'image', props: { src: 'u', alt: '' } }]
 		};
 		const para = decode(rt, blockSchema).child(0);
 		const tail = para.child(para.childCount - 1);

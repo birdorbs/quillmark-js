@@ -3,9 +3,9 @@
 import type { LiveSession, ChangeSet } from '@quillmark/wasm';
 import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
-import { createPaintLoop, type PaintLoop } from './paint.js';
+import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
-import { createViewport } from './viewport.js';
+import { createViewport, type Strip } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
 import { cutMarks, markField } from './mark.js';
@@ -30,6 +30,11 @@ export interface PreviewOptions {
 	onError?: EditorErrorHandler;
 	/** The surface's strings; unset keys take the package's English. */
 	strings?: PreviewStringsInput;
+	/**
+	 * Called with {@link PreviewController.layers} whenever the pages they lie over are rebuilt: a
+	 * page count that changed, or another session.
+	 */
+	onLayers?(layers: readonly HTMLElement[]): void;
 }
 
 export interface PreviewController {
@@ -68,10 +73,30 @@ export interface PreviewController {
 	endFollow(): void;
 	/**
 	 * Draw every page at `zoom`, a fraction of actual size (`1` is 100%), held between the pane's
-	 * floor and 200%; `undefined` is the default, the widest page fitting the pane's width up to
+	 * floor and 300%; `undefined` is the default, the widest page fitting the pane's width up to
 	 * 125%.
 	 */
 	setZoom(zoom: number | undefined): void;
+	/** The zoom the pages hold to, as `setZoom` takes it: `undefined` at the default fit. */
+	zoom(): number | undefined;
+	/**
+	 * One plane per page, over its raster and under the preview's own tints, for a host to fill.
+	 * It scales with its page and takes no pointer except through what the host puts in it, and a
+	 * click or a resting pointer on that is the host's: no `onPick`, no tint. A page is an `img` to
+	 * a screen reader, and a `group` while its plane holds anything, since an image's children are
+	 * dropped.
+	 */
+	layers(): readonly HTMLElement[];
+	/**
+	 * The colour drawn on `page` at (`x`, `y`), in PDF points from its bottom left, for a host whose
+	 * plane covers the page there. `undefined` where the page is not painted.
+	 */
+	paperAt(page: number, x: number, y: number): string | undefined;
+	/**
+	 * Stand the zoom pill over a strip the host draws across the pane's foot, given by its top and
+	 * bottom in client coordinates; `undefined` puts the pill back. A strip that moves is given again.
+	 */
+	keepClear(strip: Strip | undefined): void;
 	/**
 	 * Show `next` in place of the session the preview was showing, every page repainted from it.
 	 * The zoom, the scroll and the followed caret stand, so a host reopening the document in
@@ -215,6 +240,7 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 			paintLoop.refresh([], 0);
 			detach();
 			showMessage(t.noPages, EMPTY_CLASS);
+			lend();
 			return;
 		}
 		// Clear the message before painting so an error from this paint is not clobbered.
@@ -222,13 +248,28 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		hideMessage();
 		paintLoop.refresh(dirtyPages, pageCount);
 		for (const slot of paintLoop.slots) {
-			slot.el.setAttribute('role', 'img');
+			nameRole(slot);
+			laid.observe(slot.layer, { childList: true });
 			slot.el.setAttribute('aria-label', t.pageLabel(slot.page + 1, pageCount));
 		}
 		if (countChanged || !bridge) {
 			detach();
 			attach();
 		}
+		lend();
+	}
+
+	const nameRole = ({ el, layer }: PageSlot): void =>
+		el.setAttribute('role', layer.childElementCount ? 'group' : 'img');
+	const laid = new MutationObserver(() => paintLoop.slots.forEach(nameRole));
+
+	// The planes last handed out: a slot is rebuilt only with the page count or the session.
+	let lent: { session: LiveSession; count: number } | undefined;
+	function lend(): void {
+		const count = paintLoop.slots.length;
+		if (lent?.session === session && lent.count === count) return;
+		lent = { session, count };
+		opts.onLayers?.(paintLoop.slots.map((slot) => slot.layer));
 	}
 
 	// Built before the first bridge so its ResizeObserver fires first: a re-shown pane re-fits
@@ -293,6 +334,10 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		setZoom(zoom) {
 			viewport.setZoom(zoom);
 		},
+		zoom: () => viewport.zoom(),
+		layers: () => paintLoop.slots.map((slot) => slot.layer),
+		paperAt: (page, x, y) => paintLoop.paperAt(page, x, y),
+		keepClear: (strip) => viewport.keepClear(strip),
 		setSession(next) {
 			if (next === session) return;
 			cutWashes(paintLoop.slots);
@@ -310,6 +355,7 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 		destroy() {
 			cancelFollow();
 			detach();
+			laid.disconnect();
 			cutMarks(paintLoop.slots);
 			viewport.destroy();
 			paintLoop.destroy();

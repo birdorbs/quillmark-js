@@ -3,7 +3,7 @@
  * stand in it (THEMING §"The head, if you are building a tool"). `shell.css` is the screen's
  * shape at specificity zero; this is how its head looks, at ordinary specificity as
  * `recipes.css` is, because a host takes these classes on purpose. The app and the
- * playground all draw their head from here. This file mints nothing.
+ * harness all draw their head from here. This file mints nothing.
  *
  * Every class here lands on the host's DOM. What a head holds (a wordmark, a title, which
  * verbs) stays the host's; how a head stands, and how its switch, its menu and its one
@@ -15,11 +15,14 @@
 /* A `.qm-bar` that stands as an app's head: one row at the head's depth at every width,
    since every row of chrome is height the panes do not get, on the plate with the rule
    under it running the width of the viewport. A tool has no maximum to hold its content
-   to, so the gutter is the head's own. */
+   to, so the gutter is the head's own. The depth counts the padding and the rule, so the
+   head stands at `--qmh-head` and the narrow menu tucks under it; the block padding is the
+   least that keeps a touch-floor control inside that depth. */
 .qm-head {
+	box-sizing: border-box;
 	flex-wrap: nowrap;
 	min-block-size: var(--qmh-head);
-	padding: var(--qmh-space-2) var(--qmh-space-4);
+	padding: var(--qmh-space) var(--qmh-space-4);
 	border-block-end: var(--qmh-border-width) solid var(--qmh-border);
 	background: var(--qmh-surface);
 }
@@ -304,7 +307,7 @@
 
 /* ── Narrow ────────────────────────────────────────────────────────────────── */
 
-/* Under the shell's threshold the head keeps one row: the icons stand at the touch floor,
+/* Under the shell's threshold the head keeps one row: the icons press at the touch floor,
    the title steps up to the title rung, and the verbs go under the ⋮ as a menu. */
 @media (width < 50rem), (height < 30rem) {
 	.qm-head {
@@ -312,9 +315,17 @@
 		padding-inline: var(--qmh-space-2);
 	}
 
+	/* An icon is drawn at the switch's height, so the two keys at the line's end stand
+	   level, and its press reaches past the drawn box to the touch floor, as the switch's
+	   does. */
 	.qm-icon {
-		inline-size: var(--qmh-tap);
-		block-size: var(--qmh-tap);
+		position: relative;
+	}
+
+	.qm-icon::after {
+		content: '';
+		position: absolute;
+		inset: calc((var(--qmh-control) - var(--qmh-tap)) / 2);
 	}
 
 	.qm-pick {

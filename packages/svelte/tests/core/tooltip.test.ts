@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The tip a glyph control raises, at the reach jsdom has: which gesture raises it, what it
-// says, and what lowers it. Where it stands is layout, which is the playground's to show.
+// says, and what lowers it. Where it stands is layout, which is the harness's to show.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { tooltips } from '$lib/core/tooltip.js';
 

@@ -17,7 +17,6 @@ import {
 	press,
 	settle,
 	unmountAll,
-	type EditorRef,
 	type Mounted
 } from '../helpers/surface.svelte.js';
 
@@ -29,7 +28,7 @@ const answer = (target: HTMLElement, action: 'accept' | 'dismiss') =>
 	target.querySelector<HTMLButtonElement>(`.qm-review-card .qm-review-card-${action}`)!;
 const mod = { ctrlKey: true };
 
-interface Reviewed extends Mounted<EditorRef> {
+interface Reviewed extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 	lit: (string | undefined)[];

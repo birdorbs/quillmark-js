@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
-// The trip that keeps a pressed control inside the fold across a disclosure's collapse
-// (`visual/hold.ts`), and the wiring: which control each disclosure offers as the
-// anchor, asked for against the change rather than the layout before it. jsdom lays
-// nothing out and reports custom properties as empty, so the rung is stubbed where the
-// chase is under test and what is asserted is the shape of the call, on the right
-// element in the right state; the trip itself is the playground's to show.
+// The trip that keeps a pressed control on the line it was pressed on across a
+// disclosure's collapse (`visual/hold.ts`), and the wiring: which control each disclosure
+// offers as the anchor. jsdom lays nothing out and reports custom properties as empty, so
+// where the anchor stands and the rung are stubbed, and what is asserted is what the
+// scroller is asked to take back.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { holdInView } from '$lib/visual/hold.js';
+import { holdStill } from '$lib/visual/hold.js';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -16,11 +15,22 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function anchor(): HTMLElement {
+/** A control on the page standing at each of `tops` in turn, the last from then on. */
+function anchor(...tops: number[]): HTMLElement {
 	const el = document.createElement('button');
-	el.scrollIntoView = vi.fn();
+	el.getBoundingClientRect = () =>
+		({ top: tops.length > 1 ? tops.shift() : tops[0] }) as unknown as DOMRect;
 	document.body.append(el);
 	return el;
+}
+
+/** What the window was asked to scroll by, trip by trip. */
+function trips(): number[] {
+	const seen: number[] = [];
+	vi.spyOn(window, 'scrollBy').mockImplementation(((by: ScrollToOptions) => {
+		seen.push(by.top ?? 0);
+	}) as typeof window.scrollBy);
+	return seen;
 }
 
 /** A computed style carrying one rung, which jsdom's own reports as empty. */
@@ -32,98 +42,115 @@ function withRung(ms: string): void {
 	});
 }
 
-describe('holdInView', () => {
-	it('reveals the anchor by the minimum trip, instantly', () => {
-		const el = anchor();
-		holdInView(el, () => {});
-		expect(el.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
+describe('holdStill', () => {
+	it('takes back what the change moved the anchor by', () => {
+		const seen = trips();
+		holdStill(anchor(200, 80), () => {});
+		expect(seen).toEqual([-120]);
 	});
 
-	it('reveals it against the change, not against the layout before it', () => {
-		const el = anchor();
-		let openAtReveal: string | null = null;
-		(el.scrollIntoView as ReturnType<typeof vi.fn>).mockImplementation(() => {
-			openAtReveal = el.getAttribute('aria-expanded');
-		});
-		holdInView(el, () => el.setAttribute('aria-expanded', 'true'));
-		expect(openAtReveal).toBe('true');
+	it('scrolls nothing where the anchor stayed', () => {
+		const seen = trips();
+		holdStill(anchor(200), () => {});
+		expect(seen).toEqual([]);
 	});
 
 	it('runs the change with no anchor to hold', () => {
 		let ran = false;
-		holdInView(undefined, () => (ran = true));
+		holdStill(undefined, () => (ran = true));
 		expect(ran).toBe(true);
 	});
 
-	it('chases the move for the length of the motion rung', () => {
-		const el = anchor();
+	it('follows the move for the length of the motion rung', () => {
+		const seen = trips();
 		withRung('200ms');
 		const frames: FrameRequestCallback[] = [];
 		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
 		const start = performance.now();
 
-		holdInView(el, () => {});
-		expect(el.scrollIntoView).toHaveBeenCalledTimes(1); // the one before the chase
+		holdStill(anchor(200, 200, 180, 170), () => {});
+		expect(seen).toEqual([]);
 
 		frames.pop()!(start + 100);
-		expect(el.scrollIntoView).toHaveBeenCalledTimes(2);
+		expect(seen).toEqual([-20]);
 		expect(frames).toHaveLength(1); // still inside the rung, so it re-arms
 
 		frames.pop()!(start + 300);
-		expect(el.scrollIntoView).toHaveBeenCalledTimes(3);
+		expect(seen).toEqual([-20, -30]);
 		expect(frames).toHaveLength(0); // past the rung, so it stops
 	});
 
+	it('leaves off once the reader scrolls', () => {
+		const seen = trips();
+		withRung('200ms');
+		const frames: FrameRequestCallback[] = [];
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+
+		holdStill(anchor(200, 200, 180), () => {});
+		window.dispatchEvent(new Event('wheel'));
+		frames.pop()!(performance.now());
+		expect(seen).toEqual([]);
+		expect(frames).toHaveLength(0);
+	});
+
 	it('takes the one trip where no rung reads, which is jsdom and an unstyled root', () => {
-		const el = anchor();
+		trips();
 		const rafs = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-		holdInView(el, () => {});
-		expect(el.scrollIntoView).toHaveBeenCalledTimes(1);
+		holdStill(anchor(200, 80), () => {});
 		expect(rafs).not.toHaveBeenCalled();
 	});
 });
 
-/** Every reveal asked for, as the element that asked and what it said about itself at the
- *  time: the pair the wiring is judged on. */
-function reveals(): { el: Element; expanded: string | null }[] {
-	const seen: { el: Element; expanded: string | null }[] = [];
-	vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-		seen.push({ el: this, expanded: this.getAttribute('aria-expanded') });
-	});
-	return seen;
-}
-
-describe('the control a disclosure holds in view', () => {
-	it('is the section header pressed, in the state the press left it', () => {
+describe('the control a disclosure holds still', () => {
+	it('is the section header pressed, whichever way the press leaves its section', () => {
 		const q = quill('usaf_memo');
 		const { target } = mountEditor(q, q.seedDocument());
 		const headers = [
 			...target.querySelector('.qm-card')!.querySelectorAll<HTMLElement>('.qm-group-header')
 		];
-		const seen = reveals();
+		const seen = trips();
+		// Each header stands 40px higher once a section over it has shut.
+		for (const [i, h] of headers.entries())
+			h.getBoundingClientRect = () => {
+				const shut = headers.slice(0, i).every((o) => o.getAttribute('aria-expanded') !== 'true');
+				return { top: shut ? i * 10 : i * 10 + 40 } as DOMRect;
+			};
+		headers[0].click();
+		flushSync();
+		if (headers[0].getAttribute('aria-expanded') !== 'true') headers[0].click();
+		flushSync();
+		seen.length = 0;
 
 		headers[2].click();
 		flushSync();
-
-		expect(seen.map((s) => s.el)).toEqual([headers[2]]);
-		expect(seen[0].expanded).toBe('true');
+		expect(headers[2].getAttribute('aria-expanded')).toBe('true');
 		expect(headers[0].getAttribute('aria-expanded')).toBe('false');
-	});
+		expect(seen).toEqual([-40]);
 
-	it('is the header pressed when the press closes its own section', () => {
+		headers[2].click();
+		flushSync();
+		expect(headers[2].getAttribute('aria-expanded')).toBe('false');
+		expect(seen).toEqual([-40]);
+	});
+});
+
+describe('a second tap on the spot a section shut from', () => {
+	it('opens no other section, where a tap elsewhere does', () => {
 		const q = quill('usaf_memo');
 		const { target } = mountEditor(q, q.seedDocument());
-		const headers = [
-			...target.querySelector('.qm-card')!.querySelectorAll<HTMLElement>('.qm-group-header')
-		];
-		headers[0].click();
+		const [first, second] = target
+			.querySelector('.qm-card')!
+			.querySelectorAll<HTMLElement>('.qm-group-header');
+		const tap = (el: HTMLElement, clientX: number) => {
+			el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX }));
+			flushSync();
+			return el.getAttribute('aria-expanded') === 'true';
+		};
+		if (first.getAttribute('aria-expanded') !== 'true') first.click();
 		flushSync();
-		const seen = reveals();
 
-		headers[0].click();
-		flushSync();
-
-		expect(seen.map((s) => s.el)).toEqual([headers[0]]);
-		expect(seen[0].expanded).toBe('false');
+		expect(tap(first, 20)).toBe(false);
+		expect(tap(second, 20)).toBe(false);
+		expect(tap(second, 120)).toBe(true);
 	});
 });

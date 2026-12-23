@@ -10,10 +10,10 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, parse } from 'node:path';
+import { basename, dirname, join, parse } from 'node:path';
 import { CLIENT } from '../src/quill/paths.js';
 import {
 	assertClient,
@@ -35,7 +35,14 @@ const CLIENT_HTML =
 	'<!doctype html><html lang="en"><head><title>Quillmark</title></head><body><div id="app"></div></body></html>';
 
 /** The page a deployer lays with no app.yaml and no theme. */
-const PAGE: Page = { name: 'forms', named: false, authorControls: false, links: [], theme: '' };
+const PAGE: Page = {
+	name: 'forms',
+	named: false,
+	authorControls: false,
+	documents: true,
+	links: [],
+	theme: ''
+};
 
 /** A client of the shape `vite build` produces: an `index.html` and its assets. */
 async function stubClient(): Promise<string> {
@@ -106,6 +113,7 @@ describe('the layout', () => {
 				description: 'The <office> forms $`.',
 				named: true,
 				authorControls: true,
+				documents: false,
 				links: [{ label: 'Source & "notes"', href: 'https://example.org/?a=1&b=2' }],
 				theme
 			},
@@ -119,6 +127,7 @@ describe('the layout', () => {
 		);
 		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
+		expect(html).toContain('data-qm-documents="off"');
 		expect(html).toContain(
 			'data-qm-links="[{&quot;label&quot;:&quot;Source &amp; \\&quot;notes\\&quot;&quot;,&quot;href&quot;:&quot;https://example.org/?a=1&amp;b=2&quot;}]"'
 		);
@@ -138,6 +147,7 @@ describe('the layout', () => {
 		const html = await readFile(join(out, 'index.html'), 'utf8');
 		expect(html).toContain('data-qm-author="off"');
 		expect(html).not.toContain('data-qm-links=');
+		expect(html).not.toContain('data-qm-documents=');
 		expect(() => stamp('<!doctype html><div></div>', PAGE)).toThrow(/stamp/);
 	});
 
@@ -303,7 +313,15 @@ describe('owning the output', () => {
 		);
 		expect(await packed(out)).toEqual(before);
 		expect(existsSync(join(out, 'index.html'))).toBe(true);
-		expect(existsSync(`${out}.quiver`)).toBe(false);
+		expect(await readdir(dirname(out))).toEqual(['dist']);
+	});
+
+	it('leaves a directory beside the out as it stands', async () => {
+		const out = join(await temp.dir(), 'dist');
+		await mkdir(`${out}.quiver`);
+		await writeFile(join(`${out}.quiver`, 'mine.txt'), 'mine');
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
+		expect(await readdir(`${out}.quiver`)).toEqual(['mine.txt']);
 	});
 
 	it('refuses an out that holds the source or the working directory, and allows one inside a quills/ root', () => {
@@ -315,6 +333,19 @@ describe('owning the output', () => {
 			/the working directory/
 		);
 		expect(() => assertSafeOut(at('/work/forms'), '/work/forms/dist')).not.toThrow();
+	});
+
+	it('refuses an out at or under quills/, and one that reaches the source through a link', async () => {
+		const root = await temp.collection();
+		const source: Source = { kind: 'quills', root };
+		for (const out of ['quills', join('quills', 'showcase'), join('quills', 'new')])
+			for (const verb of ['build', 'pack'] as const)
+				expect(() => assertSafeOut(source, join(root, out), verb), out).toThrow(/the source/);
+		const link = join(await temp.dir(), 'link');
+		await symlink(root, link);
+		expect(() => assertSafeOut(source, link)).toThrow(/the source/);
+		expect(() => assertSafeOut(source, join(link, 'quills'))).toThrow(/the source/);
+		expect(() => assertSafeOut(source, join(link, 'dist'))).not.toThrow();
 	});
 
 	it("refuses an out inside a quill's directory, which its next pack would carry", async () => {

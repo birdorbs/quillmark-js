@@ -6,8 +6,8 @@
  */
 
 import { existsSync, statSync } from 'node:fs';
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
 import {
 	build as packQuills,
 	buildQuill,
@@ -15,7 +15,7 @@ import {
 	fromDir,
 	isDraft
 } from '@quillmark/quiver/node';
-import { CLIENT, inQuill, within } from '../quill/paths.js';
+import { CLIENT, inQuill, followed, within } from '../quill/paths.js';
 import { noQuillIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
@@ -117,6 +117,8 @@ export interface Page {
 	named: boolean;
 	description?: string;
 	authorControls: boolean;
+	/** Whether the page keeps the documents a visitor edits, in their browser. */
+	documents: boolean;
 	/** The links `web.links` gives the head, in the file's order. */
 	links: Link[];
 	/** The theme's text, already checked; empty for none. */
@@ -177,6 +179,7 @@ export function stamp(
 		...(page.named ? [`data-qm-name="${attr(page.name)}"`] : []),
 		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
 		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
+		...(page.documents ? [] : ['data-qm-documents="off"']),
 		...(page.links.length === 0 ? [] : [`data-qm-links="${attr(JSON.stringify(page.links))}"`]),
 		...(page.labels === undefined || Object.keys(page.labels).length === 0
 			? []
@@ -228,22 +231,24 @@ interface LayOptions {
 
 /**
  * The out is cleared before it is written, so an out that is or contains the source or the
- * working directory is refused. An out nested inside a `quills/` folder's root, like `dist/`,
- * is allowed; one inside a quill's directory is not, since everything there but `out/` is the
- * quill and the next pack would carry the site inside it (INVARIANTS §"A build or a pack lands
- * outside a quill").
+ * working directory is refused, links followed. An out nested inside a `quills/` folder's root,
+ * like `dist/`, is allowed; one at or under `quills/` itself is the source, and one inside a
+ * quill's directory is not, since everything there but `out/` is the quill and the next pack
+ * would carry the site inside it (INVARIANTS §"A build or a pack lands outside a quill").
  */
-export function assertSafeOut(source: Source, out: string): void {
-	const at = resolve(out);
-	const root = resolve(rootOf(source));
-	const what = within(at, root)
-		? 'the source'
-		: within(at, process.cwd())
-			? 'the working directory'
-			: undefined;
+export function assertSafeOut(source: Source, out: string, verb: 'build' | 'pack' = 'build'): void {
+	const at = followed(out);
+	const root = followed(rootOf(source));
+	const held = source.kind === 'quills' && within(followed(join(root, 'quills')), at);
+	const what =
+		held || within(at, root)
+			? 'the source'
+			: within(at, followed(process.cwd()))
+				? 'the working directory'
+				: undefined;
 	if (what !== undefined)
 		throw new Error(
-			`Refusing to build into "${out}": a build clears its output, and this one holds ${what} ("${at}"). Point -o at a directory the deploy owns.`
+			`Refusing to ${verb} into "${out}": a ${verb} clears its output, and this one ${held ? 'is inside' : 'holds'} ${what} ("${at}"). Point -o at a directory the deploy owns.`
 		);
 	if (isQuillDir(source) && inQuill(root, at))
 		throw new Error(
@@ -263,6 +268,12 @@ export function assertClient(dist: string): void {
 			);
 }
 
+/** A directory of this run's own beside `out`, on its filesystem, for the caller to delete. */
+export async function besideOut(out: string): Promise<string> {
+	await mkdir(dirname(out), { recursive: true });
+	return mkdtemp(`${out}.build-`);
+}
+
 /** Returns the deploy's root, resolved. */
 export async function layOut({
 	source,
@@ -278,10 +289,10 @@ export async function layOut({
 	const at = resolve(out);
 	// Packed beside the out and moved in after the clear, so a source the packer refuses
 	// leaves the last deploy standing.
-	const packed = `${at}.quiver`;
-	await pack(source, packed, drafts);
-
+	const beside = await besideOut(at);
+	const packed = join(beside, 'quiver');
 	try {
+		await pack(source, packed, drafts);
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await cp(client, at, { recursive: true });
@@ -289,7 +300,7 @@ export async function layOut({
 		await rename(packed, join(at, 'quiver'));
 		await mark(at, 'build');
 	} finally {
-		await rm(packed, { recursive: true, force: true });
+		await rm(beside, { recursive: true, force: true });
 	}
 	return at;
 }

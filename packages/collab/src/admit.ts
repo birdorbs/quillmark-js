@@ -5,7 +5,8 @@
 import * as Y from 'yjs';
 import type { Quill } from '@quillmark/wasm';
 import { init } from './core.js';
-import { bindDocument, Diverged } from './document.js';
+import { bindDocument, Diverged, type DocumentBinding } from './document.js';
+import { follow } from './session.js';
 
 export interface AdmitsOpts {
 	/** The quill the room's Document is under. */
@@ -22,29 +23,33 @@ export interface AdmitsOpts {
 
 /**
  * Whether a client following the session takes `update`: a Document over `stored`, bound to the
- * seed and `entries`, follows `update` without `Diverged`. A store calls it before an append, in
- * the append's transaction, and refuses an update it fails with `'refused'`.
+ * seed and `entries`, follows `update` without `Diverged`. Bytes that are no update it does not
+ * take. A store calls it before an append, in the append's transaction, and refuses an update it
+ * fails with `'refused'`.
  */
 export async function admits(opts: AdmitsOpts): Promise<boolean> {
 	const { Document } = await init();
 	const doc = Document.fromStored(opts.stored);
 	const ydoc = new Y.Doc({ gc: false });
-	Y.applyUpdate(ydoc, Y.mergeUpdates([opts.seed, ...opts.entries]));
 	let diverged = false;
-	const binding = bindDocument({
-		doc,
-		quill: opts.quill,
-		ydoc,
-		leader: false,
-		onError: (e) => {
-			if (e instanceof Diverged) diverged = true;
-		}
-	});
+	let binding: DocumentBinding | undefined;
 	try {
+		follow(ydoc, [opts.seed, ...opts.entries], () => {});
+		binding = bindDocument({
+			doc,
+			quill: opts.quill,
+			ydoc,
+			leader: false,
+			onError: (e) => {
+				if (e instanceof Diverged) diverged = true;
+			}
+		});
 		if (!diverged) Y.applyUpdate(ydoc, opts.update);
 		return !diverged;
+	} catch {
+		return false;
 	} finally {
-		binding.destroy();
+		binding?.destroy();
 		ydoc.destroy();
 		doc.free();
 	}

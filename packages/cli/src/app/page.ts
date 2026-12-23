@@ -17,6 +17,7 @@ export async function pageOf(app: App, source: Source, cwd: string, author = fal
 		...siteName(app, rootOf(source)),
 		named: app.name !== undefined,
 		authorControls: author || app.web.authorControls,
+		documents: app.web.documents,
 		links: app.web.links,
 		theme
 	};

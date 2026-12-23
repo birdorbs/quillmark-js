@@ -52,7 +52,7 @@ import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 
 /** The graph. An edge absent from this table is a violation; an edge in it is optional. */
 const ALLOWED = {
-	playground: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
+	harness: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
 	quillmark: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
 	'@quillmark/svelte': [],
 	'@quillmark/quiver': [],

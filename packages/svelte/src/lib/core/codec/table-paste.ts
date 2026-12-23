@@ -6,8 +6,11 @@
 // with has a reader here, so a pasted table takes the document's face.
 import { DOMParser, Fragment, Slice } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
+import { Transform } from 'prosemirror-transform';
 import type { EditorProps } from 'prosemirror-view';
 import type { GridCell, TableGrid } from './table.js';
+import { storeText } from './breaks.js';
+import { storableText } from './storable.js';
 import { pmToContent } from './encode.js';
 import { blockSchema } from './schema.js';
 import { HARD_BREAK } from './islands.js';
@@ -26,7 +29,9 @@ const cellParser = new DOMParser(
  *  in the text (`cellContent`), and its marks the ones the schema's rules read. Whitespace
  *  at the cell's edges is dropped, which is where a source's empty paragraph lands. */
 function cellFromDOM(el: HTMLElement): GridCell {
-	const parsed = pmToContent(cellParser.parse(el));
+	const tr = new Transform(cellParser.parse(el));
+	storeText(tr);
+	const parsed = pmToContent(tr.doc);
 	const text = parsed.text.replaceAll('\n', HARD_BREAK);
 	const marks = parsed.marks ?? [];
 	const lead = text.length - text.trimStart().length;
@@ -86,10 +91,8 @@ function tableFromText(text: string): TableGrid | null {
 	for (;;) {
 		QUOTED.lastIndex = BARE.lastIndex = at;
 		const quoted = QUOTED.exec(body);
-		const cell = quoted
-			? quoted[1].replace(/""/g, '"').replace(/\r\n?|\n/g, HARD_BREAK)
-			: BARE.exec(body)![0];
-		lines.at(-1)!.push(cell);
+		const cell = quoted ? quoted[1].replace(/""/g, '"') : BARE.exec(body)![0];
+		lines.at(-1)!.push(storableText(cell));
 		at = quoted ? QUOTED.lastIndex : BARE.lastIndex;
 		if (at >= body.length) break;
 		if (body[at] === '\t') at += 1;

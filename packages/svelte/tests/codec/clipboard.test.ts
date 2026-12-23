@@ -234,12 +234,12 @@ describe('what the parse rules refuse', () => {
 		expect(() => doc.replace({}, projected)).not.toThrow();
 	});
 
-	it("an image island's url carrying one arrives the same way", () => {
-		const props = JSON.stringify({ url: 'http://a\nb/c', alt: 'x' });
+	it("an image island's src carrying one arrives the same way", () => {
+		const props = JSON.stringify({ src: 'http://a\nb/c', alt: 'x' });
 		const back = parse(
 			`<p><span data-qm-island="image" data-qm-island-id="isl-0" data-qm-island-props='${props}'></span></p>`
 		);
-		expect(back.child(0).child(0).attrs.props).toEqual({ url: 'http://a%0Ab/c', alt: 'x' });
+		expect(back.child(0).child(0).attrs.props).toEqual({ src: 'http://a%0Ab/c', alt: 'x' });
 	});
 
 	// A `start` the store would normalize away is one the leaf would go on drawing: a
@@ -267,7 +267,7 @@ describe('an island payload of the wrong shape reaches no reader', () => {
 		['rows that are not rows', '{"columns":[],"rows":"nope"}'],
 		['columns that are not ids', '{"columns":[7],"rows":[]}'],
 		['nothing at all', 'null']
-	])('%s draws the placeholder instead', (_name, props) => {
+	])('%s reads as no table', (_name, props) => {
 		expect(tableOfNode(island(props).child(0))).toBeUndefined();
 	});
 
@@ -304,4 +304,24 @@ describe('the paste pass re-mints a colliding island id', () => {
 		expect(landed.child(0).attrs.id).not.toBe(landed.child(1).attrs.id);
 		view.destroy();
 	});
+});
+
+it('a copy as text writes a hard break as a line end and an equation as its TeX', () => {
+	const view = leaf(
+		doc(
+			para(
+				S.text('one'),
+				S.nodes.hard_break.create(),
+				S.text('two '),
+				S.nodes.island_inline.create({ id: 'm', islandType: 'math', props: { tex: 'x' } })
+			)
+		)
+	);
+	let text = '';
+	view.someProp('clipboardTextSerializer', (f) => {
+		text = f(new Slice(view.state.doc.content, 0, 0), view);
+		return true;
+	});
+	expect(text).toBe('one\ntwo $x$');
+	view.destroy();
 });

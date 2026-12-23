@@ -18,6 +18,16 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The interior DOM is not contract**, so the surfaces can re-cut it. The contract is THEMING's dials and mounted root classes.
 
+**Only the input is raised.** The editor is one page: a card starts under a rule and its title, and its labels, sections and body lie flat on the page's own tone. A box, brighter than the page and edged, means one thing, that a value is typed or picked there, so a reader finds what to fill in by looking. A shut section's pill is a fill with no edge and hugs its name, a thing to press. A list, a table and a matrix are one box each, with their rows as lines inside it, and a list with neither a row nor a line to type in is no box, only its add. Rejected: cards as planes, a tray per section, a tint per field and a vertical at every nesting level, each of which spent the same mark on structure and left the fields to be found by reading.
+
+**A label's row is the label's.** What qualifies a field is said in its box, as "Optional" is, or heard and not drawn, as "(default)" is; Reset stands over the row's end and takes no width. Rejected: a tag after the label, which cut a label short on a phone where fields share a line.
+
+**Structure is told by shape and never by a fainter copy of the same mark.** A card's rule runs the width of the page and a break in a body is a short centred one; a shut section is a pill and a heading in a body is bold on the text's own edge. Each mark has one meaning: a pill opens a section; a line down the column groups the rows it runs beside, and so stands by an open section and never a shut one; a solid triangle opens a row in place, on a record and a ticked item alike; and a stroked chevron opens a list to pick from. Rejected: a short line beside a shut section's name, since a line beside a single row annotates that row, as a quote's does in a body, and says nothing of opening; and a triangle before the name, a second mark where the pill already says it is pressed.
+
+**One step in means "belongs to the name above".** A section's fields, an object's cells and the fields a choice unfolds all stand one `--_qm-nest` in, and the card's own fields and body stand on the column, so a field's edge says what it is part of and the text after an open section is not read as the section's. An open section's line runs down that step, a card holding one open at a time and its fields running past a phone's screen; an object's step is short and draws none.
+
+**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
+
 ## The boundary
 
 **Adding a construct upstream is a compile error here.** Block kinds, container kinds, mark types and island types are closed past their `x-` names, and each place that names a set names it against the boundary's own union (an exhaustive `switch`, a `satisfies`, a `Record` keyed by the union). Rejected: a literal check, which compiles unchanged against a widened union and silently drops the new member.
@@ -28,11 +38,19 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## The visual editor
 
+**One section is open at a time in each card.** Opening another closes it, so the body under the sections stays near and a long form keeps the length of its longest part. The pressed header holds its place on the screen as the one above it shuts (`hold.ts`), because a press on what then stands under the finger would open a third. A shut section says nothing of what it holds but a mark, that an error or a proposal is under it.
+
+**A card's controls never narrow its title past reading.** The title wraps in the width it has and the controls stay on its first line, all three of them at every width. Rejected: folding them into a menu on a phone, which hides two presses behind a third to save a title the line it wraps to. A title held at the top of a pane is cut to one line and says so with an ellipsis, and opens whole when the caret enters it. A title that is a field of the card carries the field's label; one the editor alone keeps carries none, and says beside it, under the pointer and the caret, that the page does not print it.
+
 **Each content leaf is its own ProseMirror state, view, history and plugins**, and a Svelte tree renders the schema around them. Rejected: one PM document spanning the page, which would re-encode the document's schema tree as nodes and re-derive every address from tree position, through a serializer, a patched parser and a lossy fallback.
 
 **Every payload naming a card carries its `cardId` beside its address**, because an address names a different card after a move. With no card handle in the document, the key list is the identity, so the editor owns structural mutation for the session.
 
 **The editor writes ops at an address, never markdown and never a whole-document re-serialize.** A prose leaf lowers each transaction to a `Change` for `doc.apply`, so anchors move with their text; a scalar, an array or an object goes through the typed writer; structure goes through the card verbs.
+
+**A container the writer refuses stands as the field's draft.** An array or an object is written whole, so one bad cell refuses the edits beside it. The editor keeps the value it was refused, the field's controls read it, and the next commit that mends the field stores every edit since. A draft answers only for the stored value it was made over, so a write from elsewhere drops it. Rejected: storing the good cells without the bad one, which writes a value the reader never entered.
+
+**An answer's undo leaves a field another writer has since changed.** ⌘Z reopens the item either way, but the value goes back only where the field still holds what the answer wrote, because the journal hears no write a host makes and putting the old value back over one loses it.
 
 **A retype inserts the new card before removing the old**, so a refusal leaves the document as it was. The chrome offers no switch for a declared kind: a card's kind is fixed once it exists.
 
@@ -44,9 +62,9 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## The codec
 
-**The content is truth, PM is its projection, and edits are ops.** Encode projects the new PM doc back to content and asks the store's own `diff` for the `Change`. Ops rather than a replace, because a `Change` moves each anchor exactly as it moves its text. A whole-field diff rather than a step replay, because the codec then restates none of the store's rules about where a mark or an anchor lands.
+**The content is truth, PM is its projection, and edits are ops.** Encode projects the new PM doc back to content and asks the store's own `diff` for the `Change`. Ops rather than a replace, because a `Change` moves each anchor exactly as it moves its text. A whole-field diff rather than a step replay, because the codec then restates none of the store's rules about where a mark or an anchor lands. A block that a command deletes in one step and inserts in a later one takes its anchors with it (`landing`), since a step map alone reads a moved comment as a deleted one.
 
-**The projection is total over the schema.** Every document the leaf's commands can reach projects to a valid `Content`; a projection the store refused would leave the leaf diverged from its field for the session. `tests/codec/roundtrip.test.ts` asserts it over the whole chain.
+**The projection is total over the schema.** Every document the leaf's commands can reach projects to a valid `Content`; a projection the store refused would leave the leaf diverged from its field for the session. `tests/codec/roundtrip.test.ts` asserts it over the whole chain. What enters from outside the commands (typing, a paste, a drop, a table's cell) passes one text gate, `storeText`, which writes a character the store refuses as the nearest one it takes, and an island or an attribute read off markup is offered to the store itself (`stores`): a list of the store's rules restated here falls behind the store's.
 
 **An applied commit leaves new block ids to the store.** A commit that lands as a change sends each block the store does not hold as a placeholder, and the nodes then take the ids the store holds, because the store does not mint an id it retired except on a write against the value it was minted on, which in practice is an undo: a writer naming a retired id, a model among them, is refused rather than landing on a stranger. The projection's own id for a new block is provisional, and a `replace` writes it as it stands.
 
@@ -58,6 +76,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A `text` field writes its whole literal string through `writer.set`.** A content object would round-trip through markdown and change what the author typed.
 
+**Tab and Shift-Tab undo each other at every level, the top one included.** Tab makes paragraphs under a paragraph or a list items one level in, and Shift-Tab takes a top-level item out to a paragraph, because in a quill that numbers paragraphs and letters the items under them, a list is a paragraph's subparagraphs, and a writer who demotes 2. to 1a. by Tab expects Shift-Tab to promote it back. A key held down stops at the top level, and a body's Tab never leaves it: Escape then Tab does, and the leaf's accessible description says so, since a keyboard passing through presses the key that edits. Rejected: a drawn hint, which covered the text it described and told a pointer nothing it could use; and announcing each structural change, which grew a message per key for what the document already shows. Rejected: the top-level Shift-Tab doing nothing, which left Backspace as the only way out of a list; Tab after a list continuing the last item, where a writer wanted the next one and Backspace at the item's head still makes the continuation; and a quill opting in, since nesting is the body's structure, not one quill's numbering.
+
 **Markdown never represents an edit.** It reaches a field only at serialize, paste and copy.
 
 **A leaf re-hydrates only on an external change**, gated by canonical-content equality scoped to that field. Content normalizes on write, so `decode ∘ lower` is idempotent only up to normalization, and caret continuity across a leaf's own edits is PM's step mapping.
@@ -66,16 +86,42 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The preview is a pure view.** It paints and reads geometry off a `LiveSession` the consumer opened, and never mutates it, so one session can take edits from any source. Every option but the session is bound once; a swap of one is the consumer's remount.
 
+**A scroll on iOS never waits on the page's thread.** WebKit holds back a scroll that starts over a cancelable `touchmove` listener until the thread has answered it, and that thread paints a page whole, so where the browser sends gesture events their pinch zooms and the touches are only read, passively. A page's raster drops from the screen's density toward 2× once it would hold more than 2²² device pixels, and the pages a zoom leaves stale repaint one off-screen page a frame. Rejected: a passive listener added once a second finger lands, which WebKit does not consult for a touch already under way.
+
+**A lent plane's pointer is the host's.** The preview puts nothing in the plane it lends over a page, and a click or a resting pointer on what a host put there neither picks nor tints (`lentTo`): a box Fill opens would otherwise also send the reader to the editor.
+
+## Fill
+
+**The page is where the reader points, and the schema is what they edit.** Fill draws a control over each box `session.widgets()` reports and writes through the typed writer at the box's address, so a value is refused by the same rule in the box as in the editor's control, and neither surface holds a copy of the document. Fill never calls a session's `update` where the host compiles (`settle`), so one compile serves both surfaces.
+
+**The door is a rule, not the author's choice.** `doorOf` reads the widget and the schema leaf it binds: a box is typed in place only where the typed string is the value exactly, and anything the box would flatten (marked-up prose, a list item that spans lines) is edited through the schema's control. Rejected: typing plain text into a `richtext` box, which drops the field's marks at the first keystroke; and a per-field switch in the quill, which every author would have to learn in order to get the default.
+
+**Typed text is set by the engine's fit, not by CSS.** The open box takes its face, size, origin and leading from `session.fit`, in the faces the rasterizer draws a base-14 font with, registered with their ascent and descent pinned (`faces.ts`), and a probe corrects the baseline by what the browser's line layout rounds away. So the page that replaces the text on close draws it in the same place. An editable block carries it, since a browser lays a `textarea`'s first line out apart from a block's and no probe beside it can say where its baseline sits.
+
+**Fill takes back its own writes, and no one else's.** A step holds the card field as the document held it before the write and after, and taking it back puts the first in place whole, so a field Fill emptied over a default goes back to unanswered, not to empty. A step whose field holds anything but what the step left is dropped untaken, since putting the field back whole would take another writer's change with it. A box's typing from opening to closing is one step: inside the open box the browser's own undo already steps by keystroke. Rejected: one history for the document, which the editor closes too (README §"What is closed, and why"): its undo is each field's own, and a step of Fill's that reverted an editor's write would take back what its reader cannot see.
+
+**Text a field refuses leaves none of itself behind.** A box writes as it is typed in, and the start of a refused text can be a value (`1` of `1,000`), so an input the field refuses puts back what the field held as the box opened. The closed box keeps its mark and opens on the refused text again until it is mended, left by Escape, or the field is written from elsewhere. Rejected: reading `1,000` as a number, which is a thousand to one reader and one to another.
+
+**A tap opens a box.** Nothing a box shows changes at a hover alone where no pointer rests (`@media (hover: hover)`): WebKit on a touch screen takes a tap whose hover reveals something as that hover, and the box would need a second tap. Under a finger the zoom that makes a box readable clears iOS's 16 px, below which the browser zooms the host page itself and never zooms it back, and stays when the box closes, as a native reader's does: zooming back at each close moves the page twice for every box.
+
+**A box's note stands at the foot of what the reader sees, and takes nothing from the box.** The description stands under the field's name in one note in the top layer, laid along the foot of the pane clipped to the visual viewport, so it stands in one place whatever the box's size and zoom, covers no box the reader is in, and rides over an on-screen keyboard; the open box is revealed over it. It rests cut to two lines and opens to the rest by its button or `Mod-/`. A press on the note is cancelled and its button is out of the tab order, since a box closes when its control loses the focus and on iOS the keyboard drops with it; the parked description is a screen reader's way in. A description that is the field's name again, or a run of its words, shows no note and parks nothing (`adds` in `model.ts`): a form's schema often carries the printed caption there, and a note that repeats the page teaches a reader to skip notes. Rejected: a glyph on the box's corner, which a zoom puts off the screen on any box wider than it, and which closed the box it sat in when tapped; a note anchored to the box, which lies over the next row's caption and moves with every box; a button that raises the note on demand, which hides the one line a reader needed, a date's format; a likeness score against the caption, which a quill's writer cannot predict.
+
+**Where no host compiles, a box's typing compiles as it closes.** Each compile repaints the page whole, and on a phone one at a zoomed box's scale holds the reader's typing and scrolling for most of a second, so a compile as typing rests stalls every pause.
+
+**The cover lifts only once the page is current.** A closing box keeps its typed text over the page until the compile that holds it has painted, so no frame shows the value it replaced.
+
 ## Hosting
 
 **The host frees what it made, and nothing else.** A `Quill` from `@quillmark/quiver`'s `getQuill` is borrowed, so freeing it breaks the next caller.
+
+**A key names one picture for good.** The workspace hands a session each key's bytes once, and an image in the editor loads again only when its key changes, so an `AttachmentStore` answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds: a key copied into another document names the same picture or none. Rejected: asking the store for every key at each compile, which costs a fetch a picture a keystroke so that a host may reuse a name; and keys a writer names, such as `photo.png`, which two documents spell alike for two pictures.
 
 ## The workspace
 
 **A backend trap is terminal, for the process.** A compile, open, render or paint that fails with `runtime::backend_trapped` leaves the render build's state undefined, so the workspace cancels its pending compile, hands `onState` a state with no session, frees the session once the surfaces have had a turn to unmount (a free the build refuses is swallowed), and never compiles or opens again; editing continues, on the core build. The latch is the engine's (`@quillmark/wasm` rejects every call into a trapped build with its trap), so a workspace standing beside the one that trapped, one created after it, and one whose host met the trap outside it each end `trapped` at their next call into the build. Rejected: a latch in the package's module state, which a trap the host caught outside every workspace never reached, and which a host's tests could not reset.
 
-## The playground
+## The harness
 
-**The playground consumes only the published entries**, so a needed internal is an API gap to fix.
+**The harness consumes only the published entries**, so a needed internal is an API gap to fix.
 
 **Every quill comes from a quiver, not the bundler**, so no Typst source or font bytes are in the JS bundle. The app is the workspace's one edge to `@quillmark/quiver`, and where the two tiers meet.

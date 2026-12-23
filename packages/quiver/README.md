@@ -1,186 +1,102 @@
 # @quillmark/quiver
 
-Load and build collections of quills for rendering with `@quillmark/wasm`.
+Loads a collection of [Quillmark](https://quillmark.dev/) quills in Node or the browser. A quill is a document template, and a quiver is a folder of them, by name and version. Given a stored document, the quiver finds the quill it was written for.
 
-[Quillmark](https://github.com/birdorbs/quillmark)'s [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+Use it when your own app offers several quills, or several versions of one. For a single quill, `Quill.fromBundle` in `@quillmark/wasm` is enough.
 
 ## Install
 
-```bash
+```sh
 npm install @quillmark/quiver @quillmark/wasm
 ```
 
-Upgrading from an earlier version: [`MIGRATION.md`](MIGRATION.md).
-
 ## Loading a quiver
 
-A quiver has one authored shape, the **source layout**: a directory whose `quills/` holds each quill at `quills/<name>/<x.y.z>/`, often published as an npm package. Browsers cannot read that layout, so `build(src, out)` packs it at deploy time and the output is served as static assets. Each loader names exactly what it reads; there is no auto-detection.
+A quiver starts as a source folder, with each quill at `quills/<name>/<x.y.z>/`. A browser cannot list a folder, so `build` packs it into static files. Pick the loader for what you have:
 
-| Loader                         | Reads                     | Import                   |
-| ------------------------------ | ------------------------- | ------------------------ |
-| `fromDir(path)`                | the source layout         | `@quillmark/quiver/node` |
-| `fromBuiltDir(path)`           | build output, off disk    | `@quillmark/quiver/node` |
-| `Quiver.fromBuiltUrl(url)`     | build output, over HTTP   | `@quillmark/quiver`      |
-| `Quiver.fromBuiltFiles(files)` | build output, from memory | `@quillmark/quiver`      |
+| Loader                         | Reads                                                      | Import                   |
+| ------------------------------ | ---------------------------------------------------------- | ------------------------ |
+| `fromDir(path)`                | the source folder                                          | `@quillmark/quiver/node` |
+| `fromBuiltDir(path)`           | a build, on disk                                           | `@quillmark/quiver/node` |
+| `Quiver.fromBuiltUrl(url)`     | a build, over HTTP                                         | `@quillmark/quiver`      |
+| `Quiver.fromBuiltFiles(files)` | a build, in memory, for a serverless function with no disk | `@quillmark/quiver`      |
 
-The filesystem factories are free functions from `/node`; the two that reach no filesystem are statics on `Quiver`. Importing `/node` adds nothing to the class, so a bundler drops the verbs you do not call.
+### In Node
 
-## Consuming a quiver (Node)
+```ts
+import { Engine, init } from '@quillmark/wasm';
+import { fromDir } from '@quillmark/quiver/node';
 
-A quiver installed from npm is a directory like any other. Resolve its root from your own module: your dependencies are reachable from your module, not from this package's install location.
+const quiver = await fromDir('./my-quiver');
+const engine = new Engine();
+
+const { Document } = await init();
+const doc = Document.parse(markdown);
+const quill = await quiver.getQuill(doc.quillRef);
+const result = await engine.render(quill, doc, { format: 'pdf' });
+```
+
+If the quiver is an npm package, find its folder from your own module:
 
 ```ts
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { Engine, init } from '@quillmark/wasm';
-import { fromDir } from '@quillmark/quiver/node';
 
 const root = dirname(createRequire(import.meta.url).resolve('@org/my-quiver/package.json'));
-const quiver = await fromDir(root);
-const engine = new Engine();
-
-const { Document } = await init(); // Document is exported only through init()
-const doc = Document.parse(markdownString);
-const quill = await quiver.getQuill(doc.quillRef);
-const result = await engine.render(quill, doc, { format: 'pdf' });
 ```
 
-`getQuill(ref)` is the only way to obtain a quill from a quiver, and the only entry point most consumers need. It accepts selector refs (`"memo"`, `"memo@1.0"`) and canonical ones (`"memo@1.0.0"`), resolves the selector, materializes the quill via `Quill.fromBundle` (a built quiver) or `Quill.fromTree` (a source one), and caches one instance per canonical ref for the quiver's lifetime; concurrent calls for the same ref coalesce into a single load. It awaits `init()` itself, so instantiating the core is not a precondition of calling it.
+`getQuill` takes `memo` for the newest version, `memo@1.0` for the newest `1.0.z`, or `memo@1.0.0` for that one. It loads each quill once and hands every caller the same instance, so **never call `free()` on a quill it returns**. To own one, take `Quill.fromTree(quill.toTree())`.
 
-That quill is **borrowed, not owned**: every caller asking for that ref gets the same instance, so `free()` on it hands the next caller a freed handle. Code that owns its quill mints one from `(await quiver.getQuill(ref)).toTree()` and frees that.
+### In the browser
 
-This package produces quills; `@quillmark/wasm` renders them. A quill from `getQuill` is engine-free portable data — schema inspection, validation, `authoringSchema`, `seedDocument()` — and passes straight to `engine.render(quill, doc)`, which routes on `quill.backendId`, loads that backend, clones both handles into its memory, renders, and frees the clones. There is no boundary-crossing step to perform. `Engine.render`, `open` and `supportedFormats` are **async**. The canonical `Quill` / `Document` / `Engine` types are not re-exported here; import them from the `@quillmark/wasm` peer, their single source of truth.
-
-One narrower verb sits beside `getQuill`: `resolve(ref)` returns the canonical ref without materializing anything, and is **sync** (the catalog is in memory from the moment the quiver is built).
+Pack the folder when you build your app, and serve the output:
 
 ```ts
-const canonicalRef = quiver.resolve('memo'); // "memo@1.1.0"
-```
-
-A selector is `x.y` or `x.y.z`. `memo@1.0` is the highest `1.0.z` the quiver holds, and `memo@1.0.0` is exact. `memo@1` is `invalid_ref`: a minor step asks a stored document to be rewritten, so a major alone names no compatible series.
-
-A ref may carry a collection prefix, `<collection>.memo@1.0`. Quillmark parses and keeps it, and it is reserved for namespaces: a quiver names no collection, so it reads past the prefix and resolves the bare name. The canonical ref is bare.
-
-## Consuming a quiver (browser)
-
-Build at deploy time, serve the output as static files:
-
-```ts
-// build script (Node) — typically wired into your existing build pipeline
 import { build } from '@quillmark/quiver/node';
 
-await build('./node_modules/@org/my-quiver', './public/quivers/my-quiver');
+await build('./my-quiver', './public/quills');
 ```
 
-`build` owns its output path outright: it assembles a generation in `<outDir>.stage`, moves it in whole, and deletes the one it replaced. A reader fetching mid-build sees the previous generation rather than a torn tree, and a build that throws leaves it serving. An `outDir` that is, or contains, the source or the working directory is refused with a `transport_error` rather than deleted.
-
-`buildQuill(source, out)` writes the same output for one quill: a directory holding `Quill.yaml`, or a `.quill` file carried as its bytes. The artifact holds that quill alone, at the name and version its `Quill.yaml` declares, and returns the entry it wrote, whose `bundle` is the quill's `.quill` file in `out`. The draft floor is a collection's, so a quill named outright is built whatever its version.
-
-Quills below `0.1.0` are drafts and are left out: they stay in the source layout, which `fromDir` reads whole, and reach the artifact only under `build(src, out, { drafts: true })`. A quill with no version above the floor is absent from the built catalog entirely. `isDraft(version)`, from `@quillmark/quiver/node`, is the same reading of the floor.
-
-```ts
-// browser runtime
-import { Engine, init } from '@quillmark/wasm';
-import { Quiver } from '@quillmark/quiver';
-
-const quiver = await Quiver.fromBuiltUrl('/quivers/my-quiver/');
-const engine = new Engine();
-
-const { Document } = await init(); // Document is exported only through init()
-const doc = Document.parse(markdownString);
-const quill = await quiver.getQuill(doc.quillRef);
-const result = await engine.render(quill, doc, { format: 'pdf' });
-```
-
-A CDN URL works the same way, for consumers who cannot run a Node build step of their own — a collection you publish, on a host you pick, and pinned like the dependency [it is](#what-a-quiver-is-trusted-to-be).
-
-## Server-side runtime (Node, packed artifact on disk)
-
-Where the packed artifact ships in the deployment image, `fromBuiltDir` reads it from disk, avoiding the self-fetch round-trip `fromBuiltUrl` would force on a self-hosted deployment and letting the source quiver stay a `devDependency`:
-
-```ts
-import { fromBuiltDir } from '@quillmark/quiver/node';
-
-// Packed at build time, e.g. into ./static/quills/my-quiver
-const quiver = await fromBuiltDir('./static/quills/my-quiver');
-```
-
-## Server-side runtime (no filesystem)
-
-A serverless function's packed artifact is not on a path the invocation can read, so `fromBuiltDir` cannot see it. Hand over the bytes instead, keyed by artifact-relative path as `build` writes them (`quiver.json`, `<name>@<x.y.z>.<digest>.quill`):
+`build` replaces the output directory and deletes whatever was in it, so give it a directory of its own. It leaves out [drafts](https://quillmark.dev/quills/versioning/#drafts), versions below `0.1.0`, unless you pass `{ drafts: true }`. `fromDir` does load drafts, so a quill that works in Node can be missing from the build.
 
 ```ts
 import { Quiver } from '@quillmark/quiver';
 
-const quiver = await Quiver.fromBuiltFiles(artifactFiles); // Map<string, Uint8Array>
+const quiver = await Quiver.fromBuiltUrl('/quills/');
 ```
 
-Nothing is fetched, so nothing self-fetches over your own load balancer. The map must carry the whole artifact; a path it lacks is a `transport_error` naming that path.
-
-## The `quiver.json` index
-
-`Quiver.fromBuiltUrl(url)` first fetches `<url>/quiver.json`: the format and the catalog, naming each quill's bundle, and nothing else. Every other name carries the digest of its own bytes, so a changed file is a changed name and is safe to cache forever; `quiver.json` is not, and a cache layer serving a stale one silently pins the client to the old catalog. It is therefore the one request fetched `no-cache` (revalidate with the origin; a 304 still serves from disk), and every other request is `force-cache`, read once more with `reload` if what the cache answered fails. Both are the browser layer only: a stale CDN edge is answered by that host's cache headers, and `quillmark`'s README states the whole contract for a deploy serving a client over one.
-
-A `getQuill` reads one bundle, nothing of another quill. Each bundle is a `.quill` bundle: the quill's whole tree as one zip, fonts included, `Quill.yaml` at the root — the file `Quill.fromBundle` in `@quillmark/wasm`, `Quill.from_bundle` in Python and the `@quillmark/wasm` CLI read. A release that edits a template re-downloads that quill's bundle, fonts and all. A tab still holding the previous release's `quiver.json` rereads it once when a read fails.
+From there, `getQuill` works as it does in Node. Every file but `quiver.json` is named by its content, so a CDN can cache those forever. Never let it cache `quiver.json`, or readers stay on the old quills.
 
 ## What a quiver is trusted to be
 
-**A quill is a template the backend executes, so loading a quiver runs its author's code.** Point one at a source you would take a dependency from — an npm package or a git tag, pinned like any other — because nothing here sandboxes a quill, and a collection assembled from anywhere else is a decision to make on purpose.
+**Loading a quill lets the engine run its layout, and nothing sandboxes it.** Load quivers you would take as a dependency, pinned like one. Downloaded files are not checked against their names, so serve them over `https`.
 
-Nothing checks fetched bytes against their names: the digests are there for caching, and what answers a corrupted or substituted byte is the channel. `quiver.json`, the bundles and the client itself arrive over the same one, which is the whole of why a built quiver is served over `https`.
+## Errors
 
-## Error handling
-
-Every error is a `QuiverError` carrying a `code` from a closed set — `invalid_ref`, `quill_not_found`, `quiver_invalid`, `transport_error` — a human-readable `message`, and the offending `ref` where there is one. A quill that does not load, a bundle the `.quill` format refuses among them, is the exception: `getQuill` throws what `Quill.fromBundle` or `Quill.fromTree` threw, a `QuillmarkError` carrying its `diagnostics`.
-
-```ts
-import { QuiverError } from '@quillmark/quiver';
-
-try {
-	quiver.resolve('unknown_quill');
-} catch (err) {
-	if (err instanceof QuiverError) console.error(err.code, err.message, err.ref);
-}
-```
+A `QuiverError` has a `code`: `invalid_ref`, `quill_not_found`, `quiver_invalid` or `transport_error`. A quill that is itself broken makes `getQuill` throw a `QuillmarkError` with its `diagnostics` instead.
 
 ## Authoring a quiver
 
-Lay out the source per the spec, then publish to npm (or push a git tag):
-
 ```
 my-quiver/
-  quills/
-    <name>/<x.y.z>/
-      Quill.yaml
-      ...
   package.json
+  quills/
+    memo/1.0.0/
+      Quill.yaml
+      plate.typ
 ```
 
-A quill's `Quill.yaml` declares the `quill.name` and `quill.version` of the directory it sits in, the version as `x.y.z`. `quills/` is the whole of what makes the directory a quiver; nothing beside it is read, so a collection has no name or description of its own here, and a `package.json` says what the package is.
+The directory names match the `name` and `version` in each `Quill.yaml`. If `package.json` has an `exports` map, it must expose `./package.json`, or consumers cannot find the folder:
 
-A consumer reaches an installed quiver by resolving `<specifier>/package.json`, which goes through your `exports` map. A package that declares one must expose that subpath, or the quiver is unreachable however correct its layout; a package with no `exports` map needs nothing.
-
-```jsonc
-// package.json
+```json
 {
 	"files": ["quills"],
-	"exports": {
-		"./package.json": "./package.json"
-	}
+	"exports": { "./package.json": "./package.json" }
 }
 ```
 
-## Authoring is [quillmark](../cli#readme)'s
+To write, check and preview the quills, use [`npx quillmark`](../cli).
 
-This package is a library: it loads a quiver and packs one, and it has no CLI. The verbs a quill author runs (start, gate, look at, pack, build) are `quillmark`'s, which carries this package at an exact version, so a collection installs the tool alone and the format it is packed in is the one quillmark's clients read:
+---
 
-```sh
-npm install --save-dev quillmark
-```
-
-```jsonc
-// package.json
-{
-	"scripts": { "test": "quillmark check" }
-}
-```
+Pre-1.0: any release can change the API. [What that means](https://quillmark.dev/getting-started/why/#stability).

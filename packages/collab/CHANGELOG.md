@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**A save waits for the log.** A save made while an edit was on its way stored the edit, and where the log then refused it or the session ended, the saved Document held what no other client had. `save()` now answers once the log has taken every edit made before it, or `false` where the session ends first.
+
+**A refused value goes with its card.** Removing a card that held a remote value the Document refused left the binding holding it, so the client never saved again.
+
+**`onEnded(lost)` says `true` for an edit still on its way.** A session that closed while an edit was queued or its append unanswered reported nothing lost, so a host that rejoined on `false` dropped the edit without a word.
+
+**A malformed update no longer freezes a room or splits it.** An embed that is not a map, a shared type or a big integer where a value should be, a `$cards` entry or a field key that names another root, and values among a field's characters each made every client throw, or hold a different document. Each now reads as absent and the next edit over it replaces it. A log entry that is not a Yjs update is passed over by itself, where it took the entries read with it and refused every later join. A room that holds one still takes edits: `admits` reads past it as a client does, where it refused every later update, and `localLog` leaves a log it cannot merge uncompacted, where every append past `compactAt` threw. `admits` answers `false` for such bytes rather than throwing, and any throw while following a remote change ends the session as `Diverged` rather than leaving it stuck.
+
 ## v0.10.0 - 2026-12-17
 
 **`admits` says whether a session can take an update, and a store refuses one it fails.** An entry whose card list no Document accepts made every later join of its room reject with `Diverged`; a server store that calls `admits` in its append transaction refuses such an update with `'refused'`, a new `Appended` value, and `localLog` does the same when given the room's `quill`. The client whose append is refused ends with `onEnded(true)` and rejoins. A room that already holds such an entry stays unjoinable until its epoch is ended.

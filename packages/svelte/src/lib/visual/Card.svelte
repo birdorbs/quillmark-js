@@ -1,24 +1,23 @@
 <!--
- One card block, its top-level objects (or legacy `ui.group`s) drawn as panels and its
- fields packed by `ui.compact`. `main` is headerless
- and takes no controls. Every prose leaf takes a parent-built live address, so a card
+ One card, a stretch of the page: its title, its top-level objects (or legacy `ui.group`s)
+ as an accordion, its fields packed by `ui.compact`, and its body. `main` takes no controls,
+ and no title but the field the host names as one. Every prose leaf takes a parent-built live address, so a card
  reorder re-targets its commits without a remount.
 -->
 <script lang="ts">
-	import { keycap, keyshortcut, wording } from './strings.js';
+	import { wording } from './strings.js';
 
 	// Ambient from the editor root, with the package's English off-tree, so this
 	// component renders standalone too.
 	const t = wording();
-	import Icon from './icons/Icon.svelte';
 	import type { Document, Quill, Addr, Diagnostic, PathStep } from '@quillmark/wasm';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { schemaOf } from '../core/schema.js';
 	import type { LeafRegistry } from './leaves.js';
-	import type { CardModel, FieldModel } from './structure.js';
+	import type { CardModel, FieldModel, FieldSpan, RunTail } from './structure.js';
 	import { placeFields, humanize, initialExpandedGroup, kindTitle, mountKey } from './structure.js';
-	import { SvelteSet } from 'svelte/reactivity';
-	import { holdInView } from './hold.js';
+	import { holdStill } from './hold.js';
+	import { stuckHeader } from './stuck.svelte.js';
 	import type { FieldDomIds } from './domid.js';
 	import Field from './Field.svelte';
 	import FieldHint from './FieldHint.svelte';
@@ -35,6 +34,8 @@
 		domIds: (field?: string) => FieldDomIds;
 		panelId: (group: string) => string;
 		commit: (name: string, value: unknown) => void;
+		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
+		drafted: (name: string, value: unknown) => boolean;
 		move: (dir: -1 | 1) => void;
 		remove: () => void;
 		retype: (kind: string) => void;
@@ -95,38 +96,53 @@
 		card.unschemable ? humanize(card.kind) : card.titleOverride.trim() || card.titlePlaceholder
 	);
 
-	// A focus the shell hands over (`focusHeader`) is not armed for replacement: the key
-	// that pressed a delete, pressed again, would retitle the card it landed on.
-	let handed = false;
 	// The automatic title is the placeholder, which takes no caret or selection, so an edit
-	// starts from it as text and leaves it unwritten if it ends there.
+	// starts from it as text and leaves it unwritten if it ends there. Naming a card that has
+	// only the automatic one replaces it, so it is selected whole; a title the reader wrote
+	// takes the caret where the press lands, a word of it being what a long one needs mended.
 	function onTitleFocus(e: FocusEvent): void {
 		draft = card.titleOverride || card.titlePlaceholder;
-		const input = e.currentTarget as HTMLInputElement;
+		const input = e.currentTarget as HTMLTextAreaElement;
 		// Ahead of the render, which would land after the selection below and collapse it.
 		input.value = draft;
+		// A focus the shell hands over (`focusHeader`) is not armed for replacement: the key
+		// that pressed a delete, pressed again, would retitle the card it landed on.
 		if (handed) input.setSelectionRange(input.value.length, input.value.length);
-		else input.select();
+		else if (!pressed || !card.titleOverride) input.select();
 	}
+	let handed = false;
+	let pressed = false;
 	function onTitleBlur(): void {
 		const title = draft === card.titlePlaceholder ? '' : draft;
 		if (title !== undefined && title !== card.titleOverride) ops.rename(title);
 		draft = undefined;
 	}
-	// A press on an unfocused title would place a caret on mouseup, collapsing the
-	// focus-time select-all. A press while already focused stays normal, so clicking
-	// mid-title to place the caret still works.
+	// A press on an unfocused automatic title would place a caret on mouseup, collapsing the
+	// focus-time select-all.
 	function onTitleMousedown(e: MouseEvent): void {
-		const el = e.currentTarget as HTMLInputElement;
-		if (document.activeElement !== el) {
+		const el = e.currentTarget as HTMLTextAreaElement;
+		if (document.activeElement === el) return;
+		pressed = true;
+		if (!card.titleOverride) {
 			e.preventDefault();
 			el.focus();
 		}
+		requestAnimationFrame(() => (pressed = false));
+	}
+	/** A title is one line of text however many it wraps to, so a pasted break is a space. */
+	function onTitleInput(e: Event): void {
+		const el = e.currentTarget as HTMLTextAreaElement;
+		if (/[\r\n]/.test(el.value)) {
+			const at = el.selectionEnd;
+			el.value = el.value.replace(/[\r\n]/g, ' ');
+			el.setSelectionRange(at, at);
+		}
+		draft = el.value;
 	}
 	// A press on the region's empty width enters the title edit, and starts no text
 	// selection on the wrapper. A press on the input itself is `onTitleMousedown`'s.
 	function onRenameMousedown(e: MouseEvent): void {
-		const input = (e.currentTarget as HTMLElement).querySelector('input');
+		const input = (e.currentTarget as HTMLElement).querySelector('textarea');
 		if (!input || e.target === input) return;
 		e.preventDefault();
 		input.focus();
@@ -142,7 +158,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	function onTitleKeydown(e: KeyboardEvent): void {
-		const el = e.currentTarget as HTMLInputElement;
+		const el = e.currentTarget as HTMLTextAreaElement;
 		if (e.key === 'Enter') {
 			e.preventDefault();
 			el.blur();
@@ -153,27 +169,27 @@
 		}
 	}
 
-	/** Not `--_qm-glyph-control`: that rung centres a glyph in a tap target, where this
-	 * one stands in a run of text at the body rung and is sized to sit level with it. It
-	 * strokes at the control glyph's weight (`--_qm-glyph-stroke`). */
-	const CHEVRON = 16;
+	const noteId = $props.id();
 
-	const ungrouped = $derived(card.sections.filter((s) => s.group == null));
+	const title = $derived(
+		card.titleField === undefined
+			? undefined
+			: card.sections[0]?.fields.find((f) => f.name === card.titleField)
+	);
+	const ungrouped = $derived(
+		card.sections.filter((s) => s.group == null && !(title && s.fields[0] === title))
+	);
 	const grouped = $derived(card.sections.filter((s) => s.group != null));
 
-	// A schema that declares no fields still gets a body, and an empty payload block is
-	// worse than none: its two rules land on one y and paint as a single stroke of twice
-	// the width, and the card's gap counts the block twice besides.
+	// A schema that declares no fields still gets a body, and an empty payload block would
+	// stand the card's gap twice.
 	const hasMeta = $derived(ungrouped.length > 0 || grouped.length > 0);
 
-	// The open panels, seeded once from the card's shape (`initialExpandedGroup`).
-	// Card is keyed by stable id, so the set survives the VisualEditor re-derive that
-	// reassigns `card` and resets only on a remount. Not reconciled to later section
-	// changes: a retype is the one reshape, and an open group stays open where it still
-	// exists.
+	// The open section, one to a card, seeded once at the mount (`initialExpandedGroup`).
+	// Card is keyed by stable id, so it survives the VisualEditor re-derive that reassigns
+	// `card` and resets only on a remount.
 	// svelte-ignore state_referenced_locally
-	const first = initialExpandedGroup(card.sections, card.hasBody);
-	const open = new SvelteSet<string>(first == null ? [] : [first]);
+	let open = $state(initialExpandedGroup(card.sections, card.hasBody, card.values));
 	let headers = $state<Record<string, HTMLButtonElement | undefined>>({});
 	let panels = $state<Record<string, HTMLElement | undefined>>({});
 	/** Whether the panels animate the move about to happen. False for a reveal
@@ -181,40 +197,45 @@
 	 *  return needs no timer. */
 	let animate = $state(true);
 	/**
-	 * A closing panel goes `inert` with whatever it held still focused, and `inert` does
-	 * not say where focus should go (the browser drops it on the body), so the close hands
-	 * focus to its header, which is what reopens the section.
+	 * Open `group` in place of the open one, or none. A closing panel goes `inert` with
+	 * whatever it held still focused, and `inert` does not say where focus should go (the
+	 * browser drops it on the body), so the close hands focus to its header, which is what
+	 * reopens the section.
 	 */
-	function close(group: string): void {
-		if (panels[group]?.contains(document.activeElement)) headers[group]?.focus();
-		open.delete(group);
+	function openOnly(group: string | null): void {
+		if (open !== null && open !== group && panels[open]?.contains(document.activeElement))
+			headers[open]?.focus();
+		open = group;
 	}
-	/** Open `group` alone: the section a reader is filling is the one on screen, not a
-	 *  stack of the ones they filled. */
-	function openAlone(group: string): void {
-		for (const g of [...open]) if (g !== group) close(g);
-		open.add(group);
+	/** The last pointer press on a header. */
+	let lastPress: { group: string; x: number; y: number; at: number } | undefined;
+	/** Whether `e` is the second half of a double tap whose first half reflowed the pills and
+	 *  put another one under the finger. */
+	function strayed(group: string, e: MouseEvent): boolean {
+		// `detail` is 0 for a press no pointer made.
+		if (e.detail === 0) return false;
+		const was = lastPress;
+		lastPress = { group, x: e.clientX, y: e.clientY, at: e.timeStamp };
+		return (
+			was !== undefined &&
+			was.group !== group &&
+			e.timeStamp - was.at < 500 &&
+			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16
+		);
 	}
-	/**
-	 * A header press opens its section alone or closes it; with Alt held it opens the
-	 * section beside the open ones, for the reader comparing two. The header is the anchor:
-	 * a section closing above it is what would carry it off the fold (`hold.ts`).
-	 */
-	function toggleGroup(group: string, beside: boolean): void {
+	/** A header press opens its section alone or closes it. The header is the anchor: a section
+	 *  closing above it would otherwise carry it out from under the pointer (`hold.ts`). */
+	function toggleGroup(group: string, e: MouseEvent): void {
+		if (strayed(group, e)) return;
 		animate = true;
-		holdInView(headers[group], () => {
-			if (open.has(group)) close(group);
-			else if (beside) open.add(group);
-			else openAlone(group);
-		});
+		holdStill(headers[group], () => openOnly(open === group ? null : group));
 	}
 
 	/**
 	 * Open the group holding leaf `key`: a caret placed in a collapsed panel does not
 	 * land at all. `VisualEditor.setCaret` calls this on every card and then waits a
 	 * flush before landing, since `inert` clears when the panel renders open, not when
-	 * the set is written. A group already open stays as it is, beside whatever was opened
-	 * with it.
+	 * the state is written.
 	 *
 	 * The move is instant, because that same flush is when the landing measures its target:
 	 * an animating track still reads its start value there, and the trip would be computed
@@ -229,7 +250,7 @@
 		const section = grouped.find((s) => s.fields.some((f) => ops.leafKey(f.name) === key));
 		if (!section?.group) return;
 		animate = false;
-		if (!open.has(section.group)) openAlone(section.group);
+		openOnly(section.group);
 	}
 
 	let el = $state<HTMLElement | undefined>(undefined);
@@ -250,9 +271,10 @@
 	 *  recovery shell, which has no title to focus. */
 	export function focusHeader(): void {
 		handed = true;
-		el?.querySelector<HTMLElement>(
-			".qm-card-header :is(input, button:not(:disabled, [aria-disabled='true']))"
-		)?.focus();
+		const controls = el?.querySelectorAll<HTMLElement>(
+			".qm-card-header :is(textarea, [contenteditable='true'], button:not(:disabled, [aria-disabled='true']))"
+		);
+		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
 		handed = false;
 	}
 </script>
@@ -274,55 +296,55 @@
 		{@render recoveryShell()}
 	{:else}
 		{#if !card.isMain}
-			<header class="qm-card-header">
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<div class="qm-card-rename" onmousedown={onRenameMousedown}>
-					<span class="qm-card-title-sizer" data-value={shownTitle || card.titlePlaceholder}>
-						<input
-							class="qm-card-title qm-focus-ring"
-							dir="auto"
-							value={shownTitle}
-							placeholder={card.titlePlaceholder}
-							aria-label={t.strings.cardAction(t.strings.cardTitle, named)}
-							size="1"
-							onmousedown={onTitleMousedown}
-							onfocus={onTitleFocus}
-							onblur={onTitleBlur}
-							onkeydown={onTitleKeydown}
-							oninput={(e) => (draft = (e.currentTarget as HTMLInputElement).value)}
-						/>
-					</span>
-				</div>
-				<div class="qm-card-header-right">
-					{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
-					<CardControls
-						{isFirst}
-						{isLast}
-						name={shownTitle || card.titlePlaceholder}
-						onMoveUp={() => ops.move(-1)}
-						onMoveDown={() => ops.move(1)}
-						onDelete={() => ops.remove()}
-					/>
-				</div>
+			<header class={['qm-card-header', { 'qm-card-header-field': title }]} {@attach stuckHeader}>
+				{#if title}
+					{@render titleLeaf(title)}
+				{:else}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<div class="qm-card-rename" onmousedown={onRenameMousedown}>
+						<span class="qm-card-title-sizer" data-value={shownTitle || card.titlePlaceholder}>
+							<textarea
+								class="qm-card-title qm-focus-ring"
+								dir="auto"
+								rows="1"
+								value={shownTitle}
+								placeholder={card.titlePlaceholder}
+								aria-label={t.strings.cardAction(t.strings.cardTitle, named)}
+								aria-describedby={noteId}
+								data-qm-tip={t.strings.cardTitleNote}
+								data-qm-tip-align="start"
+								enterkeyhint="done"
+								onmousedown={onTitleMousedown}
+								onfocus={onTitleFocus}
+								onblur={onTitleBlur}
+								onkeydown={onTitleKeydown}
+								oninput={onTitleInput}></textarea>
+						</span>
+						<span class="qm-visually-hidden" id={noteId}>{t.strings.cardTitleNote}</span>
+					</div>
+				{/if}
+				{@render controls(shownTitle || card.titlePlaceholder)}
 			</header>
+		{:else if title}
+			<div class="qm-page-title">{@render titleLeaf(title)}</div>
 		{/if}
 
 		<div class="qm-card-body">
 			{#if hasMeta}
-				<div class={['qm-card-meta', { 'qm-meta-top': !card.isMain }]}>
+				<div class="qm-card-meta">
 					{#each ungrouped as section (section.group ?? '_ungrouped')}
 						<div class="qm-section">
 							{@render sectionFields(section.fields)}
 						</div>
 					{/each}
 
-					<!-- One open at a time, or more by Alt. Rendered only when a card has groups, so an
-				     empty stack does not stand a gap under the ungrouped fields. -->
+					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
+				     not stand a gap under the ungrouped fields. -->
 					{#if grouped.length}
 						<div class={['qm-groups', { 'qm-instant': !animate }]}>
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
-								{@const isOpen = open.has(group)}
+								{@const isOpen = open === group}
 								{@const flagged =
 									!isOpen && section.fields.some((f) => ops.diagFor(f.name)?.length)}
 								{@const reviewed =
@@ -342,23 +364,10 @@
 											bind:this={headers[group]}
 											aria-expanded={isOpen}
 											aria-controls={panelId}
-											onclick={(e) => toggleGroup(group, e.altKey)}
-											onkeydown={(e) => {
-												// A browser activates no button on Alt+Enter, so the key twin of the
-												// Alt-click is taken here.
-												if (!e.altKey || (e.key !== 'Enter' && e.key !== ' ')) return;
-												e.preventDefault();
-												toggleGroup(group, true);
-											}}
-											data-qm-tip={t.strings.groupBeside}
-											data-qm-tip-keys={keycap('Alt-Click')}
-											aria-keyshortcuts={keyshortcut('Alt-Enter')}
+											aria-describedby={headHint ? headIds?.description : undefined}
+											onclick={(e) => toggleGroup(group, e)}
 										>
-											<Icon
-												name="chevron-right"
-												class="qm-group-chevron"
-												size={CHEVRON}
-											/>{section.label}
+											{section.label}
 											{#if flagged}
 												<!-- A closed panel draws none of its fields, so what they would say is
 												     marked on the header that opens them. -->
@@ -371,11 +380,14 @@
 											{/if}
 										</button>
 										{#if headIds && headHint}
-											<FieldHint
-												description={headHint}
-												label={section.label}
-												describedBy={headIds.description}
-											/>
+											<!-- Not beside a pill, whose end the marker's target would take. -->
+											{#if isOpen}
+												<FieldHint
+													description={headHint}
+													label={section.label}
+													describedBy={headIds.description}
+												/>
+											{/if}
 											<span class="qm-visually-hidden" id={headIds.description}
 												>{guidanceText(headHint)}</span
 											>
@@ -401,9 +413,8 @@
 				</div>
 			{/if}
 
-			<!-- Unframed: the body is the only surface at the card's own tone, where every
-		 other typed value sits in a well cut into it, and that is what makes it read as
-		 paper instead of as one more field. -->
+			<!-- Unframed: the body lies on the page where every other typed value is raised off it,
+		 which is what makes it read as the document instead of as one more field. -->
 			{#if card.hasBody}
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div class="qm-body-leaf" onmousedown={onBodyMousedown}>
@@ -431,32 +442,58 @@
 	{/if}
 </section>
 
+{#snippet leaf(f: FieldModel, span: FieldSpan, tail?: RunTail, headed = false, heading = false)}
+	<Field
+		field={f}
+		{span}
+		{tail}
+		{headed}
+		{heading}
+		value={card.values[f.name]}
+		drafted={ops.drafted(f.name, card.values[f.name])}
+		provenance={card.provenance[f.name]}
+		{doc}
+		{quill}
+		addr={ops.makeAddr(f.name)}
+		leafKey={ops.leafKey(f.name)}
+		domIds={ops.domIds(f.name)}
+		onCommitScalar={(v) => ops.commit(f.name, v)}
+		optionAllowed={(v, steps) => ops.enumAllowed(f.name, v, steps)}
+		{enumDisallowed}
+		{onFocus}
+		{onCaretMove}
+		{onChange}
+		{onError}
+		{leaves}
+		diagnostics={ops.diagFor(f.name)}
+	/>
+{/snippet}
+
 {#snippet sectionFields(fields: FieldModel[], head?: FieldModel)}
 	<div class="qm-fields qm-tracks">
 		{#each placeFields(fields) as { field: f, span, tail } (mountKey(f.name, f.schema))}
-			<Field
-				field={f}
-				{span}
-				{tail}
-				value={card.values[f.name]}
-				provenance={card.provenance[f.name]}
-				{doc}
-				{quill}
-				addr={ops.makeAddr(f.name)}
-				leafKey={ops.leafKey(f.name)}
-				domIds={ops.domIds(f.name)}
-				onCommitScalar={(v) => ops.commit(f.name, v)}
-				optionAllowed={(v, steps) => ops.enumAllowed(f.name, v, steps)}
-				{enumDisallowed}
-				{onFocus}
-				{onCaretMove}
-				{onChange}
-				{onError}
-				{leaves}
-				diagnostics={ops.diagFor(f.name)}
-				headed={f === head}
-			/>
+			{@render leaf(f, span, tail, f === head)}
 		{/each}
+	</div>
+{/snippet}
+
+<!-- The field the host names as this kind's title, where the title stands: what is typed in the
+ heading is what prints. -->
+{#snippet titleLeaf(f: FieldModel)}
+	{#key mountKey(f.name, f.schema)}{@render leaf(f, 'full', undefined, false, true)}{/key}
+{/snippet}
+
+{#snippet controls(name: string)}
+	<div class="qm-card-header-right">
+		{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
+		<CardControls
+			{isFirst}
+			{isLast}
+			{name}
+			onMoveUp={() => ops.move(-1)}
+			onMoveDown={() => ops.move(1)}
+			onDelete={() => ops.remove()}
+		/>
 	</div>
 {/snippet}
 
@@ -467,17 +504,7 @@
 {#snippet recoveryShell()}
 	<header class="qm-card-header">
 		<span class="qm-card-title-static">{humanize(card.kind)}</span>
-		<div class="qm-card-header-right">
-			{#if tag}<span class="qm-card-tag">{tag}</span>{/if}
-			<CardControls
-				{isFirst}
-				{isLast}
-				name={humanize(card.kind)}
-				onMoveUp={() => ops.move(-1)}
-				onMoveDown={() => ops.move(1)}
-				onDelete={() => ops.remove()}
-			/>
-		</div>
+		{@render controls(humanize(card.kind))}
 	</header>
 	<div class="qm-card-recovery">
 		<p class="qm-recovery-note">
@@ -512,50 +539,60 @@
 {/snippet}
 
 <style>
-	/* An island: the card is the base plane and the column behind it the sunken one, and
-	 the step between the two tones is the whole of its edge (INVARIANTS §"A plane is a
-	 tone"). The block half is the same rung as the gap: the payload stands that far off
-	 the card's edge and off the body below it. The header insets itself to the
-	 section-heading column (`.qm-card-header`). The inline half stands a step tighter
-	 than the nesting rung the verticals inside keep: this edge closes the block rather
-	 than nesting one, and the rules it holds run that much further for it.
-
-	 Inside that inset is the card's one text column (`--_qm-column`), at both ends: the
-	 title, a field, a heading, the body's lines and the recovery note start on it, and a
-	 field's well, a line of the body and the delete glyph end on it, so the card reads
-	 as one measure centred in its own edge. A section's nesting indents the start alone. */
+	/* A stretch of the page and no plane of its own: the rule over it and its title are what
+	 say a card starts here (`VisualEditorInner` draws the rule), and everything in it starts
+	 and ends on the page's one column. The ground is inherited down to the header, which
+	 rides over what scrolls under it. */
 	.qm-card {
-		border-radius: var(--_qm-radius);
-		padding: var(--_qm-space-3) var(--_qm-card-inset);
-		background: var(--_qm-surface);
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space-3);
+		background: inherit;
 	}
-	/* Headerless, the payload faces that edge with nothing between. A field row
-	 leading it stands the edge's own inset off the top, as it does off the side:
-	 this rung plus the section's block padding is the inline inset. A card that
-	 opens on its body keeps the full inset — prose is neither a heading nor a
-	 field row. */
-	.qm-card.qm-main:has(> .qm-card-body > .qm-card-meta:first-child) {
-		padding-top: calc(var(--_qm-card-inset) - var(--_qm-space));
+	.qm-page-title {
+		margin-block-end: var(--_qm-space);
 	}
-	/* A section heading leading it: the vertical starts at the content's
-	 top-left, so the top inset is the inline one and the tip is a square
-	 corner of the card. */
-	.qm-card.qm-main:has(> .qm-card-body > .qm-card-meta:first-child > .qm-groups:first-child) {
-		padding-top: var(--_qm-card-inset);
-	}
+	/* The title takes the width and wraps in it; the controls stand on its first line. So a
+	 long name is read whole at any width, and no control moves as it is typed. The header is
+	 the container its controls read (`CardControls`): what they fold for is its width.
+
+	 In a pane (`--title-hold`, `VisualEditorInner`) the name holds the top while its card is
+	 read, on one line however many it wraps to at rest (`stuck.svelte.ts`), and a caret in it
+	 opens it whole again. A page the host scrolls may hold chrome of its own there, so its
+	 headers scroll with it. The block pad is the room the ring and the letters' descenders keep
+	 off what slides under, and the margin takes it back. */
 	.qm-card-header {
+		position: var(--title-hold, relative);
+		top: 0;
+		z-index: 2;
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		justify-content: space-between;
 		gap: var(--_qm-space-2);
-		/* On the column, inline only. The top takes the card's full block inset, so the
-		 title's ink stands as far off the top edge as off the side; the bottom pulls half
-		 of it back, which keeps the name closer to the rule it heads than to the edge. */
-		padding-inline: var(--_qm-column);
-		margin-block-end: calc(-1 * var(--_qm-space-3) / 2);
+		padding-block: var(--_qm-space);
+		margin-block: calc(-1 * var(--_qm-space));
+		background: inherit;
+		container-type: inline-size;
+	}
+	/* The title's first line and a control's floor are centred on each other, and whichever is
+	 the shorter takes the difference: the title as its block pad, the controls as their drop. */
+	.qm-card-header > :global(*) {
+		--title-line: calc(var(--_qm-text-title) * var(--_qm-leading-tight));
+		--title-pad: max(0px, calc((var(--_qm-tap-min) - var(--title-line)) / 2));
+		--controls-drop: max(0px, calc((var(--title-line) - var(--_qm-tap-min)) / 2));
+	}
+	.qm-card-header::after {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block-start: 100%;
+		height: var(--_qm-space-3);
+		background: linear-gradient(var(--_qm-page), transparent);
+		opacity: 0;
+		pointer-events: none;
+	}
+	.qm-card-header:global([data-stuck])::after {
+		opacity: 1;
 	}
 	.qm-card-tag {
 		font-size: var(--_qm-text-label);
@@ -564,51 +601,30 @@
 	}
 	.qm-card-header-right {
 		display: flex;
+		flex: none;
 		align-items: center;
 		gap: var(--_qm-space-2);
-		/* The overhang is the tap target's own centring given back, so the delete
-		 glyph sits on the header's inset rather than the pad around it. The fill is
-		 what crosses the line. */
+		margin-block-start: var(--controls-drop);
+		/* The overhang is the tap target's own centring given back, so the last glyph ends on
+		 the page's column rather than the pad around it. */
 		margin-inline-end: calc(-1 * (var(--_qm-tap-min) - var(--_qm-glyph-control)) / 2);
 	}
-	/* Focus as well as hover, so a caret in any leaf, the title, or a control holds the
-	 reveal: hover alone would strand the row on the keyboard. */
-	.qm-card:hover :global(.qm-card-controls),
-	.qm-card:focus-within :global(.qm-card-controls) {
-		opacity: 1;
-	}
-	/* Without a hover there is nothing to reveal the row on but a caret, which a tap on the
-	 header never places: a touch reader would find delete only by typing in the card. So
-	 the row rests drawn, at the rung a live control rests at. */
-	@media (hover: none) {
-		.qm-card :global(.qm-card-controls) {
-			opacity: var(--_qm-opacity-rest);
-		}
-	}
 	/* The rename hit region is the header's free width at full height, so a press
-	 anywhere left of the controls enters the title edit. `align-self: stretch` beats the
-	 header's centring, which is also what keeps the target legal with no padding: WCAG
-	 2.5.8's floor is the row's, which the chips hold at `--_qm-tap-min`. */
+	 anywhere left of the controls enters the title edit. */
 	.qm-card-rename {
 		flex: 1;
 		min-width: 0;
 		align-self: stretch;
-		display: flex;
-		align-items: center;
+		padding-block: var(--title-pad);
 		cursor: text;
 	}
-	/* Autosize: the ::after mirrors the text into the same grid cell as the input, so the
-	 overlaid input tracks its content width. Both carry the same nothing for a box model
-	 and inherit the same type tokens, which is what makes the two measure alike.
-
-	 The type is the title rung, over the group header's, at the strong weight: one size
-	 step alone leaves the card's name and its first section's header reading as siblings,
-	 so the weight carries the rest of the rank. */
+	/* Autosize: the ::after mirrors the text into the same grid cell as the field, so the
+	 field takes the height its lines wrap to. Both carry the same nothing for a box model,
+	 inherit the same type tokens and break the same way, which is what makes the two
+	 measure alike. */
 	.qm-card-title-sizer {
-		display: inline-grid;
-		align-items: center;
-		min-width: 0;
-		max-width: 100%;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		font-size: var(--_qm-text-title);
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
@@ -618,38 +634,102 @@
 		content: attr(data-value) ' ';
 		grid-area: 1 / 1;
 		visibility: hidden;
-		white-space: pre;
-		min-width: 2ch;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
 	}
 	/* The title draws no box in any state: a card title is already the one line that
 	 reads as the card's name, and the region's `cursor: text` answers the pointer. The
-	 automatic title is the input's placeholder and still the card's name, so it draws at
+	 automatic title is the field's placeholder and still the card's name, so it draws at
 	 the ink a typed one does: a reader names the card by it either way. */
 	.qm-card-title {
 		grid-area: 1 / 1;
+		display: block;
 		width: 100%;
+		height: 100%;
 		min-width: 0;
+		box-sizing: border-box;
 		font: inherit;
 		/* `font: inherit` does not carry colour: a form control defaults to the UA's own
 		 text colour rather than the header's ink without this line. */
 		color: var(--_qm-ink);
 		border: none;
+		border-radius: var(--_qm-radius-inner);
+		margin: 0;
 		padding: 0;
 		background: transparent;
+		resize: none;
+		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 	.qm-card-title::placeholder {
 		color: var(--_qm-ink);
 		opacity: 1;
 	}
+	/* Held at the top, the mirror is what is drawn, cut to its line with an ellipsis, which a
+	 text field cannot draw; the field lies over it unseen and takes the press. */
+	.qm-card-header:global([data-stuck]):not(:focus-within) .qm-card-title-sizer::after {
+		visibility: visible;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.qm-card-header:global([data-stuck]):not(:focus-within) .qm-card-title {
+		opacity: 0;
+	}
+	/* Under a title field, the controls stand centred on its label's line and the title has
+	 the width below. */
+	.qm-card-header-field > :global(.qm-field) {
+		flex: 1;
+	}
+	.qm-card-header-field > .qm-card-header-right {
+		position: absolute;
+		inset-inline-end: 0;
+		margin-block-start: calc(
+			(var(--_qm-text-label) * var(--_qm-leading-tight) - var(--_qm-tap-min)) / 2
+		);
+	}
+	.qm-card-header-field:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
+		margin-block-start: 0;
+	}
+	.qm-card-header-field > :global(.qm-field > .qm-field-label-row) {
+		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+	}
+	/* Held at the top it is the title alone, one line of it beside the controls. */
+	.qm-card-header-field:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
+		min-width: 0;
+		padding-block: var(--title-pad);
+		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+	}
+	.qm-card-header-field:global([data-stuck]):not(:focus-within)
+		> :global(.qm-field > .qm-field-label-row) {
+		display: none;
+	}
+	.qm-card-header-field:global([data-stuck]):not(:focus-within) > :global(.qm-field .ProseMirror) {
+		max-height: calc(1em * var(--_qm-leading-tight));
+		overflow: hidden;
+	}
+	.qm-card-header-field:global([data-stuck]):not(:focus-within)
+		> :global(.qm-field .ProseMirror > *) {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.qm-card-body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--_qm-space-3);
+		gap: var(--_qm-space-2);
 	}
-	.qm-card-meta,
-	.qm-groups {
+	.qm-card-meta {
 		display: flex;
 		flex-direction: column;
+		gap: var(--_qm-space-2);
+	}
+	/* Shut sections stand side by side and wrap; the open one takes the row whole. The lines
+	 need no gap, a head standing taller than its pill. */
+	.qm-groups {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: calc(var(--_qm-space) + var(--_qm-space-half));
 	}
 	/* The danger ink at the size a glyph's stroke reads at beside a word: a mark, not a
 	 badge, so it says something under here is wrong and leaves the saying to the fields. */
@@ -657,7 +737,6 @@
 		flex-shrink: 0;
 		width: calc(2 * var(--_qm-space));
 		height: calc(2 * var(--_qm-space));
-		margin-inline-start: var(--_qm-space);
 		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-danger);
 	}
@@ -665,54 +744,8 @@
 	.qm-group-reviewed {
 		background: var(--_qm-review);
 	}
-	/* One rung between the payload's two kinds of section, and none inside the panel stack:
-	 what stands one disclosure row off the next is the two headers' own block padding and
-	 nothing else, so the rows tile and their targets with them. A run of one-line rows
-	 wants the tighter rhythm — the `--_qm-space-3` the fields keep between their own rows
-	 is calibrated for a label over a well, and reads as a float between two lines of text.
-
-	 `--stroke-reach` is what a box standing a field row off a rule has left to spend: the
-	 rung is `--_qm-nest`, of which its own block padding is already `--_qm-space`. */
-	.qm-card-meta {
-		gap: var(--_qm-space);
-		--stroke-reach: calc(var(--_qm-nest) - var(--_qm-space));
-	}
-	/* The card's one horizontal, and ranking is the one thing a horizontal is for: it
-	 stands the payload under the title, where saying what sits inside what is the
-	 verticals'. `main` is headerless and draws none,
-	 and none stands over the body: a rule above the last thing on a card ranks it as a
-	 footnote.
-
-	 It runs edge to edge, as the hairline over the body does, so the card's
-	 horizontals all end on its edge; the inset it crosses is given back as padding. The
-	 air under it is the box's own: the section carries what its ink stands off the rule,
-	 the rung a heading stands off a vertical inline. */
-	.qm-meta-top {
-		border-top: var(--_qm-border-width) solid var(--_qm-border);
-		margin-inline: calc(-1 * var(--_qm-card-inset));
-		padding-inline: var(--_qm-card-inset);
-	}
-	.qm-meta-top > .qm-groups:first-child {
-		padding-top: var(--_qm-space);
-	}
-	/* A section's share of the boundary between sections, one rung at each end. A
-	 panel spends the same rung from its header and its panel, where it also caps the
-	 vertical those two edges hold.
-
-	 No stroke: a vertical would mark a section a reader has no name for. The inset is
-	 the column at both ends, so a top-level field and a section heading share its start
-	 and every well in the card shares its end. */
-	.qm-section {
-		padding-block: var(--_qm-space);
-		padding-inline: var(--_qm-column);
-	}
-	/* Where it faces a rule, the rung a heading already stands off one. The fields
-	 sit on the heading column, not the card's edge. */
-	.qm-meta-top > .qm-section:first-child {
-		padding-top: var(--_qm-space-2);
-	}
 	/* Two query containers, one per kind of section, so capacity follows the width the
-	 fields actually get: a panel's inset makes that narrower than the card. */
+	 fields actually get. */
 	.qm-section,
 	.qm-group-panel-inner {
 		container-type: inline-size;
@@ -721,225 +754,147 @@
 	 above; what this block owns is the grid the count fills. */
 	.qm-fields {
 		display: grid;
-		grid-template-columns: repeat(var(--cols), 1fr);
+		grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 		column-gap: var(--_qm-space-2);
 		--row-gap: var(--_qm-space-3);
 		row-gap: var(--row-gap);
 	}
-	/* The nesting vertical, on the card's inset with the panel's fields one `--_qm-nest`
-	 off it. The end inset is the column's, so the
-	 panel's wells end where a top-level field's do. `--_qm-border` and
-	 not `--_qm-accent`: the verticals and the rules beside them are one stroke at every
-	 depth, and a tone that changed as it went in would read as unrelated lines rather
-	 than one figure. A named section is what earns it, which is why the ungrouped block
-	 above draws none.
-
-	 On the group rather than on its panel: what the stroke marks is the section, and a
-	 section is its header and what hangs under it. Drawn transparent when closed rather
-	 than absent, so a toggle moves no text — and closed, there is nothing under the header
-	 for it to gather.
-
-	 A free end of the stroke caps at `--_qm-space`, the rung the subform's own vertical
-	 caps at (`ObjectField`), grown as padding and handed straight back as margin so the
-	 stroke lengthens and no boundary moves. Above, that is also the rung the header stands
-	 off it, so the top end is the same number whether it caps free or lands on a rule.
-	 One section open at a time, so no two strokes are ever visible to meet in between. */
+	/* A shut section is as wide as its name: the panel under it contributes no width, being
+	 a size container. */
 	.qm-group {
-		display: flex;
-		flex-direction: column;
-		border-left: var(--_qm-vertical-width) solid transparent;
-		padding-inline-end: var(--_qm-column);
-		padding-bottom: var(--_qm-space);
-		margin-bottom: calc(-1 * var(--_qm-space));
-		transition:
-			border-color var(--_qm-duration-slow) var(--_qm-ease-reverse),
-			padding-bottom var(--_qm-duration-slow) var(--_qm-ease-reverse),
-			margin-bottom var(--_qm-duration-slow) var(--_qm-ease-reverse);
+		--name-line: calc(var(--_qm-text-body) * var(--_qm-leading-tight));
+		--head: max(var(--_qm-tap-min), calc(var(--name-line) + 5 * var(--_qm-space)));
+		position: relative;
+		max-width: 100%;
 	}
-	/* Open, the cap is air as well as stroke: a section ending on a field row stands the
-	 longer rung off what follows, and three of `--_qm-space` are what that comes to — the
-	 panel's own, this cap, and the next header's. Shut, a section ends on its header and
-	 stands the header's rung, so there is nothing to cap and the padding is handed back. */
 	.qm-group.qm-open {
-		border-left-color: var(--_qm-border);
-		margin-bottom: 0;
+		flex: 0 0 100%;
 	}
-	/* One rung on three sides and zero on the end, the end because the row is the target
-	 and an inset there is target given back. The rung is `--_qm-space` in both axes, and
-	 neither is free: the block padding is the tightest that still clears WCAG 2.5.8's
-	 24×24 floor, and it is the whole air a heading opening the payload keeps under its
-	 rule, which a rule cannot inset past — so the inline inset is that same number or the
-	 corner is square on one axis alone. The heading rides the vertical there, one
-	 nesting step out from the fields under it, which is what states that it holds them.
-	 What the glyph gives up for the step is the gutter: it stands in the clearance itself,
-	 with only its own bearing between ink and stroke, and the rotation swaps which bearing
-	 faces which.
-
-	 `font: inherit` because a UA button inherits no face, then the body rung, one step
-	 over the field labels beneath it: at the label rung the two read as one register and
-	 the panel stack stops looking like structure. Size, weight and leading sit after
-	 `font`, a shorthand that carries `line-height`. */
+	/* The open section's line, from its name to its last field's foot. On the group, whose
+	 height the panel's track animates, so it draws out with the fields; a border, which
+	 forced colours keep. */
+	.qm-group.qm-open::before {
+		content: '';
+		position: absolute;
+		inset-block: calc((var(--head) - var(--name-line)) / 2) var(--_qm-space-3);
+		inset-inline-start: 0;
+		border-inline-start: calc(2 * var(--_qm-border-width)) solid var(--_qm-ink-label);
+		pointer-events: none;
+	}
+	/* A pill while shut and a plain name while open. Both set the name in by one step, so it
+	 stands on the edge its fields keep. */
 	.qm-group-header {
 		display: flex;
 		align-items: center;
-		gap: var(--_qm-space);
+		gap: var(--_qm-space-2);
 		min-width: 0;
+		overflow-wrap: anywhere;
 		border: none;
+		/* A pill on one line, and the same corner once a long name wraps. */
+		border-radius: calc((var(--name-line) + var(--_qm-space-3)) / 2);
 		background: transparent;
-		padding: var(--_qm-space) 0 var(--_qm-space) var(--_qm-space);
+		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		font-weight: var(--_qm-weight-mid);
 		line-height: var(--_qm-leading-tight);
 		cursor: pointer;
-		color: var(--_qm-ink-label);
-		text-align: left;
-		transition: color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		text-align: start;
+		transition:
+			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
+			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-group:not(.qm-open) .qm-group-header {
+		background: var(--_qm-surface-pill);
+		color: var(--_qm-ink-default);
+	}
+	@media (hover: hover) {
+		.qm-group:not(.qm-open) .qm-group-header:hover {
+			background: var(--_qm-surface-band);
+			color: var(--_qm-ink);
+		}
 	}
 	/* The header row: the press target, and beside it the guidance marker a headed
 	 section carries (`FieldHint`), which is its own control and so not inside the
 	 button. The button sizes to its text so the marker follows the name, and its
 	 `::after` spans the row so the whole row still presses it; the marker, positioned
-	 by its tap floor and later in the row, stands over that plane.
-
-	 Positioned, and paint is not what it buys: a group's box grows by `--stroke-reach`
-	 at both ends and hands the growth back as margin, so consecutive boxes overlap in a
-	 band at every seam, and a closed group's header ends inside the next group's box.
-	 In flow, the later sibling takes the presses that land in the band and the bottom
-	 of the header is a dead strip; positioned, the row holds its own box, and the band
-	 paints the same either way.
-
-	 The row stands at least the target floor, which a finger's floor raises past the
-	 header's own line. */
+	 by its tap floor and later in the row, stands over that plane. */
 	.qm-group-head {
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space);
-		min-height: var(--_qm-tap-min);
+		box-sizing: border-box;
+		min-height: var(--head);
+		padding-block: var(--_qm-space);
 	}
 	.qm-group-header::after {
 		content: '';
 		position: absolute;
 		inset: 0;
 	}
-	.qm-group-header :global(.qm-group-chevron) {
-		flex-shrink: 0;
-		display: block;
-		stroke-width: var(--_qm-glyph-stroke);
-		transform: rotate(0deg);
-		transform-origin: center;
-		transition: transform var(--_qm-duration-slow) var(--_qm-ease-reverse);
-	}
-	.qm-group-header :global(.qm-group-chevron > *) {
-		vector-effect: non-scaling-stroke;
-	}
-	/* Open shares hover's ink step: a big borderless target draws no box, so the ink is
-	 the only cue an open section keeps once the pointer leaves it. The chevron's
-	 rotation is the other cue, and stays open-only below. */
-	.qm-group-header:hover,
 	.qm-group.qm-open .qm-group-header {
 		color: var(--_qm-ink);
-	}
-	.qm-group.qm-open .qm-group-header :global(.qm-group-chevron) {
-		transform: rotate(90deg);
 	}
 	.qm-group-panel {
 		display: grid;
 		grid-template-rows: 0fr;
-		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
+	/* The opening alone is eased: a shut section is a pill's width from its first frame, and
+	 its fields would fold to that width on the way out. */
 	.qm-group.qm-open .qm-group-panel {
 		grid-template-rows: 1fr;
+		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
-	/* What a toggle moves is the panel's track, and the box's own bottom edge where the
-	 last section is the one toggling. A reveal's landing measures its target one flush
-	 after asking — where either, mid-flight, still reads its start value — so nothing
-	 about the panels animates for it (`revealLeaf`). */
-	.qm-groups.qm-instant .qm-group-panel,
-	.qm-groups.qm-instant .qm-group {
+	/* A reveal's landing measures its target one flush after asking, where a track mid-flight
+	 still reads its start value, so nothing about the panels animates for it
+	 (`revealLeaf`). */
+	.qm-groups.qm-instant .qm-group.qm-open .qm-group-panel {
 		transition: none;
 	}
-	/* Two boxes because the axes clip differently, and the track is the only thing that
-	 animates: a field sits at its open position from the first frame of the reveal.
+	/* Two boxes because the track is the only thing that animates: a field sits at its open
+	 position from the first frame of the reveal. The block inset goes on the content, where
+	 a `0fr` track clips it: declared one box out it would stand under a shut header as dead
+	 space.
 
-	 The clip box takes the inline inset, which costs a shut panel no height and holds the
-	 queried width still. The block inset goes on the content, where a `0fr` track clips
-	 it: declared one box out it collapses the content but not itself, and stands under a
-	 shut header as dead space. Neither is animated, and neither is qualified by open.
-
-	 A field ends on the clip box at the end edge, where no inset hides its ring the way
-	 the start edge's does. The pad carries the clip past it and the margin takes the same
-	 distance back, so the width the fields are packed and queried at is unmoved. */
+	 Cut at the edge and never a scroller: `hidden` scrolls to a focused control that stands
+	 past it, and nothing slides it back. Open, the cut keeps the reach a ring and a field's
+	 shadow need; shut, it keeps none, or the first field's edge shows under the header. */
 	.qm-group-panel-inner {
 		min-height: 0;
-		overflow: hidden;
+		overflow: clip;
+		/* What a section holds stands one step in from its name, as an object's cells do from
+		 theirs, so the card's own fields and body are told from it. */
 		padding-inline-start: var(--_qm-nest);
-		padding-inline-end: var(--_qm-ring-reach);
-		margin-inline-end: calc(-1 * var(--_qm-ring-reach));
 	}
-	/* The lower of the two caps an open section's vertical takes (`.qm-group`). */
+	.qm-group.qm-open .qm-group-panel-inner {
+		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));
+	}
 	.qm-group-panel-inner > .qm-fields {
-		padding-block: var(--_qm-space);
+		padding-block: var(--_qm-space-half) var(--_qm-space-3);
 	}
-	/* The body's region reaches the card's edge: the leaf takes back the card's side and
-	 bottom insets as margin and returns them as padding, so no line moves and the focus
-	 ring below lands on edges the card already has. Its top stands in the middle of the
-	 air above the body, the one edge of the ring the card does not draw. */
+	/* The body: the page's own text, on the page's own column. */
 	.qm-body-leaf {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
-		margin: 0 calc(-1 * var(--_qm-card-inset)) calc(-1 * var(--_qm-space-3));
-		padding: var(--_qm-space-3) var(--_qm-card-inset);
-		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
-	}
-	/* A hairline across the card on the region's top edge, between the fields and the
-	 page. It is the body's edge, so it rests and deepens as a well's does, with the
-	 focus. A body that opens its card stands under nothing to divide it
-	 from. */
-	.qm-card-body > .qm-body-leaf:not(:first-child)::after {
-		content: '';
-		position: absolute;
-		inset-inline: 0;
-		top: 0;
-		border-top: var(--_qm-border-width) solid var(--_qm-well-edge);
-		pointer-events: none;
-	}
-	.qm-card-body > .qm-body-leaf:not(:first-child):focus-within::after {
-		border-top-color: var(--_qm-well-edge-active);
-	}
-	.qm-card-body > .qm-body-leaf:first-child {
-		margin-top: calc(-1 * var(--_qm-space-3) / 2);
-		padding-top: calc(var(--_qm-space-3) / 2);
-	}
-	.qm-card:not(:has(> .qm-card-header)) > .qm-card-body > .qm-body-leaf:first-child {
-		margin-top: calc(-1 * var(--_qm-space-3));
-		padding-top: var(--_qm-space-3);
-		border-radius: var(--_qm-radius);
-	}
-	/* Paper's margin is the column. On the editable, so a press in the strip lands a
-	 caret; carried by the leaf's inset it would be dead width. The diagnostics under the
-	 body start where its lines do, as a field's start under its well. */
-	.qm-body-leaf :global(.ProseMirror),
-	.qm-body-leaf > :global(.qm-diag-list) {
-		padding-inline: var(--_qm-column);
+		padding-block: var(--_qm-space-2);
 	}
 	/* A reading measure, held by the end padding so the strip past it still lands a
-	 caret. A well runs the card's width because its box says where it ends; a line of
+	 caret. A box runs the column's width because its box says where it ends; a line of
 	 paper has only its length. */
 	.qm-body-leaf :global(.ProseMirror) {
-		padding-inline-end: max(var(--_qm-column), calc(100% - var(--_qm-measure)));
+		--past-measure: max(0px, calc(100% - var(--_qm-measure)));
+		padding-inline-end: var(--past-measure);
 	}
-	/* The body's focus: the ring on the card's edge around the body's region, inside it as
-	 a box's is, and only when the keyboard brought the focus (`core/modality.ts`), as a
-	 box's is. The paper itself stays unboxed. */
+	/* The body's focus: a ring round the text, set off it, and only when the keyboard brought
+	 the focus (`core/modality.ts`), as a box's is. The paper itself stays unboxed. */
 	.qm-body-leaf::before {
 		content: '';
 		position: absolute;
-		inset: 0;
-		border-radius: inherit;
+		inset: 0 calc(-1 * var(--_qm-space-2));
+		border-radius: var(--_qm-radius);
 		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-accent);
 		opacity: 0;
 		pointer-events: none;
@@ -947,11 +902,6 @@
 	:global([data-qm-root]:not([data-qm-pointer]))
 		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
 		opacity: 1;
-	}
-	/* The one card that draws an edge, and the edge is the state: a dashed stroke is the
-	 placeholder idiom, which a card the schema cannot project is. */
-	.qm-card.qm-unschemable {
-		border: var(--_qm-border-width) dashed var(--_qm-border);
 	}
 	/* One typographic role with the editable title above. */
 	.qm-card-title-static {
@@ -964,7 +914,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space-2);
-		padding-inline: var(--_qm-column);
 	}
 	.qm-recovery-note {
 		margin: 0;
@@ -978,11 +927,13 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 	}
-	/* Forced colours drop a plane's tone, so a card draws its edge, and the placeholder's
-	 GrayText would read the automatic title as disabled. */
+	/* The placeholder's GrayText would read the automatic title as disabled. */
 	@media (forced-colors: active) {
-		.qm-card {
-			border: var(--_qm-border-width) solid CanvasText;
+		.qm-group:not(.qm-open) .qm-group-header {
+			outline: var(--_qm-border-width) solid ButtonText;
+		}
+		.qm-group:not(.qm-open) .qm-group-header:focus-visible {
+			outline: var(--_qm-ring);
 		}
 		.qm-card-title::placeholder {
 			color: CanvasText;

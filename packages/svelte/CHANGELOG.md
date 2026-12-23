@@ -4,9 +4,111 @@
 
 ## Unreleased
 
+**The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
+
+**A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
+
+**A long card title is read whole.** It wraps, at any width, where it was cut at the controls. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
+
+**`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
+
+**A field that may stay blank says so.** "Optional" stands in its box while it is empty, a dropdown and a list included, where a few read `None`. `optionalGhost` is the string.
+
+**A label has its whole row.** "(default)" is no longer drawn after it, since a default's value already reads fainter than a written one; a screen reader still hears it. Reset stands over the row's end while the field is pointed at or in use.
+
+**A list's items are parted by a line**, as a table's rows are, and so is its `+ Add`.
+
+**A body is never less than three lines tall**, empty or written, where it was four while empty and shrank to its text once written.
+
+**Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
+
+**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
+
+**Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
+
+**What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
+
+**A shut section is a pill**, and a card's shut sections stand side by side, where each took a line behind a chevron. An open one takes the whole width, with a line beside its fields.
+
+**One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
+
+**An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
+
+**A table on a phone scrolls before it splits a word.** A column of words was cut to its header's width, so a longer word broke across two lines.
+
+**Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
+
+**A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
+
+**New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
+
+**`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
+
+**The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.
+
+**A table a proposal adds is drawn as a table**, read-only, where it read `[table]` until it was accepted.
+
+**Redo brings back the text of a split row.** In a list, undoing past the Enter that split a row dropped what was typed after it; redo now returns the row, then its text.
+
+**A folded row and a card's title read as printed text.** The words come without their Markdown, where a row showed `Two *typos*` with its asterisks.
+
+**The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
+
+**A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
+
+**A comment stays with its text through list keys, a table's cells and undo.** Tab, Shift-Tab and moving a block carry the comments on it, where they were dropped; merging or clearing cells and pasting a copy of a table no longer leave a comment twice or on text that is gone; and an undo does not bring back a comment that has since been placed again.
+
+**A linked image or equation keeps its link.** A mark over an inline image, equation or footnote survives an edit of the field, where the first edit removed it.
+
+**An invalid cell no longer loses the edits beside it.** While a cell of a list or a record is refused, edits to its other cells stand in the control and are saved with the commit that mends it, where each was dropped.
+
+**Undo of an accepted proposal leaves a later change alone.** ⌘Z after Accept reopens the item, and puts the old value back only where the field still holds the accepted one, where it wrote over what a host or another person had stored since.
+
+**`<Fill>` saves no part of a number it does not take.** Typing `1,000` stored `1`, `12.50 USD` stored `12.5`, and closing the box took the warning away. The field now keeps what it held, and the box stays marked and opens on the typed text again.
+
+**A picture the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, then draws the page without the picture, and draws it again when the picture comes; `flush` and `render` still wait for it. A picture that arrived late cleared its warning and left the page as it was.
+
+**`<Fill>` closes over an engine that has crashed.** An open box threw from its teardown when the engine was gone, which kept a host from drawing its "reload" state. The box now keeps saving what is typed and reports the crash to `onError`.
+
+**A refusal goes with the value it refused.** The error under a field clears when another writer changes the field, or when its card becomes a kind whose field takes the value, where it stood until the next edit.
+
+**A proposal that would pass a field's `max` is not marked accepted.** Accept leaves it open, and `answerReview` leaves it out of what it answered, where the item closed and the text never changed.
+
+**Undoing a card's removal brings back the review items that name it by position.** They were left undrawn.
+
+**A list keeps the caret in its row when another writer adds or removes one above.** The rows alike at each end keep their controls, where the caret moved a row. Undo after pasting several lines into a list that was never written unsets it, where the lines stayed.
+
+**`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
+
+**A copy as text keeps a line break and an equation.** A break in a paragraph or a table cell copies as a line end and an equation as its TeX, where both were left out.
+
+**Another writer's edit no longer reopens a slash menu that was dismissed.**
+
+## v0.56.0 - 2026-12-22
+
+**An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.
+
+**An `image` inside an `object`, a variant, a matrix member or an array takes a picture.** It drew a text box that held no picker, where only a card's own `image` field drew the picture, its buttons and its alt text.
+
+**Tab nests a paragraph, and Shift-Tab takes it back out.** Tab on a paragraph under another paragraph makes it a list item, joining a list right above or below and taking its kind, else a bulleted list; over several paragraphs each becomes an item. A quill that numbers paragraphs prints it as the subparagraph of the one above. Tab on a paragraph right after a list makes it the list's next item, where it continued the last one. Shift-Tab on a top-level item takes it out to a paragraph, where it did nothing, and a held-down Shift-Tab stops at the top level. The leaf's status region says what each did, the Tab naming the way out; `LeaveStrings` gains `leaveNested` and `leaveLifted`.
+
+**A `.qm-head` stands at `--qmh-head`, 56px, at every width.** Its padding and rule were added on top of the depth, so it stood 73px, and the narrow head's ⋮ menu opened over the head's lower edge and the ⋮ itself; the head now counts both, and the menu tucks under it. Under the threshold a `.qm-icon` is drawn at the control height, level with the pane switch, and pressed at the touch floor, as the switch is.
+
+**`<Fill>` makes the page the place a reader answers.** Over a quill whose backend reports its boxes, an acroform quill today, every form field is a control on the page: a checkbox or a radio button toggles, a text box or a dropdown is typed or picked in where it stands, in the face and at the size the PDF will draw, and a box whose field holds more than typed text hands it to the editor through `onPick`. A date is typed as the document writes one, and a matrix member's checkbox ticks it. `Mod-Z` on a resting box takes back Fill's newest write, as `undo()` does for a host's button, and `redo()` puts it back. It carries the preview's verbs, so a workspace takes it as its preview, takes another `session`, `quill` and `doc` in place with the reader's zoom and scroll standing, shows the page without boxes under `readOnly`, and compiles the session itself where it is given no `settle`. An open box's `description` stands under the field's name in a note at the foot of what the reader sees at any zoom, unless it only repeats that name. `createFill` is the same surface without Svelte.
+
+**The preview lends a plane over each page.** `layers()` and `onLayers` hand a host one empty element a page that scales with it, and a click or a resting pointer on what the host puts there is the host's. `zoom()` reads the zoom the pages hold to, `paperAt()` the colour drawn at a point, and `keepClear()` stands the zoom pill over a strip the host lays across the pane's foot. A page is a `group` to a screen reader while its plane holds anything, and an `img` otherwise.
+
+**The preview zooms to 300%.** A gesture, `Mod +` and `setZoom` reach 300%, where they stopped at 200%, with a step at 300%: a form's small print is readable under a finger only past 200%.
+
+**The preview scrolls on iOS without waiting on a paint.** Where the browser sends gesture events, a pinch zooms through them and the preview's touch listeners no longer hold a scroll back. A page whose raster would hold more than 2²² device pixels paints at 2× on a denser screen, and none holds more than 2²⁴, so a zoomed page on a phone paints in a third of the time and never past what iOS draws a canvas at. A zoom repaints the pages on screen first and the rest a frame apiece.
+
 **A field's outline is drawn at its label's ink.** Every field's edge rests at the colour of the label over it, where it rested at a fifth of the ink, so an empty field reads as a box at a glance; the field with the focus takes the full ink. The hairline over a card's body and the lines between a table's rows deepen with it.
 
 **A card's name is one step up the type ramp, not two.** The card title stands one 1.125 step over the section headers inside it, about 16px at the default `--qm-font-size`, where it stood near 18px and outsized the document it heads. It sets semibold, stands as far off the card's top edge as off its side, and the rule under it runs edge to edge with a little more room before the first section.
+
+**A previewed page is centred where scrollbars take up space.** `.qm-preview` reserves the scrollbar's width on both edges, where it reserved one and the page stood off centre by half a scrollbar.
+
+**An `AttachmentStore`'s key names one picture for good.** The editor and the workspace read a key's bytes once and hold them, so a store answers a new key for each picture it keeps, never keeps other bytes under a key it answered, and keeps its keys unique across everything it holds. The contract was assumed and is now stated; a store that reused a key showed the old picture in the editor and the preview until the page reloaded.
 
 ## v0.55.0 - 2026-12-17
 

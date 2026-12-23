@@ -18,7 +18,7 @@
 import { Fragment, NodeRange, Slice } from 'prosemirror-model';
 import type { Node as PMNode, NodeType, ResolvedPos } from 'prosemirror-model';
 import { wrapRangeInList } from 'prosemirror-schema-list';
-import type { Command, Transaction } from 'prosemirror-state';
+import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { ReplaceAroundStep } from 'prosemirror-transform';
 import { withinNesting } from './nesting.js';
 import { joinAll } from './touching.js';
@@ -198,6 +198,19 @@ function relist(
 	return withinNesting(tr.doc);
 }
 
+const allIn = (lines: ReturnType<typeof linesOf>, type: NodeType): boolean =>
+	lines.length > 0 &&
+	lines.every((l) => l.covered || (l.opens && l.$at.node(l.item - 1).type === type));
+
+/** Whether every line of the selection is numbered (`ordered`) or bulleted, so {@link
+ *  toggleList} would take those markers off. */
+export function listsAll(state: EditorState, ordered: boolean): boolean {
+	const { list_item: item } = state.schema.nodes;
+	const type = state.schema.nodes[ordered ? 'ordered_list' : 'bullet_list'];
+	const { from, to } = state.selection;
+	return !!item && !!type && allIn(linesOf(state.doc, from, to, item), type);
+}
+
 /** Number (`ordered`) or bullet every line of the selection, or, where every one already
  *  carries the kind, take those markers off. Declines where the selection holds no line. */
 export function toggleList(ordered: boolean): Command {
@@ -209,8 +222,8 @@ export function toggleList(ordered: boolean): Command {
 		const lines = linesOf(state.doc, from, to, item);
 		if (!lines.length) return false;
 		const tr = state.tr;
-		const off = lines.every((l) => l.covered || (l.opens && l.$at.node(l.item - 1).type === type));
-		if (!(off ? unlist(tr, type, item) : relist(tr, lines, type, paragraph))) return false;
+		if (!(allIn(lines, type) ? unlist(tr, type, item) : relist(tr, lines, type, paragraph)))
+			return false;
 		dispatch?.(tr.scrollIntoView());
 		return true;
 	};

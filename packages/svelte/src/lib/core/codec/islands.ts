@@ -13,8 +13,9 @@ import {
 	type Node as PMNode,
 	type NodeSpec
 } from 'prosemirror-model';
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Content, ContentIsland, TableProps } from '@quillmark/wasm';
+import { stores } from './storable.js';
 import { storableUrl } from './urls.js';
 
 /** The `U+2028` line separator that is a break inside a block's text. */
@@ -75,10 +76,9 @@ export function isEditedIsland(type: ContentIsland['type']): boolean {
 
 /**
  * An island node's attributes off that DOM, or `false` where the id is absent, the type is one no
- * leaf edits (an unknown name) or of the other spec's shape, or an equation carries no TeX or a
- * footnote no note, so the element's text arrives as text. A table `props` that is not the JSON
- * written above reads as `null`, one of the wrong shape `undefined` at its reader (`table.ts`
- * §`tableOfNode`): the entry survives as an island of its type.
+ * leaf edits (an unknown name) or of the other spec's shape, an equation carries no TeX or a
+ * footnote no note, or the store holds no such island, so the element's text arrives as text. An
+ * id the store takes on no island arrives empty, which the paste's island pass mints over.
  */
 function islandAttrsFromDOM(el: HTMLElement, block: boolean): IslandNodeAttrs | false {
 	const id = el.getAttribute('data-qm-island-id');
@@ -100,7 +100,14 @@ function islandAttrsFromDOM(el: HTMLElement, block: boolean): IslandNodeAttrs | 
 	const tex = (props as { tex?: unknown } | null)?.tex;
 	if (type === 'math' && typeof tex !== 'string') return false;
 	if (type === 'footnote' && !isContent(slots?.note)) return false;
-	return { id, islandType: type, props, slots };
+	const holds = (as: string) =>
+		stores({
+			text: ISLAND_SLOT,
+			blocks: [{ id: 'b0', kind: 'para' }],
+			islands: [islandEntryFromNode({ id: as, islandType: type, props, slots })]
+		});
+	if (holds(id)) return { id, islandType: type, props, slots };
+	return holds('isl-0') && { id: '', islandType: type, props, slots };
 }
 
 /** Whether `value` has the shape of a `Content`: its text and its block records. */
@@ -122,14 +129,24 @@ export function islandText(node: PMNode): string | undefined {
 	return `${fence}${props.tex}${fence}`;
 }
 
+/** What a copy as text writes for an inline leaf: an equation its TeX, a hard break its line end. */
+export function inlineText(node: PMNode): string {
+	return islandText(node) ?? (node.type.name === 'hard_break' ? '\n' : '');
+}
+
+/** A slice as text, its blocks a blank line apart. */
+export function sliceText(slice: Slice): string {
+	return slice.content.textBetween(0, slice.content.size, '\n\n', inlineText);
+}
+
 /**
- * `props` with the one key the authored lane refuses made storable: an `image`'s `url` carrying a
+ * `props` with the one key the authored lane refuses made storable: an `image`'s `src` carrying a
  * line ending, which a write refuses.
  */
 function storableProps(type: ContentIsland['type'], props: unknown): unknown {
 	if (type !== 'image' || typeof props !== 'object' || props === null) return props;
-	const url = (props as { url?: unknown }).url;
-	return typeof url === 'string' ? { ...props, url: storableUrl(url) } : props;
+	const src = (props as { src?: unknown }).src;
+	return typeof src === 'string' ? { ...props, src: storableUrl(src) } : props;
 }
 
 /** Block island node (a table): a `U+FFFC` slot alone in its `para` block. Atom. */
@@ -303,6 +320,49 @@ export function arriving(doc: PMNode, fragment: Fragment): Fragment {
 	return remintIslands(fragment, held, mint) ?? fragment;
 }
 
+/** Each island of `doc` holding an anchor in a slot, with the ids of those anchors. */
+function anchoredIslands(doc: PMNode): { node: PMNode; pos: number; anchors: string[] }[] {
+	const out: { node: PMNode; pos: number; anchors: string[] }[] = [];
+	doc.descendants((node, pos) => {
+		if (!isIsland(node)) return true;
+		const slots = Object.values((node.attrs as IslandNodeAttrs).slots ?? {});
+		const anchors = slots.flatMap((slot) => (slot.anchors ?? []).map((a) => a.id));
+		if (anchors.length) out.push({ node, pos, anchors });
+		return false;
+	});
+	return out;
+}
+
+/** The step dropping each slot anchor a second island holds, kept by the one that held it in
+ *  `before`; `null` where none is held twice. */
+function freeCopies(before: PMNode, state: EditorState): Transaction | null {
+	const now = anchoredIslands(state.doc);
+	const ids = now.flatMap((i) => i.anchors);
+	if (new Set(ids).size === ids.length) return null;
+	const stood = new Set(anchoredIslands(before).map((i) => i.node.attrs.id as string));
+	const held = new Set<string>();
+	const tr = state.tr;
+	const settled = (i: (typeof now)[number]): boolean => stood.has(i.node.attrs.id as string);
+	for (const { node, pos, anchors: ids } of [
+		...now.filter(settled),
+		...now.filter((i) => !settled(i))
+	]) {
+		if (!ids.some((id) => held.has(id))) {
+			ids.forEach((id) => held.add(id));
+			continue;
+		}
+		const slots = Object.entries((node.attrs as IslandNodeAttrs).slots ?? {}).map(
+			([key, { anchors = [], ...slot }]): [string, Content] => {
+				const free = anchors.filter((a) => !held.has(a.id));
+				for (const a of free) held.add(a.id);
+				return [key, free.length ? { ...slot, anchors: free } : slot];
+			}
+		);
+		tr.setNodeMarkup(pos, null, { ...node.attrs, slots: Object.fromEntries(slots) });
+	}
+	return tr;
+}
+
 /**
  * The paste's island pass: an id the field already holds is re-minted on the way in, and an island
  * arriving with none (a table read off foreign markup, `table-paste.ts`) takes its first.
@@ -315,10 +375,15 @@ export function arriving(doc: PMNode, fragment: Fragment): Fragment {
  * original still there and mints a fresh id for the arrival, which costs nothing next to a
  * duplicate.
  *
+ * An anchor in a slot is one comment on one text, so a copy lands without the ones the document
+ * still holds. That is read once the paste has landed, a drag having taken its original away by then.
+ *
  * A plugin prop rather than a view option: which nodes carry an identity is the codec's to know.
  */
 export function islandPastePlugin(): Plugin {
 	return new Plugin({
+		appendTransaction: (trs, before, state) =>
+			trs.some((tr) => tr.docChanged) ? freeCopies(before.doc, state) : null,
 		props: {
 			transformPasted: (slice, view) => {
 				const { held, mint } = islandState(view.state.doc);

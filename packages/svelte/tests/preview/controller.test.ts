@@ -30,6 +30,41 @@ function runFrame(): void {
 	for (const cb of due) cb(performance.now());
 }
 
+describe('the planes the preview lends', () => {
+	it('hands a plane a page whenever the pages are rebuilt, and not at a repaint', () => {
+		const lent: number[] = [];
+		const preview = createPreview(mockSession(2), {
+			container,
+			onLayers: (layers) => lent.push(layers.length)
+		});
+		expect(lent).toEqual([2]);
+		preview.refresh(change(2));
+		expect(lent).toEqual([2]);
+		preview.refresh(change(3));
+		preview.setSession(mockSession(3));
+		expect(lent).toEqual([2, 3, 3]);
+		expect(preview.layers().every((layer) => layer.childElementCount === 0)).toBe(true);
+		preview.destroy();
+	});
+
+	it('names a page a group while its plane holds anything, since an image has no children', async () => {
+		const preview = createPreview(mockSession(1), { container });
+		const role = async (): Promise<string | null | undefined> => {
+			await Promise.resolve();
+			return container.querySelector('.qm-page-slot')?.getAttribute('role');
+		};
+		expect(await role()).toBe('img');
+		const mark = document.createElement('div');
+		preview.layers()[0].append(mark);
+		expect(await role()).toBe('group');
+		preview.refresh(change(1));
+		expect(await role()).toBe('group');
+		mark.remove();
+		expect(await role()).toBe('img');
+		preview.destroy();
+	});
+});
+
 describe('preview controller empty-state across page-count transitions', () => {
 	const pages = () => container.querySelectorAll('.qm-page-slot').length;
 	const isEmpty = () => !!container.querySelector('.qm-preview-empty');

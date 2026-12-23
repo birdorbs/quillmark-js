@@ -7,7 +7,7 @@
 // keystroke. It is instant: no `scroll-behavior` on the container.
 import type { LiveSession } from '@quillmark/wasm';
 import type { Landing } from '../core/address.js';
-import type { PageSlot } from './paint.js';
+import { lentTo, type PageSlot } from './paint.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -119,7 +119,7 @@ export function createBridge(
 			const handleClick = (ev: MouseEvent): void => {
 				// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
 				const slot = slots[page];
-				if (!slot) return;
+				if (!slot || lentTo(slot, ev)) return;
 				let at: Landing | undefined;
 				try {
 					at = landingAt(session, slot, ev.clientX, ev.clientY);

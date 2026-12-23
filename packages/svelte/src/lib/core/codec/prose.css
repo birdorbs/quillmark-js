@@ -241,12 +241,16 @@ li.ProseMirror-selectednode::after {
 	text-decoration: underline dotted;
 }
 
-/* The UA draws a rule as an inset border in the browser's own grey. It is the same
-   hairline every other surface reads instead. Spacing is already the sibling gap's,
-   above and below, so the rule carries none of its own. */
+/* The UA draws a rule as an inset border in the browser's own grey. Here it is a short
+   centred mark in the divider's ink: a card starts under a rule the width of the page
+   (`VisualEditorInner`), so a break inside its text is a different shape and not a
+   lighter one. Spacing is already the sibling gap's, above and below, so the rule carries
+   none of its own. */
 .ProseMirror hr {
+	width: calc(16 * var(--_qm-space));
+	margin-inline: auto;
 	border: none;
-	border-top: var(--_qm-border-width) solid var(--_qm-border);
+	border-top: var(--_qm-vertical-width) solid var(--_qm-divider);
 }
 
 /* The UA's 40px list indent is the one box the reset above does not take (it is
@@ -327,16 +331,20 @@ li.ProseMirror-selectednode::after {
    ramp here would be the editor predicting a hierarchy the paper does not set; the
    level stays in the model, which is where the codec round-trips it. It is also all
    the ramp could carry: this leaf renders at `--_qm-text-paper`, the top of the ramp,
-   and minting six more is the drift the scale exists to prevent. */
+   and minting six more is the drift the scale exists to prevent. The space over one is
+   what the size would have said: it belongs to the lines under it. */
 .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 	font-size: inherit;
 	font-weight: var(--_qm-weight-strong);
+	line-height: var(--_qm-leading-tight);
+}
+.ProseMirror > * + :is(h1, h2, h3, h4, h5, h6) {
+	margin-top: var(--_qm-space-5);
 }
 
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data
    attribute, so the text stays out of the document. At the rung every control's
-   placeholder takes; the italic is what a leaf with no written neighbour has instead
-   of the step to `ink`.
+   placeholder takes, and upright as they are: italic is a mark the document may hold.
 
    After the empty line rather than before it, and pulled up one line box onto it: the
    caret keeps the start of that line, and a ghost's lines past the first grow the
@@ -352,7 +360,6 @@ li.ProseMirror-selectednode::after {
 	margin-top: -1lh;
 	white-space: pre-line;
 	color: var(--_qm-ink-label);
-	font-style: italic;
 	pointer-events: none;
 }
 .ProseMirror .qm-prose-placeholder.qm-prose-placeholder-line::after {
@@ -394,30 +401,16 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* The way out's hint (`leave.ts`): a status region beside the editable, in the corner of
-   the box the leaf stands in, over the text's last line rather than under it, so its
-   coming and going moves nothing. Empty at rest and still in the tree, which is what
-   lets a reader hear the words arrive. */
-:where(:has(> .qm-leave-hint)) {
-	position: relative;
-}
+/* The way out (`leave.ts`): the leaf's description, heard and not drawn. Clipped rather
+   than `display: none`, which takes it out of the tree and leaves `aria-describedby`
+   naming nothing. */
 .qm-leave-hint {
 	position: absolute;
-	inset-block-end: var(--_qm-space);
-	inset-inline-end: var(--_qm-space);
-	padding: var(--_qm-space-half) var(--_qm-space-2);
-	border-radius: var(--_qm-radius-pill);
-	background: var(--_qm-surface-raised);
-	box-shadow: var(--_qm-lift);
-	font-size: var(--_qm-text-label);
-	font-style: normal;
-	line-height: 1;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
 	white-space: nowrap;
-	color: var(--_qm-ink-label-raised);
-	pointer-events: none;
-}
-.qm-leave-hint:empty {
-	opacity: 0;
 }
 
 /* ── The table island ────────────────────────────────────────────────────────
@@ -930,6 +923,24 @@ li.ProseMirror-selectednode::after {
 	transition:
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		box-shadow var(--_qm-duration-fast) var(--_qm-ease-reverse);
+}
+/* A table it adds is read and not edited: the insets of the table's own view, its lines
+   in the review's ink over the tint, scrolling in its own box where it is wider than the leaf. */
+.ProseMirror .qm-review-add[data-qm-island] {
+	overflow-x: auto;
+}
+.ProseMirror .qm-review-add table {
+	border-collapse: collapse;
+}
+.ProseMirror .qm-review-add :is(th, td) {
+	border: var(--_qm-border-width) solid var(--_qm-review-line);
+	padding: var(--_qm-space) var(--_qm-space-2);
+	vertical-align: top;
+	text-align: start;
+	font-weight: inherit;
+}
+.ProseMirror .qm-review-add th {
+	font-weight: var(--_qm-weight-strong);
 }
 .ProseMirror .qm-review-lit .qm-review-ins,
 .ProseMirror .qm-review-ins.qm-review-lit {

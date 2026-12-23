@@ -15,7 +15,6 @@ import {
 	settle,
 	typeLeaf,
 	unmountAll,
-	type EditorRef,
 	type Mounted
 } from '../helpers/surface.svelte.js';
 
@@ -24,7 +23,7 @@ afterEach(unmountAll);
 const main = quill().schema.main;
 const mod = { ctrlKey: true };
 
-interface Journaled extends Mounted<EditorRef> {
+interface Journaled extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 }
@@ -163,5 +162,18 @@ describe('the answer journal', () => {
 		).toEqual(['A', 'B', 'F']);
 		expect(r.doc.main.body.text).toBe(body);
 		expect(r.doc.getStored('columns')).toBeUndefined();
+	});
+
+	it('reopens an accept over a value another writer has since stored, which stands', async () => {
+		const r = journaled(mixed);
+		accept(r.target, 'F');
+		expect(r.doc.getStored('columns')).toBe(2);
+		quill().writer(r.doc).set('columns', 1);
+		r.editor.applyExternal(r.doc.pathFor('columns'));
+		flushSync();
+		press(r.target.querySelector<HTMLElement>('.qm-editor')!, 'z', mod);
+		await settle();
+		expect(r.events.at(-1)).toEqual({ id: 'F', action: 'reopen' });
+		expect(r.doc.getStored('columns')).toBe(1);
 	});
 });

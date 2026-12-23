@@ -1,0 +1,17 @@
+schema: quillmark/form@0.3.0
+fields:
+  - { name: Office, schema_field: office, page: 0, rect: { x: 180, y: 100, w: 200, h: 20 } }
+  - { name: Age, schema_field: age, page: 0, rect: { x: 180, y: 140, w: 60, h: 20 } }
+  - { name: Amount, schema_field: amount, page: 0, rect: { x: 300, y: 140, w: 100, h: 20 } }
+  - { name: ColorRed, schema_field: color, option: red, page: 0, rect: { x: 180, y: 180, w: 14, h: 14 } }
+  - { name: ColorGreen, schema_field: color, option: green, page: 0, rect: { x: 230, y: 180, w: 14, h: 14 } }
+  - { name: ColorBlue, schema_field: color, option: blue, page: 0, rect: { x: 280, y: 180, w: 14, h: 14 } }
+  - { name: Notes, schema_field: notes, multiline: true, page: 0, rect: { x: 180, y: 220, w: 160, h: 40 } }
+  - { name: Tiny, schema_field: tiny, page: 0, rect: { x: 180, y: 280, w: 80, h: 9 } }
+  - { name: When, schema_field: when, page: 0, rect: { x: 300, y: 280, w: 100, h: 20 } }
+  - { name: Remarks, schema_field: remarks, page: 0, rect: { x: 180, y: 320, w: 120, h: 20 } }
+  - { name: Count, schema_field: count, page: 0, rect: { x: 420, y: 140, w: 60, h: 20 } }
+  - { name: QualAlpha, schema_field: quals.alpha, page: 0, rect: { x: 180, y: 440, w: 14, h: 14 } }
+  - { name: QualAlphaDetail, schema_field: quals.alpha.detail, page: 0, rect: { x: 210, y: 440, w: 160, h: 16 } }
+  - { name: QualBravo, schema_field: quals.bravo, page: 0, rect: { x: 180, y: 470, w: 14, h: 14 } }
+  - { name: QualBravoDetail, schema_field: quals.bravo.detail, page: 0, rect: { x: 210, y: 470, w: 160, h: 16 } }

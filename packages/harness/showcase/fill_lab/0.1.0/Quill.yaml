@@ -1,0 +1,47 @@
+quill:
+  name: fill_lab
+  version: 0.1.0
+  backend: acroform
+  requires: ">=0.127"
+  description: "Review lab for Fill: radios, numbers, defaults, overflow, tiny boxes, and dates."
+
+schema:
+  main:
+    fields:
+      office:
+        type: text
+        default: "HQ USAF"
+        description: Office symbol. Has a non-empty default.
+      age:
+        type: integer
+        description: Age in whole years.
+      amount:
+        type: number
+        description: Amount in dollars.
+      color:
+        type: enum
+        values: [red, green, blue]
+        description: Pick one color.
+      notes:
+        type: text
+        shape: lines
+        description: Multiline notes in a small box.
+      tiny:
+        type: text
+        description: A tiny box.
+      when:
+        type: date
+        description: A date.
+      remarks:
+        type: text
+      count:
+        type: integer?
+        description: An optional count, blank until answered.
+      quals:
+        type: matrix
+        members:
+          alpha: Alpha
+          bravo: Bravo
+        properties:
+          detail:
+            type: text

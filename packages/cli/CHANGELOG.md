@@ -6,6 +6,58 @@
 
 **`adopt` makes a PDF form an acroform quill.** `quillmark adopt form.pdf` reads a fillable or pure XFA form and lays `Quill.yaml`, `Form.yaml` and `form.pdf` in a new directory named after the file, or where `-o` names, prints what the form became and each thing it substituted or could not carry, and writes nothing unless the quill renders. It needs nothing installed beside quillmark. `skill/scripts/form-to-quill.mjs` is gone, and `intake.mjs`, the README page and `make-quill` name `adopt` instead.
 
+**A damaged document link is refused.** About one wrong character in ten in a link opened a valid document with other words in it. **Copy link** and `POST /api/link` now write the document's digest beside it as `&id=`, and the page refuses a link whose document does not match, saying to copy it again. Links already sent carry no `id` and open as they did.
+
+**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
+
+**Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
+
+**`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
+
+**The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
+
+**`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.
+
+**A request to the API is never taken for an answer.** A JSON body carrying `status` and `body` was sent back as the server's response, with the type it named, so a page elsewhere that `api.cors_origins` admits could have the app's own origin serve its HTML.
+
+**`serve` exits when its port is taken**, where it printed the error and hung, and **`--watch` follows a `quills/` folder that is moved away and back**, as a branch switch does, where it went quiet.
+
+**`check --regions` renders a document with its images**, where it warned `image::missing` for each one beside the document, and so failed under `--strict`.
+
+**`build` deletes nothing beside its output.** It packed into `<out>.quiver`, clearing whatever stood there.
+
+**A document link that unpacks past 16 MB is refused**, where a link of about 1 MB could unpack to 1 GB and end the tab.
+
+**A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages, whoever wrote it. It now leaves them and names them on stderr, so a script that picks up pages by a pattern reads the paths `render` prints instead. An output that is the document, one of its pictures or a `--font` is refused, where it was overwritten.
+
+**The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
+
+**`quillmark schema [<quill>]` prints the quill's authoring schema.** The JSON Schema of its fields and card kinds goes to stdout, so an agent reads it, writes a document and runs `check`, where it had to call the library.
+
+**A deeply nested request no longer stops `serve`.** A request to the API nested more than 256 levels deep is refused with a 400, where one of about 8 KB held a render worker until its timeout and a few more ended the server. A worker the system kills while idle is replaced, where a request sent to it before its exit was reported could end the server.
+
+**The app keeps saving where another document does not open.** A link or a drawer row naming a form that is not served, or a link that is not a document, leaves the document on screen as it was, where what was typed into it afterwards was lost.
+
+**A document opens from the drawer as it was last saved**, where one another tab had saved since the drawer was listed opened as listed and the next edit wrote over the other tab's. Duplicate and Undo take the saved one too, and following a link to the document on screen no longer makes it read only.
+
+**`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
+
+**`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
+
+## v0.206.0 - 2026-12-22
+
+**A PDF form is filled on its page alone.** The app's body for an `acroform` quill is `<Fill>`, with no editor beside it and no pane switch: a box on the page takes typing, a tick or a pick, and the document is kept from its first answer as an edit keeps it. A document another tab holds shows the page without boxes. A Typst quill opens as before, the editor beside the preview.
+
+**The Documents button leads the head, and the undo line holds one row.** Where `app.yaml` names the site, the Documents button stands at the head's start, over the edge its drawer opens from, rather than after the site's name. **Edit here**, in a tab showing a document another tab is editing, matches the head's other verbs. The deleted document's undo line no longer wraps on a phone, and the document's name field in a phone's head stands at the touch floor rather than 6px over it.
+
+**The app's chrome is tighter and closes where it is expected to.** The head is 17px shorter on every screen. The documents drawer closes on a press outside it, and Escape returns focus to the Documents button. Edit source's buttons stand at the head's control height, the touch floor on a phone, with Apply filled at the row's end, and its title shows the quill's reference as written rather than in capitals. A quill that fails to open shows a compiler's message with its lines and columns kept.
+
+**The app keeps the pictures a reader adds.** An `image` field takes a PNG or JPEG through its picker, with alt text beside it, and a picture pasted into a block text field lands in the text; the page keeps each in the browser beside its documents, and the preview, Download PDF and Download Word draw it. A picture over 10 MB or of another type is refused by a line in the head. A link and a saved `.quillmark.json` carry the picture's name, not the picture, so another browser draws it as missing. The author's page under `serve --watch` keeps a picture for the tab.
+
+**`quillmark` carries `@quillmark/wasm` 0.153.0.** A PDF form quill declares only what a box takes as typed text: one that declares a card kind, a `body:`, a `richtext` or `datetime` field, or an array of anything but one-line `text` or records fails to load, as `quill::card_kinds_unsupported`, `quill::body_unsupported` or `quill::untypable_field`; declare each box's field under `main`, as `text` or `date`. `check` warns `acroform::field_without_box` for each schema field of such a quill that no box on the form binds, which fails under `--strict`. A document is saved under a newer storage version, so a `.quillmark.json` or a link this release makes does not open in an earlier one; every earlier file and link opens here. A 16-bit picture counts twice an 8-bit one of its size against the image budget, 200 MB decoded each and 800 MB a render. A multiline form value ends a line after a hyphen between words and after an en or em dash.
+
+**`form-to-quill.mjs` sets a pure XFA form's captions where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
+
 **A converted pure XFA form's captions sit where its template puts them.** A caption that just fits its box stays on one line, level with the captions in its row, where pdf.js's own measure broke it and the converter centred it in a box two lines tall; a growable caption is held to its template's least height; and a font size is read back as the template declares it, as 9.1pt where it read 9.101pt and broke a footer that fits.
 
 **A converted pure XFA form draws what the form shows, and what it cannot carry is listed.** Check boxes and radio buttons get a box or a ring, shaded boxes keep their fill, text keeps its colour, underline, superscript, letter spacing and justification, a paragraph keeps its margins, indent and spacing, and turned text is turned. A subform pdf.js leaves unwrapped follows the content before it, where it was drawn over it. The Times New Roman stand-in embeds as a font Poppler, MuPDF and PDFium read. A read-only field's value is drawn as fixed text, a signature field becomes a signature box, and a character the stand-in face lacks is left out and named.
