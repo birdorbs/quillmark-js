@@ -88,7 +88,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The bibliography is scanned to list it, never to judge it.** `bibEntries` answers for any text and drops only what it cannot read a key from; whether a key resolves is `ref::unresolved` and whether an entry is sound is `bibliography::*`, both the engine's. Rejected: marking a reference from the scan, which is wrong wherever the two readers part, and on each keystroke of a half-typed entry.
 
-**A figure's caption joins nothing.** A figure is isolating, and no key carries text across the caption's edges, because a join there would turn a line of the figure into its caption or the caption into prose; Enter in the caption leaves the figure instead.
+**A figure's caption joins nothing.** A figure is isolating, and no key carries text across the caption's edges, because a join there would turn a line of the figure into its caption or the caption into prose; Enter in the caption leaves the figure instead. Backspace in an empty caption takes the caption and stops with the block selected, and held down it stays there, or the same hold would delete the block.
 
 **A figure holds one thing.** It is one picture alone in its paragraph, one table or one code block, and its caption, and what it holds decides whether it is a figure, a table or a listing. A line written at its picture lands beside the figure, and an edit that leaves it around anything else takes the figure away and keeps its text (`figure.ts`). Rejected: several parts under one caption, laid out across, which a Quill's template prints by its own rules and the editor would have to draw.
 

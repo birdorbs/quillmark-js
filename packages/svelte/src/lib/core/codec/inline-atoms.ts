@@ -55,9 +55,9 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	footnoteLabel: (note) => `Footnote: ${note}`,
 	referenceText: 'Reference',
 	referenceDetail: 'Page, such as p. 7',
-	referenceInSentence: 'Name the authors',
-	referenceRefused: 'Write one reference, such as [@smith, p. 7] or @fig:map.',
-	atomHeld: "This has formatting it can't edit here. It is kept as it is."
+	referenceInSentence: 'Authors in the sentence',
+	referenceRefused: 'Not a reference. Example: [@smith, p. 7]',
+	atomHeld: "This formatting can't be edited here."
 };
 
 /** The island types this file draws. */
@@ -109,6 +109,15 @@ export function atomView(
 	strings: () => AtomStrings
 ): NodeView {
 	return new AtomView(node, view, getPos, decorations, strings);
+}
+
+/** Put the focus on the input a press lands on: the first tap on one inside an editable leaf leaves
+ *  the focus on the leaf. */
+export function focusPressed(panel: HTMLElement): void {
+	panel.addEventListener('click', ({ target }) => {
+		const input = (target as Element).closest<HTMLElement>('input, textarea');
+		if (input && input !== panel.ownerDocument.activeElement) input.focus();
+	});
 }
 
 class AtomView implements NodeView {
@@ -175,6 +184,7 @@ class AtomView implements NodeView {
 			this.#controls = new RefControls(() => this.#commit());
 			this.#panel.prepend(this.#controls.dom);
 		}
+		focusPressed(this.#panel);
 		this.dom.append(this.#mark, this.#panel);
 		this.update(node, decorations);
 	}

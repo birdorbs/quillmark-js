@@ -206,6 +206,13 @@ li.ProseMirror-selectednode::after {
 	inset-block-start: calc((var(--_qm-space-3) - var(--_qm-tap-min)) / 2);
 	inset-inline-start: 0;
 }
+/* A figure with no caption keeps the room of one inside its outline, for the line that adds it. */
+.ProseMirror figure:not(:has(> figcaption, > p > [data-qm-island='image'])) {
+	padding-block-end: var(--_qm-tap-min);
+}
+.ProseMirror figure > .qm-caption-line .qm-caption-add {
+	inset-block-start: 0;
+}
 /* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
    empty: the caption line takes it. */
 .ProseMirror p:has(> [data-qm-island='image']) + .qm-caption-line .qm-caption-add {
@@ -367,6 +374,13 @@ li.ProseMirror-selectednode::after {
 	align-items: flex-start;
 	max-inline-size: 100%;
 	scroll-margin-block: calc(2 * var(--_qm-space-5));
+}
+/* The selection is drawn on the picture, which its island is wider than. */
+.ProseMirror [data-qm-island='image'].ProseMirror-selectednode:not([data-missing]) {
+	outline: none;
+}
+.ProseMirror:focus-within .ProseMirror-selectednode:not([data-missing]) > .qm-image {
+	outline: var(--_qm-ring);
 }
 /* The mark ProseMirror stands before an atom that opens a line, which over a block picture is a
    line of its own; upstream's own rule is `!important`. The one after it stays: it is the line the

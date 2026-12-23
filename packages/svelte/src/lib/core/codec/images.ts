@@ -20,7 +20,13 @@ import {
 import { placeBlock } from './blocks.js';
 import { isImage } from './figure-shape.js';
 import { mintIslandId } from './islands.js';
-import { atomView, DEFAULT_ATOM_STRINGS, isAtom, type AtomStrings } from './inline-atoms.js';
+import {
+	atomView,
+	DEFAULT_ATOM_STRINGS,
+	focusPressed,
+	isAtom,
+	type AtomStrings
+} from './inline-atoms.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
 import { core } from '../lifecycle.js';
 
@@ -79,7 +85,7 @@ export interface ImageStrings {
 export const DEFAULT_IMAGE_STRINGS: ImageStrings = {
 	imageAlt: 'Describe the image',
 	imageWidth: 'Width',
-	imageWidthOption: (percent) => (percent === undefined ? 'Automatic' : `${percent}%`)
+	imageWidthOption: (percent) => (percent === undefined ? 'Original size' : `${percent}%`)
 };
 
 /** The widths a picture's control offers, beside the one it holds. */
@@ -182,6 +188,7 @@ class ImageView implements NodeView {
 		this.#panel.className = 'qm-island-panel qm-image-panel';
 		this.#panel.hidden = true;
 		this.#panel.append(this.#alt, this.#width);
+		focusPressed(this.#panel);
 		this.dom.append(this.#img, this.#panel);
 		this.update(node);
 	}

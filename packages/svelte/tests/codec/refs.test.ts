@@ -115,10 +115,10 @@ describe('what `@` lists', () => {
 		expect(leaf.menu()!.items.map((row) => [row.name, row.kind])).toEqual([
 			[S.refCitation(['Vaswani', 'Shazeer', 'Parmar'], '2017'), undefined],
 			[S.refCitation(['Gödel'], '1931'), undefined],
-			['Prior Work', S.refKind('section')],
-			['The Sun, drawn.', S.refKind('figure')],
-			['Totals by year.', S.refKind('table')],
-			['a+b', S.refKind('equation')]
+			['Prior Work', S.refRowKind('section')],
+			['The Sun, drawn.', S.refRowKind('figure')],
+			['Totals by year.', S.refRowKind('table')],
+			['a+b', S.refRowKind('equation')]
 		]);
 		leaf.destroy();
 	});
