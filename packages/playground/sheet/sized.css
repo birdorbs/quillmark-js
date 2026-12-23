@@ -1,4 +1,4 @@
-/* Sized chips, over the steady look: a chip takes one, two or all of a line's columns, by what
+/* Sized chips, over `.chips`: a chip takes one, two or all of a line's columns, by what
    its schema says it holds. Edges fall on the same columns from line to line, and nothing
    stretches to fill a line. `sized.ts` sets `data-cols`. */
 
@@ -30,6 +30,13 @@
 	grid-area: auto / auto / auto / span 2;
 }
 
+@container pane (width < 32rem) {
+	.flat.sized .qm-fields > [data-alone].qm-field.qm-field,
+	.flat.sized .qm-object-flat > .qm-object-grid > [data-alone].qm-object-prop.qm-object-prop {
+		grid-column: 1 / -1;
+	}
+}
+
 /* A stack of cards reads as a list: what parts two cards is wider than what parts a card's own
    name, settings and text, and no wider. */
 .flat.sized .qm-add-card:not(.qm-add-card-marked) {
@@ -47,6 +54,9 @@
 }
 
 /* The field a card is named by, in the place of the card's own name. */
+.flat.sized .qm-card-rename[hidden] {
+	display: none;
+}
 .flat.sized [data-heads] {
 	flex: 1;
 	min-width: 0;

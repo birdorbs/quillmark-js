@@ -30,6 +30,12 @@ function schemaOf(field: Element, kind: Kind): QuillFieldSchema | undefined {
 	return path[1] ? top?.properties?.[path[1]] : top;
 }
 
+/** The schema of the field drawn at `field`. */
+export function schemaAt(field: Element, schema: QuillSchema): QuillFieldSchema | undefined {
+	const kind = kindOf(field, schema);
+	return kind && schemaOf(field, kind);
+}
+
 const said = (leaf: Element) =>
 	leaf instanceof HTMLInputElement
 		? leaf.value

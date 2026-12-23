@@ -1,54 +1,59 @@
-// How many of a line's columns a field's chip takes, read off its schema and never off its value.
+// How many of a line's columns a field's chip takes, read off its schema and never off its value,
+// so a chip keeps its place while it is typed in.
+import type { QuillFieldSchema, QuillSchema } from '@quillmark/wasm';
+import { schemaAt } from './guide';
 
-interface Shape {
-	type?: string;
-	title?: string;
-	shape?: string;
-	example?: unknown;
-	max?: number;
-	values?: string[];
-	variants?: unknown;
-	properties?: Record<string, Shape>;
+type Size = 1 | 2 | 'all';
+
+const PLAIN = /^(date|number|integer|boolean)\??$/;
+/** The longest `example` that still reads whole in one column, and in two. */
+const ONE = 8;
+const TWO = 32;
+
+function sizeOf(field: QuillFieldSchema | undefined): Size {
+	if (!field) return 2;
+	const { type, shape, max, values, variants, example } = field as QuillFieldSchema & {
+		shape?: string;
+		max?: number;
+		values?: string[];
+		variants?: object;
+	};
+	if (shape || (max ?? 0) > 100) return 'all';
+	if (PLAIN.test(type)) return 1;
+	if (values) return variants ? 2 : 1;
+	const says = example == null ? ONE + 1 : String(example).length;
+	return says > TWO ? 'all' : says > ONE ? 2 : 1;
 }
 
-export type Size = 1 | 2 | 'all';
-
-const NARROW = /^(date|number|integer|boolean)\??$/;
-
-export function sizeOf(field: Shape): Size {
-	if (field.shape || (field.max ?? 0) > 100) return 'all';
-	if (NARROW.test(field.type ?? '')) return 1;
-	if (field.values)
-		return field.variants || field.values.some((value) => value.length > 14) ? 2 : 1;
-	const says = field.example == null ? 20 : String(field.example).length;
-	return says > 32 ? 'all' : says > 8 ? 2 : 1;
-}
-
-/** Every one-line field's size, under the label it wears. */
-export function sizes(fields: Record<string, Shape>, found = new Map<string, Size>()) {
-	for (const [key, field] of Object.entries(fields)) {
-		if (field.properties) sizes(field.properties, found);
-		else if (field.type !== 'array' && field.type !== 'matrix') {
-			const said = key.replace(/_/g, ' ');
-			found.set(field.title ?? said[0].toUpperCase() + said.slice(1), sizeOf(field));
-		}
-	}
-	return found;
-}
-
-/** Sizes each chip, moving one up where its label or its control needs more than its columns. */
-export function sizeChips(pane: HTMLElement, held: Map<string, Size>): void {
+/** Sizes each chip, one up where its label or its control needs more room than its columns. With
+ *  `fill`, a chip left alone on a line takes the line, in a pane of two columns. */
+export function sizeChips(pane: HTMLElement, schema: QuillSchema, fill = false): void {
+	const lines = new Set<HTMLElement>();
 	for (const el of pane.querySelectorAll<HTMLElement>('[data-row]:not([data-row="nested"])')) {
 		const line = el.parentElement!;
 		const cols = Number(getComputedStyle(line).getPropertyValue('--cols')) || 0;
-		if (!cols) continue;
-		const label = el.querySelector('.qm-field-label')?.textContent?.trim() ?? '';
+		if (!cols || !line.clientWidth) continue;
+		lines.add(line);
 		const one = (line.clientWidth - 8 * (cols - 1)) / cols;
 		const need = parseFloat(el.style.getPropertyValue('--need')) || 0;
-		let size = el.querySelector('.qm-variant > .qm-object') ? 'all' : (held.get(label) ?? 2);
+		let size = el.querySelector('.qm-variant > .qm-object') ? 'all' : sizeOf(schemaAt(el, schema));
 		if (size === 1 && need > one) size = 2;
 		if (size === 2 && (cols === 2 || need > 2 * one + 8)) size = 'all';
-		el.dataset.cols = String(size);
+		if (el.dataset.cols !== String(size)) el.dataset.cols = String(size);
+	}
+	for (const line of lines) {
+		const pair = Number(getComputedStyle(line).getPropertyValue('--cols')) === 2;
+		let alone: HTMLElement | undefined;
+		for (const el of [...line.children, undefined] as (HTMLElement | undefined)[]) {
+			if (el && 'title' in el.dataset) continue;
+			if (el?.dataset.cols === '1') {
+				el.toggleAttribute('data-alone', false);
+				alone = alone ? undefined : el;
+			} else {
+				alone?.toggleAttribute('data-alone', fill && pair);
+				alone = undefined;
+			}
+		}
 	}
 }
 
