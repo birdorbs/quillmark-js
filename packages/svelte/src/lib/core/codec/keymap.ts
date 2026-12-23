@@ -34,10 +34,10 @@ import { atomKeymap } from './atoms.js';
 import { blockKeymap } from './blocks.js';
 import { breakKeymap } from './breaks.js';
 import { codeKeymap } from './code.js';
+import { figureKeymap } from './figure.js';
 import { listKeymap } from './lists.js';
 import { listMoveKeymap } from './list-move.js';
 import { armLeave } from './leave.js';
-import { slashKeymap } from './slash.js';
 import { BODY_KEYS } from './shortcuts.js';
 
 /** One chain per key, the maps taken in precedence order: on a key several bind, an
@@ -73,16 +73,11 @@ function exitKeymap(schema: Schema): Record<string, Command> {
  * the block link and the break link alone. The argument list is the precedence order,
  * so a new link is one more argument at its place in that
  * order rather than a nesting to read inside out.
- *
- * The slash menu is innermost of the three, and it is conditional rather than
- * schema-gated: the keys exist only where a menu can be drawn (`slash`), because Enter
- * and Escape claimed by a surface nobody can see is a body that swallows two keys for
- * no visible reason. */
-export function bodyKeymap(schema: Schema, slash?: boolean): Record<string, Command> {
-	const links = slash ? [slashKeymap()] : [];
+ */
+export function bodyKeymap(schema: Schema): Record<string, Command> {
 	return chainKeymaps(
-		...links,
 		blockKeymap(schema),
+		figureKeymap(schema),
 		codeKeymap(schema),
 		breakKeymap(schema),
 		listKeymap(schema),

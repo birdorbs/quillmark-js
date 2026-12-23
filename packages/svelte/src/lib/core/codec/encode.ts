@@ -166,6 +166,7 @@ function scanBlock(acc: Acc, node: PMNode, nodePos: number, path: string[]): voi
 	switch (name) {
 		case 'paragraph':
 		case 'heading':
+		case 'caption':
 			beginBlock(acc, node, contentStart, path, textblockKind(node));
 			scanInline(acc, node, contentStart);
 			acc.lastContentEndPm = contentStart + node.content.size;
@@ -198,6 +199,14 @@ function scanBlock(acc: Acc, node: PMNode, nodePos: number, path: string[]): voi
 		case 'blockquote':
 			scanBlocks(acc, node, contentStart, open(acc, node, path, { kind: 'quote' }, 'q'));
 			break;
+		case 'figure': {
+			const props = node.attrs.props as FigureAttrs;
+			const record: ContainerKind = Object.keys(props).length
+				? { kind: 'figure', attrs: props }
+				: { kind: 'figure' };
+			scanBlocks(acc, node, contentStart, open(acc, node, path, record, 'f'));
+			break;
+		}
 		case 'bullet_list':
 		case 'ordered_list': {
 			const ordered = name === 'ordered_list';
@@ -220,10 +229,27 @@ function scanBlock(acc: Acc, node: PMNode, nodePos: number, path: string[]): voi
 	}
 }
 
-/** A textblock's kind: a heading's `level`, a paragraph's `x-` kind where it holds one, or `para`. */
+/** A figure's attributes, as the store holds them. */
+type FigureAttrs = NonNullable<Extract<ContentContainer, { kind: 'figure' }>['attrs']>;
+
+/** A heading node's attributes past its id. */
+interface HeadingAttrs {
+	level: number;
+	label: string | null;
+	numbered: boolean;
+}
+
+/** A textblock's kind: a heading's level, label and numbering, a caption, a paragraph's `x-` kind
+ *  where it holds one, or `para`. */
 function textblockKind(node: PMNode): ContentBlockKind {
-	if (node.type.name === 'heading')
-		return { kind: 'heading', attrs: { level: node.attrs.level as number } };
+	if (node.type.name === 'heading') {
+		const { level, label, numbered } = node.attrs as HeadingAttrs;
+		return {
+			kind: 'heading',
+			attrs: { level, ...(label && { label }), ...(!numbered && { numbered: false as const }) }
+		};
+	}
+	if (node.type.name === 'caption') return { kind: 'caption' };
 	const ext = node.attrs.ext as { kind: `x-${string}`; attrs: Record<string, unknown> } | null;
 	if (ext)
 		return Object.keys(ext.attrs).length

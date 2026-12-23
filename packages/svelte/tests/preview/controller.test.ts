@@ -298,6 +298,15 @@ describe('the active field’s mark', () => {
 		preview.destroy();
 	});
 
+	it('leaves a body unmarked, and takes the last field’s mark off', () => {
+		const body: FieldRegion = { ...box, field: 'main.body' };
+		const preview = createPreview(placing([box, body]), { container });
+		preview.markField('main.title');
+		expect(preview.markField('main.body')).toBe(false);
+		expect(marks()).toBe(0);
+		preview.destroy();
+	});
+
 	it('moves to the field named last', () => {
 		const other: FieldRegion = { ...box, field: 'main.date' };
 		const preview = createPreview(placing([box, other, other]), { container });

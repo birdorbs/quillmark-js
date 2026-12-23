@@ -25,8 +25,14 @@ import {
 	DEFAULT_SHORTCUT_STRINGS,
 	DEFAULT_SLASH_STRINGS,
 	DEFAULT_TABLE_STRINGS,
+	DEFAULT_FIGURE_STRINGS,
+	DEFAULT_IMAGE_STRINGS,
+	DEFAULT_REF_STRINGS,
 	type AtomStrings,
+	type FigureStrings,
+	type ImageStrings,
 	type LeaveStrings,
+	type RefStrings,
 	type ShortcutStrings,
 	type SlashStrings,
 	type TableChromeStrings
@@ -34,16 +40,22 @@ import {
 import type { BodyPlaceholder } from './structure.js';
 
 /**
- * The island, the equation and footnote, the insert menu, the shortcut list and the leave
- * hint's keys come from the codec, which owns all five models (a NodeView inside the leaf, the
- * atom views beside it, the trigger the leaf's keymap drives, the keymaps' own tables, and the
- * plugin that names the way out). Extending
+ * The table, equation, footnote, reference, figure and image chrome, the two menus, the shortcut
+ * list and the leave hint take their keys from the codec, which owns the models. Extending
  * rather than restating them is what keeps one English list: a consumer overrides an
  * island handle's name beside the card controls' and the codec still has a default
  * for a leaf mounted directly.
  */
 export interface VisualStrings
-	extends TableChromeStrings, AtomStrings, SlashStrings, ShortcutStrings, LeaveStrings {
+	extends
+		TableChromeStrings,
+		AtomStrings,
+		SlashStrings,
+		RefStrings,
+		FigureStrings,
+		ImageStrings,
+		ShortcutStrings,
+		LeaveStrings {
 	// ── Card controls (accessible names: the buttons are glyphs) ───────────────
 	cardMoveUp: string;
 	cardMoveDown: string;
@@ -164,6 +176,9 @@ export interface VisualStrings
 	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
 	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
+	/** `validation::out_of_range`: the number is past a bound the field declares (`args.min`,
+	 *  `args.max`), each absent where the field declares none on that side. */
+	diagOutOfRange: (min: number | undefined, max: number | undefined) => string;
 	/** Any other `edit::` code: the write was refused, and the engine's own account of it
 	 *  goes to `onError`. */
 	diagRefused: string;
@@ -214,12 +229,16 @@ export interface VisualStrings
 	imageReplace: string;
 	/** The button that empties an image field. */
 	imageRemove: string;
-	/** The alt input's placeholder: what the picture shows, for a reader who cannot see it. */
-	imageAlt: string;
 	/** Drawn where the host's store holds no picture under the field's key. */
 	imageMissing: string;
 	/** The read-only key's placeholder where the host passes no attachment store. */
 	imageOff: string;
+
+	// ── Bibliography control ──────────────────────────────────────────────────
+	/** The empty bibliography's ghost. */
+	bibliographyGhost: string;
+	/** The button that adds a `.bib` file's text to it. */
+	bibliographyAdd: string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an empty box says where its format lets it stay empty: an unset optional cell
@@ -305,7 +324,7 @@ export interface VisualStrings
  * interpolates, keyed by name. What it can re-word tracks what that type carries per
  * lane:
  *
- * - **`validation::enum_violation`, `type_mismatch`, `format_violation`**: the
+ * - **`validation::enum_violation`, `type_mismatch`, `out_of_range`, `format_violation`**: the
  *   constraint re-words from the quill's schema at `path`, the offending value from
  *   `args` (`value` / `sourceToken` / `actual`, Quillmark testifying to what it
  *   saw) and never from the document at `path`: validation runs post-coercion, so
@@ -403,6 +422,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_TABLE_STRINGS,
 	...DEFAULT_ATOM_STRINGS,
 	...DEFAULT_SLASH_STRINGS,
+	...DEFAULT_REF_STRINGS,
+	...DEFAULT_FIGURE_STRINGS,
+	...DEFAULT_IMAGE_STRINGS,
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,
 	cardMoveUp: 'Move up',
@@ -454,6 +476,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 			: format === 'datetime'
 				? 'Not a real date and time. Check the day, month and time.'
 				: `Doesn't match the ${format} format.`,
+	diagOutOfRange: (min, max) =>
+		min === undefined
+			? `Needs to be ${max} or less.`
+			: max === undefined
+				? `Needs to be ${min} or more.`
+				: `Needs to be from ${min} to ${max}.`,
 	diagRefused: 'This is not a value the field takes.',
 	diagAnnounced: (issues) => {
 		if (issues.length === 0) return 'No issues.';
@@ -474,10 +502,11 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	bibliographyGhost: 'Paste BibTeX',
+	bibliographyAdd: 'Add .bib file',
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',
-	imageAlt: 'Describe the image',
 	imageMissing: 'Image not found',
 	imageOff: 'No image',
 	optionalGhost: 'Optional',
@@ -567,6 +596,8 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 	const args = (d.args ?? {}) as Record<string, unknown>;
 	const str = (k: string): string | undefined =>
 		typeof args[k] === 'string' ? (args[k] as string) : undefined;
+	const num = (k: string): number | undefined =>
+		typeof args[k] === 'number' ? (args[k] as number) : undefined;
 	switch (d.code) {
 		case 'validation::type_mismatch': {
 			const expected = str('expected');
@@ -575,6 +606,10 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 		case 'validation::format_violation': {
 			const format = str('format');
 			return format ? strings.diagFormatViolation(format) : undefined;
+		}
+		case 'validation::out_of_range': {
+			const [min, max] = [num('min'), num('max')];
+			return min === undefined && max === undefined ? undefined : strings.diagOutOfRange(min, max);
 		}
 		case 'edit::field_coercion_failed':
 			switch (args.target) {

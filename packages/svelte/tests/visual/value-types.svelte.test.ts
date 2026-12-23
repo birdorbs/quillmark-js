@@ -248,20 +248,28 @@ describe('an array of objects', () => {
 		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
 	});
 
-	it('draws a list of one record open on mount', () => {
+	it('draws a list of one record open on mount where the record names nothing', () => {
+		const q = quill();
+		const doc = emptied(q);
+		doc.unchecked.storeField('revisions', [{ pages: 3 }]);
+		const { target } = mountEditor(q, doc);
+
+		const arr = field(target, 'Revisions');
+		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['true']);
+	});
+
+	it('draws a list of one record that names itself as its row', () => {
 		const q = quill();
 		const doc = emptied(q);
 		doc.unchecked.storeField('revisions', [{ note: 'Only' }]);
 		const { target } = mountEditor(q, doc);
 
 		const arr = field(target, 'Revisions');
-		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['true']);
-		expect(
-			arr.querySelector('.qm-element.open [data-qm-prop="note"] .ProseMirror')?.textContent
-		).toBe('Only');
+		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false']);
+		expect(arr.querySelector('.qm-element-preview')?.textContent).toBe('Only');
 	});
 
-	it('drops the open row with its element, and opens the one row a remove leaves', () => {
+	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
 		const q = quill();
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);
@@ -288,14 +296,14 @@ describe('an array of objects', () => {
 		const expanded = () => summaries(arr).map((s) => s.getAttribute('aria-expanded'));
 		expect(expanded()).toEqual(['false', 'false']);
 
-		// A remove that leaves one record draws it open, and a press still closes it.
+		// A remove that leaves one named record leaves it closed, and a press still opens it.
 		arr.querySelectorAll<HTMLButtonElement>('.qm-remove')[1].click();
 		flushSync();
 		expect(read(q, doc, 'revisions')).toEqual([{ note: 'Kept' }]);
-		expect(expanded()).toEqual(['true']);
+		expect(expanded()).toEqual(['false']);
 		summaries(arr)[0].click();
 		flushSync();
-		expect(expanded()).toEqual(['false']);
+		expect(expanded()).toEqual(['true']);
 	});
 });
 

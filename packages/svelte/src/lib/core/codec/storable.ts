@@ -25,6 +25,10 @@ export function storableText(text: string, brk = HARD_BREAK): string {
 	return text.replace(FOREIGN, (match) => (isLineEnd(match) ? brk : ''));
 }
 
+/** A control's value as the store holds a line: a run of line ends a space. */
+export const oneLine = (value: string): string =>
+	storableText(value, ' ').replace(/ {2,}/g, ' ').trim();
+
 /** Whether the store holds `content` as it stands. */
 export function stores(content: Content): boolean {
 	try {
@@ -46,3 +50,15 @@ export const storesFamily = (name: string): boolean =>
 /** Whether the store holds a code block of the language `lang`. */
 export const storesLang = (lang: string): boolean =>
 	stores({ text: '', blocks: [{ id: 'b0', kind: 'code', attrs: { lang } }] });
+
+/** Whether the store holds a heading labelled `label`. */
+export const storesLabel = (label: string): boolean =>
+	stores({ text: '', blocks: [{ id: 'b0', kind: 'heading', attrs: { level: 1, label } }] });
+
+/** Whether the store holds a figure of the attributes `attrs`. */
+export const storesFigure = (attrs: object): boolean =>
+	stores({
+		text: '',
+		blocks: [{ id: 'b0', kind: 'para', path: ['f0'] }],
+		containers: [{ id: 'f0', kind: 'figure', attrs }]
+	});
