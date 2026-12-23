@@ -147,13 +147,21 @@
 	margin: 0;
 	padding-block: 6px 4px;
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array {
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array {
 	display: flex;
 	flex-direction: column;
 	gap: 0;
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-rows,
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot,
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-rows,
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-foot,
 .flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block {
 	box-sizing: border-box;
 	margin: 0;
@@ -166,21 +174,25 @@
 	border-radius: var(--_qm-radius);
 	box-shadow: var(--lift);
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-rows {
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-rows {
 	padding-block-start: 2px;
 	border-block-end: 0;
 	border-radius: var(--_qm-radius) var(--_qm-radius) 0 0;
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot {
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-foot {
 	padding-block: 2px 4px;
 	border-block-start: 0;
 	border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
 	box-shadow: var(--lift);
 }
 .flat.column
-	.qm-field
-	> .qm-field-stack
-	> .qm-field-control
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
 	> .qm-array:focus-within
 	> :is(.qm-array-rows, .qm-array-foot),
 .flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block:focus-within {
@@ -192,9 +204,7 @@
 		.qm-fields
 		> .qm-field.qm-field:not([data-row], [data-title]):has(> .qm-field-stack .qm-prose-block),
 	.flat.column
-		.qm-field
-		> .qm-field-stack
-		> .qm-field-control
+		:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
 		> .qm-array:not(:has(> .qm-array-table, > .qm-array-rows > .qm-element)) {
 		display: grid;
 		grid-template-columns: var(--label) minmax(0, 1fr);
@@ -216,20 +226,24 @@
 		padding-block-start: 8px;
 	}
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-foot {
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-foot {
 	padding-inline-start: calc(var(--chip) - 4px);
 }
 /* A list with no rows is its add control alone. */
 .flat.column
-	.qm-field
-	> .qm-field-stack
-	> .qm-field-control
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
 	> .qm-array:has(> .qm-array-rows.empty)
 	> .qm-array-foot {
 	border: 1px solid var(--edge);
 	border-radius: var(--_qm-radius);
 }
-.flat.column .qm-field > .qm-field-stack > .qm-field-control > .qm-array > .qm-array-table {
+.flat.column
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
+	> .qm-array
+	> .qm-array-table {
 	padding-block-start: 8px;
 }
 .flat.column .qm-matrix {
@@ -301,25 +315,55 @@
 		box-shadow: var(--lift);
 	}
 }
-/* A box's width comes from the kind of value it takes: one as narrow as "Fill in" reads as a
-   button of that name. Text takes the column, and a date, a number or a choice a set part. */
+/* A box's least width comes from the kind of value it takes, since one as narrow as "Fill in"
+   reads as a button of that name: a choice has room for its longest (`flat.ts`), and text
+   grows from there into the line it has to itself. */
 .flat.column
 	[data-row]
 	> :is(.qm-field-stack, .qm-prop-stack)
 	:is(.qm-control-box, .qm-input):not(.qm-array-table *, .qm-matrix *) {
-	width: min(100%, 11rem);
+	width: min(100%, max(10rem, var(--value, 0px)));
 }
 .flat.column
 	[data-row]
 	> :is(.qm-field-stack, .qm-prop-stack)
 	:is(.qm-prose, .qm-prose-value).qm-control-box:not(.qm-array-table *, .qm-matrix *) {
+	width: fit-content;
+	min-width: min(100%, 16rem);
+}
+.flat.column .qm-select .qm-select-shown {
+	white-space: normal;
+	text-align: start;
+}
+/* A field with a limit is long text: it takes the full line under its name, and the count
+   stands at the end of the name's line. */
+.flat.column [data-row].qm-field.qm-field:has(> .qm-field-label-row > .qm-field-count),
+.flat.column [data-row].qm-object-prop.qm-object-prop:has(> .qm-field-label-row > .qm-field-count) {
+	display: block;
+}
+.flat.column
+	[data-row]:has(> .qm-field-label-row > .qm-field-count)
+	.qm-control-box.qm-control-box {
 	width: 100%;
+}
+/* The word a date's own hint leaves no room for stands past its box. */
+.flat.column [data-ask='spare'][data-ask-label][data-row]:not(:focus-within) .qm-date-wrap::after {
+	content: 'Optional';
+	position: absolute;
+	inset-inline-start: calc(100% + 8px);
+	inset-block-start: 50%;
+	translate: 0 -50%;
+	font-size: 0.8125rem;
+	color: var(--_qm-ink-label);
+}
+.flat.column [data-row] .qm-date-wrap {
+	position: relative;
+	display: block;
+	width: min(100%, 10rem);
 }
 /* A table's lone add control is as tall as a field. */
 .flat.column
-	.qm-field
-	> .qm-field-stack
-	> .qm-field-control
+	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
 	> .qm-array:has(> .qm-array-rows.empty)
 	> .qm-array-foot {
 	display: flex;

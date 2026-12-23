@@ -3,7 +3,7 @@
 // without; any other default is already an answer.
 import type { QuillFieldSchema, QuillSchema } from '@quillmark/wasm';
 
-const FIELD = '.qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
+const FIELD = '[data-title], .qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
 const LEAF = '.ProseMirror, .qm-input';
 type Kind = QuillSchema[string];
 
@@ -40,10 +40,20 @@ const said = (leaf: Element) =>
 function blank(field: Element): boolean {
 	const date = field.querySelector('.qm-date');
 	if (date) return !!date.querySelector('[data-ghosted=hint]');
-	if (field.querySelector('.qm-select, .qm-toggle')) return false;
+	const select = field.querySelector('.qm-select');
+	if (select) return select.matches('[data-ghosted]:not([data-ghosted=default])');
+	if (field.querySelector('.qm-toggle')) return false;
 	return ![...field.querySelectorAll(LEAF)].some((leaf) => said(leaf).trim());
 }
 
+/** Every text in a card's seed, however deep its fields nest. */
+const texts = (seed: unknown): string[] =>
+	typeof seed === 'string'
+		? [seed]
+		: seed && typeof seed === 'object'
+			? Object.values(seed).flatMap(texts)
+			: [];
+const bare = (text: string) => text.replace(/\s+/g, '');
 const article = (noun: string) => (/^[aeiou]/i.test(noun) ? 'an' : 'a');
 
 /** Says in each unanswered field whether the document needs it, and marks the text a new card
@@ -70,9 +80,9 @@ export function invite(pane: HTMLElement, schema: QuillSchema): void {
 					? 'Optional'
 					: 'Fill in';
 		field.style.setProperty('--invite', JSON.stringify(words));
-		const samples = new Set(Object.values(kind.seed ?? {}).flat());
+		const samples = new Set(texts(kind.seed).map(bare));
 		for (const leaf of field.querySelectorAll(LEAF))
-			leaf.parentElement!.toggleAttribute('data-sample', samples.has(said(leaf)));
+			leaf.parentElement!.toggleAttribute('data-sample', samples.has(bare(said(leaf))));
 	}
 }
 

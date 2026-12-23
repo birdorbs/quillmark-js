@@ -52,7 +52,7 @@ function wide(el: Element, text: string): number {
 
 /** What a chip cannot be narrower than: its label and the mark that explains it, and the value
  *  its control could come to. */
-function need(el: HTMLElement, choices: Map<string, string>): number {
+function need(el: HTMLElement, choices: Map<string, string>): { chip: number; value: number } {
 	const label = el.querySelector('.qm-field-label')!;
 	const name = label.textContent?.trim() ?? '';
 	const select = el.querySelector('.qm-select');
@@ -61,7 +61,10 @@ function need(el: HTMLElement, choices: Map<string, string>): number {
 		: el.querySelector('.qm-date-wrap')
 			? wide(el.querySelector('.qm-date-segment') ?? label, '00 / 00 / 0000') + 24
 			: 0;
-	return Math.ceil(Math.max(wide(label, name) + 22, value)) + 28;
+	return {
+		chip: Math.ceil(Math.max(wide(label, name) + 22, value)) + 28,
+		value: Math.ceil(value) + 24
+	};
 }
 
 /** Marks each field that fits a label-and-value row, and where it stands in its run, so a run
@@ -87,7 +90,9 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 			continue;
 		}
 		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
-		el.style.setProperty('--need', `${need(el, choices)}px`);
+		const least = need(el, choices);
+		el.style.setProperty('--need', `${least.chip}px`);
+		el.style.setProperty('--value', `${least.value}px`);
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
 		el.dataset.row = before ? (after ? 'mid' : 'last') : after ? 'first' : 'only';
