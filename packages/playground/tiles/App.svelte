@@ -22,9 +22,11 @@
 		raiseTitle
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
+	import { headCards } from '../sheet/cards';
 	import './tiles.css';
 	import '../sheet/flat.css';
 	import '../sheet/column.css';
+	import '../sheet/cards.css';
 
 	/** `solo` is the flat page alone, with no switch to another look. */
 	let { solo = false }: { solo?: boolean } = $props();
@@ -36,6 +38,7 @@
 		['showcase', 'All fields', 'showcase', 'Title'],
 		['air_force_memo', 'Air Force memo', 'real_usaf_memo', 'Subject'],
 		['citation', 'Medal citation', 'real_medal_citation', ''],
+		['resume', 'Resume', 'real_classic_resume', 'Name'],
 		['blank_memo', 'Blank memo', 'real_usaf_memo', 'Subject'],
 		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
 	] as const;
@@ -249,6 +252,22 @@
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
+	/** The block the reader stood at when the page's name took them up, and how far down the pane
+	 *  it was, so they can be taken back to it wherever edits above have moved it. */
+	let stood = $state.raw<{ block: Element; down: number }>();
+	function rise(): void {
+		if (!pane) return;
+		const { top } = pane.getBoundingClientRect();
+		if (stood?.block.isConnected) {
+			pane.scrollTop += stood.block.getBoundingClientRect().top - top - stood.down;
+			stood = undefined;
+			return;
+		}
+		const blocks = pane.querySelectorAll('.qm-body-leaf .ProseMirror > *');
+		const block = [...blocks].find((el) => el.getBoundingClientRect().bottom > top + 52);
+		stood = block && { block, down: block.getBoundingClientRect().top - top };
+		pane.scrollTop = 0;
+	}
 	$effect(() => {
 		if (!pane || !solo || !open) return;
 		const name = DOCS.find(([id]) => id === picked)?.[3] ?? '';
@@ -259,12 +278,15 @@
 		const where = () => {
 			if (!title?.isConnected) return void (placed = false);
 			const at = title.getBoundingClientRect();
-			placed = at.bottom < within.getBoundingClientRect().top + 8;
+			const past = at.bottom < within.getBoundingClientRect().top + 8;
+			placed = past;
 			start = at.left - within.getBoundingClientRect().left;
+			if (past) stood = undefined;
 		};
 		const settle = () => {
 			title = raiseTitle(within, name);
 			place = title?.querySelector('.ProseMirror')?.textContent ?? '';
+			headCards(within, 'Title');
 			markRows(within, choices);
 			fitLabels(within, labels);
 			numberCards(within);
@@ -282,6 +304,7 @@
 		watch.observe(within, { childList: true, characterData: true, subtree: true });
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
+		stood = undefined;
 		settle();
 		openNeeded(within);
 		const unpick = pickSamples(within);
@@ -364,19 +387,20 @@
 			class={[
 				'edit',
 				solo
-					? ['flat', fields]
+					? ['flat stack', fields]
 					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"
 		>
 			{#if solo}
-				<div
-					class={['place', { shown: placed }]}
-					style:--place-start="{start}px"
-					aria-hidden="true"
-				>
-					<span>{place}</span>
+				<div class={['place', { shown: placed }]} style:--place-start="{start}px">
+					<button onclick={rise} aria-label="Go to the top: {place}">
+						<span>{place}</span><span aria-hidden="true">↑</span>
+					</button>
 				</div>
+				{#if stood && !placed}
+					<div class="back"><button onclick={rise}>↓ Back to where you were</button></div>
+				{/if}
 			{/if}
 			{#if error}
 				<p class="note">This document didn't open: {error}</p>

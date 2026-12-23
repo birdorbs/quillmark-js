@@ -84,11 +84,6 @@
 	}
 }
 
-/* Room for the number a card's name takes (`numberCards`), which the editor has not measured. */
-.flat .qm-card-title-sizer::after {
-	padding-inline-end: 1.5ch;
-}
-
 /* The page's own place: a card's name holds the top while the card is being read, and the
    document's holds it until the first card. */
 .flat .place {
@@ -97,25 +92,53 @@
 	z-index: 2;
 	height: 0;
 }
-.flat .place span {
-	display: block;
+.flat .place button {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
 	height: 48px;
-	box-sizing: border-box;
+	padding: 0;
 	padding-inline: var(--place-start, 20px);
-	overflow: hidden;
+	border: 0;
 	background: var(--qm-bg);
-	font-size: 0.9375rem;
-	font-weight: 650;
-	line-height: 48px;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	color: inherit;
+	font: 650 0.9375rem/48px var(--qm-font);
+	cursor: pointer;
 	visibility: hidden;
 	opacity: 0;
 	transition: opacity 120ms;
 }
-.flat .place.shown span {
+.flat .place span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.flat .place span + span {
+	color: var(--_qm-ink-label, inherit);
+	font-weight: 400;
+}
+.flat .place.shown button {
 	visibility: visible;
 	opacity: 1;
+}
+/* The way back stands over the page's foot, clear of the text it was pressed from. */
+.flat .back {
+	position: sticky;
+	top: calc(100% - 60px);
+	z-index: 4;
+	height: 0;
+	text-align: center;
+}
+.flat .back button {
+	height: 44px;
+	padding-inline: 18px;
+	border: 0;
+	border-radius: 22px;
+	background: var(--qm-fg);
+	color: var(--qm-bg);
+	font: 600 0.9375rem var(--qm-font);
+	cursor: pointer;
 }
 .flat .qm-card-header {
 	position: sticky;
@@ -137,6 +160,12 @@
 .flat .qm-card-controls button {
 	width: 40px;
 	min-width: 40px;
+}
+@container pane (width < 32rem) {
+	.flat .qm-card-controls button {
+		width: 36px;
+		min-width: 36px;
+	}
 }
 .flat .qm-card .qm-card-controls {
 	opacity: 1;

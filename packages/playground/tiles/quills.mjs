@@ -17,7 +17,7 @@ for (const name of ['invoice', 'usaf_memo', 'showcase']) {
 	await write(name, [...(await quiver.getQuill(name)).toTree()]);
 }
 const real = process.argv[3];
-for (const name of real ? ['usaf_memo', 'medal_citation'] : []) {
+for (const name of real ? ['usaf_memo', 'medal_citation', 'classic_resume'] : []) {
 	const versions = await readdir(join(real, name));
 	const latest = versions.sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1);
 	const root = join(real, name, latest);
