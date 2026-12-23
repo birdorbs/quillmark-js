@@ -15,8 +15,9 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { bibParts, type BibPart } from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
+	import { createLifespan } from '../core/teardown.js';
 	import Icon from './icons/Icon.svelte';
-	import { listHistory, sameValues, undoChord } from './listhistory.js';
+	import { listHistory, sameValues, undoChord, type ListStep } from './listhistory.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { structuralUndo } from './undo.svelte.js';
@@ -44,28 +45,89 @@
 
 	const t = wording();
 	const undo = structuralUndo();
+	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
 	const held = $derived(value ?? fallback ?? '');
 	const defaulted = $derived(value == null && !!fallback);
 
 	const seq = new IdSeq();
-	/** `source` cut again, a part whose text stands keeping its id and so its row. */
-	function cut(source: string, was: readonly Part[]): Part[] {
-		const left = [...was];
-		return bibParts(source).map((part) => {
-			const at = left.findIndex((p) => p.text === part.text);
-			return { ...part, id: at < 0 ? seq.next() : left.splice(at, 1)[0]!.id };
+	const isWork = (text: string): boolean => bibParts(text).some((p) => p.work);
+	/** `source` cut into works and the text between, each of `lost` that text holds on a line of
+	 *  its own a row still: a row whose text no longer reads as a work stays where it can be
+	 *  mended. */
+	function rowsOf(source: string, lost: readonly Part[]): BibPart[] {
+		const left = [...lost];
+		return bibParts(source).flatMap((part) => {
+			if (part.work) return [part];
+			const out: BibPart[] = [];
+			let rest = part.text;
+			for (let i = 0; i < left.length;) {
+				const text = left[i]!.text;
+				const at = rest.startsWith(text) ? 0 : rest.indexOf('\n' + text) + 1;
+				if (!at && !rest.startsWith(text)) {
+					i++;
+					continue;
+				}
+				if (at) out.push({ text: rest.slice(0, at), work: false });
+				out.push({ text, work: true });
+				rest = rest.slice(at + text.length);
+				left.splice(i, 1);
+			}
+			if (rest) out.push({ text: rest, work: false });
+			return out;
 		});
 	}
+	/** `source` cut again. A part whose text stands keeps its id and so its row, and where the
+	 *  source is the one `was` joins to, so does a work edited in its place. */
+	function cut(source: string, was: readonly Part[]): Part[] {
+		const left = new Set(was);
+		const next: (BibPart & { id?: string })[] = rowsOf(
+			source,
+			was.filter((p) => p.work && !blank(p.text) && !isWork(p.text))
+		);
+		for (const part of next) {
+			const same = [...left].find((p) => p.text === part.text);
+			if (!same) continue;
+			part.id = same.id;
+			left.delete(same);
+		}
+		if (joined(was) === source) {
+			const ends = new Map<Part, number>();
+			let end = 0;
+			for (const p of was) ends.set(p, (end += p.text.length));
+			let from = 0;
+			for (const part of next) {
+				const to = from + part.text.length;
+				const over = [...left].find(
+					(p) => p.work && ends.get(p)! > from && ends.get(p)! - p.text.length < to
+				);
+				if (part.work && !part.id && over) {
+					part.id = over.id;
+					left.delete(over);
+				}
+				from = to;
+			}
+		}
+		return next.map((part) => ({ ...part, id: part.id ?? seq.next() }));
+	}
+	const blank = (source: string): boolean => !source.trim();
 	const joined = (list: readonly BibPart[]): string => list.map((p) => p.text).join('');
+
+	/** What was typed in the box, and whether it was typed over the field's own text. */
+	let typed = $state<string>();
+	let mends = false;
 
 	// svelte-ignore state_referenced_locally
 	let parts = $state.raw<Part[]>(cut(held, []));
 	$effect.pre(() => {
 		const source = held;
 		untrack(() => {
-			if (joined(parts) !== source) parts = cut(source, parts);
+			const drawn = joined(parts);
+			// A source cleared to blank is stored as none, under the row it was cleared in.
+			if (drawn === source || (blank(drawn) && blank(source))) return;
+			if (mends && !blank(source)) typed = undefined;
+			parts = cut(source, parts);
 		});
 	});
 	const works = $derived(parts.filter((p) => p.work));
@@ -74,8 +136,9 @@
 	const drawn = $derived(all || works.length <= SHOWN + 1 ? works : works.slice(0, SHOWN));
 
 	let adding = $state(false);
-	/** Text in the field that names no work is the box's, where it can be read and mended. */
-	let draft = $derived(works.length ? '' : held);
+	/** What the box shows until it is typed in: text in the field that names no work, where it
+	 *  can be read and mended. */
+	const draft = $derived(typed ?? (works.length ? '' : held));
 	let note = $state('');
 	const boxed = $derived(adding || !works.length);
 
@@ -92,17 +155,18 @@
 
 	// ── The list's own undo ─────────────────────────────────────────────────────
 	const history = listHistory(sameValues);
-	const blank = (source: string): boolean => !source.trim();
 	/** An emptied field prints its default unless it is written empty. */
 	function commit(source: string): void {
 		onCommit(blank(source) ? (fallback ? '' : undefined) : source);
 	}
 	/** Commit a change to the works as one step. */
-	function step(source: string): void {
+	function step(source: string): ListStep {
 		const before = { ids: [], values: [held], unset: value == null };
 		undo.withdraw();
 		commit(source);
-		history.record({ before, after: { ids: [], values: [blank(source) ? '' : source] } });
+		const made = { before, after: { ids: [], values: [blank(source) ? '' : source] } };
+		history.record(made);
+		return made;
 	}
 	function takeStep(redo: boolean): boolean {
 		const to = history.take(redo, [held]);
@@ -130,13 +194,14 @@
 	}
 	async function closeBox(): Promise<void> {
 		adding = false;
-		draft = '';
+		typed = undefined;
 		note = '';
 		await tick();
 		(addEl ?? boxEl)?.focus();
 	}
-	/** Add the works `text` holds after the list's own, less those the list holds word for word. */
-	function take(text: string): boolean {
+	/** Add the works `text` holds after the list's own, less those the list holds word for word.
+	 *  `own` where it is the box's text, which goes with it. */
+	function take(text: string, own: boolean): boolean {
 		const given = bibParts(text.replace(/\r\n?/g, '\n'));
 		if (!given.some((p) => p.work)) {
 			note = t.strings.bibliographyRefused;
@@ -145,27 +210,34 @@
 		const known = new Set(works.map((p) => p.text.trim()));
 		const fresh = given.filter((p) => {
 			if (!p.work) return true;
-			const own = p.text.trim();
-			if (known.has(own)) return false;
-			known.add(own);
+			const work = p.text.trim();
+			if (known.has(work)) return false;
+			known.add(work);
 			return true;
 		});
 		if (!fresh.some((p) => p.work)) {
 			note = t.strings.bibliographyHeld;
 			return false;
 		}
-		const base = works.length ? held.trimEnd() : '';
+		// The box's text stands in for the text it was typed over.
+		const mended = own && !works.length && (mends || typed === undefined);
+		const base = mended ? '' : held.trimEnd();
 		step([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
 		all = true;
-		void closeBox();
+		if (own || blank(typed ?? '')) void closeBox();
+		else {
+			adding = true;
+			note = '';
+		}
 		return true;
 	}
 	function onBoxInput(e: Event & { currentTarget: HTMLTextAreaElement }): void {
-		draft = e.currentTarget.value;
+		if (typed === undefined) mends = !works.length && !blank(held);
+		typed = e.currentTarget.value;
 		note = '';
 		const how = (e as unknown as InputEvent).inputType;
-		if (how === 'insertFromPaste' || how === 'insertFromDrop') take(draft);
-		else if (!works.length && held && blank(draft)) commit('');
+		if (how === 'insertFromPaste' || how === 'insertFromDrop') take(typed, true);
+		else if (mends && !works.length && held && blank(typed)) commit('');
 	}
 	function onBoxKey(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || !works.length) return;
@@ -174,9 +246,10 @@
 		void closeBox();
 	}
 	async function add(files: Iterable<File>): Promise<void> {
-		const texts = await Promise.all([...files].map((f) => f.text()));
-		if (!texts.length) return;
-		if (take(texts.filter((text) => !/\x00/.test(text)).join('\n\n'))) return;
+		// A dropped folder is listed as a file and reads as none.
+		const texts = await Promise.all([...files].map((f) => f.text().catch(() => '')));
+		if (!texts.length || !span.alive) return;
+		if (take(texts.filter((text) => !/\x00/.test(text)).join('\n\n'), false)) return;
 		adding = true;
 	}
 	async function chosen(e: Event & { currentTarget: HTMLInputElement }): Promise<void> {
@@ -212,13 +285,24 @@
 		const until = gap && !gap.work && blank(gap.text) ? from + 2 : from + 1;
 		const name = nameOf(part);
 		open.delete(part.id);
-		step(joined([...parts.slice(0, from), ...parts.slice(until)]));
-		undo.offer(t.strings.undoRemoved(name), () => void takeStep(false));
+		const taken = joined(parts.slice(from, until));
+		const made = step(joined([...parts.slice(0, from), ...parts.slice(until)]));
+		undo.offer(t.strings.undoRemoved(name), () => restore(taken, from, made));
 		void tick().then(() => {
 			const row = next && root?.querySelector<HTMLElement>(`[data-qm-part="${next.id}"] button`);
 			(row || addEl || boxEl)?.focus();
 			undo.hand(document.activeElement);
 		});
+	}
+	/** A removal's undo: its step back, or where the source was edited since, `text` in again
+	 *  before the part that is `at` now. */
+	function restore(text: string, at: number, made: ListStep): void {
+		if (!span.alive || (history.latest() === made && takeStep(false))) return;
+		const ahead = joined(parts.slice(0, at));
+		const after = joined(parts.slice(at));
+		const gap = (a: string, b: string) => (blank(a) || blank(b) || a.endsWith('\n') ? '' : '\n\n');
+		step(ahead + gap(ahead, text) + text + gap(text, after) + after);
+		void tick().then(() => (addEl ?? boxEl)?.focus());
 	}
 	function onRowKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
@@ -315,7 +399,7 @@
 				onkeydown={onBoxKey}></textarea>
 			<div class="qm-bib-foot">
 				{#if !blank(draft)}
-					<button type="button" class="qm-chip qm-focus-ring" onclick={() => take(draft)}>
+					<button type="button" class="qm-chip qm-focus-ring" onclick={() => take(draft, true)}>
 						{t.strings.arrayAdd}
 					</button>
 				{/if}

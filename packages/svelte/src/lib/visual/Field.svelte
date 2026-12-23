@@ -617,7 +617,7 @@
 					label={field.label}
 					id={domIds.control}
 					{describedBy}
-					onCommit={onCommitScalar}
+					onCommit={answerOrCommit}
 				/>
 			{:else}
 				<TextField

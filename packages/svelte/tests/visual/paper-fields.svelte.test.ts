@@ -5,6 +5,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';
+import type { ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { field, mountEditor, press, settle, type, unmountAll } from '../helpers/surface.svelte.js';
@@ -172,6 +173,92 @@ describe('a bibliography', () => {
 		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
 		await settle();
 		expect(stored()).toBe(`${NOTES}${DOE}`);
+	});
+
+	const rowAt = (scope: HTMLElement, k: number) =>
+		scope.querySelectorAll<HTMLElement>('.qm-bib-summary')[k]!;
+	const source = (scope: HTMLElement) =>
+		scope.querySelector<HTMLTextAreaElement>('.qm-bib-source') as unknown as HTMLInputElement;
+	const box = (scope: HTMLElement) =>
+		scope.querySelector<HTMLTextAreaElement>('.qm-bib-box textarea') as unknown as HTMLInputElement;
+
+	it('keeps a text of no works under the works a file adds', async () => {
+		const { stored, choose } = open(NOTES);
+		await choose(file('b.bib', DOE));
+		expect(stored()).toBe(`${NOTES.trimEnd()}\n\n${DOE}\n`);
+	});
+
+	it('keeps what is typed in the box while the list changes around it', async () => {
+		const { scope, button, choose } = open(ROE);
+		button(S.arrayAddTo('Sources')).click();
+		await settle();
+		type(box(scope), '@book{half');
+		rowAt(scope, 0).click();
+		await tick();
+		rowAt(scope, 0).click();
+		await tick();
+		expect(box(scope).value).toBe('@book{half');
+		await choose(file('b.bib', DOE));
+		expect(box(scope).value).toBe('@book{half');
+	});
+
+	it('puts a removed work back after another was edited', async () => {
+		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}`);
+		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
+		await settle();
+		rowAt(scope, 0).click();
+		await tick();
+		type(source(scope), DOE.replace('Two', 'Three'));
+		document.querySelector<HTMLButtonElement>('.qm-toast-action')!.click();
+		await settle();
+		expect(names()).toEqual(['Roe On Lines', 'Three']);
+		expect(stored()).toBe(`${ROE}\n\n${DOE.replace('Two', 'Three')}`);
+	});
+
+	it('keeps the row of a work whose text is broken or cleared', async () => {
+		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}\n`);
+		rowAt(scope, 0).click();
+		await tick();
+		type(source(scope), ROE.slice(0, -1));
+		(source(scope) as unknown as HTMLElement).dispatchEvent(new Event('blur'));
+		await tick();
+		expect(source(scope)).not.toBeNull();
+		type(source(scope), 'roe');
+		(source(scope) as unknown as HTMLElement).dispatchEvent(new Event('blur'));
+		await tick();
+		expect(names()).toEqual(['roe', 'Two']);
+		button(S.arrayRowAction(S.arrayRemove, 'Two')).click();
+		await settle();
+		expect(names()).toEqual(['roe']);
+		const text = source(scope);
+		type(text, '');
+		await tick();
+		expect(stored()).toBeUndefined();
+		expect(source(scope)).toBe(text);
+	});
+
+	it('adds the files it can read beside a folder', async () => {
+		const { stored, choose } = open();
+		const folder = Object.assign(new File([], 'refs'), { text: () => Promise.reject(new Error()) });
+		await choose(folder, file('b.bib', DOE));
+		expect(stored()).toBe(`${DOE}\n`);
+	});
+
+	it('answers a proposal with a change to the list it shows', async () => {
+		const doc = load('One');
+		doc.unchecked.storeField('sources', ROE);
+		const events: ReviewEvent[] = [];
+		const { target } = mountEditor(probe(), doc, {
+			review: [{ id: 'p', field: doc.pathFor('sources'), before: ROE, after: `${ROE}\n\n${DOE}` }],
+			onReview: (e) => events.push(e)
+		});
+		await settle();
+		const scope = field(target, 'Sources');
+		scope.querySelector<HTMLElement>('.qm-bib-remove')!.click();
+		await settle();
+		expect(doc.getStored('sources')).toBe(DOE);
+		expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
+		expect(events).toEqual([{ id: 'p', action: 'dismiss' }]);
 	});
 
 	it('takes a dropped file, which the editor around it refuses', async () => {
