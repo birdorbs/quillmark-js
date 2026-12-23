@@ -91,6 +91,7 @@ Do this in a project, so every machine and CI run use one release. The package c
 | `serve [<quills>]`               | Run Quillmark App: the web page and the API                                       |
 | `build [<quill>]`                | Write the app as a static site                                                    |
 | `pack [<quill>]`                 | Pack a quill into one `.quill` file, or a `quills/` folder for an app of your own |
+| `schema [<quill>]`               | Print the quill's fields as a JSON Schema, for a model to fill in                 |
 | `docs [<page>]`                  | Print the guides and reference, offline                                           |
 
 A verb works on the quill you are in, unless you name one: a directory, a `.quill` file, or a name in your `quills/` folder. `letter` and `letter@0.1` are names, `./letter` is a path.

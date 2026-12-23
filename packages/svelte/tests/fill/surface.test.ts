@@ -9,7 +9,8 @@ import {
 	type FillOptions,
 	type FillPreview
 } from '$lib/fill/surface';
-import { core, loadFixtureTree } from '../helpers/fixtures.js';
+import type { EditorError } from '$lib/core';
+import { core, literal, loadFixtureTree } from '../helpers/fixtures.js';
 
 let quill: Quill;
 let doc: Document;
@@ -120,6 +121,23 @@ describe('Fill over a form', () => {
 		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
 		await fill!.close();
 		expect(box.hasAttribute('data-unanswered')).toBe(true);
+	});
+
+	it('takes what is typed over a session the engine has lost, says so, and goes quietly', () => {
+		const errors: EditorError[] = [];
+		mount({ onError: (err) => errors.push(err) });
+		const box = stop('main.full_name');
+		box.focus();
+		const lost = vi.spyOn(session, 'fit').mockImplementation(() => {
+			throw new Error('trapped');
+		});
+		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Ada');
+		expect(literal(value('full_name'))).toBe('Ada');
+		expect(errors.at(-1)?.code).toBe('paint-failed');
+		expect(() => fill!.destroy()).not.toThrow();
+		expect(layer.childElementCount).toBe(0);
+		lost.mockRestore();
+		doc.removeField('full_name');
 	});
 
 	it('compiles the typing in a box once, as it closes, where no host compiles', async () => {

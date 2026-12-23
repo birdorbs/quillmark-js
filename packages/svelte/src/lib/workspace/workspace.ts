@@ -20,6 +20,8 @@ import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
 import { isBackendTrap } from './trap.js';
 
 const SETTLE_MS = 120;
+/** How long a compile waits on the attachment store before it goes ahead without a picture. */
+const STORE_MS = 300;
 
 /** The editor verbs the workspace calls: a mounted `<VisualEditor>` carries them. */
 export interface WorkspaceEditor {
@@ -59,7 +61,8 @@ export interface WorkspaceOptions {
 	diagnostics?: () => readonly Diagnostic[];
 	/** Where the document's images live: the editor's `attachments`. The session opens with the
 	 *  bytes under each key the document names, and takes each key an edit names first before it
-	 *  compiles the edit. */
+	 *  compiles the edit. A picture the store is slow to answer holds neither back for long: the
+	 *  page is drawn without it, and again once it arrives. */
 	attachments?: AttachmentStore;
 	/** Called with the new state on every change. Not called at creation: read `state` then. */
 	onState?: (state: WorkspaceState) => void;
@@ -213,6 +216,8 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	let review: WorkspaceState['review'] = 'none';
 	/** The attach in flight, which the compile it holds back waits on. */
 	let supplying: Promise<void> | undefined;
+	/** The pictures a compile went ahead without, each until it is on the page or missed. */
+	const late = new Set<Promise<void>>();
 	/** The keys the session holds bytes under, or is being handed them under now. */
 	const asked = new Set<string>();
 	/** The keys the store answered none for, or the session refused, since the last edit: asked
@@ -221,20 +226,57 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	const unasked = (): string[] =>
 		quill.references(doc).filter((k) => !asked.has(k) && !missed.has(k));
 
-	/** The bytes under each key the document names that the session was never handed. */
+	/** The bytes under each key the document names that the session was never handed, of those the
+	 *  store answers in time. */
 	async function unheld(): Promise<Map<string, Uint8Array>> {
 		const store = opts.attachments;
 		const bytes = new Map<string, Uint8Array>();
 		if (!store) return bytes;
 		const keys = unasked();
 		for (const key of keys) asked.add(key);
-		const got = await Promise.all(keys.map((k) => store.get(k).catch(() => undefined)));
-		keys.forEach((k, i) => {
-			if (got[i]) return bytes.set(k, got[i]);
-			asked.delete(k);
-			missed.add(k);
+		let gone = false;
+		const waits = keys.map(async (key) => {
+			const got = await store.get(key).catch(() => undefined);
+			if (!got) miss(key);
+			else if (gone) await arrive(key, got);
+			else bytes.set(key, got);
 		});
+		let patience: ReturnType<typeof setTimeout> | undefined;
+		await Promise.race([
+			Promise.all(waits),
+			new Promise((resolve) => (patience = setTimeout(resolve, STORE_MS)))
+		]);
+		clearTimeout(patience);
+		gone = true;
+		for (const wait of waits) {
+			const run: Promise<void> = wait.finally(() => late.delete(run));
+			late.add(run);
+		}
 		return bytes;
+	}
+
+	function miss(key: string): void {
+		asked.delete(key);
+		missed.add(key);
+	}
+
+	/** Hand the session one picture, and the page what it redrew. */
+	function attach(live: LiveSession, key: string, bytes: Uint8Array): void {
+		let change: ChangeSet;
+		try {
+			change = live.attach(key, bytes);
+		} catch (err) {
+			return isBackendTrap(err) ? trap(err) : miss(key);
+		}
+		opts.preview()?.refresh(change);
+	}
+
+	/** A picture the store answered after the compile that names it went ahead. */
+	async function arrive(key: string, bytes: Uint8Array): Promise<void> {
+		await opening;
+		if (disposed || trapped || !session) return;
+		attach(session, key, bytes);
+		return compile();
 	}
 
 	const naming = (): boolean => !!opts.attachments && unasked().length > 0;
@@ -392,13 +434,8 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		supplying = undefined;
 		if (disposed || trapped || live !== session) return;
 		for (const [key, b] of bytes) {
-			try {
-				live.attach(key, b);
-			} catch (err) {
-				if (isBackendTrap(err)) return trap(err);
-				asked.delete(key);
-				missed.add(key);
-			}
+			attach(live, key, b);
+			if (trapped) return;
 		}
 		return compile();
 	}
@@ -421,6 +458,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		if (timer !== undefined) await compile();
 		await opening;
 		await supplying;
+		await Promise.all(late);
 	}
 
 	function renderOf(live: LiveSession, format: OutputFormat): Artifact | undefined {

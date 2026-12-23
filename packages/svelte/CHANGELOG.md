@@ -6,6 +6,14 @@
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 
+**The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.
+
+**A table a proposal adds is drawn as a table**, read-only, where it read `[table]` until it was accepted.
+
+**Redo brings back the text of a split row.** In a list, undoing past the Enter that split a row dropped what was typed after it; redo now returns the row, then its text.
+
+**A folded row and a card's title read as printed text.** The words come without their Markdown, where a row showed `Two *typos*` with its asterisks.
+
 **The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
 
 **A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.
@@ -19,6 +27,24 @@
 **Undo of an accepted proposal leaves a later change alone.** ⌘Z after Accept reopens the item, and puts the old value back only where the field still holds the accepted one, where it wrote over what a host or another person had stored since.
 
 **`<Fill>` saves no part of a number it does not take.** Typing `1,000` stored `1`, `12.50 USD` stored `12.5`, and closing the box took the warning away. The field now keeps what it held, and the box stays marked and opens on the typed text again.
+
+**A picture the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, then draws the page without the picture, and draws it again when the picture comes; `flush` and `render` still wait for it. A picture that arrived late cleared its warning and left the page as it was.
+
+**`<Fill>` closes over an engine that has crashed.** An open box threw from its teardown when the engine was gone, which kept a host from drawing its "reload" state. The box now keeps saving what is typed and reports the crash to `onError`.
+
+**A refusal goes with the value it refused.** The error under a field clears when another writer changes the field, or when its card becomes a kind whose field takes the value, where it stood until the next edit.
+
+**A proposal that would pass a field's `max` is not marked accepted.** Accept leaves it open, and `answerReview` leaves it out of what it answered, where the item closed and the text never changed.
+
+**Undoing a card's removal brings back the review items that name it by position.** They were left undrawn.
+
+**A list keeps the caret in its row when another writer adds or removes one above.** The rows alike at each end keep their controls, where the caret moved a row. Undo after pasting several lines into a list that was never written unsets it, where the lines stayed.
+
+**`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
+
+**A copy as text keeps a line break and an equation.** A break in a paragraph or a table cell copies as a line end and an equation as its TeX, where both were left out.
+
+**Another writer's edit no longer reopens a slash menu that was dismissed.**
 
 ## v0.56.0 - 2026-12-22
 

@@ -42,6 +42,20 @@ schema:
           properties:
             title: { type: text }
             count: { type: integer }
+  tally:
+    fields:
+      box:
+        type: object
+        properties:
+          title: { type: text }
+          count: { type: integer }
+  label:
+    fields:
+      box:
+        type: object
+        properties:
+          title: { type: text }
+          count: { type: text }
 `);
 
 const open = (fields: string): Mounted & { doc: Document } => {
@@ -109,7 +123,26 @@ describe('a container holding a value its writer refuses', () => {
 		editor.applyExternal('main.box');
 		await settle();
 		expect(leafText(cell(box, 'title'))).toBe('theirs');
+		expect(box.querySelector('.qm-diag-list')).toBeNull();
 		type(count(box), '5');
 		expect(stored(doc, 'box')).toEqual({ title: 'theirs', count: 5 });
+	});
+
+	it('is asked again on a card retyped to a kind that takes it', async () => {
+		const doc = Q.parse('~~~\n$quill: drafts@0.1.0\n$kind: main\n~~~\n');
+		const { target, editor } = mountEditor(Q, doc);
+		const id = editor.insertCard('tally')!;
+		await settle();
+		const card = target.querySelector<HTMLElement>('.qm-card-slot')!;
+		doc.unchecked.storeField({ card: 0, field: 'box' }, { title: 'a', count: 'twelve' });
+		editor.applyExternal('cards.tally[0].box');
+		await settle();
+		typeLeaf(cell(field(card, 'Box'), 'title'), 'b');
+		await settle();
+		expect(card.querySelector('.qm-diag-list')).not.toBeNull();
+		editor.setKind(id, 'label');
+		await settle();
+		expect(doc.card(0).kind).toBe('label');
+		expect(card.querySelector('.qm-diag-list')).toBeNull();
 	});
 });
