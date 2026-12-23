@@ -1,22 +1,30 @@
 # harness
 
-The private app that composes `@quillmark/svelte` and `@quillmark/quiver`: the reference consumer of the workspace and the manual check of what a unit test cannot reach. It runs from source and is not deployed: the public playground at play.quillmark.dev is Quillmark App ([`playground/`](../../playground/README.md)). The rules it keeps are svelte/INVARIANTS §"The harness".
+A private app that is not deployed: [play.quillmark.dev](https://play.quillmark.dev/) serves Quillmark App, from [`playground/`](../../playground/README.md). The harness composes `@quillmark/svelte` and `@quillmark/quiver`, and it is where a change to them is checked by hand. The rules it keeps are svelte/INVARIANTS §"The harness".
 
 ## Routes
 
-- **`/`**: the split-pane shell, on a workspace for each document it opens, with the quill picker and a download of the document in hand. Picking a quill writes it to the URL as `?quill=`, and a pick, the Examples toggle or a reload over a document the reader has edited asks before it drops the edits.
-- **`/` images**: the front page passes the editor and the workspace an in-memory attachment store, so a pasted PNG or JPEG, or one an `image` field takes, draws in the editor and the preview until the page reloads.
-- **`/fill`**: `<Fill>` beside the visual editor on one workspace, over `sample_form`, a copy of quillmark's acroform fixture kept in `showcase/`: the workspace takes Fill as its preview, and each surface re-reads what the other wrote. `?solo` mounts Fill alone, compiling its own session, the buttons under it being its `undo()` and `redo()`, and `?quill=` opens another quill, `fill_lab` among them: a form beside it in `showcase/` with radio buttons, number boxes, a default, a small box and a date. Reached by its address; no chrome links it.
-- **`/surfaces`**: the preview and the visual editor wired on their own verbs with no workspace under them, each over its own document, with the preview's last hit read back. Reached by its address; no chrome links it.
+- **`/`**: the editor and the preview on a workspace, with a quill picker and a download. It opens on `invoice`, the copy in `playground/quills/`. Pasted images live in memory until the page reloads.
+- **`/fill`**: `<Fill>` beside the editor over `sample_form`, a PDF form. `?solo` mounts Fill alone.
+- **`/surfaces`**: the preview and the editor with no workspace, each over its own document.
 
-The quickstart lives on quillmark.dev, so the harness has no landing page: its head carries the site's mark and faces, and links back to the docs and to the self-hosted app, what `quillmark serve` runs over a reader's own quills. `/` draws the head the preset draws for a tool, as the app does (svelte THEMING §"The head, if you are building a tool"): the quill picker as the title, the pane switch under the threshold, and Examples and the download as the verbs. It shows the framework and nothing of the app's: no drawer, no document names, no links that carry a document.
+Nothing links to `/fill` and `/surfaces`: go to their addresses.
 
-`/` opens on `invoice`, the playground's copy of quillmark's invoice fixture, packed beside the workspace's fixtures and the starter `letter` by `scripts/build-quiver.mjs`, so the page first shows a document whose totals, due date and stamp answer their first edit; `?quill=<name>` opens another, such as `?quill=letter` or `?quill=showcase`.
+Flags on `/`:
 
-Harness flags on `/`: `?stats` stands up the strip's readouts of what the bridge last did, `?diagnostics` the button that injects a stand-in render error, `?examples=off` opens on the seed rather than the example document, `?tips` supplies a guidance channel, `?foreign` adds a card whose kind the schema cannot project, `?review` stands a reviewer's answer over the showcase's example (`?quill=showcase&review`), as the list `proposalsBetween` makes of it for the editor to draw, with the preview painting the page as it would read with every open item taken, and `?collab=<room>` opens the document as a live session over `localStorage`, every tab of the origin on the same room editing one document.
+| Flag             | What it does                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `?quill=<name>`  | Open another quill, `letter`, `showcase` or `fill_lab` among them. `/fill` takes it too |
+| `?examples=off`  | Open the blank form rather than the example                                             |
+| `?review`        | Show proposed changes, with `?quill=showcase`                                           |
+| `?collab=<room>` | Join the document to every tab on the same room                                         |
+| `?stats`         | Show what the link between form and page last did                                       |
+| `?diagnostics`   | Add a button that injects a render error                                                |
+| `?tips`          | Show guidance on the fields                                                             |
+| `?foreign`       | Add a card of a kind the quill does not declare                                         |
 
 ## Reaching it from source
 
-What a unit test cannot reach is here: canvas paint, scroll virtualization, DPR, the click round-trip, and every CSS fact jsdom computes no layout for. The app resolves the sibling packages through their `dist`, so what it serves is the last build, and every partial refresh sequence serves stale CSS silently. So the sequence is one verb: `npm run dev` (`scripts/harness.mjs`) rebuilds the siblings, drops the Vite and SvelteKit caches, and restarts a server it owns by pid.
+`npm run dev` builds the sibling packages, clears the Vite and SvelteKit caches and serves the harness. Use it rather than `vite dev`, since the app reads the siblings from their `dist` and a partial rebuild serves old CSS without a word.
 
-`npm run probe -- '<expr>'` is the same sequence with an expression evaluated in a real browser against the served page, printed as JSON. It is how a layout fact about a mounted surface is asked at all. What an answer may then be committed as is one of the two shapes in TESTING.md §Assertions; what the probe is for is the pass before that, where what is wrong is not yet known.
+`npm run probe -- '<expr>'` does the same, evaluates an expression in a real browser against the page and prints the result as JSON. Use it to ask about layout, painting or scrolling, which jsdom does not compute. TESTING.md §Assertions says which answers may become a committed test.

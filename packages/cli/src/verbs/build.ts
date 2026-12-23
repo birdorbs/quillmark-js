@@ -87,7 +87,8 @@ export const buildVerb: Verb = {
 		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
 		JSON_OPTION,
 		'',
-		'It does not check the quill: run quillmark check first.',
+		'It does not check the quill: run quillmark check first. Serve what it writes',
+		'over http: opened from disk the page is blank, unless --single-file wrote it.',
 		'',
 		'Examples:',
 		'  quillmark check && quillmark build -o ../site'

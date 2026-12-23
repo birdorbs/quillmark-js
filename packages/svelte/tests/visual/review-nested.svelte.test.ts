@@ -15,7 +15,6 @@ import {
 	openField,
 	press as key,
 	settle,
-	type EditorRef,
 	type Mounted,
 	unmountAll
 } from '../helpers/surface.svelte.js';
@@ -25,7 +24,7 @@ afterEach(unmountAll);
 
 const main = quill().schema.main;
 
-interface Nested extends Mounted<EditorRef> {
+interface Nested extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 	drawn: ReviewDrawn[];
