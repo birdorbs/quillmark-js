@@ -23,7 +23,7 @@ import { mintIslandId } from './islands.js';
 import {
 	atomView,
 	DEFAULT_ATOM_STRINGS,
-	focusPressed,
+	followTaps,
 	isAtom,
 	type AtomStrings
 } from './inline-atoms.js';
@@ -193,7 +193,7 @@ class ImageView implements NodeView {
 		this.#panel.className = 'qm-island-panel qm-image-panel';
 		this.#panel.hidden = true;
 		this.#panel.append(this.#alt, this.#width);
-		focusPressed(this.#panel);
+		followTaps(this.dom, this.#panel);
 		this.dom.append(this.#box, this.#panel);
 		this.update(node);
 	}

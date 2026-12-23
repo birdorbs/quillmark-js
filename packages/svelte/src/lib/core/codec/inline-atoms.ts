@@ -117,17 +117,33 @@ export function atomView(
 	return new AtomView(node, view, getPos, decorations, strings);
 }
 
-/** Put the focus on the input a press lands on: the first tap on one inside an editable leaf leaves
- *  the focus on the leaf. */
-export function focusPressed(panel: HTMLElement): void {
+/** What a tap gives the focus to on every phone. Safari moves none to a button, a checkbox or a
+ *  blank part of the page. */
+const TYPED_IN = 'textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"]';
+
+/**
+ * A finger's taps against the `panel` of `atom`, where the focus does not follow them as it follows
+ * a mouse. One on an input in the panel goes to that input, which the first may leave on the leaf.
+ * One outside the atom, on nothing that is typed in, takes the focus off the panel as the finger
+ * lifts, so what was typed is written before the press reaches what it landed on. A finger that
+ * scrolls ends in no `pointerup`.
+ */
+export function followTaps(atom: HTMLElement, panel: HTMLElement): void {
+	const { ownerDocument: doc } = panel;
 	panel.addEventListener('click', ({ target }) => {
 		const input = (target as Element).closest<HTMLElement>('input, textarea');
-		if (input && input !== panel.ownerDocument.activeElement) input.focus();
+		if (input && input !== doc.activeElement) input.focus();
 	});
+	const lifted = ({ pointerType, target }: PointerEvent): void => {
+		const { activeElement } = doc;
+		// A panel removed with the focus in it says nothing of it leaving.
+		if (!panel.contains(activeElement)) return doc.removeEventListener('pointerup', lifted);
+		if (pointerType === 'mouse' || !(target instanceof Element)) return;
+		if (!atom.contains(target) && !target.closest(TYPED_IN)) (activeElement as HTMLElement).blur();
+	};
+	panel.addEventListener('focusin', () => doc.addEventListener('pointerup', lifted));
+	panel.addEventListener('focusout', () => doc.removeEventListener('pointerup', lifted));
 }
-
-/** Milliseconds a browser takes to move the focus after a finger lifts. */
-const TAP_SETTLES = 50;
 
 class AtomView implements NodeView {
 	dom: HTMLElement;
@@ -168,9 +184,7 @@ class AtomView implements NodeView {
 		this.#held = document.createElement('span');
 		this.#held.className = 'qm-atom-held';
 		this.#input.addEventListener('change', () => this.#commit());
-		this.#input.addEventListener('focus', () => this.#taps(true));
 		this.#input.addEventListener('blur', () => {
-			this.#taps(false);
 			if (!this.dom.classList.contains('ProseMirror-selectednode')) this.#close();
 		});
 		this.#input.addEventListener('input', () => {
@@ -208,11 +222,6 @@ class AtomView implements NodeView {
 			e.preventDefault();
 			if (!this.#mark.contains(e.target as Node) && this.#commit()) this.#leave(1);
 		});
-		// Chromium leaves the focus on the leaf when a finger, not a mouse, lands on a control in it.
-		this.#panel.addEventListener('click', (e) => {
-			const control = (e.target as Element).closest<HTMLElement>('input, textarea');
-			if (control?.ownerDocument.activeElement !== control) control?.focus();
-		});
 		this.#panel.addEventListener('keydown', (e) => {
 			if (e.isComposing) return;
 			if ((e.key === 'Backspace' || e.key === 'Delete') && this.#clear()) return e.preventDefault();
@@ -234,7 +243,7 @@ class AtomView implements NodeView {
 			this.#controls = new RefControls(() => this.#commit());
 			this.#panel.prepend(this.#controls.dom);
 		}
-		focusPressed(this.#panel);
+		followTaps(this.dom, this.#panel);
 		this.dom.append(this.#mark, this.#panel);
 		this.update(node, decorations);
 	}
@@ -331,21 +340,6 @@ class AtomView implements NodeView {
 		this.view.dispatch(this.view.state.tr.delete(pos, pos + this.#node.nodeSize).scrollIntoView());
 		return true;
 	}
-
-	/** Hear a tap outside the atom while its input holds the caret. */
-	#taps(on: boolean): void {
-		const { ownerDocument } = this.#input;
-		if (on) ownerDocument.addEventListener('pointerup', this.#tapped);
-		else ownerDocument.removeEventListener('pointerup', this.#tapped);
-	}
-
-	/** iOS leaves the focus in an input when a finger lands on nothing that takes it, so once the tap
-	 *  is over the input gives it up. A finger that scrolls ends in no `pointerup`, and a mouse can let
-	 *  go out here of a selection it drags in the input. */
-	#tapped = (e: PointerEvent): void => {
-		if (e.pointerType === 'mouse' || this.dom.contains(e.target as Node)) return;
-		setTimeout(() => this.#input.blur(), TAP_SETTLES);
-	};
 
 	/** The input as tall as what it holds. */
 	#grow(): void {
@@ -497,7 +491,6 @@ class AtomView implements NodeView {
 	}
 
 	destroy(): void {
-		this.#taps(false);
 		this.#math?.destroy();
 	}
 

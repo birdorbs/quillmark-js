@@ -186,27 +186,29 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 		destroy();
 	});
 
-	it('a tap that moves no focus closes it, with its TeX written', async () => {
-		const { doc, view, destroy } = selected('ab $x$ cd');
+	const lift = (at: Element, pointerType = 'touch') =>
+		at.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType }));
+
+	it('a tap on what takes no focus leaves it before the tap is over', () => {
+		const { view, destroy } = selected('ab $x$ cd');
 		input(view).focus();
-		input(view).value = 'xy';
-		input(view).dispatchEvent(new Event('input'));
-		document.body.dispatchEvent(
-			new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })
-		);
-		await vi.waitFor(() => expect(document.activeElement).not.toBe(input(view)));
-		input(view).dispatchEvent(new Event('change'));
-		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		lift(document.body);
+		expect(document.activeElement).not.toBe(input(view));
 		destroy();
 	});
 
-	it('a mouse let go outside it, dragging a selection in its TeX, leaves it open', async () => {
+	it('a tap on text to type in leaves the focus to the browser', () => {
 		const { view, destroy } = selected('ab $x$ cd');
 		input(view).focus();
-		document.body.dispatchEvent(
-			new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' })
-		);
-		await new Promise((done) => setTimeout(done, 100));
+		lift(view.dom);
+		expect(document.activeElement).toBe(input(view));
+		destroy();
+	});
+
+	it('a mouse let go outside it, dragging a selection in its TeX, leaves it open', () => {
+		const { view, destroy } = selected('ab $x$ cd');
+		input(view).focus();
+		lift(document.body, 'mouse');
 		expect(document.activeElement).toBe(input(view));
 		destroy();
 	});
