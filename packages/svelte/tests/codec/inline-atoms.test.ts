@@ -154,6 +154,40 @@ describe('leaving the panel by an arrow key', () => {
 	});
 });
 
+describe("leaving the panel from a phone's keyboard or by a press", () => {
+	it('a line entered with no keydown writes the TeX and leaves', () => {
+		const { doc, view, destroy } = selected('ab $x$ cd');
+		input(view).focus();
+		input(view).value = 'xy';
+		input(view).dispatchEvent(
+			new InputEvent('beforeinput', { inputType: 'insertLineBreak', cancelable: true })
+		);
+		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		expect(panel(view).hidden).toBe(true);
+		destroy();
+	});
+
+	const down = (at: Element) =>
+		at.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+	it('a press on the equation keeps the caret in its input', () => {
+		const { view, destroy } = selected('$$x$$');
+		input(view).focus();
+		down(mark(view));
+		expect(view.dom.ownerDocument.activeElement).toBe(input(view));
+		destroy();
+	});
+
+	it('a press beside a display equation leaves it', () => {
+		const { view, destroy } = selected('$$x$$');
+		input(view).focus();
+		down(mark(view).parentElement!);
+		expect(panel(view).hidden).toBe(true);
+		expect(view.state.selection.empty).toBe(true);
+		destroy();
+	});
+});
+
 describe('TeX a save could not hold', () => {
 	it.each([
 		['a$b', 'a\\$b'],

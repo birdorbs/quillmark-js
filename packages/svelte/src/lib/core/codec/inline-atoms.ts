@@ -128,6 +128,8 @@ class AtomView implements NodeView {
 	#node: PMNode;
 	/** Whether the panel has nothing to edit, so it does not open. */
 	#settled = false;
+	/** The press this view has answered, which the editor is not to answer too. */
+	#taken: Event | undefined;
 	readonly #type: AtomType;
 
 	constructor(
@@ -167,6 +169,28 @@ class AtomView implements NodeView {
 			this.#draw(storableTex(this.#input.value), true);
 		});
 		this.#input.enterKeyHint = 'done';
+		if (type !== 'footnote') {
+			// A phone's keyboard would capitalize and correct what is code.
+			this.#input.spellcheck = false;
+			this.#input.setAttribute('autocapitalize', 'off');
+			this.#input.setAttribute('autocorrect', 'off');
+		}
+		// A phone's keyboard can enter a line with no keydown that names the key.
+		this.#input.addEventListener('beforeinput', (e) => {
+			if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
+			e.preventDefault();
+			if (this.#commit()) this.#leave(1);
+		});
+		this.dom.addEventListener('mousedown', (e) => {
+			const { activeElement } = this.#input.ownerDocument;
+			if (this.#panel.contains(e.target as Node) || activeElement !== this.#input) return;
+			if (e.shiftKey || e.metaKey || e.ctrlKey) return;
+			// A press on what is being edited keeps the caret in its input; one beside a display
+			// equation, on its line, is a press outside it.
+			this.#taken = e;
+			e.preventDefault();
+			if (!this.#mark.contains(e.target as Node) && this.#commit()) this.#leave(1);
+		});
 		// Chromium leaves the focus on the leaf when a finger, not a mouse, lands on a control in it.
 		this.#panel.addEventListener('click', (e) => {
 			const control = (e.target as Element).closest<HTMLElement>('input, textarea');
@@ -435,7 +459,7 @@ class AtomView implements NodeView {
 	}
 
 	stopEvent(e: Event): boolean {
-		return this.#panel.contains(e.target as Node);
+		return e === this.#taken || this.#panel.contains(e.target as Node);
 	}
 }
 
@@ -542,7 +566,12 @@ export function atomPlugin(): Plugin {
 			handleClickOn(view, _pos, node, at, event) {
 				if (!view.editable || !isAtom(node)) return false;
 				if (event.shiftKey || event.metaKey || event.ctrlKey) return false;
-				openAtom(view, at, true);
+				const beside = !(event.target as Element).closest('[data-qm-island]');
+				if (beside && isDisplay(node)) {
+					view.focus();
+					const { tr } = view.state;
+					view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
+				} else openAtom(view, at, true);
 				return true;
 			}
 		},

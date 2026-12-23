@@ -444,6 +444,15 @@ li.ProseMirror-selectednode::after {
 	font-family: var(--_qm-font-mono);
 	font-size: var(--_qm-text-label);
 }
+/* Under the body's size iOS zooms the page into the input and leaves it there. */
+@media (pointer: coarse) {
+	.ProseMirror
+		:is([data-qm-island='math'], [data-qm-island='ref'])
+		~ .qm-atom-panel
+		.qm-atom-input {
+		font-size: var(--_qm-text-body);
+	}
+}
 .ProseMirror .qm-atom-input[hidden] {
 	display: none;
 }
