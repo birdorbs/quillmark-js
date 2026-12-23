@@ -22,6 +22,8 @@
 
 **A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines.
 
+**`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
+
 **The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.
 
 **A table a proposal adds is drawn as a table**, read-only, where it read `[table]` until it was accepted.

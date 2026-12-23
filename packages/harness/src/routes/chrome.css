@@ -1,0 +1,17 @@
+/* The harness's own recipes: what more than one route draws that the preset does not
+   carry. The endorsed look comes from `@quillmark/svelte/preset`, the workspace shell
+   included, so what is left here is the site around it.
+
+   The rungs are the preset's `--qmh-*` and the local ones in `routes/harness.css`;
+   this file mints nothing (svelte/INVARIANTS §Styling). */
+
+/* Every band of the shell (head, route) starts on the same two edges. No maximum: a
+   one-screen tool spends the screen (THEMING §"The shell, if you are building a tool").
+   The gutter sits inside the width (`border-box`), or a narrow viewport overflows by the
+   two gutters; declared here, not as a `*` reset that would re-box every package element
+   mounted inside the host. */
+.pg-width {
+	box-sizing: border-box;
+	width: 100%;
+	padding-inline: var(--qmh-space-4);
+}

@@ -5,7 +5,7 @@ description: Turn one to three example documents, and an optional style guide, i
 
 # Make a quill
 
-A quill is a document format: a schema of fields, and a Typst plate that prints them. Build one from the person's examples, then keep adjusting it with them.
+A quill is a document template: a schema of fields, and a Typst plate that prints them. Build one from the person's examples, then keep adjusting it with them.
 
 If the person has the document's Typst source, use `wrap-typst`.
 

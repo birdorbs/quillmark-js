@@ -1,10 +1,10 @@
 # app.yaml and app.css Reference
 
-<!-- birdorbs/quillmark 8cb0f6005df85e09066b8418f277db14f87dbac8, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
-Two optional files configure [Quillmark App](app.md). `app.yaml` names it and sets what it serves, and `app.css` themes it. Both sit beside `quills/`, and `quillmark check` validates both.
+Two optional files configure [Quillmark App](app.md). `app.yaml` names it and sets which quills, or document templates, it serves, and `app.css` themes it. Both sit beside `quills/`, and `npx quillmark check` validates both.
 
 ## app.yaml
 
@@ -35,7 +35,7 @@ limits:
 |---|---|---|
 | `name` | The directory's name | The site's name, in the page's head and the browser tab |
 | `description` | None | The site's description |
-| `quills` | The working directory | What is served: a directory holding `quills/`, a quill, or a `.quill` file. A relative path starts from the file's directory |
+| `quills` | The directory you run in | What is served: a directory holding `quills/`, a quill's own directory, or a `.quill` file. A relative path starts from the file's directory |
 | `drafts` | `false` | Whether [drafts](versioning.md#drafts), versions below `0.1.0`, are served |
 
 ### Where it listens
@@ -52,7 +52,7 @@ limits:
 
 | Key | Default | Sets |
 |---|---|---|
-| `web.enabled` | `true` | Whether the web page is served. `false` leaves the API alone |
+| `web.enabled` | `true` | Whether the web page is served. `false` serves only the API |
 | `web.theme` | `app.css` beside the file | The theme file |
 | `web.links` | None | Links in the page's head, as labels mapped to `https://` addresses |
 | `web.author_controls` | `false` | Whether the page shows the author's controls, such as the document's source |
@@ -63,16 +63,16 @@ limits:
 
 | Key | Default | Sets |
 |---|---|---|
-| `api.enabled` | `true` | Whether the [REST API](app-api.md) is served |
+| `api.enabled` | `true` | Whether the [HTTP API](app-api.md) is served |
 | `api.cors_origins` | None | The origins whose browser pages may call the API |
 
 ### Limits
 
-`serve` reads these. They bound what one request may ask and what the server spends at once.
+`serve` reads these.
 
 | Key | Default | Sets |
 |---|---|---|
-| `limits.workers` | The CPU count less one, at most 4 | Render processes, 1 or more |
+| `limits.workers` | The CPU count less one, at most 4 | Render processes |
 | `limits.queue` | 16 per worker | Requests that wait beyond the workers before a `503` |
 | `limits.render_timeout_ms` | `30000` | How long one render may run before a `504` |
 | `limits.document_bytes` | 1 MiB | The largest document |
@@ -84,11 +84,11 @@ limits:
 
 ### A file somewhere else
 
-`--config <file>` names an `app.yaml` outside the working directory. A lone quill has no `quills/` folder to sit beside, and a file inside a quill's directory is packed with it, so keep its `app.yaml` outside and name it with `--config`.
+`--config <file>` names an `app.yaml` outside the working directory. Use it for a lone quill, since a file inside the quill's directory is packed with it.
 
 ## app.css
 
-`app.css` holds rules on `:root`, optionally inside `@media`, that set the properties below. Anything else is refused with its line: another selector or property, an `@import`, an `@font-face` or a `url()`. A theme changes colours, type and spacing, and cannot break the page or load a file.
+`app.css` sets the properties below on `:root`, optionally inside `@media`. Any other selector or property is refused, and so is anything that loads a file, such as `@import`, `@font-face` or `url()`.
 
 ```css
 :root {
@@ -119,4 +119,4 @@ limits:
 | `--qm-tail` | The room left to scroll below the form's last field |
 | `color-scheme` | Whether the page offers light, dark or both |
 
-The page uses the visitor's system fonts, since a theme loads no file. The rendered page is not themed: its fonts and colours belong to each quill.
+A theme reaches the web page only. The fonts and colours of the rendered document belong to its quill.

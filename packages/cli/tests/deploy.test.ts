@@ -35,7 +35,14 @@ const CLIENT_HTML =
 	'<!doctype html><html lang="en"><head><title>Quillmark</title></head><body><div id="app"></div></body></html>';
 
 /** The page a deployer lays with no app.yaml and no theme. */
-const PAGE: Page = { name: 'forms', named: false, authorControls: false, links: [], theme: '' };
+const PAGE: Page = {
+	name: 'forms',
+	named: false,
+	authorControls: false,
+	documents: true,
+	links: [],
+	theme: ''
+};
 
 /** A client of the shape `vite build` produces: an `index.html` and its assets. */
 async function stubClient(): Promise<string> {
@@ -106,6 +113,7 @@ describe('the layout', () => {
 				description: 'The <office> forms $`.',
 				named: true,
 				authorControls: true,
+				documents: false,
 				links: [{ label: 'Source & "notes"', href: 'https://example.org/?a=1&b=2' }],
 				theme
 			},
@@ -119,6 +127,7 @@ describe('the layout', () => {
 		);
 		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
+		expect(html).toContain('data-qm-documents="off"');
 		expect(html).toContain(
 			'data-qm-links="[{&quot;label&quot;:&quot;Source &amp; \\&quot;notes\\&quot;&quot;,&quot;href&quot;:&quot;https://example.org/?a=1&amp;b=2&quot;}]"'
 		);
@@ -138,6 +147,7 @@ describe('the layout', () => {
 		const html = await readFile(join(out, 'index.html'), 'utf8');
 		expect(html).toContain('data-qm-author="off"');
 		expect(html).not.toContain('data-qm-links=');
+		expect(html).not.toContain('data-qm-documents=');
 		expect(() => stamp('<!doctype html><div></div>', PAGE)).toThrow(/stamp/);
 	});
 

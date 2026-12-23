@@ -117,6 +117,8 @@ export interface Page {
 	named: boolean;
 	description?: string;
 	authorControls: boolean;
+	/** Whether the page keeps the documents a visitor edits, in their browser. */
+	documents: boolean;
 	/** The links `web.links` gives the head, in the file's order. */
 	links: Link[];
 	/** The theme's text, already checked; empty for none. */
@@ -177,6 +179,7 @@ export function stamp(
 		...(page.named ? [`data-qm-name="${attr(page.name)}"`] : []),
 		...(page.description === undefined ? [] : [`data-qm-description="${attr(page.description)}"`]),
 		`data-qm-author="${page.authorControls ? 'on' : 'off'}"`,
+		...(page.documents ? [] : ['data-qm-documents="off"']),
 		...(page.links.length === 0 ? [] : [`data-qm-links="${attr(JSON.stringify(page.links))}"`]),
 		...(page.labels === undefined || Object.keys(page.labels).length === 0
 			? []

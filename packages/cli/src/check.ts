@@ -7,9 +7,9 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { relative } from 'node:path';
+import { dirname, relative } from 'node:path';
 import type { Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
-import { fieldless, plateOf } from './render.js';
+import { fieldless, plateOf, readAttachments } from './render.js';
 import { said, unique } from './report.js';
 import type { QuillAt } from './quill/target.js';
 
@@ -88,7 +88,7 @@ export async function checkQuill(
 }
 
 /** One document against its quill's schema; under `regions`, also rendered for its click
- *  coverage. A location in the document names its path. */
+ *  coverage, with the images beside it. A location in the document names its path. */
 export async function checkDocument(
 	engine: Engine,
 	at: QuillAt,
@@ -122,7 +122,8 @@ export async function checkDocument(
 		out.push(...doc.warnings, ...quill.validate(doc));
 		if (regions && !out.some((d) => d.severity === 'error')) {
 			try {
-				const session = await engine.open(quill, doc);
+				const images = await readAttachments(dirname(path), quill.references(doc));
+				const session = await engine.open(quill, doc, undefined, images);
 				try {
 					const coverage = session.coverage();
 					checked.regions = {

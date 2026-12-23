@@ -4,7 +4,7 @@
 // card is reachable from, and the retype it offers is what puts it on the page.
 //
 // A `CardInput` literal is the door in: `insertCard` is schema-agnostic where the
-// Quill-bound writer refuses an undeclared kind, which is what the playground's
+// Quill-bound writer refuses an undeclared kind, which is what the harness's
 // `?foreign` seeds.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';

@@ -8,7 +8,8 @@ package-lock.json
 **/prose/
 fixtures/
 packages/cli/starter/
-packages/playground/showcase/
+packages/harness/showcase/
+playground/quills/
 
 # quillmark.dev's pages, copied byte for byte from the quillmark repository by
 # scripts/references.mjs, whose --check would fail on any reformatting.

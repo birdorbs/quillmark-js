@@ -12,6 +12,14 @@ The rules a change to `@quillmark/fonts` must keep, the reason behind each, and 
 
 **Every licence must let a subset keep its name.** A subset is a modified version, so a family ships only under a licence that allows redistribution, PDF embedding and subsetting under the family's own name. The admitted licences are OFL 1.1, the GUST Font License and the Bitstream Vera licence; an OFL family that reserves the name it ships under is out.
 
+**Every face is cut the same way**, so a new one matches the rest and an old one can be made again. `manifest.json` records each upstream file and its sha256. Each was cut with fontTools 4.68.0, DejaVu Sans's regular face with `--drop-tables+=MATH` as well:
+
+```sh
+pyftsubset <upstream file> \
+  --unicodes="U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" \
+  --layout-features='*' --name-IDs='*' --name-languages='*' --notdef-outline
+```
+
 ## Rules
 
 - **Append-only within a line.** A family is removed or renamed only in a breaking version; adding one is not breaking.
@@ -23,4 +31,4 @@ The rules a change to `@quillmark/fonts` must keep, the reason behind each, and 
 
 ## Where the library belongs
 
-**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. The app, the playground and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.
+**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. The app, the harness and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.

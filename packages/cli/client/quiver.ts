@@ -45,6 +45,11 @@ export function authorControls(): boolean {
 	return document.documentElement.dataset.qmAuthor !== 'off';
 }
 
+/** Whether the page keeps the documents a visitor edits: `app.yaml`'s `web.documents`. */
+export function keepsDocuments(): boolean {
+	return document.documentElement.dataset.qmDocuments !== 'off';
+}
+
 /**
  * A fresh `Quiver` over the served tree, or over the packed quills the page carries. Minted
  * rather than cached: the quill cache lives as long as the quiver, so a repack drops the

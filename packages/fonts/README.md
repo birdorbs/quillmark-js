@@ -1,32 +1,28 @@
 # @quillmark/fonts
 
-The font suite every Quillmark client hands its engine: openly licensed families a stored document can name and find again in any client that loads the suite.
+The fonts a writer can choose for text in a [Quillmark](https://quillmark.dev/) document. A document stores a font by its family name, so every client that loads this package prints that text the same way. A template's own layout does not read them: [it carries its fonts itself](https://quillmark.dev/quills/typst-backend/#fonts).
 
-[Quillmark](https://github.com/birdorbs/quillmark)'s [stability statement](https://github.com/birdorbs/quillmark#status) says what any release can change and what every release keeps.
+| Family           | Stands in for                             |
+| ---------------- | ----------------------------------------- |
+| TeXGyreTermes    | Times New Roman. Pickers show "Termes"    |
+| Arimo            | Arial and Helvetica                       |
+| Cousine          | Courier New                               |
+| Caladea          | Cambria                                   |
+| Gelasio          | Georgia                                   |
+| TeXGyreSchola    | Century Schoolbook. Pickers show "Schola" |
+| Libertinus Serif | Typst's default text font                 |
+| Cinzel           | inscription capitals                      |
+| DejaVu Sans      | a wide humanist sans                      |
+| Inter            | a sans for screens                        |
+| JetBrains Mono   | a monospace for code                      |
 
-| Family           | Role                                          |
-| ---------------- | --------------------------------------------- |
-| TeXGyreTermes    | Times New Roman metrics, shown as "Termes"    |
-| Arimo            | Arial and Helvetica metrics                   |
-| Cousine          | Courier New metrics                           |
-| Caladea          | Cambria metrics                               |
-| Gelasio          | Georgia metrics                               |
-| Libertinus Serif | Typst's default text face                     |
-| Cinzel           | inscriptional capitals                        |
-| DejaVu Sans      | wide humanist sans                            |
-| Inter            | screen-first UI sans                          |
-| JetBrains Mono   | code monospace                                |
-| TeXGyreSchola    | Century Schoolbook metrics, shown as "Schola" |
-
-Each in regular, italic, bold and bold italic (Cinzel, drawn in capitals, in regular and bold), subset to Latin, about 2.6 MB in all. A character outside the subset falls back to the surrounding font.
+Each family has regular, bold, italic and bold italic, except Cinzel, which has regular and bold. All of it is about 2.6 MB. The files cover Latin text only: another script falls back to another font.
 
 ## Install
 
-```bash
+```sh
 npm install @quillmark/fonts @quillmark/wasm
 ```
-
-## Building an engine over the suite
 
 ```ts
 import { loadSuite } from '@quillmark/fonts';
@@ -35,79 +31,46 @@ import { Engine } from '@quillmark/wasm';
 const engine = new Engine({ fonts: await loadSuite() });
 ```
 
-`loadSuite()` answers every face's file, as `fonts` takes them. The main entry fetches each one beside the module through `new URL(file, import.meta.url)`, which Vite and webpack 5 emit as a hashed asset with no plugin; under Node, import it from `@quillmark/fonts/node`, which reads the same files off disk. Vite's dev server pre-bundles dependencies away from the files beside them, so exclude the package there, as `quillmark` is excluded:
+- **In Node**, import `loadSuite` from `@quillmark/fonts/node`, which reads the files from disk.
+- **Under Vite 7**, the dev server separates the module from the font files. Exclude both packages:
 
-```ts
-export default defineConfig({ optimizeDeps: { exclude: ['@quillmark/wasm', '@quillmark/fonts'] } });
-```
+  ```js
+  export default defineConfig({
+  	optimizeDeps: { exclude: ['@quillmark/wasm', '@quillmark/fonts'] }
+  });
+  ```
 
-The engine reads its library when it first loads a Typst backend, so the suite is on the path to the first page. Start `loadSuite()` at boot, beside `init()` and the quiver, rather than when the first page is asked for. Serve the files with brotli: the engine reads TTF and OTF only, so there is no WOFF2 to fall back on.
+- **Start `loadSuite()` early.** The first page waits for it.
+- **Serve the files with brotli.** The engine reads TTF and OTF only, so there is no smaller WOFF2 to send.
 
-A host's own fonts go after the suite:
+Your own fonts go after the suite: `[...(await loadSuite()), ...mine]`. Another client that opens the document will not have them, and prints that text in a fallback font.
 
-```ts
-const engine = new Engine({ fonts: [...(await loadSuite()), ...extras] });
-```
+## In the editor
 
-A third-party client opening the same documents does not have those, and a run set in one falls back with a warning there. The suite is the only portable promise.
-
-## The editor
-
-`@quillmark/svelte`'s `VisualEditor` takes the faces the engine lists, which are the suite's bytes, so one download serves both sides. `LABELS` is the name its picker shows for a family whose own name reads badly; the mark saves the family:
+`@quillmark/svelte`'s editor offers the fonts you hand it. `LABELS` holds the names to show for families whose own name reads badly:
 
 ```svelte
 <script lang="ts">
+	import type { FontFace } from '@quillmark/wasm';
 	import { LABELS } from '@quillmark/fonts';
 
-	let fonts = $state<FontFace[]>([]);
+	let fonts = $state.raw<FontFace[]>([]);
 	engine.fontFaces(quill).then((faces) => (fonts = faces));
 </script>
 
 <VisualEditor {doc} {quill} {fonts} fontLabels={LABELS} />
 ```
 
-## Rendering with the CLI
-
-`quillmark render` takes the same library through `--font`, once a file. Pass this package's files to render a document as a browser client does:
-
-```bash
-quillmark render ./my-quill doc.md $(for f in node_modules/@quillmark/fonts/files/*.[ot]tf; do echo --font "$f"; done)
-```
-
-## Typst's own faces
-
-The package also holds the faces the Typst CLI embeds and the suite lacks, whole, under `typst/`: New Computer Modern, New Computer Modern Math and DejaVu Sans Mono, about 9.1 MB. They are Typst's files, but for New Computer Modern's four text faces, which are TrueType builds of Typst's CFF ones, since Word embeds only TrueType outlines: `scripts/typst-fonts.mjs` makes them with `scripts/newcm-truetype.py`, which keeps every advance width and layout table, so Typst sets the same lines in either build. They are no part of the suite and `loadSuite()` answers none of them. `quillmark adopt` copies the families a Typst project sets text in into its quill, and reaches them, with the suite's Libertinus Serif, through the Node entry:
-
-```ts
-import { typstFonts } from '@quillmark/fonts/node';
-
-const { assets, families } = await typstFonts();
-```
-
-`assets` is the release of `typst-assets` the files under `typst/` come from, the one the engine was built with, and each family names its files and its licence text. Those files follow Typst, so their bytes change when the engine's Typst does.
-
-Typst templates also name TeX Gyre Termes and TeX Gyre Cursor, which the Typst CLI lacks and finds on the machine. The package holds both, whole and unmodified from their upstream release, under `texgyre/` with the GUST Font License, about 920 KB, and `quillmark adopt` carries them into a quill whose pages set text in them:
-
-```ts
-import { texGyreFonts } from '@quillmark/fonts/node';
-
-const { families } = await texGyreFonts();
-```
-
 ## What a version promises
 
-A family name is a promise to every document that sets text in it, so a family is removed or renamed, and a face's file changed, only in a breaking version: a major one, or a minor one while the major is 0. New metrics can reflow a stored document. A new family is a minor version, or a patch while the major is 0. `FAMILIES` names the suite's families, `LABELS` the display names, which can change in any version, and `manifest.json` (importable as `@quillmark/fonts/manifest.json`) each face's weight, style, file and sha256.
+Stored documents depend on these names and shapes. A family is renamed or removed, and a font file changed, only in a breaking version. Until 1.0 that is a minor version. A new family is not breaking.
+
+`FAMILIES` lists the families, and `@quillmark/fonts/manifest.json` describes every file. The Node entry also has `typstFonts()` and `texGyreFonts()`, for tools that copy the fonts Typst projects expect into a quill.
 
 ## Licences and provenance
 
-The package's code is Apache-2.0. Every font file is a subset of an upstream release, its licence text beside it as `files/<Family>-<Licence>.txt`: the SIL Open Font License 1.1 for eight families, the GUST Font License (LPPL 1.3c) for TeXGyreTermes and TeXGyreSchola, and the Bitstream Vera licence for DejaVu Sans. Each lets a subset keep its family's name. The names are trademarks of their holders, used here to name their fonts.
+The code is Apache-2.0. The fonts are subsets of their upstream releases, each with its licence beside it as `files/<Family>-<Licence>.txt`: the SIL Open Font License 1.1, except the GUST Font License for the two TeX Gyre families and the Bitstream Vera licence for DejaVu Sans. The manifest records each upstream source. Font names are trademarks of their holders, used here to name their fonts.
 
-`manifest.json` records each family's upstream source, a repository at a commit or a release archive, and each face's upstream file and its sha256. Each file was cut from that upstream file with fontTools 4.68.0, DejaVu Sans's regular face with `--drop-tables+=MATH` as well:
+---
 
-```bash
-pyftsubset <upstream file> \
-  --unicodes="U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" \
-  --layout-features='*' --name-IDs='*' --name-languages='*' --notdef-outline
-```
-
-The rules, their reasons and what was left out are in [`prose/INVARIANTS.md`](prose/INVARIANTS.md).
+Pre-1.0: any release can change the API. [What that means](https://quillmark.dev/getting-started/why/#stability).
