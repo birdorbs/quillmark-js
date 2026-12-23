@@ -311,7 +311,13 @@ describe('a reference says', () => {
 
 describe('a reference draws', () => {
 	const drawn = (view: EditorView): string[] =>
-		[...view.dom.querySelectorAll('[data-qm-island="ref"]')].map((el) => el.textContent!);
+		[...view.dom.querySelectorAll('[data-qm-island="ref"]')].map((el) => {
+			const words = el.cloneNode(true) as Element;
+			// What an equation's drawing holds depends on whether KaTeX is in; its label does not.
+			for (const math of words.querySelectorAll('[role="math"]'))
+				math.replaceWith(math.getAttribute('aria-label')!);
+			return words.textContent!;
+		});
 
 	it.each([
 		['[@vaswani]', '[Vaswani et al., 2017]'],
@@ -321,7 +327,7 @@ describe('a reference draws', () => {
 		['@{vaswani} [p. 7]', 'Vaswani et al. (2017, p. 7)'],
 		['[@bare]', '[bare]'],
 		['@tbl:mine', 'Table: Totals by year'],
-		['[@eq:one, left]', 'Equation: $a+b$, left'],
+		['[@eq:one, left]', 'Equation: a+b, left'],
 		['@sec:thanks', 'Section: Thanks'],
 		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]'],
 		['[@nobody, p. 7]', '[@nobody, p. 7]']
