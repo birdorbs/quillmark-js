@@ -18,16 +18,19 @@ function sizeOf(field: QuillFieldSchema | undefined): Size {
 		values?: string[];
 		variants?: object;
 	};
-	if (shape || (max ?? 0) > 100) return 'all';
+	if (shape === 'blocks' || (max ?? 0) > 100) return 'all';
 	if (PLAIN.test(type)) return 1;
 	if (values) return variants ? 2 : 1;
-	const says = example == null ? ONE + 1 : String(example).length;
-	return says > TWO ? 'all' : says > ONE ? 2 : 1;
+	const says =
+		example == null
+			? ONE + 1
+			: Math.max(...String(example).split('\n').map((line) => line.length));
+	return says > TWO ? 'all' : shape || says > ONE ? 2 : 1;
 }
 
-/** Sizes each chip, one up where its label or its control needs more room than its columns. With
- *  `fill`, a chip left alone on a line takes the line, in a pane of two columns. */
-export function sizeChips(pane: HTMLElement, schema: QuillSchema, fill = false): void {
+/** Sizes each chip, one up where its label or its control needs more room than its columns. In a
+ *  pane of two columns a chip left alone on a line takes the line, so the edge stays straight. */
+export function sizeChips(pane: HTMLElement, schema: QuillSchema): void {
 	const lines = new Set<HTMLElement>();
 	for (const el of pane.querySelectorAll<HTMLElement>('[data-row]:not([data-row="nested"])')) {
 		const line = el.parentElement!;
@@ -50,7 +53,7 @@ export function sizeChips(pane: HTMLElement, schema: QuillSchema, fill = false):
 				el.toggleAttribute('data-alone', false);
 				alone = alone ? undefined : el;
 			} else {
-				alone?.toggleAttribute('data-alone', fill && pair);
+				alone?.toggleAttribute('data-alone', pair);
 				alone = undefined;
 			}
 		}

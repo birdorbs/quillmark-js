@@ -21,6 +21,7 @@
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import { headCards, sizeChips } from '../sheet/sized';
 	import '../sheet/flat.css';
+	import '../sheet/column.css';
 	import '../sheet/sized.css';
 
 	/** The page's documents, each with the field that stands as its title, if it has one. */
@@ -42,8 +43,8 @@
 	] as const;
 	const LOOKS = [
 		['sized', 'Sized by format'],
-		['fill', 'Sized, filled'],
 		['chips', 'Chips'],
+		['column', 'Column'],
 		['rows', 'Rows']
 	] as const;
 
@@ -170,9 +171,9 @@
 		const choices = widestChoices(quill.schema);
 		const settle = () => {
 			if (title) raiseTitle(within, title);
-			if (mode === 'sized' || mode === 'fill') headCards(within, 'Title');
+			if (mode === 'sized') headCards(within, 'Title');
 			markRows(within, choices);
-			if (mode === 'sized' || mode === 'fill') sizeChips(within, quill.schema, mode === 'fill');
+			if (mode === 'sized') sizeChips(within, quill.schema);
 			numberCards(within);
 			dropTips(within);
 			invite(within, quill.schema);
@@ -265,7 +266,7 @@
 			<section
 				bind:this={pane}
 				hidden={!wide && view !== 'edit'}
-				class={['edit flat', look === 'rows' ? 'rows' : 'chips', { sized: look === 'sized' || look === 'fill' }]}
+				class={['edit flat', look === 'sized' ? 'chips sized' : look]}
 				aria-label="Editor"
 			>
 				{#if error}
