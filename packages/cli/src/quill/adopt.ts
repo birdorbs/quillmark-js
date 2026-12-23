@@ -16,9 +16,9 @@ import { texGyreFonts, typstFonts } from '@quillmark/fonts/node';
 import { readQuillTree } from '@quillmark/quiver/node';
 import { formatter } from '../report.js';
 import { fieldless } from '../render.js';
-import { identity, snakeCase } from './identity.js';
+import { identity, placed, snakeCase } from './identity.js';
 import { openIn, shellWord, within } from './paths.js';
-import { Usage, typstMain } from './target.js';
+import { Usage, VERSION, typstMain } from './target.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 
 type Files = Map<string, Uint8Array>;
@@ -63,12 +63,15 @@ export interface AdoptOptions {
 	source?: string;
 	/** Where the quill is laid. Without one a local project is adopted where it stands, and a
 	 *  Universe template or a PDF form is laid in a new directory named after the quill, as
-	 *  `typst init` does. */
+	 *  `typst init` does. `quills/<name>` takes the version directory it lacks, as `init`'s does. */
 	out?: string;
 	name?: string;
 	cwd: string;
 	fetch?: Fetch;
 }
+
+/** What a refused folder name can be answered with beside renaming it. */
+const NAMED = ', or outside a quills/ folder name the quill with --name';
 
 const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
@@ -211,8 +214,8 @@ async function adoptForm(
 	if (!existsSync(at) || !(await stat(at)).isFile())
 		throw new Usage(`${source} is not a file: name the PDF form to make a quill of`);
 	const stem = basename(at).replace(/\.pdf$/i, '');
-	const target = resolve(cwd, out ?? name ?? snakeCase(stem));
-	const quillId = identity(target, stem, name);
+	const target = placed(resolve(cwd, out ?? name ?? snakeCase(stem)));
+	const quillId = identity(target, stem, name, NAMED);
 	await assertEmpty(target);
 	const said = relative(cwd, at).split(sep).join('/') || basename(at);
 
@@ -306,7 +309,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 				`${got.spec} names ${under}${plate} as its template, and carries no such file`
 			);
 		out ??= name ?? snakeCase(got.listed.name);
-		target = resolve(cwd, out);
+		target = placed(resolve(cwd, out));
 		await assertEmpty(target);
 		template = got.listed;
 		said = got.spec;
@@ -362,20 +365,21 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 			plate = basename(at);
 			escaped = `the quill is ${relative(cwd, root) || '.'}, the main file's directory: move ${plate} up to the directory that holds everything it reads, or name a main file there, and adopt that`;
 		}
+		named = basename(root);
 		if (out === undefined) {
 			target = root;
+			if (VERSION.test(named)) name ??= snakeCase(basename(dirname(root)));
 		} else {
-			target = resolve(cwd, out);
+			target = placed(resolve(cwd, out), adopted?.version);
 			if (within(root, target))
 				throw new Error(`${out} is inside the project, which would copy it into itself`);
 			await assertEmpty(target);
 		}
 		said = relative(cwd, join(root, plate)).split(sep).join('/') || plate;
-		named = basename(root);
 	}
 	const quillId =
 		adopted === undefined
-			? identity(target, named, name)
+			? identity(target, named, name, NAMED)
 			: { name: adopted.name, version: adopted.version };
 
 	if (adopted === undefined)

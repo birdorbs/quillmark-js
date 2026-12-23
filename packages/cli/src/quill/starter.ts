@@ -6,10 +6,10 @@
 
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { FIRST_VERSION, identity } from './identity.js';
+import { basename, join, resolve } from 'node:path';
+import { identity, placed } from './identity.js';
 import { STARTER } from './paths.js';
-import { QUILLS, QUILL_YAML, VERSION } from './target.js';
+import { QUILL_YAML } from './target.js';
 
 export interface Laid {
 	/** The quill's directory. */
@@ -26,17 +26,8 @@ export interface Laid {
 const STARTER_NAME = /^( {2}name: )letter$/m;
 const STARTER_VERSION = /^( {2}version: )\S+$/m;
 
-/** Where a quill named `dir` is laid: at a first version under it where `dir` is `quills/<name>`,
- *  since a `quills/` folder reads a quill nowhere shallower. */
-function placed(dir: string): string {
-	const at = resolve(dir);
-	return basename(dirname(at)) === QUILLS && !VERSION.test(basename(at))
-		? join(at, FIRST_VERSION)
-		: at;
-}
-
 export async function layStarter(dir: string): Promise<Laid> {
-	const at = placed(dir);
+	const at = placed(resolve(dir));
 	const files = (await readdir(STARTER)).sort();
 	for (const file of files)
 		if (existsSync(join(at, file)))
