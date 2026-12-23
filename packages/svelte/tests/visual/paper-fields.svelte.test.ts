@@ -6,7 +6,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, press, type, unmountAll } from '../helpers/surface.svelte.js';
+import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
+import { field, mountEditor, press, settle, type, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -63,5 +64,57 @@ describe('a bibliography', () => {
 		const bib = '@book{roe,\n  title = {On Lines}\n}';
 		type(box as unknown as HTMLInputElement, bib);
 		expect(doc.getStored('sources')).toBe(bib);
+	});
+
+	const files = (...held: [string, string][]) =>
+		held.map(([name, text]) =>
+			Object.assign(new File([text], name), { text: () => Promise.resolve(text) })
+		);
+	const ROE = '@book{roe,\n  title = {On Lines}\n}';
+	const DOE = '@misc{doe, title = {Two}}';
+
+	it('adds a chosen file after what it holds, and counts what it lists', async () => {
+		const doc = load('One');
+		const { target } = mountEditor(probe(), doc);
+		const scope = field(target, 'Sources');
+		const box = scope.querySelector('textarea')!;
+		expect(box.placeholder).toBe(S.bibliographyGhost);
+		expect(scope.textContent).not.toContain(S.bibliographyCount(1));
+		type(box as unknown as HTMLInputElement, ROE);
+		await tick();
+		expect(scope.textContent).toContain(S.bibliographyCount(1));
+		const input = scope.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(input, 'files', { value: files(['b.bib', DOE], ['no.txt', 'no']) });
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		await settle();
+		expect(doc.getStored('sources')).toBe(`${ROE}\n\n${DOE}\n`);
+		expect(scope.textContent).toContain(S.bibliographyCount(2));
+	});
+
+	it('takes a dropped `.bib`, which the editor around it refuses', async () => {
+		const doc = load('One');
+		const { target } = mountEditor(probe(), doc);
+		const box = field(target, 'Sources').querySelector('textarea')!;
+		const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+			dataTransfer: { types: ['Files'], files: files(['b.bib', DOE]), dropEffect: 'copy' }
+		});
+		box.dispatchEvent(drop);
+		await settle();
+		expect(drop.defaultPrevented).toBe(true);
+		expect(doc.getStored('sources')).toBe(`${DOE}\n`);
+	});
+
+	it('draws the engine’s warning about its text under itself', () => {
+		const { target } = mountEditor(probe(), load('One'), {
+			diagnostics: [
+				{
+					severity: 'warning',
+					code: 'bibliography::invalid',
+					message: 'Dropped one entry',
+					path: 'main.sources'
+				}
+			]
+		});
+		expect(field(target, 'Sources').textContent).toContain('Dropped one entry');
 	});
 });

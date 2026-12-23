@@ -161,6 +161,16 @@ describe('the walk inside a field', () => {
 });
 
 describe('a paper’s warnings', () => {
+	it('a bibliography’s draws under its field, where every other warning stays with the host', () => {
+		const dropped: Diagnostic = {
+			...warn('dropped entry', 'main.sources'),
+			code: 'bibliography::invalid_entry'
+		};
+		expect(routeAndResolve([dropped, warn('w', 'main.sources')], [])).toEqual([
+			{ key: { field: 'sources' }, diagnostic: dropped }
+		]);
+	});
+
 	it('a reference naming nothing gives its key to the leaf that holds it', () => {
 		const lost = (path: string, key: string): Diagnostic => ({
 			...warn('unresolved', path),
