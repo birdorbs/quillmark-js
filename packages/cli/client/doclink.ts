@@ -6,11 +6,24 @@ const KEY = 'doc';
 const NAME = 'name';
 const FORMAT = '1';
 
+/** The most a link's document may unpack to. Deflate reaches 1000:1, so an address a browser
+ *  takes can hold more than the tab can. */
+const MAX_BYTES = 16 * 1024 * 1024;
+
 async function through(
 	bytes: Uint8Array,
-	stream: CompressionStream | DecompressionStream
+	stream: CompressionStream | DecompressionStream,
+	most = Infinity
 ): Promise<Uint8Array> {
-	const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
+	let size = 0;
+	const capped = new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, to) {
+			size += chunk.length;
+			if (size > most) throw new Error(`the link's document is over ${most} bytes`);
+			to.enqueue(chunk);
+		}
+	});
+	const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream).pipeThrough(capped);
 	return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
@@ -49,7 +62,8 @@ export async function decode(payload: string): Promise<string> {
 		throw new Error(`unknown link format ${payload.slice(0, dot)}`);
 	const raw = await through(
 		fromBase64url(payload.slice(dot + 1)),
-		new DecompressionStream('deflate-raw')
+		new DecompressionStream('deflate-raw'),
+		MAX_BYTES
 	);
 	return new TextDecoder().decode(raw);
 }

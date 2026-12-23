@@ -184,9 +184,13 @@ const RETRY = [500, 2000, 8000];
 /** Apply log entries to `ydoc`. One that is no update is passed over, as every client passes over
  *  it, and the rest land. */
 export function follow(ydoc: Y.Doc, updates: Uint8Array[], report: (e: unknown) => void): void {
+	let merged: Uint8Array | undefined;
 	try {
-		Y.applyUpdate(ydoc, Y.mergeUpdates(updates), LOG);
-	} catch {
+		merged = Y.mergeUpdates(updates);
+		Y.applyUpdate(ydoc, merged, LOG);
+	} catch (e) {
+		// Updates that merge are each an update, so the throw is out of applying them.
+		if (merged) report(e);
 		for (const update of updates)
 			try {
 				Y.applyUpdate(ydoc, update, LOG);
@@ -276,6 +280,8 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	async function save(): Promise<boolean> {
 		clearTimeout(timer);
 		timer = undefined;
+		// An edit the log never takes would stand in the save, past an epoch that lacks it.
+		while (flushing) await flushing;
 		if (ended || !log.save || binding?.holding) return false;
 		try {
 			return await log.save({
@@ -299,7 +305,13 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		schedule();
 		if (origin === LOG) return;
 		queue.push(update);
-		flushing ??= flush().finally(() => (flushing = undefined));
+		send();
+	};
+	const send = () => {
+		flushing ??= flush().finally(() => {
+			flushing = undefined;
+			if (queue.length && !ended) send();
+		});
 	};
 	async function flush(): Promise<void> {
 		while (queue.length) {

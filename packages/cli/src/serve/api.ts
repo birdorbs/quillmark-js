@@ -72,20 +72,42 @@ function write(
 		.end(head ? undefined : body);
 }
 
+/** What a request carries, or the answer that refuses it: told apart by the key, since a body is
+ *  the caller's and may be spelled as an answer is. */
+type Read<T> = { value: T } | { refusal: Answer };
+
+/** The largest requests held at once for each worker: one it renders and one behind it. */
+const LARGEST_PER_WORKER = 2;
+
+/** The body bytes the requests in hand hold together, from the first chunk read to the answer. */
+interface Held {
+	bytes: number;
+	readonly limit: number;
+}
+
 /**
- * The body, refused past `limit` before it is all read. The refusal closes the connection rather
- * than the socket, so the client reads the 413 before the rest of its upload is dropped.
+ * The body, refused past `limit` or past what `held` has left before it is all read. The refusal
+ * closes the connection rather than the socket, so the client reads it before the rest of its
+ * upload is dropped. `took` hears each chunk's length as `held` counts it.
  */
-function bodyOf(req: IncomingMessage, limit: number): Promise<Buffer | Answer> {
-	const tooLarge = (): Answer => ({
-		...fail(
-			413,
-			'request_too_large',
-			`the request is over its ${limit}-byte limit`,
-			'Send attachments as multipart file parts, or raise limits.request_bytes in app.yaml.'
-		),
-		headers: { connection: 'close' }
+function bodyOf(
+	req: IncomingMessage,
+	limit: number,
+	held: Held,
+	took: (bytes: number) => void
+): Promise<Read<Buffer>> {
+	const closing = (answer: Answer): Read<Buffer> => ({
+		refusal: { ...answer, headers: { connection: 'close' } }
 	});
+	const tooLarge = () =>
+		closing(
+			fail(
+				413,
+				'request_too_large',
+				`the request is over its ${limit}-byte limit`,
+				'Send attachments as multipart file parts, or raise limits.request_bytes in app.yaml.'
+			)
+		);
 	const said = Number(req.headers['content-length']);
 	if (Number.isFinite(said) && said > limit) return Promise.resolve(tooLarge());
 	return new Promise((done, failed) => {
@@ -93,13 +115,29 @@ function bodyOf(req: IncomingMessage, limit: number): Promise<Buffer | Answer> {
 		let size = 0;
 		const onData = (chunk: Buffer) => {
 			size += chunk.length;
-			if (size <= limit) return void chunks.push(chunk);
+			const full = held.bytes + chunk.length > held.limit;
+			if (size <= limit && !full) {
+				held.bytes += chunk.length;
+				took(chunk.length);
+				return void chunks.push(chunk);
+			}
 			req.off('data', onData);
 			req.off('end', onEnd);
 			req.pause();
-			done(tooLarge());
+			done(
+				size > limit
+					? tooLarge()
+					: closing(
+							fail(
+								503,
+								'busy',
+								'the requests in hand hold all the memory the server gives them',
+								'Retry after a moment.'
+							)
+						)
+			);
 		};
-		const onEnd = () => done(Buffer.concat(chunks));
+		const onEnd = () => done({ value: Buffer.concat(chunks) });
 		req.on('data', onData);
 		req.on('end', onEnd);
 		req.on('error', failed);
@@ -127,9 +165,10 @@ function markdownInput(req: IncomingMessage, body: Buffer): Record<string, unkno
 
 /** A POST's input: JSON, a Markdown document with the rest in the query, or multipart with a
  *  `request` part and one file part per attachment key. */
-async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | Answer> {
+async function inputOf(req: IncomingMessage, body: Buffer): Promise<Read<unknown>> {
+	const refuse = (...why: Parameters<typeof fail>): Read<unknown> => ({ refusal: fail(...why) });
 	const type = (req.headers['content-type'] ?? '').toLowerCase();
-	if (type.startsWith('text/markdown')) return markdownInput(req, body);
+	if (type.startsWith('text/markdown')) return { value: markdownInput(req, body) };
 	if (type.startsWith('multipart/form-data')) {
 		let form: FormData;
 		try {
@@ -139,16 +178,20 @@ async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | An
 				body: new Uint8Array(body)
 			}).formData();
 		} catch {
-			return fail(400, 'bad_multipart', 'the multipart body does not parse');
+			return refuse(400, 'bad_multipart', 'the multipart body does not parse');
 		}
 		const head = form.get('request');
 		if (typeof head !== 'string')
-			return fail(400, 'bad_multipart', 'a multipart request carries its JSON in a `request` part');
+			return refuse(
+				400,
+				'bad_multipart',
+				'a multipart request carries its JSON in a `request` part'
+			);
 		let input: Record<string, unknown>;
 		try {
 			input = JSON.parse(head) as Record<string, unknown>;
 		} catch {
-			return fail(
+			return refuse(
 				400,
 				'bad_json',
 				'the `request` part is not JSON',
@@ -159,19 +202,21 @@ async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | An
 		for (const [key, value] of form.entries())
 			if (key !== 'request' && typeof value !== 'string')
 				files[key] = new Uint8Array(await value.arrayBuffer());
-		return Object.keys(files).length === 0 ? input : { ...input, attachments: files };
+		return {
+			value: Object.keys(files).length === 0 ? input : { ...input, attachments: files }
+		};
 	}
 	if (type !== '' && !type.startsWith('application/json'))
-		return fail(
+		return refuse(
 			415,
 			'unsupported_type',
 			'send application/json, text/markdown or multipart/form-data',
 			'A Markdown body takes the rest of the request as query parameters: `?format=docx`.'
 		);
 	try {
-		return JSON.parse(body.toString('utf8')) as unknown;
+		return { value: JSON.parse(body.toString('utf8')) as unknown };
 	} catch {
-		return fail(
+		return refuse(
 			400,
 			'bad_json',
 			'the body is not JSON',
@@ -179,12 +224,6 @@ async function inputOf(req: IncomingMessage, body: Buffer): Promise<unknown | An
 		);
 	}
 }
-
-const isAnswer = (value: unknown): value is Answer =>
-	typeof value === 'object' &&
-	value !== null &&
-	'status' in value &&
-	('body' in value || 'bytes' in value);
 
 /** How deep a request nests. The engine holds a document's value to 128 levels, so this is past
  *  any document it takes, and far short of where walking or serializing one overflows the stack. */
@@ -419,6 +458,7 @@ const accepts = (req: IncomingMessage, type: string): boolean =>
 /** The route `serve` answers ahead of its files: true where it answered. */
 export function apiRoute(options: ApiOptions) {
 	const { pool, limits, engine } = options;
+	const held: Held = { bytes: 0, limit: limits.request_bytes * pool.size * LARGEST_PER_WORKER };
 	const posts = new Map(OPERATIONS.filter((o) => o.method === 'POST').map((o) => [o.path, o]));
 	const isGet = (path: string) =>
 		path === '/api/openapi.json' || path === '/api/quills' || path.startsWith('/api/quills/');
@@ -428,6 +468,9 @@ export function apiRoute(options: ApiOptions) {
 		const head = req.method === 'HEAD';
 		const method = head ? 'GET' : req.method;
 		const extra = path === '/healthz' ? {} : (options.headers?.(req) ?? {});
+		const gone = new AbortController();
+		res.on('close', () => gone.abort());
+		let holds = 0;
 		const answer = await (async (): Promise<Answer | undefined> => {
 			if (path === '/healthz') {
 				if (method !== 'GET') return notAllowed(path, 'GET, HEAD');
@@ -482,10 +525,11 @@ export function apiRoute(options: ApiOptions) {
 					'no page served here opens a link',
 					'A link opens in `quillmark serve` with web.enabled, not under --watch.'
 				);
-			const body = await bodyOf(req, limits.request_bytes);
-			if (isAnswer(body)) return body;
-			const input = await inputOf(req, body);
-			if (isAnswer(input)) return input;
+			const body = await bodyOf(req, limits.request_bytes, held, (bytes) => (holds += bytes));
+			if ('refusal' in body) return body.refusal;
+			const read = await inputOf(req, body.value);
+			if ('refusal' in read) return read.refusal;
+			const input = read.value;
 			const wrong = refused(op, input);
 			if (wrong !== undefined) return wrong;
 			const over =
@@ -497,12 +541,13 @@ export function apiRoute(options: ApiOptions) {
 			const done = await pool.run(
 				op.name as 'validate_document' | 'render_document' | 'link_document',
 				input,
-				accepts(req, 'application/json')
+				accepts(req, 'application/json'),
+				gone.signal
 			);
 			if (op.name !== 'link_document' || done.status !== 200) return done;
 			const linked = done.body as { fragment: string };
 			return { ...done, body: { ...linked, url: `${rootUrl(req)}${linked.fragment}` } };
-		})();
+		})().finally(() => (held.bytes -= holds));
 		if (answer === undefined) return false;
 		if (answer.status === 204) res.writeHead(204, extra).end();
 		else write(res, answer, extra, head);
@@ -556,7 +601,11 @@ export async function restRoutes(options: RestOptions): Promise<AppRoutes> {
 		recycleRssMb: RECYCLE_RSS_MB,
 		lazy: options.author
 	});
-	if (!options.author) await pool.whenReady();
+	if (!options.author)
+		await pool.whenReady().catch(async (err: unknown) => {
+			await pool.close();
+			throw err;
+		});
 	return {
 		route: apiRoute({
 			catalog: () => catalog,

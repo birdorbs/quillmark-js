@@ -53,6 +53,8 @@ export interface Peer {
 	inbox: Uint8Array[];
 	changes: RemoteChange[];
 	errors: unknown[];
+	/** What `onHolding` said, in order. */
+	turns: boolean[];
 }
 
 /** `n` peers over one starting Document, each joining from the same seed, history kept; the
@@ -72,14 +74,15 @@ export function peers(
 		ydoc.clientID = i + 1;
 		Y.applyUpdate(ydoc, seed, 'net');
 		const doc = start();
-		const peer = { doc, ydoc, inbox: [], changes: [], errors: [] } as unknown as Peer;
+		const peer = { doc, ydoc, inbox: [], changes: [], errors: [], turns: [] } as unknown as Peer;
 		peer.binding = bindDocument({
 			doc,
 			quill: q,
 			ydoc,
 			leader: i === leader,
 			onRemote: (c) => peer.changes.push(c),
-			onError: (e) => peer.errors.push(e)
+			onError: (e) => peer.errors.push(e),
+			onHolding: (holding) => peer.turns.push(holding)
 		});
 		ydoc.on('update', (update: Uint8Array, origin: unknown) => {
 			if (origin === 'net') return;

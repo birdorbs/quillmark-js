@@ -121,6 +121,26 @@ const UNDO = `(async () => {
 	};
 })()`;
 
+/** Fail every save as a full store does, at the commit, until `HEAL`. */
+const BREAK = `(() => {
+	const put = IDBObjectStore.prototype.put;
+	IDBObjectStore.prototype.put = function (...args) {
+		const req = put.apply(this, args);
+		req.addEventListener('success', () => this.transaction.abort());
+		return req;
+	};
+	window.healed = () => (IDBObjectStore.prototype.put = put);
+	return true;
+})()`;
+
+const HEAL = `(window.healed(), true)`;
+
+/** Whether the head comes to say the document is not saved, or to stop saying it. */
+const unsaved = (says: boolean): string => `(async () => {
+	${PRELUDE}
+	return (await until(() => (by('unsaved') !== null) === ${says})) !== null;
+})()`;
+
 interface Listed {
 	rows: number;
 	current: boolean;
@@ -144,6 +164,8 @@ let listed: Listed;
 let deleted: Acted;
 let undone: Acted;
 let returned: Seen;
+let refused: boolean;
+let taken: boolean;
 
 beforeAll(async () => {
 	expect(existsSync(BIN), `${BIN} is missing: run \`npm run build -w packages/cli\` first`).toBe(
@@ -168,6 +190,13 @@ beforeAll(async () => {
 		undone = await page.evaluate<Acted>(UNDO);
 		await page.reload();
 		returned = await page.evaluate<Seen>(SEEN);
+		await page.evaluate<boolean>(BREAK);
+		await page.evaluate<boolean>(AIM);
+		await page.type(TYPED);
+		refused = await page.evaluate<boolean>(unsaved(true));
+		await page.evaluate<boolean>(HEAL);
+		await page.type(TYPED);
+		taken = await page.evaluate<boolean>(unsaved(false));
 	});
 }, LOAD_MS);
 
@@ -209,5 +238,10 @@ describe("the app's drawer", () => {
 		expect(undone.holds).toBe(true);
 		expect(returned.kept).toBe(true);
 		expect(returned.holds).toBe(true);
+	});
+
+	it('says when the browser refuses a save, until one lands', () => {
+		expect(refused).toBe(true);
+		expect(taken).toBe(true);
 	});
 });
