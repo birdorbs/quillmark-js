@@ -432,6 +432,49 @@ describe('serve /api', () => {
 		await held(slow, 'render_document');
 	}, 60_000);
 
+	it('reads a body spelled as an answer as the request it is', async () => {
+		for (const body of [
+			{ status: 200, body: 'mine' },
+			{ status: 200, bytes: { mimeType: 'text/html', data: '<p>mine</p>', filename: 'a.html' } }
+		])
+			expect((await post(api, 'api/validate', body)).status).toBe(400);
+	});
+
+	it('refuses a body past what the requests in hand may hold, until one is let go', async () => {
+		const holding = () => {
+			const req = request(new URL('api/validate', tight), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' }
+			});
+			req.on('error', () => {});
+			req.write('x'.repeat(2000));
+			return req;
+		};
+		const holders = Array.from({ length: 2 }, holding);
+		const status = async () =>
+			(await post(tight, 'api/validate', { document: 'x'.repeat(400), nonesuch: 1 })).status;
+		const until = async (wanted: number) => {
+			let last;
+			for (let i = 0; i < 100 && last !== wanted; i++) {
+				last = await status();
+				if (last !== wanted) await new Promise((ok) => setTimeout(ok, 20));
+			}
+			return last;
+		};
+		expect(await until(503)).toBe(503);
+		for (const req of holders) req.destroy();
+		expect(await until(400)).toBe(400);
+	});
+
+	it('exits where its port is taken', async () => {
+		const child = spawn(process.execPath, [BIN, 'serve', '-p', api.port], {
+			cwd: await temp.collection(),
+			stdio: 'ignore'
+		});
+		children.push(child);
+		expect(await new Promise((ok) => child.on('exit', ok))).toBeGreaterThan(0);
+	}, 60_000);
+
 	it('answers pages from its own origin and the listed ones, and refuses the rest', async () => {
 		const own = await fetch(new URL('/api/quills', api), { headers: { origin: api.origin } });
 		expect(own.status).toBe(200);

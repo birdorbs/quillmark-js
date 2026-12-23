@@ -10,7 +10,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 **`build` owns `out` outright, and refuses an `out` that is or contains the source or the working directory, or that is part of the source**, since that deletion is one keystroke away and unrecoverable. Both sides are compared with their links followed, because a deletion follows them too. A path inside a single quill where nothing stands yet, or an earlier build does, is taken: the CLI packs beside the quill's `out/`. A directory there that holds no build is refused even when it is empty.
 
-**The generation lands whole.** A build is assembled in `<out>.stage` and swapped in by renames, so a client reading mid-build never sees a `quiver.json` naming bundles that have not landed. The property belongs here because the directory is this function's and no caller can close a window inside it. A failed swap puts the previous generation back: the worst case is a torn read, never both generations lost.
+**The generation lands whole.** A build is assembled in a sibling minted for it (`<out>.build-…`) and swapped in by renames, so a client reading mid-build never sees a `quiver.json` naming bundles that have not landed. The property belongs here because the directory is this function's and no caller can close a window inside it. A failed swap puts the previous generation back: the worst case is a torn read, never both generations lost. Rejected: siblings of a fixed name, which a build has to clear before it writes, and which may be a directory of the caller's, another build's stage, or the last good generation an earlier swap could not put back.
 
 ## The index
 

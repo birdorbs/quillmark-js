@@ -6,6 +6,8 @@
 
 **`MIGRATION.md` is no longer in the package.** Each breaking entry below says what to rebuild or rename.
 
+**A build deletes nothing beside its `outDir`.** It assembled in `<outDir>.stage` and set the outgoing generation aside in `<outDir>.prev`, clearing whatever stood at either: a directory of the caller's own, the stage of another build under way, or the last good generation an earlier failed swap had left there. Each build now works in a sibling minted for it.
+
 **A build no longer deletes the quills it reads.** `build` refuses an `outDir` inside the source's `quills/`, and `buildQuill` one that is a directory of the quill's own other than its `out/`; each was cleared to make room for the output. The refusal of an `outDir` that holds the source or the working directory now follows links, and covers a directory whose name starts with `..`.
 
 ## v0.44.0 - 2026-12-05

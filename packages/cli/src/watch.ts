@@ -3,8 +3,8 @@
  * answers. The pack is quiver's `build`, which lands whole (quiver/INVARIANTS §"The generation lands whole").
  */
 
-import { watch } from 'node:fs';
-import { relative, resolve, sep } from 'node:path';
+import { statSync, watch, type FSWatcher } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { OUT } from './quill/paths.js';
 
 /** One repack per settled burst: an editor's save arrives as several watcher events. */
@@ -37,8 +37,9 @@ interface Watcher {
 /**
  * Watch the quills a pack reads and call `onChange` once each burst settles: `dir` and
  * everything below it, a quill's root sitting `depth` directories down, `2` in a `quills/`
- * folder and `0` for a lone quill's directory. Nothing outside `dir` is watched, so a file
- * written beside `quills/` (a log, a `dist/`) repacks nothing.
+ * folder and `0` for a lone quill's directory. A file written beside `dir` (a log, a `dist/`)
+ * repacks nothing; the directory holding it is watched for `dir` itself, which a rename or a
+ * branch switch replaces, and the watch on the one it replaced hears nothing more.
  *
  * No change: a quill's `out/`, which a pack leaves out and a verb run inside the quill
  * writes to, and anything under `node_modules` or `.git`.
@@ -56,13 +57,28 @@ export function watchQuills(dir: string, depth: number, onChange: () => void): W
 	};
 
 	const fire = settle(SETTLE_MS, onChange);
-	const watcher = watch(root, { recursive: true }, (_event, filename) => {
-		// A null filename carries no path to filter on, so it counts as a change.
-		if (filename === null || !unread(filename)) fire();
+	const inode = (): number | undefined => statSync(root, { throwIfNoEntry: false })?.ino;
+	const below = (): FSWatcher =>
+		watch(root, { recursive: true }, (_event, filename) => {
+			// A null filename carries no path to filter on, so it counts as a change.
+			if (filename === null || !unread(filename)) fire();
+		}).on('error', () => {});
+	let at = inode();
+	let watcher = below();
+	const holder = watch(dirname(root), (_event, filename) => {
+		if (filename !== null && filename !== basename(root)) return;
+		const now = inode();
+		if (now === at) return;
+		at = now;
+		watcher.close();
+		if (now === undefined) return;
+		watcher = below();
+		fire();
 	});
-	// Unregister before cancelling, or the watcher can re-arm the timer.
+	// Unregister before cancelling, or a watcher can re-arm the timer.
 	return {
 		close: () => {
+			holder.close();
 			watcher.close();
 			fire.cancel();
 		}

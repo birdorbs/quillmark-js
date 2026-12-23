@@ -39,7 +39,7 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 **An entry that is no update is passed over, alone.** Every client skips the same bytes, so they still agree; dropping the batch it came in, or refusing the join, loses the edits beside it. A store reads it the same way: `admits` follows the log past it, and `localLog` merges nothing over it, since a store that stops at it takes no edit after it.
 
-**A save covers or is dropped.** A store keeps a save only when it covers the held one, so a stale tab never overwrites a newer save, and a client holding a remote value its Document refused does not save.
+**A save covers or is dropped.** A store keeps a save only when it covers the held one, so a stale tab never overwrites a newer save, and a client holding a remote value its Document refused does not save. A client saves only what the log has taken: a save holding an edit the log then refuses would leave the record past the session every other client is in.
 
 **Ending is decided by the lease and the save, never by a disconnect**, which a stateless store cannot see.
 

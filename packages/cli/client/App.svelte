@@ -473,9 +473,9 @@
 	}
 
 	// The app keeps an edited document, so the browser asks before it unloads only where
-	// the keep failed. The author's reload is the reseed they ask for.
+	// a save failed. The author's reload is the reseed they ask for.
 	function beforeUnload(event: BeforeUnloadEvent): void {
-		if (!author && edited && !kept) event.preventDefault();
+		if (!author && edited && (!kept || unsaved)) event.preventDefault();
 	}
 
 	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
@@ -509,6 +509,9 @@
 	/** Whether the deleted document was the one on screen, which Undo opens again. */
 	let undidOpen = false;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Whether the browser refused the last save, as a full store does; said until one lands. */
+	let unsaved = $state.raw(false);
+	let keeping = false;
 	/** A link that did not decode, said until the next edit or pick. */
 	let badLink = $state.raw(false);
 	/** Why the file the reader opened did not, said until the next edit or open. */
@@ -644,6 +647,15 @@
 		if (sent) await openStored(sent.stored, { link: sent.link, name: sent.name });
 	}
 
+	/** Put `doc` in the drawer. Answers whether the browser took it. */
+	async function store(doc: Kept): Promise<boolean> {
+		unsaved = await drawer.put(doc).then(
+			() => false,
+			() => true
+		);
+		return !unsaved;
+	}
+
 	/** The first edit: the document on screen becomes the reader's. */
 	async function keep(): Promise<void> {
 		const at = open;
@@ -658,11 +670,7 @@
 			edited: now,
 			...(linked ? { link: linked } : {})
 		};
-		try {
-			await drawer.put(doc);
-		} catch {
-			return;
-		}
+		if (!(await store(doc)) || open !== at) return;
 		kept = doc;
 		asSent = undefined;
 		linked = undefined;
@@ -680,7 +688,7 @@
 		const at = open;
 		if (!kept || !at || readOnly) return;
 		kept = { ...kept, stored: at.doc.toStored(), edited: Date.now() };
-		void drawer.put(kept);
+		void store(kept);
 	}
 
 	function saveSoon(): void {
@@ -691,7 +699,7 @@
 	function rename(name: string): void {
 		if (!kept) return;
 		kept = { ...kept, name: name.trim() };
-		void drawer.put(kept);
+		void store(kept);
 	}
 
 	/** Enter commits the name and Escape takes it back, each ending the edit. */
@@ -735,8 +743,7 @@
 			made: now,
 			edited: now
 		};
-		await drawer.put(copy);
-		await openKept(copy);
+		if (await store(copy)) await openKept(copy);
 	}
 
 	async function trash(doc: Kept): Promise<void> {
@@ -761,9 +768,8 @@
 
 	async function undo(): Promise<void> {
 		const doc = undone;
-		if (!doc) return;
+		if (!doc || !(await store(doc))) return;
 		undone = undefined;
-		await drawer.put(doc);
 		shelf = await drawer.list();
 		if (undidOpen) {
 			await openStored(doc.stored, { doc });
@@ -973,11 +979,17 @@
 		return first;
 	}
 
-	/** Save the reader's write; the document's `first` write keeps it before the save. */
+	/** Save the reader's write; the document's `first` write keeps it before the save, and where
+	 *  the browser refused that, the next one tries again. */
 	function saveEdit(first: boolean): void {
 		if (author || readOnly) return;
 		if (kept) saveSoon();
-		else if (first) void keep().then(saveSoon);
+		else if ((first || unsaved) && !keeping) {
+			keeping = true;
+			void keep()
+				.finally(() => (keeping = false))
+				.then(saveSoon);
+		}
 	}
 
 	/** The caret and the reveal together: under the threshold a caret placed in the hidden
@@ -1140,6 +1152,10 @@
 			{:else if readOnly}
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
+				>
+			{:else if unsaved}
+				<span class="qm-status qm-status-error" role="status" data-testid="unsaved"
+					>Not saved: this browser refused it. Save as file keeps it.</span
 				>
 			{:else if badImage}
 				<span class="qm-status" role="status" data-testid="bad-image">{badImage}</span>

@@ -11,7 +11,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { CLIENT, SINGLE } from '../quill/paths.js';
-import { assertSafeOut, labelsOf, pack, stamp, type Page, type Source } from './lay.js';
+import { assertSafeOut, besideOut, labelsOf, pack, stamp, type Page, type Source } from './lay.js';
 import { assertClearable, mark } from './out.js';
 
 const gzipped = promisify(gzip);
@@ -136,8 +136,9 @@ export async function layFile({
 	const at = resolve(out);
 	// Packed and written beside the out before the clear, as `layOut` does, so a source the
 	// packer refuses leaves the last build standing.
-	const packed = `${at}.quiver`;
+	const beside = await besideOut(at);
 	try {
+		const packed = join(beside, 'quiver');
 		await pack(source, packed, drafts);
 		const html = await singlePage(page, packed, client);
 		await rm(at, { recursive: true, force: true });
@@ -145,7 +146,7 @@ export async function layFile({
 		await writeFile(join(at, 'index.html'), html);
 		await mark(at, 'build');
 	} finally {
-		await rm(packed, { recursive: true, force: true });
+		await rm(beside, { recursive: true, force: true });
 	}
 	return join(at, 'index.html');
 }
