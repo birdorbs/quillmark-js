@@ -6,9 +6,10 @@
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
 // keystroke. It is instant: no `scroll-behavior` on the container.
 import type { FieldRegion } from '@quillmark/wasm';
-import type { Landing } from '../core/address.js';
+import { enclosing, type Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
+import { cutWashes, washBoxes } from './wash.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -19,7 +20,7 @@ import {
 } from './geometry.js';
 
 /**
- * Both trips are held while the pane has no box to measure against; the last one held runs when it
+ * Every trip is held while the pane has no box to measure against; the last one held runs when it
  * has one again.
  */
 export interface BridgeController {
@@ -32,6 +33,13 @@ export interface BridgeController {
 	 * the fold.
 	 */
 	focusPosition(field: string, pos: number): void;
+	/**
+	 * Bring an edit into view: its caret where `pos` gives one, else the nearest of `field`'s boxes,
+	 * and nothing while any of them is in view. A field this compile places nowhere is followed to
+	 * what it sits in: its row, its list, its card. The place is washed where the pane had to go to
+	 * it, or was hidden.
+	 */
+	followEdit(field: string, pos?: number): void;
 	/** Drop the caret trip still waiting on the session. */
 	cancel(): void;
 	destroy(): void;
@@ -60,6 +68,25 @@ const MIN_CLEARANCE = 8;
  */
 const CLICK_SLACK_PX = 2;
 
+/** What a target revealed across keeps between it and the pane's edge, in CSS px. */
+const GUTTER = 16;
+
+/** The part of a box, against the pane's, that has to show for the box to count as in view. */
+const SHOWN = 1 / 3;
+
+/**
+ * Whether enough of `target` shows in `port` to be seen: all of it, or a third of the port's height
+ * where it is taller than that.
+ */
+export function inView(target: VerticalSpan, port: VerticalSpan): boolean {
+	const shown = Math.min(target.bottom, port.bottom) - Math.max(target.top, port.top);
+	return shown >= Math.min(target.height, port.height * SHOWN) - 1;
+}
+
+function clearance(target: VerticalSpan, port: VerticalSpan): number {
+	return Math.min(Math.max(target.height, MIN_CLEARANCE), (port.height - target.height) / 3);
+}
+
 /**
  * Whether `target` sits clear of `port`'s edges by the fold's clearance, which is the target's own
  * height, so it scales with zoom as the caret does. The floor is {@link MIN_CLEARANCE}, for a
@@ -69,11 +96,8 @@ const CLICK_SLACK_PX = 2;
  */
 export function clearOfTheFold(target: VerticalSpan, port: VerticalSpan): boolean {
 	if (target.height >= port.height) return target.top <= port.top && target.bottom >= port.bottom;
-	const clearance = Math.min(
-		Math.max(target.height, MIN_CLEARANCE),
-		(port.height - target.height) / 3
-	);
-	return target.top - clearance >= port.top && target.bottom + clearance <= port.bottom;
+	const room = clearance(target, port);
+	return target.top - room >= port.top && target.bottom + room <= port.bottom;
 }
 
 /**
@@ -163,15 +187,16 @@ export function createBridge(
 		reveal(target, port);
 	}
 	function reveal(target: DOMRect, port: DOMRect): void {
-		if (target.left < port.left) container.scrollLeft += target.left - port.left;
-		else if (target.right > port.right) container.scrollLeft += target.right - port.right;
+		if (target.left < port.left) container.scrollLeft += target.left - port.left - GUTTER;
+		else if (target.right > port.right) container.scrollLeft += target.right - port.right + GUTTER;
 	}
 
 	// Runs the held trip once the pane has a box again. Guarded for jsdom, which has no
 	// ResizeObserver.
 	if (typeof ResizeObserver !== 'undefined') {
 		const observer = new ResizeObserver(() => {
-			if (!held.run || !hasBox(container.getBoundingClientRect())) return;
+			if (!hasBox(container.getBoundingClientRect())) return cutWashes(slots);
+			if (!held.run) return;
 			const trip = held.run;
 			held.run = undefined;
 			try {
@@ -210,10 +235,60 @@ export function createBridge(
 		next = undefined;
 	}
 
+	function followEdit(field: string, pos?: number, arriving = false): void {
+		if (pos === undefined) followField(field, arriving);
+		else
+			locate(
+				field,
+				pos,
+				(region) => land(region, field, pos, arriving),
+				() => followField(field, arriving)
+			);
+	}
+
+	function followField(field: string, arriving: boolean): void {
+		cancel();
+		const port = container.getBoundingClientRect();
+		if (!hasBox(port)) {
+			held.run = () => followEdit(field, undefined, true);
+			return;
+		}
+		// Read once however far the climb goes, since a read marshals every placement.
+		let read: readonly FieldRegion[] | undefined;
+		const regions = (): readonly FieldRegion[] => (read ??= session.regions());
+		let boxes: readonly FieldRegion[] = [];
+		for (let at: string | undefined = field; at && !boxes.length; at = enclosing(at))
+			boxes = boxesForField(at, session.fieldBoxes(at), regions);
+		const rects = boxes.flatMap(({ page, rect }) => {
+			const slot = slots[page];
+			return slot ? [measure(slot, rectToPercent(rect, slot.size))] : [];
+		});
+		if (!rects.length) return;
+		const shown = rects.find((r) => inView(r, port));
+		if (arriving || !shown) washBoxes(slots, field, boxes);
+		if (shown) return reveal(shown, port);
+		const middle = port.top + port.height / 2;
+		const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom);
+		const nearest = rects.reduce((a, b) => (away(b) < away(a) ? b : a));
+		if (nearest.height < port.height) return centre(nearest, port);
+		// Taller than the pane, so it is read from its head.
+		container.scrollTop += nearest.top - port.top - GUTTER;
+		reveal(nearest, port);
+	}
+
 	function focusPosition(field: string, pos: number): void {
+		locate(field, pos, (region) => land(region, field, pos, false));
+	}
+
+	function locate(
+		field: string,
+		pos: number,
+		found: (region: FieldRegion) => void,
+		missing?: () => void
+	): void {
 		cancel();
 		if (asked) {
-			next = () => focusPosition(field, pos);
+			next = () => locate(field, pos, found, missing);
 			return;
 		}
 		const trip = (asked = { wanted: true });
@@ -225,7 +300,9 @@ export function createBridge(
 		void take(
 			() => session.locate(field, pos),
 			(region) => {
-				if (over() && region) land(region, field, pos);
+				if (!over()) return;
+				if (region) found(region);
+				else missing?.();
 			},
 			(err) => {
 				if (over()) fault(err);
@@ -233,26 +310,45 @@ export function createBridge(
 		);
 	}
 
-	function land(region: FieldRegion, field: string, pos: number): void {
+	/** The caret's line across its field. */
+	function lineOf({ page, rect }: FieldRegion, field: string): Pick<FieldRegion, 'page' | 'rect'> {
+		const [x0, y0, x1, y1] = rect;
+		const across = session
+			.fieldBoxes(field)
+			.find((b) => b.page === page && b.rect[1] <= y1 && b.rect[3] >= y0);
+		return { page, rect: [across?.rect[0] ?? x0, y0, across?.rect[2] ?? x1, y1] };
+	}
+
+	function land(region: FieldRegion, field: string, pos: number, arriving: boolean): void {
 		const slot = slots[region.page];
 		if (!slot) return;
 		// Held before the fold test, which would call a zero-sized pane clear. The request is held,
 		// so it re-locates against the compile current on return.
 		const port = container.getBoundingClientRect();
 		if (!hasBox(port)) {
-			held.run = () => focusPosition(field, pos);
+			held.run = () => followEdit(field, pos, true);
 			return;
 		}
 		// Called per keystroke, so it moves the pane only when the caret has left the fold; across,
 		// the least trip.
 		const target = measure(slot, rectToPercent(region.rect, slot.size));
-		if (clearOfTheFold(target, port)) reveal(target, port);
-		else centre(target, port);
+		// A caret typed past the fold is half a pane from its centre. One further off was not followed
+		// there by eye, so its line is shown.
+		const travel = Math.abs(target.top + target.height / 2 - (port.top + port.height / 2));
+		if (arriving || travel > port.height) washBoxes(slots, field, [lineOf(region, field)]);
+		if (clearOfTheFold(target, port)) return reveal(target, port);
+		if (!inView(target, port)) return centre(target, port);
+		// Still in view, so the least trip down too: the line under the reader's eye stays there.
+		const room = clearance(target, port);
+		const above = target.top - room - port.top;
+		container.scrollTop += above < 0 ? above : target.bottom + room - port.bottom;
+		reveal(target, port);
 	}
 
 	return {
 		scrollToField,
 		focusPosition,
+		followEdit,
 		cancel,
 		destroy() {
 			cancel();

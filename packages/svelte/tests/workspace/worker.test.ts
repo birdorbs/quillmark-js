@@ -70,7 +70,7 @@ async function open(project?: (target: Document) => ReviewProjection) {
 		open: async () => worker.session
 	};
 	const doc = quill.seedDocument();
-	const preview = { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn() };
+	const preview = { refresh: vi.fn(), followEdit: vi.fn() };
 	const states: WorkspaceState<WorkerSession>[] = [];
 	const ws = createWorkspace({
 		engine: over,

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**The page shows every edit, and moves for nothing else.** Under `createWorkspace`, changing any field, a list row, a switch or a date brings its place on the page into view, as adding or moving a card does, where only typing in a text field did. Entering a field and moving the caret no longer move the page, and scrolling the page by hand holds it until the next edit. `WorkspacePreview` takes `followEdit` where it took `focusPosition` and `endFollow`; `<Preview>`, `<Fill>` and `createPreview` have it.
+
 **An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
 
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.

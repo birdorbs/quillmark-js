@@ -122,7 +122,7 @@ function surfaces(project?: (target: Document) => ReviewProjection) {
 			revealReview: vi.fn(),
 			...(project && { projectReview: vi.fn(project) })
 		},
-		preview: { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn(), markField: vi.fn() }
+		preview: { refresh: vi.fn(), followEdit: vi.fn(), markField: vi.fn() }
 	};
 }
 
@@ -307,17 +307,47 @@ describe('the diagnostics', () => {
 });
 
 describe('the caret bridge', () => {
-	it('lands a pick in the editor and follows the caret in the preview', async () => {
-		const { ws, settled, editor, preview } = open();
+	it('lands a pick in the editor', async () => {
+		const { ws, settled, editor } = open();
 		await settled();
 		const at = { field: 'main.pages' };
 		ws.preview.onPick(at);
 		expect(editor.setCaret).toHaveBeenCalledWith(at);
-		const place = { field: 'main.pages', pos: 0 };
-		ws.editor.onCaretMove(place);
-		expect(preview.focusPosition).toHaveBeenCalledWith(place);
-		ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
-		expect(preview.endFollow).toHaveBeenCalledOnce();
+	});
+
+	it('moves the page for no focus and no caret, and for each edit', async () => {
+		const { ws, settled, preview } = open();
+		await settled();
+		const cardId = 'main';
+		const last = (at: object): void => expect(preview.followEdit).toHaveBeenLastCalledWith(at);
+		ws.editor.onActiveLeafChange({ field: 'main.people[1]', cardId });
+		ws.editor.onCaretMove({ field: 'main.body', pos: 4 });
+		expect(preview.followEdit).not.toHaveBeenCalled();
+
+		ws.editor.onChange({ source: 'field', cardId, path: 'main.people' });
+		last({ field: 'main.people[1]' });
+		ws.editor.onChange({ source: 'field', cardId, path: 'main.pages' });
+		last({ field: 'main.pages' });
+		ws.editor.onChange({ source: 'prose', cardId, path: 'main.body' });
+		last({ field: 'main.body', pos: 4 });
+		ws.editor.onCaretMove({ field: 'main.body', pos: 5 });
+		last({ field: 'main.body', pos: 5 });
+
+		await Promise.resolve();
+		ws.editor.onCaretMove({ field: 'main.body', pos: 9 });
+		last({ field: 'main.body', pos: 5 });
+	});
+
+	it('follows a moved card, and no removed one', async () => {
+		const { ws, settled, preview } = open();
+		await settled();
+		const path = 'cards.note[2]';
+		const op = { op: 'move', from: 0, to: 2 } as const;
+		ws.editor.onChange({ source: 'structure', cardId: 'a', path, op });
+		expect(preview.followEdit).toHaveBeenLastCalledWith({ field: path });
+		expect(preview.markField).toHaveBeenLastCalledWith(undefined);
+		ws.editor.onChange({ source: 'structure', cardId: 'b', op: { op: 'remove', at: 0 } });
+		expect(preview.followEdit).toHaveBeenCalledOnce();
 	});
 
 	it('marks the active field on the page until the focus leaves the editor', async () => {
@@ -443,7 +473,7 @@ describe('the teardown', () => {
 		expect(states).toHaveLength(seen);
 		expect(editor.setCaret).not.toHaveBeenCalled();
 		expect(preview.refresh).not.toHaveBeenCalled();
-		expect(preview.focusPosition).not.toHaveBeenCalled();
+		expect(preview.followEdit).not.toHaveBeenCalled();
 	});
 });
 
@@ -565,8 +595,9 @@ describe('the review projection', () => {
 		await settled();
 		ws.editor.onReviewDrawn(drawn('proposal'));
 
+		ws.editor.onChange({ source: 'prose', cardId: 'main', path: 'main.pages' });
 		ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
-		expect(preview.focusPosition).toHaveBeenCalledWith({ field: 'main.pages', pos: 1 });
+		expect(preview.followEdit).toHaveBeenLastCalledWith({ field: 'main.pages', pos: 1 });
 
 		ws.preview.onPick(added);
 		expect(editor.revealReview).toHaveBeenCalledWith('proposal');

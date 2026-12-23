@@ -149,3 +149,62 @@ describe('the fold guard', () => {
 		expect(clearOfTheFold(span(20, 400), track)).toBe(false);
 	});
 });
+
+describe('the follow of an edit', () => {
+	const PORT_H = 800;
+	/** A bridge over one page 3000px tall in an 800px pane, each field's boxes placed by their top
+	 *  edge in CSS px, `scrollTop` standing in for the pane's scroll. */
+	function following(fields: Record<string, number[]>) {
+		const container = document.createElement('div');
+		container.getBoundingClientRect = () =>
+			({ left: 0, right: 600, top: 0, bottom: PORT_H, width: 600, height: PORT_H }) as DOMRect;
+		const page = { widthPt: 600, heightPt: 3000 };
+		const el = container.appendChild(document.createElement('div'));
+		const append = el.appendChild.bind(el);
+		el.appendChild = <T extends Node>(node: T): T => {
+			const marker = node as unknown as HTMLElement;
+			marker.getBoundingClientRect = () => {
+				const top = (parseFloat(marker.style.top) / 100) * 3000 - container.scrollTop;
+				const height = (parseFloat(marker.style.height) / 100) * 3000;
+				return { left: 10, right: 110, width: 100, top, height, bottom: top + height } as DOMRect;
+			};
+			return append(node);
+		};
+		const regions = Object.entries(fields).flatMap(([field, tops]) =>
+			tops.map((top) => ({ field, page: 0, rect: [10, 3000 - top - 20, 110, 3000 - top] }))
+		);
+		const session = {
+			regions: () => regions,
+			fieldBoxes: () => []
+		} as unknown as LiveSession;
+		const slots = [{ page: 0, size: page, el, layer: el }] as unknown as PageSlot[];
+		return { container, bridge: createBridge(session, container, slots, undefined) };
+	}
+	/** Where a 20px box at `top` puts the scroll once it is centred. */
+	const centred = (top: number) => top + 10 - PORT_H / 2;
+
+	it('moves nothing while any of the boxes is in view, and else goes to the nearest', () => {
+		const { container, bridge } = following({ 'main.title': [100, 1500, 2900] });
+		container.scrollTop = 50;
+		bridge.followEdit('main.title');
+		expect(container.scrollTop).toBe(50);
+		container.scrollTop = 600;
+		bridge.followEdit('main.title');
+		expect(container.scrollTop).toBeCloseTo(centred(1500));
+	});
+
+	it('goes to the row, then the card, of a field that prints nothing', () => {
+		const { container, bridge } = following({
+			'main.people[0].name': [100],
+			'main.people[1].name': [2000],
+			'cards.note[0].label': [2500]
+		});
+		bridge.followEdit('main.people[1].lead');
+		expect(container.scrollTop).toBeCloseTo(centred(2000));
+		container.scrollTop = 0;
+		bridge.followEdit('cards.note[0].tone');
+		expect(container.scrollTop).toBeCloseTo(centred(2500));
+		bridge.followEdit('main.setting');
+		expect(container.scrollTop).toBeCloseTo(centred(2500));
+	});
+});
