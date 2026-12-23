@@ -638,6 +638,53 @@
 	min-height: 24px;
 }
 
+/* Guided: an unanswered field says whether the document needs it, and a sample a new card
+   arrives with stays in the voice of a placeholder until it is typed over. */
+.flat.guided [data-title] .ProseMirror {
+	min-height: 1.25em;
+}
+.flat.guided [data-title][data-ask='need'] .ProseMirror > :first-child::before,
+.flat.guided
+	.qm-field:not([data-title], [data-row])[data-ask]:not([data-ask=''], [data-ask-label])
+	.ProseMirror
+	> :first-child::before,
+.flat.guided
+	[data-row]
+	.ProseMirror
+	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
+	content: var(--invite);
+	float: left;
+	height: 0;
+	color: var(--_qm-ink-label);
+	pointer-events: none;
+}
+.flat.guided [data-ask='spare'][data-ask-label] .qm-field-label::after {
+	content: '\a0· Optional';
+	font-weight: 400;
+}
+/* A row's label column has no room for the word beside a date's own hint. */
+@media (width < 40rem) {
+	.flat.guided.rows [data-ask='spare'][data-ask-label][data-row] .qm-field-label::after {
+		content: none;
+	}
+}
+/* The help glyph takes no press until it shows, and then none past its own box. */
+.flat.guided [data-row]:not(:focus-within) > .qm-field-label-row > .qm-field-hint {
+	pointer-events: none;
+}
+.flat.guided [data-sample] .ProseMirror,
+.flat.guided .qm-input[data-sample] {
+	color: var(--_qm-ink-label);
+	font-style: italic;
+}
+.flat.guided [data-row] {
+	cursor: text;
+}
+.flat.guided [data-row]:has(.qm-select),
+.flat.guided [data-row]:has(.qm-select) .qm-field-label {
+	cursor: pointer;
+}
+
 /* The body, which is the page. */
 .flat .qm-card .qm-body-leaf.qm-body-leaf {
 	margin: 4px var(--_qm-column) 0;

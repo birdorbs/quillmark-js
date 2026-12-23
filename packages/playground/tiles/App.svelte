@@ -11,6 +11,7 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import { dropTips, keepOpen, markRows, numberCards, raiseTitle } from '../sheet/flat';
+	import { invite, openNeeded, pressWhole } from '../sheet/guide';
 	import './tiles.css';
 	import '../sheet/flat.css';
 
@@ -231,7 +232,8 @@
 		['chips', 'Chips'],
 		['steady', 'Steady chips']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('rows');
+	let fields = $state<(typeof FIELDS)[number][0]>('steady');
+	let guided = $state(true);
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -252,6 +254,7 @@
 			markRows(within);
 			numberCards(within);
 			dropTips(within);
+			if (guided) invite(within, open!.quill.schema);
 			where();
 		};
 		// A focused field leaves the page mid-teardown, where a write to state is refused.
@@ -265,7 +268,10 @@
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
 		settle();
+		if (guided) openNeeded(within);
+		const unpress = guided ? pressWhole(within) : undefined;
 		return () => {
+			unpress?.();
 			watch.disconnect();
 			within.removeEventListener('scroll', where);
 			within.removeEventListener('focusout', left);
@@ -326,6 +332,14 @@
 					<button aria-pressed={fields === name} onclick={() => (fields = name)}>{title}</button>
 				{/each}
 			</div>
+			<button
+				class="verb"
+				aria-pressed={guided}
+				onclick={() => {
+					guided = !guided;
+					void show(picked);
+				}}>Guided</button
+			>
 		{/if}
 		{#if tiles && !solo}
 			<div class="pair wide" role="group" aria-label="Section style">
@@ -342,7 +356,7 @@
 			class={[
 				'edit',
 				solo
-					? ['flat', fields]
+					? ['flat', fields, { guided }]
 					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"
