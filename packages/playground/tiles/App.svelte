@@ -248,16 +248,23 @@
 			dropTips(within);
 			where();
 		};
+		// A focused field leaves the page mid-teardown, where a write to state is refused.
+		let after = 0;
+		const left = () => {
+			clearTimeout(after);
+			after = window.setTimeout(settle);
+		};
 		const watch = new MutationObserver(settle);
 		watch.observe(within, { childList: true, characterData: true, subtree: true });
 		within.addEventListener('scroll', where, { passive: true });
-		within.addEventListener('focusout', settle);
+		within.addEventListener('focusout', left);
 		const release = keepOpen(within);
 		settle();
 		return () => {
 			watch.disconnect();
 			within.removeEventListener('scroll', where);
-			within.removeEventListener('focusout', settle);
+			within.removeEventListener('focusout', left);
+			clearTimeout(after);
 			release();
 		};
 	});
