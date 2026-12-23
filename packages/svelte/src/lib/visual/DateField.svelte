@@ -72,7 +72,8 @@
  drawn over whatever day the primitive holds, until a month and a year that have it make a
  date of it, as 29 February waits on its year. Leaving with no such date puts back the value
  the focus found, then hands the text up for the writer to refuse: its message draws, and the
- digits stand to be mended (`refused`).
+ digits stand to be mended (`refused`), at full ink over a default. A value another writer
+ stores meanwhile drops the typed day and is the one put back.
 
  The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
@@ -197,8 +198,15 @@
 	let dayKey = '';
 	/** The day a month's or a year's digit was typed over. */
 	let dayBefore: number | undefined;
-	/** The value the focus found. */
+	/** The value the focus found, or another writer's since. */
 	let entered: string | undefined;
+	/** The value last read, and the one last handed up. */
+	let seen = untrack(() => value);
+	let committed = seen;
+	function commit(next: string | undefined): void {
+		committed = next;
+		onCommit(next);
+	}
 	/** Remounts the primitive when bumped (see the header). */
 	let generation = $state(0);
 	// Driven controlled (`value` + `onValueChange`, never `bind:`) so reconciliation
@@ -217,10 +225,16 @@
 	// honestly: the ghost would claim it unset. Held as the parsed value rather than
 	// a boolean so the substitution below narrows on the one fact it needs.
 	const ghost = $derived(value == null && local === '' && !held ? fallbackDate : undefined);
-	const seated = $derived(value == null && seat && local !== '');
+	const seated = $derived(value == null && seat && local !== '' && !refused);
 	/** Who put `today` here, while the field follows the render date. */
 	const follows = $derived(
-		local === TODAY ? 'authored' : value == null && fallback === TODAY ? 'default' : undefined
+		refused
+			? undefined
+			: local === TODAY
+				? 'authored'
+				: value == null && fallback === TODAY
+					? 'default'
+					: undefined
 	);
 
 	function write(next: string): void {
@@ -229,7 +243,7 @@
 		partial = false;
 		local = next;
 		seat = false;
-		onCommit(next);
+		commit(next);
 	}
 	function toggle(): void {
 		write(follows ? renderDate().toString() : TODAY);
@@ -318,7 +332,7 @@
 		refused = undefined;
 		held = partial = false;
 		local = next;
-		onCommit(next);
+		commit(next);
 	}
 	function putBack(): void {
 		typedDay = refused = undefined;
@@ -328,18 +342,33 @@
 	/** Leaving with a typed day drawn. */
 	function leaveTyped(day: string): void {
 		if (typedDate() || !reported || reported.year < WHOLE_YEAR) {
-			if (refused) onCommit(refused.over);
+			if (refused) commit(refused.over);
 			return putBack();
 		}
 		const text = spell(reported).replace(/-\d\d(?=T|$)/, `-${day.padStart(2, '0')}`);
 		if (refused?.text === text) return;
 		refused = { text, over: entered, at: local };
-		if (value !== entered) onCommit(entered);
-		onCommit(text);
+		seat = false;
+		if (value !== entered) commit(entered);
+		commit(text);
 	}
-	// A value that is neither the one refused nor the one it stands over is another writer's.
+	/** Another writer's value stands over what is typed here. */
+	function yieldTo(next: string | undefined): void {
+		entered = committed = next;
+		reported = toDateValue(span(next) ?? '');
+		dayKey = '';
+		dayBefore = undefined;
+		if (refused) putBack();
+		else typedDay = undefined;
+	}
 	$effect.pre(() => {
-		if (refused && value !== refused.text && value !== refused.over) untrack(putBack);
+		const next = value;
+		untrack(() => {
+			if (next === seen) return;
+			seen = next;
+			const own = refused ? next === refused.text || next === refused.over : next === committed;
+			if (!own) yieldTo(next);
+		});
 	});
 
 	/** Focus moving between segments is neither an entry nor a leaving. */
@@ -371,7 +400,7 @@
 	/** Every segment empty: the blank, written at once. */
 	function clear(): void {
 		const blank = fallbackDate ? '' : undefined;
-		if (value !== blank || refused) onCommit(blank);
+		if (value !== blank || refused) commit(blank);
 		refused = undefined;
 	}
 	function leave(e: FocusEvent): void {
@@ -386,7 +415,7 @@
 		partial = false;
 		if (emptied && !filled()) clear();
 		else if (refused) {
-			onCommit(refused.over);
+			commit(refused.over);
 			putBack();
 		} else if (typing || (!value && (emptied || (!seated && filled())))) generation++;
 	}
@@ -485,7 +514,7 @@
 				held = false;
 				refused = undefined;
 				local = next;
-				onCommit(next);
+				commit(next);
 			}}
 		>
 			<!-- `data-ghosted` states the rung the way the enum trigger does. The date

@@ -27,10 +27,20 @@ schema:
           due: { type: date }
 `);
 
-function open(line = ''): { dated: HTMLElement; doc: Document; target: HTMLElement } {
+function open(line = ''): {
+	dated: HTMLElement;
+	doc: Document;
+	target: HTMLElement;
+	hostWrites: (due: string) => void;
+} {
 	const doc = Q.parse(`~~~\n$quill: dates@1.0.0\n$kind: main\n${line}\n~~~\n`);
-	const { target } = mountEditor(Q, doc);
-	return { dated: field(target, line.startsWith('box') ? 'Box' : 'Due'), doc, target };
+	const { target, editor } = mountEditor(Q, doc);
+	const hostWrites = (due: string) => {
+		Q.writer(doc).set('due', due);
+		editor.refresh();
+		flushSync();
+	};
+	return { dated: field(target, line.startsWith('box') ? 'Box' : 'Due'), doc, target, hostWrites };
 }
 const segment = (scope: HTMLElement, part: string): HTMLElement =>
 	scope.querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
@@ -129,6 +139,46 @@ describe('a day its month lacks', () => {
 		expect(drawn(dated)).toBe('12/25/2025');
 		expect(said(dated)).toBeUndefined();
 		expect(doc.getStored('due')).toBe('2025-12-25');
+	});
+});
+
+describe('a date another writer stores while one is typed', () => {
+	it('stands once the focus leaves, with the typed day dropped', () => {
+		const { dated, doc, hostWrites } = open('due: 2025-12-25');
+		typeDate(dated, '0431');
+		expect(drawn(dated)).toBe('04/31/2025');
+		hostWrites('2026-01-01');
+		expect(drawn(dated)).toBe('01/01/2026');
+		leave();
+		expect(drawn(dated)).toBe('01/01/2026');
+		expect(said(dated)).toBeUndefined();
+		expect(doc.getStored('due')).toBe('2026-01-01');
+	});
+
+	it('is the one put back under a day typed after it, refused in its month', () => {
+		const { dated, doc, hostWrites } = open('due: 2025-12-25');
+		typeDate(dated, '04');
+		hostWrites('2026-02-10');
+		segment(dated, 'day').focus();
+		flushSync();
+		for (const digit of '31') press(document.activeElement as HTMLElement, digit);
+		leave();
+		expect(drawn(dated)).toBe('02/31/2026');
+		expect(said(dated)).toBe(REFUSED);
+		expect(doc.getStored('due')).toBe('2026-02-10');
+	});
+
+	it('takes the place of a refused one being mended', () => {
+		const { dated, doc, hostWrites } = open('due: 2025-12-25');
+		typeDate(dated, '04312026');
+		leave();
+		segment(dated, 'day').focus();
+		flushSync();
+		hostWrites('2026-01-01');
+		leave();
+		expect(drawn(dated)).toBe('01/01/2026');
+		expect(said(dated)).toBeUndefined();
+		expect(doc.getStored('due')).toBe('2026-01-01');
 	});
 });
 
