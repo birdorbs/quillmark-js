@@ -108,37 +108,14 @@
 </aside>
 
 <style>
-	/* A drawer under `main`, not a block beside it: a square top pulled up by the radius
-	 so `main`'s rounded bottom corners sit over it, and inset by three eighths of that
-	 radius: its sides meet the corner's curve low, where it has nearly run flat, so the
-	 drawer stands almost the card's width without the wedge a side meeting the curve's
-	 steep part cuts. A fraction of the radius, so the meeting holds at any radius.
-	 Document-level guidance is the main card's, not a card of its own.
-
-	 What it must never read as is the body's next paragraph. It opens a document the
-	 template seeded, so the body above it is usually empty, and the blank region runs
-	 straight to its edge. So the drawer is another plane, the well a field sits in, and
-	 the card's bottom edge on it is the seam; a hairline round its other three sides
-	 keeps it off the page, whose tone the well shares. That hairline is the one between
-	 the card's fields and its body, resolved against the card: the translucent rung would
-	 land on the well a step darker and read as a second line. The tip is chrome: the label face,
-	 size and ink, where the body is written ink. No hue: hue is for state.
-
-	 Down, the top is a block gap below the seam and the bottom the card's inset rung.
-	 Across, the inset and the hairline are taken back from the text column, so the tip
-	 starts on the edge the body's lines do. */
+	/* The page's margin note, under the main card's fields and body: a hairline parts it from
+	 the text over it, short of a card's rule in both weight and length, and its ink, face and
+	 size are the label's where the body is written ink. It draws no box, being nothing to type
+	 in. */
 	.qm-tips {
-		margin: calc(var(--_qm-radius) * -1) calc(var(--_qm-radius) * 3 / 8) 0;
-		border: var(--_qm-border-width) solid var(--_qm-well-edge-card);
-		border-top: none;
-		border-radius: 0 0 var(--_qm-radius) var(--_qm-radius);
-		padding: calc(var(--_qm-space-3) + var(--_qm-radius))
-			calc(
-				var(--_qm-card-inset) + var(--_qm-column) - var(--_qm-radius) * 3 / 8 -
-					var(--_qm-border-width)
-			)
-			var(--_qm-space-3);
-		background: var(--_qm-surface-sunken);
+		margin-block-start: var(--_qm-space-4);
+		border-block-start: var(--_qm-border-width) solid var(--_qm-border);
+		padding-block-start: var(--_qm-space-3);
 		font-family: var(--_qm-font);
 		font-size: var(--_qm-text-label);
 		line-height: var(--_qm-leading-body);
@@ -146,8 +123,7 @@
 		cursor: default;
 	}
 	/* Centred on the first line, so a one-line tip and its controls share a row. The last
-	 box ends on the column, not its glyph's ink: pulled out to the ink, the box's focus
-	 ring would cross the drawer's edge. */
+	 box ends on the column. */
 	.qm-tips-nav {
 		float: right;
 		display: flex;
@@ -169,7 +145,7 @@
 	 take a third of a phone's column and the tip wraps beside them. Each target keeps the
 	 floor, but its sides overhang the row by the difference from a line's height, over
 	 the gap and the counter, which take no press. The last box keeps its end on the
-	 column, so its focus ring stays inside the drawer. */
+	 column. */
 	@media (pointer: coarse) {
 		.qm-tips-btn {
 			margin-inline: calc((1lh - var(--_qm-tap-min)) / 2);
@@ -209,12 +185,7 @@
 		color: inherit;
 		text-decoration: underline;
 	}
-	/* Forced colours drop the plane, so the drawer's edge takes the one `main` draws
-	 there and `main`'s own bottom edge is the seam. */
 	@media (forced-colors: active) {
-		.qm-tips {
-			border-color: CanvasText;
-		}
 		.qm-tips-btn:disabled {
 			color: GrayText;
 		}

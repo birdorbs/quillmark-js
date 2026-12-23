@@ -18,6 +18,10 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The interior DOM is not contract**, so the surfaces can re-cut it. The contract is THEMING's dials and mounted root classes.
 
+**Only the input is raised.** The editor is one page: a card starts under a rule and its title, and its labels, sections and body lie flat on the page's own tone. A box, brighter than the page and edged, means one thing, that a value is typed or picked there, so a reader finds what to fill in by looking. A list, a table and a matrix are one box each, with their rows as lines inside it. Rejected: cards as planes, a tray per section, a tint per field and a vertical per nesting level, each of which spent the same mark on structure and left the fields to be found by reading.
+
+**Structure is told by shape and never by a fainter copy of the same mark.** A card's rule runs the width of the page and a break in a body is a short centred one; a section's name is set in behind a solid triangle and a heading in a body is bold on the text's own edge; a record opens behind a stroked chevron.
+
 ## The boundary
 
 **Adding a construct upstream is a compile error here.** Block kinds, container kinds, mark types and island types are closed past their `x-` names, and each place that names a set names it against the boundary's own union (an exhaustive `switch`, a `satisfies`, a `Record` keyed by the union). Rejected: a literal check, which compiles unchanged against a widened union and silently drops the new member.
@@ -27,6 +31,10 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 **A content field is read through the schema, never raw.** A field can rest as a content object or as the authored string a transport-door load left, and the reader decodes by declared type at any depth, so the storage form is never the editor's business.
 
 ## The visual editor
+
+**One section is open at a time in each card.** Opening another closes it, so the body under the sections stays near and a long form keeps the length of its longest part. The pressed header holds its place on the screen as the one above it shuts (`hold.ts`), because a press on what then stands under the finger would open a third. A shut section says nothing of what it holds but a mark, that an error or a proposal is under it.
+
+**A card's controls never narrow its title past reading.** The title wraps in the width it has and the controls stay on its first line; where the header is narrow they are one button and a menu. A title held at the top of a pane is cut to one line and says so with an ellipsis, and opens whole when the caret enters it.
 
 **Each content leaf is its own ProseMirror state, view, history and plugins**, and a Svelte tree renders the schema around them. Rejected: one PM document spanning the page, which would re-encode the document's schema tree as nodes and re-derive every address from tree position, through a serializer, a patched parser and a lossy fallback.
 

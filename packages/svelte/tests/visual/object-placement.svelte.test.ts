@@ -68,7 +68,7 @@ describe('object properties', () => {
 			grade: false,
 			branch: false,
 			street: true,
-			opened: true
+			opened: false
 		});
 
 		const jobs = field(target, 'Jobs');

@@ -86,18 +86,18 @@
 	   dark is the mounting site's, like every other value here (THEMING.md
 	   §"The surface follows your colour scheme").
 
-	   `--qm-bg` is the card, not the column behind it: the plane content is
-	   written on, which is also the preview's paper. Everything else is a step
-	   off it, and the column is a step down. */
+	   `--qm-bg` is what is written on: a field's box, and the preview's paper.
+	   Everything else is a step off it, and the page the fields stand on is a step
+	   down. */
 	--_qm-bg: var(--qm-bg, light-dark(#fff, #272729));
 	--_qm-fg: var(--qm-fg, light-dark(#1c1c1c, #d7dadc));
 	/* Neutral: the surface spends no hue on a state it can draw in grey. The pair
-	   clears WCAG 2.4.11's 3:1 against the card at both poles, at 4.8:1 and 5.8:1. */
+	   clears WCAG 2.4.11's 3:1 against the field at both poles, at 4.8:1 and 5.8:1. */
 	--_qm-accent: var(--qm-accent, light-dark(#71717a, #a1a1aa));
 	/* One of the two hues the surface spends, each on a state. Each pole is
 	   its own figure rather than one ink shown twice: a hue calibrated against
 	   white reads as a stain on a dark card. Both clear WCAG 1.4.3's 4.5:1 against
-	   the card, which is the bar the label rung asks for and the one the glyphs
+	   the field, which is the bar the label rung asks for and the one the glyphs
 	   drawn in this hue clear on the way past 1.4.11's 3:1. Dark enough at its own
 	   pole to carry a label at 4.5:1, so a filled chip needs no third figure. The
 	   figures are the host scale's (`preset/scale.css`), so a page's status line
@@ -122,81 +122,76 @@
 	   inverting the poles inverts that half of the scale. The percentages are
 	   calibrated to the light-mode literals they stand in for (35% ≈ #555).
 
-	   Planes are the half that does not read the ink pole, because what makes a
-	   card read as a card is that it is the brighter plane, in both schemes
-	   alike (INVARIANTS §Styling). A plane stepped toward the ink is right in
-	   dark and inverted in light, where it darkens the card below the page it
-	   floats on. So `sunken` and `well` step toward shadow and `raised` toward
-	   light, and the base plane — a card, the preview's paper — is the pole
-	   itself.
+	   Planes are the half that does not read the ink pole, because what makes a field
+	   read as raised is that it is the brighter plane, in both schemes alike
+	   (INVARIANTS §Styling). A plane stepped toward the ink is right in dark and
+	   inverted in light, where it darkens the field below the page it stands on. So
+	   `page`, `sunken` and `well` step toward shadow and `raised` toward light, and
+	   the base plane — a field, the preview's paper — is the pole itself.
 
-	   One plane sinks, in two roles. `well` is the hole cut into a card: the link
-	   prompt and the one native select, which draw no edge, so the step is the
-	   whole of what says a value is typed there, and a table's active row. `sunken` is the ground — the
-	   column behind the cards, the desk behind the sheets — and it is the same
-	   tone: a card draws no edge either, so the step off the ground is the whole
-	   of where one card stops and the next starts, and the well's step is one
-	   that carries that at the light pole. The order is card, then ground
-	   and well together, at both poles.
+	   `page` is the editor's one continuous ground: titles, labels and the body lie
+	   on it, and a field is the only thing that stands off it. The step is a hair at
+	   the light pole, where the field's edge and `--_qm-rise` carry the rest, and the
+	   whole of what a dark surface has to spend at the dark one. `sunken` is the desk
+	   behind the preview's sheets, and `well` the same tone cut into a floating
+	   surface or a table's active row.
 
-	   How far it sinks is a function of the card's own L, not of the scheme the
-	   host declared: a dark surface has to spend more of what little it has
-	   before the card above it reads as lifted, so the two calibrated distances
-	   — 0.04 off white, 0.0547 off the dark default — interpolate linearly
-	   between. A card pinned at neither pole takes a proportionate step whatever
-	   `color-scheme` says, which is the half of the derivation that reads a
-	   colour rather than a declaration.
-
-	   It sinks by subtraction where every other rung mixes: a mix toward black
-	   is a ratio, so it scales what it takes and pulls the result toward
-	   neutral, and a ground is a fixed distance. `a b` pass through, so the
-	   plane keeps the pole's hue and a turned `--qm-bg` tints it. The defaults
-	   land within a channel of `#f2f2f2` and `#1a1a1c`. Below L ≈ 0.06 the
-	   plane clamps to black, which is where a near-black card leaves no room
-	   for a ground of its own. */
+	   How far each sinks is a function of the pole's own L, not of the scheme the
+	   host declared, so a `--qm-bg` pinned at neither pole takes a proportionate step
+	   whatever `color-scheme` says. They sink by subtraction where every other rung
+	   mixes: a mix toward black is a ratio, so it scales what it takes and pulls the
+	   result toward neutral, and a ground is a fixed distance. `a b` pass through, so
+	   the plane keeps the pole's hue and a turned `--qm-bg` tints it. On the defaults
+	   the page lands within a channel of `#fafafa` and `#1a1a1c`. */
 	--_qm-surface: var(--_qm-bg);
+	--_qm-page: oklab(from var(--_qm-bg) calc(l - (0.015 + 0.0548 * (1 - l))) a b);
 	--_qm-surface-well: oklab(from var(--_qm-bg) calc(l - (0.04 + 0.0202 * (1 - l))) a b);
 	--_qm-surface-sunken: var(--_qm-surface-well);
-	/* A field's edge, drawn inside it: the blank on a printed form. It rests at the label
-	   ink, so an empty field reads as a control on its own, well past 3:1 against the
-	   card (WCAG 1.4.11), and the label over it names it at the same depth. The field the
-	   focus is in takes the full ink. */
-	--_qm-well-edge: var(--_qm-ink-label);
-	--_qm-well-edge-active: var(--_qm-ink);
-	/* The resting edge as it lands on the card, for a stroke drawn over another plane
-	   that has to read as the same line as one drawn on the card. */
-	--_qm-well-edge-card: color-mix(in oklab, var(--_qm-fg), var(--_qm-surface) 35%);
+	/* A field's edge, drawn inside it. It is one of three marks of a raised box, with the
+	   plane and `--_qm-rise`, and the label over the box names it, so at rest it stays a
+	   hairline a page of fields can carry; under `prefers-contrast: more` it is the whole
+	   of the mark and takes the full ink. The field the focus is in takes the label ink,
+	   past 3:1 over the field and the page (WCAG 1.4.11). The arms differ because a dark
+	   plane needs more of the ink for the same line. */
+	--_qm-well-edge: light-dark(
+		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 19%),
+		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 25%)
+	);
+	--_qm-well-edge-active: var(--_qm-ink-label);
+	/* The rule over a card, the page's strongest line: it parts two documents' worth of
+	   fields, where a hairline inside a card parts two rows. */
+	--_qm-divider: color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 32%);
 	/* `raised` is the same ramp spelled as a mix, its step 0.08 × (1 − l): the light
-	   arm is zero, a white card having nowhere further to go, so a floating surface
+	   arm is zero, a white field having nowhere further to go, so a floating surface
 	   separates on its hairline and `--_qm-lift` there and the step joins them in
 	   dark. */
 	--_qm-surface-raised: color-mix(in oklab, var(--_qm-bg), #fff 8%);
 	/* A step toward the ink laid over whatever plane is under it, rather than a tone off
-	   the card: a hover lands on the card, a well, a band and a floating surface, and a
+	   the field: a hover lands on the field, a well, a band and a floating surface, and a
 	   fixed tone stepped off the first sits level with `raised` in dark. Translucent, as
 	   the accent's tint is, so the step is the same over each. */
 	--_qm-surface-hover: color-mix(in oklab, var(--_qm-fg) 8%, transparent);
-	/* A band laid on the card rather than cut into it: a table's header, the pill a
+	/* A band laid on the field rather than cut into it: a table's header, the pill a
 	   grip draws, the off switch's track and the unticked box. A resting fill, where
 	   `hover` above is a state, so the two have to be told apart on a card that shows
 	   both at once: each arm stands one ground step past the hover step at its pole,
-	   which lands the band two steps off the card in dark and a little over in light.
+	   which lands the band two steps off the field in dark and a little over in light.
 	   It steps toward the ink at both poles, a shade under white in light and a shade
-	   over the card in dark, where `well` sinks to a black stripe. */
+	   over the field in dark, where `well` sinks to a black stripe. */
 	--_qm-surface-band: light-dark(
 		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 12%),
 		color-mix(in oklab, var(--_qm-bg), var(--_qm-fg) 18%)
 	);
-	/* The one stroke: a card's two horizontals, a section's and a subform's verticals,
+	/* The one stroke inside the page: a blockquote's vertical, a tip's rule, a picker's rows,
 	   a table's frame and the lines between its cells, a floating surface's edge, the
-	   popover's divider. One and a half ground steps off the card at both poles, the
-	   same derivation the well takes, so a hairline stands off the card by the same
-	   measure a card stands off the ground whatever the scheme. Toward the ink, which
+	   popover's divider. One and a half ground steps off the field at both poles, the
+	   same derivation the well takes, so a hairline stands off the field by the
+	   measure the well sinks under it whatever the scheme. Toward the ink, which
 	   is the half of the step `light-dark()` carries: the well always sinks, a stroke
-	   darkens a light card and lightens a dark one. On the defaults the arms land near
+	   darkens a light field and lightens a dark one. On the defaults the arms land near
 	   #ececec and #3b3c3e. The multiple is the whole calibration: at it a stroke reads
 	   in light without outweighing the type beside it, and reads in dark without being
-	   the loudest line on the card. */
+	   the loudest line on the field. */
 	--_qm-border: light-dark(
 		oklab(from var(--_qm-bg) calc(l - 1.5 * (0.04 + 0.0202 * (1 - l))) a b),
 		oklab(from var(--_qm-bg) calc(l + 1.5 * (0.04 + 0.0202 * (1 - l))) a b)
@@ -212,10 +207,10 @@
 	--_qm-ink: var(--_qm-fg);
 	--_qm-ink-default: color-mix(in oklab, var(--_qm-fg), var(--_qm-bg) 20%);
 	--_qm-ink-label: color-mix(in oklab, var(--_qm-fg), var(--_qm-bg) 35%);
-	/* `label` over a floating surface. `raised` lifts the plane off the card while the rung
-	   stays where the card put it, so it stands that much nearer the plane: under 4.5:1 on
+	/* `label` over a floating surface. `raised` lifts the plane off the field while the rung
+	   stays where the field put it, so it stands that much nearer the plane: under 4.5:1 on
 	   the dark default. Here the rung lifts by the plane's own step and keeps over `raised`
-	   the distance it keeps over the card. The card's share of the mix is 35%, so the card
+	   the distance it keeps over the field. The card's share of the mix is 35%, so the field
 	   going 23% toward white under it moves the rung the 8% `raised` moves. No step over a
 	   white card, where `raised` takes none. */
 	--_qm-ink-label-raised: color-mix(
@@ -240,8 +235,8 @@
 	   it. */
 	--_qm-accent-tint: color-mix(in oklab, var(--_qm-accent) 12%, transparent);
 	/* The accent at the default rung: a mark's fill where the `default:` supplies it, a
-	   switch's checked track and a held tick's box, stepped toward the card by the
-	   ratio `default` steps the ink. What is drawn over it in the card's colour, the
+	   switch's checked track and a held tick's box, stepped toward the field by the
+	   ratio `default` steps the ink. What is drawn over it in the field's colour, the
 	   thumb and the check, holds 3:1 at both poles, at 3.3:1 and 4.2:1. */
 	--_qm-accent-default: color-mix(in oklab, var(--_qm-accent), var(--_qm-bg) 20%);
 	/* The review hue, three ways. `tint` is held under the words a proposal would add, at
@@ -250,7 +245,7 @@
 	   attention, near three times as strong: the caret in the item, a step to it, a host
 	   revealing it. `line` is the stroke through the words a
 	   proposal would take, held back so it reads under the ink rather than as it, yet at 3:1 over
-	   the card and a well at both poles, being the one mark a struck word or a tinted control's
+	   the field and a well at both poles, being the one mark a struck word or a tinted control's
 	   edge has that is not colour alone: 75% of the light pole's hue, 60% of the dark's. */
 	--_qm-review-tint: color-mix(in oklab, var(--_qm-review) 12%, transparent);
 	--_qm-review-lit: color-mix(in oklab, var(--_qm-review) 34%, transparent);
@@ -274,18 +269,21 @@
 	   is behind it and a line of text under a toolbar never reads through it. */
 	--_qm-surface-popover: color-mix(in oklab, var(--_qm-surface-raised) 96%, transparent);
 	/* What a surface with no plane under it lifts on. A tone rung cannot carry that at
-	   both poles: `raised` is a no-op against a white card (§Colour), so in light the
+	   both poles: `raised` is a no-op against a white field (§Colour), so in light the
 	   hairline is otherwise the whole separation over the body prose these float on.
 	   Offset-free is the whole of it: an offset states where the light is and no pole
 	   carries that, where a halo states occlusion. Toward black at both poles for the
 	   same reason — a crevice is darker than what surrounds it in a dark room too — so
-	   the cue means one thing whichever way the scale runs. Spent only on what floats,
-	   and the one shadow any surface casts, which is review's to hold. */
+	   the cue means one thing whichever way the scale runs. Spent only on what floats. */
 	--_qm-lift: 0 0 12px color-mix(in oklab, #000 16%, transparent);
+	/* What a field casts on the page, the one other shadow: enough under the box to say
+	   it stands off a ground it is almost the tone of in light. Nothing inside a field
+	   casts it, so a list's rows read as one box. */
+	--_qm-rise: 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
 	/* The recede ladder: a disabled affordance, a muted one, and a live one at rest
 	   that comes up under the pointer. Opacity recedes toward whatever is behind, so
 	   these invert correctly given the element's own colour is a rung. `rest` keeps a
-	   label-ink control over 3:1 on the card and the well (WCAG 1.4.11), where `idle`
+	   label-ink control over 3:1 on the field and the well (WCAG 1.4.11), where `idle`
 	   is a disabled control's, which owes no contrast. */
 	--_qm-opacity-idle: 0.35;
 	--_qm-opacity-rest: 0.75;
@@ -336,17 +334,14 @@
 
 	/* ── Geometry ──────────────────────────────────────────────────────────*/
 	/* One stroke width for every edge the chrome draws and every rule it ranks
-	   with: a control's, a floating surface's, the two closing a card's payload. A
+	   with: a control's, a floating surface's, a card's divider. A
 	   threshold rather than a rhythm choice, like the tap floor: a hairline is a
 	   hairline at any `--qm-space`, so neither derives from a dial. Both exist as rungs because
 	   `check:style`'s border-width axis can only hold a stroke against a token. */
 	--_qm-border-width: 1px;
-	/* Half a step over it, for the verticals alone — a section's, a subform's, a
-	   blockquote's. What a vertical states is depth, and depth is the one thing a
-	   reader has to find in a dense card; the strokes that rank two or edge a
-	   floating surface stay at the hairline, so the ladder is what carries the extra
-	   weight. Half, because a whole step reads as a different kind of line rather
-	   than the same one doing more work. */
+	/* Half a step over it: a blockquote's vertical, the edge of the field the focus is in,
+	   and the ring round the review item being answered. Half, because a whole step reads
+	   as a different kind of line rather than the same one doing more work. */
 	--_qm-vertical-width: 1.5px;
 	--_qm-radius: var(--qm-radius, 8px);
 	/* The interior corner, and half is the relationship rather than the number: a
@@ -376,26 +371,16 @@
 	--_qm-box-line: calc(
 		var(--_qm-text-body) * var(--_qm-leading-body) + 2 * var(--_qm-inset-control-block)
 	);
-	/* The nesting step: the distance from one structural stroke to the next, and what
-	   makes the depths read as a ladder rather than as indents that happen to look
+	/* The nesting step: how far a subform stands in from the control that holds it, and
+	   what makes the depths read as a ladder rather than as indents that happen to look
 	   alike. A rung because the boxes holding that distance are in two components and
 	   `check:style`'s rhythm axis sees each of them read a rung, never that they read
 	   the same one — the case `--_qm-inset-control` above is cut for. */
 	--_qm-nest: var(--_qm-space-3);
-	/* A card's inline inset: its edge to the line its section strokes stand on, and the
-	   text column's base at both ends. A step tighter than the nest, since the edge
-	   closes a block rather than nesting one. A rung because the card and the tip
-	   tucked under `main` are two components holding it. */
-	--_qm-card-inset: var(--_qm-space-2);
 	/* The numerals a list marker is given room for: two digits, so a tenth item's number
 	   stands inside the leaf as the first's does. In `ch`, so it tracks the face the
 	   numbers are set in. */
 	--_qm-marker-digits: 2ch;
-	/* The text column, measured in from a block's own inline inset: a section's vertical
-	   plus the rung its heading stands off it, so a heading riding that vertical and a
-	   line beside it start on one edge. A rung for the reason the nesting step is: the
-	   card and the tip tucked under `main` are two components holding one edge. */
-	--_qm-column: calc(var(--_qm-space) + var(--_qm-vertical-width));
 	/* The scroll tail: dead space under the last card, so it can be read at the
 	   middle of a pane rather than at its bottom edge. A fraction of the viewport
 	   rather than a step on the ramp, because what it answers is how far the eye
@@ -436,29 +421,27 @@
 	   `--qm-font-size` anchors the chrome rung and `label` stands one 1.125 step under
 	   it. The ratio and the weight are fixed conventions, not dials: no consumer tunes
 	   a typographic ratio, and a dial nobody turns is a name every reader still holds.
-	   Two chrome rungs under the body and one over it. A second step below `label` lands
-	   near 11px, under a size anything here wants to be read at. `title` is the card's
-	   name alone, one step up: a card holds sections whose headers stand at the body,
-	   and a name a step over theirs at the same weight ranks above them; a second step
-	   stands the name over the document it heads, a heading the page does not draw. */
+	   A second step below `label` lands near 11px, under a size anything here wants to be
+	   read at. Over the body stand the two headings a page with no cards is read by:
+	   `title` names a card and `heading` the document, a card's own name being the
+	   smaller of the two. */
 	--_qm-text-body: var(--qm-font-size, 0.875rem);
 	--_qm-text-label: calc(var(--_qm-text-body) / 1.125);
-	--_qm-text-title: calc(var(--_qm-text-body) * 1.125);
+	--_qm-text-title: calc(var(--_qm-text-body) * 1.375);
+	--_qm-text-heading: calc(var(--_qm-text-body) * 1.75);
 	/* Paper: the document body answers to the preview's paper where every other
 	   surface here answers to the control beside it, so a rung shared with the chrome
 	   makes a consumer asking for larger prose take larger inputs with it. One step of
 	   the ramp over the wells: the body outranks the fields by its scale, where it
 	   draws no box and no rule to do it.
 	   `paper-lines` is the height an empty one opens at, and `measure` the length its
-	   lines run to, 44 of the paper's ems wherever it is read. `card-measure` is a card
-	   whose body's lines and wells end on one edge at that measure: the line from the
-	   card's start inset, the well short of the end inset by the column. A host that
+	   lines run to, 44 of the paper's ems, which is the width of the editor's column too,
+	   so a body's lines and the fields over them end on one edge. A host that
 	   sets a reading face sets its size beside it (`--qm-font-paper-size`), since faces
 	   at one size read at different sizes. */
 	--_qm-text-paper: var(--qm-font-paper-size, calc(var(--_qm-text-body) * 1.125));
 	--_qm-paper-lines: 4;
 	--_qm-measure: calc(44 * var(--_qm-text-paper));
-	--_qm-card-measure: calc(var(--_qm-measure) + var(--_qm-column) + 2 * var(--_qm-card-inset));
 	/* Two weights over the regular, and only one of them is chrome. `mid` names
 	   everything the surface names — a card title, a section header, a field
 	   label, a nested property — so a stack of them reads as one register and
@@ -567,12 +550,14 @@
 	}
 }
 
-/* More contrast steps the two rungs that identify a control rather than a list of
-   selectors: a field's edge rests at its active depth, the full ink, and the ring a
-   pixel wider. */
+/* More contrast steps the rungs that identify a control rather than a list of
+   selectors: a field's edge and a card's divider take the full ink, and the ring a
+   pixel more. */
 @media (prefers-contrast: more) {
 	:where([data-qm-root]) {
-		--_qm-well-edge: var(--_qm-well-edge-active);
+		--_qm-well-edge: var(--_qm-ink);
+		--_qm-well-edge-active: var(--_qm-ink);
+		--_qm-divider: var(--_qm-ink);
 		--_qm-ring-width: 3px;
 	}
 }

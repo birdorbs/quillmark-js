@@ -158,6 +158,7 @@ describe('fieldModels', () => {
 				date: f({ type: 'date' }),
 				datetime: f({ type: 'datetime' }),
 				enum: f({ type: 'enum', values: ['a'] }),
+				wordy: f({ type: 'enum', values: ['a', 'a choice that is a sentence of its own'] }),
 				integer: f({ type: 'integer' }),
 				number: f({ type: 'number' }),
 				boolean: f({ type: 'boolean' }),
@@ -171,8 +172,9 @@ describe('fieldModels', () => {
 			})
 		).toEqual({
 			date: true,
-			datetime: true,
+			datetime: false,
 			enum: true,
+			wordy: false,
 			integer: true,
 			number: true,
 			boolean: true,
@@ -331,6 +333,20 @@ describe('placeFields', () => {
 		expect(tails(5)).toEqual(['cell', 'cell', 'cell', 'cell', 'lone']);
 	});
 
+	it('leaves a field short by its type at its own width where it stands alone', () => {
+		const date = (name: string) => mk(name, true, { control: 'date', schema: { type: 'date' } });
+		expect(spans([mk('a', false), date('b'), mk('c', false)])).toEqual([
+			['a', 'full'],
+			['b', 'cell'],
+			['c', 'full']
+		]);
+		expect(placeFields([date('a'), date('b'), date('c')]).map((p) => p.tail)).toEqual([
+			undefined,
+			undefined,
+			undefined
+		]);
+	});
+
 	it('spans a stranded compact field across the whole row, wherever it sits', () => {
 		// Trailing, leading, and alone: a run of one has nothing to share with, so the
 		// hint buys it nothing and it takes the width every unpacked field takes.
@@ -402,6 +418,22 @@ describe('initialExpandedGroup', () => {
 	});
 	it('opens none on a card with a body, which the closed headers lead into', () => {
 		expect(initialExpandedGroup([sec('a'), sec('b')], true)).toBeNull();
+	});
+	it('opens the first that holds a field still to be answered, body or none', () => {
+		const sections = groupSections(
+			fieldModels({
+				fields: {
+					settled: f({ type: 'text', default: '', ui: { group: 'a' } }),
+					due: f({ type: 'date', ui: { group: 'b' } }),
+					cc: f({ type: 'text', ui: { group: 'c' } })
+				}
+			}),
+			['a', 'b', 'c'],
+			(g) => g
+		);
+		expect(initialExpandedGroup(sections, true)).toBe('b');
+		expect(initialExpandedGroup(sections, false, { due: '2026-01-15' })).toBe('c');
+		expect(initialExpandedGroup(sections, true, { due: '2026-01-15', cc: 'ops' })).toBeNull();
 	});
 });
 

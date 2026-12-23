@@ -136,6 +136,7 @@
 			<Select.Content
 				collisionBoundary={portalTarget ?? []}
 				strategy="absolute"
+				align="start"
 				sideOffset={spacePx(wrapEl)}
 				aria-labelledby={labelledBy}
 				aria-label={labelledBy ? undefined : label}
@@ -213,17 +214,12 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	/* The value is one line however long it runs, and the glyph beside it keeps its rung:
-	   the box is an inset plus one line box (controls.css), which a value that wraps
-	   stands two lines tall, and a flex glyph with nothing holding it gives its width up
-	   to the text first and is gone by the time the row is tight. The pair is the same
-	   guard the element summary takes over its own title, and `min-width` is the half
-	   that lets the text shrink at all. */
+	/* A value longer than its box wraps, so it is read whole where a cut one reads as another
+	   choice's start. `min-width` lets the text shrink to where it wraps, and the glyph beside
+	   it keeps its rung. */
 	.qm-select-shown {
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	/* The chevron is chrome, so it takes the label rung the other chrome glyphs take: at
 	   `ink` beside a written value it read as part of the value. */
@@ -247,7 +243,9 @@
 	 adds over a menu is here: it spans its trigger rather than its own content, it
 	 scrolls past a screenful, and it marks the value already stored. */
 	.qm-select-content {
+		box-sizing: border-box;
 		min-width: var(--bits-select-anchor-width);
+		max-width: var(--bits-select-content-available-width);
 		max-height: 16rem;
 		overflow-y: auto;
 	}

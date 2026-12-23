@@ -83,19 +83,16 @@
 		color: var(--_qm-ink-label);
 		pointer-events: none;
 	}
-	/* At rest the box is the add chip it stands in for: no well, and its words at the
-	 label ink in full, as the add chip's are: words take the text floor, not the rest rung
-	 a glyph control rests at. */
+	/* The last line of the matrix's box and none of its own: its words are the add chip's, at
+	 the label ink in full, as words take the text floor and not the rest rung a glyph control
+	 rests at. */
 	.qm-matrix-add-field .qm-input {
 		flex: 1;
 		min-width: 0;
 		padding-inline-start: calc(var(--_qm-space-3) + var(--_qm-glyph-control) + var(--_qm-space-2));
-		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-matrix-add-field .qm-input:placeholder-shown:not(:focus) {
 		background: transparent;
 	}
-	.qm-matrix-add-field:hover .qm-input:placeholder-shown:not(:focus) {
-		background: var(--_qm-surface-hover);
+	.qm-matrix-add-field .qm-input:not(:focus) {
+		box-shadow: none;
 	}
 </style>

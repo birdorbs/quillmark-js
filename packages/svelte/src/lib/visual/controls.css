@@ -103,21 +103,42 @@
 	color: var(--_qm-ink);
 	caret-color: currentColor;
 }
-/* The box is an edge inside the card's own fill (INVARIANTS §"A plane is a tone, not
- an outline"): a light edge finds a field at a glance, and the field the focus is in
- deepens it. The pointer changes nothing: the edge already says where a field is,
- and a deepening under the pointer would only repeat it. Inset, so the edge costs no layout and a focus ring
- draws outside it. */
+/* The box is raised: the base plane, a soft edge inside it and a small shadow under it,
+ on a page a step darker (INVARIANTS §"Only the input is raised"). The edge is inset, so
+ it costs no layout and a focus ring draws outside it. The field the focus is in takes a
+ heavier, darker edge. The pointer changes nothing: the box already says where a field
+ is. A box standing inside another field casts no shadow of its own (`.qm-tile`). */
 :where(.qm-control-box),
 :where(.qm-input) {
 	padding: var(--_qm-inset-control);
 	border: none;
-	border-radius: var(--_qm-radius-inner);
+	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface);
+	box-shadow:
+		inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge),
+		var(--_qm-rise);
+}
+:where(.qm-control-box, .qm-input):where(:focus-within, [aria-expanded='true']) {
+	box-shadow:
+		inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active),
+		var(--_qm-rise);
+}
+/* A field of many parts, raised as one box: a list, a table, a matrix. Its label stands
+ over it, its parts are lines inside it, and a control inside it that draws a box of its
+ own draws the edge alone. */
+:where(.qm-tile) {
+	border-radius: var(--_qm-radius);
+	background: var(--_qm-surface);
+	box-shadow:
+		inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge),
+		var(--_qm-rise);
+}
+:where(.qm-tile :is(.qm-control-box, .qm-input)) {
+	border-radius: var(--_qm-radius-inner);
 	box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
 }
-:where(.qm-control-box, .qm-input):where(:focus-within) {
-	box-shadow: inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge-active);
+:where(.qm-tile :is(.qm-control-box, .qm-input)):where(:focus-within, [aria-expanded='true']) {
+	box-shadow: inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active);
 }
 /* A control with an error drawn under it takes the danger hue on its edge and in its
  fill, so the field the message is about is the one that changed. The message stays
@@ -326,12 +347,14 @@
  the container's, not JavaScript's: nothing measures, so there is no observer to loop
  and no re-packing to restructure the DOM under a prose leaf.
 
- It steps 1 → 2 → 4, skipping 3: each rung is the width at which a track still clears
- the comfortable field minimum, and an even capacity is what lets the half a subform
- of one takes (`--cols-half`) land on a track boundary. A field ends on its track's
- own edge, so a rung is `n * 220px + gaps`. A subform three rungs in stands three
- `--_qm-nest` and three verticals narrower than its section, and steps down where the
- section does not: the count is the width the tracks actually get.
+ It steps 1 → 2 → 4, skipping 3: an even capacity is what lets the half a subform of
+ one takes (`--cols-half`) land on a track boundary. Two tracks start at the width of a
+ phone's column, where half a line still holds a date or a rank: what shares a line is
+ only ever a field that is short by its type or that its format calls compact
+ (`placeFields`), and a value too long for its half wraps. Four start where each still
+ clears a comfortable text field. A subform inside a list or under a choice stands a few
+ `--_qm-nest` narrower than its section, and steps down where the section does not: the
+ count is the width the tracks actually get.
 
  The two tails are where a run's last cell takes the row (`RunTail`, `placeFields`): the
  placement a capacity leaves it alone in, so it spans there and shares a row elsewhere. */
@@ -341,7 +364,7 @@
 	--tail-odd: span 1;
 	--tail-lone: span 1;
 }
-@container (min-width: 28rem) {
+@container (min-width: 20rem) {
 	:where(.qm-tracks) {
 		--cols: 2;
 		--cols-half: 1;
@@ -397,6 +420,11 @@
 	box-shadow: var(--_qm-lift);
 	font-size: var(--_qm-text-body);
 	color: var(--_qm-ink);
+}
+/* The menu's own box holds the focus until an item takes it, and the item's tint is what
+ says where the keyboard is. */
+:where(:has(> .qm-menu-surface)) {
+	outline: none;
 }
 :where(.qm-menu-item) {
 	padding: var(--_qm-space) var(--_qm-space-2);

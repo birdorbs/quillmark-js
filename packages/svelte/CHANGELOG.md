@@ -4,6 +4,24 @@
 
 ## Unreleased
 
+**The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
+
+**A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
+
+**A long card title is read whole.** It wraps, at any width, where it was cut at the controls, and on a narrow editor the three controls are one menu. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
+
+**`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
+
+**A field that may stay blank says so.** "Optional" stands after its label while it is empty.
+
+**Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
+
+**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one left alone keeps its size rather than stretching. `ui.compact` on a field is still the last word.
+
+**Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
+
+**New strings:** `cardMenu`, `cardNumbered`, `titleGhost`, `fieldOptional`.
+
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 
 **The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.

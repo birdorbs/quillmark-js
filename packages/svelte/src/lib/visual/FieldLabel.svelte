@@ -61,8 +61,12 @@
 		defaulted?: boolean;
 		/** The default tag's own id, for the control's `aria-describedby`. */
 		defaultId?: string;
+		/** The field is blank and its format lets it stay so. */
+		optional?: boolean;
 		/** Unset the field, where it is written over a `default:` that prints. */
 		onReset?: () => void;
+		/** Put back the value a Reset just took, in the Reset's place. */
+		onUndoReset?: () => void;
 	}
 	let {
 		label,
@@ -75,7 +79,9 @@
 		countId,
 		defaulted = false,
 		defaultId,
-		onReset
+		optional = false,
+		onReset,
+		onUndoReset
 	}: Props = $props();
 
 	const resetId = $props.id();
@@ -95,6 +101,11 @@
 	>
 		<span>{label}</span>
 	</label>
+	{#if optional}
+		<!-- Outside the `<label>` for the reason the marker below is: the control's name is its
+		 field's. -->
+		<span class="qm-field-optional">{t.strings.fieldOptional}</span>
+	{/if}
 	{#if defaulted}
 		<span class="qm-field-default" id={defaultId}>{t.strings.fieldDefault}</span>
 	{/if}
@@ -108,14 +119,16 @@
 		<FieldHint {description} {label} describedBy={descriptionId} />
 		<span class="qm-visually-hidden" id={descriptionId}>{guidanceText(description)}</span>
 	{/if}
-	{#if !defaulted && onReset}
-		<!-- Named by its own word and then the field's: `Reset Font size`. -->
+	{#if onUndoReset || (!defaulted && onReset)}
+		<!-- Named by its own word and then the field's: `Reset Font size`. One button that
+		 changes its word, so the way back stands where the press was. -->
 		<button
 			type="button"
-			class="qm-field-reset qm-tap-floor qm-focus-ring"
+			class={['qm-field-reset qm-tap-floor qm-focus-ring', { undo: !!onUndoReset }]}
 			id={resetId}
 			aria-labelledby={id ? `${resetId} ${id}` : undefined}
-			onclick={onReset}>{t.strings.fieldReset}</button
+			onclick={onUndoReset ?? onReset}
+			>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</button
 		>
 	{/if}
 	{#if count != null}
@@ -154,6 +167,7 @@
 	   where these only qualify it, the row's own weight being that step. The tag follows the label; the reset stands at the row's
 	   end, ahead of a count where both stand. */
 	.qm-field-default,
+	.qm-field-optional,
 	.qm-field-reset {
 		flex: none;
 		font-size: var(--_qm-text-label);
@@ -162,6 +176,9 @@
 	}
 	.qm-field-reset {
 		margin-inline-start: auto;
+	}
+	.qm-field-optional::before {
+		content: '· ';
 	}
 	/* At rest the tag is absent, as the marker and the reset are: the value's own step off
 	   the ink says it is not written, and the word is for the reader on the field. It keeps
@@ -189,17 +206,16 @@
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-field-reset:focus-visible {
+	.qm-field-reset:is(:focus-visible, .undo) {
 		opacity: 1;
+	}
+	.qm-field-reset.undo {
+		color: var(--_qm-ink);
+		font-weight: var(--_qm-weight-mid);
 	}
 	.qm-field-reset:hover {
 		color: var(--_qm-ink);
 		text-decoration: underline;
-	}
-	@media (hover: none) {
-		.qm-field-reset {
-			opacity: 1;
-		}
 	}
 	/* A label that lands focus says so. Only when it has somewhere to land: an
 	   `ObjectField` property's label names a subform, not one control. */

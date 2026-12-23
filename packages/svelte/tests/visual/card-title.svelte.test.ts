@@ -7,7 +7,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { fieldValues, humanize } from '$lib/visual/structure';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
+import { fieldValues, fieldTitle, humanize } from '$lib/visual/structure';
 import {
 	activeView,
 	field,
@@ -57,9 +58,25 @@ describe('the card header', () => {
 		flushSync();
 
 		const fresh = cards(target).at(-1)!;
-		expect(header(fresh).placeholder).toBe(humanize('section'));
+		expect(header(fresh).placeholder).toContain(humanize('section'));
 		typeLeaf(field(fresh, 'Heading'), 'Methods');
 		expect(header(fresh).placeholder).toBe('Methods');
+	});
+
+	it('numbers a card its kind alone names, from the second of the kind on', () => {
+		const q = quill();
+		const { target, editor } = mountEditor(q, q.seedDocument());
+		const kind = q.schema.figure.title!;
+		const figures = () =>
+			[...target.querySelectorAll<HTMLElement>('[data-qm-card="figure"]')].map(
+				(c) => header(c).placeholder
+			);
+		while (figures().length < 3) {
+			editor.insertCard('figure');
+			flushSync();
+		}
+		const { cardNumbered } = DEFAULT_VISUAL_STRINGS;
+		expect(figures().slice(0, 3)).toEqual([kind, cardNumbered(kind, 2), cardNumbered(kind, 3)]);
 	});
 
 	it('keeps a rename over whatever the heading says', () => {
@@ -92,6 +109,42 @@ describe('the card header', () => {
 		header(section).blur();
 		flushSync();
 		expect(section.getAttribute('aria-label')).toBe('Renamed');
+	});
+});
+
+describe('a title field', () => {
+	const mount = (titleFields: Record<string, string>) => {
+		const q = quill();
+		return { q, ...mountEditor(q, example(), { titleFields }) };
+	};
+
+	it('stands as the card’s heading, out of its section, and names the card as it is typed', () => {
+		const { q, target } = mount({ section: 'heading' });
+		const label = fieldTitle('heading', q.schema.section.fields.heading);
+		const card = target.querySelector<HTMLElement>('[data-qm-card="section"]')!;
+		const title = field(card, label);
+		expect(title.closest('.qm-card-header')).not.toBeNull();
+		expect(card.querySelectorAll('.qm-card-title')).toHaveLength(0);
+		expect(
+			[...card.querySelectorAll('.qm-groups .qm-field-label')].map((l) => l.textContent?.trim())
+		).not.toContain(label);
+
+		typeLeaf(title, 'Methods');
+		expect(card.getAttribute('aria-label')).toBe('Methods');
+	});
+
+	it('heads the main card, which has no other title', () => {
+		const { q, target } = mount({ main: 'title' });
+		const main = target.querySelector<HTMLElement>('.qm-card.qm-main')!;
+		const title = field(main, fieldTitle('title', q.schema.main.fields.title));
+		expect(title.closest('.qm-page-title')).not.toBeNull();
+		expect(title.closest('.qm-groups')).toBeNull();
+	});
+
+	it('is left where its section has it unless it is one line of text the kind declares', () => {
+		const { target } = mount({ main: 'authors', section: 'nowhere' });
+		expect(target.querySelector('.qm-page-title')).toBeNull();
+		expect(target.querySelector('[data-qm-card="section"] .qm-card-title')).not.toBeNull();
 	});
 });
 

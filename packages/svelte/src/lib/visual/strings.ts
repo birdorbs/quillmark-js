@@ -57,6 +57,13 @@ export interface VisualStrings
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
+	/** The menu holding the three on a narrow page, whose items take the words above. */
+	cardMenu: string;
+	/** The title of a kind's second card and on, where the kind's own title names every one
+	 *  alike: `Indorsement 2`. Parametric, so word order stays the translator's. */
+	cardNumbered: (title: string, n: number) => string;
+	/** What an empty title ghosts, where a field stands as the title of its card. */
+	titleGhost: string;
 
 	/** A closed panel's header, spoken after its name (`Layout, has an issue`) when a field
 	 *  inside holds a diagnostic: the leading separator is part of the wording. */
@@ -64,10 +71,6 @@ export interface VisualStrings
 
 	/** The same header where a field inside holds an item of review. */
 	groupReviewed: string;
-
-	/** A panel header's tooltip, beside the Alt-click that opens a section without
-	 *  closing the open ones. */
-	groupBeside: string;
 
 	// ── Review ───────────────────────────────────────────────────────────────
 	/** The answer card's two buttons. */
@@ -167,8 +170,11 @@ export interface VisualStrings
 	// ── Where a field stands against its default (the label row) ───────
 	/** The tag on a field whose `default:` is what prints. */
 	fieldDefault: string;
+	/** After the label of a blank field that may stay blank. */
+	fieldOptional: string;
 	/** The button that unsets a field written over its `default:`; its accessible name
-	 *  is this word and then the field's label. */
+	 *  is this word and then the field's label. Pressed, it reads {@link undoAction} until
+	 *  the field is edited or left. */
 	fieldReset: string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────
@@ -400,9 +406,11 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardDelete: 'Delete card',
 	cardTitle: 'Card title',
 	cardAction: (action, card) => `${action}, ${card}`,
+	cardMenu: 'Card actions',
+	cardNumbered: (title, n) => `${title} ${n}`,
+	titleGhost: 'Untitled',
 	groupFlagged: ', has an issue',
 	groupReviewed: ', has changes to review',
-	groupBeside: 'Keep others open',
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',
@@ -451,6 +459,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		return `${issues.length} issues: ${named}${rest > 0 ? `, and ${rest} more` : ''}.`;
 	},
 	fieldDefault: '(default)',
+	fieldOptional: 'Optional',
 	fieldReset: 'Reset',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset to default',

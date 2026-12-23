@@ -147,7 +147,6 @@ describe('a field written over its default', () => {
 		expect(row('pages').source).toBe('default');
 		expect(document.activeElement).toBe(input(pages));
 		expect(tag(pages)).not.toBeNull();
-		expect(reset(pages)).toBeNull();
 
 		const notify = field(target, 'Notify');
 		reset(notify)!.click();
@@ -173,7 +172,52 @@ describe('a field written over its default', () => {
 		expect(referenced(leaf(kept), 'aria-describedby')).toEqual([
 			DEFAULT_VISUAL_STRINGS.fieldDefault
 		]);
-		expect(reset(kept)).toBeNull();
+	});
+
+	it('takes a reset back from the button in its place, until the field is edited or left', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.undoAction);
+		reset(pages)!.click();
+		flushSync();
+		expect(row('pages')).toMatchObject({ source: 'authored', value: 40 });
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldReset);
+
+		reset(pages)!.click();
+		flushSync();
+		type(input(pages), '41');
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldReset);
+
+		reset(pages)!.click();
+		flushSync();
+		leaf(field(target, 'Kept')).focus();
+		flushSync();
+		expect(reset(pages)).toBeNull();
+	});
+
+	it('takes a reset back on the undo chord', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		press(input(pages), 'z', { ctrlKey: true });
+		expect(row('pages').source).toBe('authored');
+	});
+});
+
+describe('a field that may stay blank', () => {
+	const spare = (scope: HTMLElement) => scope.querySelector('.qm-field-optional')?.textContent;
+
+	it('says so while it is blank, and beside its name rather than in it', () => {
+		const target = open();
+		for (const label of ['Skippable', 'Ref'])
+			expect(spare(field(target, label))).toBe(DEFAULT_VISUAL_STRINGS.fieldOptional);
+		for (const label of ['Heading', 'Kept', 'Pages', 'Notify'])
+			expect(spare(field(target, label))).toBeUndefined();
+		typeLeaf(field(target, 'Skippable'), 'Written');
+		expect(spare(field(target, 'Skippable'))).toBeUndefined();
 	});
 
 	it('is unset again by the undo that takes its edit back', async () => {

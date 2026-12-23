@@ -3,34 +3,38 @@
 // content, whose top never moves.
 
 import { flushSync } from 'svelte';
+import { scrollerOf } from '../core/frame.js';
 import { rungMs, rungStyle } from '../core/rungs.js';
 
 /**
- * Run `change` and keep `anchor` inside the fold for the length of the move.
+ * Run `change` and keep `anchor` on the line it was pressed on for the length of the move.
  *
- * A section closing above the pressed control carries that control off the fold with it,
- * and what answers that is the minimum trip, to the nearest edge, never a centring. So a
- * control the collapse never carries out of view costs no scroll at all, and one it would
- * rides up and parks at the edge, which is where a section just opened wants its header:
- * the fold below it is the room its fields unfold into, where a control held on the line
- * it was pressed on opens its section into the screen it sits on the edge of.
+ * A section closing above the pressed header carries that header up the screen, out from under
+ * the pointer or the finger, and a second press lands on whatever took its place. So the
+ * scroller takes back what the anchor moved. Where it has no room to, near the top of the page,
+ * the header rises with the page.
  *
  * Per frame, because both panels move over the motion rung: a trip taken once is taken
  * against a track that has not moved yet, the same flush a reveal's landing measures in
  * (`Card.revealLeaf`). `instant`, because a host's `scroll-behavior: smooth` would
  * otherwise animate each frame's correction toward the one before it.
  */
-export function holdInView(anchor: HTMLElement | undefined, change: () => void): void {
+export function holdStill(anchor: HTMLElement | undefined, change: () => void): void {
 	if (!anchor) return void change();
+	const from = anchor.getBoundingClientRect().top;
+	const scroller = scrollerOf(anchor) ?? window;
 	change();
 	flushSync();
-	const reveal = (): void => anchor.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-	reveal();
+	const settle = (): void => {
+		const moved = anchor.getBoundingClientRect().top - from;
+		if (Math.abs(moved) >= 1) scroller.scrollBy({ top: moved, behavior: 'instant' });
+	};
+	settle();
 	const rung = rungMs(rungStyle(anchor), '--_qm-duration-slow');
 	if (rung === undefined) return;
 	const until = performance.now() + rung;
 	const step = (now: number): void => {
-		reveal();
+		settle();
 		if (now < until) requestAnimationFrame(step);
 	};
 	requestAnimationFrame(step);
