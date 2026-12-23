@@ -13,12 +13,12 @@ import {
 	type Quill,
 	type RenderResult
 } from '@quillmark/wasm';
-import type { DocPath, Landing, Place } from '../core/address.js';
+import { cardOfPath, pathOnCard, type DocPath, type Landing, type Place } from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
-import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
+import type { ActiveLeaf, CardOp, EditorChange } from '../visual/signals.js';
 import { isBackendTrap } from './trap.js';
 
 const SETTLE_MS = 120;
@@ -41,6 +41,9 @@ export interface WorkspacePreview {
 	refresh(change: ChangeSet): void;
 	focusPosition(at: Place): void;
 	endFollow(): void;
+	/** Follows the active field where it reports no caret. Without it, the page follows carets
+	 *  alone. */
+	followField?(field: DocPath): void;
 	/** Marks the active field's place on the page. Without it, the page carries no mark. */
 	markField?(field: DocPath | undefined): unknown;
 }
@@ -157,6 +160,16 @@ const keyOf = (d: Diagnostic): string =>
 		d.message
 	].join(' ');
 
+/** The index `card` has once `op` is done, `card` not being the one it removes. */
+function indexAfter(op: CardOp, card: number): number {
+	if (op.op === 'insert') return op.at <= card ? card + 1 : card;
+	if (op.op === 'remove') return op.at < card ? card - 1 : card;
+	if (op.from === card) return op.to;
+	if (op.from < card && card <= op.to) return card - 1;
+	if (op.to <= card && card < op.from) return card + 1;
+	return card;
+}
+
 function merge(sources: readonly (readonly Diagnostic[])[]): Diagnostic[] {
 	const seen = new Map<string, Diagnostic>();
 	for (const diags of sources)
@@ -225,6 +238,44 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 	/** The map between the document's places and those of what the session last compiled. */
 	let projection = SAME;
 	let review: WorkspaceState['review'] = 'none';
+	/** The field the focus is in, as the document names it. */
+	let active: DocPath | undefined;
+	/** The clicks on the page still landing in the editor. */
+	let landings = 0;
+	/** Bring `field` into view on the page. */
+	function follow(field: DocPath | undefined): void {
+		const shown = field && projection.toProjection(field);
+		if (shown) opts.preview()?.followField?.(shown);
+	}
+	function land(editor: WorkspaceEditor, at: Landing): Awaitable<unknown> {
+		landings++;
+		return take<unknown, void>(
+			() => editor.setCaret(at) as Awaitable<unknown>,
+			() => void landings--,
+			(err) => {
+				landings--;
+				throw err;
+			}
+		);
+	}
+	/** Bring what an edit changed into view, where no caret does. */
+	function followChange({ source, op, path }: EditorChange): void {
+		if (source === 'field') return follow(active);
+		if (!op) return;
+		reindex(op);
+		const preview = opts.preview();
+		preview?.endFollow();
+		preview?.markField?.(active && projection.toProjection(active));
+		if (op.op !== 'remove') follow(path);
+	}
+	/** The active field under the index its card has after `op`; none once its card is gone. */
+	function reindex(op: CardOp): void {
+		if (active === undefined) return;
+		const card = cardOfPath(active);
+		if (card === undefined) return;
+		if (op.op === 'remove' && op.at === card) active = undefined;
+		else active = pathOnCard(active, indexAfter(op, card));
+	}
 	/** The attach in flight, which the compile it holds back waits on. */
 	let supplying: Promise<void> | undefined;
 	/** The compile a Worker is running, which the next one waits on. */
@@ -579,20 +630,27 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		doc,
 		editor: {
 			onChange(change) {
+				// Ahead of the compile, which a live session answers in this call and lands with the
+				// one trip.
+				if (!disposed) followChange(change);
 				wrote(change.source === 'structure');
 			},
 			onCaretMove(at) {
-				if (disposed) return;
+				// The reader clicked what they were looking at, so the page stays under the pointer.
+				if (disposed || landings) return;
 				const shown = projection.toProjection(at);
 				if (shown) opts.preview()?.focusPosition(shown);
 			},
-			onActiveLeafChange(active) {
+			onActiveLeafChange(leaf) {
 				if (disposed) return;
+				active = leaf?.field;
 				const preview = opts.preview();
 				preview?.endFollow();
-				preview?.markField?.(active && projection.toProjection(active.field));
+				preview?.markField?.(active && projection.toProjection(active));
+				if (!landings) follow(active);
 			},
 			onFocusLeave() {
+				active = undefined;
 				if (!disposed) opts.preview()?.markField?.(undefined);
 			},
 			onReviewDrawn(drawn) {
@@ -609,7 +667,7 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 				const live = projection.toLive(at);
 				if (!editor || !live) return;
 				if ('review' in live) void editor.revealReview?.(live.review);
-				else void editor.setCaret(live);
+				else void land(editor, live);
 			},
 			onError(err) {
 				if (err.code !== 'paint-failed') return reportError(undefined, err);

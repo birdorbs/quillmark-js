@@ -55,6 +55,13 @@ export interface PreviewController {
 	 */
 	focusPosition(at: Place): void;
 	/**
+	 * Follow `field` where there is no caret to follow: bring it into view now and at each
+	 * recompile, moving only while none of its boxes is in view, and then to the nearest. A caret
+	 * already followed in the same field is the finer of the two and stands. Shares its animation
+	 * frame with {@link focusPosition}, the later call winning.
+	 */
+	followField(field: DocPath): void;
+	/**
 	 * Play the arrival wash over every box this compile places at `field`, and move nothing: no
 	 * scroll, and the follow stands. `false` when this compile places nothing at that address.
 	 */
@@ -295,7 +302,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	// The last caret the editor reported, re-located after every recompile: `session.locate`
 	// answers against the last compiled layout, so a caret typed past it no-ops until the recompile
 	// lands.
-	let followed: Place | undefined;
+	let followed: Place | { field: DocPath; pos?: undefined } | undefined;
 	// A caret move is reported per keystroke, and a `locate` costs in proportion to the page count,
 	// so the moves of one frame share one locate. `refresh` locates at once and supersedes it.
 	let pending: number | undefined;
@@ -303,7 +310,10 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		cancelFollow();
 		if (!followed) return;
 		const { field, pos } = followed;
-		guarded(() => bridge?.focusPosition(field, pos), undefined);
+		guarded(
+			() => (pos === undefined ? bridge?.followField(field) : bridge?.focusPosition(field, pos)),
+			undefined
+		);
 	}
 	function cancelFollow(): void {
 		if (pending !== undefined) cancelAnimationFrame(pending);
@@ -333,6 +343,11 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		},
 		focusPosition(at) {
 			followed = at;
+			pending ??= requestAnimationFrame(follow);
+		},
+		followField(field) {
+			if (followed?.field === field && followed.pos !== undefined) return;
+			followed = { field };
 			pending ??= requestAnimationFrame(follow);
 		},
 		washField(field) {

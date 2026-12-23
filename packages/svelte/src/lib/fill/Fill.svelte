@@ -147,6 +147,9 @@
 	export function focusPosition(at: Place): void {
 		preview?.focusPosition(at);
 	}
+	export function followField(field: DocPath): void {
+		preview?.followField(field);
+	}
 	export function washField(field: DocPath): boolean {
 		return preview?.washField(field) ?? false;
 	}

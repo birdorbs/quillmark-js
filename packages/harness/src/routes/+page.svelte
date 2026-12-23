@@ -189,6 +189,7 @@
 				previewRef?.refresh(change);
 			},
 			focusPosition: (at) => previewRef?.focusPosition(at),
+			followField: (field) => previewRef?.followField(field),
 			endFollow: () => previewRef?.endFollow(),
 			markField: (field) => previewRef?.markField(field)
 		};

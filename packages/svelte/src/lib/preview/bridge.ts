@@ -6,9 +6,10 @@
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
 // keystroke. It is instant: no `scroll-behavior` on the container.
 import type { FieldRegion } from '@quillmark/wasm';
-import type { Landing } from '../core/address.js';
+import { enclosing, type Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
+import { washBoxes } from './wash.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -19,14 +20,20 @@ import {
 } from './geometry.js';
 
 /**
- * Both trips are held while the pane has no box to measure against; the last one held runs when it
- * has one again.
+ * Every trip is held while the pane has no box to measure against; the last one held runs when it
+ * has one again, and washes where a follow landed, the reader having seen none of it move.
  */
 export interface BridgeController {
 	/**
 	 * Scroll `field`'s first box to centre; `false` when this compile places none for that address.
 	 */
 	scrollToField(field: string): boolean;
+	/**
+	 * Bring `field` into view: nothing moves while any of its boxes is in view, and otherwise the
+	 * nearest one comes. A field this compile places nowhere is followed to what it sits in: its
+	 * row, its list, its card. A no-op where none of those is placed.
+	 */
+	followField(field: string): void;
 	/**
 	 * Bring the caret rect at `field`/`pos` into view; a no-op off-content or when already clear of
 	 * the fold.
@@ -74,6 +81,18 @@ export function clearOfTheFold(target: VerticalSpan, port: VerticalSpan): boolea
 		(port.height - target.height) / 3
 	);
 	return target.top - clearance >= port.top && target.bottom + clearance <= port.bottom;
+}
+
+/** The part of a box, against the pane's, that has to show for the box to count as in view. */
+const SHOWN = 1 / 3;
+
+/**
+ * Whether enough of `target` shows in `port` to be seen: all of it, or a third of the port's height
+ * where it is taller than that.
+ */
+export function inView(target: VerticalSpan, port: VerticalSpan): boolean {
+	const shown = Math.min(target.bottom, port.bottom) - Math.max(target.top, port.top);
+	return shown >= Math.min(target.height, port.height * SHOWN) - 1;
 }
 
 /**
@@ -201,6 +220,41 @@ export function createBridge(
 		return true;
 	}
 
+	function placed(field: string): readonly FieldRegion[] {
+		for (let at: string | undefined = field; at; at = enclosing(at)) {
+			const boxes = boxesForField(at, session.fieldBoxes(at), () => session.regions());
+			if (boxes.length) return boxes;
+		}
+		return [];
+	}
+
+	function followField(field: string, arriving = false): void {
+		cancel();
+		const port = container.getBoundingClientRect();
+		if (!hasBox(port)) {
+			held.run = () => followField(field, true);
+			return;
+		}
+		const middle = port.top + port.height / 2;
+		const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom, 0);
+		let nearest: DOMRect | undefined;
+		const boxes = placed(field);
+		if (arriving) washBoxes(slots, field, boxes);
+		for (const box of boxes) {
+			const slot = slots[box.page];
+			if (!slot) continue;
+			const rect = measure(slot, rectToPercent(box.rect, slot.size));
+			if (inView(rect, port)) return reveal(rect, port);
+			if (!nearest || away(rect) < away(nearest)) nearest = rect;
+		}
+		if (!nearest) return;
+		// A box too tall to centre whole is read from its head.
+		if (nearest.height > port.height * (1 - SHOWN)) {
+			container.scrollTop += nearest.top - port.top - port.height * (SHOWN / 4);
+			reveal(nearest, port);
+		} else centre(nearest, port);
+	}
+
 	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind
 	// it, so carets typed while a Worker compiles do not queue there.
 	let asked: { wanted: boolean } | undefined;
@@ -210,10 +264,10 @@ export function createBridge(
 		next = undefined;
 	}
 
-	function focusPosition(field: string, pos: number): void {
+	function focusPosition(field: string, pos: number, arriving = false): void {
 		cancel();
 		if (asked) {
-			next = () => focusPosition(field, pos);
+			next = () => focusPosition(field, pos, arriving);
 			return;
 		}
 		const trip = (asked = { wanted: true });
@@ -225,7 +279,7 @@ export function createBridge(
 		void take(
 			() => session.locate(field, pos),
 			(region) => {
-				if (over() && region) land(region, field, pos);
+				if (over() && region) land(region, field, pos, arriving);
 			},
 			(err) => {
 				if (over()) fault(err);
@@ -233,16 +287,26 @@ export function createBridge(
 		);
 	}
 
-	function land(region: FieldRegion, field: string, pos: number): void {
+	/** The caret's line across its field, for a wash that a long field's whole box would drown. */
+	function lineOf({ page, rect }: FieldRegion, field: string): Pick<FieldRegion, 'page' | 'rect'> {
+		const [x0, y0, x1, y1] = rect;
+		const across = session
+			.fieldBoxes(field)
+			.find((b) => b.page === page && b.rect[1] <= y1 && b.rect[3] >= y0);
+		return { page, rect: [across?.rect[0] ?? x0, y0, across?.rect[2] ?? x1, y1] };
+	}
+
+	function land(region: FieldRegion, field: string, pos: number, arriving: boolean): void {
 		const slot = slots[region.page];
 		if (!slot) return;
 		// Held before the fold test, which would call a zero-sized pane clear. The request is held,
 		// so it re-locates against the compile current on return.
 		const port = container.getBoundingClientRect();
 		if (!hasBox(port)) {
-			held.run = () => focusPosition(field, pos);
+			held.run = () => focusPosition(field, pos, true);
 			return;
 		}
+		if (arriving) washBoxes(slots, field, [lineOf(region, field)]);
 		// Called per keystroke, so it moves the pane only when the caret has left the fold; across,
 		// the least trip.
 		const target = measure(slot, rectToPercent(region.rect, slot.size));
@@ -252,7 +316,8 @@ export function createBridge(
 
 	return {
 		scrollToField,
-		focusPosition,
+		followField: (field) => followField(field),
+		focusPosition: (field, pos) => focusPosition(field, pos),
 		cancel,
 		destroy() {
 			cancel();

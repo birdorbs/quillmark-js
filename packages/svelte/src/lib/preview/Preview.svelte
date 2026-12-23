@@ -99,6 +99,10 @@
 	export function focusPosition(at: Place): void {
 		controller?.focusPosition(at);
 	}
+	/** Follow a field that reports no caret ({@link PreviewController}). */
+	export function followField(field: DocPath): void {
+		controller?.followField(field);
+	}
 	/** `false` when this compile places nothing at `field` ({@link PreviewController}). */
 	export function washField(field: DocPath): boolean {
 		return controller?.washField(field) ?? false;
