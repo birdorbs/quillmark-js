@@ -223,12 +223,7 @@
 		}
 		requestAnimationFrame(hold);
 	}
-	const HEADS = [
-		['tabs', 'Tabs'],
-		['panel', 'Panel'],
-		['bold', 'Bold']
-	] as const;
-	let heads = $state<(typeof HEADS)[number][0]>('tabs');
+	let chips = $state(false);
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -269,8 +264,7 @@
 			clearTimeout(after);
 		};
 	});
-	// Tabs show one section at a time, which is the editor's own press.
-	$effect(() => (solo && pane && heads !== 'tabs' ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;
@@ -319,10 +313,9 @@
 		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
 		{#if solo}
-			<div class="pair wide" role="group" aria-label="Section headers">
-				{#each HEADS as [name, title] (name)}
-					<button aria-pressed={heads === name} onclick={() => (heads = name)}>{title}</button>
-				{/each}
+			<div class="pair wide" role="group" aria-label="Fields">
+				<button aria-pressed={!chips} onclick={() => (chips = false)}>Rows</button>
+				<button aria-pressed={chips} onclick={() => (chips = true)}>Chips</button>
 			</div>
 		{/if}
 		{#if tiles && !solo}
@@ -340,7 +333,7 @@
 			class={[
 				'edit',
 				solo
-					? ['flat', `heads-${heads}`]
+					? ['flat', { chips }]
 					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"

@@ -176,7 +176,8 @@
 	color: var(--_qm-ink);
 }
 
-/* Sections. None says what it holds; the three ways to head one follow. */
+/* Sections, as an accordion. A solid triangle, a name set in from the page's edge and a medium
+   weight tell one from a heading in the body, which is bold and starts on the edge. */
 .flat .qm-groups {
 	gap: 0;
 	margin: 4px var(--_qm-column) 0;
@@ -187,15 +188,22 @@
 	border: 0;
 }
 .flat .qm-group-head {
+	min-height: 36px;
 	padding-inline: 0;
 }
 .flat .qm-group-header {
 	flex: none;
+	gap: 8px;
 	padding: 4px 0;
+	font-weight: 500;
 	color: var(--_qm-ink);
 }
 .flat .qm-group-header .qm-group-chevron {
-	color: var(--_qm-ink-label);
+	margin-inline-start: -3px;
+	color: var(--_qm-ink);
+	fill: currentColor;
+	stroke: none;
+	scale: 1.4;
 }
 .flat .qm-group:not(.qm-open) .qm-field-hint {
 	display: none;
@@ -206,100 +214,6 @@
 }
 .flat .qm-group-panel-inner > .qm-fields {
 	padding-block: 2px 10px;
-}
-
-/* Bold: the name alone, its chevron ahead of it. */
-.heads-bold .qm-group-head {
-	min-height: 34px;
-}
-.heads-bold .qm-group-header {
-	font-weight: 650;
-}
-.heads-bold .qm-group-header .qm-group-chevron {
-	/* The glyph's own side bearing, so its stroke stands on the panels' edge. */
-	margin-inline-start: -4px;
-}
-
-/* Tabs: the names as words in a run, the picked one underlined and its fields under it. No name
-   is raised: a raised shape is a field.
-   The groups give up their boxes so every name falls ahead of every panel. */
-.heads-tabs .qm-groups {
-	flex-flow: row wrap;
-	gap: 0 20px;
-}
-.heads-tabs .qm-group {
-	display: contents;
-}
-.heads-tabs .qm-group-head {
-	order: 1;
-	min-height: 40px;
-}
-.heads-tabs .qm-group-header {
-	padding: 4px 0;
-	font-size: 0.9375rem;
-	font-weight: 550;
-	color: var(--_qm-ink-label);
-}
-.heads-tabs .qm-group-header .qm-group-chevron {
-	display: none;
-}
-.heads-tabs .qm-group.qm-open .qm-group-header {
-	color: var(--_qm-ink);
-	box-shadow: 0 2px 0 var(--_qm-ink);
-}
-.heads-tabs .qm-group-panel {
-	order: 2;
-	flex: 0 0 100%;
-	min-width: 0;
-	transition: none;
-}
-.heads-tabs .qm-group:not(.qm-open) .qm-group-panel {
-	display: none;
-}
-.heads-tabs .qm-group-panel-inner > .qm-fields {
-	padding-block: 4px;
-}
-
-/* The ring goes round what is pressed, the whole row. */
-.heads-panel .qm-group-header:focus-visible {
-	outline: none;
-}
-.heads-panel .qm-group-head:has(> .qm-group-header:focus-visible) {
-	border-radius: var(--_qm-radius);
-	outline: var(--_qm-ring);
-	outline-offset: -2px;
-}
-/* Panel: one raised surface holds every section, each a row that unfolds in place. */
-.heads-panel .qm-groups {
-	margin-block: 4px;
-	border: 1px solid var(--edge);
-	border-radius: var(--_qm-radius);
-	background: var(--fill);
-	box-shadow: var(--lift);
-}
-.heads-panel .qm-group + .qm-group {
-	border-block-start: 1px solid color-mix(in oklab, var(--edge) 70%, var(--fill));
-}
-.heads-panel .qm-group-head {
-	min-height: 44px;
-	padding-inline: var(--pad);
-}
-.heads-panel .qm-group-header {
-	font-weight: 500;
-}
-.heads-panel .qm-group.qm-open .qm-group-header {
-	font-weight: 650;
-}
-.heads-panel .qm-group-header .qm-group-chevron {
-	position: absolute;
-	inset-inline-end: var(--pad);
-	transform: rotate(90deg);
-}
-.heads-panel .qm-group.qm-open .qm-group-header .qm-group-chevron {
-	transform: rotate(-90deg);
-}
-.heads-panel .qm-group-panel-inner > .qm-fields {
-	padding-block: 0 8px;
 }
 
 /* A field stands on one of two raised surfaces: a row of a panel, or a tile. */
@@ -547,21 +461,86 @@
 	border-color: var(--_qm-danger);
 }
 
-/* In the one panel, a field has no surface of its own. */
-.heads-panel .qm-groups [data-row]:not([data-row='nested']),
-.heads-panel .qm-groups .qm-fields > .qm-field:not([data-row], [data-title], :has(.qm-object-flat)),
-.heads-panel .qm-groups .qm-object-flat > .qm-object-grid > .qm-object-prop:not([data-row]) {
-	margin-block: 0;
-	border-color: transparent;
-	background: transparent;
-	box-shadow: none;
+/* Chips: each one-line field on a surface of its own, as wide as what it says, and as many to
+   a line as fit. A list, a table, a record and long text keep the full width, and a record's
+   own members stay rows inside it. */
+.flat.chips .qm-fields,
+.flat.chips .qm-object-flat > .qm-object-grid {
+	flex-flow: row wrap;
+	align-items: flex-start;
+	gap: 8px;
 }
-.heads-panel
-	.qm-groups
-	.qm-fields
-	> .qm-field:not([data-row], [data-title], :has(.qm-object-flat)):focus-within {
-	border-color: var(--live-edge);
-	background: var(--live);
+.flat.chips .qm-fields > .qm-field.qm-field,
+.flat.chips .qm-object-flat > .qm-object-grid > .qm-object-prop.qm-object-prop {
+	flex: 0 0 100%;
+	min-width: 0;
+	max-width: 100%;
+	margin-block: 0;
+}
+.flat.chips .qm-fields > [data-row].qm-field.qm-field,
+.flat.chips .qm-object-flat > .qm-object-grid > [data-row].qm-object-prop.qm-object-prop {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: row;
+	column-gap: 10px;
+	margin-block: 0;
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+	box-shadow: var(--lift);
+}
+.flat.chips .qm-fields > [data-row].qm-field.qm-field:has(.qm-variant > .qm-object) {
+	flex: 0 0 100%;
+	flex-wrap: wrap;
+}
+.flat.chips .qm-variant > .qm-object {
+	flex: 0 0 100%;
+}
+.flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row {
+	flex: none;
+	width: max-content;
+	max-width: 12rem;
+}
+.flat.chips [data-row]:not([data-row='nested']) > :is(.qm-field-stack, .qm-prop-stack) {
+	flex: 0 1 auto;
+	min-width: 1.5rem;
+}
+.flat.chips [data-row]:not([data-row='nested']) .qm-input {
+	field-sizing: content;
+	min-width: 2.5rem;
+}
+.flat.chips [data-row]:not([data-row='nested']):not(:focus-within) .qm-date-today,
+.flat.chips
+	[data-row]:not([data-row='nested']):not(:focus-within)
+	> .qm-field-label-row
+	> :is(.qm-field-hint, .qm-field-reset) {
+	display: none;
+}
+.flat.chips [data-row]:not([data-row='nested']) .qm-date-today {
+	position: static;
+}
+/* The way back to a default takes its own place after the value, and covers none of it. */
+.flat.chips
+	[data-row]:not([data-row='nested']):focus-within:has(.qm-field-reset)
+	> .qm-field-label-row {
+	display: contents;
+}
+.flat.chips
+	[data-row]:not([data-row='nested']):focus-within:has(.qm-field-reset)
+	> .qm-field-label-row
+	> * {
+	margin-block-start: var(--row);
+}
+.flat.chips
+	[data-row]:not([data-row='nested']):focus-within:has(.qm-field-reset)
+	> .qm-field-label-row
+	> .qm-field-hint {
+	margin-inline-start: -8px;
+}
+.flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset {
+	position: static;
+	order: 1;
+	margin-block-start: var(--row);
+	background: none;
 }
 
 /* The body, which is the page. */
