@@ -87,17 +87,31 @@ li.ProseMirror-selectednode::after {
 	border-left: var(--_qm-vertical-width) solid var(--_qm-border);
 }
 
-/* A figure is its content and its caption in one frame, the edge a control's box draws: what
-   moves, copies and is deleted as one. The caption is the frame's label line. */
+/* A figure at rest is its content over its caption, in the column the text stands in. With the
+   caret in it an outline says how far it reaches, out of the flow so nothing moves. */
 .ProseMirror figure {
 	position: relative;
-	padding: var(--_qm-space-3);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+}
+.ProseMirror:focus-within figure:has(> .qm-figure-bar) {
+	outline: var(--_qm-border-width) solid var(--_qm-border);
+	outline-offset: var(--_qm-space);
 	border-radius: var(--_qm-radius-inner);
 }
 .ProseMirror figcaption {
 	font-size: var(--_qm-text-label);
 	color: var(--_qm-ink-label);
+}
+/* A table's own bands are gap enough above its caption, and so is the line a picture's paragraph
+   keeps for the caret after it, held to a caption's height. */
+.ProseMirror .qm-table-island + figcaption,
+.ProseMirror p:has(> [data-qm-island='image']:not(.qm-image-inline)) + figcaption {
+	margin-top: 0;
+}
+.ProseMirror
+	figure:not(.qm-figure-columns)
+	> p:has(> [data-qm-island='image']:not(.qm-image-inline)):has(+ figcaption) {
+	font-size: var(--_qm-text-label);
+	line-height: 1;
 }
 
 /* The empty caption's ghost, drawn as a leaf's is. */
@@ -181,9 +195,8 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* A figure's controls stand on the leaf without a place in it: the bar astride the figure's top
-   edge, half in the gap above it and half in its own inset, and the caption line in the gap under
-   its block. Neither is drawn while the focus is out of the leaf, nor by a press on the leaf's
+/* A figure's controls stand on the leaf without a place in it: the bar astride the figure's
+   outline, and the caption line in the gap under its block. Neither is drawn while the focus is out of the leaf, nor by a press on the leaf's
    margin, which moves no caret. */
 .ProseMirror:not(:focus-within) .qm-figure-chrome {
 	display: none;
@@ -196,7 +209,7 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror .qm-figure-bar {
 	position: absolute;
-	inset-block-start: 0;
+	inset-block-start: calc(-1 * var(--_qm-space));
 	inset-inline-end: var(--_qm-space-2);
 	translate: 0 -50%;
 	display: flex;
@@ -220,8 +233,8 @@ li.ProseMirror-selectednode::after {
 @container (min-width: 28rem) {
 	.ProseMirror figure.qm-figure-columns > .qm-caption-line:not([style]) {
 		position: absolute;
-		inset-block-end: var(--_qm-space-3);
-		inset-inline-start: var(--_qm-space-3);
+		inset-block-end: 0;
+		inset-inline-start: 0;
 	}
 }
 /* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
@@ -354,14 +367,7 @@ li.ProseMirror-selectednode::after {
 	align-items: center;
 	gap: var(--_qm-space);
 }
-.ProseMirror .qm-ref-controls label:has(> .qm-input) {
-	flex-direction: column;
-	align-items: stretch;
-	gap: var(--_qm-space-half);
-	font-size: var(--_qm-text-label);
-	color: var(--_qm-ink-label);
-}
-.ProseMirror :is(.qm-ref-controls, .qm-ref-controls label)[hidden] {
+.ProseMirror :is(.qm-ref-controls, .qm-ref-controls > .qm-input)[hidden] {
 	display: none;
 }
 .ProseMirror .qm-ref-check {

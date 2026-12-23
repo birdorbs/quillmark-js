@@ -59,8 +59,8 @@ export type RefKind = 'figure' | 'table' | 'listing' | 'equation' | 'section';
 export interface RefStrings {
 	/** The `@` menu's accessible name. */
 	refLabel: string;
-	/** A row's kind, at its end; `citation` for a bibliography entry. */
-	refKind: (kind: RefKind | 'citation') => string;
+	/** What kind of thing a row of the leaf's own is, at the row's end. */
+	refKind: (kind: RefKind) => string;
 	/** A bibliography entry's name, by its authors' family names and its year, either of which it
 	 *  may not give. */
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
@@ -75,8 +75,7 @@ export interface RefStrings {
 	refUnresolved: (key: string) => string;
 }
 
-const KINDS: Record<RefKind | 'citation', string> = {
-	citation: 'Citation',
+const KINDS: Record<RefKind, string> = {
 	figure: 'Figure',
 	table: 'Table',
 	listing: 'Listing',
@@ -91,7 +90,7 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 		const who = more.length ? `${first} et al.` : second ? `${first} and ${second}` : first;
 		return [who, year].filter(Boolean).join(', ');
 	},
-	refNoEntries: (field) => `Paste BibTeX into ${field} to cite it`,
+	refNoEntries: (field) => `Paste BibTeX into ${field}`,
 	refNamed: (kind, name) => `${kind}: ${name}`,
 	refSentence: (who, within) => `${who} (${within})`,
 	refUnresolved: (key) => `Nothing in this document is named ${key}`
@@ -114,7 +113,7 @@ export interface RefRow {
 	name: string;
 	/** Beside the name, muted: a work's title. */
 	detail?: string;
-	/** At the row's end; absent on the row that is no target. */
+	/** At the row's end; absent on a work, whose title says it is one. */
 	kind?: string;
 	target: { key: string } | { at: Target } | { focus: () => void };
 }
@@ -289,40 +288,33 @@ const kindOf = (target: Target, strings: RefStrings): string =>
 		? target.word.charAt(0).toUpperCase() + target.word.slice(1)
 		: strings.refKind(target.kind);
 
-/** The scopes a command opens the menu over (`slash.ts`). */
-export type RefMenuScope = 'citation' | 'reference';
-
-function offers(host: RefHost, state: EditorState, { query, scope }: TriggerRun): RefRow[] {
+function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun): RefRow[] {
 	const strings = host.strings();
 	const out: RefRow[] = [];
 	const bibliography = host.scope().bibliography;
-	if (scope !== 'reference') {
-		const kind = strings.refKind('citation');
-		for (const entry of entriesOf(host)) {
-			const { key, title } = entry;
-			const name = entryName(entry, strings);
-			if (!matches(query, [name, ...entry.authors, title, kind, key])) continue;
-			out.push({
-				id: `@${key}`,
-				name,
-				...(title && title !== name && { detail: title }),
-				kind,
-				target: { key }
-			});
-		}
-		if (scope === 'citation' && bibliography && !entriesOf(host).length)
-			out.push({
-				id: 'none',
-				name: strings.refNoEntries(bibliography.title),
-				target: { focus: bibliography.focus }
-			});
+	const entries = entriesOf(host);
+	for (const entry of entries) {
+		const { key, title } = entry;
+		const name = entryName(entry, strings);
+		if (!matches(query, [name, ...entry.authors, title, key])) continue;
+		out.push({
+			id: `@${key}`,
+			name,
+			...(title && title !== name && { detail: title }),
+			target: { key }
+		});
 	}
-	if (scope !== 'citation')
-		for (const at of refTargets(leafDoc(host, state))) {
-			const kind = kindOf(at, strings);
-			if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
-			out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
-		}
+	for (const at of refTargets(leafDoc(host, state))) {
+		const kind = kindOf(at, strings);
+		if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
+		out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
+	}
+	if (!typed && !query && bibliography && !entries.length)
+		out.push({
+			id: 'none',
+			name: strings.refNoEntries(bibliography.title),
+			target: { focus: bibliography.focus }
+		});
 	// A name the query opens stands ahead of one it is only somewhere in, the order kept in each.
 	const q = folded(query);
 	const opens = (row: RefRow): boolean => folded(row.name).startsWith(q);
@@ -373,7 +365,7 @@ function trigger(host: RefHost): Trigger<RefRow> {
 			const land = (tr: Transaction, then: () => void = () => view.dispatch(tr)) => {
 				ending(self, tr.scrollIntoView());
 				// The character a command typed is no step of its own.
-				if (run.scope === undefined) then();
+				if (run.typed) then();
 				else joinStep(then);
 			};
 			if ('focus' in target) {

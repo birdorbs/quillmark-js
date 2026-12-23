@@ -366,10 +366,10 @@ While a review is open, `REVIEW_KEYS` answer the current item from anywhere on t
 
 A body holds what a paper is made of, and no control asks for a label.
 
-- **`/` inserts**: headings, lists, a quote, a code block, a table, a display equation and a footnote, a picture where the host passes `attachments`, a citation where the main card declares a `bibliography` field, and a cross-reference where the body holds something to refer to.
+- **`/` inserts**: headings, lists, a quote, a code block, a table, a display equation and a footnote, a picture where the host passes `attachments`, and a reference, which opens the `@` menu, where the main card declares a `bibliography` field or the body holds something to refer to.
 - **`@` points**: at an entry of the bibliography, or at a figure, table, listing, display equation or numbered heading of the same body. Picking one writes the reference, and gives its target a label where it had none.
 - **A reference reads as what it names**: `[Vaswani et al., 2017]`, `Table: BLEU scores`. The number it prints is the quill's, so the editor shows none. Selected, a citation offers its page and whether the sentence names its authors, and a cross-reference its number alone; one of several works, or with words before it, shows its markdown. A one-line field and a list row draw a citation this way too.
-- **A caption makes a figure.** A table, a code block or a picture with the caret in it shows **Add a caption** under it, and `: ` typed on the line below does the same. A figure with the caret in it shows its position, its width, its layout and a button that adds a picture. One laid out several across stands so in the editor, where the leaf is wide enough.
+- **A caption makes a figure.** A table, a code block or a picture with the caret in it shows **Add a caption** under it, and `: ` typed on the line below does the same. A figure with the caret in it shows where it stands on the page and, with several parts, how they are laid out; one holding a picture has a button that adds another. One laid out several across stands so in the editor, where the leaf is wide enough.
 - **`$x$`, `$$x$$`, `[@key, p. 7]` and `@key`** become what they spell as they are typed or pasted, and Backspace right after gives the characters back.
 
 What a reference resolves to is the engine's word, so pass each compile's warnings as `diagnostics` ([Recompiling](#recompiling)): a reference that names nothing is underlined where it stands, and a warning about the bibliography draws under its field. No other warning draws.

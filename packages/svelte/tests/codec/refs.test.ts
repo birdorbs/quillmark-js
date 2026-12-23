@@ -109,12 +109,12 @@ $$a+b$$
 See x`;
 
 describe('what `@` lists', () => {
-	it('is the bibliography, then what the leaf holds in its order, each with its kind', () => {
+	it('is the bibliography, then what the leaf holds in its order, each of those with its kind', () => {
 		const leaf = body(PAPER);
 		type(leaf.view, ' @');
 		expect(leaf.menu()!.items.map((row) => [row.name, row.kind])).toEqual([
-			[S.refCitation(['Vaswani', 'Shazeer', 'Parmar'], '2017'), S.refKind('citation')],
-			[S.refCitation(['Gödel'], '1931'), S.refKind('citation')],
+			[S.refCitation(['Vaswani', 'Shazeer', 'Parmar'], '2017'), undefined],
+			[S.refCitation(['Gödel'], '1931'), undefined],
 			['Prior Work', S.refKind('section')],
 			['The Sun, drawn.', S.refKind('figure')],
 			['Totals by year.', S.refKind('table')],
@@ -245,43 +245,41 @@ describe('a pick', () => {
 	});
 });
 
-describe('the insert menu’s two references', () => {
+describe('the insert menu’s reference', () => {
 	const offered = (leaf: Leaf): string[] => {
 		type(leaf.view, ' /');
 		return leaf.slash()!.items;
 	};
 
-	it('are offered where there is something for each to name', () => {
-		for (const [markdown, source, citation, reference] of [
-			['See x', null, false, false],
-			['See x', '', true, false],
-			['## Work\n\nSee x', null, false, true]
+	it('is offered where a reference could name something', () => {
+		for (const [markdown, source, reference] of [
+			['See x', null, false],
+			['See x', '', true],
+			['## Work\n\nSee x', null, true]
 		] as const) {
 			const leaf = body(markdown, source);
-			const items = offered(leaf);
-			expect(items.includes('citation'), `${source} citation`).toBe(citation);
-			expect(items.includes('reference'), `${markdown} reference`).toBe(reference);
+			expect(offered(leaf).includes('reference'), `${markdown}, ${source}`).toBe(reference);
 			leaf.destroy();
 		}
 	});
 
-	it('each open the menu over its own kind', () => {
+	it('opens what `@` opens, and takes its own `@` back on Escape', () => {
 		const leaf = body('## Work\n\nSee x');
+		type(leaf.view, ' @');
+		const typed = leaf.names();
+		press(leaf.view, 'Escape');
 		offered(leaf);
 		leaf.run('reference');
-		expect(leaf.names()).toEqual(['Work']);
+		expect(leaf.names()).toEqual(typed);
 		press(leaf.view, 'Escape');
-		expect(leaf.doc.main.body.text).not.toContain('@');
-		offered(leaf);
-		leaf.run('citation');
-		expect(leaf.names()).toHaveLength(2);
+		expect(leaf.doc.main.body.text).toBe('Work\nSee x @ ');
 		leaf.destroy();
 	});
 
 	it('over an empty bibliography, the one row goes to its field', () => {
 		const leaf = body('See x', '');
 		offered(leaf);
-		leaf.run('citation');
+		leaf.run('reference');
 		expect(leaf.names()).toEqual([S.refNoEntries('Bibliography')]);
 		press(leaf.view, 'Enter');
 		expect(leaf.focused()).toBe(1);

@@ -38,14 +38,9 @@ export interface AtomStrings {
 	footnoteLabel: (note: string) => string;
 	/** The reference input's accessible name and placeholder. */
 	referenceText: string;
-	/** Shown under a reference input: what else a reference to a work can say, `key` its own. */
-	referenceHint: (key: string) => string;
-	/** The same for a reference to something in the document. */
-	crossReferenceHint: (key: string) => string;
-	/** The input and the checkbox a reference to one work has: a page or the like, with its
-	 *  placeholder, and its authors named in the sentence. */
+	/** The input a reference to one work has, a page or the like, by its accessible name and
+	 *  placeholder; and its checkbox, its authors named in the sentence. */
 	referenceDetail: string;
-	referenceDetailExample: string;
 	referenceInSentence: string;
 	/** The checkbox a reference to something in the document has. */
 	referenceNumberOnly: string;
@@ -60,11 +55,8 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	footnoteNote: 'Footnote text',
 	footnoteLabel: (note) => `Footnote: ${note}`,
 	referenceText: 'Reference',
-	referenceHint: (key) => `Add a page: [@${key}, p. 7]. Name the authors: @{${key}}`,
-	crossReferenceHint: (key) => `Number alone: [-@${key}]`,
-	referenceDetail: 'Page or other detail',
-	referenceDetailExample: 'p. 7',
-	referenceInSentence: 'Name the authors in the sentence',
+	referenceDetail: 'Page, such as p. 7',
+	referenceInSentence: 'Name the authors',
 	referenceNumberOnly: 'Number only',
 	referenceRefused: 'Write one reference, such as [see @smith, p. 7] or @fig:map.',
 	atomHeld: "This has formatting it can't edit here. It is kept as it is."
@@ -110,9 +102,6 @@ function isEmptyAtom(node: PMNode | null | undefined): boolean {
 	return plainNote(note) && !note.text;
 }
 
-/** A label the engine reads as something of the document's own, by its prefix. */
-const LABEL = /^(?:sec|fig|tbl|tab|eq|lst|alg):/;
-
 /** The node view for an equation, a footnote or a reference. */
 export function atomView(
 	node: PMNode,
@@ -130,7 +119,6 @@ class AtomView implements NodeView {
 	#panel: HTMLElement;
 	#input: HTMLTextAreaElement;
 	#held: HTMLElement;
-	#hint: HTMLElement;
 	#controls: RefControls | undefined;
 	#node: PMNode;
 	readonly #type: AtomType;
@@ -157,8 +145,6 @@ class AtomView implements NodeView {
 		this.#input.className = 'qm-input qm-focus-ring qm-atom-input';
 		this.#held = document.createElement('span');
 		this.#held.className = 'qm-atom-held';
-		this.#hint = document.createElement('span');
-		this.#hint.className = 'qm-atom-held qm-atom-hint';
 		this.#input.addEventListener('change', () => this.#commit());
 		this.#input.addEventListener('blur', () => {
 			if (!this.dom.classList.contains('ProseMirror-selectednode')) this.#close();
@@ -170,6 +156,7 @@ class AtomView implements NodeView {
 				this.#input.setSelectionRange(selectionEnd, selectionEnd);
 			}
 			this.#grow();
+			if (type === 'math') this.#spell(this.#input.value);
 		});
 		this.#panel.addEventListener('keydown', (e) => {
 			if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
@@ -183,7 +170,7 @@ class AtomView implements NodeView {
 			const { tr } = this.view.state;
 			this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
 		});
-		this.#panel.append(this.#input, this.#held, this.#hint);
+		this.#panel.append(this.#input, this.#held);
 		if (type === 'ref') {
 			this.#controls = new RefControls(() => this.#commit());
 			this.#panel.prepend(this.#controls.dom);
@@ -221,6 +208,12 @@ class AtomView implements NodeView {
 		return this.#input.hidden ? this.#controls!.source() : oneLine(this.#input.value);
 	}
 
+	/** An equation's mark, as its markdown writes `tex`. */
+	#spell(tex: string): void {
+		const fence = (this.#node.attrs.props as { display?: unknown } | null)?.display ? '$$' : '$';
+		this.#mark.textContent = `${fence}${tex}${fence}`;
+	}
+
 	/** The input as tall as what it holds. */
 	#grow(): void {
 		const { style } = this.#input;
@@ -234,16 +227,9 @@ class AtomView implements NodeView {
 		const editable = this.#editable(this.#node);
 		this.#input.value = this.#value(this.#node);
 		this.#controls?.restore();
+		if (this.#type === 'math') this.#spell(this.#input.value);
 		this.#say(editable ? '' : this.strings().atomHeld);
 		this.#grow();
-	}
-
-	/** What a reference's panel says of the forms it takes, and nothing under any other. */
-	#forms(): string {
-		if (this.#type !== 'ref' || this.#input.hidden) return '';
-		const { key } = (this.#node.attrs.props as RefProps).items[0]!;
-		const strings = this.strings();
-		return LABEL.test(key) ? strings.crossReferenceHint(key) : strings.referenceHint(key);
 	}
 
 	#close(): void {
@@ -254,8 +240,6 @@ class AtomView implements NodeView {
 	#say(message: string): void {
 		this.#held.textContent = message;
 		this.#held.hidden = !message;
-		this.#hint.textContent = message ? '' : this.#forms();
-		this.#hint.hidden = !this.#hint.textContent;
 	}
 
 	/** What the panel holds written onto the node; an empty or unchanged one writes nothing. False
@@ -308,8 +292,7 @@ class AtomView implements NodeView {
 		const value = this.#value(node);
 		if (this.#type === 'math') {
 			const tex = this.#tex(node) ?? '';
-			const fence = (attrs.props as { display?: unknown } | null)?.display ? '$$' : '$';
-			mark.textContent = `${fence}${tex}${fence}`;
+			this.#spell(tex);
 			mark.setAttribute('role', 'math');
 			mark.setAttribute('aria-label', tex);
 			this.#input.placeholder = strings.equationTex;

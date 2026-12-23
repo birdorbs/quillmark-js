@@ -29,7 +29,8 @@
 		 * name is the field label plus its 1-based index. A field's own input takes
 		 * `id` instead and is named by the `<label for>` beside it. */
 		label?: string;
-		/** Several lines of literal text, a line end one of its characters. */
+		/** Several lines of literal text, a line end one of its characters. The box grows with them
+		 *  to a few, and a reader drags it past that. */
 		multiline?: boolean;
 		/** `<label for>` target. Set → the label names this input, so `aria-label`
 		 * comes off: two names is where implementations disagree about which wins. */
@@ -71,7 +72,7 @@
 	<textarea
 		bind:this={inputEl}
 		class="qm-input qm-focus-ring qm-text-lines"
-		rows="6"
+		rows={Math.min(6, Math.max(2, local.split('\n').length))}
 		spellcheck="false"
 		dir="auto"
 		value={local}

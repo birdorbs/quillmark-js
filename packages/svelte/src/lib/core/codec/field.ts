@@ -908,7 +908,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			plugins: proseLeafPlugins(schema, {
 				inline,
 				slash,
-				slashHint: () => (opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashHint,
+				slashStrings: opts.slashStrings,
 				refs,
 				onRefs,
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
@@ -1397,7 +1397,7 @@ export function proseLeafPlugins(
 		/** The slash menu's report channel; absent mounts no menu (`keymap.ts`). */
 		slash?: (state: SlashState | undefined) => void;
 		/** The empty line's hint, read live; drawn only beside `slash`. */
-		slashHint?: () => string | undefined;
+		slashStrings?: () => SlashStrings;
 		/** What the leaf's references are drawn and written through, and the `@` menu's report channel,
 		 *  absent where the leaf writes none. */
 		refs?: RefHost;
@@ -1426,7 +1426,7 @@ export function proseLeafPlugins(
 		...(opts.afterHistory ?? []),
 		linebreakPlugin()
 	];
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashHint));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));

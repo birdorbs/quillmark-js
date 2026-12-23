@@ -1,7 +1,8 @@
 // A figure's controls, drawn while the selection is in it: a bar over its top edge with the figure's
-// place on the page, its width, how its parts stand and a picture to add; and under a table, a code
-// block or a picture that has no caption, the line that gives it one, which is what makes a figure
-// of it. Both are widgets out of the flow, so nothing under them moves as they come and go.
+// place on the page, how the parts of a figure of several stand, and, beside a picture, another to
+// add; and under a table, a code block or a picture that has no caption, the line that gives it one,
+// which is what makes a figure of it. Both are widgets out of the flow, so nothing under them moves
+// as they come and go.
 //
 // The controls are buttons and native selects in the leaf's own DOM. A pointer presses them where
 // they stand; the keyboard reaches them by the leaf's way out, Escape then Tab (`leave.ts`), and
@@ -29,12 +30,9 @@ export type FigurePlacement = 'top' | 'bottom' | 'auto';
 export interface FigureStrings {
 	/** The bar's accessible name. */
 	figureLabel: string;
-	/** The place control's name, and each place it offers. */
+	/** The place control's name, and each place it offers, `wide` for one across the page's columns. */
 	figurePlacement: string;
-	figurePlacementOption: (placement: FigurePlacement | undefined) => string;
-	/** The width control's name, and what it offers: one column, or the page's width. */
-	figureSpan: string;
-	figureSpanOption: (page: boolean) => string;
+	figurePlacementOption: (placement: FigurePlacement | undefined, wide: boolean) => string;
 	/** The layout control's name, and what it offers: the figure's parts under each other for 1, or
 	 *  that many side by side. */
 	figureColumns: string;
@@ -49,15 +47,17 @@ export interface FigureStrings {
 const PLACEMENTS: Record<string, string> = {
 	top: 'Top of page',
 	bottom: 'Bottom of page',
-	auto: 'Automatic'
+	auto: 'Top or bottom'
 };
 
 export const DEFAULT_FIGURE_STRINGS: FigureStrings = {
 	figureLabel: 'Figure',
 	figurePlacement: 'Position',
-	figurePlacementOption: (placement) => (placement ? PLACEMENTS[placement]! : 'In place'),
-	figureSpan: 'Width',
-	figureSpanOption: (page) => (page ? 'Full page' : 'One column'),
+	figurePlacementOption: (placement, wide) => {
+		const place = placement && PLACEMENTS[placement]!;
+		if (!wide) return place ?? 'In place';
+		return place ? `Full width, ${place.toLowerCase()}` : 'Full width';
+	},
 	figureColumns: 'Layout',
 	figureColumnsOption: (columns) => (columns === 1 ? 'Stacked' : `${columns} across`),
 	figureAddImage: 'Add image',
@@ -262,6 +262,23 @@ function button(className: string, run: () => void): HTMLButtonElement {
 	return btn;
 }
 
+/** A figure's place as its control's value: its placement, `wide` before one across the columns. A
+ *  figure across them floats, so `auto` says nothing there that `wide` alone does not. */
+function placeOf({ placement, span }: Record<string, unknown>): string {
+	if (span !== 'page') return String(placement ?? '');
+	return placement && placement !== 'auto' ? `wide ${String(placement)}` : 'wide';
+}
+
+/** Whether a picture stands in `figure`, in a part of it too. */
+function holdsPicture(figure: PMNode): boolean {
+	let found = false;
+	figure.descendants((node) => {
+		if (isImage(node)) found = true;
+		return !found && node.type.name !== 'caption';
+	});
+	return found;
+}
+
 /** Write `change` over the attributes of the figure at `pos`; `undefined` drops one. */
 function setProps(tr: Transaction, pos: number, change: Record<string, unknown>): Transaction {
 	const props = { ...(tr.doc.nodeAt(pos)!.attrs.props as object), ...change };
@@ -272,7 +289,6 @@ function setProps(tr: Transaction, pos: number, change: Record<string, unknown>)
 class Bar {
 	readonly dom = document.createElement('div');
 	#placement: HTMLSelectElement;
-	#span: HTMLSelectElement;
 	#columns: HTMLSelectElement;
 	#add: HTMLButtonElement;
 
@@ -282,15 +298,18 @@ class Bar {
 	) {
 		this.dom.className = 'qm-figure-chrome qm-figure-bar';
 		this.dom.setAttribute('role', 'group');
-		this.#placement = pickerOf(['', 'top', 'bottom', 'auto'], (value) =>
-			this.#set({ placement: value || undefined })
+		this.#placement = pickerOf(['', 'top', 'bottom', 'wide'], (value) =>
+			this.#set(
+				value === 'wide'
+					? { placement: undefined, span: 'page' }
+					: { placement: value || undefined, span: undefined }
+			)
 		);
-		this.#span = pickerOf(['', 'page'], (value) => this.#set({ span: value || undefined }));
 		this.#columns = pickerOf(['1', '2', '3'], (value) =>
 			this.#set({ columns: value === '1' ? undefined : Number(value) })
 		);
 		this.#add = button('qm-figure-add qm-focus-ring', () => this.#addImage());
-		this.dom.append(this.#placement, this.#span, this.#columns, this.#add);
+		this.dom.append(this.#placement, this.#columns, this.#add);
 		this.sync();
 	}
 
@@ -325,20 +344,19 @@ class Bar {
 		const { figure } = standing(this.view.state);
 		if (!figure) return;
 		const s = this.strings();
-		const { placement, span } = figure.node.attrs.props as Record<string, unknown>;
 		this.dom.setAttribute('aria-label', s.figureLabel);
-		syncPicker(this.#placement, s.figurePlacement, String(placement ?? ''), (value) =>
-			s.figurePlacementOption((value || undefined) as FigurePlacement | undefined)
-		);
-		syncPicker(this.#span, s.figureSpan, span === 'page' ? 'page' : '', (value) =>
-			s.figureSpanOption(value === 'page')
-		);
+		const place = placeOf(figure.node.attrs.props as Record<string, unknown>);
+		syncPicker(this.#placement, s.figurePlacement, place, (value) => {
+			const wide = value.startsWith('wide');
+			const placement = (wide ? value.slice(5) : value) || undefined;
+			return s.figurePlacementOption(placement as FigurePlacement | undefined, wide);
+		});
 		syncPicker(this.#columns, s.figureColumns, String(columnsOf(figure.node)), (value) =>
 			s.figureColumnsOption(Number(value))
 		);
 		this.#columns.hidden = partCount(figure.node) < 2;
 		this.#add.textContent = s.figureAddImage;
-		this.#add.hidden = !choosesPictures(this.view.state);
+		this.#add.hidden = !choosesPictures(this.view.state) || !holdsPicture(figure.node);
 	}
 }
 

@@ -52,7 +52,6 @@ export type { SlashState, SlashStrings } from './slash.js';
 // content.
 export { DEFAULT_REF_STRINGS } from './refs.js';
 export type { Bibliography, RefKind, RefMenuState, RefRow, RefScope, RefStrings } from './refs.js';
-export { bibEntries } from './bibtex.js';
 export { DEFAULT_FIGURE_STRINGS } from './figure-chrome.js';
 export type { FigurePlacement, FigureStrings } from './figure-chrome.js';
 

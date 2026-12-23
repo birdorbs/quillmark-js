@@ -227,8 +227,6 @@ export interface VisualStrings
 	bibliographyGhost: string;
 	/** The button that adds a `.bib` file's text to it. */
 	bibliographyAdd: string;
-	/** How many entries it holds. */
-	bibliographyCount: (entries: number) => string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an unset optional cell (`t?`) ghosts at rest: the `none` it prints
@@ -482,9 +480,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
-	bibliographyGhost: 'Paste BibTeX, or add a .bib file',
+	bibliographyGhost: 'Paste BibTeX',
 	bibliographyAdd: 'Add .bib file',
-	bibliographyCount: (entries) => `${entries} ${entries === 1 ? 'entry' : 'entries'}`,
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',

@@ -229,19 +229,43 @@ describe('the bar', () => {
 		destroy();
 	});
 
-	it('writes the place and the width, and drops each back to nothing', () => {
+	it('writes one place at a time, and drops it back to nothing', () => {
 		const { view, destroy, ...leaf } = body(FIGURE);
 		select(view, 'caption');
 		choose(view, S.figurePlacement, 'top');
-		choose(view, S.figureSpan, 'page');
-		expect(leaf.markdown()).toBe(spelled(`${IMAGE}\n\n: The Sun. {placement=top span=page}`));
-		choose(view, S.figurePlacement, '');
+		expect(leaf.markdown()).toBe(spelled(`${FIGURE} {placement=top}`));
+		choose(view, S.figurePlacement, 'wide');
+		expect(leaf.markdown()).toBe(spelled(`${FIGURE} {span=page}`));
 		undo(view.state, view.dispatch);
 		expect(leaf.markdown()).toContain('placement=top');
 		choose(view, S.figurePlacement, '');
-		choose(view, S.figureSpan, '');
 		expect(leaf.markdown()).toBe(spelled(FIGURE));
 		destroy();
+	});
+
+	it.each([
+		['placement=auto', 'auto', false],
+		['placement=top span=page', 'top', true],
+		['placement=auto span=page', undefined, true]
+	] as const)('names the place `%s` holds, which it may not offer', (held, placement, wide) => {
+		const { view, destroy } = body(`${FIGURE} {${held}}`);
+		select(view, 'caption');
+		expect(picker(view, S.figurePlacement).selectedOptions[0]!.textContent).toBe(
+			S.figurePlacementOption(placement, wide)
+		);
+		destroy();
+	});
+
+	it('offers a picture beside a picture, and none beside a table', () => {
+		for (const [block, hidden] of [
+			[IMAGE, false],
+			[TABLE, true]
+		] as const) {
+			const { view, destroy } = body(`${block}\n\n: One.`, images);
+			select(view, 'caption');
+			expect(bar(view)!.querySelector<HTMLElement>('.qm-figure-add')!.hidden, block).toBe(hidden);
+			destroy();
+		}
 	});
 
 	it('offers a layout once there are parts to lay out, and keeps a count it does not list', () => {

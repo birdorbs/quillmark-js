@@ -1,10 +1,9 @@
 // The slash menu: the insert vocabulary's keyboard door. A `/` at a word boundary opens a filtered
 // list of commands (`trigger.ts`); a pick consumes exactly the trigger run and runs one.
 //
-// A command is one lowercase kebab-case token typed after the `/`. A token is not wording, so it is
-// the same in every locale and is what the query matches; the menu draws each row by its name, which
-// is wording (§`SlashStrings`), with the token beside it as what to type. The hint is the door's one
-// mark on screen: on the empty line a focused caret holds, it names the key (§`slashHint`).
+// A command is one lowercase kebab-case token, the same in every locale; the menu draws each row by
+// its name, which is wording (§`SlashStrings`), and the query matches either. The hint is the door's
+// one mark on screen: on the empty line a focused caret holds, it names the key (§`slashHint`).
 //
 // A block command is also a markdown shorthand, sharing one implementation (`blocks.ts`). The rest
 // insert a thing with controls of its own, which the pick opens (§`Then`).
@@ -31,7 +30,7 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
-import { refHost, refsKey, refTargets, type RefMenuScope } from './refs.js';
+import { refHost, refsKey, refTargets } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
@@ -48,8 +47,8 @@ import {
 export type SlashState = MenuState<string>;
 
 /**
- * The menu's wording: its accessible name, the empty line's hint, and each row's name. The tokens
- * a row shows beside its name are not translated: they are what is typed.
+ * The menu's wording: its accessible name, the empty line's hint, and each row's name, which is
+ * also what a writer types for it.
  */
 export interface SlashStrings {
 	slashLabel: string;
@@ -74,8 +73,7 @@ const SLASH_NAMES: Record<string, string> = {
 	image: 'Image',
 	equation: 'Equation',
 	footnote: 'Footnote',
-	citation: 'Citation',
-	reference: 'Cross-reference'
+	reference: 'Reference'
 };
 
 /** The package's English, beside the surface that draws it; the visual `strings` set extends it. */
@@ -99,23 +97,33 @@ export function slashItems(state: EditorState): string[] {
 	return Object.keys(SLASH_COMMANDS).filter((name) => SLASH_COMMANDS[name](state, undefined));
 }
 
-/** What else a writer types for a command, beside its token. */
+/** What else a writer types for a command, beside its token and its name. */
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
 	equation: ['math'],
-	citation: ['cite']
+	reference: ['citation', 'cite', 'cross-reference']
 };
 
 /**
- * The query filter: a case-insensitive prefix of the name, of any of its words or of another word
- * for it, so `/list` offers both lists. A prefix and not a substring (`note` is inside `footnote`
- * and completes nothing). An empty query offers everything in the vocabulary's order.
+ * The query filter: a case-insensitive prefix of the token, of any word of it or of the row's name,
+ * or of another word for it, so `/list` offers both lists. A prefix and not a substring (`note` is
+ * inside `footnote` and completes nothing). An empty query offers everything in the vocabulary's
+ * order.
  */
-export function filterItems(items: string[], query: string): string[] {
+export function filterItems(
+	items: string[],
+	query: string,
+	nameOf: SlashStrings['slashName'] = DEFAULT_SLASH_STRINGS.slashName
+): string[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return items;
-	return items.filter((name) =>
-		[name, ...name.split('-'), ...(ALSO[name] ?? [])].some((word) => word.startsWith(q))
+	return items.filter((item) =>
+		[
+			item,
+			...item.split('-'),
+			...nameOf(item).toLowerCase().split(/\s+/),
+			...(ALSO[item] ?? [])
+		].some((word) => word.startsWith(q))
 	);
 }
 
@@ -137,7 +145,8 @@ const slash: Trigger<string> = {
 	// Asked of the state a pick leaves, the run consumed.
 	offers(state, run) {
 		const consumed = state.apply(state.tr.delete(run.from, state.selection.head));
-		return filterItems(slashItems(consumed), run.query);
+		const { nameOf } = slash.key.get(state)!.spec as { nameOf?: SlashStrings['slashName'] };
+		return filterItems(slashItems(consumed), run.query, nameOf);
 	},
 	pick: (view, _run, item) => runSlashItem(view, item)
 };
@@ -145,9 +154,11 @@ const slash: Trigger<string> = {
 /** The slash menu, and the empty line's hint of it. */
 export function slashPlugin(
 	onState: (state: SlashState | undefined) => void,
-	hint?: () => string | undefined
+	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS
 ): Plugin {
-	return triggerPlugin(slash, onState, (state) => slashHint(state, hint?.()));
+	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings().slashHint));
+	plugin.spec.nameOf = (command: string) => strings().slashName(command);
+	return plugin;
 }
 
 /**
@@ -156,7 +167,7 @@ export function slashPlugin(
  * document. It shows only while the leaf has focus, and yields to the empty leaf's ghost where both
  * stand (`field.ts` §`ghostPlugin`).
  */
-function slashHint(state: EditorState, text: string | undefined): DecorationSet | null {
+function slashHint(state: EditorState, text: string): DecorationSet | null {
 	const { $from, empty } = state.selection;
 	const line = $from.parent;
 	if (!text || !empty || !line.isTextblock || line.content.size || line.type.spec.code) return null;
@@ -175,7 +186,7 @@ export function focusSlashItem(view: EditorView, name: string): void {
 
 /** What a pick does once its edit has landed: a table's first cell takes the caret, an equation's
  *  or a footnote's panel the focus, the `@` menu opens, or the file picker does. */
-type Then = { cell: number } | { atom: number } | { menu: RefMenuScope } | { picture: true };
+type Then = { cell: number } | { atom: number } | { refer: true } | { picture: true };
 
 const thenKey = new PluginKey('quill-slash-then');
 const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, next);
@@ -192,7 +203,7 @@ export function runSlashItem(view: EditorView, name: string): void {
 	const done = consuming(view.state, run.from, view.state.selection.head, command);
 	if (!done) return;
 	const next = done.produced.getMeta(thenKey) as Then | undefined;
-	if (next && 'menu' in next) opening(refsKey, done.tr, next.menu);
+	if (next && 'refer' in next) opening(refsKey, done.tr);
 	view.dispatch(ending(slash, done.tr).scrollIntoView());
 	view.focus();
 	if (!next) return;
@@ -275,17 +286,13 @@ const insertImage: Command = (state, dispatch) => {
 	return true;
 };
 
-/** The `@` menu over the offers of `scope`, where it would have any. */
-function refer(scope: RefMenuScope): Command {
-	return (state, dispatch) => {
-		const host = refHost(state);
-		if (!host) return false;
-		if (scope === 'citation' ? !host.scope().bibliography : !refTargets(state.doc).length)
-			return false;
-		dispatch?.(then(state.tr.insertText('@'), { menu: scope }));
-		return true;
-	};
-}
+/** The `@` menu, where it would have anything to offer. */
+const refer: Command = (state, dispatch) => {
+	const host = refHost(state);
+	if (!host || !(host.scope().bibliography || refTargets(state.doc).length)) return false;
+	dispatch?.(then(state.tr.insertText('@'), { refer: true }));
+	return true;
+};
 
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
@@ -307,6 +314,5 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	image: insertImage,
 	equation: insertEquation,
 	footnote: insertFootnote,
-	citation: refer('citation'),
-	reference: refer('reference')
+	reference: refer
 };

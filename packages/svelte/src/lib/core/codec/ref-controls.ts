@@ -25,7 +25,6 @@ function choiceOf({ items, form }: RefProps, names: RefDrawing['names']): Choice
 export class RefControls {
 	readonly dom = document.createElement('span');
 	readonly #detail = document.createElement('input');
-	readonly #detailName = document.createElement('span');
 	readonly #check = document.createElement('input');
 	readonly #checkName = document.createElement('span');
 	#props: RefProps | undefined;
@@ -43,11 +42,9 @@ export class RefControls {
 			// A press on its name, and in Safari one on the box, leaves the focus on the text.
 			this.#check.focus();
 		});
-		const detail = document.createElement('label');
-		detail.append(this.#detailName, this.#detail);
 		const check = document.createElement('label');
 		check.append(this.#check, this.#checkName);
-		this.dom.append(detail, check);
+		this.dom.append(this.#detail, check);
 	}
 
 	/** Stand on a reference whose one key names `names`; hidden, and false, where the controls would
@@ -58,9 +55,9 @@ export class RefControls {
 		this.#props = props;
 		this.#names = names;
 		if (!choice) return false;
-		this.#detail.placeholder = strings.referenceDetailExample;
-		this.#detailName.textContent = strings.referenceDetail;
-		this.#detail.parentElement!.hidden = names !== 'work';
+		this.#detail.placeholder = strings.referenceDetail;
+		this.#detail.setAttribute('aria-label', strings.referenceDetail);
+		this.#detail.hidden = names !== 'work';
 		this.#checkName.textContent =
 			names === 'work' ? strings.referenceInSentence : strings.referenceNumberOnly;
 		this.#check.checked = choice.checked;

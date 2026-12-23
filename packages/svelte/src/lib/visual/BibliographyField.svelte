@@ -1,12 +1,11 @@
 <!--
  A `bibliography` field: the text of a `.bib` file, in a box that takes a paste, a file dropped
  on it, or one chosen from the disk. A file's text goes after what the box holds, so a second
- one adds to the first; the count says how many works the text gives the `@` menu
- (`codec/bibtex.ts`), and never whether a render will take them.
+ one adds to the first. The box is short while it is empty and stops growing at a few lines: a
+ `.bib` file is long, and pasted rather than read.
 -->
 <script lang="ts">
 	import './controls.css';
-	import { bibEntries } from '../core/codec/index.js';
 	import TextField from './TextField.svelte';
 	import { wording } from './strings.js';
 
@@ -24,7 +23,6 @@
 
 	const t = wording();
 	const held = $derived(value ?? fallback ?? '');
-	const count = $derived(bibEntries(held).length);
 
 	let fileEl: HTMLInputElement | undefined = $state();
 	let over = $state(false);
@@ -76,30 +74,26 @@
 		{describedBy}
 		{onCommit}
 	/>
-	<div class="qm-bibliography-foot">
-		<input
-			bind:this={fileEl}
-			class="qm-bibliography-file"
-			type="file"
-			tabindex="-1"
-			accept=".bib"
-			multiple
-			aria-label={t.strings.bibliographyAdd}
-			onchange={chosen}
-		/>
-		<button type="button" class="qm-chip" onclick={() => fileEl?.click()}>
-			{t.strings.bibliographyAdd}
-		</button>
-		<span class="qm-bibliography-count" aria-live="polite">
-			{#if count}{t.strings.bibliographyCount(count)}{/if}
-		</span>
-	</div>
+	<input
+		bind:this={fileEl}
+		class="qm-bibliography-file"
+		type="file"
+		tabindex="-1"
+		accept=".bib"
+		multiple
+		aria-label={t.strings.bibliographyAdd}
+		onchange={chosen}
+	/>
+	<button type="button" class="qm-chip" onclick={() => fileEl?.click()}>
+		{t.strings.bibliographyAdd}
+	</button>
 </div>
 
 <style>
 	.qm-bibliography {
 		display: grid;
 		gap: var(--_qm-space);
+		justify-items: start;
 	}
 	.qm-bibliography :global(textarea) {
 		font-family: var(--_qm-font-mono);
@@ -107,15 +101,6 @@
 	}
 	.qm-bibliography.over :global(textarea) {
 		outline: var(--_qm-ring);
-	}
-	.qm-bibliography-foot {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	.qm-bibliography-count {
-		font-size: var(--_qm-text-label);
-		color: var(--_qm-ink-label);
 	}
 	.qm-bibliography-file {
 		position: absolute;

@@ -62,6 +62,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **An `@` that names nothing opens nothing.** A run with no match draws no menu and claims no key, so an address, a handle or a decorator types as text and Enter breaks the line. Rejected: an empty state saying so, which stands over a memo's every `@`.
 
+**The chrome says nothing that trying it would.** A control is drawn only where it does something to what the selection is in, its name is its placeholder or its value and not a label beside one, and a thing at rest is its content alone. Rejected: the command beside each `/` row, once the query matches the name; a line of reference syntax under the panel, whose one reader has just typed it; a count of the bibliography's entries, which the `@` menu lists; a frame round every figure at rest; and a figure's width apart from its place, since a figure across the page's columns can only float.
+
 **The bibliography is scanned to list it, never to judge it.** `bibEntries` answers for any text and drops only what it cannot read a key from; whether a key resolves is `ref::unresolved` and whether an entry is sound is `bibliography::*`, both the engine's. Rejected: marking a reference from the scan, which is wrong wherever the two readers part, and on each keystroke of a half-typed entry.
 
 **A figure's caption joins nothing.** A figure is isolating, and no key carries text across the caption's edges, because a join there would turn a line of the figure into its caption or the caption into prose; Enter in the caption leaves the figure instead.

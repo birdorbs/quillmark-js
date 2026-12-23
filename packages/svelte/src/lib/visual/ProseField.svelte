@@ -290,7 +290,7 @@
 <TriggerMenu
 	menu={slash && {
 		...slash,
-		rows: slash.items.map((id) => ({ id, name: t.strings.slashName(id), token: `/${id}` }))
+		rows: slash.items.map((id) => ({ id, name: t.strings.slashName(id) }))
 	}}
 	leaf={() => controller?.el}
 	label={t.strings.slashLabel}

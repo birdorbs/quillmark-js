@@ -33,18 +33,17 @@ export interface MenuState<T> {
 
 /**
  * The live trigger: where its character sits, what has been typed after it, and which offer the
- * keyboard is on. `scope` narrows the offers of a run a command opened, whose character that
- * command typed.
+ * keyboard is on. `typed` is false for a run a command opened, whose character that command put
+ * there.
  */
 export interface TriggerRun {
 	from: number;
 	query: string;
 	index: number;
-	scope?: string;
+	typed: boolean;
 }
 
-type TriggerMeta =
-	{ op: 'dismiss' } | { op: 'index'; index: number } | { op: 'open'; scope: string };
+type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number } | { op: 'open' };
 
 /** What tells one trigger from another. */
 export interface Trigger<T> {
@@ -73,20 +72,15 @@ export function ending<T>(trigger: Trigger<T>, tr: Transaction): Transaction {
 	return tr.setMeta(trigger.key, { op: 'dismiss' } satisfies TriggerMeta);
 }
 
-/** Mark `tr`, which leaves the caret after the trigger's character, as opening a run over the
- *  offers of `scope`. */
-export function opening(
-	key: PluginKey<TriggerRun | null>,
-	tr: Transaction,
-	scope: string
-): Transaction {
-	return tr.setMeta(key, { op: 'open', scope } satisfies TriggerMeta);
+/** Mark `tr`, which leaves the caret after the trigger's character, as opening a run. */
+export function opening(key: PluginKey<TriggerRun | null>, tr: Transaction): Transaction {
+	return tr.setMeta(key, { op: 'open' } satisfies TriggerMeta);
 }
 
 /** Close the menu. The text stays as typed, but for the character a command typed to open it. */
 function dismiss<T>(trigger: Trigger<T>, view: EditorView, run: TriggerRun): void {
 	const tr = ending(trigger, view.state.tr);
-	if (run.scope === undefined || run.query) view.dispatch(tr);
+	if (run.typed || run.query) view.dispatch(tr);
 	else joinStep(() => view.dispatch(tr.delete(run.from, run.from + 1)));
 }
 
@@ -142,7 +136,7 @@ export function triggerPlugin<T>(
 				const meta = tr.getMeta(key) as TriggerMeta | undefined;
 				if (meta?.op === 'dismiss') return null;
 				if (meta?.op === 'open')
-					return { from: next.selection.head - 1, query: '', index: 0, scope: meta.scope };
+					return { from: next.selection.head - 1, query: '', index: 0, typed: false };
 				if (meta?.op === 'index' && prev) return { ...prev, index: meta.index };
 				if (prev) {
 					const from = tr.mapping.map(prev.from, -1);
@@ -157,7 +151,8 @@ export function triggerPlugin<T>(
 				const head = next.selection.head;
 				const typed = next.doc.textBetween(Math.max(0, head - 1), head, ISLAND_SLOT, ISLAND_SLOT);
 				if (typed !== trigger.char) return null;
-				return trigger.opensAt(next, head - 1) ? { from: head - 1, query: '', index: 0 } : null;
+				if (!trigger.opensAt(next, head - 1)) return null;
+				return { from: head - 1, query: '', index: 0, typed: true };
 			}
 		},
 		props: {

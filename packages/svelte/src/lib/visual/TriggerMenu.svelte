@@ -35,9 +35,6 @@
 		detail?: string;
 		/** At the row's end, muted: what kind of thing it is. */
 		kind?: string;
-		/** At the row's end, as code: what a writer types for it. Out of the row's name, which
-		 *  would read it twice. */
-		token?: string;
 	}
 	interface Props {
 		/** The live menu, or `undefined` when closed: the codec's report channel. */
@@ -129,10 +126,6 @@
 						aria-label={label}
 						inert={!raised}
 					>
-						<!-- A command's row carries at its end the command as typed, leading `/` and all:
-						     the menu is a completion of the run in the text, so the token is what the
-						     run reads as, and the name is what a reader who has not learned the tokens
-						     picks by. -->
 						{#each menu?.rows ?? [] as row, i (row.id)}
 							<button
 								type="button"
@@ -145,10 +138,6 @@
 								<span class={['qm-trigger-name', { alone: !row.detail }]}>{row.name}</span>
 								{#if row.detail}<span class="qm-trigger-detail">{row.detail}</span>{/if}
 								{#if row.kind}<span class="qm-trigger-end">{row.kind}</span>{/if}
-								{#if row.token}
-									<span class="qm-trigger-end qm-trigger-token" aria-hidden="true">{row.token}</span
-									>
-								{/if}
 							</button>
 						{/each}
 					</div>
@@ -165,7 +154,7 @@
 	   from. What is here is this menu's own: a measure, so a long label does not stretch
 	   the surface across the card, and a scroll for a filtered list that stays long. */
 	.qm-trigger-menu {
-		min-width: 14rem;
+		min-width: 11rem;
 		max-width: 26rem;
 		max-height: min(25rem, var(--bits-popover-content-available-height));
 		overflow-y: auto;
@@ -212,10 +201,5 @@
 	.qm-trigger-end {
 		flex: none;
 		margin-inline-start: auto;
-	}
-	/* The token in the face the surface spells a literal in (the `code` mark,
-	   `codec/prose.css`). */
-	.qm-trigger-token {
-		font-family: var(--_qm-font-mono);
 	}
 </style>
