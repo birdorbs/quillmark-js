@@ -207,9 +207,26 @@
 			headers[open]?.focus();
 		open = group;
 	}
+	/** The last pointer press on a header. */
+	let lastPress: { group: string; x: number; y: number; at: number } | undefined;
+	/** Whether `e` is the second half of a double tap whose first half reflowed the pills and
+	 *  put another one under the finger. */
+	function strayed(group: string, e: MouseEvent): boolean {
+		// `detail` is 0 for a press no pointer made.
+		if (e.detail === 0) return false;
+		const was = lastPress;
+		lastPress = { group, x: e.clientX, y: e.clientY, at: e.timeStamp };
+		return (
+			was !== undefined &&
+			was.group !== group &&
+			e.timeStamp - was.at < 400 &&
+			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16
+		);
+	}
 	/** A header press opens its section alone or closes it. The header is the anchor: a section
 	 *  closing above it would otherwise carry it out from under the pointer (`hold.ts`). */
-	function toggleGroup(group: string): void {
+	function toggleGroup(group: string, e: MouseEvent): void {
+		if (strayed(group, e)) return;
 		animate = true;
 		holdStill(headers[group], () => openOnly(open === group ? null : group));
 	}
@@ -347,7 +364,7 @@
 											bind:this={headers[group]}
 											aria-expanded={isOpen}
 											aria-controls={panelId}
-											onclick={() => toggleGroup(group)}
+											onclick={(e) => toggleGroup(group, e)}
 										>
 											{section.label}
 											{#if flagged}
@@ -362,11 +379,14 @@
 											{/if}
 										</button>
 										{#if headIds && headHint}
-											<FieldHint
-												description={headHint}
-												label={section.label}
-												describedBy={headIds.description}
-											/>
+											<!-- Not beside a pill, whose end the marker's target would take. -->
+											{#if isOpen}
+												<FieldHint
+													description={headHint}
+													label={section.label}
+													describedBy={headIds.description}
+												/>
+											{/if}
 											<span class="qm-visually-hidden" id={headIds.description}
 												>{guidanceText(headHint)}</span
 											>
@@ -767,7 +787,10 @@
 		align-items: center;
 		gap: var(--_qm-space-2);
 		min-width: 0;
+		overflow-wrap: anywhere;
 		border: none;
+		/* A pill on one line, and the same corner once a long name wraps. */
+		border-radius: calc((var(--name-line) + var(--_qm-space-3)) / 2);
 		background: transparent;
 		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
 		font: inherit;
@@ -781,7 +804,6 @@
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-group:not(.qm-open) .qm-group-header {
-		border-radius: var(--_qm-radius-pill);
 		background: var(--_qm-surface-pill);
 		color: var(--_qm-ink-default);
 	}
@@ -801,7 +823,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space);
+		box-sizing: border-box;
 		min-height: var(--head);
+		padding-block: var(--_qm-space);
 	}
 	.qm-group-header::after {
 		content: '';

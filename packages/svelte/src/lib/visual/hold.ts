@@ -17,7 +17,8 @@ import { rungMs, rungStyle } from '../core/rungs.js';
  * Per frame, because the opening panel moves over the motion rung: a trip taken once is taken
  * against a track that has not moved yet, the same flush a reveal's landing measures in
  * (`Card.revealLeaf`). `instant`, because a host's `scroll-behavior: smooth` would
- * otherwise animate each frame's correction toward the one before it.
+ * otherwise animate each frame's correction toward the one before it. A scroll of the
+ * reader's own ends the hold, which would take it back.
  */
 export function holdStill(anchor: HTMLElement | undefined, change: () => void): void {
 	if (!anchor) return void change();
@@ -33,9 +34,18 @@ export function holdStill(anchor: HTMLElement | undefined, change: () => void): 
 	const rung = rungMs(rungStyle(anchor), '--_qm-duration-slow');
 	if (rung === undefined) return;
 	const until = performance.now() + rung;
+	const heard = new AbortController();
+	for (const scroll of ['wheel', 'touchmove'])
+		window.addEventListener(scroll, () => heard.abort(), {
+			capture: true,
+			passive: true,
+			signal: heard.signal
+		});
 	const step = (now: number): void => {
+		if (heard.signal.aborted) return;
 		settle();
 		if (now < until) requestAnimationFrame(step);
+		else heard.abort();
 	};
 	requestAnimationFrame(step);
 }

@@ -80,6 +80,19 @@ describe('holdStill', () => {
 		expect(frames).toHaveLength(0); // past the rung, so it stops
 	});
 
+	it('leaves off once the reader scrolls', () => {
+		const seen = trips();
+		withRung('200ms');
+		const frames: FrameRequestCallback[] = [];
+		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
+
+		holdStill(anchor(200, 200, 180), () => {});
+		window.dispatchEvent(new Event('wheel'));
+		frames.pop()!(performance.now());
+		expect(seen).toEqual([]);
+		expect(frames).toHaveLength(0);
+	});
+
 	it('takes the one trip where no rung reads, which is jsdom and an unstyled root', () => {
 		trips();
 		const rafs = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
@@ -118,5 +131,26 @@ describe('the control a disclosure holds still', () => {
 		flushSync();
 		expect(headers[2].getAttribute('aria-expanded')).toBe('false');
 		expect(seen).toEqual([-40]);
+	});
+});
+
+describe('a second tap on the spot a section shut from', () => {
+	it('opens no other section, where a tap elsewhere does', () => {
+		const q = quill('usaf_memo');
+		const { target } = mountEditor(q, q.seedDocument());
+		const [first, second] = target
+			.querySelector('.qm-card')!
+			.querySelectorAll<HTMLElement>('.qm-group-header');
+		const tap = (el: HTMLElement, clientX: number) => {
+			el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX }));
+			flushSync();
+			return el.getAttribute('aria-expanded') === 'true';
+		};
+		if (first.getAttribute('aria-expanded') !== 'true') first.click();
+		flushSync();
+
+		expect(tap(first, 20)).toBe(false);
+		expect(tap(second, 20)).toBe(false);
+		expect(tap(second, 120)).toBe(true);
 	});
 });
