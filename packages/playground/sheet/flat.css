@@ -590,9 +590,7 @@
 	--span: calc(50% - 4px);
 }
 @container pane (width >= 40rem) {
-	.flat.steady
-		.qm-fields
-		> [data-span='long'].qm-field.qm-field:not(:has(.qm-variant > .qm-object)),
+	.flat.steady .qm-fields > [data-span='long'].qm-field.qm-field:not(:has(.qm-variant)),
 	.flat.steady .qm-object-flat > .qm-object-grid > [data-span='long'].qm-object-prop {
 		--span: calc(50% - 4px);
 	}
@@ -639,10 +637,70 @@
 }
 
 .flat.steady
-	[data-row]:not([data-row='nested'], :hover, :focus-within)
+	[data-row]:not([data-row='nested'], :focus-within)
 	> .qm-field-label-row
 	> .qm-field-reset {
 	visibility: hidden;
+}
+
+/* A choice that can unfold more fields has its full line before it does, so picking one never
+   moves the chips beside it. */
+.flat.steady .qm-fields > [data-row].qm-field.qm-field:has(.qm-variant) {
+	--span: 100%;
+}
+.flat.steady [data-row]:not([data-row='nested']) {
+	cursor: pointer;
+}
+.flat.steady [data-row]:not([data-row='nested']):has(.qm-toggle) {
+	cursor: auto;
+}
+.flat.steady [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-label {
+	overflow: visible;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* A nested value drops under its name, and a time under its date, where the two no longer fit. */
+.flat.steady [data-row='nested'] {
+	display: flex;
+	flex-wrap: wrap;
+}
+.flat.steady [data-row='nested'] > .qm-field-label-row {
+	flex: 0 0 var(--label);
+	box-sizing: border-box;
+}
+.flat.steady [data-row='nested'] > :is(.qm-field-stack, .qm-prop-stack) {
+	flex: 1 1 8.5rem;
+	min-width: 0;
+}
+.flat.steady .qm-date {
+	flex-wrap: wrap;
+}
+/* An empty value reads at the label's own ink. */
+.flat.steady [data-row] .qm-input::placeholder,
+.flat.steady
+	[data-row]
+	.ProseMirror
+	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
+	color: var(--_qm-ink-label);
+}
+/* Today keeps clear of the year: its glyph alone, at the chip's far edge. */
+.flat.steady [data-row]:not([data-row='nested']) .qm-date-wrap {
+	position: static;
+}
+.flat.steady [data-row]:not([data-row='nested']) .qm-date-today {
+	inset: auto 4px 4px auto;
+	width: 28px;
+	height: 28px;
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+	font-size: 0;
+}
+@media (prefers-contrast: more) {
+	.flat.steady {
+		--edge: light-dark(#76767f, #8a8a94);
+		--line: light-dark(#76767f, #8a8a94);
+	}
 }
 
 /* The body, which is the page. */

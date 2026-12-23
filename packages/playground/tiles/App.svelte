@@ -16,6 +16,7 @@
 		markRows,
 		widestChoices,
 		numberCards,
+		pressAnywhere,
 		raiseTitle
 	} from '../sheet/flat';
 	import './tiles.css';
@@ -278,6 +279,7 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane ? pressAnywhere(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;

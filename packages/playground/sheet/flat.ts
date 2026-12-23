@@ -5,7 +5,7 @@ const ONE_LINE =
 	'.qm-prose:not(.qm-prose-block), .qm-prose-value, .qm-input, .qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-variant';
 // What a value can come to is known from its control: these stay short whatever is entered.
 const SHORT = '.qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-input';
-const LONG = '.qm-variant > .qm-object, .qm-date-segment:nth-of-type(6)';
+const LONG = '.qm-variant, .qm-date-segment:nth-of-type(6)';
 const TOP = '.qm-fields > .qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
 
 function oneLine(el: Element): boolean {
@@ -146,4 +146,42 @@ export function dropTips(pane: HTMLElement): void {
 	for (const head of pane.querySelectorAll('.qm-group-header'))
 		for (const name of ['data-qm-tip', 'data-qm-tip-keys', 'aria-keyshortcuts'])
 			head.removeAttribute(name);
+}
+
+const ACTS =
+	'button, input, a, label, [contenteditable="true"], [data-segment]:not([data-segment="literal"]), [data-row="nested"], .qm-object, .qm-diag-list';
+
+/** Makes the whole raised shape the field's label: a press on its padding, or beside a short
+ *  value, does what a press on its name does. A switch is left out, since a stray press there
+ *  changes the document rather than opening it to be changed. */
+export function pressAnywhere(pane: HTMLElement): () => void {
+	let armed: HTMLElement | undefined;
+	const chipAt = (event: MouseEvent) => {
+		const target = event.target as Element;
+		const chip = target.closest<HTMLElement>('[data-row]:not([data-row="nested"])');
+		if (event.button || !chip || chip.querySelector('.qm-toggle')) return;
+		const act = target.closest(ACTS);
+		return act && chip.contains(act) ? undefined : chip;
+	};
+	// The press is held back from moving the focus, so a phone's keyboard stays up between two
+	// fields, and a drag that began in the text and ended on the padding keeps its selection.
+	const down = (event: MouseEvent) => {
+		armed = chipAt(event);
+		if (armed) event.preventDefault();
+	};
+	const click = (event: MouseEvent) => {
+		const chip = armed;
+		armed = undefined;
+		if (!chip || chip !== chipAt(event)) return;
+		const date = chip.querySelector<HTMLElement>('.qm-date [role="spinbutton"]');
+		if (chip.contains(document.activeElement)) return;
+		if (date) date.focus();
+		else chip.querySelector<HTMLElement>('.qm-field-label')?.click();
+	};
+	pane.addEventListener('mousedown', down);
+	pane.addEventListener('click', click);
+	return () => {
+		pane.removeEventListener('mousedown', down);
+		pane.removeEventListener('click', click);
+	};
 }
