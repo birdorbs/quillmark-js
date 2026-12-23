@@ -189,7 +189,7 @@ export interface VisualStrings
 	/** `validation::not_single_line` and `edit::field_not_single_line`: more than one line in
 	 *  a field of one. */
 	diagOneLine: string;
-	/** `validation::not_plain` and `validation::not_lines`: formatting the field cannot hold. */
+	/** `validation::not_plain`: formatting the field cannot hold. */
 	diagFormatting: string;
 	/** `bibliography::invalid_entry`: an entry that does not read as BibTeX, by its key where it
 	 *  has one and the line it starts on (`args.key`, `args.line`). */
@@ -649,8 +649,8 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 		case 'edit::field_not_single_line':
 			return strings.diagOneLine;
 		case 'validation::not_plain':
-		case 'validation::not_lines':
 			return strings.diagFormatting;
+		case 'validation::not_lines':
 		case 'validation::held_stored':
 			return strings.diagRefused;
 		case 'bibliography::invalid_entry': {

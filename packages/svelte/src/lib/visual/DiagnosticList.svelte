@@ -31,23 +31,25 @@
 	}
 
 	const CONTROLS =
-		'[contenteditable="true"], input, button.qm-select, [role="switch"], [role="checkbox"], [role="spinbutton"]';
+		'[contenteditable="true"], input, textarea, button.qm-select, [role="switch"], [role="checkbox"], [role="spinbutton"]';
 
 	const listId = $props.id();
 
 	const refused = $derived(!!diagnostics?.some((d) => d.severity === 'error'));
 
-	/** Under a field's or a property's own control, the list marks that control
-	 *  `aria-invalid` for as long as an error stands in it, so the state reaches assistive tech with
-	 *  the ring the stack draws (controls.css), and names itself as the control's error
-	 *  message, read after the description the control already carries. */
-	function markInvalid(node: HTMLElement) {
+	/** Under a field's or a property's own control, the list is read after the description the
+	 *  control already carries. For as long as an error stands in it, it also marks the control
+	 *  `aria-invalid`, so the state reaches assistive tech with the ring the stack draws
+	 *  (controls.css), and names itself as the control's error message. */
+	function describe(node: HTMLElement) {
 		const stack = node.parentElement;
-		if (!refused || !stack?.matches('.qm-field-stack, .qm-prop-stack')) return;
+		if (!stack?.matches('.qm-field-stack, .qm-prop-stack')) return;
 		const marked = [...stack.querySelectorAll<HTMLElement>(CONTROLS)];
 		for (const el of marked) {
-			el.setAttribute('aria-invalid', 'true');
-			el.setAttribute('aria-errormessage', node.id);
+			if (refused) {
+				el.setAttribute('aria-invalid', 'true');
+				el.setAttribute('aria-errormessage', node.id);
+			}
 			const by = el.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean) ?? [];
 			if (!by.includes(node.id)) el.setAttribute('aria-describedby', [...by, node.id].join(' '));
 		}
@@ -68,7 +70,7 @@
 {#if diagnostics && diagnostics.length}
 	<!-- Not a live region: the list arrives with its text in it, so the editor's standing
 	     region says it. -->
-	<div class="qm-diag-list" id={listId} {@attach markInvalid}>
+	<div class="qm-diag-list" id={listId} {@attach describe}>
 		{#each diagnostics as d, i (i)}
 			<span class={['qm-diag-line', { error: d.severity === 'error' }]}>{said(d, i)}</span>
 		{/each}
