@@ -84,6 +84,11 @@
 	}
 }
 
+/* Room for the number a card's name takes (`numberCards`), which the editor has not measured. */
+.flat .qm-card-title-sizer::after {
+	padding-inline-end: 1.5ch;
+}
+
 /* The page's own place: a card's name holds the top while the card is being read, and the
    document's holds it until the first card. */
 .flat .place {
@@ -649,6 +654,18 @@
 	.flat.rows [data-ask='spare'][data-ask-label][data-row] .qm-field-label::after {
 		content: none;
 	}
+}
+/* A choice left blank says the same, in place of its dash. */
+.flat [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown {
+	font-size: 0;
+	line-height: 0;
+}
+.flat [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown::after {
+	content: var(--invite);
+	display: block;
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--_qm-ink-label);
 }
 /* The help glyph takes no press until it shows, and then none past its own box. */
 .flat [data-row]:not(:focus-within) > .qm-field-label-row > .qm-field-hint {

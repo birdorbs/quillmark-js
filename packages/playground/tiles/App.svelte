@@ -34,7 +34,9 @@
 		['invoice', 'Invoice', 'invoice', 'Invoice number'],
 		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
 		['showcase', 'All fields', 'showcase', 'Title'],
-		['blank_memo', 'Blank memo', 'usaf_memo', 'Subject'],
+		['air_force_memo', 'Air Force memo', 'real_usaf_memo', 'Subject'],
+		['citation', 'Medal citation', 'real_medal_citation', ''],
+		['blank_memo', 'Blank memo', 'real_usaf_memo', 'Subject'],
 		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
 	] as const;
 
@@ -239,11 +241,11 @@
 		requestAnimationFrame(hold);
 	}
 	const FIELDS = [
-		['chips', 'Chips'],
 		['column', 'Column'],
+		['chips', 'Chips'],
 		['rows', 'Rows']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('chips');
+	let fields = $state<(typeof FIELDS)[number][0]>('column');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);

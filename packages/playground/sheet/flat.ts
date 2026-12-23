@@ -77,7 +77,7 @@ function wide(el: Element, text: string): number {
 
 /** What a chip cannot be narrower than: its label and the mark that explains it, and the value
  *  its control could come to. */
-function need(el: HTMLElement, choices: Map<string, string>): number {
+function need(el: HTMLElement, choices: Map<string, string>): { chip: number; value: number } {
 	const label = el.querySelector('.qm-field-label')!;
 	const name = label.textContent?.trim() ?? '';
 	const select = el.querySelector('.qm-select');
@@ -86,7 +86,10 @@ function need(el: HTMLElement, choices: Map<string, string>): number {
 		: el.querySelector('.qm-date-wrap')
 			? wide(el.querySelector('.qm-date-segment') ?? label, '00 / 00 / 0000') + 24
 			: 0;
-	return Math.ceil(Math.max(wide(label, name) + 22, value)) + 28;
+	return {
+		chip: Math.ceil(Math.max(wide(label, name) + 22, value)) + 28,
+		value: Math.ceil(value) + 24
+	};
 }
 
 /** Sets the label column to the widest label it can hold on a line. It is read off the schema, so
@@ -123,7 +126,9 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 			continue;
 		}
 		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
-		el.style.setProperty('--need', `${need(el, choices)}px`);
+		const least = need(el, choices);
+		el.style.setProperty('--need', `${least.chip}px`);
+		el.style.setProperty('--value', `${least.value}px`);
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
 		el.dataset.row = before ? (after ? 'mid' : 'last') : after ? 'first' : 'only';
@@ -196,6 +201,7 @@ export function pressAnywhere(pane: HTMLElement): () => void {
 		const target = event.target as Element;
 		const chip = target.closest<HTMLElement>('[data-row]:not([data-row="nested"])');
 		if (event.button || !chip || chip.querySelector('.qm-toggle')) return;
+		if (target.closest('label') && chip.querySelector('.qm-select')) return chip;
 		const act = target.closest(ACTS);
 		return act && chip.contains(act) ? undefined : chip;
 	};
@@ -210,9 +216,17 @@ export function pressAnywhere(pane: HTMLElement): () => void {
 		armed = undefined;
 		if (!chip || chip !== chipAt(event)) return;
 		const date = chip.querySelector<HTMLElement>('.qm-date [role="spinbutton"]');
-		if (chip.contains(document.activeElement)) return;
+		event.preventDefault();
+		if (chip.contains(document.activeElement) && !chip.querySelector('.qm-select')) return;
+		const select = chip.querySelector<HTMLElement>('.qm-select');
 		if (date) date.focus();
-		else chip.querySelector<HTMLElement>('.qm-field-label')?.click();
+		else if (select) {
+			// The list opens on a pointer that lands on it, or on this key: a click does neither.
+			select.focus();
+			select.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+			);
+		} else chip.querySelector<HTMLElement>('.qm-field-label')?.click();
 		// Past the end of the text is its end, where a press on a line of text puts the caret.
 		const text = document.activeElement;
 		if (!text?.matches('.ProseMirror') || !chip.contains(text)) return;
