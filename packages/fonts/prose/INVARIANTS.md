@@ -31,4 +31,4 @@ pyftsubset <upstream file> \
 
 ## Where the library belongs
 
-**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. The app, the playground and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.
+**The font library belongs to the client that builds the engine, never to the content it opens.** The engine embeds no suite, a quiver carries none, and a quill's own fonts set its plate and travel in its bundle. The app, the harness and `quillmark check` all build their engine over this suite, so the gate renders as the clients do.

@@ -1,4 +1,4 @@
-// A `SessionLog` in Web Storage, for every tab of one origin: the playground's database.
+// A `SessionLog` in Web Storage, for every tab of one origin: the harness's database.
 //
 // The open session is one key, its epoch and its seed written together. Each entry has a key of
 // its own, `qm-collab:<room>:log:<epoch>:<tab>:<n>`, written by one tab alone, so tabs need no

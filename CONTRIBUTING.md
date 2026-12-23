@@ -11,8 +11,9 @@ Node 24 or later. Run everything from the root:
 
 ```sh
 npm install          # one install, every package
-npm run dev          # the playground, from source
+npm run dev          # the development harness, from source
 npm run dev:app      # Quillmark App's page, from source
+npm run playground   # play.quillmark.dev, after `npm run build`, into playground/dist
 npm run gate:fast    # lint, types and the checks that need no build
 npm test             # every package's suite, after `npm run build`
 npm run gate         # all of it

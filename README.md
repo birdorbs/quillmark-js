@@ -20,7 +20,7 @@ cd letter && npx quillmark serve --watch --open
 | Let several people edit one document                   | [`@quillmark/collab`](packages/collab)                                                          |
 | Render from JavaScript with no form                    | [`@quillmark/wasm`](https://www.npmjs.com/package/@quillmark/wasm), built in birdorbs/quillmark |
 
-[`playground`](packages/playground) is the private app at play.quillmark.dev.
+[`playground`](playground) is Quillmark App as play.quillmark.dev serves it, and [`harness`](packages/harness) is the private app a change to these packages is checked in.
 
 ## A Typst project as a Word file
 

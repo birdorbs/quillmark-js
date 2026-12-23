@@ -82,7 +82,7 @@ A colour you set replaces both the light and the dark default, so set `--qm-dang
 
 ## Match ours
 
-An optional stylesheet draws the page around the components: labels, buttons, status lines and panels. If you have a design system, keep it and skip this. The Quillmark App and the playground use this one:
+An optional stylesheet draws the page around the components: labels, buttons, status lines and panels. If you have a design system, keep it and skip this. Quillmark App uses this one:
 
 ```js
 import '@quillmark/svelte/preset';
