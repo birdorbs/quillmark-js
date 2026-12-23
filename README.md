@@ -22,20 +22,10 @@ cd letter && npx quillmark serve --watch --open
 
 [`playground`](playground) is Quillmark App as play.quillmark.dev serves it, and [`harness`](packages/harness) is the private app a change to these packages is checked in.
 
-## A Typst project as a Word file
+## Start from what you have
 
-Run these in the project's directory. The second writes `out/<name>.docx`.
-
-```sh
-npx quillmark adopt main.typ
-npx quillmark render -f docx
-```
-
-[Typst to Word](https://quillmark.dev/typst-to-word/) says what carries over.
-
-## Claude Code plugin
-
-[`plugins/quillmark`](plugins/quillmark) builds a template from example documents, or from a Typst template. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark` ([more](packages/cli/README.md#building-a-quill-with-claude-code)).
+- A Typst project or a PDF form: [`npx quillmark adopt`](packages/cli/README.md#adopting-a-typst-project) makes it a template. `npx quillmark render -f docx` then writes a Typst project as a Word file.
+- Example documents: [build a template with Claude Code](https://quillmark.dev/quills/claude-code/), with the plugin in [`plugins/quillmark`](plugins/quillmark).
 
 ## Contributing and license
 

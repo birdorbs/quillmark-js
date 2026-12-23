@@ -14,9 +14,9 @@ cd my-letter
 npx quillmark serve --watch --open
 ```
 
-`init` writes a one-page letter, and `serve --watch` opens its form beside the page, redrawn each time you save a file. From here:
+`init` writes a one-page letter, and `serve --watch` opens its form beside the page and redraws both each time you save a file. From here:
 
-- **Make it yours.** Edit `Quill.yaml` and `plate.typ` with the page open. [Creating Quills](https://quillmark.dev/quills/creating-quills/) builds one a file at a time.
+- **Make it yours.** Edit `Quill.yaml` and `plate.typ` with the page open. [Create a quill](https://quillmark.dev/quills/creating-quills/) changes it one step at a time.
 - **Give it to people.** [Deploy Quillmark App](https://quillmark.dev/app/deploy/).
 - **Let Claude Code build it** [from your examples](#building-a-quill-with-claude-code).
 
@@ -35,7 +35,7 @@ npx quillmark adopt @preview/basic-resume     # a template from Typst Universe
 
 The main file is kept as you wrote it. `adopt` adds the packages it imports and the fonts the Typst CLI carries, so the quill renders the same on any machine. A render never uses the fonts installed on your machine. If `adopt` names a font it could not supply, put that font's files in `assets/fonts/`. Everything in the directory becomes the quill, so move out what does not belong to it. Run `adopt` again after you add an import or a font.
 
-An adopted quill has no fields yet. [Wrap a Typst Template](https://quillmark.dev/quills/wrapping-typst-templates/) adds them. If a Word file comes out wrong, [send it](https://github.com/birdorbs/quillmark/discussions/2651).
+An adopted quill has no fields yet. [Wrap a Typst template](https://quillmark.dev/quills/wrapping-typst-templates/) adds them. If a Word file comes out wrong, [send it](https://github.com/birdorbs/quillmark/discussions/2651).
 
 ## Adopting a PDF form
 
@@ -43,21 +43,14 @@ A PDF form, fillable or XFA, becomes a quill that fills the form's own fields:
 
 ```sh
 npx quillmark adopt leave-request.pdf
-npx quillmark serve leave_request --watch --open
+npx quillmark render leave_request -o example.pdf
 ```
 
-`adopt` lays the quill in a new directory named after the file, or where `-o` names, such as `-o quills/leave/0.1.0`, and leaves your PDF as it is. It prints each font it substituted and each thing it could not carry over. The field names come from the form, so rename the unclear ones: a field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [PDF Form Quills](https://quillmark.dev/quills/acroform-backend/) describes the files.
+`adopt` lays the quill in a new directory named after the file, or where `-o` names, such as `-o quills/leave/0.1.0`, and leaves your PDF as it is. It prints each font it substituted and each thing it could not carry over. The field names come from the form, so rename the unclear ones: a field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [Fill a PDF form](https://quillmark.dev/quills/acroform-backend/) describes the files.
 
 ## Building a quill with Claude Code
 
-The `quillmark` plugin makes a quill from one to three example documents, or from a Typst template:
-
-```
-/plugin marketplace add birdorbs/quillmark-js
-/plugin install quillmark@quillmark
-```
-
-Then ask for a quill and attach the examples as PDFs. [Build a Quill with Claude Code](https://quillmark.dev/quills/claude-code/) says what to expect. Another agent can follow the same method, which `npx quillmark docs make-quill` prints.
+The `quillmark` plugin makes a quill from example documents or from a Typst template: [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/) installs it and says what to expect. Another agent can follow the same method, which `npx quillmark docs make-quill` prints.
 
 ## Running the app
 
