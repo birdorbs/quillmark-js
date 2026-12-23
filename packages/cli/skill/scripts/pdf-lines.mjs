@@ -1,7 +1,7 @@
 /**
  * A PDF as the lines and images a plate has to place: each with its position in points from
  * the page's top-left corner, the way a Typst plate measures. A pure XFA form, whose one drawn
- * page is a placeholder, is read from its template's layout instead, as `form-to-quill.mjs`
+ * page is a placeholder, is read from its template's layout instead, as `quillmark adopt`
  * draws it.
  */
 

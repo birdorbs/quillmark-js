@@ -315,7 +315,7 @@ describe('an empty list of lines', () => {
 		expect(standingRows(target)).toHaveLength(1);
 		expect(
 			rows(target)[0].querySelector('.qm-prose-placeholder')?.getAttribute('data-placeholder')
-		).toBe(DEFAULT_VISUAL_STRINGS.arrayStanding);
+		).toBe(DEFAULT_VISUAL_STRINGS.optionalGhost);
 		expect(errata(target).querySelector('.qm-remove')).toBeNull();
 
 		press(rows(target)[0], 'Enter');

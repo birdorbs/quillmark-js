@@ -39,8 +39,8 @@ describe('Icon', () => {
 	});
 
 	it('forwards `class` to the svg', () => {
-		expect(draw({ name: 'chevron-right', class: 'qm-group-chevron' }).getAttribute('class')).toBe(
-			'qm-group-chevron'
+		expect(draw({ name: 'chevron-right', class: 'qm-group-triangle' }).getAttribute('class')).toBe(
+			'qm-group-triangle'
 		);
 	});
 

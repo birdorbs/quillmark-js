@@ -6,6 +6,78 @@
 
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
 
+**A paper is written in the editor, from a blank quill, with no markdown and no labels.** `/` inserts a subheading, a display equation, a footnote, a picture from the disk and a reference beside what it offered. `@` lists the bibliography's entries and what the body holds, a figure, a table, a listing, an equation or a heading, and picking one writes the reference and labels its target where it had no label. A table, a code block or a picture shows **Add a caption** under it while the caret is in it, and a figure its place on the page. `$x$`, `$$x$$`, `[@key]`, `@key` and `: ` under a block become what they spell as they are typed or pasted; two sums of money in a sentence stay money. The TeX box grows with its text, and an equation or a footnote left empty goes with its selection. `VisualStrings` holds the words of each: the keys opening `ref`, `figure`, `caption`, `image` and `bibliography`, and `slashName` answers for each new item.
+
+**A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
+
+**What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes. The `bibliography` field takes a `.bib` file by a button or a drop.
+
+**A selected picture has a width as well as its alt text**, in one panel.
+
+**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation keeps its TeX and a citation its entry.
+
+**A heading and a subheading draw larger than the text**, each a step of the scale over the leaf's size, where every level drew at the body's. A level past the second keeps the body's size.
+
+**A list of one record that names itself rests as its row.** It drew open, as a list of one record with nothing to show collapsed still does.
+
+**The preview leaves a body unmarked.** `markField` with a body's path takes the standing mark off and places none, where it tinted the body's whole box for as long as the caret was in it.
+
+**A panel that opens under the last line in view scrolls into view**, where an equation's, a footnote's or a reference's opened past the pane's edge.
+
+**A paper survives an edit, and the peer is `@quillmark/wasm` 0.154.0 or newer.** Figures and their captions, heading labels and `{.unnumbered}`, cross-references, citations, superscripts and subscripts are kept and drawn, where an edit anywhere in a body dropped a figure and a label, and a body holding a reference was read-only. A figure is its content over its caption, outlined while the caret is in it; Enter in the caption leaves it. A copy of something labelled, or the second half of a split heading, lets go of the label. A label's own text, and the numbering of a heading or an equation, are written in the document's markdown: no control changes them. Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn.
+
+**A reference is edited in a panel, as an equation is.** Markdown typed there that is no single reference, such as `[@a] [@b]`, is refused in place. `AtomStrings` gains `referenceText` and `referenceRefused`.
+
+**Equations and references stay in titles, list rows and table cells.** An edit of a one-line field or a cell deleted the equation in it, and an edit beside such a cell stopped the body saving. Each draws and edits there as in a body, and copies as its markdown.
+
+**The `/` menu shows names alone.** A row drew the command typed for it beside its name; the query now matches the name as drawn, in whatever language `slashName` words it, as well as the command.
+
+**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines. It rests at two lines and grows to six while the caret is in it.
+
+**The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
+
+**A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
+
+**A long card title is read whole.** It wraps, at any width, where it was cut at the controls. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
+
+**`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
+
+**A field that may stay blank says so.** "Optional" stands in its box while it is empty, a dropdown and a list included, where a few read `None`. `optionalGhost` is the string.
+
+**A label has its whole row.** "(default)" is no longer drawn after it, since a default's value already reads fainter than a written one; a screen reader still hears it. Reset stands over the row's end while the field is pointed at or in use.
+
+**A list's items are parted by a line**, as a table's rows are, and so is its `+ Add`.
+
+**A body is never less than three lines tall**, empty or written, where it was four while empty and shrank to its text once written.
+
+**Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
+
+**A number field saves the number typed, or refuses it.** A character the field did not take was dropped as it was typed and the digits around it joined, so `2.5` in a whole-number field saved 25 and `1 500` saved 1, and a comma became a point, so `1,500` saved 1.5. Every character now lands, and what is not a number stays in the box with the field's error. `1,5` still saves 1.5; `1,500` is refused, since it reads two ways.
+
+**A refused edit says what the field needs**, as "Needs a whole number, without commas, like 1500.", where it drew the engine's sentence. `formatDiagnostic` still comes first, and `onError` still carries the engine's words. `diagRefused` is a new string.
+
+**A number past a field's `min` or `max` says the bound**, as "Needs to be from 1 to 9." `diagOutOfRange` is a new string.
+
+**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
+
+**Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
+
+**What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
+
+**A shut section is a pill**, and a card's shut sections stand side by side, where each took a line behind a chevron. An open one takes the whole width, with a line beside its fields.
+
+**One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
+
+**An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
+
+**A table on a phone scrolls before it splits a word.** A column of words was cut to its header's width, so a longer word broke across two lines.
+
+**Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
+
+**A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
+
+**New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
+
 **Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark scroll the preview to where they lead, and a web, mail or phone link opens. A click on text the writer typed still lands in the editor, link or not, and ⌘-click or Ctrl-click opens the link; a preview with no `onPick` follows every link on a click. `PreviewStrings` gains `linkLabel`, and a page that holds a link is a `group` to a screen reader. The `@quillmark/wasm` peer needs `LiveSession.links`.
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.

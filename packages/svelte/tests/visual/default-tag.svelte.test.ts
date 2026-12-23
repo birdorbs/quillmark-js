@@ -147,7 +147,6 @@ describe('a field written over its default', () => {
 		expect(row('pages').source).toBe('default');
 		expect(document.activeElement).toBe(input(pages));
 		expect(tag(pages)).not.toBeNull();
-		expect(reset(pages)).toBeNull();
 
 		const notify = field(target, 'Notify');
 		reset(notify)!.click();
@@ -173,7 +172,71 @@ describe('a field written over its default', () => {
 		expect(referenced(leaf(kept), 'aria-describedby')).toEqual([
 			DEFAULT_VISUAL_STRINGS.fieldDefault
 		]);
-		expect(reset(kept)).toBeNull();
+	});
+
+	it('takes a reset back from the button in its place, until the field is edited or left', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.undoAction);
+		reset(pages)!.click();
+		flushSync();
+		expect(row('pages')).toMatchObject({ source: 'authored', value: 40 });
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldReset);
+
+		reset(pages)!.click();
+		flushSync();
+		type(input(pages), '41');
+		expect(reset(pages)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldReset);
+
+		reset(pages)!.click();
+		flushSync();
+		leaf(field(target, 'Kept')).focus();
+		flushSync();
+		expect(reset(pages)).toBeNull();
+	});
+
+	it('takes a reset back on the undo chord', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		press(input(pages), 'z', { ctrlKey: true });
+		expect(row('pages').source).toBe('authored');
+	});
+
+	it('leaves the undo chord to the control once it is typed in', () => {
+		const target = open(answering('pages: 40'));
+		const pages = field(target, 'Pages');
+		reset(pages)!.click();
+		flushSync();
+		const el = input(pages);
+		el.value = '57';
+		el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+		flushSync();
+		expect(reset(pages)).toBeNull();
+		press(el, 'z', { ctrlKey: true });
+		expect(el.value).toBe('57');
+		expect(row('pages').source).toBe('default');
+	});
+});
+
+describe('a field that may stay blank', () => {
+	const says = (scope: HTMLElement) =>
+		[...scope.querySelectorAll('[placeholder], [data-placeholder]')].some((el) =>
+			[el.getAttribute('placeholder'), el.getAttribute('data-placeholder')].includes(
+				DEFAULT_VISUAL_STRINGS.optionalGhost
+			)
+		);
+
+	it('says so in its box while it is blank', () => {
+		const target = open();
+		for (const label of ['Skippable', 'Ref']) expect(says(field(target, label)), label).toBe(true);
+		for (const label of ['Heading', 'Kept', 'Pages', 'Notify'])
+			expect(says(field(target, label)), label).toBe(false);
+		typeLeaf(field(target, 'Skippable'), 'Written');
+		expect(says(field(target, 'Skippable'))).toBe(false);
 	});
 
 	it('is unset again by the undo that takes its edit back', async () => {

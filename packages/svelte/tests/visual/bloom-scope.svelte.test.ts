@@ -11,7 +11,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import { quill, example } from '../helpers/fixtures.js';
-import { mountEditor, unmountAll, washHost } from '../helpers/surface.svelte.js';
+import { mountEditor, openField, unmountAll, washHost } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -79,10 +79,7 @@ describe('washField', () => {
 	it('washes the field and leaves the caret where it was', async () => {
 		const q = quill();
 		const { target, editor, errors } = mountEditor(q, example());
-		[...target.querySelectorAll<HTMLElement>('.qm-group-header')]
-			.find((h) => h.textContent?.includes('Who and what'))!
-			.click();
-		flushSync();
+		openField(target, q.schema.main, 'authors');
 		const body = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] [contenteditable]')!;
 		body.focus();
 

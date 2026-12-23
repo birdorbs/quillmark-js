@@ -18,10 +18,10 @@
 
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
- digits. A keystroke that leaves the text outside a prefix of it does not land, and in
- a `number` a `,` lands as `.`, the decimal key of a comma locale's keypad. A deletion
- always lands, so a stored value outside the grammar (`abc`) can be cleared, and a
- paste, a drop or an IME composition lands as it comes, judged when it settles.
+ digits. A comma stands for the `.` where it can only be one, since the decimal key of a
+ comma locale's keypad types nothing else; `1,500` reads two ways and is refused. Every
+ character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
+ as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid
  string to `""` rather than showing it, and steps on a scroll-wheel. `inputmode`
  keeps the numeric mobile keyboard.
@@ -112,25 +112,13 @@
 		else if (value !== committed) unwrittenText = undefined;
 	});
 
-	const partial = $derived(
-		integer ? /^\s*[+-]?\d*\s*$/ : /^\s*[+-]?\d*\.?\d*(?:[eE][+-]?\d*)?\s*$/
-	);
 	const whole = $derived(integer ? /^[+-]?\d+$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/);
 
-	function filter(e: InputEvent): void {
-		if (e.inputType !== 'insertText' || e.data == null) return;
-		const el = e.currentTarget as HTMLInputElement;
-		const from = el.selectionStart ?? el.value.length;
-		const to = el.selectionEnd ?? el.value.length;
-		const data = !integer && e.data === ',' ? '.' : e.data;
-		const next = el.value.slice(0, from) + data + el.value.slice(to);
-		if (!partial.test(next)) return e.preventDefault();
-		if (data === e.data) return;
-		e.preventDefault();
-		// `insertText` lands on the undo stack and fires `input`; `setRangeText` does neither.
-		if (document.execCommand?.('insertText', false, data)) return;
-		el.setRangeText(data, from, to, 'end');
-		local = el.value;
+	/** The number an entry spells, `NaN` where it spells none or could be read as two. */
+	function read(entry: string): number {
+		const thousands = /^[+-]?[1-9]\d{0,2},\d{3}$/.test(entry);
+		const plain = integer || thousands ? entry : entry.replace(',', '.');
+		return whole.test(plain) ? Number(plain) : NaN;
 	}
 
 	// Where the reverted text differs from the last settled one, a browser fires `change`
@@ -189,7 +177,7 @@
 			return;
 		}
 		// Finite as well: a digit run past `Number.MAX_VALUE` reads as `Infinity`.
-		const n = whole.test(entry) ? Number(entry) : NaN;
+		const n = read(entry);
 		const refused = !Number.isFinite(n);
 		if (refused && !offered) held = value;
 		offered = refused;
@@ -209,7 +197,6 @@
 	data-proposed-over={drawn && local === resting ? '' : undefined}
 	aria-label={id ? undefined : label}
 	aria-describedby={describedBy}
-	onbeforeinput={filter}
 	oninput={(e) => {
 		local = (e.currentTarget as HTMLInputElement).value;
 		reverted = false;

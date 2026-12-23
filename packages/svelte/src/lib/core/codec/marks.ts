@@ -1,5 +1,5 @@
 // Mark algebra: formatting and identity to two PM mechanisms.
-//   formatting (strong/emph/underline/strike/code/font_family/link, and an `x-` mark) ↔ PM marks
+//   formatting (strong/emph/underline/strike/superscript/subscript/code/font_family/link, and an `x-` mark) ↔ PM marks
 //   identity   (a content anchor, a range or a point)                       ↔ plugin-held positions (field.ts)
 // This module owns the type-name translation and the descriptor keying the projection merges by.
 // `emph` is the content name; `em` the PM name: the one asymmetry. An `x-` mark rides the `ext`
@@ -7,6 +7,9 @@
 import type { Mark, Schema } from 'prosemirror-model';
 import type { ContentMark, ContentMarkKind } from '@quillmark/wasm';
 import { canonicalJson } from './reconcile.js';
+
+/** The mark types that carry no attributes. */
+type PlainMark = Exclude<Extract<ContentMarkKind, { type: 'strong' }>['type'], `x-${string}`>;
 
 /** A PM mark from a content formatting mark, or `null` where the schema declares none for it. An
  *  `x-` type rides `ext`. */
@@ -21,6 +24,8 @@ export function pmMarkFromContent(schema: Schema, m: ContentMark): Mark | null {
 		case 'strong':
 		case 'underline':
 		case 'strike':
+		case 'superscript':
+		case 'subscript':
 		case 'code':
 			return schema.marks[m.type].create();
 		default:
@@ -32,7 +37,7 @@ export function pmMarkFromContent(schema: Schema, m: ContentMark): Mark | null {
  * A content mark descriptor from a PM mark (range-free): the `{ type, … }` half
  * of a `ContentMark` / `MarkOp`. `em` collapses to `emph` and a link's `href` rides
  * out as the `url` its payload spells; a font family's `name` is its own, and the
- * other four are their own content name, which is what the cast claims.
+ * others are their own content name, which is what the cast claims.
  */
 export function contentDescriptorFromPM(mark: Mark): ContentMarkKind {
 	const name = mark.type.name;
@@ -45,7 +50,7 @@ export function contentDescriptorFromPM(mark: Mark): ContentMarkKind {
 		const attrs = mark.attrs.attrs as Record<string, unknown> | null;
 		return attrs && Object.keys(attrs).length ? { type, attrs } : { type };
 	}
-	return { type: name as 'strong' | 'underline' | 'strike' | 'code' };
+	return { type: name as Exclude<PlainMark, 'emph'> };
 }
 
 /**

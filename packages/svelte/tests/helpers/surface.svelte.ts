@@ -248,7 +248,7 @@ export function summaries(scope: HTMLElement): HTMLButtonElement[] {
 	const arr = scope.classList.contains('qm-array') ? scope : repeater(scope);
 	return [
 		...arr.querySelectorAll<HTMLButtonElement>(
-			':scope > .qm-array-rows > .qm-array-row > .qm-element-head > .qm-element-summary'
+			':scope > .qm-array-tile > .qm-array-rows > .qm-array-row > .qm-element-head > .qm-element-summary'
 		)
 	];
 }

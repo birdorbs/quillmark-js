@@ -1,6 +1,6 @@
 // Two structural properties the fixed-example suites miss:
 //   (1) decode → lower round-trip under a seeded generator over random block
-//       kinds / containers / breaks / marks:
+//       kinds / containers / breaks / marks / inline islands:
 //       `normalize(pmToContent(decode(rt))) == normalize(rt)`;
 //   (2) the chain the leaf actually runs, under the same generator:
 //       `decode → press → pmToContent → lower → apply`, asserting the
@@ -24,6 +24,9 @@ import {
 	offsetToPM
 } from '$lib/core/codec';
 import { linebreakPlugin } from '$lib/core/codec/breaks.js';
+import { figurePlugin } from '$lib/core/codec/figure.js';
+import { captionHere } from '$lib/core/codec/figure-chrome.js';
+import { SLASH_COMMANDS } from '$lib/core/codec/slash.js';
 import {
 	assertPositionInverse,
 	contentEqual,
@@ -31,7 +34,8 @@ import {
 	unnamed,
 	keyDriver,
 	md,
-	normalize
+	normalize,
+	run
 } from './_util.js';
 
 // ── A deterministic PRNG (mulberry32) ───────────────────────────────────────
@@ -50,9 +54,9 @@ function rng(seed: number): () => number {
 // ── A small markdown content generator ───────────────────────────────────────
 // Markdown (not raw `Content`) is the source so every sample is a guaranteed-
 // valid content via `importMarkdown`: the generator explores line kinds, list/
-// quote containers, the hard break, inline marks, code fences and
-// nesting to three levels, while staying clear of islands (own round-trip concerns)
-// and mark-on-code overlap, a range no projection carries.
+// quote containers, figures, labels, the hard break, inline marks, equations, references, code
+// fences and nesting to three levels, while staying clear of block islands (own round-trip
+// concerns) and mark-on-code overlap, a range no projection carries.
 // At most one mark per word, so no overlap that would blur the property under test.
 //
 // The fence and the nesting are what the fixed suites cover apart and never cross:
@@ -63,6 +67,8 @@ function rng(seed: number): () => number {
 // off-by-one would show.
 const WORDS = ['alpha', 'beta', 'gamma', 'x', 'the', 'quick', '😀', '🎉', '漢字', '日本語'];
 const LANGS = ['', '', 'rust', 'typ', 'py'];
+
+const ATOMS = ['$x^2$', '[@smith, p. 7]', '@fig:map', '@{roe}'];
 
 function pick<T>(r: () => number, arr: T[]): T {
 	return arr[Math.floor(r() * arr.length)];
@@ -78,6 +84,9 @@ function genInline(r: () => number): string {
 		else if (roll < 0.32) parts.push(`*${w}*`);
 		else if (roll < 0.42) parts.push(`\`${w}\``);
 		else if (roll < 0.48) parts.push(`[${w}](https://ex.com)`);
+		else if (roll < 0.54) parts.push(pick(r, ATOMS));
+		else if (roll < 0.57) parts.push(`${w}<sup>2</sup>`);
+		else if (roll < 0.6) parts.push(`${w}<sub>i</sub>`);
 		else parts.push(w);
 	}
 	return parts.join(' ');
@@ -120,10 +129,26 @@ function genList(r: () => number, depth: number, ordered: boolean): string {
 	return items.join(items.some((item) => item.includes('\n')) ? '\n\n' : '\n');
 }
 
+/** The braces that end a heading or a caption, sometimes: a label no other block wears. */
+function genBraces(r: () => number, kind: 'sec' | 'fig'): string {
+	const label = `#${kind}:${Math.floor(r() * 1e6)}`;
+	const roll = r();
+	if (roll < 0.4) return '';
+	if (roll < 0.7) return ` {${label}}`;
+	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} placement=top span=page}`;
+}
+
+/** A figure: a fence, a picture or a table over its caption. */
+function genFigure(r: () => number): string {
+	const block = pick(r, [genFence(r), '![d](sun.png)', '| a |\n| --- |\n| 1 |']);
+	return `${block}\n\n: ${genInline(r)}${genBraces(r, 'fig')}`;
+}
+
 function genBlock(r: () => number, depth: number): string {
 	const kind = r();
 	if (kind < 0.26) return genInline(r); // paragraph
-	if (kind < 0.38) return `# ${genInline(r)}`; // heading
+	if (kind < 0.38) return `# ${genInline(r)}${genBraces(r, 'sec')}`; // heading
+	if (kind < 0.44) return genFigure(r);
 	if (kind < 0.54) return genFence(r);
 	if (kind < 0.62) return `${genInline(r)}\\\n${genInline(r)}`; // a hard break
 	if (depth === 0) return genInline(r);
@@ -153,7 +178,8 @@ describe('generative decode → lower round-trip', () => {
 
 // ── The chain the leaf runs, under the same generator ────────────────────────
 // `decode → press → pmToContent → lower → apply`, against a real `Document`,
-// with the gestures drawn from the keys `bodyKeymap` binds falling through to
+// with the gestures drawn from the insert menu's commands, the caption line's, and the keys
+// `bodyKeymap` binds falling through to
 // `baseKeymap`, over the normalizer the leaf mounts beneath them — the composition
 // `proseLeafPlugins` assembles, so precedence is under test alongside the codec. Four
 // assertions per step, and the first is the one the pure round-trip cannot make:
@@ -169,7 +195,7 @@ describe('generative decode → lower round-trip', () => {
 const { press } = keyDriver(bodyKeymap(blockSchema));
 const rules = inputRulesPlugin(blockSchema);
 const KEYS = ['Enter', 'Backspace', 'Delete', 'Tab', 'Shift-Tab', 'Mod-Enter', 'Alt-Enter'];
-const SHORTHANDS = ['# ', '> ', '- ', '2. ', '```', '---', '**w** '];
+const SHORTHANDS = ['# ', '> ', '- ', '2. ', '```', '---', '**w** ', '$x$', '$$y$$', '$5z$ ', ': '];
 
 /** Type `text` a character at a time through the input-rule plugin, falling back to
  *  a plain insert where no rule claims the char: the browser's path, without a view
@@ -211,6 +237,8 @@ function gesture(r: () => number, state: EditorState): EditorState {
 	const roll = r();
 	if (roll < 0.1) return type(state, pick(r, SHORTHANDS));
 	if (roll < 0.22) return type(state, pick(r, WORDS));
+	if (roll < 0.32)
+		return run(state, pick(r, [...Object.values(SLASH_COMMANDS), captionHere])) ?? state;
 	return press(state, pick(r, KEYS));
 }
 
@@ -224,7 +252,7 @@ describe('generative keymap → lower → apply', () => {
 			let stored = doc.main.body;
 			let state = EditorState.create({
 				doc: decode(stored, blockSchema),
-				plugins: [linebreakPlugin()]
+				plugins: [linebreakPlugin(), figurePlugin()]
 			});
 			for (let step = 0; step < 10; step++) {
 				const where = `seed ${seed} step ${step}\n${source}`;

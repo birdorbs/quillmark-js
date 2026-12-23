@@ -6,7 +6,7 @@
 //
 // Three producers:
 // 1. `quill.validate(doc)`: `Diagnostic[]`, `.path` a canonical `DocPath`.
-//      Routed here by `routeAndResolve`, errors only.
+//      Routed here by `routeAndResolve`.
 // 2. Local commit errors: a `writer.set`/`writer.card(i).set` throw at
 //      commit time (VisualEditor's `commitScalar`). The editor knows the exact
 //      field/card being committed, so these are keyed directly at the call site
@@ -16,7 +16,7 @@
 //      diagnostic verbatim under its own id-keyed address.
 // 3. External diagnostics: the consumer-supplied `diagnostics?: Diagnostic[]`
 //      prop (`LiveSession.warnings` + render errors via `FieldRegion.field`),
-//      routed by `.path` like #1, errors only.
+//      routed by `.path` like #1.
 //
 // Field-key space. Two addressing schemes meet here: producers #1/#3 speak the
 // canonical `DocPath` string (`main.<field>` / `main.body` /
@@ -73,9 +73,9 @@ export interface RoutedDiagnostic {
 /**
  * Route a path-keyed producer's raw `Diagnostic[]` (validate / external) to the
  * editor's stable-id keying: the one door producers #1/#3 take,
- * `nearestAddrForFieldPath` and `resolveCardKey` in a single pass. Warnings do not
- * draw: obligation, completeness, a render note — none
- * of them is a value the field cannot hold. An anchor deeper than a commit address
+ * `nearestAddrForFieldPath` and `resolveCardKey` in a single pass. A warning does not
+ * draw, being no value the field cannot hold, but for a bibliography's (INVARIANTS §"A
+ * warning draws only for a bibliography"). An anchor deeper than a commit address
  * (`main.contact.email`, `main.keywords[0]`) draws at the nearest field holding it,
  * whose subform or repeater draws that leaf. An entry drops rather than mis-routes
  * when it carries no `path`, when no prefix of the path is addressable, or when its
@@ -88,10 +88,33 @@ export function routeAndResolve(
 ): RoutedDiagnostic[] {
 	const out: RoutedDiagnostic[] = [];
 	for (const d of diagnostics ?? []) {
-		if (d.severity !== 'error' || !d.path) continue;
+		if (!d.path || (d.severity !== 'error' && !d.code?.startsWith('bibliography::'))) continue;
 		const key = nearestAddrForFieldPath(d.path);
 		const resolved = key && resolveCardKey(key, cardIds);
 		if (resolved) out.push({ key: resolved, diagnostic: d });
+	}
+	return out;
+}
+
+/**
+ * The keys no reference resolves, by the leaf each stands in: a mark on the reference itself
+ * (`codec/refs.ts`), and never a line under the leaf.
+ */
+export function unresolvedRefs(
+	diagnostics: Diagnostic[] | undefined,
+	cardIds: readonly string[]
+): Map<string, Set<string>> {
+	const out = new Map<string, Set<string>>();
+	for (const { code, path, args } of diagnostics ?? []) {
+		const named = args?.key;
+		if (code !== 'ref::unresolved' || !path || typeof named !== 'string') continue;
+		const key = nearestAddrForFieldPath(path);
+		const resolved = key && resolveCardKey(key, cardIds);
+		if (!resolved) continue;
+		const leaf = fieldKeyToString(resolved);
+		const held = out.get(leaf);
+		if (held) held.add(named);
+		else out.set(leaf, new Set([named]));
 	}
 	return out;
 }

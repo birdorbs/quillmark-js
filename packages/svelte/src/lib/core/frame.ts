@@ -56,7 +56,7 @@ export function frameDelta(
 }
 
 /** The nearest ancestor of `el` that scrolls vertically, or `undefined` where the page does. */
-function scrollerOf(el: Element): HTMLElement | undefined {
+export function scrollerOf(el: Element): HTMLElement | undefined {
 	for (let at = el.parentElement; at; at = at.parentElement) {
 		if (at === el.ownerDocument.documentElement || at === el.ownerDocument.body) return undefined;
 		const { overflowY } = getComputedStyle(at);

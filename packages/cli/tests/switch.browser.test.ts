@@ -1,7 +1,7 @@
 /**
  * What the app does with the reader's document while another is opened over it (INVARIANTS
- * §"The app keeps what the reader edits"): a link that does not open leaves the one on screen
- * saving, and a document another tab saved since the drawer listed it opens as saved.
+ * §"The app keeps what the reader edits"): a link that does not open, or is damaged, leaves the
+ * one on screen saving, and a document another tab saved since the drawer listed it opens as saved.
  *
  * It runs against `dist/`, so it needs the package built, both halves.
  */
@@ -81,19 +81,26 @@ const AIM = inPage(`
 const SAVED = (text: string): string =>
 	inPage(`return (await until(() => saved(${JSON.stringify(text.trim())}))) != null;`);
 
-/** Follow a link to a form the site does not serve, made from the document on screen. */
-const FOLLOW_A_LINK_NOWHERE = inPage(`
+/** Follow a link to the document on screen with `from` in it read as `to`, and `beside` after
+ *  its payload. */
+const follow = (from: string, to: string, beside = ''): string =>
+	inPage(`
 	const doc = await saved(${JSON.stringify(FIRST.trim())});
-	const stored = doc.stored.replaceAll('showcase@', 'nowhere@');
+	const stored = doc.stored.replaceAll(${JSON.stringify(from)}, ${JSON.stringify(to)});
 	const packed = new Uint8Array(await new Response(
 		new Blob([stored]).stream().pipeThrough(new CompressionStream('deflate-raw'))
 	).arrayBuffer());
 	const text = btoa(String.fromCharCode(...packed))
 		.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-	location.hash = 'doc=1.' + text;
+	location.hash = 'doc=1.' + text + ${JSON.stringify(beside)};
 	const said = (await until(() => by('bad-link'))) !== null;
 	return { moved: stored !== doc.stored, said, holds: holds(${JSON.stringify(FIRST.trim())}) };
 `);
+
+const FOLLOW_A_LINK_NOWHERE = follow('showcase@', 'nowhere@');
+
+/** A link to other words than the ones its `id` is the digest of, as a typo in it makes. */
+const FOLLOW_A_DAMAGED_LINK = follow(FIRST.trim(), ELSEWHERE, '&id=0');
 
 /** Start a new document, then list the drawer over it. */
 const LEAVE_AND_LIST = inPage(`
@@ -127,6 +134,7 @@ let server: Server | undefined;
 let first: boolean;
 let followed: Followed;
 let second: boolean;
+let damaged: Followed;
 let listed: boolean;
 let elsewhere: boolean;
 
@@ -145,6 +153,7 @@ beforeAll(async () => {
 		await page.evaluate(AIM);
 		await page.type(SECOND);
 		second = await page.evaluate<boolean>(SAVED(SECOND));
+		damaged = await page.evaluate<Followed>(FOLLOW_A_DAMAGED_LINK);
 		listed = await page.evaluate<boolean>(LEAVE_AND_LIST);
 		elsewhere = await page.evaluate<boolean>(OPEN_ONE_SAVED_SINCE);
 	});
@@ -162,6 +171,12 @@ describe('opening over a kept document', () => {
 		expect(followed.said, 'the head says the link did not open').toBe(true);
 		expect(followed.holds, 'the document stays on screen').toBe(true);
 		expect(second, 'an edit after it is saved').toBe(true);
+	});
+
+	it('opens nothing from a link that does not carry the document it names', () => {
+		expect(damaged.moved, 'the link carries other words').toBe(true);
+		expect(damaged.said, 'the head says the link did not open').toBe(true);
+		expect(damaged.holds, 'the document stays on screen').toBe(true);
 	});
 
 	it('opens a document as another tab last saved it, not as the drawer listed it', () => {
