@@ -72,6 +72,7 @@ const SLASH_NAMES: Record<string, string> = {
 	table: 'Table',
 	image: 'Image',
 	equation: 'Equation',
+	'inline-equation': 'Inline equation',
 	footnote: 'Footnote',
 	reference: 'Reference'
 };
@@ -101,6 +102,7 @@ export function slashItems(state: EditorState): string[] {
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
 	equation: ['math'],
+	'inline-equation': ['math'],
 	reference: ['citation', 'cite', 'cross-reference']
 };
 
@@ -257,6 +259,22 @@ export const insertEquation: Command = (state, dispatch) => {
 	return true;
 };
 
+/** An equation with no TeX yet, in the line at the caret. */
+const insertInlineEquation: Command = (state, dispatch) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+	const equation = state.schema.nodes.island_inline!.create({
+		id: mintIslandId(state.doc),
+		islandType: 'math',
+		props: { tex: '' }
+	});
+	const at = $from.pos;
+	const tr = state.tr.insert(at, equation);
+	tr.setSelection(TextSelection.create(tr.doc, at + 1));
+	dispatch?.(then(tr, { atom: at }));
+	return true;
+};
+
 /** A footnote with no note yet, at the caret. The space a trigger needs before it goes: a mark
  *  stands against the word it notes. */
 const insertFootnote: Command = (state, dispatch) => {
@@ -313,6 +331,7 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	table: insertTable,
 	image: insertImage,
 	equation: insertEquation,
+	'inline-equation': insertInlineEquation,
 	footnote: insertFootnote,
 	reference: refer
 };

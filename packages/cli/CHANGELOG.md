@@ -18,6 +18,7 @@
 
 ### New
 
+- **Equations draw typeset in the form.** They read as their TeX between dollars. The page fetches the drawing code and its fonts the first time a document shows an equation, and the single file carries them.
 - **A body holds what a paper needs:** captioned figures, labels, cross-references, citations of a `bibliography` field, superscripts and subscripts. An equation stands in a one-line field, a table cell or a footnote. A `number` or `integer` field takes `min` and `max`, and a render that refuses a value reports every invalid value in the document.
 - **`adopt` makes a PDF form an acroform quill.** `quillmark adopt form.pdf` reads a fillable or pure XFA form and lays `Quill.yaml`, `Form.yaml` and `form.pdf` in a new directory named after the file, or where `-o` names. It prints what the form became and each thing it substituted or could not carry, and writes nothing unless the quill renders. It needs nothing installed beside quillmark.
 - **`quillmark schema [<quill>]` prints the quill's authoring schema**, the JSON Schema of its fields and card kinds, so an agent reads it, writes a document and runs `check`.

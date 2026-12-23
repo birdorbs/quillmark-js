@@ -16,27 +16,65 @@
    `.ProseMirror` and so outside every rule in this file.
 
    It also carries hard-coded values that answer to no rung: a `#8cf` node-selection
-   outline, twice, and the `-32px` placing a selected list item's. Retinted and
+   outline, twice, which gives way to a tint, and the `-32px` placing a selected list item's. Retinted and
    re-measured here rather than in `theme.css` because a layered rule loses to that
    unlayered stylesheet: equal specificity and a later import is what wins. */
+/* What the next key acts on is tinted, whatever it is: a node here, a table's cells below. No box
+   goes round it, since a ring is a control's, for where the keyboard is, and an edge is a field's
+   (INVARIANTS §"Selected is tinted, never boxed"). An island whose own ground would hide the tint,
+   a picture or a table, takes it over the top. */
 .ProseMirror-selectednode {
-	outline: var(--_qm-ring);
+	outline: none;
+}
+.ProseMirror-selectednode:not(li, .qm-atom, .qm-table-island, [data-qm-island='image']),
+.ProseMirror .qm-atom.ProseMirror-selectednode > [data-qm-island] {
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-accent-tint);
+}
+.ProseMirror-selectednode .qm-table-frame::after,
+.ProseMirror-selectednode .qm-image-box::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: var(--_qm-radius);
+	background: var(--_qm-accent-tint);
+	pointer-events: none;
+}
+/* A rule is a hairline, with no ground of its own to tint. */
+.ProseMirror:focus-within hr.ProseMirror-selectednode {
+	box-shadow: 0 0 0 var(--_qm-space) var(--_qm-accent-tint);
+}
+@media (forced-colors: active) {
+	.ProseMirror-selectednode {
+		outline: var(--_qm-border-width) solid Highlight;
+	}
 }
 /* Upstream's `-32px` is measured against the UA's 40px list indent, which the list
-   rule below replaces. The offset is that indent, so a selected item's outline takes in
+   rule below replaces. The offset is that indent, so a selected item's tint takes in
    its marker and stands on the list's own edge rather than crossing a `10.` or hanging
    into the margin. */
 li.ProseMirror-selectednode::after {
-	border: var(--_qm-ring);
+	border: none;
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-accent-tint);
 	left: calc(-1 * (var(--_qm-marker-digits) + var(--_qm-nest)));
 }
 /* A node selection is drawn while its leaf holds the focus, as a text selection is: a
-   ring left behind on a field the focus has moved off names a subject no key reaches. */
-.ProseMirror:not(:focus-within) .ProseMirror-selectednode {
+   tint left behind on a field the focus has moved off names a subject no key reaches. */
+.ProseMirror:not(:focus-within) .ProseMirror-selectednode,
+.ProseMirror:not(:focus-within)
+	.ProseMirror-selectednode
+	> [data-qm-island]:not([data-qm-island='ref']) {
 	outline: none;
+	background: none;
 }
-.ProseMirror:not(:focus-within) li.ProseMirror-selectednode::after {
-	border: none;
+.ProseMirror:not(:focus-within)
+	:is(
+		li.ProseMirror-selectednode,
+		.ProseMirror-selectednode .qm-table-frame,
+		.ProseMirror-selectednode .qm-image-box
+	)::after {
+	background: none;
 }
 
 /* The gap cursor (`prosemirror-gapcursor`, imported beside this file): a caret
@@ -287,9 +325,9 @@ li.ProseMirror-selectednode::after {
 }
 
 /* A footnote draws as its reference mark, numbered in reading order off a counter each leaf
-   resets, its note the marker's title (`islands.ts`); an equation as its TeX between its dollars, in
-   the code face; and a reference as what it names, in the text's own on a faint fill, so its words
-   read as one thing no caret enters. Each is an atom whose panel hangs below the line while it is
+   resets, its note the marker's title (`islands.ts`); an equation typeset (`math.ts`), or as its TeX
+   between its dollars in the code face where it is not; and a reference as what it names, in
+   the text's own face on a faint fill, so its words read as one thing no caret enters. Each is an atom whose panel hangs below the line while it is
    selected, as an inline picture's alt input does, so the line keeps its height. */
 .ProseMirror {
 	counter-reset: qm-footnote;
@@ -298,8 +336,98 @@ li.ProseMirror-selectednode::after {
 	counter-increment: qm-footnote;
 	content: counter(qm-footnote);
 }
-.ProseMirror [data-qm-island='math'] {
+.ProseMirror [data-qm-source] {
 	font-family: var(--_qm-font-mono);
+}
+/* A display equation takes a line of its own, as a render gives it one, and scrolls within the leaf
+   where it is wider. The scroller clips both ways, so the pad holds what a tall one draws past its
+   box. */
+.ProseMirror .qm-atom-display {
+	display: block;
+}
+.ProseMirror .qm-atom-display > [data-qm-island] {
+	display: block;
+	box-sizing: border-box;
+	inline-size: fit-content;
+	max-inline-size: 100%;
+	margin-inline: auto;
+	padding: var(--_qm-space) var(--_qm-space-2);
+	overflow: auto hidden;
+	scrollbar-width: none;
+}
+/* Where the leaf cuts a wide one, that end fades, which says it goes on. */
+[data-qm-clip-start],
+[data-qm-clip-end] {
+	--_start: 0;
+	--_end: 0;
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		black calc(var(--_start) * var(--_qm-space-5)),
+		black calc(100% - var(--_end) * var(--_qm-space-5)),
+		transparent
+	);
+}
+[data-qm-clip-start] {
+	--_start: 1;
+}
+[data-qm-clip-end] {
+	--_end: 1;
+}
+/* The caret's line after an equation that ends its paragraph is the gap below it, so the text
+   under stands as far off as the text over. */
+.ProseMirror p:has(> .qm-atom-display + .ProseMirror-separator) {
+	/* mint: the line is a gap and not a line of type */
+	line-height: var(--_qm-space-3);
+}
+.ProseMirror p:has(> .qm-atom-display + .ProseMirror-separator) + * {
+	margin-top: 0;
+}
+.ProseMirror .qm-atom > [data-qm-island='math'] {
+	border-radius: var(--_qm-radius-inner);
+}
+.ProseMirror .qm-atom > [data-qm-island] {
+	cursor: pointer;
+}
+/* A finger lands on an equation or a footnote of one letter by the room round it. */
+@media (pointer: coarse) {
+	.ProseMirror
+		.qm-atom:not(.qm-atom-display)
+		> :is([data-qm-island='math'], [data-qm-island='footnote']) {
+		position: relative;
+	}
+	.ProseMirror
+		.qm-atom:not(.qm-atom-display)
+		> :is([data-qm-island='math'], [data-qm-island='footnote'])::after {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--_qm-space)) calc(-1 * var(--_qm-space-2));
+	}
+}
+.ProseMirror .qm-atom-ranged > [data-qm-island] {
+	background: Highlight;
+	color: HighlightText;
+}
+.ProseMirror .qm-atom-ranged ::selection {
+	background: none;
+}
+.ProseMirror [data-qm-blank] {
+	color: var(--_qm-ink-label);
+}
+/* An equation in the words that name it: one line, cut where it is long. */
+.qm-math-name {
+	display: inline-block;
+	max-inline-size: min(14em, 100%);
+	overflow-x: clip;
+	white-space: nowrap;
+	vertical-align: baseline;
+}
+.ProseMirror .qm-atom-display .katex-display {
+	margin: 0;
+}
+.ProseMirror .qm-atom-display > .qm-atom-panel {
+	inset-inline-end: 0;
+	margin-inline: auto;
 }
 .ProseMirror [data-qm-island='ref'] {
 	padding-inline: var(--_qm-space-half);
@@ -316,6 +444,22 @@ li.ProseMirror-selectednode::after {
 	inset-inline-start: 0;
 	inline-size: 28em;
 }
+/* A panel that is one input is that input's box: a second edge inside the first says nothing. */
+.ProseMirror .qm-atom-panel:has(> .qm-atom-input:not([hidden])) {
+	padding: 0;
+	border-color: var(--_qm-well-edge);
+}
+.ProseMirror .qm-atom-panel:has(> .qm-atom-input:focus) {
+	border-color: var(--_qm-well-edge-active);
+}
+.ProseMirror .qm-atom-panel > .qm-atom-input {
+	background: none;
+	box-shadow: none;
+}
+.ProseMirror .qm-atom-panel > .qm-atom-held {
+	margin: 0;
+	padding: 0 var(--_qm-space-2) var(--_qm-space);
+}
 .ProseMirror .qm-atom-input {
 	display: block;
 	inline-size: 100%;
@@ -325,6 +469,15 @@ li.ProseMirror-selectednode::after {
 .ProseMirror :is([data-qm-island='math'], [data-qm-island='ref']) ~ .qm-atom-panel .qm-atom-input {
 	font-family: var(--_qm-font-mono);
 	font-size: var(--_qm-text-label);
+}
+/* Under the body's size iOS zooms the page into the input and leaves it there. */
+@media (pointer: coarse) {
+	.ProseMirror
+		:is([data-qm-island='math'], [data-qm-island='ref'])
+		~ .qm-atom-panel
+		.qm-atom-input {
+		font-size: var(--_qm-text-body);
+	}
 }
 .ProseMirror .qm-atom-input[hidden] {
 	display: none;
@@ -375,17 +528,13 @@ li.ProseMirror-selectednode::after {
 	max-inline-size: 100%;
 	scroll-margin-block: calc(2 * var(--_qm-space-5));
 }
-/* The selection is drawn on the picture, which its island is wider than. */
-.ProseMirror [data-qm-island='image'].ProseMirror-selectednode:not([data-missing]) {
-	outline: none;
-}
-.ProseMirror:focus-within .ProseMirror-selectednode:not([data-missing]) > .qm-image {
-	outline: var(--_qm-ring);
-}
-/* The mark ProseMirror stands before an atom that opens a line, which over a block picture is a
-   line of its own; upstream's own rule is `!important`. The one after it stays: it is the line the
-   arrows reach the picture by. */
-.ProseMirror .ProseMirror-separator:has(+ [data-qm-island='image']:not(.qm-image-inline)) {
+/* The mark ProseMirror stands before an atom that opens a line, which over a block picture or
+   a display equation is a line of its own; upstream's own rule is `!important`. The one after it
+   stays: it is the line the arrows reach either by. */
+.ProseMirror
+	.ProseMirror-separator:has(
+		+ :is([data-qm-island='image']:not(.qm-image-inline), .qm-atom-display)
+	) {
 	display: none !important;
 }
 .ProseMirror .qm-image-panel {
@@ -401,7 +550,18 @@ li.ProseMirror-selectednode::after {
 	flex: 1;
 	min-inline-size: 0;
 }
+.ProseMirror .qm-image-box {
+	position: relative;
+	max-inline-size: 100%;
+}
+.ProseMirror .qm-image-box[data-share] {
+	inline-size: var(--_share);
+}
+.ProseMirror .qm-image-box[data-share] .qm-image {
+	inline-size: 100%;
+}
 .ProseMirror .qm-image {
+	display: block;
 	max-inline-size: 100%;
 	border-radius: var(--_qm-radius-inner);
 }
@@ -409,7 +569,7 @@ li.ProseMirror-selectednode::after {
 	display: inline-block;
 	vertical-align: baseline;
 }
-.ProseMirror .qm-image-inline .qm-image {
+.ProseMirror [data-qm-island='image'].qm-image-inline .qm-image {
 	display: block;
 	block-size: 1em;
 	inline-size: auto;
@@ -419,6 +579,10 @@ li.ProseMirror-selectednode::after {
 	inset-block: calc(100% + var(--_qm-space)) auto;
 	inset-inline-start: 0;
 	max-inline-size: none;
+}
+.ProseMirror [data-qm-island='image'].qm-image-inline .qm-image-box {
+	display: block;
+	inline-size: auto;
 }
 
 /* A link takes the surface's ink (the UA's blue is the `#8cf` defect again) and a
@@ -779,7 +943,7 @@ li.ProseMirror-selectednode::after {
 .qm-table-cell-host .ProseMirror {
 	outline: none;
 }
-/* A selected island takes the node outline every leaf block does
+/* A selected island takes the tint every selected node does
    (`.ProseMirror-selectednode`, above), and that is the state Escape leaves a cell or a
    line for: the caret is out, the island is what is selected, and Backspace deletes it.
    A caret inside a cell is not that state and does not paint it. */

@@ -170,6 +170,34 @@ function onlyIsland(markdown: string, type: KnownIsland): unknown {
 	}
 }
 
+/**
+ * `typed` as TeX that markdown can hold between its dollars, which every equation is saved in. The
+ * fence a paste brings with it comes off. A dollar outside braces and a percent sign are escaped,
+ * since one ends the equation there and the other comments out the rest of it; a brace left open
+ * is closed, one that closes nothing is escaped, and a backslash with nothing after it goes.
+ */
+export function storableTex(typed: string): string {
+	const fenced = /^\\\((.*)\\\)$|^\\\[(.*)\\\]$/.exec(typed.trim());
+	const inner = fenced?.[1] ?? fenced?.[2];
+	const tex = inner !== undefined && !/\\[()[\]]/.test(inner) ? inner : typed.trim();
+	const tokens = tex.match(/\\.|[^]/g) ?? [];
+	const dollars: number[] = [];
+	let depth = 0;
+	const out = tokens.map((token, i) => {
+		if (token === '{') depth++;
+		else if (token === '}' && !depth) return '\\}';
+		else if (token === '}') depth--;
+		else if (token === '%') return '\\%';
+		else if (token === '\\') return '';
+		else if (token === '$' && !depth) dollars.push(i);
+		return token;
+	});
+	const last = tokens.length - 1;
+	const fence = [[0, last].join(), [0, 1, last - 1, last].join()].includes(dollars.join());
+	for (const i of dollars) out[i] = fence ? '' : '\\$';
+	return (out.join('') + '}'.repeat(depth)).trim();
+}
+
 /** The props of the one equation `markdown` spells, or `undefined` where it spells anything else. */
 export function mathFromSource(markdown: string): unknown {
 	return onlyIsland(markdown, 'math');
