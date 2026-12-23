@@ -3,7 +3,7 @@
 // answers and what it carries, not pixels. jsdom lays nothing out, so the page box is stubbed to a
 // known size.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { createBridge, clearOfTheFold } from '$lib/preview/bridge';
+import { createBridge, tripTo } from '$lib/preview/bridge';
 import type { Landing } from '$lib/core';
 import type { LiveSession } from '@quillmark/wasm';
 import type { PageSlot } from '$lib/preview/paint';
@@ -116,37 +116,37 @@ describe('the click ladder', () => {
 	});
 });
 
-// The clearance the continuous hop moves on.
-describe('the fold guard', () => {
-	/** A span `height` tall whose top edge sits at `top`. */
-	const span = (top: number, height: number) => ({ top, bottom: top + height, height });
+describe('the trip to a target', () => {
+	const span = (top: number, height: number) => ({ top, height, bottom: top + height });
 	const PORT = span(0, 800);
+	const after = (top: number, height: number) => {
+		const by = tripTo(span(top, height), PORT);
+		return { above: top - by, below: 800 - (top - by + height) };
+	};
 
-	it('clears a caret with its own height of room at each edge, and not one flush to an edge', () => {
-		expect(clearOfTheFold(span(400, 20), PORT)).toBe(true);
-		expect(clearOfTheFold(span(20, 20), PORT)).toBe(true);
-		expect(clearOfTheFold(span(10, 20), PORT)).toBe(false);
-		expect(clearOfTheFold(span(780, 20), PORT)).toBe(false);
+	it('is none for a target in view, however near the edge', () => {
+		expect(tripTo(span(0, 20), PORT)).toBe(0);
+		expect(tripTo(span(780, 20), PORT)).toBe(0);
 	});
 
-	it('asks a rect reporting no height for room anyway', () => {
-		expect(clearOfTheFold(span(800, 0), PORT)).toBe(false);
-		expect(clearOfTheFold(span(797, 0), PORT)).toBe(false);
-		expect(clearOfTheFold(span(400, 0), PORT)).toBe(true);
+	it('is the least that leaves room at the edge the target came over', () => {
+		const below = after(790, 20);
+		expect(below.below).toBeGreaterThan(20);
+		expect(after(5000, 20)).toEqual(below);
+		expect(after(-10, 20).above).toBe(below.below);
 	});
 
-	it('clears a target too tall for its own height of clearance once it is centred', () => {
-		const track = span(0, 300);
-		expect(clearOfTheFold(span(75, 150), track)).toBe(true);
-		expect(clearOfTheFold(span(60, 150), track)).toBe(true);
-		expect(clearOfTheFold(span(10, 150), track)).toBe(false);
-		expect(clearOfTheFold(span(140, 150), track)).toBe(false);
+	it('brings in the whole of a target nearly as tall as the port', () => {
+		const { above, below } = after(700, 780);
+		expect(above).toBe(below);
+		expect(above).toBeGreaterThan(0);
 	});
 
-	it('clears a target taller than the port while it covers the port', () => {
-		const track = span(0, 300);
-		expect(clearOfTheFold(span(-50, 400), track)).toBe(true);
-		expect(clearOfTheFold(span(20, 400), track)).toBe(false);
+	it('goes to the head of one taller than the port, and stays while a good part of it shows', () => {
+		const { above } = after(900, 2000);
+		expect(above).toBeGreaterThanOrEqual(0);
+		expect(above).toBeLessThan(100);
+		expect(tripTo(span(-900, 2000), PORT)).toBe(0);
 	});
 });
 
@@ -180,8 +180,9 @@ describe('the follow of an edit', () => {
 		const slots = [{ page: 0, size: page, el, layer: el }] as unknown as PageSlot[];
 		return { container, bridge: createBridge(session, container, slots, undefined) };
 	}
-	/** Where a 20px box at `top` puts the scroll once it is centred. */
-	const centred = (top: number) => top + 10 - PORT_H / 2;
+	/** Where a 20px box at `top`, below the pane, puts the scroll. */
+	const brought = (top: number) =>
+		tripTo({ top, height: 20, bottom: top + 20 }, { top: 0, height: PORT_H, bottom: PORT_H });
 
 	it('moves nothing while any of the boxes is in view, and else goes to the nearest', () => {
 		const { container, bridge } = following({ 'main.title': [100, 1500, 2900] });
@@ -190,7 +191,7 @@ describe('the follow of an edit', () => {
 		expect(container.scrollTop).toBe(50);
 		container.scrollTop = 600;
 		bridge.followEdit('main.title');
-		expect(container.scrollTop).toBeCloseTo(centred(1500));
+		expect(container.scrollTop).toBeCloseTo(brought(1500));
 	});
 
 	it('goes to the row, then the card, of a field that prints nothing', () => {
@@ -200,11 +201,11 @@ describe('the follow of an edit', () => {
 			'cards.note[0].label': [2500]
 		});
 		bridge.followEdit('main.people[1].lead');
-		expect(container.scrollTop).toBeCloseTo(centred(2000));
+		expect(container.scrollTop).toBeCloseTo(brought(2000));
 		container.scrollTop = 0;
 		bridge.followEdit('cards.note[0].tone');
-		expect(container.scrollTop).toBeCloseTo(centred(2500));
+		expect(container.scrollTop).toBeCloseTo(brought(2500));
 		bridge.followEdit('main.setting');
-		expect(container.scrollTop).toBeCloseTo(centred(2500));
+		expect(container.scrollTop).toBeCloseTo(brought(2500));
 	});
 });

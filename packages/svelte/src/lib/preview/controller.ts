@@ -50,7 +50,8 @@ export interface PreviewController {
 	 */
 	scrollToField(field: DocPath): boolean;
 	/**
-	 * Bring the caret at `at` into view; the pane moves only when the caret has left the fold.
+	 * Bring the caret at `at` into view; the pane moves only when the caret is out of it, and
+	 * the least that brings it in.
 	 * Takes the editor's `onCaretMove` payload, so `onCaretMove={preview.focusPosition}` wires it.
 	 * Located at the next animation frame, once for every call before it, against the latest `at`.
 	 */
