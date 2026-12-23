@@ -180,10 +180,10 @@
 	}
 }
 
-/* The sections, three ways beside the shipped one. All three drop the nesting stroke and the
+/* The sections, drawn several ways. Each drops the nesting stroke and the
    indent it stands in, so a section's tiles share the edges of the tiles above it, and stand
    the chevron at the end of the row, where a select's stands. */
-.tiles:is(.sections-heading, .sections-tray, .sections-single) {
+.tiles {
 	& .qm-groups {
 		margin-inline: var(--_qm-column);
 		gap: 8px;
@@ -221,8 +221,9 @@
 	}
 }
 
-/* Heading: the name in the card title's voice, on a hairline, its tiles flush under it. */
-.tiles.sections-heading {
+/* Heading: the name in the card title's voice, on a hairline, its tiles flush under it. Peek
+   and Rule are the same heading, and Flow the same with every section open. */
+.tiles:is(.sections-heading, .sections-peek, .sections-rule, .sections-flow) {
 	& .qm-groups {
 		gap: 0;
 	}
@@ -246,26 +247,121 @@
 	}
 }
 
-/* Tray and one tile: a shut section is a tile like any other. */
-.tiles:is(.sections-tray, .sections-single) .qm-group {
+/* Peek: a shut section says what it holds, so a reader opens it to change it, not to look. */
+.tiles.sections-peek {
+	& .qm-group:not(.qm-open) .qm-group-head {
+		flex-wrap: wrap;
+		align-content: center;
+		row-gap: 0;
+		padding-block: 8px;
+	}
+	& .qm-group:not(.qm-open) .qm-group-header {
+		padding-block: 0;
+	}
+	& .qm-group:not(.qm-open) .qm-group-head::after {
+		content: attr(data-peek);
+		flex: 0 0 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: var(--_qm-text-label);
+		color: var(--_qm-ink-label);
+	}
+}
+
+/* Rule: the name stands in its own hairline, as a fieldset's legend does. */
+.tiles.sections-rule {
+	& .qm-group {
+		border-top: 0;
+	}
+	& .qm-group-head {
+		gap: 8px;
+		padding-inline-end: 28px;
+	}
+	& .qm-group:not(.qm-open) .qm-field-hint {
+		display: none;
+	}
+	& .qm-group-head::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: var(--tile-edge);
+	}
+}
+
+/* Tabs: the names in one run, and the open section's tiles under it. The groups give up
+   their boxes so every head falls in the first rows and every panel in the last. */
+.tiles.sections-tabs {
+	& .qm-groups {
+		flex-flow: row wrap;
+		gap: 4px;
+		margin-block-start: 8px;
+	}
+	& .qm-group {
+		display: contents;
+	}
+	& .qm-group-head {
+		order: 1;
+		min-height: 36px;
+		padding-inline: 10px;
+		border-radius: var(--_qm-radius);
+	}
+	& .qm-group-header .qm-group-chevron {
+		display: none;
+	}
+	& .qm-group:not(.qm-open) .qm-field-hint {
+		display: none;
+	}
+	& .qm-group.qm-open .qm-group-head {
+		background: var(--qm-fg);
+		--_qm-ink: var(--qm-bg);
+		--_qm-ink-label: var(--qm-bg);
+	}
+	& .qm-group.qm-open .qm-group-header {
+		color: var(--qm-bg);
+		pointer-events: none;
+	}
+	& .qm-group-panel {
+		order: 2;
+		flex: 0 0 100%;
+		min-width: 0;
+		transition: none;
+	}
+	& .qm-group:not(.qm-open) .qm-group-panel {
+		display: none;
+	}
+	& .qm-group.qm-open .qm-group-panel-inner > .qm-fields {
+		padding-block-start: 4px;
+	}
+}
+
+/* Flow: nothing folds, and the name of the section being read stays at the top. */
+.tiles.sections-flow {
+	& .qm-group {
+		border-top: 0;
+	}
+	& .qm-group-head {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		background: var(--_qm-surface);
+	}
+	& .qm-group-header {
+		pointer-events: none;
+		font-size: var(--_qm-text-title);
+	}
+	& .qm-group-header .qm-group-chevron {
+		display: none;
+	}
+}
+
+/* One tile: a shut section is a tile like any other. */
+.tiles.sections-single .qm-group {
 	background: var(--tile-fill);
 	box-shadow: inset 0 0 0 1px var(--tile-edge);
 }
-.tiles:is(.sections-tray, .sections-single) .qm-group-header {
+.tiles.sections-single .qm-group-header {
 	color: var(--_qm-ink);
-}
-
-/* Tray: open, it sinks, and holds its fields as tiles. */
-.tiles.sections-tray {
-	& .qm-group.qm-open {
-		background: light-dark(#fff, #1d1d1f);
-	}
-	& .qm-group-panel-inner {
-		padding-inline: 8px;
-	}
-	& .qm-group.qm-open .qm-group-panel-inner > .qm-fields {
-		padding-block-end: 8px;
-	}
 }
 
 /* One tile: open, the tile grows, and its fields are ruled rows inside it. */

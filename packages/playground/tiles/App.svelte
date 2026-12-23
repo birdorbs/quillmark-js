@@ -74,13 +74,15 @@
 		themed ? themed === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
 	);
 	const SECTIONS = [
-		['now', 'Today'],
 		['heading', 'Heading'],
-		['tray', 'Tray'],
+		['peek', 'Peek'],
+		['rule', 'Rule'],
+		['tabs', 'Tabs'],
+		['flow', 'Flow'],
 		['single', 'One tile']
 	] as const;
 	let tiles = $state(true);
-	let sections = $state<(typeof SECTIONS)[number][0]>('single');
+	let sections = $state<(typeof SECTIONS)[number][0]>('peek');
 	let paged = $state(matchMedia('(min-width: 60rem)').matches);
 	let picked = $state<string>(DOCS[0][0]);
 	let open = $state.raw<Open>();
@@ -128,6 +130,97 @@
 		}
 	}
 
+	/** A block's text, a line break read as the space it stands for. */
+	function spoken(block: Element): string {
+		const copy = block.cloneNode(true) as Element;
+		for (const stop of copy.querySelectorAll('br')) stop.replaceWith(' ');
+		return copy.textContent ?? '';
+	}
+
+	/** What a shut section says it holds: its written values in order, a date's segments as one. */
+	function peekOf(panel: Element): string {
+		const said: string[] = [];
+		const leaves = panel.querySelectorAll<HTMLElement>(
+			'input:not([type=checkbox]), .ProseMirror, .qm-select, .qm-date, .qm-toggle[data-state=checked], .qm-element-title'
+		);
+		for (const leaf of leaves) {
+			if (leaf.matches('[data-default], [data-ghosted], [data-default] *')) continue;
+			if (leaf.querySelector('[data-ghosted=hint]')) continue;
+			let text: string;
+			if (leaf instanceof HTMLInputElement) text = leaf.value;
+			else if (leaf.matches('.qm-toggle'))
+				text = leaf.closest('.qm-field')?.querySelector('.qm-field-label')?.textContent ?? '';
+			else if (leaf.matches('.qm-date'))
+				text = [...leaf.querySelectorAll('.qm-date-segment')].map((s) => s.textContent).join('');
+			else if (leaf.querySelector('.qm-prose-placeholder')) text = '';
+			else
+				text = [...(leaf.matches('.ProseMirror') ? leaf.children : [leaf])].map(spoken).join(', ');
+			text = text.replace(/\s+/g, ' ').trim();
+			if (text) said.push(text);
+			if (said.length === 4) break;
+		}
+		return said.join(' · ') || 'Nothing filled in';
+	}
+
+	let pane = $state<HTMLElement>();
+	/** Opens and shuts sections through the editor's own Alt-click, so what each header
+	 *  announces stays true: Flow has every one open, and the rest at most one. */
+	function arrange(): void {
+		// Each press scrolls its header into view for as long as the panel moves.
+		const kept = pane?.scrollTop ?? 0;
+		const until = performance.now() + 450;
+		const hold = (now: number) => {
+			if (pane) pane.scrollTop = kept;
+			if (now < until) requestAnimationFrame(hold);
+		};
+		for (const stack of pane?.querySelectorAll('.qm-groups') ?? []) {
+			const heads = [
+				...stack.querySelectorAll<HTMLElement>(
+					':scope > .qm-group > .qm-group-head > .qm-group-header'
+				)
+			];
+			const isOpen = (head: HTMLElement) => head.ariaExpanded === 'true';
+			const press = (head: HTMLElement) =>
+				head.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+			if (sections === 'flow') heads.filter((head) => !isOpen(head)).forEach(press);
+			else {
+				const opened = heads.filter(isOpen);
+				opened.slice(1).forEach(press);
+				if (sections === 'tabs' && !opened.length && heads[0]) press(heads[0]);
+			}
+		}
+		requestAnimationFrame(hold);
+	}
+	$effect(() => {
+		void [open, sections, tiles];
+		if (!pane || !tiles) return;
+		let due = 0;
+		const peek = () => {
+			clearTimeout(due);
+			due = window.setTimeout(() => {
+				for (const head of pane?.querySelectorAll<HTMLElement>('.qm-group-head') ?? [])
+					if (head.nextElementSibling) head.dataset.peek = peekOf(head.nextElementSibling);
+			}, 60);
+		};
+		let cards = 0;
+		const look = () => {
+			peek();
+			const stacks = pane?.querySelectorAll('.qm-groups').length ?? 0;
+			if (stacks === cards) return;
+			cards = stacks;
+			arrange();
+		};
+		const watch = new MutationObserver(look);
+		watch.observe(pane, { childList: true, characterData: true, subtree: true });
+		pane.addEventListener('input', peek);
+		look();
+		return () => {
+			clearTimeout(due);
+			watch.disconnect();
+			pane?.removeEventListener('input', peek);
+		};
+	});
+
 	onMount(() => void show(picked));
 </script>
 
@@ -152,7 +245,11 @@
 		{/if}
 	</header>
 	<main>
-		<section class={['edit', tiles && ['tiles', `sections-${sections}`]]} aria-label="Editor">
+		<section
+			bind:this={pane}
+			class={['edit', tiles && ['tiles', `sections-${sections}`]]}
+			aria-label="Editor"
+		>
 			{#if error}
 				<p class="note">This document didn't open: {error}</p>
 			{:else if open && now}
@@ -238,7 +335,9 @@
 	}
 	header .wide button {
 		flex: 1;
-		padding: 0 4px;
+		padding: 0 2px;
+		font-size: 13px;
+		white-space: nowrap;
 	}
 	.pair button {
 		border-radius: 0;
