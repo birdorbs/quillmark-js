@@ -1,10 +1,7 @@
-# Deploys the playground (packages/playground → adapter-static SPA) to GitHub Pages
-# on every push to main. Separate from ci.yml, which gates PRs and never deploys.
-# The Actions-based Pages pipeline (no gh-pages branch): build → upload artifact
-# → deploy. The site is served at the root of play.quillmark.dev, the custom
-# domain set in the repository's Pages settings. `configure-pages` feeds the
-# base path Pages reports to the build as BASE_PATH, empty under that domain;
-# the playground's vite.config.ts reads it into paths.base.
+# Deploys the playground (playground/README.md) to GitHub Pages on every push to main. Separate from
+# ci.yml, which gates PRs and never deploys. The Actions-based Pages pipeline (no gh-pages
+# branch): build → upload artifact → deploy. The site is served at the root of
+# play.quillmark.dev, the custom domain set in the repository's Pages settings.
 name: Deploy playground
 
 on:
@@ -26,10 +23,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # `configure-pages` reads the site's settings.
-    permissions:
-      contents: read
-      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -38,33 +31,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Configure Pages
-        id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
       - run: npm ci
-
-      - name: Build playground
-        env:
-          # Empty under the custom domain; vite.config.ts reads it into
-          # paths.base.
-          BASE_PATH: ${{ steps.pages.outputs.base_path }}
-        run: npm run build -w packages/playground
-
-      - name: SPA route shells
-        # adapter-static emits only the index.html shell (prerender is off), and the
-        # client router resolves the route. Pages answers /surfaces and /playground
-        # (which redirects to /) with a 200 from a shell of their name, the form Kit's
-        # links take under its default trailingSlash ('never'); any other path gets the
-        # same shell as 404.html, with a 404.
-        run: |
-          cp packages/playground/build/index.html packages/playground/build/surfaces.html
-          cp packages/playground/build/index.html packages/playground/build/playground.html
-          cp packages/playground/build/index.html packages/playground/build/404.html
+      - run: npm run build
+      - run: npm run playground
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: packages/playground/build
+          path: playground/dist
 
   deploy:
     needs: build

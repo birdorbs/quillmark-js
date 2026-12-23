@@ -18,7 +18,7 @@ npx quillmark render -f docx
 | [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.                              |
 | [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.                                |
 | [`quillmark`](packages/cli)            | The quill author's toolchain and the app over quills: one bin to start, gate, look at, pack, serve and build, and the client it lays. |
-| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                                          |
+| [`harness`](packages/harness)          | The development harness: an app that composes them, for a developer reading the library. Not deployed.                                |
 
 What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
 
@@ -28,10 +28,11 @@ What a consumer can change without forking, and what is closed: [svelte/README �
 
 ```sh
 npm install                # one install, every package
-npm run dev                # the playground at :5173
+npm run dev                # the harness at :5173
 npm run dev:app            # the app's client from source at :5173
-npm run build              # quiver, svelte, fonts and collab → quillmark and the playground, in that order
+npm run build              # quiver, svelte, fonts and collab → quillmark and the harness, in that order
 npm run site               # the fixture quills' app as a deploy serves it, into ./site
+npm run playground         # play.quillmark.dev, from playground/ and the built packages, into playground/dist
 npm test                   # every package's suite
 npm run check              # types, per package
 npm run lint               # prettier, over the repo
