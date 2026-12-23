@@ -32,6 +32,8 @@ const panel = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-ato
 const input = (view: EditorView) => view.dom.querySelector<HTMLInputElement>('.qm-atom-input')!;
 const held = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-held')!;
 
+const mark = (view: EditorView) => view.dom.querySelector<HTMLElement>('[data-qm-island="math"]')!;
+
 /** Type `value` into the panel's input and commit it as a blur does. */
 function commit(view: EditorView, value: string): void {
 	input(view).value = value;
@@ -56,7 +58,7 @@ describe('an equation', () => {
 		commit(view, '\\frac{c}{d}');
 		const [after] = doc.main.body.islands!;
 		expect(after).toEqual({ ...before, props: { ...before.props, tex: '\\frac{c}{d}' } });
-		expect(view.dom.querySelector('[data-qm-island="math"]')!.textContent).toBe('$$\\frac{c}{d}$$');
+		expect(mark(view).getAttribute('aria-label')).toBe('\\frac{c}{d}');
 		destroy();
 	});
 

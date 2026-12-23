@@ -1,5 +1,5 @@
 // An equation, a footnote and a reference in a prose leaf or a table cell: inline atoms, each with a
-// panel hung under its line while it is selected. An equation is drawn as its markdown writes it and
+// panel hung under its line while it is selected. An equation is drawn typeset (`math.ts`) and
 // its panel edits its TeX; a footnote as its mark, its panel showing its note, and editing it where
 // the note is one line of unformatted text. A reference is drawn by what it names (`refs.ts`), and
 // its panel edits a citation of one work by its controls (`ref-controls.ts`) and any other as the
@@ -24,6 +24,7 @@ import {
 	type IslandNodeAttrs,
 	type RefProps
 } from './islands.js';
+import { MathMark } from './math.js';
 import { RefControls } from './ref-controls.js';
 import type { RefDrawing } from './refs.js';
 import { isRemote } from './remote.js';
@@ -118,6 +119,7 @@ class AtomView implements NodeView {
 	#input: HTMLTextAreaElement;
 	#held: HTMLElement;
 	#controls: RefControls | undefined;
+	#math: MathMark | undefined;
 	#node: PMNode;
 	/** Whether the panel has nothing to edit, so it does not open. */
 	#settled = false;
@@ -137,6 +139,7 @@ class AtomView implements NodeView {
 		this.dom.className = 'qm-atom';
 		this.dom.contentEditable = 'false';
 		this.#mark = document.createElement(type === 'footnote' ? 'sup' : 'span');
+		if (type === 'math') this.#math = new MathMark(this.#mark);
 		this.#panel = document.createElement('span');
 		this.#panel.className = 'qm-island-panel qm-atom-panel';
 		this.#panel.hidden = true;
@@ -156,7 +159,7 @@ class AtomView implements NodeView {
 				this.#input.setSelectionRange(selectionEnd, selectionEnd);
 			}
 			this.#grow();
-			if (type === 'math') this.#spell(this.#input.value);
+			this.#draw(this.#input.value, true);
 		});
 		this.#panel.addEventListener('keydown', (e) => {
 			if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
@@ -208,10 +211,11 @@ class AtomView implements NodeView {
 		return this.#input.hidden ? this.#controls!.source() : oneLine(this.#input.value);
 	}
 
-	/** An equation's mark, as its markdown writes `tex`. */
-	#spell(tex: string): void {
-		const fence = (this.#node.attrs.props as { display?: unknown } | null)?.display ? '$$' : '$';
-		this.#mark.textContent = `${fence}${tex}${fence}`;
+	/** An equation's mark drawn from `tex`, `typed` while its input holds the caret. */
+	#draw(tex: string, typed = false): void {
+		const { display } = (this.#node.attrs.props ?? {}) as { display?: unknown };
+		this.dom.classList.toggle('qm-atom-display', this.#type === 'math' && !!display);
+		this.#math?.set(tex, !!display, typed);
 	}
 
 	/** The input as tall as what it holds. */
@@ -227,7 +231,7 @@ class AtomView implements NodeView {
 		const editable = this.#editable(this.#node);
 		this.#input.value = this.#value(this.#node);
 		this.#controls?.restore();
-		if (this.#type === 'math') this.#spell(this.#input.value);
+		this.#draw(this.#input.value);
 		this.#say(editable ? '' : this.strings().atomHeld);
 		this.#grow();
 	}
@@ -292,7 +296,7 @@ class AtomView implements NodeView {
 		const value = this.#value(node);
 		if (this.#type === 'math') {
 			const tex = this.#tex(node) ?? '';
-			this.#spell(tex);
+			this.#draw(tex);
 			mark.setAttribute('role', 'math');
 			mark.setAttribute('aria-label', tex);
 			this.#input.placeholder = strings.equationTex;

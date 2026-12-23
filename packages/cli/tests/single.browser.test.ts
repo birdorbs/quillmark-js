@@ -50,6 +50,7 @@ const PRELUDE = `
 interface Seen {
 	opened: boolean;
 	renders: boolean;
+	math: boolean;
 	link: boolean;
 	kept: boolean;
 	holds: boolean;
@@ -62,7 +63,8 @@ const SEEN = `(async () => {
 		const at = by('download-doc');
 		return at !== null && !at.disabled;
 	})) !== null;
-	return { opened, renders, link: by('copy-link') !== null, kept: by('doc-name') !== null, holds: holds() };
+	const math = await document.fonts.load('1em KaTeX_Main').then((f) => f.length > 0, () => false);
+	return { opened, renders, math, link: by('copy-link') !== null, kept: by('doc-name') !== null, holds: holds() };
 })()`;
 
 const AIM = `(async () => {
@@ -79,7 +81,7 @@ const KEPT = `(async () => {
 	${PRELUDE}
 	await until(() => by('doc-name'));
 	await until(holds);
-	return { opened: true, renders: true, link: by('copy-link') !== null, kept: by('doc-name') !== null, holds: holds() };
+	return { opened: true, renders: true, math: true, link: by('copy-link') !== null, kept: by('doc-name') !== null, holds: holds() };
 })()`;
 
 const temp = scratch('quillmark-single-');
@@ -123,6 +125,10 @@ describe('the single file', () => {
 	it('opens from disk on its quills, and renders from the wasm and fonts it carries', () => {
 		expect(first.opened, 'the form opens').toBe(true);
 		expect(first.renders, 'the render build loads').toBe(true);
+	});
+
+	it('holds the faces its sheet names, which no `fetch` of its own answers', () => {
+		expect(first.math).toBe(true);
 	});
 
 	it('offers no link, since a page on disk has no address to send', () => {

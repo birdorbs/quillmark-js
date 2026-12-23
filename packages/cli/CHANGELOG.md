@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**Equations draw typeset in the form.** They read as their TeX between dollars. The page fetches the drawing code and its fonts the first time a document shows an equation, and the single file carries them.
+
 **`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
 
 **Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
