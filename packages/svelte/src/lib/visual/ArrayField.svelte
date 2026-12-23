@@ -774,7 +774,14 @@
 		const chord = undoChord(e);
 		if (!chord) return;
 		if (!(e.target instanceof Element) || e.target.closest('.qm-array') !== e.currentTarget) return;
-		if (drag.held() || !takeStep(chord === 'redo')) return;
+		if (drag.held()) return;
+		if (!takeStep(chord === 'redo')) {
+			const settled = history.left(snapshot());
+			void (async () => {
+				if (await span.resumes(tick())) settled(arr);
+			})();
+			return;
+		}
 		e.preventDefault();
 		e.stopPropagation();
 	}

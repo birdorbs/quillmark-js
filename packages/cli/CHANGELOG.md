@@ -8,6 +8,8 @@
 
 **The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
 
+**`quillmark schema [<quill>]` prints the quill's authoring schema.** The JSON Schema of its fields and card kinds goes to stdout, so an agent reads it, writes a document and runs `check`, where it had to call the library.
+
 **A deeply nested request no longer stops `serve`.** A request to the API nested more than 256 levels deep is refused with a 400, where one of about 8 KB held a render worker until its timeout and a few more ended the server. A worker the system kills while idle is replaced, where a request sent to it before its exit was reported could end the server.
 
 **The app keeps saving where another document does not open.** A link or a drawer row naming a form that is not served, or a link that is not a document, leaves the document on screen as it was, where what was typed into it afterwards was lost.
