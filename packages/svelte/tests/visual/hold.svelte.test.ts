@@ -4,7 +4,7 @@
 // anchor, asked for against the change rather than the layout before it. jsdom lays
 // nothing out and reports custom properties as empty, so the rung is stubbed where the
 // chase is under test and what is asserted is the shape of the call, on the right
-// element in the right state; the trip itself is the playground's to show.
+// element in the right state; the trip itself is the harness's to show.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { holdInView } from '$lib/visual/hold.js';

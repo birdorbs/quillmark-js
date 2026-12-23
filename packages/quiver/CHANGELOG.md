@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`MIGRATION.md` is no longer in the package.** Each breaking entry below says what to rebuild or rename.
+
+**A build deletes nothing beside its `outDir`.** It assembled in `<outDir>.stage` and set the outgoing generation aside in `<outDir>.prev`, clearing whatever stood at either: a directory of the caller's own, the stage of another build under way, or the last good generation an earlier failed swap had left there. Each build now works in a sibling minted for it.
+
 **A build no longer deletes the quills it reads.** `build` refuses an `outDir` inside the source's `quills/`, and `buildQuill` one that is a directory of the quill's own other than its `out/`; each was cleared to make room for the output. The refusal of an `outDir` that holds the source or the working directory now follows links, and covers a directory whose name starts with `..`.
 
 ## v0.44.0 - 2026-12-05
@@ -152,7 +156,7 @@
 
 `Quiver.fromBuiltUrl(url, { seed })` is the partial case: the map answers first, the URL serves what it does not carry. A deployment that ships `latest.json` settles which catalog the process reads at deploy time rather than at cache-revalidation time. Seeded bytes are checked against the digest in their name exactly as fetched bytes are.
 
-[`MIGRATION.md`](MIGRATION.md) covers 0.16 → 0.19, leading with the removals whose only signal is a runtime `TypeError`: `buildPackage`, `fromPackage`, `warm`, `fromManifest`, and `resolve` becoming sync.
+`MIGRATION.md`, as that release shipped it, covers 0.16 → 0.19, leading with the removals whose only signal is a runtime `TypeError`: `buildPackage`, `fromPackage`, `warm`, `fromManifest`, and `resolve` becoming sync.
 
 **The `@quillmark/wasm` peer floor is `>=0.103.0-0`, and `getQuill` awaits the gate itself.** `init()` is the only door to `Quill` at that pin, so the materialization awaits it beside the tree load rather than leaving it a precondition of the call. The gate is memoized, so this is one instantiation shared with every other caller, overlapped with the fetch that pays for it.
 

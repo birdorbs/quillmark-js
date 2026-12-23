@@ -1,0 +1,31 @@
+# harness
+
+A private app that is not deployed: [play.quillmark.dev](https://play.quillmark.dev/) serves Quillmark App, from [`playground/`](../../playground/README.md). The harness composes `@quillmark/svelte` and `@quillmark/quiver`, and it is where a change to them is checked by hand. The rules it keeps are svelte/INVARIANTS §"The harness".
+
+## Routes
+
+- **`/`**: the editor and the preview on a workspace, with a quill picker and a download. It opens on `invoice`, the copy in `playground/quills/`. Pasted images live in memory until the page reloads.
+- **`/fill`**: `<Fill>` beside the editor over `sample_form`, a PDF form. `?solo` mounts Fill alone.
+- **`/surfaces`**: the preview and the editor with no workspace, each over its own document.
+
+Nothing links to `/fill` and `/surfaces`: go to their addresses.
+
+Flags on `/`:
+
+| Flag             | What it does                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `?quill=<name>`  | Open another quill, `letter`, `showcase` or `fill_lab` among them. `/fill` takes it too |
+| `?examples=off`  | Open the blank form rather than the example                                             |
+| `?review`        | Show proposed changes, with `?quill=showcase`                                           |
+| `?collab=<room>` | Join the document to every tab on the same room                                         |
+| `?stats`         | Show what the link between form and page last did                                       |
+| `?worker`        | Compile and paint in a Web Worker (`WorkerEngine`)                                      |
+| `?diagnostics`   | Add a button that injects a render error                                                |
+| `?tips`          | Show guidance on the fields                                                             |
+| `?foreign`       | Add a card of a kind the quill does not declare                                         |
+
+## Reaching it from source
+
+`npm run dev` builds the sibling packages, clears the Vite and SvelteKit caches and serves the harness. Use it rather than `vite dev`, since the app reads the siblings from their `dist` and a partial rebuild serves old CSS without a word.
+
+`npm run probe -- '<expr>'` does the same, evaluates an expression in a real browser against the page and prints the result as JSON. Use it to ask about layout, painting or scrolling, which jsdom does not compute. TESTING.md §Assertions says which answers may become a committed test.

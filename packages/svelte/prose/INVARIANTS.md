@@ -110,8 +110,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A backend trap is terminal, for the process.** A compile, open, render or paint that fails with `runtime::backend_trapped` leaves the render build's state undefined, so the workspace cancels its pending compile, hands `onState` a state with no session, frees the session once the surfaces have had a turn to unmount (a free the build refuses is swallowed), and never compiles or opens again; editing continues, on the core build. The latch is the engine's (`@quillmark/wasm` rejects every call into a trapped build with its trap), so a workspace standing beside the one that trapped, one created after it, and one whose host met the trap outside it each end `trapped` at their next call into the build. Rejected: a latch in the package's module state, which a trap the host caught outside every workspace never reached, and which a host's tests could not reset. Over a `WorkerEngine` the trap ends that Worker alone, and the workspace still ends: the document that trapped is the one it would compile again, so starting over is the reader's act, on a new workspace.
 
-## The playground
+## The harness
 
-**The playground consumes only the published entries**, so a needed internal is an API gap to fix.
+**The harness consumes only the published entries**, so a needed internal is an API gap to fix.
 
 **Every quill comes from a quiver, not the bundler**, so no Typst source or font bytes are in the JS bundle. The app is the workspace's one edge to `@quillmark/quiver`, and where the two tiers meet.

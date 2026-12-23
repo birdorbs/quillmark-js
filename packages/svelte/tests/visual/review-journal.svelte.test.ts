@@ -15,7 +15,6 @@ import {
 	settle,
 	typeLeaf,
 	unmountAll,
-	type EditorRef,
 	type Mounted
 } from '../helpers/surface.svelte.js';
 
@@ -24,7 +23,7 @@ afterEach(unmountAll);
 const main = quill().schema.main;
 const mod = { ctrlKey: true };
 
-interface Journaled extends Mounted<EditorRef> {
+interface Journaled extends Mounted {
 	doc: Document;
 	events: ReviewEvent[];
 }

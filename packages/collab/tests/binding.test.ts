@@ -381,6 +381,19 @@ describe('a remote value the Document refuses', () => {
 		expect([binding.holding, heard]).toEqual([false, [true, false]]);
 	});
 
+	it.each(['here', 'by another client'])('lets it go with its card, removed %s', (where) => {
+		const [a, b] = peers(2, example);
+		const id = a.binding.ids[0];
+		b.ydoc.transact(() => b.ydoc.getMap(id).set('bad-name', 1));
+		deliver(a);
+		expect([a.binding.holding, a.turns]).toEqual([true, [true]]);
+		const by = where === 'here' ? a : b;
+		by.doc.removeCard(0);
+		by.binding.push({ op: 'remove', at: 0 });
+		deliver(a);
+		expect([a.binding.holding, a.turns]).toEqual([false, [true, false]]);
+	});
+
 	it('in the card list stops the binding, which says so', () => {
 		const [a, b] = peers(2, example);
 		b.ydoc.transact(() => {

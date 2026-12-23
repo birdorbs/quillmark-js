@@ -29,7 +29,8 @@ import { fileURLToPath } from 'node:url';
  * A quiver installed from npm is a directory like any other:
  * `dirname(createRequire(import.meta.url).resolve('<pkg>/package.json'))` is its
  * root, resolved from the caller, whose dependencies are reachable from the
- * caller alone under an isolated `node_modules` layout.
+ * caller alone under an isolated `node_modules` layout. A quiver package that declares an
+ * `exports` map must list `"./package.json"` in it, or that resolve fails.
  *
  * Throws `quiver_invalid` on schema violations, `transport_error` on a root holding no
  * `quills/` and on I/O failure.

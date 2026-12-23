@@ -160,6 +160,20 @@ describe('a proposal', () => {
 		expect(proposedText(leaf.el)).toBe('Opening line.\nA new middle.\nClosing line.');
 	});
 
+	it('draws a table it adds as its cells, and redraws one whose cells change', () => {
+		const leaf = leafOver('Opening line.');
+		const propose = (cell: string) =>
+			leaf.field.setReview([
+				{ id: 'r1', insert: 'end', after: `| Item | Cost |\n| --- | --- |\n| Ink | ${cell} |` }
+			]);
+		propose('**4**');
+		expect(texts(leaf.el, '.qm-review-add th')).toEqual(['Item', 'Cost']);
+		expect(texts(leaf.el, '.qm-review-add td')).toEqual(['Ink', '4']);
+		expect(texts(leaf.el, '.qm-review-add td strong')).toEqual(['4']);
+		propose('5');
+		expect(texts(leaf.el, '.qm-review-add td')).toEqual(['Ink', '5']);
+	});
+
 	it('writes into the empty paragraph a leaf holds alone', () => {
 		const leaf = leafOver('');
 		leaf.field.setReview([{ id: 'r1', insert: 'end', after: 'A first line.' }]);

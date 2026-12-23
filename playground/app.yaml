@@ -1,0 +1,8 @@
+name: Quillmark playground
+description: Edit a form, get a PDF or Word file. Nothing leaves your browser.
+quills: .
+web:
+  documents: false
+  links:
+    Make your own: https://quillmark.dev/getting-started/quickstart/
+    GitHub: https://github.com/birdorbs/quillmark

@@ -31,6 +31,11 @@ describe('a document link', () => {
 		expect(await decode(await encode(STORED))).toBe(STORED);
 	});
 
+	it('refuses one that unpacks past what a tab should hold', async () => {
+		const bomb = await encode('0'.repeat(64 * 1024 * 1024));
+		await expect(decode(bomb)).rejects.toThrow(/over/);
+	});
+
 	it('carries it in a fragment that survives a URL', async () => {
 		at('https://example.test/app/?quill=memo#doc=stale');
 		const link = await linkTo(STORED, '  Q3 memo & notes = draft  ');

@@ -51,7 +51,7 @@ import {
 } from './positions.js';
 import { landedAsSent, lower, pmToContent, scanContent, scanDoc, spliceOf } from './encode.js';
 import { capPlugin, type TextCap } from './cap.js';
-import { islandPastePlugin, islandText } from './islands.js';
+import { islandPastePlugin, sliceText } from './islands.js';
 import { atomInputKeys, type AtomStrings } from './inline-atoms.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
@@ -1399,8 +1399,7 @@ function plainClipboardPlugin(schema: Schema): Plugin {
 				}
 				return new Slice(Fragment.from(paragraphs.map(line)), 1, 1);
 			},
-			clipboardTextSerializer: (slice) =>
-				slice.content.textBetween(0, slice.content.size, '\n\n', (node) => islandText(node) ?? '\n')
+			clipboardTextSerializer: sliceText
 		}
 	});
 }

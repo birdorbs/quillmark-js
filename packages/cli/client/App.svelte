@@ -55,6 +55,7 @@
 		labelOf as formLabel,
 		openQuiver,
 		authorControls,
+		keepsDocuments,
 		stampedLinks,
 		stampedSite,
 		type Catalog,
@@ -106,8 +107,12 @@
 	const links = stampedLinks();
 	/** Whether the author's controls show; the app hides them. */
 	const author = authorControls();
+	/** Whether the page keeps what the reader edits: the app does unless `web.documents` is off. */
+	const stores = !author && keepsDocuments();
+	/** Where the app keeps no documents, each form's edited one as stored, for the tab alone. */
+	const aside = new Map<string, string>();
 	/** Where the pictures a reader adds live: the app keeps them as it keeps the document. */
-	const images = author ? tabImages() : keptImages();
+	const images = stores ? keptImages() : tabImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
@@ -196,8 +201,9 @@
 	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
 	let previewRef: ReturnType<typeof Fill> | undefined = $state.raw();
 
-	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
-	let shown = $state.raw<1 | 2>(1);
+	/** Which of the split's two tracks is showing; read only under the preset's threshold. An app
+	 *  that keeps nothing always boots on a finished example, so there the page leads. */
+	let shown = $state.raw<1 | 2>(author || stores ? 1 : 2);
 
 	/** Whether the quill on screen is a form, whose page is where the reader answers: `Fill`
 	 *  is the body's one surface, with no editor beside it. */
@@ -362,9 +368,9 @@
 	let writes = $state.raw(false);
 	/** Whether it writes Word, which a Typst quill does and an acroform one does not. */
 	let words = $state.raw(false);
-	/** Whether the document leaves as a file to reopen, which the app's does and the author's,
-	 *  whose door is the source, does not. */
-	const keeps = !author;
+	/** Whether the document leaves as a file to reopen, which it does where the page keeps
+	 *  documents. */
+	const keeps = stores;
 	/** Whether Download PDF has formats past it, under its caret. */
 	const past = $derived(words || keeps);
 
@@ -473,9 +479,9 @@
 	}
 
 	// The app keeps an edited document, so the browser asks before it unloads only where
-	// the keep failed. The author's reload is the reseed they ask for.
+	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
 	function beforeUnload(event: BeforeUnloadEvent): void {
-		if (!author && edited && !kept) event.preventDefault();
+		if (stores && edited && (!kept || unsaved)) event.preventDefault();
 	}
 
 	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
@@ -483,7 +489,9 @@
 		missed = undefined;
 		swapped = undefined;
 		leave();
-		void pick(name, version);
+		const edits = aside.get(name);
+		if (edits !== undefined) void openStored(edits);
+		else void pick(name, version);
 	}
 
 	// ── The drawer ──────────────────────────────────────────────────────────────
@@ -509,6 +517,9 @@
 	/** Whether the deleted document was the one on screen, which Undo opens again. */
 	let undidOpen = false;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Whether the browser refused the last save, as a full store does; said until one lands. */
+	let unsaved = $state.raw(false);
+	let keeping = false;
 	/** A link that did not decode, said until the next edit or pick. */
 	let badLink = $state.raw(false);
 	/** Why the file the reader opened did not, said until the next edit or open. */
@@ -539,6 +550,7 @@
 	/** Let go of the document on screen, so the next open is not this tab's to reload. */
 	function leave(): void {
 		flush();
+		if (!author && !stores && edited && open && picked) aside.set(picked.name, open.doc.toStored());
 		holding?.release();
 		holding = undefined;
 		kept = undefined;
@@ -644,6 +656,15 @@
 		if (sent) await openStored(sent.stored, { link: sent.link, name: sent.name });
 	}
 
+	/** Put `doc` in the drawer. Answers whether the browser took it. */
+	async function store(doc: Kept): Promise<boolean> {
+		unsaved = await drawer.put(doc).then(
+			() => false,
+			() => true
+		);
+		return !unsaved;
+	}
+
 	/** The first edit: the document on screen becomes the reader's. */
 	async function keep(): Promise<void> {
 		const at = open;
@@ -658,11 +679,7 @@
 			edited: now,
 			...(linked ? { link: linked } : {})
 		};
-		try {
-			await drawer.put(doc);
-		} catch {
-			return;
-		}
+		if (!(await store(doc)) || open !== at) return;
 		kept = doc;
 		asSent = undefined;
 		linked = undefined;
@@ -680,7 +697,7 @@
 		const at = open;
 		if (!kept || !at || readOnly) return;
 		kept = { ...kept, stored: at.doc.toStored(), edited: Date.now() };
-		void drawer.put(kept);
+		void store(kept);
 	}
 
 	function saveSoon(): void {
@@ -691,7 +708,7 @@
 	function rename(name: string): void {
 		if (!kept) return;
 		kept = { ...kept, name: name.trim() };
-		void drawer.put(kept);
+		void store(kept);
 	}
 
 	/** Enter commits the name and Escape takes it back, each ending the edit. */
@@ -735,8 +752,7 @@
 			made: now,
 			edited: now
 		};
-		await drawer.put(copy);
-		await openKept(copy);
+		if (await store(copy)) await openKept(copy);
 	}
 
 	async function trash(doc: Kept): Promise<void> {
@@ -761,9 +777,8 @@
 
 	async function undo(): Promise<void> {
 		const doc = undone;
-		if (!doc) return;
+		if (!doc || !(await store(doc))) return;
 		undone = undefined;
-		await drawer.put(doc);
 		shelf = await drawer.list();
 		if (undidOpen) {
 			await openStored(doc.stored, { doc });
@@ -816,7 +831,7 @@
 
 	/** A file dragged over the page is offered the drop. */
 	function dragOver(event: DragEvent): void {
-		if (author || !event.dataTransfer?.types.includes('Files')) return;
+		if (!stores || !event.dataTransfer?.types.includes('Files')) return;
 		event.preventDefault();
 		event.dataTransfer.dropEffect = 'copy';
 	}
@@ -825,7 +840,7 @@
 	 *  take it as text; any other file is the page's where nothing under it took it. */
 	function dropping(event: DragEvent, first: boolean): void {
 		const file = event.dataTransfer?.files[0];
-		if (author || event.defaultPrevented || !file) return;
+		if (!stores || event.defaultPrevented || !file) return;
 		if (first && !/\.json$/i.test(file.name)) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -906,7 +921,7 @@
 			const stored = await decode(payload);
 			const link = digest(payload);
 			const name = linkedName();
-			const copy = await drawer.byLink(link).catch(() => undefined);
+			const copy = stores ? await drawer.byLink(link).catch(() => undefined) : undefined;
 			// The copy on screen already is the reader's, its lock this tab's.
 			const opened =
 				copy !== undefined && copy.id === kept?.id
@@ -926,6 +941,7 @@
 	 *  with nothing kept the example opens. An address naming another quill opens it afresh. */
 	async function bootApp(): Promise<boolean> {
 		if (await openLink()) return true;
+		if (!stores) return false;
 		const id = drawer.tabDocument();
 		const mine = id ? await drawer.get(id).catch(() => undefined) : undefined;
 		if (mine) {
@@ -973,11 +989,17 @@
 		return first;
 	}
 
-	/** Save the reader's write; the document's `first` write keeps it before the save. */
+	/** Save the reader's write; the document's `first` write keeps it before the save, and where
+	 *  the browser refused that, the next one tries again. */
 	function saveEdit(first: boolean): void {
-		if (author || readOnly) return;
+		if (!stores || readOnly) return;
 		if (kept) saveSoon();
-		else if (first) void keep().then(saveSoon);
+		else if ((first || unsaved) && !keeping) {
+			keeping = true;
+			void keep()
+				.finally(() => (keeping = false))
+				.then(saveSoon);
+		}
 	}
 
 	/** The caret and the reveal together: under the threshold a caret placed in the hidden
@@ -1065,7 +1087,7 @@
 		     every verb move into the menu, so the form starts under one band. The author's head is
 		     the app's, its picker standing where the document's name does and its instruments
 		     among the verbs. -->
-		{#if !author}
+		{#if stores}
 			<button
 				class="qm-icon docs"
 				type="button"
@@ -1092,9 +1114,9 @@
 			{/if}
 		</div>
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
-			{#if author}
+			{#if !stores}
 				{#if catalog}
-					<Picker {catalog} {picked} {labelOf} disabled={busy} onPick={chose} />
+					<Picker {catalog} {picked} {labelOf} refs={author} disabled={busy} onPick={chose} />
 				{/if}
 			{:else if picked}
 				<!-- The document is the head's title and its form a crumb before it; before a
@@ -1140,6 +1162,10 @@
 			{:else if readOnly}
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
+				>
+			{:else if unsaved}
+				<span class="qm-status qm-status-error" role="status" data-testid="unsaved"
+					>Not saved: this browser refused it. Save as file keeps it.</span
 				>
 			{:else if badImage}
 				<span class="qm-status" role="status" data-testid="bad-image">{badImage}</span>
@@ -1402,7 +1428,8 @@
 												target="_blank"
 												rel="noreferrer">Wrapping a Typst template</a
 											>
-											walks through it, and so does <code>npx quillmark docs from-typst</code>.
+											walks through it, and so does
+											<code>npx quillmark docs wrapping-typst-templates</code>.
 										</p>
 									{/if}
 								</div>
@@ -1415,7 +1442,7 @@
 								quill={open.quill}
 								diagnostics={live?.diagnostics ?? []}
 								onActiveLeafChange={open.ws.editor.onActiveLeafChange}
-								onFocusLeave={open.ws.editor.onFocusLeave}
+								onFocusLeave={() => open?.ws.editor.onFocusLeave()}
 								onCaretMove={open.ws.editor.onCaretMove}
 								onChange={handleChange}
 								onError={handleSurfaceError}

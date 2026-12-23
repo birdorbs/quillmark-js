@@ -19,6 +19,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { consuming, pickList, pickSubList, toCodeBlock, toHeading, wrapInQuote } from './blocks.js';
 import { mintIslandId } from './islands.js';
+import { isRemote } from './remote.js';
 import { islandOf, newTable } from './table.js';
 
 /**
@@ -165,7 +166,8 @@ export function slashPlugin(
 					// ending the run would leave only the bare `/` as the way back.
 					return { from, query, index: query === prev.query ? prev.index : 0 };
 				}
-				if (!tr.docChanged || !next.selection.empty) return null;
+				// Another writer's edit types no `/`, whatever the caret stands after.
+				if (!tr.docChanged || isRemote(tr) || !next.selection.empty) return null;
 				const head = next.selection.head;
 				if (next.doc.textBetween(Math.max(0, head - 1), head) !== '/') return null;
 				return opensAt(next, head - 1) ? { from: head - 1, query: '', index: 0 } : null;

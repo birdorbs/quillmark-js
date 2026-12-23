@@ -51,7 +51,13 @@ describe('mark input rules fire with exact positions', () => {
 		['a *b* c', 'doc(paragraph("a ", em("b"), " c"))'],
 		['a _em_', 'doc(paragraph("a ", em("em")))'],
 		['snake_case_name', 'doc(paragraph("snake_case_name"))'],
-		['dunder__init__', 'doc(paragraph("dunder__init__"))']
+		['dunder__init__', 'doc(paragraph("dunder__init__"))'],
+		['2 * 3 * 4', 'doc(paragraph("2 * 3 * 4"))'],
+		['a ** b **', 'doc(paragraph("a ** b **"))'],
+		['a _ b _', 'doc(paragraph("a _ b _"))'],
+		['a __ b __', 'doc(paragraph("a __ b __"))'],
+		['a ~~ b ~~', 'doc(paragraph("a ~~ b ~~"))'],
+		['a *b c*', 'doc(paragraph("a ", em("b c")))']
 	])('%s', (typed, shape) => {
 		const view = mountView();
 		type(view, typed);

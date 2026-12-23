@@ -8,6 +8,7 @@ import type { Verb } from './grammar.js';
 import { initVerb } from './init.js';
 import { packVerb } from './pack.js';
 import { renderVerb } from './render.js';
+import { schemaVerb } from './schema.js';
 import { serveVerb } from './serve.js';
 
 export const VERBS: Record<string, Verb> = {
@@ -18,6 +19,7 @@ export const VERBS: Record<string, Verb> = {
 	serve: serveVerb,
 	pack: packVerb,
 	build: buildVerb,
+	schema: schemaVerb,
 	docs: docsVerb
 };
 
@@ -28,7 +30,7 @@ export const GROUPS: [string, string[]][] = [
 	['Prove it', ['check', 'render']],
 	['Run an app', ['serve']],
 	['Hand it off', ['pack', 'build']],
-	['Reference', ['docs']]
+	['Reference', ['schema', 'docs']]
 ];
 
 /** Verbs that are gone, each with the line naming its replacement. */

@@ -35,6 +35,7 @@ jobs:
       # fetched from GitHub: not in `gate:fast`, which reads nothing off the network.
       - run: npm run check:references
       - run: npm run build
+      - run: npm run playground
       - run: npm run check:bundle
       - run: npm run check:pack
       # The deploys, laid from the tarball rather than the worktree: a `files` field that stopped

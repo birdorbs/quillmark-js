@@ -7,7 +7,7 @@ import { DOMSerializer, type Node as PMNode, type Slice } from 'prosemirror-mode
 import { Plugin } from 'prosemirror-state';
 import type { GridCell, TableGrid } from './table.js';
 import { decode } from './decode.js';
-import { HARD_BREAK } from './islands.js';
+import { HARD_BREAK, inlineText } from './islands.js';
 import { tableOfNode } from './table.js';
 import { blockSchema, cellSchema } from './schema.js';
 import {
@@ -96,8 +96,9 @@ export function tableText(props: TableGrid, range = whole(props)): string {
 const base = DOMSerializer.fromSchema(blockSchema);
 
 /** The island's own element with the table inside it: a paste in the editor matches the
- *  element and reads `props`, and every other reader finds the table. */
-const islandSerializer = new DOMSerializer(
+ *  element and reads `props`, and every other reader finds the table, a proposal's among
+ *  them (`review.ts`). */
+export const islandSerializer = new DOMSerializer(
 	{
 		...base.nodes,
 		island_block: (node) => {
@@ -116,7 +117,7 @@ const islandSerializer = new DOMSerializer(
 function leafText(node: PMNode): string {
 	const props = node.type === blockSchema.nodes.island_block ? tableOfNode(node) : undefined;
 	if (props) return tableText(props);
-	return node.type.spec.leafText?.(node) ?? '';
+	return node.type.spec.leafText?.(node) ?? inlineText(node);
 }
 
 /** A block leaf's copy: a table in the slice writes as a table in both spellings. */

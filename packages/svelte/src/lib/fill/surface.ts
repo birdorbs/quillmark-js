@@ -55,6 +55,16 @@ export interface FillOptions {
 	/**
 	 * Fill wrote `field` in the document. A host with another surface over the document re-reads
 	 * it there, and a host that compiles ({@link settle}) schedules one.
+	 *
+	 * @example Beside an editor, on a workspace whose `preview` getter answers this Fill and
+	 * whose `flush` is `settle`:
+	 * ```ts
+	 * onWrite: (field) => {
+	 * 	editor.refresh();
+	 * 	editor.applyExternal(field);
+	 * 	ws.wrote();
+	 * }
+	 * ```
 	 */
 	onWrite?(field: DocPath): void;
 	/**
@@ -689,11 +699,22 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	/** A block's last line shows only with something after its break. */
 	const shown = (text: string): string => (text.endsWith('\n') ? `${text}\n` : text);
 
+	/** How the engine sets `text` in the box at `index`: unset where it cannot say, so a box still
+	 *  writes what is typed in it, and closes, over a session that is lost. */
+	function measure(index: number, text: string): TextFit | undefined {
+		try {
+			return session.fit(index, text);
+		} catch (err) {
+			fault('measuring the text failed', err);
+			return undefined;
+		}
+	}
+
 	/** Set `control` as the page would draw `text`: the face, the size, the origin, the lines. */
 	function fit(at: Open, text: string): TextFit | undefined {
 		const widget = widgets[at.box.index];
 		if (!widget || (widget.kind !== 'text' && widget.kind !== 'choice')) return undefined;
-		const drawn = session.fit(at.box.index, text);
+		const drawn = measure(at.box.index, text);
 		if (!drawn) return undefined;
 		const { control, el } = at;
 		const height = widget.rect[3] - widget.rect[1];
@@ -1047,7 +1068,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	function zoom(at: Open, now: TextFit | undefined): void {
 		const widget = widgets[at.box.index];
 		const layer = layers[widget.page];
-		const sizes = [session.fit(at.box.index, '')?.size, now?.size].filter((n) => !!n);
+		const sizes = [measure(at.box.index, '')?.size, now?.size].filter((n) => !!n);
 		if (!layer || !sizes.length) return;
 		const size = Math.min(...(sizes as number[]));
 		const drawn = (size * layer.clientWidth) / session.pageSize(widget.page).widthPt;

@@ -22,6 +22,8 @@ import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
 import { isBackendTrap } from './trap.js';
 
 const SETTLE_MS = 120;
+/** How long a compile waits on the attachment store before it goes ahead without a picture. */
+const STORE_MS = 300;
 
 /** The editor verbs the workspace calls: a mounted `<VisualEditor>` carries them. */
 export interface WorkspaceEditor {
@@ -68,7 +70,8 @@ export interface WorkspaceOptions<S extends PreviewSession = LiveSession> {
 	diagnostics?: () => readonly Diagnostic[];
 	/** Where the document's images live: the editor's `attachments`. The session opens with the
 	 *  bytes under each key the document names, and takes each key an edit names first before it
-	 *  compiles the edit. */
+	 *  compiles the edit. A picture the store is slow to answer holds neither back for long: the
+	 *  page is drawn without it, and again once it arrives. */
 	attachments?: AttachmentStore;
 	/** Called with the new state on every change. Not called at creation: read `state` then. */
 	onState?: (state: WorkspaceState<S>) => void;
@@ -179,6 +182,29 @@ function freeQuietly(session: PreviewSession | undefined): void {
 
 const SAME: ReviewProjection = { ids: [], toProjection: (at) => at, toLive: (at) => at };
 
+/**
+ * One document's shell: it opens the session behind the mounted editor, compiles each edit (a
+ * card operation at once, typing once 120 ms pass without another), merges the diagnostics for
+ * the editor, links the caret and the page both ways, and compiles an open review for the
+ * preview alone.
+ *
+ * One workspace is one document: a host opens another by disposing this one and creating the
+ * next. It frees only the session it opened. The document and the quill stay the host's to free,
+ * after {@link Workspace.dispose} resolves, and so do storage, the choice of quill and the review
+ * list.
+ *
+ * ```ts
+ * const ws = createWorkspace({
+ * 	engine,
+ * 	quill,
+ * 	doc,
+ * 	editor: () => editor,
+ * 	preview: () => preview,
+ * 	onState: (next) => (now = next)
+ * });
+ * onDestroy(() => ws.dispose(tick).then(() => doc.free()));
+ * ```
+ */
 export function createWorkspace<S extends PreviewSession = LiveSession>(
 	opts: WorkspaceOptions<S>
 ): Workspace<S> {
@@ -205,6 +231,8 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 	let compiling: Promise<void> | undefined;
 	/** Whether a compile was asked for while one ran. */
 	let again = false;
+	/** The pictures a compile went ahead without, each until it is on the page or missed. */
+	const late = new Set<Promise<void>>();
 	/** The keys the session holds bytes under, or is being handed them under now. */
 	const asked = new Set<string>();
 	/** The keys the store answered none for, or the session refused, since the last edit: asked
@@ -213,20 +241,58 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 	const unasked = (): string[] =>
 		quill.references(doc).filter((k) => !asked.has(k) && !missed.has(k));
 
-	/** The bytes under each key the document names that the session was never handed. */
+	/** The bytes under each key the document names that the session was never handed, of those the
+	 *  store answers in time. */
 	async function unheld(): Promise<Map<string, Uint8Array>> {
 		const store = opts.attachments;
 		const bytes = new Map<string, Uint8Array>();
 		if (!store) return bytes;
 		const keys = unasked();
 		for (const key of keys) asked.add(key);
-		const got = await Promise.all(keys.map((k) => store.get(k).catch(() => undefined)));
-		keys.forEach((k, i) => {
-			if (got[i]) return bytes.set(k, got[i]);
-			asked.delete(k);
-			missed.add(k);
+		let gone = false;
+		const waits = keys.map(async (key) => {
+			const got = await store.get(key).catch(() => undefined);
+			if (!got) miss(key);
+			else if (gone) await arrive(key, got);
+			else bytes.set(key, got);
 		});
+		let patience: ReturnType<typeof setTimeout> | undefined;
+		await Promise.race([
+			Promise.all(waits),
+			new Promise((resolve) => (patience = setTimeout(resolve, STORE_MS)))
+		]);
+		clearTimeout(patience);
+		gone = true;
+		for (const wait of waits) {
+			const run: Promise<void> = wait.finally(() => late.delete(run));
+			late.add(run);
+		}
 		return bytes;
+	}
+
+	function miss(key: string): void {
+		asked.delete(key);
+		missed.add(key);
+	}
+
+	/** Hand the session one picture, and the page what it redrew. */
+	function attach(live: S, key: string, bytes: Uint8Array): Awaitable<void> {
+		return take<ChangeSet, void>(
+			() => live.attach(key, bytes),
+			(change) => {
+				if (live === session) opts.preview()?.refresh(change);
+			},
+			(err) => (isBackendTrap(err) ? trap(err) : miss(key))
+		);
+	}
+
+	/** A picture the store answered after the compile that names it went ahead. */
+	async function arrive(key: string, bytes: Uint8Array): Promise<void> {
+		await opening;
+		if (disposed || trapped || !session) return;
+		const attached = attach(session, key, bytes);
+		if (attached instanceof Promise) await attached;
+		return compile();
 	}
 
 	const naming = (): boolean => !!opts.attachments && unasked().length > 0;
@@ -430,15 +496,7 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		const bytes = await unheld();
 		if (disposed || trapped || live !== session) return;
 		for (const [key, b] of bytes) {
-			const attached = take<ChangeSet, void>(
-				() => live.attach(key, b),
-				() => {},
-				(err) => {
-					if (isBackendTrap(err)) return trap(err);
-					asked.delete(key);
-					missed.add(key);
-				}
-			);
+			const attached = attach(live, key, b);
 			if (attached instanceof Promise) await attached;
 			if (disposed || trapped || live !== session) return;
 		}
@@ -464,6 +522,7 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		if (timer !== undefined) await compile();
 		await opening;
 		await supplying;
+		await Promise.all(late);
 		await compiling;
 	}
 

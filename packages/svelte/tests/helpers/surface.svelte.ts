@@ -5,8 +5,8 @@ import { chordInit } from './chord.js';
 import { mount, unmount, flushSync, tick, type Component } from 'svelte';
 import type { Document, Quill, QuillCardSchema } from '@quillmark/wasm';
 import type { EditorView } from 'prosemirror-view';
-import type { Delta, EditorError } from '$lib/core';
-import type { ActiveLeaf, CardId, CardOp, EditorChange, ReviewProjection } from '$lib/visual';
+import type { EditorError } from '$lib/core';
+import type { ActiveLeaf, EditorChange, VisualEditorVerbs } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
 import type { ActiveProse } from '$lib/visual/leaves';
 import type { VisualEditorProps } from '$lib/visual/props';
@@ -30,34 +30,12 @@ export function stubLayout(): void {
 	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 }
 
-/** The instance surface a host binds to. */
-export interface EditorRef {
-	focusField(field: string): Promise<void>;
-	revealField(field: string): Promise<void>;
-	washField(field: string): void;
-	setCaret(at: { field: string; pos?: number; granularity?: string }): Promise<void>;
-	insertCard(kind: string, at?: number): CardId | undefined;
-	removeCard(cardId: CardId): void;
-	moveCard(cardId: CardId, dir: -1 | 1): void;
-	setKind(cardId: CardId, kind: string): void;
-	applyExternal(field: string, delta?: Delta): void;
-	refresh(): void;
-	applyCardOps(ops: readonly CardOp[]): void;
-	revealReview(id: string, opts?: { focus?: boolean }): Promise<boolean>;
-	answerReview(
-		ids: readonly string[] | 'all' | { group: string },
-		action: 'accept' | 'dismiss' | 'reopen'
-	): string[];
-	stepReview(dir: 1 | -1, opts?: { focus?: boolean; group?: string }): Promise<string | undefined>;
-	projectReview(target: Document): ReviewProjection;
-}
-
 /** `VisualEditorInner` also holds the active prose leaf. */
-export interface InnerRef extends EditorRef {
+export interface InnerRef extends VisualEditorVerbs {
 	getActiveLeaf(): ActiveProse | undefined;
 }
 
-export interface Mounted<E = EditorRef> {
+export interface Mounted<E = VisualEditorVerbs> {
 	target: HTMLElement;
 	editor: E;
 	/** The props the surface mounted over, reactive: a write re-renders it. */
@@ -78,8 +56,8 @@ export function unmountAll(): void {
 	washed.clear();
 }
 
-function mountWith<E>(
-	component: Component<VisualEditorProps>,
+function mountWith<E extends object>(
+	component: Component<VisualEditorProps, E>,
 	q: Quill,
 	doc: Document,
 	extra: Partial<VisualEditorProps>
@@ -106,16 +84,19 @@ function mountWith<E>(
 		target.remove();
 	};
 	live.add(off);
-	return { target, editor: app as unknown as E, props, changes, errors, active, unmount: off };
+	return { target, editor: app as E, props, changes, errors, active, unmount: off };
 }
 
+/** Holds the component to the verbs it documents: one it lacks is a type error. */
+const verbs: Component<VisualEditorProps, VisualEditorVerbs> = VisualEditor;
+
 export const mountEditor = (q: Quill, doc: Document, extra: Partial<VisualEditorProps> = {}) =>
-	mountWith<EditorRef>(VisualEditor, q, doc, extra);
+	mountWith(verbs, q, doc, extra);
 
 /** Mounted at `VisualEditorInner`, whose `getActiveLeaf` is the door an edit takes: jsdom
  *  drives no contenteditable, so one is a transaction dispatched into the leaf's view. */
 export const mountInner = (q: Quill, doc: Document, extra: Partial<VisualEditorProps> = {}) =>
-	mountWith<InnerRef>(VisualEditorInner as Component<VisualEditorProps>, q, doc, extra);
+	mountWith<InnerRef>(VisualEditorInner as Component<VisualEditorProps, InnerRef>, q, doc, extra);
 
 /** The focused leaf's own view, for a transaction to be dispatched into. */
 export const activeView = (editor: InnerRef): EditorView => editor.getActiveLeaf()!.views.view;

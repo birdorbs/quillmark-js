@@ -80,9 +80,9 @@ const SCOPES = [
 		zero: ['packages/svelte/src/lib/preset/shell.css']
 	},
 	{
-		dir: 'packages/playground/src/routes',
+		dir: 'packages/harness/src/routes',
 		prefix: '--pg-',
-		derivation: 'packages/playground/src/routes/playground.css',
+		derivation: 'packages/harness/src/routes/harness.css',
 		doc: 'svelte/INVARIANTS §Styling'
 	},
 	{
@@ -305,7 +305,7 @@ if (process.argv.includes('--built')) {
 	 *  CI names the deploys laid from the tarball as arguments. */
 	const bundles = [
 		join(ROOT, 'packages/cli/dist/client'),
-		join(ROOT, 'packages/playground/build'),
+		join(ROOT, 'packages/harness/build'),
 		...process.argv.slice(process.argv.indexOf('--built') + 1).map((a) => resolve(a))
 	];
 	const DEFINES = /(--[\w-]+)\s*:/g;

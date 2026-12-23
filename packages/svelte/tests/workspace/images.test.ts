@@ -1,12 +1,19 @@
 // The workspace hands the session the bytes a document's images name (svelte/INVARIANTS §Hosting):
 // the open carries each key the document names, and an edit naming a key the session was never
-// handed attaches it before it compiles. A key the session lacks warns `image::missing`, so the
-// compile's warnings say which keys it drew.
-import { afterEach, describe, expect, it } from 'vitest';
-import { Engine, type Document } from '@quillmark/wasm';
-import { createWorkspace, type Workspace, type WorkspaceState } from '$lib/workspace';
+// handed attaches it before it compiles, unless the store is slow to answer. A key the session lacks
+// warns `image::missing`, so the compile's warnings say which keys it drew.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Engine, type ChangeSet, type Document } from '@quillmark/wasm';
+import {
+	createWorkspace,
+	type Workspace,
+	type WorkspaceEngine,
+	type WorkspaceState
+} from '$lib/workspace';
+import type { PreviewSession } from '$lib/core';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { core } from '../helpers/fixtures.js';
+import { inWorker } from '../helpers/session.js';
 
 const bytes = (s: string): Uint8Array => new Uint8Array(new TextEncoder().encode(s));
 const quill = core.Quill.fromTree(
@@ -58,8 +65,22 @@ const store = (keys: string[]): AttachmentStore & { asked: string[] } => {
 };
 
 const engine = new Engine();
-let held: { ws: Workspace; doc: Document }[] = [];
+let turns: ReturnType<typeof setInterval>[] = [];
+/** The engine, its session answering a turn after it is asked. */
+const worker: WorkspaceEngine<PreviewSession> = {
+	supportedFormats: (q) => engine.supportedFormats(q),
+	async open(...args) {
+		const { session, turn } = inWorker(await engine.open(...args));
+		turns.push(setInterval(() => void turn(), 1));
+		return session;
+	}
+};
+
+let over: WorkspaceEngine<PreviewSession> = engine;
+let held: { ws: Workspace<PreviewSession>; doc: Document }[] = [];
 afterEach(async () => {
+	turns.forEach(clearInterval);
+	turns = [];
 	for (const { ws, doc } of held) {
 		await ws.dispose();
 		doc.free();
@@ -67,17 +88,22 @@ afterEach(async () => {
 	held = [];
 });
 
-function open(attachments: AttachmentStore, src?: string) {
+function open(
+	attachments: AttachmentStore,
+	src?: string,
+	refresh: (change: ChangeSet) => void = () => {}
+) {
 	const doc = quill.seedDocument();
 	if (src) quill.writer(doc).set('photo', { src });
-	const waiting: { until: (s: WorkspaceState) => boolean; resolve: () => void }[] = [];
-	const ws = createWorkspace({
-		engine,
+	const waiting: { until: (s: WorkspaceState<PreviewSession>) => boolean; resolve: () => void }[] =
+		[];
+	const ws = createWorkspace<PreviewSession>({
+		engine: over,
 		quill,
 		doc,
 		attachments,
 		editor: () => undefined,
-		preview: () => undefined,
+		preview: () => ({ refresh, focusPosition: () => {}, endFollow: () => {} }),
 		onState: (state) => {
 			for (const w of [...waiting])
 				if (w.until(state)) {
@@ -87,17 +113,22 @@ function open(attachments: AttachmentStore, src?: string) {
 		}
 	});
 	held.push({ ws, doc });
-	const until = (pred: (s: WorkspaceState) => boolean): Promise<void> =>
+	const until = (pred: (s: WorkspaceState<PreviewSession>) => boolean): Promise<void> =>
 		pred(ws.state)
 			? Promise.resolve()
 			: new Promise((resolve) => waiting.push({ until: pred, resolve }));
 	return { ws, doc, until };
 }
 
-const missing = (state: WorkspaceState): boolean =>
+const missing = (state: WorkspaceState<PreviewSession>): boolean =>
 	(state.session?.warnings ?? []).some((d) => d.code === 'image::missing');
 
-describe('a workspace with an attachment store', () => {
+describe.each([
+	['a live session', engine],
+	['a worker session', worker]
+])('a workspace with an attachment store, over %s', (_, from) => {
+	beforeEach(() => void (over = from));
+
 	it('opens the session holding the bytes under each key the document names', async () => {
 		const held = store(['a.png']);
 		const { ws, until } = open(held, 'a.png');
@@ -138,6 +169,44 @@ describe('a workspace with an attachment store', () => {
 		ws.wrote(true);
 		await ws.flush();
 		expect(late.asked).toEqual(['late.png', 'late.png']);
+		expect(missing(ws.state)).toBe(false);
+	});
+
+	it('draws the page without a picture the store is slow over, and again once it comes', async () => {
+		let answer!: (bytes: Uint8Array) => void;
+		const slow: AttachmentStore = {
+			async store() {
+				throw new Error('nothing stores here');
+			},
+			get: () => new Promise((resolve) => (answer = resolve))
+		};
+		const painted: ChangeSet[] = [];
+		const { ws, doc, until } = open(slow, undefined, (change) => painted.push(change));
+		await until((s) => s.status === 'ready');
+		quill.writer(doc).set('photo', { src: 'slow.png' });
+		ws.wrote(true);
+		await until(missing);
+		painted.length = 0;
+
+		answer(PNG);
+		await ws.flush();
+		expect(missing(ws.state)).toBe(false);
+		expect(painted.some((change) => change.dirtyPages.length > 0)).toBe(true);
+	});
+
+	it('opens without a picture the store is slow over', async () => {
+		let answer!: (bytes: Uint8Array) => void;
+		const slow: AttachmentStore = {
+			async store() {
+				throw new Error('nothing stores here');
+			},
+			get: () => new Promise((resolve) => (answer = resolve))
+		};
+		const { ws, until } = open(slow, 'slow.png');
+		await until((s) => s.status === 'ready');
+		expect(missing(ws.state)).toBe(true);
+		answer(PNG);
+		await ws.flush();
 		expect(missing(ws.state)).toBe(false);
 	});
 });

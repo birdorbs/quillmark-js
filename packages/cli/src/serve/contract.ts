@@ -312,7 +312,8 @@ const REFUSALS: Record<string, string> = {
 	'415': 'Neither JSON, Markdown nor multipart.',
 	'422': 'The document does not parse or render, or draws a warning under `strict`.',
 	'500': 'The engine failed on this document.',
-	'503': 'Every render process is busy and the queue is full.',
+	'503':
+		'Every render process is busy and the queue is full, or the requests in hand are too large together.',
 	'504': 'Over the render timeout.'
 };
 

@@ -62,6 +62,16 @@ let minted = 0;
  * `mint`, or `opts.mint`, names each item, and by default names it uniquely for the page.
  * `opts.label` is handed each item once the list is made and returns its `note` and `group`,
  * from what the host knows of the edit that made it: a block id or a field path it wrote.
+ *
+ * @example
+ * ```ts
+ * const base = doc.clone(); // when the assistant is asked
+ * const answer = base.clone(); // the assistant edits this copy
+ * const { items } = proposalsBetween(quill, base, answer);
+ * review = items; // the editor's `review` prop
+ * base.free();
+ * answer.free();
+ * ```
  */
 export function proposalsBetween(
 	quill: Quill,

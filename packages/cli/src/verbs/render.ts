@@ -92,6 +92,11 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 		for (const line of printed(rendered.diagnostics, at)) io.err(line);
 		if (rendered.stdout !== undefined) process.stdout.write(rendered.stdout);
 		for (const file of rendered.files) io.out(file);
+		const { others } = rendered;
+		if (others.length > 0)
+			io.err(
+				`note: this render did not write ${others[0]}${others.length > 1 ? ` to ${others.at(-1)}` : ''}, beside its pages`
+			);
 		return {
 			code: EXIT.ok,
 			report: { ok: true, files: rendered.files, diagnostics: rendered.diagnostics.map(toReport) }

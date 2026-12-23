@@ -520,26 +520,43 @@ describe('quillmark render', () => {
 	);
 
 	it(
-		'removes the pages an earlier render to the same -o wrote and this one did not',
+		'deletes no file, naming the ones beside its pages it did not write',
 		async () => {
 			const source = await temp.collection();
 			const pages = join(source, 'pages');
 			const to = (...args: string[]) =>
 				run(process.execPath, [BIN, 'render', ...args, '-o', 'pages/out.png'], { cwd: source });
 			await mkdir(pages);
-			await writeFile(join(pages, 'out-notes.png'), '');
 
 			const several = written((await to('showcase')).stdout);
 			expect(several.length).toBeGreaterThan(1);
-			expect(written((await to('usaf_memo', '--blank')).stdout)).toEqual([
-				join('pages', 'out.png')
-			]);
-			expect((await readdir(pages)).sort()).toEqual(['out-notes.png', 'out.png']);
-
-			await to('showcase');
+			const one = await to('usaf_memo', '--blank');
+			expect(written(one.stdout)).toEqual([join('pages', 'out.png')]);
 			expect((await readdir(pages)).sort()).toEqual(
-				['out-notes.png', ...several.map((f) => basename(f))].sort()
+				['out.png', ...several.map((f) => basename(f))].sort()
 			);
+			expect(one.stderr).toContain(`${several[0]} to ${several.at(-1)}`);
+		},
+		2 * RENDER_MS
+	);
+
+	it(
+		'refuses an output that is a file it reads',
+		async () => {
+			const source = await temp.collection();
+			const at = join(source, 'memo.md');
+			await writeFile(at, '~~~\n$quill: usaf_memo\n~~~\n\n![A chart](chart.png)\n');
+			await writeFile(join(source, 'chart.png'), 'mine');
+			for (const out of ['memo.md', 'chart.png'])
+				await expect(
+					run(
+						process.execPath,
+						[BIN, 'render', 'memo.md', '-f', out === 'memo.md' ? 'pdf' : 'png', '-o', out],
+						{ cwd: source }
+					)
+				).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining(out) });
+			expect(await readFile(join(source, 'chart.png'), 'utf8')).toBe('mine');
+			expect(await readFile(at, 'utf8')).toContain('$quill');
 		},
 		2 * RENDER_MS
 	);
@@ -1180,6 +1197,27 @@ describe('quillmark serve', () => {
 			expect(failure.message, verb).toMatch(said);
 			expect(failure.code, verb).toBe(2);
 		}
+	});
+});
+
+describe('quillmark schema', () => {
+	it("prints the quill's schema and nothing else, for a quill or a document of one", async () => {
+		const source = await temp.collection();
+		await writeFile(join(source, 'memo.md'), '~~~\n$quill: usaf_memo\n~~~\n');
+		const [named, document] = await Promise.all(
+			['usaf_memo', 'memo.md'].map((word) =>
+				run(process.execPath, [BIN, 'schema', word], { cwd: source })
+			)
+		);
+		const schema = JSON.parse(named!.stdout) as { properties: Record<string, unknown> };
+		expect(Object.keys(schema.properties)).toContain('fields');
+		expect(document!.stdout).toBe(named!.stdout);
+	});
+
+	it('refuses a folder of quills, naming them', async () => {
+		const err = await refused(['schema'], await temp.collection());
+		expect(err.code).toBe(2);
+		expect(err.message).toContain('showcase, usaf_memo');
 	});
 });
 

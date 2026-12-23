@@ -50,6 +50,7 @@
 		"ShortcutScope": "type",
 		"VisualEditor": "value",
 		"VisualEditorProps": "type",
+		"VisualEditorVerbs": "type",
 		"VisualStrings": "type",
 		"VisualStringsInput": "type",
 		"Workspace": "type",

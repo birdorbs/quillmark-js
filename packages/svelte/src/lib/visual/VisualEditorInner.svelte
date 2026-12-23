@@ -226,7 +226,8 @@
 	// Local commit-error diagnostics (producer #2),
 	// id-keyed rather than positional so an error stays pinned to its field across a
 	// card reorder.
-	const commitErrors = new SvelteMap<string, RoutedDiagnostic>();
+	/** A refusal answers only for the stored value it left standing, `over`. */
+	const commitErrors = new SvelteMap<string, RoutedDiagnostic & { over: unknown }>();
 
 	// A container commits whole, so one cell the writer refuses refuses its neighbours' edits
 	// with it. The value it refused stands as the field's draft: its controls read it, so the
@@ -252,11 +253,14 @@
 		}
 		return values === card.values ? card : { ...card, values };
 	}
+	/** The field's value as the document holds it, read anew. */
+	function storedValue(id: CardId, isMain: boolean, name: string): unknown {
+		const at = isMain ? 0 : cardIndexOf(id);
+		return at < 0 ? undefined : fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+	}
 	/** The field's value as its control is handed it, read anew. */
 	function fieldValue(id: CardId, isMain: boolean, name: string): unknown {
-		const at = isMain ? 0 : cardIndexOf(id);
-		if (at < 0) return undefined;
-		const stored = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+		const stored = storedValue(id, isMain, name);
 		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
 		return draftOf(key, stored) ?? stored;
 	}
@@ -1158,7 +1162,7 @@
 				severity: 'error',
 				message: errorMessage(e)
 			};
-			commitErrors.set(keyStr, { key, diagnostic });
+			commitErrors.set(keyStr, { key, diagnostic, over: storedValue(id, isMain, name) });
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
 			reportError(onError, {
@@ -1175,9 +1179,8 @@
 	function commitControl(id: string, isMain: boolean, name: string, value: unknown): void {
 		if (commitScalar(id, isMain, name, value)) return;
 		if (typeof value !== 'object' || value === null) return;
-		const at = isMain ? 0 : cardIndexOf(id);
-		if (at < 0) return;
-		const over = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+		if (!isMain && cardIndexOf(id) < 0) return;
+		const over = storedValue(id, isMain, name);
 		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
 		drafts.set(key, { card: id, name, value, over });
 	}
@@ -1358,6 +1361,7 @@
 		}
 		const id = seq.next();
 		removed.restored(gone, id);
+		relist(gone.id, id);
 		arm.arm();
 		setCards([...cardIds.slice(0, i), id, ...cardIds.slice(i)]);
 		bump('structure', id, i, { op: 'insert', at: i });
@@ -1374,10 +1378,14 @@
 			activeCardId = undefined;
 			activeAddr = undefined;
 		}
-		const prefix = `${id}:`;
-		const stale = [...commitErrors.keys()].filter((k) => k.startsWith(prefix));
-		for (const k of stale) commitErrors.delete(k);
-		for (const [key, draft] of drafts) if (draft.card === id) drafts.delete(key);
+		dropRefused(id, () => true);
+	}
+	/** Drop the refusals and drafts of card `id`'s fields that `gone` names. */
+	function dropRefused(id: CardId, gone: (name: string) => boolean): void {
+		for (const [key, { key: at }] of [...commitErrors])
+			if (at.card === id && gone(at.field ?? '')) commitErrors.delete(key);
+		for (const [key, draft] of [...drafts])
+			if (draft.card === id && gone(draft.name)) drafts.delete(key);
 	}
 	/** Hand the focus a removed card held to the title of the card before it, else the
 	 *  one that took its place, else the strip that adds one: a focused node the flush
@@ -1404,6 +1412,8 @@
 				doc.unchecked.insertCard(card, i);
 				throw e;
 			}
+			const [was, now] = [card.kind, kind].map((k) => schemaOf(quill)[k]?.fields ?? {});
+			dropRefused(id, (name) => JSON.stringify(was[name]) !== JSON.stringify(now[name]));
 			bump('structure', id, i);
 		} catch (e) {
 			reportError(onError, {
@@ -1478,7 +1488,12 @@
 	const diagByKey = $derived.by(() => {
 		const fromValidate = routeAndResolve(validation, cardIds);
 		const fromExternal = routeAndResolve(diagnostics, cardIds);
-		return mergeDiagnostics(fromValidate, fromExternal, [...commitErrors.values()]);
+		const refused = [...commitErrors.values()].filter(({ key, over }) => {
+			const card =
+				key.card === undefined ? standing.main : standing.cards[cardIndexOf(key.card as CardId)];
+			return !!key.field && valueEqual(card?.values[key.field], over);
+		});
+		return mergeDiagnostics(fromValidate, fromExternal, refused);
 	});
 	function opsFor(id: string, isMain: boolean) {
 		// One identity per field: the leaf registry, the DOM's three names, and the
