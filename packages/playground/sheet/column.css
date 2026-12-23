@@ -3,10 +3,12 @@
    value grows into room nothing else stands in. */
 
 .flat.column {
-	--label: 6.5rem;
+	/* `flat.ts` measures the document's own labels. */
+	--label: clamp(4.5rem, var(--name, 6.5rem), 7.25rem);
 	--chip: 9px;
 	--row: 7px;
 	--gap: 6px;
+	--gutter: 12px;
 }
 @container pane (width >= 32rem) {
 	.flat.column > * {
@@ -44,7 +46,7 @@
 	grid-template-rows: auto;
 	grid-row: auto;
 	position: relative;
-	row-gap: var(--gap);
+	gap: var(--gap) var(--gutter);
 }
 .flat.column [data-row] > .qm-field-label-row {
 	min-height: 0;
@@ -198,7 +200,7 @@
 		> .qm-array:not(:has(> .qm-array-table, > .qm-array-rows > .qm-element)) {
 		display: grid;
 		grid-template-columns: var(--label) minmax(0, 1fr);
-		column-gap: 12px;
+		column-gap: var(--gutter);
 		align-items: start;
 	}
 	.flat.column
@@ -300,4 +302,71 @@
 		border-radius: var(--_qm-radius);
 		box-shadow: var(--lift);
 	}
+}
+
+/* The mark that explains a field stands in the gutter, so it takes no width from the label. */
+@container pane (width < 32rem) {
+	.flat.column > * {
+		--gutter: 18px;
+	}
+	.flat.column [data-row] > .qm-field-label-row > .qm-field-hint {
+		margin-inline-end: -18px;
+	}
+}
+
+/* Text has its whole line to be written in, while it is empty and while it is edited, so its box
+   holds still under the caret. Once left, it is as wide as what it says. */
+.flat.column
+	[data-row]
+	:is(.qm-prose, .qm-prose-value).qm-control-box:not(.qm-array-table *, .qm-matrix *):is(
+		:focus-within,
+		:has(> .ProseMirror > p:only-child:not(.qm-prose-placeholder) > br:only-child)
+	) {
+	width: 100%;
+}
+
+/* A choice's menu starts on its value's edge. The menu is placed centred under the value. */
+body:has(.flat.column) .qm-select-content {
+	translate: calc(50% - var(--bits-select-anchor-width, 100%) / 2) 0;
+}
+
+/* A date's own hint fills its box, so the word that it can stay empty stands past it. */
+.flat.column [data-ask='spare'][data-ask-label] .qm-date-wrap:not(:focus-within) .qm-date::after {
+	content: 'Optional';
+	position: absolute;
+	inset-inline-start: 100%;
+	margin-inline-start: 10px;
+	color: var(--_qm-ink-label);
+}
+
+/* A list with no rows and no line to type in is one control, in the values' column. */
+.flat.column
+	.qm-field
+	> .qm-field-stack
+	> .qm-field-control
+	> .qm-array.qm-array:has(> .qm-array-rows.empty) {
+	display: grid;
+	grid-template-columns: var(--label) minmax(0, 1fr);
+	column-gap: var(--gutter);
+	align-items: start;
+	& > .qm-array-header {
+		grid-row: 1;
+		padding-block: calc(var(--row) + 1px);
+	}
+	& > .qm-array-foot {
+		grid-column: 2;
+		width: fit-content;
+		min-height: calc(1.25rem + 2 * var(--row) + 2px);
+		padding-block: 0;
+		align-items: center;
+	}
+}
+@container pane (width >= 32rem) {
+	/* The label of a list or a long text sits on its first line. */
+	.flat.column .qm-field:not([data-row]) .qm-array-header.qm-array-header {
+		padding-block-start: 10px;
+	}
+}
+.flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block {
+	padding-block: 6px;
 }
