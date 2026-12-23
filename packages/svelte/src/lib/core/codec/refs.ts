@@ -323,7 +323,10 @@ function offers(host: RefHost, state: EditorState, { query, scope }: TriggerRun)
 			if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
 			out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
 		}
-	return out.slice(0, ROWS);
+	// A name the query opens stands ahead of one it is only somewhere in, the order kept in each.
+	const q = folded(query);
+	const opens = (row: RefRow): boolean => folded(row.name).startsWith(q);
+	return [...out.filter(opens), ...out.filter((row) => !opens(row))].slice(0, ROWS);
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────

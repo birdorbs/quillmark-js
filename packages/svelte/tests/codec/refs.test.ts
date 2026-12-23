@@ -138,6 +138,15 @@ describe('what `@` lists', () => {
 		leaf.destroy();
 	});
 
+	it('puts a name the query opens ahead of one it is only somewhere in', () => {
+		const leaf = body('## The Sun and the Moon\n\nWords.\n\n## Moon\n\nWords.');
+		type(leaf.view, ' @');
+		expect(leaf.names().slice(-2)).toEqual(['The Sun and the Moon', 'Moon']);
+		type(leaf.view, 'moon');
+		expect(leaf.names()).toEqual(['Moon', 'The Sun and the Moon']);
+		leaf.destroy();
+	});
+
 	it('opens at a word boundary, never inside a word, an address or code', () => {
 		for (const [lead, opens] of [
 			['me', false],
