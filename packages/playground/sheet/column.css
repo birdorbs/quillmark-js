@@ -301,3 +301,28 @@
 		box-shadow: var(--lift);
 	}
 }
+/* A box's width comes from the kind of value it takes: one as narrow as "Fill in" reads as a
+   button of that name. Text takes the column, and a date, a number or a choice a set part. */
+.flat.column
+	[data-row]
+	> :is(.qm-field-stack, .qm-prop-stack)
+	:is(.qm-control-box, .qm-input):not(.qm-array-table *, .qm-matrix *) {
+	width: min(100%, 11rem);
+}
+.flat.column
+	[data-row]
+	> :is(.qm-field-stack, .qm-prop-stack)
+	:is(.qm-prose, .qm-prose-value).qm-control-box:not(.qm-array-table *, .qm-matrix *) {
+	width: 100%;
+}
+/* A table's lone add control is as tall as a field. */
+.flat.column
+	.qm-field
+	> .qm-field-stack
+	> .qm-field-control
+	> .qm-array:has(> .qm-array-rows.empty)
+	> .qm-array-foot {
+	display: flex;
+	align-items: center;
+	min-height: 36px;
+}
