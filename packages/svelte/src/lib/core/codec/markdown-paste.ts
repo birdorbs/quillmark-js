@@ -20,8 +20,9 @@ import type { Content } from '@quillmark/wasm';
 import { core } from '../lifecycle.js';
 import { decode, fitsLeaf } from './decode.js';
 import { isSum } from './inputrules.js';
-import { islandText } from './islands.js';
-import { keysOf, labels, refHost } from './refs.js';
+import { islandText, type RefProps } from './islands.js';
+import { labels } from './labels.js';
+import { refHost } from './refs.js';
 import { blockSchema } from './schema.js';
 
 /** A line opening an item: its indent, then the marker as markdown spells one (`-`, `*`,
@@ -79,7 +80,7 @@ function literally(
 			(islandType === 'math' &&
 				!props.display &&
 				isSum(props.tex, beside(i - 1, -1), beside(i + 1, 1))) ||
-			(islandType === 'ref' && !names(keysOf(props)))
+			(islandType === 'ref' && !names((props as RefProps).items.map(({ key }) => key)))
 				? islandText(node)
 				: undefined;
 		if (text) out.push(node.type.schema.text(text, node.marks));

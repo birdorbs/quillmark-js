@@ -10,6 +10,7 @@
 		createField,
 		type FieldController,
 		type RefMenuState,
+		type RefScope,
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
@@ -137,10 +138,13 @@
 	/** What this leaf's references can name past its own words, and which name nothing. */
 	const papers = paper();
 	const lost = $derived(JSON.stringify([...(papers?.unresolved(leafKey) ?? [])]));
-	const refScope = $derived({
+	const scopeNow = (): RefScope => ({
 		bibliography: papers?.bibliography,
 		unresolved: new Set(JSON.parse(lost) as string[])
 	});
+	/** As the last effect left it: a view reads it once more as it is destroyed, over handles the
+	 *  host has released by then. */
+	let refScope = untrack(scopeNow);
 
 	// The codec's own schema predicate (`leafSchema`: `inline` is one textblock at either
 	// type), so the box a leaf draws and the schema it holds cannot disagree.
@@ -243,7 +247,7 @@
 	});
 
 	$effect(() => {
-		void refScope;
+		refScope = scopeNow();
 		controller?.refreshRefs();
 	});
 

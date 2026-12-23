@@ -11,7 +11,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
-import type { EditorView, NodeView } from 'prosemirror-view';
+import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import type { Content } from '@quillmark/wasm';
 import { storableText } from './storable.js';
 import {
@@ -21,6 +21,7 @@ import {
 	sourceText,
 	type IslandNodeAttrs
 } from './islands.js';
+import type { RefDrawing } from './refs.js';
 import { isRemote } from './remote.js';
 import { joinStep } from './undo.js';
 
@@ -110,9 +111,10 @@ export function atomView(
 	node: PMNode,
 	view: EditorView,
 	getPos: () => number | undefined,
+	decorations: readonly Decoration[],
 	strings: () => AtomStrings
 ): NodeView {
-	return new AtomView(node, view, getPos, strings);
+	return new AtomView(node, view, getPos, decorations, strings);
 }
 
 class AtomView implements NodeView {
@@ -129,6 +131,7 @@ class AtomView implements NodeView {
 		node: PMNode,
 		readonly view: EditorView,
 		readonly getPos: () => number | undefined,
+		decorations: readonly Decoration[],
 		readonly strings: () => AtomStrings
 	) {
 		this.#node = node;
@@ -174,7 +177,7 @@ class AtomView implements NodeView {
 		});
 		this.#panel.append(this.#input, this.#held, this.#hint);
 		this.dom.append(this.#mark, this.#panel);
-		this.update(node);
+		this.update(node, decorations);
 	}
 
 	#note(node: PMNode): Content | undefined {
@@ -272,7 +275,7 @@ class AtomView implements NodeView {
 		return true;
 	}
 
-	update(node: PMNode): boolean {
+	update(node: PMNode, decorations: readonly Decoration[]): boolean {
 		if (!isAtom(node) || node.attrs.islandType !== this.#type) return false;
 		this.#node = node;
 		const attrs = node.attrs as IslandNodeAttrs;
@@ -293,7 +296,8 @@ class AtomView implements NodeView {
 			this.#input.placeholder = strings.equationTex;
 			this.#input.setAttribute('aria-label', strings.equationTex);
 		} else if (this.#type === 'ref') {
-			mark.textContent = value;
+			const { drawn } = Object.assign({}, ...decorations.map((d) => d.spec)) as RefDrawing;
+			mark.textContent = drawn ?? value;
 			this.#input.placeholder = strings.referenceText;
 			this.#input.setAttribute('aria-label', strings.referenceText);
 		} else {

@@ -94,8 +94,8 @@ export function inlineIslandView(
 	strings: () => ImageStrings = () => DEFAULT_IMAGE_STRINGS,
 	atomStrings: () => AtomStrings = () => DEFAULT_ATOM_STRINGS
 ): NodeViewConstructor {
-	return (node, view, getPos) => {
-		if (isAtom(node)) return atomView(node, view, getPos, atomStrings);
+	return (node, view, getPos, decorations) => {
+		if (isAtom(node)) return atomView(node, view, getPos, decorations, atomStrings);
 		if (node.attrs.islandType !== 'image' || !store) return specView(node, view);
 		return new ImageView(node, view, getPos, store, strings);
 	};

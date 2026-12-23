@@ -7,7 +7,7 @@ import { isRemote } from './remote.js';
 
 /** The attribute a node keeps its label's record in, where it can have one: a figure's and an
  *  equation's `props`, a heading's own attributes. */
-function labelOf(node: PMNode): string | undefined {
+export function labelOf(node: PMNode): string | undefined {
 	const { label } = (node.attrs.props ?? node.attrs) as { label?: unknown };
 	return typeof label === 'string' ? label : undefined;
 }
@@ -27,6 +27,9 @@ function holders(doc: PMNode): Map<string, number[]> {
 	});
 	return out;
 }
+
+/** Every label `doc` holds, a reference's reach or not. */
+export const labels = (doc: PMNode): Set<string> => new Set(holders(doc).keys());
 
 /**
  * Drops a label from the holders an edit added beside the ones it had: the holder that stood before

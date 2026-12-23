@@ -56,6 +56,16 @@ describe('a richtext row', () => {
 	});
 });
 
+it('a row’s citation draws by the bibliography, as the reader edits it', async () => {
+	const { target } = mountEditor(probe(), load('Two [@roe]'));
+	const drawn = () => rows(target)[0]!.querySelector('[data-qm-island="ref"]')!.textContent;
+	expect(drawn()).toBe('[@roe]');
+	const box = field(target, 'Sources').querySelector('textarea')!;
+	type(box as unknown as HTMLInputElement, '@book{roe, author = {Roe, Ann}, year = 2020}');
+	await tick();
+	expect(drawn()).toBe('[Roe, 2020]');
+});
+
 describe('a bibliography', () => {
 	it('keeps the lines typed into it', () => {
 		const doc = load('One');

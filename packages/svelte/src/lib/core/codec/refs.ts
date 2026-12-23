@@ -17,7 +17,14 @@ import {
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { bibEntries, type BibEntry } from './bibtex.js';
-import { ISLAND_SLOT, placeInline, type IslandNodeAttrs } from './islands.js';
+import {
+	ISLAND_SLOT,
+	islandText,
+	placeInline,
+	type IslandNodeAttrs,
+	type RefProps
+} from './islands.js';
+import { labelOf, labels } from './labels.js';
 import {
 	ending,
 	highlight,
@@ -59,6 +66,11 @@ export interface RefStrings {
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
 	/** The one row over an empty bibliography, by the field's title; a pick goes to the field. */
 	refNoEntries: (field: string) => string;
+	/** What a reference to something of the document's own draws: its target's kind, and its caption,
+	 *  heading or TeX. */
+	refNamed: (kind: string, name: string) => string;
+	/** What a citation in the sentence draws: its authors, and its year and page. */
+	refSentence: (who: string, within: string) => string;
 	/** The title of a reference whose key names nothing. */
 	refUnresolved: (key: string) => string;
 }
@@ -80,6 +92,8 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 		return [who, year].filter(Boolean).join(', ');
 	},
 	refNoEntries: (field) => `Paste BibTeX into ${field} to cite it`,
+	refNamed: (kind, name) => `${kind}: ${name}`,
+	refSentence: (who, within) => `${who} (${within})`,
 	refUnresolved: (key) => `Nothing in this document is named ${key}`
 };
 
@@ -87,6 +101,8 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 export interface RefHost {
 	scope: () => RefScope;
 	strings: () => RefStrings;
+	/** The views of the leaf's table cells, whose references can name what the leaf holds. */
+	cells?: () => Iterable<EditorView>;
 	/** The view holding what a reference can name, where it is not the one written in: a table
 	 *  cell's leaf. */
 	leaf?: () => EditorView;
@@ -113,6 +129,8 @@ interface Target {
 	/** Its caption, heading or TeX. */
 	text: string;
 	label?: string;
+	/** It prints no number, so a reference already written names it and no menu offers it. */
+	unnumbered?: boolean;
 }
 
 const PREFIX: Record<RefKind, string> = {
@@ -123,20 +141,24 @@ const PREFIX: Record<RefKind, string> = {
 	section: 'sec'
 };
 
-const labelIn = (attrs: unknown): string | undefined => {
-	const label = (attrs as { label?: unknown } | null)?.label;
-	return typeof label === 'string' ? label : undefined;
-};
+/** The words of a caption or a heading, without the references in it, which are named by keys. */
+const wordsOf = (node: PMNode): string =>
+	node
+		.textBetween(0, node.content.size, '', (leaf) =>
+			leaf.attrs.islandType === 'ref' ? '' : (islandText(leaf) ?? '')
+		)
+		.replace(/\s+(?=[\s,.;:)])/g, '')
+		.trim();
 
 function figureTarget(node: PMNode, pos: number): Target | undefined {
 	const blocks: PMNode[] = [];
 	let caption = '';
 	node.forEach((child) => {
-		if (child.type.name === 'caption') caption = child.textContent.trim();
+		if (child.type.name === 'caption') caption = wordsOf(child);
 		else blocks.push(child);
 	});
 	const props = node.attrs.props as { kind?: unknown };
-	const label = labelIn(props);
+	const label = labelOf(node);
 	if (!caption && !label) return undefined;
 	const word = typeof props.kind === 'string' ? props.kind : undefined;
 	const only = blocks.length === 1 ? blocks[0]!.type.name : '';
@@ -147,12 +169,9 @@ function figureTarget(node: PMNode, pos: number): Target | undefined {
 
 const targetsOf = new WeakMap<PMNode, Target[]>();
 
-/**
- * What `doc` holds that a reference can name, in its order: a figure with a caption or a label, a
- * numbered display equation, and a numbered heading. An unnumbered one prints no number to refer
- * by.
- */
-export function refTargets(doc: PMNode): Target[] {
+/** What `doc` holds that a reference can name, in its order: a figure with a caption or a label, a
+ *  display equation, and a heading. */
+function targetsIn(doc: PMNode): Target[] {
 	const known = targetsOf.get(doc);
 	if (known) return known;
 	const out: Target[] = [];
@@ -162,13 +181,16 @@ export function refTargets(doc: PMNode): Target[] {
 			const target = figureTarget(node, pos);
 			if (target) out.push(target);
 		} else if (name === 'heading') {
-			const text = node.textContent.trim();
-			if (text && node.attrs.numbered)
-				out.push({ pos, kind: 'section', text, label: labelIn(node.attrs) });
+			const text = wordsOf(node);
+			const label = labelOf(node);
+			if (text || label)
+				out.push({ pos, kind: 'section', text, label, unnumbered: !node.attrs.numbered });
 		} else if (name === 'island_inline' && node.attrs.islandType === 'math') {
 			const { display, numbered, tex } = node.attrs.props as Record<string, unknown>;
-			if (display && numbered !== false && typeof tex === 'string' && tex)
-				out.push({ pos, kind: 'equation', text: tex, label: labelIn(node.attrs.props) });
+			if (display && typeof tex === 'string' && tex) {
+				const label = labelOf(node);
+				out.push({ pos, kind: 'equation', text: tex, label, unnumbered: numbered === false });
+			}
 		}
 		return true;
 	});
@@ -176,14 +198,24 @@ export function refTargets(doc: PMNode): Target[] {
 	return out;
 }
 
-/** Every label `doc` holds, a reference's reach or not. */
-export function labels(doc: PMNode): Set<string> {
-	const out = new Set<string>();
-	doc.descendants((node) => {
-		const label = labelIn(node.attrs.props ?? node.attrs);
-		if (label !== undefined) out.add(label);
-	});
-	return out;
+/** What of `doc` a menu offers. */
+export const refTargets = (doc: PMNode): Target[] =>
+	targetsIn(doc).filter((target) => !target.unnumbered);
+
+const namesOf = new WeakMap<PMNode, string>();
+
+/** What the labels of `doc` stand for, as one string: every word of the leaf's own that a reference
+ *  draws, so an edit that leaves it alone redraws none. */
+function labelledWords(doc: PMNode): string {
+	let names = namesOf.get(doc);
+	if (names === undefined) {
+		const labelled = targetsIn(doc).filter((target) => target.label !== undefined);
+		names = JSON.stringify(
+			labelled.map(({ label, kind, word, text }) => [label, kind, word, text])
+		);
+		namesOf.set(doc, names);
+	}
+	return names;
 }
 
 /** `text` without its case or its accents, as a query is compared. */
@@ -289,7 +321,7 @@ function offers(host: RefHost, state: EditorState, { query, scope }: TriggerRun)
 		for (const at of refTargets(leafDoc(host, state))) {
 			const kind = kindOf(at, strings);
 			if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
-			out.push({ id: String(at.pos), name: at.text || at.label!, kind, target: { at } });
+			out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
 		}
 	return out.slice(0, ROWS);
 }
@@ -409,61 +441,125 @@ export function runRefRow(view: EditorView, id: string): void {
 
 // ── What a reference says of itself ─────────────────────────────────────────
 
-/** Each key a reference's props name. */
-export function keysOf(props: unknown): string[] {
-	const items = (props as { items?: unknown } | null)?.items;
-	if (!Array.isArray(items)) return [];
-	return items
-		.map((item) => (item as { key?: unknown } | null)?.key)
-		.filter((key): key is string => typeof key === 'string');
+/** How long a name a reference draws, its title holding the whole of it. */
+const NAME = 32;
+
+function cut(name: string): string {
+	const chars = [...name];
+	return chars.length > NAME
+		? `${chars
+				.slice(0, NAME - 1)
+				.join('')
+				.trimEnd()}…`
+		: name;
 }
 
-/** What `key` names, in words, or `undefined` where neither the leaf nor the bibliography holds it. */
-function described(host: RefHost, doc: PMNode, key: string): string | undefined {
-	const target = refTargets(doc).find((t) => t.label === key);
-	if (target) return target.text || undefined;
-	const entry = entriesOf(host).find((e) => e.key === key);
-	if (!entry) return undefined;
-	const name = entryName(entry, host.strings());
-	return entry.title && entry.title !== name ? `${entry.title}. ${name}` : name;
+/** What `key` names: something the leaf holds, or an entry of the bibliography. `undefined` where
+ *  neither holds it, or the engine reported it. */
+function named(host: RefHost, doc: PMNode, key: string): Target | BibEntry | undefined {
+	if (host.scope().unresolved?.has(key)) return undefined;
+	return (
+		targetsIn(doc).find((target) => target.label === key) ??
+		entriesOf(host).find((entry) => entry.key === key)
+	);
+}
+
+const isEntry = (found: Target | BibEntry): found is BibEntry => 'key' in found;
+
+/** The whole of what `found` is called, for a title. */
+function described(found: Target | BibEntry, strings: RefStrings): string {
+	if (!isEntry(found)) return found.text;
+	const name = entryName(found, strings);
+	return found.title && found.title !== name ? `${found.title}. ${name}` : name;
+}
+
+/** What an inline reference's decoration carries to the view that draws it (`inline-atoms.ts`). */
+export interface RefDrawing {
+	/** Its words, by the names the `@` menu lists. */
+	drawn?: string;
+	/** What its one key names; absent where it has several or the one names nothing. */
+	names?: 'work' | 'target';
+}
+
+/** What a reference draws, in the form its markdown has: a citation in brackets, one in the sentence
+ *  and a reference to the leaf's own without. A key that names nothing stands as it is written, and
+ *  a reference of none that does draws nothing of its own. */
+function drawing(
+	{ items, form }: RefProps,
+	found: readonly (Target | BibEntry | undefined)[],
+	strings: RefStrings
+): RefDrawing {
+	const [first] = found;
+	if (!found.some(Boolean)) return {};
+	const names = items.length > 1 || !first ? undefined : isEntry(first) ? 'work' : 'target';
+	const work = ({ authors, title, ...entry }: BibEntry, year: string | undefined) =>
+		entryName({ ...entry, year, authors: authors.map(cut), title: title && cut(title) }, strings);
+	if (form === 'prose' && first && isEntry(first)) {
+		const who = work(first, undefined);
+		const within = [first.year, items[0]!.suffix].filter(Boolean).join(', ');
+		return { names, drawn: within ? strings.refSentence(who, within) : who };
+	}
+	const target = (it: Target) => {
+		const kind = kindOf(it, strings);
+		// A caption's full stop would end the sentence that refers to it.
+		const text = it.text.replace(/\.$/, '');
+		if (!text) return kind;
+		return cut(form === 'bare' ? text : strings.refNamed(kind, text));
+	};
+	const parts = items.map(({ key, prefix, suffix }, i) => {
+		const it = found[i];
+		const name = !it ? `@${key}` : isEntry(it) ? work(it, it.year) : target(it);
+		return `${prefix ? `${prefix} ` : ''}${name}${suffix ? `, ${suffix}` : ''}`;
+	});
+	const line = parts.join('; ');
+	return { names, drawn: found.every((it) => it && !isEntry(it)) ? line : `[${line}]` };
 }
 
 /**
- * Each reference's title, what it names or that it names nothing, and the mark on one the engine
- * reported. Read per decoration pass and held while nothing it reads has moved.
+ * Each reference's words and title, by what it names, and the mark on one the engine reported. Read
+ * per decoration pass and held while nothing it reads has moved.
  */
 export function refMarksPlugin(host: RefHost): Plugin {
 	let held: { reads: unknown[]; set: DecorationSet } | undefined;
 	return new Plugin({
+		// A cell hears nothing of an edit past it.
+		view: () => ({
+			update({ state }, prev) {
+				if (state.doc === prev.doc || labelledWords(state.doc) === labelledWords(prev.doc)) return;
+				for (const cell of host.cells?.() ?? []) cell.setProps({});
+			}
+		}),
 		props: {
 			decorations(state) {
 				const { bibliography, unresolved } = host.scope();
 				const doc = leafDoc(host, state);
-				const reads = [state.doc, doc, bibliography?.source, unresolved, host.strings()];
+				const strings = host.strings();
+				const reads = [state.doc, labelledWords(doc), bibliography?.source, unresolved, strings];
 				if (held && reads.every((read, i) => read === held!.reads[i])) return held.set;
-				const found: Decoration[] = [];
+				const marks: Decoration[] = [];
 				state.doc.descendants((node, pos) => {
 					const { islandType, props } = node.attrs as Partial<IslandNodeAttrs>;
 					if (node.type.name !== 'island_inline' || islandType !== 'ref') return true;
-					const keys = keysOf(props);
-					const lost = keys.find((key) => unresolved?.has(key));
-					const title =
-						lost === undefined
-							? keys
-									.map((key) => described(host, doc, key))
-									.filter(Boolean)
-									.join('; ')
-							: host.strings().refUnresolved(lost);
-					if (title)
-						found.push(
-							Decoration.node(pos, pos + node.nodeSize, {
-								title,
-								...(lost !== undefined && { class: 'qm-ref-unresolved' })
-							})
-						);
+					const ref = props as RefProps;
+					const found = ref.items.map(({ key }) => named(host, doc, key));
+					const lost = ref.items.find(({ key }) => unresolved?.has(key));
+					const title = lost
+						? strings.refUnresolved(lost.key)
+						: found
+								.map((it) => it && described(it, strings))
+								.filter(Boolean)
+								.join('; ');
+					marks.push(
+						Decoration.node(
+							pos,
+							pos + node.nodeSize,
+							{ ...(title && { title }), ...(lost && { class: 'qm-ref-unresolved' }) },
+							{ ...drawing(ref, found, strings) }
+						)
+					);
 					return true;
 				});
-				held = { reads, set: DecorationSet.create(state.doc, found) };
+				held = { reads, set: DecorationSet.create(state.doc, marks) };
 				return held.set;
 			}
 		}

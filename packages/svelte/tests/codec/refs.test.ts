@@ -302,6 +302,98 @@ describe('a reference says', () => {
 	});
 });
 
+describe('a reference draws', () => {
+	const drawn = (view: EditorView): string[] =>
+		[...view.dom.querySelectorAll('[data-qm-island="ref"]')].map((el) => el.textContent!);
+
+	it.each([
+		['[@vaswani]', '[Vaswani et al., 2017]'],
+		['[see @vaswani, p. 7]', '[see Vaswani et al., 2017, p. 7]'],
+		['[@vaswani; @godel, ch. 2]', '[Vaswani et al., 2017; Gödel, 1931, ch. 2]'],
+		['@{vaswani}', 'Vaswani et al. (2017)'],
+		['@{vaswani} [p. 7]', 'Vaswani et al. (2017, p. 7)'],
+		['[@bare]', '[bare]'],
+		['@tbl:mine', 'Table: Totals by year'],
+		['[-@tbl:mine]', 'Totals by year'],
+		['[see @eq:one, left]', 'see Equation: a+b, left'],
+		['@sec:thanks', 'Section: Thanks'],
+		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]'],
+		['[@nobody, p. 7]', '[@nobody, p. 7]']
+	])('`%s` as `%s`', (markdown, words) => {
+		const paper = PAPER.replace('$$a+b$$', () => '$$a+b$$ {#eq:one}').replace(
+			'{.unnumbered}',
+			'{#sec:thanks .unnumbered}'
+		);
+		const leaf = body(paper.replace('See x', markdown), `${BIB}\n@misc{bare}`);
+		expect(drawn(leaf.view)).toEqual([words]);
+		expect(leaf.markdown()).toMatch(new RegExp(`${RegExp.escape(spelled(markdown))}$`));
+		leaf.destroy();
+	});
+
+	it('a long name cut, its title holding the whole', () => {
+		const title = 'An Anonymous Work of a Rather Long Name';
+		const leaf = body('See [@anon]', `@misc{anon, title = {${title}}}`);
+		const [cut] = /^\[(.*)…\]$/.exec(drawn(leaf.view)[0]!)!.slice(1);
+		expect(title.startsWith(cut!)).toBe(true);
+		expect(leaf.view.dom.querySelector('.qm-atom')!.getAttribute('title')).toBe(title);
+		leaf.destroy();
+	});
+
+	it('a caption’s words without the reference in it', () => {
+		const leaf = body('![d](a.png)\n\n: After [@vaswani], redrawn {#fig:x}\n\nSee @fig:x');
+		expect(drawn(leaf.view).at(-1)).toBe('Figure: After, redrawn');
+		leaf.destroy();
+	});
+
+	it('its markdown again once the engine says its key names nothing', () => {
+		const leaf = body('See [@vaswani]');
+		leaf.rescope({
+			bibliography: { title: '', source: BIB, focus: () => {} },
+			unresolved: new Set(['vaswani'])
+		});
+		expect(drawn(leaf.view)).toEqual(['[@vaswani]']);
+		leaf.destroy();
+	});
+
+	it('what its target says now, in the body, a cell and a caption', () => {
+		const leaf = body(
+			'## Work {#sec:w}\n\n| a |\n| --- |\n| @sec:w [@vaswani] |\n\n: By @sec:w.\n\nSee @sec:w'
+		);
+		expect(drawn(leaf.view)).toEqual([
+			'Section: Work',
+			'[Vaswani et al., 2017]',
+			'Section: Work',
+			'Section: Work'
+		]);
+		leaf.view.dispatch(leaf.view.state.tr.insertText('ing', 5));
+		leaf.rescope({
+			bibliography: { title: '', source: BIB.replace('2017', '2018'), focus: () => {} }
+		});
+		const now = [
+			'Section: Working',
+			'[Vaswani et al., 2018]',
+			'Section: Working',
+			'Section: Working'
+		];
+		expect(drawn(leaf.view)).toEqual(now);
+		undo(leaf.view.state, leaf.view.dispatch);
+		expect(drawn(leaf.view).at(-1)).toBe('Section: Work');
+		leaf.destroy();
+	});
+
+	it('and copies as its markdown', () => {
+		const leaf = body('See [@vaswani, p. 7]');
+		const { state } = leaf.view;
+		const all = state.selection.constructor as typeof TextSelection;
+		const { dom, text } = leaf.view.serializeForClipboard(
+			all.create(state.doc, 1, state.doc.content.size - 1).content()
+		);
+		expect(text).toBe('See [@vaswani, p. 7]');
+		expect(dom.textContent).toBe('See [@vaswani, p. 7]');
+		leaf.destroy();
+	});
+});
+
 describe('a reference typed out', () => {
 	it.each([
 		['@vaswani shows', 'See x [@vaswani] shows'],

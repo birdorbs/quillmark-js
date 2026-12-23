@@ -67,6 +67,9 @@ const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean; line: bool
 	ref: { block: false, edited: true, line: true }
 };
 
+/** A reference's payload: what it names, and the form it prints in. */
+export type RefProps = Extract<ContentIsland, { type: 'ref' }>['props'];
+
 /** Whether an island of `type` is block markup: a `table` stands alone in its block. */
 export function isBlockIsland(type: ContentIsland['type']): boolean {
 	return Object.hasOwn(ISLANDS, type) && ISLANDS[type as KnownIsland].block;
@@ -153,8 +156,8 @@ export function islandSource(island: Pick<ContentIsland, 'type' | 'props'>): str
 }
 
 /** The props of the one reference `markdown` spells, or `undefined` where it spells anything else. */
-export function refFromSource(markdown: string): unknown {
-	return onlyIsland(markdown, 'ref');
+export function refFromSource(markdown: string): RefProps | undefined {
+	return onlyIsland(markdown, 'ref') as RefProps | undefined;
 }
 
 function onlyIsland(markdown: string, type: KnownIsland): unknown {

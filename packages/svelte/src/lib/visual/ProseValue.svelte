@@ -83,6 +83,7 @@
 	import { valueLeafSeat } from './leaves.js';
 	import { dropPlansOnLeave, review } from './review.svelte.js';
 	import type { TextProposal } from './review.js';
+	import { paper } from './paper.js';
 	import { wording } from './strings.js';
 	import './controls.css';
 	import type { Content } from '@quillmark/wasm';
@@ -184,6 +185,13 @@
 	dropPlansOnLeave(reviewing, () => proposed);
 
 	const t = wording();
+	/** What a reference in the leaf is drawn by: the bibliography, by the document's own reading. */
+	const papers = paper();
+	let refScope = untrack(() => ({ bibliography: papers?.bibliography }));
+	$effect(() => {
+		refScope = { bibliography: papers?.bibliography };
+		redraw?.();
+	});
 	const seat = valueLeafSeat();
 	const uid = $props.id();
 	const heldId = `${uid}-held`;
@@ -306,6 +314,7 @@
 								inline,
 								placeholder: () => drawn.placeholder,
 								leaveStrings: () => t.strings,
+								refs: { scope: () => refScope, strings: () => t.strings },
 								cap,
 								afterHistory: [
 									valueDiffPlugin(

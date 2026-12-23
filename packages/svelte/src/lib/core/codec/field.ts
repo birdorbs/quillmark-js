@@ -189,8 +189,8 @@ export interface CreateFieldOpts {
 	figureStrings?: () => FigureStrings;
 	/**
 	 * What the leaf's references can name past its own content, and which name nothing, read live
-	 * (`refs.ts`): its presence is what makes a block leaf write references. {@link
-	 * FieldController.refreshRefs} redraws after it moves.
+	 * (`refs.ts`): its presence is what draws a reference by its names, and makes a block leaf write
+	 * them. {@link FieldController.refreshRefs} redraws after it moves.
 	 */
 	refs?: () => RefScope;
 	/** The reference surface's wording, read as it is drawn; read only beside {@link refs}. */
@@ -763,19 +763,24 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	const slash = block ? opts.onSlash : undefined;
 
 	const refs: Omit<RefHost, 'leaf'> | undefined =
-		block && opts.refs
-			? { scope: opts.refs, strings: opts.refStrings ?? (() => DEFAULT_REF_STRINGS) }
+		holdsIslands(schema) && opts.refs
+			? {
+					scope: opts.refs,
+					strings: opts.refStrings ?? (() => DEFAULT_REF_STRINGS),
+					cells: () => nested
+				}
 			: undefined;
 	/** The view the open `@` menu is over: the leaf's, or a table cell's. */
 	let referring: EditorView | undefined;
 	const onRefs =
-		refs &&
-		((next: RefMenuState | undefined, from: EditorView) => {
-			// A cell going away closes its own menu and no other's.
-			if (!next && referring !== from) return;
-			referring = next && from;
-			opts.onRefs?.(next);
-		});
+		block && refs
+			? (next: RefMenuState | undefined, from: EditorView) => {
+					// A cell going away closes its own menu and no other's.
+					if (!next && referring !== from) return;
+					referring = next && from;
+					opts.onRefs?.(next);
+				}
+			: undefined;
 
 	// Judged of the value being mounted rather than read off a diagnostic: a routed set
 	// can predate the value it arrives with, and `validation::not_plain` stands in for
@@ -1393,8 +1398,8 @@ export function proseLeafPlugins(
 		slash?: (state: SlashState | undefined) => void;
 		/** The empty line's hint, read live; drawn only beside `slash`. */
 		slashHint?: () => string | undefined;
-		/** What the leaf's references are written through, and the `@` menu's report channel; absent
-		 *  writes none. */
+		/** What the leaf's references are drawn and written through, and the `@` menu's report channel,
+		 *  absent where the leaf writes none. */
 		refs?: RefHost;
 		onRefs?: (state: RefMenuState | undefined, view: EditorView) => void;
 		/** The figure controls' wording, read live; absent draws none. */
@@ -1423,7 +1428,7 @@ export function proseLeafPlugins(
 	];
 	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashHint));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
-	if (opts.refs) list.push(refMarksPlugin(opts.refs));
+	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));

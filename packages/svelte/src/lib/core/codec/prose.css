@@ -116,6 +116,7 @@ li.ProseMirror-selectednode::after {
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
+	color: var(--_qm-ink);
 	font-family: var(--_qm-font);
 	font-size: var(--_qm-text-body);
 	font-style: normal;
@@ -271,11 +272,11 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
-/* A footnote, an equation and a reference draw as what their markdown writes: a footnote its
-   reference mark, numbered in reading order off a counter each leaf resets, its note the
-   marker's title (`islands.ts`); an equation its TeX between its dollars and a
-   reference its own markdown, each in the code face. Each is an atom whose panel, its TeX, its markdown or its note, hangs below the line while it
-   is selected, as an inline picture's alt input does, so the line keeps its height. */
+/* A footnote draws as its reference mark, numbered in reading order off a counter each leaf
+   resets, its note the marker's title (`islands.ts`); an equation as its TeX between its dollars, in
+   the code face; and a reference as what it names, in the text's own on a faint fill, so its words
+   read as one thing no caret enters. Each is an atom whose panel hangs below the line while it is
+   selected, as an inline picture's alt input does, so the line keeps its height. */
 .ProseMirror {
 	counter-reset: qm-footnote;
 }
@@ -283,8 +284,14 @@ li.ProseMirror-selectednode::after {
 	counter-increment: qm-footnote;
 	content: counter(qm-footnote);
 }
-.ProseMirror :is([data-qm-island='math'], [data-qm-island='ref']) {
+.ProseMirror [data-qm-island='math'] {
 	font-family: var(--_qm-font-mono);
+}
+.ProseMirror [data-qm-island='ref'] {
+	padding-inline: var(--_qm-space-half);
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-surface-hover);
+	box-decoration-break: clone;
 }
 .ProseMirror .qm-atom {
 	position: relative;
