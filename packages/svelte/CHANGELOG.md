@@ -8,11 +8,17 @@
 
 **A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
 
-**A long card title is read whole.** It wraps, at any width, where it was cut at the controls, and on a narrow editor the three controls are one menu. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
+**A long card title is read whole.** It wraps, at any width, where it was cut at the controls. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
 
 **`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
 
-**A field that may stay blank says so.** "Optional" stands after its label while it is empty.
+**A field that may stay blank says so.** "Optional" stands in its box while it is empty, a dropdown and a list included, where a few read `None`. `optionalGhost` is the string.
+
+**A label has its whole row.** "(default)" is no longer drawn after it, since a default's value already reads fainter than a written one; a screen reader still hears it. Reset stands over the row's end while the field is pointed at or in use.
+
+**A list's items are parted by a line**, as a table's rows are, and so is its `+ Add`.
+
+**A body is never less than three lines tall**, empty or written, where it was four while empty and shrank to its text once written.
 
 **Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
 
@@ -32,7 +38,7 @@
 
 **A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
 
-**New strings:** `cardMenu`, `cardNumbered`, `cardTitleNote`, `titleGhost`, `fieldOptional`. `matrixAdd` is now an accessible name alone.
+**New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 

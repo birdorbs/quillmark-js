@@ -36,6 +36,8 @@
 		schema: QuillFieldSchema;
 		/** The resolved `default:`'s member: what an unset field renders as. */
 		ghostMember: string | undefined;
+		/** The field is blank and may stay so. */
+		blank?: boolean;
 		/** Field label, the naming prefix the cells' controls compose with. */
 		label: string;
 		/** `<label for>` target: the discriminant trigger, this control's one labelable
@@ -63,6 +65,7 @@
 		value,
 		schema,
 		ghostMember,
+		blank = false,
 		label,
 		id,
 		labelledBy,
@@ -154,6 +157,7 @@
 		values={schema.values ?? []}
 		fallback={ghostMember}
 		blankTitle={schema.ui?.blank_title}
+		{blank}
 		{id}
 		{labelledBy}
 		{describedBy}

@@ -917,6 +917,12 @@ export function mayStayBlank(f: QuillFieldSchema): boolean {
 	return optionalCell(f) || (f.default !== undefined && blankValue(f.default));
 }
 
+/** Whether `v` stands as a blank the format allows, which the control says in the empty box. An
+ *  optional cell answered with an empty value prints empty and is no longer unanswered. */
+export function restsBlank(f: QuillFieldSchema, v: unknown): boolean {
+	return optionalCell(f) ? v == null : mayStayBlank(f) && blankValue(v);
+}
+
 /** Whether a field, or a property inside an object, still owes an answer: blank, with no
  *  `default:` to print and no leave to stay blank. */
 function owed(f: QuillFieldSchema, value: unknown): boolean {

@@ -42,6 +42,7 @@
 		optionalCell,
 		printedText,
 		renderedBoolean,
+		restsBlank,
 		schemaAt,
 		stringifyGhost,
 		textCap,
@@ -188,7 +189,7 @@
 	const spare = $derived(
 		mayStayBlank(field.schema) &&
 			!proposed &&
-			(since && since.row === provenance ? since.blank : blankValue(value))
+			(since && since.row === provenance ? since.blank : restsBlank(field.schema, value))
 	);
 	function proseCommitted(at: Addr): void {
 		const stored = doc.getStored(at);
@@ -196,7 +197,7 @@
 		dropped = undefined;
 		onChange?.(at);
 	}
-	const none = $derived(optional && value == null ? t.strings.optionalGhost : undefined);
+	const ghosted = $derived(spare ? t.strings.optionalGhost : undefined);
 	// A variant resolves as one rung whose value is the whole container, so the
 	// discriminant's ghost is that container's own discriminant cell.
 	const ghostMember = $derived(
@@ -439,7 +440,6 @@
 			{countId}
 			{defaulted}
 			{defaultId}
-			optional={spare}
 			onReset={resettable && !dropped ? reset : undefined}
 			onUndoReset={dropped ? undoReset : undefined}
 		/>
@@ -468,9 +468,7 @@
 					plaintext={field.plaintext}
 					paragraphs={field.paragraphs}
 					fallback={printed ? (ghost as Content) : undefined}
-					placeholder={proposed
-						? undefined
-						: (none ?? (heading ? t.strings.titleGhost : undefined))}
+					placeholder={proposed ? undefined : heading ? t.strings.titleGhost : ghosted}
 					emptyUnsets={optional}
 					labelledBy={domIds.label}
 					describedBy={proseDescribedBy}
@@ -492,6 +490,7 @@
 					fallback={(ghost as string | undefined) ?? declared}
 					blankTitle={field.schema.ui?.blank_title}
 					{optional}
+					blank={spare}
 					id={domIds.control}
 					labelledBy={domIds.label}
 					{describedBy}
@@ -506,6 +505,7 @@
 					value={display as Record<string, unknown> | undefined}
 					schema={field.schema}
 					{ghostMember}
+					blank={spare}
 					label={field.label}
 					id={domIds.control}
 					labelledBy={domIds.label}
@@ -523,7 +523,7 @@
 					proposed={numbered}
 					integer={baseType(field.schema) === 'integer'}
 					fallback={declared}
-					placeholder={none}
+					placeholder={ghosted}
 					id={domIds.control}
 					{describedBy}
 					onCommit={commit}
@@ -567,7 +567,7 @@
 					description={field.description}
 					labelId={domIds.label}
 					descriptionId={domIds.description}
-					optional={spare}
+					blank={spare}
 					idBase={domIds.control}
 					{contentAt}
 					onCommit={commit}
@@ -601,7 +601,6 @@
 					description={field.description}
 					labelId={domIds.label}
 					descriptionId={domIds.description}
-					optional={spare}
 					idBase={domIds.control}
 					{contentAt}
 					onCommit={commit}
@@ -612,7 +611,7 @@
 				<TextField
 					value={display as string | undefined}
 					fallback={declared}
-					placeholder={none}
+					placeholder={ghosted}
 					id={domIds.control}
 					{describedBy}
 					onCommit={commit}
@@ -649,10 +648,9 @@
 		grid-column: 1 / -1;
 		min-width: 0;
 	}
-	/* The default's tag and the way back to it arrive with the field's hover or focus
-	   (`FieldLabel`). */
-	.qm-field:is(:hover, :focus-within)
-		> :global(.qm-field-label-row > :is(.qm-field-default, .qm-field-reset)) {
+	/* The way back to a default arrives with the field's hover or focus (`FieldLabel`). */
+	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset) {
+		pointer-events: auto;
 		opacity: 1;
 	}
 	/* A heading is the value itself, at the size of what it names: the page's, or a card's

@@ -103,7 +103,7 @@ describe('strings on the mounted surface', () => {
 		)!;
 		const title = card.querySelector<HTMLInputElement>('.qm-card-title')!;
 		const name = title.value || title.placeholder;
-		const controls = [...card.querySelectorAll('.qm-card-controls button:not(.qm-card-menu)')];
+		const controls = [...card.querySelectorAll('.qm-card-controls button')];
 		expect(controls.map((b) => b.getAttribute('aria-label'))).toEqual(
 			[S.cardMoveUp, S.cardMoveDown, S.cardDelete].map((a) => S.cardAction(a, name))
 		);

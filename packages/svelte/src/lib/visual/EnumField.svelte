@@ -33,6 +33,8 @@
 		/** An `enum?` cell, which prints `none` unset rather than its blank, and so ghosts
 		 *  `strings.optionalGhost` there. */
 		optional?: boolean;
+		/** The blank may stand, and the closed trigger says so where the quill names no blank. */
+		blank?: boolean;
 		/** Accessible name for a trigger nothing else names: an object property, whose
 		 * name is the field label plus the property's. A field's own trigger takes `id`
 		 * instead and is named by the `<label for>` beside it (the trigger is a
@@ -62,6 +64,7 @@
 		fallback,
 		blankTitle,
 		optional = false,
+		blank = false,
 		label,
 		id,
 		labelledBy,
@@ -97,7 +100,13 @@
 	/** The member the list checks: the pick, or the default that prints while unset. */
 	const checked = $derived(unset ? (ghostsMember ? fallback : undefined) : local);
 	/** What the closed trigger shows: the pick, or the ghosted default while unset. */
-	const shown = $derived(unset ? ghostText : dash(local));
+	const shown = $derived(
+		blank && !ghostsMember && !blankTitle
+			? t.strings.optionalGhost
+			: unset
+				? ghostText
+				: dash(local)
+	);
 
 	/** The root to portal into: `document.body` would escape the consumer's dials
 	 * along with the editor's subtree. `undefined` falls back to bits-ui's default. */

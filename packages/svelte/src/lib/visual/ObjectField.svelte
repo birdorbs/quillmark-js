@@ -34,7 +34,6 @@
 	import {
 		arrayLayout,
 		baseType,
-		blankValue,
 		controlKind,
 		declaredContent,
 		fieldModels,
@@ -42,8 +41,8 @@
 		isContainer,
 		leafFlags,
 		mountKey,
-		mayStayBlank,
 		optionalCell,
+		restsBlank,
 		own,
 		placeFields,
 		printedText,
@@ -185,10 +184,10 @@
 			.flatMap(([step, list]) => list.map((e) => ({ steps: [step, ...e.steps], item: e.item })))
 	]);
 
-	/** What an unset optional cell ghosts, which is what it prints: `none`. An answered
-	 *  cell ghosts nothing, an empty answer printing empty. */
-	const noneOf = (key: string, sub: QuillFieldSchema): string | undefined =>
-		obj[key] == null && optionalCell(sub) ? t.strings.optionalGhost : undefined;
+	/** What an empty cell that may stay so ghosts. A table's blank cells are left blank where
+	 *  their column's default is, a word in each of them being a column of the same word. */
+	const ghostOf = (key: string, sub: QuillFieldSchema): string | undefined =>
+		(optionalCell(sub) || !bare) && restsBlank(sub, obj[key]) ? t.strings.optionalGhost : undefined;
 	/** A scalar cell's `default:` as the text an unset cell holds, where it prints. */
 	const textDefault = (sub: QuillFieldSchema): string | undefined => printedText(sub.default);
 	/** A content cell's `default:` as the content an unset leaf holds, where it prints. */
@@ -389,7 +388,6 @@
 							? t.strings.textCount(counts[key], cap.max)
 							: undefined}
 						{countId}
-						optional={mayStayBlank(sub) && !ownItem && blankValue(obj[key])}
 					/>
 				{/if}
 				<!-- The control and its diagnostics share the control's track, as `Field`'s stack
@@ -407,6 +405,7 @@
 							fallback={sub.default as string | undefined}
 							blankTitle={sub.ui?.blank_title}
 							optional={optionalCell(sub)}
+							blank={!ownItem && !bare && restsBlank(sub, obj[key])}
 							onCommit={commitCell}
 							proposing={!!shownItem}
 							optionAllowed={optionAllowed && ((v) => optionAllowed(v, [key]))}
@@ -421,7 +420,7 @@
 							proposed={numberOwn}
 							integer={baseType(sub) === 'integer'}
 							fallback={textDefault(sub)}
-							placeholder={noneOf(key, sub)}
+							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
 						/>
 					{:else if kind === 'boolean'}
@@ -458,7 +457,7 @@
 							describedBy={describes}
 							value={shown as string | undefined}
 							fallback={textDefault(sub)}
-							placeholder={noneOf(key, sub)}
+							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
 							onKey={onCellKey ? (e) => onCellKey(e, key) : undefined}
 						/>
@@ -477,7 +476,7 @@
 							fallback={contentDefault(sub)}
 							plaintext={leafFlags(sub).plaintext}
 							paragraphs={leafFlags(sub).paragraphs}
-							placeholder={ownItem ? undefined : noneOf(key, sub)}
+							placeholder={ownItem ? undefined : ghostOf(key, sub)}
 							{block}
 							label={named}
 							labelledBy={ids?.label}
@@ -504,7 +503,7 @@
 							description={sub.description}
 							labelId={ids?.label}
 							descriptionId={describes}
-							optional={mayStayBlank(sub) && !ownItem && blankValue(obj[key])}
+							blank={!ownItem && restsBlank(sub, obj[key])}
 							idBase={ids?.control}
 							contentAt={(path) => contentAt([key, ...path])}
 							onCommit={(v) => commitProp(key, v)}
@@ -537,7 +536,6 @@
 							description={sub.description}
 							labelId={ids?.label}
 							descriptionId={describes}
-							optional={mayStayBlank(sub) && !ownItem && blankValue(obj[key])}
 							idBase={ids?.control}
 							contentAt={(path) => contentAt([key, ...path])}
 							onCommit={(v) => commitProp(key, v)}
@@ -550,6 +548,7 @@
 							value={obj[key] as Record<string, unknown> | undefined}
 							schema={sub}
 							ghostMember={sub.default as string | undefined}
+							blank={!ownItem && restsBlank(sub, obj[key])}
 							optionAllowed={optionAllowed && ((v) => optionAllowed(v, [key]))}
 							{enumDisallowed}
 							label={fieldTitle(key, sub)}

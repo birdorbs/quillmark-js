@@ -189,7 +189,7 @@
 		/** Where the description parks, for the group's `aria-describedby`. */
 		descriptionId?: string;
 		/** The field is blank and may stay so ({@link FieldLabel}). */
-		optional?: boolean;
+		blank?: boolean;
 		/** The field's control id: the base an `object` element's subform derives its
 		 * properties' own names from, one `-e-<element id>` segment down, so each open
 		 * record's cells carry real `<label for>` pairs like every other control. */
@@ -223,7 +223,7 @@
 		description,
 		labelId,
 		descriptionId,
-		optional = false,
+		blank = false,
 		idBase,
 		contentAt,
 		onCommit,
@@ -394,6 +394,10 @@
 			control !== 'boolean' &&
 			arr.length === 0 &&
 			(max == null || max > 0)
+	);
+	/** What the standing row ghosts: that the list may stay empty, else what typing there does. */
+	const standingWords = $derived(
+		blank && !ids.length ? t.strings.optionalGhost : t.strings.arrayStanding
 	);
 	/** Whether the standing row is drawn: a gesture lands on it, which holds no element yet. */
 	const onStanding = $derived(standing && ids.length === 0 && !added.length);
@@ -1125,14 +1129,7 @@
 >
 	<div class="qm-array-header">
 		{#if label != null}
-			<FieldLabel
-				{label}
-				id={labelId}
-				{descriptionId}
-				onActivate={focus}
-				{description}
-				optional={optional && !rowless}
-			/>
+			<FieldLabel {label} id={labelId} {descriptionId} onActivate={focus} {description} />
 		{:else}
 			<span></span>
 		{/if}
@@ -1354,7 +1351,7 @@
 								paragraphs={leafFlags(items).paragraphs}
 								cap={textCap(items)}
 								label={rowName(k)}
-								placeholder={id === standingId ? t.strings.arrayStanding : undefined}
+								placeholder={id === standingId ? standingWords : undefined}
 								onChange={(rt) => commitElement(k, rt)}
 								lines={multiline
 									? undefined
@@ -1370,7 +1367,7 @@
 								value={rowShown(k) as number | undefined}
 								proposed={rowNumber(k)}
 								integer={items != null && baseType(items) === 'integer'}
-								placeholder={id === standingId ? t.strings.arrayStanding : undefined}
+								placeholder={id === standingId ? standingWords : undefined}
 								label={rowName(k)}
 								onCommit={(v) => commitElement(k, v)}
 								onEnter={() => numberEntered(k)}
@@ -1381,6 +1378,7 @@
 								value={(rowShown(k) as string | undefined) || undefined}
 								values={items?.values ?? []}
 								blankTitle={items?.ui?.blank_title}
+								blank={blank && id === standingId}
 								label={rowName(k)}
 								onCommit={(v) => commitRow(k, v)}
 								proposing={!!rowOwn(k)}
@@ -1405,7 +1403,7 @@
 							<TextField
 								bind:this={els[id]}
 								value={String(rowShown(k) ?? '')}
-								placeholder={id === standingId ? t.strings.arrayStanding : undefined}
+								placeholder={id === standingId ? standingWords : undefined}
 								label={rowName(k)}
 								onCommit={(v) => commitElement(k, v)}
 								onKey={(e) => onElementKey(e, k)}
@@ -1640,10 +1638,9 @@
 		display: none;
 	}
 	/* A list of lines reads as one: a row is text in the list's box and draws none of its own,
-	 as tall as a line and the least pad a target takes. What it is a row of is said by the
-	 controls that come up beside it. */
+	 as tall as a line and the least pad, or as a target where that is taller. */
 	.qm-tile > .qm-array-rows.joined > .qm-array-row > :global(:is(.qm-input, .qm-control-box)) {
-		padding-block: var(--_qm-space);
+		padding-block: max(var(--_qm-space), calc((var(--_qm-tap-min) - 1lh) / 2));
 		border-radius: 0;
 		background: transparent;
 		box-shadow: none;
@@ -1657,6 +1654,12 @@
 	}
 	.qm-array-rows[data-default] :global(.qm-toggle[data-state='checked']) {
 		background: var(--_qm-accent-default);
+	}
+	/* A hairline parts one item from the next, and the last from the add: a table's rule, on
+	 every list, since an item that wraps to two lines is otherwise two items. */
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row,
+	.qm-tile > .qm-array-rows:not(.qm-array-table) + .qm-array-foot {
+		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
 	}
 	/* A control that draws its own box stands in from the list's. */
 	.qm-tile > .qm-array-rows:not(.joined, .qm-array-table) > .qm-array-row:not(.qm-element) {
@@ -1823,11 +1826,8 @@
 	}
 	/* ── An object element ──────────────────────────────────────────────────────
 	 The row is a summary and the subform hangs under it, one nest in from the summary's
-	 triangle. A hairline parts one record from the next, the line between two rows of a
-	 table, so an open one's fields end where the next one's name starts. */
-	.qm-element + .qm-element {
-		border-block-start: var(--_qm-border-width) solid var(--_qm-border);
-	}
+	 triangle. The list's hairline ends an open one's fields where the next one's name
+	 starts. */
 	.qm-element > :global(:is(.qm-object, .qm-diag-list)) {
 		padding-inline: var(--_qm-space-5) var(--_qm-space-3);
 		padding-block-end: var(--_qm-space-3);

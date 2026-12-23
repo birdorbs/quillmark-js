@@ -89,8 +89,6 @@
 		labelId?: string;
 		/** Where the description parks, for the group's `aria-describedby`. */
 		descriptionId?: string;
-		/** The field is blank and may stay so ({@link FieldLabel}). */
-		optional?: boolean;
 		/** The field's control id: the base a member's tick and columns derive their own
 		 *  names from, one `-m-<member id>` segment down. */
 		idBase?: string;
@@ -113,7 +111,6 @@
 		description,
 		labelId,
 		descriptionId,
-		optional = false,
 		idBase,
 		contentAt,
 		onCommit,
@@ -364,14 +361,7 @@
 >
 	<div class="qm-matrix-header">
 		{#if label != null}
-			<FieldLabel
-				{label}
-				id={labelId}
-				{descriptionId}
-				onActivate={focus}
-				{description}
-				{optional}
-			/>
+			<FieldLabel {label} id={labelId} {descriptionId} onActivate={focus} {description} />
 		{:else}
 			<span></span>
 		{/if}

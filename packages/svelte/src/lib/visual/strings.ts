@@ -60,8 +60,6 @@ export interface VisualStrings
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
-	/** The menu holding the three on a narrow page, whose items take the words above. */
-	cardMenu: string;
 	/** The title of a kind's second card and on, where the kind's own title names every one
 	 *  alike: `Indorsement 2`. Parametric, so word order stays the translator's. */
 	cardNumbered: (title: string, n: number) => string;
@@ -170,10 +168,8 @@ export interface VisualStrings
 	diagAnnounced: (issues: readonly { field: string; message: string }[]) => string;
 
 	// ── Where a field stands against its default (the label row) ───────
-	/** The tag on a field whose `default:` is what prints. */
+	/** What a screen reader hears of a field whose `default:` is what prints. */
 	fieldDefault: string;
-	/** After the label of a blank field that may stay blank. */
-	fieldOptional: string;
 	/** The button that unsets a field written over its `default:`; its accessible name
 	 *  is this word and then the field's label. Pressed, it reads {@link undoAction} until
 	 *  the field is edited or left. */
@@ -221,8 +217,8 @@ export interface VisualStrings
 	imageOff: string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
-	/** What an unset optional cell (`t?`) ghosts at rest: the `none` it prints
-	 *  unanswered, in the product's words. */
+	/** What an empty box says where its format lets it stay empty: an unset optional cell
+	 *  (`t?`), or a blank field whose `default:` is blank. */
 	optionalGhost: string;
 	/** Under a prose leaf holding more structure than it can edit (paragraphs, a list or
 	 *  an island in a one-line leaf, an island in any subform cell), which it draws
@@ -409,7 +405,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardTitle: 'Card title',
 	cardTitleNote: 'Shown only here, not on the page',
 	cardAction: (action, card) => `${action}, ${card}`,
-	cardMenu: 'Card actions',
 	cardNumbered: (title, n) => `${title} ${n}`,
 	titleGhost: 'Untitled',
 	groupFlagged: ', has an issue',
@@ -462,7 +457,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		return `${issues.length} issues: ${named}${rest > 0 ? `, and ${rest} more` : ''}.`;
 	},
 	fieldDefault: '(default)',
-	fieldOptional: 'Optional',
 	fieldReset: 'Reset',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset to default',
@@ -479,7 +473,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	imageAlt: 'Describe the image',
 	imageMissing: 'Image not found',
 	imageOff: 'No image',
-	optionalGhost: 'None',
+	optionalGhost: 'Optional',
 	proseHeld: "This field has formatting it can't edit here. It is kept as it is.",
 	fieldGuidance: (label) => `${label} guidance`,
 	formatGroup: 'Formatting',

@@ -434,13 +434,13 @@
 	   makes a consumer asking for larger prose take larger inputs with it. One step of
 	   the ramp over the wells: the body outranks the fields by its scale, where it
 	   draws no box and no rule to do it.
-	   `paper-lines` is the height an empty one opens at, and `measure` the length its
+	   `paper-lines` is the least height one keeps, and `measure` the length its
 	   lines run to, 44 of the paper's ems, which is the width of the editor's column too,
 	   so a body's lines and the fields over them end on one edge. A host that
 	   sets a reading face sets its size beside it (`--qm-font-paper-size`), since faces
 	   at one size read at different sizes. */
 	--_qm-text-paper: var(--qm-font-paper-size, calc(var(--_qm-text-body) * 1.125));
-	--_qm-paper-lines: 4;
+	--_qm-paper-lines: 3;
 	--_qm-measure: calc(44 * var(--_qm-text-paper));
 	/* Two weights over the regular, and only one of them is chrome. `mid` names
 	   everything the surface names — a card title, a section header, a field

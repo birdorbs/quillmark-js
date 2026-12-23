@@ -818,6 +818,18 @@
 		/* What a section holds stands one step in from its name, as an object's cells do from
 		 theirs, so the card's own fields and body are told from it. */
 		padding-inline-start: var(--_qm-nest);
+		position: relative;
+	}
+	/* The open section's line: it hangs from the triangle's centre to the last field's
+	 foot, so how far the section runs is seen from anywhere in it. In the panel, whose
+	 track draws it out and in with the fields; a border, which forced colours keep. */
+	.qm-group-panel-inner::before {
+		content: '';
+		position: absolute;
+		inset-block: 0 var(--_qm-space-3);
+		inset-inline-start: calc(var(--_qm-space) - var(--_qm-vertical-width) / 2);
+		border-inline-start: var(--_qm-vertical-width) solid var(--_qm-divider);
+		pointer-events: none;
 	}
 	.qm-group.qm-open .qm-group-panel-inner {
 		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));

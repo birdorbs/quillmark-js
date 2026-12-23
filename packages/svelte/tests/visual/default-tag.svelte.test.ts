@@ -208,16 +208,20 @@ describe('a field written over its default', () => {
 });
 
 describe('a field that may stay blank', () => {
-	const spare = (scope: HTMLElement) => scope.querySelector('.qm-field-optional')?.textContent;
+	const says = (scope: HTMLElement) =>
+		[...scope.querySelectorAll('[placeholder], [data-placeholder]')].some((el) =>
+			[el.getAttribute('placeholder'), el.getAttribute('data-placeholder')].includes(
+				DEFAULT_VISUAL_STRINGS.optionalGhost
+			)
+		);
 
-	it('says so while it is blank, and beside its name rather than in it', () => {
+	it('says so in its box while it is blank', () => {
 		const target = open();
-		for (const label of ['Skippable', 'Ref'])
-			expect(spare(field(target, label))).toBe(DEFAULT_VISUAL_STRINGS.fieldOptional);
+		for (const label of ['Skippable', 'Ref']) expect(says(field(target, label)), label).toBe(true);
 		for (const label of ['Heading', 'Kept', 'Pages', 'Notify'])
-			expect(spare(field(target, label))).toBeUndefined();
+			expect(says(field(target, label)), label).toBe(false);
 		typeLeaf(field(target, 'Skippable'), 'Written');
-		expect(spare(field(target, 'Skippable'))).toBeUndefined();
+		expect(says(field(target, 'Skippable'))).toBe(false);
 	});
 
 	it('is unset again by the undo that takes its edit back', async () => {
