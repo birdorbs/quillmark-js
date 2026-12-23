@@ -73,6 +73,7 @@
 		digest,
 		dropFragment,
 		linkable,
+		linkedId,
 		linkedName,
 		linkedPayload,
 		linkTo
@@ -520,8 +521,9 @@
 	/** Whether the browser refused the last save, as a full store does; said until one lands. */
 	let unsaved = $state.raw(false);
 	let keeping = false;
-	/** A link that did not decode, said until the next edit or pick. */
-	let badLink = $state.raw(false);
+	/** A link that did not open, said until the next edit or pick: `damaged` where it does not
+	 *  carry the document it was made with, `unopened` where that document did not open here. */
+	let badLink = $state.raw<'damaged' | 'unopened' | undefined>();
 	/** Why the file the reader opened did not, said until the next edit or open. */
 	let badFile = $state.raw<string | undefined>();
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
@@ -558,7 +560,7 @@
 		linked = undefined;
 		sentName = undefined;
 		asSent = undefined;
-		badLink = false;
+		badLink = undefined;
 		badFile = undefined;
 		badImage = undefined;
 		drawer.sayTabDocument(undefined);
@@ -916,10 +918,13 @@
 	 *  they edited it before, else the document as sent. */
 	async function openLink(): Promise<boolean> {
 		const payload = linkedPayload();
-		if (!payload) return false;
+		const id = linkedId();
+		if (!payload && id === undefined) return false;
+		let bad: typeof badLink = 'damaged';
 		try {
-			const stored = await decode(payload);
-			const link = digest(payload);
+			const stored = await decode(payload ?? '', id);
+			bad = 'unopened';
+			const link = digest(payload!);
 			const name = linkedName();
 			const copy = stores ? await drawer.byLink(link).catch(() => undefined) : undefined;
 			// The copy on screen already is the reader's, its lock this tab's.
@@ -932,7 +937,7 @@
 		} catch {
 			// The head says the link did not open.
 		}
-		badLink = true;
+		badLink = bad;
 		dropFragment();
 		return false;
 	}
@@ -980,7 +985,7 @@
 		edited = true;
 		missed = undefined;
 		swapped = undefined;
-		badLink = false;
+		badLink = undefined;
 		badFile = undefined;
 		badImage = undefined;
 		if (carried.length) carried = [];
@@ -1176,7 +1181,11 @@
 					>Open as sent</button
 				>
 			{:else if badLink}
-				<span class="qm-status" role="status" data-testid="bad-link">That link didn’t open</span>
+				<span class="qm-status" role="status" data-testid="bad-link"
+					>{badLink === 'damaged'
+						? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
+						: 'That link didn’t open'}</span
+				>
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->

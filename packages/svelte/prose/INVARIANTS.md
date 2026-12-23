@@ -18,6 +18,16 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The interior DOM is not contract**, so the surfaces can re-cut it. The contract is THEMING's dials and mounted root classes.
 
+**Only the input is raised.** The editor is one page: a card starts under a rule and its title, and its labels, sections and body lie flat on the page's own tone. A box, brighter than the page and edged, means one thing, that a value is typed or picked there, so a reader finds what to fill in by looking. A shut section's pill is a fill with no edge and hugs its name, a thing to press. A list, a table and a matrix are one box each, with their rows as lines inside it, and a list with neither a row nor a line to type in is no box, only its add. Rejected: cards as planes, a tray per section, a tint per field and a vertical at every nesting level, each of which spent the same mark on structure and left the fields to be found by reading.
+
+**A label's row is the label's.** What qualifies a field is said in its box, as "Optional" is, or heard and not drawn, as "(default)" is; Reset stands over the row's end and takes no width. Rejected: a tag after the label, which cut a label short on a phone where fields share a line.
+
+**Structure is told by shape and never by a fainter copy of the same mark.** A card's rule runs the width of the page and a break in a body is a short centred one; a shut section is a pill and a heading in a body is bold on the text's own edge. Each mark has one meaning: a pill opens a section; a line down the column groups the rows it runs beside, and so stands by an open section and never a shut one; a solid triangle opens a row in place, on a record and a ticked item alike; and a stroked chevron opens a list to pick from. Rejected: a short line beside a shut section's name, since a line beside a single row annotates that row, as a quote's does in a body, and says nothing of opening; and a triangle before the name, a second mark where the pill already says it is pressed.
+
+**One step in means "belongs to the name above".** A section's fields, an object's cells and the fields a choice unfolds all stand one `--_qm-nest` in, and the card's own fields and body stand on the column, so a field's edge says what it is part of and the text after an open section is not read as the section's. An open section's line runs down that step, a card holding one open at a time and its fields running past a phone's screen; an object's step is short and draws none.
+
+**A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
+
 ## The boundary
 
 **Adding a construct upstream is a compile error here.** Block kinds, container kinds, mark types and island types are closed past their `x-` names, and each place that names a set names it against the boundary's own union (an exhaustive `switch`, a `satisfies`, a `Record` keyed by the union). Rejected: a literal check, which compiles unchanged against a widened union and silently drops the new member.
@@ -28,11 +38,17 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## The visual editor
 
+**One section is open at a time in each card.** Opening another closes it, so the body under the sections stays near and a long form keeps the length of its longest part. The pressed header holds its place on the screen as the one above it shuts (`hold.ts`), because a press on what then stands under the finger would open a third. A shut section says nothing of what it holds but a mark, that an error or a proposal is under it.
+
+**A card's controls never narrow its title past reading.** The title wraps in the width it has and the controls stay on its first line, all three of them at every width. Rejected: folding them into a menu on a phone, which hides two presses behind a third to save a title the line it wraps to. A title held at the top of a pane is cut to one line and says so with an ellipsis, and opens whole when the caret enters it. A title that is a field of the card carries the field's label; one the editor alone keeps carries none, and says beside it, under the pointer and the caret, that the page does not print it.
+
 **Each content leaf is its own ProseMirror state, view, history and plugins**, and a Svelte tree renders the schema around them. Rejected: one PM document spanning the page, which would re-encode the document's schema tree as nodes and re-derive every address from tree position, through a serializer, a patched parser and a lossy fallback.
 
 **Every payload naming a card carries its `cardId` beside its address**, because an address names a different card after a move. With no card handle in the document, the key list is the identity, so the editor owns structural mutation for the session.
 
 **The editor writes ops at an address, never markdown and never a whole-document re-serialize.** A prose leaf lowers each transaction to a `Change` for `doc.apply`, so anchors move with their text; a scalar, an array or an object goes through the typed writer; structure goes through the card verbs.
+
+**A number is saved as typed or refused.** Every character lands in a number field and the entry is judged when it settles, because a dropped character joins the digits around it into another number. A comma is a decimal point only where the entry cannot be read as thousands, since the decimal key of a comma locale's keypad types nothing else. Rejected: filtering keystrokes, which saved `2.5` as 25; reading `1,500` as either number; and asking the browser's locale, which stores one text as two numbers on two machines.
 
 **A container the writer refuses stands as the field's draft.** An array or an object is written whole, so one bad cell refuses the edits beside it. The editor keeps the value it was refused, the field's controls read it, and the next commit that mends the field stores every edit since. A draft answers only for the stored value it was made over, so a write from elsewhere drops it. Rejected: storing the good cells without the bad one, which writes a value the reader never entered.
 

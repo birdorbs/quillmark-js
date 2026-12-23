@@ -26,16 +26,16 @@ try {
 	process.exit(2);
 }
 
-const convert = `node form-to-quill.mjs ${path} quills/<name>`;
+const convert = `npx quillmark adopt ${path} -o quills/<name>/0.1.0 --name <name>`;
 if (pdf.form === 'xfa') {
 	console.error(
-		`${path} is a pure XFA form: its quill fills the form's own fields, not a plate measured from it. Run \`${convert}\` beside this script.`
+		`${path} is a pure XFA form: its quill fills the form's own fields, not a plate measured from it. Run \`${convert}\`.`
 	);
 	process.exit(2);
 }
 if (pdf.fields)
 	console.error(
-		`${path} has ${pdf.fields} fillable field${pdf.fields === 1 ? '' : 's'}. If it is a form someone fills in, its quill fills those fields: run \`${convert}\` beside this script instead.`
+		`${path} has ${pdf.fields} fillable field${pdf.fields === 1 ? '' : 's'}. If it is a form someone fills in, its quill fills those fields: run \`${convert}\` instead.`
 	);
 
 if (json) {

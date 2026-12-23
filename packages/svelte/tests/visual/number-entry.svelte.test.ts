@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 // A numeric field's entry grammar (NumberField): plain decimal, an optional sign and
-// digits and for a `number` a `.` and an exponent. A keystroke that leaves the text
-// outside a prefix of it does not land; a paste and a deletion land as they come. A
-// settled entry in it commits as a number and anything else as the raw string, the
+// digits and for a `number` a `.`, or a comma that can only be one, and an exponent.
+// Every character lands. A settled entry in it commits as a number and anything else as the raw string, the
 // boundary's coercion being the judge of that, so the control is mounted on its own and
 // its commit read off the callback; one entry is driven through the editor to its
 // refusal on the field.
@@ -10,6 +9,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ResolvedField } from '@quillmark/wasm';
 import NumberField from '$lib/visual/NumberField.svelte';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -55,49 +55,11 @@ function offer(
 }
 
 describe('a keystroke', () => {
-	it('lands a sign and digits in an integer, and nothing a whole number lacks', () => {
-		const { input } = control(true);
-		for (const ch of ['-', '4', '2']) expect(offer(input, ch), ch).toBe(true);
-		for (const ch of ['.', ',', 'e', 'x', '-']) expect(offer(input, ch), ch).toBe(false);
-		expect(offer(input, '+', 0)).toBe(false);
-		expect(input.value).toBe('-42');
-	});
-
-	it('lands one point and an exponent in a number', () => {
-		const { input } = control(false);
-		for (const ch of ['-', '.', '5']) expect(offer(input, ch), ch).toBe(true);
-		expect(offer(input, '.')).toBe(false);
-		for (const ch of ['e', '-', '7']) expect(offer(input, ch), ch).toBe(true);
-		expect(offer(input, 'e')).toBe(false);
-		expect(input.value).toBe('-.5e-7');
-	});
-
-	it('lands a comma as the point in a number, and not where one stands', () => {
-		const { input, commits } = control(false);
-		offer(input, '1');
-		expect(offer(input, ',')).toBe(false);
-		expect(input.value).toBe('1.');
-		offer(input, '5');
-		expect(offer(input, ',')).toBe(false);
-		expect(input.value).toBe('1.5');
-		input.dispatchEvent(new Event('change', { bubbles: true }));
-		expect(commits).toEqual([1.5]);
-	});
-
-	it('refuses an insertion into a stored value outside the grammar, never a deletion', () => {
-		const { input } = control(true);
-		input.value = 'abc';
-		input.setSelectionRange(2, 3);
-		const del = new InputEvent('beforeinput', {
-			inputType: 'deleteContentBackward',
-			bubbles: true,
-			cancelable: true
-		});
-		expect(input.dispatchEvent(del)).toBe(true);
-		expect(offer(input, '1')).toBe(false);
-		expect(offer(input, '7', 0, 3)).toBe(true);
-		// A paste lands as it comes.
-		expect(offer(input, '1,000', 0, 0, 'insertFromPaste')).toBe(true);
+	it.each([true, false])('lands whatever it is, integer %s', (integer) => {
+		const { input } = control(integer);
+		const typed = '-1,5 0.x3';
+		for (const ch of typed) expect(offer(input, ch), ch).toBe(true);
+		expect(input.value).toBe(typed);
 	});
 });
 
@@ -140,7 +102,20 @@ describe('a settled entry', () => {
 	};
 
 	it('commits an integer in the grammar as a number, and any other entry as itself', () => {
-		const entries = ['+07', ' 12 ', '0x1F', 'Infinity', '1e3', '11.9', '1.000', '-', ''];
+		const entries = [
+			'+07',
+			' 12 ',
+			'0x1F',
+			'Infinity',
+			'1e3',
+			'11.9',
+			'1.000',
+			'1,500',
+			'2.5',
+			'1 500',
+			'-',
+			''
+		];
 		expect(settle(true, entries)).toEqual([
 			7,
 			12,
@@ -149,6 +124,9 @@ describe('a settled entry', () => {
 			'1e3',
 			'11.9',
 			'1.000',
+			'1,500',
+			'2.5',
+			'1 500',
 			'-',
 			undefined
 		]);
@@ -165,6 +143,13 @@ describe('a settled entry', () => {
 			'1.000.0',
 			'.',
 			'1,5',
+			'-0,125',
+			'1234,567',
+			'1,500',
+			'1,500.50',
+			'1,000,000',
+			'1.234,5',
+			'5-3',
 			'9'.repeat(400)
 		];
 		expect(settle(false, entries)).toEqual([
@@ -176,7 +161,14 @@ describe('a settled entry', () => {
 			'Infinity',
 			'1.000.0',
 			'.',
-			'1,5',
+			1.5,
+			-0.125,
+			1234.567,
+			'1,500',
+			'1,500.50',
+			'1,000,000',
+			'1.234,5',
+			'5-3',
 			'9'.repeat(400)
 		]);
 	});
@@ -207,7 +199,7 @@ schema:
 		.main.fields.find((r: ResolvedField) => r.name === 'pages')!;
 	expect(row.source).toBe('default');
 	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
-	expect(status()).not.toBe('');
+	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagTypeMismatch('integer'));
 
 	// Escape takes the refused entry back, and the refusal with it, writing nothing.
 	const input = pages.querySelector('input')!;

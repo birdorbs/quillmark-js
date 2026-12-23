@@ -442,12 +442,16 @@ li.ProseMirror-selectednode::after {
 	text-decoration: underline dotted;
 }
 
-/* The UA draws a rule as an inset border in the browser's own grey. It is the same
-   hairline every other surface reads instead. Spacing is already the sibling gap's,
-   above and below, so the rule carries none of its own. */
+/* The UA draws a rule as an inset border in the browser's own grey. Here it is a short
+   centred mark in the divider's ink: a card starts under a rule the width of the page
+   (`VisualEditorInner`), so a break inside its text is a different shape and not a
+   lighter one. Spacing is already the sibling gap's, above and below, so the rule carries
+   none of its own. */
 .ProseMirror hr {
+	width: calc(16 * var(--_qm-space));
+	margin-inline: auto;
 	border: none;
-	border-top: var(--_qm-border-width) solid var(--_qm-border);
+	border-top: var(--_qm-vertical-width) solid var(--_qm-divider);
 }
 
 /* The UA's 40px list indent is the one box the reset above does not take (it is
@@ -528,10 +532,15 @@ li.ProseMirror-selectednode::after {
    that one line is a heading and the next a subheading, which a paper's sections turn on;
    the sizes are the scale's ratio over the leaf's own and no prediction of the page's.
    Past the second level a heading keeps the leaf's size: the level stays in the model,
-   which is where the codec round-trips it. */
+   which is where the codec round-trips it. The space over one belongs to the lines under
+   it. */
 .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 	font-size: inherit;
 	font-weight: var(--_qm-weight-strong);
+	line-height: var(--_qm-leading-tight);
+}
+.ProseMirror > * + :is(h1, h2, h3, h4, h5, h6) {
+	margin-top: var(--_qm-space-5);
 }
 .ProseMirror h1 {
 	/* mint: two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
@@ -544,8 +553,7 @@ li.ProseMirror-selectednode::after {
 
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data
    attribute, so the text stays out of the document. At the rung every control's
-   placeholder takes; the italic is what a leaf with no written neighbour has instead
-   of the step to `ink`.
+   placeholder takes, and upright as they are: italic is a mark the document may hold.
 
    After the empty line rather than before it, and pulled up one line box onto it: the
    caret keeps the start of that line, and a ghost's lines past the first grow the
@@ -561,7 +569,6 @@ li.ProseMirror-selectednode::after {
 	margin-top: -1lh;
 	white-space: pre-line;
 	color: var(--_qm-ink-label);
-	font-style: italic;
 	pointer-events: none;
 }
 .ProseMirror .qm-prose-placeholder.qm-prose-placeholder-line::after {
