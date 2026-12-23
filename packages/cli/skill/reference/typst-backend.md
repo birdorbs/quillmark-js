@@ -1,6 +1,6 @@
-# Writing a Plate
+# Write a plate
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -162,7 +162,7 @@ Each row is `(id, title, held, value, path)`, in roster order, then any items an
 
 ### Papers
 
-Figures, references and citations need engine 0.154 or later. These, and a body's footnotes, equations and tables, are Typst's own elements, so the plate's `set` and `show` rules and its `numbering` reach them. A plate that draws a paper needs only to draw the bibliography:
+A body's figures, references, citations, footnotes, equations and tables are Typst's own elements, so the plate's `set` and `show` rules and its `numbering` reach them. A plate that draws a paper needs only to draw the bibliography:
 
 ```typst
 #set heading(numbering: "1.1")
@@ -173,7 +173,7 @@ Figures, references and citations need engine 0.154 or later. These, and a body'
 ```
 
 - A [`bibliography` field](quill-yaml-reference.md#bibliography) arrives as `bytes`, or `none` where no entry reads. A citation whose bibliography the plate never draws prints as typed.
-- A figure holding a table is `kind: table`, a code block `kind: raw`, and anything else `kind: image`. A kind the writer names is a string, and a figure's parts are `kind: "quillmark-part"`. Restyle one with `#show figure.where(kind: "algorithm"): set figure(supplement: [Alg.])`.
+- A figure holding a table is `kind: table`, a code block `kind: raw`, and an image `kind: image`. Restyle one with `#show figure.where(kind: raw): set figure(supplement: [Code])`.
 - Equations draw in the built-in Noto Sans Math. For another math font, bundle it and write `#show math.equation: set text(font: "Libertinus Math")`.
 
 ## Tying composed content to a field
@@ -205,6 +205,28 @@ A card's `$path` ends in a separator, so appending a field name or `$body` spell
 A footnote, float or `#place` is never claimed from outside. Put the `qm.region` inside it: `#footnote[#qm.region("citation")[...]]`.
 
 `npx quillmark check --regions <quill> doc.md` lists every filled field no click reaches. It reports them and does not fail the check. A quill rendered only to files can skip claims.
+
+## Warn that a value does not fit
+
+A box of fixed size can shrink or cut off what it holds, and only the plate knows. `qm.warn(field, message)` says so: a render prints the message with the field it names, the app's editor shows it at the field, and the document still renders. `field` takes the addresses `qm.region` takes.
+
+```typst
+#context {
+  let title = qm.ink(qm.data, "title")
+  if measure(title, width: 6cm).height > 1cm {
+    qm.warn("title", "This title is too long for its box. Shorten it to fit two lines.")
+  }
+  box(width: 6cm, height: 1cm, clip: true, title)
+}
+```
+
+Write the message for the person filling the form. A document held to one page can warn the same way, from the end of the plate:
+
+```typst
+#context if here().page() > 1 {
+  qm.warn("accomplishments", "This runs past one page.")
+}
+```
 
 ## Page setup
 
@@ -253,7 +275,7 @@ A markdown image in a `richtext` field names an attachment too. Alone in its par
 
 ## Typst packages
 
-Quillmark never downloads a package. A plate imports only packages the quill carries under `packages/`, one directory each with its `typst.toml`. `npx quillmark adopt` copies a Typst Universe package and its dependencies there ([Wrap a Typst Template](wrapping-typst-templates.md)). A package of your own looks like this:
+Quillmark never downloads a package. A plate imports only packages the quill carries under `packages/`, one directory each with its `typst.toml`. `npx quillmark adopt` copies a Typst Universe package and its dependencies there ([Wrap a Typst template](wrapping-typst-templates.md)). A package of your own looks like this:
 
 ```toml
 # packages/my-helper/typst.toml
@@ -281,7 +303,7 @@ A plate imports the quill's other `.typ` files by path. A module reads fields by
 #qm.signature-field("approver", width: 220pt, height: 60pt)
 ```
 
-The first argument is the widget's name in the PDF, unique in the document. Pass a `text` field's value through `qm.str`. Both functions take `width`, `height` and `tooltip`, and a text box also takes `multiline`, `font` (`"helvetica"`, `"times"` or `"courier"`), `size` and `align`.
+The first argument is the widget's name in the PDF, unique in the document. Pass a `text` field's value through `qm.str`. Both functions take `width`, `height` and `tooltip`, and a text box also takes `multiline`, `font` (`"helvetica"`, `"times"` or `"courier"`), `size` and `align`. A value the box cuts off, or shrinks below 6 pt to fit, warns, and so does one with characters outside Windows-1252 (CJK, emoji, many symbols), which some viewers draw as `?`.
 
 `field:` ties the box to a schema field, so a click on it in a live preview opens that field. It takes the addresses `qm.region` takes.
 
@@ -307,4 +329,4 @@ A PDF's title is the render's `title` option, else the plate's `set document(tit
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/345652eb7b3fbc0f3807515b4f8d413c394d4728/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/8c295347b3697e9a3fa450a9b7355b568cf869f6/docs/migrations/index.md) names the new version.

@@ -1,10 +1,10 @@
 # Run Quillmark App
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/app/index.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/index.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a document template into a web page people fill in: run Quillmark App over your quills with one command, then send your team a link to the form and its PDF.
 
-Quillmark App turns a quill, a document template, into a web page people fill in. A visitor fills in the form, watches the page repaint beside it, and downloads a PDF or a Word file.
+Quillmark App turns a [quill](https://quillmark.dev/getting-started/concepts/) into a web page people fill in. A visitor fills in the form beside the page it prints, and downloads a PDF or a Word file.
 
 ![Quillmark App: a letter's form on the left and its rendered page on the right, with a Download PDF button](https://quillmark.dev/assets/app/letter.png)
 
@@ -12,7 +12,7 @@ It is open source and you run it yourself, with no account and no hosted service
 
 ## Try it
 
-The [Quickstart](https://quillmark.dev/getting-started/quickstart/) opens the app on a starter letter in two commands. The [gallery](https://quillmark.dev/gallery/) is the app over three more quills.
+The [Quickstart](https://quillmark.dev/getting-started/quickstart/) opens the app on a starter letter in two commands. The [playground](https://play.quillmark.dev/) is the app over three quills, with saved documents turned off.
 
 ## From your document to a link
 
@@ -21,9 +21,9 @@ The [Quickstart](https://quillmark.dev/getting-started/quickstart/) opens the ap
 | You have | Start from |
 |---|---|
 | The document as a PDF, a picture, or a Word file saved as PDF | [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/), Anthropic's coding assistant, which compares its page with yours until they match |
-| A PDF form with fillable fields | [PDF Form Quills](acroform-backend.md), which print onto the form's own pages and give PDF only |
-| A Typst project or template | [Wrap a Typst Template](wrapping-typst-templates.md) |
-| Nothing yet | [Creating Quills](creating-quills.md), a tutorial from the starter letter |
+| A PDF form with fillable fields | [Fill a PDF form](acroform-backend.md): the quill prints onto the PDF form's own pages and gives PDF only |
+| A Typst project or template | [Wrap a Typst template](wrapping-typst-templates.md) |
+| Nothing yet | [Create a quill](creating-quills.md), a tutorial from the starter letter |
 
 ### 2. Check it
 
@@ -45,11 +45,7 @@ npx quillmark build
 
 A visitor opens the link, fills in the form and downloads the PDF. The form first shows the quill's made-up example values, for the visitor to replace or clear. To open one quill among several, add its name to the address, as in `?quill=letter`, or its name and version, as in `?quill=letter@1.0`.
 
-A visitor keeps or passes on a draft in three ways:
-
-- **Documents** lists what they have edited, stored in that browser, which may clear it.
-- **Save as file** writes a `.quillmark.json` that **Open file…** opens again.
-- **Copy link** gives a link that carries the whole document in the part after `#`, which a browser does not send to the server. Anyone who has the link can read the document.
+**Copy link** carries the whole document after `#`, so anyone with the link can read it.
 
 ## More than one quill
 
@@ -64,10 +60,10 @@ my-forms/
   app.css              optional
 ```
 
-Each directory's name and version match what its `Quill.yaml` declares. [Quill Versioning](versioning.md) says when a change needs a new version.
+Each directory's name and version match what its `Quill.yaml` declares. [Version a quill](versioning.md) says when a change needs a new version.
 
 `app.yaml` names the app and `app.css` sets its colours and type. The [reference](app-config.md) lists every key and property.
 
 ## For code as well as people
 
-`npx quillmark serve` runs the same page beside an [HTTP API](app-api.md) that validates and renders documents, so a script or a service in any language gets the same pages. `build` writes the web page alone.
+`npx quillmark serve` runs the same app beside an [HTTP API](app-api.md) that validates and renders documents, so a script or a service in any language gets the same pages. `build` writes the app without the API.

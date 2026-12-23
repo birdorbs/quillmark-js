@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.207.0 - 2026-12-23
+
 `quillmark` carries `@quillmark/wasm` 0.154.1, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
 
 ### Breaking

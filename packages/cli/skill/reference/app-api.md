@@ -1,10 +1,10 @@
-# The HTTP API
+# Call the HTTP API
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/app/api.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/api.md, copied by scripts/references.mjs: change it there -->
 
 > Validate and render Quillmark documents over HTTP from any language: Quillmark App's HTTP API lists quills, returns each one's JSON Schema, and renders PDF, Word, PNG or SVG.
 
-Quillmark App answers an HTTP API under `/api`, so code in any language fills in a quill, a document template, and gets a PDF back. `npx quillmark serve` starts it beside the web page ([Run the app](app.md)).
+Quillmark App answers an HTTP API under `/api`, so code in any language fills in a quill and gets a PDF back. `npx quillmark serve` starts it beside the web page ([Run the app](app.md)).
 
 ```sh
 curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
@@ -19,7 +19,7 @@ curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
 | `GET /api/quills/{ref}` | One quill: the JSON Schema of its document, its blank form and its example |
 | `POST /api/validate` | Checks a document against its quill and returns the diagnostics |
 | `POST /api/render` | Renders a document to PDF, Word, PNG or SVG |
-| `POST /api/link` | Makes a link that opens a document in the web page |
+| `POST /api/link` | Makes a link that opens a document in the app |
 | `GET /healthz` | Whether the render workers are ready |
 
 ## A document
@@ -62,7 +62,7 @@ Attachments can also ride as multipart, with the JSON in a `request` part and on
 
 ## Hand a document to a person
 
-`POST /api/link` takes a document and answers a `url` that opens it in the web page, for a person to review, finish and download:
+`POST /api/link` takes a document and answers a `url` that opens it in the app, for a person to review, finish and download:
 
 ```sh
 curl -X POST localhost:4175/api/link -H 'content-type: application/json' \

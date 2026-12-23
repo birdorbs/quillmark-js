@@ -1,10 +1,10 @@
-# Wrap a Typst Template
+# Wrap a Typst template
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a Typst template you already have into a Quillmark quill without rewriting it: adopt the template, declare its arguments as fields, and call it from the plate.
 
-Turn a Typst template you already have into a quill, a document template with a form, without rewriting it. Quillmark runs the template as its author wrote it; you add a schema of its arguments and a plate that passes a document's fields to it. Writers who never write Typst then get a form beside a live page.
+Turn a Typst template you already have into a quill without rewriting it. Quillmark runs the template as its author wrote it; you add a schema of its arguments and a plate that passes a document's fields to it. Writers who never write Typst then get a form beside a live page.
 
 ## When to wrap, and when not to
 
