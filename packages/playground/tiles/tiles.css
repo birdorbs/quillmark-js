@@ -146,6 +146,18 @@
 	}
 }
 
+/* A label line too short for its resting "(default)" cuts that, and never folds the label. */
+.tiles .qm-field-label-row > .qm-field-label {
+	flex: none;
+	max-width: 100%;
+}
+.tiles .qm-field-label-row > .qm-field-default {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
 /* An error is the tile's, not a box inside it. */
 .tiles .qm-field:not(:has(.qm-object-flat)):has(> .qm-field-stack > .qm-diag-list),
 .tiles .qm-object-flat > .qm-object-grid > .qm-object-prop:has(> .qm-prop-stack > .qm-diag-list) {

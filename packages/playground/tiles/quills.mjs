@@ -1,12 +1,15 @@
 // Writes the spike's quills beside the built page as JSON, one file tree each, text as text
 // and the rest in base64: a static host that serves only the types it knows refuses a
-// `.quill`. Run after `vite build`, over the quiver `npm run quiver -- --drafts` packs.
+// `.quill`. Takes the built page's folder, `tiles/dist` if unnamed. Run after `vite build`, over the quiver `npm run quiver -- --drafts` packs.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fromBuiltDir } from '@quillmark/quiver/node';
 
 const quiver = await fromBuiltDir(fileURLToPath(new URL('../static/quiver', import.meta.url)));
-const out = new URL('dist/quills/', import.meta.url);
+const out = pathToFileURL(
+	resolve(process.argv[2] ?? fileURLToPath(new URL('dist', import.meta.url)), 'quills') + '/'
+);
 await mkdir(out, { recursive: true });
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 for (const name of ['invoice', 'usaf_memo', 'showcase']) {

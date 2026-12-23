@@ -12,6 +12,9 @@
 	import { memoryStore } from '../src/routes/attachments';
 	import './tiles.css';
 
+	/** `solo` holds the page to the Sheet look, with no switch to another. */
+	let { solo = false }: { solo?: boolean } = $props();
+
 	const DOCS = [
 		['replies', 'Replies', 'usaf_memo'],
 		['invoice', 'Invoice', 'invoice'],
@@ -256,14 +259,16 @@
 		<select id="doc" aria-label="Document" bind:value={picked} onchange={() => void show(picked)}>
 			{#each DOCS as [name, title] (name)}<option value={name}>{title}</option>{/each}
 		</select>
-		<div class="pair" role="group" aria-label="Editor look">
-			{#each LOOKS as [name, title] (name)}
-				<button aria-pressed={look === name} onclick={() => (look = name)}>{title}</button>
-			{/each}
-		</div>
+		{#if !solo}
+			<div class="pair" role="group" aria-label="Editor look">
+				{#each LOOKS as [name, title] (name)}
+					<button aria-pressed={look === name} onclick={() => (look = name)}>{title}</button>
+				{/each}
+			</div>
+		{/if}
 		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
-		{#if tiles}
+		{#if tiles && !solo}
 			<div class="pair wide" role="group" aria-label="Section style">
 				{#each SECTIONS as [name, title] (name)}
 					<button aria-pressed={sections === name} onclick={() => (sections = name)}>{title}</button
