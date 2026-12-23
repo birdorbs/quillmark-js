@@ -243,6 +243,29 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
+	it('the reader scrolling the pane ends it, and zooming does not', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.focusPosition({ field: 'main.body', pos: 3 });
+		runFrame();
+		container.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true }));
+		preview.refresh(change(1));
+		expect(located).toHaveLength(2);
+		container.dispatchEvent(new WheelEvent('wheel'));
+		preview.refresh(change(1));
+		expect(located).toHaveLength(2);
+		preview.destroy();
+	});
+
+	it('an edit is located at its recompile and not before', () => {
+		const preview = createPreview(trackingSession(), { container });
+		preview.followEdit({ field: 'main.body', pos: 5 });
+		runFrame();
+		expect(located).toEqual([]);
+		preview.refresh(change(1));
+		expect(located).toEqual([['main.body', 5]]);
+		preview.destroy();
+	});
+
 	it('a destroyed preview locates nothing it was asked for', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });

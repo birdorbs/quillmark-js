@@ -30,13 +30,13 @@ function storeOver(
 ): AttachmentStore {
 	return {
 		async store(file) {
-			if (file.size > MAX_IMAGE_BYTES) throw new Refused('The image is over 10 MB');
+			if (file.size > MAX_IMAGE_BYTES) throw new Refused('The image is over 10 MB.');
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			const ext = extensionOf(bytes);
-			if (!ext) throw new Refused('Only a PNG or JPEG image can be added');
+			if (!ext) throw new Refused('Only a PNG or JPEG image can be added.');
 			const key = `images/${newId()}.${ext}`;
 			await keep(key, bytes).catch(() => {
-				throw new Refused('This browser wouldn’t keep the image');
+				throw new Refused('This browser couldn’t save the image.');
 			});
 			return key;
 		},

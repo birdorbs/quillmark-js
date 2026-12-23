@@ -12,7 +12,6 @@ import {
 	NodeSelection,
 	Plugin,
 	PluginKey,
-	Selection,
 	TextSelection,
 	type Command,
 	type EditorState,
@@ -51,7 +50,7 @@ export const DEFAULT_FIGURE_STRINGS: FigureStrings = {
 	figurePlacementOption: (placement, wide) => {
 		const place = placement && PLACEMENTS[placement]!;
 		if (!wide) return place ?? 'In place';
-		return place ? `Full width, ${place.toLowerCase()}` : 'Full width';
+		return place ? `Across columns, ${place.toLowerCase()}` : 'Across columns';
 	},
 	captionAdd: 'Add a caption',
 	captionGhost: 'Caption'
@@ -156,30 +155,33 @@ export const captionAbove: Command = (state, dispatch) => {
 	return true;
 };
 
-/** Backspace in the empty caption of a figure that is only that caption's: the block it captions
- *  stands alone again. */
+/** Backspace in an empty caption: the caption goes and the block it captioned is selected, standing
+ *  alone where the caption was all its figure held. */
 export const dropCaption: Command = (state, dispatch) => {
-	const { $from, empty } = state.selection;
-	const { parent } = $from;
-	if (!empty || parent.type.name !== 'caption' || parent.content.size) return false;
+	const { $from } = state.selection;
+	if (!inEmptyCaption(state)) return false;
 	const figure = $from.node(-1);
-	if (figure.childCount !== 2 || Object.keys(figure.attrs.props as object).length) return false;
-	const block = blockOf(figure);
+	if (figure.childCount !== 2) return false;
 	if (!dispatch) return true;
+	const block = blockOf(figure);
 	const pos = $from.before(-1);
 	const tr = state.tr.delete($from.before(), $from.after());
-	const [$a, $b] = [tr.doc.resolve(pos + 1), tr.doc.resolve(pos + 1 + block.nodeSize)];
-	tr.lift(new NodeRange($a, $b, $a.depth), $a.depth - 1);
-	tr.setSelection(
-		block.isAtom
-			? NodeSelection.create(tr.doc, pos)
-			: isImage(block.firstChild)
-				? NodeSelection.create(tr.doc, pos + 1)
-				: Selection.near(tr.doc.resolve(pos + block.nodeSize), -1)
-	);
+	let at = pos + 1;
+	if (!Object.keys(figure.attrs.props as object).length) {
+		const [$a, $b] = [tr.doc.resolve(at), tr.doc.resolve(at + block.nodeSize)];
+		tr.lift(new NodeRange($a, $b, $a.depth), $a.depth - 1);
+		at = pos;
+	}
+	tr.setSelection(NodeSelection.create(tr.doc, isImage(block.firstChild) ? at + 1 : at));
 	dispatch(tr.scrollIntoView());
 	return true;
 };
+
+/** Whether the caret stands in a caption with nothing in it. */
+export function inEmptyCaption({ selection }: EditorState): boolean {
+	const { parent } = selection.$from;
+	return selection.empty && parent.type.name === 'caption' && !parent.content.size;
+}
 
 // ── The chrome ──────────────────────────────────────────────────────────────
 

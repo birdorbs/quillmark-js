@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { RenderFailed, located, render as renderQuill } from '../render.js';
-import { EXIT, toReport } from '../report.js';
+import { readNamedText } from '../quill/paths.js';
+import { EXIT, formatter, toReport } from '../report.js';
 import {
 	Usage,
 	namesDocument,
@@ -10,15 +10,7 @@ import {
 	resolveTarget,
 	type QuillAt
 } from '../quill/target.js';
-import {
-	formatter,
-	printed,
-	JSON_OPTION,
-	type Args,
-	type Io,
-	type Outcome,
-	type Verb
-} from './grammar.js';
+import { printed, JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 import type { Diagnostic } from '@quillmark/wasm';
 
 const RENDER_GONE: Record<string, string> = {
@@ -40,7 +32,7 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 			throw new Usage(`quillmark render takes one document, got ${first} and ${second}`);
 		document = resolve(io.cwd, first);
 	} else {
-		const target = await resolveTarget(first, io.cwd);
+		const target = await resolveTarget(first, io.cwd, { writes: true });
 		if (target.kind === 'quills')
 			throw new Usage(
 				`${first ?? target.root} holds a quills/ folder, and render takes one quill: name one of ${target.quiver.quillNames().join(', ')}`
@@ -61,7 +53,11 @@ async function render(args: Args, io: Io): Promise<Outcome> {
 		throw new Usage('--blank renders the blank form, and a document was named');
 	if (document !== undefined && !existsSync(document))
 		throw new Usage(`${typed ?? document} does not exist`);
-	quill ??= await quillOfDocument(document!, await readFile(document!, 'utf8'), io.cwd);
+	quill ??= await quillOfDocument(
+		document!,
+		await readNamedText(document!, typed ?? document!),
+		io.cwd
+	);
 
 	const out = args.values.get('--out');
 	if (out === '-' && io.json) throw new Usage('--json and -o - both write to stdout: drop one');
@@ -122,7 +118,7 @@ export const renderVerb: Verb = {
 		words: 2,
 		gone: RENDER_GONE
 	},
-	summary: ['render', 'Render the quill, or a document, to PDF, Word, PNG or SVG'],
+	summary: 'Render it, or a document, to PDF, Word, PNG or SVG',
 	help: [
 		'quillmark render: render a quill, or a document, to PDF, Word, PNG or SVG.',
 		'',
@@ -136,10 +132,8 @@ export const renderVerb: Verb = {
 		'',
 		'Options:',
 		'  -o, --out <file>      The file to write; its extension picks the format,',
-		'                        and - writes to stdout. Default: out/<quill>.pdf',
-		'                        in the quill you are in, else <quill>.pdf here; a',
-		'                        document, <document>.pdf beside it, or in the',
-		"                        quill's out/ when that is inside the quill.",
+		'                        and - writes to stdout. Default: out/<quill>.pdf in',
+		'                        a quill, else beside the document, else here.',
 		'  -f, --format <fmt>    pdf, docx, png or svg, for when -o names none.',
 		'      --blank           Render the blank form rather than the example.',
 		'      --font <file>     Add a font file; repeat for more.',
@@ -151,7 +145,8 @@ export const renderVerb: Verb = {
 		'                        and the blank form read none.',
 		JSON_OPTION,
 		'',
-		'PNG and SVG write one file a page: paper-1.png, paper-2.png.',
+		'PNG and SVG write one file a page: letter-1.png, letter-2.png, or letter.png',
+		'where there is one page.',
 		'',
 		'Examples:',
 		'  quillmark render -f docx            The quill you are in, as a Word file',

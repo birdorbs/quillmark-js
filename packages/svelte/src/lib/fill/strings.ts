@@ -1,3 +1,4 @@
+/** @experimental */
 export interface FillStrings {
 	/** A box nothing in the document fills: the person who receives the PDF fills it. */
 	signer: string;
@@ -17,6 +18,8 @@ export interface FillStrings {
 	refused: string;
 	/** On a date box whose text is not a date as the document writes one. */
 	date: string;
+	/** How a date is written, shown as a date box opens. */
+	dateFormat: string;
 }
 
 /** The package's English. */
@@ -28,8 +31,9 @@ export const DEFAULT_FILL_STRINGS: FillStrings = {
 	lessNote: 'Less',
 	overflows: 'Some of this text does not fit the box.',
 	unencodable: 'A character here prints as a question mark.',
-	refused: 'This is not a value the field takes.',
-	date: 'Write the date as YYYY-MM-DD.'
+	refused: "This field can't hold that.",
+	date: 'Enter the date as YYYY-MM-DD.',
+	dateFormat: 'YYYY-MM-DD'
 };
 
 /** A consumer's wording: any subset, the rest the package's. */

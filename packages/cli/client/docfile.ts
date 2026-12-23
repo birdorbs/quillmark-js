@@ -2,7 +2,7 @@
 // (INVARIANTS §"A file carries the document").
 import { stemOf } from './save.js';
 
-/** What Save as file appends to the document's name. */
+/** What Download editable copy appends to the document's name. */
 export const EXTENSION = '.quillmark.json';
 
 export const TYPE = 'application/json';

@@ -272,7 +272,7 @@
 	export function focusHeader(): void {
 		handed = true;
 		const controls = el?.querySelectorAll<HTMLElement>(
-			".qm-card-header :is(textarea, [contenteditable='true'], button:not(:disabled, [aria-disabled='true']))"
+			".qm-card-header :is(textarea, [contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
 		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
 		handed = false;
@@ -524,10 +524,6 @@
 					{@render kindOptions()}
 				</select>
 			</label>
-		{:else}
-			<p class="qm-recovery-note">
-				{t.strings.noCardKinds}
-			</p>
 		{/if}
 	</div>
 {/snippet}

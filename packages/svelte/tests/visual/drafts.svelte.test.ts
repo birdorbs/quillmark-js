@@ -4,6 +4,7 @@
 // that mends the field stores them all.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { literal, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
@@ -113,6 +114,24 @@ describe('a container holding a value its writer refuses', () => {
 		await settle();
 		expect(count(box).value).toBe('3');
 		expect(stored(doc, 'box')).toEqual({ title: 'b', count: 3 });
+	});
+
+	it('marks each cell at fault and no other, by its label once its row is shut', async () => {
+		const { target } = open('rows: [{ title: a, count: 1 }, { title: b, count: 2 }]');
+		const rows = field(target, 'Rows');
+		openRow(rows, 0);
+		openRow(rows, 1);
+		type(count(rows, 0), 'x');
+		type(count(rows, 1), '1,500');
+		await settle();
+		const { diagTypeMismatch, diagNumberComma, diagInside } = DEFAULT_VISUAL_STRINGS;
+		const said = () => [...rows.querySelectorAll('.qm-diag-line')].map((l) => l.textContent);
+		expect(said()).toEqual([diagTypeMismatch('integer'), diagNumberComma('1500')]);
+		expect(count(rows, 0).getAttribute('aria-invalid')).toBe('true');
+		expect(cell(rows, 'title', 0).querySelector('[aria-invalid]')).toBeNull();
+		rows.querySelector<HTMLElement>('.qm-element-summary')!.click();
+		await settle();
+		expect(said()[0]).toBe(diagInside('Count', diagTypeMismatch('integer')));
 	});
 
 	it('gives way to a value another writer stores', async () => {

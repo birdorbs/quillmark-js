@@ -6,6 +6,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import { quill, example } from '../helpers/fixtures.js';
 import {
@@ -154,7 +155,7 @@ describe('a diagnostic anchored at a nested leaf', () => {
 
 		// Collapsed all the way down: the appendix row's head carries it, where the user
 		// can see a row, and the field's foot holds nothing.
-		expect(lines(outer)).toEqual(['bad page']);
+		expect(lines(outer)).toEqual([DEFAULT_VISUAL_STRINGS.diagInside('Entries', 'bad page')]);
 		const appendix0 = outer.querySelector<HTMLElement>('.qm-element')!;
 		expect(appendix0.querySelector('.qm-diag-line')).not.toBeNull();
 
@@ -162,7 +163,7 @@ describe('a diagnostic anchored at a nested leaf', () => {
 		summaries(outer)[0].click();
 		flushSync();
 		const inner = repeater(outer.querySelector('.qm-element.open .qm-object')!);
-		expect(lines(outer)).toEqual(['bad page']);
+		expect(lines(outer)).toEqual([DEFAULT_VISUAL_STRINGS.diagInside('Page', 'bad page')]);
 		const entry1 = [...inner.querySelectorAll<HTMLElement>('.qm-element')][1];
 		expect(entry1.querySelector('.qm-diag-line')).not.toBeNull();
 

@@ -1,4 +1,5 @@
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { inPath, openIn } from '../quill/paths.js';
 import { layStarter } from '../quill/starter.js';
 import { EXIT } from '../report.js';
 import { JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
@@ -10,14 +11,11 @@ import { JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './gram
 async function init(args: Args, io: Io): Promise<Outcome> {
 	const dir = args.words[0] ?? '.';
 	const { at, name, version, files } = await layStarter(resolve(io.cwd, dir));
-	const steps = [
-		...(resolve(io.cwd, dir) === io.cwd ? [] : [`cd ${JSON.stringify(dir)}`]),
-		'npx quillmark serve --watch --open'
-	];
-	const next = steps.join(' && ');
-	io.out(`quillmark init: quill '${name}@${version}' at ${at}`);
+	const path = relative(io.cwd, at) || '.';
+	const next = openIn(path);
+	io.out(`quill ${name}@${version} ${inPath(path)}`);
 	io.out(`  wrote ${files.join(', ')}`);
-	io.out(`\nNext:\n${steps.map((s) => `  ${s}`).join('\n')}`);
+	io.out(`\nNext:\n  ${next}`);
 	return {
 		code: EXIT.ok,
 		report: {
@@ -34,7 +32,7 @@ async function init(args: Args, io: Io): Promise<Outcome> {
 export const initVerb: Verb = {
 	run: init,
 	spec: { words: 1 },
-	summary: ['init [<dir>]', 'Start a new quill: Quill.yaml and plate.typ'],
+	summary: 'Start a new quill',
 	help: [
 		'quillmark init: start a new quill, Quill.yaml and plate.typ.',
 		'',
@@ -42,7 +40,8 @@ export const initVerb: Verb = {
 		'',
 		'  <dir>                 Where to lay it, created if missing. Default: here.',
 		'                        The quill is named after the directory, or at',
-		'                        <name>/<x.y.z>/ named and versioned after the path.',
+		'                        <name>/<x.y.z>/ named and versioned after the path;',
+		'                        quills/<name> is laid at quills/<name>/0.1.0/.',
 		'',
 		'Options:',
 		JSON_OPTION,
@@ -51,6 +50,6 @@ export const initVerb: Verb = {
 		'',
 		'Examples:',
 		'  quillmark init my-letter            A quill named my_letter in my-letter/',
-		'  quillmark init quills/memo/0.1.0    A quill memo@0.1.0 in a quills/ folder'
+		'  quillmark init quills/memo          A quill memo@0.1.0 in a quills/ folder'
 	].join('\n')
 };

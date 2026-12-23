@@ -32,7 +32,7 @@ node node_modules/quillmark/skill/scripts/intake.mjs design/<name>/source/<file>
 # render: the example (every field's example:), the blank form, or a document; -o's extension picks the format
 npx quillmark render <name> -o design/<name>/compare/<name>-example.pdf
 npx quillmark render <name> -o design/<name>/compare/<name>-example.png          # one PNG per page, -1, -2, ...
-npx quillmark render <name> --blank -o design/<name>/compare/<name>-seed.png
+npx quillmark render <name> --blank -o design/<name>/compare/<name>-seed.png  # the blank form
 npx quillmark render <name> design/<name>/fixtures/<doc>.md -o design/<name>/compare/<name>-<doc>.pdf
 
 # compare lines and images: exits 0 inside the tolerance, 1 outside

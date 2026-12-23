@@ -3,6 +3,12 @@
   beyond wiring; `surface.ts` owns the behaviour. Carries the preview's verbs, so a workspace
   takes it as its preview, and `refresh` is where Fill learns the session compiled.
 -->
+<!--
+@component
+A PDF form's page with a control over each of its boxes.
+
+@experimental
+-->
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import Preview from '../preview/Preview.svelte';
@@ -147,6 +153,9 @@
 	export function focusPosition(at: Place): void {
 		preview?.focusPosition(at);
 	}
+	export function followEdit(at: Landing): void {
+		preview?.followEdit(at);
+	}
 	export function washField(field: DocPath): boolean {
 		return preview?.washField(field) ?? false;
 	}
@@ -226,30 +235,37 @@
 			background: var(--_qm-page-tint);
 		}
 	}
-	/* No ring: one around a box crosses the form's own rules and its neighbours. The focused
-	   box takes the accent's tint and a rule along its foot, drawn inside it. */
+	/* No ring: one around a box crosses the form's own rules and its neighbours. The box the
+	   reader is in takes a rule along its foot, drawn inside it. */
 	:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open])) {
 		outline: none;
 	}
 	:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open]))::before {
 		z-index: 1;
-		background: var(--_qm-accent-tint);
 		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-accent);
 		mix-blend-mode: normal;
 	}
 	:global(:where(.qm-fill-stop[data-open]))::before {
 		background: transparent;
 	}
-	:global(:where(.qm-fill-stop:is([data-open][data-overflows], [data-refused])))::before {
+	:global(:where(.qm-fill-stop:is([data-refused], [data-overflows], [data-unencodable])))::before {
+		mix-blend-mode: normal;
 		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-danger);
 	}
-	:global(
-		:where(.qm-fill-stop[data-open][data-unencodable]:not([data-overflows], [data-refused]))
-	)::before {
-		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-review);
+	/* The field the focus is in elsewhere takes that rule on its box here, not the preview's
+	   tint, which on a page of boxes says unanswered. */
+	:global(:where(.qm-page-slot:has(.qm-fill-stop) .qm-preview-mark)) {
+		box-shadow: inset 0 calc(-1 * var(--_qm-ring-width)) 0 var(--_qm-accent);
+		animation: qm-preview-arrive var(--_qm-duration-slow) var(--_qm-ease-reverse);
+	}
+	:global(:where(.qm-page-slot:has(.qm-fill-stop) .qm-preview-mark))::after {
+		display: none;
 	}
 	@media (forced-colors: active) {
 		:global(:where(.qm-fill-stop:focus-visible, .qm-fill-stop[data-open])) {
+			outline: var(--_qm-border-width) solid Highlight;
+		}
+		:global(:where(.qm-page-slot:has(.qm-fill-stop) .qm-preview-mark)) {
 			outline: var(--_qm-border-width) solid Highlight;
 		}
 	}
@@ -349,6 +365,12 @@
 	}
 	:global(:where(.qm-fill-note-name)) {
 		font-weight: var(--_qm-weight-strong);
+	}
+	:global(:where(.qm-fill-note-format)) {
+		color: var(--_qm-ink-label-raised);
+	}
+	:global(:where(.qm-fill-note-wrong)) {
+		color: var(--_qm-danger);
 	}
 	:global(:where(.qm-fill-note-more)) {
 		flex: none;

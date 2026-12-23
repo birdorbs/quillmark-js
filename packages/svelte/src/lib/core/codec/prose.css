@@ -244,6 +244,13 @@ li.ProseMirror-selectednode::after {
 	inset-block-start: calc((var(--_qm-space-3) - var(--_qm-tap-min)) / 2);
 	inset-inline-start: 0;
 }
+/* A figure with no caption keeps the room of one inside its outline, for the line that adds it. */
+.ProseMirror figure:not(:has(> figcaption, > p > [data-qm-island='image'])) {
+	padding-block-end: var(--_qm-tap-min);
+}
+.ProseMirror figure > .qm-caption-line .qm-caption-add {
+	inset-block-start: 0;
+}
 /* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
    empty: the caption line takes it. */
 .ProseMirror p:has(> [data-qm-island='image']) + .qm-caption-line .qm-caption-add {

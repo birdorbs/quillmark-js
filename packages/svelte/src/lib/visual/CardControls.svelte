@@ -78,11 +78,11 @@
 		padding: 0;
 	}
 	/* The delete rests at the chip's label ink, as an array row's and a matrix member's
-	 remove do, and under the pointer or the focus takes their danger tint and ink in
-	 place of the chip's hover fill. */
+	 remove do, and under the pointer or the focus takes their danger ink over
+	 the chip's hover fill. */
 	.qm-card-delete:hover,
 	.qm-card-delete:focus-visible {
-		background: var(--_qm-danger-tint);
+		background: var(--_qm-surface-hover);
 		color: var(--_qm-danger);
 	}
 </style>

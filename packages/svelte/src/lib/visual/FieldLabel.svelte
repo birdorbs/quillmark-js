@@ -53,7 +53,9 @@
 		/** Schema `description`, or undefined: the affordance renders only when set. */
 		description?: string;
 		/** A capped field's character count, drawn at the row's end. */
-		count?: string;
+		count?: number;
+		/** The cap the count is of. */
+		max?: number;
 		/** The count's own id, for the control's `aria-describedby`. */
 		countId?: string;
 		/** The field is unset and its `default:` is what prints. */
@@ -73,6 +75,7 @@
 		onActivate,
 		description,
 		count,
+		max,
 		countId,
 		defaulted = false,
 		defaultId,
@@ -122,8 +125,10 @@
 			>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</button
 		>
 	{/if}
-	{#if count != null}
-		<span class="qm-field-count" id={countId}>{count}</span>
+	{#if count != null && max != null}
+		<span class={['qm-field-count', { full: count === max, over: count > max }]} id={countId}
+			>{t.strings.textCount(count, max)}</span
+		>
 	{/if}
 </div>
 
@@ -154,6 +159,12 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
+	}
+	.qm-field-count.full {
+		color: var(--_qm-ink);
+	}
+	.qm-field-count.over {
+		color: var(--_qm-danger);
 	}
 	/* Words at the label rung and a step under the label's weight, which names the field
 	   where this only acts on it, the row's own weight being that step. It stands at the

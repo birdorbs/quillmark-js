@@ -439,7 +439,8 @@
 			descriptionId={domIds.description}
 			{onActivate}
 			description={field.description}
-			count={cap && chars != null ? t.strings.textCount(chars, cap.max) : undefined}
+			count={chars}
+			max={cap?.max}
 			{countId}
 			{defaulted}
 			{defaultId}

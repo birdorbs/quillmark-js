@@ -161,15 +161,36 @@ describe('Backspace in an empty caption', () => {
 		destroy();
 	});
 
-	it('leaves a figure whose settings it would lose', () => {
+	it('leaves the settings of a figure that has some', () => {
 		const { view, destroy } = body(`${IMAGE}\n\n: S. {placement=top}`);
 		select(view, 'caption');
 		const { $from } = view.state.selection;
 		view.dispatch(view.state.tr.delete($from.start(), $from.end()));
 		press(view, 'Backspace');
-		let figures = 0;
-		view.state.doc.descendants((node) => void (node.type.name === 'figure' && figures++));
-		expect(figures).toBe(1);
+		const shapes: string[] = [];
+		view.state.doc.descendants((node) => void shapes.push(node.type.name));
+		expect(shapes).toContain('figure');
+		expect(shapes).not.toContain('caption');
+		destroy();
+	});
+
+	it.each([
+		['a table', TABLE],
+		['a code block', '```\ncode\n```']
+	])('held down, stops at %s and leaves it selected', (_, block) => {
+		const { view, destroy, ...leaf } = body(`${block}\n\n: S.`);
+		select(view, 'caption');
+		const hold = (repeat: boolean) =>
+			view.dom.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true, repeat })
+			);
+		const { $from } = view.state.selection;
+		view.dispatch(view.state.tr.delete($from.start(), $from.end()));
+		for (let i = 0; i < 4; i++) hold(i > 0);
+		expect(leaf.markdown()).toBe(spelled(block));
+		expect(view.state.selection).toBeInstanceOf(NodeSelection);
+		hold(false);
+		expect(leaf.markdown()).toBe('');
 		destroy();
 	});
 });

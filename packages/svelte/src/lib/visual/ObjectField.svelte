@@ -385,9 +385,8 @@
 						descriptionId={describes}
 						onActivate={labelable ? undefined : () => focusProp(key)}
 						description={sub.description}
-						count={cap && counts[key] != null
-							? t.strings.textCount(counts[key], cap.max)
-							: undefined}
+						count={counts[key]}
+						max={cap?.max}
 						{countId}
 					/>
 				{/if}

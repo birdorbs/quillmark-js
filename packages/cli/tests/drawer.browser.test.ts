@@ -108,6 +108,15 @@ const DELETE = `(async () => {
 	};
 })()`;
 
+/** Copy link's message, with Undo still offered beside it. */
+const COPIED = `(async () => {
+	${PRELUDE}
+	Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
+	by('copy-link').click();
+	const said = (await until(() => by('toast'))) !== null;
+	return { said, undo: by('undo') !== null };
+})()`;
+
 const UNDO = `(async () => {
 	${PRELUDE}
 	by('undo').click();
@@ -162,6 +171,7 @@ let edited: Seen;
 let reloaded: Seen;
 let listed: Listed;
 let deleted: Acted;
+let copied: { said: boolean; undo: boolean };
 let undone: Acted;
 let returned: Seen;
 let refused: boolean;
@@ -187,6 +197,7 @@ beforeAll(async () => {
 		reloaded = await page.evaluate<Seen>(SEEN);
 		listed = await page.evaluate<Listed>(LISTED);
 		deleted = await page.evaluate<Acted>(DELETE);
+		copied = await page.evaluate<typeof copied>(COPIED);
 		undone = await page.evaluate<Acted>(UNDO);
 		await page.reload();
 		returned = await page.evaluate<Seen>(SEEN);
@@ -229,6 +240,11 @@ describe("the app's drawer", () => {
 		expect(deleted.rows, 'the drawer lists nothing').toBe(0);
 		expect(deleted.kept, 'the head names no document').toBe(false);
 		expect(deleted.holds, 'the edit is off screen').toBe(false);
+	});
+
+	it('keeps Undo offered beside what Copy link says', () => {
+		expect(copied.said).toBe(true);
+		expect(copied.undo).toBe(true);
 	});
 
 	it('takes a delete back with Undo, and keeps it back across a reload', () => {

@@ -6,11 +6,11 @@
  * The only door onto the verdict: other runners spawn the bin rather than rebuild the loop.
  */
 
-import { readFile } from 'node:fs/promises';
 import { dirname, relative } from 'node:path';
 import type { Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
-import { fieldless, plateOf, readAttachments } from './render.js';
+import { fieldless, plateOf, readAttachments, withAdoptHints } from './render.js';
 import { said, unique } from './report.js';
+import { readNamedText } from './quill/paths.js';
 import type { QuillAt } from './quill/target.js';
 
 /** What one quill or document drew, and what it covered. */
@@ -53,6 +53,27 @@ async function diagnosticsOf(err: unknown, code: string): Promise<Diagnostic[]> 
 	return [said('error', code, message(err))];
 }
 
+const DOCUMENT_FAILS = /^the (\w+) document does not render$/;
+
+/** A quill's `diagnostics` as a person reads them: documents that fail for one set of causes
+ *  named together over it. The engine reports a cause under the first document it fails alone, so
+ *  a document reported with no cause of its own shares the others'. */
+export function alike(diagnostics: Diagnostic[]): Diagnostic[] {
+	const failing = diagnostics.flatMap((d, i) => {
+		const name =
+			d.code === 'check::document_failed' ? DOCUMENT_FAILS.exec(d.message)?.[1] : undefined;
+		return name === undefined ? [] : [{ i, name }];
+	});
+	const heads = failing.map(({ i }) => i);
+	const caused = heads.filter((i) => i + 1 < diagnostics.length && !heads.includes(i + 1));
+	if (failing.length < 2 || caused.length !== 1 || caused[0] !== heads[0]) return diagnostics;
+	const names = failing.map(({ name }) => name);
+	const said = `the ${names.slice(0, -1).join(', ')} and ${names.at(-1)} documents do not render`;
+	return diagnostics.flatMap((d, i) =>
+		i === heads[0] ? [{ ...d, message: said }] : heads.includes(i) ? [] : [d]
+	);
+}
+
 /** The quill alone, as the engine checks it (`Engine.check`): it loads, its empty, blank and
  *  example documents render, and its example draws no diagnostic, a warning included. A quill
  *  declaring nothing to fill has one page, which its plate file names. */
@@ -71,15 +92,15 @@ export async function checkQuill(
 	}
 	// A quill checked where it stands has no path worth printing; its name and version do.
 	if (at.here) checked.what = `${quill.metadata.name}@${quill.metadata.version}`;
-	const { covered, diagnostics } = await engine.check(quill);
+	const { covered, diagnostics: raw } = await engine.check(quill);
+	const diagnostics = await withAdoptHints(raw, at.locate(), cwd);
 	const plate = fieldless(quill) ? await plateOf(quill, at.locate(), cwd) : undefined;
 	checked.covered = covered;
 	checked.diagnostics = unique(
 		plate === undefined
 			? diagnostics
 			: diagnostics.map((d) =>
-					d.code === 'check::document_failed' &&
-					/^the \w+ document does not render$/.test(d.message)
+					d.code === 'check::document_failed' && DOCUMENT_FAILS.test(d.message)
 						? { ...d, message: `${plate} does not compile` }
 						: d
 				)
@@ -101,11 +122,9 @@ export async function checkDocument(
 	const out = checked.diagnostics;
 	let markdown: string;
 	try {
-		markdown = await readFile(path, 'utf8');
+		markdown = await readNamedText(path, file);
 	} catch (err) {
-		out.push(
-			said('error', 'check::unreadable_document', `the document could not be read: ${message(err)}`)
-		);
+		out.push(said('error', 'check::unreadable_document', message(err)));
 		return checked;
 	}
 	let quill: Quill;
@@ -143,7 +162,8 @@ export async function checkDocument(
 	} finally {
 		doc.free();
 	}
-	checked.diagnostics = relocate(unique(out), file);
+	const hinted = checked.quill === undefined ? out : await withAdoptHints(out, checked.quill, cwd);
+	checked.diagnostics = relocate(unique(hinted), file);
 	return checked;
 }
 

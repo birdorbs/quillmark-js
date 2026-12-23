@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`buildQuill` names the line a `Quill.yaml` does not parse at**, as `Quill.yaml:38:4: …`, where it said the quill's name was undefined.
+
 **`MIGRATION.md` is no longer in the package.** Each breaking entry below says what to rebuild or rename.
 
 **A build deletes nothing beside its `outDir`.** It assembled in `<outDir>.stage` and set the outgoing generation aside in `<outDir>.prev`, clearing whatever stood at either: a directory of the caller's own, the stage of another build under way, or the last good generation an earlier failed swap had left there. Each build now works in a sibling minted for it.
