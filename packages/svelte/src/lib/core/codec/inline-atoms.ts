@@ -325,6 +325,8 @@ class AtomView implements NodeView {
 		this.#panel.hidden = this.#settled;
 		this.#grow();
 		this.#fit();
+		// The panel hangs under its line, so on the last line in view it opens past the edge.
+		if (!this.#panel.hidden) this.#panel.scrollIntoView?.({ block: 'nearest' });
 	}
 
 	/** Hold the panel inside what shows it: the leaf, or in a cell the table's scroller, which

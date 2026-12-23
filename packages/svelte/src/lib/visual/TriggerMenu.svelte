@@ -69,11 +69,18 @@
 	const portalTarget = $derived(leaf()?.closest<HTMLElement>('[data-qm-root]') ?? undefined);
 
 	/** Keep the keyboard's cursor in the port: the arrows move an index rather than a
-	 *  focus, so a row the list scrolled past has nothing bringing it back. `nearest`
-	 *  scrolls the least that works, and no ancestor the row is already visible in. */
+	 *  focus, so a row the list scrolled past has nothing bringing it back. The list's
+	 *  own scroll and no `scrollIntoView`, which scrolls every ancestor the row is not
+	 *  visible in: a surface not yet placed sits at its root's corner, and the pane
+	 *  would scroll there, taking the caret this menu hangs off with it. */
 	function followHighlight(surface: HTMLElement): void {
 		void menu?.index;
-		surface.querySelector('[data-highlighted]')?.scrollIntoView({ block: 'nearest' });
+		const row = surface.querySelector('[data-highlighted]');
+		if (!row) return;
+		const port = surface.getBoundingClientRect();
+		const { top, bottom } = row.getBoundingClientRect();
+		if (top < port.top) surface.scrollTop -= port.top - top;
+		else if (bottom > port.bottom) surface.scrollTop += bottom - port.bottom;
 	}
 
 	/** Swallow the item's own mousedown: without it the browser focuses the item and
@@ -93,11 +100,7 @@
 		     typed. Zero offset, because a gap reads as a surface floating near the caret
 		     rather than one growing out of it. -->
 		<!-- The boundary is the root the surface portals into, the box that clips it where
-		     the consumer scrolls one ({@link FormatPopover} states it in full). It is also
-		     what keeps the row scroll above inside the list: `nearest` scrolls any ancestor
-		     the row is not visible in, and a surface raised into room the pane clips leaves
-		     the pane one of them — so the scroll moves the pane, and with it the caret this
-		     menu is anchored to. -->
+		     the consumer scrolls one ({@link FormatPopover} states it in full). -->
 		<Popover.Content
 			customAnchor={menu?.anchor ?? null}
 			collisionBoundary={portalTarget ?? []}
