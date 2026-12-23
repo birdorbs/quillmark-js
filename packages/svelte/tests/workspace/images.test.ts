@@ -103,7 +103,7 @@ function open(
 		doc,
 		attachments,
 		editor: () => undefined,
-		preview: () => ({ refresh, focusPosition: () => {}, endFollow: () => {} }),
+		preview: () => ({ refresh, followEdit: () => {} }),
 		onState: (state) => {
 			for (const w of [...waiting])
 				if (w.until(state)) {

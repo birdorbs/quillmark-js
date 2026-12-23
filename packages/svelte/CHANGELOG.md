@@ -28,6 +28,7 @@ The editor writes an academic paper, with figures, equations, citations and cros
 - **A warning no longer marks its control.** It draws in the label's ink and sets no `aria-invalid`, so a host's style or test that found a warning by the danger ring finds none.
 - **`<Fill>` is experimental**, with `createFill`, `FillOptions` and `FillStrings`: its API can change or go in any release, and Quillmark App no longer mounts it. The exports are as they were. To fill in a PDF form, mount `VisualEditor` beside `<Preview>`.
 - **Over `<Fill>`'s boxes `markField` draws a rule along the box's foot**, where it tinted the box. The tint there means unanswered.
+- **The page shows every edit, and moves for nothing else.** Under `createWorkspace`, changing any field, a list row, a switch or a date brings its place on the page into view, as adding or moving a card does, where only typing in a text field did. Entering a field and moving the caret no longer move the page, and scrolling the page by hand holds it until the next edit. It moves the least that brings the edit in with a few lines to spare, where it centred the caret, and not at all for one on screen. It glides there, or goes at once under reduced motion. `WorkspacePreview` takes `followEdit` where it took `focusPosition` and `endFollow`; `<Preview>`, `<Fill>` and `createPreview` have it.
 
 ### New
 

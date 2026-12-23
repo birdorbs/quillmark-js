@@ -153,6 +153,9 @@ A PDF form's page with a control over each of its boxes.
 	export function focusPosition(at: Place): void {
 		preview?.focusPosition(at);
 	}
+	export function followEdit(at: Landing): void {
+		preview?.followEdit(at);
+	}
 	export function washField(field: DocPath): boolean {
 		return preview?.washField(field) ?? false;
 	}

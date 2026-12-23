@@ -1,6 +1,7 @@
 // The arrival wash on the page: a plane over each of a field's boxes, played by `core/bloom.ts` and
 // removed once it has decayed, so the preview is left with no ink of its own.
 import { bloom } from '../core/bloom.js';
+import type { FieldRegion } from '@quillmark/wasm';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import type { PreviewSession } from '../core/session.js';
 import type { PageSlot } from './paint.js';
@@ -26,6 +27,15 @@ export function washField(
 	field: string
 ): boolean {
 	const boxes = boxesForField(field, session.fieldBoxes(field), () => session.regions());
+	return washBoxes(slots, field, boxes);
+}
+
+/** {@link washField} over boxes the caller has in hand. */
+export function washBoxes(
+	slots: readonly PageSlot[],
+	field: string,
+	boxes: readonly Pick<FieldRegion, 'page' | 'rect'>[]
+): boolean {
 	cutWashes(slots, field);
 	let placed = false;
 	for (const box of boxes) {
