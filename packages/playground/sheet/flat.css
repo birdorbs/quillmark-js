@@ -553,10 +553,7 @@
 	min-height: 24px;
 }
 
-.flat.chips
-	[data-row]:not([data-row='nested'], :focus-within)
-	> .qm-field-label-row
-	> .qm-field-reset {
+.flat [data-row]:not([data-row='nested'], :focus-within) > .qm-field-label-row > .qm-field-reset {
 	visibility: hidden;
 }
 
@@ -644,7 +641,10 @@
 	content: '\a0· Optional';
 	font-weight: 400;
 }
-/* A row's label column has no room for the word beside a date's own hint. */
+/* A label column has no room for the word beside a date's own hint. */
+.flat.column [data-ask='spare'][data-ask-label][data-row] .qm-field-label::after {
+	content: none;
+}
 @container pane (width < 32rem) {
 	.flat.rows [data-ask='spare'][data-ask-label][data-row] .qm-field-label::after {
 		content: none;

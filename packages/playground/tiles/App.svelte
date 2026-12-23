@@ -22,6 +22,7 @@
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import './tiles.css';
 	import '../sheet/flat.css';
+	import '../sheet/column.css';
 
 	/** `solo` is the flat page alone, with no switch to another look. */
 	let { solo = false }: { solo?: boolean } = $props();
@@ -237,6 +238,7 @@
 	}
 	const FIELDS = [
 		['chips', 'Chips'],
+		['column', 'Column'],
 		['rows', 'Rows']
 	] as const;
 	let fields = $state<(typeof FIELDS)[number][0]>('chips');
