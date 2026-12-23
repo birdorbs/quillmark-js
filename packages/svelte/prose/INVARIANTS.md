@@ -48,6 +48,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The editor writes ops at an address, never markdown and never a whole-document re-serialize.** A prose leaf lowers each transaction to a `Change` for `doc.apply`, so anchors move with their text; a scalar, an array or an object goes through the typed writer; structure goes through the card verbs.
 
+**A number is saved as typed or refused.** Every character lands in a number field and the entry is judged when it settles, because a dropped character joins the digits around it into another number. A comma is a decimal point only where the entry cannot be read as thousands, since the decimal key of a comma locale's keypad types nothing else. Rejected: filtering keystrokes, which saved `2.5` as 25; reading `1,500` as either number; and asking the browser's locale, which stores one text as two numbers on two machines.
+
 **A container the writer refuses stands as the field's draft.** An array or an object is written whole, so one bad cell refuses the edits beside it. The editor keeps the value it was refused, the field's controls read it, and the next commit that mends the field stores every edit since. A draft answers only for the stored value it was made over, so a write from elsewhere drops it. Rejected: storing the good cells without the bad one, which writes a value the reader never entered.
 
 **An answer's undo leaves a field another writer has since changed.** ⌘Z reopens the item either way, but the value goes back only where the field still holds what the answer wrote, because the journal hears no write a host makes and putting the old value back over one loses it.
