@@ -161,9 +161,17 @@ class AtomView implements NodeView {
 			this.#grow();
 			this.#draw(this.#input.value, true);
 		});
+		// Chromium leaves the focus on the leaf when a finger, not a mouse, lands on a control in it.
+		this.#panel.addEventListener('click', (e) => {
+			const control = (e.target as Element).closest<HTMLElement>('input, textarea');
+			if (control?.ownerDocument.activeElement !== control) control?.focus();
+		});
 		this.#panel.addEventListener('keydown', (e) => {
-			if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+			if (e.isComposing) return;
+			if ((e.key === 'Backspace' || e.key === 'Delete') && this.#clear()) return e.preventDefault();
+			if (e.key !== 'Enter' && e.key !== 'Escape') return;
 			e.preventDefault();
+			if (e.key === 'Enter' && e.shiftKey && this.#breakRow()) return;
 			// Nothing stands to go back to in one just made, so Escape keeps what was typed.
 			if (e.key === 'Escape' && !isEmptyAtom(this.#node)) this.#restore();
 			else if (!this.#commit()) return;
@@ -216,6 +224,28 @@ class AtomView implements NodeView {
 		const { display } = (this.#node.attrs.props ?? {}) as { display?: unknown };
 		this.dom.classList.toggle('qm-atom-display', this.#type === 'math' && !!display);
 		this.#math?.set(tex, !!display, typed);
+	}
+
+	/** A row begun at the caret of a display equation's input, as TeX spells one, since its source is
+	 *  one line. False for any other. */
+	#breakRow(): boolean {
+		if (!this.dom.classList.contains('qm-atom-display') || this.#input.readOnly) return false;
+		const { selectionStart, selectionEnd } = this.#input;
+		this.#input.setRangeText(' \\\\ ', selectionStart, selectionEnd, 'end');
+		this.#grow();
+		this.#draw(this.#input.value, true);
+		return true;
+	}
+
+	/** The equation or the footnote removed, where its input is already empty: the key that took its
+	 *  last character takes it next. */
+	#clear(): boolean {
+		const pos = this.getPos();
+		if (this.#type === 'ref' || this.#input.value || this.#input.readOnly) return false;
+		if (pos === undefined || !this.view.editable) return false;
+		this.view.focus();
+		this.view.dispatch(this.view.state.tr.delete(pos, pos + this.#node.nodeSize).scrollIntoView());
+		return true;
 	}
 
 	/** The input as tall as what it holds. */
@@ -357,8 +387,9 @@ class AtomView implements NodeView {
 	}
 }
 
-/** Select the atom at `pos` and take the caret into its panel's first control. */
-export function openAtom(view: EditorView, pos: number): void {
+/** Select the atom at `pos` and take the caret into its panel's first control, over all it holds or
+ *  at its `end`. */
+export function openAtom(view: EditorView, pos: number, end = false): void {
 	const { tr } = view.state;
 	view.focus();
 	view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
@@ -367,11 +398,13 @@ export function openAtom(view: EditorView, pos: number): void {
 		(el) => !el.closest('[hidden]')
 	) as HTMLInputElement | HTMLTextAreaElement | undefined;
 	control?.focus();
-	control?.select();
+	if (end && control) control.setSelectionRange(control.value.length, control.value.length);
+	else control?.select();
 }
 
 /**
- * What an atom's selection does past its panel: Enter takes the caret into it; the focus
+ * What an atom's selection does past its panel: Enter or a press on the atom takes the caret into
+ * it, where an arrow key only selects; the focus
  * going anywhere but the panel, a table cell's own view and another field included, takes the
  * selection off; and an equation or a footnote with nothing in it goes with its selection.
  */
@@ -383,6 +416,12 @@ export function atomPlugin(): Plugin {
 				if (event.key !== 'Enter' || !(selection instanceof NodeSelection)) return false;
 				if (!isAtom(selection.node)) return false;
 				openAtom(view, selection.from);
+				return true;
+			},
+			handleClickOn(view, _pos, node, at, event) {
+				if (!view.editable || !isAtom(node)) return false;
+				if (event.shiftKey || event.metaKey || event.ctrlKey) return false;
+				openAtom(view, at, true);
 				return true;
 			}
 		},

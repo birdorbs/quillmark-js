@@ -1,6 +1,6 @@
 // An equation's drawing. KaTeX and its sheet load with the first equation drawn, so a document with
-// none carries neither. TeX it does not read draws as its source: the engine alone says what a
-// render takes (INVARIANTS §"An equation is drawn to be read, never to be judged").
+// none carries neither. A command it does not know draws as its name where it stands, and TeX it
+// cannot read at all as its source: the engine alone says what a render takes (INVARIANTS §"An equation is drawn to be read, never to be judged").
 import type katex from 'katex';
 import type { KatexOptions } from 'katex';
 
@@ -52,17 +52,17 @@ function draw(katex: Katex, into: HTMLElement, tex: string, display: boolean): b
 	// The engine takes rows and columns with no environment round them.
 	for (const spelled of [source, `\\begin{aligned}${source}\\end{aligned}`]) {
 		const drawn = into.ownerDocument.createElement('span');
-		try {
-			katex.render(spelled, drawn, {
-				displayMode: display,
-				output: 'html',
-				strict: false,
-				maxSize: 20,
-				macros: { ...MACROS }
-			});
-		} catch {
-			continue;
-		}
+		katex.render(spelled, drawn, {
+			displayMode: display,
+			output: 'html',
+			strict: false,
+			throwOnError: false,
+			errorColor: 'var(--_qm-ink-label)',
+			maxSize: 20,
+			macros: { ...MACROS }
+		});
+		// The class of TeX it could not read; an unknown command alone draws without it.
+		if (drawn.querySelector('.katex-error')) continue;
 		into.replaceChildren(...drawn.childNodes);
 		return true;
 	}
@@ -78,7 +78,7 @@ export class MathMark {
 
 	/**
 	 * Draw `tex`: its source until KaTeX is in and where KaTeX does not read it. While it is being
-	 * `typed`, TeX that does not read leaves the last drawing standing, so a half-written command
+	 * `typed`, TeX that does not read leaves the last drawing standing, so a half-written group
 	 * does not flash its source.
 	 */
 	set(tex: string, display: boolean, typed = false): void {

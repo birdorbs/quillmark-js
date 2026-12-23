@@ -89,6 +89,34 @@ describe('an equation', () => {
 	});
 });
 
+describe("an equation's input", () => {
+	const key = (view: EditorView, name: string, shiftKey = false) =>
+		input(view).dispatchEvent(
+			new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true })
+		);
+
+	it('Shift+Enter begins a row of a display equation at the caret', () => {
+		const { view, destroy } = selected('$$a$$');
+		input(view).focus();
+		input(view).setSelectionRange(1, 1);
+		key(view, 'Enter', true);
+		expect(input(view).value).toBe('a \\\\ ');
+		expect(panel(view).hidden).toBe(false);
+		destroy();
+	});
+
+	it('Backspace takes the equation once the input is empty, and not before', () => {
+		const { doc, view, destroy } = selected('Inline $x$ here.');
+		input(view).focus();
+		key(view, 'Backspace');
+		expect(doc.main.body.islands).toHaveLength(1);
+		input(view).value = '';
+		key(view, 'Backspace');
+		expect(doc.main.body.islands ?? []).toHaveLength(0);
+		destroy();
+	});
+});
+
 describe('a footnote', () => {
 	it('shows its note in the panel, named on its mark', () => {
 		const { view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');

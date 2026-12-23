@@ -18,8 +18,11 @@ const typeset = (dom: HTMLElement) =>
 
 describe("an equation's drawing", () => {
 	it('shows its source until KaTeX is in, then the last TeX it was given', async () => {
-		vi.resetModules();
-		const fresh = await import('$lib/core/codec/math');
+		// A second instance of the module, since another file's test may have loaded this one's.
+		const instance = '$lib/core/codec/math?unloaded';
+		const fresh = (await import(
+			/* @vite-ignore */ instance
+		)) as typeof import('$lib/core/codec/math');
 		const dom = document.createElement('span');
 		const mark = new fresh.MathMark(dom);
 		mark.set('a', false);
@@ -44,24 +47,31 @@ describe("an equation's drawing", () => {
 	});
 
 	it('shows the source of TeX it does not read', async () => {
-		const { dom } = await drawn('\\nosuch{x}');
+		const { dom } = await drawn('\\frac{x');
 		expect(typeset(dom)).toBe(false);
-		expect(dom.textContent).toBe('$\\nosuch{x}$');
+		expect(dom.textContent).toBe('$\\frac{x$');
+	});
+
+	it('draws round a command it does not know, naming it where it stands', async () => {
+		const { dom } = await drawn('\\alhpa + \\beta');
+		expect(typeset(dom)).toBe(true);
+		expect(dom.textContent).toContain('\\alhpa');
+		expect(dom.textContent).toContain('β');
 	});
 
 	it('keeps the last drawing under TeX half typed', async () => {
 		const { mark, dom } = await drawn('x^2');
 		const before = dom.innerHTML;
-		mark.set('x^2 + \\fra', false, true);
+		mark.set('x^2 + \\frac{a}{', false, true);
 		expect(dom.innerHTML).toBe(before);
-		mark.set('x^2 + \\fra', false);
-		expect(dom.textContent).toBe('$x^2 + \\fra$');
+		mark.set('x^2 + \\frac{a}{', false);
+		expect(dom.textContent).toBe('$x^2 + \\frac{a}{$');
 	});
 
 	it('defines nothing one equation leaves for the next', async () => {
 		const { mark, dom } = await drawn('\\gdef\\mine{y}\\mine');
 		expect(typeset(dom)).toBe(true);
 		mark.set('\\mine', false);
-		expect(typeset(dom)).toBe(false);
+		expect(dom.textContent).toContain('\\mine');
 	});
 });
