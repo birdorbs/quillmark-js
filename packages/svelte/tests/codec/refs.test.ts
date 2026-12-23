@@ -1,0 +1,315 @@
+// @vitest-environment jsdom
+// `@`: a menu of what the document's bibliography and the leaf itself hold, whose pick writes a
+// reference and names its target where nothing had. Typed through `handleTextInput` as a browser
+// types it, and read off what the store holds.
+import { describe, it, expect } from 'vitest';
+import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { undo } from 'prosemirror-history';
+import type { EditorView } from 'prosemirror-view';
+import type { Document } from '@quillmark/wasm';
+import {
+	createField,
+	DEFAULT_REF_STRINGS as S,
+	type FieldController,
+	type LeafViews,
+	type RefMenuState,
+	type RefScope,
+	type SlashState
+} from '$lib/core/codec';
+import { core, example, md, mount, press, quill, viewOf } from './_util.js';
+
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+const BIB = `@article{vaswani, author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
+	title = {Attention Is All You Need}, year = {2017}}
+@book{godel, author = {Kurt G{\\"o}del}, title = {On Undecidable Propositions}, year = {1931}}`;
+
+interface Leaf {
+	doc: Document;
+	view: EditorView;
+	cells(): EditorView[];
+	menu(): RefMenuState | undefined;
+	slash(): SlashState | undefined;
+	/** Run the insert menu's item `name`. */
+	run(name: string): void;
+	names(): string[];
+	markdown(): string;
+	focused(): number;
+	rescope(scope: RefScope): void;
+	destroy(): void;
+}
+
+function body(markdown: string, source: string | null = BIB): Leaf {
+	const doc = example();
+	doc.replace({}, md(markdown));
+	let menu: RefMenuState | undefined;
+	let slash: SlashState | undefined;
+	let focused = 0;
+	let scope: RefScope =
+		source === null
+			? {}
+			: { bibliography: { title: 'Bibliography', source, focus: () => void focused++ } };
+	const field = createField({
+		doc,
+		quill: quill(),
+		addr: {},
+		container: mount(),
+		refs: () => scope,
+		onRefs: (next) => (menu = next),
+		onSlash: (next) => (slash = next)
+	});
+	const view = viewOf(field);
+	view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+	return {
+		doc,
+		view,
+		cells: () => (field as FieldController & LeafViews).nestedViews(),
+		menu: () => menu,
+		slash: () => slash,
+		run: (name) => (field as FieldController & LeafViews).slashPick(name),
+		names: () => menu?.items.map((row) => row.name) ?? [],
+		markdown: () => (core.exportMarkdown(doc.main.body) as string).trim(),
+		focused: () => focused,
+		rescope: (next) => {
+			scope = next;
+			(field as FieldController & LeafViews).refreshRefs();
+		},
+		destroy: () => field.destroy()
+	};
+}
+
+function type(view: EditorView, text: string): void {
+	for (const ch of text) {
+		const { from, to } = view.state.selection;
+		const plain = () => view.state.tr.insertText(ch, from, to);
+		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
+			view.dispatch(plain());
+	}
+}
+
+const spelled = (markdown: string): string => (core.exportMarkdown(md(markdown)) as string).trim();
+
+const PAPER = `## Prior Work
+
+![d](sun.png)
+
+: The Sun, drawn.
+
+| a |
+| --- |
+| 1 |
+
+: Totals by year. {#tbl:mine}
+
+$$a+b$$
+
+## Thanks {.unnumbered}
+
+See x`;
+
+describe('what `@` lists', () => {
+	it('is the bibliography, then what the leaf holds in its order, each with its kind', () => {
+		const leaf = body(PAPER);
+		type(leaf.view, ' @');
+		expect(leaf.menu()!.items.map((row) => [row.name, row.kind])).toEqual([
+			[S.refCitation(['Vaswani', 'Shazeer', 'Parmar'], '2017'), S.refKind('citation')],
+			[S.refCitation(['Gödel'], '1931'), S.refKind('citation')],
+			['Prior Work', S.refKind('section')],
+			['The Sun, drawn.', S.refKind('figure')],
+			['Totals by year.', S.refKind('table')],
+			['a+b', S.refKind('equation')]
+		]);
+		leaf.destroy();
+	});
+
+	it.each([
+		['shaz', ['Vaswani et al., 2017']],
+		['GODEL', ['Gödel, 1931']],
+		['undec', ['Gödel, 1931']],
+		['fig', ['The Sun, drawn.']],
+		['drawn', ['The Sun, drawn.']],
+		['tbl', ['Totals by year.']],
+		['raw', []]
+	])('`@%s` narrows it by the start of any word a row holds', (query, names) => {
+		const leaf = body(PAPER);
+		type(leaf.view, ` @${query}`);
+		expect(leaf.names()).toEqual(names);
+		leaf.destroy();
+	});
+
+	it('opens at a word boundary, never inside a word, an address or code', () => {
+		for (const [lead, opens] of [
+			['me', false],
+			[' ', true],
+			[' (', true],
+			[' `a', false]
+		] as const) {
+			const leaf = body('See x');
+			type(leaf.view, `${lead}@`);
+			expect(leaf.menu() !== undefined, JSON.stringify(lead)).toBe(opens);
+			leaf.destroy();
+		}
+		const code = body('```\nx\n```');
+		type(code.view, ' @');
+		expect(code.menu()).toBeUndefined();
+		code.destroy();
+	});
+
+	it('matching nothing leaves Enter and the text to the writer', () => {
+		const leaf = body('See x');
+		type(leaf.view, ' @nobody');
+		expect(leaf.names()).toEqual([]);
+		press(leaf.view, 'Enter');
+		expect(leaf.doc.main.body.text).toBe('See x @nobody\n');
+		expect(leaf.doc.main.body.islands ?? []).toEqual([]);
+		leaf.destroy();
+	});
+});
+
+describe('a pick', () => {
+	it('cites an entry in place of the run, the caret after it', () => {
+		const leaf = body('See x');
+		type(leaf.view, ' @vas');
+		press(leaf.view, 'Enter');
+		type(leaf.view, '.');
+		expect(leaf.markdown()).toBe(spelled('See x [@vaswani].'));
+		leaf.destroy();
+	});
+
+	it('names a target that had no name, and both go in one undo', () => {
+		const leaf = body(PAPER);
+		type(leaf.view, ' @sun');
+		const before = JSON.stringify(leaf.doc.main.body);
+		press(leaf.view, 'Enter');
+		expect(leaf.markdown()).toContain(': The Sun, drawn. {#fig:the-sun-drawn}');
+		expect(leaf.markdown()).toMatch(/@fig:the-sun-drawn$/);
+		undo(leaf.view.state, leaf.view.dispatch);
+		expect(JSON.stringify(leaf.doc.main.body)).toBe(before);
+		leaf.destroy();
+	});
+
+	it('keeps the name a target has', () => {
+		const leaf = body(PAPER);
+		type(leaf.view, ' @totals');
+		press(leaf.view, 'Enter');
+		expect(leaf.markdown()).toContain('{#tbl:mine}');
+		expect(leaf.markdown()).toMatch(/@tbl:mine$/);
+		leaf.destroy();
+	});
+
+	it('gives no two targets one name', () => {
+		const leaf = body('## Work\n\n## Work\n\n$$a$$ {#eq:1}\n\n$$b$$\n\nSee x');
+		const pick = (query: string, down: number) => {
+			type(leaf.view, ` @${query}`);
+			for (let i = 0; i < down; i++) press(leaf.view, 'ArrowDown');
+			press(leaf.view, 'Enter');
+		};
+		pick('sec', 0);
+		pick('sec', 1);
+		pick('b', 0);
+		expect(leaf.markdown()).toMatch(/@sec:work @sec:work-2 @eq:2$/);
+		leaf.destroy();
+	});
+
+	it('names a caption with no ASCII in it by number', () => {
+		const leaf = body('![d](a.png)\n\n: 太陽\n\nSee x');
+		type(leaf.view, ' @太');
+		press(leaf.view, 'Enter');
+		expect(leaf.markdown()).toMatch(/@fig:1$/);
+		leaf.destroy();
+	});
+
+	it('in a table cell points into the leaf the table is in, in one undo', () => {
+		const leaf = body('## Work\n\n| a |\n| --- |\n| x |');
+		const cell = leaf.cells().at(-1)!;
+		cell.dispatch(cell.state.tr.setSelection(Selection.atEnd(cell.state.doc)));
+		type(cell, ' @wor');
+		expect(leaf.names()).toEqual(['Work']);
+		const before = JSON.stringify(leaf.doc.main.body);
+		press(cell, 'Enter');
+		expect(leaf.markdown()).toContain('{#sec:work}');
+		expect(leaf.markdown()).toContain('x @sec:work |');
+		undo(leaf.view.state, leaf.view.dispatch);
+		expect(JSON.stringify(leaf.doc.main.body)).toBe(before);
+		leaf.destroy();
+	});
+});
+
+describe('the insert menu’s two references', () => {
+	const offered = (leaf: Leaf): string[] => {
+		type(leaf.view, ' /');
+		return leaf.slash()!.items;
+	};
+
+	it('are offered where there is something for each to name', () => {
+		for (const [markdown, source, citation, reference] of [
+			['See x', null, false, false],
+			['See x', '', true, false],
+			['## Work\n\nSee x', null, false, true]
+		] as const) {
+			const leaf = body(markdown, source);
+			const items = offered(leaf);
+			expect(items.includes('citation'), `${source} citation`).toBe(citation);
+			expect(items.includes('reference'), `${markdown} reference`).toBe(reference);
+			leaf.destroy();
+		}
+	});
+
+	it('each open the menu over its own kind', () => {
+		const leaf = body('## Work\n\nSee x');
+		offered(leaf);
+		leaf.run('reference');
+		expect(leaf.names()).toEqual(['Work']);
+		press(leaf.view, 'Escape');
+		expect(leaf.doc.main.body.text).not.toContain('@');
+		offered(leaf);
+		leaf.run('citation');
+		expect(leaf.names()).toHaveLength(2);
+		leaf.destroy();
+	});
+
+	it('over an empty bibliography, the one row goes to its field', () => {
+		const leaf = body('See x', '');
+		offered(leaf);
+		leaf.run('citation');
+		expect(leaf.names()).toEqual([S.refNoEntries('Bibliography')]);
+		press(leaf.view, 'Enter');
+		expect(leaf.focused()).toBe(1);
+		expect(leaf.doc.main.body.text).not.toMatch(/[@/]/);
+		leaf.destroy();
+	});
+});
+
+describe('a reference says', () => {
+	const mark = (leaf: Leaf) => leaf.view.dom.querySelector<HTMLElement>('.qm-atom')!;
+
+	it('what it names, and that it names nothing once the engine has said so', () => {
+		const leaf = body('See [@vaswani]');
+		expect(mark(leaf).title).toContain('Attention Is All You Need');
+		expect(mark(leaf).classList.contains('qm-ref-unresolved')).toBe(false);
+		leaf.rescope({ unresolved: new Set(['vaswani']) });
+		expect(mark(leaf).title).toBe(S.refUnresolved('vaswani'));
+		expect(mark(leaf).classList.contains('qm-ref-unresolved')).toBe(true);
+		leaf.destroy();
+	});
+
+	it('nothing of a key the engine has not spoken of', () => {
+		const leaf = body('See [@nobody]');
+		expect(mark(leaf).title).toBe('');
+		expect(mark(leaf).classList.contains('qm-ref-unresolved')).toBe(false);
+		leaf.destroy();
+	});
+});
+
+it('selecting past a picked reference reaches it as one thing', () => {
+	const leaf = body('See x');
+	type(leaf.view, ' @vas');
+	press(leaf.view, 'Enter');
+	const { state } = leaf.view;
+	expect(state.selection).toBeInstanceOf(TextSelection);
+	expect(NodeSelection.create(state.doc, state.selection.from - 1).node.attrs.islandType).toBe(
+		'ref'
+	);
+	leaf.destroy();
+});

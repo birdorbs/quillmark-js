@@ -24,6 +24,7 @@ import {
 	offsetToPM
 } from '$lib/core/codec';
 import { linebreakPlugin } from '$lib/core/codec/breaks.js';
+import { SLASH_COMMANDS } from '$lib/core/codec/slash.js';
 import {
 	assertPositionInverse,
 	contentEqual,
@@ -31,7 +32,8 @@ import {
 	unnamed,
 	keyDriver,
 	md,
-	normalize
+	normalize,
+	run
 } from './_util.js';
 
 // ── A deterministic PRNG (mulberry32) ───────────────────────────────────────
@@ -178,7 +180,8 @@ describe('generative decode → lower round-trip', () => {
 
 // ── The chain the leaf runs, under the same generator ────────────────────────
 // `decode → press → pmToContent → lower → apply`, against a real `Document`,
-// with the gestures drawn from the keys `bodyKeymap` binds falling through to
+// with the gestures drawn from the insert menu's commands and the keys
+// `bodyKeymap` binds falling through to
 // `baseKeymap`, over the normalizer the leaf mounts beneath them — the composition
 // `proseLeafPlugins` assembles, so precedence is under test alongside the codec. Four
 // assertions per step, and the first is the one the pure round-trip cannot make:
@@ -236,6 +239,7 @@ function gesture(r: () => number, state: EditorState): EditorState {
 	const roll = r();
 	if (roll < 0.1) return type(state, pick(r, SHORTHANDS));
 	if (roll < 0.22) return type(state, pick(r, WORDS));
+	if (roll < 0.32) return run(state, pick(r, Object.values(SLASH_COMMANDS))) ?? state;
 	return press(state, pick(r, KEYS));
 }
 

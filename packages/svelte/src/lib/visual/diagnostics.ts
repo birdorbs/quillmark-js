@@ -96,6 +96,29 @@ export function routeAndResolve(
 	return out;
 }
 
+/**
+ * The keys no reference resolves, by the leaf each stands in: a mark on the reference itself
+ * (`codec/refs.ts`), and never a line under the leaf.
+ */
+export function unresolvedRefs(
+	diagnostics: Diagnostic[] | undefined,
+	cardIds: readonly string[]
+): Map<string, Set<string>> {
+	const out = new Map<string, Set<string>>();
+	for (const { code, path, args } of diagnostics ?? []) {
+		const named = args?.key;
+		if (code !== 'ref::unresolved' || !path || typeof named !== 'string') continue;
+		const key = nearestAddrForFieldPath(path);
+		const resolved = key && resolveCardKey(key, cardIds);
+		if (!resolved) continue;
+		const leaf = fieldKeyToString(resolved);
+		const held = out.get(leaf);
+		if (held) held.add(named);
+		else out.set(leaf, new Set([named]));
+	}
+	return out;
+}
+
 // ── Inside a field ──────────────────────────────────────────────────────────
 // Routing lands a diagnostic on the field that holds it (`nearestAddrForFieldPath`:
 // an `Addr` reaches a root and one field and no deeper). What the field then does

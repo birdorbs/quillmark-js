@@ -98,6 +98,7 @@
 		controlKind,
 		isContainer,
 		shortCell,
+		takesLines,
 		schemaAt,
 		cardSections,
 		cardTitle,
@@ -121,6 +122,7 @@
 		resolveCardKey,
 		routeAndResolve,
 		mergeDiagnostics,
+		unresolvedRefs,
 		type FieldKey,
 		type RoutedDiagnostic
 	} from './diagnostics.js';
@@ -132,6 +134,7 @@
 	import { raiseGuidance } from './guidance.js';
 	import { familiesOf, registerFaces } from './fonts.js';
 	import { setAttachments } from './attachments.js';
+	import { setPaper } from './paper.js';
 	import Card from './Card.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import FormatPopover from './FormatPopover.svelte';
@@ -1603,6 +1606,31 @@
 			? { ...standing, main: drafted(standing.main), cards: standing.cards.map(drafted) }
 			: standing
 	);
+
+	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
+	const bibField = $derived(
+		Object.entries(schemaOf(quill).main?.fields ?? {}).find(([, schema]) => takesLines(schema))
+	);
+	const bibSource = $derived.by(() => {
+		if (!bibField) return '';
+		const { values, provenance } = model.main;
+		const held = values[bibField[0]] ?? ghostDefault(provenance[bibField[0]]);
+		return typeof held === 'string' ? held : '';
+	});
+	const bibliography = $derived(
+		bibField && {
+			title: fieldTitle(...bibField),
+			source: bibSource,
+			focus: () => void focusField(fieldPathForAddr({ field: bibField[0] }, [])!)
+		}
+	);
+	const lostRefs = $derived(unresolvedRefs(diagnostics, cardIds));
+	setPaper({
+		get bibliography() {
+			return bibliography;
+		},
+		unresolved: (key) => lostRefs.get(key)
+	});
 
 	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and

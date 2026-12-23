@@ -1,0 +1,216 @@
+// The run a trigger character opens and the menu over it, shared by `/` (`slash.ts`) and `@`
+// (`refs.ts`). A trigger typed at a word boundary starts a run, the text typed after it filters a
+// list, and a pick consumes exactly the run.
+//
+// The plugin owns the whole menu model (the run, the query, the highlighted index, the offers) and
+// the chrome owns only its pixels, so ↑/↓/Enter/Escape are the leaf's keys while the caret stays
+// in the contenteditable, not a focus-taking listbox that would move the selection a pick is
+// measured against.
+import { keydownHandler } from 'prosemirror-keymap';
+import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
+import type { EditorProps, EditorView } from 'prosemirror-view';
+import { rangeAnchor, type RangeAnchor } from './anchor.js';
+import { ISLAND_SLOT } from './islands.js';
+import { joinStep } from './undo.js';
+
+/**
+ * A menu as the chrome sees it: the offers the query matched, the keyboard's cursor, and the
+ * trigger's anchor to hang off. `undefined` is a closed menu. An empty `items` is a live trigger
+ * with nothing to offer, drawn as nothing: the run is the shape of the text and the menu the shape
+ * of the match, so a query typed past the last match can narrow back into one.
+ */
+export interface MenuState<T> {
+	items: T[];
+	index: number;
+	query: string;
+	/**
+	 * The trigger's caret to hang off, live rather than measured (`anchor.ts`): an open menu
+	 * outlives any one scroll position.
+	 */
+	anchor: RangeAnchor;
+}
+
+/**
+ * The live trigger: where its character sits, what has been typed after it, and which offer the
+ * keyboard is on. `scope` narrows the offers of a run a command opened, whose character that
+ * command typed.
+ */
+export interface TriggerRun {
+	from: number;
+	query: string;
+	index: number;
+	scope?: string;
+}
+
+type TriggerMeta =
+	{ op: 'dismiss' } | { op: 'index'; index: number } | { op: 'open'; scope: string };
+
+/** What tells one trigger from another. */
+export interface Trigger<T> {
+	key: PluginKey<TriggerRun | null>;
+	char: string;
+	/** Whether the character just typed at `pos` opens a run. */
+	opensAt(state: EditorState, pos: number): boolean;
+	/** The offers a live run has. */
+	offers(state: EditorState, run: TriggerRun): T[];
+	/** Consume the run and do what `item` names. */
+	pick(view: EditorView, run: TriggerRun, item: T): void;
+}
+
+/** The trigger run's text: everything between its character and the caret, `null` once the run is
+ *  over. A space ends it: a menu that survives one is a menu that eats a sentence. */
+function runQuery(state: EditorState, char: string, from: number): string | null {
+	const { head, empty } = state.selection;
+	if (!empty || head <= from) return null;
+	if (state.doc.textBetween(from, from + 1, ISLAND_SLOT, ISLAND_SLOT) !== char) return null;
+	const text = state.doc.textBetween(from + 1, head, ISLAND_SLOT, ISLAND_SLOT);
+	return /[\s￼]/.test(text) ? null : text;
+}
+
+/** Mark `tr` as ending the run. */
+export function ending<T>(trigger: Trigger<T>, tr: Transaction): Transaction {
+	return tr.setMeta(trigger.key, { op: 'dismiss' } satisfies TriggerMeta);
+}
+
+/** Mark `tr`, which leaves the caret after the trigger's character, as opening a run over the
+ *  offers of `scope`. */
+export function opening(
+	key: PluginKey<TriggerRun | null>,
+	tr: Transaction,
+	scope: string
+): Transaction {
+	return tr.setMeta(key, { op: 'open', scope } satisfies TriggerMeta);
+}
+
+/** Close the menu. The text stays as typed, but for the character a command typed to open it. */
+function dismiss<T>(trigger: Trigger<T>, view: EditorView, run: TriggerRun): void {
+	const tr = ending(trigger, view.state.tr);
+	if (run.scope === undefined || run.query) view.dispatch(tr);
+	else joinStep(() => view.dispatch(tr.delete(run.from, run.from + 1)));
+}
+
+/** Move the keyboard cursor onto the offer `named` picks out (a pointer entering an item): one
+ *  highlight lane. */
+export function highlight<T>(
+	trigger: Trigger<T>,
+	view: EditorView,
+	named: (item: T) => boolean
+): void {
+	const run = trigger.key.getState(view.state);
+	const index = run ? trigger.offers(view.state, run).findIndex(named) : -1;
+	if (index < 0) return;
+	view.dispatch(view.state.tr.setMeta(trigger.key, { op: 'index', index } satisfies TriggerMeta));
+}
+
+/**
+ * The trigger plugin. It holds the run in PM state, so a caret move out of it, an undo or a
+ * re-hydrate fail the recompute and close the menu without a listener. A dismissal edits no text;
+ * only a pick does, consuming exactly the run.
+ *
+ * Its keys decline on an empty offer list rather than a dead run (§`MenuState`), so a body with no
+ * menu on screen keeps Enter, Escape and the arrows as it had them. Mounted ahead of every other
+ * link that binds them: Escape has three claimants over a table (this menu, the format popover, an
+ * island selection), and this is the innermost that can be open over a caret in text.
+ */
+export function triggerPlugin<T>(
+	trigger: Trigger<T>,
+	onState: (state: MenuState<T> | undefined, view: EditorView) => void,
+	decorations?: EditorProps['decorations']
+): Plugin<TriggerRun | null> {
+	const { key } = trigger;
+	const live = (state: EditorState): { run: TriggerRun; items: T[] } | undefined => {
+		const run = key.getState(state);
+		const items = run ? trigger.offers(state, run) : [];
+		return run && items.length ? { run, items } : undefined;
+	};
+	const move =
+		(delta: number) =>
+		(state: EditorState, dispatch?: (tr: Transaction) => void): boolean => {
+			const menu = live(state);
+			if (!menu) return false;
+			const { run, items } = menu;
+			const index = (run.index + delta + items.length) % items.length;
+			dispatch?.(state.tr.setMeta(key, { op: 'index', index } satisfies TriggerMeta));
+			return true;
+		};
+	return new Plugin<TriggerRun | null>({
+		key,
+		state: {
+			init: () => null,
+			apply: (tr, prev, _old, next) => {
+				const meta = tr.getMeta(key) as TriggerMeta | undefined;
+				if (meta?.op === 'dismiss') return null;
+				if (meta?.op === 'open')
+					return { from: next.selection.head - 1, query: '', index: 0, scope: meta.scope };
+				if (meta?.op === 'index' && prev) return { ...prev, index: meta.index };
+				if (prev) {
+					const from = tr.mapping.map(prev.from, -1);
+					const query = runQuery(next, trigger.char, from);
+					if (query === null) return null;
+					// A query nothing matches keeps the run and loses the menu (§`MenuState`);
+					// ending the run would leave only the bare character as the way back.
+					return { ...prev, from, query, index: query === prev.query ? prev.index : 0 };
+				}
+				if (!tr.docChanged || !next.selection.empty) return null;
+				const head = next.selection.head;
+				const typed = next.doc.textBetween(Math.max(0, head - 1), head, ISLAND_SLOT, ISLAND_SLOT);
+				if (typed !== trigger.char) return null;
+				return trigger.opensAt(next, head - 1) ? { from: head - 1, query: '', index: 0 } : null;
+			}
+		},
+		props: {
+			...(decorations && { decorations }),
+			handleKeyDown: keydownHandler({
+				ArrowDown: move(1),
+				ArrowUp: move(-1),
+				Enter: (state, _dispatch, view) => {
+					const menu = live(state);
+					if (!menu || !view) return false;
+					const { run, items } = menu;
+					trigger.pick(view, run, items[Math.min(run.index, items.length - 1)]!);
+					return true;
+				},
+				Escape: (state, _dispatch, view) => {
+					const menu = live(state);
+					if (!menu || !view) return false;
+					dismiss(trigger, view, menu.run);
+					return true;
+				}
+			}),
+			// A run belongs to a focused caret. A blur dispatches no transaction, so the run outlives
+			// it while the chrome's outside-press layer closes the menu; refocusing the same caret
+			// would leave the surface shut over keys it still claims. An item's own press never
+			// reaches here: the chrome swallows its `mousedown`.
+			handleDOMEvents: {
+				blur: (view) => {
+					const run = key.getState(view.state);
+					if (run) dismiss(trigger, view, run);
+					return false;
+				}
+			}
+		},
+		view: (view) => {
+			// One report per state, and only when something the chrome draws changed.
+			let last = '';
+			const push = () => {
+				const run = key.getState(view.state);
+				const signature = run ? `${run.from}\0${run.query}\0${run.index}` : '';
+				if (signature === last) return;
+				last = signature;
+				if (!run) return onState(undefined, view);
+				const items = trigger.offers(view.state, run);
+				onState(
+					{
+						items,
+						index: Math.min(run.index, Math.max(0, items.length - 1)),
+						query: run.query,
+						anchor: rangeAnchor(view, run.from, run.from)
+					},
+					view
+				);
+			};
+			push();
+			return { update: push, destroy: () => last && onState(undefined, view) };
+		}
+	});
+}

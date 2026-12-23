@@ -35,7 +35,8 @@ export type { TextCap } from './cap.js';
 
 // Writer-supplied images: the host's store, which turns image authoring on.
 export { imageUrl, IMAGE_TYPES, inlineIslandView } from './images.js';
-export type { AttachmentStore } from './images.js';
+export { DEFAULT_IMAGE_STRINGS } from './images.js';
+export type { AttachmentStore, ImageStrings } from './images.js';
 
 // The table island's chrome vocabulary: the visual tier's `strings` set extends it,
 // so the island's wording is overridden beside every other key.
@@ -43,9 +44,15 @@ export { DEFAULT_TABLE_STRINGS } from './table-view.js';
 export type { TableChromeStrings } from './table-view.js';
 
 // The slash menu: the codec owns the model and the picks, the chrome the words and
-// the pixels (`visual/SlashMenu.svelte` is the only off-barrel caller).
+// the pixels (`visual/TriggerMenu.svelte` is the only off-barrel caller).
 export { DEFAULT_SLASH_STRINGS } from './slash.js';
 export type { SlashState, SlashStrings } from './slash.js';
+
+// References: the `@` menu's model and picks, and what a leaf's references can name past its own
+// content.
+export { DEFAULT_REF_STRINGS } from './refs.js';
+export type { Bibliography, RefKind, RefMenuState, RefRow, RefScope, RefStrings } from './refs.js';
+export { bibEntries } from './bibtex.js';
 
 // The body's way out by the keyboard: the codec owns the keys and the hint's element,
 // the visual tier's `strings` set its wording.

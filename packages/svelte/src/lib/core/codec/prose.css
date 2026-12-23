@@ -99,6 +99,59 @@ li.ProseMirror-selectednode::after {
 	color: var(--_qm-ink-label);
 }
 
+/* What an atom's panel stands on: a surface over the text. */
+.ProseMirror .qm-island-panel {
+	box-sizing: border-box;
+	padding: var(--_qm-space);
+	border: var(--_qm-border-width) solid var(--_qm-border);
+	border-radius: var(--_qm-radius);
+	background: var(--_qm-surface-raised);
+	box-shadow: var(--_qm-lift);
+	font-family: var(--_qm-font);
+	font-size: var(--_qm-text-body);
+	font-style: normal;
+	/* mint: the panel is chrome over a line that may be set bold */
+	font-weight: normal;
+	line-height: var(--_qm-leading-body);
+	text-align: start;
+	white-space: normal;
+	z-index: 2;
+}
+.ProseMirror .qm-island-panel[hidden] {
+	display: none;
+}
+
+/* A choice in the leaf's chrome: a native select, unboxed as a chip is, its own arrow kept to
+   the glyph rung. */
+.ProseMirror .qm-picker {
+	box-sizing: border-box;
+	min-block-size: var(--_qm-tap-min);
+	padding: 0 var(--_qm-space);
+	border: none;
+	border-radius: var(--_qm-radius-inner);
+	background: transparent;
+	font: inherit;
+	font-family: var(--_qm-font);
+	font-size: var(--_qm-text-label);
+	line-height: 1;
+	color: var(--_qm-ink-label);
+	cursor: pointer;
+	field-sizing: content;
+}
+.ProseMirror .qm-picker option {
+	background: var(--_qm-surface-raised);
+	color: var(--_qm-ink);
+}
+.ProseMirror .qm-picker[hidden] {
+	display: none;
+}
+@media (hover: hover) {
+	.ProseMirror .qm-picker:hover {
+		background: var(--_qm-surface-hover);
+		color: var(--_qm-ink);
+	}
+}
+
 /* ── The positive half ───────────────────────────────────────────────────────
    What the reset leaves bare, and the whole of it: every mark and node `schema.ts`
    emits, minus the four the UA already renders correctly (`strong`, `em`, `u`, `s`)
@@ -188,12 +241,21 @@ li.ProseMirror-selectednode::after {
 	position: absolute;
 	inset-block-start: calc(100% + var(--_qm-space));
 	inset-inline-start: 0;
-	inline-size: 20em;
-	z-index: 1;
+	inline-size: 28em;
 }
 .ProseMirror .qm-atom-input {
 	display: block;
 	inline-size: 100%;
+	overflow: hidden;
+	resize: none;
+}
+.ProseMirror :is([data-qm-island='math'], [data-qm-island='ref']) ~ .qm-atom-panel .qm-atom-input {
+	font-family: var(--_qm-font-mono);
+	font-size: var(--_qm-text-label);
+}
+/* A reference whose key names nothing, as the engine reported it (`refs.ts`). */
+.ProseMirror .qm-ref-unresolved [data-qm-island='ref'] {
+	text-decoration: underline wavy var(--_qm-danger);
 }
 .ProseMirror .qm-atom-held {
 	display: block;
@@ -204,19 +266,36 @@ li.ProseMirror-selectednode::after {
 .ProseMirror .qm-atom-held[hidden] {
 	display: none;
 }
-/* A writer's picture alone in its paragraph is a block at its own size, no wider than the
-   leaf, its alt input under it while the picture is selected. One that shares its line is a
-   glyph of it, one em tall as a render draws it, its alt input hung below the line so the line
-   keeps its height. */
+/* A writer's picture alone in its paragraph is a block at its own size or the share of the leaf it
+   holds, no wider than the leaf. Its alt text and its width stand in a panel over its foot while
+   the picture is selected, so nothing under it moves. One that shares its line is a glyph of it,
+   one em tall as a render draws it, its panel hung below the line. */
 .ProseMirror [data-qm-island='image'] {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--_qm-space);
 	max-inline-size: 100%;
+	scroll-margin-block: calc(2 * var(--_qm-space-5));
+}
+/* The mark ProseMirror stands before an atom that opens a line, which over a block picture is a
+   line of its own; upstream's own rule is `!important`. The one after it stays: it is the line the
+   arrows reach the picture by. */
+.ProseMirror .ProseMirror-separator:has(+ [data-qm-island='image']:not(.qm-image-inline)) {
+	display: none !important;
+}
+.ProseMirror .qm-image-panel {
+	position: absolute;
+	inset-block-end: var(--_qm-space);
+	inset-inline-start: var(--_qm-space);
+	display: flex;
+	gap: var(--_qm-space);
+	inline-size: 24em;
+	max-inline-size: calc(100% - var(--_qm-space-2));
 }
 .ProseMirror .qm-image-alt {
-	align-self: stretch;
+	flex: 1;
+	min-inline-size: 0;
 }
 .ProseMirror .qm-image {
 	max-inline-size: 100%;
@@ -224,7 +303,6 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror [data-qm-island='image'].qm-image-inline {
 	display: inline-block;
-	position: relative;
 	vertical-align: baseline;
 }
 .ProseMirror .qm-image-inline .qm-image {
@@ -233,12 +311,10 @@ li.ProseMirror-selectednode::after {
 	inline-size: auto;
 	border-radius: 0;
 }
-.ProseMirror .qm-image-inline .qm-image-alt {
-	position: absolute;
-	inset-block-start: calc(100% + var(--_qm-space));
+.ProseMirror .qm-image-inline .qm-image-panel {
+	inset-block: calc(100% + var(--_qm-space)) auto;
 	inset-inline-start: 0;
-	inline-size: 20em;
-	z-index: 1;
+	max-inline-size: none;
 }
 
 /* A link takes the surface's ink (the UA's blue is the `#8cf` defect again) and a
@@ -449,18 +525,15 @@ li.ProseMirror-selectednode::after {
    inset from the prose edge instead of a tap target plus one.
 
    `margin-top: 0` overrides the sibling-gap rule rather than going negative: the band
-   absorbs the gap, at both ends. A negative margin would hang the band over the
-   neighbouring block, and an `opacity: 0` control is still hit-tested, so it would take
-   that block's presses. The `.ProseMirror` qualifier is what makes the override hold
+   absorbs the gap above. A negative margin
+   would hang the band over the neighbouring block, and an `opacity: 0` control is still
+   hit-tested, so it would take that block's presses. The `.ProseMirror` qualifier is what makes the override hold
    wherever the island lands: the gap rule's container arm outweighs a bare class, and
    loses to this one on order alone, for an island inside a list item or a quote, both
    of which the schema admits. */
 .ProseMirror .qm-table-island {
 	margin-top: 0;
 	margin-left: calc(var(--_qm-space-3) * -1);
-}
-.ProseMirror > .qm-table-island + * {
-	margin-top: 0;
 }
 /* Width from above, never from the columns. The scroller below caps at `100%` of this
    box, and a percentage is no cap while an ancestor is being sized to what it holds: a

@@ -9,11 +9,13 @@
 	import {
 		createField,
 		type FieldController,
+		type RefMenuState,
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
 	import type { LeafRegistry } from './leaves.js';
-	import SlashMenu from './SlashMenu.svelte';
+	import TriggerMenu from './TriggerMenu.svelte';
+	import { paper } from './paper.js';
 	import { wording } from './strings.js';
 	import { attachments } from './attachments.js';
 	import { dropPlansOnLeave, review } from './review.svelte.js';
@@ -129,6 +131,17 @@
 	 * trigger mounting on the block schema alone. */
 	let slash: SlashState | undefined = $state();
 
+	/** The `@` menu's, pushed the same way. */
+	let refs: RefMenuState | undefined = $state.raw();
+
+	/** What this leaf's references can name past its own words, and which name nothing. */
+	const papers = paper();
+	const lost = $derived(JSON.stringify([...(papers?.unresolved(leafKey) ?? [])]));
+	const refScope = $derived({
+		bibliography: papers?.bibliography,
+		unresolved: new Set(JSON.parse(lost) as string[])
+	});
+
 	// The codec's own schema predicate (`leafSchema`: `inline` is one textblock at either
 	// type), so the box a leaf draws and the schema it holds cannot disagree.
 	const block = $derived(!inline);
@@ -189,6 +202,11 @@
 				onSlash: (next) => {
 					slash = next;
 				},
+				refs: () => refScope,
+				refStrings: () => t.strings,
+				onRefs: (next) => {
+					refs = next;
+				},
 				onReview: (id, action) => reviewing.heard(id, action, leafKey),
 				onReviewPoint: (id) => reviewing.point(id),
 				onReviewWriting: (on) => reviewing.writing(on),
@@ -221,6 +239,11 @@
 	});
 	$effect(() => {
 		controller?.setFallback(fallback);
+	});
+
+	$effect(() => {
+		void refScope;
+		controller?.refreshRefs();
 	});
 
 	$effect(() => {
@@ -259,12 +282,24 @@
 		<span id={heldId} class="qm-prose-held-note">{t.strings.proseHeld}</span>
 	{/if}
 </div>
-<SlashMenu
-	menu={slash}
-	leaf={() => controller}
+<TriggerMenu
+	menu={slash && {
+		...slash,
+		rows: slash.items.map((id) => ({ id, name: t.strings.slashName(id), token: `/${id}` }))
+	}}
+	leaf={() => controller?.el}
 	label={t.strings.slashLabel}
-	name={t.strings.slashName}
 	position={t.strings.slashPosition}
+	onPick={(id) => controller?.slashPick(id)}
+	onPoint={(id) => controller?.slashFocus(id)}
+/>
+<TriggerMenu
+	menu={refs && { ...refs, rows: refs.items }}
+	leaf={() => controller?.el}
+	label={t.strings.refLabel}
+	position={t.strings.slashPosition}
+	onPick={(id) => controller?.refPick(id)}
+	onPoint={(id) => controller?.refFocus(id)}
 />
 
 <style>
