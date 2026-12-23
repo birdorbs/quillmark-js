@@ -315,6 +315,10 @@
 	 On the editable rather than on the wrapper, which is what makes that line part of the
 	 body: height the wrapper holds is height outside the `contenteditable`, where a press
 	 lands no caret. */
+	.qm-prose-block {
+		/* A figure's parts stand side by side by the leaf's width (`prose.css`). */
+		container-type: inline-size;
+	}
 	.qm-prose-block :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-body));
 	}

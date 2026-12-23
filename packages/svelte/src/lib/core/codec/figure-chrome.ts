@@ -85,6 +85,12 @@ const captionOf = (figure: PMNode): { node: PMNode; offset: number } | undefined
 /** How many blocks stand in `figure` beside its caption. */
 const partCount = (figure: PMNode): number => figure.childCount - (captionOf(figure) ? 1 : 0);
 
+/** How many of a figure's parts stand side by side. */
+function columnsOf(figure: PMNode): number {
+	const { columns } = figure.attrs.props as { columns?: unknown };
+	return typeof columns === 'number' ? columns : 1;
+}
+
 interface Held {
 	node: PMNode;
 	pos: number;
@@ -216,8 +222,11 @@ export const dropCaption: Command = (state, dispatch) => {
  *  it and of a cell would go. */
 export function figureView(node: PMNode): NodeView {
 	const dom = document.createElement('figure');
-	const draw = ({ attrs }: PMNode) =>
-		dom.setAttribute('data-qm-figure', JSON.stringify(attrs.props));
+	const draw = (figure: PMNode) => {
+		dom.setAttribute('data-qm-figure', JSON.stringify(figure.attrs.props));
+		dom.classList.toggle('qm-figure-columns', columnsOf(figure) > 1);
+		dom.style.setProperty('--_columns', String(columnsOf(figure)));
+	};
 	draw(node);
 	return {
 		dom,
@@ -228,6 +237,16 @@ export function figureView(node: PMNode): NodeView {
 			return true;
 		}
 	};
+}
+
+/** The cell of its figure's columns the block at `pos` stands in, by row and column: stated on the
+ *  block and on the line under it alike, or the line would take the next part's. */
+function cellOf(doc: PMNode, pos: number): string | undefined {
+	const $pos = doc.resolve(pos);
+	const columns = $pos.parent.type.name === 'figure' ? columnsOf($pos.parent) : 1;
+	if (columns === 1) return undefined;
+	const index = $pos.index();
+	return `${Math.floor(index / columns) + 1} / ${(index % columns) + 1}`;
 }
 
 /** A button that runs where the caret stands: its press leaves the focus where it is. */
@@ -294,9 +313,8 @@ class Bar {
 				const { parent, depth } = tr.doc.resolve(to);
 				if (parent.type.name !== 'figure') return;
 				const pos = tr.doc.resolve(to).before(depth);
-				const { columns } = parent.attrs.props as { columns?: unknown };
 				tr.insert(to, picture);
-				if (partCount(parent) === 1 && columns === undefined) setProps(tr, pos, { columns: 2 });
+				if (partCount(parent) === 1 && columnsOf(parent) === 1) setProps(tr, pos, { columns: 2 });
 				tr.setSelection(NodeSelection.create(tr.doc, to + 1)).scrollIntoView();
 			}
 		});
@@ -307,7 +325,7 @@ class Bar {
 		const { figure } = standing(this.view.state);
 		if (!figure) return;
 		const s = this.strings();
-		const { placement, span, columns } = figure.node.attrs.props as Record<string, unknown>;
+		const { placement, span } = figure.node.attrs.props as Record<string, unknown>;
 		this.dom.setAttribute('aria-label', s.figureLabel);
 		syncPicker(this.#placement, s.figurePlacement, String(placement ?? ''), (value) =>
 			s.figurePlacementOption((value || undefined) as FigurePlacement | undefined)
@@ -315,8 +333,7 @@ class Bar {
 		syncPicker(this.#span, s.figureSpan, span === 'page' ? 'page' : '', (value) =>
 			s.figureSpanOption(value === 'page')
 		);
-		const count = typeof columns === 'number' ? columns : 1;
-		syncPicker(this.#columns, s.figureColumns, String(count), (value) =>
+		syncPicker(this.#columns, s.figureColumns, String(columnsOf(figure.node)), (value) =>
 			s.figureColumnsOption(Number(value))
 		);
 		this.#columns.hidden = partCount(figure.node) < 2;
@@ -380,9 +397,11 @@ export function figureChromePlugin(strings: () => FigureStrings): Plugin<number 
 				const at = block && captionFor(state.doc, block);
 				if (block && at) {
 					const words = strings().captionAdd;
+					const cell = at === 'wrap' ? cellOf(state.doc, block.pos) : undefined;
 					const toDOM = (view: EditorView) => {
 						const line = document.createElement('div');
 						line.className = 'qm-figure-chrome qm-caption-line';
+						if (cell) line.style.gridArea = cell;
 						const add = button('qm-caption-add qm-focus-ring', () => {
 							captionHere(view.state, view.dispatch);
 							view.focus();
@@ -395,9 +414,14 @@ export function figureChromePlugin(strings: () => FigureStrings): Plugin<number 
 						at === 'wrap'
 							? block.pos + block.node.nodeSize
 							: at.figure.pos + at.figure.node.nodeSize - 1;
-					found.push(
-						Decoration.widget(end, toDOM, { ...spec, side: -1, key: `caption-line:${words}` })
-					);
+					if (cell)
+						found.push(
+							Decoration.node(block.pos, block.pos + block.node.nodeSize, {
+								style: `grid-area: ${cell}`
+							})
+						);
+					const key = `caption-line:${cell}:${words}`;
+					found.push(Decoration.widget(end, toDOM, { ...spec, side: -1, key }));
 				}
 				return DecorationSet.create(state.doc, found);
 			},

@@ -108,6 +108,23 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
+/* A figure of several across stands its parts in that many equal columns, each on its row's foot so
+   their captions line up, and its caption under them all. In a narrow leaf they stack. */
+@container (min-width: 28rem) {
+	.ProseMirror figure.qm-figure-columns {
+		display: grid;
+		grid-template-columns: repeat(var(--_columns), minmax(0, 1fr));
+		align-items: end;
+		gap: var(--_qm-space-3);
+	}
+	.ProseMirror figure.qm-figure-columns > * {
+		margin-top: 0;
+	}
+	.ProseMirror figure.qm-figure-columns > figcaption {
+		grid-column: 1 / -1;
+	}
+}
+
 /* What a figure's controls and an atom's panel stand on: a surface over the text. */
 .ProseMirror .qm-island-panel {
 	box-sizing: border-box;
@@ -198,6 +215,14 @@ li.ProseMirror-selectednode::after {
 	position: absolute;
 	inset-block-start: calc((var(--_qm-space-3) - var(--_qm-tap-min)) / 2);
 	inset-inline-start: 0;
+}
+/* The line under a figure of several across has no cell among its parts, unless it is one part's. */
+@container (min-width: 28rem) {
+	.ProseMirror figure.qm-figure-columns > .qm-caption-line:not([style]) {
+		position: absolute;
+		inset-block-end: var(--_qm-space-3);
+		inset-inline-start: var(--_qm-space-3);
+	}
 }
 /* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
    empty: the caption line takes it. */

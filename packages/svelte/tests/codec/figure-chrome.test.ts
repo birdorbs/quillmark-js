@@ -92,6 +92,21 @@ const IMAGE = '![d](sun.png)';
 const TABLE = '| a |\n| --- |\n| 1 |';
 const CODE = '```rust\nfn f() {}\n```';
 
+it('a part and the line under it share a cell, so no other part moves', () => {
+	const { view, destroy } = body(
+		`<qm-figure columns="2">\n\n${IMAGE}\n\n${TABLE}\n\n${IMAGE}\n\n</qm-figure>\n\n: All.`
+	);
+	const cell = (el: Element | null) => (el as HTMLElement).style.gridArea;
+	select(view, 'island_inline');
+	expect(cell(line(view)!.parentElement)).toBe('1 / 1');
+	select(view, 'island_block');
+	expect(cell(line(view)!.parentElement)).toBe('1 / 2');
+	expect(cell(view.dom.querySelector('.qm-table-island'))).toBe('1 / 2');
+	choose(view, S.figureColumns, '1');
+	expect(cell(line(view)!.parentElement)).toBe('');
+	destroy();
+});
+
 describe('the caption line', () => {
 	it.each([
 		['a picture', IMAGE, 'island_inline'],
