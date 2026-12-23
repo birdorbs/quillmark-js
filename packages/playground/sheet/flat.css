@@ -658,10 +658,13 @@
 /* A choice left blank says the same, in place of its dash. */
 .flat [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown {
 	font-size: 0;
+	line-height: 0;
 }
 .flat [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown::after {
 	content: var(--invite);
+	display: block;
 	font-size: 0.875rem;
+	line-height: 1.25rem;
 	color: var(--_qm-ink-label);
 }
 /* The help glyph takes no press until it shows, and then none past its own box. */
