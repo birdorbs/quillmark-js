@@ -33,6 +33,8 @@
 		/** An `enum?` cell, which prints `none` unset rather than its blank, and so ghosts
 		 *  `strings.optionalGhost` there. */
 		optional?: boolean;
+		/** The blank may stand, and the closed trigger says so where the quill names no blank. */
+		blank?: boolean;
 		/** Accessible name for a trigger nothing else names: an object property, whose
 		 * name is the field label plus the property's. A field's own trigger takes `id`
 		 * instead and is named by the `<label for>` beside it (the trigger is a
@@ -62,6 +64,7 @@
 		fallback,
 		blankTitle,
 		optional = false,
+		blank = false,
 		label,
 		id,
 		labelledBy,
@@ -97,7 +100,13 @@
 	/** The member the list checks: the pick, or the default that prints while unset. */
 	const checked = $derived(unset ? (ghostsMember ? fallback : undefined) : local);
 	/** What the closed trigger shows: the pick, or the ghosted default while unset. */
-	const shown = $derived(unset ? ghostText : dash(local));
+	const shown = $derived(
+		blank && !ghostsMember && !blankTitle
+			? t.strings.optionalGhost
+			: unset
+				? ghostText
+				: dash(local)
+	);
 
 	/** The root to portal into: `document.body` would escape the consumer's dials
 	 * along with the editor's subtree. `undefined` falls back to bits-ui's default. */
@@ -136,6 +145,7 @@
 			<Select.Content
 				collisionBoundary={portalTarget ?? []}
 				strategy="absolute"
+				align="start"
 				sideOffset={spacePx(wrapEl)}
 				aria-labelledby={labelledBy}
 				aria-label={labelledBy ? undefined : label}
@@ -213,17 +223,12 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	/* The value is one line however long it runs, and the glyph beside it keeps its rung:
-	   the box is an inset plus one line box (controls.css), which a value that wraps
-	   stands two lines tall, and a flex glyph with nothing holding it gives its width up
-	   to the text first and is gone by the time the row is tight. The pair is the same
-	   guard the element summary takes over its own title, and `min-width` is the half
-	   that lets the text shrink at all. */
+	/* A value longer than its box wraps, so it is read whole where a cut one reads as another
+	   choice's start. `min-width` lets the text shrink to where it wraps, and the glyph beside
+	   it keeps its rung. */
 	.qm-select-shown {
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	/* The chevron is chrome, so it takes the label rung the other chrome glyphs take: at
 	   `ink` beside a written value it read as part of the value. */
@@ -247,7 +252,9 @@
 	 adds over a menu is here: it spans its trigger rather than its own content, it
 	 scrolls past a screenful, and it marks the value already stored. */
 	.qm-select-content {
+		box-sizing: border-box;
 		min-width: var(--bits-select-anchor-width);
+		max-width: var(--bits-select-content-available-width);
 		max-height: 16rem;
 		overflow-y: auto;
 	}

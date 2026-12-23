@@ -82,7 +82,11 @@ export interface CardModel {
 	 * to a declared kind re-projects it, delete removes it. Always `false` for `main`.
 	 */
 	unschemable: boolean;
-	/** Raw `$ext.editor.title` override (composable cards). */
+	/** The field that names the card on the page ({@link titleFieldOf}), drawn as its heading
+	 *  and out of its section. {@link CardModel.sections} opens on it alone. */
+	titleField?: string;
+	/** Raw `$ext.editor.title` override (composable cards), empty under a
+	 *  {@link CardModel.titleField}, which leaves nothing to rename. */
 	titleOverride: string;
 	/** The header an unrenamed card shows ({@link cardTitle} below its rename rung),
 	 *  which the rename input ghosts (composable cards). */
@@ -772,13 +776,27 @@ export function fieldTitle(key: string, schema: QuillFieldSchema): string {
 	return schema.title ?? humanize(key);
 }
 
+/** The longest choice, in characters, that reads on one line in half a phone's column. */
+const SHORT_CHOICE = 14;
+
 /**
- * Whether a field asks to share a row when its `ui.compact` is undeclared: a control
- * whose type bounds its width. Text never does, its type saying nothing of whether a
- * value is a rank or a subject line, so a short text field asks with `compact: true`.
+ * Whether the type alone bounds a value to half a line: a date, a number, a switch, or a
+ * choice of short words. A time beside a date does not fit one, and a choice among long
+ * names is as long as its longest. Text never is, its type saying nothing of whether a
+ * value is a rank or a subject line.
  */
-function packsByDefault(control: ControlKind): boolean {
-	return control === 'date' || control === 'enum' || control === 'number' || control === 'boolean';
+function shortByType(schema: QuillFieldSchema): boolean {
+	switch (controlKind(schema)) {
+		case 'date':
+			return baseType(schema) !== 'datetime';
+		case 'enum':
+			return (schema.values ?? []).every((v) => String(v).length <= SHORT_CHOICE);
+		case 'number':
+		case 'boolean':
+			return true;
+		default:
+			return false;
+	}
 }
 
 /** Project a card schema's `fields` map (declaration = key order) into models. A
@@ -791,7 +809,7 @@ export function fieldModels(cardSchema: Pick<QuillCardSchema, 'fields'>): FieldM
 			schema,
 			control,
 			group: schema.ui?.group,
-			compact: schema.ui?.compact ?? packsByDefault(control),
+			compact: schema.ui?.compact ?? shortByType(schema),
 			label: fieldTitle(name, schema),
 			description: schema.description,
 			...leafFlags(schema)
@@ -882,16 +900,53 @@ export function cardSections(cardSchema: QuillCardSchema): GroupSection[] {
 	return [...panels, ...groupSections(grouped, order, (g) => groupLabel(cardSchema, g))];
 }
 
+/** Whether a stored value is no answer: absent, or a text, a list or a map holding nothing. */
+export function blankValue(v: unknown): boolean {
+	if (v == null) return true;
+	if (typeof v === 'string') return v === '';
+	if (typeof v !== 'object') return false;
+	if (Array.isArray(v)) return v.length === 0;
+	const { text, blocks } = v as Partial<Content>;
+	if (typeof text === 'string' && blocks) return text === '';
+	return Object.keys(v).length === 0;
+}
+
+/** Whether a field's format lets it stay blank: an optional cell, or a `default:` that is
+ *  itself blank. */
+export function mayStayBlank(f: QuillFieldSchema): boolean {
+	return optionalCell(f) || (f.default !== undefined && blankValue(f.default));
+}
+
+/** Whether `v` stands as a blank the format allows, which the control says in the empty box. An
+ *  optional cell answered with an empty value prints empty and is no longer unanswered. */
+export function restsBlank(f: QuillFieldSchema, v: unknown): boolean {
+	return optionalCell(f) ? v == null : mayStayBlank(f) && blankValue(v);
+}
+
+/** Whether a field, or a property inside an object, still owes an answer: blank, with no
+ *  `default:` to print and no leave to stay blank. */
+function owed(f: QuillFieldSchema, value: unknown): boolean {
+	if (optionalCell(f) || f.default !== undefined) return false;
+	if (controlKind(f) !== 'object') return blankValue(value);
+	const held = (value ?? {}) as Record<string, unknown>;
+	return Object.entries(f.properties ?? {}).some(([key, sub]) => owed(sub, own(held, key)));
+}
+
 /**
- * The group section a card opens on first mount, or `null` when it opens none: a card with a body
- * opens all closed, so its headers lead into the body rather than a panel standing between the
- * fields and the page, and a card without one opens its first. All-collapsed on a bodiless card
- * would disclose nothing of what is behind the chevrons, and a rule keyed on document state would
- * move the opening under a user as they fill.
+ * The group section a card opens on first mount, or `null` when it opens none: the first one
+ * holding a field that still owes an answer, so what a blank document asks for is on screen.
+ * With nothing owed, a card with a body opens all closed, its headers leading into the body,
+ * and a card without one opens its first, all closed disclosing nothing of what it holds.
+ * Read once, at the mount: a section answered under the reader stays open.
  */
-export function initialExpandedGroup(sections: GroupSection[], hasBody: boolean): string | null {
-	if (hasBody) return null;
-	return sections.find((s) => s.group != null)?.group ?? null;
+export function initialExpandedGroup(
+	sections: GroupSection[],
+	hasBody: boolean,
+	values: Record<string, unknown> = {}
+): string | null {
+	const named = sections.filter((s) => s.group != null);
+	const owing = named.find((s) => s.fields.some((f) => owed(f.schema, own(values, f.name))));
+	return (owing ?? (hasBody ? undefined : named[0]))?.group ?? null;
 }
 
 /** How wide a field sits in its section grid. */
@@ -939,11 +994,12 @@ function packable(f: FieldModel): boolean {
 }
 
 /**
- * Consecutive packable fields are `cell`s the grid auto-places, and a run of one is `full`:
- * alone, a field would stand in a narrow track that reads as truncated against the width it
- * leaves empty. A longer run's last cell carries its `tail`, which the grid spends at the
- * capacity it stands at, so the last of three spans the row at two tracks and shares it at
- * four. Everything else is `full`. No width is measured.
+ * Consecutive packable fields are `cell`s the grid auto-places. A field alone in its run is
+ * `full`, whatever its type: a box is narrow only where another shares its row, so its width
+ * says nothing else, and an empty half never reads as a missing neighbour. A longer run's last
+ * cell carries its `tail`, which the grid spends at the capacity it stands at, so the last of
+ * three spans the row at two tracks and shares it at four. Everything else is `full`. Placed
+ * by the schema alone, so nothing moves as a value is typed, and no width is measured.
  */
 export function placeFields(fields: FieldModel[]): PlacedField[] {
 	const out: PlacedField[] = [];
@@ -1005,17 +1061,48 @@ export function kindTitle(cardSchema: QuillCardSchema | undefined, kind: string)
 }
 
 /**
- * A card instance's header: the per-instance `$ext.editor.title` rename; else the
- * kind's schema `title`, which names every instance alike; else the instance's own
- * first short text cell ({@link firstShortText}); else the humanized kind. Empty
- * renames fall through, so a cleared rename reverts to what the schema says.
+ * The field the host names as `kind`'s title, where the kind declares it as one line of text;
+ * `undefined` for any other, so a stale name draws the field where its section has it.
+ */
+export function titleFieldOf(
+	cardSchema: QuillCardSchema | undefined,
+	kind: string,
+	titleFields: Readonly<Record<string, string>> | undefined
+): string | undefined {
+	const name = own(titleFields, kind);
+	const field = name === undefined ? undefined : own(cardSchema?.fields, name);
+	return field && controlKind(field) === 'prose' && shortCell(field) ? name : undefined;
+}
+
+/** `sections` opening on the title field alone, ahead of the ungrouped fields, so the order a
+ *  card is read, landed in and reviewed in is the order it is drawn in. */
+export function titleFirst(sections: GroupSection[], name: string | undefined): GroupSection[] {
+	const title = sections.flatMap((s) => s.fields).find((f) => f.name === name);
+	if (!title) return sections;
+	return [
+		{ group: undefined, label: '', fields: [title] },
+		...sections
+			.map((s) => ({ ...s, fields: s.fields.filter((f) => f !== title) }))
+			.filter((s) => s.fields.length)
+	];
+}
+
+/**
+ * A card instance's header: the title field's own words, where the host names one; else the
+ * per-instance `$ext.editor.title` rename; else the kind's schema `title`, which names every
+ * instance alike; else the instance's own first short text cell ({@link firstShortText}); else
+ * the humanized kind. Empty renames fall through, so a cleared rename reverts to what the
+ * schema says.
  */
 export function cardTitle(
 	cardSchema: QuillCardSchema | undefined,
 	kind: string,
 	values: Record<string, unknown>,
-	extTitle: string | undefined
+	extTitle: string | undefined,
+	titleField?: string
 ): string {
+	const field = titleField === undefined ? undefined : own(cardSchema?.fields, titleField);
+	if (field) return firstShortText({ [titleField!]: field }, values) ?? kindTitle(cardSchema, kind);
 	if (extTitle && extTitle.trim()) return extTitle;
 	const t = cardSchema?.title;
 	if (t && t.trim()) return t;

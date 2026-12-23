@@ -16,7 +16,7 @@ Changes other than looks are in the [README §Customizing](README.md#customizing
 <VisualEditor {doc} {quill} />
 ```
 
-There is nothing to import: each component brings its own stylesheet, and paints the ground behind it as well as the cards on it. It takes the width you give it.
+There is nothing to import: each component brings its own stylesheet, and paints its own page, margins included. It takes the width you give it.
 
 - **In a pane of fixed height**, add `class="qm-pane"`. The editor then scrolls inside the pane and leaves room after the last card. Without it the editor grows and your page scrolls. The preview always scrolls.
 - **With a bar over the foot of the pane**, set `scroll-padding-block-end` on the same element to the bar's height, so the caret stays above it. If the bar is taller than `40vh`, set `--qm-tail` to its height as well, so the last card can scroll clear.
@@ -35,7 +35,7 @@ Set any of the `--qm-*` properties on an ancestor of the component. Every colour
 }
 ```
 
-`--qm-bg` is the colour of a card, not of the ground behind the cards, which is derived a step darker. To make the ground match your page, set a `background` on `.qm-editor`. Give `--qm-bg` and `--qm-fg` real colours, never `transparent` or `inherit`: borders and muted text are mixed from them.
+`--qm-bg` is the colour of a field, not of the page the fields stand on, which is derived a step darker. To make that page match yours, set a `background` on `.qm-editor`: a card's title takes it too, where it rides over the text scrolling under it. Give `--qm-bg` and `--qm-fg` real colours, never `transparent` or `inherit`: borders and muted text are mixed from them.
 
 ### The dials
 
@@ -43,7 +43,7 @@ Two values in the second column are the light and the dark default.
 
 | Token                  | Default                                | What it sets                                                          |
 | ---------------------- | -------------------------------------- | --------------------------------------------------------------------- |
-| `--qm-bg`              | `#fff` / `#272729`                     | A card, and the paper of the preview                                  |
+| `--qm-bg`              | `#fff` / `#272729`                     | A field, and the paper of the preview                                 |
 | `--qm-fg`              | `#1c1c1c` / `#d7dadc`                  | Text, labels and borders                                              |
 | `--qm-accent`          | `#71717a` / `#a1a1aa`                  | Focus rings, active marks, and the preview's mark on the active field |
 | `--qm-danger`          | `#9e1518` / `#f9786c`                  | Errors and the delete icon                                            |
@@ -53,7 +53,7 @@ Two values in the second column are the light and the dark default.
 | `--qm-font-size`       | `0.875rem`, `1rem` on a touch screen   | The size of a control, which the other sizes follow                   |
 | `--qm-font-paper`      | `--qm-font`                            | The font of a card's body text                                        |
 | `--qm-font-paper-size` | one step over `--qm-font-size`         | The size of a card's body text                                        |
-| `--qm-radius`          | `8px`                                  | The corners of cards and popovers. Controls take half                 |
+| `--qm-radius`          | `8px`                                  | The corners of fields and popovers. What stands inside one takes half |
 | `--qm-space`           | `0.25rem`                              | The unit every gap is a multiple of                                   |
 | `--qm-tail`            | `40vh`                                 | The room after the last card in a `.qm-pane`                          |
 

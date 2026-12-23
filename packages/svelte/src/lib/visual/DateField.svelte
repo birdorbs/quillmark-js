@@ -403,7 +403,9 @@
 							data-default={follows === 'default' ? '' : undefined}
 							onclick={toggle}
 						>
-							<Icon name={follows ? 'calendar-check' : 'calendar'} />{t.strings.dateToday}
+							<Icon name={follows ? 'calendar-check' : 'calendar'} /><span
+								class="qm-date-today-word">{t.strings.dateToday}</span
+							>
 						</button>
 					{/if}
 				{/snippet}
@@ -415,6 +417,25 @@
 <style>
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
+	/* The container is the field's own box: half a phone's line holds a date and the toggle's
+	   glyph, and not its word, which stays its name. */
+	.qm-date-wrap {
+		display: block;
+		container-type: inline-size;
+	}
+	/* A table's column is as wide as the date in it, which a container's is not. */
+	:global(.qm-object-bare) .qm-date-wrap {
+		container-type: normal;
+	}
+	@container (max-width: 13rem) {
+		.qm-date-today-word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
 	/* The box is `.qm-control-box` (controls.css), carried on the primitive's own
 	   element beside `.qm-focus-ring-within`; the segments inherit its size and ink
 	   rungs, so the field and its neighbours agree without a second rule. */
@@ -423,6 +444,11 @@
 		align-items: center;
 		width: 100%;
 		box-sizing: border-box;
+		/* A time beside a date is wider than half a phone's line. */
+		flex-wrap: wrap;
+	}
+	:global(.qm-object-bare) .qm-date-wrap :global(.qm-date) {
+		flex-wrap: nowrap;
 	}
 	/* The ring rides `.qm-focus-ring-within` (controls.css) rather than the plain
 	   marker: focus lives on the segment, so it rings the field, not the segment
@@ -462,8 +488,8 @@
 		color: var(--_qm-ink-label);
 	}
 	/* The toggle's state is its fill and its glyph, never the pointer: a hover fill
-	 would read as pressed. Off, it rests hidden where a pointer can reveal it, still
-	 holding its width so the digits never shift. It sits inside the box's line, so
+	 would read as pressed. Off, it rests hidden until the pointer or the focus is in the
+	 field, still holding its width so the digits never shift. It sits inside the box's line, so
 	 the box stands as tall as the inputs beside it. Its pad sits inside the box's
 	 inset, so its label ends on the column the digits start on from the other side,
 	 and its fill stands about as far off the box's end as off its top and bottom. */
@@ -495,9 +521,7 @@
 	.qm-date-today[data-default] {
 		color: var(--_qm-ink-default);
 	}
-	@media (hover: hover) {
-		.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] {
-			opacity: 0;
-		}
+	.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] {
+		opacity: 0;
 	}
 </style>

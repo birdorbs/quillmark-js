@@ -21,9 +21,9 @@
  one-line text cell, what tells one row from the next, open or closed, so opening a row
  leaves its name where it was; a record with none is titled `Item` and its 1-based number. The words are no part of the
  row's name, which keeps the number.
- Open, the summary keeps its chevron and its remove where they stood, and
+ Open, the summary keeps its triangle and its remove where they stood, and
  lets its box go: a line at the tap rung over the subform, so the one thing a press
- on it moves is the chevron. Each row opens and closes on its own: a
+ on it moves is the triangle. Each row opens and closes on its own: a
  press on a summary toggles that row, and opening one leaves every other where it
  stands, so a landing never folds the row the author was in. A list of one record
  draws it open, on mount and whenever a remove leaves one: its summary would only be
@@ -163,7 +163,7 @@
 	import DiagnosticList from './DiagnosticList.svelte';
 	import './controls.css';
 
-	/** The disclosure glyph, at the size a panel header's own chevron takes: one
+	/** The disclosure glyph, at the size a panel header's own takes: one
 	 *  disclosure figure per surface, so it is one glyph at one size. */
 	const CHEVRON = 16;
 
@@ -188,6 +188,8 @@
 		labelId?: string;
 		/** Where the description parks, for the group's `aria-describedby`. */
 		descriptionId?: string;
+		/** The field is blank and may stay so ({@link FieldLabel}). */
+		blank?: boolean;
 		/** The field's control id: the base an `object` element's subform derives its
 		 * properties' own names from, one `-e-<element id>` segment down, so each open
 		 * record's cells carry real `<label for>` pairs like every other control. */
@@ -221,6 +223,7 @@
 		description,
 		labelId,
 		descriptionId,
+		blank = false,
 		idBase,
 		contentAt,
 		onCommit,
@@ -391,6 +394,10 @@
 			control !== 'boolean' &&
 			arr.length === 0 &&
 			(max == null || max > 0)
+	);
+	/** What the standing row ghosts: that the list may stay empty, else what typing there does. */
+	const standingWords = $derived(
+		blank && !ids.length ? t.strings.optionalGhost : t.strings.arrayStanding
 	);
 	/** Whether the standing row is drawn: a gesture lands on it, which holds no element yet. */
 	const onStanding = $derived(standing && ids.length === 0 && !added.length);
@@ -1127,51 +1134,194 @@
 			<span></span>
 		{/if}
 	</div>
-	<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
+	<!-- One box: the rows, and the add under them as its last line. An empty list's one line to
+	     type in is a field like any other and draws its own, and where there is none to type in
+	     the add stands on the page, a box being where a value goes. -->
+	<div class={['qm-array-tile', { 'qm-tile': !onStanding && !rowless }]}>
+		<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
-	{#if table}
-		<div
-			class={['qm-array-rows qm-array-table qm-wash', { empty: rowless }]}
-			data-default={defaulted ? '' : undefined}
-			bind:this={rowsEl}
-		>
+		{#if table}
 			<div
-				class="qm-array-table-scroller"
-				data-overflow={tableOverflow ? '' : undefined}
-				data-scrolled={tableScrolled ? '' : undefined}
-				style:--table-cols={columns.length}
-				style:--table-tracks={tracks}
-				{@attach trackOverflow}
+				class={['qm-array-rows qm-array-table qm-wash', { empty: rowless }]}
+				data-default={defaulted ? '' : undefined}
+				bind:this={rowsEl}
 			>
-				<!-- The header names the columns, so a cell carries no label of its own: its
+				<div
+					class="qm-array-table-scroller"
+					data-overflow={tableOverflow ? '' : undefined}
+					data-scrolled={tableScrolled ? '' : undefined}
+					style:--table-cols={columns.length}
+					style:--table-tracks={tracks}
+					{@attach trackOverflow}
+				>
+					<!-- The header names the columns, so a cell carries no label of its own: its
 				     accessible name is the row's and the column's composed (`ObjectField`). The
 				     guidance affordance rides the header, being the column's rather than any
 				     one cell's. -->
-				<div class="qm-array-table-head">
-					<span class="qm-array-table-head-start"></span>
-					{#each columns as [key, sub] (key)}
-						<div
-							class={[
-								'qm-array-table-col',
-								{
-									mark: controlKind(sub) === 'boolean',
-									figure: controlKind(sub) === 'number',
-									prose: controlKind(sub) === 'prose'
-								}
-							]}
+					<div class="qm-array-table-head">
+						<span class="qm-array-table-head-start"></span>
+						{#each columns as [key, sub] (key)}
+							<div
+								class={[
+									'qm-array-table-col',
+									{
+										mark: controlKind(sub) === 'boolean',
+										figure: controlKind(sub) === 'number',
+										prose: controlKind(sub) === 'prose'
+									}
+								]}
+							>
+								<FieldLabel
+									label={fieldTitle(key, sub)}
+									descriptionId={idBase != null
+										? propertyDomIds(idBase, key).description
+										: undefined}
+									description={sub.description}
+								/>
+							</div>
+						{/each}
+						<span class="qm-array-table-head-end"
+							><Icon name="arrow-right" class="qm-table-more" size={CHEVRON} /></span
 						>
-							<FieldLabel
-								label={fieldTitle(key, sub)}
-								descriptionId={idBase != null ? propertyDomIds(idBase, key).description : undefined}
-								description={sub.description}
+					</div>
+					{#each ids as id, k (id)}
+						{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
+								item,
+								after,
+								k
+							)}{/each}
+						<!-- svelte-ignore a11y_no_static_element_interactions -->
+						<div
+							class={['qm-array-row qm-array-table-row qm-wash', { lifted: drag.lifted(k) }]}
+							data-drop={drag.dropSide(k)}
+							data-qm-index={k}
+							bind:this={rowEls[id]}
+							onkeydown={(e) => onRowKey(e, k)}
+							onpastecapture={(e) => onRowPaste(e, k)}
+							{...removedRow(k)}
+						>
+							{@render handle(k)}
+							<ObjectField
+								bare
+								bind:this={cellEls[id]}
+								{idBase}
+								value={(arr[k] ?? {}) as Record<string, unknown>}
+								properties={items?.properties}
+								label={rowName(k)}
+								contentAt={(path) => readAt([k, ...path])}
+								onCommit={(obj) => commitElement(k, obj)}
+								onCellKey={(e, column) => onElementKey(e, k, column)}
+								diagnostics={routed.below.get(k)}
+								review={innerReview(k)}
 							/>
+							{@render removeButton(k, true)}
 						</div>
 					{/each}
-					<span class="qm-array-table-head-end"
-						><Icon name="chevron-right" class="qm-table-more" size={CHEVRON} /></span
-					>
+					{#each added as { item }, n (item.id)}{@render addedRow(
+							item,
+							item.after,
+							arr.length + n
+						)}{/each}
 				</div>
+			</div>
+		{:else if control === 'object'}
+			<div
+				class={['qm-array-rows qm-wash', { empty: rowless }]}
+				data-default={defaulted ? '' : undefined}
+				bind:this={rowsEl}
+			>
+				<!-- A row animates its moves, so it is its keyed block's only child, and a member a review
+			     puts in front of it is drawn after the rows and set in place by its flex order. -->
 				{#each ids as id, k (id)}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<!-- The handler catches a key from the controls inside the row and adds no
+				     interaction of the row's own: the row is no tab stop. -->
+					<div
+						class={[
+							'qm-array-row qm-element qm-wash',
+							{ open: open.has(id), lifted: drag.lifted(k) }
+						]}
+						style:order={2 * k + 1}
+						data-drop={drag.dropSide(k)}
+						data-qm-index={k}
+						bind:this={rowEls[id]}
+						animate:reorder={arm.armed}
+						onkeydown={(e) => onRowKey(e, k)}
+						{...removedRow(k)}
+					>
+						<!-- The head is the row in collapsed form, and it is a box: the element IS
+					     a value, the way the enum trigger is, and the slab's grammar (the box's
+					     end-side corners) needs corners to take. So a list of records measures
+					     like a list of inputs whatever the element type. -->
+						<div class="qm-element-head">
+							{@render handle(k)}
+							<button
+								type="button"
+								class="qm-control-box qm-focus-ring qm-element-summary"
+								aria-expanded={open.has(id)}
+								aria-label={elementName(k)}
+								aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace"
+								onclick={() => toggleRow(id)}
+								onkeydown={(e) => onSummaryKey(e, k)}
+							>
+								<!-- Leading, and it rotates: trailing is the figure for pushing a new
+							     screen, where this unfolds in place. Same glyph, same rotation and
+							     same rung as a panel header's, so the surface has one disclosure. -->
+								<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
+								{#if preview(k)}
+									<span class="qm-element-preview">{preview(k)}</span>
+								{:else}
+									<span class="qm-element-title">{t.strings.elementItem(k + 1)}</span>
+								{/if}
+								{#if removal(k)}
+									<span class="qm-review-tag">{t.strings.reviewRemoveCard}</span>
+								{/if}
+							</button>
+							<div class="qm-row-actions">
+								{@render removeButton(k)}
+							</div>
+						</div>
+						{#if open.has(id)}
+							<ObjectField
+								bind:this={objEls[id]}
+								value={(arr[k] ?? {}) as Record<string, unknown>}
+								properties={items?.properties}
+								label={rowName(k)}
+								idBase={idBase != null ? `${idBase}-e-${id}` : undefined}
+								contentAt={(path) => readAt([k, ...path])}
+								onCommit={(obj) => commitElement(k, obj)}
+								diagnostics={routed.below.get(k)}
+								review={innerReview(k)}
+							/>
+							<ReviewRows entries={ownReview(k).filter((e) => e.item !== removal(k))} member />
+						{:else}
+							<!-- A collapsed row draws no cell, so what its cells would have said is said
+						     under the head, where the row can be seen: the message names the leaf. -->
+							<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
+							<ReviewRows entries={rowKept(k)} member />
+						{/if}
+					</div>
+				{/each}
+				{#each ids as _, k (k)}{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
+							item,
+							after,
+							k,
+							2 * k
+						)}{/each}{/each}
+				{#each added as { item }, n (item.id)}{@render addedRow(
+						item,
+						item.after,
+						arr.length + n,
+						2 * arr.length + 1
+					)}{/each}
+			</div>
+		{:else}
+			<div
+				class={['qm-array-rows qm-wash', { empty: rowless, joined }]}
+				data-default={defaulted ? '' : undefined}
+				bind:this={rowsEl}
+			>
+				{#each rowIds as id, k (id)}
 					{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
 							item,
 							after,
@@ -1179,29 +1329,93 @@
 						)}{/each}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
-						class={['qm-array-row qm-array-table-row qm-wash', { lifted: drag.lifted(k) }]}
+						class={[
+							'qm-array-row qm-wash',
+							{ standing: id === standingId, lifted: drag.lifted(k) }
+						]}
 						data-drop={drag.dropSide(k)}
 						data-qm-index={k}
+						{...removedRow(k)}
 						bind:this={rowEls[id]}
 						onkeydown={(e) => onRowKey(e, k)}
-						onpastecapture={(e) => onRowPaste(e, k)}
-						{...removedRow(k)}
 					>
-						{@render handle(k)}
-						<ObjectField
-							bare
-							bind:this={cellEls[id]}
-							{idBase}
-							value={(arr[k] ?? {}) as Record<string, unknown>}
-							properties={items?.properties}
-							label={rowName(k)}
-							contentAt={(path) => readAt([k, ...path])}
-							onCommit={(obj) => commitElement(k, obj)}
-							onCellKey={(e, column) => onElementKey(e, k, column)}
-							diagnostics={routed.below.get(k)}
-							review={innerReview(k)}
-						/>
-						{@render removeButton(k, true)}
+						{#if id !== standingId}{@render handle(k)}{/if}
+						{#if control === 'prose'}
+							<ProseValue
+								bind:this={els[id]}
+								content={() => readAt([k])}
+								value={arr[k]}
+								proposed={rowText(k)}
+								plaintext={leafFlags(items).plaintext}
+								block={multiline}
+								paragraphs={leafFlags(items).paragraphs}
+								cap={textCap(items)}
+								label={rowName(k)}
+								placeholder={id === standingId ? standingWords : undefined}
+								onChange={(rt) => commitElement(k, rt)}
+								lines={multiline
+									? undefined
+									: {
+											room: () => (max == null ? Infinity : max - Math.max(arr.length, 1)),
+											onLines: (rt, below, caret) => spill(k, rt, below, caret),
+											onJoin: (dir) => join(dir < 0 ? k - 1 : k)
+										}}
+								onKey={(e) => onElementKey(e, k)}
+							/>
+						{:else if control === 'number'}
+							<NumberField
+								value={rowShown(k) as number | undefined}
+								proposed={rowNumber(k)}
+								integer={items != null && baseType(items) === 'integer'}
+								placeholder={id === standingId ? standingWords : undefined}
+								label={rowName(k)}
+								onCommit={(v) => commitElement(k, v)}
+								onEnter={() => numberEntered(k)}
+							/>
+						{:else if control === 'enum'}
+							<!-- The blank is an element's empty answer, drawn as an unanswered one. -->
+							<EnumField
+								value={(rowShown(k) as string | undefined) || undefined}
+								values={items?.values ?? []}
+								blankTitle={items?.ui?.blank_title}
+								blank={blank && id === standingId}
+								label={rowName(k)}
+								onCommit={(v) => commitRow(k, v)}
+								proposing={!!rowOwn(k)}
+							/>
+						{:else if control === 'boolean'}
+							<BooleanField
+								value={renderedBoolean(rowShown(k))}
+								label={rowName(k)}
+								onCommit={(v) => commitRow(k, v)}
+							/>
+						{:else if control === 'date'}
+							<DateField
+								bind:this={els[id]}
+								value={(rowShown(k) as string | undefined) || undefined}
+								datetime={items != null && baseType(items) === 'datetime'}
+								label={rowName(k)}
+								onCommit={(v) => commitRow(k, v)}
+							/>
+						{:else if control === 'image'}
+							<ImageField value={rowShown(k)} onCommit={(v) => commitRow(k, v)} />
+						{:else}
+							<TextField
+								bind:this={els[id]}
+								value={String(rowShown(k) ?? '')}
+								placeholder={id === standingId ? standingWords : undefined}
+								label={rowName(k)}
+								onCommit={(v) => commitElement(k, v)}
+								onKey={(e) => onElementKey(e, k)}
+							/>
+						{/if}
+						{#if id !== standingId || pending}
+							<div class="qm-row-actions">
+								{@render removeButton(k, scalar)}
+							</div>
+						{/if}
+						<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
+						<ReviewRows entries={rowMarks(k)} member />
 					</div>
 				{/each}
 				{#each added as { item }, n (item.id)}{@render addedRow(
@@ -1210,207 +1424,10 @@
 						arr.length + n
 					)}{/each}
 			</div>
+		{/if}
+		<div class={['qm-array-foot', { asked: onStanding }]}>
+			{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
 		</div>
-	{:else if control === 'object'}
-		<div
-			class={['qm-array-rows qm-wash', { empty: rowless }]}
-			data-default={defaulted ? '' : undefined}
-			bind:this={rowsEl}
-		>
-			<!-- A row animates its moves, so it is its keyed block's only child, and a member a review
-			     puts in front of it is drawn after the rows and set in place by its flex order. -->
-			{#each ids as id, k (id)}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<!-- The handler catches a key from the controls inside the row and adds no
-				     interaction of the row's own: the row is no tab stop. -->
-				<div
-					class={[
-						'qm-array-row qm-element qm-wash',
-						{ open: open.has(id), lifted: drag.lifted(k) }
-					]}
-					style:order={2 * k + 1}
-					data-drop={drag.dropSide(k)}
-					data-qm-index={k}
-					bind:this={rowEls[id]}
-					animate:reorder={arm.armed}
-					onkeydown={(e) => onRowKey(e, k)}
-					{...removedRow(k)}
-				>
-					<!-- The head is the row in collapsed form, and it is a box: the element IS
-					     a value, the way the enum trigger is, and the slab's grammar (the box's
-					     end-side corners) needs corners to take. So a list of records measures
-					     like a list of inputs whatever the element type. -->
-					<div class="qm-element-head">
-						{@render handle(k)}
-						<button
-							type="button"
-							class="qm-control-box qm-focus-ring qm-element-summary"
-							aria-expanded={open.has(id)}
-							aria-label={elementName(k)}
-							aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace"
-							onclick={() => toggleRow(id)}
-							onkeydown={(e) => onSummaryKey(e, k)}
-						>
-							<!-- Leading, and it rotates: trailing is the figure for pushing a new
-							     screen, where this unfolds in place. Same glyph, same rotation and
-							     same rung as a panel header's, so the surface has one disclosure. -->
-							<Icon name="chevron-right" class="qm-el-chevron" size={CHEVRON} />
-							{#if preview(k)}
-								<span class="qm-element-preview">{preview(k)}</span>
-							{:else}
-								<span class="qm-element-title">{t.strings.elementItem(k + 1)}</span>
-							{/if}
-							{#if removal(k)}
-								<span class="qm-review-tag">{t.strings.reviewRemoveCard}</span>
-							{/if}
-						</button>
-						<div class="qm-row-actions">
-							{@render removeButton(k)}
-						</div>
-					</div>
-					{#if open.has(id)}
-						<ObjectField
-							hung
-							bind:this={objEls[id]}
-							value={(arr[k] ?? {}) as Record<string, unknown>}
-							properties={items?.properties}
-							label={rowName(k)}
-							idBase={idBase != null ? `${idBase}-e-${id}` : undefined}
-							contentAt={(path) => readAt([k, ...path])}
-							onCommit={(obj) => commitElement(k, obj)}
-							diagnostics={routed.below.get(k)}
-							review={innerReview(k)}
-						/>
-						<ReviewRows entries={ownReview(k).filter((e) => e.item !== removal(k))} member />
-					{:else}
-						<!-- A collapsed row draws no cell, so what its cells would have said is said
-						     under the head, where the row can be seen: the message names the leaf. -->
-						<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
-						<ReviewRows entries={rowKept(k)} member />
-					{/if}
-				</div>
-			{/each}
-			{#each ids as _, k (k)}{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
-						item,
-						after,
-						k,
-						2 * k
-					)}{/each}{/each}
-			{#each added as { item }, n (item.id)}{@render addedRow(
-					item,
-					item.after,
-					arr.length + n,
-					2 * arr.length + 1
-				)}{/each}
-		</div>
-	{:else}
-		<div
-			class={['qm-array-rows qm-wash', { empty: rowless, joined }]}
-			data-default={defaulted ? '' : undefined}
-			bind:this={rowsEl}
-		>
-			{#each rowIds as id, k (id)}
-				{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
-						item,
-						after,
-						k
-					)}{/each}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<div
-					class={['qm-array-row qm-wash', { standing: id === standingId, lifted: drag.lifted(k) }]}
-					data-drop={drag.dropSide(k)}
-					data-qm-index={k}
-					{...removedRow(k)}
-					bind:this={rowEls[id]}
-					onkeydown={(e) => onRowKey(e, k)}
-				>
-					{#if id !== standingId}{@render handle(k)}{/if}
-					{#if control === 'prose'}
-						<ProseValue
-							bind:this={els[id]}
-							content={() => readAt([k])}
-							value={arr[k]}
-							proposed={rowText(k)}
-							plaintext={leafFlags(items).plaintext}
-							block={multiline}
-							paragraphs={leafFlags(items).paragraphs}
-							cap={textCap(items)}
-							label={rowName(k)}
-							placeholder={id === standingId ? t.strings.arrayStanding : undefined}
-							onChange={(rt) => commitElement(k, rt)}
-							lines={multiline
-								? undefined
-								: {
-										room: () => (max == null ? Infinity : max - Math.max(arr.length, 1)),
-										onLines: (rt, below, caret) => spill(k, rt, below, caret),
-										onJoin: (dir) => join(dir < 0 ? k - 1 : k)
-									}}
-							onKey={(e) => onElementKey(e, k)}
-						/>
-					{:else if control === 'number'}
-						<NumberField
-							value={rowShown(k) as number | undefined}
-							proposed={rowNumber(k)}
-							integer={items != null && baseType(items) === 'integer'}
-							placeholder={id === standingId ? t.strings.arrayStanding : undefined}
-							label={rowName(k)}
-							onCommit={(v) => commitElement(k, v)}
-							onEnter={() => numberEntered(k)}
-						/>
-					{:else if control === 'enum'}
-						<!-- The blank is an element's empty answer, drawn as an unanswered one. -->
-						<EnumField
-							value={(rowShown(k) as string | undefined) || undefined}
-							values={items?.values ?? []}
-							blankTitle={items?.ui?.blank_title}
-							label={rowName(k)}
-							onCommit={(v) => commitRow(k, v)}
-							proposing={!!rowOwn(k)}
-						/>
-					{:else if control === 'boolean'}
-						<BooleanField
-							value={renderedBoolean(rowShown(k))}
-							label={rowName(k)}
-							onCommit={(v) => commitRow(k, v)}
-						/>
-					{:else if control === 'date'}
-						<DateField
-							bind:this={els[id]}
-							value={(rowShown(k) as string | undefined) || undefined}
-							datetime={items != null && baseType(items) === 'datetime'}
-							label={rowName(k)}
-							onCommit={(v) => commitRow(k, v)}
-						/>
-					{:else if control === 'image'}
-						<ImageField value={rowShown(k)} onCommit={(v) => commitRow(k, v)} />
-					{:else}
-						<TextField
-							bind:this={els[id]}
-							value={String(rowShown(k) ?? '')}
-							placeholder={id === standingId ? t.strings.arrayStanding : undefined}
-							label={rowName(k)}
-							onCommit={(v) => commitElement(k, v)}
-							onKey={(e) => onElementKey(e, k)}
-						/>
-					{/if}
-					{#if id !== standingId || pending}
-						<div class="qm-row-actions">
-							{@render removeButton(k, scalar)}
-						</div>
-					{/if}
-					<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
-					<ReviewRows entries={rowMarks(k)} member />
-				</div>
-			{/each}
-			{#each added as { item }, n (item.id)}{@render addedRow(
-					item,
-					item.after,
-					arr.length + n
-				)}{/each}
-		</div>
-	{/if}
-	<div class="qm-array-foot">
-		{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
 	</div>
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
@@ -1471,7 +1488,7 @@
 				<div class="qm-element-head">
 					<span class="qm-row-handle" aria-hidden="true"></span>
 					<span class="qm-control-box qm-element-summary">
-						<Icon name="chevron-right" class="qm-el-chevron" size={CHEVRON} />
+						<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
 						{#if firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}
 							<span class="qm-element-preview"
 								>{firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}</span
@@ -1587,54 +1604,46 @@
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
 	}
-	/* The foot's chip sets its `+` a well's inset in from the field's edge, the chip's own
-	   inset taken back: a line's text, a record's chevron and a table's first cell all
-	   start there, and a record's own fields and summary words stand further in, so the
-	   chip reads as the list's and never as the last row's. */
+	.qm-array-tile {
+		display: flex;
+		flex-direction: column;
+	}
+	/* The add is the box's last line, its `+` on the line the rows' text starts on, the chip's
+	   own inset taken back. An empty list that already draws a line to type in asks there,
+	   once. */
 	.qm-array-foot {
 		display: flex;
-		margin-inline-start: calc(var(--_qm-space-3) - var(--_qm-space));
+		align-items: center;
+		min-height: var(--_qm-box-line);
+		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
+	}
+	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
+		padding-inline: 0;
+		margin-inline-start: calc(-1 * var(--_qm-space));
+	}
+	.qm-array-foot.asked {
+		display: none;
 	}
 	/* The elements, in a box of their own: the arrival wash blooms here rather than over
 	 the wrapper `Field` hands this component (`washBox`), which is the label's box too.
-	 Rounded to the rung a row's own box draws, the way `.qm-field-control` is for every
-	 other control.
 
-	 `display: none` when there are no elements, so the header does not stand a gap above
-	 an empty box; a wash over it then paints nothing, which is what an array with
-	 nothing in it has to show. */
+	 `display: none` when there are no elements; a wash over it then paints nothing, which is
+	 what an array with nothing in it has to show. */
 	.qm-array-rows {
 		display: flex;
 		flex-direction: column;
-		gap: var(--_qm-space);
-		border-radius: var(--_qm-radius-inner);
+		border-radius: var(--_qm-radius);
 	}
 	.qm-array-rows.empty {
 		display: none;
 	}
-	/* Joined rows share one edge: each row stands its edge's width up into the one above,
-	 so the two hairlines draw as one, and only the list's outer corners round. The row
-	 the focus is in stands over its neighbours, so its deepened edge is drawn whole. */
-	.qm-array-rows.joined {
-		gap: 0;
-	}
-	.qm-array-rows.joined > .qm-array-row + .qm-array-row {
-		margin-block-start: calc(-1 * var(--_qm-border-width));
-	}
-	.qm-array-rows.joined > .qm-array-row:focus-within {
-		position: relative;
-		z-index: 1;
-	}
-	.qm-array-rows.joined > .qm-array-row > :global(:is(.qm-input, .qm-control-box)) {
+	/* A list of lines reads as one: a row is text in the list's box and draws none of its own,
+	 as tall as a line and the least pad, or as a target where that is taller. */
+	.qm-tile > .qm-array-rows.joined > .qm-array-row > :global(:is(.qm-input, .qm-control-box)) {
+		padding-block: max(var(--_qm-space), calc((var(--_qm-tap-min) - 1lh) / 2));
 		border-radius: 0;
-	}
-	.qm-array-rows.joined > .qm-array-row:first-child > :global(:is(.qm-input, .qm-control-box)) {
-		border-start-start-radius: var(--_qm-radius-inner);
-		border-start-end-radius: var(--_qm-radius-inner);
-	}
-	.qm-array-rows.joined > .qm-array-row:last-child > :global(:is(.qm-input, .qm-control-box)) {
-		border-end-start-radius: var(--_qm-radius-inner);
-		border-end-end-radius: var(--_qm-radius-inner);
+		background: transparent;
+		box-shadow: none;
 	}
 	/* The default's rows are what prints and nothing written: every value they draw takes
 	   the default rung (theme.css), a checked switch's track included, and the first
@@ -1643,22 +1652,19 @@
 	.qm-array-rows[data-default] :global(.qm-select:not([data-ghosted])) {
 		color: var(--_qm-ink-default);
 	}
-	/* A row that is not an element yet: the box a row draws, at the muted rung until it
-	   holds the caret, and its first keystroke makes it one. A row whose control ghosts
-	   words says so in them instead, at the label rung, which a muted box would take
-	   under 3:1. */
-	.qm-array-row.standing
-		> :global(
-			:is(.qm-input, .qm-control-box):not(:has(.qm-prose-placeholder), :placeholder-shown)
-		) {
-		opacity: var(--_qm-opacity-muted);
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-array-row.standing:focus-within > :global(:is(.qm-input, .qm-control-box)) {
-		opacity: 1;
-	}
 	.qm-array-rows[data-default] :global(.qm-toggle[data-state='checked']) {
 		background: var(--_qm-accent-default);
+	}
+	/* A hairline parts one item from the next, and the last from the add: a table's rule, on
+	 every list, since an item that wraps to two lines is otherwise two items. */
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row,
+	.qm-tile > .qm-array-rows:not(.qm-array-table) + .qm-array-foot {
+		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
+	}
+	/* A control that draws its own box stands in from the list's. */
+	.qm-tile > .qm-array-rows:not(.joined, .qm-array-table) > .qm-array-row:not(.qm-element) {
+		padding: var(--_qm-space);
+		padding-inline-start: var(--_qm-nest);
 	}
 	/* A grid rather than a block: an `<input>` is inline-level and would sit on a
 	 baseline, standing the row a descender taller than the box the slab measures itself
@@ -1680,10 +1686,10 @@
 	 belongs to the child component's markup and the scope class stops at this
 	 component's. The longhand beats the family's `padding` shorthand without a
 	 specificity fight: `controls.css` ranks the family at zero inside `:where()`. */
-	.qm-array-row > :global(.qm-input),
-	.qm-array-row > :global(.qm-control-box),
-	.qm-array-row > :global(.qm-select-wrap > .qm-control-box),
-	.qm-array-row > :global(.qm-date-wrap .qm-control-box) {
+	.qm-tile .qm-array-row > :global(.qm-input),
+	.qm-tile .qm-array-row > :global(.qm-control-box),
+	.qm-tile .qm-array-row > :global(.qm-select-wrap > .qm-control-box),
+	.qm-tile .qm-array-row > :global(.qm-date-wrap .qm-control-box) {
 		padding-inline-end: var(--_qm-tap-min);
 	}
 	.qm-element-summary {
@@ -1711,8 +1717,10 @@
 	.qm-row-btn {
 		height: 100%;
 		width: var(--_qm-tap-min);
+		min-height: 0;
 		padding: 0;
 		border-radius: 0;
+		color: inherit;
 		transition:
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
@@ -1739,17 +1747,17 @@
 		color: var(--_qm-danger);
 	}
 	/* The handle is a table grip's twin (prose.css §"One grip per line"): a pill carrying
-	 the grip's marks, hung off the row's start edge in the `--_qm-nest` every row stands
-	 in from the stroke outside it, which a group's panel clips at. The pill rests
-	 at nothing, as the remove does, and comes up with the row the pointer is
-	 on or the focus is in, staying up through the drag it carries; with no hover, the row the focus is in alone; a band flush with the row keeps the
-	 pointer on the row all the way to it. The pointer owns the gesture, not the page's
+	 the grip's marks, over the row's leading pad, which holds no text and so no caret to
+	 place. The pill rests at nothing, as the remove does, and comes up with the row the
+	 pointer is on or the focus is in, staying up through the drag it carries; with no hover,
+	 the row the focus is in alone. The pointer owns the gesture, not the page's
 	 scroll. A record's pill centres on its summary; a line's and a table row's stand on
 	 the first line, which a wrapping cell grows away from. */
 	.qm-row-handle {
 		position: absolute;
 		inset-block: 0;
-		inset-inline-end: 100%;
+		inset-inline-start: 0;
+		z-index: 1;
 		width: var(--_qm-nest);
 		display: flex;
 		align-items: center;
@@ -1774,10 +1782,6 @@
 	}
 	.qm-array-row > .qm-row-handle {
 		align-items: start;
-	}
-	/* A record's head starts inside the row's vertical, and the pill stands outside it. */
-	.qm-element-head > .qm-row-handle {
-		margin-inline-end: var(--_qm-vertical-width);
 	}
 	.qm-array-row > .qm-row-handle > .qm-row-handle-bar {
 		margin-block-start: calc((var(--_qm-box-line) - var(--_qm-tap-min)) / 2);
@@ -1815,38 +1819,19 @@
 		pointer-events: none;
 	}
 	.qm-array-row[data-drop='before']::before {
-		top: calc(-0.5 * (var(--_qm-space) + var(--_qm-ring-width)));
+		top: calc(-0.5 * var(--_qm-ring-width));
 	}
 	.qm-array-row[data-drop='after']::before {
-		bottom: calc(-0.5 * (var(--_qm-space) + var(--_qm-ring-width)));
+		bottom: calc(-0.5 * var(--_qm-ring-width));
 	}
 	/* ── An object element ──────────────────────────────────────────────────────
-	 The row is a summary and the subform hangs under it. `row-gap` rather than a margin
-	 on the subform, because the distance between a control and what it has unfolded
-	 belongs to the thing stacking them; what `ObjectField` adds is the cap on its own
-	 stroke, equal at both of its ends.
-
-	 The distance inside an open row is the list's own, and the row then takes a rung of
-	 air from the rows either side of it, so what it unfolded is nearer the summary it
-	 hangs off than the sibling below. The wider distance on the inside is the inversion:
-	 a subform reading as the next row's preamble. A variant takes the same distance and
-	 needs no such guard, a field carrying one control and no siblings for its cells to
-	 drift toward. */
-	.qm-element {
-		row-gap: var(--_qm-space);
-		border-inline-start: var(--_qm-vertical-width) solid transparent;
-		transition: border-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	 The row is a summary and the subform hangs under it, one nest in from the summary's
+	 triangle. The list's hairline ends an open one's fields where the next one's name
+	 starts. */
+	.qm-element > :global(:is(.qm-object, .qm-diag-list)) {
+		padding-inline: var(--_qm-space-5) var(--_qm-space-3);
+		padding-block-end: var(--_qm-space-3);
 	}
-	.qm-element.open {
-		margin-block: var(--_qm-space);
-		border-inline-start-color: var(--_qm-border);
-	}
-	/* The vertical is the row's, as a section's is its group's (`Card.svelte`): what it
-	 marks is the record, which is its summary and the subform under it, and a stroke
-	 starting under a summary set in from it reads as the list's. Transparent on a closed
-	 row rather than absent, so a toggle moves no text. It stands at the row's edge, and
-	 the subform keeps `--_qm-nest` from it; a second
-	 rung here read as a deeper level than the object the row holds. */
 	/* The slabs measure the head, not the row: an open element is the head plus
 	 everything it unfolded, and the controls belong to the line they sit on rather than
 	 to all of that. Positioned, so `.qm-row-actions` anchors here. */
@@ -1856,16 +1841,16 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	/* A record's summary is a heading's line, open or closed, at the tap rung: a record is
-	 a thing you open, where a box with a fill and an edge is a thing you type into, which
-	 is what every well beside it is. Only the chevron turns between the two states, so
-	 the words, the chevron and the slab stay where the pointer left them. It carries
-	 `.qm-control-box` for the recipe's type, and gives up the box's fill, edge and
-	 padding: with no box drawn, the box's inset is a step in from nothing, so the
-	 chevron rides the row's vertical at the rung a section header's rides its own. */
+	 a thing you open, where a box with an edge is a thing you type into. Only the triangle
+	 turns between the two states, so
+	 the words, the triangle and the slab stay where the pointer left them. It carries
+	 `.qm-control-box` for the recipe's type, and gives up the box's fill and edge, the
+	 list's own box being the one around it. */
 	.qm-element-summary {
-		min-height: var(--_qm-tap-min);
+		min-height: max(var(--_qm-tap-min), var(--_qm-box-line));
 		padding-block: 0;
-		padding-inline-start: var(--_qm-space);
+		padding-inline-start: var(--_qm-nest);
+		border-radius: var(--_qm-radius);
 		background: transparent;
 		box-shadow: none;
 		display: flex;
@@ -1875,29 +1860,6 @@
 		box-sizing: border-box;
 		text-align: start;
 		cursor: pointer;
-		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	/* No hover fill: a well does not fill under the pointer anywhere on this surface.
-	 The chevron's ink is the cue, which is the panel header's own ladder. An open
-	 row's rule reaches its own head and stops: a row's subform holds rows of this same
-	 shape under this same scope, so a descendant's would turn every collapsed chevron
-	 inside an open row to the open face. */
-	.qm-element-summary :global(.qm-el-chevron) {
-		flex-shrink: 0;
-		display: block;
-		stroke-width: var(--_qm-glyph-stroke);
-		color: var(--_qm-ink);
-		transform: rotate(0deg);
-		transform-origin: center;
-		transition:
-			transform var(--_qm-duration-slow) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-element-summary :global(.qm-el-chevron > *) {
-		vector-effect: non-scaling-stroke;
-	}
-	.qm-element.open > .qm-element-head :global(.qm-el-chevron) {
-		transform: rotate(90deg);
 	}
 	/* The title is the row's name, and the words a closed record shows in its place, at
 	 the ink as a card's is, on one line however long they run. */
@@ -1924,11 +1886,12 @@
 		color: var(--_qm-ink-label);
 	}
 	/* ── A table ────────────────────────────────────────────────────────────────
-	 Every row of it is open, but unlike an open row's subform it takes no rung and no
-	 vertical (`ObjectField`): the rule under the header
+	 Every row of it is open, but unlike an open row's subform it takes no step in
+	 (`ObjectField`): the rule under the header
 	 and between the rows is what says the header's labels are the field's insides, where
 	 labels abreast over boxes with no rule would read as a row of compact fields. The
-	 rules run to the box's edges, so the wash takes no corner here.
+	 rules run to the box's edges, and what passes them, a slab's plane or a row's tone, is
+	 cut there, inside the edge.
 
 	 The grid is the box that scrolls, on the field's own edge, so the cells' text stands
 	 on the column every well's text does. One grid over the header and every row: a
@@ -1964,7 +1927,9 @@
 	 hairline whatever this block says. */
 	.qm-array-rows.qm-array-table {
 		padding-block: var(--_qm-space);
-		border-radius: 0;
+		margin: var(--_qm-border-width);
+		border-radius: calc(var(--_qm-radius) - var(--_qm-border-width));
+		overflow: clip;
 	}
 	.qm-array-table-scroller {
 		--_grip-track: 0px;

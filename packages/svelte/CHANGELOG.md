@@ -4,6 +4,44 @@
 
 ## Unreleased
 
+**The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
+
+**A card keeps one section open.** Opening another closes it, and the header pressed stays where it was pressed. Alt-click, which opened a section beside the open one, is gone, and with it the `groupBeside` string. A card with no body, or with a field still to be filled in, starts with that section open; any other starts with its sections shut.
+
+**A long card title is read whole.** It wraps, at any width, where it was cut at the controls. In a `.qm-pane` a card's title stays at the top while the card is read. The controls are always in sight.
+
+**`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
+
+**A field that may stay blank says so.** "Optional" stands in its box while it is empty, a dropdown and a list included, where a few read `None`. `optionalGhost` is the string.
+
+**A label has its whole row.** "(default)" is no longer drawn after it, since a default's value already reads fainter than a written one; a screen reader still hears it. Reset stands over the row's end while the field is pointed at or in use.
+
+**A list's items are parted by a line**, as a table's rows are, and so is its `+ Add`.
+
+**A body is never less than three lines tall**, empty or written, where it was four while empty and shrank to its text once written.
+
+**Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
+
+**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
+
+**Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
+
+**What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
+
+**A shut section is a pill**, and a card's shut sections stand side by side, where each took a line behind a chevron. An open one takes the whole width, with a line beside its fields.
+
+**One mark opens a row in place.** A list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
+
+**An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
+
+**A table on a phone scrolls before it splits a word.** A column of words was cut to its header's width, so a longer word broke across two lines.
+
+**Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
+
+**A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
+
+**New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
+
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 
 **The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.

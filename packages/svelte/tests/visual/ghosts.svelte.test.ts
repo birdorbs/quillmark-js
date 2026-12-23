@@ -35,7 +35,7 @@ import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
-const NONE = DEFAULT_VISUAL_STRINGS.optionalGhost;
+const OPTIONAL = DEFAULT_VISUAL_STRINGS.optionalGhost;
 
 const QUILL_YAML = `quill:
   name: ghosts
@@ -193,11 +193,14 @@ describe('a free-text field where nothing prints', () => {
 		flushSync();
 		expect(leafGhost(heading)).toBeNull();
 		expect(leafGhost(field(target, 'Lead'))).toBeNull();
-		// A type-empty default is the skippable marker, and prints nothing either.
-		expect(leafGhost(field(target, 'Signed for'))).toBeNull();
-		expect(leafGhost(field(target, 'Skippable'))).toBeNull();
 		expect(leafGhost(cell(field(target, 'Contact'), 'name'))).toBeNull();
 		expect(leafGhost(cell(field(target, 'Contact'), 'note'))).toBeNull();
+	});
+
+	it('says it is optional where its default is a blank', () => {
+		const target = open();
+		for (const label of ['Signed for', 'Skippable'])
+			expect(leafGhost(field(target, label))?.getAttribute('data-placeholder')).toBe(OPTIONAL);
 	});
 });
 
@@ -527,24 +530,24 @@ describe('an optional cell', () => {
 	it('takes its base type’s control and ghosts `None` at rest', () => {
 		const target = open();
 		const ref = field(target, 'Ref');
-		expect(leafGhost(ref)?.dataset.placeholder).toBe(NONE);
+		expect(leafGhost(ref)?.dataset.placeholder).toBe(OPTIONAL);
 
 		const size = field(target, 'Size');
 		expect(input(size).getAttribute('inputmode')).toBe('numeric');
-		expect(input(size).placeholder).toBe(NONE);
+		expect(input(size).placeholder).toBe(OPTIONAL);
 
 		const level = trigger(field(target, 'Level'));
-		expect(level.textContent?.trim()).toBe(NONE);
+		expect(level.textContent?.trim()).toBe(OPTIONAL);
 		expect(level.hasAttribute('data-ghosted')).toBe(true);
 
 		const aside = leafGhost(field(target, 'Aside'));
-		expect(aside?.dataset.placeholder).toBe(NONE);
+		expect(aside?.dataset.placeholder).toBe(OPTIONAL);
 
-		expect(leafGhost(cell(field(target, 'Contact'), 'phone'))?.dataset.placeholder).toBe(NONE);
+		expect(leafGhost(cell(field(target, 'Contact'), 'phone'))?.dataset.placeholder).toBe(OPTIONAL);
 
 		leaf(ref).focus();
 		flushSync();
-		expect(leafGhost(ref)?.dataset.placeholder).toBe(NONE);
+		expect(leafGhost(ref)?.dataset.placeholder).toBe(OPTIONAL);
 	});
 
 	it('ghosts nothing once answered, an empty answer printing empty', () => {
@@ -556,7 +559,7 @@ describe('an optional cell', () => {
 
 	it('drops `None` from a prose leaf while it holds text', async () => {
 		const { target, editor } = openInner();
-		expect(leafGhost(field(target, 'Aside'))?.dataset.placeholder).toBe(NONE);
+		expect(leafGhost(field(target, 'Aside'))?.dataset.placeholder).toBe(OPTIONAL);
 
 		await editor.focusField('main.aside');
 		const view = activeView(editor);
@@ -579,7 +582,7 @@ describe('an optional cell', () => {
 			typeLeaf(scope, '');
 			expect(doc.getStored(name)).toBeUndefined();
 			expect(row(name).source).not.toBe('authored');
-			expect(leafGhost(scope)?.dataset.placeholder).toBe(NONE);
+			expect(leafGhost(scope)?.dataset.placeholder).toBe(OPTIONAL);
 		}
 	});
 
@@ -590,7 +593,7 @@ describe('an optional cell', () => {
 		expect(q.reader(doc).get('contact')).toEqual({ phone: '555' });
 		typeLeaf(phone, '');
 		expect(q.reader(doc).get('contact')).toEqual({});
-		expect(leafGhost(phone)?.dataset.placeholder).toBe(NONE);
+		expect(leafGhost(phone)?.dataset.placeholder).toBe(OPTIONAL);
 
 		// A required cell emptied keeps its key, holding the empty answer.
 		const name = cell(field(target, 'Contact'), 'name');
