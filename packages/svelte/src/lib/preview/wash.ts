@@ -4,9 +4,12 @@ import { bloom } from '../core/bloom.js';
 import type { FieldRegion } from '@quillmark/wasm';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import type { PreviewSession } from '../core/session.js';
+import type { LinkPlace } from './links.js';
 import type { PageSlot } from './paint.js';
 
 const WASH_CLASS = 'qm-preview-wash';
+/** How far a jump's wash reaches over and under the point it leads to, in PDF points: a line. */
+const LINE_PT = { over: 4, under: 14 };
 
 /** Cut every plane still playing on `field`, or on any field when `field` is unset. */
 export function cutWashes(slots: readonly PageSlot[], field?: string): void {
@@ -52,4 +55,14 @@ export function washBoxes(
 		else plane.remove();
 	}
 	return placed;
+}
+
+/**
+ * Wash the line a jump led to, across the page: the compile gives a point at the edge of a column,
+ * which says where the line is and not how wide.
+ */
+export function washPlace(slots: readonly PageSlot[], { page, y }: LinkPlace): void {
+	const width = slots[page]?.size.widthPt ?? 0;
+	cutWashes(slots);
+	washBoxes(slots, '', [{ page, rect: [0, y - LINE_PT.under, width, y + LINE_PT.over] }]);
 }

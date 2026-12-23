@@ -5,8 +5,10 @@ import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
 import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
+import { createBridge, type BridgeController, type HeldTrip, type LinkClicks } from './bridge.js';
+import { createLinkBubble } from './bubble.js';
+import { createLinks } from './links.js';
 import { createGlide } from './glide.js';
-import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport, type Strip } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
@@ -22,7 +24,9 @@ export interface PreviewOptions {
 	 * A click resolved to an address ({@link Landing}): a caret where the compile tracks the
 	 * content under the point, the field alone where it tracks only the placement. Does not fire
 	 * where it tracks neither. Given, a mouse resting on the page tints the field a click there
-	 * would land in.
+	 * would land in. A click on a web, mail or phone link shows its address with an Open and, where its
+	 * text resolves, an Edit that lands here; ⌘, Ctrl or Shift opens it at once. A jump inside the
+	 * document is always followed; not given, so is every link.
 	 */
 	onPick?(at: Landing): void;
 	/**
@@ -220,6 +224,8 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			return otherwise;
 		}
 	}
+	const links = createLinks(initial, paintLoop.slots, !opts.onPick, t.linkLabel);
+	const bubble = createLinkBubble(container, { open: t.openLink, edit: t.editLinkText });
 	// Rebuilt whenever the page count changes: the listeners are per slot and slots are swapped on
 	// reconcile.
 	let bridge: BridgeController | undefined;
@@ -241,8 +247,29 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			((at: Landing): void => {
 				if (current()) opts.onPick?.(at);
 			});
-		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, glide);
-		if (pick) hover = createHover(from, container, paintLoop.slots, failed);
+		const clicks: LinkClicks = {
+			from: links.from,
+			go(place, keyed) {
+				if (!current()) return;
+				// As a hop to a field does: a follow would pull the pane back at the next recompile.
+				endFollow();
+				bridge?.goTo(place);
+				if (keyed) readFrom(place.page);
+			},
+			ask: bubble.ask
+		};
+		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, glide, clicks);
+		if (pick)
+			hover = createHover(from, container, paintLoop.slots, failed, (ev) => !!links.from(ev));
+	}
+	/** Take the focus to page `page`, so the next Tab goes on from where a jump led and not from the
+	 *  link it left. A jump within the page keeps it. */
+	function readFrom(page: number): void {
+		const el = paintLoop.slots[page]?.el;
+		if (!el || el.contains(document.activeElement)) return;
+		el.tabIndex = -1;
+		el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+		el.focus({ preventScroll: true });
 	}
 	function detach(): void {
 		bridge?.destroy();
@@ -273,6 +300,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		const countChanged = pageCount !== paintLoop.slots.length;
 		hideMessage();
 		paintLoop.refresh(dirtyPages, pageCount);
+		guarded(() => links.lay(), undefined);
 		for (const slot of paintLoop.slots) {
 			nameRole(slot);
 			laid.observe(slot.layer, { childList: true });
@@ -285,8 +313,8 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		lend();
 	}
 
-	const nameRole = ({ el, layer }: PageSlot): void =>
-		el.setAttribute('role', layer.childElementCount ? 'group' : 'img');
+	const nameRole = (slot: PageSlot): void =>
+		slot.el.setAttribute('role', slot.layer.childElementCount || links.on(slot) ? 'group' : 'img');
 	const laid = new MutationObserver(() => paintLoop.slots.forEach(nameRole));
 
 	// The planes last handed out: a slot is rebuilt only with the page count or the session.
@@ -353,6 +381,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			// A plane is laid at the layout it washed; a recompile may have moved the ink under it.
 			cutWashes(paintLoop.slots);
 			hover?.clear();
+			bubble.close();
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
 			mark();
@@ -393,8 +422,10 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			if (next === session) return;
 			glide.stop();
 			cutWashes(paintLoop.slots);
+			bubble.close();
 			session = next;
 			paintLoop.setSession(next);
+			links.setSession(next);
 			// The bridge reads the session it was built over.
 			detach();
 			const count = guarded(() => next.pageCount, 0);
@@ -411,6 +442,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			cancelFollow();
 			detach();
 			laid.disconnect();
+			bubble.destroy();
 			cutMarks(paintLoop.slots);
 			viewport.destroy();
 			paintLoop.destroy();

@@ -10,6 +10,7 @@ export function mockSession(pageCount = 1): LiveSession {
 		paint: () => {},
 		regions: () => [],
 		fieldBoxes: () => [],
+		links: () => [],
 		positionAt: () => undefined,
 		locate: () => undefined
 	} as unknown as LiveSession;

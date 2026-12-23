@@ -4,11 +4,13 @@
 
 ## Unreleased
 
-`quillmark` carries `@quillmark/wasm` 0.154.0, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
+## v0.207.0 - 2026-12-23
+
+`quillmark` carries `@quillmark/wasm` 0.154.2, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
 
 ### Breaking
 
-- **The engine is `@quillmark/wasm` 0.154.0.** A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. Run `quillmark check` on each quill. The engine's [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md) has the rest.
+- **The engine is `@quillmark/wasm` 0.154.2.** A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. Run `quillmark check` on each quill. The engine's [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md) has the rest.
 - **A document is saved under a newer storage version.** A `.quillmark.json` or a link this release makes does not open in an earlier one. Every earlier file and link opens here.
 - **The `--json` report renames two keys.** A diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair.
 - **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages. It now leaves them and names them on stderr, so a script reads the paths `render` prints rather than a pattern. An output that is the document, one of its images or a `--font` is refused, where it was overwritten.
@@ -24,6 +26,7 @@
 
 ### New
 
+- **Links on the page work in Quillmark App.** A contents entry, a reference or a footnote's mark goes to where it leads, and a click on a web, mail or phone link shows its address with **Open** and, where the editor holds its text, **Edit text**.
 - **Equations draw typeset in the form.** They read as their TeX between dollars. The page fetches the drawing code and its fonts the first time a document shows an equation, and the single file carries them.
 - **A body holds what a paper needs:** captioned figures, labels, cross-references, citations of a `bibliography` field, superscripts and subscripts. An equation stands in a one-line field, a table cell or a footnote. A `number` or `integer` field takes `min` and `max`, and a render that refuses a value reports every invalid value in the document.
 - **`adopt` makes a PDF form an acroform quill.** `quillmark adopt form.pdf` reads a fillable or pure XFA form and lays `Quill.yaml`, `Form.yaml` and `form.pdf` in a new directory named after the file, or where `-o` names. It prints what the form became and each thing it substituted or could not carry, and writes nothing unless the quill renders. It needs nothing installed beside quillmark.

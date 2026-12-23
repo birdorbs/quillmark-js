@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the HTTP API.
 
@@ -20,9 +20,9 @@
 npx quillmark check && npx quillmark build -o dist
 ```
 
-`build` writes the page, your quills (the document templates) and the theme into `dist/`. It works at a domain's root or a subpath with no base path to set; end a subpath's address with `/`.
+`build` writes the app, your quills and the theme into `dist/`. It works at a domain's root or a subpath with no base path to set; end a subpath's address with `/`.
 
-The page in `dist/` needs a web server: opened from disk, it is blank. To hand the app to someone as a file instead, `build --single-file` writes one `index.html`, about 20 MB, that opens with a double-click. It has no **Copy link**.
+The app in `dist/` needs a web server: opened from disk, it is blank. To hand it to someone as a file instead, `build --single-file` writes one `index.html`, about 20 MB, that opens with a double-click. It has no **Copy link**.
 
 **GitHub Pages**
 
@@ -144,7 +144,7 @@ Set `Content-Security-Policy` and `Strict-Transport-Security` at the proxy, sinc
 
 ### Size the machine
 
-Only the API needs sizing. The web page renders in each visitor's browser, after a download of about 12 MB on a first visit. The API renders in worker processes on the server:
+Only the API needs sizing. The app renders in each visitor's browser, after a download of about 12 MB on a first visit. The API renders in worker processes on the server:
 
 - Each worker holds about 170 MB at rest, and one render can grow it to about 2 GiB.
 - A worker that ends a job past 1.5 GiB, or passes the render timeout, is replaced. A document that exhausts the engine costs that worker and not the server.
@@ -159,14 +159,14 @@ limits:
   render_timeout_ms: 30000
 ```
 
-[Running in Production](https://quillmark.dev/integration/operations/) explains why a render needs these bounds.
+[Run in production](https://quillmark.dev/integration/operations/) explains why a render needs these bounds.
 
 ## For an organization
 
-A suite of forms for a department or a whole organization is one repository and one deploy.
+A set of quills for a department or a whole organization is one repository and one deploy.
 
-- **One folder holds every form.** Each is a directory under `quills/`, and a change arrives as a pull request that `npx quillmark check` gates in CI.
-- **A released form never changes.** A revision is a new version directory beside the old one, and a document someone saved keeps opening in the version it was written for while you serve that version. Once it is gone, the document opens in the newest one, with a note. [Quill Versioning](versioning.md) has the rules.
+- **One folder holds every quill.** Each is a directory under `quills/`, and a change arrives as a pull request that `npx quillmark check` gates in CI.
+- **A released quill version never changes.** A revision is a new version directory beside the old one, and a document someone saved keeps opening in the version it was written for while you serve that version. Once it is gone, the document opens in the newest one, with a note. [Version a quill](versioning.md) has the rules.
 - **Sign-in stays with your proxy.** The app has no accounts. Put the static site or the server behind the proxy or gateway that already handles your single sign-on.
 - **What people type stays in their browser.** Only a call to the API sends a document to the server, and `api.enabled: false` in `app.yaml` turns the API off.
-- **It runs with no internet access.** The page loads nothing from another site, and a render reads no network and no installed font. Build where npm is reachable, and deploy the files inside.
+- **It runs with no internet access.** The app loads nothing from another site, and a render reads no network and no installed font. Build where npm is reachable, and deploy the files inside.

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.45.0 - 2026-12-23
+
 **`buildQuill` names the line a `Quill.yaml` does not parse at**, as `Quill.yaml:38:4: …`, where it said the quill's name was undefined.
 
 **`MIGRATION.md` is no longer in the package.** Each breaking entry below says what to rebuild or rename.

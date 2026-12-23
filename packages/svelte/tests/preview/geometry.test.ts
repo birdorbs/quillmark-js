@@ -10,7 +10,13 @@ import {
 	type LiveSession,
 	type PageSize
 } from '@quillmark/wasm';
-import { boxesForField, rectToPercent, clickToPdfPt, pxToPt } from '$lib/preview/geometry.js';
+import {
+	boxesForField,
+	hitRect,
+	rectToPercent,
+	clickToPdfPt,
+	pxToPt
+} from '$lib/preview/geometry.js';
 import { quill, example, type FixtureName } from '../helpers/fixtures.js';
 
 const engine = new Engine();
@@ -323,5 +329,29 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 			const hit = session.positionAt(boxes[0].page, (x0 + x1) / 2, (y0 + y1) / 2);
 			expect(hit?.field, `${cell} does not answer its own box`).toBe(cell);
 		}
+	});
+});
+
+describe('where a press on a link counts', () => {
+	it('shares the gap between stacked lines, and leaves one alone at its ink', () => {
+		const lines = [
+			[10, 80, 200, 90],
+			[10, 62, 200, 72]
+		] as const;
+		expect(hitRect(lines, 0, false)).toEqual([10, 76, 200, 90]);
+		expect(hitRect(lines, 1, false)).toEqual([10, 62, 200, 76]);
+		expect(hitRect(lines.slice(0, 1), 0, false)).toEqual(lines[0]);
+	});
+
+	it('widens a small mark for a finger, up to halfway to the next', () => {
+		const marks = [
+			[100, 80, 106, 90],
+			[110, 80, 116, 90]
+		] as const;
+		expect(hitRect(marks, 0, false)).toEqual(marks[0]);
+		const [first, second] = [hitRect(marks, 0, true), hitRect(marks, 1, true)];
+		expect(first[0]).toBeLessThan(100);
+		expect(first[2]).toBe(108);
+		expect(second[0]).toBe(108);
 	});
 });

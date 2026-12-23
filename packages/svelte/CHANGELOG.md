@@ -4,12 +4,21 @@
 
 ## Unreleased
 
-The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.0, and a host that themes or translates it has changes to make.
+### Breaking
+
+- **`bibliographyAdd` is `bibliographyFile`** in `VisualStrings`, the button that chooses a file. New to translate beside it: `bibliographyRefused`, `bibliographyHeld`, `bibliographyAll` and `bibliographyCancel`.
+
+### New
+
+- **A `bibliography` field lists its works**, where it was one box of BibTeX. Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. ⌘Z takes back an add or a removal. The value stays the BibTeX source, and what no row draws is kept.
+
+## v0.57.0 - 2026-12-23
+
+The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.1, and a host that themes or translates it has changes to make.
 
 ### Breaking
 
-- **`bibliographyAdd` is `bibliographyFile`**, the button that chooses a file. New to translate beside it: `bibliographyRefused`, `bibliographyHeld`, `bibliographyAll` and `bibliographyCancel`.
-- **The peer is `@quillmark/wasm` 0.154.0 or newer.** Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn. The engine's own breaks, a stored document's new version among them, are in its [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md).
+- **The peer is `@quillmark/wasm` 0.154.1 or newer.** Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn. The engine's own breaks, a stored document's new version among them, are in its [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md).
 - **`--qm-bg` colours a field**, where it coloured a card. The page the fields stand on is derived a step darker, so to match your own page set a `background` on `.qm-editor`.
 - **Alt-click no longer opens a section beside the open one**, and the `groupBeside` string is gone. A card keeps one section open.
 - **`LeaveStrings` is `leaveHint` alone**, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`. The pill that named the way out of a body is gone. A screen reader hears the hint on arriving, and `.qm-leave-hint` is never drawn.
@@ -20,6 +29,7 @@ The editor writes an academic paper, with figures, equations, citations and cros
   - References: `refLabel`, `refKind`, `refCitation`, `refNoEntries`, `refNamed`, `refSentence`, `refUnresolved`, `referenceText`, `referenceDetail`, `referenceInSentence`, `referenceRefused`.
   - Figures and images: `figureLabel`, `figurePlacement`, `figurePlacementOption`, `captionAdd`, `captionGhost`, `imageWidth`, `imageWidthOption`.
   - The bibliography: `bibliographyGhost`, `bibliographyAdd`.
+  - Links on the preview, in `PreviewStrings`: `linkLabel`, `openLink`, `editLinkText`.
   - `slashName` also answers for each new item of the `/` menu.
 - **A `.qm-pane` never scrolls sideways.** A host's own content wider than the pane needs a scroller of its own.
 - **`markField` with a body's path takes the standing mark off and places none**, where it tinted the body's whole box.
@@ -33,7 +43,6 @@ The editor writes an academic paper, with figures, equations, citations and cros
 
 ### New
 
-- **A `bibliography` field lists its works**, where it was one box of BibTeX. Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. ⌘Z takes back an add or a removal. The value stays the BibTeX source, and what no row draws is kept.
 - **An equation draws typeset in the editor.** It read as its TeX between dollars. A display equation stands centred on a line of its own and scrolls where it is wider than the text; the drawing follows the TeX as it is typed in the panel. A command the drawing does not know shows as its name inside the equation, and TeX it cannot read shows as its source; the page may still print either. [KaTeX](https://katex.org) is a new dependency, about 80 KB compressed with its fonts apart, fetched the first time a document shows an equation. A host whose `font-src` is restricted allows its own origin and `data:`.
 - **A press on an equation, a footnote or a reference puts the caret in its panel.** The panel opened with the focus still in the text, so what was typed next landed after the equation, and a finger on the panel's input closed it. An arrow key still only selects. Shift+Enter in a display equation's input begins a row, and Backspace in an emptied input removes the equation or the footnote.
 - **What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
@@ -51,6 +60,7 @@ The editor writes an academic paper, with figures, equations, citations and cros
   - A `bibliography` field is a box of several lines, which takes a pasted or dropped `.bib` file, or one from a button.
   - A reference the compile could not resolve is underlined, and a `bibliography::` warning draws under its field. Both read the `diagnostics` a host already passes.
   - Labels, `{.unnumbered}`, superscripts and subscripts are kept through an edit and drawn. A label's own text and a heading's or an equation's numbering are written in the document's markdown: no control changes them. A copy of something labelled lets go of the label.
+- **Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark glide the preview to where they lead and wash the line; one from the keyboard takes the focus to that page. A click on a web, mail or phone link shows its address with **Open** and, where its text is in the editor, **Edit text**, which is what a click on it did. ⌘-click or Ctrl-click opens it at once, and a preview with no `onPick` opens every link on a click. A page that holds a link is a `group` to a screen reader.
 - **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
 - **`titleFields` names the field a card is titled by**, kind to field name, and the editor draws it as the card's heading: `<VisualEditor titleFields={{ main: 'subject' }} />`.
 - **`VisualEditorVerbs` types what `bind:this` reaches**, with a comment on each verb.
