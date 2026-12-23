@@ -14,7 +14,9 @@
 
 **What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
 
-**The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there. A press beside a display equation leaves it too. On a phone the box no longer zooms the page or corrects the TeX, its return key reads Done, and a second tap on the equation keeps the caret in the box.
+**The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there. A press beside a display equation leaves it too. On a phone the box no longer zooms the page or corrects the TeX, a tap on blank space closes it, its return key reads Done, and a second tap on the equation keeps the caret in the box.
+
+**Emptying the box of an equation, a footnote or a reference removes it**, by any way out but Escape. It came back unless Backspace was pressed once more. Tab leaves the box as Enter does.
 
 **An equation's TeX survives a save whatever is typed.** A bare `$` or `%` is escaped, an open brace is closed, and a backslash with nothing after it goes. `50% x` was cut at the percent sign, and `a$b` reopened as an equation and loose text. Dollars or `\(…\)` pasted round the TeX come off. In the text, `\$x$` and `$x$` in backticks stay as written, where the first kept its backslash and the second became an equation.
 

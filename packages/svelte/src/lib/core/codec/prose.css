@@ -37,7 +37,7 @@
 	position: absolute;
 	inset: 0;
 	border-radius: var(--_qm-radius);
-	background: var(--_qm-accent-wash);
+	background: var(--_qm-accent-tint);
 	pointer-events: none;
 }
 /* A rule is a hairline, with no ground of its own to tint. */
@@ -378,12 +378,31 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror .qm-atom > [data-qm-island='math'] {
 	border-radius: var(--_qm-radius-inner);
+}
+.ProseMirror .qm-atom > [data-qm-island] {
 	cursor: pointer;
 }
-@media (hover: hover) {
-	.ProseMirror .qm-atom:not(.ProseMirror-selectednode) > [data-qm-island='math']:hover {
-		background: var(--_qm-surface-hover);
+/* A finger lands on an equation or a footnote of one letter by the room round it. */
+@media (pointer: coarse) {
+	.ProseMirror
+		.qm-atom:not(.qm-atom-display)
+		> :is([data-qm-island='math'], [data-qm-island='footnote']) {
+		position: relative;
 	}
+	.ProseMirror
+		.qm-atom:not(.qm-atom-display)
+		> :is([data-qm-island='math'], [data-qm-island='footnote'])::after {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--_qm-space)) calc(-1 * var(--_qm-space-2));
+	}
+}
+.ProseMirror .qm-atom-ranged > [data-qm-island] {
+	background: Highlight;
+	color: HighlightText;
+}
+.ProseMirror .qm-atom-ranged ::selection {
+	background: none;
 }
 .ProseMirror [data-qm-blank] {
 	color: var(--_qm-ink-label);

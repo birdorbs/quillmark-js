@@ -73,12 +73,13 @@ describe('an equation', () => {
 		destroy();
 	});
 
-	it('an emptied input writes nothing and shows the TeX again', () => {
+	it('an emptied input takes the equation with it, and one undo gives it back', () => {
 		const { doc, view, destroy } = selected('Inline $x^2$ here.');
 		const before = JSON.stringify(doc.main.body);
 		commit(view, '   ');
+		expect(doc.main.body.islands ?? []).toEqual([]);
+		undo(view.state, view.dispatch);
 		expect(JSON.stringify(doc.main.body)).toBe(before);
-		expect(input(view).value).toBe('x^2');
 		destroy();
 	});
 
@@ -116,6 +117,13 @@ describe("an equation's input", () => {
 		expect(doc.main.body.islands ?? []).toHaveLength(0);
 		destroy();
 	});
+});
+
+it.each(['ArrowLeft', 'ArrowUp'])('%s stays on an equation with nothing above it', (key) => {
+	const { view, destroy } = selected('$$a$$\n\nUnder');
+	press(view, key);
+	expect(view.state.selection).toBeInstanceOf(NodeSelection);
+	destroy();
 });
 
 describe('leaving the panel by an arrow key', () => {
@@ -175,6 +183,18 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 		input(view).focus();
 		down(mark(view));
 		expect(view.dom.ownerDocument.activeElement).toBe(input(view));
+		destroy();
+	});
+
+	it('a tap that moves no focus closes it, with its TeX written', async () => {
+		const { doc, view, destroy } = selected('ab $x$ cd');
+		input(view).focus();
+		input(view).value = 'xy';
+		input(view).dispatchEvent(new Event('input'));
+		document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+		await vi.waitFor(() => expect(document.activeElement).not.toBe(input(view)));
+		input(view).dispatchEvent(new Event('change'));
+		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
 		destroy();
 	});
 

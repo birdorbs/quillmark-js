@@ -13,7 +13,7 @@
 import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
 import { NodeSelection, Plugin, Selection, TextSelection } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
-import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
+import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
 import type { Content } from '@quillmark/wasm';
 import { oneLine } from './storable.js';
 import {
@@ -55,7 +55,7 @@ export interface AtomStrings {
 }
 
 export const DEFAULT_ATOM_STRINGS: AtomStrings = {
-	equationTex: 'Equation (TeX)',
+	equationTex: 'TeX',
 	equationBlank: 'Equation',
 	footnoteNote: 'Footnote text',
 	footnoteLabel: (note) => `Footnote: ${note}`,
@@ -117,6 +117,9 @@ export function atomView(
 	return new AtomView(node, view, getPos, decorations, strings);
 }
 
+/** Milliseconds a browser takes to move the focus after a finger lifts. */
+const TAP_SETTLES = 50;
+
 class AtomView implements NodeView {
 	dom: HTMLElement;
 	#mark: HTMLElement;
@@ -156,7 +159,9 @@ class AtomView implements NodeView {
 		this.#held = document.createElement('span');
 		this.#held.className = 'qm-atom-held';
 		this.#input.addEventListener('change', () => this.#commit());
+		this.#input.addEventListener('focus', () => this.#taps(true));
 		this.#input.addEventListener('blur', () => {
+			this.#taps(false);
 			if (!this.dom.classList.contains('ProseMirror-selectednode')) this.#close();
 		});
 		this.#input.addEventListener('input', () => {
@@ -167,6 +172,9 @@ class AtomView implements NodeView {
 			}
 			this.#grow();
 			this.#draw(storableTex(this.#input.value), true);
+			// What is being typed at the end of a wide equation stays in view.
+			if (this.#input.selectionEnd === this.#input.value.length)
+				this.#mark.scrollLeft = this.#mark.scrollWidth;
 		});
 		this.#input.enterKeyHint = 'done';
 		if (type !== 'footnote') {
@@ -221,10 +229,12 @@ class AtomView implements NodeView {
 		this.update(node, decorations);
 	}
 
-	/** The side of the atom an arrow key leaves the input by, where it has no more of its text that
-	 *  way: past either end, or up or down from its only row. */
+	/** The side of the atom a key leaves the input by: Tab's, or an arrow's where it has no more of
+	 *  its text that way, past either end or up or down from its only row. */
 	#edge(e: KeyboardEvent): number {
-		if (e.target !== this.#input || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return 0;
+		if (e.target !== this.#input || e.metaKey || e.ctrlKey || e.altKey) return 0;
+		if (e.key === 'Tab') return e.shiftKey ? -1 : 1;
+		if (e.shiftKey) return 0;
 		const side = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
 		const { selectionStart, selectionEnd, value, scrollHeight } = this.#input;
 		if (!side || selectionStart !== selectionEnd) return 0;
@@ -243,11 +253,12 @@ class AtomView implements NodeView {
 		if (pos === undefined) return;
 		const { tr } = this.view.state;
 		const $pos = tr.doc.resolve(pos);
-		const above =
-			side < 0 && isDisplay(this.#node) && !$pos.parentOffset
-				? Selection.findFrom(tr.doc.resolve($pos.before()), -1, true)
-				: null;
-		const to = above ?? TextSelection.create(tr.doc, side > 0 ? pos + 1 : pos);
+		const opens = side < 0 && isDisplay(this.#node) && !$pos.parentOffset;
+		const to = opens
+			? Selection.findFrom(tr.doc.resolve($pos.before()), -1, true)
+			: TextSelection.create(tr.doc, side > 0 ? pos + 1 : pos);
+		// With nothing above it, the equation stays selected.
+		if (!to) return;
 		this.view.dispatch(tr.setSelection(to).scrollIntoView());
 	}
 
@@ -300,16 +311,30 @@ class AtomView implements NodeView {
 		return true;
 	}
 
-	/** The equation or the footnote removed, where its input is already empty: the key that took its
+	/** The atom removed, where its input is already empty: the key that took its
 	 *  last character takes it next. */
 	#clear(): boolean {
 		const pos = this.getPos();
-		if (this.#type === 'ref' || this.#input.value || this.#input.readOnly) return false;
+		if (this.#input.hidden || this.#input.value || this.#input.readOnly) return false;
 		if (pos === undefined || !this.view.editable) return false;
 		this.view.focus();
 		this.view.dispatch(this.view.state.tr.delete(pos, pos + this.#node.nodeSize).scrollIntoView());
 		return true;
 	}
+
+	/** Hear a tap outside the atom while its input holds the caret. */
+	#taps(on: boolean): void {
+		const { ownerDocument } = this.#input;
+		if (on) ownerDocument.addEventListener('pointerup', this.#tapped);
+		else ownerDocument.removeEventListener('pointerup', this.#tapped);
+	}
+
+	/** iOS leaves the focus in an input when a finger lands on nothing that takes it, so once the tap
+	 *  is over the input gives it up. A finger that scrolls ends in no `pointerup`. */
+	#tapped = (e: Event): void => {
+		if (this.dom.contains(e.target as Node)) return;
+		setTimeout(() => this.#input.blur(), TAP_SETTLES);
+	};
 
 	/** The input as tall as what it holds. */
 	#grow(): void {
@@ -339,12 +364,17 @@ class AtomView implements NodeView {
 		this.#held.hidden = !message;
 	}
 
-	/** What the panel holds written onto the node; an empty or unchanged one writes nothing. False
-	 *  where a reference's text is refused, which stays in the input under the reason. */
+	/** What the panel holds written onto the node; an unchanged one writes nothing, and an emptied
+	 *  one takes the node with it, as a blank one goes once the caret leaves it. False where a reference's text is refused, which stays in the input under the reason. */
 	#commit(): boolean {
 		const node = this.#node;
 		const value = this.#source();
 		const pos = this.getPos();
+		const emptied = !this.#input.hidden && !this.#input.readOnly && !this.#input.value.trim();
+		if (emptied && pos !== undefined && this.view.editable && !isEmptyAtom(node)) {
+			this.view.dispatch(this.view.state.tr.delete(pos, pos + node.nodeSize));
+			return true;
+		}
 		if (
 			!value ||
 			!this.view.editable ||
@@ -455,6 +485,7 @@ class AtomView implements NodeView {
 	}
 
 	destroy(): void {
+		this.#taps(false);
 		this.#math?.destroy();
 	}
 
@@ -503,7 +534,8 @@ function overDisplay(view: EditorView, event: KeyboardEvent): boolean {
 		if (side > 0) return go(TextSelection.create(doc, selection.to));
 		if ($from.parentOffset > 0) return false;
 		const above = Selection.findFrom(doc.resolve($from.before()), -1, true);
-		return !!above && go(above);
+		// With nothing above it, the equation stays selected.
+		return !above || go(above);
 	}
 	if (!(selection instanceof TextSelection) || !selection.empty) return false;
 	const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
@@ -546,6 +578,25 @@ function acrossLine(
 	return go(NodeSelection.create(view.state.doc, pos));
 }
 
+/** A press on an atom opens it; one beside a display equation, on its line, stands after it. */
+function pressAtom(
+	view: EditorView,
+	_pos: number,
+	node: PMNode,
+	at: number,
+	event: MouseEvent
+): boolean {
+	if (!view.editable || !isAtom(node)) return false;
+	if (event.shiftKey || event.metaKey || event.ctrlKey) return false;
+	const beside = !(event.target as Element).closest('[data-qm-island]');
+	if (beside && isDisplay(node)) {
+		view.focus();
+		const { tr } = view.state;
+		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
+	} else openAtom(view, at, true);
+	return true;
+}
+
 /**
  * What an atom's selection does past its panel: Enter or a press on the atom takes the caret into
  * it, where an arrow key only selects; the focus
@@ -563,16 +614,18 @@ export function atomPlugin(): Plugin {
 				openAtom(view, selection.from);
 				return true;
 			},
-			handleClickOn(view, _pos, node, at, event) {
-				if (!view.editable || !isAtom(node)) return false;
-				if (event.shiftKey || event.metaKey || event.ctrlKey) return false;
-				const beside = !(event.target as Element).closest('[data-qm-island]');
-				if (beside && isDisplay(node)) {
-					view.focus();
-					const { tr } = view.state;
-					view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
-				} else openAtom(view, at, true);
-				return true;
+			handleClickOn: pressAtom,
+			// A second press soon after the first reads as a double click.
+			handleDoubleClickOn: pressAtom,
+			/** An equation in a range of text, marked whole where the browser would paint its glyphs. */
+			decorations({ doc, selection }) {
+				if (selection.empty || selection instanceof NodeSelection) return null;
+				const found: Decoration[] = [];
+				doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+					if (isAtom(node) && node.attrs.islandType === 'math')
+						found.push(Decoration.node(pos, pos + node.nodeSize, { class: 'qm-atom-ranged' }));
+				});
+				return DecorationSet.create(doc, found);
 			}
 		},
 		// Heard on the leaf itself: a node view keeps its panel's events from the plugins.
