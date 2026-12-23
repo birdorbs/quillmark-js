@@ -227,6 +227,7 @@ A verb acts on what you name: a quill's directory or `.quill` file, a directory 
 | `quillmark serve [target]`           | run the Quillmark App over the target: its web page and REST API; `-w` repacks on save |
 | `quillmark pack [target]`            | write one quill as a `.quill`, or a `quills/` folder as a built quiver into `-o`       |
 | `quillmark build [target]`           | write the Quillmark App as a static site into `dist/`; `serve` needs no build          |
+| `quillmark schema [<quill>]`         | print the quill's fields as a JSON Schema, what a model fills in                       |
 | `quillmark docs [<page>]`            | print the reference for building a quill, or list its pages                            |
 
 | Flag                   | Verbs                                               |                                                                                                                                                                                                                                         |
