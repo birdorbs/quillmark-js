@@ -6,11 +6,11 @@
 
 ## v0.207.0 - 2026-12-23
 
-`quillmark` carries `@quillmark/wasm` 0.154.1, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
+`quillmark` carries `@quillmark/wasm` 0.154.2, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
 
 ### Breaking
 
-- **The engine is `@quillmark/wasm` 0.154.1.** A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. Run `quillmark check` on each quill. The engine's [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md) has the rest.
+- **The engine is `@quillmark/wasm` 0.154.2.** A `Quill.yaml` key left blank fails the load as `quill::blank_key`, a nested field key must be `snake_case`, and a syntax error in a plate is `typst::compile`. Run `quillmark check` on each quill. The engine's [migration guide](https://github.com/birdorbs/quillmark/blob/main/docs/migrations/0.153-to-0.154.md) has the rest.
 - **A document is saved under a newer storage version.** A `.quillmark.json` or a link this release makes does not open in an earlier one. Every earlier file and link opens here.
 - **The `--json` report renames two keys.** A diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair.
 - **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages. It now leaves them and names them on stderr, so a script reads the paths `render` prints rather than a pattern. An output that is the document, one of its images or a `--font` is refused, where it was overwritten.
