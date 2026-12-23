@@ -170,10 +170,15 @@ export interface VisualStrings
 	// A validation error a field draws, worded for whoever fills the form rather than for
 	// the quill's author: the label above it names the field, so no path. Each reads the
 	// diagnostic's `args`, below a consumer's `formatDiagnostic` and above the message.
-	/** `validation::type_mismatch`: the value is not the declared type (`args.expected`). */
+	/** `validation::type_mismatch` and `edit::field_coercion_failed`: the value is not the
+	 *  declared type (`args.expected`, `args.target`). */
 	diagTypeMismatch: (expected: string) => string;
-	/** `validation::format_violation`: the value misses a string format (`args.format`). */
+	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
+	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
+	/** Any other `edit::` code: the write was refused, and the engine's own account of it
+	 *  goes to `onError`. */
+	diagRefused: string;
 	/** What a screen reader hears once the errors the fields draw have changed and come to
 	 *  rest: each error's field label and its text, in the page's order, and none once the
 	 *  last has cleared. */
@@ -322,8 +327,9 @@ export interface VisualStrings
  *   saw) and never from the document at `path`: validation runs post-coercion, so
  *   the validator read a value the document does not hold and a sentence built from
  *   `path` names a spelling the user never typed.
- * - **`edit::field_coercion_failed`**: re-words from the app's own control state, the
- *   refused value being in neither document (unchanged on throw) nor schema.
+ * - **`edit::field_coercion_failed`**: the type re-words from `args.target`, the offending
+ *   value from the app's own control state, being in neither document (unchanged on throw)
+ *   nor schema.
  * - **`parse::yaml_error_with_location`, `invalid_structure`**: does not re-word. No
  *   `path`; `args` names the block (`blockIndex`) and `location` places the failure in
  *   the document's own coordinates, Quillmark prose riding under no key: the parser's own
@@ -457,9 +463,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		expected === 'boolean'
 			? 'Needs to be on or off.'
 			: expected === 'integer'
-				? 'Needs a whole number, like 12.'
+				? 'Needs a whole number, without commas, like 1500.'
 				: expected === 'number'
-					? 'Needs a number, like 12.'
+					? 'Needs a number, without commas, like 1500 or 12.5.'
 					: `Needs a ${expected} value.`,
 	diagFormatViolation: (format) =>
 		format === 'date'
@@ -467,6 +473,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 			: format === 'datetime'
 				? 'Not a real date and time. Check the day, month and time.'
 				: `Doesn't match the ${format} format.`,
+	diagRefused: 'This is not a value the field takes.',
 	diagAnnounced: (issues) => {
 		if (issues.length === 0) return 'No issues.';
 		if (issues.length === 1) return `${issues[0].field}: ${issues[0].message}`;
@@ -566,7 +573,7 @@ export function wording(): Wording {
 }
 
 /** A diagnostic's displayed text: the consumer's formatter, else the package's wording for
- *  a validation code whose `args` carry what it needs, else its message. The last arm is
+ *  a refused write or a validation code whose `args` carry what it needs, else its message. The last arm is
  *  permanent, not a courtesy ({@link FormatDiagnostic}). */
 export function diagnosticText(
 	d: Diagnostic,
@@ -589,7 +596,18 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 			const format = str('format');
 			return format ? strings.diagFormatViolation(format) : undefined;
 		}
+		case 'edit::field_coercion_failed':
+			switch (args.target) {
+				case 'date':
+				case 'datetime':
+					return strings.diagFormatViolation(args.target);
+				case 'boolean':
+				case 'integer':
+				case 'number':
+					return strings.diagTypeMismatch(args.target);
+			}
+			return strings.diagRefused;
 		default:
-			return undefined;
+			return d.code?.startsWith('edit::') ? strings.diagRefused : undefined;
 	}
 }

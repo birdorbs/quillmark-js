@@ -3,7 +3,8 @@
  * the top-up of one already adopted (INVARIANTS §"Where a quill comes from"). The project is
  * kept as written; what it reaches beyond itself is laid inside it: each `@preview` package
  * under `packages/`, and each of the Typst CLI's own families it sets text in, out of
- * `@quillmark/fonts`, under `assets/fonts/`.
+ * `@quillmark/fonts`, under `assets/fonts/`. A PDF form becomes an acroform quill that fills
+ * the form's own fields, converted by the skill's `form-quill.mjs`.
  */
 
 import { createHash } from 'node:crypto';
@@ -20,26 +21,44 @@ import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
 type Files = Map<string, Uint8Array>;
 
 export interface Adopted {
-	quill: { name: string; version: string; path: string; plate: string };
-	/** The project's main file, or the Universe package as `@preview/name:version`. */
+	/** `plate` is a Typst quill's alone. */
+	quill: { name: string; version: string; path: string; plate?: string };
+	/** The project's main file, the PDF form, or the Universe package as `@preview/name:version`. */
 	source: string;
 	/** Each package vendored, in the order it was reached. */
 	packages: { spec: string; license?: string }[];
 	/** Each of the Typst CLI's families carried into `assets/fonts/`. */
 	fonts: string[];
 	warnings: Diagnostic[];
+	/** What a PDF form became, where the source is one. */
+	form?: Converted;
 	/** Each file written, relative to the working directory. */
 	files: string[];
 	/** What to run or do next. */
 	next: string;
 }
 
+/** A PDF form as `form-quill.mjs` reads it, less the files it writes. */
+export interface Converted {
+	/** A form with fillable fields, or a pure XFA form, whose background is drawn from its layout. */
+	kind: 'acroform' | 'xfa';
+	pages: number;
+	/** How many fields of each schema type. */
+	fields: Record<string, number>;
+	/** The boxes `Form.yaml` places, one per widget a field fills. */
+	boxes: number;
+	signatures: number;
+	/** What was substituted or not carried over, a line each. */
+	notes: string[];
+}
+
 export interface AdoptOptions {
-	/** A main `.typ` file, a directory holding `Quill.yaml`, or `@preview/name` with an
-	 *  optional `:version`. Without one, the nearest `Quill.yaml` at or above `cwd`. */
+	/** A main `.typ` file, a PDF form, a directory holding `Quill.yaml`, or `@preview/name`
+	 *  with an optional `:version`. Without one, the nearest `Quill.yaml` at or above `cwd`. */
 	source?: string;
 	/** Where the quill is laid. Without one a local project is adopted where it stands, and a
-	 *  Universe template is laid in a new directory named after the quill, as `typst init` does. */
+	 *  Universe template or a PDF form is laid in a new directory named after the quill, as
+	 *  `typst init` does. */
 	out?: string;
 	name?: string;
 	cwd: string;
@@ -52,6 +71,10 @@ const FONTS = 'assets/fonts';
 const PACKAGES = 'packages';
 /** The package a render generates from a document's data; `typstWorkspace` returns it. */
 const HELPER = '@local/quillmark-helper';
+
+/** The converter a PDF form goes through, beside the skill's PDF scripts, whose readers and
+ *  installed packages it shares (`pdf-modules.mjs`). */
+const FORM_QUILL = new URL('../../skill/scripts/form-quill.mjs', import.meta.url);
 
 const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?$/;
 const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
@@ -166,7 +189,77 @@ async function assertEmpty(out: string): Promise<void> {
 		throw new Error(`${out} is not empty; name an empty or new directory`);
 }
 
+/** The quill name `name` asks for, else one made from `fallback`. */
+function quillNameOf(name: string | undefined, fallback: string): string {
+	const quillName = name ?? snakeCase(fallback);
+	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
+		throw new Error(`a quill's name is snake_case, and "${quillName}" is not`);
+	return quillName;
+}
+
+/** A PDF form as an acroform quill, rendered once before anything is written. */
+async function adoptForm(
+	source: string,
+	{ out, name, cwd }: Omit<AdoptOptions, 'source' | 'fetch'>
+): Promise<Adopted> {
+	const at = resolve(cwd, source);
+	if (!existsSync(at) || !(await stat(at)).isFile())
+		throw new Usage(`${source} is not a file: name the PDF form to make a quill of`);
+	const quillName = quillNameOf(name, basename(at).replace(/\.pdf$/i, ''));
+	const target = resolve(cwd, out ?? quillName);
+	await assertEmpty(target);
+	const said = relative(cwd, at).split(sep).join('/') || basename(at);
+
+	const { formQuill } = (await import(FORM_QUILL.href)) as {
+		formQuill: (
+			source: string,
+			quill: { name: string; version: string }
+		) => Promise<Converted & { files: Files }>;
+	};
+	const { files, ...form } = await formQuill(at, { name: quillName, version: VERSION });
+
+	const { init, Engine, isQuillmarkError } = await import('@quillmark/wasm');
+	const { Quill, formatDiagnostic } = await init();
+	const warnings: Diagnostic[] = [];
+	const quill = Quill.fromTree(files);
+	const doc = quill.seedDocument();
+	try {
+		const result = await new Engine().render(quill, doc, { format: 'pdf' });
+		warnings.push(...quill.warnings, ...result.warnings);
+	} catch (err) {
+		if (!isQuillmarkError(err)) throw err;
+		throw new Error(
+			`${said} does not convert to a quill that renders, and nothing was written\n${err.diagnostics.map((d) => formatDiagnostic(d)).join('\n')}`
+		);
+	} finally {
+		doc.free();
+		quill.free();
+	}
+
+	await writeTree(target, files);
+	const path = relative(cwd, target) || '.';
+	const inQuiver = path.split(sep).join('/') === `quills/${quillName}/${VERSION}`;
+	const shown = /^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
+	return {
+		quill: { name: quillName, version: VERSION, path },
+		source: said,
+		packages: [],
+		fonts: [],
+		warnings,
+		form,
+		files: [...files.keys()].map((file) => relative(cwd, join(target, file)).split(sep).join('/')),
+		next: [
+			'npx quillmark render',
+			inQuiver ? quillName : shown === '.' ? [] : shown,
+			`-o ${quillName}-example.pdf`
+		]
+			.flat()
+			.join(' ')
+	};
+}
+
 export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Promise<Adopted> {
+	if (source !== undefined && /\.pdf$/i.test(source)) return adoptForm(source, { out, name, cwd });
 	const universe = new Universe(fetch);
 	const fetched = new Map<string, { listed: Listed; files: Files }>();
 	const obtain = async (packageName: string, version?: string) => {
@@ -235,7 +328,9 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 				`${source} is not a file: name the project's main .typ file, or @${NAMESPACE}/<name>`
 			);
 		if (held === undefined && !/\.typ$/i.test(at))
-			throw new Usage(`${source} is not a Typst file: adopt takes the project's main .typ file`);
+			throw new Usage(
+				`${source} is not a Typst file or a PDF: adopt takes the project's main .typ file, or a PDF form`
+			);
 		const main = relative(cwd, at) || basename(at);
 		project = await readQuillTree(
 			root,
@@ -278,9 +373,7 @@ export async function adopt({ source, out, name, cwd, fetch }: AdoptOptions): Pr
 		said = relative(cwd, join(root, plate)).split(sep).join('/') || plate;
 		named = basename(root);
 	}
-	const quillName = adopted?.name ?? name ?? snakeCase(named);
-	if (!/^[a-z][a-z0-9_]*$/.test(quillName))
-		throw new Error(`a quill's name is snake_case, and "${quillName}" is not`);
+	const quillName = adopted?.name ?? quillNameOf(name, named);
 
 	if (adopted === undefined)
 		laid.set('Quill.yaml', new TextEncoder().encode(quillYaml(quillName, plate, template)));

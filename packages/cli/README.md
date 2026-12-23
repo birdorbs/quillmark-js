@@ -37,6 +37,17 @@ The main file is kept as you wrote it. `adopt` adds the packages it imports and 
 
 An adopted quill has no fields yet. [Wrap a Typst Template](https://quillmark.dev/quills/wrapping-typst-templates/) adds them. If a Word file comes out wrong, [send it](https://github.com/birdorbs/quillmark/discussions/2651).
 
+## Adopting a PDF form
+
+A PDF form, fillable or XFA, becomes a quill that fills the form's own fields:
+
+```sh
+npx quillmark adopt leave-request.pdf
+npx quillmark render leave_request -o example.pdf
+```
+
+`adopt` lays the quill in a new directory named after the file, or where `-o` names, and leaves your PDF as it is. It prints each font it substituted and each thing it could not carry over. The field names come from the form, so rename the unclear ones: a field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [PDF Form Quills](https://quillmark.dev/quills/acroform-backend/) describes the files.
+
 ## Building a quill with Claude Code
 
 The `quillmark` plugin makes a quill from one to three example documents, or from a Typst template:
@@ -85,7 +96,7 @@ Do this in a project, so every machine and CI run use one release. The package c
 | Verb                             | What it does                                                                      |
 | -------------------------------- | --------------------------------------------------------------------------------- |
 | `init [<dir>]`                   | Start a new quill                                                                 |
-| `adopt [<source>]`               | Make a Typst project or a Typst Universe template a quill                         |
+| `adopt [<source>]`               | Make a Typst project, a Typst Universe template or a PDF form a quill             |
 | `check [<quill>] [<doc.md> ...]` | Check that a quill renders, or that documents fit their quill                     |
 | `render [<quill>] [<doc.md>]`    | Render an example, a blank form or a document                                     |
 | `serve [<quills>]`               | Run Quillmark App: the web page and the API                                       |
