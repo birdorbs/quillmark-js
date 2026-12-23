@@ -69,7 +69,15 @@
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import type { ChangeSet, Diagnostic, Document, Engine, FontFace, Quill } from '@quillmark/wasm';
+	import type {
+		ChangeSet,
+		Diagnostic,
+		Document,
+		Engine,
+		FontFace,
+		Quill,
+		WorkerEngine
+	} from '@quillmark/wasm';
 	import type {
 		ActiveLeaf,
 		CardOp,
@@ -78,10 +86,12 @@
 		EditorError,
 		Landing,
 		Place,
+		PreviewSession,
 		ReviewDrawn,
 		ReviewItem,
 		ReviewProjection,
 		Workspace,
+		WorkspaceEngine,
 		WorkspacePreview
 	} from '@quillmark/svelte';
 	import { patchEditorExt, Preview } from '@quillmark/svelte';
@@ -116,10 +126,10 @@
 	const images = memoryStore();
 	let surfaces: Surfaces | undefined;
 
-	let ws = $state.raw<Workspace | undefined>();
-	let now = $state.raw<Workspace['state'] | undefined>();
+	let ws = $state.raw<Workspace<PreviewSession> | undefined>();
+	let now = $state.raw<Workspace<PreviewSession>['state'] | undefined>();
 	// The open whose workspace is on screen, which the teardown frees.
-	let held: { ws: Workspace; opened: Opened } | undefined;
+	let held: { ws: Workspace<PreviewSession>; opened: Opened } | undefined;
 	// Which open is in force. One that lands after a later one started frees what it made
 	// and assigns nothing, so a pick during a pick leaves no document behind.
 	let generation = 0;
@@ -136,10 +146,11 @@
 
 	// Built once over the suite, as an app's is; a suite that never lands is dropped so the
 	// next open asks again, and the workspace's open says why there is no paint.
-	let engine: Promise<Engine> | undefined;
-	function engineOf(core: Promise<unknown>): Promise<Engine> {
+	let engine: Promise<Engine | WorkerEngine> | undefined;
+	function engineOf(core: Promise<unknown>): Promise<Engine | WorkerEngine> {
+		const inWorker = new URLSearchParams(window.location.search).has('worker');
 		const built = (engine ??= Promise.all([core, loadSuite(), import('@quillmark/wasm')]).then(
-			([, fonts, { Engine }]) => new Engine({ fonts })
+			([, fonts, wasm]) => new (inWorker ? wasm.WorkerEngine : wasm.Engine)({ fonts })
 		));
 		built.catch(() => {
 			if (engine === built) engine = undefined;
@@ -357,7 +368,7 @@
 		try {
 			const opened = await load(name, mine);
 			if (!opened || mine !== generation) return;
-			const next = at.createWorkspace({
+			const next = at.createWorkspace<PreviewSession>({
 				engine: engineOf(at.init()),
 				quill: opened.quill,
 				doc: opened.doc,

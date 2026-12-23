@@ -1,8 +1,9 @@
-// `createPreview` composes paint.ts, bridge.ts and viewport.ts over one `LiveSession`. A pure view:
+// `createPreview` composes paint.ts, bridge.ts and viewport.ts over one session. A pure view:
 // it never calls `session.apply`; the consumer hands the resulting `ChangeSet` to `refresh`.
-import type { LiveSession, ChangeSet } from '@quillmark/wasm';
+import type { ChangeSet } from '@quillmark/wasm';
 import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
+import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport, type Strip } from './viewport.js';
@@ -102,7 +103,7 @@ export interface PreviewController {
 	 * The zoom, the scroll and the followed caret stand, so a host reopening the document in
 	 * another quill keeps the reader where they were. The replaced session stays the host's to free.
 	 */
-	setSession(next: LiveSession): void;
+	setSession(next: PreviewSession): void;
 	destroy(): void;
 }
 
@@ -115,8 +116,9 @@ const LIVE_CLASS = 'qm-preview-live';
  *  clears the message and raises it again, and that is no change to hear. */
 const SPOKEN_MS = 500;
 
-export function createPreview(initial: LiveSession, opts: PreviewOptions): PreviewController {
+export function createPreview(initial: PreviewSession, opts: PreviewOptions): PreviewController {
 	let session = initial;
+	let destroyed = false;
 	const container = opts.container;
 	const margin = opts.margin ?? 1;
 	const t = mergePreviewStrings(opts.strings);
@@ -215,8 +217,20 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 	const held: HeldTrip = {};
 
 	function attach(): void {
-		bridge = createBridge(session, container, paintLoop.slots, opts.onPick, held, fault);
-		if (opts.onPick) hover = createHover(session, container, paintLoop.slots, fault);
+		const from = session;
+		// What a Worker answers late is of the session it was asked of: a pick outlives the bridge a
+		// page count rebuilds, and nothing outlives the session shown or the preview.
+		const current = (): boolean => !destroyed && from === session;
+		const failed = (err: unknown): void => {
+			if (current()) fault(err);
+		};
+		const pick =
+			opts.onPick &&
+			((at: Landing): void => {
+				if (current()) opts.onPick?.(at);
+			});
+		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed);
+		if (pick) hover = createHover(from, container, paintLoop.slots, failed);
 	}
 	function detach(): void {
 		bridge?.destroy();
@@ -264,7 +278,7 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 	const laid = new MutationObserver(() => paintLoop.slots.forEach(nameRole));
 
 	// The planes last handed out: a slot is rebuilt only with the page count or the session.
-	let lent: { session: LiveSession; count: number } | undefined;
+	let lent: { session: PreviewSession; count: number } | undefined;
 	function lend(): void {
 		const count = paintLoop.slots.length;
 		if (lent?.session === session && lent.count === count) return;
@@ -294,6 +308,7 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 	function cancelFollow(): void {
 		if (pending !== undefined) cancelAnimationFrame(pending);
 		pending = undefined;
+		bridge?.cancel();
 	}
 
 	return {
@@ -353,6 +368,7 @@ export function createPreview(initial: LiveSession, opts: PreviewOptions): Previ
 			follow();
 		},
 		destroy() {
+			destroyed = true;
 			cancelFollow();
 			detach();
 			laid.disconnect();

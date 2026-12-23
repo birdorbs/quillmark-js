@@ -1,6 +1,6 @@
 // jsdom stand-ins for what the preview reads off a compile and off the page: a session
 // answering only geometry, an observer a test reports through, and a canvas context.
-import type { ChangeSet, LiveSession } from '@quillmark/wasm';
+import type { ChangeSet, Document, LiveSession, WorkerSession } from '@quillmark/wasm';
 
 /** A session stub answering the verbs the paint loop and the bridge call at build. */
 export function mockSession(pageCount = 1): LiveSession {
@@ -13,6 +13,63 @@ export function mockSession(pageCount = 1): LiveSession {
 		positionAt: () => undefined,
 		locate: () => undefined
 	} as unknown as LiveSession;
+}
+
+/** The members a worker session answers later than it is asked. */
+const AWAITED = new Set<PropertyKey>([
+	'update',
+	'attach',
+	'render',
+	'paint',
+	'fieldAt',
+	'positionAt',
+	'locate',
+	'fit',
+	'coverage'
+]);
+
+/**
+ * `session` answering as a worker session does: each call runs once those before it have, and only
+ * when `turn` is called, as a Worker's own thread is. `update` reads its document in the call.
+ */
+export function inWorker(session: LiveSession): {
+	session: WorkerSession;
+	/** Run the calls waiting, in order; those their answers make wait for the next turn. */
+	turn(): Promise<void>;
+	/** The calls waiting, by member. */
+	waiting(): PropertyKey[];
+} {
+	let queue: { member: PropertyKey; run: () => void }[] = [];
+	const proxy = new Proxy(session, {
+		get(target, member) {
+			const value = Reflect.get(target, member, target) as unknown;
+			if (typeof value !== 'function') return value;
+			if (!AWAITED.has(member)) return value.bind(target) as unknown;
+			return (...args: unknown[]) => {
+				const read = member === 'update' ? [(args[0] as Document).clone()] : args;
+				return new Promise((resolve, reject) => {
+					const run = () => {
+						try {
+							resolve((value as (...a: unknown[]) => unknown).apply(target, read));
+						} catch (err) {
+							reject(err as Error);
+						}
+					};
+					queue.push({ member, run });
+				});
+			};
+		}
+	});
+	return {
+		session: proxy as unknown as WorkerSession,
+		async turn() {
+			const due = queue;
+			queue = [];
+			for (const { run } of due) run();
+			await new Promise((resolve) => setImmediate(resolve));
+		},
+		waiting: () => queue.map(({ member }) => member)
+	};
 }
 
 /** A recompile that moved the page count and dirtied nothing. */

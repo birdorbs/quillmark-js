@@ -1,9 +1,9 @@
 // The page's answer to a resting pointer: a tint over the boxes of the field a click there would
 // land in, and a pointer cursor on its page. It waits for the pointer to rest, so a pointer
 // crossing the page draws nothing, and it leaves with the pointer.
-import type { LiveSession } from '@quillmark/wasm';
 import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import { landingAt } from './bridge.js';
+import { take, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
 
 const HOVER_CLASS = 'qm-preview-hover';
@@ -21,7 +21,7 @@ export interface HoverController {
 }
 
 export function createHover(
-	session: LiveSession,
+	session: PreviewSession,
 	container: HTMLElement,
 	slots: readonly PageSlot[],
 	fault: (err: unknown) => void
@@ -30,8 +30,11 @@ export function createHover(
 	let planes: HTMLElement[] = [];
 	let shown: string | undefined;
 	let resting: ReturnType<typeof setTimeout> | undefined;
+	// Which rest the page is answering: a pointer that has moved on takes no late answer.
+	let rest = 0;
 
 	function clear(): void {
+		rest++;
 		clearTimeout(resting);
 		resting = undefined;
 		for (const plane of planes) plane.remove();
@@ -56,7 +59,21 @@ export function createHover(
 		resting = undefined;
 		const slot = slots[page];
 		if (!slot) return;
-		const field = landingAt(session, slot, x, y)?.field;
+		const mine = rest;
+		void take(
+			() => landingAt(session, slot, x, y),
+			(at) => {
+				if (mine === rest) tint(slot, at?.field);
+			},
+			(err) => {
+				if (mine !== rest) return;
+				clear();
+				fault(err);
+			}
+		);
+	}
+
+	function tint(slot: PageSlot, field: string | undefined): void {
 		if (field === shown) return;
 		clear();
 		if (!field) return;
