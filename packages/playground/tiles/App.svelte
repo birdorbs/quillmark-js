@@ -75,6 +75,7 @@
 	);
 	const SECTIONS = [
 		['heading', 'Heading'],
+		['chevron', 'Chevron'],
 		['peek', 'Peek'],
 		['rule', 'Rule'],
 		['tabs', 'Tabs'],
@@ -82,7 +83,7 @@
 		['single', 'One tile']
 	] as const;
 	let tiles = $state(true);
-	let sections = $state<(typeof SECTIONS)[number][0]>('peek');
+	let sections = $state<(typeof SECTIONS)[number][0]>('chevron');
 	let paged = $state(matchMedia('(min-width: 60rem)').matches);
 	let picked = $state<string>(DOCS[0][0]);
 	let open = $state.raw<Open>();
@@ -334,7 +335,7 @@
 		flex: 1 0 100%;
 	}
 	header .wide button {
-		flex: 1;
+		flex: 1 1 auto;
 		padding: 0 2px;
 		font-size: 13px;
 		white-space: nowrap;

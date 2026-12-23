@@ -247,6 +247,37 @@
 	}
 }
 
+/* Chevron: the heading on no rule, its chevron ahead of the name as the shipped header's is,
+   and rows close enough that the names read as one list. */
+.tiles.sections-chevron {
+	& .qm-groups {
+		gap: 0;
+		margin-block-start: 4px;
+	}
+	& .qm-group-head {
+		min-height: 32px;
+		padding-inline: 0;
+	}
+	& .qm-group-header {
+		padding-block: 4px;
+		color: var(--_qm-ink);
+		font-weight: 600;
+	}
+	& .qm-group-header .qm-group-chevron {
+		position: static;
+		/* The glyph's own side bearing, so its stroke stands on the tiles' edge. */
+		margin-inline-start: -4px;
+		transform: none;
+		color: var(--_qm-ink-label);
+	}
+	& .qm-group.qm-open .qm-group-header .qm-group-chevron {
+		transform: rotate(90deg);
+	}
+	& .qm-group.qm-open .qm-group-panel-inner > .qm-fields {
+		padding-block: 2px 8px;
+	}
+}
+
 /* Peek: a shut section says what it holds, so a reader opens it to change it, not to look. */
 .tiles.sections-peek {
 	& .qm-group:not(.qm-open) .qm-group-head {
