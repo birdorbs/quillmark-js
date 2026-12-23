@@ -1,10 +1,10 @@
-# Quill.yaml Reference
+# Quill.yaml reference
 
-<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/quill-yaml-reference.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/quill-yaml-reference.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of Quill.yaml: quill metadata, field types and constraints, card kinds, UI hints and the typst section.
 
-`Quill.yaml` names a quill, a document template, and declares the fields a document holds. [Creating Quills](creating-quills.md) is the hands-on introduction; this page lists every key.
+`Quill.yaml` names a quill and declares the fields a document holds. [Create a quill](creating-quills.md) is the hands-on introduction; this page lists every key.
 
 ```yaml
 # yaml-language-server: $schema=https://quillmark.dev/schemas/quill.schema.json
@@ -33,7 +33,7 @@ typst:
 
 A file has three sections: `quill` (required), `schema` and the backend's own section, such as `typst`. Fields are declared on a card, so the document's own fields go under `schema.main.fields`, never at the root.
 
-The file is read strictly: an unknown key or a value of the wrong shape is an error. `npx quillmark check <quill_dir>` reports every error in one pass. Rules it reports with a fix are not listed here.
+The file is read strictly: an unknown key, a key with no value or a value of the wrong shape is an error. Only `schema:`, the backend's section and a card's [`body:`](#card-level-body) may stand bare. `npx quillmark check <quill_dir>` reports every error in one pass. Rules it reports with a fix are not listed here.
 
 ## Traps
 
@@ -56,7 +56,7 @@ An editor running the YAML language server, such as VS Code with the Red Hat YAM
 | `name` (required) | The quill's id: `snake_case` (`^[a-z][a-z0-9_]*$`), at most 64 characters |
 | `backend` (required) | The rendering backend: `typst` or `acroform` |
 | `description` (required) | What the quill is for, shown in a gallery or quill picker. It titles a Typst PDF when the plate names no title |
-| `version` (required) | `MAJOR.MINOR.PATCH`, quoted, bumped by what the change costs a stored document ([Quill Versioning](versioning.md)) |
+| `version` (required) | `MAJOR.MINOR.PATCH`, quoted, bumped by what the change costs a stored document ([Version a quill](versioning.md)) |
 | `author` | Who made the quill. Default `"Unknown"` |
 | `license` | An SPDX expression: `MIT`, `Apache-2.0 OR MIT`. A license off the SPDX list is `LicenseRef-<name>` |
 | `homepage` | Where the quill's source or docs live: an absolute `http` or `https` URL |
@@ -73,7 +73,7 @@ Some paths are never part of a quill: `.git`, `target`, `node_modules` and `out`
 
 `schema:` declares what a document holds, one entry per card: `main`, the document itself, and each [card kind](#card-kinds). Every entry takes the same keys: `fields`, and optionally `title`, `description` and `body`. A card kind also takes `seed`. A document names each the same way: `$kind: main` on its first block, `$kind: <name>` on a card.
 
-Field keys are `snake_case`, and `body` is reserved for the card's own body. Fields display in the order they are declared, at every depth.
+Field keys are `snake_case` at every depth, and `body` is reserved for the card's own body. Fields display in the order they are declared.
 
 ### Field properties
 
@@ -184,7 +184,7 @@ A written value is kept: `0`, `false`, `""` and `[]` are answers. On an `enum?`,
 
 ### Number bounds: `min` and `max`
 
-From engine 0.154, a `number` or `integer` takes `min:`, `max:` or both. Each bound is itself allowed, and a value outside its bounds is an error.
+A `number` or `integer` takes `min:`, `max:` or both. Each bound is itself allowed, and a value outside its bounds is an error.
 
 ```yaml
 tax_rate:
@@ -201,7 +201,7 @@ An `image` field holds `{src, alt}`. `src` is a relative path such as `images/lo
 
 ### Bibliography
 
-From engine 0.154, a `bibliography` field holds BibTeX, the contents of a `.bib` file, and its entries' keys are what the document [cites](markdown-syntax.md#references-and-citations):
+A `bibliography` field holds BibTeX, the contents of a `.bib` file, and its entries' keys are what the document [cites](markdown-syntax.md#references-and-citations):
 
 ```yaml
 references: |
