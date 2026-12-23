@@ -1,6 +1,6 @@
 // The click bridge: a click on a page slot resolves pixel -> PDF-pt -> an address, surfaced through
-// `onPick`. Also the editor->preview scroll commands, which measure an ephemeral marker at the
-// target's % position.
+// `onPick`, and one that resolves to none follows the link under it. Also the editor->preview scroll
+// commands, which measure an ephemeral marker at the target's % position.
 //
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
@@ -8,6 +8,7 @@
 import type { FieldRegion } from '@quillmark/wasm';
 import type { Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
+import { openUrl, type Destination, type LinkPlace } from './links.js';
 import { lentTo, type PageSlot } from './paint.js';
 import {
 	boxesForField,
@@ -32,6 +33,8 @@ export interface BridgeController {
 	 * the fold.
 	 */
 	focusPosition(field: string, pos: number): void;
+	/** Scroll a place in the document to centre. */
+	goTo(place: LinkPlace): void;
 	/** Drop the caret trip still waiting on the session. */
 	cancel(): void;
 	destroy(): void;
@@ -114,6 +117,17 @@ export function landingAt(
 	);
 }
 
+/** A click that means the link, wherever it lands: held with a modifier that opens a link anywhere
+ *  else, or made by a keyboard or a screen reader, which aim at no point. */
+const meansTheLink = (ev: MouseEvent): boolean =>
+	ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.detail === 0;
+
+/** What a click on a link reads and does ({@link createBridge}). */
+export interface LinkClicks {
+	from(ev: Event): Destination | undefined;
+	go(place: LinkPlace): void;
+}
+
 export function createBridge(
 	session: PreviewSession,
 	container: HTMLElement,
@@ -123,27 +137,45 @@ export function createBridge(
 	/** Takes a read of the session that threw from a listener, which has no caller to throw to. */
 	fault: (err: unknown) => void = (err) => {
 		throw err;
-	}
+	},
+	links?: LinkClicks
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
-	if (onPick) {
-		for (const { page, el } of slots) {
-			const handleClick = (ev: MouseEvent): void => {
-				// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
-				const slot = slots[page];
-				if (!slot || lentTo(slot, ev)) return;
-				void take(
-					() => landingAt(session, slot, ev.clientX, ev.clientY),
-					(at) => {
-						if (at) onPick(at);
-					},
-					fault
-				);
-			};
-			el.addEventListener('click', handleClick);
-			unlisten.push(() => el.removeEventListener('click', handleClick));
+	/** `late` once the click's own turn is over, where its default can no longer open the link. */
+	function follow(to: Destination, ev: MouseEvent, late: boolean): void {
+		if ('url' in to) {
+			if (late) openUrl(to.url);
+			return;
 		}
+		if (!late) ev.preventDefault();
+		links?.go(to.place);
+	}
+
+	for (const { page, el } of slots) {
+		const handleClick = (ev: MouseEvent): void => {
+			// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
+			const slot = slots[page];
+			if (!slot || lentTo(slot, ev)) return;
+			const link = links?.from(ev);
+			if (link && (!onPick || meansTheLink(ev))) return follow(link, ev, false);
+			if (!onPick) return;
+			let late = false;
+			const landed = take(
+				() => landingAt(session, slot, ev.clientX, ev.clientY),
+				(at) => {
+					if (at) {
+						if (!late) ev.preventDefault();
+						onPick(at);
+					} else if (link) follow(link, ev, late);
+				},
+				fault
+			);
+			late = landed instanceof Promise;
+			if (late && link) ev.preventDefault();
+		};
+		el.addEventListener('click', handleClick);
+		unlisten.push(() => el.removeEventListener('click', handleClick));
 	}
 
 	// Where the % rect `pct` on `slot` currently sits: a throwaway absolute marker, measured and
@@ -201,6 +233,19 @@ export function createBridge(
 		return true;
 	}
 
+	function goTo(place: LinkPlace): void {
+		cancel();
+		const slot = slots[place.page];
+		if (!slot) return;
+		const port = container.getBoundingClientRect();
+		if (!hasBox(port)) {
+			held.run = () => goTo(place);
+			return;
+		}
+		const { x, y } = place;
+		centre(measure(slot, rectToPercent([x, y, x, y], slot.size)), port);
+	}
+
 	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind
 	// it, so carets typed while a Worker compiles do not queue there.
 	let asked: { wanted: boolean } | undefined;
@@ -253,6 +298,7 @@ export function createBridge(
 	return {
 		scrollToField,
 		focusPosition,
+		goTo,
 		cancel,
 		destroy() {
 			cancel();

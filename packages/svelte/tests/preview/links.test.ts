@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+// Links over the page, against a stubbed session: which click edits, which follows, and what the
+// browser is left to do. jsdom lays nothing out, so where a jump lands is measured on stubbed boxes.
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LiveSession, PageLink } from '@quillmark/wasm';
+import { createPreview, type PreviewOptions } from '$lib/preview/controller';
+import { followable } from '$lib/preview/links';
+import { change, inWorker, mockSession, stubPaintGlobals } from '../helpers/session.js';
+
+beforeAll(stubPaintGlobals);
+
+const at = (page: number, target: PageLink['target']): PageLink => ({
+	page,
+	rect: [100, 600, 200, 612],
+	target
+});
+const web = (url = 'https://example.com/'): PageLink => at(0, { kind: 'url', url });
+const jump = (page = 1): PageLink => at(0, { kind: 'place', page, x: 72, y: 700 });
+const typed = { positionAt: () => ({ field: 'main.$body', pos: 4 }) } as Partial<LiveSession>;
+const unowned = { fieldAt: () => undefined } as Partial<LiveSession>;
+
+let container: HTMLDivElement;
+let preview: ReturnType<typeof createPreview> | undefined;
+const opened = vi.fn();
+beforeEach(() => {
+	container = document.createElement('div');
+	document.body.appendChild(container);
+	opened.mockClear();
+	vi.stubGlobal('open', opened);
+});
+afterEach(() => {
+	preview?.destroy();
+	preview = undefined;
+	container.remove();
+	vi.unstubAllGlobals();
+});
+
+function mount(
+	links: PageLink[],
+	over: Partial<LiveSession> = {},
+	opts: Partial<PreviewOptions> = {}
+) {
+	const session = { ...mockSession(2), links: () => links, ...over } as LiveSession;
+	preview = createPreview(session, { container, ...opts });
+	return preview;
+}
+const anchors = () => [...container.querySelectorAll<HTMLAnchorElement>('.qm-page-link')];
+
+/** Click the first link with a pointer; answers whether the browser was left to open it. */
+function click(init: MouseEventInit = {}): boolean {
+	const ev = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...init });
+	let left = false;
+	// jsdom navigates nowhere, so what stands uncancelled is read, then cancelled.
+	container.addEventListener('click', () => (left = !ev.defaultPrevented), { once: true });
+	anchors()[0]!.dispatchEvent(ev);
+	return left;
+}
+
+/** Give the pane a box and its pages none, and hear whether a click scrolled it. */
+function scrolled(act: () => void): boolean {
+	container.getBoundingClientRect = () =>
+		({ left: 0, top: 100, right: 400, bottom: 500, width: 400, height: 400 }) as DOMRect;
+	container.scrollTop = 0;
+	const set = vi.spyOn(container, 'scrollTop', 'set');
+	act();
+	const did = set.mock.calls.length > 0;
+	set.mockRestore();
+	return did;
+}
+
+describe('a click on a link beside an editor', () => {
+	it('edits the text a field owns, and follows with a modifier', () => {
+		const onPick = vi.fn();
+		mount([web()], typed, { onPick });
+		expect(click()).toBe(false);
+		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'main.$body', pos: 4 });
+		for (const held of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }])
+			expect(click(held)).toBe(true);
+		expect(onPick).toHaveBeenCalledOnce();
+	});
+
+	it('follows where no field owns the text', () => {
+		const onPick = vi.fn();
+		mount([web()], unowned, { onPick });
+		expect(click()).toBe(true);
+		preview!.destroy();
+		mount([jump()], unowned, { onPick });
+		expect(scrolled(() => click())).toBe(true);
+		expect(onPick).not.toHaveBeenCalled();
+	});
+
+	it('follows for a keyboard or a screen reader, which aims at no point', () => {
+		const onPick = vi.fn();
+		mount([web()], typed, { onPick });
+		expect(click({ detail: 0 })).toBe(true);
+		expect(onPick).not.toHaveBeenCalled();
+	});
+
+	it('opens or edits once a Worker says which, never both', async () => {
+		for (const [over, opens] of [
+			[typed, false],
+			[unowned, true]
+		] as const) {
+			const onPick = vi.fn();
+			opened.mockClear();
+			const worker = inWorker({
+				...mockSession(1),
+				links: () => [web()],
+				...over
+			} as LiveSession);
+			preview = createPreview(worker.session, { container, onPick });
+			expect(click()).toBe(false);
+			await worker.turn();
+			await worker.turn();
+			expect(opened).toHaveBeenCalledTimes(opens ? 1 : 0);
+			expect(onPick).toHaveBeenCalledTimes(opens ? 0 : 1);
+			preview.destroy();
+		}
+	});
+});
+
+it('with no editor, every click follows and each link is a stop', () => {
+	mount([web(), jump()], typed);
+	expect(click()).toBe(true);
+	expect(anchors().map((a) => a.tabIndex)).toEqual([0, 0]);
+	const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+	expect(scrolled(() => anchors()[1]!.dispatchEvent(enter))).toBe(true);
+});
+
+it('a jump ends the follow, so a recompile leaves the reader where it led', () => {
+	const locate = vi.fn(() => undefined);
+	const shown = mount([jump()], { ...unowned, locate }, { onPick: vi.fn() });
+	shown.focusPosition({ field: 'main.$body', pos: 1 });
+	click();
+	shown.refresh(change(2));
+	expect(locate).not.toHaveBeenCalled();
+});
+
+it('lays each compile’s links on the anchors standing, a page no compile dirtied included', () => {
+	let links = [web(), jump(1)];
+	const shown = mount([], { links: () => links });
+	const stood = anchors();
+	links = [jump(0)];
+	shown.refresh(change(2));
+	expect(anchors()).toEqual([stood[0]]);
+	expect(stood[0]!.hasAttribute('href')).toBe(false);
+	links = [];
+	shown.refresh(change(2));
+	expect(anchors()).toEqual([]);
+	expect(container.querySelector('.qm-page-slot')?.getAttribute('role')).toBe('img');
+});
+
+it('a link broken over lines is one link to a screen reader', () => {
+	mount([web(), web(), web('https://other.example/')]);
+	expect(anchors().map((a) => a.getAttribute('aria-hidden'))).toEqual([null, 'true', null]);
+});
+
+it('opens only an absolute address of a scheme a document may name', () => {
+	for (const url of ['https://a.example/', 'HTTP://a.example/', 'mailto:a@b.c', 'tel:+1555'])
+		expect(followable(url)).toBeDefined();
+	for (const url of ['notes/a.txt', '#sec:a', '//a.example', 'java\tscript:x', 'data:text/html,x'])
+		expect(followable(url)).toBeUndefined();
+	mount([web('notes/a.txt')]);
+	expect(anchors()).toEqual([]);
+});

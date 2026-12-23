@@ -6,6 +6,8 @@
 
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
 
+**Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark scroll the preview to where they lead, and a web, mail or phone link opens. A click on text the writer typed still lands in the editor, link or not, and ⌘-click or Ctrl-click opens the link; a preview with no `onPick` follows every link on a click. `PreviewStrings` gains `linkLabel`, and a page that holds a link is a `group` to a screen reader. The `@quillmark/wasm` peer needs `LiveSession.links`.
+
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 
 **The format bar shows the formatting that is on.** A button is pressed, to the eye and as `aria-pressed`, where the whole selection carries its mark or its list kind. Over a selection that is bold in part, Bold and ⌘B now make the rest bold, where they took the bold off; the other marks answer alike.

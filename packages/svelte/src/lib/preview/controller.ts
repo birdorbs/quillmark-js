@@ -6,6 +6,7 @@ import { reportError, errorMessage, type EditorErrorHandler } from '../core/erro
 import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
+import { createLinks } from './links.js';
 import { createViewport, type Strip } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
@@ -21,7 +22,9 @@ export interface PreviewOptions {
 	 * A click resolved to an address ({@link Landing}): a caret where the compile tracks the
 	 * content under the point, the field alone where it tracks only the placement. Does not fire
 	 * where it tracks neither. Given, a mouse resting on the page tints the field a click there
-	 * would land in.
+	 * would land in. A click on a link lands here too where the text under it resolves, and follows
+	 * the link where it does not or where ⌘, Ctrl or Shift is held; not given, every click on one
+	 * follows it.
 	 */
 	onPick?(at: Landing): void;
 	/**
@@ -209,6 +212,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			return otherwise;
 		}
 	}
+	const links = createLinks(initial, paintLoop.slots, !opts.onPick, t.linkLabel);
 	// Rebuilt whenever the page count changes: the listeners are per slot and slots are swapped on
 	// reconcile.
 	let bridge: BridgeController | undefined;
@@ -229,7 +233,16 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			((at: Landing): void => {
 				if (current()) opts.onPick?.(at);
 			});
-		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed);
+		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, {
+			from: links.from,
+			go(place) {
+				if (!current()) return;
+				// As a hop to a field does: a follow would pull the pane back at the next recompile.
+				followed = undefined;
+				cancelFollow();
+				bridge?.goTo(place);
+			}
+		});
 		if (pick) hover = createHover(from, container, paintLoop.slots, failed);
 	}
 	function detach(): void {
@@ -261,6 +274,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		const countChanged = pageCount !== paintLoop.slots.length;
 		hideMessage();
 		paintLoop.refresh(dirtyPages, pageCount);
+		guarded(() => links.lay(), undefined);
 		for (const slot of paintLoop.slots) {
 			nameRole(slot);
 			laid.observe(slot.layer, { childList: true });
@@ -273,8 +287,8 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		lend();
 	}
 
-	const nameRole = ({ el, layer }: PageSlot): void =>
-		el.setAttribute('role', layer.childElementCount ? 'group' : 'img');
+	const nameRole = (slot: PageSlot): void =>
+		slot.el.setAttribute('role', slot.layer.childElementCount || links.on(slot) ? 'group' : 'img');
 	const laid = new MutationObserver(() => paintLoop.slots.forEach(nameRole));
 
 	// The planes last handed out: a slot is rebuilt only with the page count or the session.
@@ -358,6 +372,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			cutWashes(paintLoop.slots);
 			session = next;
 			paintLoop.setSession(next);
+			links.setSession(next);
 			// The bridge reads the session it was built over.
 			detach();
 			const count = guarded(() => next.pageCount, 0);

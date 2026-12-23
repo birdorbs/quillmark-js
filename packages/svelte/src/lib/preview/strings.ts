@@ -13,6 +13,8 @@ export interface PreviewStrings {
 	previewLabel: string;
 	/** A page's text alternative, 1-based: the canvas is pixels to a screen reader. */
 	pageLabel: (page: number, count: number) => string;
+	/** A link to another place in the document, by the page it leads to, 1-based. */
+	linkLabel: (page: number) => string;
 }
 
 /** The package's English. */
@@ -22,7 +24,8 @@ export const DEFAULT_PREVIEW_STRINGS: PreviewStrings = {
 	restored: 'Preview restored.',
 	resetZoom: 'reset zoom',
 	previewLabel: 'Document preview',
-	pageLabel: (page, count) => `Page ${page} of ${count}`
+	pageLabel: (page, count) => `Page ${page} of ${count}`,
+	linkLabel: (page) => `Go to page ${page}`
 };
 
 /** A consumer's wording: any subset, the rest the package's. */

@@ -78,6 +78,10 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A lent plane's pointer is the host's.** The preview puts nothing in the plane it lends over a page, and a click or a resting pointer on what a host put there neither picks nor tints (`lentTo`): a box Fill opens would otherwise also send the reader to the editor.
 
+**A click on a link edits where the text under it is a field's, and follows the link everywhere else.** A click on the page means the editor, so a link the writer typed keeps its text in reach of one, and a reference, a citation, a footnote's mark, a contents entry and a link the quill fixed, none of which resolves to a field, lead where they say. ⌘, Ctrl or Shift follows any of them, and so does every click where no `onPick` is given. Rejected: following on every click, which leaves a typed link's text the one text a click cannot reach; and a button that floats over the link, which puts chrome on the page for what a modifier does everywhere else.
+
+**A link out is the browser's, and one inside carries no address.** The anchor over a link out is a real `href`, so the address on hover, the new tab, the middle click and a touch screen's link menu are the browser's own. A jump inside has none, because a host may keep its state in the fragment. An address is laid only where it is absolute and `http`, `https`, `mailto` or `tel`, since a relative one would resolve against the host's site.
+
 ## Fill
 
 **The page is where the reader points, and the schema is what they edit.** Fill draws a control over each box `session.widgets()` reports and writes through the typed writer at the box's address, so a value is refused by the same rule in the box as in the editor's control, and neither surface holds a copy of the document. Fill never calls a session's `update` where the host compiles (`settle`), so one compile serves both surfaces.
