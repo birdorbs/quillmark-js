@@ -191,10 +191,23 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 		input(view).focus();
 		input(view).value = 'xy';
 		input(view).dispatchEvent(new Event('input'));
-		document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+		document.body.dispatchEvent(
+			new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })
+		);
 		await vi.waitFor(() => expect(document.activeElement).not.toBe(input(view)));
 		input(view).dispatchEvent(new Event('change'));
 		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		destroy();
+	});
+
+	it('a mouse let go outside it, dragging a selection in its TeX, leaves it open', async () => {
+		const { view, destroy } = selected('ab $x$ cd');
+		input(view).focus();
+		document.body.dispatchEvent(
+			new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' })
+		);
+		await new Promise((done) => setTimeout(done, 100));
+		expect(document.activeElement).toBe(input(view));
 		destroy();
 	});
 

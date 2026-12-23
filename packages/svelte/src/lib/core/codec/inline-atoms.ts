@@ -330,9 +330,10 @@ class AtomView implements NodeView {
 	}
 
 	/** iOS leaves the focus in an input when a finger lands on nothing that takes it, so once the tap
-	 *  is over the input gives it up. A finger that scrolls ends in no `pointerup`. */
-	#tapped = (e: Event): void => {
-		if (this.dom.contains(e.target as Node)) return;
+	 *  is over the input gives it up. A finger that scrolls ends in no `pointerup`, and a mouse can let
+	 *  go out here of a selection it drags in the input. */
+	#tapped = (e: PointerEvent): void => {
+		if (e.pointerType === 'mouse' || this.dom.contains(e.target as Node)) return;
 		setTimeout(() => this.#input.blur(), TAP_SETTLES);
 	};
 
@@ -365,7 +366,8 @@ class AtomView implements NodeView {
 	}
 
 	/** What the panel holds written onto the node; an unchanged one writes nothing, and an emptied
-	 *  one takes the node with it, as a blank one goes once the caret leaves it. False where a reference's text is refused, which stays in the input under the reason. */
+	 *  one takes the node with it, as a blank one goes once the caret leaves it. False where a
+	 *  reference's text is refused, which stays in the input under the reason. */
 	#commit(): boolean {
 		const node = this.#node;
 		const value = this.#source();
