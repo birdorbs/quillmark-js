@@ -614,6 +614,7 @@
 				<BibliographyField
 					value={display as string | undefined}
 					fallback={declared}
+					label={field.label}
 					id={domIds.control}
 					{describedBy}
 					onCommit={onCommitScalar}

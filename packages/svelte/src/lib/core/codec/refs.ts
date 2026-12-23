@@ -267,7 +267,7 @@ function matches(query: string, texts: readonly (string | undefined)[]): boolean
 }
 
 /** An entry's name: its authors and year, or its title or key where it gives no author. */
-function entryName(entry: BibEntry, strings: RefStrings): string {
+export function entryName(entry: BibEntry, strings: RefStrings): string {
 	return entry.authors.length
 		? strings.refCitation(entry.authors, entry.year)
 		: (entry.title ?? entry.key);

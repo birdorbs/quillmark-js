@@ -12,7 +12,7 @@
 
 **A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
 
-**What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes. The `bibliography` field takes a `.bib` file by a button or a drop.
+**What is wrong with a reference or a bibliography shows where it is.** A reference the compile reported as `ref::unresolved` is underlined, and any other names its target in its title; a `bibliography::` warning draws under the field, where no warning drew. Both read the `diagnostics` a host already passes.
 
 **A selected picture has a width as well as its alt text**, in one panel.
 
@@ -34,7 +34,7 @@
 
 **The `/` menu shows names alone.** A row drew the command typed for it beside its name; the query now matches the name as drawn, in whatever language `slashName` words it, as well as the command.
 
-**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines. It rests at two lines and grows to six while the caret is in it.
+**A `bibliography` field lists its works.** Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. Adding and removing each undo with ⌘Z. The value stays the BibTeX source, and what no row draws is kept. `VisualStrings` holds its words under `bibliography`. In an array or an object the field is a box of several lines, where a one-line input joined them.
 
 **The editor is one page.** Cards are no longer boxes: a card starts under a rule and its title, labels stand over their fields, and only a field is raised, so what can be filled in is what stands off the page. A body reads as the page's own text. A list, a table and a matrix are one box each. `--qm-bg` now colours a field, where it coloured a card, and the page is derived a step darker, as the ground was.
 

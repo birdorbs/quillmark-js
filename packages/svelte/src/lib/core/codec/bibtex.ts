@@ -180,10 +180,77 @@ function scan(source: string): BibEntry[] {
 	return [...out.values()];
 }
 
+/** A stretch of a source: one `@…{…}`, or the text up to the next. */
+export interface BibPart {
+	text: string;
+	/** Whether it is a work to cite, whatever can be read of it. */
+	work: boolean;
+	/** What a list draws of the work, where it has a key. */
+	entry?: BibEntry;
+}
+
+const OPENING = /@([a-zA-Z]+)\s*([{(])/y;
+const OPENING_LINE = /^[ \t]*@[a-zA-Z]+\s*[{(]/gm;
+
+/** Where the block opened by the delimiter at `at` ends, or `undefined` where it never does. */
+function closing(source: string, at: number): number | undefined {
+	const paren = source[at] === '(';
+	let depth = 0;
+	for (let i = at + 1; i < source.length; i++) {
+		const c = source[i];
+		if (c === '\\') i++;
+		else if (depth === 0 && c === (paren ? ')' : '}')) return i + 1;
+		else if (c === '{') depth++;
+		else if (c === '}') depth--;
+	}
+	return undefined;
+}
+
+/** `source` cut into its works and what stands between them, whose texts join to it again. A
+ *  block left open ends where the next line opens one, as the engine reads it. */
+export function bibParts(source: string): BibPart[] {
+	const out: BibPart[] = [];
+	let from = 0;
+	let i = 0;
+	while ((i = source.indexOf('@', i)) >= 0) {
+		const before = source.slice(source.lastIndexOf('\n', i) + 1, i);
+		OPENING.lastIndex = i;
+		const open = OPENING.exec(source);
+		if (!open || before.trimStart().startsWith('%')) {
+			i++;
+			continue;
+		}
+		let end = closing(source, OPENING.lastIndex - 1);
+		if (end === undefined) {
+			OPENING_LINE.lastIndex = OPENING.lastIndex;
+			const next = OPENING_LINE.exec(source);
+			end = next ? next.index : source.length;
+		}
+		if (!ASIDE.has(open[1]!.toLowerCase())) {
+			if (i > from) out.push({ text: source.slice(from, i), work: false });
+			const text = source.slice(i, end);
+			const [entry] = scan(text);
+			out.push({ text, work: true, ...(entry && { entry }) });
+			from = end;
+		}
+		i = end;
+	}
+	if (from < source.length) out.push({ text: source.slice(from), work: false });
+	return out;
+}
+
+/** The first entry of each key, in the source's order. */
+function entries(source: string): BibEntry[] {
+	const out = new Map<string, BibEntry>();
+	for (const { entry } of bibParts(source))
+		if (entry && !out.has(entry.key)) out.set(entry.key, entry);
+	return [...out.values()];
+}
+
 let held: { source: string; entries: BibEntry[] } | undefined;
 
 /** The entries of `source`, scanned once for each source in turn: a menu asks per keystroke. */
 export function bibEntries(source: string): BibEntry[] {
-	if (held?.source !== source) held = { source, entries: scan(source) };
+	if (held?.source !== source) held = { source, entries: entries(source) };
 	return held.entries;
 }

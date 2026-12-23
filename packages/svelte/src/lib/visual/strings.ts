@@ -235,10 +235,18 @@ export interface VisualStrings
 	imageOff: string;
 
 	// ── Bibliography control ──────────────────────────────────────────────────
-	/** The empty bibliography's ghost. */
+	/** The ghost of the box a source is pasted into. */
 	bibliographyGhost: string;
-	/** The button that adds a `.bib` file's text to it. */
-	bibliographyAdd: string;
+	/** The button that adds the sources of a `.bib` file. */
+	bibliographyFile: string;
+	/** Under the box, where what was given holds no source. */
+	bibliographyRefused: string;
+	/** Under the box, where the list holds every source that was given. */
+	bibliographyHeld: string;
+	/** The button that draws the rest of a long list, by how many it holds. */
+	bibliographyAll: (count: number) => string;
+	/** The button that closes the box. */
+	bibliographyCancel: string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an empty box says where its format lets it stay empty: an unset optional cell
@@ -502,8 +510,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
-	bibliographyGhost: 'Paste BibTeX',
-	bibliographyAdd: 'Add .bib file',
+	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
+	bibliographyFile: 'Choose file',
+	bibliographyRefused: 'No source found. In Google Scholar, choose Cite, then BibTeX.',
+	bibliographyHeld: 'Already in the list.',
+	bibliographyAll: (count) => `Show all ${count}`,
+	bibliographyCancel: 'Cancel',
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',
