@@ -10,7 +10,14 @@
 	import { loadSuite } from '@quillmark/fonts';
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
-	import { dropTips, keepOpen, markRows, numberCards, raiseTitle } from '../sheet/flat';
+	import {
+		dropTips,
+		keepOpen,
+		markRows,
+		numberCards,
+		pressAnywhere,
+		raiseTitle
+	} from '../sheet/flat';
 	import './tiles.css';
 	import '../sheet/flat.css';
 
@@ -226,9 +233,10 @@
 	const FIELDS = [
 		['rows', 'Rows'],
 		['chips', 'Chips'],
-		['steady', 'Steady chips']
+		['steady', 'Steady chips'],
+		['held', 'Steady + fixes']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('rows');
+	let fields = $state<(typeof FIELDS)[number][0]>('held');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -270,6 +278,7 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane && fields === 'held' ? pressAnywhere(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;
@@ -339,7 +348,7 @@
 			class={[
 				'edit',
 				solo
-					? ['flat', fields]
+					? ['flat', fields === 'held' ? 'steady held' : fields]
 					: tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
 			]}
 			aria-label="Editor"

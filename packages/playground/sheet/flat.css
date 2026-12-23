@@ -638,6 +638,84 @@
 	min-height: 24px;
 }
 
+/* What typing, tapping and enlarging asked of the steady chips (`pressAnywhere` in `flat.ts`
+   does the pressing). A chip's least width is in rem, so large text or a narrow phone takes
+   the line to one chip before a name or a date is cut. */
+.flat.held .qm-fields > [data-span='short'].qm-field.qm-field,
+.flat.held .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
+	--span: max(9.5rem, calc(50% - 4px));
+}
+@media (width >= 40rem) {
+	.flat.held .qm-fields > [data-span='short'].qm-field.qm-field,
+	.flat.held .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
+		--span: max(10.5rem, calc(25% - 6px));
+	}
+}
+/* A choice that can unfold more fields has its full line before it does, so picking one never
+   moves the chips beside it. */
+.flat.held .qm-fields > [data-row].qm-field.qm-field:has(.qm-variant) {
+	--span: 100%;
+}
+.flat.held [data-row]:not([data-row='nested']) {
+	cursor: pointer;
+}
+.flat.held [data-row]:not([data-row='nested']):has(.qm-toggle) {
+	cursor: auto;
+}
+.flat.held [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-label {
+	overflow: visible;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* A nested value drops under its name, and a time under its date, where the two no longer fit. */
+.flat.held [data-row='nested'] {
+	display: flex;
+	flex-wrap: wrap;
+}
+.flat.held [data-row='nested'] > .qm-field-label-row {
+	flex: 0 0 var(--label);
+	box-sizing: border-box;
+}
+.flat.held [data-row='nested'] > :is(.qm-field-stack, .qm-prop-stack) {
+	flex: 1 1 8.5rem;
+	min-width: 0;
+}
+.flat.held .qm-date {
+	flex-wrap: wrap;
+}
+/* Reset stands only in the field being edited: on a phone it is otherwise a word on every
+   changed chip, one stray tap from the value. */
+.flat.held [data-row]:not(:focus-within) > .qm-field-label-row > .qm-field-reset {
+	visibility: hidden;
+}
+/* An empty value reads at the label's own ink. */
+.flat.held [data-row] .qm-input::placeholder,
+.flat.held
+	[data-row]
+	.ProseMirror
+	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
+	color: var(--_qm-ink-label);
+}
+/* Today keeps clear of the year: its glyph alone, at the chip's far edge. */
+.flat.held [data-row]:not([data-row='nested']) .qm-date-wrap {
+	position: static;
+}
+.flat.held [data-row]:not([data-row='nested']) .qm-date-today {
+	inset: auto 4px 4px auto;
+	width: 28px;
+	height: 28px;
+	justify-content: center;
+	padding: 0;
+	gap: 0;
+	font-size: 0;
+}
+@media (prefers-contrast: more) {
+	.flat.held {
+		--edge: light-dark(#76767f, #8a8a94);
+		--line: light-dark(#76767f, #8a8a94);
+	}
+}
+
 /* The body, which is the page. */
 .flat .qm-card .qm-body-leaf.qm-body-leaf {
 	margin: 4px var(--_qm-column) 0;
