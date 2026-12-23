@@ -8,6 +8,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Engine, init } from '@quillmark/wasm';
+import { checkDocument } from '../src/check.js';
 import { render } from '../src/render.js';
 import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
@@ -40,9 +42,14 @@ async function project(): Promise<string> {
 	return cwd;
 }
 
-async function renderSrc(cwd: string, src: string, attachments?: string) {
+async function documentOf(cwd: string, src: string): Promise<string> {
 	const doc = join(cwd, 'docs/doc.md');
 	await writeFile(doc, `~~~\n$quill: pictured@0.0.1\nphoto: ${JSON.stringify(src)}\n~~~\n`);
+	return doc;
+}
+
+async function renderSrc(cwd: string, src: string, attachments?: string) {
+	const doc = await documentOf(cwd, src);
 	const { diagnostics } = await render({
 		quill: quillAtPath('src', cwd),
 		document: doc,
@@ -57,9 +64,16 @@ async function renderSrc(cwd: string, src: string, attachments?: string) {
 
 describe('render images', () => {
 	it(
-		'reads a src beside the document',
+		'reads a src beside the document, and `check --regions` as `render` does',
 		async () => {
-			expect(await renderSrc(await project(), 'a.png')).toEqual([]);
+			const cwd = await project();
+			expect(await renderSrc(cwd, 'a.png')).toEqual([]);
+
+			await init();
+			const quill = quillAtPath('src', cwd);
+			const doc = await documentOf(cwd, 'a.png');
+			const checked = await checkDocument(new Engine(), quill, doc, cwd, true);
+			expect(checked.diagnostics).toEqual([]);
 		},
 		RENDER_MS
 	);
