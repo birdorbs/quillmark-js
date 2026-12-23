@@ -828,6 +828,8 @@ li.ProseMirror-selectednode::after {
 	   to `auto` and a table has nothing to scroll vertically. */
 	overflow-x: auto;
 	overflow-y: hidden;
+	/* The cap counts the padding, so the box ends inside the pane. */
+	box-sizing: border-box;
 	padding: var(--_qm-tap-min);
 	width: max-content;
 	max-width: 100%;
