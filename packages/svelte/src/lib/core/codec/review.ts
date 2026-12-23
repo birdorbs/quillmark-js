@@ -962,12 +962,15 @@ export function reviewLayer(channel: ReviewChannel): ReviewLayer {
 			const plan = drawn(view.state).plans.get(id);
 			const tr = plan && taking(view.state, plan);
 			if (!tr || !plan) return false;
+			const was = view.state;
 			channel.writing?.(true);
 			try {
 				view.dispatch(tr.step(new ReviewAnswer(id, 'accept')));
 			} finally {
 				channel.writing?.(false);
 			}
+			// The leaf's cap turns away a proposal that would pass it, whole.
+			if (view.state === was) return false;
 		} else {
 			view.dispatch(
 				view.state.tr

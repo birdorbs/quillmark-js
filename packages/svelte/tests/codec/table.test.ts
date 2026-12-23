@@ -510,6 +510,19 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
+	it('a copy as text inside a cell writes its break as a line end', () => {
+		const { field } = tableLeaf(LETTERED);
+		const view = cellViews(field)[0];
+		view.dispatch(view.state.tr.insert(2, cellSchema.nodes.hard_break.create()));
+		let text = '';
+		view.someProp('clipboardTextSerializer', (f) => {
+			text = f(view.state.doc.slice(0), view);
+			return true;
+		});
+		expect(text).toBe('h\n1');
+		field.destroy();
+	});
+
 	it('a cell keystroke reaches the store through the island channel', () => {
 		const { doc, field } = tableLeaf(LETTERED);
 		const before = doc.main.body.text;

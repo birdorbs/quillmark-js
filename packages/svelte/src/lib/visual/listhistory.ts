@@ -13,6 +13,8 @@ export interface ListFocus {
 export interface ListRows {
 	ids: string[];
 	values: unknown[];
+	/** The list was not written: `values` is the default it drew, or nothing. */
+	unset?: boolean;
 	focus?: ListFocus;
 }
 
