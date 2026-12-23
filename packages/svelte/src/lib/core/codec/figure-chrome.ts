@@ -59,13 +59,14 @@ export const DEFAULT_FIGURE_STRINGS: FigureStrings = {
 // ── What the selection stands in ────────────────────────────────────────────
 
 /** A block that takes a caption: a table, a code block, or a picture alone in its paragraph. */
-function captionable(node: PMNode): boolean {
+export function captionable(node: PMNode): boolean {
 	const { name } = node.type;
 	if (name === 'island_block' || name === 'code_block') return true;
 	return name === 'paragraph' && node.childCount === 1 && isImage(node.firstChild);
 }
 
-const hasCaption = (figure: PMNode): boolean =>
+/** Whether `figure` has its caption. */
+export const hasCaption = (figure: PMNode): boolean =>
 	figure.children.some((node) => node.type.name === 'caption');
 
 interface Held {
@@ -115,7 +116,7 @@ function captionFor(doc: PMNode, { node, pos }: Held): { figure: Held } | 'wrap'
 	const { parent } = $pos;
 	const index = $pos.index();
 	const figure = figureAt($pos);
-	if (figure) return figure.node === parent && !hasCaption(parent) ? { figure } : undefined;
+	if (figure) return hasCaption(figure.node) ? undefined : { figure };
 	const wraps = parent.canReplaceWith(index, index + 1, doc.type.schema.nodes.figure!);
 	return wraps ? 'wrap' : undefined;
 }
@@ -157,7 +158,7 @@ export const captionAbove: Command = (state, dispatch) => {
 	const tr = state.tr.delete($from.before(), $from.after());
 	let pos = $from.before() - above.nodeSize;
 	if (above.type === figure) {
-		if (hasCaption(above) || !above.childCount) return false;
+		if (hasCaption(above)) return false;
 		pos += 1;
 	}
 	if (!caption(tr, pos)) return false;
@@ -174,7 +175,6 @@ export const dropCaption: Command = (state, dispatch) => {
 	const figure = $from.node(-1);
 	if (figure.childCount !== 2 || Object.keys(figure.attrs.props as object).length) return false;
 	const block = figure.firstChild!;
-	if (!captionable(block)) return false;
 	if (!dispatch) return true;
 	const pos = $from.before(-1);
 	const tr = state.tr.delete($from.before(), $from.after());

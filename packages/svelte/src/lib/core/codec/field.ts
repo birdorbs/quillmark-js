@@ -60,6 +60,7 @@ import {
 	type FigureStrings
 } from './figure-chrome.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
+import { figurePlugin } from './figure.js';
 import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
@@ -1426,6 +1427,8 @@ export function proseLeafPlugins(
 		...(opts.afterHistory ?? []),
 		linebreakPlugin()
 	];
+	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
+	if (isBlockSchema(schema)) list.push(figurePlugin());
 	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));

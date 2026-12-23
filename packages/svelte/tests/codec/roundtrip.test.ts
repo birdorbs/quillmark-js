@@ -137,20 +137,17 @@ function genBraces(r: () => number, kind: 'sec' | 'fig'): string {
 	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} placement=top span=page}`;
 }
 
-/** A figure: a captioned fence, or blocks between tags with a caption or none. */
-function genFigure(r: () => number, depth: number): string {
-	const caption = `: ${genInline(r)}${genBraces(r, 'fig')}`;
-	if (r() < 0.4) return `${genFence(r)}\n\n${caption}`;
-	const inner = genBlocks(r, depth - 1, 1 + Math.floor(r() * 2));
-	const figure = `<qm-figure>\n\n${inner}\n\n</qm-figure>`;
-	return r() < 0.7 ? `${figure}\n\n${caption}` : figure;
+/** A figure: a fence, a picture or a table over its caption. */
+function genFigure(r: () => number): string {
+	const block = pick(r, [genFence(r), '![d](sun.png)', '| a |\n| --- |\n| 1 |']);
+	return `${block}\n\n: ${genInline(r)}${genBraces(r, 'fig')}`;
 }
 
 function genBlock(r: () => number, depth: number): string {
 	const kind = r();
 	if (kind < 0.26) return genInline(r); // paragraph
 	if (kind < 0.38) return `# ${genInline(r)}${genBraces(r, 'sec')}`; // heading
-	if (depth > 0 && kind < 0.44) return genFigure(r, depth);
+	if (kind < 0.44) return genFigure(r);
 	if (kind < 0.54) return genFence(r);
 	if (kind < 0.62) return `${genInline(r)}\\\n${genInline(r)}`; // a hard break
 	if (depth === 0) return genInline(r);
