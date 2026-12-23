@@ -1,0 +1,66 @@
+/* Sized chips, over the steady look: a chip takes one, two or all of a line's columns, by what
+   its schema says it holds. Edges fall on the same columns from line to line, and nothing
+   stretches to fill a line. `sized.ts` sets `data-cols`. */
+
+.flat.sized .qm-fields,
+.flat.sized .qm-object-flat > .qm-object-grid {
+	--cols: 2;
+	display: grid;
+	grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+	align-items: start;
+	gap: 8px;
+}
+@container pane (width >= 32rem) {
+	.flat.sized .qm-fields,
+	.flat.sized .qm-object-flat > .qm-object-grid {
+		--cols: 4;
+	}
+}
+.flat.sized .qm-fields > .qm-field.qm-field,
+.flat.sized .qm-object-flat > .qm-object-grid > .qm-object-prop.qm-object-prop {
+	grid-area: auto / 1 / auto / -1;
+	min-width: 0;
+}
+.flat.sized .qm-fields > [data-cols='1'].qm-field.qm-field,
+.flat.sized .qm-object-flat > .qm-object-grid > [data-cols='1'].qm-object-prop.qm-object-prop {
+	grid-area: auto / auto / auto / span 1;
+}
+.flat.sized .qm-fields > [data-cols='2'].qm-field.qm-field,
+.flat.sized .qm-object-flat > .qm-object-grid > [data-cols='2'].qm-object-prop.qm-object-prop {
+	grid-area: auto / auto / auto / span 2;
+}
+
+/* A stack of cards reads as a list: what parts two cards is wider than what parts a card's own
+   name, settings and text, and no wider. */
+.flat.sized .qm-add-card:not(.qm-add-card-marked) {
+	margin-block: -4px 0;
+}
+.flat.sized .qm-card:not(.qm-main) > .qm-card-header {
+	margin-block: -14px -16px;
+}
+.flat.sized .qm-card:not(.qm-main) {
+	--_qm-paper-lines: 1;
+}
+.flat.sized .qm-card .qm-body-leaf.qm-body-leaf {
+	margin-block-start: 0;
+	padding-block: 8px;
+}
+
+/* The field a card is named by, in the place of the card's own name. */
+.flat.sized [data-heads] {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+}
+.flat.sized [data-heads] > .qm-field-label-row {
+	position: absolute;
+	clip-path: inset(50%);
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+.flat.sized [data-heads] .ProseMirror {
+	font-size: 1.25rem;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+}
