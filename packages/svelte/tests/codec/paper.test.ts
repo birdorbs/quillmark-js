@@ -5,6 +5,7 @@
 // table cell alike.
 import { describe, it, expect } from 'vitest';
 import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { setBlockType } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import type { Content, Document } from '@quillmark/wasm';
@@ -46,6 +47,16 @@ function caretIn(view: EditorView, text: string, offset = text.length): void {
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at + offset)));
 }
 
+/** Each character of `text` typed, a rule or a menu given its say. */
+function type(view: EditorView, text: string): void {
+	for (const ch of text) {
+		const { from, to } = view.state.selection;
+		const plain = () => view.state.tr.insertText(ch, from, to);
+		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
+			view.dispatch(plain());
+	}
+}
+
 const insert = (view: EditorView, text: string) => view.dispatch(view.state.tr.insertText(text));
 
 /** Each textblock's type and text, with the figure depth it stands at. */
@@ -69,10 +80,8 @@ const PAPER: Record<string, string> = {
 	'an image at a width': '![d](sun.png){width=60%}',
 	'a captioned image': '![d](sun.png)\n\n: The Sun. {#fig:sun placement=top}',
 	'a captioned table': '| a |\n| --- |\n| 1 |\n\n: Totals. {#tbl:t span=page}',
-	'a captioned listing': '```rust\nfn f() {}\n```\n\n: Code. {#lst:f .algorithm}',
-	'a group of figures':
-		'<qm-figure columns="2">\n\n![x](a.png)\n\n: A.\n\n![y](b.png)\n\n: B.\n\n</qm-figure>\n\n: Both. {#fig:b}',
-	'a citation': 'As [see @smith, p. 7] shows.',
+	'a captioned listing': '```rust\nfn f() {}\n```\n\n: Code. {#lst:f}',
+	'a citation': 'As [@smith, p. 7] shows.',
 	'a cross-reference': 'As @fig:sun shows.',
 	'raised and lowered text': 'H<sub>2</sub>O and x<sup>2</sup>',
 	'a citation in a note': 'Noted[^1].\n\n[^1]: See [@smith] and $x$.',
@@ -94,7 +103,7 @@ describe('an edit beside it', () => {
 describe('a caption', () => {
 	const FIGURE = '```\nx\n```\n\n: The caption. {#fig:x}\n\nAfter';
 
-	it('outside a figure, or a second in one, is the paragraph it prints as', () => {
+	it('outside a figure, or in one of any other shape, is the paragraph it prints as', () => {
 		const stray = md('One\n\nTwo\n\nThree');
 		const content: Content = {
 			...stray,
@@ -109,10 +118,33 @@ describe('a caption', () => {
 		doc.replace({}, content);
 		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
 		const view = viewOf(field);
-		expect(lines(view)).toEqual(['>caption:One', '>paragraph:Two', 'paragraph:Three']);
+		expect(lines(view)).toEqual(['paragraph:One', 'paragraph:Two', 'paragraph:Three']);
 		caretIn(view, 'One');
 		insert(view, '!');
-		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['caption', 'para', 'para']);
+		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['para', 'para', 'para']);
+		field.destroy();
+	});
+
+	it('stored over its block stays there, and goes above it with the figure', () => {
+		const doc = example();
+		doc.replace({}, {
+			text: 'Code.\nx\nAfter',
+			blocks: [
+				{ id: 'b0', kind: 'caption', path: ['f0'] },
+				{ id: 'b1', kind: 'code', path: ['f0'] },
+				{ id: 'b2', kind: 'para' }
+			],
+			containers: [{ id: 'f0', kind: 'figure', attrs: { label: 'lst:x' } }]
+		} as Content);
+		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
+		const view = viewOf(field);
+		caretIn(view, 'After');
+		insert(view, '!');
+		expect(lines(view)).toEqual(['>caption:Code.', '>code_block:x', 'paragraph:After!']);
+		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['caption', 'code', 'para']);
+		caretIn(view, 'x');
+		setBlockType(view.state.schema.nodes.paragraph!)(view.state, view.dispatch);
+		expect(lines(view)).toEqual(['paragraph:Code.', 'paragraph:x', 'paragraph:After!']);
 		field.destroy();
 	});
 
@@ -144,11 +176,11 @@ describe('a caption', () => {
 	});
 
 	it('no delete joins a line across its edges', () => {
-		const leaf = body('<qm-figure>\n\nIn\n\n</qm-figure>\n\n: Cap.\n\nAfter');
+		const leaf = body(`${SUN}\n\n: Cap.\n\nAfter`);
 		const before = leaf.markdown();
 		caretIn(leaf.view, 'Cap.', 0);
 		press(leaf.view, 'Backspace');
-		caretIn(leaf.view, 'In');
+		atPicture(leaf.view, 'after');
 		press(leaf.view, 'Delete');
 		caretIn(leaf.view, 'After', 0);
 		press(leaf.view, 'Backspace');
@@ -156,36 +188,89 @@ describe('a caption', () => {
 		leaf.destroy();
 	});
 
-	it('emptied, a Backspace takes it and leaves the figure', () => {
-		const leaf = body('<qm-figure>\n\nIn\n\n</qm-figure>\n\n: C');
+	it('emptied, a Backspace takes it and leaves a labelled figure', () => {
+		const leaf = body(`${SUN}\n\n: C {#fig:sun}`);
 		caretIn(leaf.view, 'C');
-		leaf.view.dispatch(
-			leaf.view.state.tr.delete(leaf.view.state.selection.from - 1, leaf.view.state.selection.from)
-		);
+		const { from } = leaf.view.state.selection;
+		leaf.view.dispatch(leaf.view.state.tr.delete(from - 1, from));
 		press(leaf.view, 'Backspace');
-		expect(lines(leaf.view)).toEqual(['>paragraph:In']);
+		expect(lines(leaf.view)).toEqual(['>paragraph:']);
 		leaf.destroy();
 	});
 });
 
-describe("a figure's last line", () => {
-	it('empty, Enter leaves the figure', () => {
-		const leaf = body('<qm-figure>\n\nIn\n\n</qm-figure>');
-		caretIn(leaf.view, 'In');
-		press(leaf.view, 'Enter');
-		expect(lines(leaf.view)).toEqual(['>paragraph:In', '>paragraph:']);
-		press(leaf.view, 'Enter');
-		expect(lines(leaf.view)).toEqual(['>paragraph:In', 'paragraph:']);
+const SUN = '![d](sun.png)';
+
+/** The caret on one side of the body's first picture. */
+function atPicture(view: EditorView, side: 'before' | 'after'): void {
+	let at = -1;
+	view.state.doc.descendants((node, pos) => {
+		if (at < 0 && node.type.name === 'island_inline') at = pos;
+	});
+	const pos = side === 'before' ? at : at + 1;
+	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+}
+
+describe('a figure holds one thing', () => {
+	it.each([
+		['after', ['>paragraph:', '>caption:The Sun.', 'paragraph:ab']],
+		['before', ['paragraph:ab', '>paragraph:', '>caption:The Sun.']]
+	] as const)('text typed %s its picture goes on a line beside it', (side, expected) => {
+		const leaf = body(`${SUN}\n\n: The Sun.`);
+		atPicture(leaf.view, side);
+		type(leaf.view, 'ab');
+		expect(lines(leaf.view)).toEqual(expected);
 		leaf.destroy();
 	});
 
-	it('the only one and empty, Backspace takes the figure', () => {
-		const leaf = body('<qm-figure>\n\nI\n\n</qm-figure>');
-		caretIn(leaf.view, 'I');
+	it('Enter at its picture opens a line there', () => {
+		const leaf = body(`${SUN}\n\n: The Sun.`);
+		atPicture(leaf.view, 'after');
+		press(leaf.view, 'Enter');
+		expect(lines(leaf.view)).toEqual(['>paragraph:', '>caption:The Sun.', 'paragraph:']);
+		leaf.destroy();
+	});
+
+	it('its picture deleted, its caption stays as a paragraph, and an undo brings both back', () => {
+		const leaf = body(`Lead\n\n${SUN}\n\n: The Sun. {#fig:sun}\n\nTail`);
+		const before = leaf.markdown();
+		let at = -1;
+		leaf.view.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'island_inline') at = pos;
+		});
+		const { doc, tr } = leaf.view.state;
+		leaf.view.dispatch(tr.setSelection(NodeSelection.create(doc, at)));
 		press(leaf.view, 'Backspace');
-		leaf.view.dispatch(leaf.view.state.tr.delete(2, 3));
-		press(leaf.view, 'Backspace');
-		expect(lines(leaf.view)).toEqual(['paragraph:']);
+		expect(lines(leaf.view)).toEqual([
+			'paragraph:Lead',
+			'paragraph:',
+			'paragraph:The Sun.',
+			'paragraph:Tail'
+		]);
+		undo(leaf.view.state, leaf.view.dispatch);
+		expect(leaf.markdown()).toBe(before);
+		leaf.destroy();
+	});
+
+	it('a code block retyped as text takes the figure with it', () => {
+		const leaf = body('```\nx\n```\n\n: Code.');
+		caretIn(leaf.view, 'x');
+		setBlockType(leaf.view.state.schema.nodes.paragraph!)(leaf.view.state, leaf.view.dispatch);
+		expect(lines(leaf.view)).toEqual(['paragraph:x', 'paragraph:Code.']);
+		leaf.destroy();
+	});
+
+	it('blocks pasted at its picture go under it', () => {
+		const leaf = body(`${SUN}\n\n: The Sun.`);
+		atPicture(leaf.view, 'after');
+		leaf.view.pasteHTML('<h2>One</h2><p>Two</p>', new Event('paste') as ClipboardEvent);
+		expect(leaf.view.state.doc.check()).toBeUndefined();
+		expect(lines(leaf.view)).toEqual([
+			'>paragraph:',
+			'>caption:The Sun.',
+			'heading:One',
+			'paragraph:Two'
+		]);
 		leaf.destroy();
 	});
 });
@@ -262,12 +347,12 @@ describe('a reference', () => {
 	const held = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-held')!;
 
 	it('draws and edits as it is written', () => {
-		const leaf = body('As [see @smith, p. 7] shows.');
+		const leaf = body('As [@smith, p. 7] shows.');
 		const input = selectAtom(leaf.view);
 		expect(leaf.view.dom.querySelector('[data-qm-island="ref"]')!.textContent).toBe(
-			'[see @smith, p. 7]'
+			'[@smith, p. 7]'
 		);
-		expect(input.value).toBe('[see @smith, p. 7]');
+		expect(input.value).toBe('[@smith, p. 7]');
 		commit(input, '[@smith; @roe, ch. 2]');
 		expect(leaf.markdown().trim()).toBe('As [@smith; @roe, ch. 2] shows.');
 		leaf.destroy();

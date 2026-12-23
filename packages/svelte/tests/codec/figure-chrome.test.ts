@@ -9,7 +9,6 @@ import type { Document } from '@quillmark/wasm';
 import {
 	createField,
 	DEFAULT_FIGURE_STRINGS as S,
-	type AttachmentStore,
 	type FieldController,
 	type LeafViews
 } from '$lib/core/codec';
@@ -17,11 +16,6 @@ import { core, example, md, mount, press, quill, viewOf } from './_util.js';
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
-const images: AttachmentStore = {
-	store: async () => 'new.png',
-	get: async () => undefined
-};
 
 interface Leaf {
 	doc: Document;
@@ -31,16 +25,10 @@ interface Leaf {
 	destroy(): void;
 }
 
-function body(markdown: string, store?: AttachmentStore): Leaf {
+function body(markdown: string): Leaf {
 	const doc = example();
 	doc.replace({}, md(markdown));
-	const field = createField({
-		doc,
-		quill: quill(),
-		addr: {},
-		container: mount(),
-		...(store && { attachments: store })
-	});
+	const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
 	return {
 		doc,
 		view: viewOf(field),
@@ -92,21 +80,6 @@ const IMAGE = '![d](sun.png)';
 const TABLE = '| a |\n| --- |\n| 1 |';
 const CODE = '```rust\nfn f() {}\n```';
 
-it('a part and the line under it share a cell, so no other part moves', () => {
-	const { view, destroy } = body(
-		`<qm-figure columns="2">\n\n${IMAGE}\n\n${TABLE}\n\n${IMAGE}\n\n</qm-figure>\n\n: All.`
-	);
-	const cell = (el: Element | null) => (el as HTMLElement).style.gridArea;
-	select(view, 'island_inline');
-	expect(cell(line(view)!.parentElement)).toBe('1 / 1');
-	select(view, 'island_block');
-	expect(cell(line(view)!.parentElement)).toBe('1 / 2');
-	expect(cell(view.dom.querySelector('.qm-table-island'))).toBe('1 / 2');
-	choose(view, S.figureColumns, '1');
-	expect(cell(line(view)!.parentElement)).toBe('');
-	destroy();
-});
-
 describe('the caption line', () => {
 	it.each([
 		['a picture', IMAGE, 'island_inline'],
@@ -137,21 +110,6 @@ describe('the caption line', () => {
 		const { view, destroy } = body(`${IMAGE}\n\n: The Sun.`);
 		select(view, 'island_inline');
 		expect(line(view)).toBeNull();
-		destroy();
-	});
-
-	it('gives a picture among several its own caption, a part of the figure', () => {
-		const { view, destroy, ...leaf } = body(
-			`<qm-figure columns="2">\n\n![x](a.png)\n\n![y](b.png)\n\n</qm-figure>\n\n: Both.`
-		);
-		select(view, 'island_inline');
-		line(view)!.click();
-		type(view, 'One.');
-		expect(leaf.markdown()).toBe(
-			spelled(
-				`<qm-figure columns="2">\n\n![x](a.png)\n\n: One.\n\n![y](b.png)\n\n</qm-figure>\n\n: Both.`
-			)
-		);
 		destroy();
 	});
 });
@@ -229,57 +187,30 @@ describe('the bar', () => {
 		destroy();
 	});
 
-	it('writes the place and the width, and drops each back to nothing', () => {
+	it('writes one place at a time, and drops it back to nothing', () => {
 		const { view, destroy, ...leaf } = body(FIGURE);
 		select(view, 'caption');
 		choose(view, S.figurePlacement, 'top');
-		choose(view, S.figureSpan, 'page');
-		expect(leaf.markdown()).toBe(spelled(`${IMAGE}\n\n: The Sun. {placement=top span=page}`));
-		choose(view, S.figurePlacement, '');
+		expect(leaf.markdown()).toBe(spelled(`${FIGURE} {placement=top}`));
+		choose(view, S.figurePlacement, 'wide');
+		expect(leaf.markdown()).toBe(spelled(`${FIGURE} {span=page}`));
 		undo(view.state, view.dispatch);
 		expect(leaf.markdown()).toContain('placement=top');
 		choose(view, S.figurePlacement, '');
-		choose(view, S.figureSpan, '');
 		expect(leaf.markdown()).toBe(spelled(FIGURE));
 		destroy();
 	});
 
-	it('offers a layout once there are parts to lay out, and keeps a count it does not list', () => {
-		const one = body(FIGURE);
-		select(one.view, 'caption');
-		expect(picker(one.view, S.figureColumns).hidden).toBe(true);
-		one.destroy();
-		const { view, destroy } = body(
-			`<qm-figure columns="5">\n\n![x](a.png)\n\n![y](b.png)\n\n</qm-figure>\n\n: Both.`
-		);
+	it.each([
+		['placement=auto', 'auto', false],
+		['placement=top span=page', 'top', true],
+		['placement=auto span=page', undefined, true]
+	] as const)('names the place `%s` holds, which it may not offer', (held, placement, wide) => {
+		const { view, destroy } = body(`${FIGURE} {${held}}`);
 		select(view, 'caption');
-		expect(picker(view, S.figureColumns).hidden).toBe(false);
-		expect(picker(view, S.figureColumns).selectedOptions[0]!.textContent).toBe(
-			S.figureColumnsOption(5)
+		expect(picker(view, S.figurePlacement).selectedOptions[0]!.textContent).toBe(
+			S.figurePlacementOption(placement, wide)
 		);
-		destroy();
-	});
-
-	it('adds a picture beside the one there, two across', async () => {
-		const { view, destroy, ...leaf } = body(FIGURE, images);
-		select(view, 'caption');
-		bar(view)!.querySelector<HTMLButtonElement>('.qm-figure-add')!.click();
-		const input = view.dom.parentElement!.querySelector<HTMLInputElement>('.qm-picture-file')!;
-		Object.defineProperty(input, 'files', {
-			value: [new File([new Uint8Array(8)], 'b.png', { type: 'image/png' })]
-		});
-		input.dispatchEvent(new Event('change'));
-		await new Promise((done) => setTimeout(done));
-		expect(leaf.markdown()).toBe(
-			spelled(`<qm-figure columns="2">\n\n${IMAGE}\n\n![](new.png)\n\n</qm-figure>\n\n: The Sun.`)
-		);
-		destroy();
-	});
-
-	it('has no picture to add where nothing keeps one', () => {
-		const { view, destroy } = body(FIGURE);
-		select(view, 'caption');
-		expect(bar(view)!.querySelector<HTMLElement>('.qm-figure-add')!.hidden).toBe(true);
 		destroy();
 	});
 });

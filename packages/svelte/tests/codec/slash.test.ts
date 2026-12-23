@@ -388,6 +388,9 @@ describe('the query filters, and a miss draws nothing', () => {
 		// A prefix and not a substring: `note` is inside `footnote` and completes nothing.
 		expect(filterItems(vocab, 'note')).toEqual([]);
 		expect(filterItems(vocab, '')).toEqual(vocab);
+		// The drawn name counts, in whatever language it is drawn.
+		expect(filterItems(vocab, 'tab', () => 'Liste numérotée')).toEqual(['table']);
+		expect(filterItems(['table'], 'lis', () => 'Liste numérotée')).toEqual(['table']);
 	});
 });
 

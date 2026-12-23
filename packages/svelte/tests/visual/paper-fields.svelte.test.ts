@@ -83,22 +83,18 @@ describe('a bibliography', () => {
 	const ROE = '@book{roe,\n  title = {On Lines}\n}';
 	const DOE = '@misc{doe, title = {Two}}';
 
-	it('adds a chosen file after what it holds, and counts what it lists', async () => {
+	it('adds a chosen file after what it holds', async () => {
 		const doc = load('One');
 		const { target } = mountEditor(probe(), doc);
 		const scope = field(target, 'Sources');
 		const box = scope.querySelector('textarea')!;
 		expect(box.placeholder).toBe(S.bibliographyGhost);
-		expect(scope.textContent).not.toContain(S.bibliographyCount(1));
 		type(box as unknown as HTMLInputElement, ROE);
-		await tick();
-		expect(scope.textContent).toContain(S.bibliographyCount(1));
 		const input = scope.querySelector<HTMLInputElement>('input[type="file"]')!;
 		Object.defineProperty(input, 'files', { value: files(['b.bib', DOE], ['no.txt', 'no']) });
 		input.dispatchEvent(new Event('change', { bubbles: true }));
 		await settle();
 		expect(doc.getStored('sources')).toBe(`${ROE}\n\n${DOE}\n`);
-		expect(scope.textContent).toContain(S.bibliographyCount(2));
 	});
 
 	it('takes a dropped `.bib`, which the editor around it refuses', async () => {

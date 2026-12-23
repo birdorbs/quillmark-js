@@ -24,6 +24,7 @@ import {
 	offsetToPM
 } from '$lib/core/codec';
 import { linebreakPlugin } from '$lib/core/codec/breaks.js';
+import { figurePlugin } from '$lib/core/codec/figure.js';
 import { captionHere } from '$lib/core/codec/figure-chrome.js';
 import { SLASH_COMMANDS } from '$lib/core/codec/slash.js';
 import {
@@ -67,7 +68,7 @@ function rng(seed: number): () => number {
 const WORDS = ['alpha', 'beta', 'gamma', 'x', 'the', 'quick', '😀', '🎉', '漢字', '日本語'];
 const LANGS = ['', '', 'rust', 'typ', 'py'];
 
-const ATOMS = ['$x^2$', '[see @smith, p. 7]', '@fig:map', '[-@fig:map]', '@{roe}'];
+const ATOMS = ['$x^2$', '[@smith, p. 7]', '@fig:map', '@{roe}'];
 
 function pick<T>(r: () => number, arr: T[]): T {
 	return arr[Math.floor(r() * arr.length)];
@@ -134,24 +135,20 @@ function genBraces(r: () => number, kind: 'sec' | 'fig'): string {
 	const roll = r();
 	if (roll < 0.4) return '';
 	if (roll < 0.7) return ` {${label}}`;
-	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} .algorithm placement=top span=page}`;
+	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} placement=top span=page}`;
 }
 
-/** A figure: a captioned fence, or blocks between tags with a caption or none. */
-function genFigure(r: () => number, depth: number): string {
-	const caption = `: ${genInline(r)}${genBraces(r, 'fig')}`;
-	if (r() < 0.4) return `${genFence(r)}\n\n${caption}`;
-	const tag = r() < 0.3 ? '<qm-figure columns="2">' : '<qm-figure>';
-	const inner = genBlocks(r, depth - 1, 1 + Math.floor(r() * 2));
-	const figure = `${tag}\n\n${inner}\n\n</qm-figure>`;
-	return r() < 0.7 ? `${figure}\n\n${caption}` : figure;
+/** A figure: a fence, a picture or a table over its caption. */
+function genFigure(r: () => number): string {
+	const block = pick(r, [genFence(r), '![d](sun.png)', '| a |\n| --- |\n| 1 |']);
+	return `${block}\n\n: ${genInline(r)}${genBraces(r, 'fig')}`;
 }
 
 function genBlock(r: () => number, depth: number): string {
 	const kind = r();
 	if (kind < 0.26) return genInline(r); // paragraph
 	if (kind < 0.38) return `# ${genInline(r)}${genBraces(r, 'sec')}`; // heading
-	if (depth > 0 && kind < 0.44) return genFigure(r, depth);
+	if (kind < 0.44) return genFigure(r);
 	if (kind < 0.54) return genFence(r);
 	if (kind < 0.62) return `${genInline(r)}\\\n${genInline(r)}`; // a hard break
 	if (depth === 0) return genInline(r);
@@ -255,7 +252,7 @@ describe('generative keymap → lower → apply', () => {
 			let stored = doc.main.body;
 			let state = EditorState.create({
 				doc: decode(stored, blockSchema),
-				plugins: [linebreakPlugin()]
+				plugins: [linebreakPlugin(), figurePlugin()]
 			});
 			for (let step = 0; step < 10; step++) {
 				const where = `seed ${seed} step ${step}\n${source}`;

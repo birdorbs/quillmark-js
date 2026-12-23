@@ -319,6 +319,14 @@ function wrapBlock(
 	return true;
 }
 
+/** The state after `tr`, the steps its plugins append taken into `tr`: those of a command run on the
+ *  state then follow `tr`'s own. */
+function after(state: EditorState, tr: Transaction): EditorState {
+	const { state: next, transactions } = state.applyTransaction(tr);
+	for (const appended of transactions.slice(1)) for (const step of appended.steps) tr.step(step);
+	return next;
+}
+
 /**
  * Run `command` in place of the text at `[from, to)` as one transaction carrying the delete and the
  * command's steps: two would be two commits, undo steps and recompiles for one gesture. `null` is a
@@ -332,7 +340,7 @@ export function consuming(
 ): { tr: Transaction; produced: Transaction } | null {
 	const tr = state.tr.delete(from, to);
 	let produced: Transaction | undefined;
-	command(state.apply(tr), (t) => {
+	command(after(state, tr), (t) => {
 		produced = t;
 	});
 	if (!produced) return null;
@@ -416,7 +424,7 @@ const splitAcrossBlocks: Command = (state, dispatch) => {
 	if (empty || $from.parent === $to.parent) return false;
 	if (!dispatch) return true;
 	const tr = state.tr.deleteSelection();
-	splitBlock(state.apply(tr), (split) => {
+	splitBlock(after(state, tr), (split) => {
 		for (const step of split.steps) tr.step(step);
 		tr.setSelection(Selection.fromJSON(tr.doc, split.selection.toJSON()));
 	});

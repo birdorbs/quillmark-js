@@ -4,7 +4,13 @@
 // block; marks apply over their `[start,end)` ranges; island slots lower to leaf nodes. Anchors are
 // decorations (field.ts). Offsets are UTF-16 code units, JavaScript string indices, so a PM text
 // run and its content span advance together.
-import { DOMSerializer, type Mark, type Node as PMNode, type Schema } from 'prosemirror-model';
+import {
+	DOMSerializer,
+	Fragment,
+	type Mark,
+	type Node as PMNode,
+	type Schema
+} from 'prosemirror-model';
 import type { Content, ContentBlock, ContentContainer, ContentMark } from '@quillmark/wasm';
 import {
 	HARD_BREAK,
@@ -14,6 +20,7 @@ import {
 	isLineIsland,
 	type IslandNodeAttrs
 } from './islands.js';
+import { isSound } from './figure-shape.js';
 import { descriptorOf, markKey, pmMarkFromContent } from './marks.js';
 import { core } from '../lifecycle.js';
 import { hasMarks, isBlockSchema, isInlineSchema, takesLineBreak } from './schema.js';
@@ -191,14 +198,14 @@ function groupBlocks(
 			case 'quote':
 				out.push(schema.nodes.blockquote.create({ id }, inner(depth + 1)));
 				break;
-			case 'figure':
-				out.push(
-					schema.nodes.figure.create(
-						{ id, props: container.attrs ?? {} },
-						captioned(schema, run, depth + 1, inner(depth + 1))
-					)
-				);
+			case 'figure': {
+				const children = inner(depth + 1);
+				const held = Fragment.from(captioned(schema, run, depth + 1, children));
+				const figure = schema.nodes.figure.create({ id, props: container.attrs ?? {} }, held);
+				if (schema.nodes.figure.validContent(held) && isSound(figure)) out.push(figure);
+				else out.push(...children);
 				break;
+			}
 			case 'item':
 			case undefined:
 				// An item outside a list or a container no record names: a value nothing renders, so its
