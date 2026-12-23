@@ -13,9 +13,24 @@
 	import './tiles.css';
 
 	const DOCS = [
-		['invoice', 'Invoice'],
-		['usaf_memo', 'Long memo'],
-		['showcase', 'All fields']
+		['replies', 'Replies', 'usaf_memo'],
+		['invoice', 'Invoice', 'invoice'],
+		['usaf_memo', 'Long memo', 'usaf_memo'],
+		['showcase', 'All fields', 'showcase']
+	] as const;
+
+	/** A body with a rule in it, over cards with bodies of their own: the two kinds of line a
+	 *  flat page has to keep apart. */
+	const RULED_BODY = [
+		'Each group reviews every office of record it owns by the suspense in the subject line. Group records custodians confirm two things for each office:',
+		'- The file plan lists every series the office keeps, with its disposition authority.\n- Files past cutoff are staged for retirement or destruction.',
+		'Each group commander signs the checklist and returns it to 123 CS/SCX.',
+		'***',
+		'The base records staff can walk any office through the review. Call before the third week, when custodians begin their visits.'
+	].join('\n\n');
+	const REPLY = [
+		{ from: '123 CS/SCX', for: '123 WG/CCE' },
+		'Forwarded with no open findings. The remaining groups report by 30 October 2026.\n\n***\n\nThe consolidated checklist follows once the last group signs.'
 	] as const;
 
 	/** A body several screens long on a phone: whether one tile holds that much is what the
@@ -82,7 +97,13 @@
 		['flow', 'Flow'],
 		['single', 'One tile']
 	] as const;
-	let tiles = $state(true);
+	const LOOKS = [
+		['sheet', 'Sheet'],
+		['tiles', 'Tiles'],
+		['lines', 'Lines']
+	] as const;
+	let look = $state<(typeof LOOKS)[number][0]>('sheet');
+	const tiles = $derived(look !== 'lines');
 	let sections = $state<(typeof SECTIONS)[number][0]>('chevron');
 	let paged = $state(matchMedia('(min-width: 60rem)').matches);
 	let picked = $state<string>(DOCS[0][0]);
@@ -109,10 +130,15 @@
 		if (was) void was.ws.dispose(tick).then(() => was.doc.free());
 		try {
 			await init();
-			const quill = await quillOf(name);
+			const quill = await quillOf(DOCS.find(([id]) => id === name)?.[2] ?? name);
 			if (mine !== generation) return;
 			const doc = quill.exampleDocument() ?? quill.seedDocument();
 			if (name === 'usaf_memo') quill.writer(doc).revise({}, LONG_BODY);
+			if (name === 'replies') {
+				const writer = quill.writer(doc);
+				writer.revise({}, RULED_BODY);
+				writer.addCard('indorsement', ...REPLY);
+			}
 			const ws = createWorkspace({
 				engine,
 				quill,
@@ -204,17 +230,17 @@
 			}, 60);
 		};
 		let cards = 0;
-		const look = () => {
+		const settle = () => {
 			peek();
 			const stacks = pane?.querySelectorAll('.qm-groups').length ?? 0;
 			if (stacks === cards) return;
 			cards = stacks;
 			arrange();
 		};
-		const watch = new MutationObserver(look);
+		const watch = new MutationObserver(settle);
 		watch.observe(pane, { childList: true, characterData: true, subtree: true });
 		pane.addEventListener('input', peek);
-		look();
+		settle();
 		return () => {
 			clearTimeout(due);
 			watch.disconnect();
@@ -230,9 +256,10 @@
 		<select id="doc" aria-label="Document" bind:value={picked} onchange={() => void show(picked)}>
 			{#each DOCS as [name, title] (name)}<option value={name}>{title}</option>{/each}
 		</select>
-		<div class="pair" role="group" aria-label="Field style">
-			<button aria-pressed={tiles} onclick={() => (tiles = true)}>Tiles</button>
-			<button aria-pressed={!tiles} onclick={() => (tiles = false)}>Lines</button>
+		<div class="pair" role="group" aria-label="Editor look">
+			{#each LOOKS as [name, title] (name)}
+				<button aria-pressed={look === name} onclick={() => (look = name)}>{title}</button>
+			{/each}
 		</div>
 		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
 		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
@@ -248,7 +275,7 @@
 	<main>
 		<section
 			bind:this={pane}
-			class={['edit', tiles && ['tiles', `sections-${sections}`]]}
+			class={['edit', tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]]}
 			aria-label="Editor"
 		>
 			{#if error}
@@ -384,6 +411,16 @@
 	.note {
 		padding: 16px;
 		margin: 0;
+	}
+	@media (width < 30rem) {
+		header {
+			gap: 6px;
+		}
+		header > button,
+		header .pair:not(.wide) button {
+			padding: 0 8px;
+			font-size: 13px;
+		}
 	}
 	@media (width >= 60rem) {
 		.wide {
