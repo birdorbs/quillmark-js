@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
+
 **The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
 
 **`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.

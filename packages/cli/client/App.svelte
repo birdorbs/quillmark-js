@@ -1418,7 +1418,8 @@
 												target="_blank"
 												rel="noreferrer">Wrapping a Typst template</a
 											>
-											walks through it, and so does <code>npx quillmark docs from-typst</code>.
+											walks through it, and so does
+											<code>npx quillmark docs wrapping-typst-templates</code>.
 										</p>
 									{/if}
 								</div>

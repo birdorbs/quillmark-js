@@ -1,7 +1,7 @@
 {
 	"name": "@quillmark/quiver",
 	"version": "0.44.0",
-	"description": "A quiver of Quillmark quills: load one, pack one, hand out quills.",
+	"description": "Load a collection of Quillmark document templates (quills), by name and version, in Node or the browser.",
 	"type": "module",
 	"license": "Apache-2.0",
 	"repository": {
@@ -38,7 +38,6 @@
 	"sideEffects": false,
 	"files": [
 		"dist",
-		"MIGRATION.md",
 		"NOTICE"
 	],
 	"peerDependencies": {

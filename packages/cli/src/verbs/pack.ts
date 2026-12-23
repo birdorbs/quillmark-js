@@ -119,6 +119,8 @@ export const packVerb: Verb = {
 		'  -D, --drafts          From a quills/ folder, include versions below 0.1.0.',
 		JSON_OPTION,
 		'',
+		'A quill holds at most 2048 files, 32 MiB each and 64 MiB in all.',
+		'',
 		'Examples:',
 		'  quillmark pack                      out/letter-1.0.0.quill, in a quill',
 		'  quillmark pack . -o public/quills   Every quill in quills/, for a web app'

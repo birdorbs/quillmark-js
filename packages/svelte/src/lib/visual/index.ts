@@ -15,7 +15,7 @@
 import '../core/theme.css';
 
 export { default as VisualEditor } from './VisualEditor.svelte';
-export type { VisualEditorProps } from './props.js';
+export type { VisualEditorProps, VisualEditorVerbs } from './props.js';
 
 // Where a writer's images live: the host's store, which turns image authoring on.
 export type { AttachmentStore } from '../core/codec/index.js';
