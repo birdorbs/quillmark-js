@@ -140,6 +140,18 @@ interface Open {
 	steered?: boolean;
 }
 
+/** What can be wrong with a box's text, the first to be said first. */
+const WRONGS = ['refused', 'overflows', 'unencodable'] as const;
+type Wrong = (typeof WRONGS)[number];
+
+/** A box as its note says it, each part empty where there is none. */
+interface About {
+	name: string;
+	/** How its text is written. */
+	format: string;
+	description: string;
+}
+
 const count = (text: string, ch: string): number => text.split(ch).length - 1;
 
 let serial = 0;
@@ -298,6 +310,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		lift();
 		noteFor(undefined);
 		about.clear();
+		wrongs.clear();
 		for (const el of els.values()) el.remove();
 		els.clear();
 	}
@@ -407,13 +420,19 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			el.setAttribute('role', widget.kind === 'choice' ? 'combobox' : 'textbox');
 			el.addEventListener('pointerdown', (e) => (pressed = { x: e.clientX, y: e.clientY }));
 			el.addEventListener('focus', () => {
-				if (quiet === el) quiet = undefined;
-				else unfold(stop.key, box.index);
+				if (quiet === el) {
+					quiet = undefined;
+					if (wrongs.has(el)) noteFor(el);
+				} else {
+					if (pressed) ownClick(el);
+					unfold(stop.key, box.index);
+				}
 				pressed = undefined;
 			});
 			// A box resting with the focus takes none from a press, so the press opens it.
 			el.addEventListener('click', () => {
 				if (document.activeElement === el) unfold(stop.key, box.index);
+				pressed = undefined;
 			});
 			el.addEventListener('keydown', (e) => {
 				if (e.target === el && e.key === 'Enter') {
@@ -423,6 +442,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			});
 		} else {
 			el = document.createElement('div');
+			el.setAttribute('role', 'note');
 			el.title =
 				stop.closed === 'vacant' && widget.vacant
 					? t.vacant(schemaOf(quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card))
@@ -441,14 +461,18 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.className = `qm-fill-stop qm-fill-${stop.door}`;
 		el.dataset.kind = widget.kind;
 		if (stop.field !== undefined) el.dataset.field = stop.field;
-		if (label) el.setAttribute('aria-label', label);
-		if (stop.door !== 'closed') el.tabIndex = lead ? 0 : -1;
+		const named = [label, el.title].filter(Boolean).join('. ');
+		if (named) el.setAttribute('aria-label', named);
+		el.tabIndex = lead && stop.door !== 'closed' ? 0 : -1;
 		el.style.pointerEvents = 'auto';
 		place(el, widget);
 		const name = cell ? fieldTitle(cell.name, cell.schema) : label;
 		const description = cell?.schema.description ?? widget.tooltip ?? '';
-		if (stop.door !== 'closed' && adds(description, name))
-			describe(el, box, name, description, lead);
+		describe(el, box, lead, {
+			name,
+			format: stop.typed === 'date' ? t.dateFormat : '',
+			description: el.title || (adds(description, name) ? description : '')
+		});
 		return el;
 	}
 
@@ -457,14 +481,32 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		return (widget?.kind === 'checkbox' || widget?.kind === 'radio') && widget.checked;
 	}
 
-	/** Say on a resting box that the text it closed on is not in the document. */
-	function mark(el: HTMLElement, stop: Stop): void {
-		const refused = refusalOf(stop.field) !== undefined;
-		el.toggleAttribute('data-refused', refused);
-		el.title = refused ? refusedSays(stop) : '';
+	/** What the page does to `text` set in the box at `index`. */
+	function misfit(
+		index: number,
+		text: string,
+		drawn: TextFit | undefined
+	): Pick<Record<Wrong, boolean>, 'overflows' | 'unencodable'> {
+		const widget = widgets[index];
+		const max = widget?.kind === 'text' ? widget.maxLen : undefined;
+		return {
+			overflows: !!drawn?.overflows || (max !== undefined && text.length > max),
+			unencodable: !!drawn && count(drawn.lines.join(''), '?') > count(text, '?')
+		};
 	}
 
-	const refusedSays = (stop: Stop): string => (stop.typed === 'date' ? t.date : t.refused);
+	/** Mark a box, open or resting, with what is wrong with its text, and say the first of it. */
+	function mark(el: HTMLElement, stop: Stop, is: Record<Wrong, boolean>): void {
+		for (const key of WRONGS) el.toggleAttribute(`data-${key}`, is[key]);
+		const first = WRONGS.find((key) => is[key]);
+		const says = first && (first === 'refused' && stop.typed === 'date' ? t.date : t[first]);
+		if (is.refused) el.setAttribute('aria-invalid', 'true');
+		else el.removeAttribute('aria-invalid');
+		if (wrongs.get(el) === says) return;
+		if (says) wrongs.set(el, says);
+		else wrongs.delete(el);
+		if (note?.for === el) noteFor(says || open?.el === el ? el : undefined, true);
+	}
 
 	/** What a compile can change of a resting box. */
 	function state(stop: Stop, box: Box): void {
@@ -480,14 +522,22 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		}
 		const asks = stop.door === 'in-place' || stop.door === 'pop-out' || widget.kind === 'radio';
 		const cell = stop.field === undefined ? undefined : binding.at(stop.field);
-		el.toggleAttribute('data-unanswered', asks && !cell?.answered);
-		if (stop.door === 'in-place' && open?.el !== el) mark(el, stop);
+		const inert = el instanceof HTMLButtonElement && el.disabled;
+		el.toggleAttribute('data-unanswered', asks && !inert && !cell?.answered);
+		if (stop.door !== 'in-place' || open?.el === el) return;
+		const text = textOf(stop.typed ?? 'text', cell?.value);
+		mark(el, stop, {
+			refused: refusalOf(stop.field) !== undefined,
+			...misfit(box.index, text, text ? measure(box.index, text) : undefined)
+		});
 	}
 
 	// ── Note ─────────────────────────────────────────────────────────────────
 
-	/** Each described box's name and description, by the element it rests as. */
-	const about = new Map<HTMLElement, { name: string; description: string }>();
+	/** What each box's note says, by the element it rests as. */
+	const about = new Map<HTMLElement, About>();
+	/** What is wrong with a box's text, in the words its note says it in. */
+	const wrongs = new Map<HTMLElement, string>();
 	let note:
 		| {
 				el: HTMLElement;
@@ -504,36 +554,31 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	 * while the box is open or, for a box that does not open, while it has the focus or was last
 	 * pressed.
 	 */
-	function describe(
-		el: HTMLElement,
-		box: Box,
-		name: string,
-		description: string,
-		lead: boolean
-	): void {
-		about.set(el, { name, description });
+	function describe(el: HTMLElement, box: Box, lead: boolean, said: About): void {
+		about.set(el, said);
 		el.addEventListener('keydown', (e) => {
 			if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing) {
-				e.preventDefault();
-				if (note?.for !== el) noteFor(el);
-				else widen(!note.el.hasAttribute('data-wide'));
+				if (note?.for === el) widen(!note.el.hasAttribute('data-wide'));
+				else noteFor(el);
+				if (note?.for === el) e.preventDefault();
 			} else if (e.key === 'Escape' && note?.for === el && open?.el !== el) {
 				e.stopPropagation();
 				noteFor(undefined);
 			}
 		});
-		if (el instanceof HTMLButtonElement) {
+		if (!el.classList.contains('qm-fill-in-place')) {
 			el.addEventListener('focus', () => noteFor(el));
 			el.addEventListener('click', () => noteFor(el));
-			el.addEventListener('blur', () => {
-				if (note?.for === el) noteFor(undefined);
-			});
 		}
-		if (!lead) return;
+		el.addEventListener('blur', () => {
+			if (note?.for === el && open?.el !== el) noteFor(undefined);
+		});
+		const words = [said.format, guidanceText(said.description)].filter(Boolean).join('. ');
+		if (!lead || !words || el.classList.contains('qm-fill-closed')) return;
 		const parked = document.createElement('span');
 		parked.id = `${id}-about-${box.index}`;
 		parked.hidden = true;
-		parked.textContent = guidanceText(description);
+		parked.textContent = words;
 		el.setAttribute('aria-describedby', parked.id);
 		el.append(parked);
 	}
@@ -548,15 +593,39 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	}
 
 	/**
-	 * Show the note for the box resting as `el`, or none. It lies in the top layer, out of the
-	 * pane's scroll and the page's zoom, and the reader's press on it takes neither the focus nor
-	 * the caret from the box.
+	 * What the note says of the box resting as `el`: what is wrong with its text, or else what it
+	 * asks for. Under a finger a box with neither is still named, since the zoom that opens it can
+	 * carry its caption off the pane.
 	 */
-	function noteFor(el: HTMLElement | undefined): void {
-		const said = el && about.get(el);
-		if (note && note.for === el && (!el || note.el.isConnected)) return;
+	function noteOf(el: HTMLElement): Node[] {
+		const { name, format, description } = about.get(el)!;
+		const run = (as: 'strong' | 'span', part: string, text: string): HTMLElement => {
+			const said = document.createElement(as);
+			said.className = `qm-fill-note-${part}`;
+			said.textContent = text;
+			return said;
+		};
+		const wrong = wrongs.get(el);
+		const says: Node[] = [];
+		if (wrong) says.push(run('span', 'wrong', wrong));
+		else {
+			if (format) says.push(run('span', 'format', format));
+			if (description) says.push(renderGuidance(description));
+		}
+		if (name && (says.length || coarse())) says.unshift(run('strong', 'name', name));
+		return says;
+	}
+
+	/**
+	 * Show the note for the box resting as `el`, or none; `again` where what it says has changed.
+	 * It lies in the top layer, out of the pane's scroll and the page's zoom, and the reader's
+	 * press on it takes neither the focus nor the caret from the box.
+	 */
+	function noteFor(el: HTMLElement | undefined, again = false): void {
+		if (!again && note && note.for === el && (!el || note.el.isConnected)) return;
+		const says = el ? noteOf(el) : [];
 		note?.watch?.disconnect();
-		if (!el || !said) {
+		if (!el || !says.length) {
 			if (note) {
 				note.for = undefined;
 				note.el.remove();
@@ -581,18 +650,17 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			note = { el: strip, body, more };
 		}
 		note.for = el;
-		const name = document.createElement('strong');
-		name.className = 'qm-fill-note-name';
-		name.textContent = said.name;
-		note.body.replaceChildren(name, ' ', renderGuidance(said.description));
+		note.body.replaceChildren(...says.flatMap((part) => [part, ' ']));
 		note.body.scrollTop = 0;
 		note.el.removeAttribute('data-wide');
 		note.more.textContent = t.moreNote;
 		const pane = el.closest<HTMLElement>('[data-qm-root]');
-		(pane ?? document.body).appendChild(note.el);
-		if (note.el.popover !== undefined) {
-			note.el.popover = 'manual';
-			note.el.showPopover();
+		if (!note.el.isConnected) {
+			(pane ?? document.body).appendChild(note.el);
+			if (note.el.popover !== undefined) {
+				note.el.popover = 'manual';
+				note.el.showPopover();
+			}
 		}
 		// The pane's size moves the note.
 		if (typeof ResizeObserver !== 'undefined') {
@@ -752,21 +820,11 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 	}
 
 	function flag(at: Open, text: string, drawn: TextFit | undefined, refused: boolean): void {
-		const widget = widgets[at.box.index];
-		const max = widget?.kind === 'text' ? widget.maxLen : undefined;
-		const says = {
-			refused,
-			overflows: !!drawn?.overflows || (max !== undefined && text.length > max),
-			unencodable: !!drawn && count(drawn.lines.join(''), '?') > count(text, '?')
-		};
-		let said = '';
-		for (const key of ['refused', 'overflows', 'unencodable'] as const) {
-			at.el.toggleAttribute(`data-${key}`, says[key]);
-			if (says[key] && !said) said = key === 'refused' ? refusedSays(at.stop) : t[key];
-		}
+		mark(at.el, at.stop, { refused, ...misfit(at.box.index, text, drawn) });
+		const said = wrongs.get(at.el) ?? '';
 		const status = at.el.querySelector('.qm-fill-status');
 		if (status && status.textContent !== said) status.textContent = said;
-		if (says.refused) at.control.setAttribute('aria-invalid', 'true');
+		if (refused) at.control.setAttribute('aria-invalid', 'true');
 		else at.control.removeAttribute('aria-invalid');
 	}
 
@@ -859,6 +917,23 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		selection.addRange(range);
 	}
 
+	/**
+	 * Hold the click that ends the press opening `el` to `el`: the zoom has moved the page under
+	 * the finger, and the click lands on whatever stands there now.
+	 */
+	function ownClick(el: HTMLElement): void {
+		const end = (e: Event): void => {
+			document.removeEventListener('pointerdown', end, true);
+			document.removeEventListener('click', end, true);
+			if (e.type !== 'click' || !(e as MouseEvent).detail) return;
+			if (e.target instanceof Node && el.contains(e.target)) return;
+			e.preventDefault();
+			e.stopPropagation();
+		};
+		document.addEventListener('pointerdown', end, true);
+		document.addEventListener('click', end, true);
+	}
+
 	/** Open the box at `index` of the stop `key`: its control over a cover, on the page. */
 	function unfold(key: string, index: number): void {
 		if (open?.box.index === index) return;
@@ -891,9 +966,12 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		status.className = 'qm-fill-status';
 		status.setAttribute('role', 'status');
 		const at: Open = { stop, box, el, control, text, opened: text };
-		control.addEventListener(control instanceof HTMLSelectElement ? 'change' : 'input', () =>
-			typed(at)
-		);
+		control.addEventListener(control instanceof HTMLSelectElement ? 'change' : 'input', () => {
+			typed(at);
+			if (open !== at || note?.for === el) return;
+			noteFor(el);
+			if (note?.for === el && !at.steered) reveal();
+		});
 		control.addEventListener('keydown', (e) => {
 			if (e.key === 'Escape' && !e.defaultPrevented) {
 				e.preventDefault();
@@ -913,7 +991,6 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		el.tabIndex = -1;
 		el.prepend(control, status);
 		open = at;
-		el.title = '';
 		const drawn = fit(at, textIn(control));
 		if (refused === undefined) flag(at, text, drawn, false);
 		else typed(at);
@@ -1023,8 +1100,6 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		at.watch?.disconnect();
 		if (note?.for === at.el) noteFor(undefined);
 		at.el.removeAttribute('data-open');
-		for (const key of ['overflows', 'unencodable']) at.el.removeAttribute(`data-${key}`);
-		mark(at.el, at.stop);
 		at.el.tabIndex = at.stop.boxes[0]?.index === at.box.index ? 0 : -1;
 		at.control.setAttribute('inert', '');
 		const run = (): void => {

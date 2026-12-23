@@ -18,6 +18,14 @@
 
 **Shorter words, and one word for each thing.** Errors say what to enter, a card is "deleted", a listing is "Code" and a heading "Heading" in the `@` menu, and a value that is not among a field's choices, holds several lines or holds formatting is said plainly. New strings: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`. `noCardKinds` and `arrayDrag` are gone.
 
+**`<Fill>` says what is wrong with a box.** Text a box refuses, cuts off or prints as a question mark shows its reason in the note at the foot of the page, where only the red line showed, and the line stays on the closed box until the text is mended. A date box shows `YYYY-MM-DD` as it opens. `dateFormat` is a new string.
+
+**A tap on a `<Fill>` box beside the editor types in that box.** On a phone, the zoom that opened it could send the tap to another field in the editor.
+
+**On a `<Fill>` page a tint means unanswered.** The box with the focus, there or in the editor, takes an accent line along its foot instead. A signature box says that it is signed on the finished PDF at a tap and to a screen reader, and on a touch screen every box's note names it.
+
+**A page the preview cannot draw says what to do**: "This page can't be shown. Reload to try again."
+
 **An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
 
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
