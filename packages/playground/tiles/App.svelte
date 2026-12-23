@@ -16,8 +16,10 @@
 		markRows,
 		widestChoices,
 		numberCards,
+		pressAnywhere,
 		raiseTitle
 	} from '../sheet/flat';
+	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import './tiles.css';
 	import '../sheet/flat.css';
 
@@ -28,7 +30,9 @@
 		['replies', 'Replies', 'usaf_memo', 'Subject'],
 		['invoice', 'Invoice', 'invoice', 'Invoice number'],
 		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
-		['showcase', 'All fields', 'showcase', 'Title']
+		['showcase', 'All fields', 'showcase', 'Title'],
+		['blank_memo', 'Blank memo', 'usaf_memo', 'Subject'],
+		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
 	] as const;
 
 	/** A body with a rule in it, over cards with bodies of their own: the two kinds of line a
@@ -144,7 +148,8 @@
 			await init();
 			const quill = await quillOf(DOCS.find(([id]) => id === name)?.[2] ?? name);
 			if (mine !== generation) return;
-			const doc = quill.exampleDocument() ?? quill.seedDocument();
+			const doc =
+				(name.startsWith('blank') ? undefined : quill.exampleDocument()) ?? quill.seedDocument();
 			if (name === 'usaf_memo') quill.writer(doc).revise({}, LONG_BODY);
 			if (name === 'replies') {
 				const writer = quill.writer(doc);
@@ -231,11 +236,10 @@
 		requestAnimationFrame(hold);
 	}
 	const FIELDS = [
-		['rows', 'Rows'],
 		['chips', 'Chips'],
-		['steady', 'Steady chips']
+		['rows', 'Rows']
 	] as const;
-	let fields = $state<(typeof FIELDS)[number][0]>('rows');
+	let fields = $state<(typeof FIELDS)[number][0]>('chips');
 	let place = $state('');
 	let placed = $state(false);
 	let start = $state(20);
@@ -257,6 +261,7 @@
 			markRows(within, choices);
 			numberCards(within);
 			dropTips(within);
+			invite(within, open!.quill.schema);
 			where();
 		};
 		// A focused field leaves the page mid-teardown, where a write to state is refused.
@@ -270,7 +275,10 @@
 		within.addEventListener('scroll', where, { passive: true });
 		within.addEventListener('focusout', left);
 		settle();
+		openNeeded(within);
+		const unpick = pickSamples(within);
 		return () => {
+			unpick();
 			watch.disconnect();
 			within.removeEventListener('scroll', where);
 			within.removeEventListener('focusout', left);
@@ -278,6 +286,7 @@
 		};
 	});
 	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane ? pressAnywhere(pane) : undefined));
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles || solo) return;
