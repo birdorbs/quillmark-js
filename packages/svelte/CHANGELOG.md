@@ -94,7 +94,7 @@
 
 **New strings:** `cardNumbered`, `cardTitleNote`, `titleGhost`. `matrixAdd` is now an accessible name alone.
 
-**Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark scroll the preview to where they lead, and a web, mail or phone link opens. A click on a web address the writer typed still lands in the editor, and ⌘-click or Ctrl-click opens it; a preview with no `onPick` follows every link on a click. A jump washes the line it led to, and one from the keyboard takes the focus to that page. `PreviewStrings` gains `linkLabel`, and a page that holds a link is a `group` to a screen reader. The `@quillmark/wasm` peer needs `LiveSession.links`.
+**Links on the preview work.** A contents entry, a reference, a citation and a footnote's mark glide the preview to where they lead and wash the line; one from the keyboard takes the focus to that page. A click on a web, mail or phone link shows its address with **Open** and, where its text is in the editor, **Edit text**, which is what a click on it did. ⌘-click or Ctrl-click opens it at once, and a preview with no `onPick` opens every link on a click. `PreviewStrings` gains `linkLabel`, `openLink` and `editLinkText`, and a page that holds a link is a `group` to a screen reader. The `@quillmark/wasm` peer needs `LiveSession.links`.
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 

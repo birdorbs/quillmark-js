@@ -5,8 +5,10 @@ import type { DocPath, Landing, Place } from '../core/address.js';
 import { reportError, errorMessage, type EditorErrorHandler } from '../core/errors.js';
 import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
-import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
+import { createBridge, type BridgeController, type HeldTrip, type LinkClicks } from './bridge.js';
+import { createLinkBubble } from './bubble.js';
 import { createLinks } from './links.js';
+import { createGlide } from './glide.js';
 import { createViewport, type Strip } from './viewport.js';
 import { cutWashes, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
@@ -22,8 +24,8 @@ export interface PreviewOptions {
 	 * A click resolved to an address ({@link Landing}): a caret where the compile tracks the
 	 * content under the point, the field alone where it tracks only the placement. Does not fire
 	 * where it tracks neither. Given, a mouse resting on the page tints the field a click there
-	 * would land in. A click on a link out lands here too where the text under it resolves, and
-	 * follows the link where it does not or where ⌘, Ctrl or Shift is held. A jump inside the
+	 * would land in. A click on a web, mail or phone link shows its address with an Open and, where its
+	 * text resolves, an Edit that lands here; ⌘, Ctrl or Shift opens it at once. A jump inside the
 	 * document is always followed; not given, so is every link.
 	 */
 	onPick?(at: Landing): void;
@@ -213,12 +215,17 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		}
 	}
 	const links = createLinks(initial, paintLoop.slots, !opts.onPick, t.linkLabel);
+	const bubble = createLinkBubble(container, { open: t.openLink, edit: t.editLinkText });
 	// Rebuilt whenever the page count changes: the listeners are per slot and slots are swapped on
 	// reconcile.
 	let bridge: BridgeController | undefined;
 	let hover: HoverController | undefined;
 	// Outlives the bridge rebuild, so a trip held for a pane with no box crosses it.
 	const held: HeldTrip = {};
+	const glide = createGlide(container);
+	// The reader's hand outranks a glide.
+	const HAND = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+	for (const type of HAND) container.addEventListener(type, glide.stop, { passive: true });
 
 	function attach(): void {
 		const from = session;
@@ -233,7 +240,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			((at: Landing): void => {
 				if (current()) opts.onPick?.(at);
 			});
-		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, {
+		const clicks: LinkClicks = {
 			from: links.from,
 			go(place, keyed) {
 				if (!current()) return;
@@ -242,9 +249,14 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 				cancelFollow();
 				bridge?.goTo(place);
 				if (keyed) readFrom(place.page);
+			},
+			ask(slot, anchor, edit) {
+				if (current() && anchor.isConnected) bubble.show(slot, anchor, edit);
 			}
-		});
-		if (pick) hover = createHover(from, container, paintLoop.slots, failed, links.jumps);
+		};
+		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, clicks, glide);
+		if (pick)
+			hover = createHover(from, container, paintLoop.slots, failed, (ev) => !!links.from(ev));
 	}
 	/** Take the focus to page `page`, so the next Tab goes on from where a jump led and not from the
 	 *  link it left. A jump within the page keeps it. */
@@ -340,6 +352,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			// A plane is laid at the layout it washed; a recompile may have moved the ink under it.
 			cutWashes(paintLoop.slots);
 			hover?.clear();
+			bubble.close();
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
 			mark();
@@ -380,6 +393,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		setSession(next) {
 			if (next === session) return;
 			cutWashes(paintLoop.slots);
+			bubble.close();
 			session = next;
 			paintLoop.setSession(next);
 			links.setSession(next);
@@ -397,6 +411,9 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			cancelFollow();
 			detach();
 			laid.disconnect();
+			bubble.destroy();
+			glide.stop();
+			for (const type of HAND) container.removeEventListener(type, glide.stop);
 			cutMarks(paintLoop.slots);
 			viewport.destroy();
 			paintLoop.destroy();

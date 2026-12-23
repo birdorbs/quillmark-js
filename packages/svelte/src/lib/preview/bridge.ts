@@ -1,15 +1,18 @@
 // The click bridge: a click on a page slot resolves pixel -> PDF-pt -> an address, surfaced through
-// `onPick`, and one on a jump, or on a link out over no field, follows it. Also the editor->preview scroll
-// commands, which measure an ephemeral marker at the target's % position.
+// `onPick`, one on a jump goes where it leads, and one on a link out asks whether to open it or edit
+// its text. Also the editor->preview scroll commands, which measure an ephemeral marker at the
+// target's % position.
 //
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
-// keystroke. It is instant: no `scroll-behavior` on the container.
+// keystroke. A jump glides (`glide.ts`) and any other trip is instant: no
+// `scroll-behavior` on the container.
 import type { FieldRegion } from '@quillmark/wasm';
 import type { Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
-import { openUrl, type Destination, type LinkPlace } from './links.js';
+import type { Destination, LinkPlace } from './links.js';
 import { lentTo, type PageSlot } from './paint.js';
+import { createGlide, type Glide } from './glide.js';
 import { washPlace } from './wash.js';
 import {
 	boxesForField,
@@ -34,7 +37,7 @@ export interface BridgeController {
 	 * the fold.
 	 */
 	focusPosition(field: string, pos: number): void;
-	/** Scroll a place in the document to centre. */
+	/** Glide to a place in the document, centred, and wash its line. */
 	goTo(place: LinkPlace): void;
 	/** Drop the caret trip still waiting on the session. */
 	cancel(): void;
@@ -128,6 +131,8 @@ export interface LinkClicks {
 	from(ev: Event): Destination | undefined;
 	/** `keyed` where no pointer pressed the link. */
 	go(place: LinkPlace, keyed: boolean): void;
+	/** Offer to open the link out at `anchor`, and to `edit` its text where a field owns it. */
+	ask(slot: PageSlot, anchor: HTMLAnchorElement, edit?: () => void): void;
 }
 
 export function createBridge(
@@ -140,16 +145,30 @@ export function createBridge(
 	fault: (err: unknown) => void = (err) => {
 		throw err;
 	},
-	links?: LinkClicks
+	links?: LinkClicks,
+	glide: Glide = createGlide(container)
 ): BridgeController {
 	const unlisten: Array<() => void> = [];
 
-	/** `late` once the click's own turn is over, where its default can no longer open the link. */
-	function follow(to: Destination, ev: MouseEvent, late: boolean): void {
-		if ('place' in to) {
-			ev.preventDefault();
-			links?.go(to.place, ev.detail === 0);
-		} else if (late) openUrl(to.url);
+	/** A link out is left to its anchor, which the browser opens. */
+	function follow(to: Destination, ev: MouseEvent): void {
+		if (!('place' in to)) return;
+		ev.preventDefault();
+		links?.go(to.place, ev.detail === 0);
+	}
+
+	/** Ask what a click on a link out is for: a finger has no modifier to say it with. */
+	function ask(slot: PageSlot, anchor: HTMLAnchorElement, ev: MouseEvent): void {
+		ev.preventDefault();
+		// A browser hands a link the taps near it, so the text read is the link's nearest.
+		const box = anchor.getBoundingClientRect();
+		const x = Math.min(Math.max(ev.clientX, box.left + 1), box.right - 1);
+		const y = (box.top + box.bottom) / 2;
+		take(
+			() => landingAt(session, slot, x, y),
+			(at) => links?.ask(slot, anchor, at && onPick && (() => onPick(at))),
+			fault
+		);
 	}
 
 	for (const { page, el } of slots) {
@@ -158,21 +177,18 @@ export function createBridge(
 			const slot = slots[page];
 			if (!slot || lentTo(slot, ev)) return;
 			const link = links?.from(ev);
-			if (link && (!onPick || 'place' in link || meansTheLink(ev))) return follow(link, ev, false);
+			if (link) {
+				if (!onPick || 'place' in link || meansTheLink(ev)) return follow(link, ev);
+				return ask(slot, ev.target as HTMLAnchorElement, ev);
+			}
 			if (!onPick) return;
-			let late = false;
-			const landed = take(
+			void take(
 				() => landingAt(session, slot, ev.clientX, ev.clientY),
 				(at) => {
-					if (at) {
-						if (!late) ev.preventDefault();
-						onPick(at);
-					} else if (link) follow(link, ev, late);
+					if (at) onPick(at);
 				},
 				fault
 			);
-			late = landed instanceof Promise;
-			if (late && link) ev.preventDefault();
 		};
 		el.addEventListener('click', handleClick);
 		unlisten.push(() => el.removeEventListener('click', handleClick));
@@ -189,9 +205,11 @@ export function createBridge(
 		return rect;
 	}
 
+	const offCentre = (target: DOMRect, port: DOMRect): number =>
+		target.top + target.height / 2 - (port.top + port.height / 2);
 	// Centre `target` vertically in `port`; the cross axis takes the minimum trip.
 	function centre(target: DOMRect, port: DOMRect): void {
-		container.scrollTop += target.top + target.height / 2 - (port.top + port.height / 2);
+		container.scrollTop += offCentre(target, port);
 		reveal(target, port);
 	}
 	function reveal(target: DOMRect, port: DOMRect): void {
@@ -203,7 +221,8 @@ export function createBridge(
 	// ResizeObserver.
 	if (typeof ResizeObserver !== 'undefined') {
 		const observer = new ResizeObserver(() => {
-			if (!held.run || !hasBox(container.getBoundingClientRect())) return;
+			if (!hasBox(container.getBoundingClientRect())) return glide.stop();
+			if (!held.run) return;
 			const trip = held.run;
 			held.run = undefined;
 			try {
@@ -218,6 +237,7 @@ export function createBridge(
 
 	function scrollToField(field: string): boolean {
 		cancel();
+		glide.stop();
 		const box = boxesForField(field, session.fieldBoxes(field), () => session.regions())[0];
 		if (!box) return false;
 		const slot = slots[box.page];
@@ -233,18 +253,21 @@ export function createBridge(
 		return true;
 	}
 
-	function goTo(place: LinkPlace): void {
+	function goTo(place: LinkPlace, arriving = false): void {
 		cancel();
+		glide.stop();
 		const slot = slots[place.page];
 		if (!slot) return;
 		const port = container.getBoundingClientRect();
 		if (!hasBox(port)) {
-			held.run = () => goTo(place);
+			held.run = () => goTo(place, true);
 			return;
 		}
 		const { x, y } = place;
-		centre(measure(slot, rectToPercent([x, y, x, y], slot.size)), port);
-		washPlace(slot, place);
+		const target = measure(slot, rectToPercent([x, y, x, y], slot.size));
+		glide.by(offCentre(target, port), arriving ? 'once' : undefined);
+		reveal(target, port);
+		washPlace(slots, place);
 	}
 
 	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind
@@ -258,6 +281,7 @@ export function createBridge(
 
 	function focusPosition(field: string, pos: number): void {
 		cancel();
+		glide.stop();
 		if (asked) {
 			next = () => focusPosition(field, pos);
 			return;
@@ -303,6 +327,7 @@ export function createBridge(
 		cancel,
 		destroy() {
 			cancel();
+			glide.stop();
 			for (const off of unlisten) off();
 		}
 	};

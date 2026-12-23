@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Links over the page, against a stubbed session: which click edits, which follows, and what the
+// Links over the page, against a stubbed session: which click asks, which follows, and what the
 // browser is left to do. jsdom lays nothing out, so where a jump lands is measured on stubbed boxes.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { LiveSession, PageLink } from '@quillmark/wasm';
@@ -21,18 +21,14 @@ const unowned = { fieldAt: () => undefined } as Partial<LiveSession>;
 
 let container: HTMLDivElement;
 let preview: ReturnType<typeof createPreview> | undefined;
-const opened = vi.fn();
 beforeEach(() => {
 	container = document.createElement('div');
 	document.body.appendChild(container);
-	opened.mockClear();
-	vi.stubGlobal('open', opened);
 });
 afterEach(() => {
 	preview?.destroy();
 	preview = undefined;
 	container.remove();
-	vi.unstubAllGlobals();
 });
 
 function mount(
@@ -46,13 +42,13 @@ function mount(
 }
 const anchors = () => [...container.querySelectorAll<HTMLAnchorElement>('.qm-page-link')];
 
-/** Click the first link with a pointer; answers whether the browser was left to open it. */
-function click(init: MouseEventInit = {}): boolean {
+/** Click a link, the first unless `nth` says, with a pointer; answers whether the browser was left to open it. */
+function click(init: MouseEventInit = {}, nth = 0): boolean {
 	const ev = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...init });
 	let left = false;
 	// jsdom navigates nowhere, so what stands uncancelled is read, then cancelled.
 	container.addEventListener('click', () => (left = !ev.defaultPrevented), { once: true });
-	anchors()[0]!.dispatchEvent(ev);
+	anchors()[nth]!.dispatchEvent(ev);
 	return left;
 }
 
@@ -68,62 +64,78 @@ function scrolled(act: () => void): boolean {
 	return did;
 }
 
-describe('a click on a link beside an editor', () => {
-	it('edits the text a field owns, and follows with a modifier', () => {
+const bubble = () => container.querySelector<HTMLElement>('.qm-link-bubble');
+const press = (el: Element | null | undefined) =>
+	el!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+
+describe('a click on a link out beside an editor', () => {
+	it('offers to open it, and to edit the text a field owns', () => {
 		const onPick = vi.fn();
 		mount([web()], typed, { onPick });
 		expect(click()).toBe(false);
+		expect(onPick).not.toHaveBeenCalled();
+		expect(bubble()!.querySelector('a')!.href).toBe(anchors()[0]!.href);
+		press(bubble()!.querySelector('button'));
 		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'main.$body', pos: 4 });
-		for (const held of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }])
-			expect(click(held)).toBe(true);
-		expect(onPick).toHaveBeenCalledOnce();
+		expect(bubble()).toBeNull();
 	});
 
-	it('follows where no field owns the text', () => {
-		const onPick = vi.fn();
-		mount([web()], unowned, { onPick });
-		expect(click()).toBe(true);
-		preview!.destroy();
-		mount([jump()], unowned, { onPick });
-		expect(scrolled(() => click())).toBe(true);
-		expect(onPick).not.toHaveBeenCalled();
+	it('offers no edit where no field owns the text', () => {
+		mount([web()], unowned, { onPick: vi.fn() });
+		expect(click()).toBe(false);
+		expect(bubble()!.querySelector('a')).not.toBeNull();
+		expect(bubble()!.querySelector('button')).toBeNull();
 	});
 
-	it('jumps from a contents entry, whose text is the heading’s field', () => {
-		const onPick = vi.fn();
-		mount([jump()], typed, { onPick });
-		expect(scrolled(() => click())).toBe(true);
-		expect(onPick).not.toHaveBeenCalled();
+	it('leaves it to the browser with a modifier, a keyboard or a screen reader', () => {
+		mount([web()], typed, { onPick: vi.fn() });
+		for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { detail: 0 }])
+			expect(click(init)).toBe(true);
+		expect(bubble()).toBeNull();
 	});
 
-	it('follows for a keyboard or a screen reader, which aims at no point', () => {
-		const onPick = vi.fn();
-		mount([web()], typed, { onPick });
-		expect(click({ detail: 0 })).toBe(true);
-		expect(onPick).not.toHaveBeenCalled();
-	});
-
-	it('opens or edits once a Worker says which, never both', async () => {
-		for (const [over, opens] of [
-			[typed, false],
-			[unowned, true]
-		] as const) {
-			const onPick = vi.fn();
-			opened.mockClear();
-			const worker = inWorker({
-				...mockSession(1),
-				links: () => [web()],
-				...over
-			} as LiveSession);
-			preview = createPreview(worker.session, { container, onPick });
-			expect(click()).toBe(false);
-			await worker.turn();
-			await worker.turn();
-			expect(opened).toHaveBeenCalledTimes(opens ? 1 : 0);
-			expect(onPick).toHaveBeenCalledTimes(opens ? 0 : 1);
-			preview.destroy();
+	it('goes with a press elsewhere, Escape or a recompile, and not with one on it', () => {
+		const shown = mount([web()], typed, { onPick: vi.fn() });
+		const pressed = (el: Element) => el.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		click();
+		pressed(bubble()!.firstElementChild!);
+		expect(bubble()).not.toBeNull();
+		for (const leave of [
+			() => pressed(document.body),
+			() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+			() => shown.refresh(change(2))
+		]) {
+			click();
+			leave();
+			expect(bubble()).toBeNull();
 		}
 	});
+
+	it('marks every line of a link broken over two, and no other link', () => {
+		mount([web(), web(), jump()], typed, { onPick: vi.fn() });
+		click({}, 1);
+		const marked = () => anchors().map((a) => a.classList.contains('qm-link-asked'));
+		expect(marked()).toEqual([true, true, false]);
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(marked()).toEqual([false, false, false]);
+	});
+
+	it('asks once a Worker says whose text it is', async () => {
+		const worker = inWorker({ ...mockSession(1), links: () => [web()], ...typed } as LiveSession);
+		preview = createPreview(worker.session, { container, onPick: vi.fn() });
+		expect(click()).toBe(false);
+		await worker.turn();
+		await worker.turn();
+		expect(bubble()!.querySelector('button')).not.toBeNull();
+	});
+});
+
+it('a click on a jump goes, though a contents entry is its heading’s text', () => {
+	const onPick = vi.fn();
+	mount([jump()], typed, { onPick });
+	expect(scrolled(() => click())).toBe(true);
+	expect(onPick).not.toHaveBeenCalled();
+	expect(bubble()).toBeNull();
 });
 
 it('with no editor, every click follows and each link is a stop', () => {

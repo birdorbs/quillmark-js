@@ -30,11 +30,6 @@ export function followable(url: string): string | undefined {
 /** The browsing context `url` opens in: a mail or phone address leaves no blank tab behind. */
 const targetOf = (url: string): string => (WEB.has(new URL(url).protocol) ? '_blank' : '_self');
 
-/** Open `url` as a click on its anchor would. */
-export function openUrl(url: string): void {
-	window.open(url, targetOf(url), 'noopener,noreferrer');
-}
-
 function destinationOf({ target }: PageLink): Destination | undefined {
 	if (target.kind === 'place') return { place: target };
 	const url = followable(target.url);
@@ -50,8 +45,6 @@ export interface LinksController {
 	on(slot: PageSlot): boolean;
 	/** Where the link `ev` came from leads. */
 	from(ev: Event): Destination | undefined;
-	/** Whether `ev` came from a jump inside the document. */
-	jumps(ev: Event): boolean;
 	setSession(next: PreviewSession): void;
 }
 
@@ -149,10 +142,6 @@ export function createLinks(
 		},
 		on: ({ el }) => !!planes.get(el)?.childElementCount,
 		from,
-		jumps(ev) {
-			const to = from(ev);
-			return !!to && 'place' in to;
-		},
 		setSession(next) {
 			session = next;
 		}

@@ -1,7 +1,8 @@
 // The arrival wash on the page: a plane over each of a field's boxes, played by `core/bloom.ts` and
 // removed once it has decayed, so the preview is left with no ink of its own.
 import { bloom } from '../core/bloom.js';
-import { applyPercentRect, boxesForField, rectToPercent, type PdfRect } from './geometry.js';
+import type { FieldRegion } from '@quillmark/wasm';
+import { applyPercentRect, boxesForField, rectToPercent } from './geometry.js';
 import type { PreviewSession } from '../core/session.js';
 import type { LinkPlace } from './links.js';
 import type { PageSlot } from './paint.js';
@@ -29,13 +30,29 @@ export function washField(
 	field: string
 ): boolean {
 	const boxes = boxesForField(field, session.fieldBoxes(field), () => session.regions());
+	return washBoxes(slots, field, boxes);
+}
+
+/** {@link washField} over boxes the caller has in hand. */
+export function washBoxes(
+	slots: readonly PageSlot[],
+	field: string,
+	boxes: readonly Pick<FieldRegion, 'page' | 'rect'>[]
+): boolean {
 	cutWashes(slots, field);
 	let placed = false;
 	for (const box of boxes) {
 		const slot = slots[box.page];
 		if (!slot) continue;
 		placed = true;
-		play(slot, box.rect, field);
+		const plane = document.createElement('div');
+		plane.className = WASH_CLASS;
+		plane.dataset.field = field;
+		applyPercentRect(plane, rectToPercent(box.rect, slot.size));
+		slot.el.appendChild(plane);
+		const run = bloom(plane);
+		if (run) run.onfinish = run.oncancel = () => plane.remove();
+		else plane.remove();
 	}
 	return placed;
 }
@@ -44,18 +61,8 @@ export function washField(
  * Wash the line a jump led to, across the page: the compile gives a point at the edge of a column,
  * which says where the line is and not how wide.
  */
-export function washPlace(slot: PageSlot, { y }: LinkPlace): void {
-	cutWashes([slot]);
-	play(slot, [0, y - LINE_PT.under, slot.size.widthPt, y + LINE_PT.over]);
-}
-
-function play(slot: PageSlot, rect: PdfRect, field?: string): void {
-	const plane = document.createElement('div');
-	plane.className = WASH_CLASS;
-	if (field !== undefined) plane.dataset.field = field;
-	applyPercentRect(plane, rectToPercent(rect, slot.size));
-	slot.el.appendChild(plane);
-	const run = bloom(plane);
-	if (run) run.onfinish = run.oncancel = () => plane.remove();
-	else plane.remove();
+export function washPlace(slots: readonly PageSlot[], { page, y }: LinkPlace): void {
+	const width = slots[page]?.size.widthPt ?? 0;
+	cutWashes(slots);
+	washBoxes(slots, '', [{ page, rect: [0, y - LINE_PT.under, width, y + LINE_PT.over] }]);
 }
