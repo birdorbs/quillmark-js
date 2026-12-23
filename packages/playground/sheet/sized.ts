@@ -9,6 +9,8 @@ const PLAIN = /^(date|number|integer|boolean)\??$/;
 /** The longest `example` that still reads whole in one column, and in two. */
 const ONE = 8;
 const TWO = 32;
+/** What an unanswered date adds to its label, `Optional` and the dot before it. */
+const NOTE = 66;
 
 function sizeOf(field: QuillFieldSchema | undefined): Size {
 	if (!field) return 2;
@@ -24,8 +26,18 @@ function sizeOf(field: QuillFieldSchema | undefined): Size {
 	const says =
 		example == null
 			? ONE + 1
-			: Math.max(...String(example).split('\n').map((line) => line.length));
+			: Math.max(
+					...String(example)
+						.split('\n')
+						.map((line) => line.length)
+				);
 	return says > TWO ? 'all' : shape || says > ONE ? 2 : 1;
+}
+
+function inked(node: Node): number {
+	const range = document.createRange();
+	range.selectNode(node);
+	return range.getBoundingClientRect().width;
 }
 
 /** Sizes each chip, one up where its label or its control needs more room than its columns. In a
@@ -38,8 +50,14 @@ export function sizeChips(pane: HTMLElement, schema: QuillSchema): void {
 		if (!cols || !line.clientWidth) continue;
 		lines.add(line);
 		const one = (line.clientWidth - 8 * (cols - 1)) / cols;
-		const need = parseFloat(el.style.getPropertyValue('--need')) || 0;
-		let size = el.querySelector('.qm-variant > .qm-object') ? 'all' : sizeOf(schemaAt(el, schema));
+		const field = schemaAt(el, schema);
+		const label = el.querySelector('.qm-field-label')?.firstChild;
+		const noted = field?.type.startsWith('date') && field.default === '' && label;
+		const need = Math.max(
+			parseFloat(el.style.getPropertyValue('--need')) || 0,
+			noted ? inked(label) + NOTE + 28 : 0
+		);
+		let size: Size = el.querySelector('.qm-variant > .qm-object') ? 'all' : sizeOf(field);
 		if (size === 1 && need > one) size = 2;
 		if (size === 2 && (cols === 2 || need > 2 * one + 8)) size = 'all';
 		if (el.dataset.cols !== String(size)) el.dataset.cols = String(size);
@@ -57,23 +75,5 @@ export function sizeChips(pane: HTMLElement, schema: QuillSchema): void {
 				alone = undefined;
 			}
 		}
-	}
-}
-
-/** Puts a card's printed `name` field where the card's own name stood, so the heading a reader
- *  edits is the one the page prints. */
-export function headCards(pane: HTMLElement, name: string): void {
-	for (const card of pane.querySelectorAll<HTMLElement>('.qm-card:not(.qm-main)')) {
-		const rename = card.querySelector<HTMLElement>('.qm-card-rename');
-		if (!rename || card.querySelector('[data-heads]')) continue;
-		const field = [...card.querySelectorAll<HTMLElement>('.qm-fields > .qm-field')].find(
-			(el) => el.querySelector('.qm-field-label')?.textContent?.trim() === name
-		);
-		if (!field) continue;
-		field.dataset.heads = '';
-		field.dataset.title = '';
-		delete field.dataset.row;
-		rename.before(field);
-		rename.hidden = true;
 	}
 }

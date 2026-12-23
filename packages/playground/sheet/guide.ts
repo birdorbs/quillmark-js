@@ -3,7 +3,8 @@
 // without; any other default is already an answer.
 import type { QuillFieldSchema, QuillSchema } from '@quillmark/wasm';
 
-const FIELD = '.qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
+const FIELD =
+	'.qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop, .qm-object-prop[data-title]';
 const LEAF = '.ProseMirror, .qm-input';
 type Kind = QuillSchema[string];
 

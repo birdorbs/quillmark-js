@@ -19,10 +19,12 @@
 		widestChoices
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
-	import { headCards, sizeChips } from '../sheet/sized';
+	import { headCards } from '../sheet/cards';
+	import { sizeChips } from '../sheet/sized';
 	import '../sheet/flat.css';
 	import '../sheet/column.css';
 	import '../sheet/sized.css';
+	import '../sheet/cards.css';
 
 	/** The page's documents, each with the field that stands as its title, if it has one. */
 	const DOCS = [
@@ -171,7 +173,7 @@
 		const choices = widestChoices(quill.schema);
 		const settle = () => {
 			if (title) raiseTitle(within, title);
-			if (mode === 'sized') headCards(within, 'Title');
+			headCards(within, 'Title');
 			markRows(within, choices);
 			if (mode === 'sized') sizeChips(within, quill.schema);
 			numberCards(within);
@@ -221,9 +223,13 @@
 		const move = ({ clientX }: PointerEvent) =>
 			(share = Math.min(70, Math.max(30, ((clientX - box.left) / box.width) * 100)));
 		seam.addEventListener('pointermove', move);
-		seam.addEventListener('lostpointercapture', () => seam.removeEventListener('pointermove', move), {
-			once: true
-		});
+		seam.addEventListener(
+			'lostpointercapture',
+			() => seam.removeEventListener('pointermove', move),
+			{
+				once: true
+			}
+		);
 	}
 
 	onMount(() => {
@@ -266,7 +272,7 @@
 			<section
 				bind:this={pane}
 				hidden={!wide && view !== 'edit'}
-				class={['edit flat', look === 'sized' ? 'chips sized' : look]}
+				class={['edit flat stack', look === 'sized' ? 'chips sized' : look]}
 				aria-label="Editor"
 			>
 				{#if error}
