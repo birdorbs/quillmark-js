@@ -448,7 +448,7 @@
 	/* Under 16px, iOS zooms the page to a box as it takes the caret. */
 	@media (pointer: coarse) {
 		.qm-bibliography textarea {
-			font-size: max(16px, var(--_qm-text-body));
+			font-size: var(--_qm-text-body);
 		}
 	}
 	.qm-tile > .qm-bib-box {
