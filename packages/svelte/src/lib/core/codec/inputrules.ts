@@ -1,7 +1,8 @@
 // Input rules: the markdown-shorthand plugin the codec owns (`**`/`__`→strong,
 // `*`/`_`→em, `~~`→strike, `` ` ``→code, `# `→heading, `- `/`1. `/`1) `→lists,
-// `> `→blockquote, `---`→divider, a typed URL→link), and the fence and a pipe table's
-// delimiter row, which fire on Enter rather than as typed.
+// `> `→blockquote, `---`→divider, a typed URL→link, `$x$`→equation, `[@key]`→reference,
+// `: `→caption), and the fence and a pipe table's delimiter row, which fire on Enter rather than
+// as typed.
 // Mark rules are hand-rolled (prosemirror-inputrules ships only node rules); every
 // block rule is one regexp over a command in `blocks.ts`, which is the slash menu's
 // implementation too. These produce transactions the codec already lowers: they add no
@@ -20,15 +21,20 @@ import { InputRule, inputRules, undoInputRule } from 'prosemirror-inputrules';
 import { keymap } from 'prosemirror-keymap';
 import { Fragment, type MarkType, type Node as PMNode, type Schema } from 'prosemirror-model';
 import {
+	type Plugin,
 	Selection,
+	TextSelection,
 	type Command,
 	type EditorState,
-	type Plugin,
 	type Transaction
 } from 'prosemirror-state';
 import { rendersHref } from './urls.js';
-import { mintIslandId } from './islands.js';
+import { captionAbove } from './figure-chrome.js';
+import { openAtom } from './inline-atoms.js';
+import { mathFromSource, mintIslandId, placeInline, refFromSource } from './islands.js';
+import { namesSomething, placeRef, refHost } from './refs.js';
 import { cellSchema } from './schema.js';
+import { insertEquation } from './slash.js';
 import {
 	cellFromDoc,
 	emptyCell,
@@ -119,6 +125,106 @@ function blockRule(regexp: RegExp, command: (match: RegExpMatchArray) => Command
 	);
 }
 
+/** What reads as words rather than TeX, its commands taken out. */
+const WORDS = /[a-z]{3}|\s[a-z]{2}/i;
+
+/**
+ * Whether the text between two dollars is a sentence's, two sums of money or a shell's variables
+ * around it: it holds words, and either opens on a digit or stands against a letter outside the
+ * dollars. The engine reads every such pair as an equation.
+ */
+export function isSum(tex: string, before = '', after = ''): boolean {
+	const bare = tex.replace(/\\[a-z]+\*?(?:\{[^{}]*\})?/gi, '');
+	const word = /[\p{L}\p{N}]/u;
+	return WORDS.test(bare) && (/^\d/.test(tex) || word.test(before) || word.test(after));
+}
+
+/** `$x$`, the second dollar just typed. TeX opening on a digit waits for what follows, as the
+ *  engine reads `$20-$30` as two sums. */
+const INLINE_MATH = /(^|[^$\\])(\$([^\s$\uFFFC](?:[^$\uFFFC]*[^\s$\uFFFC])?)\$)$/;
+const DIGIT_MATH = /(^|[^$\\])(\$(\d(?:[^$\uFFFC]*[^\s$\uFFFC])?)\$)([^\d$])$/;
+const DISPLAY_MATH = /(?:^|[^$\\])(\$\$([^$\uFFFC]*[^\s$\uFFFC][^$\uFFFC]*)\$\$)$/;
+
+/** The dollar shorthands, over a schema holding an equation. */
+function mathRules(schema: Schema): InputRule[] {
+	const place = (state: EditorState, from: number, to: number, source: string) => {
+		const props = mathFromSource(source);
+		if (!props) return null;
+		const tr = placeInline(state.tr, from, to, 'math', props);
+		return tr.setSelection(TextSelection.create(tr.doc, from + 1));
+	};
+	const rules = [
+		new InputRule(
+			INLINE_MATH,
+			(state, [, lead, source, tex], start, end) =>
+				/^\d/.test(tex!) || isSum(tex!, lead)
+					? null
+					: place(state, start + lead!.length, end, source!),
+			{ inCodeMark: false }
+		),
+		new InputRule(
+			DIGIT_MATH,
+			(state, [, lead, source, tex, next], start, end) => {
+				if (isSum(tex!, lead, next)) return null;
+				const from = start + lead!.length;
+				return place(state, from, end, source!)?.insertText(next!, from + 1) ?? null;
+			},
+			{ inCodeMark: false }
+		)
+	];
+	// A line's equation is never a display one.
+	if (schema.nodes.island_block)
+		rules.push(
+			new InputRule(
+				DISPLAY_MATH,
+				(state, match, _start, end) => {
+					const [, source] = match;
+					if (state.selection.$from.parent.type !== schema.nodes.paragraph) return null;
+					return place(state, end + 1 - source!.length, end, source!);
+				},
+				{ inCodeMark: false }
+			)
+		);
+	return rules;
+}
+
+/** A reference spelled out, its last character just typed: `[see @key, p. 7]` or `@{key}`. */
+const SPELLED_REF = /(?:\[[^[\]\uFFFC]*@[^[\]\uFFFC]*\]|@\{[^{}\s\uFFFC]+\})$/;
+
+/** `@key` and the punctuation after it, closed by a space. */
+const TYPED_KEY =
+	/(?:^|[\s(\-\u2010-\u2015"'\u2018\u201C\uFFFC])(@([^\s@[\]{}\uFFFC]+?))([.,;:!?)\]'"\u2019\u201D]*)\s$/;
+
+/** The reference shorthands, in a leaf that writes references (`refs.ts` §`refHost`). A spelled one
+ *  is a reference only where the quill has a bibliography, so a memo's `[TODO @bob]` stays text; a
+ *  bare key only where it names something. */
+function refRules(): InputRule[] {
+	return [
+		new InputRule(
+			SPELLED_REF,
+			(state, [source], start, end) => {
+				if (!refHost(state)?.scope().bibliography) return null;
+				const props = refFromSource(source!);
+				return props ? placeRef(state.tr, start, end, props) : null;
+			},
+			{ inCodeMark: false }
+		),
+		new InputRule(
+			TYPED_KEY,
+			(state, [whole, run, key, trail], _start, end) => {
+				const host = refHost(state);
+				if (!host || !namesSomething(host, state, key!)) return null;
+				const from = end - trail!.length - run!.length;
+				const tr = placeRef(state.tr, from, from + run!.length, { items: [{ key }] });
+				return tr
+					.setSelection(TextSelection.create(tr.doc, from + 1 + trail!.length))
+					.insertText(whole!.slice(-1));
+			},
+			{ inCodeMark: false }
+		)
+	];
+}
+
 /** The full markdown-shorthand rule set for a block schema. */
 function markdownInputRules(schema: Schema): InputRule[] {
 	const rules: InputRule[] = [];
@@ -135,6 +241,8 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	if (m.code) rules.push(markInputRule(/`([^`]+)`$/, m.code, 1));
 	if (m.link) rules.push(autolinkRule(m.link, m.code));
 
+	if (schema.nodes.island_inline) rules.push(...mathRules(schema), ...refRules());
+
 	// Block shorthands. Each command answers for the schema it is run against, so a
 	// schema without the node declines rather than being guarded here.
 	rules.push(blockRule(/^(#{1,6})\s$/, (match) => toHeading(match[1].length)));
@@ -145,12 +253,24 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	rules.push(blockRule(/^(\d{1,9})[.)]\s$/, (match) => wrapInList(true, { start: +match[1] })));
 	rules.push(blockRule(/^(?:[a-z]\.|\((?:\d+|[a-z])\))\s$/, takeNestedMarker));
 	rules.push(blockRule(/^\s*>\s$/, wrapInQuote));
+	rules.push(blockRule(/^: $/, () => captionAbove));
 	return rules;
 }
 
 /** The input-rules plugin the field mounts by default (opt-out via createField). */
 export function inputRulesPlugin(schema: Schema): Plugin {
 	return inputRules({ rules: markdownInputRules(schema) });
+}
+
+const rulesOf = (state: EditorState): Plugin | undefined =>
+	state.plugins.find((plugin) => plugin.spec.isInputRules);
+
+/** Hold the rule that just fired past `tr`, an edit of the leaf's own that moves nothing, so the
+ *  Backspace after it still takes the rule back. */
+export function holdRule(state: EditorState, tr: Transaction): Transaction {
+	const rules = rulesOf(state);
+	const fired = rules?.getState(state);
+	return fired ? tr.setMeta(rules!, fired) : tr;
 }
 
 /** A fence's opening line: three backticks, then the language, if one is typed. */
@@ -175,11 +295,40 @@ const fenceOnEnter: Command = (state, dispatch) => {
 	if (!done) return false;
 	if (dispatch) {
 		const tr = done.tr.scrollIntoView();
-		const rules = state.plugins.find((plugin) => plugin.spec.isInputRules);
+		const rules = rulesOf(state);
 		if (rules) tr.setMeta(rules, { transform: tr, from: $from.pos, to: $from.pos, text: '' });
 		dispatch(tr);
 	}
 	return true;
+};
+
+/** `$$` alone on its line: a display equation in its place, its panel open. */
+const emptyEquation: Command = (state, dispatch, view) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !view || $from.parent.type !== state.schema.nodes.paragraph) return false;
+	if ($from.parent.textContent !== '$$' || $from.parentOffset !== 2) return false;
+	const done = consuming(state, $from.start(), $from.pos, insertEquation);
+	if (!done) return false;
+	if (dispatch) {
+		dispatch(done.tr.scrollIntoView());
+		openAtom(view, done.tr.selection.from - 1);
+	}
+	return true;
+};
+
+/** An equation opening on a digit, still waiting for what follows it (`DIGIT_MATH`), as the Enter
+ *  that ends its line arrives. The Enter goes on to split the line. */
+const waitingEquation: Command = (state, _dispatch, view) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !view || !state.schema.nodes.island_inline || !$from.parent.isTextblock)
+		return false;
+	if ($from.parent.type.spec.code) return false;
+	const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC');
+	const match = DIGIT_MATH.exec(`${text}\n`);
+	const props = match && !isSum(match[3]!, match[1]) && mathFromSource(match[2]!);
+	if (props)
+		view.dispatch(placeInline(state.tr, $from.pos - match[2]!.length, $from.pos, 'math', props));
+	return false;
 };
 
 /** A pipe table's delimiter row: a run of dashes per column, a colon either side of one
@@ -297,8 +446,12 @@ const tableOnEnter: Command = (state, dispatch, view) => {
 
 /** Backspace on the press right after a rule fired takes the rule back and leaves the
  *  text it consumed, the way a writer who meant the literal `# ` says so; and Enter fires
- *  the fence and the pipe table. Mounted ahead of every other keymap: each declines on any
- *  other press. */
+ *  the fence, the pipe table and the empty equation, which a space fires too. Mounted ahead of
+ *  every other keymap: each declines on any other press. */
 export function undoRuleKeymap(): Plugin {
-	return keymap({ Backspace: undoInputRule, Enter: chainCommands(fenceOnEnter, tableOnEnter) });
+	return keymap({
+		Backspace: undoInputRule,
+		Enter: chainCommands(fenceOnEnter, tableOnEnter, emptyEquation, waitingEquation),
+		Space: emptyEquation
+	});
 }

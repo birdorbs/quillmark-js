@@ -63,7 +63,7 @@ import { atomPlugin, type AtomStrings } from './inline-atoms.js';
 import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
-import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
+import { holdRule, inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linebreakPlugin } from './breaks.js';
 import { bodyKeymap, holdsTab } from './keymap.js';
 import { DEFAULT_LEAVE_STRINGS, leavePlugin, type LeaveStrings } from './leave.js';
@@ -1082,7 +1082,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			if (kept < 0 || nodes[kept].id !== n.id) renamed.push([n.id, stored[i]]);
 		});
 		renameBlocks(tr, renamed);
-		if (tr.docChanged) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+		if (tr.docChanged)
+			view.updateState(view.state.apply(holdRule(view.state, tr.setMeta('addToHistory', false))));
 	}
 
 	/**

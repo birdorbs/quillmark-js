@@ -334,3 +334,48 @@ describe('a URL pasted over a selection links it', () => {
 		field.destroy();
 	});
 });
+
+describe('equations, references and captions in a paste', () => {
+	const pastedInto = (markdown: string, data: string, bibliography = false): string => {
+		const doc = quill().seedDocument();
+		doc.replace({}, md(markdown));
+		const field = createField({
+			doc,
+			quill: quill(),
+			addr: {},
+			container: mount(),
+			refs: () =>
+				bibliography ? { bibliography: { title: 'B', source: '', focus: () => {} } } : {}
+		});
+		const view = viewOf(field);
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		view.dom.dispatchEvent(pasteEvent(text(data)));
+		const out = (core.exportMarkdown(field.getContent()) as string).trim();
+		field.destroy();
+		return out;
+	};
+	const spelled = (markdown: string) => (core.exportMarkdown(md(markdown)) as string).trim();
+
+	it('an equation in a line lands in the line it is pasted into', () => {
+		expect(pastedInto('So', ' where $x^2$ is')).toBe(spelled('So where $x^2$ is'));
+	});
+
+	it('a table and the line under it land as a captioned table', () => {
+		const draft = '| a |\n| --- |\n| 1 |\n\n: Totals. {#tbl:t}';
+		expect(pastedInto('', draft)).toBe(spelled(draft));
+	});
+
+	it('a citation is one where there is a bibliography, and its own characters where not', () => {
+		expect(pastedInto('So', ' says [@smith]', true)).toBe(spelled('So says [@smith]'));
+		const bare = pastedInto('So', '- ask [@smith]');
+		expect(md(bare).islands ?? []).toEqual([]);
+		expect(md(bare).text).toContain('ask [@smith]');
+	});
+
+	it.each(['from $20 to $30', '- from $20 to $30\n- then $5', 'the US$5 and CA$7'])(
+		'money in `%s` stays money',
+		(draft) => {
+			expect(md(pastedInto('', draft)).islands ?? []).toEqual([]);
+		}
+	);
+});

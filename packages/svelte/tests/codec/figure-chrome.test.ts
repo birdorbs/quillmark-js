@@ -141,6 +141,43 @@ describe('the caption line', () => {
 	});
 });
 
+describe('`: ` on the line under a block', () => {
+	/** A body of a table over an empty line, `: ` typed there. */
+	function typed() {
+		const leaf = body(`${TABLE}\n\nx`);
+		const { view } = leaf;
+		const end = view.state.doc.content.size - 1;
+		view.dispatch(view.state.tr.delete(end - 1, end));
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		type(view, ': ');
+		return leaf;
+	}
+
+	it('captions it', () => {
+		const leaf = typed();
+		type(leaf.view, 'Totals');
+		expect(leaf.markdown()).toBe(spelled(`${TABLE}\n\n: Totals`));
+		leaf.destroy();
+	});
+
+	it('is taken back by the Backspace after it', () => {
+		const leaf = typed();
+		press(leaf.view, 'Backspace');
+		expect(leaf.view.state.doc.lastChild!.textContent).toBe(': ');
+		expect(leaf.doc.main.body.containers ?? []).toEqual([]);
+		leaf.destroy();
+	});
+
+	it('stays text under a paragraph', () => {
+		const { view, destroy, doc } = body('Words');
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		press(view, 'Enter');
+		type(view, ': so');
+		expect(doc.main.body.text).toBe('Words\n: so');
+		destroy();
+	});
+});
+
 describe('Backspace in an empty caption', () => {
 	it('takes the caption back, and the block stands alone', () => {
 		const { view, destroy, ...leaf } = body(TABLE);

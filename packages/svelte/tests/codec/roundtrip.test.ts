@@ -198,7 +198,7 @@ describe('generative decode → lower round-trip', () => {
 const { press } = keyDriver(bodyKeymap(blockSchema));
 const rules = inputRulesPlugin(blockSchema);
 const KEYS = ['Enter', 'Backspace', 'Delete', 'Tab', 'Shift-Tab', 'Mod-Enter', 'Alt-Enter'];
-const SHORTHANDS = ['# ', '> ', '- ', '2. ', '```', '---', '**w** '];
+const SHORTHANDS = ['# ', '> ', '- ', '2. ', '```', '---', '**w** ', '$x$', '$$y$$', '$5z$ ', ': '];
 
 /** Type `text` a character at a time through the input-rule plugin, falling back to
  *  a plain insert where no rule claims the char: the browser's path, without a view

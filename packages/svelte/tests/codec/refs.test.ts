@@ -302,6 +302,32 @@ describe('a reference says', () => {
 	});
 });
 
+describe('a reference typed out', () => {
+	it.each([
+		['@vaswani shows', 'See x [@vaswani] shows'],
+		['@vaswani, and', 'See x [@vaswani], and'],
+		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows']
+	])('`%s` is one', (typed, markdown) => {
+		const leaf = body('See x');
+		type(leaf.view, ` ${typed}`);
+		expect(leaf.doc.main.body.islands).toHaveLength(1);
+		expect(leaf.markdown()).toBe(spelled(markdown));
+		leaf.destroy();
+	});
+
+	it.each([
+		['@nobody shows', BIB],
+		['me@vaswani.org shows', BIB],
+		['@vaswanis shows', BIB],
+		['[@handle] says', null]
+	])('`%s` stays text', (typed, source) => {
+		const leaf = body('See x', source);
+		type(leaf.view, ` ${typed}`);
+		expect(leaf.doc.main.body.text).toBe(`See x ${typed}`);
+		leaf.destroy();
+	});
+});
+
 it('selecting past a picked reference reaches it as one thing', () => {
 	const leaf = body('See x');
 	type(leaf.view, ' @vas');
