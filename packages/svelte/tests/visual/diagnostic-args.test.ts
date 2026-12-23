@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
 import { core, quill } from '../helpers/fixtures.js';
 import { routeAndResolve } from '$lib/visual/diagnostics';
+import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
 
 describe('what a Diagnostic carries', () => {
 	it('hands the validation lane the offending value under `args`', () => {
@@ -77,5 +78,28 @@ describe('what a Diagnostic carries', () => {
 		expect(Object.keys(parse.args ?? {}).sort()).toEqual(['blockIndex']);
 		// The document's own line, not the block's: the `title:` line of the source.
 		expect(parse.location).toMatchObject({ file: 'input.md', line: 3 });
+	});
+});
+
+describe('a refused write', () => {
+	const said = (field: string, value: unknown) => {
+		const q = quill();
+		const doc = q.seedDocument();
+		try {
+			q.writer(doc).set(field, value);
+		} catch (e) {
+			const [d] = (e as { diagnostics: Diagnostic[] }).diagnostics;
+			return diagnosticText(d, undefined, DEFAULT_VISUAL_STRINGS);
+		} finally {
+			doc.free();
+		}
+		throw new Error(`${field} took ${JSON.stringify(value)}`);
+	};
+
+	it('is worded by the type it missed, inside a container too', () => {
+		const { diagTypeMismatch, diagRefused } = DEFAULT_VISUAL_STRINGS;
+		expect(said('font_size', 'x')).toBe(diagTypeMismatch('number'));
+		expect(said('revisions', [{ pages: 'x' }])).toBe(diagTypeMismatch('integer'));
+		expect(said('contact', 'x')).toBe(diagRefused);
 	});
 });

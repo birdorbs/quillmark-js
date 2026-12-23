@@ -68,7 +68,8 @@ li.ProseMirror-selectednode::after {
    blank line that doubles the leading and makes a short document read as a list of
    fragments. */
 .ProseMirror > * + *,
-.ProseMirror blockquote > * + * {
+.ProseMirror blockquote > * + *,
+.ProseMirror figure > * + * {
 	margin-top: var(--_qm-space-3);
 }
 
@@ -84,6 +85,131 @@ li.ProseMirror-selectednode::after {
 .ProseMirror blockquote {
 	padding-left: var(--_qm-space-3);
 	border-left: var(--_qm-vertical-width) solid var(--_qm-border);
+}
+
+/* A figure at rest is its content over its caption, in the column the text stands in. With the
+   caret in it an outline says how far it reaches, out of the flow so nothing moves. */
+.ProseMirror figure {
+	position: relative;
+}
+.ProseMirror:focus-within figure:has(> .qm-figure-bar) {
+	outline: var(--_qm-border-width) solid var(--_qm-border);
+	outline-offset: var(--_qm-space);
+	border-radius: var(--_qm-radius-inner);
+}
+.ProseMirror figcaption {
+	font-size: var(--_qm-text-label);
+	color: var(--_qm-ink-label);
+}
+/* A table's own bands are gap enough above its caption, and so is the line a picture's paragraph
+   keeps for the caret after it, held to a caption's height. */
+.ProseMirror .qm-table-island + figcaption,
+.ProseMirror p:has(> [data-qm-island='image']:not(.qm-image-inline)) + figcaption {
+	margin-top: 0;
+}
+.ProseMirror figure > p:has(> [data-qm-island='image']:not(.qm-image-inline)):has(+ figcaption) {
+	font-size: var(--_qm-text-label);
+	line-height: 1;
+}
+
+/* The empty caption's ghost, drawn as a leaf's is. */
+.ProseMirror .qm-caption-empty::before {
+	content: attr(data-caption);
+	float: inline-start;
+	height: 0;
+	pointer-events: none;
+}
+
+/* What a figure's controls and an atom's panel stand on: a surface over the text. */
+.ProseMirror .qm-island-panel {
+	box-sizing: border-box;
+	padding: var(--_qm-space);
+	border: var(--_qm-border-width) solid var(--_qm-border);
+	border-radius: var(--_qm-radius);
+	background: var(--_qm-surface-raised);
+	box-shadow: var(--_qm-lift);
+	color: var(--_qm-ink);
+	font-family: var(--_qm-font);
+	font-size: var(--_qm-text-body);
+	font-style: normal;
+	/* mint: the panel is chrome over a line that may be set bold */
+	font-weight: normal;
+	line-height: var(--_qm-leading-body);
+	text-align: start;
+	white-space: normal;
+	z-index: 2;
+}
+.ProseMirror .qm-island-panel[hidden] {
+	display: none;
+}
+
+/* A choice in the leaf's chrome: a native select, unboxed as a chip is, its own arrow kept to
+   the glyph rung. */
+.ProseMirror .qm-picker,
+.ProseMirror .qm-caption-add {
+	box-sizing: border-box;
+	min-block-size: var(--_qm-tap-min);
+	padding: 0 var(--_qm-space);
+	border: none;
+	border-radius: var(--_qm-radius-inner);
+	background: transparent;
+	font: inherit;
+	font-family: var(--_qm-font);
+	font-size: var(--_qm-text-label);
+	line-height: 1;
+	color: var(--_qm-ink-label);
+	cursor: pointer;
+	field-sizing: content;
+}
+.ProseMirror .qm-picker option {
+	background: var(--_qm-surface-raised);
+	color: var(--_qm-ink);
+}
+@media (hover: hover) {
+	.ProseMirror :is(.qm-picker, .qm-caption-add):hover {
+		background: var(--_qm-surface-hover);
+		color: var(--_qm-ink);
+	}
+}
+
+/* A figure's controls stand on the leaf without a place in it: the bar astride the figure's
+   outline, and the caption line in the gap under its block. Neither is drawn while the focus is out of the leaf, nor by a press on the leaf's
+   margin, which moves no caret. */
+.ProseMirror:not(:focus-within) .qm-figure-chrome {
+	display: none;
+}
+.ProseMirror .qm-figure-chrome {
+	font-family: var(--_qm-font);
+	font-style: normal;
+	user-select: none;
+	z-index: 1;
+}
+.ProseMirror .qm-figure-bar {
+	position: absolute;
+	inset-block-start: calc(-1 * var(--_qm-space));
+	inset-inline-end: var(--_qm-space-2);
+	translate: 0 -50%;
+	display: flex;
+	gap: var(--_qm-space-half);
+	margin: 0;
+	border: var(--_qm-border-width) solid var(--_qm-border);
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-surface-raised);
+}
+.ProseMirror .qm-caption-line {
+	position: relative;
+	block-size: 0;
+	margin: 0;
+}
+.ProseMirror .qm-caption-add {
+	position: absolute;
+	inset-block-start: calc((var(--_qm-space-3) - var(--_qm-tap-min)) / 2);
+	inset-inline-start: 0;
+}
+/* A picture's paragraph ends on the line its caret stands on, which the picture's selection leaves
+   empty: the caption line takes it. */
+.ProseMirror p:has(> [data-qm-island='image']) + .qm-caption-line .qm-caption-add {
+	inset-block-start: calc(-1 * var(--_qm-tap-min));
 }
 
 /* ── The positive half ───────────────────────────────────────────────────────
@@ -153,11 +279,11 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
-/* A footnote and an equation draw as what their markdown writes: a footnote its
-   reference mark, numbered in reading order off a counter each leaf resets, its note the
-   marker's title (`islands.ts`); an equation its TeX between its dollars, in the code
-   face. Each is an atom whose panel, its TeX or its note, hangs below the line while it
-   is selected, as an inline picture's alt input does, so the line keeps its height. */
+/* A footnote draws as its reference mark, numbered in reading order off a counter each leaf
+   resets, its note the marker's title (`islands.ts`); an equation as its TeX between its dollars, in
+   the code face; and a reference as what it names, in the text's own on a faint fill, so its words
+   read as one thing no caret enters. Each is an atom whose panel hangs below the line while it is
+   selected, as an inline picture's alt input does, so the line keeps its height. */
 .ProseMirror {
 	counter-reset: qm-footnote;
 }
@@ -168,6 +294,12 @@ li.ProseMirror-selectednode::after {
 .ProseMirror [data-qm-island='math'] {
 	font-family: var(--_qm-font-mono);
 }
+.ProseMirror [data-qm-island='ref'] {
+	padding-inline: var(--_qm-space-half);
+	border-radius: var(--_qm-radius-inner);
+	background: var(--_qm-surface-hover);
+	box-decoration-break: clone;
+}
 .ProseMirror .qm-atom {
 	position: relative;
 }
@@ -175,12 +307,45 @@ li.ProseMirror-selectednode::after {
 	position: absolute;
 	inset-block-start: calc(100% + var(--_qm-space));
 	inset-inline-start: 0;
-	inline-size: 20em;
-	z-index: 1;
+	inline-size: 28em;
 }
 .ProseMirror .qm-atom-input {
 	display: block;
 	inline-size: 100%;
+	overflow: hidden;
+	resize: none;
+}
+.ProseMirror :is([data-qm-island='math'], [data-qm-island='ref']) ~ .qm-atom-panel .qm-atom-input {
+	font-family: var(--_qm-font-mono);
+	font-size: var(--_qm-text-label);
+}
+.ProseMirror .qm-atom-input[hidden] {
+	display: none;
+}
+/* A reference's own controls: a named input over a named checkbox. */
+.ProseMirror .qm-atom-panel:has(> .qm-ref-controls:not([hidden])) {
+	inline-size: max-content;
+}
+.ProseMirror .qm-ref-controls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--_qm-space-2);
+}
+.ProseMirror .qm-ref-controls label {
+	display: flex;
+	align-items: center;
+	gap: var(--_qm-space);
+}
+.ProseMirror :is(.qm-ref-controls, .qm-ref-controls > .qm-input)[hidden] {
+	display: none;
+}
+.ProseMirror .qm-ref-check {
+	margin: 0;
+	accent-color: var(--_qm-accent);
+}
+/* A reference whose key names nothing, as the engine reported it (`refs.ts`). */
+.ProseMirror .qm-ref-unresolved [data-qm-island='ref'] {
+	text-decoration: underline wavy var(--_qm-danger);
 }
 .ProseMirror .qm-atom-held {
 	display: block;
@@ -191,19 +356,36 @@ li.ProseMirror-selectednode::after {
 .ProseMirror .qm-atom-held[hidden] {
 	display: none;
 }
-/* A writer's picture alone in its paragraph is a block at its own size, no wider than the
-   leaf, its alt input under it while the picture is selected. One that shares its line is a
-   glyph of it, one em tall as a render draws it, its alt input hung below the line so the line
-   keeps its height. */
+/* A writer's picture alone in its paragraph is a block at its own size or the share of the leaf it
+   holds, no wider than the leaf. Its alt text and its width stand in a panel over its foot while
+   the picture is selected, so nothing under it moves. One that shares its line is a glyph of it,
+   one em tall as a render draws it, its panel hung below the line. */
 .ProseMirror [data-qm-island='image'] {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--_qm-space);
 	max-inline-size: 100%;
+	scroll-margin-block: calc(2 * var(--_qm-space-5));
+}
+/* The mark ProseMirror stands before an atom that opens a line, which over a block picture is a
+   line of its own; upstream's own rule is `!important`. The one after it stays: it is the line the
+   arrows reach the picture by. */
+.ProseMirror .ProseMirror-separator:has(+ [data-qm-island='image']:not(.qm-image-inline)) {
+	display: none !important;
+}
+.ProseMirror .qm-image-panel {
+	position: absolute;
+	inset-block-end: var(--_qm-space);
+	inset-inline-start: var(--_qm-space);
+	display: flex;
+	gap: var(--_qm-space);
+	inline-size: 24em;
+	max-inline-size: calc(100% - var(--_qm-space-2));
 }
 .ProseMirror .qm-image-alt {
-	align-self: stretch;
+	flex: 1;
+	min-inline-size: 0;
 }
 .ProseMirror .qm-image {
 	max-inline-size: 100%;
@@ -211,7 +393,6 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror [data-qm-island='image'].qm-image-inline {
 	display: inline-block;
-	position: relative;
 	vertical-align: baseline;
 }
 .ProseMirror .qm-image-inline .qm-image {
@@ -220,12 +401,10 @@ li.ProseMirror-selectednode::after {
 	inline-size: auto;
 	border-radius: 0;
 }
-.ProseMirror .qm-image-inline .qm-image-alt {
-	position: absolute;
-	inset-block-start: calc(100% + var(--_qm-space));
+.ProseMirror .qm-image-inline .qm-image-panel {
+	inset-block: calc(100% + var(--_qm-space)) auto;
 	inset-inline-start: 0;
-	inline-size: 20em;
-	z-index: 1;
+	max-inline-size: none;
 }
 
 /* A link takes the surface's ink (the UA's blue is the `#8cf` defect again) and a
@@ -241,12 +420,16 @@ li.ProseMirror-selectednode::after {
 	text-decoration: underline dotted;
 }
 
-/* The UA draws a rule as an inset border in the browser's own grey. It is the same
-   hairline every other surface reads instead. Spacing is already the sibling gap's,
-   above and below, so the rule carries none of its own. */
+/* The UA draws a rule as an inset border in the browser's own grey. Here it is a short
+   centred mark in the divider's ink: a card starts under a rule the width of the page
+   (`VisualEditorInner`), so a break inside its text is a different shape and not a
+   lighter one. Spacing is already the sibling gap's, above and below, so the rule carries
+   none of its own. */
 .ProseMirror hr {
+	width: calc(16 * var(--_qm-space));
+	margin-inline: auto;
 	border: none;
-	border-top: var(--_qm-border-width) solid var(--_qm-border);
+	border-top: var(--_qm-vertical-width) solid var(--_qm-divider);
 }
 
 /* The UA's 40px list indent is the one box the reset above does not take (it is
@@ -323,20 +506,32 @@ li.ProseMirror-selectednode::after {
 	opacity: 1;
 }
 
-/* Six levels, one weight, no size step. The quill reads no level at all, so a size
-   ramp here would be the editor predicting a hierarchy the paper does not set; the
-   level stays in the model, which is where the codec round-trips it. It is also all
-   the ramp could carry: this leaf renders at `--_qm-text-paper`, the top of the ramp,
-   and minting six more is the drift the scale exists to prevent. */
+/* Six levels, one weight, and a step each for the two a writer picks by name. A leaf shows
+   that one line is a heading and the next a subheading, which a paper's sections turn on;
+   the sizes are the scale's ratio over the leaf's own and no prediction of the page's.
+   Past the second level a heading keeps the leaf's size: the level stays in the model,
+   which is where the codec round-trips it. The space over one belongs to the lines under
+   it. */
 .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
 	font-size: inherit;
 	font-weight: var(--_qm-weight-strong);
+	line-height: var(--_qm-leading-tight);
+}
+.ProseMirror > * + :is(h1, h2, h3, h4, h5, h6) {
+	margin-top: var(--_qm-space-5);
+}
+.ProseMirror h1 {
+	/* mint: two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	font-size: calc(1.125em * 1.125);
+}
+.ProseMirror h2 {
+	/* mint: one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	font-size: 1.125em;
 }
 
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data
    attribute, so the text stays out of the document. At the rung every control's
-   placeholder takes; the italic is what a leaf with no written neighbour has instead
-   of the step to `ink`.
+   placeholder takes, and upright as they are: italic is a mark the document may hold.
 
    After the empty line rather than before it, and pulled up one line box onto it: the
    caret keeps the start of that line, and a ghost's lines past the first grow the
@@ -352,7 +547,6 @@ li.ProseMirror-selectednode::after {
 	margin-top: -1lh;
 	white-space: pre-line;
 	color: var(--_qm-ink-label);
-	font-style: italic;
 	pointer-events: none;
 }
 .ProseMirror .qm-prose-placeholder.qm-prose-placeholder-line::after {
@@ -436,18 +630,15 @@ li.ProseMirror-selectednode::after {
    inset from the prose edge instead of a tap target plus one.
 
    `margin-top: 0` overrides the sibling-gap rule rather than going negative: the band
-   absorbs the gap, at both ends. A negative margin would hang the band over the
-   neighbouring block, and an `opacity: 0` control is still hit-tested, so it would take
-   that block's presses. The `.ProseMirror` qualifier is what makes the override hold
+   absorbs the gap above; the one below stands, the caption line's place. A negative margin
+   would hang the band over the neighbouring block, and an `opacity: 0` control is still
+   hit-tested, so it would take that block's presses. The `.ProseMirror` qualifier is what makes the override hold
    wherever the island lands: the gap rule's container arm outweighs a bare class, and
    loses to this one on order alone, for an island inside a list item or a quote, both
    of which the schema admits. */
 .ProseMirror .qm-table-island {
 	margin-top: 0;
 	margin-left: calc(var(--_qm-space-3) * -1);
-}
-.ProseMirror > .qm-table-island + * {
-	margin-top: 0;
 }
 /* Width from above, never from the columns. The scroller below caps at `100%` of this
    box, and a percentage is no cap while an ancestor is being sized to what it holds: a
@@ -469,6 +660,21 @@ li.ProseMirror-selectednode::after {
 	padding: var(--_qm-tap-min);
 	width: max-content;
 	max-width: 100%;
+}
+/* An atom's panel in a cell has room under the grid, which the scroller would clip it at: lent, so
+   nothing below moves, and a press on it goes to what it lies over. */
+.qm-table-scroller:has(.qm-atom-panel:not([hidden])) {
+	position: relative;
+	z-index: 2;
+	--_room: 12rem;
+	padding-block-end: var(--_room);
+	margin-block-end: calc(var(--_qm-tap-min) - var(--_room));
+}
+.qm-table-island:has(.qm-atom-panel:not([hidden])) {
+	pointer-events: none;
+}
+.qm-table-island:has(.qm-atom-panel:not([hidden])) .qm-table-frame {
+	pointer-events: auto;
 }
 /* The containing block for everything out of flow, and the reason it exists rather
    than the scroller serving: an absolute inside a scroll container is placed against a

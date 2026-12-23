@@ -9,7 +9,7 @@
 // The leaf names the way out in its accessible description, so a reader hears it on
 // arriving, the moment a key it does not expect would trap it. Nothing is drawn: a
 // pointer has no use for it, and a sighted keyboard finds the key in the shortcut list.
-import { Plugin, PluginKey, type Command } from 'prosemirror-state';
+import { Plugin, PluginKey, type Command, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
 /** The way out's wording. */
@@ -34,6 +34,9 @@ export const armLeave: Command = (state, dispatch) => {
 	dispatch?.(state.tr.setMeta(leaveKey, true));
 	return true;
 };
+
+/** Whether the next Tab is the browser's. */
+export const leaving = (state: EditorState): boolean => !!leaveKey.getState(state);
 
 const repeating = new WeakSet<EditorView>();
 

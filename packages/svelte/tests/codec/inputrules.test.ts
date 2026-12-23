@@ -20,6 +20,9 @@ import type { TableProps } from '@quillmark/wasm';
 import { gridOf, rowCells, rowCount } from '$lib/core/codec/table.js';
 import { md, mount, press, quill, representable } from './_util.js';
 
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 function mountView(): EditorView {
 	const state = EditorState.create({
 		doc: blockSchema.nodes.doc.create(null, blockSchema.nodes.paragraph.create()),
@@ -644,5 +647,48 @@ describe('a pipe table typed as markdown', () => {
 		press(view, 'Enter');
 		expect(tableOf(field)).toBeUndefined();
 		field.destroy();
+	});
+});
+
+// The second dollar makes the equation, but for one that opens on a digit, which waits to be told
+// from a sum of money by what is typed next.
+describe('dollars around TeX are an equation', () => {
+	const equations = (view: EditorView) => {
+		const out: unknown[] = [];
+		view.state.doc.descendants((node) => {
+			if (node.type.name === 'island_inline') out.push(node.attrs.props);
+		});
+		return out;
+	};
+
+	it.each([
+		['where $x$', [{ tex: 'x' }], 'where \uFFFC'],
+		['where $\\alpha + 1$.', [{ tex: '\\alpha + 1' }], 'where \uFFFC.'],
+		['so $2x$ is', [{ tex: '2x' }], 'so \uFFFC is'],
+		['so $$a+b$$', [{ display: true, tex: 'a+b' }], 'so \uFFFC']
+	])('%s', (typed, props, text) => {
+		const view = mountView();
+		type(view, typed);
+		expect(equations(view)).toEqual(props);
+		expect(view.state.doc.textBetween(0, view.state.doc.content.size, '', '\uFFFC')).toBe(text);
+		view.destroy();
+	});
+
+	it.each(['from $20 to $30', 'costs $5, then $6', 'a $ x $ b', 'the US$5 and the CA$7', '`$x$'])(
+		'%s stays as typed',
+		(typed) => {
+			const view = mountView();
+			type(view, typed);
+			expect(view.state.doc.textContent).toBe(typed);
+			view.destroy();
+		}
+	);
+
+	it('Backspace right after gives the characters back', () => {
+		const view = mountView();
+		type(view, 'so $x$');
+		undoInputRule(view.state, view.dispatch);
+		expect(view.state.doc.textContent).toBe('so $x$');
+		view.destroy();
 	});
 });

@@ -52,10 +52,20 @@ import {
 import { landedAsSent, lower, pmToContent, scanContent, scanDoc, spliceOf } from './encode.js';
 import { capPlugin, type TextCap } from './cap.js';
 import { islandPastePlugin, sliceText } from './islands.js';
-import { atomInputKeys, type AtomStrings } from './inline-atoms.js';
+import { atomKeymap } from './atoms.js';
+import {
+	DEFAULT_FIGURE_STRINGS,
+	figureChromePlugin,
+	figureView,
+	type FigureStrings
+} from './figure-chrome.js';
+import { atomPlugin, type AtomStrings } from './inline-atoms.js';
+import { figurePlugin } from './figure.js';
+import { isImage } from './figure-shape.js';
+import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
-import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
+import { holdRule, inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linebreakPlugin } from './breaks.js';
 import { bodyKeymap, holdsTab } from './keymap.js';
 import { DEFAULT_LEAVE_STRINGS, leavePlugin, type LeaveStrings } from './leave.js';
@@ -72,6 +82,7 @@ import { valueDiffPlugin, valueSpans, type ValueProposal, type ValueState } from
 import { reviewCaretPlugin } from './review-caret.js';
 import {
 	blockSchema,
+	holdsIslands,
 	isBlockSchema,
 	isInlineSchema,
 	isParagraphsSchema,
@@ -97,6 +108,17 @@ import {
 	type AttachmentStore,
 	type ImageStrings
 } from './images.js';
+import {
+	DEFAULT_REF_STRINGS,
+	focusRefRow,
+	refMarksPlugin,
+	refMenuPlugin,
+	runRefRow,
+	type RefHost,
+	type RefMenuState,
+	type RefScope,
+	type RefStrings
+} from './refs.js';
 import {
 	DEFAULT_SLASH_STRINGS,
 	focusSlashItem,
@@ -148,7 +170,7 @@ export interface CreateFieldOpts {
 	tableStrings?: () => TableChromeStrings;
 	/**
 	 * The slash menu's live state, or `undefined` when it is closed: the channel the chrome draws
-	 * from (`visual/SlashMenu.svelte`). Its presence is what mounts the menu, so the keys never
+	 * from (`visual/TriggerMenu.svelte`). Its presence is what mounts the menu, so the keys never
 	 * claim Enter, Escape and the arrows with nothing on screen. A constrained inline leaf never
 	 * has one.
 	 */
@@ -163,6 +185,20 @@ export interface CreateFieldOpts {
 	/** The equation and footnote chrome's wording, read as it is drawn. Absent leaves the
 	 *  package's English. */
 	atomStrings?: () => AtomStrings;
+	/** The figure and caption controls' wording, read as they are drawn. Absent leaves the
+	 *  package's English. */
+	figureStrings?: () => FigureStrings;
+	/**
+	 * What the leaf's references can name past its own content, and which name nothing, read live
+	 * (`refs.ts`): its presence is what draws a reference by its names, and makes a block leaf write
+	 * them. {@link FieldController.refreshRefs} redraws after it moves.
+	 */
+	refs?: () => RefScope;
+	/** The reference surface's wording, read as it is drawn; read only beside {@link refs}. */
+	refStrings?: () => RefStrings;
+	/** The `@` menu's live state, or `undefined` when it is closed: {@link onSlash}'s channel for
+	 *  the other menu, from the leaf or from a table cell in it. */
+	onRefs?(state: RefMenuState | undefined): void;
 	/** The way out's wording, read as it is drawn (`leave.ts`). Absent leaves the package's English. */
 	leaveStrings?: () => LeaveStrings;
 	/**
@@ -313,6 +349,11 @@ export interface FieldController {
 	/** Run the command `name` (a click on its item): the same path Enter takes. A no-op
 	 *  with no menu open, which is the state a stale click lands in. */
 	slashPick(name: string): void;
+	/** The same for the `@` menu's row `id`: the cursor onto it, and its pick. */
+	refFocus(id: string): void;
+	refPick(id: string): void;
+	/** Redraw what the leaf's references say of themselves, their scope having moved. */
+	refreshRefs(): void;
 	/** The current PM selection as a content `{ from, to }` range (the boundary currency). */
 	selectionRange(): { from: number; to: number };
 	destroy(): void;
@@ -722,6 +763,26 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	// The menu's report channel; the vocabulary is the codec's own constant (`slash.ts`).
 	const slash = block ? opts.onSlash : undefined;
 
+	const refs: Omit<RefHost, 'leaf'> | undefined =
+		holdsIslands(schema) && opts.refs
+			? {
+					scope: opts.refs,
+					strings: opts.refStrings ?? (() => DEFAULT_REF_STRINGS),
+					cells: () => nested
+				}
+			: undefined;
+	/** The view the open `@` menu is over: the leaf's, or a table cell's. */
+	let referring: EditorView | undefined;
+	const onRefs =
+		block && refs
+			? (next: RefMenuState | undefined, from: EditorView) => {
+					// A cell going away closes its own menu and no other's.
+					if (!next && referring !== from) return;
+					referring = next && from;
+					opts.onRefs?.(next);
+				}
+			: undefined;
+
 	// Judged of the value being mounted rather than read off a diagnostic: a routed set
 	// can predate the value it arrives with, and `validation::not_plain` stands in for
 	// `not_single_line` on a one-line `text` field.
@@ -762,40 +823,47 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		editable: () => !held,
 		attributes: () => (held ? heldNamed : defaulted ? defaultNamed : named),
 		...revealProps(clearance),
-		// Islands are block-schema only, so any other leaf mounts no node view at all.
-		nodeViews: block
-			? {
-					island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings),
-					island_block: tableNodeView({
-						strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
-						register: (cellView) => {
-							nested.add(cellView);
-							return () => nested.delete(cellView);
-						},
-						// A focus event does not bubble, so the leaf's `focus` handler never fires
-						// for a cell.
-						onCellFocus: () => opts.onFocus?.(addr),
-						clearance
-					})
-				}
-			: undefined,
+		nodeViews: {
+			...(holdsIslands(schema) && {
+				island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings)
+			}),
+			...(block && {
+				figure: figureView,
+				island_block: tableNodeView({
+					strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
+					atomStrings: opts.atomStrings,
+					refs,
+					onRefs,
+					register: (cellView) => {
+						nested.add(cellView);
+						return () => nested.delete(cellView);
+					},
+					// A focus event does not bubble, so the leaf's `focus` handler never fires
+					// for a cell.
+					onCellFocus: () => opts.onFocus?.(addr),
+					clearance
+				})
+			})
+		},
 		dispatchTransaction: (tr) => {
 			const oldRt = reconciler.last;
 			const next = view.state.apply(tr);
 			// A filtered transaction (`nesting.ts`) leaves the state as it was.
 			if (next === view.state) return;
+			// A plugin edits after a caret that only moved, so `tr` does not say it all.
+			const edited = next.doc !== view.state.doc;
 			// An edit takes a held default: the commit below writes the whole leaf, so the
 			// mark goes in the same update that draws the edit.
-			if (!held && (tr.docChanged || tr.getMeta(anchorKey))) defaulted = false;
+			if (!held && (edited || tr.getMeta(anchorKey))) defaulted = false;
 			view.updateState(next); // (a) optimistic
 			// One walk per structural change; a selection-only transaction leaves the document, so
 			// the index still holds.
-			const scan = tr.docChanged ? scanDoc(next.doc) : undefined;
+			const scan = edited ? scanDoc(next.doc) : undefined;
 			if (scan) index = lineIndexOf(scan);
 
 			// Commit a content edit or an anchor mutation; an anchor edit is zero-width
 			// (`docChanged` false), so the `anchorKey` meta routes it.
-			if (!held && (tr.docChanged || tr.getMeta(anchorKey))) {
+			if (!held && (edited || tr.getMeta(anchorKey))) {
 				// (d) the change signal, only for what actually landed.
 				const anchors = plaintext ? [] : readAnchors();
 				const newRt = scan ? scanContent(scan, anchors) : pmToContent(next.doc, anchors);
@@ -808,7 +876,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				}
 			}
 			// The caret, for structural and selection-only changes, reported after the commit.
-			opts.onCaretMove?.(addr, pmToOffset(index, next.selection.head));
+			if (edited || tr.selectionSet)
+				opts.onCaretMove?.(addr, pmToOffset(index, next.selection.head));
 		},
 		handleDOMEvents: {
 			focus: () => {
@@ -840,7 +909,10 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			plugins: proseLeafPlugins(schema, {
 				inline,
 				slash,
-				slashHint: () => (opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashHint,
+				slashStrings: opts.slashStrings,
+				refs,
+				onRefs,
+				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
 				// Always installed, so a leaf that mounts without a ghost can still be
@@ -853,7 +925,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
-					...(block ? [atomInputKeys()] : []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
 					valueDiff,
@@ -1017,7 +1088,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			if (kept < 0 || nodes[kept].id !== n.id) renamed.push([n.id, stored[i]]);
 		});
 		renameBlocks(tr, renamed);
-		if (tr.docChanged) view.updateState(view.state.apply(tr.setMeta('addToHistory', false)));
+		if (tr.docChanged)
+			view.updateState(view.state.apply(holdRule(view.state, tr.setMeta('addToHistory', false))));
 	}
 
 	/**
@@ -1271,6 +1343,16 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		slashPick(name: string): void {
 			if (slash) runSlashItem(view, name);
 		},
+		refFocus(id: string): void {
+			if (referring) focusRefRow(referring, id);
+		},
+		refPick(id: string): void {
+			if (referring) runRefRow(referring, id);
+		},
+		refreshRefs(): void {
+			if (!refs) return;
+			for (const each of [view, ...nested]) each.setProps({});
+		},
 		selectionRange(): { from: number; to: number } {
 			const { from, to } = view.state.selection;
 			return {
@@ -1301,9 +1383,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
  * plugin (`undo.ts`), then `afterHistory` plugins (the addressed leaf's anchor plugin), {@link
  * linebreakPlugin}, the markdown-shorthand input rules and their Backspace, the field keymap over
  * the base keymap, the URL paste that links a selection (`link-paste.ts`), the drag that moves
- * between leaves (`drag-move.ts`), and last the block
- * leaf's own shapes: the gap cursor, {@link pastAtomPlugin}, the island paste (`islands.ts`), table
- * paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
+ * between leaves (`drag-move.ts`), the island pair where the schema holds islands ({@link
+ * pastAtomPlugin}, the island paste of `islands.ts`), and last the block leaf's own shapes: the gap
+ * cursor, the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
  * (`tasks.ts`). A one-line leaf's paste joins its lines (`line-paste.ts`).
  *
  * Mark-shaped plugins read the schema rather than a flag: over a mark-free schema the shorthand
@@ -1316,7 +1398,13 @@ export function proseLeafPlugins(
 		/** The slash menu's report channel; absent mounts no menu (`keymap.ts`). */
 		slash?: (state: SlashState | undefined) => void;
 		/** The empty line's hint, read live; drawn only beside `slash`. */
-		slashHint?: () => string | undefined;
+		slashStrings?: () => SlashStrings;
+		/** What the leaf's references are drawn and written through, and the `@` menu's report channel,
+		 *  absent where the leaf writes none. */
+		refs?: RefHost;
+		onRefs?: (state: RefMenuState | undefined, view: EditorView) => void;
+		/** The figure controls' wording, read live; absent draws none. */
+		figureStrings?: () => FigureStrings;
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
@@ -1339,20 +1427,26 @@ export function proseLeafPlugins(
 		...(opts.afterHistory ?? []),
 		linebreakPlugin()
 	];
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashHint));
+	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
+	if (isBlockSchema(schema)) list.push(figurePlugin());
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
+	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
+	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
+	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
 	if (!opts.noInputRules) list.push(inputRulesPlugin(schema), undoRuleKeymap());
-	list.push(keymap(editorKeymap(schema, opts.inline, !!opts.slash)));
+	if (holdsIslands(schema)) list.push(atomPlugin());
+	list.push(keymap(editorKeymap(schema, opts.inline)));
 	list.push(keymap(leafBaseKeymap));
 	if (schema.marks.link) list.push(linkPastePlugin(schema.marks.link));
 	list.push(dragMovePlugin());
+	if (holdsIslands(schema)) list.push(pastAtomPlugin(), islandPastePlugin());
 	// Each answers to something only the block schema holds.
 	if (isBlockSchema(schema))
 		list.push(
 			gapCursor(),
-			pastAtomPlugin(),
-			islandPastePlugin(),
+			labelPlugin(),
 			tablePastePlugin(),
 			tableCopyPlugin(),
 			markdownPastePlugin(),
@@ -1407,9 +1501,10 @@ function plainClipboardPlugin(schema: Schema): Plugin {
 /**
  * A printable key over a selected atom writes past it: a selection is the subject of the next
  * command, not armed for replacement. A block island takes the empty paragraph after it, or a new
- * one; an inline one the caret after the image. Only a paragraph is reused. PM routes text input
- * over a non-`TextSelection` through `handleTextInput`, so this one prop is the whole of it. Paste
- * keeps replacing, as the gesture that swaps one island for another.
+ * one, and so does an image alone in its paragraph, a block to the writer; any other inline one the
+ * caret after it. Only a paragraph is reused. PM routes text input over a non-`TextSelection`
+ * through `handleTextInput`, so this one prop is the whole of it. Paste keeps replacing, as the
+ * gesture that swaps one island for another.
  */
 function pastAtomPlugin(): Plugin {
 	return new Plugin({
@@ -1418,9 +1513,13 @@ function pastAtomPlugin(): Plugin {
 				const { selection, schema } = view.state;
 				if (!text || !(selection instanceof NodeSelection) || !selection.node.isAtom) return false;
 				const tr = view.state.tr;
-				const at = selection.to; // just past the node, in both coordinate senses
+				const { $to } = selection;
+				const picture = isImage(selection.node) && $to.parent.childCount === 1;
+				const block =
+					selection.node.isBlock || (picture && $to.parent.type === schema.nodes.paragraph);
+				const at = selection.node.isInline && block ? $to.after() : selection.to;
 				const after = tr.doc.resolve(at).nodeAfter;
-				if (selection.node.isInline) {
+				if (!block) {
 					tr.setSelection(TextSelection.create(tr.doc, at)).insertText(text);
 				} else if (after?.type === schema.nodes.paragraph && after.content.size === 0) {
 					tr.setSelection(TextSelection.create(tr.doc, at + 1)).insertText(text);
@@ -1491,7 +1590,7 @@ function ghostPlugin(opts: {
  * navigation is open for a shell keymap; a block-schema body
  * takes Tab structurally, a chain each nested surface prepends to (`keymap.ts`).
  */
-function editorKeymap(schema: Schema, inline: boolean, slash?: boolean): Record<string, Command> {
+function editorKeymap(schema: Schema, inline: boolean): Record<string, Command> {
 	const map: Record<string, Command> = {
 		[FIELD_KEYS.undo]: undo,
 		[FIELD_KEYS.redo]: redo,
@@ -1503,9 +1602,10 @@ function editorKeymap(schema: Schema, inline: boolean, slash?: boolean): Record<
 		// node; a declined key is the browser's native `<br>`).
 		map['Enter'] = () => true;
 		map['Shift-Enter'] = () => true;
+		Object.assign(map, atomKeymap(schema));
 	} else {
 		// Each binding falls through to `baseKeymap` when no link claims the key.
-		Object.assign(map, bodyKeymap(schema, slash));
+		Object.assign(map, bodyKeymap(schema));
 	}
 	return map;
 }

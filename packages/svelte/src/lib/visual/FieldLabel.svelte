@@ -13,13 +13,12 @@
  One non-gating label decoration: the `description`, an info marker raising a themed
  popover ({@link FieldHint}), whatever its length.
 
- The row says where the field stands against its `default:` (INVARIANTS §"The
- commitment ladder"). While the default is what prints, a tag beside the label says so
- in words, qualifying the name as a parenthesis would, arriving with the field's hover or
- focus, and the control is described by it. Set at the row's end it read as a column's header over the control. Once the field
- is written over a default, the row's end holds the way back: one button for every
- control, arriving with the field's hover or focus as the guidance marker does, and
- named for its field.
+ The row is the label's: what qualifies a field is said in its box or over the row, so a
+ label in half a phone's column has the whole of it to wrap in. That a default is what
+ prints is the value's own step off the ink, and in words the control's description alone.
+ Once the field is written over a default, the way back stands over the row's end: one
+ button for every control, arriving with the field's hover or focus as the guidance marker
+ does, and named for its field.
 
  The description describes, it does not name. It is parked in an
  always-present visually-hidden node here and the control carries `aria-describedby`: name then
@@ -59,10 +58,12 @@
 		countId?: string;
 		/** The field is unset and its `default:` is what prints. */
 		defaulted?: boolean;
-		/** The default tag's own id, for the control's `aria-describedby`. */
+		/** The id of the words that say so, for the control's `aria-describedby`. */
 		defaultId?: string;
 		/** Unset the field, where it is written over a `default:` that prints. */
 		onReset?: () => void;
+		/** Put back the value a Reset just took, in the Reset's place. */
+		onUndoReset?: () => void;
 	}
 	let {
 		label,
@@ -75,7 +76,8 @@
 		countId,
 		defaulted = false,
 		defaultId,
-		onReset
+		onReset,
+		onUndoReset
 	}: Props = $props();
 
 	const resetId = $props.id();
@@ -96,7 +98,7 @@
 		<span>{label}</span>
 	</label>
 	{#if defaulted}
-		<span class="qm-field-default" id={defaultId}>{t.strings.fieldDefault}</span>
+		<span class="qm-field-default qm-visually-hidden" id={defaultId}>{t.strings.fieldDefault}</span>
 	{/if}
 	{#if description}
 		<!-- Outside the `<label>`, both of them: a trigger inside it would put its own
@@ -108,14 +110,16 @@
 		<FieldHint {description} {label} describedBy={descriptionId} />
 		<span class="qm-visually-hidden" id={descriptionId}>{guidanceText(description)}</span>
 	{/if}
-	{#if !defaulted && onReset}
-		<!-- Named by its own word and then the field's: `Reset Font size`. -->
+	{#if onUndoReset || (!defaulted && onReset)}
+		<!-- Named by its own word and then the field's: `Reset Font size`. One button that
+		 changes its word, so the way back stands where the press was. -->
 		<button
 			type="button"
-			class="qm-field-reset qm-tap-floor qm-focus-ring"
+			class={['qm-field-reset qm-tap-floor qm-focus-ring', { undo: !!onUndoReset }]}
 			id={resetId}
 			aria-labelledby={id ? `${resetId} ${id}` : undefined}
-			onclick={onReset}>{t.strings.fieldReset}</button
+			onclick={onUndoReset ?? onReset}
+			>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</button
 		>
 	{/if}
 	{#if count != null}
@@ -130,6 +134,7 @@
 	 The marker's box is its glyph (`FieldHint`), so this gap is the whole of what
 	 stands between it and the label. */
 	.qm-field-label-row {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space);
@@ -151,9 +156,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 	/* Words at the label rung and a step under the label's weight, which names the field
-	   where these only qualify it, the row's own weight being that step. The tag follows the label; the reset stands at the row's
-	   end, ahead of a count where both stand. */
-	.qm-field-default,
+	   where this only acts on it, the row's own weight being that step. It stands at the
+	   row's end, ahead of a count where both stand. */
 	.qm-field-reset {
 		flex: none;
 		font-size: var(--_qm-text-label);
@@ -163,13 +167,12 @@
 	.qm-field-reset {
 		margin-inline-start: auto;
 	}
-	/* At rest the tag is absent, as the marker and the reset are: the value's own step off
-	   the ink says it is not written, and the word is for the reader on the field. It keeps
-	   its box, so arriving moves nothing, and stays in the control's description. The field
-	   that owns the row brings it up (`Field.svelte`). */
-	.qm-field-default {
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	/* Over the row and not in it, on the page's own tone, so a label never wraps for a word
+	   that is not showing. */
+	.qm-field-reset:last-child {
+		position: absolute;
+		inset-inline-end: 0;
+		inset-block-start: 0;
 	}
 	.qm-field-reset + .qm-field-count {
 		margin-inline-start: 0;
@@ -183,23 +186,24 @@
 		padding: 0;
 		border: 0;
 		border-radius: var(--_qm-radius-inner);
-		background: none;
+		background: var(--_qm-page);
 		font-family: inherit;
 		cursor: pointer;
+		pointer-events: none;
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-field-reset:focus-visible {
+	.qm-field-reset:is(:focus-visible, .undo) {
+		pointer-events: auto;
 		opacity: 1;
+	}
+	.qm-field-reset.undo {
+		color: var(--_qm-ink);
+		font-weight: var(--_qm-weight-mid);
 	}
 	.qm-field-reset:hover {
 		color: var(--_qm-ink);
 		text-decoration: underline;
-	}
-	@media (hover: none) {
-		.qm-field-reset {
-			opacity: 1;
-		}
 	}
 	/* A label that lands focus says so. Only when it has somewhere to land: an
 	   `ObjectField` property's label names a subform, not one control. */

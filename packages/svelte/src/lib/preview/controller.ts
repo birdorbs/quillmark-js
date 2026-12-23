@@ -63,7 +63,7 @@ export interface PreviewController {
 	 * Mark `field`'s place on the page, in place of any mark standing, until the next call;
 	 * `undefined` clears it. The mark is re-placed at every recompile and moves nothing. `false`
 	 * when this compile places nothing at that address, which a later compile may: the field stays
-	 * the one marked.
+	 * the one marked. A body is never marked (`mark.ts`).
 	 */
 	markField(field: DocPath | undefined): boolean;
 	/**

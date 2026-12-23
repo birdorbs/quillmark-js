@@ -97,7 +97,7 @@ describe('footnotes and equations', () => {
 		expect(back.islands).toEqual(rt.islands);
 		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
 		expect(fitsLeaf(rt, block)).toBe(true);
-		expect(fitsLeaf(rt, { ...block, islands: false })).toBe(false);
+		expect(fitsLeaf(rt, { ...block, islands: false })).toBe(type === 'math');
 	});
 
 	it('an island of a type this build does not know holds every leaf', () => {

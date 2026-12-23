@@ -7,7 +7,7 @@ import { DOMSerializer, type Node as PMNode, type Slice } from 'prosemirror-mode
 import { Plugin } from 'prosemirror-state';
 import type { GridCell, TableGrid } from './table.js';
 import { decode } from './decode.js';
-import { HARD_BREAK, inlineText } from './islands.js';
+import { HARD_BREAK, inlineText, sourceText } from './islands.js';
 import { tableOfNode } from './table.js';
 import { blockSchema, cellSchema } from './schema.js';
 import {
@@ -87,7 +87,7 @@ export function tableText(props: TableGrid, range = whole(props)): string {
 	const lines: string[] = [];
 	for (let r = range.r0; r <= range.r1; r++) {
 		const cells: string[] = [];
-		for (let c = range.c0; c <= range.c1; c++) cells.push(tsvCell(cellAt(props, r, c).text));
+		for (let c = range.c0; c <= range.c1; c++) cells.push(tsvCell(sourceText(cellAt(props, r, c))));
 		lines.push(cells.join('\t'));
 	}
 	return lines.join('\n');

@@ -9,20 +9,21 @@
 // `blockKeymap` answers to no door: the Enter cases about the body rather than any block in it, and
 // the Backspace and Delete about the caret's own line, outermost of the leaf's key chains
 // (`keymap.ts`).
-import type { Attrs, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
+import type { Attrs, Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { chainCommands, splitBlock } from 'prosemirror-commands';
 import { sinkListItem } from 'prosemirror-schema-list';
 import { canJoin, findWrapping } from 'prosemirror-transform';
 import { withinNesting } from './nesting.js';
-import { takesLineBreak } from './schema.js';
+import { inCaption, takesLineBreak } from './schema.js';
 import { joinLists } from './touching.js';
 
-/** The head of a textblock: where a shorthand fires and a pick lands once its run is consumed. */
+/** The head of a textblock: where a shorthand fires and a pick lands once its run is consumed. Not
+ *  a caption's, the one line of its figure that stays what it is. */
 function atHead(state: EditorState): boolean {
 	const { $from, empty } = state.selection;
-	return empty && $from.parent.isTextblock && $from.parentOffset === 0;
+	return empty && $from.parent.isTextblock && $from.parentOffset === 0 && !inCaption($from);
 }
 
 /** Whether the caret's parent holds `type` in its block's place. `setBlockType` and
@@ -93,10 +94,16 @@ function wrapAt(tr: Transaction, pos: number, type: NodeType, attrs: Attrs | nul
 
 /**
  * `# `: the heading `level` deep. `list_item` is `block+`, so a heading inside an item is a shape
- * `importMarkdown` produces from `- # title`.
+ * `importMarkdown` produces from `- # title`. A heading already standing there keeps its label and
+ * its numbering.
  */
 export function toHeading(level: number): Command {
-	return retype('heading', { level });
+	return (state, dispatch) => {
+		const { type, attrs } = state.selection.$from.parent;
+		const { label, numbered } = attrs;
+		const kept = type.name === 'heading' ? { label, numbered } : null;
+		return retype('heading', { ...kept, level })(state, dispatch);
+	};
 }
 
 /**
@@ -247,7 +254,7 @@ function listAtItem(ordered: boolean, number: number | null, take = false): Comm
 export function pickList(ordered: boolean): Command {
 	return (state, dispatch) => {
 		const { $from, empty } = state.selection;
-		if (!empty || !$from.parent.isTextblock) return false;
+		if (!empty || !$from.parent.isTextblock || inCaption($from)) return false;
 		const size = $from.parent.content.size;
 		if (!size || $from.parentOffset < size) return wrapBlock(state, dispatch, ordered, null);
 		const { paragraph } = state.schema.nodes;
@@ -312,6 +319,14 @@ function wrapBlock(
 	return true;
 }
 
+/** The state after `tr`, the steps its plugins append taken into `tr`: those of a command run on the
+ *  state then follow `tr`'s own. */
+function after(state: EditorState, tr: Transaction): EditorState {
+	const { state: next, transactions } = state.applyTransaction(tr);
+	for (const appended of transactions.slice(1)) for (const step of appended.steps) tr.step(step);
+	return next;
+}
+
 /**
  * Run `command` in place of the text at `[from, to)` as one transaction carrying the delete and the
  * command's steps: two would be two commits, undo steps and recompiles for one gesture. `null` is a
@@ -325,13 +340,33 @@ export function consuming(
 ): { tr: Transaction; produced: Transaction } | null {
 	const tr = state.tr.delete(from, to);
 	let produced: Transaction | undefined;
-	command(state.apply(tr), (t) => {
+	command(after(state, tr), (t) => {
 		produced = t;
 	});
 	if (!produced) return null;
 	for (const step of produced.steps) tr.step(step);
 	tr.setSelection(Selection.fromJSON(tr.doc, produced.selection.toJSON()));
 	return { tr, produced };
+}
+
+/**
+ * `node` as a block at the caret: in place of an empty textblock (the common case for a pick, the
+ * trigger run having been the only thing in it), and otherwise after the caret's, so an insert
+ * mid-paragraph never splits the text. Its position, which is the caret's container's: a node
+ * placed in a list item nests in that item and one in a quote inside the quote.
+ *
+ * With `exit`, the last block of the body takes a paragraph after it, the caret's way on where the
+ * node holds none. Last in the doc, not the parent: a block in a non-last list item has the next
+ * item, and a paragraph minted there would be an unnumbered continuation (`lists.ts`).
+ */
+export function placeBlock(tr: Transaction, $from: ResolvedPos, node: PMNode, exit = true): number {
+	const at = $from.parent.content.size === 0 ? $from.before() : $from.after();
+	if (at < $from.pos) tr.replaceWith(at, $from.after(), node);
+	else tr.insert(at, node);
+	const end = at + node.nodeSize;
+	if (exit && !Selection.findFrom(tr.doc.resolve(end), 1, true))
+		tr.insert(end, tr.doc.type.schema.nodes.paragraph!.create());
+	return at;
 }
 
 /** The head of the body's first block: one position per open token above the caret. */
@@ -389,7 +424,7 @@ const splitAcrossBlocks: Command = (state, dispatch) => {
 	if (empty || $from.parent === $to.parent) return false;
 	if (!dispatch) return true;
 	const tr = state.tr.deleteSelection();
-	splitBlock(state.apply(tr), (split) => {
+	splitBlock(after(state, tr), (split) => {
 		for (const step of split.steps) tr.step(step);
 		tr.setSelection(Selection.fromJSON(tr.doc, split.selection.toJSON()));
 	});

@@ -1,7 +1,7 @@
-// The atom link of the body's Backspace/Delete chains: a delete against an island or a
+// The atom link of a leaf's Backspace/Delete chains: a delete against an island or a
 // divider selects it, and the press after that deletes it. A table is the exception,
 // having cells a caret can enter: the press steps into it instead, so a delete against
-// one edits nothing (§`againstAtom`). An equation or a footnote beside the caret in its
+// one edits nothing (§`againstAtom`). An equation, a footnote or a reference beside the caret in its
 // line is selected the same way, which draws its panel, and so the note a footnote
 // holds, before the press that deletes it (§`againstInlineAtom`).
 //
@@ -20,6 +20,7 @@ import { NodeSelection, TextSelection, type Command } from 'prosemirror-state';
 import type { ResolvedPos, Schema } from 'prosemirror-model';
 import { tableAt } from './table-view.js';
 import { isAtom } from './inline-atoms.js';
+import { holdsIslands } from './schema.js';
 
 /** The caret, when it sits at a textblock edge with an empty selection: the only place
  *  a delete is about a neighbour rather than about a character. `null` everywhere else,
@@ -77,7 +78,7 @@ function againstAtom(side: -1 | 1): Command {
 	};
 }
 
-/** The press against an equation or a footnote beside an empty caret: select it. */
+/** The press against an equation, a footnote or a reference beside an empty caret: select it. */
 function againstInlineAtom(side: -1 | 1): Command {
 	return (state, dispatch) => {
 		const { selection } = state;
@@ -92,14 +93,13 @@ function againstInlineAtom(side: -1 | 1): Command {
 }
 
 /**
- * The atom bindings for a block-schema leaf: `{}` for the one-line and plain
- * schemas, which hold no block to be against.
+ * The atom bindings for a leaf and a table cell: `{}` for a schema that holds no island.
  *
  * Both keys are the same command on opposite sides, because what a delete against an
  * atom means does not depend on which side the caret approached from.
  */
 export function atomKeymap(schema: Schema): Record<string, Command> {
-	if (!schema.nodes.island_block) return {};
+	if (!holdsIslands(schema)) return {};
 	return {
 		Backspace: chainCommands(againstInlineAtom(-1), againstAtom(-1)),
 		Delete: chainCommands(againstInlineAtom(1), againstAtom(1))

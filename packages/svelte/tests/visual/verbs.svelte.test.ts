@@ -8,6 +8,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
 import { addrForFieldPath } from '$lib/core/address.js';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
 import { quill, quillFromYaml, example } from '../helpers/fixtures.js';
 import {
@@ -188,17 +189,18 @@ describe('a reorder through the card control', () => {
 		// hands an entry outside its grammar to the writer, which refuses it.
 		const { target } = mountEditor(q, twoCards(q, 'credits'));
 
+		const wants = DEFAULT_VISUAL_STRINGS.diagTypeMismatch('integer');
 		const year = [...slots(target)[0].querySelectorAll('label')].find(
 			(l) => l.textContent?.trim() === 'Year'
 		)!;
 		type(document.getElementById(year.htmlFor) as HTMLInputElement, '20x6');
-		expect(refusal(slots(target)[0])?.textContent).toContain('could not be coerced');
+		expect(refusal(slots(target)[0])?.textContent).toContain(wants);
 		expect(refusal(slots(target)[1])).toBeNull();
 
 		moveDown(slots(target)[0]);
 		const after = slots(target);
 		expect(refusal(after[0])).toBeNull();
-		expect(refusal(after[1])?.textContent).toContain('could not be coerced');
+		expect(refusal(after[1])?.textContent).toContain(wants);
 		expect(leafKeys(after[1])).toContain('c0:edition');
 	});
 

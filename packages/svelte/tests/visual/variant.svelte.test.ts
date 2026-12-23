@@ -10,6 +10,7 @@
 // content cell (`handling`'s two) is a leaf at the depth it sits.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { core, quill, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,
@@ -160,15 +161,15 @@ describe('a variant whose default is the blank', () => {
 	const held = (doc: Document) => literal(doc.getStored('handling'));
 	const handling = (target: HTMLElement) => trigger(field(target, 'Handling'));
 
-	it('draws the discriminant alone, ghosting the em dash the blank has no glyph for', () => {
+	it('draws the discriminant alone, saying it is optional where the blank has no name', () => {
 		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
 		// The blank owns no world, so there is nothing under the select to draw — and
-		// the ghost is the blank's own em dash rather than a member's name.
+		// the ghost says the field may stay so rather than a member's name.
 		expect(cellLabels(target, 'Handling')).toEqual([]);
-		expect(handling(target).textContent?.trim()).toBe('—');
+		expect(handling(target).textContent?.trim()).toBe(DEFAULT_VISUAL_STRINGS.optionalGhost);
 		expect(handling(target).hasAttribute('data-ghosted')).toBe(true);
 		expect(held(doc)).toBeUndefined();
 	});

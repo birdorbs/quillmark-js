@@ -27,11 +27,15 @@ import { decode } from './decode.js';
 import { FIELD_KEYS, leafBaseKeymap, markKeymap, TABLE_KEYS as T } from './shortcuts.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linkPastePlugin } from './link-paste.js';
+import { atomKeymap } from './atoms.js';
+import { inlineIslandView } from './images.js';
+import { atomPlugin, type AtomStrings } from './inline-atoms.js';
+import { refMarksPlugin, refMenuPlugin, type RefHost, type RefMenuState } from './refs.js';
 import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
 import { TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
-import { sliceText, type IslandNodeAttrs } from './islands.js';
+import { islandPastePlugin, sliceText, type IslandNodeAttrs } from './islands.js';
 import { tableElement, tableText } from './table-copy.js';
 import { breakKeymap, linebreakPlugin } from './breaks.js';
 import { cellSchema } from './schema.js';
@@ -134,6 +138,12 @@ export const DEFAULT_TABLE_STRINGS: TableChromeStrings = {
  *  re-renders) and the callbacks that keep a nested view visible to the leaf. */
 export interface TableViewDeps {
 	strings: () => TableChromeStrings;
+	/** What an equation's and a reference's panel in a cell says. */
+	atomStrings?: () => AtomStrings;
+	/** What a cell's references are written through, over the leaf's own content, and the report
+	 *  channel of the menu that picks them. */
+	refs?: Omit<RefHost, 'leaf'>;
+	onRefs?: (state: RefMenuState | undefined, view: EditorView) => void;
 	/** Register a mounted cell view; the returned function unregisters it. */
 	register: (view: EditorView) => () => void;
 	/** A cell took focus; a focus event does not bubble to the leaf's own handler. */
@@ -242,10 +252,16 @@ function chromeButton(className: string, label: string, run: () => void): HTMLBu
 function cellPlugins(
 	keys: Record<string, Command>,
 	outer: () => EditorView,
-	paste: (grid: TableGrid) => boolean
+	paste: (grid: TableGrid) => boolean,
+	{ refs, onRefs }: Pick<TableViewDeps, 'refs' | 'onRefs'>
 ) {
+	const host: RefHost | undefined = refs && { ...refs, leaf: outer };
 	return [
 		linebreakPlugin(),
+		islandPastePlugin(),
+		...(host && onRefs ? [refMenuPlugin(host, onRefs)] : []),
+		...(host ? [refMarksPlugin(host)] : []),
+		atomPlugin(),
 		inputRulesPlugin(cellSchema),
 		undoRuleKeymap(),
 		linkPastePlugin(cellSchema.marks.link),
@@ -253,6 +269,7 @@ function cellPlugins(
 		new Plugin({ props: { clipboardTextSerializer: sliceText } }),
 		dragMovePlugin(outer),
 		keymap(keys),
+		keymap(atomKeymap(cellSchema)),
 		keymap(leafBaseKeymap)
 	];
 }
@@ -529,7 +546,8 @@ class TableIslandView implements NodeView {
 				plugins: cellPlugins(
 					this.cellKeys(mounted.r, mounted.c),
 					() => this.outer,
-					(grid) => this.pasteGrid(mounted.r, mounted.c, grid)
+					(grid) => this.pasteGrid(mounted.r, mounted.c, grid),
+					this.deps
 				)
 			});
 			mounted.view.updateState(fresh);
@@ -1783,9 +1801,13 @@ class TableIslandView implements NodeView {
 				plugins: cellPlugins(
 					this.cellKeys(r, c),
 					() => this.outer,
-					(grid) => this.pasteGrid(r, c, grid)
+					(grid) => this.pasteGrid(r, c, grid),
+					this.deps
 				)
 			}),
+			nodeViews: {
+				island_inline: inlineIslandView(undefined, undefined, this.deps.atomStrings)
+			},
 			attributes: {
 				role: 'textbox',
 				'aria-multiline': 'true',
@@ -1798,8 +1820,9 @@ class TableIslandView implements NodeView {
 			dispatchTransaction: (tr) => {
 				const from = { r, c, head: view.state.selection.head };
 				const next = view.state.apply(tr);
+				const edited = next.doc !== view.state.doc;
 				view.updateState(next);
-				if (!tr.docChanged) return;
+				if (!edited) return;
 				// A cell edit is the caret's, so it retires the rectangle: a wash left over typed
 				// text implies the next Backspace takes a rank. The clear op writes through the
 				// leaf and does not take this path.
@@ -1887,7 +1910,13 @@ class TableIslandView implements NodeView {
 		const at = held ? { r: held.r0, c: held.c0 } : { r, c };
 		const cells = Array.from({ length: rowCount(grid) }, (_, y) => rowCells(grid, y));
 		const place = (prior: GridCell, cell: GridCell): GridCell =>
-			cellFromDoc(decode(cellContent({ text: cell.text, marks: cell.marks }), cellSchema), prior);
+			cellFromDoc(
+				decode(
+					cellContent({ text: cell.text, marks: cell.marks, islands: cell.islands }),
+					cellSchema
+				),
+				prior
+			);
 		const next = pasteCells(this.props(), at.r, at.c, cells, place);
 		this.clearSelection();
 		this.write(next, { r: at.r + cells.length - 1, c: at.c + columnCount(grid) - 1 });

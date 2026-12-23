@@ -1,55 +1,48 @@
 /**
- * The packages the PDF scripts read and write with, which quillmark does not carry: installed
- * beside it, and named by one install line when one is missing.
+ * The packages the PDF scripts and `adopt <form.pdf>` read and write with: pdf.js, pdf-lib,
+ * fontkit and Carlito, carried in `dist/pdf/`, built by `vite.pdf.config.ts`. A checkout that
+ * has not built reads them from its own `node_modules`.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-/**
- * Names quillmark too, at the release these scripts ship in: `--no-save` prunes every package
- * the directory's own manifest does not list, quillmark and these scripts among them.
- */
-const { version } = JSON.parse(
-	readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
-);
-export const INSTALL = `npm install --no-save quillmark@${version} pdfjs-dist@6 pdf-lib@1 @pdf-lib/fontkit@1 @fontsource/carlito@5`;
+const CARRIED = new URL('../../dist/pdf/', import.meta.url);
+const carried = existsSync(fileURLToPath(new URL('libs.js', CARRIED)));
+const CARLITO = '@fontsource/carlito/files/';
 
 const missing = (error) =>
 	error?.code === 'ERR_MODULE_NOT_FOUND' || error?.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
 
-function notInstalled(name) {
+function notInstalled(specifier) {
 	return new Error(
-		`${name} is not installed. Run \`${INSTALL}\` in the directory whose node_modules holds quillmark.`
+		`${specifier} is neither carried in dist/pdf/ nor installed: run \`npm run build\` in quillmark's package.`
 	);
 }
 
 /** @param {string} specifier */
 export async function requireModule(specifier) {
+	if (carried) {
+		const { modules } = await import(new URL('libs.js', CARRIED).href);
+		if (modules[specifier]) return modules[specifier];
+	}
 	try {
 		return await import(specifier);
 	} catch (error) {
 		if (!missing(error)) throw error;
-		throw notInstalled(
-			specifier
-				.split('/')
-				.slice(0, specifier.startsWith('@') ? 2 : 1)
-				.join('/')
-		);
+		throw notInstalled(specifier);
 	}
 }
 
-/** A file inside an installed package, as a URL. */
+/** A file inside a package, as a URL: a Carlito face from `dist/pdf/carlito/` where it is carried. */
 export function resolveFile(specifier) {
+	if (carried && specifier.startsWith(CARLITO))
+		return new URL(`carlito/${specifier.slice(CARLITO.length)}`, CARRIED);
 	try {
 		return new URL(import.meta.resolve(specifier));
 	} catch (error) {
 		if (!missing(error)) throw error;
-		throw notInstalled(
-			specifier
-				.split('/')
-				.slice(0, specifier.startsWith('@') ? 2 : 1)
-				.join('/')
-		);
+		throw notInstalled(specifier);
 	}
 }
 

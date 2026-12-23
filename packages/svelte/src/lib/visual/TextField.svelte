@@ -1,5 +1,6 @@
 <!--
- A text input: the control a field of a type this build does not know falls to.
+ A text input: the control a field of a type this build does not know falls to, and, over
+ several lines (`multiline`), a `bibliography`'s, whose text is a `.bib` file's.
  Commits every edit live (on input) via the parent's typed `writer.set`, so the
  preview tracks typing.
 
@@ -28,6 +29,10 @@
 		 * name is the field label plus its 1-based index. A field's own input takes
 		 * `id` instead and is named by the `<label for>` beside it. */
 		label?: string;
+		/** Several lines of literal text, a line end one of its characters. The box rests at two
+		 *  lines, grows with them to a few while the caret is in it, and a reader drags it past
+		 *  that. */
+		multiline?: boolean;
 		/** `<label for>` target. Set → the label names this input, so `aria-label`
 		 * comes off: two names is where implementations disagree about which wins. */
 		id?: string;
@@ -38,32 +43,69 @@
 		 * array repeater's Enter/Backspace (`ArrayField`). */
 		onKey?: (e: KeyboardEvent) => void;
 	}
-	let { value, fallback, placeholder, label, id, describedBy, onCommit, onKey }: Props = $props();
+	let {
+		value,
+		fallback,
+		placeholder,
+		label,
+		multiline = false,
+		id,
+		describedBy,
+		onCommit,
+		onKey
+	}: Props = $props();
 
 	let local = $derived(value ?? fallback ?? '');
 	const defaulted = $derived(value == null && !!fallback && local === fallback);
 
-	let inputEl: HTMLInputElement | undefined = $state();
+	let inputEl: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
+	let focused = $state(false);
 	/** Take the caret: what a parent placing focus on this control calls. */
 	export function focus(): void {
 		inputEl?.focus();
 	}
+	function onInput(e: Event): void {
+		local = (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
+		onCommit(local !== '' ? local : fallback ? '' : undefined);
+	}
 </script>
 
-<input
-	bind:this={inputEl}
-	class="qm-input qm-focus-ring"
-	type="text"
-	dir="auto"
-	value={local}
-	{id}
-	{placeholder}
-	data-default={defaulted ? '' : undefined}
-	aria-label={id ? undefined : label}
-	aria-describedby={describedBy}
-	onkeydown={onKey}
-	oninput={(e) => {
-		local = (e.currentTarget as HTMLInputElement).value;
-		onCommit(local !== '' ? local : fallback ? '' : undefined);
-	}}
-/>
+{#if multiline}
+	<textarea
+		bind:this={inputEl}
+		class="qm-input qm-focus-ring qm-text-lines"
+		rows={focused ? Math.min(6, Math.max(2, local.split('\n').length)) : 2}
+		spellcheck="false"
+		dir="auto"
+		value={local}
+		{id}
+		{placeholder}
+		data-default={defaulted ? '' : undefined}
+		aria-label={id ? undefined : label}
+		aria-describedby={describedBy}
+		onfocus={() => (focused = true)}
+		onblur={() => (focused = false)}
+		oninput={onInput}></textarea>
+{:else}
+	<input
+		bind:this={inputEl}
+		class="qm-input qm-focus-ring"
+		type="text"
+		dir="auto"
+		value={local}
+		{id}
+		{placeholder}
+		data-default={defaulted ? '' : undefined}
+		aria-label={id ? undefined : label}
+		aria-describedby={describedBy}
+		onkeydown={onKey}
+		oninput={onInput}
+	/>
+{/if}
+
+<style>
+	.qm-text-lines {
+		display: block;
+		resize: vertical;
+	}
+</style>

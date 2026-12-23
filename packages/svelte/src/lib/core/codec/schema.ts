@@ -1,5 +1,5 @@
 // The PM schema: the codec owns it; decode/encode target it. Nodes mirror the content block kinds
-// (para/heading/code/rule/island) and container nesting (list_item/quote); marks mirror the content
+// (para/heading/caption/code/rule/island) and container nesting (list_item/quote/figure); marks mirror the content
 // formatting set. Each set is closed upstream, so the schema names its whole vocabulary.
 // `blockSchema` is the full field; `inlineSchema` the single-textblock form for a one-line
 // `richtext`; `plaintextSchema` that without marks, for a one-line `text`; `plainSchema` a `text`
@@ -13,10 +13,10 @@
 // purpose are the fence's and a span's styled marks, a `<table>` being the block leaf's clipboard
 // parser's (`table-paste.ts`).
 import { Schema } from 'prosemirror-model';
-import type { MarkSpec, NodeSpec, NodeType, TagParseRule } from 'prosemirror-model';
+import type { MarkSpec, NodeSpec, NodeType, ResolvedPos, TagParseRule } from 'prosemirror-model';
 import { islandBlockSpec, islandInlineSpec } from './islands.js';
 import { taskBody, taskChecked, taskDOM } from './tasks.js';
-import { storesFamily, storesLang } from './storable.js';
+import { storesFamily, storesFigure, storesLabel, storesLang } from './storable.js';
 import { rendersHref, storableUrl } from './urls.js';
 
 // ── Marks spelled as style ──────────────────────────────────────────────────
@@ -81,6 +81,9 @@ const marks: Record<string, MarkSpec> = {
 		],
 		toDOM: () => ['s', 0]
 	},
+	// A footnote's own `sup` is its island's (`islands.ts`).
+	superscript: { parseDOM: [{ tag: 'sup:not([data-qm-island])' }], toDOM: () => ['sup', 0] },
+	subscript: { parseDOM: [{ tag: 'sub' }], toDOM: () => ['sub', 0] },
 	code: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
 	// One family a character, PM's default exclusion of a mark by its own type: a second family
 	// replaces the first, as the store's keyed `add` does. A family the page cannot draw falls to
@@ -152,6 +155,17 @@ function fenceLang(pre: HTMLElement): string | null {
 	return null;
 }
 
+/** A figure's attributes off its own markup, or `null` where the store holds none such. */
+function figureProps(json: string | null): Record<string, unknown> | null {
+	try {
+		const props: unknown = JSON.parse(json ?? '');
+		if (typeof props !== 'object' || props === null || Array.isArray(props)) return null;
+		return storesFigure(props) ? (props as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
+}
+
 // ── Block nodes ─────────────────────────────────────────────────────────────
 // Every block and container carries the id of the content part it decodes from, `null` on one a
 // command or a paste made. No `toDOM` writes it, so a copy carries none, and the projection keeps the
@@ -173,9 +187,59 @@ const blockNodes: Record<string, NodeSpec> = {
 		content: '(text | island_inline)*',
 		group: 'block',
 		defining: true,
-		attrs: { id: ID, level: { default: 1 } },
-		parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } })),
-		toDOM: (node) => [`h${node.attrs.level as number}`, 0]
+		attrs: {
+			id: ID,
+			level: { default: 1 },
+			label: { default: null },
+			numbered: { default: true }
+		},
+		parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
+			tag: `h${level}`,
+			getAttrs: (el: HTMLElement) => {
+				const label = el.getAttribute('data-qm-label');
+				return {
+					level,
+					label: label && storesLabel(label) ? label : null,
+					numbered: !el.hasAttribute('data-qm-unnumbered')
+				};
+			}
+		})),
+		toDOM: (node) => [
+			`h${node.attrs.level as number}`,
+			{
+				...(node.attrs.label && { 'data-qm-label': node.attrs.label as string }),
+				...(!node.attrs.numbered && { 'data-qm-unnumbered': '' })
+			},
+			0
+		]
+	},
+	// A figure's paragraph holds one picture (`figure-shape.ts`). A figure is `isolating`: a key at its edge
+	// neither joins across it nor lifts a block out, and a gap cursor stands beside it. `props` is the
+	// store's attributes as written.
+	figure: {
+		content:
+			'((paragraph | island_block | code_block) caption?) | (caption (paragraph | island_block | code_block))',
+		group: 'block',
+		defining: true,
+		isolating: true,
+		attrs: { id: ID, props: { default: {} } },
+		parseDOM: [
+			{
+				tag: 'figure[data-qm-figure]',
+				getAttrs: (el) => {
+					const props = figureProps(el.getAttribute('data-qm-figure'));
+					return props ? { props } : false;
+				}
+			}
+		],
+		toDOM: (node) => ['figure', { 'data-qm-figure': JSON.stringify(node.attrs.props) }, 0]
+	},
+	// No `block`, so no command puts one anywhere but in its figure. One line, as a heading is.
+	caption: {
+		content: '(text | island_inline)*',
+		attrs: { id: ID },
+		parseDOM: [{ tag: 'figcaption[data-qm-caption]' }],
+		toDOM: () => ['figcaption', { 'data-qm-caption': '' }, 0]
 	},
 	code_block: {
 		content: 'text*',
@@ -289,11 +353,15 @@ const inlineNodes: Record<string, NodeSpec> = {
 	text: { group: 'inline' }
 };
 
+/** What a line of `richtext` holds past its text: an equation and a reference, which the text gate
+ *  keeps the islands to (`breaks.ts`). */
+const lineIslands: Record<string, NodeSpec> = { island_inline: islandInlineSpec };
+
 /**
- * The constrained inline schema: one paragraph, no containers or islands, the full mark set (a
- * `richtext(inline)` field).
+ * The constrained inline schema: one paragraph, no containers, the full mark set, and the islands a
+ * line holds (a `richtext(inline)` field).
  */
-export const inlineSchema = new Schema({ nodes: inlineNodes, marks });
+export const inlineSchema = new Schema({ nodes: { ...inlineNodes, ...lineIslands }, marks });
 
 /**
  * The inline schema with no mark types: a `plaintext(inline)` field, whose value is literal text
@@ -309,7 +377,7 @@ export const plaintextSchema = new Schema({ nodes: inlineNodes, marks: {} });
  * through the plain path, folding a cell's `continues` lines into that paragraph.
  */
 export const cellSchema = new Schema({
-	nodes: { ...inlineNodes, hard_break: inlineLeafNodes.hard_break },
+	nodes: { ...inlineNodes, ...lineIslands, hard_break: inlineLeafNodes.hard_break },
 	marks
 });
 
@@ -330,13 +398,15 @@ export const plainSchema = new Schema({
 
 /**
  * A `richtext` field declaring `shape: lines`: the plain schema with the full mark set, the shape
- * `Content::is_lines` admits. Formatted lines with no list, heading, quote, code block or island.
+ * `Content::is_lines` admits. Formatted lines, their equations and references, with no list,
+ * heading, quote, code block or other island.
  */
 export const linesSchema = new Schema({
 	nodes: {
 		doc: { content: 'paragraph+' },
 		paragraph: blockNodes.paragraph,
 		text: inlineLeafNodes.text,
+		...lineIslands,
 		hard_break: inlineLeafNodes.hard_break
 	},
 	marks
@@ -376,6 +446,16 @@ export function isInlineSchema(schema: Schema): boolean {
  *  leaf's island, gap-cursor and slash machinery mounts on. */
 export function isBlockSchema(schema: Schema): boolean {
 	return !!schema.nodes.blockquote;
+}
+
+/** True for a schema whose lines hold islands: every one with marks. */
+export function holdsIslands(schema: Schema): boolean {
+	return !!schema.nodes.island_inline;
+}
+
+/** Whether `$pos` stands in a figure's caption, a line no block command retypes or moves. */
+export function inCaption($pos: ResolvedPos): boolean {
+	return $pos.parent.type.name === 'caption';
 }
 
 /**

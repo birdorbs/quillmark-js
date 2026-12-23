@@ -9,11 +9,14 @@
 	import {
 		createField,
 		type FieldController,
+		type RefMenuState,
+		type RefScope,
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
 	import type { LeafRegistry } from './leaves.js';
-	import SlashMenu from './SlashMenu.svelte';
+	import TriggerMenu from './TriggerMenu.svelte';
+	import { paper } from './paper.js';
 	import { wording } from './strings.js';
 	import { attachments } from './attachments.js';
 	import { dropPlansOnLeave, review } from './review.svelte.js';
@@ -129,23 +132,23 @@
 	 * trigger mounting on the block schema alone. */
 	let slash: SlashState | undefined = $state();
 
+	/** The `@` menu's, pushed the same way. */
+	let refs: RefMenuState | undefined = $state.raw();
+
+	/** What this leaf's references can name past its own words, and which name nothing. */
+	const papers = paper();
+	const lost = $derived(JSON.stringify([...(papers?.unresolved(leafKey) ?? [])]));
+	const scopeNow = (): RefScope => ({
+		bibliography: papers?.bibliography,
+		unresolved: new Set(JSON.parse(lost) as string[])
+	});
+	/** As the last effect left it: a view reads it once more as it is destroyed, over handles the
+	 *  host has released by then. */
+	let refScope = untrack(scopeNow);
+
 	// The codec's own schema predicate (`leafSchema`: `inline` is one textblock at either
 	// type), so the box a leaf draws and the schema it holds cannot disagree.
 	const block = $derived(!inline);
-
-	/** A body the focus entered empty: it keeps the height it opened at until the focus
-	 *  leaves, so neither the first keystroke nor clearing it again moves what is below. */
-	let opened = $state(false);
-	const EMPTY =
-		':scope > .ProseMirror:has(> :only-child > br.ProseMirror-trailingBreak:only-child)';
-	function onFocusIn(e: FocusEvent): void {
-		if (!unframed || opened) return;
-		opened = (e.currentTarget as HTMLElement).querySelector(EMPTY) != null;
-	}
-	function onFocusOut(e: FocusEvent): void {
-		const field = e.currentTarget as HTMLElement;
-		if (!field.contains(e.relatedTarget as Node | null)) opened = false;
-	}
 
 	let controller: FieldController | undefined;
 
@@ -189,6 +192,12 @@
 				onSlash: (next) => {
 					slash = next;
 				},
+				figureStrings: () => t.strings,
+				refs: () => refScope,
+				refStrings: () => t.strings,
+				onRefs: (next) => {
+					refs = next;
+				},
 				onReview: (id, action) => reviewing.heard(id, action, leafKey),
 				onReviewPoint: (id) => reviewing.point(id),
 				onReviewWriting: (on) => reviewing.writing(on),
@@ -224,6 +233,11 @@
 	});
 
 	$effect(() => {
+		refScope = scopeNow();
+		controller?.refreshRefs();
+	});
+
+	$effect(() => {
 		controller?.setReview(reviewing.textAt(leafKey), reviewing.lit);
 	});
 	$effect(() => {
@@ -247,24 +261,33 @@
 		{
 			'qm-control-box': !unframed,
 			'qm-focus-ring-within': !unframed,
-			'qm-prose-block': block,
-			opened
+			'qm-prose-block': block
 		}
 	]}
 	data-leaf-key={leafKey}
-	onfocusin={onFocusIn}
-	onfocusout={onFocusOut}
 >
 	{#if held}
 		<span id={heldId} class="qm-prose-held-note">{t.strings.proseHeld}</span>
 	{/if}
 </div>
-<SlashMenu
-	menu={slash}
-	leaf={() => controller}
+<TriggerMenu
+	menu={slash && {
+		...slash,
+		rows: slash.items.map((id) => ({ id, name: t.strings.slashName(id) }))
+	}}
+	leaf={() => controller?.el}
 	label={t.strings.slashLabel}
-	name={t.strings.slashName}
 	position={t.strings.slashPosition}
+	onPick={(id) => controller?.slashPick(id)}
+	onPoint={(id) => controller?.slashFocus(id)}
+/>
+<TriggerMenu
+	menu={refs && { ...refs, rows: refs.items }}
+	leaf={() => controller?.el}
+	label={t.strings.refLabel}
+	position={t.strings.slashPosition}
+	onPick={(id) => controller?.refPick(id)}
+	onPoint={(id) => controller?.refFocus(id)}
 />
 
 <style>
@@ -275,6 +298,10 @@
 	 On the editable rather than on the wrapper, which is what makes that line part of the
 	 body: height the wrapper holds is height outside the `contenteditable`, where a press
 	 lands no caret. */
+	.qm-prose-block {
+		/* A figure's parts stand side by side by the leaf's width (`prose.css`). */
+		container-type: inline-size;
+	}
 	.qm-prose-block :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-body));
 	}
@@ -285,18 +312,11 @@
 		font-size: var(--_qm-text-paper);
 		font-family: var(--_qm-font-paper);
 	}
-	/* Paper opens with room to write in: an empty body is the largest target on its card
-	 where one line box made it the smallest. Only while it is empty and the focus is
-	 elsewhere, its one textblock holding nothing but the break ProseMirror stands in an
-	 empty line, so a written body ends on its last line rather than reserving lines it
-	 does not hold. A body the focus entered empty keeps that height until the focus
-	 leaves (`opened`), and one it entered written keeps its own, so no keystroke moves
-	 what is below it: the height changes as the focus arrives or leaves, never under
-	 the caret. The leaf's own editable only: a table cell is an editable inside it, and
-	 holds its one line. */
-	.qm-prose-block:not(.qm-control-box, :focus-within)
-		> :global(.ProseMirror:has(> :only-child > br.ProseMirror-trailingBreak:only-child)),
-	.qm-prose-block.opened:not(.qm-control-box) > :global(.ProseMirror) {
+	/* Paper keeps room to write in, empty or written: an empty body would else be the
+	 smallest target on its card, and a floor that holds at every length leaves what is
+	 below it still while the first lines are typed or cleared. The leaf's own editable
+	 only: a table cell is an editable inside it, and holds its one line. */
+	.qm-prose-block:not(.qm-control-box) > :global(.ProseMirror) {
 		min-height: calc(var(--_qm-paper-lines) * 1em * var(--_qm-leading-body));
 	}
 	/* A ring around the one surface in a card that is paper reads as form chrome, so the

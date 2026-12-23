@@ -8,7 +8,7 @@
  * not fail: another producer's kerning moves an end by more than a point.
  *
  * Usage: node compare.mjs <source.pdf> <render.pdf> [--tolerance <pt>] [--json]
- * A pure XFA source is read from its template's layout, as `form-to-quill.mjs` draws it.
+ * A pure XFA source is read from its template's layout, as `quillmark adopt` draws it.
  *
  * Exits 0 inside the tolerance, 1 outside it, 2 when a file cannot be read.
  */

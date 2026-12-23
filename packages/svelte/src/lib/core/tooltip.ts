@@ -10,6 +10,7 @@
 //   data-qm-tip-side   on the control or an ancestor: the box the tip stands clear of, and
 //                      `bottom` to stand under it. A floating row of controls names itself here,
 //                      so its tips fall on the side away from what the row is about.
+//   data-qm-tip-align  `start` to stand at the control's start edge, for one as wide as its line
 //
 // The tip is decoration for a reader who can see it. It is `aria-hidden` and nothing points at it:
 // the control's `aria-label` is its name and `aria-keyshortcuts` its shortcut. It takes no pointer
@@ -27,6 +28,7 @@ import './tooltip.css';
 const TIP = 'data-qm-tip';
 const KEYS = 'data-qm-tip-keys';
 const SIDE = 'data-qm-tip-side';
+const ALIGN = 'data-qm-tip-align';
 
 const installed = new WeakMap<HTMLElement, { users: number; remove: () => void }>();
 
@@ -91,7 +93,14 @@ function install(root: HTMLElement): () => void {
 		const underFits = under + h <= bottom;
 		const below =
 			holder.getAttribute(SIDE) === 'bottom' ? underFits || !overFits : !overFits && underFits;
-		const x = clamp(across.left + (across.width - w) / 2, left + gap, right - gap - w);
+		const rtl = getComputedStyle(control).direction === 'rtl';
+		const at =
+			control.getAttribute(ALIGN) !== 'start'
+				? across.left + (across.width - w) / 2
+				: rtl
+					? across.right - w
+					: across.left;
+		const x = clamp(at, left + gap, right - gap - w);
 		const y = clamp(below ? under : over, top, bottom - h);
 		tip.style.left = `${x - from.left - origin.clientLeft + origin.scrollLeft}px`;
 		tip.style.top = `${y - from.top - origin.clientTop + origin.scrollTop}px`;

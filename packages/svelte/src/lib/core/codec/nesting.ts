@@ -9,8 +9,10 @@ import { isRemote } from './remote.js';
  *  refused, and `@quillmark/wasm` exports no constant to read it from. */
 export const MAX_NESTING_DEPTH = 12;
 
+const COUNTED = new Set(['list_item', 'blockquote', 'figure']);
+
 /** The most containers any block in `doc` stands inside, counted as the store counts
- *  them: a `list_item` or a `blockquote` is one, the list around an item none, and no
+ *  them: a `list_item`, a `blockquote` or a `figure` is one, the list around an item none, and no
  *  node holds an element (`decode.ts`). */
 function nestingDepth(doc: PMNode): number {
 	const walk = (node: PMNode, depth: number): number => {
@@ -18,7 +20,7 @@ function nestingDepth(doc: PMNode): number {
 		node.forEach((child) => {
 			if (child.isTextblock || child.isAtom) return;
 			const name = child.type.name;
-			const d = depth + (name === 'list_item' || name === 'blockquote' ? 1 : 0);
+			const d = depth + (COUNTED.has(name) ? 1 : 0);
 			deepest = Math.max(deepest, walk(child, d));
 		});
 		return deepest;
