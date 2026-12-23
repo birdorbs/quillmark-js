@@ -96,6 +96,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **A scroll on iOS never waits on the page's thread.** WebKit holds back a scroll that starts over a cancelable `touchmove` listener until the thread has answered it, and that thread paints a page whole, so where the browser sends gesture events their pinch zooms and the touches are only read, passively. A page's raster drops from the screen's density toward 2× once it would hold more than 2²² device pixels, and the pages a zoom leaves stale repaint one off-screen page a frame. Rejected: a passive listener added once a second finger lands, which WebKit does not consult for a touch already under way.
 
+**A body takes no standing mark.** `markField` tells one field's place on the page from its neighbours', and a body is most of its page, so a writer in it would read every line through the tint for the whole session. The arrival wash still plays there, since it ends.
+
 **A lent plane's pointer is the host's.** The preview puts nothing in the plane it lends over a page, and a click or a resting pointer on what a host put there neither picks nor tints (`lentTo`): a box Fill opens would otherwise also send the reader to the editor.
 
 ## Fill

@@ -345,6 +345,15 @@ describe('a reference draws', () => {
 		leaf.destroy();
 	});
 
+	it('the first words of a long caption, its title holding the whole', () => {
+		const caption = 'Average distance of each planet from the Sun';
+		const leaf = body(`![d](a.png)\n\n: ${caption} {#fig:x}\n\nSee @fig:x`);
+		const [cut] = /^Figure: (.*)…$/.exec(drawn(leaf.view).at(-1)!)!.slice(1);
+		expect(caption.startsWith(cut!)).toBe(true);
+		expect(leaf.view.dom.querySelector('p > .qm-atom')!.getAttribute('title')).toBe(caption);
+		leaf.destroy();
+	});
+
 	it('a caption’s words without the reference in it', () => {
 		const leaf = body('![d](a.png)\n\n: After [@vaswani], redrawn {#fig:x}\n\nSee @fig:x');
 		expect(drawn(leaf.view).at(-1)).toBe('Figure: After, redrawn');

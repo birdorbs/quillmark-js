@@ -434,6 +434,17 @@ function cut(name: string): string {
 		: name;
 }
 
+/** How many words of its caption or heading a reference to the leaf's own draws. The kind before
+ *  them says which thing it is, and a sentence of several references otherwise runs to twice the
+ *  length it prints at. An equation keeps its TeX, which tells two apart at its end as often as
+ *  at its start. */
+const WORDS = 3;
+
+function brief(text: string): string {
+	const words = text.split(/\s+/);
+	return words.length > WORDS ? `${words.slice(0, WORDS).join(' ')}…` : text;
+}
+
 /** What `key` names: something the leaf holds, or an entry of the bibliography. `undefined` where
  *  neither holds it, or the engine reported it. */
 function named(host: RefHost, doc: PMNode, key: string): Target | BibEntry | undefined {
@@ -483,7 +494,7 @@ function drawing(
 		const kind = strings.refKind(it.kind);
 		// A caption's full stop would end the sentence that refers to it.
 		const text = it.text.replace(/\.$/, '');
-		return text ? cut(strings.refNamed(kind, text)) : kind;
+		return text ? cut(strings.refNamed(kind, it.kind === 'equation' ? text : brief(text))) : kind;
 	};
 	const parts = items.map(({ key, suffix }, i) => {
 		const it = found[i];
