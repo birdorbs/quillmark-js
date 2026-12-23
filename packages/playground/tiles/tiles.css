@@ -1,0 +1,181 @@
+/* The tiles look, over the shipped editor: a field's label and value stand in one filled,
+   faintly edged tile, and the body is a tile too. It reaches the editor's interior DOM, which
+   is no contract, so this sheet is a spike's and not a host's. */
+
+.tiles {
+	--tile-pad: 12px;
+	--tile-fill: light-dark(#f4f4f5, #333337);
+	--tile-edge: light-dark(#dcdde0, #47474d);
+	--tile-live: light-dark(#fff, #3d3d42);
+	--tile-live-edge: light-dark(#52525b, #b4b6ba);
+}
+
+/* A record that is its whole section hands the tile to its properties. */
+.tiles .qm-field:not(:has(.qm-object-flat)),
+.tiles .qm-object-flat > .qm-object-grid > .qm-object-prop,
+.tiles .qm-card .qm-body-leaf.qm-body-leaf {
+	--_qm-surface: var(--tile-fill);
+	--_qm-surface-well: color-mix(in oklab, var(--_qm-fg) 6%, var(--tile-fill));
+	--_qm-surface-raised: light-dark(#fff, #47474d);
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 18%, transparent);
+	background: var(--tile-fill);
+	border-radius: var(--_qm-radius);
+	box-shadow: inset 0 0 0 1px var(--tile-edge);
+	transition:
+		background-color 120ms,
+		box-shadow 120ms;
+}
+.tiles .qm-field:not(:has(.qm-object-flat)),
+.tiles .qm-object-flat > .qm-object-grid > .qm-object-prop {
+	position: relative;
+	padding: 8px var(--tile-pad);
+	row-gap: 2px;
+	align-content: start;
+}
+.tiles .qm-field:not(:has(.qm-object-flat)):focus-within,
+.tiles .qm-object-flat > .qm-object-grid > .qm-object-prop:focus-within,
+.tiles .qm-card .qm-body-leaf.qm-body-leaf:focus-within {
+	--_qm-surface: var(--tile-live);
+	background: var(--tile-live);
+	box-shadow: inset 0 0 0 1.5px var(--tile-live-edge);
+}
+
+.tiles .qm-fields,
+.tiles .qm-object-flat > .qm-object-grid {
+	--row-gap: 8px;
+	column-gap: 8px;
+}
+
+/* The value draws no box of its own: the tile is the box. */
+.tiles .qm-field :is(.qm-control-box, .qm-input):not(.qm-array-table *, .qm-member-title-input) {
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	border-radius: 0;
+	padding-inline: 0;
+	padding-block: 2px;
+}
+/* A tile's one value reaches the tile's edges, so a press on the padding lands in it. */
+.tiles
+	:is(
+		.qm-field > .qm-field-stack > .qm-field-control,
+		.qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack
+	)
+	> :is(.qm-control-box, .qm-input),
+.tiles
+	:is(
+		.qm-field > .qm-field-stack > .qm-field-control,
+		.qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack
+	)
+	> :is(.qm-select-wrap, .qm-date-wrap)
+	> .qm-control-box {
+	width: calc(100% + 2 * var(--tile-pad));
+	box-sizing: border-box;
+	margin: 0 calc(-1 * var(--tile-pad)) -8px;
+	padding: 2px var(--tile-pad) 8px;
+}
+
+/* On the editable itself, where a press on it places the caret. */
+.tiles
+	:is(
+		.qm-field > .qm-field-stack > .qm-field-control,
+		.qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack
+	)
+	> .qm-prose.qm-control-box {
+	padding: 0;
+}
+.tiles
+	:is(
+		.qm-field > .qm-field-stack > .qm-field-control,
+		.qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack
+	)
+	> .qm-prose.qm-control-box
+	> .ProseMirror {
+	padding: 2px var(--tile-pad) 8px;
+}
+
+/* A value nested in a tile sits on a rule, which marks the one the caret is in. */
+.tiles
+	.qm-object:not(.qm-object-flat, .qm-object-bare)
+	:is(.qm-control-box, .qm-input):not(.qm-element-summary, .qm-array-table *),
+.tiles .qm-array-rows.joined > .qm-array-row > :is(.qm-input, .qm-control-box) {
+	box-shadow: inset 0 -1px 0 var(--_qm-well-edge);
+}
+.tiles
+	.qm-object:not(.qm-object-flat, .qm-object-bare)
+	:is(.qm-control-box, .qm-input):not(.qm-element-summary, .qm-array-table *):focus-within,
+.tiles .qm-array-rows.joined > .qm-array-row > :is(.qm-input, .qm-control-box):focus-within {
+	box-shadow: inset 0 -1.5px 0 var(--tile-live-edge);
+}
+.tiles .qm-array-foot {
+	margin-inline-start: -4px;
+}
+.tiles .qm-array-rows.joined > .qm-array-row > :is(.qm-input, .qm-control-box) {
+	padding-block: 6px;
+}
+.tiles .qm-array-rows.joined .qm-row-btn {
+	min-height: 0;
+}
+
+/* Today stands in the tile's label line, where a half-width date leaves it room. */
+.tiles .qm-field .qm-date-today:not(.qm-array-table *) {
+	position: absolute;
+	inset-block-start: -22px;
+	inset-inline-end: 0;
+	margin: 0;
+	padding-inline: 4px;
+	background: var(--tile-live);
+	opacity: 0;
+	pointer-events: none;
+}
+.tiles .qm-field:focus-within .qm-date-wrap:focus-within .qm-date-today:not(.qm-array-table *) {
+	opacity: 1;
+	pointer-events: auto;
+}
+/* Two short fields share a row on a phone. */
+@container (min-width: 19rem) and (max-width: 27.99rem) {
+	.tiles .qm-fields.qm-tracks {
+		--cols: 2;
+		--cols-half: 1;
+		--tail-odd: 1 / -1;
+		--tail-lone: 1 / -1;
+	}
+	/* A date with a time is too long for half a phone. */
+	.tiles .qm-field.cell:has(.qm-date-segment:nth-of-type(n + 7)) {
+		grid-column: 1 / -1;
+	}
+}
+
+/* An error is the tile's, not a box inside it. */
+.tiles .qm-field:not(:has(.qm-object-flat)):has(> .qm-field-stack > .qm-diag-list),
+.tiles .qm-object-flat > .qm-object-grid > .qm-object-prop:has(> .qm-prop-stack > .qm-diag-list) {
+	background: color-mix(in oklab, var(--_qm-danger) 12%, var(--tile-fill));
+	box-shadow: inset 0 0 0 2px var(--_qm-danger);
+}
+.tiles .qm-field .qm-diag-list {
+	margin-block-start: 8px;
+}
+
+/* The body, one more tile. */
+.tiles .qm-card .qm-body-leaf.qm-body-leaf {
+	margin: 0 var(--_qm-column);
+	padding: 0;
+	outline: none;
+}
+.tiles .qm-card .qm-body-leaf.qm-body-leaf::after {
+	display: none;
+}
+.tiles .qm-card .qm-body-leaf > * > .ProseMirror,
+.tiles .qm-card .qm-body-leaf .qm-prose > .ProseMirror {
+	padding-block: 10px;
+	padding-inline-start: var(--tile-pad);
+	padding-inline-end: max(var(--tile-pad), calc(100% - var(--_qm-measure)));
+}
+
+@media (forced-colors: active) {
+	.tiles .qm-field:not(:has(.qm-object-flat)),
+	.tiles .qm-object-flat > .qm-object-grid > .qm-object-prop,
+	.tiles .qm-body-leaf {
+		border: 1px solid CanvasText;
+	}
+}

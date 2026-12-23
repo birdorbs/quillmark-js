@@ -1,0 +1,270 @@
+<!--
+  The tiles spike: the shipped editor under `tiles.css`, with a switch back to its own look.
+  The preview's engine is fetched when the preview is first shown, since it is most of the
+  page's weight and a phone opens on the editor alone.
+-->
+<script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
+	import type { Workspace, WorkspaceState } from '@quillmark/svelte';
+	import { loadSuite } from '@quillmark/fonts';
+	import type { Document, Engine, Quill } from '@quillmark/wasm';
+	import { memoryStore } from '../src/routes/attachments';
+	import './tiles.css';
+
+	const DOCS = [
+		['invoice', 'Invoice'],
+		['usaf_memo', 'Long memo'],
+		['showcase', 'All fields']
+	] as const;
+
+	/** A body several screens long on a phone: whether one tile holds that much is what the
+	 *  spike has to answer. */
+	const LONG_BODY = [
+		'Each group reviews every office of record it owns by the suspense in the subject line. This memorandum sets the schedule, the standard each office is checked against, and what a group sends back.',
+		'Group records custodians confirm these things for each office:',
+		'- The file plan lists every series the office keeps, with its disposition authority.\n- Files past cutoff are staged for retirement or destruction.\n- Electronic folders carry the same titles as the file plan.\n- Access lists match the current roster.',
+		'**Schedule.** Offices finish their own check in the first two weeks. Custodians visit in the third week, starting with the offices that had findings last year. The fourth week is held for corrections, so no office should plan to begin its check then.',
+		'**Findings.** A finding names the series, what is wrong with it and who will correct it. Record a finding even where the office fixed it during the visit, since the staff counts them to decide which offices need training. Do not send the files themselves.',
+		'1. Write the finding on the checklist beside the series it concerns.\n2. Agree a correction date with the office chief.\n3. Return to the office on that date and close the finding.',
+		'**Electronic records.** Most findings last year were in shared drives rather than cabinets. Look for folders named for a person instead of a series, drafts kept beside the signed copy, and folders nobody has opened since the last review. Move what belongs to a series into it, and list the rest for the staff to decide.',
+		'**Retirement.** Files staged for retirement need a completed transfer list on the outside of each box and a copy inside it. Boxes without one are returned to the office. Call the staging area before bringing more than ten boxes at once.',
+		'**Training.** New custodians attend the one-hour session before their first visit. Custodians who attended last year may take the short refresher instead. Offices may send an alternate, who follows the same rule.',
+		'Each group commander signs the checklist and returns it with the list of open findings. A group with nothing open still returns the checklist, marked with no findings, so that the review can close on time.'
+	].join('\n\n');
+
+	interface Open {
+		quill: Quill;
+		doc: Document;
+		ws: Workspace;
+	}
+
+	const images = memoryStore();
+	const quills = new Map<string, Promise<Quill>>();
+	async function fetchQuill(name: string): Promise<Quill> {
+		const answer = await fetch(new URL(`quills/${name}.json`, document.baseURI));
+		if (!answer.ok) throw new Error(`the sample answered ${answer.status}`);
+		const files: { path: string; text?: string; base64?: string }[] = await answer.json();
+		const { Quill } = await init();
+		return Quill.fromTree(
+			new Map(
+				files.map(({ path, text, base64 }) => [
+					path,
+					text === undefined
+						? Uint8Array.from(atob(base64 ?? ''), (c) => c.charCodeAt(0))
+						: new TextEncoder().encode(text)
+				])
+			)
+		);
+	}
+	function quillOf(name: string): Promise<Quill> {
+		const held = quills.get(name) ?? fetchQuill(name);
+		quills.set(name, held);
+		held.catch(() => quills.delete(name));
+		return held;
+	}
+	let wantEngine: () => void;
+	const engine = new Promise<void>((go) => (wantEngine = go)).then(async (): Promise<Engine> => {
+		const [fonts, { Engine }] = await Promise.all([loadSuite(), import('@quillmark/wasm')]);
+		return new Engine({ fonts });
+	});
+
+	const themed = document.documentElement.dataset.theme;
+	let dark = $state(
+		themed ? themed === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+	);
+	let tiles = $state(true);
+	let paged = $state(matchMedia('(min-width: 60rem)').matches);
+	let picked = $state<string>(DOCS[0][0]);
+	let open = $state.raw<Open>();
+	let now = $state.raw<WorkspaceState>();
+	let error = $state<string>();
+	let editor = $state.raw<ReturnType<typeof VisualEditor>>();
+	let preview = $state.raw<ReturnType<typeof Preview>>();
+	let generation = 0;
+
+	$effect(() => {
+		document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+	});
+	$effect(() => {
+		if (paged) wantEngine();
+	});
+
+	async function show(name: string): Promise<void> {
+		const mine = ++generation;
+		const was = open;
+		open = undefined;
+		now = undefined;
+		error = undefined;
+		if (was) void was.ws.dispose(tick).then(() => was.doc.free());
+		try {
+			await init();
+			const quill = await quillOf(name);
+			if (mine !== generation) return;
+			const doc = quill.exampleDocument() ?? quill.seedDocument();
+			if (name === 'usaf_memo') quill.writer(doc).revise({}, LONG_BODY);
+			const ws = createWorkspace({
+				engine,
+				quill,
+				doc,
+				attachments: images,
+				editor: () => editor,
+				preview: () => preview,
+				onState: (next) => {
+					if (mine === generation) now = next;
+				}
+			});
+			now = ws.state;
+			open = { quill, doc, ws };
+		} catch (e) {
+			if (mine === generation) error = e instanceof Error ? e.message : String(e);
+		}
+	}
+
+	onMount(() => void show(picked));
+</script>
+
+<div class={['page', { paged }]}>
+	<header>
+		<select id="doc" aria-label="Document" bind:value={picked} onchange={() => void show(picked)}>
+			{#each DOCS as [name, title] (name)}<option value={name}>{title}</option>{/each}
+		</select>
+		<div class="pair" role="group" aria-label="Field style">
+			<button aria-pressed={tiles} onclick={() => (tiles = true)}>Tiles</button>
+			<button aria-pressed={!tiles} onclick={() => (tiles = false)}>Lines</button>
+		</div>
+		<button class="verb" onclick={() => (dark = !dark)}>{dark ? 'Light' : 'Dark'}</button>
+		<button class="verb" aria-pressed={paged} onclick={() => (paged = !paged)}>Page</button>
+	</header>
+	<main>
+		<section class={['edit', { tiles }]} aria-label="Editor">
+			{#if error}
+				<p class="note">This document didn't open: {error}</p>
+			{:else if open && now}
+				{#key open}
+					<VisualEditor
+						bind:this={editor}
+						doc={open.doc}
+						quill={open.quill}
+						diagnostics={now.diagnostics}
+						{...open.ws.editor}
+					/>
+				{/key}
+			{:else}
+				<p class="note">Opening the editor…</p>
+			{/if}
+		</section>
+		{#if paged}
+			<section class="paper" aria-label="Page">
+				{#if open && now?.session}
+					{#key now.session}
+						<Preview bind:this={preview} session={now.session} {...open.ws.preview} />
+					{/key}
+				{:else if now?.status === 'refused'}
+					<p class="note">{now.refused[0]?.message}</p>
+				{:else}
+					<p class="note">Loading the page preview. The first time is about 32 MB.</p>
+				{/if}
+			</section>
+		{/if}
+	</main>
+</div>
+
+<style>
+	:global(:root) {
+		--qm-bg: light-dark(#fff, #272729);
+		--qm-fg: light-dark(#1c1c1c, #d7dadc);
+		--qm-font: 'Inter Variable', system-ui, sans-serif;
+		--qm-font-paper-size: 0.875rem;
+	}
+	:global(body) {
+		margin: 0;
+		background: light-dark(#f2f2f2, #1a1a1c);
+		color: var(--qm-fg);
+		font: 14px/1.4 var(--qm-font);
+	}
+	.page {
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 8px 12px;
+		border-bottom: 1px solid light-dark(#ddd, #3b3c3e);
+	}
+	select,
+	button {
+		min-height: 40px;
+		padding: 0 12px;
+		border: 1px solid light-dark(#cfd3d6, #4a4a50);
+		border-radius: 8px;
+		background: var(--qm-bg);
+		color: inherit;
+		font: inherit;
+		font-weight: 500;
+		cursor: pointer;
+	}
+	header button {
+		flex: none;
+	}
+	select {
+		flex: 1 1 5rem;
+		min-width: 0;
+		font-size: 16px;
+	}
+	.pair {
+		display: flex;
+	}
+	.pair button:first-child {
+		border-radius: 8px 0 0 8px;
+	}
+	.pair button:last-child {
+		border-radius: 0 8px 8px 0;
+		border-left: 0;
+	}
+	.pair button[aria-pressed='true'] {
+		background: var(--qm-fg);
+		color: var(--qm-bg);
+	}
+	.verb[aria-pressed='true'] {
+		background: var(--qm-fg);
+		color: var(--qm-bg);
+	}
+	button:focus-visible,
+	select:focus-visible {
+		outline: 2px solid light-dark(#71717a, #a1a1aa);
+		outline-offset: 1px;
+	}
+	main {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+	}
+	.paged main {
+		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	section {
+		min-width: 0;
+		min-height: 0;
+		overflow: auto;
+	}
+	.paper {
+		border-top: 1px solid light-dark(#ddd, #3b3c3e);
+	}
+	.note {
+		padding: 16px;
+		margin: 0;
+	}
+	@media (width >= 60rem) {
+		.paged main {
+			grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+		}
+		.paper {
+			border-top: 0;
+			border-left: 1px solid light-dark(#ddd, #3b3c3e);
+		}
+	}
+</style>
