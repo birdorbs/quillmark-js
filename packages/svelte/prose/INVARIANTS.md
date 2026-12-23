@@ -26,6 +26,8 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **One step in means "belongs to the name above".** A section's fields, an object's cells and the fields a choice unfolds all stand one `--_qm-nest` in, and the card's own fields and body stand on the column, so a field's edge says what it is part of and the text after an open section is not read as the section's. An open section's line runs down that step, a card holding one open at a time and its fields running past a phone's screen; an object's step is short and draws none.
 
+**A pane scrolls down and never sideways.** The page is as wide as its pane, so nothing stands off to the side to be reached, and what is wider than the column, as a table is, scrolls in a box of its own that ends inside the pane. The pane takes no sideways bounce either, `overscroll-behavior` being `none` on that axis, and hides what passes its edge, so a construct that can grow wide brings its own scroller. Rejected: `overflow: auto` on both axes, under which a focus ring's reach or a table's padding let a finger drag the whole form off its labels and leave it there.
+
 **A field is narrow only where another shares its row.** One with no neighbour takes the row whatever its type, in a card and in a record alike. Rejected: a width per type, which left an empty half that read as a missing field and drew two pickers in a column at two widths.
 
 ## The boundary
