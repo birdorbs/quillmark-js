@@ -1,0 +1,497 @@
+/* The flat page, over the shipped editor: one surface, no cards. Fields rise off it, a run of
+   one-line fields as one panel of rows and anything longer as a tile; the body lies on it as
+   the page's own text. It reaches the editor's interior DOM, which is no contract, so this
+   sheet is a spike's and not a host's. `flat.ts` sets `data-row`, `data-title`, `data-peek`. */
+
+.flat {
+	--qm-bg: light-dark(#fafafa, #1a1a1c);
+	--qm-font-paper-size: 1rem;
+	--line: light-dark(#b4b4bb, #5d5d66);
+	--fill: light-dark(#fff, #29292d);
+	--edge: light-dark(#d0d0d6, #4c4c55);
+	--live: light-dark(#fff, #34343a);
+	--live-edge: light-dark(#52525b, #b4b6ba);
+	--lift: 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
+	--pad: 12px;
+	--row: 10px;
+	--label: 6.75rem;
+	position: relative;
+	background: var(--qm-bg);
+	scroll-padding-block: 64px 32px;
+}
+@media (width >= 40rem) {
+	.flat {
+		--label: 11rem;
+		--row: 8px;
+	}
+}
+.flat .qm-editor {
+	background: transparent;
+	/* The card rules overhang to the pane's edges. */
+	overflow-x: clip;
+}
+.flat .qm-card {
+	border-radius: 0;
+	padding-inline: 0;
+	background: transparent;
+}
+.flat .qm-card-meta.qm-meta-top {
+	border: 0;
+}
+
+/* Type, in one ladder: the page's title, a card's, a heading in the text, the text, and
+   under them the voice of the settings. */
+.flat [data-title] {
+	display: block;
+	margin: 0 var(--_qm-column) 4px;
+}
+.flat [data-title] .qm-control-box,
+.flat [data-title] .ProseMirror {
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	font-size: 1.5rem;
+	font-weight: 700;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+}
+.flat :is(.qm-card-title-sizer, .qm-card-title-static) {
+	font-size: 1.25rem;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+}
+.flat .qm-body-leaf .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+	margin-block-start: 1.25em;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.35;
+}
+.flat .qm-body-leaf .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child {
+	margin-block-start: 0;
+}
+
+@media (width >= 40rem) {
+	.flat [data-title] .ProseMirror {
+		font-size: 1.75rem;
+	}
+	.flat :is(.qm-card-title-sizer, .qm-card-title-static) {
+		font-size: 1.375rem;
+	}
+	.flat .qm-body-leaf .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+		font-size: 1.125rem;
+	}
+}
+
+/* The page's own place: a card's name holds the top while the card is being read, and the
+   document's holds it until the first card. */
+.flat .place {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	height: 0;
+}
+.flat .place span {
+	display: block;
+	height: 48px;
+	box-sizing: border-box;
+	padding-inline: var(--place-start, 20px);
+	overflow: hidden;
+	background: var(--qm-bg);
+	font-size: 0.9375rem;
+	font-weight: 650;
+	line-height: 48px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	visibility: hidden;
+	opacity: 0;
+	transition: opacity 120ms;
+}
+.flat .place.shown span {
+	visibility: visible;
+	opacity: 1;
+}
+.flat .qm-card-header {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	min-height: 48px;
+	margin-block-end: -8px;
+	background: var(--qm-bg);
+}
+.flat :is(.place.shown, .qm-card-header)::after {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	top: 48px;
+	height: 10px;
+	background: linear-gradient(var(--qm-bg), transparent);
+	pointer-events: none;
+}
+.flat .qm-card-controls button {
+	width: 40px;
+	min-width: 40px;
+}
+.flat .qm-card .qm-card-controls {
+	opacity: 1;
+	color: var(--_qm-ink-label);
+}
+
+/* The seam between two cards: the rule runs the pane's width, and the control that puts a
+   card there stands on it. */
+.flat .qm-add-card:not(.qm-add-card-marked) {
+	position: relative;
+	justify-content: center;
+	margin-block: 12px 0;
+}
+.flat .qm-add-card:not(.qm-add-card-marked)::before {
+	content: '';
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline: -100vw;
+	height: 1px;
+	background: var(--line);
+}
+.flat .qm-add-card:not(.qm-add-card-marked) .qm-add-btn {
+	width: 44px;
+	height: 44px;
+	background: none;
+	opacity: 1;
+}
+.flat .qm-add-card:not(.qm-add-card-marked) .qm-add-btn::before {
+	content: '';
+	z-index: 1;
+	width: 24px;
+	height: 24px;
+	box-sizing: border-box;
+	border: 1px solid var(--line);
+	border-radius: 50%;
+	background:
+		linear-gradient(currentColor, currentColor) center / 10px 1.5px no-repeat,
+		linear-gradient(currentColor, currentColor) center / 1.5px 10px no-repeat,
+		var(--qm-bg);
+}
+.flat .qm-add-card .qm-add-btn:is(:hover, [data-state='open'])::before {
+	border-color: var(--live-edge);
+	color: var(--_qm-ink);
+}
+
+/* Sections: the settings' voice, a step under the text, and shut, each says what it holds. */
+.flat .qm-groups {
+	gap: 0;
+	margin: 4px var(--_qm-column) 0;
+}
+.flat .qm-group {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.flat .qm-group-head {
+	min-height: 36px;
+	padding-inline: 0;
+}
+.flat .qm-group-header {
+	flex: none;
+	padding: 4px 0;
+	font-size: 0.875rem;
+	font-weight: 550;
+}
+.flat .qm-group-header .qm-group-chevron {
+	/* The glyph's own side bearing, so its stroke stands on the panels' edge. */
+	margin-inline-start: -4px;
+}
+.flat .qm-group:not(.qm-open) .qm-field-hint {
+	display: none;
+}
+.flat .qm-group:not(.qm-open) .qm-group-head::after {
+	content: attr(data-peek);
+	flex: 1;
+	min-width: 0;
+	margin-inline-start: 8px;
+	overflow: hidden;
+	font-size: 0.875rem;
+	color: color-mix(in oklab, var(--_qm-ink-label) 85%, var(--qm-bg));
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.flat .qm-group-panel-inner {
+	margin-inline: 0;
+	padding-inline: 0;
+}
+.flat .qm-group-panel-inner > .qm-fields {
+	padding-block: 2px 10px;
+}
+
+/* A field stands on one of two raised surfaces: a row of a panel, or a tile. */
+.flat .qm-fields,
+.flat .qm-object-flat > .qm-object-grid {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+.flat :where([data-row]:not([data-row='nested'])),
+.flat .qm-fields > .qm-field:not([data-row], [data-title], :has(.qm-object-flat)),
+.flat .qm-object-flat > .qm-object-grid > .qm-object-prop:not([data-row]) {
+	--_qm-surface: var(--fill);
+	--_qm-surface-well: color-mix(in oklab, var(--_qm-fg) 6%, var(--fill));
+	--_qm-surface-raised: light-dark(#fff, #47474d);
+	--_qm-well-edge: color-mix(in oklab, var(--_qm-fg) 18%, transparent);
+	position: relative;
+	box-sizing: border-box;
+	border: 1px solid var(--edge);
+	border-radius: var(--_qm-radius);
+	background: var(--fill);
+	box-shadow: var(--lift);
+}
+.flat .qm-fields > .qm-field:not([data-row], [data-title], :has(.qm-object-flat)),
+.flat .qm-object-flat > .qm-object-grid > .qm-object-prop:not([data-row]) {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-block: 4px;
+	padding: 8px var(--pad);
+}
+.flat .qm-fields > .qm-field:not([data-row], [data-title], :has(.qm-object-flat)):focus-within {
+	background: var(--live);
+	border-color: var(--live-edge);
+}
+
+.flat [data-row] {
+	display: grid;
+	grid-template: auto / var(--label) minmax(0, 1fr);
+	column-gap: 12px;
+	row-gap: 0;
+	align-items: start;
+	padding: 0 var(--pad);
+}
+.flat [data-row]:is([data-row='first'], [data-row='mid']) {
+	border-block-end: 0;
+	border-end-start-radius: 0;
+	border-end-end-radius: 0;
+	box-shadow: none;
+}
+.flat [data-row]:is([data-row='last'], [data-row='mid']) {
+	border-block-start: 0;
+	border-start-start-radius: 0;
+	border-start-end-radius: 0;
+}
+.flat [data-row]:is([data-row='first'], [data-row='only']) {
+	margin-block-start: 4px;
+}
+.flat [data-row]:is([data-row='last'], [data-row='only']) {
+	margin-block-end: 4px;
+}
+.flat [data-row]:not([data-row='nested']) {
+	isolation: isolate;
+}
+.flat [data-row]:not([data-row='nested'])::before {
+	content: '';
+	z-index: -1;
+	position: absolute;
+	inset: 2px;
+	border-radius: calc(var(--_qm-radius) - 2px);
+	pointer-events: none;
+}
+.flat [data-row]:not([data-row='nested']):focus-within::before {
+	background: var(--live);
+	box-shadow: inset 0 0 0 1.5px var(--live-edge);
+}
+.flat [data-row] .qm-select-chevron {
+	margin-inline-end: 0;
+}
+.flat [data-row] > .qm-field-label-row {
+	position: static;
+	padding-block: var(--row);
+}
+.flat [data-row] > .qm-field-label-row > .qm-field-label {
+	line-height: 1.25rem;
+}
+.flat [data-row] > .qm-field-label-row > .qm-field-default {
+	display: none;
+}
+/* The way back to a default stands at the value's end, where the label keeps its line. */
+.flat [data-row] > .qm-field-label-row > .qm-field-reset {
+	position: absolute;
+	inset-block-start: var(--row);
+	inset-inline-end: var(--pad);
+	z-index: 1;
+	padding-inline-start: 8px;
+	background: var(--live);
+	line-height: 1.25rem;
+	pointer-events: none;
+}
+.flat [data-row]:is(:hover, :focus-within) > .qm-field-label-row > .qm-field-reset {
+	pointer-events: auto;
+}
+.flat [data-row]:hover:not(:focus-within) > .qm-field-label-row > .qm-field-reset {
+	background: var(--fill);
+}
+.flat [data-row]:has(.qm-select-wrap) > .qm-field-label-row > .qm-field-reset {
+	inset-inline-end: calc(var(--pad) + 24px);
+}
+
+/* The value draws no box of its own, and its press reaches the row's edge. */
+.flat
+	:where(.qm-field:not([data-title]))
+	:is(.qm-control-box, .qm-input):not(.qm-array-table *, .qm-matrix *) {
+	background: transparent;
+	box-shadow: none;
+	outline: none;
+	border-radius: 0;
+	padding-inline: 0;
+}
+.flat [data-row] :is(.qm-control-box, .qm-input):not(.qm-array-table *) {
+	box-sizing: border-box;
+	width: calc(100% + var(--pad));
+	margin-inline-end: calc(-1 * var(--pad));
+	padding: var(--row) var(--pad) var(--row) 0;
+	line-height: 1.25rem;
+}
+.flat [data-row] :is(.qm-prose, .qm-prose-value).qm-control-box:not(.qm-array-table *) {
+	padding: 0;
+}
+.flat [data-row] :is(.qm-prose, .qm-prose-value).qm-control-box > .ProseMirror {
+	padding: var(--row) var(--pad) var(--row) 0;
+	line-height: 1.25rem;
+}
+.flat [data-row] .qm-toggle-wrap {
+	min-height: calc(1.25rem + 2 * var(--row));
+}
+.flat [data-row] .qm-date-today {
+	position: absolute;
+	inset-block-start: var(--row);
+	inset-inline-end: var(--pad);
+	height: 1.25rem;
+	min-height: 0;
+	align-items: center;
+	margin: 0;
+	padding: 0 0 0 4px;
+	background: var(--live);
+	opacity: 0;
+	pointer-events: none;
+}
+.flat [data-row]:has(.qm-field-reset) .qm-date-today {
+	inset-inline-end: calc(var(--pad) + 44px);
+}
+.flat [data-row] .qm-date-wrap:focus-within .qm-date-today {
+	opacity: 1;
+	pointer-events: auto;
+}
+@media (width < 40rem) {
+	/* Its glyph alone, where a date and a way back already fill the row. */
+	.flat [data-row]:has(.qm-field-reset) .qm-date-today {
+		gap: 0;
+		font-size: 0;
+	}
+}
+.flat [data-row] .qm-diag-list {
+	padding-block-end: var(--row);
+}
+
+/* What a choice unfolds, and a record's own members, are rows of the same two columns. */
+.flat [data-row] :is(.qm-field-stack, .qm-field-control):has(> .qm-field-control > .qm-variant),
+.flat [data-row] .qm-field-control:has(> .qm-variant),
+.flat [data-row] .qm-variant {
+	display: contents;
+}
+.flat [data-row] .qm-variant > .qm-select-wrap {
+	grid-column: 2;
+}
+.flat .qm-variant > .qm-object {
+	grid-column: 1 / -1;
+}
+.flat .qm-field :is(.qm-variant > .qm-object, .qm-object:not(.qm-object-flat, .qm-object-bare)) {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.flat .qm-object:not(.qm-object-flat, .qm-object-bare) > .qm-object-grid {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+}
+.flat [data-row='nested'] {
+	padding: 0;
+}
+.flat [data-row='nested'] > .qm-field-label-row {
+	padding-inline-start: 12px;
+}
+.flat [data-row='nested']:focus-within :is(.qm-control-box, .qm-input) {
+	box-shadow: inset 0 -1.5px 0 var(--live-edge);
+}
+
+/* A row with nothing in it still says that it can hold something. */
+.flat [data-row] .ProseMirror {
+	min-height: 0;
+}
+.flat
+	[data-row]
+	.ProseMirror
+	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
+	content: 'Empty';
+	float: left;
+	height: 0;
+	color: color-mix(in oklab, var(--_qm-ink-label) 80%, var(--fill));
+	pointer-events: none;
+}
+.flat [data-row] .qm-input::placeholder {
+	color: color-mix(in oklab, var(--_qm-ink-label) 80%, var(--fill));
+}
+
+/* A list's rows part on a hairline. */
+.flat .qm-array-rows.joined > .qm-array-row > :is(.qm-input, .qm-control-box) {
+	padding-block: 6px;
+	padding-inline-end: 32px;
+	box-shadow: inset 0 -1px 0 var(--_qm-well-edge);
+}
+.flat .qm-array-rows.joined > .qm-array-row > :is(.qm-input, .qm-control-box):focus-within {
+	box-shadow: inset 0 -1.5px 0 var(--live-edge);
+}
+.flat .qm-array-rows.joined .qm-row-btn {
+	min-height: 0;
+}
+.flat .qm-array-row.standing :is(.qm-control-box, .qm-input) {
+	padding-inline-end: 0;
+}
+.flat .qm-array-foot {
+	margin-inline-start: -4px;
+}
+.flat .qm-member-title-input {
+	background: transparent;
+	box-shadow: none;
+}
+
+.flat [data-row]:not([data-row='nested']):has(.qm-diag-list),
+.flat .qm-fields > .qm-field:not([data-row], [data-title]):has(> .qm-field-stack > .qm-diag-list) {
+	background: color-mix(in oklab, var(--_qm-danger) 12%, var(--fill));
+	border-color: var(--_qm-danger);
+}
+
+/* The body, which is the page. */
+.flat .qm-card .qm-body-leaf.qm-body-leaf {
+	margin: 4px var(--_qm-column) 0;
+	padding: 12px 0;
+	outline: none;
+}
+.flat .qm-card .qm-body-leaf.qm-body-leaf::after {
+	display: none;
+}
+.flat .qm-card .qm-body-leaf .ProseMirror {
+	padding-inline: 0 max(0px, calc(100% - var(--_qm-measure)));
+	line-height: 1.6;
+}
+.flat .qm-body-leaf .ProseMirror .qm-prose-placeholder[data-placeholder]::after {
+	font-style: normal;
+}
+.flat .ProseMirror hr {
+	width: 4rem;
+	margin: 20px auto;
+	border-top: 2px solid var(--line);
+	border-radius: 1px;
+}
+
+@media (forced-colors: active) {
+	.flat .qm-add-card .qm-add-btn::before {
+		forced-color-adjust: none;
+	}
+}

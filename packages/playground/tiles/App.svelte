@@ -10,16 +10,18 @@
 	import { loadSuite } from '@quillmark/fonts';
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
+	import { dropTips, keepOpen, markRows, numberCards, raiseTitle } from '../sheet/flat';
 	import './tiles.css';
+	import '../sheet/flat.css';
 
-	/** `solo` holds the page to the Sheet look, with no switch to another. */
+	/** `solo` is the flat page alone, with no switch to another look. */
 	let { solo = false }: { solo?: boolean } = $props();
 
 	const DOCS = [
-		['replies', 'Replies', 'usaf_memo'],
-		['invoice', 'Invoice', 'invoice'],
-		['usaf_memo', 'Long memo', 'usaf_memo'],
-		['showcase', 'All fields', 'showcase']
+		['replies', 'Replies', 'usaf_memo', 'Subject'],
+		['invoice', 'Invoice', 'invoice', 'Invoice number'],
+		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
+		['showcase', 'All fields', 'showcase', 'Title']
 	] as const;
 
 	/** A body with a rule in it, over cards with bodies of their own: the two kinds of line a
@@ -189,7 +191,10 @@
 			if (text) said.push(text);
 			if (said.length === 4) break;
 		}
-		return said.join(' · ') || 'Nothing filled in';
+		if (said.length) return said.join(' · ');
+		return solo && panel.querySelector('[data-default], [data-ghosted]:not([data-ghosted=hint])')
+			? 'Defaults'
+			: 'Nothing filled in';
 	}
 
 	let pane = $state<HTMLElement>();
@@ -221,6 +226,41 @@
 		}
 		requestAnimationFrame(hold);
 	}
+	let place = $state('');
+	let placed = $state(false);
+	let start = $state(20);
+	$effect(() => {
+		if (!pane || !solo || !open) return;
+		const name = DOCS.find(([id]) => id === picked)?.[3] ?? '';
+		const within = pane;
+		let title: HTMLElement | undefined;
+		const where = () => {
+			if (!title?.isConnected) return void (placed = false);
+			const at = title.getBoundingClientRect();
+			placed = at.bottom < within.getBoundingClientRect().top + 8;
+			start = at.left - within.getBoundingClientRect().left;
+		};
+		const settle = () => {
+			title = raiseTitle(within, name);
+			place = title?.querySelector('.ProseMirror')?.textContent ?? '';
+			markRows(within);
+			numberCards(within);
+			dropTips(within);
+			where();
+		};
+		const watch = new MutationObserver(settle);
+		watch.observe(within, { childList: true, characterData: true, subtree: true });
+		within.addEventListener('scroll', where, { passive: true });
+		within.addEventListener('focusout', settle);
+		const release = keepOpen(within);
+		settle();
+		return () => {
+			watch.disconnect();
+			within.removeEventListener('scroll', where);
+			within.removeEventListener('focusout', settle);
+			release();
+		};
+	});
 	$effect(() => {
 		void [open, sections, tiles];
 		if (!pane || !tiles) return;
@@ -236,7 +276,7 @@
 		const settle = () => {
 			peek();
 			const stacks = pane?.querySelectorAll('.qm-groups').length ?? 0;
-			if (stacks === cards) return;
+			if (solo || stacks === cards) return;
 			cards = stacks;
 			arrange();
 		};
@@ -280,9 +320,21 @@
 	<main>
 		<section
 			bind:this={pane}
-			class={['edit', tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]]}
+			class={[
+				'edit',
+				solo ? 'flat' : tiles && ['tiles', `sections-${sections}`, { sheet: look === 'sheet' }]
+			]}
 			aria-label="Editor"
 		>
+			{#if solo}
+				<div
+					class={['place', { shown: placed }]}
+					style:--place-start="{start}px"
+					aria-hidden="true"
+				>
+					<span>{place}</span>
+				</div>
+			{/if}
 			{#if error}
 				<p class="note">This document didn't open: {error}</p>
 			{:else if open && now}
@@ -292,6 +344,7 @@
 						doc={open.doc}
 						quill={open.quill}
 						diagnostics={now.diagnostics}
+						strings={solo ? { bodyGhost: 'Start writing…' } : undefined}
 						{...open.ws.editor}
 					/>
 				{/key}
