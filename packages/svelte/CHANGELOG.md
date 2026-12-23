@@ -10,6 +10,8 @@
 
 **One mark, one meaning.** The accent ring is keyboard focus alone, the box or row being typed in has the dark edge, pink is only a refused value, and a bibliography's warning is no longer red. A character count darkens at its limit and turns red past it.
 
+**The format bar, its link prompt and the `@` menu fit a phone.** The bar scrolls sideways where it is wider than the pane, its font picker last. Escape in the link prompt goes back to the selection.
+
 **Shorter words, and one word for each thing.** Errors say what to enter, a card is "deleted", a listing is "Code" and a heading "Heading" in the `@` menu, and a value that is not among a field's choices, holds several lines or holds formatting is said plainly. New strings: `undoDeleted`, `diagNumberComma`, `diagNotAChoice`, `diagNoTitle`, `diagOneLine`, `diagFormatting`, `diagEntryLeftOut`, `diagInside`, `refRowKind`. `noCardKinds` and `arrayDrag` are gone.
 
 **An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.

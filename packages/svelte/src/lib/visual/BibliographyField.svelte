@@ -99,6 +99,12 @@
 		font-family: var(--_qm-font-mono);
 		font-size: var(--_qm-text-label);
 	}
+	/* Under a finger the box clears iOS's 16 px, below which the browser zooms the page to it. */
+	@media (pointer: coarse) {
+		.qm-bibliography :global(textarea) {
+			font-size: var(--_qm-text-body);
+		}
+	}
 	.qm-bibliography.over :global(textarea) {
 		outline: var(--_qm-ring);
 	}
