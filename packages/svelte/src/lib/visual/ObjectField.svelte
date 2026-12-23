@@ -115,9 +115,8 @@
 		/** A panel's object: no step in, the properties at the depth of the
 		 * panel's field list. */
 		flat?: boolean;
-		/** A card-level object, or one nested in it: its properties are placed as a
-		 * card's fields are (`placeFields`), so moving a field into a group leaves its row
-		 * as it was. Unset,
+		/** A card-level object, or one nested in it: a property shares a row where a card's
+		 * field would, so moving a field into a group leaves its row as it was. Unset,
 		 * every short cell packs: an array's record, a variant's world and a matrix
 		 * member's columns are one record's cells, not a card's fields. */
 		placed?: boolean;
@@ -165,11 +164,15 @@
 	const obj = $derived((value ?? {}) as Record<string, unknown>);
 	const has = (key: string): boolean => Object.hasOwn(properties ?? {}, key);
 	const placements = $derived(
-		placed
-			? new Map(
-					placeFields(fieldModels({ fields: properties ?? {} })).map((p) => [p.field.name, p])
+		bare
+			? undefined
+			: new Map(
+					placeFields(
+						fieldModels({ fields: properties ?? {} }).map((f) =>
+							placed ? f : { ...f, compact: true }
+						)
+					).map((p) => [p.field.name, p])
 				)
-			: undefined
 	);
 	const routed = $derived(splitDeep(diagnostics));
 	const foot = $derived(unrouted(routed, (step) => typeof step === 'string' && has(step)));
@@ -355,7 +358,7 @@
 			<!-- A container takes the full span at every depth: its rows are the document's
 			     to count, and a track beside it would stand in a column of whitespace
 			     (`packable`). A block prose cell spans it too, and keeps its label row, as
-			     does a placed cell `placeFields` gives the whole row. -->
+			     does a cell `placeFields` gives the whole row. -->
 			{@const block = kind === 'prose' && !shortCell(sub)}
 			{@const cap = kind === 'prose' ? textCap(sub) : undefined}
 			{@const countId = cap && ids ? `${ids.control}-count` : undefined}
@@ -638,32 +641,23 @@
 		gap: var(--_qm-space);
 		min-width: 0;
 	}
-	/* A record of one cell takes half the capacity: at full capacity a single track reads
-	   as truncated, and there are no sibling properties for it to line up with. A placed
-	   property's span is `placeFields`', which strands a lone one to the whole row as it
-	   does a card's field. */
-	.qm-object-prop:only-child {
-		grid-column: span var(--cols-half);
-	}
-	/* A block prose property holds paragraphs, so a track beside it stands in whitespace
-	   once it grows (`packable`); its label still rides the row above it. A placed
-	   property `placeFields` gives the whole row spans it the same way. */
-	/* A placed run's last cell where its capacity would leave it alone (`RunTail`). */
+	/* A run's last cell where its capacity would leave it alone (`RunTail`). */
 	.qm-object-prop[data-tail='odd'] {
 		grid-column: var(--tail-odd);
 	}
 	.qm-object-prop[data-tail='lone'] {
 		grid-column: var(--tail-lone);
 	}
-	.qm-object-prop.qm-prop-wide,
-	.qm-object-prop.qm-prop-wide:only-child {
+	/* A block prose property holds paragraphs, so a track beside it stands in whitespace
+	   once it grows (`packable`); its label still rides the row above it. A property
+	   `placeFields` gives the whole row spans it the same way. */
+	.qm-object-prop.qm-prop-wide {
 		grid-column: 1 / -1;
 	}
 	/* A container property takes the whole row and its own rows: its label rides inside
 	   the control it draws (a repeater's header, a matrix's) or above a subform of its
 	   own, and neither is a track a scalar's label shares. */
-	.qm-object-prop.qm-prop-full,
-	.qm-object-prop.qm-prop-full:only-child {
+	.qm-object-prop.qm-prop-full {
 		grid-column: 1 / -1;
 		grid-row: auto;
 		grid-template-rows: none;

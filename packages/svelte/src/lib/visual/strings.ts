@@ -51,6 +51,9 @@ export interface VisualStrings
 	/** The card-title input's own word in its accessible name, which {@link cardAction}
 	 *  completes with the card's title: `Card title, Findings`. */
 	cardTitle: string;
+	/** What renaming a card does, raised beside a title the editor keeps and the page never
+	 *  prints. A title that is a field of the card carries its label instead. */
+	cardTitleNote: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
 	 * the title the header shows: `Delete card, Findings`. An action alone stays the
@@ -122,8 +125,8 @@ export interface VisualStrings
 	/** The drag handle on an `object` row: its tooltip, which draws the keys that move the
 	 *  row beside it. */
 	arrayDrag: string;
-	/** What a list's standing row ghosts, the row that is not an element yet: the words
-	 *  say what typing there does. */
+	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
+	 *  last: the words say what typing there does. */
 	arrayStanding: string;
 	/**
 	 * A row control's accessible name, the action and the row it acts on: `Remove
@@ -132,9 +135,8 @@ export interface VisualStrings
 	 */
 	arrayRowAction: (action: string, row: string) => string;
 	/**
-	 * The count beside the add chip on an array declaring `max:`, the carrier a
-	 * disabled chip has no other way to state: `2 of 3`. Parametric, so a translator
-	 * spells the separator.
+	 * The limit beside the add chip on an array nearing its `max:`, the carrier a
+	 * disabled chip has no other way to state: `Up to 3`. `count` is how many it holds.
 	 */
 	arrayCount: (count: number, max: number) => string;
 	/**
@@ -186,10 +188,10 @@ export interface VisualStrings
 	enumClear: string;
 
 	// ── Matrix control ────────────────────────────────────────────────────────
-	/** The count in the matrix's label row: how many of its items are ticked. */
+	/** The count in the matrix's label row: how many of its `total` items are ticked. */
 	matrixHeld: (held: number, total: number) => string;
-	/** An open matrix's add box at rest, naming the list it adds to: `Add to Staff…`. The box
-	 *  draws its own `+`. `list` is empty for a matrix mounted with no label. */
+	/** An open matrix's add line's accessible name, naming the list it adds to: `Add to
+	 *  Staff`. `list` is empty for a matrix mounted with no label. */
 	matrixAdd: (list: string) => string;
 	/** An added item's title input, named for the list it stands in and its 1-based
 	 *  place among the added items; also what an untitled item is called. */
@@ -405,6 +407,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardMoveDown: 'Move down',
 	cardDelete: 'Delete card',
 	cardTitle: 'Card title',
+	cardTitleNote: 'Shown only here, not on the page',
 	cardAction: (action, card) => `${action}, ${card}`,
 	cardMenu: 'Card actions',
 	cardNumbered: (title, n) => `${title} ${n}`,
@@ -432,7 +435,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayDrag: 'Drag to move',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
-	arrayCount: (count, max) => `${count} of ${max}`,
+	arrayCount: (_, max) => `Up to ${max}`,
 	textCount: (count, max) => `${count} / ${max}`,
 	elementItem: (index) => `Item ${index}`,
 	elementUntitled: (label, index) => `${label}, item ${index}`,
@@ -464,8 +467,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset to default',
 	enumClear: 'Clear',
-	matrixHeld: (held, total) => `${held} of ${total} selected`,
-	matrixAdd: (list) => (list ? `Add to ${list}…` : 'Add…'),
+	matrixHeld: (held) => `${held} selected`,
+	matrixAdd: (list) => (list ? `Add to ${list}` : 'Add'),
 	matrixItemTitle: (list, index) => `${list ? `${list} item` : 'Item'} ${index}`,
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,

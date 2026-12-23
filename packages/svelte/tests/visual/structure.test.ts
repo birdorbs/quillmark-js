@@ -333,20 +333,6 @@ describe('placeFields', () => {
 		expect(tails(5)).toEqual(['cell', 'cell', 'cell', 'cell', 'lone']);
 	});
 
-	it('leaves a field short by its type at its own width where it stands alone', () => {
-		const date = (name: string) => mk(name, true, { control: 'date', schema: { type: 'date' } });
-		expect(spans([mk('a', false), date('b'), mk('c', false)])).toEqual([
-			['a', 'full'],
-			['b', 'cell'],
-			['c', 'full']
-		]);
-		expect(placeFields([date('a'), date('b'), date('c')]).map((p) => p.tail)).toEqual([
-			undefined,
-			undefined,
-			undefined
-		]);
-	});
-
 	it('spans a stranded compact field across the whole row, wherever it sits', () => {
 		// Trailing, leading, and alone: a run of one has nothing to share with, so the
 		// hint buys it nothing and it takes the width every unpacked field takes.
@@ -355,6 +341,11 @@ describe('placeFields', () => {
 			['b', 'full']
 		]);
 		expect(spans([mk('a', true), mk('b', false)])).toEqual([
+			['a', 'full'],
+			['b', 'full']
+		]);
+		const date = mk('b', true, { control: 'date', schema: { type: 'date' } });
+		expect(spans([mk('a', false), date])).toEqual([
 			['a', 'full'],
 			['b', 'full']
 		]);

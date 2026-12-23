@@ -6,7 +6,8 @@
   the third of a phone the title needs, and stands delete where a thumb aims at move.
   A move button at its edge is inert by `aria-disabled` and out
   of the tab order, not `disabled`: a move that reaches the edge under the focus then keeps
-  the focus on the button pressed, where a disabled one drops it to the page.
+  the focus on the button pressed, where a disabled one drops it to the page. A card alone has
+  nowhere to move, so it has the delete by itself at every width.
   Reorder is buttons, not drag. All are chips (controls.css): fill arrives
   on hover, and delete rests at the label ink beside them.
 -->
@@ -32,6 +33,7 @@
 	}
 	let { isFirst, isLast, name, onMoveUp, onMoveDown, onDelete }: Props = $props();
 
+	const sole = $derived(isFirst && isLast);
 	let rowEl = $state<HTMLElement | undefined>();
 	let menuEl = $state<HTMLElement | null>(null);
 	const portalTarget = $derived(rowEl?.closest<HTMLElement>('[data-qm-root]') ?? undefined);
@@ -43,27 +45,27 @@
 	}
 </script>
 
-<div class="qm-card-controls" bind:this={rowEl}>
-	<div class="qm-card-reorder">
-		<button
-			type="button"
-			class="qm-chip qm-focus-ring"
-			data-qm-tip={t.strings.cardMoveUp}
-			aria-label={t.strings.cardAction(t.strings.cardMoveUp, name)}
-			aria-disabled={isFirst || undefined}
-			tabindex={isFirst ? -1 : undefined}
-			onclick={() => isFirst || onMoveUp()}><Icon name="arrow-up" /></button
-		>
-		<button
-			type="button"
-			class="qm-chip qm-focus-ring"
-			data-qm-tip={t.strings.cardMoveDown}
-			aria-label={t.strings.cardAction(t.strings.cardMoveDown, name)}
-			aria-disabled={isLast || undefined}
-			tabindex={isLast ? -1 : undefined}
-			onclick={() => isLast || onMoveDown()}><Icon name="arrow-down" /></button
-		>
-	</div>
+<div class={['qm-card-controls', { sole }]} bind:this={rowEl}>
+	{#if !sole}<div class="qm-card-reorder">
+			<button
+				type="button"
+				class="qm-chip qm-focus-ring"
+				data-qm-tip={t.strings.cardMoveUp}
+				aria-label={t.strings.cardAction(t.strings.cardMoveUp, name)}
+				aria-disabled={isFirst || undefined}
+				tabindex={isFirst ? -1 : undefined}
+				onclick={() => isFirst || onMoveUp()}><Icon name="arrow-up" /></button
+			>
+			<button
+				type="button"
+				class="qm-chip qm-focus-ring"
+				data-qm-tip={t.strings.cardMoveDown}
+				aria-label={t.strings.cardAction(t.strings.cardMoveDown, name)}
+				aria-disabled={isLast || undefined}
+				tabindex={isLast ? -1 : undefined}
+				onclick={() => isLast || onMoveDown()}><Icon name="arrow-down" /></button
+			>
+		</div>{/if}
 	<button
 		type="button"
 		class="qm-chip qm-card-delete qm-focus-ring"
@@ -134,10 +136,10 @@
 	}
 	@container (max-width: 32rem) {
 		.qm-card-reorder,
-		.qm-card-delete {
+		.qm-card-controls:not(.sole) .qm-card-delete {
 			display: none;
 		}
-		.qm-card-controls :global(.qm-card-menu) {
+		.qm-card-controls:not(.sole) :global(.qm-card-menu) {
 			display: inline-flex;
 		}
 	}

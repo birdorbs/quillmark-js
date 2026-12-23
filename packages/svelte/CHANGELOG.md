@@ -16,11 +16,21 @@
 
 **Reset can be undone.** Undo stands in Reset's place until the field is edited or left, and ⌘Z there does the same.
 
-**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one left alone keeps its size rather than stretching. `ui.compact` on a field is still the last word.
+**Short fields share a line on a phone too.** A date, a number, a switch and a choice of short words pair up from half the width they did, and one with no neighbour takes the line, in a list's record too. `ui.compact` on a field is still the last word.
 
 **Two cards of a kind that names them alike are told apart**, as `Routing indorsement` and `Routing indorsement 2`. The number is the editor's and is not printed or stored.
 
-**New strings:** `cardMenu`, `cardNumbered`, `titleGhost`, `fieldOptional`.
+**What an open section holds is set in from its name**, as an object's fields and a choice's are, so it is told from the card's own fields and body.
+
+**One mark opens in place.** A section, a list's record and a ticked item open behind the same solid triangle; the thin chevron is a dropdown's alone.
+
+**An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
+
+**Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
+
+**A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
+
+**New strings:** `cardMenu`, `cardNumbered`, `cardTitleNote`, `titleGhost`, `fieldOptional`. `matrixAdd` is now an accessible name alone.
 
 **`VisualEditorVerbs` types what `bind:this` reaches.** It carries a comment on each verb of a mounted `VisualEditor`, and the README points to the types for reference.
 

@@ -21,9 +21,9 @@
  one-line text cell, what tells one row from the next, open or closed, so opening a row
  leaves its name where it was; a record with none is titled `Item` and its 1-based number. The words are no part of the
  row's name, which keeps the number.
- Open, the summary keeps its chevron and its remove where they stood, and
+ Open, the summary keeps its triangle and its remove where they stood, and
  lets its box go: a line at the tap rung over the subform, so the one thing a press
- on it moves is the chevron. Each row opens and closes on its own: a
+ on it moves is the triangle. Each row opens and closes on its own: a
  press on a summary toggles that row, and opening one leaves every other where it
  stands, so a landing never folds the row the author was in. A list of one record
  draws it open, on mount and whenever a remove leaves one: its summary would only be
@@ -163,7 +163,7 @@
 	import DiagnosticList from './DiagnosticList.svelte';
 	import './controls.css';
 
-	/** The disclosure glyph, at the size a panel header's own chevron takes: one
+	/** The disclosure glyph, at the size a panel header's own takes: one
 	 *  disclosure figure per surface, so it is one glyph at one size. */
 	const CHEVRON = 16;
 
@@ -1138,8 +1138,9 @@
 		{/if}
 	</div>
 	<!-- One box: the rows, and the add under them as its last line. An empty list's one line to
-	     type in is a field like any other and draws its own. -->
-	<div class={['qm-array-tile', { 'qm-tile': !onStanding }]}>
+	     type in is a field like any other and draws its own, and where there is none to type in
+	     the add stands on the page, a box being where a value goes. -->
+	<div class={['qm-array-tile', { 'qm-tile': !onStanding && !rowless }]}>
 		<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
 		{#if table}
@@ -1183,7 +1184,7 @@
 							</div>
 						{/each}
 						<span class="qm-array-table-head-end"
-							><Icon name="chevron-right" class="qm-table-more" size={CHEVRON} /></span
+							><Icon name="arrow-right" class="qm-table-more" size={CHEVRON} /></span
 						>
 					</div>
 					{#each ids as id, k (id)}
@@ -1269,7 +1270,7 @@
 								<!-- Leading, and it rotates: trailing is the figure for pushing a new
 							     screen, where this unfolds in place. Same glyph, same rotation and
 							     same rung as a panel header's, so the surface has one disclosure. -->
-								<Icon name="chevron-right" class="qm-el-chevron" size={CHEVRON} />
+								<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
 								{#if preview(k)}
 									<span class="qm-element-preview">{preview(k)}</span>
 								{:else}
@@ -1489,7 +1490,7 @@
 				<div class="qm-element-head">
 					<span class="qm-row-handle" aria-hidden="true"></span>
 					<span class="qm-control-box qm-element-summary">
-						<Icon name="chevron-right" class="qm-el-chevron" size={CHEVRON} />
+						<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
 						{#if firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}
 							<span class="qm-element-preview"
 								>{firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}</span
@@ -1617,6 +1618,10 @@
 		align-items: center;
 		min-height: var(--_qm-box-line);
 		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
+	}
+	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
+		padding-inline: 0;
+		margin-inline-start: calc(-1 * var(--_qm-space));
 	}
 	.qm-array-foot.asked {
 		display: none;
@@ -1818,7 +1823,7 @@
 	}
 	/* ── An object element ──────────────────────────────────────────────────────
 	 The row is a summary and the subform hangs under it, one nest in from the summary's
-	 chevron. A hairline parts one record from the next, the line between two rows of a
+	 triangle. A hairline parts one record from the next, the line between two rows of a
 	 table, so an open one's fields end where the next one's name starts. */
 	.qm-element + .qm-element {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-border);
@@ -1836,9 +1841,9 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	/* A record's summary is a heading's line, open or closed, at the tap rung: a record is
-	 a thing you open, where a box with an edge is a thing you type into. Only the chevron
+	 a thing you open, where a box with an edge is a thing you type into. Only the triangle
 	 turns between the two states, so
-	 the words, the chevron and the slab stay where the pointer left them. It carries
+	 the words, the triangle and the slab stay where the pointer left them. It carries
 	 `.qm-control-box` for the recipe's type, and gives up the box's fill and edge, the
 	 list's own box being the one around it. */
 	.qm-element-summary {
@@ -1855,28 +1860,6 @@
 		box-sizing: border-box;
 		text-align: start;
 		cursor: pointer;
-	}
-	/* No hover fill: a well does not fill under the pointer anywhere on this surface.
-	 The chevron's ink is the cue, which is the panel header's own ladder. An open
-	 row's rule reaches its own head and stops: a row's subform holds rows of this same
-	 shape under this same scope, so a descendant's would turn every collapsed chevron
-	 inside an open row to the open face. */
-	.qm-element-summary :global(.qm-el-chevron) {
-		flex-shrink: 0;
-		display: block;
-		stroke-width: var(--_qm-glyph-stroke);
-		color: var(--_qm-ink);
-		transform: rotate(0deg);
-		transform-origin: center;
-		transition:
-			transform var(--_qm-duration-slow) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-element-summary :global(.qm-el-chevron > *) {
-		vector-effect: non-scaling-stroke;
-	}
-	.qm-element.open > .qm-element-head :global(.qm-el-chevron) {
-		transform: rotate(90deg);
 	}
 	/* The title is the row's name, and the words a closed record shows in its place, at
 	 the ink as a card's is, on one line however long they run. */

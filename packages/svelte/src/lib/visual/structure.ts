@@ -950,9 +950,7 @@ export type FieldSpan = 'cell' | 'full';
  * Where a run's last cell would stand alone in its row, by capacity: `odd` at two tracks
  * (an odd run), `lone` at two and four (a run one past a multiple of four). The grid
  * reads it against the capacity it stands at (`--tail-odd`, `--tail-lone`, the ladder in
- * controls.css), so the field takes the row only where it would be alone in it. A field
- * short by its type takes none: a date across a whole row is a box of whitespace, and one
- * width per kind is what keeps a form's edges to two.
+ * controls.css), so the field takes the row only where it would be alone in it.
  */
 export type RunTail = 'odd' | 'lone';
 
@@ -990,12 +988,12 @@ function packable(f: FieldModel): boolean {
 }
 
 /**
- * Consecutive packable fields are `cell`s the grid auto-places. A text field alone in its run
- * is `full`: in half a row it would read as truncated against the width it leaves empty. A
- * longer run's last text cell carries its `tail`, which the grid spends at the capacity it
- * stands at, so the last of three spans the row at two tracks and shares it at four. A field
- * short by its type keeps its cell wherever it falls. Everything else is `full`. Placed by
- * the schema alone, so nothing moves as a value is typed, and no width is measured.
+ * Consecutive packable fields are `cell`s the grid auto-places. A field alone in its run is
+ * `full`, whatever its type: a box is narrow only where another shares its row, so its width
+ * says nothing else, and an empty half never reads as a missing neighbour. A longer run's last
+ * cell carries its `tail`, which the grid spends at the capacity it stands at, so the last of
+ * three spans the row at two tracks and shares it at four. Everything else is `full`. Placed
+ * by the schema alone, so nothing moves as a value is typed, and no width is measured.
  */
 export function placeFields(fields: FieldModel[]): PlacedField[] {
 	const out: PlacedField[] = [];
@@ -1004,7 +1002,6 @@ export function placeFields(fields: FieldModel[]): PlacedField[] {
 	// the field already placed.
 	const flush = () => {
 		const last = out[out.length - 1];
-		if (run > 0 && shortByType(last.field.schema)) run = 0;
 		if (run === 1) last.span = 'full';
 		else if (run % 4 === 1) last.tail = 'lone';
 		else if (run % 2 === 1) last.tail = 'odd';

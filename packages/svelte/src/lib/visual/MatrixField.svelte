@@ -461,7 +461,7 @@
 			<MatrixAdd
 				bind:this={addEl}
 				id={`${base}-add`}
-				placeholder={t.strings.matrixAdd(label ?? '')}
+				label={t.strings.matrixAdd(label ?? '')}
 				onAdd={add}
 			/>
 		{/if}
@@ -497,7 +497,7 @@
 {/snippet}
 
 <!-- A held item's disclosure: its details' first line of words, muted after the name,
-     and the chevron that unfolds them, the way a record row opens. -->
+     and the triangle that unfolds them, the way a record row opens. -->
 {#snippet disclosure(id: string, title: string)}
 	{@const words = isOpen(id) ? undefined : tail(id)}
 	<button
@@ -508,7 +508,7 @@
 		onclick={() => toggle(id)}
 	>
 		<span class="qm-member-tail">{words ?? ''}</span>
-		<Icon name="chevron-right" class="qm-member-chevron" size={CHEVRON} />
+		<Icon name="chevron-right" class="qm-disclosure qm-member-triangle" size={CHEVRON} />
 	</button>
 {/snippet}
 
@@ -582,7 +582,7 @@
 		margin-block: var(--_qm-space);
 	}
 	/* The rest of the line is the disclosure: the details' words at the label ink, cut
-	 to the line, then the chevron, which turns down as the details open. */
+	 to the line, then the triangle, which turns down as the details open. */
 	.qm-member-summary {
 		flex: 1;
 		min-width: 0;
@@ -609,20 +609,15 @@
 		font-size: var(--_qm-text-body);
 		line-height: var(--_qm-leading-tight);
 	}
-	.qm-member-summary :global(.qm-member-chevron) {
-		flex-shrink: 0;
-		stroke-width: var(--_qm-glyph-stroke);
+	.qm-member-summary :global(.qm-member-triangle) {
 		opacity: var(--_qm-opacity-rest);
 		transition:
 			transform var(--_qm-duration-slow) var(--_qm-ease-reverse),
 			opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-member-summary:hover :global(.qm-member-chevron),
-	.qm-member-summary:focus-visible :global(.qm-member-chevron) {
+	.qm-member-summary:hover :global(.qm-member-triangle),
+	.qm-member-summary:focus-visible :global(.qm-member-triangle) {
 		opacity: 1;
-	}
-	.qm-member-summary[aria-expanded='true'] :global(.qm-member-chevron) {
-		transform: rotate(90deg);
 	}
 	/* The tick and its title on one line, the line holding the tap floor a tick alone
 	 would not reach: the title is the target, the `for` carrying its press to the input. */

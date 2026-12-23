@@ -170,6 +170,8 @@
 		}
 	}
 
+	const noteId = $props.id();
+
 	/** Not `--_qm-glyph-control`: that rung centres a glyph in a tap target, where this
 	 * one stands in a run of text at the body rung and is sized to sit level with it. It
 	 * strokes at the control glyph's weight (`--_qm-glyph-stroke`). */
@@ -297,6 +299,9 @@
 								value={shownTitle}
 								placeholder={card.titlePlaceholder}
 								aria-label={t.strings.cardAction(t.strings.cardTitle, named)}
+								aria-describedby={noteId}
+								data-qm-tip={t.strings.cardTitleNote}
+								data-qm-tip-align="start"
 								enterkeyhint="done"
 								onmousedown={onTitleMousedown}
 								onfocus={onTitleFocus}
@@ -304,6 +309,7 @@
 								onkeydown={onTitleKeydown}
 								oninput={onTitleInput}></textarea>
 						</span>
+						<span class="qm-visually-hidden" id={noteId}>{t.strings.cardTitleNote}</span>
 					</div>
 				{/if}
 				{@render controls(shownTitle || card.titlePlaceholder)}
@@ -351,7 +357,7 @@
 										>
 											<Icon
 												name="chevron-right"
-												class="qm-group-chevron"
+												class="qm-disclosure qm-group-triangle"
 												size={CHEVRON}
 											/>{section.label}
 											{#if flagged}
@@ -740,8 +746,7 @@
 	}
 	/* A row of the accordion. It lies on the page as the labels do, a step over them in size
 	 and set in by its triangle, so it reads as neither a label nor a heading of the body:
-	 a heading in the text is bold and starts on the column. Its fields start on the column
-	 too, being the page's and not the section's to indent. */
+	 a heading in the text is bold and starts on the column. */
 	.qm-group-header {
 		display: flex;
 		align-items: center;
@@ -776,30 +781,14 @@
 		position: absolute;
 		inset: 0;
 	}
-	/* A solid triangle, where a record's and a member's disclosure is a stroked chevron: the
-	 page's own rows are told from a field's at a glance. Its box's bearing is given back, so
-	 the ink starts on the column. */
-	.qm-group-header :global(.qm-group-chevron) {
-		flex-shrink: 0;
-		display: block;
+	/* The triangle's own bearing is given back, so its ink starts on the column. */
+	.qm-group-header :global(.qm-group-triangle) {
 		margin-inline-start: calc(-1 * var(--_qm-space));
-		fill: currentColor;
-		stroke-linejoin: round;
-		transform: rotate(0deg);
-		transform-origin: center;
-		transition: transform var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
-	.qm-group-header:dir(rtl) :global(.qm-group-chevron) {
-		transform: rotate(180deg);
-	}
-	/* Open shares hover's ink step. The triangle's rotation is the other cue, and stays
-	 open-only below. */
+	/* Open shares hover's ink step, the triangle's turn being the other cue. */
 	.qm-group-header:hover,
 	.qm-group.qm-open .qm-group-header {
 		color: var(--_qm-ink);
-	}
-	.qm-group.qm-open .qm-group-header :global(.qm-group-chevron) {
-		transform: rotate(90deg);
 	}
 	.qm-group-panel {
 		display: grid;
@@ -826,6 +815,9 @@
 	.qm-group-panel-inner {
 		min-height: 0;
 		overflow: clip;
+		/* What a section holds stands one step in from its name, as an object's cells do from
+		 theirs, so the card's own fields and body are told from it. */
+		padding-inline-start: var(--_qm-nest);
 	}
 	.qm-group.qm-open .qm-group-panel-inner {
 		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));

@@ -323,6 +323,23 @@
 	transform: translate(-50%, -50%);
 }
 
+/* What opens in place: a solid triangle, turned down while its rows are open, on a section, a
+ record and a ticked item alike. A stroked chevron is a picker's, whose list floats. */
+:where(.qm-disclosure) {
+	flex-shrink: 0;
+	display: block;
+	fill: currentColor;
+	stroke-linejoin: round;
+	transform-origin: center;
+	transition: transform var(--_qm-duration-slow) var(--_qm-ease-reverse);
+}
+:where([aria-expanded='true'] > .qm-disclosure) {
+	transform: rotate(90deg);
+}
+:where([aria-expanded='false']:dir(rtl) > .qm-disclosure) {
+	transform: rotate(180deg);
+}
+
 /* The arrival wash: a plane over the host's box at rest, which a landing plays
  (`core/bloom.ts`). On the host from mount, because WebKit resizes a laid-out subgrid's
  tracks when an out-of-flow box is added to it. */
@@ -347,8 +364,7 @@
  the container's, not JavaScript's: nothing measures, so there is no observer to loop
  and no re-packing to restructure the DOM under a prose leaf.
 
- It steps 1 → 2 → 4, skipping 3: an even capacity is what lets the half a subform of
- one takes (`--cols-half`) land on a track boundary. Two tracks start at the width of a
+ It steps 1 → 2 → 4, skipping 3, so a pair at two tracks is still a pair at four. Two tracks start at the width of a
  phone's column, where half a line still holds a date or a rank: what shares a line is
  only ever a field that is short by its type or that its format calls compact
  (`placeFields`), and a value too long for its half wraps. Four start where each still
@@ -360,14 +376,12 @@
  placement a capacity leaves it alone in, so it spans there and shares a row elsewhere. */
 :where(.qm-tracks) {
 	--cols: 1;
-	--cols-half: 1;
 	--tail-odd: span 1;
 	--tail-lone: span 1;
 }
 @container (min-width: 20rem) {
 	:where(.qm-tracks) {
 		--cols: 2;
-		--cols-half: 1;
 		--tail-odd: 1 / -1;
 		--tail-lone: 1 / -1;
 	}
@@ -375,7 +389,6 @@
 @container (min-width: 57rem) {
 	:where(.qm-tracks) {
 		--cols: 4;
-		--cols-half: 2;
 		--tail-odd: span 1;
 		--tail-lone: 1 / -1;
 	}
