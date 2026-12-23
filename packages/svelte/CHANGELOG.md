@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+**`<Fill>` says what is wrong with a box.** Text a box refuses, cuts off or prints as a question mark shows its reason in the note at the foot of the page, where only the red line showed, and the line stays on the closed box until the text is mended. A date box shows `YYYY-MM-DD` as it opens. `dateFormat` is a new string.
+
+**A tap on a `<Fill>` box beside the editor types in that box.** On a phone, the zoom that opened it could send the tap to another field in the editor.
+
+**On a `<Fill>` page a tint means unanswered.** The box with the focus, there or in the editor, takes an accent line along its foot instead. A signature box says that it is signed on the finished PDF at a tap and to a screen reader, and on a touch screen every box's note names it.
+
 **A page the preview cannot draw says what to do**: "This page can't be shown. Reload to try again."
 
 **An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
