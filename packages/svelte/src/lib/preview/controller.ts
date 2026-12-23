@@ -7,7 +7,7 @@ import type { PreviewSession } from '../core/session.js';
 import { createPaintLoop, type PageSlot, type PaintLoop } from './paint.js';
 import { createBridge, type BridgeController, type HeldTrip } from './bridge.js';
 import { createViewport, type Strip } from './viewport.js';
-import { cutWashes, playedTo, washField } from './wash.js';
+import { cutWashes, washField } from './wash.js';
 import { createHover, type HoverController } from './hover.js';
 import { cutMarks, markField } from './mark.js';
 import { mergePreviewStrings, type PreviewStringsInput } from './strings.js';
@@ -55,13 +55,6 @@ export interface PreviewController {
 	 */
 	focusPosition(at: Place): void;
 	/**
-	 * Follow `field` where there is no caret to follow: bring it into view now and at each
-	 * recompile, moving only while none of its boxes is in view, and then to the nearest. `'recompile'`
-	 * waits for the next one, for a field whose edit the page does not show yet. A caret already
-	 * followed in the same field is the finer of the two and stands.
-	 */
-	followField(field: DocPath, from?: 'now' | 'recompile'): void;
-	/**
 	 * Play the arrival wash over every box this compile places at `field`, and move nothing: no
 	 * scroll, and the follow stands. `false` when this compile places nothing at that address.
 	 */
@@ -70,14 +63,13 @@ export interface PreviewController {
 	 * Mark `field`'s place on the page, in place of any mark standing, until the next call;
 	 * `undefined` clears it. The mark is re-placed at every recompile and moves nothing. `false`
 	 * when this compile places nothing at that address, which a later compile may: the field stays
-	 * the one marked.
+	 * the one marked. A body is never marked (`mark.ts`).
 	 */
 	markField(field: DocPath | undefined): boolean;
 	/**
 	 * End the follow: the pane stays where the user left it until the next `focusPosition`. Wire
 	 * `onActiveLeafChange={preview.endFollow}`; a form control reports no caret, so unwired the
-	 * follow keeps pulling the pane back to the leaf the focus left. A reader scrolling the pane
-	 * ends it too.
+	 * follow keeps pulling the pane back to the leaf the focus left.
 	 */
 	endFollow(): void;
 	/**
@@ -123,11 +115,6 @@ const LIVE_CLASS = 'qm-preview-live';
 /** How long the pane's state holds before it is spoken: a recompile over a page that still fails
  *  clears the message and raises it again, and that is no change to hear. */
 const SPOKEN_MS = 500;
-/** How long an entered field waits for its caret, which a prose leaf reports a few frames after its
- *  focus and which is the one trip to make. */
-const CARET_MS = 100;
-/** The keys that scroll a focused pane. */
-const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 export function createPreview(initial: PreviewSession, opts: PreviewOptions): PreviewController {
 	let session = initial;
@@ -308,57 +295,31 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 	// The last caret the editor reported, re-located after every recompile: `session.locate`
 	// answers against the last compiled layout, so a caret typed past it no-ops until the recompile
 	// lands.
-	let followed: Place | { field: DocPath; pos?: undefined } | undefined;
+	let followed: Place | undefined;
 	// A caret move is reported per keystroke, and a `locate` costs in proportion to the page count,
 	// so the moves of one frame share one locate. `refresh` locates at once and supersedes it.
 	let pending: number | undefined;
-	let entering: ReturnType<typeof setTimeout> | undefined;
-	function follow(washed?: number): void {
+	function follow(): void {
 		cancelFollow();
 		if (!followed) return;
 		const { field, pos } = followed;
-		guarded(
-			() =>
-				pos === undefined
-					? bridge?.followField(field, washed)
-					: bridge?.focusPosition(field, pos, washed),
-			undefined
-		);
+		guarded(() => bridge?.focusPosition(field, pos), undefined);
 	}
 	function cancelFollow(): void {
 		if (pending !== undefined) cancelAnimationFrame(pending);
 		pending = undefined;
-		clearTimeout(entering);
-		entering = undefined;
 		bridge?.cancel();
 	}
-	function endFollow(): void {
-		followed = undefined;
-		cancelFollow();
-	}
-
-	// The reader's own scroll. Read off what a hand does rather than off `scroll`, which a trip
-	// fires too.
-	const byHand = (ev: Event): void => {
-		// A press on the pane itself, not on a page, is on its scrollbar; a key in something a host
-		// put on a page is that thing's.
-		if ((ev.type === 'pointerdown' || ev.type === 'keydown') && ev.target !== container) return;
-		if (ev instanceof KeyboardEvent && !SCROLL_KEYS.has(ev.key)) return;
-		endFollow();
-	};
-	const HAND = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
-	for (const type of HAND) container.addEventListener(type, byHand, { passive: true });
 
 	return {
 		refresh(change) {
 			// A plane is laid at the layout it washed; a recompile may have moved the ink under it.
-			const washed = followed && playedTo(paintLoop.slots, followed.field);
 			cutWashes(paintLoop.slots);
 			hover?.clear();
 			render(change.pageCount, change.dirtyPages);
 			viewport.update();
 			mark();
-			follow(washed);
+			follow();
 		},
 		scrollToField(field) {
 			const placed = guarded(() => bridge?.scrollToField(field) ?? false, false);
@@ -372,15 +333,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		},
 		focusPosition(at) {
 			followed = at;
-			clearTimeout(entering);
-			entering = undefined;
-			pending ??= requestAnimationFrame(() => follow());
-		},
-		followField(field, from = 'now') {
-			if (followed?.field === field && followed.pos !== undefined) return;
-			cancelFollow();
-			followed = { field };
-			if (from === 'now') entering = setTimeout(() => follow(), CARET_MS);
+			pending ??= requestAnimationFrame(follow);
 		},
 		washField(field) {
 			return guarded(() => washField(session, paintLoop.slots, field), false);
@@ -389,7 +342,10 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			marked = field;
 			return mark();
 		},
-		endFollow,
+		endFollow() {
+			followed = undefined;
+			cancelFollow();
+		},
 		setZoom(zoom) {
 			viewport.setZoom(zoom);
 		},
@@ -413,7 +369,6 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 		},
 		destroy() {
 			destroyed = true;
-			for (const type of HAND) container.removeEventListener(type, byHand);
 			cancelFollow();
 			detach();
 			laid.disconnect();

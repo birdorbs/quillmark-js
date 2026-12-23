@@ -39,7 +39,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc && vite build && vite build --mode single",
+		"build": "tsc && vite build && vite build --mode single && vite build -c vite.pdf.config.ts",
 		"prepack": "rm -rf dist && npm run build",
 		"test": "vitest run",
 		"check": "svelte-check --tsconfig ./tsconfig.client.json --fail-on-warnings && tsc --noEmit -p tsconfig.check.json",
@@ -48,7 +48,7 @@
 	"dependencies": {
 		"@quillmark/fonts": "0.6.1",
 		"@quillmark/quiver": "0.44.0",
-		"@quillmark/wasm": "0.153.0",
+		"@quillmark/wasm": "0.154.0",
 		"yaml": "2.9.1"
 	},
 	"devDependencies": {

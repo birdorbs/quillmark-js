@@ -25,8 +25,14 @@ import {
 	DEFAULT_SHORTCUT_STRINGS,
 	DEFAULT_SLASH_STRINGS,
 	DEFAULT_TABLE_STRINGS,
+	DEFAULT_FIGURE_STRINGS,
+	DEFAULT_IMAGE_STRINGS,
+	DEFAULT_REF_STRINGS,
 	type AtomStrings,
+	type FigureStrings,
+	type ImageStrings,
 	type LeaveStrings,
+	type RefStrings,
 	type ShortcutStrings,
 	type SlashStrings,
 	type TableChromeStrings
@@ -34,16 +40,22 @@ import {
 import type { BodyPlaceholder } from './structure.js';
 
 /**
- * The island, the equation and footnote, the insert menu, the shortcut list and the leave
- * hint's keys come from the codec, which owns all five models (a NodeView inside the leaf, the
- * atom views beside it, the trigger the leaf's keymap drives, the keymaps' own tables, and the
- * plugin that names the way out). Extending
+ * The table, equation, footnote, reference, figure and image chrome, the two menus, the shortcut
+ * list and the leave hint take their keys from the codec, which owns the models. Extending
  * rather than restating them is what keeps one English list: a consumer overrides an
  * island handle's name beside the card controls' and the codec still has a default
  * for a leaf mounted directly.
  */
 export interface VisualStrings
-	extends TableChromeStrings, AtomStrings, SlashStrings, ShortcutStrings, LeaveStrings {
+	extends
+		TableChromeStrings,
+		AtomStrings,
+		SlashStrings,
+		RefStrings,
+		FigureStrings,
+		ImageStrings,
+		ShortcutStrings,
+		LeaveStrings {
 	// ── Card controls (accessible names: the buttons are glyphs) ───────────────
 	cardMoveUp: string;
 	cardMoveDown: string;
@@ -51,12 +63,20 @@ export interface VisualStrings
 	/** The card-title input's own word in its accessible name, which {@link cardAction}
 	 *  completes with the card's title: `Card title, Findings`. */
 	cardTitle: string;
+	/** What renaming a card does, raised beside a title the editor keeps and the page never
+	 *  prints. A title that is a field of the card carries its label instead. */
+	cardTitleNote: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
 	 * the title the header shows: `Delete card, Findings`. An action alone stays the
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
+	/** The title of a kind's second card and on, where the kind's own title names every one
+	 *  alike: `Indorsement 2`. Parametric, so word order stays the translator's. */
+	cardNumbered: (title: string, n: number) => string;
+	/** What an empty title ghosts, where a field stands as the title of its card. */
+	titleGhost: string;
 
 	/** A closed panel's header, spoken after its name (`Layout, has an issue`) when a field
 	 *  inside holds a diagnostic: the leading separator is part of the wording. */
@@ -64,10 +84,6 @@ export interface VisualStrings
 
 	/** The same header where a field inside holds an item of review. */
 	groupReviewed: string;
-
-	/** A panel header's tooltip, beside the Alt-click that opens a section without
-	 *  closing the open ones. */
-	groupBeside: string;
 
 	// ── Review ───────────────────────────────────────────────────────────────
 	/** The answer card's two buttons. */
@@ -119,8 +135,8 @@ export interface VisualStrings
 	/** The drag handle on an `object` row: its tooltip, which draws the keys that move the
 	 *  row beside it. */
 	arrayDrag: string;
-	/** What a list's standing row ghosts, the row that is not an element yet: the words
-	 *  say what typing there does. */
+	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
+	 *  last: the words say what typing there does. */
 	arrayStanding: string;
 	/**
 	 * A row control's accessible name, the action and the row it acts on: `Remove
@@ -129,9 +145,8 @@ export interface VisualStrings
 	 */
 	arrayRowAction: (action: string, row: string) => string;
 	/**
-	 * The count beside the add chip on an array declaring `max:`, the carrier a
-	 * disabled chip has no other way to state: `2 of 3`. Parametric, so a translator
-	 * spells the separator.
+	 * The limit beside the add chip on an array nearing its `max:`, the carrier a
+	 * disabled chip has no other way to state: `Up to 3`. `count` is how many it holds.
 	 */
 	arrayCount: (count: number, max: number) => string;
 	/**
@@ -155,20 +170,29 @@ export interface VisualStrings
 	// A validation error a field draws, worded for whoever fills the form rather than for
 	// the quill's author: the label above it names the field, so no path. Each reads the
 	// diagnostic's `args`, below a consumer's `formatDiagnostic` and above the message.
-	/** `validation::type_mismatch`: the value is not the declared type (`args.expected`). */
+	/** `validation::type_mismatch` and `edit::field_coercion_failed`: the value is not the
+	 *  declared type (`args.expected`, `args.target`). */
 	diagTypeMismatch: (expected: string) => string;
-	/** `validation::format_violation`: the value misses a string format (`args.format`). */
+	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
+	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
+	/** `validation::out_of_range`: the number is past a bound the field declares (`args.min`,
+	 *  `args.max`), each absent where the field declares none on that side. */
+	diagOutOfRange: (min: number | undefined, max: number | undefined) => string;
+	/** Any other `edit::` code: the write was refused, and the engine's own account of it
+	 *  goes to `onError`. */
+	diagRefused: string;
 	/** What a screen reader hears once the errors the fields draw have changed and come to
 	 *  rest: each error's field label and its text, in the page's order, and none once the
 	 *  last has cleared. */
 	diagAnnounced: (issues: readonly { field: string; message: string }[]) => string;
 
 	// ── Where a field stands against its default (the label row) ───────
-	/** The tag on a field whose `default:` is what prints. */
+	/** What a screen reader hears of a field whose `default:` is what prints. */
 	fieldDefault: string;
 	/** The button that unsets a field written over its `default:`; its accessible name
-	 *  is this word and then the field's label. */
+	 *  is this word and then the field's label. Pressed, it reads {@link undoAction} until
+	 *  the field is edited or left. */
 	fieldReset: string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────
@@ -180,10 +204,10 @@ export interface VisualStrings
 	enumClear: string;
 
 	// ── Matrix control ────────────────────────────────────────────────────────
-	/** The count in the matrix's label row: how many of its items are ticked. */
+	/** The count in the matrix's label row: how many of its `total` items are ticked. */
 	matrixHeld: (held: number, total: number) => string;
-	/** An open matrix's add box at rest, naming the list it adds to: `Add to Staff…`. The box
-	 *  draws its own `+`. `list` is empty for a matrix mounted with no label. */
+	/** An open matrix's add line's accessible name, naming the list it adds to: `Add to
+	 *  Staff`. `list` is empty for a matrix mounted with no label. */
 	matrixAdd: (list: string) => string;
 	/** An added item's title input, named for the list it stands in and its 1-based
 	 *  place among the added items; also what an untitled item is called. */
@@ -205,16 +229,20 @@ export interface VisualStrings
 	imageReplace: string;
 	/** The button that empties an image field. */
 	imageRemove: string;
-	/** The alt input's placeholder: what the picture shows, for a reader who cannot see it. */
-	imageAlt: string;
 	/** Drawn where the host's store holds no picture under the field's key. */
 	imageMissing: string;
 	/** The read-only key's placeholder where the host passes no attachment store. */
 	imageOff: string;
 
+	// ── Bibliography control ──────────────────────────────────────────────────
+	/** The empty bibliography's ghost. */
+	bibliographyGhost: string;
+	/** The button that adds a `.bib` file's text to it. */
+	bibliographyAdd: string;
+
 	// ── Field chrome ──────────────────────────────────────────────────────────
-	/** What an unset optional cell (`t?`) ghosts at rest: the `none` it prints
-	 *  unanswered, in the product's words. */
+	/** What an empty box says where its format lets it stay empty: an unset optional cell
+	 *  (`t?`), or a blank field whose `default:` is blank. */
 	optionalGhost: string;
 	/** Under a prose leaf holding more structure than it can edit (paragraphs, a list or
 	 *  an island in a one-line leaf, an island in any subform cell), which it draws
@@ -296,14 +324,15 @@ export interface VisualStrings
  * interpolates, keyed by name. What it can re-word tracks what that type carries per
  * lane:
  *
- * - **`validation::enum_violation`, `type_mismatch`, `format_violation`**: the
+ * - **`validation::enum_violation`, `type_mismatch`, `out_of_range`, `format_violation`**: the
  *   constraint re-words from the quill's schema at `path`, the offending value from
  *   `args` (`value` / `sourceToken` / `actual`, Quillmark testifying to what it
  *   saw) and never from the document at `path`: validation runs post-coercion, so
  *   the validator read a value the document does not hold and a sentence built from
  *   `path` names a spelling the user never typed.
- * - **`edit::field_coercion_failed`**: re-words from the app's own control state, the
- *   refused value being in neither document (unchanged on throw) nor schema.
+ * - **`edit::field_coercion_failed`**: the type re-words from `args.target`, the offending
+ *   value from the app's own control state, being in neither document (unchanged on throw)
+ *   nor schema.
  * - **`parse::yaml_error_with_location`, `invalid_structure`**: does not re-word. No
  *   `path`; `args` names the block (`blockIndex`) and `location` places the failure in
  *   the document's own coordinates, Quillmark prose riding under no key: the parser's own
@@ -393,16 +422,21 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_TABLE_STRINGS,
 	...DEFAULT_ATOM_STRINGS,
 	...DEFAULT_SLASH_STRINGS,
+	...DEFAULT_REF_STRINGS,
+	...DEFAULT_FIGURE_STRINGS,
+	...DEFAULT_IMAGE_STRINGS,
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,
 	cardMoveUp: 'Move up',
 	cardMoveDown: 'Move down',
 	cardDelete: 'Delete card',
 	cardTitle: 'Card title',
+	cardTitleNote: 'Shown only here, not on the page',
 	cardAction: (action, card) => `${action}, ${card}`,
+	cardNumbered: (title, n) => `${title} ${n}`,
+	titleGhost: 'Untitled',
 	groupFlagged: ', has an issue',
 	groupReviewed: ', has changes to review',
-	groupBeside: 'Keep others open',
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',
@@ -424,7 +458,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayDrag: 'Drag to move',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
-	arrayCount: (count, max) => `${count} of ${max}`,
+	arrayCount: (_, max) => `Up to ${max}`,
 	textCount: (count, max) => `${count} / ${max}`,
 	elementItem: (index) => `Item ${index}`,
 	elementUntitled: (label, index) => `${label}, item ${index}`,
@@ -432,9 +466,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		expected === 'boolean'
 			? 'Needs to be on or off.'
 			: expected === 'integer'
-				? 'Needs a whole number, like 12.'
+				? 'Needs a whole number, without commas, like 1500.'
 				: expected === 'number'
-					? 'Needs a number, like 12.'
+					? 'Needs a number, without commas, like 1500 or 12.5.'
 					: `Needs a ${expected} value.`,
 	diagFormatViolation: (format) =>
 		format === 'date'
@@ -442,6 +476,13 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 			: format === 'datetime'
 				? 'Not a real date and time. Check the day, month and time.'
 				: `Doesn't match the ${format} format.`,
+	diagOutOfRange: (min, max) =>
+		min === undefined
+			? `Needs to be ${max} or less.`
+			: max === undefined
+				? `Needs to be ${min} or more.`
+				: `Needs to be from ${min} to ${max}.`,
+	diagRefused: 'This is not a value the field takes.',
 	diagAnnounced: (issues) => {
 		if (issues.length === 0) return 'No issues.';
 		if (issues.length === 1) return `${issues[0].field}: ${issues[0].message}`;
@@ -455,19 +496,20 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset to default',
 	enumClear: 'Clear',
-	matrixHeld: (held, total) => `${held} of ${total} selected`,
-	matrixAdd: (list) => (list ? `Add to ${list}…` : 'Add…'),
+	matrixHeld: (held) => `${held} selected`,
+	matrixAdd: (list) => (list ? `Add to ${list}` : 'Add'),
 	matrixItemTitle: (list, index) => `${list ? `${list} item` : 'Item'} ${index}`,
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	bibliographyGhost: 'Paste BibTeX',
+	bibliographyAdd: 'Add .bib file',
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',
-	imageAlt: 'Describe the image',
 	imageMissing: 'Image not found',
 	imageOff: 'No image',
-	optionalGhost: 'None',
+	optionalGhost: 'Optional',
 	proseHeld: "This field has formatting it can't edit here. It is kept as it is.",
 	fieldGuidance: (label) => `${label} guidance`,
 	formatGroup: 'Formatting',
@@ -540,7 +582,7 @@ export function wording(): Wording {
 }
 
 /** A diagnostic's displayed text: the consumer's formatter, else the package's wording for
- *  a validation code whose `args` carry what it needs, else its message. The last arm is
+ *  a refused write or a validation code whose `args` carry what it needs, else its message. The last arm is
  *  permanent, not a courtesy ({@link FormatDiagnostic}). */
 export function diagnosticText(
 	d: Diagnostic,
@@ -554,6 +596,8 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 	const args = (d.args ?? {}) as Record<string, unknown>;
 	const str = (k: string): string | undefined =>
 		typeof args[k] === 'string' ? (args[k] as string) : undefined;
+	const num = (k: string): number | undefined =>
+		typeof args[k] === 'number' ? (args[k] as number) : undefined;
 	switch (d.code) {
 		case 'validation::type_mismatch': {
 			const expected = str('expected');
@@ -563,7 +607,22 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 			const format = str('format');
 			return format ? strings.diagFormatViolation(format) : undefined;
 		}
+		case 'validation::out_of_range': {
+			const [min, max] = [num('min'), num('max')];
+			return min === undefined && max === undefined ? undefined : strings.diagOutOfRange(min, max);
+		}
+		case 'edit::field_coercion_failed':
+			switch (args.target) {
+				case 'date':
+				case 'datetime':
+					return strings.diagFormatViolation(args.target);
+				case 'boolean':
+				case 'integer':
+				case 'number':
+					return strings.diagTypeMismatch(args.target);
+			}
+			return strings.diagRefused;
 		default:
-			return undefined;
+			return d.code?.startsWith('edit::') ? strings.diagRefused : undefined;
 	}
 }

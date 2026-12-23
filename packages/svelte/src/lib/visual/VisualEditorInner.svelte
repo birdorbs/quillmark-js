@@ -98,12 +98,15 @@
 		controlKind,
 		isContainer,
 		shortCell,
+		takesLines,
 		schemaAt,
 		cardSections,
 		cardTitle,
 		kindTitle,
 		fieldValues,
 		fieldTitle,
+		titleFieldOf,
+		titleFirst,
 		humanize,
 		placeCardInto,
 		bodyEnabled,
@@ -121,6 +124,7 @@
 		resolveCardKey,
 		routeAndResolve,
 		mergeDiagnostics,
+		unresolvedRefs,
 		type FieldKey,
 		type RoutedDiagnostic
 	} from './diagnostics.js';
@@ -132,7 +136,9 @@
 	import { raiseGuidance } from './guidance.js';
 	import { familiesOf, registerFaces } from './fonts.js';
 	import { setAttachments } from './attachments.js';
+	import { setPaper } from './paper.js';
 	import Card from './Card.svelte';
+	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
 	import FormatPopover from './FormatPopover.svelte';
 	// The add trigger and the kind menu draw shared recipes; a component carrying a
@@ -142,6 +148,7 @@
 	let {
 		doc,
 		quill,
+		titleFields,
 		onActiveLeafChange,
 		onFocusLeave,
 		onCaretMove,
@@ -335,7 +342,7 @@
 			[id]: {
 				...shown,
 				values: { ...shown.values, [name]: fresh[name] },
-				titlePlaceholder: cardTitle(cardSchema, shown.kind, fresh, undefined)
+				titlePlaceholder: cardTitle(cardSchema, shown.kind, fresh, undefined, shown.titleField)
 			}
 		};
 		if (id in liveTitles) {
@@ -633,7 +640,8 @@
 			schema,
 			add.kind,
 			values,
-			typeof named === 'string' ? named : undefined
+			typeof named === 'string' ? named : undefined,
+			titleFieldOf(schema, add.kind, titleFields)
 		);
 		const words = { on: merged.reviewOn, off: merged.reviewOff };
 		const fields = Object.entries(values).flatMap(([key, v]) => {
@@ -975,8 +983,7 @@
 		if ('add' in item) return `${merged.reviewNewCard}, ${previewOf(item).title}`;
 		if ('remove' in item) {
 			const c = model.cards.find((c) => reviewing.cards.removes.get(c.id)?.id === id);
-			const t = c && titled(c);
-			return t ? `${merged.reviewRemoveCard}, ${t.titleOverride || t.titlePlaceholder}` : '';
+			return c ? `${merged.reviewRemoveCard}, ${nameOf(c)}` : '';
 		}
 		if (addrForFieldPath(item.field)?.field == null && byBlocks(item)) return merged.bodyLabel;
 		const key = reviewed(item.field);
@@ -1091,25 +1098,51 @@
 
 	/** A header named by the card's own values, after a prose commit to one that can name
 	 *  it: the one piece of the model that lane moves, held beside the model and dropped
-	 *  on the next bump, which rebuilds it from the document. The card is read only for a
-	 *  one-line prose field of a kind declaring no `title` (`cardTitle`). */
+	 *  on the next bump, which rebuilds it from the document. The card is read only for its
+	 *  title field, or for a one-line prose field of a kind declaring no `title`
+	 *  (`cardTitle`). */
 	let liveTitles = $state<Record<CardId, string>>({});
 	function refreshTitle(addr: Addr, cardId: CardId): void {
 		const { card: at, field } = addr;
 		if (typeof at !== 'number' || field == null) return;
 		const shown = model.cards[at];
 		const cardSchema = shown && schemaOf(quill)[shown.kind];
-		if (!cardSchema || cardSchema.title?.trim()) return;
+		if (!cardSchema) return;
+		if (shown.titleField === undefined ? cardSchema.title?.trim() : shown.titleField !== field)
+			return;
 		const sub = Object.hasOwn(cardSchema.fields, field) ? cardSchema.fields[field] : undefined;
 		if (!sub || !shortCell(sub)) return;
 		liveTitles = {
 			...liveTitles,
-			[cardId]: cardTitle(cardSchema, shown.kind, fieldValues(doc.card(at).payloadItems), undefined)
+			[cardId]: cardTitle(
+				cardSchema,
+				shown.kind,
+				fieldValues(doc.card(at).payloadItems),
+				undefined,
+				shown.titleField
+			)
 		};
 	}
+	/** Each card's automatic title. A card its kind alone names is told from the others of the
+	 *  kind by its place among them, from the second on. */
+	const autoTitles = $derived.by(() => {
+		const seen = new Map<string, number>();
+		return new Map(
+			model.cards.map((c) => {
+				const n = (seen.get(c.kind) ?? 0) + 1;
+				seen.set(c.kind, n);
+				const title = liveTitles[c.id] ?? c.titlePlaceholder;
+				const alike = n > 1 && title === kindTitle(schemaOf(quill)[c.kind], c.kind);
+				return [c.id, alike ? merged.cardNumbered(title, n) : title];
+			})
+		);
+	});
 	function titled(c: CardModel): CardModel {
-		const t = liveTitles[c.id];
-		return t == null ? c : { ...c, titlePlaceholder: t };
+		const title = autoTitles.get(c.id) ?? c.titlePlaceholder;
+		return title === c.titlePlaceholder ? c : { ...c, titlePlaceholder: title };
+	}
+	function nameOf(c: CardModel): string {
+		return c.titleOverride || titled(c).titlePlaceholder;
 	}
 
 	// ── Commit routing ──────────────────────────────────────────────────────────
@@ -1322,10 +1355,7 @@
 		const held = !!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible');
 		const card = doc.card(i);
 		const shown = model.cards[i];
-		const name =
-			shown?.titleOverride ||
-			shown?.titlePlaceholder ||
-			kindTitle(schemaOf(quill)[card.kind], card.kind);
+		const name = shown ? nameOf(shown) : kindTitle(schemaOf(quill)[card.kind], card.kind);
 		const gone = removed.remove(id, card, cardIds, i);
 		doc.removeCard(i);
 		arm.arm();
@@ -1531,7 +1561,8 @@
 		rows: ResolvedCardRows
 	): CardModel {
 		const values = fieldValues(card.payloadItems);
-		const sections = cardSchema ? cardSections(cardSchema) : [];
+		const titleField = titleFieldOf(cardSchema, kind, titleFields);
+		const sections = cardSchema ? titleFirst(cardSections(cardSchema), titleField) : [];
 		const extEditor = card.ext?.editor as { title?: string } | undefined;
 		const hasBody = bodyEnabled(cardSchema);
 		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
@@ -1541,8 +1572,9 @@
 			kind,
 			// `main` always resolves `schema.main`, so it is never unschemable.
 			unschemable: !isMain && !cardSchema,
-			titleOverride: extEditor?.title ?? '',
-			titlePlaceholder: cardTitle(cardSchema, kind, values, undefined),
+			titleField,
+			titleOverride: titleField === undefined ? (extEditor?.title ?? '') : '',
+			titlePlaceholder: cardTitle(cardSchema, kind, values, undefined, titleField),
 			values,
 			provenance: provenanceMap(rows.fields),
 			sections,
@@ -1618,6 +1650,31 @@
 			? { ...standing, main: drafted(standing.main), cards: standing.cards.map(drafted) }
 			: standing
 	);
+
+	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
+	const bibField = $derived(
+		Object.entries(schemaOf(quill).main?.fields ?? {}).find(([, schema]) => takesLines(schema))
+	);
+	const bibSource = $derived.by(() => {
+		if (!bibField) return '';
+		const { values, provenance } = model.main;
+		const held = values[bibField[0]] ?? ghostDefault(provenance[bibField[0]]);
+		return typeof held === 'string' ? held : '';
+	});
+	const bibliography = $derived(
+		bibField && {
+			title: fieldTitle(...bibField),
+			source: bibSource,
+			focus: () => void focusField(fieldPathForAddr({ field: bibField[0] }, [])!)
+		}
+	);
+	const lostRefs = $derived(unresolvedRefs(diagnostics, cardIds));
+	setPaper({
+		get bibliography() {
+			return bibliography;
+		},
+		unresolved: (key) => lostRefs.get(key)
+	});
 
 	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and
@@ -2315,9 +2372,7 @@
 	ondragover={refuseFiles}
 	ondrop={refuseFiles}
 >
-	<!-- `main` and the tips card are one block in the stack: the tips card tucks under
-	 `main`'s bottom corners, so the two share a seam rather than a gutter and the
-	 wrapper is what holds them to it. -->
+	<!-- `main` and the document's tips, which are its margin note. -->
 	<div class="qm-primary">
 		<Card
 			bind:this={mainCard}
@@ -2345,14 +2400,14 @@
 	</div>
 
 	{@render cardsAdded('head')}
-	{@render addAffordance(0)}
-	<!-- A card and the gap under it are one slot, which is what a reorder moves: the
-	 strip below a card is the same strip wherever the card lands, so it rides along
-	 rather than being slid across. It is also the shape `animate:` asks for, being the
-	 keyed block's only child. -->
+	<!-- A card and the seam over it are one slot, which is what a reorder moves: the rule that
+	 starts a card is the same rule wherever the card lands, so it rides along rather than
+	 being slid across. It is also the shape `animate:` asks for, being the keyed block's only
+	 child. -->
 	{#each model.cards as c, i (c.id)}
 		{@const removal = reviewing.cards.removes.get(c.id)}
 		<div class="qm-card-slot" bind:this={slotEls[i]} animate:reorder={arm.armed} in:slot out:slot>
+			{@render seam(i)}
 			<!-- A removal's mark wraps the whole card it would take out, so the answer card
 			 stands under the card and not on it. A step lands the focus on it, out of the Tab
 			 walk. -->
@@ -2386,10 +2441,10 @@
 				/>
 			</div>
 			{@render cardsAdded(c.id)}
-			{@render addAffordance(i + 1)}
 		</div>
 	{/each}
 	{@render cardsAdded('end')}
+	{#if kinds.length}{@render seam(model.cards.length)}{/if}
 	<ReviewCard
 		bind:this={answerCard}
 		id={reviewing.lit}
@@ -2434,12 +2489,6 @@
 
 <FormatPopover {getActiveLeaf} families={fontFamilies} {fontLabels} />
 
-<!-- The add affordance is gated on the schema declaring a card kind, there being
- nothing to seed otherwise. Cards render regardless: a kind with no schema degrades to
- a recovery shell inside <Card> (retype + delete), never gated away, so its content is
- neither dropped nor trapped. The gate lives here rather than at each call site: the
- strip is one decision, and two copies of it drift into a stack with a gap at one
- end. -->
 <!-- The cards proposed new after the card at `lead`, each a preview where it would stand: its
  kind's title, its own title or the words that name it, and the start of its body. -->
 {#snippet cardsAdded(lead: string)}
@@ -2478,82 +2527,83 @@
 	{/if}
 {/snippet}
 
-{#snippet addAffordance(atIndex: number)}
-	{#if kinds.length}
-		<!-- The strip past the last card is the append point, the one a reader looks for
-		 rather than finds by position, so it alone states itself in words at rest. A gap
-		 between cards draws nothing inside it: the strip is the gap, and the pill it fills
-		 on hover is the space the new card takes. -->
-		{@const marked = atIndex === model.cards.length}
-		<div class={['qm-add-card', { 'qm-add-card-marked': marked }]}>
-			<!-- The string is the name on every strip: marked, the strip draws a `+` ahead
-			 of the words, which is the template's glyph and no part of the name; bare,
-			 it has no content to carry them. -->
-			{#if kinds.length === 1}
-				<button
-					type="button"
-					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					aria-label={merged.addCard}
-					onclick={() => addCard(atIndex, kinds[0], true)}
-					>{#if marked}{`+ ${merged.addCard}`}{/if}</button
-				>
-			{:else}
-				<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
-			 disclosure: it floats out of the stack, so raising it moves no card, and
+<!-- The rule a card starts under, and on it the button that starts another there. The one past
+ the last card is the append point, which a reader looks for rather than finds by position,
+ so it alone says itself in words.
+
+ The button is gated on the schema declaring a card kind, there being nothing to seed
+ otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
+ recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
+ trapped. -->
+{#snippet seam(atIndex: number)}
+	{@const marked = atIndex === model.cards.length}
+	<div class={['qm-add-card', { 'qm-add-card-marked': marked }]}>
+		{#if kinds.length === 1}
+			<button
+				type="button"
+				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
+				aria-label={merged.addCard}
+				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked)}</button
+			>
+		{:else if kinds.length}
+			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
+			 disclosure: it floats out of the page, so raising it moves no card, and
 			 it dismisses on pick, on Escape and on a click outside, none of which a
 			 `<details>` does. The trigger is bits-ui's `<button>`, which is why the
 			 rules below reach it through `:global`. -->
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger
-						class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-						aria-label={merged.addCard}
-						>{#if marked}{`+ ${merged.addCard}`}{/if}</DropdownMenu.Trigger
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger
+					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
+					aria-label={merged.addCard}>{@render addWords(marked)}</DropdownMenu.Trigger
+				>
+				<DropdownMenu.Portal to={rootEl}>
+					<DropdownMenu.Content
+						collisionBoundary={rootEl ?? []}
+						strategy="absolute"
+						sideOffset={spacePx(rootEl)}
+						onCloseAutoFocus={(e) => {
+							if (picked) e.preventDefault();
+							picked = false;
+						}}
 					>
-					<DropdownMenu.Portal to={rootEl}>
-						<DropdownMenu.Content
-							collisionBoundary={rootEl ?? []}
-							strategy="absolute"
-							sideOffset={spacePx(rootEl)}
-							onCloseAutoFocus={(e) => {
-								if (picked) e.preventDefault();
-								picked = false;
-							}}
-						>
-							<!-- Portalled out of the row but into the stack's root, and carrying the
+						<!-- Portalled out of the row but into the page's root, and carrying the
 						     marker itself: floating is still a detached subtree to the
 						     derivation, like FormatPopover and the enum listbox. The root is the
 						     flip's boundary for the reason it is theirs: it is the box that clips
 						     the surface where the consumer scrolls one. -->
-							<div class="qm-menu-surface" data-qm-root>
-								{#each kinds as k (k)}
-									<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
-										>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
-									>
-								{/each}
-							</div>
-						</DropdownMenu.Content>
-					</DropdownMenu.Portal>
-				</DropdownMenu.Root>
-			{/if}
-		</div>
-	{/if}
+						<div class="qm-menu-surface" data-qm-root>
+							{#each kinds as k (k)}
+								<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
+									>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
+								>
+							{/each}
+						</div>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
+			</DropdownMenu.Root>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet addWords(marked: boolean)}
+	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard}</span>{/if}
 {/snippet}
 
 <style>
 	/* Pinned to the foot of whatever scrolls the surface, its gap handed back, so an offer
-	   raises a toast over the cards without moving one. A sticky box is only ever lifted to
+	   raises a toast over the page without moving a card. A sticky box is only ever lifted to
 	   its bar, never lowered to it, so the toast rests at the slot's foot and the slot
 	   reaches the scroller's: zero tall on a page, and in a pane the room under the stack
 	   that the pane's tail would otherwise be. */
 	.qm-toast-slot {
 		position: sticky;
 		bottom: var(--_qm-space-3);
-		z-index: 1;
+		z-index: 2;
 		display: flex;
 		flex: var(--toast-room, 0 0 0);
 		justify-content: center;
 		align-items: flex-end;
-		margin-top: calc(-1 * var(--_qm-space-2));
+		margin-top: calc(-1 * var(--_qm-space-5));
 		pointer-events: none;
 	}
 	.qm-toast {
@@ -2581,23 +2631,17 @@
 	/* A detached root, carrying `data-qm-root` for the derivation core/theme.css applies
 	   to one — the baseline font and colour included, so nothing here restates them.
 
-	   The column, not only the cards in it: the gutter the stack sits in and the tone
-	   behind it are the surface's own, so a bare `<div>` is a mounting site and nothing
-	   is owed before the editor looks right. `border-box`, so a height from the caller is
-	   the height this draws.
+	   The whole page is the surface's own, tone and margins, so a bare `<div>` is a mounting
+	   site and nothing is owed before the editor looks right. `border-box`, so a height from
+	   the caller is the height this draws.
 
 	   `:global(:where(…))` puts a promised class at zero rank, and both halves are
 	   load-bearing: `:global` drops the scoping class, `:where` drops the rest
 	   (INVARIANTS §Styling). The class is the surface's root wherever it mounts, so
 	   leaving the component's scope costs nothing.
 
-	   The sunken rung, which is what makes a card an island: the cards are the base
-	   plane and this is the one they float on, so the gutter reads as ground rather
-	   than as more card (INVARIANTS §Styling). The inset is the widest rung on the
-	   ramp, which is what gives the ground enough of itself to read as ground: at a
-	   narrower one the stack meets whatever frames the surface and the islands are
-	   back to being one block clipped at its edges. That is the page form; a pane's
-	   frame is the host's, and it spends less (`.qm-pane` below). */
+	   The margin at the page's head is `.qm-primary`'s, inside the scroller rather than a pad
+	   on it, so a card's title is held against the pane's own edge. */
 	:global(:where(.qm-editor)) {
 		/* The frame every floating surface is placed in, so a pane that
 		   scrolls carries them with the text. */
@@ -2613,15 +2657,15 @@
 		   past it either. `inline-size`, not `size`: a surface is as tall as its cards, or
 		   the pane's under `.qm-pane`. */
 		contain: inline-size;
-		gap: var(--_qm-space-2);
-		padding: var(--_qm-space-5);
-		/* The stack stops where a card's body lines do, centred on the ground past it, so a
-		   wide mount draws one right edge where the wells would run past the paper. The
-		   width stays the host's: the root takes it, and the ground takes what the cards do
-		   not. A percentage of the mount, which is the root's own width wherever the host
-		   sizes the box it mounts in rather than the root. */
-		padding-inline: max(var(--_qm-space-5), calc((100% - var(--_qm-card-measure)) / 2));
-		background: var(--_qm-surface-sunken);
+		gap: var(--_qm-space-5);
+		padding-block-end: var(--_qm-space-5);
+		/* The column is a body's reading measure, centred past it, so a field, a title and a
+		   line of the body end together. A percentage of the mount, which is the root's own
+		   width wherever the host sizes the box it mounts in rather than the root. */
+		padding-inline: max(var(--_qm-space-5), calc((100% - var(--_qm-measure)) / 2));
+		/* A card's rule runs to the page's edges, and stops there. */
+		overflow-x: clip;
+		background: var(--_qm-page);
 		color: var(--_qm-ink);
 	}
 	/* Opt-in, and the four popovers are the reason: each resolves its portal target with
@@ -2639,45 +2683,42 @@
 	   `.qm-pane` claims (THEMING §"Drop it in"), and it resolves to `auto` on a mounting
 	   site with no height of its own, which is the page form kept. The cards do not
 	   shrink to fit: a flex item's automatic minimum floors each at its own height, so
-	   the stack overflows and scrolls rather than squashing.
+	   the page overflows and scrolls rather than squashing.
 
-	   A pane is where the host has already framed the surface, so the ground needs less
-	   of itself to read as ground: the frame is what the stack would otherwise meet. So
-	   the gutter steps in to the seam the add strip holds between cards, the ground
-	   being one width all round the stack, and the width it gives back goes to what is
-	   written. */
+	   It scrolls one way (INVARIANTS §"A pane scrolls down and never sideways").
+
+	   A pane is where the host has already framed the surface, so the margins step in and the
+	   width they give back goes to what is written. A focus scrolled to from below stops under
+	   the title held at the top. */
 	:global(:where(.qm-editor.qm-pane)) {
 		height: 100%;
-		overflow: auto;
-		overscroll-behavior: contain;
-		padding: var(--_qm-space-4);
-		padding-inline: max(var(--_qm-space-4), calc((100% - var(--_qm-card-measure)) / 2));
+		overflow: hidden auto;
+		overscroll-behavior: none contain;
+		padding-inline: max(var(--_qm-space-4), calc((100% - var(--_qm-measure)) / 2));
+		scroll-padding-block-start: calc(
+			max(var(--_qm-tap-min), var(--_qm-text-title) * var(--_qm-leading-tight)) + var(--_qm-space-3)
+		);
 		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
 		   padding, and a slot ending above the pane's foot would hold its toast there. */
 		padding-block-end: 0;
 		--toast-room: 1 0 var(--_qm-tail);
+		--title-hold: sticky;
 	}
-	/* The stack's one gapless seam, which `TipsCard` draws and this holds the two
-	 blocks to. `main` has to paint over the tip: a later sibling paints over an earlier
-	 one otherwise, and the tip's background would cover the corners it is there to
-	 fill. `isolation` keeps that z-index local, so one wrapper owns the ordering and no
-	 card below inherits an argument about it. The wrapper is a single flex item, so the
-	 pair takes the editor's gap once, together, exactly as one card does. */
-	.qm-primary {
+	/* The page's tone is handed down to a card's title, which rides over what scrolls under
+	 it. `isolation` keeps that order inside the card, so nothing in one stands over a
+	 surface the root floats. */
+	.qm-primary,
+	.qm-card-slot {
 		isolation: isolate;
+		background: inherit;
 	}
-	.qm-primary > :global(.qm-card) {
-		position: relative;
-		z-index: 1;
+	.qm-primary {
+		padding-block-start: var(--_qm-space-5);
 	}
-	/* A slot restates the stack's own column and rhythm, so grouping a card with the
-	 strip under it changes no geometry: the strip takes the same gap back on both
-	 sides whether the gap above it is the slot's or the stack's, and a slot's own
-	 height is short by exactly the gap the strip absorbed at its foot. */
 	.qm-card-slot {
 		display: flex;
 		flex-direction: column;
-		gap: var(--_qm-space-2);
+		gap: var(--_qm-space-3);
 	}
 	/* A card proposed new and a card proposed taken out, in the review's one hue: a preview
 	   where the new card would stand, the card's own ground under the tint, and a mark round
@@ -2686,11 +2727,13 @@
 	   answer card is for is told from the open ones round it by more than strength. */
 	.qm-review-card-remove {
 		display: contents;
+		background: inherit;
 	}
 	.qm-review-card-remove.qm-review-on {
 		display: block;
 		border-radius: var(--_qm-radius);
 		outline: var(--_qm-border-width) dashed var(--_qm-review-line);
+		outline-offset: var(--_qm-space-2);
 	}
 	.qm-review-card-remove.qm-review-lit {
 		outline-style: solid;
@@ -2705,7 +2748,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
-		padding: var(--_qm-space-3) var(--_qm-card-inset);
+		padding: var(--_qm-space-3);
 		border-radius: var(--_qm-radius);
 		background: linear-gradient(var(--_qm-review-tint), var(--_qm-review-tint)) var(--_qm-surface);
 	}
@@ -2857,36 +2900,24 @@
 			outline: var(--_qm-border-width) solid CanvasText;
 		}
 	}
-	/* The strip between two blocks, and the whole of it is the target: a gap is found by
-	 position, so reveal and hit region are the full-bleed row rather than a word to aim
-	 at in the middle of it. Taking the editor's gap back on both sides is what makes it
-	 the gutter rather than a control sitting in one, and the pill it fills on hover is
-	 edge to edge the space the new card opens into. No band is held back as
-	 miss-tolerance: gutter that reads as the trigger and inserts nothing unsays what the
-	 fill claims. Absorbed rather than removed, because `gap` is also what separates the
-	 one seam no strip sits in: every card from the next under a quill declaring no
-	 kinds, where the affordance does not render at all. */
+	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
+	 adds no width to scroll. It stands in the middle of the button on it. */
 	.qm-add-card {
+		position: relative;
 		display: flex;
-		margin-top: calc(var(--_qm-space-2) * -1);
-		margin-bottom: calc(var(--_qm-space-2) * -1);
+		justify-content: center;
+		min-height: var(--_qm-tap-min);
 	}
-	/* Unboxed, like every button, and not dashed: a dashed edge is the placeholder idiom
-	 ("nothing is here yet"), which on a button reads as disabled or as a drop target. It
-	 stays honest in one place, the un-schemable card (`Card.svelte`), which is a state
-	 rather than a control. A gap's trigger rests invisible, so the fill is the whole of
-	 what it shows: the pill fills the strip because the strip is what was
-	 pressed, and the strip is the gap, so the fill is the card-to-be drawn where it will
-	 land.
-
-	 No inset of its own: the pill and the gap are the same rectangle, and a bare strip is
-	 a band of gutter, so its height is a rhythm rung. The press floor the box gives up is
-	 `.qm-tap-floor`'s (controls.css); what it overhangs is the card's own inset above and
-	 below, which holds no target, so the floor costs a neighbour nothing.
-
-	 A gap's ink is pinned to the label tone in every state, taking back the family's hover
-	 step: the trigger arrives and leaves on opacity, and a tone moving under an opacity already
-	 moving reads as two trips at different speeds.
+	.qm-add-card::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
+		height: var(--_qm-border-width);
+		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
+	}
+	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
+	 one thing that says a card can start here.
 
 	 `:global`, because the multi-kind trigger is bits-ui's own element and a `class`
 	 passed to a primitive is a plain string that never picks up the scoping hash:
@@ -2895,36 +2926,38 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		width: 100%;
-		height: var(--_qm-space-4);
-		color: var(--_qm-ink-label);
-		opacity: 0;
+		gap: var(--_qm-space);
+		box-sizing: border-box;
+		width: calc(var(--_qm-space-5) + var(--_qm-space));
+		height: calc(var(--_qm-space-5) + var(--_qm-space));
+		align-self: center;
+		padding: 0;
+		border: var(--_qm-border-width) solid var(--_qm-divider);
+		background: var(--_qm-page);
 		transition:
-			opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+			border-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
+			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* The append point is the strip between cards with its words in it: the same full-bleed
-	   row and the same fill on arrival, so the one difference a reader sees is the label.
-	   It takes the height that centres the words, and rests at the label ink in full, as a
-	   list's add does: it is words, a text control, whose floor is WCAG 1.4.3's 4.5:1. */
+	.qm-add-card :global(.qm-add-btn svg) {
+		width: var(--_qm-glyph-control);
+		height: var(--_qm-glyph-control);
+	}
 	.qm-add-card-marked :global(.qm-add-btn) {
-		height: var(--_qm-tap-min);
+		width: auto;
+		min-height: var(--_qm-tap-min);
+		padding-inline: var(--_qm-space-3);
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
-		opacity: 1;
 	}
-	/* One arrival, three ways in. Keyboard focus, because the fill is the only thing that
-	   reads as the trigger on a bare strip; and an open menu, because it portals out of
-	   the strip, so a pointer moving onto an item has left the row whose hover was drawing
-	   the pill the menu hangs from. The arrival takes the long trip and the leave the fast
-	   rung, a transition being the state's it ends in. */
 	.qm-add-card :global(.qm-add-btn:hover),
-	.qm-add-card :global(.qm-add-btn:focus-visible),
 	.qm-add-card :global(.qm-add-btn[data-state='open']) {
-		opacity: 1;
-		background: var(--_qm-add-fill);
-		transition:
-			opacity var(--_qm-reveal),
-			background-color var(--_qm-reveal);
+		border-color: var(--_qm-well-edge-active);
+		color: var(--_qm-ink);
+	}
+	@media (forced-colors: active) {
+		.qm-add-card::before {
+			border-image: none;
+			background: CanvasText;
+		}
 	}
 </style>

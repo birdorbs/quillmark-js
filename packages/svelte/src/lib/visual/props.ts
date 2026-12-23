@@ -28,6 +28,14 @@ export interface VisualEditorProps {
 	 */
 	quill: Quill;
 	/**
+	 * The field that names each kind on the page, kind to field name, `main` for the main card:
+	 * `{ main: 'subject' }`. It is drawn as that card's heading, over its other fields and out of
+	 * its section, still a field with its label, its hint and its diagnostics, and a card it
+	 * names is not renamed apart from it. A name the kind does not declare as one line of text is
+	 * ignored.
+	 */
+	titleFields?: Readonly<Record<string, string>>;
+	/**
 	 * The active leaf: its canonical `DocPath` and the session key of the card holding
 	 * it, which is what a host tracking the active card keeps across a reorder
 	 * (`CardId`).

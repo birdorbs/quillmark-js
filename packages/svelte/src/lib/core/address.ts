@@ -154,16 +154,6 @@ export function cardMoved(path: DocPath, was: readonly string[], now: readonly s
 	return core().formatDocPath([{ ...head, index }, ...segs.slice(1)]);
 }
 
-/**
- * The place `path` sits directly inside: a row's list, a property's row or object, a card's field's
- * card. `undefined` for a field of the main card and for a card, which sit in the document alone.
- */
-export function enclosing(path: DocPath): DocPath | undefined {
-	const segs = segsOf(path);
-	if (!segs || segs.length < (segs[0].seg === 'card' ? 2 : 3)) return undefined;
-	return core().formatDocPath(segs.slice(0, -1));
-}
-
 /** The index of the card `path` names, `undefined` where it names none. */
 export function cardOfPath(path: DocPath): number | undefined {
 	const head = segsOf(path)?.[0];

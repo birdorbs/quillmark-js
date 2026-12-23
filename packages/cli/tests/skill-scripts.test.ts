@@ -1,7 +1,7 @@
 /**
  * The scripts the package ships for an agent building a quill (`skill/scripts/`), spawned as
- * the agent spawns them, over PDFs this package's own `render` wrote and XFA forms written
- * here.
+ * the agent spawns them, and `adopt`'s PDF form converter beside them, over PDFs this
+ * package's own `render` wrote and XFA forms written here.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -11,6 +11,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, stringify } from 'yaml';
+import { adopt } from '../src/quill/adopt.js';
 import { gate, renderPdf } from './helpers/verbs.js';
 import { scratch } from './helpers/collection.js';
 import type { PDFField, PDFObject, PDFRawStream } from 'pdf-lib';
@@ -343,11 +344,17 @@ async function handForm(): Promise<string> {
 	return file;
 }
 
-/** The quill `form-to-quill` writes from `form`, under a fresh `quills/` folder. */
+/** The quill `adopt` makes of `form`, under a fresh `quills/` folder, and its notes, a line each. */
 async function converted(form: string, name: string) {
 	const root = await temp.dir();
+	const adopted = await adopt({
+		source: form,
+		out: join('quills', name, '0.1.0'),
+		name,
+		cwd: root
+	});
+	const stdout = adopted.form!.notes.join('\n');
 	const target = join(root, 'quills', name);
-	const { stdout } = await run(process.execPath, [script('form-to-quill'), form, target]);
 	const [version] = await readdir(target);
 	const directory = join(target, version);
 	const quill = parse(await readFile(join(directory, 'Quill.yaml'), 'utf8')) as {
@@ -364,7 +371,7 @@ async function converted(form: string, name: string) {
 		}[];
 		widgets?: { name: string }[];
 	};
-	return { root, directory, version, quill, placed, stdout };
+	return { root, directory, version, quill, placed, stdout, form: adopted.form! };
 }
 
 /** `values` rendered through the quill at `root`, compared with `source`. */
@@ -381,6 +388,13 @@ async function renderedAgainst(
 	const { stdout } = await run(process.execPath, [script('compare'), source, file, '--json']);
 	return JSON.parse(stdout) as Comparison;
 }
+
+/** Why `adopt` refuses `form`. */
+const adoptRefusal = async (form: string) =>
+	adopt({ source: form, cwd: await temp.dir() }).then(
+		() => undefined,
+		(error: Error) => error
+	);
 
 const refusal = (name: string, args: string[]) =>
 	run(process.execPath, [script(name), ...args]).then(
@@ -450,7 +464,7 @@ describe('a pure XFA form', () => {
 		const failed = await refusal('intake', [form, '--json']);
 		expect(failed?.code).toBe(2);
 		expect(failed?.stderr).toContain(form);
-		expect(failed?.stderr).toContain('form-to-quill.mjs');
+		expect(failed?.stderr).toContain('quillmark adopt');
 	});
 
 	it('is told apart from a form whose drawn page is the form', async () => {
@@ -480,13 +494,14 @@ describe('a pure XFA form', () => {
 	});
 });
 
-describe('form-to-quill', () => {
+describe('adopt <form.pdf>', () => {
 	it(
 		'makes a pure XFA form an acroform quill whose fill lands on the drawn form',
 		async () => {
 			const form = await xfaForm(true);
-			const { root, version, quill, placed } = await converted(form, 'award');
+			const { root, version, quill, placed, form: read } = await converted(form, 'award');
 			expect(quill.quill).toMatchObject({ name: 'award', version, backend: 'acroform' });
+			expect(read).toMatchObject({ kind: 'xfa', pages: 1, boxes: placed.fields.length });
 			const { fields } = quill.schema.main;
 			expect(fields.award).toMatchObject({
 				type: 'text',
@@ -522,7 +537,8 @@ describe('form-to-quill', () => {
 		'keeps the pages of a fillable form, its fields taken off, and fills the same boxes',
 		async () => {
 			const form = await fillableForm();
-			const { root, directory, quill, placed } = await converted(form, 'leave_request');
+			const { root, directory, quill, placed, form: read } = await converted(form, 'leave_request');
+			expect(read).toMatchObject({ kind: 'acroform', boxes: placed.fields.length });
 			const { fields } = quill.schema.main;
 			expect(fields.name).toMatchObject({ type: 'text', max: 30 });
 			expect(fields.reason).toMatchObject({ type: 'text', shape: 'lines' });
@@ -585,12 +601,8 @@ describe('form-to-quill', () => {
 
 	it('refuses a PDF with no form fields, naming the method for a document', async () => {
 		const document = await xfaForm(false);
-		const failed = await refusal('form-to-quill', [
-			document,
-			join(await temp.dir(), 'quills', 'memo')
-		]);
-		expect(failed?.code).toBe(2);
-		expect(failed?.stderr).toContain('make-quill');
+		const failed = await adoptRefusal(document);
+		expect(failed?.message).toContain('make-quill');
 	});
 
 	it(
@@ -697,17 +709,24 @@ describe('form-to-quill', () => {
 		field.acroField.getWidgets()[0].dict.set(PDFName.of('F'), PDFNumber.of(32));
 		const file = join(await temp.dir(), 'screen.pdf');
 		await writeFile(file, await document.save());
-		const failed = await refusal('form-to-quill', [
-			file,
-			join(await temp.dir(), 'quills', 'screen')
-		]);
-		expect(failed?.code).toBe(2);
-		expect(failed?.stderr).toContain('field notes does not print');
+		const failed = await adoptRefusal(file);
+		expect(failed?.message).toContain('field notes does not print');
 	});
 
-	it('names quillmark in the install line, so the install does not remove it', async () => {
-		const { INSTALL } = (await import(script('pdf-modules'))) as { INSTALL: string };
-		expect(INSTALL.split(' ')).toContainEqual(expect.stringMatching(/^quillmark@/));
+	it('reads the PDF packages from the bundle quillmark carries, not from node_modules', async () => {
+		const { requireModule, resolveFile } = (await import(script('pdf-modules'))) as {
+			requireModule: (specifier: string) => Promise<unknown>;
+			resolveFile: (specifier: string) => URL;
+		};
+		const carried = new URL('../dist/pdf/', import.meta.url);
+		const { modules } = (await import(new URL('libs.js', carried).href)) as {
+			modules: Record<string, unknown>;
+		};
+		for (const specifier of Object.keys(modules))
+			expect(await requireModule(specifier)).toBe(modules[specifier]);
+		expect(resolveFile('@fontsource/carlito/files/carlito-latin-700-italic.woff').href).toBe(
+			new URL('carlito/carlito-latin-700-italic.woff', carried).href
+		);
 	});
 });
 
@@ -744,7 +763,7 @@ interface ReadPage {
 	ellipses: Box[];
 }
 
-/** `form` as `form-to-quill` reads it: each page's fields, text, rules and fills. */
+/** `form` as `adopt` reads it: each page's fields, text, rules and fills. */
 async function readXfa(form: string) {
 	const { readForm } = await import(script('form-read'));
 	return (await readForm(form)) as { pages: ReadPage[]; dropped: string[] };

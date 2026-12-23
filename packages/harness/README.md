@@ -12,17 +12,19 @@ Nothing links to `/fill` and `/surfaces`: go to their addresses.
 
 Flags on `/`:
 
-| Flag             | What it does                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `?quill=<name>`  | Open another quill, `letter`, `showcase` or `fill_lab` among them. `/fill` takes it too |
-| `?examples=off`  | Open the blank form rather than the example                                             |
-| `?review`        | Show proposed changes, with `?quill=showcase`                                           |
-| `?collab=<room>` | Join the document to every tab on the same room                                         |
-| `?stats`         | Show what the link between form and page last did                                       |
-| `?worker`        | Compile and paint in a Web Worker (`WorkerEngine`)                                      |
-| `?diagnostics`   | Add a button that injects a render error                                                |
-| `?tips`          | Show guidance on the fields                                                             |
-| `?foreign`       | Add a card of a kind the quill does not declare                                         |
+| Flag             | What it does                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `?quill=<name>`  | Open another quill, `letter`, `showcase`, `fill_lab` or `ieee_paper` among them. `/fill` takes it too |
+| `?examples=off`  | Open the blank form rather than the example                                                           |
+| `?review`        | Show proposed changes, with `?quill=showcase`                                                         |
+| `?collab=<room>` | Join the document to every tab on the same room                                                       |
+| `?stats`         | Show what the link between form and page last did                                                     |
+| `?worker`        | Compile and paint in a Web Worker (`WorkerEngine`)                                                    |
+| `?diagnostics`   | Add a button that injects a render error                                                              |
+| `?tips`          | Show guidance on the fields                                                                           |
+| `?foreign`       | Add a card of a kind the quill does not declare                                                       |
+
+`showcase/ieee_paper` is a copy of quillmark's `crates/fixtures/resources/quills/ieee_paper`: re-copy it whole to move it. Its example holds a figure, a table, equations, citations and cross-references.
 
 ## Reaching it from source
 

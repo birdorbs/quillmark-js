@@ -102,10 +102,20 @@ describe('the trigger is a word boundary', () => {
 });
 
 describe('the vocabulary is the block shapes a pick fills, one implementation behind two doors', () => {
-	it('offers the turns a shorthand mints, and the table no shorthand reaches', () => {
+	it('offers the turns a shorthand mints, and the things a caret inserts', () => {
 		const { field, view, state } = leaf('');
 		typeAt(field, view, 0, '/');
-		expect(state()?.items).toEqual(['heading', 'list', 'numbered-list', 'quote', 'code', 'table']);
+		expect(state()?.items).toEqual([
+			'heading',
+			'subheading',
+			'list',
+			'numbered-list',
+			'quote',
+			'code',
+			'table',
+			'equation',
+			'footnote'
+		]);
 		field.destroy();
 	});
 
@@ -162,16 +172,17 @@ describe('a pick scrolls the caret it places into view', () => {
 			dispatch(tr);
 		};
 		press(view, 'Enter');
-		expect(seen.map((tr) => tr.scrolledIntoView)).toEqual([true]);
+		const edits = seen.filter((tr) => tr.docChanged);
+		expect(edits.map((tr) => tr.scrolledIntoView)).toEqual([true]);
 		field.destroy();
 	});
 });
 
 describe('a name is offered only where its command would run', () => {
-	it("offers the lists and the island past a block's head, the rest turning the block", () => {
+	it("offers the lists and the islands past a block's head, the rest turning the block", () => {
 		const { field, view, state } = leaf('para');
 		typeAt(field, view, 4, ' /');
-		expect(state()?.items).toEqual(['list', 'numbered-list', 'table']);
+		expect(state()?.items).toEqual(['list', 'numbered-list', 'table', 'equation', 'footnote']);
 		field.destroy();
 	});
 
@@ -189,7 +200,7 @@ describe('a name is offered only where its command would run', () => {
 	it("offers the same inside an item's first block, where a wrap would nest the item's own text", () => {
 		const { field, view, state } = leaf('- alpha beta');
 		typeAt(field, view, 6, '/');
-		expect(state()?.items).toEqual(['numbered-list', 'table']);
+		expect(state()?.items).toEqual(['numbered-list', 'table', 'equation', 'footnote']);
 		field.destroy();
 	});
 
@@ -377,6 +388,9 @@ describe('the query filters, and a miss draws nothing', () => {
 		// A prefix and not a substring: `note` is inside `footnote` and completes nothing.
 		expect(filterItems(vocab, 'note')).toEqual([]);
 		expect(filterItems(vocab, '')).toEqual(vocab);
+		// The drawn name counts, in whatever language it is drawn.
+		expect(filterItems(vocab, 'tab', () => 'Liste numérotée')).toEqual(['table']);
+		expect(filterItems(['table'], 'lis', () => 'Liste numérotée')).toEqual(['table']);
 	});
 });
 

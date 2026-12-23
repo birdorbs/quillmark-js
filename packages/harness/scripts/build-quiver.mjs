@@ -3,7 +3,7 @@
 // consumer of a quiver performs (svelte/INVARIANTS §"Every quill comes from a quiver").
 //
 // The quiver is the workspace's fixtures beside quillmark's starter letter, the quill
-// `quillmark init` lays, the acroform quills in `showcase/`, and the playground's invoice, which the page opens on.
+// `quillmark init` lays, the quills in `showcase/`, and the playground's invoice, which the page opens on.
 //
 // `static/` is Kit's verbatim-copy tree, so one output serves both `vite dev` and the
 // static build. Generated, and gitignored.

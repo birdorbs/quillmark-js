@@ -99,6 +99,7 @@
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from './fixture';
 	import { bodyGhostByKind } from './body-ghost';
+	import { TITLE_FIELDS } from './title-fields';
 	import { seedReview } from './reviewer';
 	import { memoryStore } from './attachments';
 	import Mark from './Mark.svelte';
@@ -189,7 +190,6 @@
 				previewRef?.refresh(change);
 			},
 			focusPosition: (at) => previewRef?.focusPosition(at),
-			followField: (field, from) => previewRef?.followField(field, from),
 			endFollow: () => previewRef?.endFollow(),
 			markField: (field) => previewRef?.markField(field)
 		};
@@ -914,6 +914,7 @@
 							bind:this={editorRef}
 							doc={ws.doc}
 							quill={ws.quill}
+							titleFields={TITLE_FIELDS[fixture]}
 							onActiveLeafChange={handleActiveLeaf}
 							onFocusLeave={ws.editor.onFocusLeave}
 							onCaretMove={handleCaretMove}

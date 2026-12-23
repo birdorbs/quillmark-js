@@ -122,13 +122,7 @@ function surfaces(project?: (target: Document) => ReviewProjection) {
 			revealReview: vi.fn(),
 			...(project && { projectReview: vi.fn(project) })
 		},
-		preview: {
-			refresh: vi.fn(),
-			focusPosition: vi.fn(),
-			followField: vi.fn(),
-			endFollow: vi.fn(),
-			markField: vi.fn()
-		}
+		preview: { refresh: vi.fn(), focusPosition: vi.fn(), endFollow: vi.fn(), markField: vi.fn() }
 	};
 }
 
@@ -324,56 +318,6 @@ describe('the caret bridge', () => {
 		expect(preview.focusPosition).toHaveBeenCalledWith(place);
 		ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
 		expect(preview.endFollow).toHaveBeenCalledOnce();
-	});
-
-	it('leaves the page still while a click on it lands in the editor', async () => {
-		const { ws, settled, editor, preview } = open();
-		await settled();
-		let landed!: () => void;
-		editor.setCaret.mockReturnValue(new Promise<void>((resolve) => (landed = resolve)));
-		const report = (): void => {
-			ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
-			ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
-		};
-		ws.preview.onPick({ field: 'main.pages' });
-		report();
-		expect(preview.followField).not.toHaveBeenCalled();
-		expect(preview.focusPosition).not.toHaveBeenCalled();
-		landed();
-		await new Promise((resolve) => setTimeout(resolve));
-		report();
-		expect(preview.followField).toHaveBeenCalledOnce();
-		expect(preview.focusPosition).toHaveBeenCalledOnce();
-	});
-
-	it('follows an entered field at once and a changed one at its recompile', async () => {
-		const { ws, settled, preview } = open();
-		await settled();
-		const cardId = 'main';
-		ws.editor.onActiveLeafChange({ field: 'main.people[1]', cardId });
-		expect(preview.followField).toHaveBeenLastCalledWith('main.people[1]', 'now');
-		ws.editor.onChange({ source: 'field', cardId, path: 'main.people' });
-		expect(preview.followField).toHaveBeenLastCalledWith('main.people[1]', 'recompile');
-		ws.editor.onChange({ source: 'field', cardId, path: 'main.pages' });
-		expect(preview.followField).toHaveBeenLastCalledWith('main.pages', 'recompile');
-	});
-
-	it('follows a moved card, and marks the active field under the index its card took', async () => {
-		const { ws, settled, preview } = open();
-		await settled();
-		ws.editor.onActiveLeafChange({ field: 'cards.note[1].label', cardId: 'b' });
-		ws.editor.onChange({
-			source: 'structure',
-			cardId: 'a',
-			path: 'cards.note[2]',
-			op: { op: 'move', from: 0, to: 2 }
-		});
-		expect(preview.followField).toHaveBeenLastCalledWith('cards.note[2]', 'recompile');
-		expect(preview.markField).toHaveBeenLastCalledWith('cards.note[0].label');
-		preview.followField.mockClear();
-		ws.editor.onChange({ source: 'structure', cardId: 'b', op: { op: 'remove', at: 0 } });
-		expect(preview.followField).not.toHaveBeenCalled();
-		expect(preview.markField).toHaveBeenLastCalledWith(undefined);
 	});
 
 	it('marks the active field on the page until the focus leaves the editor', async () => {

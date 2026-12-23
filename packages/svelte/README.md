@@ -161,6 +161,12 @@ review = items;
 
 Accepting an item writes it to the document as if the reader had typed it, and undo takes it back. What the reader typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, while saving and downloading read the document alone. Set the list when an answer arrives and clear it when the reader is done. To offer "undo everything", save `doc.toStored()` before you set it.
 
+## Papers
+
+A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert one and `@` to point at a work in the bibliography or at a figure, table, equation or heading, and never types a label.
+
+Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill's main card has a `bibliography` field, and `/` offers a picture when you pass `attachments`.
+
 ## Customizing
 
 | To change                                        | Use                                                                                                  |
@@ -168,6 +174,7 @@ Accepting an item writes it to the document as if the reader had typed it, and u
 | How it looks, light and dark included            | [THEMING.md](THEMING.md)                                                                             |
 | Size and place                                   | The `class` and `style` props                                                                        |
 | The cards of one kind                            | `[data-qm-card="<kind>"]` in your CSS                                                                |
+| Which field a card is titled by                  | `titleFields`, kind to field name. The field is drawn as the card's heading, out of its section      |
 | The words on screen, or their language           | `strings`, on each component. Screen readers read some of them, so translate them all                |
 | The text of an error                             | `formatDiagnostic`                                                                                   |
 | Which options of a choice are offered            | `enumOptionAllowed` and `enumDisallowed`                                                             |

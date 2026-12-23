@@ -5,10 +5,12 @@ import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
 import {
 	deepen,
+	fieldKeyToString,
 	splitDeep,
 	unrouted,
 	routeAndResolve,
 	mergeDiagnostics,
+	unresolvedRefs,
 	type FieldKey
 } from '$lib/visual/diagnostics';
 
@@ -155,5 +157,31 @@ describe('the walk inside a field', () => {
 			{ steps: [9, 'x'], diagnostic: err('gone') }
 		]);
 		expect(unrouted(split, (step) => step === 0)).toEqual([err('here'), err('gone')]);
+	});
+});
+
+describe('a paper’s warnings', () => {
+	it('a bibliography’s draws under its field, where every other warning stays with the host', () => {
+		const dropped: Diagnostic = {
+			...warn('dropped entry', 'main.sources'),
+			code: 'bibliography::invalid_entry'
+		};
+		expect(routeAndResolve([dropped, warn('w', 'main.sources')], [])).toEqual([
+			{ key: { field: 'sources' }, diagnostic: dropped }
+		]);
+	});
+
+	it('a reference naming nothing gives its key to the leaf that holds it', () => {
+		const lost = (path: string, key: string): Diagnostic => ({
+			...warn('unresolved', path),
+			code: 'ref::unresolved',
+			args: { key }
+		});
+		const keys = unresolvedRefs(
+			[lost('main.body', 'a'), lost('main.body', 'b'), lost('cards.note[0].body', 'c')],
+			['c0']
+		);
+		expect(keys.get(fieldKeyToString({}))).toEqual(new Set(['a', 'b']));
+		expect(keys.get(fieldKeyToString({ card: 'c0' }))).toEqual(new Set(['c']));
 	});
 });

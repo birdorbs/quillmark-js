@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
-import { adopt as adoptProject } from '../quill/adopt.js';
+import { adopt as adoptProject, type Converted } from '../quill/adopt.js';
 import { EXIT, toReport } from '../report.js';
 import { formatter, JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 
@@ -26,8 +26,26 @@ async function wrote(files: string[], quill: string, cwd: string): Promise<strin
 	return `  wrote ${entries.join(', ')}: ${size}`;
 }
 
-/** A quill around a Typst project, or around a Typst Universe template's example, laid
- *  where `--out` names, else where `AdoptOptions.out` says. */
+/** What a PDF form became, as a line. */
+function described(form: Converted): string {
+	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	const fields = Object.values(form.fields).reduce((sum, n) => sum + n, 0);
+	const types = Object.entries(form.fields).map(([type, n]) => `${n} ${type}`);
+	const held = [
+		count(form.pages, 'page', 'pages'),
+		`${count(fields, 'field', 'fields')}${types.length > 0 ? ` (${types.join(', ')})` : ''}`,
+		count(form.boxes, 'box', 'boxes'),
+		...(form.signatures > 0 ? [count(form.signatures, 'signature box', 'signature boxes')] : [])
+	];
+	const kind =
+		form.kind === 'xfa'
+			? 'an XFA form, its background drawn from its layout'
+			: 'a fillable form, its pages kept';
+	return `  ${kind}; ${held.join(', ')}`;
+}
+
+/** A quill around a Typst project, around a Typst Universe template's example, or filling a
+ *  PDF form, laid where `--out` names, else where `AdoptOptions.out` says. */
 async function adopt(args: Args, io: Io): Promise<Outcome> {
 	const adopted = await adoptProject({
 		source: args.words[0],
@@ -37,8 +55,12 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 	});
 	const format = await formatter();
 	for (const said of adopted.warnings) io.err(format(said));
-	const { quill, packages, fonts } = adopted;
+	const { quill, packages, fonts, form } = adopted;
 	io.out(`quillmark adopt ${adopted.source}: quill '${quill.name}' at ${quill.path}`);
+	if (form !== undefined) {
+		io.out(described(form));
+		for (const note of form.notes) io.out(`  ${note}`);
+	}
 	for (const { spec, license } of packages)
 		io.out(`  vendored ${spec} (${license ?? 'no licence named'})`);
 	for (const family of fonts) io.out(`  carried ${family}`);
@@ -58,11 +80,11 @@ async function adopt(args: Args, io: Io): Promise<Outcome> {
 export const adoptVerb: Verb = {
 	run: adopt,
 	spec: { values: ['--out', '--name'], words: 1 },
-	summary: ['adopt <main.typ>', 'Make a Typst project a quill where it stands'],
+	summary: ['adopt <main.typ | form.pdf>', 'Make a Typst project or a PDF form a quill'],
 	help: [
-		'quillmark adopt: make a Typst project, or a Typst Universe template, a quill.',
+		'quillmark adopt: make a Typst project, a Typst Universe template, or a PDF form a quill.',
 		'',
-		'Usage: quillmark adopt [<main.typ> | <quill> | @preview/<name>[:<version>]] [options]',
+		'Usage: quillmark adopt [<main.typ> | <form.pdf> | <quill> | @preview/<name>[:<version>]] [options]',
 		'',
 		"  <main.typ>            The project's main file. The quill is the directory",
 		'                        holding it, adopted where it stands: adopt adds',
@@ -70,6 +92,9 @@ export const adoptVerb: Verb = {
 		'                        needs, and changes no file of yours.',
 		'  <quill>               A quill adopt made: adds what its plate has come to',
 		'                        import. Default: the quill you are in.',
+		'  <form.pdf>            A PDF form, fillable or XFA, as an acroform quill that',
+		"                        fills the form's own fields, laid in a new directory",
+		'                        named after the file.',
 		'  @preview/<name>       A template on Typst Universe, laid in a new directory',
 		'                        named after it.',
 		'',
@@ -86,6 +111,7 @@ export const adoptVerb: Verb = {
 		'',
 		'Examples:',
 		'  quillmark adopt main.typ            This project, here',
+		'  quillmark adopt form.pdf -o quills/leave/0.1.0 --name leave',
 		'  quillmark adopt @preview/charged-ieee'
 	].join('\n')
 };

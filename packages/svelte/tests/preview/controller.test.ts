@@ -243,16 +243,6 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
-	it('the reader scrolling the pane ends it', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 3 });
-		runFrame();
-		container.dispatchEvent(new Event('wheel'));
-		preview.refresh(change(1));
-		expect(located).toEqual([['main.body', 3]]);
-		preview.destroy();
-	});
-
 	it('a destroyed preview locates nothing it was asked for', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
@@ -304,6 +294,15 @@ describe('the active field’s mark', () => {
 		preview.refresh(change(1));
 		expect(marks()).toBe(1);
 		preview.markField(undefined);
+		expect(marks()).toBe(0);
+		preview.destroy();
+	});
+
+	it('leaves a body unmarked, and takes the last field’s mark off', () => {
+		const body: FieldRegion = { ...box, field: 'main.body' };
+		const preview = createPreview(placing([box, body]), { container });
+		preview.markField('main.title');
+		expect(preview.markField('main.body')).toBe(false);
 		expect(marks()).toBe(0);
 		preview.destroy();
 	});

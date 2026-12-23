@@ -9,28 +9,33 @@ import { Plugin } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import type { EditorProps } from 'prosemirror-view';
 import type { GridCell, TableGrid } from './table.js';
-import { storeText } from './breaks.js';
+import { lineIslands, storeText } from './breaks.js';
 import { storableText } from './storable.js';
 import { pmToContent } from './encode.js';
-import { blockSchema } from './schema.js';
-import { HARD_BREAK } from './islands.js';
+import { blockSchema, cellSchema } from './schema.js';
+import { arriving, HARD_BREAK } from './islands.js';
 import { emptyCell, islandOf, normalizeTable } from './table.js';
 
 const schemaRules = DOMParser.fromSchema(blockSchema).rules;
 
-/** What a cell's markup is read with: the schema's rules less the islands', so an island
- *  element inside a cell is the text it holds. */
+const NOT_IN_CELL = new Set(['island_block', 'figure', 'caption']);
+
+/** What a cell's markup is read with: the schema's rules less a block island's and a figure's, so
+ *  either inside a cell is the text it holds. */
 const cellParser = new DOMParser(
 	blockSchema,
-	schemaRules.filter((rule) => !('node' in rule && rule.node?.startsWith('island_')))
+	schemaRules.filter((rule) => !('node' in rule && NOT_IN_CELL.has(rule.node ?? '')))
 );
 
 /** A `<td>` or `<th>` as a cell: its blocks and each `<br>` are a break, one `U+2028`
  *  in the text (`cellContent`), and its marks the ones the schema's rules read. Whitespace
  *  at the cell's edges is dropped, which is where a source's empty paragraph lands. */
 function cellFromDOM(el: HTMLElement): GridCell {
-	const tr = new Transform(cellParser.parse(el));
+	const doc = cellParser.parse(el);
+	const blank = cellSchema.topNodeType.createAndFill()!;
+	const tr = new Transform(doc.copy(arriving(blank, doc.content)));
 	storeText(tr);
+	lineIslands(tr, cellSchema);
 	const parsed = pmToContent(tr.doc);
 	const text = parsed.text.replaceAll('\n', HARD_BREAK);
 	const marks = parsed.marks ?? [];
@@ -43,7 +48,8 @@ function cellFromDOM(el: HTMLElement): GridCell {
 			const start = Math.max(0, m.start - lead);
 			const stop = Math.min(end, m.end - lead);
 			return start < stop ? [{ ...m, start, end: stop }] : [];
-		})
+		}),
+		...(parsed.islands && { islands: parsed.islands })
 	};
 }
 
