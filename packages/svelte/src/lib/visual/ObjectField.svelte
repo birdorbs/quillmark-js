@@ -748,7 +748,8 @@
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
-	.qm-object-bare .qm-object-prop.words {
+	.qm-object-bare .qm-object-prop.words,
+	.qm-object-bare .qm-object-prop.words > .qm-prop-stack {
 		min-width: min-content;
 	}
 	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */

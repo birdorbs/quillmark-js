@@ -26,6 +26,8 @@
 
 **An empty list is not a box.** Its `+ Add` stands on the page until it holds a row. A list of text keeps the line to type its first item in, and an open matrix's last line reads the same, `Add an item…`.
 
+**A table on a phone scrolls before it splits a word.** A column of words was cut to its header's width, so a longer word broke across two lines.
+
 **Counts say which kind they are.** A matrix reads `2 selected`, and a list nearing its limit reads `Up to 3`.
 
 **A card's own name says that it is not printed**, beside the title while it is pointed at or edited, where the title is not one of the card's fields. A card that is the only one draws no move controls.
