@@ -61,6 +61,7 @@ import {
 } from './figure-chrome.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
 import { figurePlugin } from './figure.js';
+import { isImage } from './figure-shape.js';
 import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
@@ -104,7 +105,6 @@ import {
 	imageLayout,
 	imagePaste,
 	inlineIslandView,
-	isImage,
 	type AttachmentStore,
 	type ImageStrings
 } from './images.js';

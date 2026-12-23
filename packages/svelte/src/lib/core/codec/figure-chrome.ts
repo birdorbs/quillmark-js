@@ -19,7 +19,8 @@ import {
 	type Transaction
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
-import { isImage, pickerOf, syncPicker } from './images.js';
+import { blockOf, captionable, captionOf, isImage } from './figure-shape.js';
+import { pickerOf, syncPicker } from './images.js';
 import { leaving } from './leave.js';
 
 /** A figure's place on the page, `undefined` in place. */
@@ -57,17 +58,6 @@ export const DEFAULT_FIGURE_STRINGS: FigureStrings = {
 };
 
 // ── What the selection stands in ────────────────────────────────────────────
-
-/** A block that takes a caption: a table, a code block, or a picture alone in its paragraph. */
-export function captionable(node: PMNode): boolean {
-	const { name } = node.type;
-	if (name === 'island_block' || name === 'code_block') return true;
-	return name === 'paragraph' && node.childCount === 1 && isImage(node.firstChild);
-}
-
-/** Whether `figure` has its caption. */
-export const hasCaption = (figure: PMNode): boolean =>
-	figure.children.some((node) => node.type.name === 'caption');
 
 interface Held {
 	node: PMNode;
@@ -116,7 +106,7 @@ function captionFor(doc: PMNode, { node, pos }: Held): { figure: Held } | 'wrap'
 	const { parent } = $pos;
 	const index = $pos.index();
 	const figure = figureAt($pos);
-	if (figure) return hasCaption(figure.node) ? undefined : { figure };
+	if (figure) return captionOf(figure.node) ? undefined : { figure };
 	const wraps = parent.canReplaceWith(index, index + 1, doc.type.schema.nodes.figure!);
 	return wraps ? 'wrap' : undefined;
 }
@@ -158,7 +148,7 @@ export const captionAbove: Command = (state, dispatch) => {
 	const tr = state.tr.delete($from.before(), $from.after());
 	let pos = $from.before() - above.nodeSize;
 	if (above.type === figure) {
-		if (hasCaption(above)) return false;
+		if (captionOf(above)) return false;
 		pos += 1;
 	}
 	if (!caption(tr, pos)) return false;
@@ -174,7 +164,7 @@ export const dropCaption: Command = (state, dispatch) => {
 	if (!empty || parent.type.name !== 'caption' || parent.content.size) return false;
 	const figure = $from.node(-1);
 	if (figure.childCount !== 2 || Object.keys(figure.attrs.props as object).length) return false;
-	const block = figure.firstChild!;
+	const block = blockOf(figure);
 	if (!dispatch) return true;
 	const pos = $from.before(-1);
 	const tr = state.tr.delete($from.before(), $from.after());

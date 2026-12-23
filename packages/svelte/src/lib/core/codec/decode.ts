@@ -20,6 +20,7 @@ import {
 	isLineIsland,
 	type IslandNodeAttrs
 } from './islands.js';
+import { isSound } from './figure-shape.js';
 import { descriptorOf, markKey, pmMarkFromContent } from './marks.js';
 import { core } from '../lifecycle.js';
 import { hasMarks, isBlockSchema, isInlineSchema, takesLineBreak } from './schema.js';
@@ -200,8 +201,8 @@ function groupBlocks(
 			case 'figure': {
 				const children = inner(depth + 1);
 				const held = Fragment.from(captioned(schema, run, depth + 1, children));
-				if (schema.nodes.figure.validContent(held))
-					out.push(schema.nodes.figure.create({ id, props: container.attrs ?? {} }, held));
+				const figure = schema.nodes.figure.create({ id, props: container.attrs ?? {} }, held);
+				if (schema.nodes.figure.validContent(held) && isSound(figure)) out.push(figure);
 				else out.push(...children);
 				break;
 			}

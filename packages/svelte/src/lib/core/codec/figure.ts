@@ -21,7 +21,8 @@ import {
 } from 'prosemirror-state';
 import { ReplaceAroundStep } from 'prosemirror-transform';
 import type { EditorView } from 'prosemirror-view';
-import { captionable, dropCaption, hasCaption } from './figure-chrome.js';
+import { dropCaption } from './figure-chrome.js';
+import { blockOf, captionOf, isSound } from './figure-shape.js';
 import { isRemote } from './remote.js';
 import { inCaption } from './schema.js';
 
@@ -107,30 +108,30 @@ export function figureKeymap(schema: Schema): Record<string, Command> {
 	};
 }
 
-/** Whether `figure` is one the store holds: around what takes a caption, with a caption or a label
- *  or place to keep. */
-const isSound = (figure: PMNode): boolean =>
-	captionable(figure.firstChild!) &&
-	(hasCaption(figure) || Object.keys(figure.attrs.props as object).length > 0);
-
-/** The figure at `pos` out of the way: its block where it stood, then its caption, a paragraph where
- *  it holds anything. Each keeps its positions, so a comment on it holds. */
+/** The figure at `pos` out of the way: its block where it stood, and its caption beside it, a
+ *  paragraph where it holds anything. Neither is written again, so a comment on it holds. */
 function unwrap(tr: Transaction, pos: number): void {
 	const figure = tr.doc.nodeAt(pos)!;
-	const block = figure.firstChild!;
-	const [start, end] = [pos + 1 + block.nodeSize, pos + figure.nodeSize];
-	const line = figure.maybeChild(1);
-	if (line?.content.size) {
-		const { paragraph } = tr.doc.type.schema.nodes;
-		const over = Fragment.from([figure.type.create(figure.attrs), paragraph!.create()]);
-		tr.step(new ReplaceAroundStep(start, end, start + 1, end - 2, new Slice(over, 1, 0), 2, true));
-	} else if (line) tr.delete(start, start + line.nodeSize);
-	const range = new NodeRange(
-		tr.doc.resolve(pos + 1),
-		tr.doc.resolve(start),
-		tr.doc.resolve(pos).depth + 1
-	);
-	tr.lift(range, range.depth - 1);
+	const block = blockOf(figure);
+	const line = captionOf(figure);
+	const above = line === figure.firstChild;
+	let start = pos + 1;
+	if (line) {
+		const from = above ? start : start + block.nodeSize;
+		const to = from + line.nodeSize;
+		if (line.content.size) {
+			const rest = figure.type.create(figure.attrs);
+			const words = tr.doc.type.schema.nodes.paragraph!.create();
+			const over = above
+				? new Slice(Fragment.from([words, rest]), 0, 1)
+				: new Slice(Fragment.from([rest, words]), 1, 0);
+			const [open, close] = above ? [pos, to] : [from, to + 1];
+			tr.step(new ReplaceAroundStep(open, close, from + 1, to - 1, over, above ? 1 : 2, true));
+			if (above) start = to;
+		} else tr.delete(from, to);
+	}
+	const [$from, $to] = [tr.doc.resolve(start), tr.doc.resolve(start + block.nodeSize)];
+	tr.lift(new NodeRange($from, $to, $from.depth), $from.depth - 1);
 }
 
 /**

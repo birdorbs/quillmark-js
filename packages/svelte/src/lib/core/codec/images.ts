@@ -18,6 +18,7 @@ import {
 	type NodeViewConstructor
 } from 'prosemirror-view';
 import { placeBlock } from './blocks.js';
+import { isImage } from './figure-shape.js';
 import { mintIslandId } from './islands.js';
 import { atomView, DEFAULT_ATOM_STRINGS, isAtom, type AtomStrings } from './inline-atoms.js';
 import { errorMessage, reportError, type EditorErrorHandler } from '../errors.js';
@@ -140,9 +141,6 @@ export function syncPicker(
 	for (const option of select.options) option.text = word(option.value);
 	select.value = value;
 }
-
-export const isImage = (node: PMNode | null | undefined): node is PMNode =>
-	node?.type.name === 'island_inline' && node.attrs.islandType === 'image';
 
 class ImageView implements NodeView {
 	dom: HTMLElement;

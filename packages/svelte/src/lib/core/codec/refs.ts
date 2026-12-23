@@ -17,6 +17,7 @@ import {
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { bibEntries, type BibEntry } from './bibtex.js';
+import { blockOf, captionOf } from './figure-shape.js';
 import {
 	ISLAND_SLOT,
 	islandText,
@@ -148,17 +149,13 @@ const wordsOf = (node: PMNode): string =>
 		.trim();
 
 function figureTarget(node: PMNode, pos: number): Target | undefined {
-	const blocks: PMNode[] = [];
-	let caption = '';
-	node.forEach((child) => {
-		if (child.type.name === 'caption') caption = wordsOf(child);
-		else blocks.push(child);
-	});
+	const line = captionOf(node);
+	const text = line ? wordsOf(line) : '';
 	const label = labelOf(node);
-	if (!caption && !label) return undefined;
-	const only = blocks.length === 1 ? blocks[0]!.type.name : '';
-	const kind = only === 'island_block' ? 'table' : only === 'code_block' ? 'listing' : 'figure';
-	return { pos, kind, text: caption, label };
+	if (!text && !label) return undefined;
+	const { name } = blockOf(node).type;
+	const kind = name === 'island_block' ? 'table' : name === 'code_block' ? 'listing' : 'figure';
+	return { pos, kind, text, label };
 }
 
 const targetsOf = new WeakMap<PMNode, Target[]>();

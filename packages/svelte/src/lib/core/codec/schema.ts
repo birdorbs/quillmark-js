@@ -213,11 +213,12 @@ const blockNodes: Record<string, NodeSpec> = {
 			0
 		]
 	},
-	// A figure's paragraph holds one picture (`figure.ts`). A figure is `isolating`: a key at its edge
+	// A figure's paragraph holds one picture (`figure-shape.ts`). A figure is `isolating`: a key at its edge
 	// neither joins across it nor lifts a block out, and a gap cursor stands beside it. `props` is the
 	// store's attributes as written.
 	figure: {
-		content: '(paragraph | island_block | code_block) caption?',
+		content:
+			'((paragraph | island_block | code_block) caption?) | (caption (paragraph | island_block | code_block))',
 		group: 'block',
 		defining: true,
 		isolating: true,

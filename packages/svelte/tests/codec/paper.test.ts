@@ -125,6 +125,29 @@ describe('a caption', () => {
 		field.destroy();
 	});
 
+	it('stored over its block stays there, and goes above it with the figure', () => {
+		const doc = example();
+		doc.replace({}, {
+			text: 'Code.\nx\nAfter',
+			blocks: [
+				{ id: 'b0', kind: 'caption', path: ['f0'] },
+				{ id: 'b1', kind: 'code', path: ['f0'] },
+				{ id: 'b2', kind: 'para' }
+			],
+			containers: [{ id: 'f0', kind: 'figure', attrs: { label: 'lst:x' } }]
+		} as Content);
+		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
+		const view = viewOf(field);
+		caretIn(view, 'After');
+		insert(view, '!');
+		expect(lines(view)).toEqual(['>caption:Code.', '>code_block:x', 'paragraph:After!']);
+		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['caption', 'code', 'para']);
+		caretIn(view, 'x');
+		setBlockType(view.state.schema.nodes.paragraph!)(view.state, view.dispatch);
+		expect(lines(view)).toEqual(['paragraph:Code.', 'paragraph:x', 'paragraph:After!']);
+		field.destroy();
+	});
+
 	it('Enter leaves the figure, taking what stands after the caret', () => {
 		const leaf = body(FIGURE);
 		caretIn(leaf.view, 'The caption.', 4);

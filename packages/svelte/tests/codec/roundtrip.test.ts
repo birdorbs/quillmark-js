@@ -24,6 +24,7 @@ import {
 	offsetToPM
 } from '$lib/core/codec';
 import { linebreakPlugin } from '$lib/core/codec/breaks.js';
+import { figurePlugin } from '$lib/core/codec/figure.js';
 import { captionHere } from '$lib/core/codec/figure-chrome.js';
 import { SLASH_COMMANDS } from '$lib/core/codec/slash.js';
 import {
@@ -251,7 +252,7 @@ describe('generative keymap → lower → apply', () => {
 			let stored = doc.main.body;
 			let state = EditorState.create({
 				doc: decode(stored, blockSchema),
-				plugins: [linebreakPlugin()]
+				plugins: [linebreakPlugin(), figurePlugin()]
 			});
 			for (let step = 0; step < 10; step++) {
 				const where = `seed ${seed} step ${step}\n${source}`;
