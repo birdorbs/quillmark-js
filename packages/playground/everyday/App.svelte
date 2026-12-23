@@ -124,6 +124,27 @@
 		if (wide || view === 'page') wantEngine();
 	});
 
+	let place = $state('');
+	let placed = $state(false);
+	/** The block the reader stood at when the page's name took them to the top, and how far down
+	 *  the pane it was: what is edited above it moves it. */
+	let stood = $state.raw<{ block: Element; down: number }>();
+	function rise(): void {
+		if (!pane) return;
+		const { top } = pane.getBoundingClientRect();
+		const was = stood;
+		if (was?.block.isConnected) {
+			pane.scrollTop += was.block.getBoundingClientRect().top - top - was.down;
+			stood = undefined;
+			return;
+		}
+		const block = [...pane.querySelectorAll('.qm-main .qm-body-leaf .ProseMirror > *')].find(
+			(el) => el.getBoundingClientRect().bottom > top + 44
+		);
+		pane.scrollTop = 0;
+		stood = block && { block, down: 60 };
+	}
+
 	const heads = () => [...(pane?.querySelectorAll<HTMLElement>('.qm-group-header') ?? [])];
 
 	async function show(name: string): Promise<void> {
@@ -171,6 +192,17 @@
 		const mode = look;
 		const title = DOCS.find(([id]) => id === showing)?.[2] ?? '';
 		const choices = widestChoices(quill.schema);
+		const where = () => {
+			const head = within.querySelector<HTMLElement>('.qm-main [data-title]');
+			const top = within.getBoundingClientRect().top;
+			const next = within.querySelector('.qm-card:not(.qm-main)');
+			place = head?.querySelector('.ProseMirror')?.textContent || 'Top of the document';
+			const past =
+				(head ? head.getBoundingClientRect().bottom < top : within.scrollTop > 200) &&
+				!(next && next.getBoundingClientRect().top < top + 48);
+			placed = past;
+			if (past) stood = undefined;
+		};
 		const settle = () => {
 			if (title) raiseTitle(within, title);
 			headCards(within, 'Title');
@@ -179,6 +211,7 @@
 			numberCards(within);
 			dropTips(within);
 			invite(within, quill.schema);
+			where();
 		};
 		let after = 0;
 		const later = () => {
@@ -190,6 +223,8 @@
 		const sized = new ResizeObserver(later);
 		sized.observe(within);
 		within.addEventListener('focusout', later);
+		within.addEventListener('scroll', where, { passive: true });
+		stood = undefined;
 		settle();
 		const undo = [keepOpen(within), pressAnywhere(within), pickSamples(within)];
 		return () => {
@@ -197,6 +232,7 @@
 			watch.disconnect();
 			sized.disconnect();
 			within.removeEventListener('focusout', later);
+			within.removeEventListener('scroll', where);
 			clearTimeout(after);
 		};
 	});
@@ -275,6 +311,16 @@
 				class={['edit flat stack', look === 'sized' ? 'chips sized' : look]}
 				aria-label="Editor"
 			>
+				{#if placed}
+					<div class="held">
+						<button onclick={rise}>
+							<span>{place}</span>
+							<span aria-hidden="true">↑</span>
+						</button>
+					</div>
+				{:else if stood !== undefined}
+					<div class="held back"><button onclick={rise}>↓ Back to where you were</button></div>
+				{/if}
 				{#if error}
 					<p class="note">This document didn't open: {error}</p>
 				{:else if open && now}
@@ -403,6 +449,47 @@
 	}
 	section[hidden] {
 		display: none;
+	}
+	.held {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		height: 0;
+	}
+	.held button {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		width: 100%;
+		height: 44px;
+		padding-inline: 26px 28px;
+		border: 0;
+		border-block-end: 1px solid var(--rule);
+		background: light-dark(#fafafa, #1a1a1c);
+		color: inherit;
+		font: inherit;
+		font-size: 15px;
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+	.held.back {
+		top: calc(100% - 60px);
+	}
+	.held.back button {
+		width: max-content;
+		margin-inline: auto;
+		padding-inline: 18px;
+		border: 0;
+		border-radius: 22px;
+		background: var(--qm-fg);
+		color: var(--qm-bg);
+	}
+	.held span:first-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.seam {
 		flex: 0 0 1px;
