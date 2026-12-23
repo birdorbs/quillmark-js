@@ -1,5 +1,5 @@
 // The click bridge: a click on a page slot resolves pixel -> PDF-pt -> an address, surfaced through
-// `onPick`, and one that resolves to none follows the link under it. Also the editor->preview scroll
+// `onPick`, and one on a jump, or on a link out over no field, follows it. Also the editor->preview scroll
 // commands, which measure an ephemeral marker at the target's % position.
 //
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
@@ -144,12 +144,10 @@ export function createBridge(
 
 	/** `late` once the click's own turn is over, where its default can no longer open the link. */
 	function follow(to: Destination, ev: MouseEvent, late: boolean): void {
-		if ('url' in to) {
-			if (late) openUrl(to.url);
-			return;
-		}
-		if (!late) ev.preventDefault();
-		links?.go(to.place);
+		if ('place' in to) {
+			ev.preventDefault();
+			links?.go(to.place);
+		} else if (late) openUrl(to.url);
 	}
 
 	for (const { page, el } of slots) {
@@ -158,7 +156,7 @@ export function createBridge(
 			const slot = slots[page];
 			if (!slot || lentTo(slot, ev)) return;
 			const link = links?.from(ev);
-			if (link && (!onPick || meansTheLink(ev))) return follow(link, ev, false);
+			if (link && (!onPick || 'place' in link || meansTheLink(ev))) return follow(link, ev, false);
 			if (!onPick) return;
 			let late = false;
 			const landed = take(

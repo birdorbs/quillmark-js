@@ -89,6 +89,13 @@ describe('a click on a link beside an editor', () => {
 		expect(onPick).not.toHaveBeenCalled();
 	});
 
+	it('jumps from a contents entry, whose text is the heading’s field', () => {
+		const onPick = vi.fn();
+		mount([jump()], typed, { onPick });
+		expect(scrolled(() => click())).toBe(true);
+		expect(onPick).not.toHaveBeenCalled();
+	});
+
 	it('follows for a keyboard or a screen reader, which aims at no point', () => {
 		const onPick = vi.fn();
 		mount([web()], typed, { onPick });

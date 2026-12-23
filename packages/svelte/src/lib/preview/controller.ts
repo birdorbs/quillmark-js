@@ -22,9 +22,9 @@ export interface PreviewOptions {
 	 * A click resolved to an address ({@link Landing}): a caret where the compile tracks the
 	 * content under the point, the field alone where it tracks only the placement. Does not fire
 	 * where it tracks neither. Given, a mouse resting on the page tints the field a click there
-	 * would land in. A click on a link lands here too where the text under it resolves, and follows
-	 * the link where it does not or where ⌘, Ctrl or Shift is held; not given, every click on one
-	 * follows it.
+	 * would land in. A click on a link out lands here too where the text under it resolves, and
+	 * follows the link where it does not or where ⌘, Ctrl or Shift is held. A jump inside the
+	 * document is always followed; not given, so is every link.
 	 */
 	onPick?(at: Landing): void;
 	/**
@@ -243,7 +243,7 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 				bridge?.goTo(place);
 			}
 		});
-		if (pick) hover = createHover(from, container, paintLoop.slots, failed);
+		if (pick) hover = createHover(from, container, paintLoop.slots, failed, links.jumps);
 	}
 	function detach(): void {
 		bridge?.destroy();

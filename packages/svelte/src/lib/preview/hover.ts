@@ -24,7 +24,9 @@ export function createHover(
 	session: PreviewSession,
 	container: HTMLElement,
 	slots: readonly PageSlot[],
-	fault: (err: unknown) => void
+	fault: (err: unknown) => void,
+	/** Whether a click from `ev` leaves for a place in the document, whatever field is under it. */
+	jumps: (ev: Event) => boolean = () => false
 ): HoverController {
 	const unlisten: Array<() => void> = [];
 	let planes: HTMLElement[] = [];
@@ -94,7 +96,7 @@ export function createHover(
 	for (const { page, el } of slots) {
 		const move = (ev: PointerEvent): void => {
 			if (ev.pointerType !== 'mouse') return;
-			if (lentTo(slots[page], ev)) return clear();
+			if (lentTo(slots[page], ev) || jumps(ev)) return clear();
 			if (shown !== undefined && on(ev.clientX, ev.clientY)) return;
 			clear();
 			const { clientX, clientY } = ev;

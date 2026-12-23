@@ -50,6 +50,8 @@ export interface LinksController {
 	on(slot: PageSlot): boolean;
 	/** Where the link `ev` came from leads. */
 	from(ev: Event): Destination | undefined;
+	/** Whether `ev` came from a jump inside the document. */
+	jumps(ev: Event): boolean;
 	setSession(next: PreviewSession): void;
 }
 
@@ -109,6 +111,9 @@ export function createLinks(
 		else a.removeAttribute('aria-hidden');
 	}
 
+	const from = (ev: Event): Destination | undefined =>
+		ev.target instanceof Element ? leads.get(ev.target) : undefined;
+
 	return {
 		lay() {
 			const byPage = new Map<number, PageLink[]>();
@@ -139,7 +144,11 @@ export function createLinks(
 			}
 		},
 		on: ({ el }) => !!planes.get(el)?.childElementCount,
-		from: (ev) => (ev.target instanceof Element ? leads.get(ev.target) : undefined),
+		from,
+		jumps(ev) {
+			const to = from(ev);
+			return !!to && 'place' in to;
+		},
 		setSession(next) {
 			session = next;
 		}
