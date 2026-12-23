@@ -1,7 +1,7 @@
 // The bibliography scanner: what it lists out of BibTeX as people keep it, and that it answers
 // for anything at all.
 import { describe, it, expect } from 'vitest';
-import { bibEntries } from '$lib/core/codec/bibtex.js';
+import { bibEntries, bibParts } from '$lib/core/codec/bibtex.js';
 
 describe('an entry', () => {
 	it('gives its key, its family names, its title and its year', () => {
@@ -63,4 +63,18 @@ describe('a source', () => {
 		);
 		expect(keys).toContain('a');
 	});
+});
+
+it.each([
+	'',
+	'no work',
+	'@string{a = {b}}\n@book{one, title = {A}}\n\n% @book{no,}\n@misc(two, title = {B}) tail',
+	'@book{open, title = {A\n@misc{next, title = {B}}\n',
+	'}}}@@{{{@article{'
+])('the parts of %j join to it', (source) => {
+	const parts = bibParts(source);
+	expect(parts.map((p) => p.text).join('')).toBe(source);
+	expect(parts.filter((p) => p.entry).map((p) => p.entry!.key)).toEqual(
+		bibEntries(source).map((e) => e.key)
+	);
 });

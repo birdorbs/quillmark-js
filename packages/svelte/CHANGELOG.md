@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`bibliographyAdd` is `bibliographyFile`** in `VisualStrings`, the button that chooses a file. New to translate beside it: `bibliographyRefused`, `bibliographyHeld`, `bibliographyAll` and `bibliographyCancel`.
+
+### New
+
+- **A `bibliography` field lists its works**, where it was one box of BibTeX. Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. ⌘Z takes back an add or a removal. The value stays the BibTeX source, and what no row draws is kept.
+
 ## v0.57.0 - 2026-12-23
 
 The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.1, and a host that themes or translates it has changes to make.
