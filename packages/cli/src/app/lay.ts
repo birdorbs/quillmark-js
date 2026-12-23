@@ -16,7 +16,7 @@ import {
 	isDraft
 } from '@quillmark/quiver/node';
 import { CLIENT, inQuill, followed, within } from '../quill/paths.js';
-import { noQuillIn } from '../quill/target.js';
+import { misplacedIn, noQuillIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
 import { MARK, assertClearable, mark } from './out.js';
@@ -81,12 +81,18 @@ export const draftsNote = (verb: string, refs: string[]): ReportDiagnostic => ({
 	hint: `Pass --drafts to ${verb} ${refs.length === 1 ? 'it' : 'them'}.`
 });
 
-/** The warning that a `Quiver.yaml` from an earlier release sits beside the `quills/` folder at
- *  `root`, where nothing reads it. */
-export function quiverYamlNote(verb: string, root: string, cwd: string): ReportDiagnostic[] {
+/** The warnings about files at `root` no verb reads: a `Quill.yaml` in `quills/` short of its
+ *  version directory, and a `Quiver.yaml` from an earlier release. */
+export function unreadNotes(verb: string, root: string, cwd: string): ReportDiagnostic[] {
+	const misplaced = misplacedIn(root, cwd).map(({ file, to }): ReportDiagnostic => ({
+		severity: 'warning',
+		code: `${verb}::quill_skipped`,
+		message: `${file} is skipped: it belongs in ${to}`
+	}));
 	const file = join(root, 'Quiver.yaml');
-	if (!existsSync(file)) return [];
+	if (!existsSync(file)) return misplaced;
 	return [
+		...misplaced,
 		{
 			severity: 'warning',
 			code: `${verb}::quiver_yaml_unread`,
@@ -98,7 +104,7 @@ export function quiverYamlNote(verb: string, root: string, cwd: string): ReportD
 
 /** A warning as `build`, `pack` and `serve` print it on stderr. */
 export const printedNote = (note: ReportDiagnostic): string =>
-	`warning: ${note.message}. ${note.hint ?? ''}`.trimEnd();
+	`warning: ${note.message}${note.hint === undefined ? '' : `. ${note.hint}`}`;
 
 /** The directory a source is: a `quills/` folder's root, a quill's directory, or the file. */
 export const rootOf = (source: Source): string =>
@@ -246,9 +252,10 @@ export function assertSafeOut(source: Source, out: string, verb: 'build' | 'pack
 			: within(at, followed(process.cwd()))
 				? 'the working directory'
 				: undefined;
+	const link = at === resolve(out) ? '' : ` ("${at}")`;
 	if (what !== undefined)
 		throw new Error(
-			`Refusing to ${verb} into "${out}": a ${verb} clears its output, and this one ${held ? 'is inside' : 'holds'} ${what} ("${at}"). Point -o at a directory the deploy owns.`
+			`Refusing to ${verb} into "${out}": a ${verb} clears its output, and this one ${held ? 'is inside' : 'holds'} ${what}${link}. Point -o at a directory the deploy owns.`
 		);
 	if (isQuillDir(source) && inQuill(root, at))
 		throw new Error(

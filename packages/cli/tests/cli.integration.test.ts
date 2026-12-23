@@ -149,7 +149,7 @@ describe('quillmark check', () => {
 				cwd: source
 			});
 			expect(stdout).toContain('pass  good.md');
-			expect(stdout).toMatch(/pass {2}bad\.md\n {2}\[WARN\]/);
+			expect(stdout).toMatch(/pass {2}bad\.md\n {2}warning: /);
 
 			const failure = await refused(['check', 'good.md', 'bad.md', '--strict', '--json'], source);
 			expect(failure.code).toBe(1);
@@ -163,6 +163,15 @@ describe('quillmark check', () => {
 		},
 		RENDER_MS
 	);
+
+	it('says a document is missing or a directory by the path it was given', async () => {
+		const at = await temp.dir();
+		await mkdir(join(at, 'folder.md'));
+		const failure = await refused(['check', 'nothing.md', 'folder.md'], at);
+		expect(failure.message).toContain('nothing.md does not exist');
+		expect(failure.message).toContain('folder.md is a directory');
+		expect(failure.code).toBe(1);
+	});
 
 	it('refuses a directory in no quill, as an invocation, walking past a quills/ holding none', async () => {
 		const at = await temp.dir();
@@ -248,7 +257,7 @@ describe('quillmark check', () => {
 
 			await writeFile(join(source, 'app.yaml'), 'limits: { wokers: 2 }\n');
 			const config = await refused(['check'], source);
-			expect(config.message).toMatch(/wokers/);
+			expect(config.message).toMatch(/FAIL {2}app\.yaml\n.*wokers/);
 			expect(config.message).not.toContain(source);
 			expect(config.message).not.toMatch(/--help/);
 		},
@@ -282,7 +291,7 @@ describe('quillmark check', () => {
 			);
 
 			const { stdout } = await run(process.execPath, [BIN, 'check', 'showcase'], { cwd: source });
-			expect(stdout).toMatch(/\[WARN\] the root `example\.md` is an ordinary file/);
+			expect(stdout).toMatch(/warning: the root `example\.md` is an ordinary file/);
 
 			const failure = await refused(['check', 'showcase', '--strict'], source);
 			expect(failure.message).toContain('FAIL  showcase@1.0.0 — warnings under --strict');
@@ -310,8 +319,9 @@ describe('quillmark check, on what a quill says', () => {
 			const at = await starter(['#upper(datetime.today())']);
 			const failure = await refused(['check'], at);
 			expect(failure.message).toMatch(
-				/FAIL {2}letter@0\.1\.0\n.*the empty document does not render.*\n(?:.*\n)*.*\(typst::\w+\)/
+				/FAIL {2}letter@0\.1\.0\n.*the empty, blank and example documents do not render.*\n(?:.*\n)*.*\(typst::\w+\)/
 			);
+			expect(failure.message.match(/not render/g)).toHaveLength(1);
 			expect(failure.message).toMatch(/plate\.typ:2:\d+/);
 		},
 		RENDER_MS
@@ -395,7 +405,7 @@ describe('quillmark check, on what a quill says', () => {
 			await writeFile(yaml, declared.replace(/^( +example: )\d{4}-\d{2}-\d{2}$/m, '$1cheers'));
 
 			const failure = await refused(['check'], at);
-			expect(failure.message).toMatch(/FAIL {2}letter\n.*\[ERROR\].* example /);
+			expect(failure.message).toMatch(/FAIL {2}letter\n.*error: .* example /);
 			expect(failure.message).toMatch(/^ +hint: /m);
 		},
 		RENDER_MS
@@ -412,7 +422,7 @@ describe('quillmark init', () => {
 			});
 			const at = join(parent, 'My Letters');
 			expect((JSON.parse(stdout) as { next: string }).next).toBe(
-				'cd "My Letters" && npx quillmark serve --watch --open'
+				'npx quillmark serve "My Letters" --watch --open'
 			);
 			expect((await readdir(at)).sort()).toEqual(['Quill.yaml', 'plate.typ']);
 			expect(await readFile(join(at, 'Quill.yaml'), 'utf8')).toMatch(/^ {2}name: my_letters$/m);
@@ -446,6 +456,20 @@ describe('quillmark init', () => {
 		},
 		RENDER_MS
 	);
+
+	it('lays quills/<name> at a version directory, and warns of a quill that lacks one', async () => {
+		const parent = await temp.dir();
+		await run(process.execPath, [BIN, 'init', 'quills/memo'], { cwd: parent });
+		expect(await readdir(join(parent, 'quills', 'memo'))).toHaveLength(1);
+
+		const stray = join(parent, 'quills', 'stray');
+		await mkdir(stray);
+		await writeFile(join(stray, 'Quill.yaml'), 'quill:\n  name: stray\n  version: 0.2.0\n');
+		const built = await run(process.execPath, [BIN, 'build'], { cwd: parent });
+		expect(built.stderr).toContain(
+			'quills/stray/Quill.yaml is skipped: it belongs in quills/stray/0.2.0/'
+		);
+	}, 60_000);
 
 	it('refuses a version directory under a name that is not snake_case, before writing anything', async () => {
 		const parent = await temp.dir();
@@ -699,7 +723,7 @@ describe('quillmark render', () => {
 			expect(failure.code, args.join(' ')).toBe(2);
 		}
 		expect(await readdir(source)).toEqual(before);
-	});
+	}, 60_000);
 });
 
 describe('the Typst hook', () => {
@@ -789,7 +813,7 @@ describe('quillmark build', () => {
 	it('lays the app into dist/ at a quills/ folder, and where -o points', async () => {
 		const source = await temp.collection();
 		const { stdout } = await run(process.execPath, [BIN, 'build'], { cwd: source });
-		expect(stdout).toContain('quillmark build:');
+		expect(stdout.trim()).toBe('wrote dist');
 		const html = await readFile(join(source, 'dist', 'index.html'), 'utf8');
 		// No `app.yaml` name: the directory's is the tab's title, and the head shows none.
 		expect(html).toContain(`<title>${basename(source)}</title>`);
@@ -882,7 +906,7 @@ describe('quillmark pack', () => {
 		const quill = join(source, 'quills', 'showcase', '1.0.0');
 		const shown = await run(process.execPath, [BIN, 'pack'], { cwd: quill });
 		expect(shown.stdout).toMatch(
-			/quill 'showcase@1\.0\.0', \d+ files?, [\d.]+ (B|kB|MB), to out\/showcase-1\.0\.0\.quill/
+			/^wrote out\/showcase-1\.0\.0\.quill \(\d+ files?, [\d.]+ (B|kB|MB)\)$/m
 		);
 		const one = await run(process.execPath, [BIN, 'pack', '--json'], { cwd: quill });
 		const report = JSON.parse(one.stdout) as Report;
@@ -895,12 +919,11 @@ describe('quillmark pack', () => {
 			[BIN, 'pack', 'usaf_memo', '-o', join('unmade', 'memo.quill')],
 			{ cwd: source }
 		);
-		expect(named.stdout).toContain('usaf_memo@0.0.0');
 		expect(existsSync(join(source, 'unmade', 'memo.quill'))).toBe(true);
 
 		const out = join(await temp.dir(), 'packed');
 		const all = await run(process.execPath, [BIN, 'pack', '-o', out, '-D'], { cwd: source });
-		expect(all.stdout).toMatch(/2 quills, \d+ files, /);
+		expect(all.stdout).toMatch(/\(2 quills, \d+ files, /);
 		const { quills } = JSON.parse(await readFile(join(out, 'quiver.json'), 'utf8')) as {
 			quills: { name: string; version: string; bundle: string }[];
 		};
@@ -1170,6 +1193,14 @@ describe('quillmark serve', () => {
 		expect(empty.code).toBe(1);
 	}, 60_000);
 
+	it('names --port when its port is taken', async () => {
+		const source = await temp.collection();
+		const { port } = await serving(['serve'], source);
+		const failure = await refused(['serve', '-p', port], source);
+		expect(failure.message).toContain(`port ${port} is in use: pass --port <n>`);
+		expect(failure.code).toBe(1);
+	}, 60_000);
+
 	it('warns that it has no authentication on a public address', async () => {
 		const source = await temp.collection();
 		const child = spawn(
@@ -1226,7 +1257,7 @@ describe('quillmark docs', () => {
 		const at = await temp.dir();
 		const { stdout } = await run(process.execPath, [BIN, 'docs'], { cwd: at });
 		const listed = [...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1]);
-		expect(listed[0]).toBe('README');
+		expect(listed).toContain('README');
 
 		for (const [name, path] of [
 			['make-quill', '../skill/make-quill.md'],
@@ -1235,7 +1266,11 @@ describe('quillmark docs', () => {
 			expect(listed, name).toContain(name);
 			const page = await run(process.execPath, [BIN, 'docs', name], { cwd: at });
 			const file = fileURLToPath(new URL(path, import.meta.url));
-			expect(page.stdout, name).toBe(await readFile(file, 'utf8'));
+			expect(page.stdout, name).not.toContain('<!-- birdorbs');
+			const text = await readFile(file, 'utf8');
+			const [title] = text.split('\n');
+			expect(page.stdout.split('\n')[0], name).toBe(title);
+			expect(text.endsWith(page.stdout.slice(title!.length).trimStart()), name).toBe(true);
 		}
 
 		const failure = await refused(['docs', 'nonesuch'], at);

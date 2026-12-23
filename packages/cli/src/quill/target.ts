@@ -84,13 +84,11 @@ function declared(file: string): { name?: unknown; version?: unknown } {
 	}
 }
 
-/**
- * Why the `quills/` folder in `dir` holds no quill, as the clause a refusal ends with: the
- * directory a `Quill.yaml` short of its version directory belongs in, else where a quill sits.
- * Paths are relative to `cwd`.
- */
-export function noQuillIn(dir: string, cwd: string): string {
+/** Each `Quill.yaml` in the `quills/` folder in `dir` short of a version directory, where no
+ *  folder verb reads it, and the directory it belongs in. Paths are relative to `cwd`. */
+export function misplacedIn(dir: string, cwd: string): { file: string; to: string }[] {
 	const folder = join(dir, QUILLS);
+	const found: { file: string; to: string }[] = [];
 	for (const at of [folder, ...entries(folder).map((name) => join(folder, name))]) {
 		const file = join(at, QUILL_YAML);
 		if (!existsSync(file)) continue;
@@ -100,8 +98,16 @@ export function noQuillIn(dir: string, cwd: string): string {
 			typeof name === 'string' ? name : at === folder ? '<quill.name>' : basename(at),
 			typeof version === 'string' ? version : '<quill.version>'
 		);
-		return `${relative(cwd, file)} belongs in ${relative(cwd, to)}/, since a quill sits at ${LAYOUT}`;
+		found.push({ file: relative(cwd, file), to: `${relative(cwd, to)}/` });
 	}
+	return found;
+}
+
+/** Why the `quills/` folder in `dir` holds no quill, as the clause a refusal ends with. */
+export function noQuillIn(dir: string, cwd: string): string {
+	const [first] = misplacedIn(dir, cwd);
+	if (first !== undefined)
+		return `${first.file} belongs in ${first.to}, since a quill sits at ${LAYOUT}`;
 	return `no quill sits at ${join(relative(cwd, dir), LAYOUT)}`;
 }
 
@@ -193,8 +199,13 @@ export function typstMain(dir: string): string | undefined {
 	return typst.includes('main.typ') ? 'main.typ' : typst.length === 1 ? typst[0] : undefined;
 }
 
-/** `word` resolved to what it names, or the working directory's quill or `quills/` without one. */
-export async function resolveTarget(word: string | undefined, cwd: string): Promise<Target> {
+/** `word` resolved to what it names, or the working directory's quill or `quills/` without one.
+ *  `writes` is for a verb whose `-o` names one file, which a stray word may have been meant for. */
+export async function resolveTarget(
+	word: string | undefined,
+	cwd: string,
+	{ writes = false } = {}
+): Promise<Target> {
 	if (word === undefined) {
 		const found = enclosing(cwd);
 		if (found === undefined) {
@@ -247,7 +258,7 @@ export async function resolveTarget(word: string | undefined, cwd: string): Prom
 	if (isDocument(abs)) return { kind: 'document', path: abs };
 	if (!/\.quill$/.test(abs))
 		throw new Usage(
-			`${word} is neither a quill, a .quill bundle nor a document: a quill is the directory holding ${QUILL_YAML}, and -o names the file to write`
+			`${word} is neither a quill, a .quill bundle nor a document: a quill is the directory holding ${QUILL_YAML}${writes ? ', and -o names the file to write' : ''}`
 		);
 	return { kind: 'quill', quill: quillAtPath(abs, cwd) };
 }

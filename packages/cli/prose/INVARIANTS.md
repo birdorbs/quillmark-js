@@ -12,7 +12,7 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 **`render` and `check` accept every native invocation with the same result**: the exit code, the JSON report and the files written. The native reference page is the specification, and quillmark pinned to a release implements that release's grammar. quillmark only adds verbs, targets and flags; it never gives a shared spelling a second meaning. Rejected: two grammars, which is how the two tools came to disagree on what `-o` and checking a quill mean.
 
-**A render with no `-o` never lands inside the quill.** Where the default would fall inside the quill directory, the file is written beside that directory, since everything in a quill is packed with it and a render run from inside the quill is the common case. An explicit `-o` is written where it names, and what it puts in the quill is the author's to keep. Rejected: skipping rendered files by a stamp at pack time, which needs every format to carry one and packs nothing the author named less predictably; and refusing to render inside a quill, which breaks the Typst hook.
+**A render with no `-o` never lands inside the quill.** Where the default would fall inside the quill directory, the file is written to the quill's `out/`, since everything else in a quill is packed with it and a render run from inside the quill is the common case. An explicit `-o` is written where it names, and what it puts in the quill is the author's to keep. Rejected: skipping rendered files by a stamp at pack time, which needs every format to carry one and packs nothing the author named less predictably; and refusing to render inside a quill, which breaks the Typst hook.
 
 ### Output and exit codes
 

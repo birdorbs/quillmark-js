@@ -8,7 +8,7 @@ import {
 	draftsNote,
 	isQuillDir,
 	printedNote,
-	quiverYamlNote,
+	unreadNotes,
 	rootOf
 } from '../app/lay.js';
 import { EMPTY_OUT_DIR, assertClearable, mark } from '../app/out.js';
@@ -57,15 +57,15 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 		const packed = await packQuills(source.root, out, { drafts });
 		await mark(out, 'pack');
 		const notes = [
-			...quiverYamlNote('pack', source.root, io.cwd),
+			...unreadNotes('pack', source.root, io.cwd),
 			...(left.length === 0 ? [] : [draftsNote('pack', left)])
 		];
 		for (const note of notes) io.err(printedNote(note));
 		io.out(
-			`quillmark pack: ${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(
+			`wrote ${relative(io.cwd, out) || out} (${packed.length} ${packed.length === 1 ? 'quill' : 'quills'}, ${held(
 				packed.reduce((sum, q) => sum + q.files, 0),
 				packed.reduce((sum, q) => sum + q.bytes, 0)
-			)}, to ${relative(io.cwd, out) || out}`
+			)})`
 		);
 		return { code: EXIT.ok, report: { ok: true, files: [out], diagnostics: notes } };
 	}
@@ -86,9 +86,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 			);
 		await mkdir(dirname(out), { recursive: true });
 		await copyFile(join(work, bundle), out);
-		io.out(
-			`quillmark pack: quill '${name}@${version}', ${held(files, bytes)}, to ${relative(io.cwd, out) || out}`
-		);
+		io.out(`wrote ${relative(io.cwd, out) || out} (${held(files, bytes)})`);
 		return {
 			code: EXIT.ok,
 			report: { ok: true, files: [out], diagnostics: [], quill: { name, version } }
@@ -101,7 +99,7 @@ async function runPack(args: Args, io: Io): Promise<Outcome> {
 export const packVerb: Verb = {
 	run: runPack,
 	spec: { values: ['--out'], switches: ['--drafts', EMPTY_OUT_DIR], words: 1 },
-	summary: ['pack', 'Pack the quill into one .quill file'],
+	summary: 'Pack a quill into one .quill file',
 	help: [
 		'quillmark pack: pack a quill into one .quill file.',
 		'',

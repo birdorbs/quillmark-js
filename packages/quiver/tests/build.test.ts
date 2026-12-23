@@ -487,6 +487,16 @@ describe('buildQuill — one quill named outright', () => {
 		expect(entry).toMatchObject({ name: 'letter', version: '1.0.0', bundle, files: 2 });
 	});
 
+	it('names the line a Quill.yaml does not parse at', async () => {
+		const dir = await fresh();
+		await mkdir(dir);
+		await writeFile(join(dir, 'Quill.yaml'), `${declares('letter', '1.0.0')}\na: b: c\n`);
+		const line = declares('letter', '1.0.0').split('\n').length + 1;
+		await expect(buildQuill(dir, await fresh())).rejects.toThrow(
+			new RegExp(`^Quill\\.yaml:${line}:\\d+: .`)
+		);
+	});
+
 	it.each([
 		['a version that is not x.y.z', declares('letter', '1.0')],
 		['a name that is not a quill name', declares('Letter', '1.0.0')],

@@ -2,6 +2,7 @@
  *  its refusals turn on (a server's mount, and an out that owns its input). */
 
 import { realpathSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,3 +53,30 @@ export function within(at: string, abs: string): boolean {
 	const rel = relative(at, abs);
 	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
+
+/** `path` as a word a shell takes whole. */
+export const shellWord = (path: string): string =>
+	/^[\w./-]+$/.test(path) ? path : JSON.stringify(path);
+
+/** The directory at `path` in a line that says where something is. */
+export const inPath = (path: string): string => (path === '.' ? 'here' : `in ${path}`);
+
+/** The command that opens the form of the quill at `path`, from the working directory. */
+export const openIn = (path: string): string =>
+	['npx quillmark serve', ...(path === '.' ? [] : [shellWord(path)]), '--watch --open'].join(' ');
+
+/** The bytes at `path`, or a refusal naming it as `shown` where it is missing or a directory. */
+export async function readNamed(path: string, shown: string): Promise<Buffer> {
+	try {
+		return await readFile(path);
+	} catch (err) {
+		const { code } = err as NodeJS.ErrnoException;
+		if (code === 'ENOENT') throw new Error(`${shown} does not exist`);
+		if (code === 'EISDIR') throw new Error(`${shown} is a directory`);
+		throw err;
+	}
+}
+
+/** `readNamed`, as text. */
+export const readNamedText = async (path: string, shown: string): Promise<string> =>
+	(await readNamed(path, shown)).toString('utf8');

@@ -23,13 +23,11 @@ export const VERBS: Record<string, Verb> = {
 	docs: docsVerb
 };
 
-/** The top-level help's groups: making a quill, proving it, running an app over quills, and
- *  handing them off to something else that runs them. */
+/** The top-level help's groups, in the order a quill meets them. */
 export const GROUPS: [string, string[]][] = [
 	['Make a quill', ['init', 'adopt']],
-	['Prove it', ['check', 'render']],
-	['Run an app', ['serve']],
-	['Hand it off', ['pack', 'build']],
+	['Work on it', ['check', 'render', 'serve']],
+	['Ship it', ['build', 'pack']],
 	['Reference', ['schema', 'docs']]
 ];
 

@@ -100,8 +100,8 @@ export interface Io {
 export interface Verb {
 	run(args: Args, io: Io): Promise<Outcome | undefined>;
 	spec: Spec;
-	/** Its line in the top-level help: the words after `quillmark`, and what it does. */
-	summary: [string, string];
+	/** What it does, as the top-level help's line for it. */
+	summary: string;
 	/** Its own help, every argument and option, one line each. */
 	help: string;
 }
@@ -169,12 +169,6 @@ export async function sourceOf(
 	throw new Usage(
 		`quillmark ${verb} takes a quill or a quills/ folder, and ${named} is a document: \`npx quillmark render ${named}\` renders it`
 	);
-}
-
-export async function formatter(): Promise<(d: Diagnostic) => string> {
-	const { init } = await import('@quillmark/wasm');
-	const { formatDiagnostic } = await init();
-	return (d) => formatDiagnostic(d);
 }
 
 export const indent = (text: string): string => text.replace(/^/gm, '  ');
