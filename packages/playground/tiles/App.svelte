@@ -21,7 +21,9 @@
 		['replies', 'Replies', 'usaf_memo', 'Subject'],
 		['invoice', 'Invoice', 'invoice', 'Invoice number'],
 		['usaf_memo', 'Long memo', 'usaf_memo', 'Subject'],
-		['showcase', 'All fields', 'showcase', 'Title']
+		['showcase', 'All fields', 'showcase', 'Title'],
+		['blank_memo', 'Blank memo', 'usaf_memo', 'Subject'],
+		['blank_invoice', 'Blank invoice', 'invoice', 'Invoice number']
 	] as const;
 
 	/** A body with a rule in it, over cards with bodies of their own: the two kinds of line a
@@ -137,7 +139,8 @@
 			await init();
 			const quill = await quillOf(DOCS.find(([id]) => id === name)?.[2] ?? name);
 			if (mine !== generation) return;
-			const doc = quill.exampleDocument() ?? quill.seedDocument();
+			const doc =
+				(name.startsWith('blank') ? undefined : quill.exampleDocument()) ?? quill.seedDocument();
 			if (name === 'usaf_memo') quill.writer(doc).revise({}, LONG_BODY);
 			if (name === 'replies') {
 				const writer = quill.writer(doc);
