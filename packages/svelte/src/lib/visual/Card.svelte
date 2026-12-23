@@ -10,7 +10,6 @@
 	// Ambient from the editor root, with the package's English off-tree, so this
 	// component renders standalone too.
 	const t = wording();
-	import Icon from './icons/Icon.svelte';
 	import type { Document, Quill, Addr, Diagnostic, PathStep } from '@quillmark/wasm';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { schemaOf } from '../core/schema.js';
@@ -171,11 +170,6 @@
 	}
 
 	const noteId = $props.id();
-
-	/** Not `--_qm-glyph-control`: that rung centres a glyph in a tap target, where this
-	 * one stands in a run of text at the body rung and is sized to sit level with it. It
-	 * strokes at the control glyph's weight (`--_qm-glyph-stroke`). */
-	const CHEVRON = 16;
 
 	const title = $derived(
 		card.titleField === undefined
@@ -355,11 +349,7 @@
 											aria-controls={panelId}
 											onclick={() => toggleGroup(group)}
 										>
-											<Icon
-												name="chevron-right"
-												class="qm-disclosure qm-group-triangle"
-												size={CHEVRON}
-											/>{section.label}
+											{section.label}
 											{#if flagged}
 												<!-- A closed panel draws none of its fields, so what they would say is
 												     marked on the header that opens them. -->
@@ -744,8 +734,35 @@
 		--row-gap: var(--_qm-space-3);
 		row-gap: var(--row-gap);
 	}
+	/* A section's line, on the column, says whether it is open: as tall as the name while it
+	 is shut, and down to the last field's foot while it is open, in the ink of the name it
+	 stands by. On the group, whose height the panel's track animates, so the line draws
+	 out and in with the fields; a border, which forced colours keep. */
+	.qm-group {
+		position: relative;
+		--line-inset: max(
+			var(--_qm-space-2),
+			calc((var(--_qm-tap-min) - var(--_qm-text-body) * var(--_qm-leading-tight)) / 2)
+		);
+	}
+	.qm-group::before {
+		content: '';
+		position: absolute;
+		inset-block: var(--line-inset);
+		inset-inline-start: 0;
+		border-inline-start: calc(2 * var(--_qm-border-width)) solid var(--_qm-divider);
+		pointer-events: none;
+		transition: border-color var(--_qm-duration-slow) var(--_qm-ease-reverse);
+	}
+	.qm-group:has(.qm-group-header:hover)::before {
+		border-color: var(--_qm-ink-label);
+	}
+	.qm-group.qm-open::before {
+		inset-block-end: var(--_qm-space-3);
+		border-color: var(--_qm-ink-label);
+	}
 	/* A row of the accordion. It lies on the page as the labels do, a step over them in size
-	 and set in by its triangle, so it reads as neither a label nor a heading of the body:
+	 and set in behind its line, so it reads as neither a label nor a heading of the body:
 	 a heading in the text is bold and starts on the column. */
 	.qm-group-header {
 		display: flex;
@@ -755,6 +772,7 @@
 		border: none;
 		background: transparent;
 		padding: var(--_qm-space-2) 0;
+		padding-inline-start: var(--_qm-nest);
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		font-weight: var(--_qm-weight-mid);
@@ -781,11 +799,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	/* The triangle's own bearing is given back, so its ink starts on the column. */
-	.qm-group-header :global(.qm-group-triangle) {
-		margin-inline-start: calc(-1 * var(--_qm-space));
-	}
-	/* Open shares hover's ink step, the triangle's turn being the other cue. */
+	/* Open shares hover's ink step, the line's length being the other cue. */
 	.qm-group-header:hover,
 	.qm-group.qm-open .qm-group-header {
 		color: var(--_qm-ink);
@@ -818,18 +832,6 @@
 		/* What a section holds stands one step in from its name, as an object's cells do from
 		 theirs, so the card's own fields and body are told from it. */
 		padding-inline-start: var(--_qm-nest);
-		position: relative;
-	}
-	/* The open section's line: it hangs from the triangle's centre to the last field's
-	 foot, so how far the section runs is seen from anywhere in it. In the panel, whose
-	 track draws it out and in with the fields; a border, which forced colours keep. */
-	.qm-group-panel-inner::before {
-		content: '';
-		position: absolute;
-		inset-block: 0 var(--_qm-space-3);
-		inset-inline-start: calc(var(--_qm-space) - var(--_qm-vertical-width) / 2);
-		border-inline-start: var(--_qm-vertical-width) solid var(--_qm-divider);
-		pointer-events: none;
 	}
 	.qm-group.qm-open .qm-group-panel-inner {
 		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));
