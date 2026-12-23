@@ -15,6 +15,11 @@
 - **`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
 - **`docs` has fewer, shorter pages.** `docs card-yaml`, `docs editor-regions` and `docs diagnostic-codes` exit 2 and name where each went: `markdown-syntax`, `typst-backend` and GitHub.
 - **`skill/scripts/form-to-quill.mjs` is gone**, for `quillmark adopt form.pdf`.
+- **Output a script may read has changed.** Every diagnostic opens `error:` or `warning:`, where the engine's opened `[ERROR]` or `[WARN]`. `build`, `pack`, `init` and `adopt` print `wrote <path>` or the quill and a path relative to the working directory, where they printed `quillmark <verb>:` and an absolute path. `serve` prints `serving <url>`. `render` still prints the path alone, and every exit code is as it was.
+- **`check --json` counts `app.yaml`.** `checked` gains an entry for it where the file exists, and its diagnostic comes last.
+- **A `Quill.yaml` outside `quills/<name>/<x.y.z>/` warns as `quill_skipped`**, so `check --strict` fails on a folder holding one, where the file was passed over in silence.
+- **`init quills/<name>` lays `quills/<name>/0.1.0/`**, and refuses a name a quill cannot carry, such as `my-memo`, with exit 2. `adopt … -o quills/<name>/<x.y.z>` takes the name and the version from the path.
+- **The app's menu says Download editable copy**, where it said Save as file, and Open original, where it said Open as sent. A test or a guide that names either is stale.
 
 ### New
 
