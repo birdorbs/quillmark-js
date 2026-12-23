@@ -6,15 +6,17 @@ import {
 	type Artifact,
 	type ChangeSet,
 	type Diagnostic,
+	type Attachments,
 	type Document,
-	type Engine,
 	type LiveSession,
 	type OutputFormat,
-	type Quill
+	type Quill,
+	type RenderResult
 } from '@quillmark/wasm';
 import type { DocPath, Landing, Place } from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/images.js';
 import { errorMessage, reportError, type EditorError } from '../core/errors.js';
+import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import type { ReviewDrawn, ReviewProjection } from '../visual/review.js';
 import type { ActiveLeaf, EditorChange } from '../visual/signals.js';
 import { isBackendTrap } from './trap.js';
@@ -43,10 +45,17 @@ export interface WorkspacePreview {
 	markField?(field: DocPath | undefined): unknown;
 }
 
-export interface WorkspaceOptions {
+/** What the workspace asks of an engine: an `Engine` opens a `LiveSession`, a `WorkerEngine` a
+ *  `WorkerSession`. */
+export interface WorkspaceEngine<S extends PreviewSession = LiveSession> {
+	supportedFormats(quill: Quill): Promise<OutputFormat[]>;
+	open(quill: Quill, doc: Document, today?: string, attachments?: Attachments): Promise<S>;
+}
+
+export interface WorkspaceOptions<S extends PreviewSession = LiveSession> {
 	/** The engine the session opens on. A promise is awaited by the open, so the editor need not
-	 *  wait on it. */
-	engine: Engine | Promise<Engine>;
+	 *  wait on it. A `WorkerEngine` compiles and paints off the page's thread. */
+	engine: WorkspaceEngine<S> | Promise<WorkspaceEngine<S>>;
 	/** Borrowed: the workspace frees neither the quill nor the document. */
 	quill: Quill;
 	doc: Document;
@@ -65,7 +74,7 @@ export interface WorkspaceOptions {
 	 *  page is drawn without it, and again once it arrives. */
 	attachments?: AttachmentStore;
 	/** Called with the new state on every change. Not called at creation: read `state` then. */
-	onState?: (state: WorkspaceState) => void;
+	onState?: (state: WorkspaceState<S>) => void;
 }
 
 export type WorkspaceStatus =
@@ -82,9 +91,9 @@ export type WorkspaceStatus =
 	 *  and nothing compiles again until the page reloads. Editing continues. */
 	| 'trapped';
 
-export interface WorkspaceState {
+export interface WorkspaceState<S extends PreviewSession = LiveSession> {
 	/** The session this workspace opened, until it is disposed. Mount the preview over it. */
-	session: LiveSession | undefined;
+	session: S | undefined;
 	status: WorkspaceStatus;
 	/** Every producer's diagnostics, deduplicated, for the editor's `diagnostics` prop: what was
 	 *  refused, the schema's verdict, the compile's warnings, then the host's own. */
@@ -99,8 +108,8 @@ export interface WorkspaceState {
 	review: 'none' | 'shown' | 'failed';
 }
 
-export interface Workspace {
-	readonly state: WorkspaceState;
+export interface Workspace<S extends PreviewSession = LiveSession> {
+	readonly state: WorkspaceState<S>;
 	/** What the editor mounts over: the options' own handles. */
 	readonly quill: Quill;
 	readonly doc: Document;
@@ -163,7 +172,7 @@ function diagnosticsOf(err: unknown): Diagnostic[] {
 	return [{ severity: 'error', message: errorMessage(err) }];
 }
 
-function freeQuietly(session: LiveSession | undefined): void {
+function freeQuietly(session: PreviewSession | undefined): void {
 	try {
 		session?.free();
 	} catch {
@@ -196,10 +205,12 @@ const SAME: ReviewProjection = { ids: [], toProjection: (at) => at, toLive: (at)
  * onDestroy(() => ws.dispose(tick).then(() => doc.free()));
  * ```
  */
-export function createWorkspace(opts: WorkspaceOptions): Workspace {
+export function createWorkspace<S extends PreviewSession = LiveSession>(
+	opts: WorkspaceOptions<S>
+): Workspace<S> {
 	const { quill, doc } = opts;
 
-	let session: LiveSession | undefined;
+	let session: S | undefined;
 	let refused: Diagnostic[] = [];
 	let formats: OutputFormat[] = [];
 	let paintFailed = false;
@@ -216,6 +227,10 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	let review: WorkspaceState['review'] = 'none';
 	/** The attach in flight, which the compile it holds back waits on. */
 	let supplying: Promise<void> | undefined;
+	/** The compile a Worker is running, which the next one waits on. */
+	let compiling: Promise<void> | undefined;
+	/** Whether a compile was asked for while one ran. */
+	let again = false;
 	/** The pictures a compile went ahead without, each until it is on the page or missed. */
 	const late = new Set<Promise<void>>();
 	/** The keys the session holds bytes under, or is being handed them under now. */
@@ -261,21 +276,22 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	}
 
 	/** Hand the session one picture, and the page what it redrew. */
-	function attach(live: LiveSession, key: string, bytes: Uint8Array): void {
-		let change: ChangeSet;
-		try {
-			change = live.attach(key, bytes);
-		} catch (err) {
-			return isBackendTrap(err) ? trap(err) : miss(key);
-		}
-		opts.preview()?.refresh(change);
+	function attach(live: S, key: string, bytes: Uint8Array): Awaitable<void> {
+		return take<ChangeSet, void>(
+			() => live.attach(key, bytes),
+			(change) => {
+				if (live === session) opts.preview()?.refresh(change);
+			},
+			(err) => (isBackendTrap(err) ? trap(err) : miss(key))
+		);
 	}
 
 	/** A picture the store answered after the compile that names it went ahead. */
 	async function arrive(key: string, bytes: Uint8Array): Promise<void> {
 		await opening;
 		if (disposed || trapped || !session) return;
-		attach(session, key, bytes);
+		const attached = attach(session, key, bytes);
+		if (attached instanceof Promise) await attached;
 		return compile();
 	}
 
@@ -288,7 +304,7 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			return typeof path === 'string' ? [{ ...d, path }] : [];
 		});
 
-	const snapshot = (): WorkspaceState => ({
+	const snapshot = (): WorkspaceState<S> => ({
 		session,
 		status: trapped
 			? 'trapped'
@@ -366,28 +382,86 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	}
 
 	/** Compile the open review into a copy of the document, freed in every path. */
-	function project(live: LiveSession): WorkspaceState['review'] | 'trapped' {
+	function project(live: S): Awaitable<WorkspaceState['review'] | 'over'> {
 		const editor = opts.editor();
 		if (!editor?.projectReview) return 'none';
 		const copy = doc.clone();
-		let change: ChangeSet;
+		let projected: ReviewProjection | undefined;
 		try {
-			const projected = editor.projectReview(copy);
-			if (!projected.ids.length) return 'none';
-			change = live.update(copy);
-			projection = projected;
-		} catch (err) {
-			if (!isBackendTrap(err)) return 'failed';
-			trap(err);
-			return 'trapped';
+			return take<ChangeSet | undefined, WorkspaceState['review'] | 'over'>(
+				() => {
+					projected = editor.projectReview!(copy);
+					return projected.ids.length ? live.update(copy) : undefined;
+				},
+				(change) => {
+					if (live !== session) return 'over';
+					if (!change) return 'none';
+					projection = projected!;
+					review = 'shown';
+					refused = [];
+					opts.preview()?.refresh(change);
+					emit();
+					return 'shown';
+				},
+				(err) => {
+					if (!isBackendTrap(err)) return 'failed';
+					trap(err);
+					return 'over';
+				}
+			);
 		} finally {
+			// The session reads the document before `update` returns, a worker one included.
 			copy.free();
 		}
-		review = 'shown';
-		refused = [];
-		opts.preview()?.refresh(change);
-		emit();
-		return 'shown';
+	}
+
+	/** Compile the document, `shows` saying what became of the open review. */
+	function compileDocument(live: S, shows: WorkspaceState['review']): Awaitable<void> {
+		const landed = (change?: ChangeSet): void => {
+			projection = SAME;
+			review = shows;
+			if (change) opts.preview()?.refresh(change);
+			emit();
+		};
+		return take<ChangeSet, void>(
+			() => live.update(doc),
+			(change) => {
+				if (live !== session) return;
+				refused = [];
+				landed(change);
+			},
+			(err) => {
+				if (isBackendTrap(err)) return trap(err);
+				if (live !== session) return;
+				refused = diagnosticsOf(err);
+				landed();
+			}
+		);
+	}
+
+	/** Compile what the preview shows: the open review's projection, else the document. */
+	function pass(live: S): Awaitable<void> {
+		if (!reviewing) return compileDocument(live, 'none');
+		return take(
+			() => project(live),
+			(shows) => {
+				if (shows === 'none' || shows === 'failed') return compileDocument(live, shows);
+			},
+			(err) => {
+				throw err;
+			}
+		);
+	}
+
+	/** Hold every compile back until `run` is over, then run the one asked for meanwhile: edits
+	 *  made while a Worker compiles cost one compile between them. */
+	function hold(run: Promise<unknown>): Promise<void> {
+		const over = (): Promise<void> | undefined => {
+			compiling = undefined;
+			if (again) return compile();
+		};
+		compiling = run.then(over, over);
+		return compiling;
 	}
 
 	function compile(): Promise<void> {
@@ -399,6 +473,11 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			return opening;
 		}
 		if (supplying) return supplying;
+		if (compiling) {
+			again = true;
+			return compiling;
+		}
+		again = false;
 		if (naming()) {
 			const run = supply(session).finally(() => {
 				if (supplying === run) supplying = undefined;
@@ -406,37 +485,22 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 			supplying = run;
 			return run;
 		}
-		const projected = reviewing ? project(session) : 'none';
-		if (projected === 'shown' || projected === 'trapped') return Promise.resolve();
-		projection = SAME;
-		review = projected;
-		let change: ChangeSet | undefined;
-		try {
-			change = session.update(doc);
-			refused = [];
-		} catch (err) {
-			if (isBackendTrap(err)) {
-				trap(err);
-				return Promise.resolve();
-			}
-			refused = diagnosticsOf(err);
-		}
-		if (change) opts.preview()?.refresh(change);
-		emit();
-		return Promise.resolve();
+		const run = pass(session);
+		return run instanceof Promise ? hold(run) : Promise.resolve();
 	}
 
 	/** Hand the session the bytes an edit newly names, then compile the edit as it stands by then,
 	 *  which takes in every edit that landed while the store answered. A key the session refuses
 	 *  is missed until the next edit, and the keys after it are still handed. */
-	async function supply(live: LiveSession): Promise<void> {
+	async function supply(live: S): Promise<void> {
 		const bytes = await unheld();
-		supplying = undefined;
 		if (disposed || trapped || live !== session) return;
 		for (const [key, b] of bytes) {
-			attach(live, key, b);
-			if (trapped) return;
+			const attached = attach(live, key, b);
+			if (attached instanceof Promise) await attached;
+			if (disposed || trapped || live !== session) return;
 		}
+		supplying = undefined;
 		return compile();
 	}
 
@@ -459,39 +523,50 @@ export function createWorkspace(opts: WorkspaceOptions): Workspace {
 		await opening;
 		await supplying;
 		await Promise.all(late);
+		await compiling;
 	}
 
-	function renderOf(live: LiveSession, format: OutputFormat): Artifact | undefined {
-		let artifact: Artifact | undefined;
-		try {
-			[artifact] = live.render({ format }).artifacts;
-		} catch (err) {
-			if (!isBackendTrap(err)) throw err;
-			trap(err);
-			return undefined;
-		}
-		if (!artifact) throw new Error(`the ${quill.backendId} backend emitted no ${format}`);
-		return artifact;
+	function renderOf(live: S, format: OutputFormat): Awaitable<Artifact | undefined> {
+		return take<RenderResult, Artifact | undefined>(
+			() => live.render({ format }),
+			({ artifacts: [artifact] }) => {
+				if (!artifact) throw new Error(`the ${quill.backendId} backend emitted no ${format}`);
+				return artifact;
+			},
+			(err) => {
+				if (!isBackendTrap(err)) throw err;
+				trap(err);
+				return undefined;
+			}
+		);
 	}
 
 	/** The session holds the projection: compile the document for the file, then the projection
 	 *  again for the preview. A document that does not compile leaves the projection painted. */
-	function renderDocument(live: LiveSession, format: OutputFormat): Artifact | undefined {
+	async function renderDocument(live: S, format: OutputFormat): Promise<Artifact | undefined> {
+		let run: Awaitable<Artifact | undefined>;
 		try {
-			live.update(doc);
-		} catch (err) {
-			if (isBackendTrap(err)) trap(err);
-			else {
-				refused = diagnosticsOf(err);
-				emit();
-			}
-			return undefined;
-		}
-		try {
-			return renderOf(live, format);
+			run = take<ChangeSet, Artifact | undefined>(
+				() => live.update(doc),
+				() => {
+					again = true;
+					projection = SAME;
+					return renderOf(live, format);
+				},
+				(err) => {
+					if (isBackendTrap(err)) trap(err);
+					else if (live === session) {
+						refused = diagnosticsOf(err);
+						emit();
+					}
+					return undefined;
+				}
+			);
+			if (run instanceof Promise) void hold(run);
 		} finally {
-			void compile();
+			if (again && !compiling) void compile();
 		}
+		return run;
 	}
 
 	void open();

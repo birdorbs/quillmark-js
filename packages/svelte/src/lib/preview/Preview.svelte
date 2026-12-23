@@ -11,7 +11,8 @@
 	import { createPreview, type PreviewController, type PreviewOptions } from './controller.js';
 	import { guardRebind } from '../core/rebind.svelte.js';
 	import type { PreviewStringsInput } from './strings.js';
-	import type { LiveSession, ChangeSet } from '@quillmark/wasm';
+	import type { ChangeSet } from '@quillmark/wasm';
+	import type { PreviewSession } from '../core/session.js';
 	import type { DocPath, Landing, Place } from '../core/address.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 
@@ -27,7 +28,9 @@
 	 * Svelte owns, so they stay live too.
 	 */
 	interface Props {
-		session: LiveSession;
+		/** A `LiveSession`, or a `WorkerSession`, whose compiles and paints leave the page's thread
+		 *  free. */
+		session: PreviewSession;
 		/** Appended to the root's own class: the surface is a mounted element the
 		 *  consumer positions, so it needs a handle for layout it owns. */
 		class?: string;

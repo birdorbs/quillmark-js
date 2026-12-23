@@ -5,8 +5,9 @@
 // The scroll writes `container.scrollTop` rather than calling `marker.scrollIntoView()`, which
 // walks every scrollable ancestor and drags a host whose document scrolls to the preview on each
 // keystroke. It is instant: no `scroll-behavior` on the container.
-import type { LiveSession } from '@quillmark/wasm';
+import type { FieldRegion } from '@quillmark/wasm';
 import type { Landing } from '../core/address.js';
+import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { lentTo, type PageSlot } from './paint.js';
 import {
 	boxesForField,
@@ -31,6 +32,8 @@ export interface BridgeController {
 	 * the fold.
 	 */
 	focusPosition(field: string, pos: number): void;
+	/** Drop the caret trip still waiting on the session. */
+	cancel(): void;
 	destroy(): void;
 }
 
@@ -87,22 +90,32 @@ export interface HeldTrip {
  * `0` would be an invented offset.
  */
 export function landingAt(
-	session: LiveSession,
+	session: PreviewSession,
 	slot: PageSlot,
 	x: number,
 	y: number
-): Landing | undefined {
+): Awaitable<Landing | undefined> {
 	const box = slot.el.getBoundingClientRect();
 	const pt = clickToPdfPt(x - box.left, y - box.top, box.width, box.height, slot.size);
 	const tol = pxToPt(CLICK_SLACK_PX, box.width, slot.size);
-	const hit = session.positionAt(slot.page, pt.x, pt.y, tol);
-	if (hit) return hit;
-	const field = session.fieldAt(slot.page, pt.x, pt.y, tol);
-	return field ? { field } : undefined;
+	const raise = (err: unknown): never => {
+		throw err;
+	};
+	return take(
+		() => session.positionAt(slot.page, pt.x, pt.y, tol),
+		(hit): Awaitable<Landing | undefined> =>
+			hit ??
+			take(
+				() => session.fieldAt(slot.page, pt.x, pt.y, tol),
+				(field) => (field ? { field } : undefined),
+				raise
+			),
+		raise
+	);
 }
 
 export function createBridge(
-	session: LiveSession,
+	session: PreviewSession,
 	container: HTMLElement,
 	slots: readonly PageSlot[],
 	onPick: ((at: Landing) => void) | undefined,
@@ -120,13 +133,13 @@ export function createBridge(
 				// Re-read through the live array: a refresh swaps slot objects to re-cache `size`.
 				const slot = slots[page];
 				if (!slot || lentTo(slot, ev)) return;
-				let at: Landing | undefined;
-				try {
-					at = landingAt(session, slot, ev.clientX, ev.clientY);
-				} catch (err) {
-					return fault(err);
-				}
-				if (at) onPick(at);
+				void take(
+					() => landingAt(session, slot, ev.clientX, ev.clientY),
+					(at) => {
+						if (at) onPick(at);
+					},
+					fault
+				);
 			};
 			el.addEventListener('click', handleClick);
 			unlisten.push(() => el.removeEventListener('click', handleClick));
@@ -172,6 +185,7 @@ export function createBridge(
 	}
 
 	function scrollToField(field: string): boolean {
+		cancel();
 		const box = boxesForField(field, session.fieldBoxes(field), () => session.regions())[0];
 		if (!box) return false;
 		const slot = slots[box.page];
@@ -187,9 +201,39 @@ export function createBridge(
 		return true;
 	}
 
+	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind
+	// it, so carets typed while a Worker compiles do not queue there.
+	let asked: { wanted: boolean } | undefined;
+	let next: (() => void) | undefined;
+	function cancel(): void {
+		if (asked) asked.wanted = false;
+		next = undefined;
+	}
+
 	function focusPosition(field: string, pos: number): void {
-		const region = session.locate(field, pos);
-		if (!region) return;
+		cancel();
+		if (asked) {
+			next = () => focusPosition(field, pos);
+			return;
+		}
+		const trip = (asked = { wanted: true });
+		const over = (): boolean => {
+			asked = undefined;
+			next?.();
+			return trip.wanted;
+		};
+		void take(
+			() => session.locate(field, pos),
+			(region) => {
+				if (over() && region) land(region, field, pos);
+			},
+			(err) => {
+				if (over()) fault(err);
+			}
+		);
+	}
+
+	function land(region: FieldRegion, field: string, pos: number): void {
 		const slot = slots[region.page];
 		if (!slot) return;
 		// Held before the fold test, which would call a zero-sized pane clear. The request is held,
@@ -209,7 +253,9 @@ export function createBridge(
 	return {
 		scrollToField,
 		focusPosition,
+		cancel,
 		destroy() {
+			cancel();
 			for (const off of unlisten) off();
 		}
 	};

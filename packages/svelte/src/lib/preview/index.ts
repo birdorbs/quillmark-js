@@ -8,6 +8,7 @@ import '../core/theme.css';
 // What a preview-only page needs beside the surface, so it opens a session without the root.
 export { init } from '../core/lifecycle.js';
 export type { DocPath, Landing, Place } from '../core/address.js';
+export type { PreviewSession } from '../core/session.js';
 export type { EditorError, EditorErrorCode, EditorErrorHandler } from '../core/errors.js';
 
 export { createPreview } from './controller.js';
