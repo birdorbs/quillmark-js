@@ -99,6 +99,10 @@
 	export function focusPosition(at: Place): void {
 		controller?.focusPosition(at);
 	}
+	/** Show an edit once the page holds it ({@link PreviewController}). */
+	export function followEdit(at: Landing): void {
+		controller?.followEdit(at);
+	}
 	/** `false` when this compile places nothing at `field` ({@link PreviewController}). */
 	export function washField(field: DocPath): boolean {
 		return controller?.washField(field) ?? false;
