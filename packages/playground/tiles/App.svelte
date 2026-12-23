@@ -11,8 +11,7 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import {
-		dropTips,
-		keepOpen,
+		holdHeader,
 		markRows,
 		widestChoices,
 		numberCards,
@@ -21,6 +20,7 @@
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import { headCards } from '../sheet/cards';
+	import { pairChips } from '../sheet/pairs';
 	import { undoReset } from '../sheet/undo';
 	import './tiles.css';
 	import '../sheet/flat.css';
@@ -243,8 +243,8 @@
 		requestAnimationFrame(hold);
 	}
 	const FIELDS = [
-		['column', 'Column'],
-		['chips', 'Chips'],
+		['column', 'Label above'],
+		['chips', 'Label inside'],
 		['rows', 'Rows']
 	] as const;
 	let fields = $state<(typeof FIELDS)[number][0]>('column');
@@ -286,8 +286,8 @@
 			place = title?.querySelector('.ProseMirror')?.textContent || 'Top of the document';
 			headCards(within, 'Title');
 			markRows(within, choices);
+			pairChips(within, open!.quill.schema);
 			numberCards(within);
-			dropTips(within);
 			invite(within, open!.quill.schema);
 			where();
 		};
@@ -318,7 +318,7 @@
 			clearTimeout(after);
 		};
 	});
-	$effect(() => (solo && pane ? keepOpen(pane) : undefined));
+	$effect(() => (solo && pane ? holdHeader(pane) : undefined));
 	let undo: ReturnType<typeof undoReset> | undefined;
 	$effect(() => {
 		const held = open;

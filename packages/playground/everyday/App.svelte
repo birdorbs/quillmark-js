@@ -10,8 +10,7 @@
 	import type { Document, Engine, Quill } from '@quillmark/wasm';
 	import { memoryStore } from '../src/routes/attachments';
 	import {
-		dropTips,
-		keepOpen,
+		holdHeader,
 		markRows,
 		numberCards,
 		pressAnywhere,
@@ -20,6 +19,7 @@
 	} from '../sheet/flat';
 	import { invite, openNeeded, pickSamples } from '../sheet/guide';
 	import { headCards } from '../sheet/cards';
+	import { pairChips } from '../sheet/pairs';
 	import { sizeChips } from '../sheet/sized';
 	import '../sheet/flat.css';
 	import '../sheet/column.css';
@@ -44,8 +44,8 @@
 		['z_moa', 'Agreement', 'Subject']
 	] as const;
 	const LOOKS = [
-		['column', 'Column'],
-		['chips', 'Chips'],
+		['column', 'Label above'],
+		['chips', 'Label inside'],
 		['sized', 'Chips sized by format'],
 		['rows', 'Rows']
 	] as const;
@@ -208,8 +208,8 @@
 			headCards(within, 'Title');
 			markRows(within, choices);
 			if (mode === 'sized') sizeChips(within, quill.schema);
+			pairChips(within, quill.schema);
 			numberCards(within);
-			dropTips(within);
 			invite(within, quill.schema);
 			where();
 		};
@@ -226,7 +226,7 @@
 		within.addEventListener('scroll', where, { passive: true });
 		stood = undefined;
 		settle();
-		const undo = [keepOpen(within), pressAnywhere(within), pickSamples(within)];
+		const undo = [holdHeader(within), pressAnywhere(within), pickSamples(within)];
 		return () => {
 			for (const stop of undo) stop();
 			watch.disconnect();

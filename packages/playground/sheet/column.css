@@ -1,7 +1,5 @@
-/* Column, over `flat.css`: labels lie on the page and only values are raised, each under its
-   label, at every width. A line is one field or two halves: the fields a format asks to have
-   compact stand side by side, as the editor places them (`placeFields`), and every edge falls
-   on the line's ends or its middle. */
+/* The label lies on the page over its raised value, at every width, over `flat.css`. A line is
+   one field or two halves, so every edge falls on the line's ends or its middle. */
 
 .flat.column {
 	--chip: 9px;
@@ -69,19 +67,9 @@
 	grid-template-rows: auto;
 	grid-row: auto;
 }
-/* A field keeps half a line unless it is the odd one of its run, or its longest choice would
-   not fit there. */
-.flat.column .qm-fields > .qm-field.cell[data-row]:not([data-tail], [data-box='']:has(.qm-select)),
-.flat.column
-	.qm-object-flat
-	> .qm-object-grid
-	> .qm-object-prop[data-row]:not(
-		.qm-prop-wide,
-		.qm-prop-full,
-		[data-tail],
-		:only-child,
-		[data-box='']:has(.qm-select)
-	) {
+/* `pairs.ts` marks the fields that stand abreast. */
+.flat.column .qm-fields > [data-half].qm-field,
+.flat.column .qm-object-flat > .qm-object-grid > [data-half].qm-object-prop {
 	grid-column: span 1;
 	--box: 100%;
 }
@@ -201,7 +189,7 @@
 .flat.column .qm-array-header {
 	min-height: 0;
 	margin: 0;
-	padding-block: 6px 4px;
+	padding-block: 0 3px;
 }
 .flat.column
 	:is(.qm-field-control, .qm-object-flat > .qm-object-grid > .qm-object-prop > .qm-prop-stack)
@@ -280,7 +268,7 @@
 	gap: 0;
 }
 .flat.column .qm-matrix-header {
-	padding-block: 6px 4px;
+	padding-block: 0 3px;
 }
 .flat.column .qm-matrix > :is(.qm-matrix-roster, .qm-matrix-add) {
 	box-sizing: border-box;
@@ -303,13 +291,6 @@
 }
 .flat.column [data-row] .qm-toggle-wrap.qm-toggle-wrap:not(.qm-array-table *, .qm-matrix *) {
 	min-width: 0;
-}
-/* A label over its value stands off the field above it. */
-.flat.column
-	.qm-fields
-	> *
-	+ .qm-field.qm-field:not([data-row], [data-title], :has(.qm-object-flat)) {
-	margin-block-start: 4px;
 }
 /* A list with nothing in it is its one line to type in. */
 .flat.column .qm-array:has(> .qm-array-rows > .qm-array-row.standing .qm-prose-placeholder) {
@@ -360,28 +341,18 @@
 .flat.column [data-row].qm-object-prop.qm-object-prop:has(> .qm-field-label-row > .qm-field-count) {
 	display: block;
 }
+.flat.column [data-row] > .qm-field-label-row:has(> .qm-field-count) {
+	padding-block-end: 3px;
+}
 .flat.column
 	[data-row]:has(> .qm-field-label-row > .qm-field-count)
 	.qm-control-box.qm-control-box {
 	width: 100%;
 }
-/* Only what may stay empty is marked, in one voice for every kind of field. */
-.flat.column
-	:is([data-ask='spare'], [data-spare])
-	.qm-field-label:not([data-row='nested'] *)::after {
-	content: ' ·\a0Optional';
-	font-weight: 400;
-}
-
 .flat.column [data-row] .qm-date-wrap {
 	position: relative;
 	display: block;
 	width: min(100%, var(--box));
-}
-
-/* A choice's menu starts on its value's edge. The menu is placed centred under the value. */
-body:has(.flat.column) .qm-select-content {
-	translate: calc(50% - var(--bits-select-anchor-width, 100%) / 2) 0;
 }
 
 /* A list with no rows and no line to type in is one control, under its label. */
@@ -414,5 +385,13 @@ body:has(.flat.column) .qm-select-content {
 	}
 	.flat.column [data-row][data-row] {
 		--box: 100%;
+	}
+}
+@container pane (width < 32rem) {
+	.flat.column [data-row][data-tight] > .qm-field-label-row > .qm-field-hint.qm-field-hint {
+		inset-block-start: 0;
+		inset-inline-end: 0;
+		background: var(--qm-bg);
+		box-shadow: -4px 0 4px var(--qm-bg);
 	}
 }

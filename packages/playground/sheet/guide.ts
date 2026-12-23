@@ -84,11 +84,15 @@ export function invite(pane: HTMLElement, schema: QuillSchema): void {
 			own.type.endsWith('?');
 		const ask = !blank(field) ? '' : spare ? 'spare' : none ? 'need' : '';
 		if (field.dataset.ask !== ask) field.dataset.ask = ask;
-		// Where the word wraps under a long label it stays once the field is filled: a line that
-		// went at the first keystroke would move the fields below.
+		// With no room for the word after a long label, it stands where the value will: a label that
+		// lost a line at the first keystroke would move the fields below.
 		const name = field.querySelector('.qm-field-label > span');
 		const room = field.querySelector('.qm-field-label-row')?.clientWidth;
-		if (name && room) field.toggleAttribute('data-spare', spare && inked(name) + 5.5 * rem > room);
+		if (name && room)
+			field.toggleAttribute(
+				'data-tight',
+				'half' in field.dataset && inked(name) + 4.1 * rem > room
+			);
 		// A date and a list draw a hint of their own where the word would stand.
 		field.toggleAttribute('data-ask-label', !!field.querySelector('.qm-date, .qm-array-foot'));
 		const label = field.querySelector('.qm-field-label')?.textContent?.trim() ?? '';
@@ -105,13 +109,15 @@ export function invite(pane: HTMLElement, schema: QuillSchema): void {
 	}
 }
 
-/** Opens each section that holds a field the document asks for and does not have. */
+/** Opens, in each card, the first section that holds a field the document asks for and does not
+ *  have. */
 export function openNeeded(pane: HTMLElement): void {
 	const top = pane.scrollTop;
-	for (const group of pane.querySelectorAll('.qm-group')) {
-		const head = group.querySelector<HTMLElement>('.qm-group-header');
-		if (head?.ariaExpanded === 'false' && group.querySelector('[data-ask=need]'))
-			head.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+	for (const stack of pane.querySelectorAll('.qm-groups')) {
+		const head = stack
+			.querySelector('.qm-group:has([data-ask=need])')
+			?.querySelector<HTMLElement>('.qm-group-header');
+		if (head?.ariaExpanded === 'false') head.click();
 	}
 	const until = performance.now() + 450;
 	const hold = (now: number) => {

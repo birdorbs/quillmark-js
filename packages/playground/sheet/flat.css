@@ -470,7 +470,7 @@
 .flat [data-row] .ProseMirror {
 	min-height: 0;
 }
-.flat:not(.column)
+.flat.rows
 	[data-row]
 	.ProseMirror
 	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
@@ -513,24 +513,43 @@
 	border-color: var(--_qm-danger);
 }
 
-/* Chips: each one-line field on a surface of its own. A chip's width comes from the kind of value it takes, never from the value, so
-   nothing beside it moves while it is typed in, and every line fills the page. The label stands
-   over the value, and what a field offers while it is edited stands on the label's line. */
+/* Chips: each field on a surface of its own, its label over its value inside it, and what it
+   offers while it is edited on the label's line. A line is one chip or two halves (`pairs.ts`),
+   so every edge falls on the line's ends or its middle. */
 .flat.chips .qm-fields,
 .flat.chips .qm-object-flat > .qm-object-grid {
-	flex-flow: row wrap;
-	align-items: flex-start;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: stretch;
 	gap: 8px;
+}
+.flat.chips .qm-fields > *,
+.flat.chips .qm-object-flat > .qm-object-grid > * {
+	grid-area: auto / 1 / auto / -1;
+	min-width: 0;
 }
 .flat.chips .qm-fields > .qm-field.qm-field,
 .flat.chips .qm-object-flat > .qm-object-grid > .qm-object-prop.qm-object-prop {
-	--span: 100%;
-	flex: 1 0 var(--span);
 	box-sizing: border-box;
-	/* `flat.ts` measures what the label and the widest choice need. */
-	min-width: min(100%, var(--need, 0px));
-	max-width: 100%;
 	margin-block: 0;
+}
+/* Two abreast share a line for their labels and one for their values, whichever label wraps. */
+.flat.chips .qm-fields > [data-half][data-row].qm-field.qm-field,
+.flat.chips
+	.qm-object-flat
+	> .qm-object-grid
+	> [data-half][data-row].qm-object-prop.qm-object-prop {
+	display: grid;
+	grid-area: auto / auto / span 2 / span 1;
+	grid-template: subgrid / minmax(0, 1fr);
+	row-gap: 0;
+}
+/* Too narrow for two dates abreast, a line is one chip. */
+@container pane (width < 22rem) {
+	.flat.chips .qm-fields,
+	.flat.chips .qm-object-flat > .qm-object-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .flat.chips .qm-fields > [data-row].qm-field.qm-field,
 .flat.chips .qm-object-flat > .qm-object-grid > [data-row].qm-object-prop.qm-object-prop {
@@ -539,20 +558,6 @@
 	border: 1px solid var(--edge);
 	border-radius: var(--_qm-radius);
 	box-shadow: var(--lift);
-}
-.flat.chips .qm-fields > [data-span='short'].qm-field.qm-field,
-.flat.chips .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
-	--span: calc(50% - 4px);
-}
-@container pane (width >= 32rem) {
-	.flat.chips .qm-fields > [data-span='long'].qm-field.qm-field:not(:has(.qm-variant)),
-	.flat.chips .qm-object-flat > .qm-object-grid > [data-span='long'].qm-object-prop {
-		--span: calc(50% - 4px);
-	}
-	.flat.chips .qm-fields > [data-span='short'].qm-field.qm-field,
-	.flat.chips .qm-object-flat > .qm-object-grid > [data-span='short'].qm-object-prop {
-		--span: calc(25% - 6px);
-	}
 }
 .flat.chips [data-row]:not([data-row='nested']) {
 	--row: 0px;
@@ -566,11 +571,6 @@
 	gap: 4px;
 	min-height: 20px;
 	padding: 0;
-}
-.flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-label {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-reset {
 	inset-block-start: 6px;
@@ -595,11 +595,6 @@
 	visibility: hidden;
 }
 
-/* A choice that can unfold more fields has its full line before it does, so picking one never
-   moves the chips beside it. */
-.flat.chips .qm-fields > [data-row].qm-field.qm-field:has(.qm-variant) {
-	--span: 100%;
-}
 .flat [data-row]:not([data-row='nested'], :has(.qm-toggle)) {
 	cursor: text;
 }
@@ -607,6 +602,8 @@
 	cursor: pointer;
 }
 .flat.chips [data-row]:not([data-row='nested']) > .qm-field-label-row > .qm-field-label {
+	display: block;
+	min-width: 0;
 	overflow: visible;
 	white-space: normal;
 	overflow-wrap: anywhere;
@@ -626,6 +623,25 @@
 }
 .flat.chips .qm-date {
 	flex-wrap: wrap;
+}
+/* A member's value stands in a well, since with nothing in it a name alone shows no place to
+   type. */
+.flat.chips [data-row='nested'] :is(.qm-control-box, .qm-input, .qm-toggle-wrap) {
+	--row: 6px;
+	--pad: 8px;
+	width: 100%;
+	margin: 0;
+	padding-inline: 8px;
+	border-radius: 6px;
+	background: var(--_qm-surface-well);
+	box-sizing: border-box;
+}
+.flat.chips [data-row='nested'] :is(.qm-prose, .qm-prose-value).qm-control-box > .ProseMirror {
+	padding-inline: 0;
+}
+.flat.chips .qm-object:not(.qm-object-flat, .qm-object-bare) > .qm-object-grid {
+	gap: 6px;
+	padding-block: 6px 4px;
 }
 /* An empty value reads at the label's own ink. */
 .flat.chips [data-row] .qm-input::placeholder,
@@ -662,11 +678,11 @@
 	min-height: 1.25em;
 }
 .flat [data-title][data-ask='need'] .ProseMirror > :first-child::before,
-.flat:not(.column)
+.flat.rows
 	.qm-field:not([data-title], [data-row])[data-ask]:not([data-ask=''], [data-ask-label])
 	.ProseMirror
 	> :first-child::before,
-.flat:not(.column)
+.flat.rows
 	[data-row]
 	.ProseMirror
 	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
@@ -676,7 +692,7 @@
 	color: var(--_qm-ink-label);
 	pointer-events: none;
 }
-.flat [data-ask='spare'][data-ask-label] .qm-field-label::after {
+.flat.rows [data-ask='spare'][data-ask-label] .qm-field-label::after {
 	content: '\a0· Optional';
 	font-weight: 400;
 }
@@ -685,12 +701,62 @@
 		content: none;
 	}
 }
+/* Only what may stay empty is marked, in one voice for every kind of field, after its label or
+   where the value will stand if the label leaves no room. */
+.flat:not(.rows)
+	[data-ask='spare']:not([data-tight])
+	.qm-field-label:not([data-row='nested'] *, .qm-array-table *)::after {
+	content: ' ·\a0Optional';
+	font-weight: 400;
+}
+.flat:not(.rows)
+	[data-ask='spare'][data-tight]
+	.ProseMirror
+	> p:only-child:not(.qm-prose-placeholder):has(> br.ProseMirror-trailingBreak:only-child)::before {
+	content: 'Optional';
+	float: left;
+	height: 0;
+	color: var(--_qm-ink-label);
+	pointer-events: none;
+}
+/* In half a phone's line the help glyph has the word's place while the field is edited. */
+@container pane (width < 32rem) {
+	.flat:not(.rows) [data-half]:not(:focus-within) > .qm-field-label-row > .qm-field-hint {
+		display: none;
+	}
+	.flat:not(.rows) [data-half]:focus-within > .qm-field-label-row > .qm-field-label::after {
+		content: none;
+	}
+	/* A label that fills its line keeps it, and the glyph stands over its end. */
+	.flat:not(.rows) [data-tight] > .qm-field-label-row > .qm-field-hint {
+		position: absolute;
+		inset-block-start: 6px;
+		inset-inline-end: 12px;
+		block-size: 20px;
+		background: var(--live);
+		box-shadow: -4px 0 4px var(--live);
+	}
+	.flat:not(.rows)
+		[data-tight]
+		> .qm-field-label-row:has(.qm-field-reset, .undo-reset)
+		> .qm-field-hint {
+		display: none;
+	}
+}
+
+.flat:not(.rows) .qm-array-header .qm-field-label {
+	display: block;
+}
+/* A choice's menu starts on its value's edge. The menu is placed centred under the value. */
+body:has(.flat:not(.rows)) .qm-select-content {
+	translate: calc(50% - var(--bits-select-anchor-width, 100%) / 2) 0;
+}
 /* A choice left blank says the same, in place of its dash. */
-.flat:not(.column) [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown {
+.flat.rows [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown {
 	font-size: 0;
 	line-height: 0;
 }
-.flat:not(.column) [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown::after {
+.flat.rows [data-ask='spare'][data-row] .qm-select[data-ghosted] .qm-select-shown::after {
 	content: var(--invite);
 	display: block;
 	font-size: 0.875rem;

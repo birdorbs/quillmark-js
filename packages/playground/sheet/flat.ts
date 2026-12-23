@@ -4,8 +4,6 @@
 const ONE_LINE =
 	'.qm-prose:not(.qm-prose-block), .qm-prose-value, .qm-input, .qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-variant';
 // What a value can come to is known from its control: these stay short whatever is entered.
-const SHORT = '.qm-select-wrap, .qm-date-wrap, .qm-toggle-wrap, .qm-input';
-const LONG = '.qm-variant, .qm-date-segment:nth-of-type(6)';
 const TOP = '.qm-fields > .qm-field, .qm-object-flat > .qm-object-grid > .qm-object-prop';
 
 function oneLine(el: Element): boolean {
@@ -90,7 +88,6 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 	for (const el of all) {
 		if (!rows.has(el)) {
 			delete el.dataset.row;
-			delete el.dataset.span;
 			continue;
 		}
 		const input = el.querySelector<HTMLInputElement>('.qm-input');
@@ -103,7 +100,6 @@ export function markRows(pane: HTMLElement, choices: Map<string, string>): void 
 			el.dataset.row = 'nested';
 			continue;
 		}
-		el.dataset.span = el.querySelector(SHORT) && !el.querySelector(LONG) ? 'short' : 'long';
 		el.style.setProperty('--need', `${least.chip}px`);
 		const before = rows.has(el.previousElementSibling!);
 		const after = rows.has(el.nextElementSibling!);
@@ -145,24 +141,31 @@ export function numberCards(pane: HTMLElement): void {
 	}
 }
 
-/** Lets a section open without shutting another: every press is the editor's own Alt-press. */
-export function keepOpen(pane: HTMLElement): () => void {
+/** Holds a pressed section header where it was pressed while the section above it shuts, as far
+ *  as the page has room to scroll. The editor alone only keeps the header in view. */
+export function holdHeader(pane: HTMLElement): () => void {
+	let frame = 0;
+	const stop = () => cancelAnimationFrame(frame);
 	const press = (event: MouseEvent) => {
 		const head = (event.target as Element).closest('.qm-group-header');
-		if (!head || event.altKey) return;
-		event.stopPropagation();
-		event.preventDefault();
-		head.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, altKey: true }));
+		if (!head) return;
+		stop();
+		const at = head.getBoundingClientRect().top;
+		const until = performance.now() + 400;
+		const hold = () => {
+			pane.scrollTop += head.getBoundingClientRect().top - at;
+			if (performance.now() < until) frame = requestAnimationFrame(hold);
+		};
+		frame = requestAnimationFrame(hold);
 	};
 	pane.addEventListener('click', press, true);
-	return () => pane.removeEventListener('click', press, true);
-}
-
-/** The tip that offers the Alt-press has nothing left to offer. */
-export function dropTips(pane: HTMLElement): void {
-	for (const head of pane.querySelectorAll('.qm-group-header'))
-		for (const name of ['data-qm-tip', 'data-qm-tip-keys', 'aria-keyshortcuts'])
-			head.removeAttribute(name);
+	for (const kind of ['wheel', 'touchmove'] as const)
+		pane.addEventListener(kind, stop, { passive: true });
+	return () => {
+		stop();
+		pane.removeEventListener('click', press, true);
+		for (const kind of ['wheel', 'touchmove'] as const) pane.removeEventListener(kind, stop);
+	};
 }
 
 const ACTS =
