@@ -78,6 +78,17 @@ describe('an item on a card', () => {
 		expect(r.drawn.at(-1)?.undrawn).toContainEqual({ id: 'fourth', reason: 'field' });
 	});
 
+	it('is back on its card once the reader undoes taking it out', async () => {
+		const r = reviewed();
+		await settle();
+		slots(r.target)[3].querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
+		await settle();
+		expect(r.drawn.at(-1)?.open).toEqual(['first']);
+		r.target.querySelector<HTMLButtonElement>('.qm-toast-action')!.click();
+		await settle();
+		expect(holds(slots(r.target)[3], 'fourth')).toBe(true);
+	});
+
 	it('is read against the cards as they stand when the host sets a new list', async () => {
 		const r = reviewed();
 		await settle();

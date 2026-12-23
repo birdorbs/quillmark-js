@@ -11,6 +11,7 @@ import { Plugin, type EditorState, type PluginKey, type Transaction } from 'pros
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { ISLAND_SLOT } from './islands.js';
+import { isRemote } from './remote.js';
 import { joinStep } from './undo.js';
 
 /**
@@ -151,7 +152,8 @@ export function triggerPlugin<T>(
 					// ending the run would leave only the bare character as the way back.
 					return { ...prev, from, query, index: query === prev.query ? prev.index : 0 };
 				}
-				if (!tr.docChanged || !next.selection.empty) return null;
+				// Another writer's edit types no trigger, whatever the caret stands after.
+				if (!tr.docChanged || isRemote(tr) || !next.selection.empty) return null;
 				const head = next.selection.head;
 				const typed = next.doc.textBetween(Math.max(0, head - 1), head, ISLAND_SLOT, ISLAND_SLOT);
 				if (typed !== trigger.char) return null;

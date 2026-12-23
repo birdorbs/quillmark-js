@@ -182,4 +182,32 @@ describe('a list’s undo', () => {
 		await settle();
 		expect(order()).toEqual(['A', 'B']);
 	});
+
+	it('takes a paste of several lines into a list never written back to unset', async () => {
+		const q = quill();
+		const doc = example();
+		doc.removeField('errata');
+		const { target } = mountEditor(q, doc);
+		const arr = openField(target, q.schema.main, 'errata');
+		paste(arr.querySelector<HTMLElement>('.ProseMirror')!, 'one\ntwo');
+		await settle();
+		expect(literal(doc.getStored('errata'))).toEqual(['one', 'two']);
+
+		undo(rows(target)[1]);
+		await settle();
+		expect(doc.getStored('errata')).toBeUndefined();
+	});
+
+	it('keeps the caret in its row through a row another writer adds above it', async () => {
+		const { target, editor, q, doc } = open(['abc', 'def']);
+		await editor.setCaret({ field: 'main.errata[1]', pos: 1, granularity: 'cluster' });
+		await tick();
+		const held = rows(target)[1];
+		q.writer(doc).set('errata', ['new', 'abc', 'def']);
+		editor.applyExternal('main.errata');
+		await settle();
+		expect(rows(target).map((r) => r.textContent)).toEqual(['new', 'abc', 'def']);
+		expect(rows(target)[2]).toBe(held);
+		expect(document.activeElement).toBe(held);
+	});
 });

@@ -6,8 +6,8 @@
  */
 
 import { existsSync, statSync } from 'node:fs';
-import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
 import {
 	build as packQuills,
 	buildQuill,
@@ -265,6 +265,12 @@ export function assertClient(dist: string): void {
 			);
 }
 
+/** A directory of this run's own beside `out`, on its filesystem, for the caller to delete. */
+export async function besideOut(out: string): Promise<string> {
+	await mkdir(dirname(out), { recursive: true });
+	return mkdtemp(`${out}.build-`);
+}
+
 /** Returns the deploy's root, resolved. */
 export async function layOut({
 	source,
@@ -280,10 +286,10 @@ export async function layOut({
 	const at = resolve(out);
 	// Packed beside the out and moved in after the clear, so a source the packer refuses
 	// leaves the last deploy standing.
-	const packed = `${at}.quiver`;
-	await pack(source, packed, drafts);
-
+	const beside = await besideOut(at);
+	const packed = join(beside, 'quiver');
 	try {
+		await pack(source, packed, drafts);
 		await rm(at, { recursive: true, force: true });
 		await mkdir(at, { recursive: true });
 		await cp(client, at, { recursive: true });
@@ -291,7 +297,7 @@ export async function layOut({
 		await rename(packed, join(at, 'quiver'));
 		await mark(at, 'build');
 	} finally {
-		await rm(packed, { recursive: true, force: true });
+		await rm(beside, { recursive: true, force: true });
 	}
 	return at;
 }

@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, isAbsolute, resolve, sep } from 'node:path';
 import { QuiverError, transport } from './errors.js';
 import { BUNDLE_EXTENSION, packFiles } from './bundle.js';
@@ -34,14 +34,6 @@ const FONT_EXT = /\.(ttf|otf|ttc|otc|woff|woff2)$/i;
 /** The directory at a quill's root that is no part of the quill (quillmark `OUT_DIR`). */
 const OUT_DIR = 'out';
 
-/** The two trees a build owns beside its output: where a generation is assembled, and
- *  where the one it replaces waits to be deleted. Siblings of outDir, so the swap is a
- *  rename rather than a copy across filesystems. */
-const stagesOf = (out: string): { stage: string; prev: string } => ({
-	stage: `${out}.stage`,
-	prev: `${out}.prev`
-});
-
 /** `path` resolved with its links followed, as far as it exists. */
 function followed(path: string): string {
 	const at = resolve(path);
@@ -60,12 +52,10 @@ function within(at: string, abs: string): boolean {
 }
 
 /**
- * The build deletes each of the three trees it owns, so an outDir that is, or contains,
- * the source or the working directory deletes the thing the caller was building
- * from. `quillmark pack -o .` and a mistyped `-o ..` are both one keystroke away,
- * and the failure is unrecoverable, so an outDir that owns the caller is refused up
- * front, links followed. The staging siblings are checked too: they are named off outDir
- * and cleared with it, so a caller who avoids one spelling has not avoided the others.
+ * The build deletes what stands at outDir, so an outDir that is, or contains, the source or
+ * the working directory deletes the thing the caller was building from. `quillmark pack -o .`
+ * and a mistyped `-o ..` are both one keystroke away, and the failure is unrecoverable, so an
+ * outDir that owns the caller is refused up front, links followed.
  *
  * An outDir that stands among the source's own files is refused as well, which `among` says of
  * it. Elsewhere inside sourceDir is allowed: the scan reads the source before any write, and
@@ -75,22 +65,21 @@ function within(at: string, abs: string): boolean {
  */
 function assertSafeOutDir(source: string, outDir: string, among: (out: string) => boolean): void {
 	const out = resolve(outDir);
-	const { stage, prev } = stagesOf(out);
-	const owned = [out, stage, prev].map(followed);
-	const owns = (target: string): boolean => owned.some((dir) => within(dir, followed(target)));
+	const at = followed(out);
+	const owns = (target: string): boolean => within(at, followed(target));
 
 	const what = owns(source)
 		? 'holds the source'
 		: owns(process.cwd())
 			? 'holds the working directory'
-			: among(owned[0]!)
+			: among(at)
 				? 'is part of the source'
 				: undefined;
 
 	if (what !== undefined) {
 		throw new QuiverError(
 			'transport_error',
-			`Refusing to build into "${outDir}": the build clears that directory and two staging siblings beside it, and this one ${what} ("${out}"). Point --out somewhere the build can own outright.`
+			`Refusing to build into "${outDir}": the build clears that directory, and this one ${what} ("${out}"). Point --out somewhere the build can own outright.`
 		);
 	}
 }
@@ -261,8 +250,10 @@ function packTree(what: string, tree: Map<string, Uint8Array>): Uint8Array {
 type Put = (name: string, version: string, bytes: Uint8Array) => Promise<BuiltEntry>;
 
 /**
- * Write a whole generation into a stage beside outDir, each bundle `fill` puts and the
- * index naming them, then move it to outDir.
+ * Write a whole generation beside outDir, each bundle `fill` puts and the index naming them,
+ * then move it to outDir. It is assembled in a sibling, so the move is a rename rather than a
+ * copy across filesystems, and the sibling is minted for this call, so what it deletes is
+ * nobody else's and not another build's.
  *
  * The move is two renames: a directory rename refuses a non-empty target, so the
  * outgoing generation steps aside first. That is the window, and it is two syscalls
@@ -270,24 +261,30 @@ type Put = (name: string, version: string, bytes: Uint8Array) => Promise<BuiltEn
  */
 async function generation(outDir: string, fill: (put: Put) => Promise<void>): Promise<void> {
 	const out = resolve(outDir);
-	const { stage, prev } = stagesOf(out);
+	let work: string | undefined;
 
 	// True where the swap stepped the outgoing generation aside and could not put it
-	// back: `prev` then holds the only copy, and the sweep below would take it.
-	let prevHoldsLastGood = false;
+	// back: `work` then holds the only copy, and the sweep below would take it.
+	let holdsLastGood = false;
 
 	try {
-		await transport(`Failed to prepare output directory "${outDir}"`, async () => {
-			await rm(stage, { recursive: true, force: true });
-			await mkdir(stage, { recursive: true });
-		});
+		const [next, last] = await transport(
+			`Failed to prepare output directory "${outDir}"`,
+			async () => {
+				await mkdir(dirname(out), { recursive: true });
+				work = await mkdtemp(`${out}.build-`);
+				// Under it rather than in it: `mkdtemp` makes a directory only its owner may enter.
+				await mkdir(join(work, 'next'));
+				return [join(work, 'next'), join(work, 'last')] as const;
+			}
+		);
 
 		const quills: BuiltEntry[] = [];
 		await fill(async (name, version, bytes) => {
 			const digest = createHash('sha256').update(bytes).digest('hex').slice(0, NAME_DIGEST_LENGTH);
 			const bundle = `${name}@${version}.${digest}.${BUNDLE_EXTENSION}`;
 			await transport(`Failed to write bundle "${join(outDir, bundle)}"`, () =>
-				writeFile(join(stage, bundle), bytes)
+				writeFile(join(next, bundle), bytes)
 			);
 			const entry = { name, version, bundle };
 			quills.push(entry);
@@ -299,45 +296,41 @@ async function generation(outDir: string, fill: (put: Put) => Promise<void>): Pr
 		const index = { format: FORMAT, quills };
 
 		await transport(`Failed to write "${join(outDir, INDEX)}"`, () =>
-			writeFile(join(stage, INDEX), JSON.stringify(index, null, 2), 'utf-8')
+			writeFile(join(next, INDEX), JSON.stringify(index, null, 2), 'utf-8')
 		);
 
-		// `prev` is cleared first: a rename onto a non-empty directory fails, and the
-		// tree left by an interrupted run is one.
-		//
-		// Between them the outgoing generation is only at `prev`, so a second rename that
+		// Between the renames the outgoing generation is only at `last`, so a second rename that
 		// throws — EXDEV across a mount, EBUSY on a tree a reader holds, ENOSPC — puts it
 		// back, and where the put-back fails leaves it there for the sweep to spare.
 		let steppedAside = false;
 		try {
-			await mkdir(dirname(out), { recursive: true });
-			await rm(prev, { recursive: true, force: true });
 			if (existsSync(out)) {
-				await rename(out, prev);
+				await rename(out, last);
 				steppedAside = true;
 			}
-			await rename(stage, out);
+			await rename(next, out);
 		} catch (err) {
+			// A generation at outDir by now is another build's, whole, and newer than the one aside.
 			if (steppedAside)
-				prevHoldsLastGood = !(await rename(prev, out).then(
-					() => true,
-					() => false
-				));
+				holdsLastGood = await rename(last, out).then(
+					() => false,
+					() => !existsSync(out)
+				);
 			throw new QuiverError(
 				'transport_error',
 				`Failed to move the build into "${outDir}": ${(err as Error).message}` +
-					(prevHoldsLastGood
-						? `. The previous generation is at "${prev}" and has to be moved back by hand`
+					(holdsLastGood
+						? `. The previous generation is at "${last}" and has to be moved back by hand`
 						: ''),
 				{ cause: err }
 			);
 		}
 	} finally {
-		// A throw anywhere above leaves a partial generation staged, and outDir
-		// untouched. Neither tree outlives the call either way. Swept rather than
+		// A throw anywhere above leaves a partial generation assembled, and outDir
+		// untouched. It does not outlive the call either way. Swept rather than
 		// checked: a sweep that threw would answer for the build, and what a caller
 		// needs to hear is why the build failed.
-		const sweep = prevHoldsLastGood ? [stage] : [stage, prev];
-		for (const at of sweep) await rm(at, { recursive: true, force: true }).catch(() => {});
+		if (work !== undefined && !holdsLastGood)
+			await rm(work, { recursive: true, force: true }).catch(() => {});
 	}
 }

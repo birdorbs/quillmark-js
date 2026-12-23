@@ -194,6 +194,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 
 	function push(op?: CardOp | readonly CardOp[]): Addr[] {
 		if (diverged) return [];
+		const holding = held.size > 0;
 		const ops = op === undefined ? [] : Array.isArray(op) ? op : [op as CardOp];
 		const renames: { root: string; addr: Addr }[] = [];
 		ydoc.transact(() => {
@@ -212,6 +213,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			}
 		}
 		writeBack(reminted);
+		turned(holding);
 		return rewritten;
 	}
 
@@ -293,7 +295,9 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			ids.splice(op.at, 0, id);
 		} else if (op.op === 'remove') {
 			const [id] = ids.splice(op.at, 1);
-			if (id !== undefined) dropFromOrder(id);
+			if (id === undefined) return;
+			dropFromOrder(id);
+			release(id);
 		} else {
 			const [id] = ids.splice(op.from, 1);
 			if (id === undefined) return;
@@ -301,6 +305,11 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			order.insert(yIndex(op.to), [id]);
 			ids.splice(op.to, 0, id);
 		}
+	}
+
+	/** Let go of what is held in card `name`, which the list no longer has. */
+	function release(name: string): void {
+		for (const root of held) if (root === name || root.startsWith(`${name}/`)) held.delete(root);
 	}
 
 	/** The card list changed with no operation named: cards added at the end or dropped from
@@ -431,6 +440,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			for (let i = ids.length - 1; i >= 0; i--) {
 				if (seen.has(ids[i])) continue;
 				doc.removeCard(i);
+				release(ids[i]);
 				ids.splice(i, 1);
 				change.cards.push({ op: 'remove', at: i });
 			}
@@ -672,6 +682,16 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 
 	// ── Wiring ───────────────────────────────────────────────────────────────
 
+	/** Tell the host where `holding` is no longer what it `was`. */
+	function turned(was: boolean): void {
+		if (was === held.size > 0) return;
+		try {
+			opts.onHolding?.(!was);
+		} catch (e) {
+			report(e);
+		}
+	}
+
 	const onAfter = (tr: Y.Transaction) => {
 		if (tr.origin === origin) {
 			return;
@@ -689,12 +709,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			diverged = true;
 			return report(new Diverged(e));
 		}
-		if (holding !== held.size > 0)
-			try {
-				opts.onHolding?.(!holding);
-			} catch (e) {
-				report(e);
-			}
+		turned(holding);
 		if (!change.cards.length && !change.fields.length && !change.content.length) return;
 		try {
 			opts.onRemote?.(change);

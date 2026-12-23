@@ -137,7 +137,7 @@ describe('the render pool', () => {
 		}
 	}, 60_000);
 
-	it('answers a job sent to a child killed before its exit is reported, and answers on', async () => {
+	it('gives a job that did not reach its child to the next one', async () => {
 		const pool = new Pool({
 			quiver,
 			workers: 1,
@@ -151,9 +151,32 @@ describe('the render pool', () => {
 			process.kill(children()[0]!, 'SIGKILL');
 			// Held on this thread, so the child is gone and its `exit` is not delivered yet.
 			execFileSync('sleep', ['0.3']);
-			expect((await pool.run('validate_document', job, true)).status).toBe(500);
-			await until(() => pool.ready === 1);
 			expect((await pool.run('validate_document', job, true)).status).toBe(200);
+		} finally {
+			pool.close();
+		}
+	}, 60_000);
+
+	it('drops a waiting job whose client left, and its place in the queue with it', async () => {
+		const pool = new Pool({
+			quiver,
+			workers: 1,
+			queue: 1,
+			timeoutMs: 30_000,
+			recycleAfter: 200,
+			recycleRssMb: 100_000
+		});
+		try {
+			await pool.whenReady();
+			const left = new AbortController();
+			const running = pool.run('validate_document', job, true);
+			const waiting = pool.run('validate_document', job, true, left.signal);
+			expect((await pool.run('validate_document', job, true)).status).toBe(503);
+			left.abort();
+			const next = pool.run('validate_document', job, true);
+			expect((await waiting).status).not.toBe(200);
+			expect((await running).status).toBe(200);
+			expect((await next).status).toBe(200);
 		} finally {
 			pool.close();
 		}

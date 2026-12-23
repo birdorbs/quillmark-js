@@ -201,7 +201,8 @@
 		 * throws. `undefined` for a leaf the stored value does not reach — a slot this
 		 * control has spliced in and whose commit has yet to land, or was refused. */
 		contentAt: (path: PathStep[]) => Content | undefined;
-		onCommit: (arr: unknown[]) => void;
+		/** `undefined` unsets the list, as an undo back to one never written does. */
+		onCommit: (arr: unknown[] | undefined) => void;
 		/** The diagnostics routed into this array, each with its steps still to walk: one
 		 * naming a row draws under that row — under its head while it is collapsed, under
 		 * the cell once it is open — and one naming no row draws at the list's foot. */
@@ -404,16 +405,35 @@
 	const scalar = $derived(
 		control === 'number' || control === 'enum' || control === 'boolean' || control === 'date'
 	);
-	// Length reconcile (defend against an out-of-band length change);
-	// order is maintained by the mutators, not here.
-	$effect(() => {
-		const n = arr.length;
-		if (ids.length === n) return;
-		if (ids.length < n) ids = [...ids, ...seq.take(n - ids.length)];
-		else {
-			for (const id of ids.slice(n)) drop(id);
-			ids = ids.slice(0, n);
-		}
+	// Another writer's insert or removal, which moves the count and tells this list nothing: the
+	// rows alike at each end keep their ids, so the caret stays in the row it is in. Order is
+	// maintained by the mutators, not here. `pre`, so no row draws its neighbour's value first.
+	// svelte-ignore state_referenced_locally
+	let drew = rowsOf(value);
+	$effect.pre(() => {
+		const now = arr;
+		const was = drew;
+		drew = now;
+		const n = now.length;
+		const held = ids;
+		if (held.length === n) return;
+		const alike = (i: number, j: number): boolean =>
+			i >= 0 && i < was.length && JSON.stringify(was[i]) === JSON.stringify(now[j]);
+		const least = Math.min(held.length, n);
+		let head = 0;
+		let tail = 0;
+		if (was.length === held.length) {
+			while (head < least && alike(head, head)) head++;
+			while (tail < least - head && alike(was.length - 1 - tail, n - 1 - tail)) tail++;
+		} else head = least;
+		const kept = least - tail;
+		const next = [
+			...held.slice(0, kept),
+			...seq.take(n - kept - tail),
+			...held.slice(held.length - tail)
+		];
+		for (const id of held) if (!next.includes(id)) drop(id);
+		ids = next;
 	});
 
 	// The focus targets, keyed by element ID rather than index: an index goes stale on
@@ -584,7 +604,7 @@
 	 *  a drop of several lines into a row, each line past the first a row as Enter would
 	 *  open it. The caret ends where the lines do, at `caret` in the last. */
 	function spill(k: number, row: Content, below: Content[], caret: number): void {
-		const before = onStanding ? undefined : snapshot();
+		const before = snapshot();
 		if (onStanding) claimStanding();
 		undo.withdraw();
 		const at = k + 1;
@@ -594,7 +614,7 @@
 		next[k] = row;
 		next.splice(at, 0, ...below);
 		onCommit(next);
-		if (before) record(before, next, { id: fresh.at(-1)!, caret });
+		record(before, next, { id: fresh.at(-1)!, caret });
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;
 			els[fresh.at(-1)!]?.setCaret?.(caret);
@@ -736,7 +756,7 @@
 		return id === undefined ? undefined : { id, caret: els[id]?.caret?.() };
 	}
 	function snapshot(): ListRows {
-		return { ids: ids.slice(), values: arr, focus: focusNow() };
+		return { ids: ids.slice(), values: arr, unset: value == null, focus: focusNow() };
 	}
 	/** Record the step from `before` to the rows just committed. Its `after` takes the
 	 *  rows as the store hands them back once the commit lands, which is what a later
@@ -758,7 +778,7 @@
 		undo.withdraw();
 		for (const id of ids) if (!to.ids.includes(id)) drop(id);
 		ids = to.ids.slice();
-		onCommit(to.values);
+		onCommit(to.unset ? undefined : to.values);
 		const focus = to.focus && ids.includes(to.focus.id) ? to.focus : undefined;
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;

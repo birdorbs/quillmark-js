@@ -190,3 +190,27 @@ describe('the count is the engine’s', () => {
 		});
 	}
 });
+
+describe('a proposal the cap turns away', () => {
+	it('is not answered, and the text stands', () => {
+		const doc = docWith({ memo: 'short' });
+		const acts: string[] = [];
+		const { inline, plaintext, max, trimEnd } = SHAPE.memo;
+		const field = createField({
+			doc,
+			quill: q,
+			addr: { field: 'memo' },
+			container: mount(),
+			inline,
+			plaintext,
+			cap: { max, trimEnd },
+			onReview: (id) => acts.push(id)
+		});
+		const replace = doc.blocks({ field: 'memo' }).map((b) => b.id);
+		field.setReview([{ id: 'long', replace, after: 'much longer than that' }]);
+		expect(field.answerReview('long', 'accept')).toBe(false);
+		expect(acts).toEqual([]);
+		expect(field.getContent().text).toBe('short');
+		field.destroy();
+	});
+});

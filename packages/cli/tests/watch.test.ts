@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serialize, settle, watchQuills } from '../src/watch.js';
 import { scratch } from './helpers/collection.js';
@@ -60,6 +60,32 @@ describe('watchQuills', () => {
 		expect(packs).toBe(0);
 		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
 		await new Promise((ok) => setTimeout(ok, 300));
+		watcher.close();
+		expect(packs).toBe(1);
+	});
+
+	it('follows the directory when another takes its place', async () => {
+		const at = join(await temp.dir(), 'quills');
+		const quill = join(at, 'memo', '1.0.0');
+		await mkdir(quill, { recursive: true });
+		let packs = 0;
+		const watcher = watchQuills(at, 2, () => packs++);
+		const settled = () => new Promise((ok) => setTimeout(ok, 300));
+		await rename(at, `${at}.aside`);
+		await settled();
+		await rename(`${at}.aside`, at);
+		await settled();
+		packs = 0;
+		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
+		await settled();
+		expect(packs).toBe(1);
+
+		await rename(at, `${at}.aside`);
+		await mkdir(quill, { recursive: true });
+		await settled();
+		packs = 0;
+		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
+		await settled();
 		watcher.close();
 		expect(packs).toBe(1);
 	});

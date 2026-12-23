@@ -36,6 +36,24 @@
 
 **`<Fill>` saves no part of a number it does not take.** Typing `1,000` stored `1`, `12.50 USD` stored `12.5`, and closing the box took the warning away. The field now keeps what it held, and the box stays marked and opens on the typed text again.
 
+**A picture the store is slow to answer no longer holds the preview.** The workspace waits 300ms for an `AttachmentStore`, then draws the page without the picture, and draws it again when the picture comes; `flush` and `render` still wait for it. A picture that arrived late cleared its warning and left the page as it was.
+
+**`<Fill>` closes over an engine that has crashed.** An open box threw from its teardown when the engine was gone, which kept a host from drawing its "reload" state. The box now keeps saving what is typed and reports the crash to `onError`.
+
+**A refusal goes with the value it refused.** The error under a field clears when another writer changes the field, or when its card becomes a kind whose field takes the value, where it stood until the next edit.
+
+**A proposal that would pass a field's `max` is not marked accepted.** Accept leaves it open, and `answerReview` leaves it out of what it answered, where the item closed and the text never changed.
+
+**Undoing a card's removal brings back the review items that name it by position.** They were left undrawn.
+
+**A list keeps the caret in its row when another writer adds or removes one above.** The rows alike at each end keep their controls, where the caret moved a row. Undo after pasting several lines into a list that was never written unsets it, where the lines stayed.
+
+**`2 * 3 * 4` stays as typed.** A pair of `*`, `**`, `_`, `__` or `~~` with a space on its inner side marks nothing, as in markdown.
+
+**A copy as text keeps a line break and an equation.** A break in a paragraph or a table cell copies as a line end and an equation as its TeX, where both were left out.
+
+**Another writer's edit no longer reopens a slash menu that was dismissed.**
+
 ## v0.56.0 - 2026-12-22
 
 **An image names its key `src`, and the peer is `@quillmark/wasm` 0.153.0 or newer.** The editor draws an image by its island's `props.src` and a pasted picture is written with it, where both were `props.url`. A document stored before loads as it did. Upgrade the two packages together: 0.153 refuses the `url` an earlier editor writes, and stores documents a 0.152 build cannot read, so upgrade every reader of a store before any writer.

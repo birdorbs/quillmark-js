@@ -16,6 +16,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import {
 	EditorState,
 	NodeSelection,
+	Plugin,
 	Selection,
 	TextSelection,
 	type Command
@@ -34,7 +35,7 @@ import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
 import { TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
-import { islandPastePlugin, type IslandNodeAttrs } from './islands.js';
+import { islandPastePlugin, sliceText, type IslandNodeAttrs } from './islands.js';
 import { tableElement, tableText } from './table-copy.js';
 import { breakKeymap, linebreakPlugin } from './breaks.js';
 import { cellSchema } from './schema.js';
@@ -265,6 +266,7 @@ function cellPlugins(
 		undoRuleKeymap(),
 		linkPastePlugin(cellSchema.marks.link),
 		cellTablePastePlugin(paste),
+		new Plugin({ props: { clipboardTextSerializer: sliceText } }),
 		dragMovePlugin(outer),
 		keymap(keys),
 		keymap(atomKeymap(cellSchema)),

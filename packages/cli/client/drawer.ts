@@ -51,6 +51,8 @@ function run<T>(
 				const req = act(tx.objectStore(STORE));
 				tx.oncomplete = () => resolve(req.result);
 				tx.onerror = () => reject(tx.error);
+				// A full store fails the commit, after every request in it succeeded.
+				tx.onabort = () => reject(tx.error);
 			})
 	);
 }

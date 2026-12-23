@@ -29,17 +29,22 @@ interface Child {
 	process: ChildProcess;
 	ready: boolean;
 	jobs: number;
-	busy?: { job: Job; done: (answer: Answer) => void; timer: NodeJS.Timeout };
+	busy?: { asked: Asked; sent: boolean; timer: NodeJS.Timeout };
 	/** Leaving: it takes no new job, and exits once its last is answered. */
 	retiring: boolean;
 }
 
-interface Waiting {
+interface Asked {
 	job: Job;
 	done: (answer: Answer) => void;
+	/** Put back in the queue once already, by a child that stopped before the job reached it. */
+	again?: boolean;
 }
 
 const NO_WORKERS = (): Answer => fail(503, 'no_workers', 'the render workers do not start');
+
+/** What the log shows of a request whose client left; no response carries it. */
+const ABANDONED = (): Answer => fail(499, 'abandoned', 'the client left before its turn');
 
 /** A child's JS heap, apart from the engine's WASM memory, which `RECYCLE_RSS_MB` bounds. */
 const HEAP_MB = 512;
@@ -47,7 +52,7 @@ const HEAP_MB = 512;
 export class Pool {
 	readonly #options: PoolOptions;
 	readonly #children = new Set<Child>();
-	readonly #waiting: Waiting[] = [];
+	readonly #waiting: Asked[] = [];
 	#next = 0;
 	#closed = false;
 	#started = false;
@@ -80,15 +85,18 @@ export class Pool {
 		});
 	}
 
-	/** Run `op` in a child; a full queue answers 503 at once. */
-	run(op: Job['op'], input: unknown, json: boolean): Promise<Answer> {
+	/** Run `op` in a child; a full queue answers 503 at once. Once `gone` aborts, nobody is there to
+	 *  read the answer, and a job still waiting is dropped; one a child has is let finish, which
+	 *  costs less than the child. */
+	run(op: Job['op'], input: unknown, json: boolean, gone?: AbortSignal): Promise<Answer> {
 		if (this.#closed) return Promise.resolve(fail(503, 'closing', 'the server is stopping'));
 		if (!this.#started) this.#fill();
 		if (this.#gaveUp) return Promise.resolve(NO_WORKERS());
+		if (gone?.aborted) return Promise.resolve(ABANDONED());
 		const job: Job = { id: ++this.#next, op, input, json };
 		return new Promise((done) => {
 			const idle = this.#idle();
-			if (idle !== undefined) return this.#assign(idle, job, done);
+			if (idle !== undefined) return this.#assign(idle, { job, done });
 			if (this.#waiting.length >= this.#options.queue)
 				return done(
 					fail(
@@ -98,7 +106,14 @@ export class Pool {
 						'Retry after a moment.'
 					)
 				);
-			this.#waiting.push({ job, done });
+			const asked = { job, done };
+			this.#waiting.push(asked);
+			gone?.addEventListener('abort', () => {
+				const at = this.#waiting.indexOf(asked);
+				if (at === -1) return;
+				this.#waiting.splice(at, 1);
+				done(ABANDONED());
+			});
 		});
 	}
 
@@ -167,7 +182,8 @@ export class Pool {
 		process_.on('error', () => this.#gone(child));
 	}
 
-	#assign(child: Child, job: Job, done: (answer: Answer) => void): void {
+	#assign(child: Child, asked: Asked): void {
+		const { job, done } = asked;
 		const timer = setTimeout(() => {
 			child.busy = undefined;
 			done(
@@ -180,12 +196,14 @@ export class Pool {
 			);
 			this.#retire(child, true);
 		}, this.#options.timeoutMs);
-		child.busy = { job, done, timer };
+		const busy = { asked, sent: false, timer };
+		child.busy = busy;
 		child.jobs++;
 		try {
 			// A child killed while idle may not have reported its exit yet, so the write to it fails.
 			child.process.send(job, (err) => {
 				if (err) this.#gone(child);
+				else busy.sent = true;
 			});
 		} catch {
 			// The job does not serialize, and the child never saw it.
@@ -197,8 +215,10 @@ export class Pool {
 
 	/** A child that can no longer be reached, whether or not it goes on to report an exit. */
 	#gone(child: Child): void {
-		child.process.kill();
+		if (!this.#children.has(child)) return;
 		this.#exited(child);
+		// Last, since a kill that fails emits `error` in turn.
+		child.process.kill();
 	}
 
 	#answered(child: Child, answer: Answer, rss: number): void {
@@ -206,7 +226,7 @@ export class Pool {
 		if (busy === undefined) return;
 		clearTimeout(busy.timer);
 		child.busy = undefined;
-		busy.done(answer);
+		busy.asked.done(answer);
 		if (
 			answer.trapped ||
 			child.jobs >= this.#options.recycleAfter ||
@@ -230,10 +250,13 @@ export class Pool {
 		const busy = child.busy;
 		if (busy !== undefined) {
 			clearTimeout(busy.timer);
-			busy.done({
-				...fail(500, 'worker_exited', 'the render worker stopped while rendering'),
-				trapped: true
-			});
+			if (!busy.sent && !busy.asked.again && !this.#closed)
+				this.#waiting.unshift({ ...busy.asked, again: true });
+			else
+				busy.asked.done({
+					...fail(500, 'worker_exited', 'the render worker stopped while rendering'),
+					trapped: true
+				});
 		}
 		if (!child.ready && !child.retiring) this.#failures++;
 		if (!this.#closed) this.#fill();
@@ -247,8 +270,7 @@ export class Pool {
 			idle !== undefined && this.#waiting.length > 0;
 			idle = this.#idle()
 		) {
-			const { job, done } = this.#waiting.shift()!;
-			this.#assign(idle, job, done);
+			this.#assign(idle, this.#waiting.shift()!);
 		}
 		// A retiring child whose last job is answered leaves now.
 		for (const child of this.#children) if (child.retiring && !child.busy) child.process.kill();

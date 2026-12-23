@@ -305,3 +305,23 @@ describe('the paste pass re-mints a colliding island id', () => {
 		view.destroy();
 	});
 });
+
+it('a copy as text writes a hard break as a line end and an equation as its TeX', () => {
+	const view = leaf(
+		doc(
+			para(
+				S.text('one'),
+				S.nodes.hard_break.create(),
+				S.text('two '),
+				S.nodes.island_inline.create({ id: 'm', islandType: 'math', props: { tex: 'x' } })
+			)
+		)
+	);
+	let text = '';
+	view.someProp('clipboardTextSerializer', (f) => {
+		text = f(new Slice(view.state.doc.content, 0, 0), view);
+		return true;
+	});
+	expect(text).toBe('one\ntwo $x$');
+	view.destroy();
+});

@@ -231,14 +231,15 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	const rules: InputRule[] = [];
 	const m = schema.marks;
 
-	// Inline marks. Non-greedy capture between matching delimiters. Built only where the
+	// Inline marks. Capture between matching delimiters, none beside whitespace on its inner
+	// side, which markdown reads as the character: `2 * 3 * 4` is a sum. Built only where the
 	// schema has the mark: the inline schema omits them, and a `text` one declares none
 	// at all. An underscore pair opens only past a word, so `snake_case_name` stays text.
-	if (m.strong) rules.push(markInputRule(/\*\*([^*]+)\*\*$/, m.strong, 2));
-	if (m.strong) rules.push(markInputRule(/(?:^|[^\w])__([^_]+)__$/, m.strong, 2));
-	if (m.em) rules.push(markInputRule(/(?:^|[^*])\*([^*]+)\*$/, m.em, 1));
-	if (m.em) rules.push(markInputRule(/(?:^|[^\w])_([^_]+)_$/, m.em, 1));
-	if (m.strike) rules.push(markInputRule(/~~([^~]+)~~$/, m.strike, 2));
+	if (m.strong) rules.push(markInputRule(/\*\*(?!\s)([^*]*[^*\s])\*\*$/, m.strong, 2));
+	if (m.strong) rules.push(markInputRule(/(?:^|[^\w])__(?!\s)([^_]*[^_\s])__$/, m.strong, 2));
+	if (m.em) rules.push(markInputRule(/(?:^|[^*])\*(?!\s)([^*]*[^*\s])\*$/, m.em, 1));
+	if (m.em) rules.push(markInputRule(/(?:^|[^\w])_(?!\s)([^_]*[^_\s])_$/, m.em, 1));
+	if (m.strike) rules.push(markInputRule(/~~(?!\s)([^~]*[^~\s])~~$/, m.strike, 2));
 	if (m.code) rules.push(markInputRule(/`([^`]+)`$/, m.code, 1));
 	if (m.link) rules.push(autolinkRule(m.link, m.code));
 

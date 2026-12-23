@@ -191,6 +191,16 @@ export function islandText(node: PMNode): string | undefined {
 	return islandSource({ type: islandType, props } as ContentIsland);
 }
 
+/** What a copy as text writes for an inline leaf: an equation its TeX, a hard break its line end. */
+export function inlineText(node: PMNode): string {
+	return islandText(node) ?? (node.type.name === 'hard_break' ? '\n' : '');
+}
+
+/** A slice as text, its blocks a blank line apart. */
+export function sliceText(slice: Slice): string {
+	return slice.content.textBetween(0, slice.content.size, '\n\n', inlineText);
+}
+
 /**
  * `props` with the one key the authored lane refuses made storable: an `image`'s `src` carrying a
  * line ending, which a write refuses.
