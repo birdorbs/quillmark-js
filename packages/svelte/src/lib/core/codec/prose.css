@@ -312,6 +312,37 @@ li.ProseMirror-selectednode::after {
 	font-family: var(--_qm-font-mono);
 	font-size: var(--_qm-text-label);
 }
+.ProseMirror .qm-atom-input[hidden] {
+	display: none;
+}
+/* A reference's own controls: a named input over a named checkbox. */
+.ProseMirror .qm-atom-panel:has(> .qm-ref-controls:not([hidden])) {
+	inline-size: max-content;
+}
+.ProseMirror .qm-ref-controls {
+	display: flex;
+	flex-direction: column;
+	gap: var(--_qm-space-2);
+}
+.ProseMirror .qm-ref-controls label {
+	display: flex;
+	align-items: center;
+	gap: var(--_qm-space);
+}
+.ProseMirror .qm-ref-controls label:has(> .qm-input) {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--_qm-space-half);
+	font-size: var(--_qm-text-label);
+	color: var(--_qm-ink-label);
+}
+.ProseMirror :is(.qm-ref-controls, .qm-ref-controls label)[hidden] {
+	display: none;
+}
+.ProseMirror .qm-ref-check {
+	margin: 0;
+	accent-color: var(--_qm-accent);
+}
 /* A reference whose key names nothing, as the engine reported it (`refs.ts`). */
 .ProseMirror .qm-ref-unresolved [data-qm-island='ref'] {
 	text-decoration: underline wavy var(--_qm-danger);

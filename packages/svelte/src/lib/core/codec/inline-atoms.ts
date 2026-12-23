@@ -1,9 +1,10 @@
-// An equation, a footnote and a reference in a prose leaf or a table cell: inline atoms drawn as
-// their markdown writes them, each with a panel hung under its line while it is selected. An
-// equation's panel edits its TeX and a reference's the markdown that spells it, read back by the
-// engine's own import; a footnote's shows its note, and edits it where the note is one line of
-// unformatted text. A commit is one `setNodeMarkup` on the node, so the field lowers it through the
-// island channel as one undo step.
+// An equation, a footnote and a reference in a prose leaf or a table cell: inline atoms, each with a
+// panel hung under its line while it is selected. An equation is drawn as its markdown writes it and
+// its panel edits its TeX; a footnote as its mark, its panel showing its note, and editing it where
+// the note is one line of unformatted text. A reference is drawn by what it names (`refs.ts`), and
+// its panel edits a reference to one thing by its controls (`ref-controls.ts`) and any other as the
+// markdown that spells it, either read back by the engine's own import. A commit is one
+// `setNodeMarkup` on the node, so the field lowers it through the island channel as one undo step.
 //
 // The panel is the selection's: it closes when the caret goes anywhere else, a cell of a table in
 // the same leaf included, and an equation or a footnote with nothing in it stands only while it is
@@ -13,14 +14,16 @@ import { NodeSelection, Plugin, TextSelection } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
 import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import type { Content } from '@quillmark/wasm';
-import { storableText } from './storable.js';
+import { oneLine } from './storable.js';
 import {
 	HARD_BREAK,
 	islandText,
 	refFromSource,
 	sourceText,
-	type IslandNodeAttrs
+	type IslandNodeAttrs,
+	type RefProps
 } from './islands.js';
+import { RefControls } from './ref-controls.js';
 import type { RefDrawing } from './refs.js';
 import { isRemote } from './remote.js';
 import { joinStep } from './undo.js';
@@ -39,6 +42,13 @@ export interface AtomStrings {
 	referenceHint: (key: string) => string;
 	/** The same for a reference to something in the document. */
 	crossReferenceHint: (key: string) => string;
+	/** The input and the checkbox a reference to one work has: a page or the like, with its
+	 *  placeholder, and its authors named in the sentence. */
+	referenceDetail: string;
+	referenceDetailExample: string;
+	referenceInSentence: string;
+	/** The checkbox a reference to something in the document has. */
+	referenceNumberOnly: string;
 	/** Shown under a reference input whose text is no one reference. */
 	referenceRefused: string;
 	/** Shown under a footnote note or an equation the panel cannot edit. */
@@ -52,6 +62,10 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	referenceText: 'Reference',
 	referenceHint: (key) => `Add a page: [@${key}, p. 7]. Name the authors: @{${key}}`,
 	crossReferenceHint: (key) => `Number alone: [-@${key}]`,
+	referenceDetail: 'Page or other detail',
+	referenceDetailExample: 'p. 7',
+	referenceInSentence: 'Name the authors in the sentence',
+	referenceNumberOnly: 'Number only',
 	referenceRefused: 'Write one reference, such as [see @smith, p. 7] or @fig:map.',
 	atomHeld: "This has formatting it can't edit here. It is kept as it is."
 };
@@ -86,13 +100,6 @@ export function noteLine(note: Content | undefined): string {
 		.trim();
 }
 
-/** A typed value as the store holds a line: a run of line ends a space. */
-function oneLine(value: string): string {
-	return storableText(value)
-		.replace(/\u2028+/g, ' ')
-		.trim();
-}
-
 /** An equation with no TeX or a footnote with no note: one a pick has just made. */
 function isEmptyAtom(node: PMNode | null | undefined): boolean {
 	if (!node || !isAtom(node)) return false;
@@ -124,6 +131,7 @@ class AtomView implements NodeView {
 	#input: HTMLTextAreaElement;
 	#held: HTMLElement;
 	#hint: HTMLElement;
+	#controls: RefControls | undefined;
 	#node: PMNode;
 	readonly #type: AtomType;
 
@@ -163,7 +171,7 @@ class AtomView implements NodeView {
 			}
 			this.#grow();
 		});
-		this.#input.addEventListener('keydown', (e) => {
+		this.#panel.addEventListener('keydown', (e) => {
 			if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
 			e.preventDefault();
 			// Nothing stands to go back to in one just made, so Escape keeps what was typed.
@@ -176,6 +184,10 @@ class AtomView implements NodeView {
 			this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
 		});
 		this.#panel.append(this.#input, this.#held, this.#hint);
+		if (type === 'ref') {
+			this.#controls = new RefControls(() => this.#commit());
+			this.#panel.prepend(this.#controls.dom);
+		}
 		this.dom.append(this.#mark, this.#panel);
 		this.update(node, decorations);
 	}
@@ -204,6 +216,11 @@ class AtomView implements NodeView {
 		return tex !== undefined && !/[\n\u2028]/.test(tex);
 	}
 
+	/** The markdown a reference's panel holds, in its input or by its controls. */
+	#source(): string {
+		return this.#input.hidden ? this.#controls!.source() : oneLine(this.#input.value);
+	}
+
 	/** The input as tall as what it holds. */
 	#grow(): void {
 		const { style } = this.#input;
@@ -216,15 +233,15 @@ class AtomView implements NodeView {
 	#restore(): void {
 		const editable = this.#editable(this.#node);
 		this.#input.value = this.#value(this.#node);
+		this.#controls?.restore();
 		this.#say(editable ? '' : this.strings().atomHeld);
 		this.#grow();
 	}
 
 	/** What a reference's panel says of the forms it takes, and nothing under any other. */
 	#forms(): string {
-		if (this.#type !== 'ref') return '';
-		const key = (this.#node.attrs.props as { items?: { key?: unknown }[] } | null)?.items?.[0]?.key;
-		if (typeof key !== 'string') return '';
+		if (this.#type !== 'ref' || this.#input.hidden) return '';
+		const { key } = (this.#node.attrs.props as RefProps).items[0]!;
 		const strings = this.strings();
 		return LABEL.test(key) ? strings.crossReferenceHint(key) : strings.referenceHint(key);
 	}
@@ -241,17 +258,19 @@ class AtomView implements NodeView {
 		this.#hint.hidden = !this.#hint.textContent;
 	}
 
-	/** The input's value written onto the node; an empty or unchanged one writes nothing. False
+	/** What the panel holds written onto the node; an empty or unchanged one writes nothing. False
 	 *  where a reference's text is refused, which stays in the input under the reason. */
 	#commit(): boolean {
 		const node = this.#node;
-		const value = oneLine(this.#input.value);
+		const value = this.#source();
 		const pos = this.getPos();
-		if (!this.#editable(node) || pos === undefined || value === this.#value(node)) {
-			this.#restore();
-			return true;
-		}
-		if (!value) {
+		if (
+			!value ||
+			!this.view.editable ||
+			!this.#editable(node) ||
+			pos === undefined ||
+			value === this.#value(node)
+		) {
 			this.#restore();
 			return true;
 		}
@@ -296,8 +315,9 @@ class AtomView implements NodeView {
 			this.#input.placeholder = strings.equationTex;
 			this.#input.setAttribute('aria-label', strings.equationTex);
 		} else if (this.#type === 'ref') {
-			const { drawn } = Object.assign({}, ...decorations.map((d) => d.spec)) as RefDrawing;
+			const { drawn, names } = Object.assign({}, ...decorations.map((d) => d.spec)) as RefDrawing;
 			mark.textContent = drawn ?? value;
+			this.#input.hidden = this.#controls!.sync(attrs.props as RefProps, names, strings);
 			this.#input.placeholder = strings.referenceText;
 			this.#input.setAttribute('aria-label', strings.referenceText);
 		} else {
@@ -342,25 +362,23 @@ class AtomView implements NodeView {
 	stopEvent(e: Event): boolean {
 		return this.#panel.contains(e.target as Node);
 	}
-
-	ignoreMutations(): boolean {
-		return true;
-	}
 }
 
-/** Select the atom at `pos` and take the caret into its panel's input. */
+/** Select the atom at `pos` and take the caret into its panel's first control. */
 export function openAtom(view: EditorView, pos: number): void {
 	const { tr } = view.state;
 	view.focus();
 	view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
 	const dom = view.nodeDOM(pos) as HTMLElement | null;
-	const input = dom?.querySelector<HTMLTextAreaElement>('.qm-atom-input');
-	input?.focus();
-	input?.select();
+	const control = [...(dom?.querySelectorAll('input, textarea') ?? [])].find(
+		(el) => !el.closest('[hidden]')
+	) as HTMLInputElement | HTMLTextAreaElement | undefined;
+	control?.focus();
+	control?.select();
 }
 
 /**
- * What an atom's selection does past its panel: Enter takes the caret into the input; the focus
+ * What an atom's selection does past its panel: Enter takes the caret into it; the focus
  * going anywhere but the panel, a table cell's own view and another field included, takes the
  * selection off; and an equation or a footnote with nothing in it goes with its selection.
  */

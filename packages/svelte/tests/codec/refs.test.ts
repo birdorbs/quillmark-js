@@ -394,6 +394,78 @@ describe('a reference draws', () => {
 	});
 });
 
+describe('the panel of a reference to one thing', () => {
+	/** A body's first reference, selected, and the controls its panel shows. */
+	function opened(markdown: string) {
+		const leaf = body(markdown);
+		let at = -1;
+		leaf.view.state.doc.descendants((node, pos) => {
+			if (node.attrs.islandType === 'ref') at = pos;
+		});
+		const { doc, tr } = leaf.view.state;
+		leaf.view.dispatch(tr.setSelection(NodeSelection.create(doc, at)));
+		press(leaf.view, 'Enter');
+		const shown = () =>
+			[
+				...leaf.view.dom.querySelectorAll<HTMLInputElement>('.qm-atom-panel :is(input, textarea)')
+			].filter((el) => !el.closest('[hidden]'));
+		const [detail, check] = [shown()[0]!, shown().at(-1)!];
+		const key = (el: HTMLElement, name: string) =>
+			el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+		return { leaf, shown, detail, check, key };
+	}
+
+	it.each([
+		['p. 7', '[@vaswani, p. 7]'],
+		['pp. 7; 9 [n. 2]', '[@vaswani, pp. 7\\; 9 \\[n. 2\\]]'],
+		['; @godel', '[@vaswani, \\; \\@godel]']
+	])('takes the detail `%s` whole, the caret after the reference', (typed, markdown) => {
+		const { leaf, detail, key } = opened('See [@vaswani]');
+		expect(document.activeElement).toBe(detail);
+		detail.value = typed;
+		key(detail, 'Enter');
+		type(leaf.view, '.');
+		expect(leaf.markdown()).toBe(`See ${markdown}.`);
+		leaf.destroy();
+	});
+
+	it('Escape puts the detail back', () => {
+		const { leaf, detail, key } = opened('See [@vaswani, p. 7]');
+		expect(detail.value).toBe('p. 7');
+		detail.value = 'p. 8';
+		key(detail, 'Escape');
+		expect(leaf.markdown()).toBe('See [@vaswani, p. 7]');
+		expect(detail.value).toBe('p. 7');
+		leaf.destroy();
+	});
+
+	it.each([
+		['See [@vaswani, p. 7]', 'See @{vaswani} [p. 7]'],
+		['## Work {#sec:w}\n\nSee @sec:w', '## Work {#sec:w}\n\nSee [-@sec:w]']
+	])('the checkbox over `%s` writes at once and keeps the focus', (before, after) => {
+		const { leaf, check } = opened(before);
+		check.click();
+		expect(leaf.markdown()).toBe(after);
+		expect(document.activeElement).toBe(check);
+		undo(leaf.view.state, leaf.view.dispatch);
+		expect(leaf.markdown()).toBe(before);
+		leaf.destroy();
+	});
+
+	it.each([
+		'[@vaswani; @godel]',
+		'[see @vaswani]',
+		'[-@vaswani]',
+		'[@nobody]',
+		'[@sec:w, left]',
+		'@{sec:w}'
+	])('is the markdown for `%s`, which the controls would lose some of', (markdown) => {
+		const { leaf, shown } = opened(`## Work {#sec:w}\n\nSee ${markdown}`);
+		expect(shown().map((el) => el.value)).toEqual([markdown]);
+		leaf.destroy();
+	});
+});
+
 describe('a reference typed out', () => {
 	it.each([
 		['@vaswani shows', 'See x [@vaswani] shows'],

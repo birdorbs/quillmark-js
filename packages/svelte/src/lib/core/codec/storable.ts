@@ -25,6 +25,10 @@ export function storableText(text: string, brk = HARD_BREAK): string {
 	return text.replace(FOREIGN, (match) => (isLineEnd(match) ? brk : ''));
 }
 
+/** A control's value as the store holds a line: a run of line ends a space. */
+export const oneLine = (value: string): string =>
+	storableText(value, ' ').replace(/ {2,}/g, ' ').trim();
+
 /** Whether the store holds `content` as it stands. */
 export function stores(content: Content): boolean {
 	try {
