@@ -2,7 +2,7 @@
   The reader's documents, over the editor's edge: New first, then each document newest edit
   first, the one on screen marked, Duplicate and Delete behind its ⋯. New is where a form is
   chosen: one form starts at once, several are listed under it, each by its label with its
-  description beside. Empty, it says whose app this is and where a document goes once
+  description beside. Empty, it says where a document goes once
   edited, so a first visit opens on a sentence rather than a bare New. Open file is under New,
   for a document saved as a file.
 -->
@@ -19,8 +19,6 @@
 	interface Props {
 		docs: Kept[];
 		current: string | undefined;
-		/** The site's name, said over an empty list. */
-		site?: string;
 		forms: Form[];
 		nameOf: (kept: Kept) => string;
 		labelOf: (quill: string) => string;
@@ -36,7 +34,6 @@
 	let {
 		docs,
 		current,
-		site,
 		forms,
 		nameOf,
 		labelOf,
@@ -115,8 +112,7 @@
 >
 	{#if docs.length === 0}
 		<div class="empty" data-testid="drawer-empty">
-			{#if site}<p class="whose">{site}</p>{/if}
-			<p class="said">Documents you edit are kept here, in this browser.</p>
+			<p class="said">Documents you edit are saved in this browser.</p>
 		</div>
 	{/if}
 	<ul class="list">
@@ -243,10 +239,6 @@
 	.empty p {
 		margin: 0;
 		line-height: var(--qmh-leading-tight);
-	}
-
-	.whose {
-		font-weight: var(--qmh-weight-strong);
 	}
 
 	.list {

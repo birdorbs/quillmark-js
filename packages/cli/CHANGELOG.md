@@ -10,13 +10,13 @@
 
 **A damaged document link is refused.** About one wrong character in ten in a link opened a valid document with other words in it. **Copy link** and `POST /api/link` now write the document's digest beside it as `&id=`, and the page refuses a link whose document does not match, saying to copy it again. Links already sent carry no `id` and open as they did.
 
-**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
+**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Download editable copy and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
 
 **Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
 
 **`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
 
-**The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
+**The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Download editable copy, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
 
 **`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.
 
@@ -45,6 +45,14 @@
 **`build` and `pack` refuse an `-o` at or under `quills/`**, and one that reaches the source or the working directory through a link, `--empty-out-dir` or not.
 
 **`adopt` tops up a quill whose plate reads its data through `quillmark-helper`**, as `init`'s does, where it refused it as a workspace export.
+
+**A link that does not open says so over a returning reader's document**, where a damaged link opened their last document without a word, and an address naming another form, as `?quill=invoice`, opens that form in a tab that already holds a document.
+
+**The app says one thing at a time.** **Copy link** confirms in a toast at every width, and says where the link is when the browser refuses the clipboard. A value a field refuses is explained on the field, and the preview says how many fields to fix. A document open in another tab says so beside **Edit here**.
+
+**Save as file is Download editable copy**, beside Download PDF and Download Word, and writes the same `.quillmark.json`. **Open as sent** is **Open original**.
+
+**On a phone the form keeps a gutter**, a table of its own running to the screen's edges over it, and the head keeps one row while a document opens.
 
 ## v0.206.0 - 2026-12-22
 
