@@ -109,6 +109,19 @@ function shareClientFiles(): Plugin {
 	};
 }
 
+/** KaTeX's sheet naming its WOFF2 files alone, which every browser this client targets reads, so
+ *  the tarball carries each face once. */
+function mathFaces(): Plugin {
+	return {
+		name: 'quillmark:math-faces',
+		enforce: 'pre',
+		transform(code, id) {
+			if (!/\/katex\/dist\/[\w.]+\.css/.test(id)) return;
+			return code.replace(/,url\([^)]+\.(?:woff|ttf)\) format\("\w+"\)/g, '');
+		}
+	};
+}
+
 /** The stamp as a file beside the bundle, for a consumer reading the tarball without
  *  running it. `generateBundle` runs on build alone, so a dev server writes nothing. */
 function carriedFile(): Plugin {
@@ -137,6 +150,7 @@ export default defineConfig(({ mode }) => ({
 			}
 		}),
 		quiverSource(),
+		mathFaces(),
 		...(mode === 'single' ? [shareClientFiles()] : [carriedFile()])
 	],
 	// The client is the whole of what lands in `dist/client` and it carries no quiver,

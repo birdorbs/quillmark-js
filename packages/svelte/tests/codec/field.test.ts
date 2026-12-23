@@ -204,10 +204,10 @@ describe('the hold on a body over what no node holds', () => {
 		});
 	});
 
-	it('edits beside an equation, drawing its TeX between the dollars that write it', () => {
+	it('edits beside an equation, naming each by its TeX', () => {
 		edits('Inline $x^2$ here.\n\n$$\\frac{a}{b}$$', (view) => {
 			const drawn = [...view.dom.querySelectorAll('[data-qm-island="math"]')];
-			expect(drawn.map((el) => el.textContent)).toEqual(['$x^2$', '$$\\frac{a}{b}$$']);
+			expect(drawn.map((el) => el.getAttribute('aria-label'))).toEqual(['x^2', '\\frac{a}{b}']);
 		});
 	});
 

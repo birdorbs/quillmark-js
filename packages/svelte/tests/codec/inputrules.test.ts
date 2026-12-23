@@ -665,6 +665,8 @@ describe('dollars around TeX are an equation', () => {
 		['where $x$', [{ tex: 'x' }], 'where \uFFFC'],
 		['where $\\alpha + 1$.', [{ tex: '\\alpha + 1' }], 'where \uFFFC.'],
 		['so $2x$ is', [{ tex: '2x' }], 'so \uFFFC is'],
+		['pay $a\\$b$ now', [{ tex: 'a\\$b' }], 'pay \uFFFC now'],
+		['so $5\\% + 5%$ is', [{ tex: '5\\% + 5\\%' }], 'so \uFFFC is'],
 		['so $$a+b$$', [{ display: true, tex: 'a+b' }], 'so \uFFFC']
 	])('%s', (typed, props, text) => {
 		const view = mountView();
@@ -683,6 +685,21 @@ describe('dollars around TeX are an equation', () => {
 			view.destroy();
 		}
 	);
+
+	it('a backslash before them says they are dollars, and goes', () => {
+		const view = mountView();
+		type(view, 'so \\$x$ is');
+		expect(view.state.doc.textContent).toBe('so $x$ is');
+		view.destroy();
+	});
+
+	it('between backticks they are code', () => {
+		const view = mountView();
+		type(view, 'so `$x$` is');
+		expect(equations(view)).toEqual([]);
+		expect(view.state.doc.textContent).toBe('so $x$ is');
+		view.destroy();
+	});
 
 	it('Backspace right after gives the characters back', () => {
 		const view = mountView();

@@ -2685,13 +2685,15 @@
 	   shrink to fit: a flex item's automatic minimum floors each at its own height, so
 	   the page overflows and scrolls rather than squashing.
 
+	   It scrolls one way (INVARIANTS §"A pane scrolls down and never sideways").
+
 	   A pane is where the host has already framed the surface, so the margins step in and the
 	   width they give back goes to what is written. A focus scrolled to from below stops under
 	   the title held at the top. */
 	:global(:where(.qm-editor.qm-pane)) {
 		height: 100%;
-		overflow: auto;
-		overscroll-behavior: contain;
+		overflow: hidden auto;
+		overscroll-behavior: none contain;
 		padding-inline: max(var(--_qm-space-4), calc((100% - var(--_qm-measure)) / 2));
 		scroll-padding-block-start: calc(
 			max(var(--_qm-tap-min), var(--_qm-text-title) * var(--_qm-leading-tight)) + var(--_qm-space-3)

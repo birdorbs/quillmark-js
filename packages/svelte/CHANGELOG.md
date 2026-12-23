@@ -4,9 +4,25 @@
 
 ## Unreleased
 
+**An editor in a pane scrolls down and never sideways.** A `.qm-pane` could be dragged off its column by whatever reached past its edge: 8px where a host set no side padding, more beside a wide table in a body, which now ends inside the pane and scrolls in its own box. A host's own content wider than the pane needs a scroller of its own.
+
 **The preview can compile and paint off the page's thread.** `createWorkspace` takes `@quillmark/wasm`'s `WorkerEngine` where it took an `Engine`, and `<Preview>` and `createPreview` take the `WorkerSession` it opens, so a compile no longer holds a keystroke. On a 15-page memo with the page's thread slowed four times, the slowest key in a typing run took 0.2 s, where it took 1.2 s. Edits made while a compile runs cost one more compile between them. A host on an `Engine` changes nothing. `Workspace`, `WorkspaceState` and `WorkspaceOptions` take the session's type, a `LiveSession` unless said, and `PreviewSession` names either. `<Fill>` takes a `LiveSession` alone.
 
 **A paper is written in the editor, from a blank quill, with no markdown and no labels.** `/` inserts a subheading, a display equation, a footnote, a picture from the disk and a reference beside what it offered. `@` lists the bibliography's entries and what the body holds, a figure, a table, a listing, an equation or a heading, and picking one writes the reference and labels its target where it had no label. A table, a code block or a picture shows **Add a caption** under it while the caret is in it, and a figure its place on the page. `$x$`, `$$x$$`, `[@key]`, `@key` and `: ` under a block become what they spell as they are typed or pasted; two sums of money in a sentence stay money. The TeX box grows with its text, and an equation or a footnote left empty goes with its selection. `VisualStrings` holds the words of each: the keys opening `ref`, `figure`, `caption`, `image` and `bibliography`, and `slashName` answers for each new item.
+
+**An equation draws typeset in the editor.** It read as its TeX between dollars. A display equation stands centred on a line of its own and scrolls where it is wider than the text; the drawing follows the TeX as it is typed in the panel. A command the drawing does not know shows as its name inside the equation, and TeX it cannot read shows as its source; the page may still print either. [KaTeX](https://katex.org) is a new dependency, about 80 KB compressed with its fonts apart, fetched the first time a document shows an equation. A host whose `font-src` is restricted allows its own origin and `data:`.
+
+**A press on an equation, a footnote or a reference puts the caret in its panel.** The panel opened with the focus still in the text, so what was typed next landed after the equation, and a finger on the panel's input closed it. An arrow key still only selects. Shift+Enter in a display equation's input begins a row, and Backspace in an emptied input removes the equation or the footnote.
+
+**What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
+
+**The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there. A press beside a display equation leaves it too. On a phone the box no longer zooms the page or corrects the TeX, a tap on blank space closes it, its return key reads Done, and a second tap on the equation keeps the caret in the box.
+
+**Emptying the box of an equation, a footnote or a reference removes it**, by any way out but Escape. It came back unless Backspace was pressed once more. Tab leaves the box as Enter does.
+
+**An equation's TeX survives a save whatever is typed.** A bare `$` or `%` is escaped, an open brace is closed, and a backslash with nothing after it goes. `50% x` was cut at the percent sign, and `a$b` reopened as an equation and loose text. Dollars or `\(…\)` pasted round the TeX come off. In the text, `\$x$` and `$x$` in backticks stay as written, where the first kept its backslash and the second became an equation.
+
+**Equations are drawn wherever they are named.** The `@` menu and a reference draw an equation of one row, where they showed its TeX. An empty equation reads "Equation". `/` offers **Inline equation** beside **Equation**. The arrow keys stop on a display equation from either side. An equation wider than the text fades at the end it is cut. `AtomStrings` gains `equationBlank`, and `slashName` answers for `inline-equation`.
 
 **A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
 
@@ -14,7 +30,7 @@
 
 **A selected picture has a width as well as its alt text**, in one panel.
 
-**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation keeps its TeX and a citation its entry.
+**A reference to something in the body draws the first three words of its name.** `Table: Average distance from the Sun` draws as `Table: Average distance from…`, its title holding the whole; an equation is drawn and a citation keeps its entry.
 
 **A heading and a subheading draw larger than the text**, each a step of the scale over the leaf's size, where every level drew at the body's. A level past the second keeps the body's size.
 
