@@ -8,6 +8,7 @@ import type { EditorView } from 'prosemirror-view';
 import { undo } from 'prosemirror-history';
 import type { Document } from '@quillmark/wasm';
 import { createField, type FieldController, type LeafViews } from '$lib/core/codec';
+import { mathFromSource } from '$lib/core/codec/islands.js';
 import { example, md, mount, press, quill, viewOf } from './_util.js';
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -113,6 +114,68 @@ describe("an equation's input", () => {
 		input(view).value = '';
 		key(view, 'Backspace');
 		expect(doc.main.body.islands ?? []).toHaveLength(0);
+		destroy();
+	});
+});
+
+describe('leaving the panel by an arrow key', () => {
+	const key = (view: EditorView, name: string) =>
+		input(view).dispatchEvent(
+			new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })
+		);
+
+	it.each([
+		['ArrowRight', 'end', 1],
+		['ArrowDown', 'end', 1],
+		['ArrowLeft', 'start', 0],
+		['ArrowUp', 'start', 0]
+	] as const)('%s at its %s writes the TeX and stands beside it', (name, edge, after) => {
+		const { doc, view, destroy } = selected('ab $x$ cd');
+		const at = view.state.selection.from;
+		input(view).focus();
+		input(view).value = 'xy';
+		const caret = edge === 'end' ? 2 : 0;
+		input(view).setSelectionRange(caret, caret);
+		key(view, name);
+		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		expect(view.state.selection.empty).toBe(true);
+		expect(view.state.selection.from).toBe(at + after);
+		expect(panel(view).hidden).toBe(true);
+		destroy();
+	});
+
+	it('one inside its text moves in the input alone', () => {
+		const { view, destroy } = selected('ab $xyz$ cd');
+		input(view).focus();
+		input(view).setSelectionRange(1, 1);
+		key(view, 'ArrowRight');
+		expect(panel(view).hidden).toBe(false);
+		destroy();
+	});
+});
+
+describe('TeX a save could not hold', () => {
+	it.each([
+		['a$b', 'a\\$b'],
+		['50% x', '50\\% x'],
+		['50\\% x', '50\\% x'],
+		['a\\', 'a'],
+		['{a', '{a}'],
+		['a}', 'a\\}'],
+		['\\text{if $x$}', '\\text{if $x$}'],
+		['$x$', 'x'],
+		['$$x$$', 'x'],
+		['\\(x\\)', 'x'],
+		['\\[x\\]', 'x'],
+		['$x$ + $y$', '\\$x\\$ + \\$y\\$'],
+		['a \\\\ b', 'a \\\\ b']
+	])('`%s` is written as `%s`, which markdown reads back', (typed, tex) => {
+		const { doc, view, destroy } = selected('Inline $q$ here.');
+		commit(view, typed);
+		const [island] = doc.main.body.islands!;
+		expect(island!.props).toEqual({ tex });
+		expect(mathFromSource(`$${tex}$`)).toEqual({ tex });
+		expect(mathFromSource(`$$${tex}$$`)).toEqual({ display: true, tex });
 		destroy();
 	});
 });

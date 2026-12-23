@@ -22,6 +22,7 @@ import {
 	islandText,
 	refFromSource,
 	sourceText,
+	storableTex,
 	type IslandNodeAttrs,
 	type RefProps
 } from './islands.js';
@@ -163,8 +164,9 @@ class AtomView implements NodeView {
 				this.#input.setSelectionRange(selectionEnd, selectionEnd);
 			}
 			this.#grow();
-			this.#draw(this.#input.value, true);
+			this.#draw(storableTex(this.#input.value), true);
 		});
+		this.#input.enterKeyHint = 'done';
 		// Chromium leaves the focus on the leaf when a finger, not a mouse, lands on a control in it.
 		this.#panel.addEventListener('click', (e) => {
 			const control = (e.target as Element).closest<HTMLElement>('input, textarea');
@@ -173,17 +175,18 @@ class AtomView implements NodeView {
 		this.#panel.addEventListener('keydown', (e) => {
 			if (e.isComposing) return;
 			if ((e.key === 'Backspace' || e.key === 'Delete') && this.#clear()) return e.preventDefault();
+			const side = this.#edge(e);
+			if (side && this.#commit()) {
+				e.preventDefault();
+				return this.#leave(side);
+			}
 			if (e.key !== 'Enter' && e.key !== 'Escape') return;
 			e.preventDefault();
 			if (e.key === 'Enter' && e.shiftKey && this.#breakRow()) return;
 			// Nothing stands to go back to in one just made, so Escape keeps what was typed.
 			if (e.key === 'Escape' && !isEmptyAtom(this.#node)) this.#restore();
 			else if (!this.#commit()) return;
-			this.view.focus();
-			const pos = this.getPos();
-			if (pos === undefined) return;
-			const { tr } = this.view.state;
-			this.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
+			this.#leave(1);
 		});
 		this.#panel.append(this.#input, this.#held);
 		if (type === 'ref') {
@@ -192,6 +195,36 @@ class AtomView implements NodeView {
 		}
 		this.dom.append(this.#mark, this.#panel);
 		this.update(node, decorations);
+	}
+
+	/** The side of the atom an arrow key leaves the input by, where it has no more of its text that
+	 *  way: past either end, or up or down from its only row. */
+	#edge(e: KeyboardEvent): number {
+		if (e.target !== this.#input || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return 0;
+		const side = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+		const { selectionStart, selectionEnd, value, scrollHeight } = this.#input;
+		if (!side || selectionStart !== selectionEnd) return 0;
+		if (selectionEnd === (side > 0 ? value.length : 0)) return side;
+		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return 0;
+		const { lineHeight, paddingBlockStart, paddingBlockEnd } = getComputedStyle(this.#input);
+		const text = scrollHeight - parseFloat(paddingBlockStart) - parseFloat(paddingBlockEnd);
+		return text < 1.5 * parseFloat(lineHeight) ? side : 0;
+	}
+
+	/** The caret back in the text, on one `side` of the atom. A display equation that opens its
+	 *  paragraph has no line before it, so its near side is the end of the text above. */
+	#leave(side: number): void {
+		this.view.focus();
+		const pos = this.getPos();
+		if (pos === undefined) return;
+		const { tr } = this.view.state;
+		const $pos = tr.doc.resolve(pos);
+		const above =
+			side < 0 && isDisplay(this.#node) && !$pos.parentOffset
+				? Selection.findFrom(tr.doc.resolve($pos.before()), -1, true)
+				: null;
+		const to = above ?? TextSelection.create(tr.doc, side > 0 ? pos + 1 : pos);
+		this.view.dispatch(tr.setSelection(to).scrollIntoView());
 	}
 
 	#note(node: PMNode): Content | undefined {
@@ -220,7 +253,9 @@ class AtomView implements NodeView {
 
 	/** The markdown a reference's panel holds, in its input or by its controls. */
 	#source(): string {
-		return this.#input.hidden ? this.#controls!.source() : oneLine(this.#input.value);
+		if (this.#input.hidden) return this.#controls!.source();
+		const line = oneLine(this.#input.value);
+		return this.#type === 'math' && line !== this.#tex(this.#node) ? storableTex(line) : line;
 	}
 
 	/** An equation's mark drawn from `tex`, `typed` while its input holds the caret. */
@@ -237,7 +272,7 @@ class AtomView implements NodeView {
 		const { selectionStart, selectionEnd } = this.#input;
 		this.#input.setRangeText(' \\\\ ', selectionStart, selectionEnd, 'end');
 		this.#grow();
-		this.#draw(this.#input.value, true);
+		this.#draw(storableTex(this.#input.value), true);
 		return true;
 	}
 

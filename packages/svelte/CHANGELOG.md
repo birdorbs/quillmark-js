@@ -12,6 +12,10 @@
 
 **What is selected in a body is tinted, and no box is drawn round it.** An equation, a reference, a footnote, a picture, a list item and a table take the accent as a soft fill that fits them, as a table's row did, where each took the focus ring. An equation's panel is one box.
 
+**The arrow keys leave an equation's box**, past either end of its TeX and up or down from its one row, as they leave a footnote's. The caret stopped there.
+
+**An equation's TeX survives a save whatever is typed.** A bare `$` or `%` is escaped, an open brace is closed, and a backslash with nothing after it goes. `50% x` was cut at the percent sign, and `a$b` reopened as an equation and loose text. Dollars or `\(…\)` pasted round the TeX come off. In the text, `\$x$` and `$x$` in backticks stay as written, where the first kept its backslash and the second became an equation.
+
 **Equations are drawn wherever they are named.** The `@` menu and a reference draw an equation of one row, where they showed its TeX. An empty equation reads "Equation". `/` offers **Inline equation** beside **Equation**. The arrow keys stop on a display equation from either side. An equation wider than the text fades at the end it is cut. `AtomStrings` gains `equationBlank`, and `slashName` answers for `inline-equation`.
 
 **A reference reads as what it names.** `[@vaswani2017]` draws as `[Vaswani et al., 2017]` and `@tbl:bleu` as `Table: BLEU scores`, and each follows its caption, heading or bibliography entry; a key that names nothing keeps its markdown. The document and a copy's text hold the markdown as before. Selecting a citation of one work offers a page or other detail and **Name the authors**; one of several works opens its markdown. `RefStrings` gains `refNamed` and `refSentence`, and `AtomStrings` gains `referenceDetail` and `referenceInSentence`.
