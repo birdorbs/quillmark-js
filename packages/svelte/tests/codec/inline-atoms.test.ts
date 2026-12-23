@@ -2,12 +2,12 @@
 // An equation and a footnote in a body leaf: atoms the leaf edits beside, each with a panel its
 // selection draws. The panel's input writes the TeX or a plain note back as one undo step; a note
 // it cannot write losing nothing shows read-only.
-import { describe, it, expect } from 'vitest';
-import { NodeSelection } from 'prosemirror-state';
+import { describe, it, expect, vi } from 'vitest';
+import { NodeSelection, Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { undo } from 'prosemirror-history';
 import type { Document } from '@quillmark/wasm';
-import { createField } from '$lib/core/codec';
+import { createField, type FieldController, type LeafViews } from '$lib/core/codec';
 import { example, md, mount, press, quill, viewOf } from './_util.js';
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -116,6 +116,74 @@ describe('a footnote', () => {
 		expect(held(view).hidden).toBe(false);
 		commit(view, 'Overwritten');
 		expect(JSON.stringify(doc.main.body)).toBe(before);
+		destroy();
+	});
+});
+
+describe('an atom the insert menu places', () => {
+	/** A body holding `markdown`, its caret at the end, `name` picked from the menu there. */
+	function placed(name: string, markdown = 'Lead') {
+		const doc = example();
+		doc.replace({}, md(markdown));
+		const field = createField({
+			doc,
+			quill: quill(),
+			addr: {},
+			container: mount(),
+			onSlash: () => {}
+		}) as FieldController & LeafViews;
+		const view = viewOf(field);
+		view.focus();
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		const { from } = view.state.selection;
+		view.dispatch(view.state.tr.insertText(' /', from));
+		field.slashPick(name);
+		return { doc, view, destroy: () => field.destroy() };
+	}
+
+	it.each(['equation', 'footnote'])('%s opens on its input', (name) => {
+		const { view, destroy } = placed(name);
+		expect(panel(view).hidden).toBe(false);
+		expect(document.activeElement).toBe(input(view));
+		destroy();
+	});
+
+	it('an equation takes what is typed, and one undo takes it whole', () => {
+		const { doc, view, destroy } = placed('equation');
+		commit(view, 'a+b');
+		expect(doc.main.body.islands).toMatchObject([{ props: { display: true, tex: 'a+b' } }]);
+		undo(view.state, view.dispatch);
+		expect(doc.main.body.islands ?? []).toEqual([]);
+		destroy();
+	});
+
+	it.each(['equation', 'footnote'])('%s left empty is gone once the caret leaves it', (name) => {
+		const { doc, view, destroy } = placed(name);
+		expect(doc.main.body.islands).toHaveLength(1);
+		view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
+		expect(doc.main.body.islands ?? []).toEqual([]);
+		destroy();
+	});
+});
+
+describe('the panel', () => {
+	it('stores a line broken in the TeX as a space', () => {
+		const { doc, view, destroy } = selected('Inline $x^2$ here.');
+		commit(view, 'a +\nb');
+		expect(doc.main.body.islands).toMatchObject([{ props: { tex: 'a + b' } }]);
+		destroy();
+	});
+
+	it('closes as the focus goes to something past it', () => {
+		const { view, destroy } = selected('Inline $x^2$ here.');
+		press(view, 'Enter');
+		// jsdom's document has no focus while it moves.
+		const held = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+		const other = document.body.appendChild(document.createElement('button'));
+		other.focus();
+		expect(panel(view).hidden).toBe(true);
+		held.mockRestore();
+		other.remove();
 		destroy();
 	});
 });

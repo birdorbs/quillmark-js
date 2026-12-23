@@ -50,6 +50,7 @@
 	import { deepen } from './diagnostics.js';
 	import type { FieldDomIds } from './domid.js';
 	import ProseField from './ProseField.svelte';
+	import BibliographyField from './BibliographyField.svelte';
 	import TextField from './TextField.svelte';
 	import EnumField from './EnumField.svelte';
 	import NumberField from './NumberField.svelte';
@@ -552,9 +553,16 @@
 					diagnostics={deep}
 					review={nestedReview}
 				/>
+			{:else if takesLines(field.schema)}
+				<BibliographyField
+					value={display as string | undefined}
+					fallback={declared}
+					id={domIds.control}
+					{describedBy}
+					onCommit={onCommitScalar}
+				/>
 			{:else}
 				<TextField
-					multiline={takesLines(field.schema)}
 					value={display as string | undefined}
 					fallback={declared}
 					placeholder={none}

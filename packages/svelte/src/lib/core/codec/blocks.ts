@@ -9,7 +9,7 @@
 // `blockKeymap` answers to no door: the Enter cases about the body rather than any block in it, and
 // the Backspace and Delete about the caret's own line, outermost of the leaf's key chains
 // (`keymap.ts`).
-import type { Attrs, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
+import type { Attrs, Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
 import { Selection } from 'prosemirror-state';
 import type { Command, EditorState, Transaction } from 'prosemirror-state';
 import { chainCommands, splitBlock } from 'prosemirror-commands';
@@ -339,6 +339,26 @@ export function consuming(
 	for (const step of produced.steps) tr.step(step);
 	tr.setSelection(Selection.fromJSON(tr.doc, produced.selection.toJSON()));
 	return { tr, produced };
+}
+
+/**
+ * `node` as a block at the caret: in place of an empty textblock (the common case for a pick, the
+ * trigger run having been the only thing in it), and otherwise after the caret's, so an insert
+ * mid-paragraph never splits the text. Its position, which is the caret's container's: a node
+ * placed in a list item nests in that item and one in a quote inside the quote.
+ *
+ * With `exit`, the last block of the body takes a paragraph after it, the caret's way on where the
+ * node holds none. Last in the doc, not the parent: a block in a non-last list item has the next
+ * item, and a paragraph minted there would be an unnumbered continuation (`lists.ts`).
+ */
+export function placeBlock(tr: Transaction, $from: ResolvedPos, node: PMNode, exit = true): number {
+	const at = $from.parent.content.size === 0 ? $from.before() : $from.after();
+	if (at < $from.pos) tr.replaceWith(at, $from.after(), node);
+	else tr.insert(at, node);
+	const end = at + node.nodeSize;
+	if (exit && !Selection.findFrom(tr.doc.resolve(end), 1, true))
+		tr.insert(end, tr.doc.type.schema.nodes.paragraph!.create());
+	return at;
 }
 
 /** The head of the body's first block: one position per open token above the caret. */

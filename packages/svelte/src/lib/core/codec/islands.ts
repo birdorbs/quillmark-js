@@ -67,6 +67,9 @@ const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean; line: bool
 	ref: { block: false, edited: true, line: true }
 };
 
+/** A reference's payload: what it names, and the form it prints in. */
+export type RefProps = Extract<ContentIsland, { type: 'ref' }>['props'];
+
 /** Whether an island of `type` is block markup: a `table` stands alone in its block. */
 export function isBlockIsland(type: ContentIsland['type']): boolean {
 	return Object.hasOwn(ISLANDS, type) && ISLANDS[type as KnownIsland].block;
@@ -153,14 +156,23 @@ export function islandSource(island: Pick<ContentIsland, 'type' | 'props'>): str
 }
 
 /** The props of the one reference `markdown` spells, or `undefined` where it spells anything else. */
-export function refFromSource(markdown: string): unknown {
+export function refFromSource(markdown: string): RefProps | undefined {
+	return onlyIsland(markdown, 'ref') as RefProps | undefined;
+}
+
+function onlyIsland(markdown: string, type: KnownIsland): unknown {
 	try {
 		const { text, islands } = core().importMarkdown(markdown).content;
 		const [island] = islands ?? [];
-		return text === ISLAND_SLOT && island?.type === 'ref' ? island.props : undefined;
+		return text === ISLAND_SLOT && island?.type === type ? island.props : undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** The props of the one equation `markdown` spells, or `undefined` where it spells anything else. */
+export function mathFromSource(markdown: string): unknown {
+	return onlyIsland(markdown, 'math');
 }
 
 /** `text` with each slot as its island's {@link islandSource}, and nothing where it has none. */
@@ -314,6 +326,23 @@ function islandState(doc: PMNode): { held: Set<string>; mint: () => string } {
 /** The next island id for a field: one draw from {@link islandMinter}. */
 export function mintIslandId(doc: PMNode): string {
 	return islandMinter(doc)();
+}
+
+/** An inline island of `props` in place of `[from, to)`, under the marks standing there. */
+export function placeInline(
+	tr: Transaction,
+	from: number,
+	to: number,
+	islandType: KnownIsland,
+	props: unknown
+): Transaction {
+	const marks = tr.doc.resolve(from).marksAcross(tr.doc.resolve(to)) ?? [];
+	const island = tr.doc.type.schema.nodes.island_inline!.create(
+		{ id: mintIslandId(tr.doc), islandType, props },
+		null,
+		marks
+	);
+	return tr.replaceWith(from, to, island);
 }
 
 /** Either island node: the test the sweep and the paste pass share. */

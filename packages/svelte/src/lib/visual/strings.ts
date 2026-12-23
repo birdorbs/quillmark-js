@@ -25,8 +25,14 @@ import {
 	DEFAULT_SHORTCUT_STRINGS,
 	DEFAULT_SLASH_STRINGS,
 	DEFAULT_TABLE_STRINGS,
+	DEFAULT_FIGURE_STRINGS,
+	DEFAULT_IMAGE_STRINGS,
+	DEFAULT_REF_STRINGS,
 	type AtomStrings,
+	type FigureStrings,
+	type ImageStrings,
 	type LeaveStrings,
+	type RefStrings,
 	type ShortcutStrings,
 	type SlashStrings,
 	type TableChromeStrings
@@ -34,16 +40,22 @@ import {
 import type { BodyPlaceholder } from './structure.js';
 
 /**
- * The island, the equation and footnote, the insert menu, the shortcut list and the leave
- * hint's keys come from the codec, which owns all five models (a NodeView inside the leaf, the
- * atom views beside it, the trigger the leaf's keymap drives, the keymaps' own tables, and the
- * plugin that names the way out). Extending
+ * The table, equation, footnote, reference, figure and image chrome, the two menus, the shortcut
+ * list and the leave hint take their keys from the codec, which owns the models. Extending
  * rather than restating them is what keeps one English list: a consumer overrides an
  * island handle's name beside the card controls' and the codec still has a default
  * for a leaf mounted directly.
  */
 export interface VisualStrings
-	extends TableChromeStrings, AtomStrings, SlashStrings, ShortcutStrings, LeaveStrings {
+	extends
+		TableChromeStrings,
+		AtomStrings,
+		SlashStrings,
+		RefStrings,
+		FigureStrings,
+		ImageStrings,
+		ShortcutStrings,
+		LeaveStrings {
 	// ── Card controls (accessible names: the buttons are glyphs) ───────────────
 	cardMoveUp: string;
 	cardMoveDown: string;
@@ -205,12 +217,18 @@ export interface VisualStrings
 	imageReplace: string;
 	/** The button that empties an image field. */
 	imageRemove: string;
-	/** The alt input's placeholder: what the picture shows, for a reader who cannot see it. */
-	imageAlt: string;
 	/** Drawn where the host's store holds no picture under the field's key. */
 	imageMissing: string;
 	/** The read-only key's placeholder where the host passes no attachment store. */
 	imageOff: string;
+
+	// ── Bibliography control ──────────────────────────────────────────────────
+	/** The empty bibliography's ghost. */
+	bibliographyGhost: string;
+	/** The button that adds a `.bib` file's text to it. */
+	bibliographyAdd: string;
+	/** How many entries it holds. */
+	bibliographyCount: (entries: number) => string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an unset optional cell (`t?`) ghosts at rest: the `none` it prints
@@ -393,6 +411,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_TABLE_STRINGS,
 	...DEFAULT_ATOM_STRINGS,
 	...DEFAULT_SLASH_STRINGS,
+	...DEFAULT_REF_STRINGS,
+	...DEFAULT_FIGURE_STRINGS,
+	...DEFAULT_IMAGE_STRINGS,
 	...DEFAULT_SHORTCUT_STRINGS,
 	...DEFAULT_LEAVE_STRINGS,
 	cardMoveUp: 'Move up',
@@ -461,10 +482,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	bibliographyGhost: 'Paste BibTeX, or add a .bib file',
+	bibliographyAdd: 'Add .bib file',
+	bibliographyCount: (entries) => `${entries} ${entries === 1 ? 'entry' : 'entries'}`,
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',
-	imageAlt: 'Describe the image',
 	imageMissing: 'Image not found',
 	imageOff: 'No image',
 	optionalGhost: 'None',

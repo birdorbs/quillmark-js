@@ -1,10 +1,10 @@
 <!--
- The slash menu. The leaf's own surface, not the
- shell's: the trigger belongs to one caret in one leaf, so it is mounted by
+ The menu a trigger character opens: `/`, which inserts, and `@`, which refers. The leaf's own
+ surface, not the shell's: the trigger belongs to one caret in one leaf, so it is mounted by
  `ProseField` beside the view it reads from, unlike the one shell-owned format
  popover that follows whichever leaf is active.
 
- The model is the codec's (`codec/slash.ts`: the trigger run, the query, the
+ The model is the codec's (`codec/trigger.ts`: the trigger run, the query, the
  highlighted index, and what each pick does). This component draws it and nothing
  else. The keys are the leaf's keymap for the same reason: the caret stays in the
  contenteditable while the menu is open, so a focus-taking listbox would move the
@@ -12,8 +12,9 @@
  half: buttons that pick, and that swallow their own mousedown so the caret stays put.
 
  The highlight has one lane: `data-highlighted` marks whichever item the codec's
- index names, and a pointer entering an item moves that index rather than painting a
- second highlight the keyboard cannot reach (controls.css, the shared menu recipe).
+ index names, and a pointer moving over an item moves that index rather than painting a
+ second highlight the keyboard cannot reach (controls.css, the shared menu recipe). A move and
+ not an entry: a menu that opens under a resting pointer keeps the keyboard's first row.
  The keyboard's one claim here is the scroll: the arrows move an index, and only the
  chrome knows the port that index has to stay inside.
 
@@ -24,33 +25,51 @@
 -->
 <script lang="ts">
 	import { Popover } from 'bits-ui';
-	import type { FieldController, SlashState } from '../core/codec/index.js';
+	import type { RangeAnchor } from '../core/codec/index.js';
 	import './controls.css';
 
+	interface Row {
+		id: string;
+		name: string;
+		/** Beside the name, muted, and cut where the row runs out. */
+		detail?: string;
+		/** At the row's end, muted: what kind of thing it is. */
+		kind?: string;
+		/** At the row's end, as code: what a writer types for it. Out of the row's name, which
+		 *  would read it twice. */
+		token?: string;
+	}
 	interface Props {
-		/** The live menu, or `undefined` when closed: the codec's report channel. Named
-		 *  `menu` rather than `state`, which is the rune's word in this file. */
-		menu: SlashState | undefined;
-		/** The leaf the trigger is in; `slashFocus` / `slashPick` drive it. */
-		leaf: () => FieldController | undefined;
+		/** The live menu, or `undefined` when closed: the codec's report channel. */
+		menu: { rows: Row[]; index: number; anchor: RangeAnchor } | undefined;
+		/** The leaf the trigger is in, for the root the menu lands in. */
+		leaf: () => HTMLElement | undefined;
 		/** The menu's accessible name. */
 		label: string;
-		/** A command's row name, by its token. */
-		name: (command: string) => string;
 		/** What the live region says of the highlighted row. */
 		position: (name: string, index: number, count: number) => string;
+		onPick: (id: string) => void;
+		/** A pointer moved onto the row. */
+		onPoint: (id: string) => void;
 	}
-	let { menu, leaf, label, name: nameOf, position }: Props = $props();
+	let { menu, leaf, label, position, onPick, onPoint }: Props = $props();
 
-	let open = $derived(!!menu && menu.items.length > 0);
+	let open = $derived(!!menu && menu.rows.length > 0);
+	const spoken = $derived(menu?.rows[menu.index]);
 	const announced = $derived(
-		open && menu ? position(nameOf(menu.items[menu.index]), menu.index + 1, menu.items.length) : ''
+		menu && spoken
+			? position(
+					[spoken.name, spoken.detail, spoken.kind].filter(Boolean).join(', '),
+					menu.index + 1,
+					menu.rows.length
+				)
+			: ''
 	);
 
 	/** The root to portal into, resolved from the leaf's own DOM so the menu lands
 	 * inside whichever `[data-qm-root]` raised it and inherits the consumer's dials;
 	 * `undefined` falls back to bits-ui's `document.body`. */
-	const portalTarget = $derived(leaf()?.el.closest<HTMLElement>('[data-qm-root]') ?? undefined);
+	const portalTarget = $derived(leaf()?.closest<HTMLElement>('[data-qm-root]') ?? undefined);
 
 	/** Keep the keyboard's cursor in the port: the arrows move an index rather than a
 	 *  focus, so a row the list scrolled past has nothing bringing it back. `nearest`
@@ -71,8 +90,8 @@
 
 <Popover.Root bind:open>
 	<Popover.Portal to={portalTarget}>
-		<!-- Hung off the trigger and flush against it: the anchor is the `/` itself
-		     (`codec/slash.ts`), so the surface's top left corner sits at the line's bottom
+		<!-- Hung off the trigger and flush against it: the anchor is the character
+		     itself (`codec/trigger.ts`), so the surface's top left corner sits at the line's bottom
 		     edge under the character that opened the menu, and stays there as the query is
 		     typed. Zero offset, because a gap reads as a surface floating near the caret
 		     rather than one growing out of it. -->
@@ -104,27 +123,32 @@
 					<div
 						{...props}
 						{@attach followHighlight}
-						class="qm-slash-menu qm-menu-surface"
+						class="qm-trigger-menu qm-menu-surface"
 						data-qm-root
 						role="group"
 						aria-label={label}
 						inert={!raised}
 					>
-						<!-- The row is the command's name, and at its end the command as typed,
-						     leading `/` and all: the menu is a completion of the run in the text,
-						     so the token is what the run reads as, and the name is what a reader
-						     who has not learned the tokens picks by. -->
-						{#each menu?.items ?? [] as name, i (name)}
+						<!-- A command's row carries at its end the command as typed, leading `/` and all:
+						     the menu is a completion of the run in the text, so the token is what the
+						     run reads as, and the name is what a reader who has not learned the tokens
+						     picks by. -->
+						{#each menu?.rows ?? [] as row, i (row.id)}
 							<button
 								type="button"
-								class="qm-menu-item qm-slash-item"
+								class="qm-menu-item qm-trigger-item"
 								data-highlighted={i === menu?.index ? '' : undefined}
 								onmousedown={keepFocus}
-								onclick={() => leaf()?.slashPick(name)}
-								onpointerenter={() => leaf()?.slashFocus(name)}
+								onclick={() => onPick(row.id)}
+								onpointermove={() => i !== menu?.index && onPoint(row.id)}
 							>
-								<span class="qm-slash-name">{nameOf(name)}</span>
-								<span class="qm-slash-token" aria-hidden="true">/{name}</span>
+								<span class={['qm-trigger-name', { alone: !row.detail }]}>{row.name}</span>
+								{#if row.detail}<span class="qm-trigger-detail">{row.detail}</span>{/if}
+								{#if row.kind}<span class="qm-trigger-end">{row.kind}</span>{/if}
+								{#if row.token}
+									<span class="qm-trigger-end qm-trigger-token" aria-hidden="true">{row.token}</span
+									>
+								{/if}
 							</button>
 						{/each}
 					</div>
@@ -140,9 +164,10 @@
 	   listbox and the card stack's kind menu draw, because all three are lists picked
 	   from. What is here is this menu's own: a measure, so a long label does not stretch
 	   the surface across the card, and a scroll for a filtered list that stays long. */
-	.qm-slash-menu {
+	.qm-trigger-menu {
 		min-width: 14rem;
-		max-height: 16rem;
+		max-width: 26rem;
+		max-height: min(25rem, var(--bits-popover-content-available-height));
 		overflow-y: auto;
 	}
 	/* An item is a row of text, not a glyph: the whole row is the target, and the label
@@ -150,10 +175,9 @@
 	   own box is taken back; what is left is the shared item recipe. The fill is not
 	   taken back here: a scoped block is unlayered, so a reset would outrank the recipe's
 	   highlight; the resting transparent is the recipe's own (controls.css). */
-	.qm-slash-item {
+	.qm-trigger-item {
 		display: flex;
 		align-items: baseline;
-		justify-content: space-between;
 		gap: var(--_qm-space-3);
 		width: 100%;
 		border: none;
@@ -162,13 +186,36 @@
 		text-align: left;
 		white-space: nowrap;
 	}
-	/* The token in the face the surface spells a literal in (the `code` mark,
-	   `codec/prose.css`), at the label ink and rung: the name is the row, and the token is
-	   the shortcut a menu row carries at its end. Hidden from the accessible name, which
-	   would read the command twice. */
-	.qm-slash-token {
-		font-family: var(--_qm-font-mono);
+	/* The name keeps its width and the detail beside it is what a narrow menu cuts; alone, the
+	   name is what is long. */
+	.qm-trigger-name {
+		flex: none;
+		max-width: 60%;
+	}
+	.qm-trigger-name.alone {
+		flex: 0 1 auto;
+		max-width: none;
+	}
+	.qm-trigger-name,
+	.qm-trigger-detail {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.qm-trigger-detail {
+		min-width: 0;
+	}
+	.qm-trigger-detail,
+	.qm-trigger-end {
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
+	}
+	.qm-trigger-end {
+		flex: none;
+		margin-inline-start: auto;
+	}
+	/* The token in the face the surface spells a literal in (the `code` mark,
+	   `codec/prose.css`). */
+	.qm-trigger-token {
+		font-family: var(--_qm-font-mono);
 	}
 </style>
