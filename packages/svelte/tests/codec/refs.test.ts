@@ -306,7 +306,8 @@ describe('a reference typed out', () => {
 	it.each([
 		['@vaswani shows', 'See x [@vaswani] shows'],
 		['@vaswani, and', 'See x [@vaswani], and'],
-		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows']
+		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows'],
+		['[see @vaswani, p. 7] shows', 'See x [see @vaswani, p. 7] shows']
 	])('`%s` is one', (typed, markdown) => {
 		const leaf = body('See x');
 		type(leaf.view, ` ${typed}`);

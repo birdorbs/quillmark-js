@@ -191,9 +191,10 @@ function mathRules(schema: Schema): InputRule[] {
 /** A reference spelled out, its last character just typed: `[see @key, p. 7]` or `@{key}`. */
 const SPELLED_REF = /(?:\[[^[\]\uFFFC]*@[^[\]\uFFFC]*\]|@\{[^{}\s\uFFFC]+\})$/;
 
-/** `@key` and the punctuation after it, closed by a space. */
+/** `@key` and the punctuation after it, closed by a space, outside a bracket still open: one there is
+ *  part of a reference being spelled out. */
 const TYPED_KEY =
-	/(?:^|[\s(\-\u2010-\u2015"'\u2018\u201C\uFFFC])(@([^\s@[\]{}\uFFFC]+?))([.,;:!?)\]'"\u2019\u201D]*)\s$/;
+	/(?:^|(?<!\[[^\]]*)[\s(\-\u2010-\u2015"'\u2018\u201C\uFFFC])(@([^\s@[\]{}\uFFFC]+?))([.,;:!?)\]'"\u2019\u201D]*)\s$/;
 
 /** The reference shorthands, in a leaf that writes references (`refs.ts` §`refHost`). A spelled one
  *  is a reference only where the quill has a bibliography, so a memo's `[TODO @bob]` stays text; a
