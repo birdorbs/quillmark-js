@@ -88,7 +88,11 @@ export async function runApp(options: AppOptions): Promise<Running> {
 		events,
 		route: routes?.route
 	});
-	const port = await listen(server, options.port, options.host);
+	const port = await listen(server, options.port, options.host).catch(async (err: unknown) => {
+		// The render processes hold this one open.
+		await routes?.close?.();
+		throw err;
+	});
 
 	const root = rootOf(source);
 	const watched = watch && (source.kind === 'quills' || isQuillDir(source));

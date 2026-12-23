@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+**The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
+
+**`serve` caps the memory waiting requests hold.** A request whose body would take the requests in hand past two of `limits.request_bytes` for each worker is answered `503`, where a full queue of the largest requests could end the server. A request whose client left while it waited is dropped rather than rendered, and one that did not reach a worker that stopped goes to the next worker rather than answering 500.
+
+**A request to the API is never taken for an answer.** A JSON body carrying `status` and `body` was sent back as the server's response, with the type it named, so a page elsewhere that `api.cors_origins` admits could have the app's own origin serve its HTML.
+
+**`serve` exits when its port is taken**, where it printed the error and hung, and **`--watch` follows a `quills/` folder that is moved away and back**, as a branch switch does, where it went quiet.
+
+**`build` deletes nothing beside its output.** It packed into `<out>.quiver`, clearing whatever stood there.
+
+**A document link that unpacks past 16 MB is refused**, where a link of about 1 MB could unpack to 1 GB and end the tab.
+
 **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages, whoever wrote it. It now leaves them and names them on stderr, so a script that picks up pages by a pattern reads the paths `render` prints instead. An output that is the document, one of its pictures or a `--font` is refused, where it was overwritten.
 
 **The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.

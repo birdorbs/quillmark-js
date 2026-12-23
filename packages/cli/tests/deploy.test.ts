@@ -10,10 +10,10 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { cp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, parse } from 'node:path';
+import { basename, dirname, join, parse } from 'node:path';
 import { CLIENT } from '../src/quill/paths.js';
 import {
 	assertClient,
@@ -303,7 +303,15 @@ describe('owning the output', () => {
 		);
 		expect(await packed(out)).toEqual(before);
 		expect(existsSync(join(out, 'index.html'))).toBe(true);
-		expect(existsSync(`${out}.quiver`)).toBe(false);
+		expect(await readdir(dirname(out))).toEqual(['dist']);
+	});
+
+	it('leaves a directory beside the out as it stands', async () => {
+		const out = join(await temp.dir(), 'dist');
+		await mkdir(`${out}.quiver`);
+		await writeFile(join(`${out}.quiver`, 'mine.txt'), 'mine');
+		await layOut({ source: await quills(), out, page: PAGE, client: await stubClient() });
+		expect(await readdir(`${out}.quiver`)).toEqual(['mine.txt']);
 	});
 
 	it('refuses an out that holds the source or the working directory, and allows one inside a quills/ root', () => {
