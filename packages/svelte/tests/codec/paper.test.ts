@@ -69,10 +69,10 @@ const PAPER: Record<string, string> = {
 	'an image at a width': '![d](sun.png){width=60%}',
 	'a captioned image': '![d](sun.png)\n\n: The Sun. {#fig:sun placement=top}',
 	'a captioned table': '| a |\n| --- |\n| 1 |\n\n: Totals. {#tbl:t span=page}',
-	'a captioned listing': '```rust\nfn f() {}\n```\n\n: Code. {#lst:f .algorithm}',
-	'a group of figures':
-		'<qm-figure columns="2">\n\n![x](a.png)\n\n: A.\n\n![y](b.png)\n\n: B.\n\n</qm-figure>\n\n: Both. {#fig:b}',
-	'a citation': 'As [see @smith, p. 7] shows.',
+	'a captioned listing': '```rust\nfn f() {}\n```\n\n: Code. {#lst:f}',
+	'a figure of several blocks':
+		'<qm-figure>\n\n![x](a.png)\n\n![y](b.png)\n\n</qm-figure>\n\n: Both. {#fig:b}',
+	'a citation': 'As [@smith, p. 7] shows.',
 	'a cross-reference': 'As @fig:sun shows.',
 	'raised and lowered text': 'H<sub>2</sub>O and x<sup>2</sup>',
 	'a citation in a note': 'Noted[^1].\n\n[^1]: See [@smith] and $x$.',
@@ -262,12 +262,12 @@ describe('a reference', () => {
 	const held = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-held')!;
 
 	it('draws and edits as it is written', () => {
-		const leaf = body('As [see @smith, p. 7] shows.');
+		const leaf = body('As [@smith, p. 7] shows.');
 		const input = selectAtom(leaf.view);
 		expect(leaf.view.dom.querySelector('[data-qm-island="ref"]')!.textContent).toBe(
-			'[see @smith, p. 7]'
+			'[@smith, p. 7]'
 		);
-		expect(input.value).toBe('[see @smith, p. 7]');
+		expect(input.value).toBe('[@smith, p. 7]');
 		commit(input, '[@smith; @roe, ch. 2]');
 		expect(leaf.markdown().trim()).toBe('As [@smith; @roe, ch. 2] shows.');
 		leaf.destroy();

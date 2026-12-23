@@ -1,8 +1,7 @@
 // A figure's controls, drawn while the selection is in it: a bar over its top edge with the figure's
-// place on the page, how the parts of a figure of several stand, and, beside a picture, another to
-// add; and under a table, a code block or a picture that has no caption, the line that gives it one,
-// which is what makes a figure of it. Both are widgets out of the flow, so nothing under them moves
-// as they come and go.
+// place on the page; and under a table, a code block or a picture that has no caption, the line that
+// gives it one, which is what makes a figure of it. Both are widgets out of the flow, so nothing
+// under them moves as they come and go.
 //
 // The controls are buttons and native selects in the leaf's own DOM. A pointer presses them where
 // they stand; the keyboard reaches them by the leaf's way out, Escape then Tab (`leave.ts`), and
@@ -20,7 +19,7 @@ import {
 	type Transaction
 } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view';
-import { choosePicture, choosesPictures, isImage, pickerOf, syncPicker } from './images.js';
+import { isImage, pickerOf, syncPicker } from './images.js';
 import { leaving } from './leave.js';
 
 /** A figure's place on the page, `undefined` in place. */
@@ -33,11 +32,6 @@ export interface FigureStrings {
 	/** The place control's name, and each place it offers, `wide` for one across the page's columns. */
 	figurePlacement: string;
 	figurePlacementOption: (placement: FigurePlacement | undefined, wide: boolean) => string;
-	/** The layout control's name, and what it offers: the figure's parts under each other for 1, or
-	 *  that many side by side. */
-	figureColumns: string;
-	figureColumnsOption: (columns: number) => string;
-	figureAddImage: string;
 	/** The line under a table, a code block or a picture with no caption. */
 	captionAdd: string;
 	/** The ghost of an empty caption. */
@@ -58,9 +52,6 @@ export const DEFAULT_FIGURE_STRINGS: FigureStrings = {
 		if (!wide) return place ?? 'In place';
 		return place ? `Full width, ${place.toLowerCase()}` : 'Full width';
 	},
-	figureColumns: 'Layout',
-	figureColumnsOption: (columns) => (columns === 1 ? 'Stacked' : `${columns} across`),
-	figureAddImage: 'Add image',
 	captionAdd: 'Add a caption',
 	captionGhost: 'Caption'
 };
@@ -74,29 +65,15 @@ function captionable(node: PMNode): boolean {
 	return name === 'paragraph' && node.childCount === 1 && isImage(node.firstChild);
 }
 
-const captionOf = (figure: PMNode): { node: PMNode; offset: number } | undefined => {
-	let found: { node: PMNode; offset: number } | undefined;
-	figure.forEach((node, offset) => {
-		if (node.type.name === 'caption') found = { node, offset };
-	});
-	return found;
-};
-
-/** How many blocks stand in `figure` beside its caption. */
-const partCount = (figure: PMNode): number => figure.childCount - (captionOf(figure) ? 1 : 0);
-
-/** How many of a figure's parts stand side by side. */
-function columnsOf(figure: PMNode): number {
-	const { columns } = figure.attrs.props as { columns?: unknown };
-	return typeof columns === 'number' ? columns : 1;
-}
+const hasCaption = (figure: PMNode): boolean =>
+	figure.children.some((node) => node.type.name === 'caption');
 
 interface Held {
 	node: PMNode;
 	pos: number;
 }
 
-/** The outermost figure around `$pos`. */
+/** The figure around `$pos`. */
 function figureAt($pos: ResolvedPos): Held | undefined {
 	for (let depth = 1; depth <= $pos.depth; depth++)
 		if ($pos.node(depth).type.name === 'figure')
@@ -107,7 +84,7 @@ function figureAt($pos: ResolvedPos): Held | undefined {
 /** The table cell the caret is in: the position of its island in the leaf. */
 const cellKey = new PluginKey<number | null>('qm-figure-chrome');
 
-/** The block the selection stands in or on, and the outermost figure around it. */
+/** The block the selection stands in or on, and the figure around it. */
 function standing(state: EditorState): { block?: Held; figure?: Held } {
 	const cell = cellKey.getState(state);
 	const { selection } = state;
@@ -129,20 +106,18 @@ function standing(state: EditorState): { block?: Held; figure?: Held } {
 
 /**
  * Where the block at `pos` would take a caption: `figure`, the uncaptioned figure it stands in, or
- * the block itself, wrapped in a figure of its own, which inside a figure of several makes it a
- * lettered part. `undefined` where it has one, or is nothing that takes one.
+ * the block itself, wrapped in a figure of its own. `undefined` where it has one, or is nothing that
+ * takes one.
  */
 function captionFor(doc: PMNode, { node, pos }: Held): { figure: Held } | 'wrap' | undefined {
 	if (!captionable(node)) return undefined;
 	const $pos = doc.resolve(pos);
 	const { parent } = $pos;
 	const index = $pos.index();
+	const figure = figureAt($pos);
+	if (figure) return figure.node === parent && !hasCaption(parent) ? { figure } : undefined;
 	const wraps = parent.canReplaceWith(index, index + 1, doc.type.schema.nodes.figure!);
-	if (parent.type.name !== 'figure') return wraps ? 'wrap' : undefined;
-	if (!captionOf(parent)) return { figure: { node: parent, pos: $pos.before() } };
-	const outer = figureAt($pos);
-	const part = outer?.node === parent && partCount(parent) > 1 && node.type.name !== 'code_block';
-	return part && wraps ? 'wrap' : undefined;
+	return wraps ? 'wrap' : undefined;
 }
 
 /** `tr` giving the block at `pos` its caption, the caret in it; false where it takes none. */
@@ -182,7 +157,7 @@ export const captionAbove: Command = (state, dispatch) => {
 	const tr = state.tr.delete($from.before(), $from.after());
 	let pos = $from.before() - above.nodeSize;
 	if (above.type === figure) {
-		if (captionOf(above) || !above.childCount) return false;
+		if (hasCaption(above) || !above.childCount) return false;
 		pos += 1;
 	}
 	if (!caption(tr, pos)) return false;
@@ -222,11 +197,8 @@ export const dropCaption: Command = (state, dispatch) => {
  *  it and of a cell would go. */
 export function figureView(node: PMNode): NodeView {
 	const dom = document.createElement('figure');
-	const draw = (figure: PMNode) => {
+	const draw = (figure: PMNode) =>
 		dom.setAttribute('data-qm-figure', JSON.stringify(figure.attrs.props));
-		dom.classList.toggle('qm-figure-columns', columnsOf(figure) > 1);
-		dom.style.setProperty('--_columns', String(columnsOf(figure)));
-	};
 	draw(node);
 	return {
 		dom,
@@ -237,16 +209,6 @@ export function figureView(node: PMNode): NodeView {
 			return true;
 		}
 	};
-}
-
-/** The cell of its figure's columns the block at `pos` stands in, by row and column: stated on the
- *  block and on the line under it alike, or the line would take the next part's. */
-function cellOf(doc: PMNode, pos: number): string | undefined {
-	const $pos = doc.resolve(pos);
-	const columns = $pos.parent.type.name === 'figure' ? columnsOf($pos.parent) : 1;
-	if (columns === 1) return undefined;
-	const index = $pos.index();
-	return `${Math.floor(index / columns) + 1} / ${(index % columns) + 1}`;
 }
 
 /** A button that runs where the caret stands: its press leaves the focus where it is. */
@@ -269,16 +231,6 @@ function placeOf({ placement, span }: Record<string, unknown>): string {
 	return placement && placement !== 'auto' ? `wide ${String(placement)}` : 'wide';
 }
 
-/** Whether a picture stands in `figure`, in a part of it too. */
-function holdsPicture(figure: PMNode): boolean {
-	let found = false;
-	figure.descendants((node) => {
-		if (isImage(node)) found = true;
-		return !found && node.type.name !== 'caption';
-	});
-	return found;
-}
-
 /** Write `change` over the attributes of the figure at `pos`; `undefined` drops one. */
 function setProps(tr: Transaction, pos: number, change: Record<string, unknown>): Transaction {
 	const props = { ...(tr.doc.nodeAt(pos)!.attrs.props as object), ...change };
@@ -289,8 +241,6 @@ function setProps(tr: Transaction, pos: number, change: Record<string, unknown>)
 class Bar {
 	readonly dom = document.createElement('div');
 	#placement: HTMLSelectElement;
-	#columns: HTMLSelectElement;
-	#add: HTMLButtonElement;
 
 	constructor(
 		readonly view: EditorView,
@@ -305,38 +255,13 @@ class Bar {
 					: { placement: value || undefined, span: undefined }
 			)
 		);
-		this.#columns = pickerOf(['1', '2', '3'], (value) =>
-			this.#set({ columns: value === '1' ? undefined : Number(value) })
-		);
-		this.#add = button('qm-figure-add qm-focus-ring', () => this.#addImage());
-		this.dom.append(this.#placement, this.#columns, this.#add);
+		this.dom.append(this.#placement);
 		this.sync();
 	}
 
 	#set(change: Record<string, unknown>): void {
 		const { figure } = standing(this.view.state);
 		if (figure) this.view.dispatch(setProps(this.view.state.tr, figure.pos, change));
-	}
-
-	/** A picture after the figure's last part, above its caption. A second part stands beside the
-	 *  first. */
-	#addImage(): void {
-		const { figure } = standing(this.view.state);
-		if (!figure) return;
-		const line = captionOf(figure.node);
-		const last = line && line.offset + line.node.nodeSize === figure.node.content.size;
-		const at = figure.pos + 1 + (last ? line.offset : figure.node.content.size);
-		choosePicture(this.view, {
-			at,
-			place(tr, to, picture) {
-				const { parent, depth } = tr.doc.resolve(to);
-				if (parent.type.name !== 'figure') return;
-				const pos = tr.doc.resolve(to).before(depth);
-				tr.insert(to, picture);
-				if (partCount(parent) === 1 && columnsOf(parent) === 1) setProps(tr, pos, { columns: 2 });
-				tr.setSelection(NodeSelection.create(tr.doc, to + 1)).scrollIntoView();
-			}
-		});
 	}
 
 	/** Bring the controls to what the figure holds. */
@@ -351,12 +276,6 @@ class Bar {
 			const placement = (wide ? value.slice(5) : value) || undefined;
 			return s.figurePlacementOption(placement as FigurePlacement | undefined, wide);
 		});
-		syncPicker(this.#columns, s.figureColumns, String(columnsOf(figure.node)), (value) =>
-			s.figureColumnsOption(Number(value))
-		);
-		this.#columns.hidden = partCount(figure.node) < 2;
-		this.#add.textContent = s.figureAddImage;
-		this.#add.hidden = !choosesPictures(this.view.state) || !holdsPicture(figure.node);
 	}
 }
 
@@ -415,11 +334,9 @@ export function figureChromePlugin(strings: () => FigureStrings): Plugin<number 
 				const at = block && captionFor(state.doc, block);
 				if (block && at) {
 					const words = strings().captionAdd;
-					const cell = at === 'wrap' ? cellOf(state.doc, block.pos) : undefined;
 					const toDOM = (view: EditorView) => {
 						const line = document.createElement('div');
 						line.className = 'qm-figure-chrome qm-caption-line';
-						if (cell) line.style.gridArea = cell;
 						const add = button('qm-caption-add qm-focus-ring', () => {
 							captionHere(view.state, view.dispatch);
 							view.focus();
@@ -432,13 +349,7 @@ export function figureChromePlugin(strings: () => FigureStrings): Plugin<number 
 						at === 'wrap'
 							? block.pos + block.node.nodeSize
 							: at.figure.pos + at.figure.node.nodeSize - 1;
-					if (cell)
-						found.push(
-							Decoration.node(block.pos, block.pos + block.node.nodeSize, {
-								style: `grid-area: ${cell}`
-							})
-						);
-					const key = `caption-line:${cell}:${words}`;
+					const key = `caption-line:${words}`;
 					found.push(Decoration.widget(end, toDOM, { ...spec, side: -1, key }));
 				}
 				return DecorationSet.create(state.doc, found);

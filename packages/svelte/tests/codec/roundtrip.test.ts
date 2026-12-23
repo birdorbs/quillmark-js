@@ -67,7 +67,7 @@ function rng(seed: number): () => number {
 const WORDS = ['alpha', 'beta', 'gamma', 'x', 'the', 'quick', '😀', '🎉', '漢字', '日本語'];
 const LANGS = ['', '', 'rust', 'typ', 'py'];
 
-const ATOMS = ['$x^2$', '[see @smith, p. 7]', '@fig:map', '[-@fig:map]', '@{roe}'];
+const ATOMS = ['$x^2$', '[@smith, p. 7]', '@fig:map', '@{roe}'];
 
 function pick<T>(r: () => number, arr: T[]): T {
 	return arr[Math.floor(r() * arr.length)];
@@ -134,16 +134,15 @@ function genBraces(r: () => number, kind: 'sec' | 'fig'): string {
 	const roll = r();
 	if (roll < 0.4) return '';
 	if (roll < 0.7) return ` {${label}}`;
-	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} .algorithm placement=top span=page}`;
+	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} placement=top span=page}`;
 }
 
 /** A figure: a captioned fence, or blocks between tags with a caption or none. */
 function genFigure(r: () => number, depth: number): string {
 	const caption = `: ${genInline(r)}${genBraces(r, 'fig')}`;
 	if (r() < 0.4) return `${genFence(r)}\n\n${caption}`;
-	const tag = r() < 0.3 ? '<qm-figure columns="2">' : '<qm-figure>';
 	const inner = genBlocks(r, depth - 1, 1 + Math.floor(r() * 2));
-	const figure = `${tag}\n\n${inner}\n\n</qm-figure>`;
+	const figure = `<qm-figure>\n\n${inner}\n\n</qm-figure>`;
 	return r() < 0.7 ? `${figure}\n\n${caption}` : figure;
 }
 

@@ -315,14 +315,13 @@ describe('a reference draws', () => {
 
 	it.each([
 		['[@vaswani]', '[Vaswani et al., 2017]'],
-		['[see @vaswani, p. 7]', '[see Vaswani et al., 2017, p. 7]'],
+		['[@vaswani, p. 7]', '[Vaswani et al., 2017, p. 7]'],
 		['[@vaswani; @godel, ch. 2]', '[Vaswani et al., 2017; Gödel, 1931, ch. 2]'],
 		['@{vaswani}', 'Vaswani et al. (2017)'],
 		['@{vaswani} [p. 7]', 'Vaswani et al. (2017, p. 7)'],
 		['[@bare]', '[bare]'],
 		['@tbl:mine', 'Table: Totals by year'],
-		['[-@tbl:mine]', 'Totals by year'],
-		['[see @eq:one, left]', 'see Equation: a+b, left'],
+		['[@eq:one, left]', 'Equation: a+b, left'],
 		['@sec:thanks', 'Section: Thanks'],
 		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]'],
 		['[@nobody, p. 7]', '[@nobody, p. 7]']
@@ -446,29 +445,30 @@ describe('the panel of a reference to one thing', () => {
 		leaf.destroy();
 	});
 
-	it.each([
-		['See [@vaswani, p. 7]', 'See @{vaswani} [p. 7]'],
-		['## Work {#sec:w}\n\nSee @sec:w', '## Work {#sec:w}\n\nSee [-@sec:w]']
-	])('the checkbox over `%s` writes at once and keeps the focus', (before, after) => {
+	it('the checkbox writes at once and keeps the focus', () => {
+		const before = 'See [@vaswani, p. 7]';
 		const { leaf, check } = opened(before);
 		check.click();
-		expect(leaf.markdown()).toBe(after);
+		expect(leaf.markdown()).toBe('See @{vaswani} [p. 7]');
 		expect(document.activeElement).toBe(check);
 		undo(leaf.view.state, leaf.view.dispatch);
 		expect(leaf.markdown()).toBe(before);
 		leaf.destroy();
 	});
 
-	it.each([
-		'[@vaswani; @godel]',
-		'[see @vaswani]',
-		'[-@vaswani]',
-		'[@nobody]',
-		'[@sec:w, left]',
-		'@{sec:w}'
-	])('is the markdown for `%s`, which the controls would lose some of', (markdown) => {
-		const { leaf, shown } = opened(`## Work {#sec:w}\n\nSee ${markdown}`);
-		expect(shown().map((el) => el.value)).toEqual([markdown]);
+	it.each(['[@vaswani; @godel]', '[@nobody]', '[@sec:w, left]', '@{sec:w}'])(
+		'is the markdown for `%s`, which the controls would lose some of',
+		(markdown) => {
+			const { leaf, shown } = opened(`## Work {#sec:w}\n\nSee ${markdown}`);
+			expect(shown().map((el) => el.value)).toEqual([markdown]);
+			leaf.destroy();
+		}
+	);
+
+	it('does not open on something in the document, which has nothing to set', () => {
+		const { leaf, shown } = opened('## Work {#sec:w}\n\nSee @sec:w');
+		expect(shown()).toEqual([]);
+		expect(leaf.view.state.selection).toBeInstanceOf(NodeSelection);
 		leaf.destroy();
 	});
 });
@@ -477,8 +477,7 @@ describe('a reference typed out', () => {
 	it.each([
 		['@vaswani shows', 'See x [@vaswani] shows'],
 		['@vaswani, and', 'See x [@vaswani], and'],
-		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows'],
-		['[see @vaswani, p. 7] shows', 'See x [see @vaswani, p. 7] shows']
+		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows']
 	])('`%s` is one', (typed, markdown) => {
 		const leaf = body('See x');
 		type(leaf.view, ` ${typed}`);

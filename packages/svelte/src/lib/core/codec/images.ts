@@ -434,15 +434,11 @@ export function choosesPictures(state: EditorState): boolean {
 }
 
 /**
- * Open the file picker for a PNG or JPEG and land what is chosen, a paragraph of its own: `here`,
- * as a block at the caret and left selected, or where `place` puts it, given the position `at`
- * named as the edits meanwhile have moved it. Called in the press that asked for it, which is what
- * lets a browser open one. A cancelled picker lands nothing.
+ * Open the file picker for a PNG or JPEG and land what is chosen as a block at the caret, a
+ * paragraph of its own, left selected. Called in the press that asked for it, which is what lets a
+ * browser open one. A cancelled picker lands nothing.
  */
-export function choosePicture(
-	view: EditorView,
-	where: 'here' | { at: number; place: (tr: Transaction, at: number, picture: PMNode) => void }
-): void {
+export function choosePicture(view: EditorView): void {
 	const lander = landerOf(view.state);
 	if (!lander) return;
 	const input = document.createElement('input');
@@ -460,10 +456,8 @@ export function choosePicture(
 		done();
 		if (!files.length || view.isDestroyed) return;
 		const { from } = view.state.selection;
-		const range = where === 'here' ? { from, to: from } : { from: where.at, to: where.at };
-		lander(view, files, range, (tr, at, [picture]) => {
+		lander(view, files, { from, to: from }, (tr, at, [picture]) => {
 			const paragraph = tr.doc.type.schema.nodes.paragraph!.create(null, picture);
-			if (where !== 'here') return where.place(tr, at.from, paragraph);
 			const pos = placeBlock(tr, tr.doc.resolve(at.from), paragraph);
 			tr.setSelection(NodeSelection.create(tr.doc, pos + 1)).scrollIntoView();
 		});

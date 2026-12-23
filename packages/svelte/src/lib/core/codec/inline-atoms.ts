@@ -2,9 +2,10 @@
 // panel hung under its line while it is selected. An equation is drawn as its markdown writes it and
 // its panel edits its TeX; a footnote as its mark, its panel showing its note, and editing it where
 // the note is one line of unformatted text. A reference is drawn by what it names (`refs.ts`), and
-// its panel edits a reference to one thing by its controls (`ref-controls.ts`) and any other as the
-// markdown that spells it, either read back by the engine's own import. A commit is one
-// `setNodeMarkup` on the node, so the field lowers it through the island channel as one undo step.
+// its panel edits a citation of one work by its controls (`ref-controls.ts`) and any other as the
+// markdown that spells it, either read back by the engine's own import. One to something in the
+// document has no panel where it is its key alone. A commit is one `setNodeMarkup` on the node, so
+// the field lowers it through the island channel as one undo step.
 //
 // The panel is the selection's: it closes when the caret goes anywhere else, a cell of a table in
 // the same leaf included, and an equation or a footnote with nothing in it stands only while it is
@@ -42,8 +43,6 @@ export interface AtomStrings {
 	 *  placeholder; and its checkbox, its authors named in the sentence. */
 	referenceDetail: string;
 	referenceInSentence: string;
-	/** The checkbox a reference to something in the document has. */
-	referenceNumberOnly: string;
 	/** Shown under a reference input whose text is no one reference. */
 	referenceRefused: string;
 	/** Shown under a footnote note or an equation the panel cannot edit. */
@@ -57,8 +56,7 @@ export const DEFAULT_ATOM_STRINGS: AtomStrings = {
 	referenceText: 'Reference',
 	referenceDetail: 'Page, such as p. 7',
 	referenceInSentence: 'Name the authors',
-	referenceNumberOnly: 'Number only',
-	referenceRefused: 'Write one reference, such as [see @smith, p. 7] or @fig:map.',
+	referenceRefused: 'Write one reference, such as [@smith, p. 7] or @fig:map.',
 	atomHeld: "This has formatting it can't edit here. It is kept as it is."
 };
 
@@ -121,6 +119,8 @@ class AtomView implements NodeView {
 	#held: HTMLElement;
 	#controls: RefControls | undefined;
 	#node: PMNode;
+	/** Whether the panel has nothing to edit, so it does not open. */
+	#settled = false;
 	readonly #type: AtomType;
 
 	constructor(
@@ -300,7 +300,11 @@ class AtomView implements NodeView {
 		} else if (this.#type === 'ref') {
 			const { drawn, names } = Object.assign({}, ...decorations.map((d) => d.spec)) as RefDrawing;
 			mark.textContent = drawn ?? value;
-			this.#input.hidden = this.#controls!.sync(attrs.props as RefProps, names, strings);
+			const props = attrs.props as RefProps;
+			const cites = names === 'work';
+			this.#controls!.sync(cites ? props : undefined, strings);
+			this.#settled = names === 'target' && !props.items[0]!.suffix && !props.form;
+			this.#input.hidden = cites || this.#settled;
 			this.#input.placeholder = strings.referenceText;
 			this.#input.setAttribute('aria-label', strings.referenceText);
 		} else {
@@ -318,7 +322,7 @@ class AtomView implements NodeView {
 
 	selectNode(): void {
 		this.dom.classList.add('ProseMirror-selectednode');
-		this.#panel.hidden = false;
+		this.#panel.hidden = this.#settled;
 		this.#grow();
 		this.#fit();
 	}

@@ -123,8 +123,6 @@ export interface RefRow {
 interface Target {
 	pos: number;
 	kind: RefKind;
-	/** The figure's own kind, where it is a word of the writer's: `algorithm`. */
-	word?: string;
 	/** Its caption, heading or TeX. */
 	text: string;
 	label?: string;
@@ -156,14 +154,11 @@ function figureTarget(node: PMNode, pos: number): Target | undefined {
 		if (child.type.name === 'caption') caption = wordsOf(child);
 		else blocks.push(child);
 	});
-	const props = node.attrs.props as { kind?: unknown };
 	const label = labelOf(node);
 	if (!caption && !label) return undefined;
-	const word = typeof props.kind === 'string' ? props.kind : undefined;
 	const only = blocks.length === 1 ? blocks[0]!.type.name : '';
-	const own = only === 'island_block' ? 'table' : only === 'code_block' ? 'listing' : 'figure';
-	const kind = word === 'table' || word === 'listing' || word === 'figure' ? word : own;
-	return { pos, kind, ...(word && word !== kind && { word }), text: caption, label };
+	const kind = only === 'island_block' ? 'table' : only === 'code_block' ? 'listing' : 'figure';
+	return { pos, kind, text: caption, label };
 }
 
 const targetsOf = new WeakMap<PMNode, Target[]>();
@@ -209,9 +204,7 @@ function labelledWords(doc: PMNode): string {
 	let names = namesOf.get(doc);
 	if (names === undefined) {
 		const labelled = targetsIn(doc).filter((target) => target.label !== undefined);
-		names = JSON.stringify(
-			labelled.map(({ label, kind, word, text }) => [label, kind, word, text])
-		);
+		names = JSON.stringify(labelled.map(({ label, kind, text }) => [label, kind, text]));
 		namesOf.set(doc, names);
 	}
 	return names;
@@ -283,11 +276,6 @@ function entryName(entry: BibEntry, strings: RefStrings): string {
 		: (entry.title ?? entry.key);
 }
 
-const kindOf = (target: Target, strings: RefStrings): string =>
-	target.word
-		? target.word.charAt(0).toUpperCase() + target.word.slice(1)
-		: strings.refKind(target.kind);
-
 function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun): RefRow[] {
 	const strings = host.strings();
 	const out: RefRow[] = [];
@@ -305,7 +293,7 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 		});
 	}
 	for (const at of refTargets(leafDoc(host, state))) {
-		const kind = kindOf(at, strings);
+		const kind = strings.refKind(at.kind);
 		if (!matches(query, [at.text, kind, at.label, PREFIX[at.kind]])) continue;
 		out.push({ id: String(at.pos), name: at.text || kind, kind, target: { at } });
 	}
@@ -495,16 +483,15 @@ function drawing(
 		return { names, drawn: within ? strings.refSentence(who, within) : who };
 	}
 	const target = (it: Target) => {
-		const kind = kindOf(it, strings);
+		const kind = strings.refKind(it.kind);
 		// A caption's full stop would end the sentence that refers to it.
 		const text = it.text.replace(/\.$/, '');
-		if (!text) return kind;
-		return cut(form === 'bare' ? text : strings.refNamed(kind, text));
+		return text ? cut(strings.refNamed(kind, text)) : kind;
 	};
-	const parts = items.map(({ key, prefix, suffix }, i) => {
+	const parts = items.map(({ key, suffix }, i) => {
 		const it = found[i];
 		const name = !it ? `@${key}` : isEntry(it) ? work(it, it.year) : target(it);
-		return `${prefix ? `${prefix} ` : ''}${name}${suffix ? `, ${suffix}` : ''}`;
+		return suffix ? `${name}, ${suffix}` : name;
 	});
 	const line = parts.join('; ');
 	return { names, drawn: found.every((it) => it && !isEntry(it)) ? line : `[${line}]` };

@@ -209,7 +209,7 @@ export function runSlashItem(view: EditorView, name: string): void {
 	if (!next) return;
 	if ('cell' in next) focusFreshTable(view, next.cell);
 	else if ('atom' in next) openAtom(view, next.atom);
-	else if ('picture' in next) choosePicture(view, 'here');
+	else if ('picture' in next) choosePicture(view);
 }
 
 /**
