@@ -1,17 +1,23 @@
-// The VisualEditor's public props, declared once and read by both halves of the
+// The VisualEditor's public props and the verbs a mounted one carries, declared once and read by both halves of the
 // surface: `VisualEditor` (the door, which re-keys on `doc`) and
 // `VisualEditorInner` (the editor, which mounts once per key). A component cannot
 // export a type without a module script, and a type imported across the two would
 // make the pair circular, so the shape lives beside them instead.
 import type { Document, Quill, Addr, Diagnostic, FontFace, PathStep } from '@quillmark/wasm';
-import type { Place } from '../core/address.js';
+import type { DocPath, Landing, Place } from '../core/address.js';
 import type { AttachmentStore } from '../core/codec/index.js';
+import type { Delta } from '../core/codec/positions.js';
 import type { EditorErrorHandler } from '../core/errors.js';
-import type { ActiveLeaf, EditorChange } from './signals.js';
+import type { ActiveLeaf, CardId, CardOp, EditorChange } from './signals.js';
 import type { FormatDiagnostic, VisualStringsInput } from './strings.js';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from './review.js';
+import type { ReviewDrawn, ReviewEvent, ReviewItem, ReviewProjection } from './review.js';
 
 export interface VisualEditorProps {
+	/**
+	 * The document under edit, borrowed: the editor writes to it and never frees it. A new `doc`
+	 * remounts every field against it. A new `quill` without a new `doc` re-reads the schema but
+	 * leaves the mounted fields committing against the old one, and reports `rebind-ignored`.
+	 */
 	doc: Document;
 	/**
 	 * The schema this document is edited against. Borrowed for the surface's lifetime,
@@ -75,7 +81,9 @@ export interface VisualEditorProps {
 	onError?: EditorErrorHandler;
 	/**
 	 * External diagnostics, routed by `.path` and merged with `quill.validate`
-	 * and local commit errors. Warnings do not draw.
+	 * and local commit errors. Warnings do not draw. A workspace's `state.diagnostics` is
+	 * this list. `session.warnings` is a getter Svelte does not track, so a host that compiles
+	 * itself copies it (`[...session.warnings]`) after each update.
 	 */
 	diagnostics?: Diagnostic[];
 	/**
@@ -141,6 +149,8 @@ export interface VisualEditorProps {
 	 * no more, and an accepted one is plain text. A card an item names by index is read against
 	 * the cards as they stood when the list was set, so the item stays on its card through
 	 * `applyCardOps` and the reader's own card edits; an item whose card is gone draws nothing.
+	 * The editor keeps no record of the text an accepted item replaced, so a host that offers to
+	 * take the whole answer back keeps `doc.toStored()` from before it.
 	 */
 	review?: readonly ReviewItem[];
 	/**
@@ -172,4 +182,55 @@ export interface VisualEditorProps {
 	/** Merged onto the root. The theme derivation hangs off `data-qm-root`
 	 *  (core/theme.css), not this attribute. */
 	style?: string;
+}
+
+/**
+ * What a mounted `<VisualEditor>` carries, reached through `bind:this`. An edit made through a
+ * verb reports through `onChange` as the reader's own does. A call that lands or changes a card
+ * at a path or a `CardId` the editor does not hold does nothing and reports `target-unknown`
+ * through `onError`.
+ */
+export interface VisualEditorVerbs {
+	/** Land a preview pick: a caret where `at` carries a `pos` and the field can take one, the
+	 *  element where the path names one inside a list, and the field's focus otherwise. Opens the
+	 *  group holding the field. */
+	setCaret(at: Landing): Promise<void>;
+	/** Open the group holding `field`, scroll to it and focus it. */
+	focusField(field: DocPath): Promise<void>;
+	/** Open the group holding `field`, scroll to it and flash it without focusing it, so a touch
+	 *  screen raises no keyboard. */
+	revealField(field: DocPath): Promise<void>;
+	/** Flash `field` where it stands: no focus, no scroll, and nothing for a field in a closed
+	 *  group. For a change the host wrote. */
+	washField(field: DocPath): void;
+	/** Add a card of `kind` at index `at`, the end by default. Returns its `CardId`. */
+	insertCard(kind: string, at?: number): CardId | undefined;
+	removeCard(cardId: CardId): void;
+	/** Move a card one place up (`-1`) or down (`1`). Past either end, nothing. */
+	moveCard(cardId: CardId, dir: -1 | 1): void;
+	/** Make a card one of `kind` where it stands, keeping its fields, its body and its `$id`. */
+	setKind(cardId: CardId, kind: string): void;
+	/** Re-read the rich text at `field` after the host changed it in the document, as one step
+	 *  outside the reader's undo. `delta`, what the change did to the text, carries the caret. */
+	applyExternal(field: DocPath, delta?: Delta): void;
+	/** Re-read the cards' kinds, titles and form fields after the host changed them. */
+	refresh(): void;
+	/** Follow cards the host inserted, removed or moved in the document, in the order it made
+	 *  the changes, so every card that stays keeps its fields and caret. */
+	applyCardOps(ops: readonly CardOp[]): void;
+	/** Make the review item `id` current: open its group and scroll it to the middle of the
+	 *  view. `focus` also puts the caret in it. `false` for an item the editor does not draw. */
+	revealReview(id: string, opts?: { focus?: boolean }): Promise<boolean>;
+	/** Answer items as the answer card would, in document order, moving neither the focus nor the
+	 *  caret. `'all'` and `{ group }` accept no outdated item. Returns the ids answered. */
+	answerReview(
+		ids: readonly string[] | 'all' | { group: string },
+		action: 'accept' | 'dismiss'
+	): string[];
+	/** Write every open item into `target`, a clone of `doc` the host made, as accepting them all
+	 *  would. `doc` is not written and no hook fires. For a preview of the proposed page. */
+	projectReview(target: Document): ReviewProjection;
+	/** Make the next (`1`) or previous (`-1`) open item current, round from either end, with the
+	 *  caret in it unless `focus` is false, and within `group` where given. Resolves its id. */
+	stepReview(dir: 1 | -1, opts?: { focus?: boolean; group?: string }): Promise<string | undefined>;
 }

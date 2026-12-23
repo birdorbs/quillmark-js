@@ -152,7 +152,7 @@
 
 `Quiver.fromBuiltUrl(url, { seed })` is the partial case: the map answers first, the URL serves what it does not carry. A deployment that ships `latest.json` settles which catalog the process reads at deploy time rather than at cache-revalidation time. Seeded bytes are checked against the digest in their name exactly as fetched bytes are.
 
-[`MIGRATION.md`](MIGRATION.md) covers 0.16 → 0.19, leading with the removals whose only signal is a runtime `TypeError`: `buildPackage`, `fromPackage`, `warm`, `fromManifest`, and `resolve` becoming sync.
+[`MIGRATION.md`](https://github.com/birdorbs/quillmark-js/blob/d914179a15ff4e982bb9cf91029896b90ae39427/packages/quiver/MIGRATION.md) covers 0.16 → 0.19, leading with the removals whose only signal is a runtime `TypeError`: `buildPackage`, `fromPackage`, `warm`, `fromManifest`, and `resolve` becoming sync.
 
 **The `@quillmark/wasm` peer floor is `>=0.103.0-0`, and `getQuill` awaits the gate itself.** `init()` is the only door to `Quill` at that pin, so the materialization awaits it beside the tree load rather than leaving it a precondition of the call. The gate is memoized, so this is one instantiation shared with every other caller, overlapped with the fetch that pays for it.
 

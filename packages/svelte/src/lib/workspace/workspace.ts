@@ -170,6 +170,29 @@ function freeQuietly(session: LiveSession | undefined): void {
 
 const SAME: ReviewProjection = { ids: [], toProjection: (at) => at, toLive: (at) => at };
 
+/**
+ * One document's shell: it opens the session behind the mounted editor, compiles each edit (a
+ * card operation at once, typing once 120 ms pass without another), merges the diagnostics for
+ * the editor, links the caret and the page both ways, and compiles an open review for the
+ * preview alone.
+ *
+ * One workspace is one document: a host opens another by disposing this one and creating the
+ * next. It frees only the session it opened. The document and the quill stay the host's to free,
+ * after {@link Workspace.dispose} resolves, and so do storage, the choice of quill and the review
+ * list.
+ *
+ * ```ts
+ * const ws = createWorkspace({
+ * 	engine,
+ * 	quill,
+ * 	doc,
+ * 	editor: () => editor,
+ * 	preview: () => preview,
+ * 	onState: (next) => (now = next)
+ * });
+ * onDestroy(() => ws.dispose(tick).then(() => doc.free()));
+ * ```
+ */
 export function createWorkspace(opts: WorkspaceOptions): Workspace {
 	const { quill, doc } = opts;
 

@@ -14,7 +14,7 @@ The rules a change to `@quillmark/quiver` must keep, the reason behind each, and
 
 ## The index
 
-**`quiver.json` is the one name fetched `no-cache`.** Every other name carries a digest of what it names, so it is fetched `force-cache` and can never be stale. The same split is what a host owes the layer above, stated for a deploy in quillmark's [README](../../cli/README.md).
+**`quiver.json` is the one name fetched `no-cache`.** Every other name carries a digest of what it names, so it is fetched `force-cache` and can never be stale. The same split is what a host owes the layer above, stated for a deploy in quillmark.dev's [Deploy Quillmark App](https://quillmark.dev/app/deploy/#a-static-site).
 
 **The format is read before anything else is believed.** Skew is the ordinary case: a collection is packed by whatever copy the author's CI installs and read by the copy frozen inside each client. A reader skips fields it does not know, so an addition an older reader can do without keeps the format; a change an older reader would misread or refuse moves it, and a reader refuses any format but its own with the fix named.
 

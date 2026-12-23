@@ -28,7 +28,15 @@ const RENAMED: Record<string, string> = {
 	serve: 'app',
 	api: 'app-api',
 	'app-yaml': 'app-config',
-	'app-css': 'app-config'
+	'app-css': 'app-config',
+	'editor-regions': 'typst-backend',
+	'card-yaml': 'markdown-syntax'
+};
+
+/** A page an earlier release printed that lives on GitHub alone. */
+const GONE: Record<string, string> = {
+	'diagnostic-codes':
+		'https://github.com/birdorbs/quillmark/blob/main/prose/references/diagnostic-codes.md'
 };
 
 /** A page's `# ` title, its `> ` description and the commit its stamp names, if any. */
@@ -67,6 +75,8 @@ async function docs(args: Args, io: Io): Promise<Outcome> {
 	if (Object.hasOwn(RENAMED, name))
 		throw new Usage(`quillmark docs ${name} is now \`quillmark docs ${RENAMED[name]}\``);
 	const path = all.get(name) ?? all.get(name.toUpperCase());
+	if (path === undefined && Object.hasOwn(GONE, name))
+		throw new Usage(`quillmark docs has no page ${name}: it is at ${GONE[name]}`);
 	if (path === undefined)
 		throw new Usage(`quillmark docs has no page ${asked}: ${[...all.keys()].join(', ')}`);
 	process.stdout.write(await readFile(path, 'utf8'));

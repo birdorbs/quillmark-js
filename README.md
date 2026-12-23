@@ -1,60 +1,44 @@
 # quillmark-js
 
-The JavaScript packages for [Quillmark](https://github.com/birdorbs/quillmark), where the project and its issues live. Docs are at [quillmark.dev](https://quillmark.dev/), and the playground at [play.quillmark.dev](https://play.quillmark.dev/).
+The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a form people fill in and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
 
-Have a Typst project? [quillmark](packages/cli) turns it into an editable Word file, with Node 22 and nothing else installed. Run these in its directory:
+Try it in the [playground](https://play.quillmark.dev/), or with Node 22 or later:
+
+```sh
+npx quillmark@latest init letter
+cd letter && npx quillmark serve --watch --open
+```
+
+## Packages
+
+| To                                                     | Use                                                                                             |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Make a template, check it, and run it as a web app     | [`quillmark`](packages/cli)                                                                     |
+| Put the form and its live page in a Svelte app         | [`@quillmark/svelte`](packages/svelte)                                                          |
+| Load many templates, or many versions, in your own app | [`@quillmark/quiver`](packages/quiver)                                                          |
+| Offer writers a choice of fonts                        | [`@quillmark/fonts`](packages/fonts)                                                            |
+| Let several people edit one document                   | [`@quillmark/collab`](packages/collab)                                                          |
+| Render from JavaScript with no form                    | [`@quillmark/wasm`](https://www.npmjs.com/package/@quillmark/wasm), built in birdorbs/quillmark |
+
+[`playground`](packages/playground) is the private app at play.quillmark.dev.
+
+## A Typst project as a Word file
+
+Run these in the project's directory. The second writes `out/<name>.docx`.
 
 ```sh
 npx quillmark adopt main.typ
 npx quillmark render -f docx
 ```
 
-`render` writes `out/<name>.docx` through Typst's own layout, so templates, show rules and packages carry ([what carries over](https://quillmark.dev/quills/typst-backend/#word)). Word files that come out wrong are wanted: [send them](https://github.com/birdorbs/quillmark/discussions/2651).
+[Typst to Word](https://quillmark.dev/typst-to-word/) says what carries over.
 
-| Package                                |                                                                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@quillmark/svelte`](packages/svelte) | Editing and live-preview surfaces over a session, and the workspace that joins them.                                                  |
-| [`@quillmark/quiver`](packages/quiver) | Collections of quills, resolved and loaded.                                                                                           |
-| [`@quillmark/fonts`](packages/fonts)   | The font suite every client hands its engine, so a family a document names sets the same way everywhere.                              |
-| [`@quillmark/collab`](packages/collab) | Live editing: a `Document` bound to a shared Yjs state, and the session log its clients merge through.                                |
-| [`quillmark`](packages/cli)            | The quill author's toolchain and the app over quills: one bin to start, gate, look at, pack, serve and build, and the client it lays. |
-| [`playground`](packages/playground)    | The app that composes them, for a developer reading the library; deployed as the Pages site.                                          |
+## Claude Code plugin
 
-What a consumer can change without forking, and what is closed: [svelte/README §Customizing](packages/svelte/README.md#customizing).
+[`plugins/quillmark`](plugins/quillmark) builds a template from example documents, or from a Typst template. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark` ([more](packages/cli/README.md#building-a-quill-with-claude-code)).
 
-[`plugins/quillmark`](plugins/quillmark) is a Claude Code plugin that builds a quill from example documents, or wraps an existing Typst template as one. Install it with `/plugin marketplace add birdorbs/quillmark-js`, then `/plugin install quillmark@quillmark`. It carries the method alone: every command and reference it follows ships inside `quillmark`, so they match the release a quiver pins ([quillmark's README](packages/cli/README.md#building-a-quill-with-claude-code)).
+## Contributing and license
 
-## Development
+[CONTRIBUTING.md](CONTRIBUTING.md) has the commands and the rules. Apache-2.0: [LICENSE](LICENSE) and [NOTICE](NOTICE). The fonts in `@quillmark/fonts` keep [their own licences](packages/fonts/README.md#licences-and-provenance).
 
-```sh
-npm install                # one install, every package
-npm run dev                # the playground at :5173
-npm run dev:app            # the app's client from source at :5173
-npm run build              # quiver, svelte, fonts and collab → quillmark and the playground, in that order
-npm run site               # the fixture quills' app as a deploy serves it, into ./site
-npm test                   # every package's suite
-npm run check              # types, per package
-npm run lint               # prettier, over the repo
-npm run gate:fast          # lint, types and the checks through check:fonts, without a build
-npm run gate               # gate:fast, then build, bundle and the suite
-npm run check:docs         # every cross-doc section reference resolves
-npm run check:style        # the closed `--_qm-*` / `--pg-*` / `--st-*` scales
-npm run check:deps         # the dependency law
-npm run check:svelte       # the Svelte 5 forms, over every package that depends on svelte
-npm run check:fonts        # the font suite's files against its manifest
-npm run check:bundle       # the same scales, in a built consumer
-npm run check:pack         # each package's publish layout, linted by publint
-npm run check:registry     # each package's version against the registry's copy
-```
-
-Everything runs against the reference quill, [`fixtures/quills/showcase/1.0.0`](fixtures/quills/showcase), a dev fixture at the workspace root, never published (beside it sits `usaf_memo`, a held copy of a shipped quill; see [`fixtures/README.md`](fixtures/README.md)): it declares a field for every control the tier draws and three card kinds, so a surface is exercised against a schema rather than against a mock.
-
-A package whose JS a consumer imports peers `@quillmark/wasm` and never depends on it, so the consumer supplies the one copy whose linear memory the handles index into; a bundled terminal, imported by nobody, contains it instead, and pins it exactly. `check:deps` holds both halves and the rest of the graph (`scripts/check-deps.mjs`).
-
-## Invariants
-
-The rules each published package keeps, with the reason for each and the designs already rejected: [`svelte`'s](packages/svelte/prose/INVARIANTS.md), [`quiver`'s](packages/quiver/prose/INVARIANTS.md), [`fonts`'](packages/fonts/prose/INVARIANTS.md), [`collab`'s](packages/collab/prose/INVARIANTS.md) and [`quillmark`'s](packages/cli/prose/INVARIANTS.md) (the tool and its client). Work that is not settled lives in GitHub issues.
-
-## License
-
-Apache-2.0: [LICENSE](LICENSE) and [NOTICE](NOTICE). The font files `@quillmark/fonts` bundles keep their upstream licences: [its README](packages/fonts/README.md#licences-and-provenance).
+Pre-1.0: any release can change the API. [What that means](https://quillmark.dev/getting-started/why/#stability).

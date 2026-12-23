@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**`docs` prints fewer, shorter pages.** `card-yaml` prints `markdown-syntax` and `editor-regions` prints `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` names its address.
+
 **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages, whoever wrote it. It now leaves them and names them on stderr, so a script that picks up pages by a pattern reads the paths `render` prints instead. An output that is the document, one of its pictures or a `--font` is refused, where it was overwritten.
 
 **The `--json` report names the field at fault.** A diagnostic carries `path`, the field, card or body it is about, and `args`, the values its message quotes. Two spellings change: a diagnostic's `col` is `column`, and `check --regions` lists each coarse field as `{field, coveredBy}` rather than a pair. A script reading either reads the new one.
