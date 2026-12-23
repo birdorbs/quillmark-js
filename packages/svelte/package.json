@@ -1,6 +1,6 @@
 {
 	"name": "@quillmark/svelte",
-	"version": "0.56.0",
+	"version": "0.57.0",
 	"description": "Svelte 5 form editor and live page preview for Quillmark document templates.",
 	"repository": {
 		"type": "git",
