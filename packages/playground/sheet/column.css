@@ -444,3 +444,11 @@ body:has(.flat.column) .qm-select-content {
 .flat.column .qm-field:not([data-row], [data-title]) .qm-prose-block.qm-prose-block {
 	padding-block: 6px;
 }
+/* A number has the line to itself too, so its box grows past its least width as text's does. */
+.flat.column
+	[data-row]
+	> :is(.qm-field-stack, .qm-prop-stack)
+	.qm-input:not(.qm-array-table *, .qm-matrix *) {
+	width: fit-content;
+	min-width: min(100%, 10rem);
+}

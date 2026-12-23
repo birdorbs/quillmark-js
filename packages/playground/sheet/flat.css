@@ -777,3 +777,17 @@
 		forced-color-adjust: none;
 	}
 }
+/* On a phone a menu is as wide as its value and a long choice wraps, so none runs off screen. */
+@media (width < 40rem) {
+	body:has(.flat) .qm-select-content.qm-select-content {
+		box-sizing: border-box;
+		width: max(var(--bits-select-anchor-width, 0px), 10rem);
+		min-width: 0;
+		max-width: calc(100vw - 16px);
+		translate: none;
+	}
+	body:has(.flat) .qm-select-content [role='option'] {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
