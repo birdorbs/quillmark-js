@@ -1,6 +1,6 @@
 # Wrap a Typst Template
 
-<!-- birdorbs/quillmark 0d6efb6c021b7b6c308b12b61afa660faf859ea6, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a Typst template you already have into a Quillmark quill without rewriting it: adopt the template, declare its arguments as fields, and call it from the plate.
 

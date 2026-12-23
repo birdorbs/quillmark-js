@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-**`docs` prints fewer, shorter pages.** `card-yaml` prints `markdown-syntax` and `editor-regions` prints `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` names its address.
+**`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
 
 **A render deletes no files.** One that wrote PNG or SVG pages to `fig.png` deleted `fig-2.png` and any other file numbered like its pages, whoever wrote it. It now leaves them and names them on stderr, so a script that picks up pages by a pattern reads the paths `render` prints instead. An output that is the document, one of its pictures or a `--font` is refused, where it was overwritten.
 

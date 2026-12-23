@@ -1,6 +1,6 @@
 # Writing a Plate
 
-<!-- birdorbs/quillmark 0d6efb6c021b7b6c308b12b61afa660faf859ea6, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -162,7 +162,7 @@ Each row is `(id, title, held, value, path)`, in roster order, then any items an
 
 ### Papers
 
-Footnotes, equations, tables, figures, references and citations in a body are Typst's own elements, so the plate's `set` and `show` rules and its `numbering` reach them. A plate that draws a paper needs only to draw the bibliography:
+Figures, references and citations need engine 0.154 or later. These, and a body's footnotes, equations and tables, are Typst's own elements, so the plate's `set` and `show` rules and its `numbering` reach them. A plate that draws a paper needs only to draw the bibliography:
 
 ```typst
 #set heading(numbering: "1.1")
@@ -204,7 +204,7 @@ A card's `$path` ends in a separator, so appending a field name or `$body` spell
 
 A footnote, float or `#place` is never claimed from outside. Put the `qm.region` inside it: `#footnote[#qm.region("citation")[...]]`.
 
-`npx quillmark check --regions <quill> doc.md` lists every filled field no click reaches. A quill rendered only to files can skip claims.
+`npx quillmark check --regions <quill> doc.md` lists every filled field no click reaches. It reports them and does not fail the check. A quill rendered only to files can skip claims.
 
 ## Page setup
 
@@ -289,7 +289,7 @@ The first argument is the widget's name in the PDF, unique in the document. Pass
 
 PDF and Word render as one file. SVG and PNG render one file per page, and only they take a page selection. A PNG renders at 144 ppi unless the render's `ppi` option says otherwise; 300 suits print.
 
-Every PDF render aims for PDF/UA-1, the standard Section 508 checkers use. Where the document falls short, such as an image with no alt text, the render succeeds as a plain tagged PDF and warns with each reason. A document with form fields is always a plain tagged PDF.
+Every PDF render aims for PDF/UA-1, the standard Section 508 checkers use. Where the document falls short, such as an image with no alt text or a first heading below level 1, the render succeeds as a plain tagged PDF and warns with each reason. A document with form fields is always a plain tagged PDF.
 
 ### Word
 
@@ -307,4 +307,4 @@ A PDF's title is the render's `title` option, else the plate's `set document(tit
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/0d6efb6c021b7b6c308b12b61afa660faf859ea6/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/345652eb7b3fbc0f3807515b4f8d413c394d4728/docs/migrations/index.md) names the new version.

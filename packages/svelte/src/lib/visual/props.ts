@@ -203,8 +203,10 @@ export interface VisualEditorVerbs {
 	/** Flash `field` where it stands: no focus, no scroll, and nothing for a field in a closed
 	 *  group. For a change the host wrote. */
 	washField(field: DocPath): void;
-	/** Add a card of `kind` at index `at`, the end by default. Returns its `CardId`. */
+	/** Add a card of `kind` at index `at`, the end by default. Returns its `CardId`, or
+	 *  `undefined` where the quill seeds no card of that kind. */
 	insertCard(kind: string, at?: number): CardId | undefined;
+	/** Take the card out of the document. */
 	removeCard(cardId: CardId): void;
 	/** Move a card one place up (`-1`) or down (`1`). Past either end, nothing. */
 	moveCard(cardId: CardId, dir: -1 | 1): void;

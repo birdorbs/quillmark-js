@@ -1,6 +1,6 @@
 # PDF Form Quills
 
-<!-- birdorbs/quillmark 0d6efb6c021b7b6c308b12b61afa660faf859ea6, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Fill a PDF form you already have: ship the form's pages and a Form.yaml that places each field, and Quillmark fills them from the document.
 
@@ -20,7 +20,7 @@ my-form/
 
 Quillmark writes the fields fresh from `Form.yaml` over the background, and every field uses one style: a standard font in auto-sized black text.
 
-You need not write these by hand. [Claude Code](https://quillmark.dev/quills/claude-code/) makes all three from a fillable PDF, and so does the script it uses, on its own:
+You need not write these by hand. [Claude Code](https://quillmark.dev/quills/claude-code/) makes all three from a fillable PDF, and so does the script it uses, on its own. It works out the box positions and removes the form's own fields:
 
 ```sh
 npm install --save-dev quillmark

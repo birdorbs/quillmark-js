@@ -1,6 +1,6 @@
 # Quill Versioning
 
-<!-- birdorbs/quillmark 0d6efb6c021b7b6c308b12b61afa660faf859ea6, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 345652eb7b3fbc0f3807515b4f8d413c394d4728, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
 
 > Version Quillmark quills by what a change costs a stored document: when to bump PATCH, MINOR or MAJOR, and how documents pin a quill version.
 
