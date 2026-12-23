@@ -1,8 +1,8 @@
 <!--
   The page's quill and version: two axes over the quiver's catalog, which is in memory by the
   time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no loading
-  state of its own. The app has none: a reader chooses a form where a document starts, in
-  the drawer's New.
+  state of its own. The app draws it, without the reference, only where it keeps no
+  documents: with a drawer, a reader chooses a form where a document starts, in its New.
 
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
@@ -24,12 +24,14 @@
 		picked: { name: string; version: string } | undefined;
 		/** What the app calls a form: its title, else its name in words. */
 		labelOf: (name: string) => string;
+		/** Whether the quill's own name and version show, which only an author types. */
+		refs?: boolean;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
 	}
 
-	let { catalog, picked, labelOf, disabled, onPick }: Props = $props();
+	let { catalog, picked, labelOf, refs = true, disabled, onPick }: Props = $props();
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -66,10 +68,10 @@
 			<span class="only name" data-testid="pick-quill">{picked ? labelOf(picked.name) : ''}</span>
 		</div>
 	{/if}
-	{#if picked}
+	{#if picked && refs}
 		<span class="qm-readout ref" data-testid="pick-ref">{picked.name}</span>
 	{/if}
-	{#if versions.length > 1}
+	{#if refs && versions.length > 1}
 		<label class="field">
 			<span class="unseen">version</span>
 			<select
@@ -84,7 +86,7 @@
 				{/each}
 			</select>
 		</label>
-	{:else}
+	{:else if refs}
 		<div class="field">
 			<span class="unseen">version</span>
 			<span class="qm-readout version" data-testid="pick-version">{picked?.version ?? ''}</span>

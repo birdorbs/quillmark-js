@@ -1,5 +1,8 @@
 name: Quillmark playground
-description: Fill in an invoice, a letter or a status report in your browser, and download the finished PDF or Word document.
+description: Edit a form, get a PDF or Word file. Nothing leaves your browser.
 quills: .
 web:
-  links: { Docs: https://quillmark.dev/, GitHub: https://github.com/birdorbs/quillmark }
+  documents: false
+  links:
+    Make your own: https://quillmark.dev/getting-started/quickstart/
+    GitHub: https://github.com/birdorbs/quillmark

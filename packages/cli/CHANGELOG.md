@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`web.documents: false` in `app.yaml` makes an app that keeps nothing.** The page has no Documents drawer, no document names, no Save as file and no Open file, and stores nothing in the visitor's browser, for a public demo or a shared computer. The head offers the forms in a picker instead, an edited form is held while the tab is open, a reload starts from the example, and a phone opens on the page rather than the form. It is `true` by default, which changes nothing.
+
+**Picking another quill on the author's page while a field has focus** no longer logs an error to the console.
+
 **`docs` has fewer, shorter pages.** `docs card-yaml` and `docs editor-regions` exit 2 and name `markdown-syntax` and `typst-backend`, which hold what those pages did. `diagnostic-codes` is on GitHub, and `docs diagnostic-codes` exits 2 and names its address.
 
 **The app says when a document is not saved.** Where the browser refuses a save, as a full store does, the head says so and points at Save as file, the next edit tries again, and the page asks before it closes. It said nothing, and the edits were lost with the tab.
