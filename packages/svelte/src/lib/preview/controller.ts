@@ -235,15 +235,25 @@ export function createPreview(initial: PreviewSession, opts: PreviewOptions): Pr
 			});
 		bridge = createBridge(from, container, paintLoop.slots, pick, held, failed, {
 			from: links.from,
-			go(place) {
+			go(place, keyed) {
 				if (!current()) return;
 				// As a hop to a field does: a follow would pull the pane back at the next recompile.
 				followed = undefined;
 				cancelFollow();
 				bridge?.goTo(place);
+				if (keyed) readFrom(place.page);
 			}
 		});
 		if (pick) hover = createHover(from, container, paintLoop.slots, failed, links.jumps);
+	}
+	/** Take the focus to page `page`, so the next Tab goes on from where a jump led and not from the
+	 *  link it left. A jump within the page keeps it. */
+	function readFrom(page: number): void {
+		const el = paintLoop.slots[page]?.el;
+		if (!el || el.contains(document.activeElement)) return;
+		el.tabIndex = -1;
+		el.addEventListener('blur', () => el.removeAttribute('tabindex'), { once: true });
+		el.focus({ preventScroll: true });
 	}
 	function detach(): void {
 		bridge?.destroy();

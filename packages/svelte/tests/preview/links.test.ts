@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Links over the page, against a stubbed session: which click edits, which follows, and what the
 // browser is left to do. jsdom lays nothing out, so where a jump lands is measured on stubbed boxes.
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { LiveSession, PageLink } from '@quillmark/wasm';
 import { createPreview, type PreviewOptions } from '$lib/preview/controller';
 import { followable } from '$lib/preview/links';
@@ -132,6 +132,34 @@ it('with no editor, every click follows and each link is a stop', () => {
 	expect(anchors().map((a) => a.tabIndex)).toEqual([0, 0]);
 	const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 	expect(scrolled(() => anchors()[1]!.dispatchEvent(enter))).toBe(true);
+});
+
+it('a jump from the keyboard takes the focus to the page it led to, one on the page keeps it', () => {
+	mount([jump(1), jump(0)]);
+	const press = (i: number) => {
+		const a = anchors()[i]!;
+		a.focus();
+		scrolled(() => a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+	};
+	press(0);
+	expect(document.activeElement).toBe(container.querySelectorAll('.qm-page-slot')[1]);
+	press(1);
+	expect(document.activeElement).toBe(anchors()[1]);
+});
+
+it('washes the page a jump led to', () => {
+	HTMLElement.prototype.getAnimations = () => [];
+	HTMLElement.prototype.animate = () => ({}) as Animation;
+	onTestFinished(() => {
+		delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
+		delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
+	});
+	mount([jump(1)]);
+	scrolled(() => click());
+	const washed = [...container.querySelectorAll('.qm-page-slot')].map(
+		(page) => page.querySelectorAll('.qm-preview-wash').length
+	);
+	expect(washed).toEqual([0, 1]);
 });
 
 it('a jump ends the follow, so a recompile leaves the reader where it led', () => {

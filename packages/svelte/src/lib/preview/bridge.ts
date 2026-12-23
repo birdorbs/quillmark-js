@@ -10,6 +10,7 @@ import type { Landing } from '../core/address.js';
 import { take, type Awaitable, type PreviewSession } from '../core/session.js';
 import { openUrl, type Destination, type LinkPlace } from './links.js';
 import { lentTo, type PageSlot } from './paint.js';
+import { washPlace } from './wash.js';
 import {
 	boxesForField,
 	rectToPercent,
@@ -125,7 +126,8 @@ const meansTheLink = (ev: MouseEvent): boolean =>
 /** What a click on a link reads and does ({@link createBridge}). */
 export interface LinkClicks {
 	from(ev: Event): Destination | undefined;
-	go(place: LinkPlace): void;
+	/** `keyed` where no pointer pressed the link. */
+	go(place: LinkPlace, keyed: boolean): void;
 }
 
 export function createBridge(
@@ -146,7 +148,7 @@ export function createBridge(
 	function follow(to: Destination, ev: MouseEvent, late: boolean): void {
 		if ('place' in to) {
 			ev.preventDefault();
-			links?.go(to.place);
+			links?.go(to.place, ev.detail === 0);
 		} else if (late) openUrl(to.url);
 	}
 
@@ -242,6 +244,7 @@ export function createBridge(
 		}
 		const { x, y } = place;
 		centre(measure(slot, rectToPercent([x, y, x, y], slot.size)), port);
+		washPlace(slot, place);
 	}
 
 	// One `locate` waits on the session at a time, and the latest caret asked for since runs behind

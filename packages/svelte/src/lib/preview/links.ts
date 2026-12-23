@@ -3,7 +3,7 @@
 // the middle click and the link menu. What a click on one does is the bridge's (`bridge.ts`).
 import type { PageLink } from '@quillmark/wasm';
 import type { PreviewSession } from '../core/session.js';
-import { applyPercentRect, rectToPercent } from './geometry.js';
+import { applyPercentRect, hitRect, rectToPercent } from './geometry.js';
 import type { PageSlot } from './paint.js';
 
 const LINK_CLASS = 'qm-page-link';
@@ -122,13 +122,15 @@ export function createLinks(
 				if (page) page.push(link);
 				else byPage.set(link.page, [link]);
 			}
+			const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 			for (const slot of slots) {
 				const links = byPage.get(slot.page) ?? [];
 				if (!links.length && !planes.has(slot.el)) continue;
 				const plane = planeOf(slot);
 				let count = 0;
 				let before: Destination | undefined;
-				for (const link of links) {
+				const rects = links.map((link) => link.rect);
+				for (const [i, link] of links.entries()) {
 					const to = destinationOf(link);
 					if (!to) continue;
 					// An anchor stands across compiles, so one between a press and its release takes the
@@ -136,7 +138,9 @@ export function createLinks(
 					const a = (plane.children[count] ?? plane.appendChild(make())) as HTMLAnchorElement;
 					// A link broken over lines is a box a line, and one link to a keyboard.
 					set(a, to, before !== undefined && same(before, to));
-					applyPercentRect(a, rectToPercent(link.rect, slot.size));
+					// A link out keeps to its ink: the text around it is the writer's to click.
+					const rect = 'place' in to ? hitRect(rects, i, coarse) : link.rect;
+					applyPercentRect(a, rectToPercent(rect, slot.size));
 					before = to;
 					count++;
 				}

@@ -54,6 +54,34 @@ export function rectToPercent(rect: PdfRect, pageSize: PageSize): PercentRect {
 	};
 }
 
+/** The width a finger is given to hit, in PDF points. */
+const FINGER_PT = 20;
+
+/**
+ * Where a press on the link at `rects[i]` counts. Links stacked as a contents list is share the gap
+ * between them, so a press between two lines is the nearer one's. `coarse` widens one narrower than
+ * a finger, as far as halfway to its neighbour. `rects` are one page's.
+ */
+export function hitRect(rects: readonly PdfRect[], i: number, coarse: boolean): PdfRect {
+	const [x0, y0, x1, y1] = rects[i]!;
+	const height = y1 - y0;
+	const want = coarse ? Math.max(0, (FINGER_PT - (x1 - x0)) / 2) : 0;
+	const reach = { left: want, right: want, under: 0, over: 0 };
+	rects.forEach(([a0, b0, a1, b1], j) => {
+		if (j === i) return;
+		if (a0 < x1 && a1 > x0) {
+			const under = y0 - b1;
+			const over = b0 - y1;
+			if (under > 0 && under <= height) reach.under = Math.max(reach.under, under / 2);
+			if (over > 0 && over <= height) reach.over = Math.max(reach.over, over / 2);
+		} else if (b0 < y1 && b1 > y0) {
+			if (a1 <= x0) reach.left = Math.min(reach.left, (x0 - a1) / 2);
+			else reach.right = Math.min(reach.right, (a0 - x1) / 2);
+		}
+	});
+	return [x0 - reach.left, y0 - reach.under, x1 + reach.right, y1 + reach.over];
+}
+
 /** Position `el` absolutely at `pct`. */
 export function applyPercentRect(el: HTMLElement, pct: PercentRect): void {
 	Object.assign(el.style, {
