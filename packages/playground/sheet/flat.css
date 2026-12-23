@@ -734,6 +734,9 @@
 .flat .qm-group-panel-inner {
 	min-height: 0;
 	overflow: clip;
+}
+/* Room for a focus ring, which a shut section would show the top of its first box through. */
+.flat .qm-group.qm-open .qm-group-panel-inner {
 	overflow-clip-margin: 3px;
 }
 .flat .qm-date {
