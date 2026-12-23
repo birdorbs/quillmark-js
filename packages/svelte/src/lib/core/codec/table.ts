@@ -15,9 +15,15 @@
 // caller reaches the shape only through them.
 //
 // A cell is its own content unit: `marks` and `anchors` are UTF-16 offsets into that cell's
-// `text`, a `U+2028` in it a hard break, so it decodes and projects through the machinery a field
-// does (`cellSchema`).
-import type { Content, ContentAnchor, ContentMark, TableProps } from '@quillmark/wasm';
+// `text`, `islands` its equations and references in order, a `U+2028` in it a hard break, so it
+// decodes and projects through the machinery a field does (`cellSchema`).
+import type {
+	Content,
+	ContentAnchor,
+	ContentIsland,
+	ContentMark,
+	TableProps
+} from '@quillmark/wasm';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pmToContent } from './encode.js';
 import { HARD_BREAK, isTableProps, type IslandNodeAttrs } from './islands.js';
@@ -41,10 +47,11 @@ export interface CellIds {
 	block: string;
 }
 
-/** One cell of the grid: its slot's text, marks and anchors, its own layout, its ids. */
+/** One cell of the grid: its slot's text, marks, islands and anchors, its own layout, its ids. */
 export interface GridCell extends CellAttrs {
 	text: string;
 	marks: ContentMark[];
+	islands?: ContentIsland[];
 	anchors?: ContentAnchor[];
 	ids?: CellIds;
 }
@@ -74,6 +81,7 @@ export function gridOf(props: TableProps, slots: Record<string, Content> | null)
 				...attrs[slot],
 				text: content?.text ?? '',
 				marks: content?.marks ?? [],
+				...(content?.islands?.length && { islands: content.islands }),
 				...(content?.anchors?.length && { anchors: content.anchors }),
 				ids: { row: row.id, column, slot, block: content?.blocks[0]?.id ?? 'b0' }
 			};
@@ -180,9 +188,9 @@ export function islandOf(grid: TableGrid): { props: TableProps; slots: Record<st
 	};
 }
 
-/** A cell's own layout: every key beside its text, marks, anchors and ids. */
+/** A cell's own layout: every key beside its text, marks, islands, anchors and ids. */
 function cellAttrsOf(cell: GridCell): CellAttrs {
-	const { text: _t, marks: _m, anchors: _a, ids: _i, ...layout } = cell;
+	const { text: _t, marks: _m, islands: _s, anchors: _a, ids: _i, ...layout } = cell;
 	return layout;
 }
 
@@ -589,7 +597,7 @@ export function moveColumn(props: TableGrid, c: number, by: number): TableGrid {
 }
 
 /** `cell` holding no text, and nothing that stood on it. */
-function blankCell({ anchors: _anchors, ...cell }: GridCell): GridCell {
+function blankCell({ anchors: _anchors, islands: _islands, ...cell }: GridCell): GridCell {
 	return { ...cell, text: '', marks: [] };
 }
 
@@ -683,8 +691,8 @@ export function canMerge(props: TableGrid, block: CellBlock): boolean {
 
 /**
  * The block's cells as one, at its top-left: the text of each drawn cell holding any, in reading
- * order with its anchors, a line apiece, every other slot an empty one the span covers, alignment kept. The top-left
- * cell's alignment is the merged cell's. A block {@link canMerge} refuses comes back as it was.
+ * order with its islands and anchors, a line apiece, every other slot an empty one the span covers,
+ * alignment kept. The top-left cell's alignment is the merged cell's. A block {@link canMerge} refuses comes back as it was.
  */
 export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 	if (!canMerge(props, block)) return normalizeTable(props);
@@ -693,6 +701,8 @@ export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 	const rows = allRows(props);
 	let text = '';
 	const marks: GridCell['marks'] = [];
+	const islands: ContentIsland[] = [];
+	const islandId = minter([], 'isl-');
 	const anchors: NonNullable<GridCell['anchors']> = [];
 	for (let r = r0; r <= r1; r++)
 		for (let c = c0; c <= c1; c++) {
@@ -702,6 +712,7 @@ export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 			const at = text.length;
 			text += cell.text;
 			for (const m of cell.marks) marks.push({ ...m, start: m.start + at, end: m.end + at });
+			for (const island of cell.islands ?? []) islands.push({ ...island, id: islandId(island.id) });
 			for (const a of cell.anchors ?? [])
 				anchors.push({ ...a, start: a.start + at, end: a.end + at });
 		}
@@ -711,7 +722,13 @@ export function mergeCells(props: TableGrid, block: CellBlock): TableGrid {
 			const layout = withSpan(blankCell(cell), { colspan: 1, rowspan: 1 });
 			if (r !== r0 || c !== c0) return layout;
 			return withSpan(
-				{ ...layout, text, marks, ...(anchors.length && { anchors }) },
+				{
+					...layout,
+					text,
+					marks,
+					...(islands.length && { islands }),
+					...(anchors.length && { anchors })
+				},
 				{ colspan: c1 - c0 + 1, rowspan: r1 - r0 + 1 }
 			);
 		})
@@ -786,6 +803,7 @@ export function cellContent(cell: GridCell): Content {
 		text: cell.text,
 		blocks: [{ id: cell.ids?.block ?? 'b0', kind: 'para' }],
 		...(cell.marks.length && { marks: cell.marks }),
+		...(cell.islands?.length && { islands: cell.islands }),
 		...(cell.anchors?.length && { anchors: cell.anchors })
 	};
 }
@@ -820,8 +838,13 @@ function mapThrough(before: string, after: string, pos: number, assoc: 'before' 
  */
 export function cellFromDoc(doc: PMNode, prior: GridCell): GridCell {
 	const projected = pmToContent(doc);
-	const { anchors: held, ...rest } = prior;
-	const next: GridCell = { ...rest, text: projected.text, marks: projected.marks ?? [] };
+	const { anchors: held, islands: _islands, ...rest } = prior;
+	const next: GridCell = {
+		...rest,
+		text: projected.text,
+		marks: projected.marks ?? [],
+		...(projected.islands && { islands: projected.islands })
+	};
 	if (!held?.length) return next;
 	const at = (pos: number, assoc: 'before' | 'after') =>
 		mapThrough(prior.text, next.text, pos, assoc);
@@ -842,7 +865,12 @@ export function cellFromDoc(doc: PMNode, prior: GridCell): GridCell {
  * re-hydrate) without a flag. Marks compare structurally, as `reconcile.ts` states.
  */
 export function cellEqual(a: GridCell, b: GridCell): boolean {
-	return a.text === b.text && valueEqual(a.marks, b.marks) && valueEqual(a.anchors, b.anchors);
+	return (
+		a.text === b.text &&
+		valueEqual(a.marks, b.marks) &&
+		valueEqual(a.islands, b.islands) &&
+		valueEqual(a.anchors, b.anchors)
+	);
 }
 
 /** Whether two tables have the same rectangle, alignment, header and widths: the

@@ -45,6 +45,7 @@
 		fieldModels,
 		fieldTitle,
 		isContainer,
+		takesLines,
 		leafFlags,
 		mountKey,
 		optionalCell,
@@ -457,6 +458,7 @@
 						/>
 					{:else if kind === 'text'}
 						<TextField
+							multiline={takesLines(sub)}
 							label={named}
 							id={ids?.control}
 							describedBy={describes}

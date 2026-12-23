@@ -22,7 +22,8 @@ import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command } from 'prosemirror-state';
 import type { Transform } from 'prosemirror-transform';
 import { FOREIGN, isLineEnd } from './storable.js';
-import { takesLineBreak } from './schema.js';
+import { inLine, isLineIsland, type IslandNodeAttrs } from './islands.js';
+import { cellSchema, holdsIslands, isBlockSchema, takesLineBreak } from './schema.js';
 import { BODY_KEYS } from './shortcuts.js';
 
 /**
@@ -60,13 +61,36 @@ export function storeText(tr: Transform): boolean {
 	return at.length > 0;
 }
 
-/** {@link storeText} over every document a transaction leaves. */
+/**
+ * Hold a line's islands, on `tr`, to the ones a line stores: a picture or a footnote pasted or
+ * dropped into a one-line field, a field of lines or a table cell goes, and a display equation in
+ * a field is set in its line. A block leaf holds every inline island. `line` is the schema the line
+ * is for where `tr`'s document is read under another. Whether it wrote anything.
+ */
+export function lineIslands(tr: Transform, line: Schema = tr.doc.type.schema): boolean {
+	if (isBlockSchema(line) || !holdsIslands(line)) return false;
+	const at: { pos: number; node: PMNode; keep: boolean }[] = [];
+	tr.doc.descendants((node, pos) => {
+		if (node.type.name !== 'island_inline') return;
+		const { islandType, props } = node.attrs as IslandNodeAttrs;
+		const keep = isLineIsland(islandType);
+		const display = !!(props as { display?: unknown } | null)?.display;
+		if (!keep || (display && line !== cellSchema)) at.push({ pos, node, keep });
+	});
+	for (const { pos, node, keep } of at.reverse())
+		if (keep) tr.setNodeMarkup(pos, null, { ...node.attrs, props: inLine(node.attrs.props) });
+		else tr.delete(pos, pos + node.nodeSize);
+	return at.length > 0;
+}
+
+/** {@link storeText} and {@link lineIslands} over every document a transaction leaves. */
 export function linebreakPlugin(): Plugin {
 	return new Plugin({
 		appendTransaction(trs, _before, state) {
 			if (!trs.some((tr) => tr.docChanged)) return null;
 			const tr = state.tr;
-			return storeText(tr) ? tr : null;
+			const text = storeText(tr);
+			return lineIslands(tr) || text ? tr : null;
 		}
 	});
 }

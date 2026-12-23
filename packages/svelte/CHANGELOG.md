@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**A paper survives an edit, and the peer is `@quillmark/wasm` 0.154.0 or newer.** Figures and their captions, heading labels and `{.unnumbered}`, cross-references, citations, superscripts and subscripts are kept and drawn, where an edit anywhere in a body dropped a figure and a label, and a body holding a reference was read-only. A figure is a box with its caption as the last line of its content; Enter in the caption leaves it. A copy of something labelled, or the second half of a split heading, lets go of the label. No control makes a new figure or reference yet, or changes a label, a placement or a width: those are written in the document's markdown. Upgrade the two packages together: an earlier editor over 0.154 drops figures and labels at the first edit of a body, and its peer range does not warn.
+
+**A reference is edited in a panel, as an equation is.** Selecting one opens its markdown, such as `[see @smith, p. 7]`, and text that is no single reference is refused in place. `AtomStrings` gains `referenceText` and `referenceRefused`.
+
+**Equations and references stay in titles, list rows and table cells.** An edit of a one-line field or a cell deleted the equation in it, and an edit beside such a cell stopped the body saving. Each draws and edits there as in a body, and copies as its markdown.
+
+**A `bibliography` field is a box of several lines.** It takes a pasted `.bib` file, where a one-line input joined its lines.
+
 **The way out of the body is the leaf's description, not a drawn hint.** The pill that said "Esc, then Tab, to move on" over the body's last line is gone; the body's `aria-describedby` names the way out instead, so a screen reader says it on arriving. `LeaveStrings` is `leaveHint` alone, where it held `leaveTaught`, `leaveArmed`, `leaveNested` and `leaveLifted`, and `.qm-leave-hint` is heard and never drawn.
 
 **A paste or a keystroke no longer stops a field saving.** A character the store refuses, such as a bidi control or a vertical tab, lands as the nearest one it takes, in prose and in a table's cells, and markup whose island, code language or list start the store refuses lands as text or as the default. Before, the field kept drawing edits that never reached the document.

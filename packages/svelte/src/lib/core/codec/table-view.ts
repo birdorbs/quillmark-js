@@ -26,11 +26,14 @@ import { decode } from './decode.js';
 import { FIELD_KEYS, leafBaseKeymap, markKeymap, TABLE_KEYS as T } from './shortcuts.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linkPastePlugin } from './link-paste.js';
+import { atomKeymap } from './atoms.js';
+import { inlineIslandView } from './images.js';
+import { atomInputKeys, type AtomStrings } from './inline-atoms.js';
 import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
 import { TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
-import type { IslandNodeAttrs } from './islands.js';
+import { islandPastePlugin, type IslandNodeAttrs } from './islands.js';
 import { tableElement, tableText } from './table-copy.js';
 import { breakKeymap, linebreakPlugin } from './breaks.js';
 import { cellSchema } from './schema.js';
@@ -133,6 +136,8 @@ export const DEFAULT_TABLE_STRINGS: TableChromeStrings = {
  *  re-renders) and the callbacks that keep a nested view visible to the leaf. */
 export interface TableViewDeps {
 	strings: () => TableChromeStrings;
+	/** What an equation's and a reference's panel in a cell says. */
+	atomStrings?: () => AtomStrings;
 	/** Register a mounted cell view; the returned function unregisters it. */
 	register: (view: EditorView) => () => void;
 	/** A cell took focus; a focus event does not bubble to the leaf's own handler. */
@@ -245,12 +250,15 @@ function cellPlugins(
 ) {
 	return [
 		linebreakPlugin(),
+		islandPastePlugin(),
+		atomInputKeys(),
 		inputRulesPlugin(cellSchema),
 		undoRuleKeymap(),
 		linkPastePlugin(cellSchema.marks.link),
 		cellTablePastePlugin(paste),
 		dragMovePlugin(outer),
 		keymap(keys),
+		keymap(atomKeymap(cellSchema)),
 		keymap(leafBaseKeymap)
 	];
 }
@@ -1784,6 +1792,9 @@ class TableIslandView implements NodeView {
 					(grid) => this.pasteGrid(r, c, grid)
 				)
 			}),
+			nodeViews: {
+				island_inline: inlineIslandView(undefined, undefined, this.deps.atomStrings)
+			},
 			attributes: {
 				role: 'textbox',
 				'aria-multiline': 'true',
@@ -1885,7 +1896,13 @@ class TableIslandView implements NodeView {
 		const at = held ? { r: held.r0, c: held.c0 } : { r, c };
 		const cells = Array.from({ length: rowCount(grid) }, (_, y) => rowCells(grid, y));
 		const place = (prior: GridCell, cell: GridCell): GridCell =>
-			cellFromDoc(decode(cellContent({ text: cell.text, marks: cell.marks }), cellSchema), prior);
+			cellFromDoc(
+				decode(
+					cellContent({ text: cell.text, marks: cell.marks, islands: cell.islands }),
+					cellSchema
+				),
+				prior
+			);
 		const next = pasteCells(this.props(), at.r, at.c, cells, place);
 		this.clearSelection();
 		this.write(next, { r: at.r + cells.length - 1, c: at.c + columnCount(grid) - 1 });

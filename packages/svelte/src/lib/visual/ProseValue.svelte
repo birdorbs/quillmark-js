@@ -34,12 +34,13 @@
  An array element is one textblock whatever it declares, since Enter there is the
  repeater's, and a paste or a drop of several lines into one is a row per line, as Enter
  would open them, up to the array's `max:`, the last row taking what is left joined and
- then the row's text after the landing point (`lines`). There is no slash menu at either width, and no island view.
+ then the row's text after the landing point (`lines`). There is no slash menu at either width, and of
+ the islands only an equation and a reference have a view.
 
  A leaf over content it cannot edit is held (`fitsLeaf`): a narrowed one over anything
  but one plain paragraph, a plain one over anything but plain lines, where the decode
  would join or drop what is left over for the first keystroke to write back, and a block
- one over an island, which draws as its placeholder tag, an atom a keystroke deletes
+ one over any other island, which draws as its placeholder tag, an atom a keystroke deletes
  unseen. A held leaf draws its content on the block schema, read-only, with a note
  inside its box, and commits nothing. The hold is judged of what each mount and each
  replacement reads, so a write moving the value takes it or releases it.
@@ -47,15 +48,17 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model';
-	import { EditorState, Selection } from 'prosemirror-state';
+	import { EditorState, NodeSelection, Selection } from 'prosemirror-state';
 	import { EditorView } from 'prosemirror-view';
 	import {
+		arriving,
 		blockSchema,
 		createReconciler,
 		decode,
 		emptyContent,
 		fitsLeaf,
 		heldAttributes,
+		inlineIslandView,
 		joinLines,
 		leafSchema,
 		isParagraphsSchema,
@@ -234,7 +237,11 @@
 		if (!view || held) return undefined;
 		const { doc, schema } = view.state;
 		const end = doc.content.size - 1;
-		const joined = doc.replace(end, end, new Slice(decode(tail, schema).content, 1, 1));
+		const joined = doc.replace(
+			end,
+			end,
+			new Slice(arriving(doc, decode(tail, schema).content), 1, 1)
+		);
 		if (cap && capCount(joined, cap.trimEnd) > cap.max) return undefined;
 		return { content: pmToContent(joined), caret: pmToOffset(buildLineIndex(doc), end) };
 	}
@@ -310,11 +317,22 @@
 							})
 				});
 			};
+			/** Whether an atom of the line is selected: its keys are its panel's (`inline-atoms.ts`). */
+			const inAtom = () => mounted.state.selection instanceof NodeSelection;
 			/** Enter's split and the edge keys' join, where a row has `lines` to take them.
 			 *  Enter at the line's end is left to the repeater's insert, as is any key
 			 *  past the array's `max:`. */
 			const lineKey = (e: KeyboardEvent): boolean => {
-				if (!lines || held || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)
+				if (
+					!lines ||
+					held ||
+					inAtom() ||
+					e.isComposing ||
+					e.shiftKey ||
+					e.altKey ||
+					e.ctrlKey ||
+					e.metaKey
+				)
 					return false;
 				const { selection, doc } = mounted.state;
 				const end = doc.content.size - 1;
@@ -340,6 +358,7 @@
 					state: build(reconciler.last),
 					editable: () => !held,
 					...revealProps(lineClearance(mount)),
+					nodeViews: { island_inline: inlineIslandView(undefined, undefined, () => t.strings) },
 					attributes: () => {
 						const named = held ? heldNamed() : plainNamed();
 						return defaulted ? { ...named, 'data-default': '' } : named;
@@ -398,7 +417,7 @@
 								e.preventDefault();
 								return true;
 							}
-							onKey?.(e);
+							if (!inAtom()) onKey?.(e);
 							return false;
 						}
 					}

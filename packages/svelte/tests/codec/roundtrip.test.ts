@@ -1,6 +1,6 @@
 // Two structural properties the fixed-example suites miss:
 //   (1) decode → lower round-trip under a seeded generator over random block
-//       kinds / containers / breaks / marks:
+//       kinds / containers / breaks / marks / inline islands:
 //       `normalize(pmToContent(decode(rt))) == normalize(rt)`;
 //   (2) the chain the leaf actually runs, under the same generator:
 //       `decode → press → pmToContent → lower → apply`, asserting the
@@ -50,9 +50,9 @@ function rng(seed: number): () => number {
 // ── A small markdown content generator ───────────────────────────────────────
 // Markdown (not raw `Content`) is the source so every sample is a guaranteed-
 // valid content via `importMarkdown`: the generator explores line kinds, list/
-// quote containers, the hard break, inline marks, code fences and
-// nesting to three levels, while staying clear of islands (own round-trip concerns)
-// and mark-on-code overlap, a range no projection carries.
+// quote containers, figures, labels, the hard break, inline marks, equations, references, code
+// fences and nesting to three levels, while staying clear of block islands (own round-trip
+// concerns) and mark-on-code overlap, a range no projection carries.
 // At most one mark per word, so no overlap that would blur the property under test.
 //
 // The fence and the nesting are what the fixed suites cover apart and never cross:
@@ -63,6 +63,8 @@ function rng(seed: number): () => number {
 // off-by-one would show.
 const WORDS = ['alpha', 'beta', 'gamma', 'x', 'the', 'quick', '😀', '🎉', '漢字', '日本語'];
 const LANGS = ['', '', 'rust', 'typ', 'py'];
+
+const ATOMS = ['$x^2$', '[see @smith, p. 7]', '@fig:map', '[-@fig:map]', '@{roe}'];
 
 function pick<T>(r: () => number, arr: T[]): T {
 	return arr[Math.floor(r() * arr.length)];
@@ -78,6 +80,9 @@ function genInline(r: () => number): string {
 		else if (roll < 0.32) parts.push(`*${w}*`);
 		else if (roll < 0.42) parts.push(`\`${w}\``);
 		else if (roll < 0.48) parts.push(`[${w}](https://ex.com)`);
+		else if (roll < 0.54) parts.push(pick(r, ATOMS));
+		else if (roll < 0.57) parts.push(`${w}<sup>2</sup>`);
+		else if (roll < 0.6) parts.push(`${w}<sub>i</sub>`);
 		else parts.push(w);
 	}
 	return parts.join(' ');
@@ -120,10 +125,30 @@ function genList(r: () => number, depth: number, ordered: boolean): string {
 	return items.join(items.some((item) => item.includes('\n')) ? '\n\n' : '\n');
 }
 
+/** The braces that end a heading or a caption, sometimes: a label no other block wears. */
+function genBraces(r: () => number, kind: 'sec' | 'fig'): string {
+	const label = `#${kind}:${Math.floor(r() * 1e6)}`;
+	const roll = r();
+	if (roll < 0.4) return '';
+	if (roll < 0.7) return ` {${label}}`;
+	return kind === 'sec' ? ' {.unnumbered}' : ` {${label} .algorithm placement=top span=page}`;
+}
+
+/** A figure: a captioned fence, or blocks between tags with a caption or none. */
+function genFigure(r: () => number, depth: number): string {
+	const caption = `: ${genInline(r)}${genBraces(r, 'fig')}`;
+	if (r() < 0.4) return `${genFence(r)}\n\n${caption}`;
+	const tag = r() < 0.3 ? '<qm-figure columns="2">' : '<qm-figure>';
+	const inner = genBlocks(r, depth - 1, 1 + Math.floor(r() * 2));
+	const figure = `${tag}\n\n${inner}\n\n</qm-figure>`;
+	return r() < 0.7 ? `${figure}\n\n${caption}` : figure;
+}
+
 function genBlock(r: () => number, depth: number): string {
 	const kind = r();
 	if (kind < 0.26) return genInline(r); // paragraph
-	if (kind < 0.38) return `# ${genInline(r)}`; // heading
+	if (kind < 0.38) return `# ${genInline(r)}${genBraces(r, 'sec')}`; // heading
+	if (depth > 0 && kind < 0.44) return genFigure(r, depth);
 	if (kind < 0.54) return genFence(r);
 	if (kind < 0.62) return `${genInline(r)}\\\n${genInline(r)}`; // a hard break
 	if (depth === 0) return genInline(r);

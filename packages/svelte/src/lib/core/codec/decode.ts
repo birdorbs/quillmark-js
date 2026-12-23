@@ -11,6 +11,7 @@ import {
 	ISLAND_SLOT,
 	isBlockIsland,
 	isEditedIsland,
+	isLineIsland,
 	type IslandNodeAttrs
 } from './islands.js';
 import { descriptorOf, markKey, pmMarkFromContent } from './marks.js';
@@ -98,9 +99,9 @@ export function fitsPlain(rt: Content): boolean {
  * Whether a leaf so declared edits `rt` losing nothing: {@link fitsInline} narrowed, {@link
  * fitsPlain} plain and upstream's `isLines` on a leaf of `paragraphs`, past which the decode drops
  * what the first commit would store. On the block
- * schema, anything but a construct read and not edited (`isEditedIsland`) and an island where the
- * leaf mounts no island view (`islands`), which draws as a placeholder atom a keystroke deletes
- * unseen.
+ * schema, anything but a construct read and not edited (`isEditedIsland`) and, where the leaf
+ * mounts no view for them (`islands`), an island past those a line holds, which draws as a
+ * placeholder atom a keystroke deletes unseen.
  */
 export function fitsLeaf(
 	rt: Content,
@@ -110,11 +111,10 @@ export function fitsLeaf(
 	if (leaf.plaintext) return fitsPlain(rt);
 	if (leaf.paragraphs) return core().isLines(rt);
 	const islands = rt.islands ?? [];
-	if (!leaf.islands && islands.length) return false;
-	return islands.every((isl) => isEditedIsland(isl.type));
+	return islands.every((isl) => (leaf.islands ? isEditedIsland(isl.type) : isLineIsland(isl.type)));
 }
 
-/** Inline decode: one paragraph, containers and islands stripped. */
+/** Inline decode: one paragraph, containers stripped. */
 function decodeInline(
 	schema: Schema,
 	segments: Segment[],
@@ -123,8 +123,8 @@ function decodeInline(
 ): PMNode {
 	// An inline field is single-line: stray blocks and breaks join with a space. The break a
 	// trailing `\n` spells, and the empty block a trailing blank line opens, are dropped, so a first
-	// edit stores no space nobody typed. Islands are not representable inline: the slot char is
-	// dropped and its entry skipped.
+	// edit stores no space nobody typed. A schema with no island node drops the slot char and skips
+	// its entry.
 	const inline: PMNode[] = [];
 	const last = segments.length - 1;
 	segments.forEach((at, i) => {
@@ -191,14 +191,39 @@ function groupBlocks(
 			case 'quote':
 				out.push(schema.nodes.blockquote.create({ id }, inner(depth + 1)));
 				break;
-			default:
+			case 'figure':
+				out.push(
+					schema.nodes.figure.create(
+						{ id, props: container.attrs ?? {} },
+						captioned(schema, run, depth + 1, inner(depth + 1))
+					)
+				);
+				break;
+			case 'item':
+			case undefined:
 				// An item outside a list or a container no record names: a value nothing renders, so its
 				// blocks decode in place and the projection settles it.
 				out.push(...inner(depth + 1));
+				break;
+			default:
+				container satisfies never;
 		}
 		i = j;
 	}
 	return out;
+}
+
+/**
+ * A figure's children with its caption, the first caption block directly in it, as the caption node.
+ * `run` is the figure's blocks and `children` their nodes.
+ */
+function captioned(schema: Schema, run: Segment[], depth: number, children: PMNode[]): PMNode[] {
+	const caption = run.find((s) => s.block.kind === 'caption' && s.block.path?.length === depth);
+	if (!caption) return children;
+	const at = children.findIndex((n) => n.isTextblock && n.attrs.id === (caption.block.id || null));
+	return children.map((n, i) =>
+		i === at ? schema.nodes.caption.create({ id: n.attrs.id }, n.content, n.marks) : n
+	);
 }
 
 /** The items of one list: a `list_item` per run of blocks sharing the item id at `depth`. */
@@ -247,9 +272,17 @@ function makeLeaf(
 		}
 		case 'heading':
 			return schema.nodes.heading.create(
-				{ id, level: block.attrs.level },
+				{
+					id,
+					level: block.attrs.level,
+					label: block.attrs.label ?? null,
+					numbered: block.attrs.numbered !== false
+				},
 				buildInline(schema, seg, marks, cursor, 'heading')
 			);
+		// A figure's own caption becomes the caption node (`captioned`); any other reads as a
+		// paragraph, as a render reads it.
+		case 'caption':
 		case 'para': {
 			if (blockIslandSegment(seg, cursor))
 				return schema.nodes.island_block.create({ ...islandAttrs(cursor)!, block: id });
@@ -296,8 +329,8 @@ type InlineHost = 'paragraph' | 'heading' | 'inline' | 'plain';
 /**
  * Inline nodes for one segment: split text into maximal runs of a constant mark set, lower each
  * `U+FFFC` to an inline island node and each `U+2028` to a `hard_break`, or to a space in a host
- * that takes none (`schema.ts` §`takesLineBreak`). An inline host drops slots, keeping the island
- * cursor in step.
+ * that takes none (`schema.ts` §`takesLineBreak`). A schema with no island node drops slots,
+ * keeping the island cursor in step.
  */
 function buildInline(
 	schema: Schema,
@@ -343,7 +376,7 @@ function buildInline(
 			flush();
 			const attrs = islandAttrs(cursor);
 			resolve(pos);
-			if (attrs && host !== 'inline' && host !== 'plain' && schema.nodes.island_inline)
+			if (attrs && schema.nodes.island_inline)
 				out.push(schema.nodes.island_inline.create(attrs, null, buildMarkSet(schema, active)));
 			runKey = '\0slot';
 			continue;

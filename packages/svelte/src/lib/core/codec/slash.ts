@@ -19,6 +19,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { consuming, pickList, pickSubList, toCodeBlock, toHeading, wrapInQuote } from './blocks.js';
 import { mintIslandId } from './islands.js';
+import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 
 /**
@@ -120,11 +121,11 @@ const islandKey = new PluginKey<number>('quill-slash-island');
 
 /**
  * Whether a `/` just typed at `pos` opens a menu: only at a word boundary, so `and/or` and a URL
- * stay literal, and never in a code block.
+ * stay literal, and never in a code block or a caption.
  */
 function opensAt(state: EditorState, pos: number): boolean {
 	const $pos = state.doc.resolve(pos);
-	if (!$pos.parent.isTextblock || $pos.parent.type.spec.code) return false;
+	if (!$pos.parent.isTextblock || $pos.parent.type.spec.code || inCaption($pos)) return false;
 	if ($pos.parentOffset === 0) return true;
 	const before = state.doc.textBetween(pos - 1, pos);
 	return /\s/.test(before);

@@ -37,6 +37,7 @@
 		declaredContent,
 		ghostDefault,
 		isContainer,
+		takesLines,
 		optionalCell,
 		printedText,
 		renderedBoolean,
@@ -553,6 +554,7 @@
 				/>
 			{:else}
 				<TextField
+					multiline={takesLines(field.schema)}
 					value={display as string | undefined}
 					fallback={declared}
 					placeholder={none}

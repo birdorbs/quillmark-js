@@ -112,6 +112,7 @@
 		IdSeq,
 		baseType,
 		controlKind,
+		takesLines,
 		firstShortText,
 		declaredContent,
 		fieldTitle,
@@ -1358,6 +1359,7 @@
 						<ImageField value={rowShown(k)} onCommit={(v) => commitRow(k, v)} />
 					{:else}
 						<TextField
+							multiline={takesLines(items)}
 							bind:this={els[id]}
 							value={String(rowShown(k) ?? '')}
 							placeholder={id === standingId ? t.strings.arrayStanding : undefined}

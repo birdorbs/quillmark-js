@@ -68,7 +68,8 @@ li.ProseMirror-selectednode::after {
    blank line that doubles the leading and makes a short document read as a list of
    fragments. */
 .ProseMirror > * + *,
-.ProseMirror blockquote > * + * {
+.ProseMirror blockquote > * + *,
+.ProseMirror figure > * + * {
 	margin-top: var(--_qm-space-3);
 }
 
@@ -84,6 +85,18 @@ li.ProseMirror-selectednode::after {
 .ProseMirror blockquote {
 	padding-left: var(--_qm-space-3);
 	border-left: var(--_qm-vertical-width) solid var(--_qm-border);
+}
+
+/* A figure is its content and its caption in one frame, the edge a control's box draws: what
+   moves, copies and is deleted as one. The caption is the frame's label line. */
+.ProseMirror figure {
+	padding: var(--_qm-space-3);
+	border: var(--_qm-border-width) solid var(--_qm-border);
+	border-radius: var(--_qm-radius-inner);
+}
+.ProseMirror figcaption {
+	font-size: var(--_qm-text-label);
+	color: var(--_qm-ink-label);
 }
 
 /* ── The positive half ───────────────────────────────────────────────────────
@@ -153,10 +166,10 @@ li.ProseMirror-selectednode::after {
 	pointer-events: none;
 }
 
-/* A footnote and an equation draw as what their markdown writes: a footnote its
+/* A footnote, an equation and a reference draw as what their markdown writes: a footnote its
    reference mark, numbered in reading order off a counter each leaf resets, its note the
-   marker's title (`islands.ts`); an equation its TeX between its dollars, in the code
-   face. Each is an atom whose panel, its TeX or its note, hangs below the line while it
+   marker's title (`islands.ts`); an equation its TeX between its dollars and a
+   reference its own markdown, each in the code face. Each is an atom whose panel, its TeX, its markdown or its note, hangs below the line while it
    is selected, as an inline picture's alt input does, so the line keeps its height. */
 .ProseMirror {
 	counter-reset: qm-footnote;
@@ -165,7 +178,7 @@ li.ProseMirror-selectednode::after {
 	counter-increment: qm-footnote;
 	content: counter(qm-footnote);
 }
-.ProseMirror [data-qm-island='math'] {
+.ProseMirror :is([data-qm-island='math'], [data-qm-island='ref']) {
 	font-family: var(--_qm-font-mono);
 }
 .ProseMirror .qm-atom {

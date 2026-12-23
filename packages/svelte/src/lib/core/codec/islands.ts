@@ -15,6 +15,7 @@ import {
 } from 'prosemirror-model';
 import { Plugin, type EditorState, type Transaction } from 'prosemirror-state';
 import type { Content, ContentIsland, TableProps } from '@quillmark/wasm';
+import { core } from '../lifecycle.js';
 import { stores } from './storable.js';
 import { storableUrl } from './urls.js';
 
@@ -53,15 +54,17 @@ function islandDOM(node: PMNode): Record<string, string> {
 /**
  * The island types the content model names, each with whether its markup is a block (deciding the
  * node its slot decodes to) and whether a leaf edits it. A `Record` over the boundary's union, so a
- * member added upstream is a missing key here. Every known type is edited: a footnote and an
- * equation are atoms like an image, edited from their own view (`inline-atoms.ts`).
+ * member added upstream is a missing key here. Every known type is edited: a footnote, an equation
+ * and a reference are atoms like an image, edited from their own view (`inline-atoms.ts`). `line`
+ * is whether a one-line field, a table cell and a note hold one.
  */
 type KnownIsland = Exclude<ContentIsland['type'], `x-${string}`>;
-const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean }> = {
-	table: { block: true, edited: true },
-	image: { block: false, edited: true },
-	footnote: { block: false, edited: true },
-	math: { block: false, edited: true }
+const ISLANDS: Record<KnownIsland, { block: boolean; edited: boolean; line: boolean }> = {
+	table: { block: true, edited: true, line: false },
+	image: { block: false, edited: true, line: false },
+	footnote: { block: false, edited: true, line: false },
+	math: { block: false, edited: true, line: true },
+	ref: { block: false, edited: true, line: true }
 };
 
 /** Whether an island of `type` is block markup: a `table` stands alone in its block. */
@@ -72,6 +75,18 @@ export function isBlockIsland(type: ContentIsland['type']): boolean {
 /** Whether a leaf edits an island of `type`; one holding any other is held (`fitsLeaf`). */
 export function isEditedIsland(type: ContentIsland['type']): boolean {
 	return Object.hasOwn(ISLANDS, type) && ISLANDS[type as KnownIsland].edited;
+}
+
+/** Whether an island of `type` sits in a field of lines and in a table cell. */
+export function isLineIsland(type: ContentIsland['type']): boolean {
+	return Object.hasOwn(ISLANDS, type) && ISLANDS[type as KnownIsland].line;
+}
+
+/** An equation's props set in its line: one a line holds is no display equation, and only a display
+ *  equation has a label or a number. */
+export function inLine(props: unknown): unknown {
+	const { display: _d, label: _l, numbered: _n, ...rest } = props as Record<string, unknown>;
+	return rest;
 }
 
 /**
@@ -118,15 +133,50 @@ function isContent(value: unknown): value is Content {
 }
 
 /**
- * The text a copy carries for an inline island: an equation its TeX between the dollars that
- * write it, any other `undefined`.
+ * An island's Markdown where it has one that reads as text: an equation its TeX between the dollars
+ * that write it, a reference as the engine spells it, any other `undefined`.
  */
-export function islandText(node: PMNode): string | undefined {
-	if (node.type.name !== 'island_inline' || node.attrs.islandType !== 'math') return undefined;
-	const props = node.attrs.props as { tex?: unknown; display?: unknown } | null;
+export function islandSource(island: Pick<ContentIsland, 'type' | 'props'>): string | undefined {
+	if (island.type === 'ref')
+		return (
+			core().exportMarkdown({
+				text: ISLAND_SLOT,
+				blocks: [{ id: 'b0', kind: 'para' }],
+				islands: [{ ...island, id: 'isl-0' } as ContentIsland]
+			}) as string
+		).trim();
+	if (island.type !== 'math') return undefined;
+	const props = island.props as { tex?: unknown; display?: unknown } | null;
 	if (typeof props?.tex !== 'string') return undefined;
 	const fence = props.display ? '$$' : '$';
 	return `${fence}${props.tex}${fence}`;
+}
+
+/** The props of the one reference `markdown` spells, or `undefined` where it spells anything else. */
+export function refFromSource(markdown: string): unknown {
+	try {
+		const { text, islands } = core().importMarkdown(markdown).content;
+		const [island] = islands ?? [];
+		return text === ISLAND_SLOT && island?.type === 'ref' ? island.props : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** `text` with each slot as its island's {@link islandSource}, and nothing where it has none. */
+export function sourceText({ text, islands }: Pick<Content, 'text' | 'islands'>): string {
+	let i = 0;
+	return text.replaceAll(ISLAND_SLOT, () => {
+		const island = islands?.[i++];
+		return (island && islandSource(island)) ?? '';
+	});
+}
+
+/** The text a copy carries for an inline island ({@link islandSource}). */
+export function islandText(node: PMNode): string | undefined {
+	if (node.type.name !== 'island_inline') return undefined;
+	const { islandType, props } = node.attrs as IslandNodeAttrs;
+	return islandSource({ type: islandType, props } as ContentIsland);
 }
 
 /**
@@ -149,7 +199,7 @@ export const islandBlockSpec: NodeSpec = {
 	toDOM: (node) => ['div', islandDOM(node), `[${node.attrs.islandType || 'island'}]`]
 };
 
-/** Inline island node (an image, a footnote, an equation): a `U+FFFC` slot inside a `para` block. */
+/** Inline island node (an image, a footnote, an equation, a reference): a `U+FFFC` slot inside a `para` block. */
 export const islandInlineSpec: NodeSpec = {
 	group: 'inline',
 	inline: true,
@@ -160,12 +210,13 @@ export const islandInlineSpec: NodeSpec = {
 		tag: `${name}[data-qm-island]`,
 		getAttrs: (el: HTMLElement) => islandAttrsFromDOM(el, false)
 	})),
-	toDOM: inlineIslandDOM
+	toDOM: inlineIslandDOM,
+	leafText: (node) => islandText(node) ?? ''
 };
 
 /**
  * An inline island's DOM: a footnote its reference mark (number drawn by `prose.css`, note as
- * title), an equation its TeX between dollars, an image its tag.
+ * title), an equation its TeX between dollars, a reference as it is written, an image its tag.
  */
 function inlineIslandDOM(node: PMNode): DOMOutputSpec {
 	const attrs = node.attrs as IslandNodeAttrs;

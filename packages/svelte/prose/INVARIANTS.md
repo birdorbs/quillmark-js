@@ -52,6 +52,14 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 **The projection is total over the schema.** Every document the leaf's commands can reach projects to a valid `Content`; a projection the store refused would leave the leaf diverged from its field for the session. `tests/codec/roundtrip.test.ts` asserts it over the whole chain. What enters from outside the commands (typing, a paste, a drop, a table's cell) passes one text gate, `storeText`, which writes a character the store refuses as the nearest one it takes, and an island or an attribute read off markup is offered to the store itself (`stores`): a list of the store's rules restated here falls behind the store's.
 
+**What a leaf edits beside, it keeps.** Each leaf's schema holds every construct its field's content can, or the leaf is held read-only (`fitsLeaf`): a heading's label and numbering and a figure's attributes ride their nodes with no control drawn for them, since the first keystroke anywhere writes the whole projection back. A one-line field, a field of lines and a table cell hold equations and references because the store lets each hold them.
+
+**A label has one holder.** A split and a pasted copy each carry the label they came from, and a reference to a label held twice names neither, so the copy lets go of it and the block that stood before the edit keeps it (`labels.ts`). A label the content already held twice stays: which holder the writer meant is not the editor's to guess.
+
+**A figure's caption joins nothing.** A figure is isolating, and no key carries text across the caption's edges, because a join there would turn a line of the figure into its caption or the caption into prose; Enter in the caption leaves the figure instead.
+
+**A reference is edited as the markdown that spells it, and the engine reads it back.** Text that is not exactly one reference is refused and kept in the input. Rejected: a reader of the syntax here, which falls behind the engine's.
+
 **An applied commit leaves new block ids to the store.** A commit that lands as a change sends each block the store does not hold as a placeholder, and the nodes then take the ids the store holds, because the store does not mint an id it retired except on a write against the value it was minted on, which in practice is an undo: a writer naming a retired id, a model among them, is refused rather than landing on a stranger. The projection's own id for a new block is provisional, and a `replace` writes it as it stands.
 
 **A minted island id continues the field's `isl-{n}` sequence**, never a UUID or a clock, because the id is part of the document's canonical bytes.

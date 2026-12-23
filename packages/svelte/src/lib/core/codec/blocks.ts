@@ -16,13 +16,14 @@ import { chainCommands, splitBlock } from 'prosemirror-commands';
 import { sinkListItem } from 'prosemirror-schema-list';
 import { canJoin, findWrapping } from 'prosemirror-transform';
 import { withinNesting } from './nesting.js';
-import { takesLineBreak } from './schema.js';
+import { inCaption, takesLineBreak } from './schema.js';
 import { joinLists } from './touching.js';
 
-/** The head of a textblock: where a shorthand fires and a pick lands once its run is consumed. */
+/** The head of a textblock: where a shorthand fires and a pick lands once its run is consumed. Not
+ *  a caption's, the one line of its figure that stays what it is. */
 function atHead(state: EditorState): boolean {
 	const { $from, empty } = state.selection;
-	return empty && $from.parent.isTextblock && $from.parentOffset === 0;
+	return empty && $from.parent.isTextblock && $from.parentOffset === 0 && !inCaption($from);
 }
 
 /** Whether the caret's parent holds `type` in its block's place. `setBlockType` and
@@ -93,10 +94,16 @@ function wrapAt(tr: Transaction, pos: number, type: NodeType, attrs: Attrs | nul
 
 /**
  * `# `: the heading `level` deep. `list_item` is `block+`, so a heading inside an item is a shape
- * `importMarkdown` produces from `- # title`.
+ * `importMarkdown` produces from `- # title`. A heading already standing there keeps its label and
+ * its numbering.
  */
 export function toHeading(level: number): Command {
-	return retype('heading', { level });
+	return (state, dispatch) => {
+		const { type, attrs } = state.selection.$from.parent;
+		const { label, numbered } = attrs;
+		const kept = type.name === 'heading' ? { label, numbered } : null;
+		return retype('heading', { ...kept, level })(state, dispatch);
+	};
 }
 
 /**
@@ -247,7 +254,7 @@ function listAtItem(ordered: boolean, number: number | null, take = false): Comm
 export function pickList(ordered: boolean): Command {
 	return (state, dispatch) => {
 		const { $from, empty } = state.selection;
-		if (!empty || !$from.parent.isTextblock) return false;
+		if (!empty || !$from.parent.isTextblock || inCaption($from)) return false;
 		const size = $from.parent.content.size;
 		if (!size || $from.parentOffset < size) return wrapBlock(state, dispatch, ordered, null);
 		const { paragraph } = state.schema.nodes;

@@ -52,7 +52,9 @@ import {
 import { landedAsSent, lower, pmToContent, scanContent, scanDoc, spliceOf } from './encode.js';
 import { capPlugin, type TextCap } from './cap.js';
 import { islandPastePlugin, islandText } from './islands.js';
+import { atomKeymap } from './atoms.js';
 import { atomInputKeys, type AtomStrings } from './inline-atoms.js';
+import { labelPlugin } from './labels.js';
 import { anchorsFromContent, type AnchorPos } from './marks.js';
 import { contentEqual, createReconciler, type Reconciler } from './reconcile.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
@@ -72,6 +74,7 @@ import { valueDiffPlugin, valueSpans, type ValueProposal, type ValueState } from
 import { reviewCaretPlugin } from './review-caret.js';
 import {
 	blockSchema,
+	holdsIslands,
 	isBlockSchema,
 	isInlineSchema,
 	isParagraphsSchema,
@@ -762,23 +765,25 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		editable: () => !held,
 		attributes: () => (held ? heldNamed : defaulted ? defaultNamed : named),
 		...revealProps(clearance),
-		// Islands are block-schema only, so any other leaf mounts no node view at all.
-		nodeViews: block
-			? {
-					island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings),
-					island_block: tableNodeView({
-						strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
-						register: (cellView) => {
-							nested.add(cellView);
-							return () => nested.delete(cellView);
-						},
-						// A focus event does not bubble, so the leaf's `focus` handler never fires
-						// for a cell.
-						onCellFocus: () => opts.onFocus?.(addr),
-						clearance
-					})
-				}
-			: undefined,
+		nodeViews: {
+			...(holdsIslands(schema) && {
+				island_inline: inlineIslandView(opts.attachments, opts.imageStrings, opts.atomStrings)
+			}),
+			...(block && {
+				island_block: tableNodeView({
+					strings: opts.tableStrings ?? (() => DEFAULT_TABLE_STRINGS),
+					atomStrings: opts.atomStrings,
+					register: (cellView) => {
+						nested.add(cellView);
+						return () => nested.delete(cellView);
+					},
+					// A focus event does not bubble, so the leaf's `focus` handler never fires
+					// for a cell.
+					onCellFocus: () => opts.onFocus?.(addr),
+					clearance
+				})
+			})
+		},
 		dispatchTransaction: (tr) => {
 			const oldRt = reconciler.last;
 			const next = view.state.apply(tr);
@@ -853,7 +858,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
-					...(block ? [atomInputKeys()] : []),
 					anchorPlugin(seededAnchors),
 					...(review ? [review.plugin] : []),
 					valueDiff,
@@ -1301,9 +1305,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
  * plugin (`undo.ts`), then `afterHistory` plugins (the addressed leaf's anchor plugin), {@link
  * linebreakPlugin}, the markdown-shorthand input rules and their Backspace, the field keymap over
  * the base keymap, the URL paste that links a selection (`link-paste.ts`), the drag that moves
- * between leaves (`drag-move.ts`), and last the block
- * leaf's own shapes: the gap cursor, {@link pastAtomPlugin}, the island paste (`islands.ts`), table
- * paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
+ * between leaves (`drag-move.ts`), the island pair where the schema holds islands ({@link
+ * pastAtomPlugin}, the island paste of `islands.ts`), and last the block leaf's own shapes: the gap
+ * cursor, the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
  * (`tasks.ts`). A one-line leaf's paste joins its lines (`line-paste.ts`).
  *
  * Mark-shaped plugins read the schema rather than a flag: over a mark-free schema the shorthand
@@ -1343,16 +1347,17 @@ export function proseLeafPlugins(
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
 	if (!opts.noInputRules) list.push(inputRulesPlugin(schema), undoRuleKeymap());
+	if (holdsIslands(schema)) list.push(atomInputKeys());
 	list.push(keymap(editorKeymap(schema, opts.inline, !!opts.slash)));
 	list.push(keymap(leafBaseKeymap));
 	if (schema.marks.link) list.push(linkPastePlugin(schema.marks.link));
 	list.push(dragMovePlugin());
+	if (holdsIslands(schema)) list.push(pastAtomPlugin(), islandPastePlugin());
 	// Each answers to something only the block schema holds.
 	if (isBlockSchema(schema))
 		list.push(
 			gapCursor(),
-			pastAtomPlugin(),
-			islandPastePlugin(),
+			labelPlugin(),
 			tablePastePlugin(),
 			tableCopyPlugin(),
 			markdownPastePlugin(),
@@ -1504,6 +1509,7 @@ function editorKeymap(schema: Schema, inline: boolean, slash?: boolean): Record<
 		// node; a declined key is the browser's native `<br>`).
 		map['Enter'] = () => true;
 		map['Shift-Enter'] = () => true;
+		Object.assign(map, atomKeymap(schema));
 	} else {
 		// Each binding falls through to `baseKeymap` when no link claims the key.
 		Object.assign(map, bodyKeymap(schema, slash));

@@ -322,6 +322,11 @@ export function controlKind(f: QuillFieldSchema): ControlKind {
 	}
 }
 
+/** Whether a `text` control's value runs over lines: a `bibliography`, a `.bib` file's text. */
+export function takesLines(f: QuillFieldSchema | undefined): boolean {
+	return !!f && baseType(f) === 'bibliography';
+}
+
 /** The discriminant cell of a variant container, off the boundary's own constant: it
  *  crosses inside untyped container data with no type to read it off, so a literal here
  *  would be a second spelling of a reserved key. No variant may declare it. */
@@ -627,7 +632,11 @@ export function shortCell(sub: QuillFieldSchema): boolean {
 	const kind = controlKind(sub);
 	if (kind === 'prose') return textKind(sub)?.shape === 'line';
 	return (
-		kind === 'text' || kind === 'enum' || kind === 'number' || kind === 'boolean' || kind === 'date'
+		(kind === 'text' && !takesLines(sub)) ||
+		kind === 'enum' ||
+		kind === 'number' ||
+		kind === 'boolean' ||
+		kind === 'date'
 	);
 }
 
@@ -641,7 +650,7 @@ export function firstShortText(
 ): string | undefined {
 	const named = Object.entries(cells ?? {}).find(([, sub]) => {
 		const kind = controlKind(sub);
-		return kind === 'text' || (kind === 'prose' && shortCell(sub));
+		return (kind === 'text' || kind === 'prose') && shortCell(sub);
 	});
 	if (!named) return undefined;
 	return titleText(own(values, named[0])).trim() || undefined;
@@ -929,7 +938,7 @@ export interface PlacedField {
 function packable(f: FieldModel): boolean {
 	if (!f.compact) return false;
 	if (isContainer(f.control)) return false;
-	return f.control !== 'prose' || f.inline;
+	return f.control === 'prose' ? f.inline : !takesLines(f.schema);
 }
 
 /**

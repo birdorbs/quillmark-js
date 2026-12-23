@@ -34,6 +34,7 @@ import { atomKeymap } from './atoms.js';
 import { blockKeymap } from './blocks.js';
 import { breakKeymap } from './breaks.js';
 import { codeKeymap } from './code.js';
+import { figureKeymap } from './figure.js';
 import { listKeymap } from './lists.js';
 import { listMoveKeymap } from './list-move.js';
 import { armLeave } from './leave.js';
@@ -83,6 +84,7 @@ export function bodyKeymap(schema: Schema, slash?: boolean): Record<string, Comm
 	return chainKeymaps(
 		...links,
 		blockKeymap(schema),
+		figureKeymap(schema),
 		codeKeymap(schema),
 		breakKeymap(schema),
 		listKeymap(schema),
