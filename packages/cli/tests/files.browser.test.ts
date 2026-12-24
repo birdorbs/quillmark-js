@@ -1,7 +1,7 @@
 /**
  * The app's document file as a reader meets it (INVARIANTS §"A file carries the document"): a
  * public build served and driven in one browser profile, through an edit, Download editable copy, a
- * delete, the file dropped back on the page, a file that is no document, and a reload.
+ * print, a delete, the file dropped back on the page, a file that is no document, and a reload.
  *
  * What it may assert is what TESTING.md §Assertions allows: presence against absence. The one
  * value it compares is the text it typed itself.
@@ -93,6 +93,22 @@ const SAVE = `(async () => {
 	return { text: blob ? await blob.text() : '', name: name ?? '' };
 })()`;
 
+/** Print, each way out of the page stubbed: what reached one is the PDF, never the page. */
+const PRINT = `(async () => {
+	${PRELUDE}
+	const sent = [];
+	document.addEventListener('load', (event) => {
+		const frame = event.target;
+		if (frame instanceof HTMLIFrameElement) frame.contentWindow.print = () => sent.push(frame.src);
+	}, true);
+	window.open = (url) => (sent.push(url), window);
+	window.print = () => sent.push('the page');
+	(await until(() => by('print')?.disabled === false && by('print'))).click();
+	await until(() => sent.length);
+	const bytes = new Uint8Array(await (await fetch(sent[0])).arrayBuffer());
+	return { times: sent.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
+})()`;
+
 /** Delete the document from the drawer, as a hand does, leaving the example on screen. */
 const DELETE = `(async () => {
 	${PRELUDE}
@@ -129,6 +145,7 @@ let server: Server;
 
 let aimed: boolean;
 let saved: Saved;
+let printed: { times: number; head: string };
 let deleted: Seen;
 let opened: Seen;
 let refused: Seen;
@@ -149,6 +166,7 @@ beforeAll(async () => {
 		aimed = await page.evaluate<boolean>(AIM);
 		await page.type(TYPED);
 		saved = await page.evaluate<Saved>(SAVE);
+		printed = await page.evaluate<typeof printed>(PRINT);
 		deleted = await page.evaluate<Seen>(DELETE);
 		opened = await page.evaluate<Seen>(dropped(saved));
 		refused = await page.evaluate<Seen>(NOT_A_DOCUMENT);
@@ -167,6 +185,11 @@ describe("the app's document file", () => {
 		expect(aimed, 'a field takes the caret').toBe(true);
 		expect(saved.text, 'the file carries the edit').toContain(TYPED.trim());
 		expect(saved.name, 'the file is named').not.toBe('');
+	});
+
+	it('prints the document as its PDF, once', () => {
+		expect(printed.times).toBe(1);
+		expect(printed.head).toBe('%PDF-');
 	});
 
 	it('opens the file dropped on the page, kept, once the drawer has lost it', () => {
