@@ -33,13 +33,22 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
+	import type {
+		CoreSurface,
+		Diagnostic,
+		Document,
+		Engine,
+		FontFace,
+		Quill,
+		WorkerEngine
+	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
 	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
 		Landing,
+		PreviewSession,
 		Workspace,
 		WorkspaceState
 	} from '@quillmark/svelte';
@@ -63,7 +72,7 @@
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
-	import { paperOf, print } from './print';
+	import { paperOf, wayToPaper } from './print';
 	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
@@ -94,11 +103,19 @@
 
 	/** The document on screen, and the workspace over it. */
 	interface Mounted extends Opened {
-		ws: Workspace;
+		ws: Workspace<PreviewSession>;
+	}
+
+	/** A file the engine wrote, and the size of its first page. */
+	interface Emitted {
+		bytes: Uint8Array;
+		name: string;
+		type: string;
+		first: { widthPt: number; heightPt: number };
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
-	let engine: Engine | undefined;
+	let engine: Engine | WorkerEngine | undefined;
 	let quiver: Quiver | undefined;
 	let core: CoreSurface | undefined;
 
@@ -117,7 +134,7 @@
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
-	let live = $state.raw<WorkspaceState | undefined>();
+	let live = $state.raw<WorkspaceState<PreviewSession> | undefined>();
 	/** The faces the suite offers the editor's font picker, once a session has loaded them. */
 	let fonts = $state.raw<FontFace[]>([]);
 	/** The document as text, kept across an open that materialized no quill. */
@@ -251,14 +268,14 @@
 	/** The open in progress; the loser of two overlapping opens drops what it built. */
 	let turn = 0;
 
-	function loadFaces(from: Engine, quill: Quill, mine: number): void {
+	function loadFaces(from: Engine | WorkerEngine, quill: Quill, mine: number): void {
 		void facesFor(from, quill).then((faces) => {
 			if (mine === turn) fonts = faces;
 		});
 	}
 
 	/** Take in what the workspace over the document on screen reports. */
-	function track(state: WorkspaceState, at: Mounted, mine: number): void {
+	function track(state: WorkspaceState<PreviewSession>, at: Mounted, mine: number): void {
 		const had = live?.session;
 		live = state;
 		thrown = [];
@@ -268,8 +285,8 @@
 			phase = { kind: 'ready' };
 			loadFaces(engine!, at.quill, mine);
 		} else if (state.status === 'trapped') {
-			// The strip over the paint says why; the picker stands free, though every open
-			// after a trap ends the same way.
+			// The strip over the paint says why; the picker stands free, since the next open
+			// starts another Worker. In the single file it ends the same way.
 			phase = { kind: 'ready' };
 		} else if (!state.session && state.status === 'refused') {
 			// Failed with the surfaces up: the head says the state, and the strip over the
@@ -300,7 +317,7 @@
 			held = undefined;
 			thrown = [];
 			carried = next.carry.stranded;
-			const ws = createWorkspace({
+			const ws = createWorkspace<PreviewSession>({
 				engine: from,
 				quill: next.quill,
 				doc: next.doc,
@@ -399,43 +416,57 @@
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
-	function emit(
-		format: 'pdf' | 'docx',
-		verb: typeof emitting
-	): { bytes: Uint8Array; name: string; type: string } | undefined {
+	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
 		const session = live?.session;
 		if (!at || !session) return undefined;
 		const was = unemitted;
-		emitting = verb;
+		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		let file: Emitted | undefined;
+		let failed: Diagnostic[] = [];
 		try {
-			const [artifact] = session.render({ format }).artifacts;
+			const first = session.pageSize(0);
+			const [artifact] = (await session.render({ format })).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			unemitted = [];
-			const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
-			return { bytes: artifact.bytes, name: `${stem}.${format}`, type: artifact.mimeType };
+			const { bytes, mimeType: type } = artifact;
+			file = { bytes, name: `${stem}.${format}`, type, first };
 		} catch (err) {
-			unemitted = diagnosticsOf(err);
-			return undefined;
-		} finally {
-			// The editor's diagnostics carry the emit's, and are re-read at a compile.
-			if (was.length || unemitted.length) at.ws.wrote(true);
+			failed = diagnosticsOf(err);
 		}
+		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
+		if (open !== at) return file;
+		emitting = verb;
+		unemitted = failed;
+		// The editor's diagnostics carry the emit's, and are re-read at a compile.
+		if (was.length || unemitted.length) at.ws.wrote(true);
+		return file;
 	}
 
-	function download(format: 'pdf' | 'docx'): void {
-		const file = emit(format, 'Download');
+	async function download(format: 'pdf' | 'docx'): Promise<void> {
+		const file = await emit(format, 'Download');
 		if (file) save(file.bytes, file.name, file.type);
 	}
 
-	async function printPdf(): Promise<void> {
-		const file = emit('pdf', 'Print');
-		const session = live?.session;
-		if (!file || !session) return;
-		const paper = paperOf(session.pageSize(0));
-		if (paper) say(`Load ${paper} paper and print at 100%.`, 12_000);
-		if (!(await print(file.bytes, file.name)))
-			say('The browser blocked the print tab. Download the PDF and print it.', 6000);
+	/** Whether a print is on its way, so a second press opens no second dialog. */
+	let printing = false;
+
+	async function printPdf(ready?: Emitted): Promise<void> {
+		if (printing) return;
+		printing = true;
+		const way = wayToPaper();
+		try {
+			const file = ready ?? (await emit('pdf', 'Print'));
+			if (!file) return way.drop();
+			const paper = paperOf(file.first);
+			if (paper) say(`Load ${paper} paper and print at 100%.`, 12_000);
+			const went = await way.send(file.bytes, file.name);
+			if (went === 'late')
+				say('The PDF is ready.', 20_000, { name: 'Print', run: () => printPdf(file) });
+			else if (went === 'blocked')
+				say('The browser blocked the print tab. Download the PDF and print it.', 6000);
+		} finally {
+			printing = false;
+		}
 	}
 
 	/** A pick is a different document, so nothing crosses. */
@@ -915,10 +946,13 @@
 	let formats: HTMLElement | undefined = $state.raw();
 	/** What Copy link did, said in the toast for a moment. */
 	let said = $state.raw<string | undefined>();
+	/** What the toast offers to do about it. */
+	let offered = $state.raw<{ name: string; run: () => unknown } | undefined>();
 	let saidTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function say(text: string, ms: number): void {
+	function say(text: string, ms: number, offer?: typeof offered): void {
 		said = text;
+		offered = offer;
 		clearTimeout(saidTimer);
 		saidTimer = setTimeout(() => (said = undefined), ms);
 	}
@@ -1554,7 +1588,20 @@
 
 <div class="toasts">
 	{#if said}
-		<div class="toast" role="status" data-testid="toast">{said}</div>
+		<div class="toast" role="status" data-testid="toast">
+			<span>{said}</span>
+			{#if offered}
+				{@const { name, run } = offered}
+				<button
+					type="button"
+					data-testid="toast-act"
+					onclick={() => {
+						said = undefined;
+						void run();
+					}}>{name}</button
+				>
+			{/if}
+		</div>
 	{/if}
 	{#if undone}
 		<div class="toast" role="status" data-testid="undo-toast">
