@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.10.1 - 2026-12-24
+
 **`leave()` waits for what is typed while it saves.** An edit still queued for the log as the last save landed was dropped without a word.
 
 **`localLog` with no room to compact goes on.** An append whose entry was stored but whose compaction found the storage full was reported as failed, written again on each retry, and ended the session as lost.

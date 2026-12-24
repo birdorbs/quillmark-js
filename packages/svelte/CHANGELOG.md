@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.58.0 - 2026-12-24
+
 ### Breaking
 
 - **`bibliographyAdd` is `bibliographyFile`** in `VisualStrings`, the button that chooses a file. New to translate beside it: `bibliographyRefused`, `bibliographyHeld`, `bibliographyAll` and `bibliographyCancel`.
