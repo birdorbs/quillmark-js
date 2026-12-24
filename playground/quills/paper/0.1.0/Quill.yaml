@@ -58,7 +58,7 @@ schema:
             location: { type: richtext, description: City and country. }
             email: { type: text, description: Prints as a mailto link. }
         example:
-          - { name: Mara Ellison, department: Department of Physics, organization: Harbor University }
+          - { name: Dolores Sitamet, department: Department of Physics, organization: University of Birdorbs }
       abstract:
         type: richtext
         shape: blocks
