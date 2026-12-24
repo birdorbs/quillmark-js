@@ -1,10 +1,10 @@
 # app.yaml and app.css reference
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
-Two optional files configure [Quillmark App](app.md). `app.yaml` names it and sets which quills it serves, and `app.css` themes it. Both sit beside `quills/`, and `npx quillmark check` validates both.
+Two optional files configure [Quillmark App](app.md). `app.yaml` names it and sets which quills it serves, and `app.css` themes it. Both sit beside `quills/`. Run there, `npx quillmark check` validates `app.yaml` and the theme it loads. It does not check an `app.css` with no `app.yaml` beside it, though `serve` and `build` still refuse a bad one.
 
 ## app.yaml
 

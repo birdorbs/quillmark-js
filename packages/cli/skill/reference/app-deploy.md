@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the HTTP API.
 
@@ -10,7 +10,6 @@
 |---|---|---|
 | Command | `npx quillmark build` | `npx quillmark serve` |
 | Host | Anything that serves files | Runs Node.js 22 or later |
-| Web page | Yes | Yes |
 | [HTTP API](app-api.md) | No | Yes |
 | What it costs to run | Nothing beyond file hosting | About 1.5 GiB of memory per render worker |
 
@@ -159,14 +158,10 @@ limits:
   render_timeout_ms: 30000
 ```
 
-[Run in production](https://quillmark.dev/integration/operations/) explains why a render needs these bounds.
-
 ## For an organization
 
-A set of quills for a department or a whole organization is one repository and one deploy.
-
-- **One folder holds every quill.** Each is a directory under `quills/`, and a change arrives as a pull request that `npx quillmark check` gates in CI.
+- **One repository and one deploy hold every quill.** Each is a directory under `quills/`, and a change arrives as a pull request that `npx quillmark check` gates in CI.
 - **A released quill version never changes.** A revision is a new version directory beside the old one, and a document someone saved keeps opening in the version it was written for while you serve that version. Once it is gone, the document opens in the newest one, with a note. [Version a quill](versioning.md) has the rules.
-- **Sign-in stays with your proxy.** The app has no accounts. Put the static site or the server behind the proxy or gateway that already handles your single sign-on.
+- **Sign-in stays with your proxy.** The app has no accounts, so put it behind the proxy or gateway that already handles your single sign-on.
 - **What people type stays in their browser.** Only a call to the API sends a document to the server, and `api.enabled: false` in `app.yaml` turns the API off.
 - **It runs with no internet access.** The app loads nothing from another site, and a render reads no network and no installed font. Build where npm is reachable, and deploy the files inside.

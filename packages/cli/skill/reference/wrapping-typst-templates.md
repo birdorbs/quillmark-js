@@ -1,10 +1,10 @@
 # Wrap a Typst template
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a Typst template you already have into a Quillmark quill without rewriting it: adopt the template, declare its arguments as fields, and call it from the plate.
 
-Turn a Typst template you already have into a quill without rewriting it. Quillmark runs the template as its author wrote it; you add a schema of its arguments and a plate that passes a document's fields to it. Writers who never write Typst then get a form beside a live page.
+Turn a Typst template you already have into a quill without rewriting it. Quillmark runs the template as its author wrote it; you add a schema of its arguments and a plate that passes a document's fields to it. The `quillmark` plugin for Claude Code can [take these steps for you](https://quillmark.dev/quills/claude-code/#from-a-typst-template).
 
 ## When to wrap, and when not to
 
@@ -24,13 +24,13 @@ This page wraps a small invoice template. It takes named arguments and a body, a
 #show: invoice.with(
   number: "2026-014",
   date: datetime(year: 2026, month: 3, day: 2),
-  seller: (name: "Okafor Studio", address: [12 Canal Street \ Leeds LS1 4AB]),
-  client: "Brightwater Ltd",
+  seller: (name: "Birdorbs Design Studio", address: [214 Baseline Street \ Serifton, PA]),
+  client: "Birdorbs Paper Company",
   items: (
     (description: "Brand guidelines", quantity: 1, price: 1800),
     (description: "Icon set", quantity: 24, price: 35.5),
   ),
-  tax-rate: 0.2,
+  tax-rate: 0.055,
   notes: [Payment by bank transfer. Thank you.],
 )
 
@@ -101,7 +101,7 @@ schema:
       client:
         type: text
         title: Bill to
-        example: Brightwater Ltd
+        example: Birdorbs Paper Company
         description: Who is billed.
       date:
         type: date
@@ -122,8 +122,8 @@ schema:
         description: One row for each thing billed.
       tax_rate:
         type: number
-        example: 0.2
-        description: "Tax as a fraction: 0.2 is 20%."
+        example: 0.055
+        description: "Tax as a fraction: 0.055 is 5.5%."
       notes:
         type: richtext
         example: Payment by bank transfer. Thank you.
@@ -132,11 +132,11 @@ schema:
         type: object
         title: From
         properties:
-          name: { type: text, example: Okafor Studio, description: Your trading name. }
+          name: { type: text, example: Birdorbs Design Studio, description: Your trading name. }
           address:
             type: text
             shape: lines
-            example: "12 Canal Street\nLeeds LS1 4AB"
+            example: "214 Baseline Street\nSerifton, PA"
             description: Your address, one line each.
 ```
 
@@ -190,7 +190,3 @@ Both pages come from the same template, so they match line for line, and a diffe
 Render a document to `.docx` too, and read its [`docx::` warnings](typst-backend.md#word). None is a reason to edit the template.
 
 Then run `npx quillmark serve --watch --open`, clear the form and look at the blank page. The template decides what a blank page prints, a label with nothing under it included. Where that matters, guard the label in the template's copy under `packages/`, with the smallest edit that works and a note beside it.
-
-## With Claude Code
-
-The `quillmark` plugin for Claude Code takes these steps when you run `/quillmark:wrap-typst`: see [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/).

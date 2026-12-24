@@ -1,16 +1,16 @@
 # Create a quill
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
 
 > Build a quill, a document template, step by step: take the starter letter and add a field, a choice, a list and a card beside the live page.
 
-Grow a small letter into a quill of your own, one step at a time. It draws each page from a Typst file you write. To fill a PDF form you already have, start at [Fill a PDF form](acroform-backend.md) instead. To start from a Typst template you already have, [wrap it](wrapping-typst-templates.md). `npx quillmark --help` lists every verb and flag of the CLI used here.
+To fill a PDF form you already have, read [Fill a PDF form](acroform-backend.md) instead. To start from a Typst template you already have, [wrap it](wrapping-typst-templates.md).
 
 Start with the [Quickstart](https://quillmark.dev/getting-started/quickstart/)'s letter, which `npx quillmark@latest init letter` writes, and keep `npx quillmark serve --watch --open` running in its folder: the page repaints each time you save a file.
 
 ## 1. Read the starter
 
-`Quill.yaml` opens with the quill's identity. `name` is `snake_case`, and `license` names the terms you share the quill under.
+`Quill.yaml` opens with the quill's identity:
 
 ```yaml
 quill:
@@ -30,28 +30,28 @@ schema:
     description: A letter from one person to another.
     body:
       example: |
-        Thank you for your notes on the Analytical Engine. …
+        Head office has asked me to explain the thermostat. …
     fields:
       sender:
         type: text
-        example: Ada Lovelace
+        example: Mark Downscott
         description: Your name, printed at the top and under the closing.
       recipient:
         type: text
         default: ""
-        example: Mr. Babbage
+        example: Ms. Ligature
         description: Who the letter is to. Leave blank for no greeting.
       date:
         type: date
         default: today
-        example: 1843-07-02
+        example: 2026-02-09
         description: YYYY-MM-DD, or today to date the letter when it is rendered.
 ```
 
 - **`description`** is the help a writer reads beside the field.
-- **`example`** is a made-up value. Together they make the **example document**, which the app opens on. It has no file of its own.
+- **`example`** is a made-up value. Together they make the **example document**, which the app opens on.
 - **`default`** is what a document gets when it leaves the field out. A `date` of [`today`](quill-yaml-reference.md#today) is the date of the render.
-- **`body:`** gives the document a Markdown body. A quill with no prose, such as a certificate, leaves it out.
+- **`body:`** gives the document a Markdown body.
 
 `plate.typ`, in [Typst](https://typst.app/docs/tutorial/), prints them:
 
@@ -81,8 +81,6 @@ Sincerely,
 
 A field nobody filled in arrives as its **blank**: `""` for text. The plate checks for it, so an empty letter prints no stray "Dear ,". Every plate must render with every field blank.
 
-The starter bundles no font, so it renders in the built-in face. [Fonts](typst-backend.md#fonts) covers shipping your own.
-
 ## 2. Add a field
 
 Print a title under the signature. In `Quill.yaml`, under `schema.main.fields`:
@@ -90,7 +88,7 @@ Print a title under the signature. In `Quill.yaml`, under `schema.main.fields`:
 ```yaml
       signer_title:
         type: text
-        example: Translator
+        example: Branch Manager
         description: Your title, printed under your name. Leave blank for none.
 ```
 
@@ -135,8 +133,8 @@ List what travels with the letter:
         max: 6
         items: { type: text }
         example:
-          - Sketch of the Analytical Engine
-          - Notes A to G
+          - Thermostat log, January
+          - Petition, signed by most of the branch
         description: What travels with the letter.
 ```
 
@@ -152,8 +150,6 @@ An `array` is an ordered list of one `items:` type, and `max` is how many the pa
 }
 ```
 
-Add an enclosure in the form, and the count follows.
-
 ## 5. Add a card
 
 A **card** is a part of a document a writer can repeat, such as a P.S. Declare each kind of card under `schema:`, beside `main`:
@@ -164,7 +160,7 @@ A **card** is a part of a document a writer can repeat, such as a P.S. Declare e
     description: A short note after the signature.
     body:
       example: |
-        The diagrams follow by the evening post.
+        The key should be a real key. A code would get out by lunch.
 ```
 
 The plate reads every card from `$cards`, and here keeps the postscripts someone has written in:

@@ -1,6 +1,6 @@
 # Call the HTTP API
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/api.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/api.md, copied by scripts/references.mjs: change it there -->
 
 > Validate and render Quillmark documents over HTTP from any language: Quillmark App's HTTP API lists quills, returns each one's JSON Schema, and renders PDF, Word, PNG or SVG.
 
@@ -8,7 +8,7 @@ Quillmark App answers an HTTP API under `/api`, so code in any language fills in
 
 ```sh
 curl -X POST localhost:4175/api/render -H 'content-type: application/json' \
-  -d '{"quill": "letter", "document": {"fields": {"sender": "Ada Lovelace"}}}' -o letter.pdf
+  -d '{"quill": "letter", "document": {"fields": {"sender": "Mark Downscott"}}}' -o letter.pdf
 ```
 
 `GET /api/openapi.json` describes every route and each quill's document, so a generated client has a type per quill.
@@ -69,7 +69,7 @@ curl -X POST localhost:4175/api/link -H 'content-type: application/json' \
   -d '{"quill": "letter", "name": "Offer for J. Doe", "document": {"fields": {"recipient": "J. Doe"}}}'
 ```
 
-The link carries the whole document in its `#doc=` fragment, so the server stores nothing. Once the document's quill version is no longer served, the link opens it in the newest one, with a note. A document with errors still makes a link. `url` is built from the address the request reached, or from `X-Forwarded-Host` and `X-Forwarded-Proto` behind a proxy. With [`web.enabled: false`](app-config.md#the-web-page) the route answers `404`.
+The link carries the whole document in its `#doc=` fragment, so the server stores nothing. Once the document's quill version is no longer served, the link opens it in the newest one, with a note. A document with errors still makes a link. `url` is built from the address the request reached, or from `X-Forwarded-Host` and `X-Forwarded-Proto` behind a proxy. With [`web.enabled: false`](app-config.md#the-web-page), or under `serve --watch`, the route answers `404`.
 
 ## Errors
 

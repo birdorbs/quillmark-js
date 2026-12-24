@@ -1,6 +1,6 @@
 # Write a plate
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -313,6 +313,8 @@ PDF and Word render as one file. SVG and PNG render one file per page, and only 
 
 Every PDF render aims for PDF/UA-1, the standard Section 508 checkers use. Where the document falls short, such as an image with no alt text or a first heading below level 1, the render succeeds as a plain tagged PDF and warns with each reason. A document with form fields is always a plain tagged PDF.
 
+A PDF asks to print at actual size, so a card or an envelope keeps its measurements. Print dialogs that read the setting, such as Acrobat's, start there, and the reader can still pick another scale.
+
 ### Word
 
 Every Typst quill exports to Word unchanged: ask for `docx`. Headings, lists, tables, footnotes, links, headers and footers, and equations become Word's own, and a page number printed from the page counter becomes Word's page field. What Word cannot hold raises a [`docx::` warning](https://github.com/birdorbs/quillmark/blob/main/prose/references/diagnostic-codes.md).
@@ -329,4 +331,4 @@ A PDF's title is the render's `title` option, else the plate's `set document(tit
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/8c295347b3697e9a3fa450a9b7355b568cf869f6/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/e632f978cdc09d118bc48af6e4be14ab7ee4ebc0/docs/migrations/index.md) names the new version.
