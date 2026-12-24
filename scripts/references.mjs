@@ -166,13 +166,16 @@ function transform(source, name, commit) {
 }
 
 /** The commit `main` names, from a checkout's HEAD or from GitHub. */
-async function head(from) {
+function head(from) {
 	if (from !== undefined)
 		return execFileSync('git', ['-C', from, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-	const url = `https://api.github.com/repos/${REPO}/commits/main`;
-	const res = await fetch(url, { headers: { accept: 'application/vnd.github.sha' } });
-	if (!res.ok) throw new Error(`${url}: ${res.status} ${res.statusText}`);
-	return (await res.text()).trim();
+	// Over git, since GitHub's API refuses an anonymous caller past 60 requests an hour per
+	// address, and hosted runners share theirs.
+	const remote = `https://github.com/${REPO}.git`;
+	const line = execFileSync('git', ['ls-remote', '--exit-code', remote, 'refs/heads/main'], {
+		encoding: 'utf8'
+	});
+	return line.split('\t')[0];
 }
 
 /** Each page's source at `commit`, from a checkout or from GitHub. */
@@ -222,7 +225,7 @@ if (args.includes('--check')) {
 	}
 	console.log(`references: ${pages.size} pages match ${REPO} ${commit}`);
 } else {
-	const commit = await head(from);
+	const commit = head(from);
 	const pages = await expected({ commit, from });
 	rmSync(OUT, { recursive: true, force: true });
 	mkdirSync(OUT, { recursive: true });
