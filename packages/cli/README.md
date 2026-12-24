@@ -1,6 +1,6 @@
 # quillmark
 
-**Turn data into documents.** `npx quillmark` turns a document template into a visual editor for people, and renders what they write as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and an HTTP API for code.
+**Turn data into documents.** `npx quillmark` turns a document template into a live editor for people, and renders what they write as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and an HTTP API for code.
 
 The template is a quill: a directory holding `Quill.yaml`, which declares the fields, and a layout that prints them, in Typst or over an existing PDF form. [Concepts](https://quillmark.dev/getting-started/concepts/) defines the other terms.
 

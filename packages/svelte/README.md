@@ -1,6 +1,6 @@
 # @quillmark/svelte
 
-A visual editor and a live page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor shows formatted text, tables and equations as people write them, checks each field the quill declares, and sits beside the page it prints.
+A live editor and a page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor shows formatted text, tables and equations as people write them, checks each field the quill declares, and sits beside the page it prints.
 
 [Try it on quillmark.dev](https://quillmark.dev/embed/editor/).
 

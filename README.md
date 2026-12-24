@@ -1,6 +1,6 @@
 # quillmark-js
 
-**Turn data into documents.** The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a visual editor for people and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
+**Turn data into documents.** The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a live editor for people and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
 
 Try it in the [playground](https://play.quillmark.dev/), or with Node 22 or later:
 
@@ -14,7 +14,7 @@ cd letter && npx quillmark serve --watch --open
 | To                                                     | Use                                                                                                                                                 |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Make a template, check it, and run it as a web app     | [`quillmark`](packages/cli)                                                                                                                         |
-| Put the visual editor and live page in a Svelte app    | [`@quillmark/svelte`](packages/svelte)                                                                                                              |
+| Put the live editor and its page in a Svelte app       | [`@quillmark/svelte`](packages/svelte)                                                                                                              |
 | Load many templates, or many versions, in your own app | [`@quillmark/quiver`](packages/quiver)                                                                                                              |
 | Offer writers a choice of fonts                        | [`@quillmark/fonts`](packages/fonts)                                                                                                                |
 | Let several people edit one document                   | [`@quillmark/collab`](packages/collab)                                                                                                              |
