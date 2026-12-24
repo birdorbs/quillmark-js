@@ -1,6 +1,6 @@
 # Building a quill
 
-Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
+Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that changes a finished quill follows §"Changing a finished quill"; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
@@ -44,6 +44,15 @@ node node_modules/quillmark/skill/scripts/compare.mjs <source.pdf> <render.pdf> 
 npx quillmark check --strict             # the gate: every quill under quills/
 npx quillmark serve --watch <name> --open  # the form beside the page it prints, redrawn on save
 ```
+
+## Changing a finished quill
+
+A copy from the gallery, or any quill that already renders, is edited where it stands.
+
+1. Render the example as it is, to compare with: `npx quillmark render <quill> -o before.png`.
+2. Find the part. A field is in `Quill.yaml` and is printed by `plate.typ`. A gallery quill's colors, type and layout are often in `packages/<kit>/lib.typ`, which `plate.typ` imports: edit the copy there.
+3. Render the example, the blank form, and a document for each state the example does not show, such as an invoice marked paid. Look at every page: `check` passes a page whose parts overlap.
+4. Run `npx quillmark check --strict`.
 
 ## Reading a comparison
 
