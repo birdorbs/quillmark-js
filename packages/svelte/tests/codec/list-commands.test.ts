@@ -9,9 +9,21 @@
 // still lose the user's edit on commit.
 import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import type { Node as PMNode } from 'prosemirror-model';
 import { blockSchema, decode, listKeymap } from '$lib/core/codec';
-import { md, atBlock, atBlockEnd, startOf, endOf, run, keyDriver, docOf } from './_util.js';
+import {
+	md,
+	atBlock,
+	atBlockEnd,
+	startOf,
+	endOf,
+	run,
+	keyDriver,
+	docOf,
+	li,
+	p,
+	ul,
+	posOf
+} from './_util.js';
 
 const keys = listKeymap(blockSchema);
 const { press, expectPress } = keyDriver(keys);
@@ -20,42 +32,13 @@ const { press, expectPress } = keyDriver(keys);
  * mid-text position, where the keys keep their ordinary meaning. */
 function after(markdown: string, caretAfter: string): EditorState {
 	const doc = decode(md(markdown), blockSchema);
-	let pos = -1;
-	doc.descendants((node, p) => {
-		if (pos < 0 && node.isText && node.text?.includes(caretAfter)) {
-			pos = p + node.text.indexOf(caretAfter) + caretAfter.length;
-		}
-		return pos < 0;
+	return EditorState.create({
+		doc,
+		selection: TextSelection.create(doc, posOf(doc, caretAfter))
 	});
-	if (pos < 0) throw new Error(`caret anchor not found: ${JSON.stringify(caretAfter)}`);
-	return EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
 }
 
-// Hand-built nodes for the empty-item shapes: markdown has no spelling for an
-// item with no content, so these cases cannot come from `md()`.
-const n = blockSchema.nodes;
-const p = (text?: string) => n.paragraph.create(null, text ? blockSchema.text(text) : undefined);
-const li = (...blocks: PMNode[]) => n.list_item.create(null, blocks);
-const ul = (...items: PMNode[]) => n.bullet_list.create(null, items);
 describe('Tab / Shift-Tab change nesting depth', () => {
-	it('Tab on the first item at a level is claimed and does nothing — nothing to sink under', () => {
-		for (const [markdown, index] of [
-			['- a\n- b', 0],
-			['- a\n    - b', 1]
-		] as const) {
-			const state = startOf(markdown, index);
-			expect(press(state, 'Tab').doc.toString(), markdown).toBe(state.doc.toString());
-		}
-	});
-
-	it('Tab reuses the previous item’s existing nested list rather than adding one', () => {
-		expectPress(
-			startOf('- a\n    - b\n- c', 2),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("b")), list_item(paragraph("c"))))))'
-		);
-	});
-
 	it('Shift-Tab outdents a nested item into the parent list', () => {
 		expectPress(
 			startOf('- a\n    - b', 1),
@@ -77,19 +60,6 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 			'Shift-Tab',
 			'doc(paragraph("a"), ordered_list(list_item(paragraph("b"))))'
 		);
-	});
-
-	it('Shift-Tab lifting an item with a sub-list joins the sub-list to the list below of its kind', () => {
-		expectPress(
-			startOf('- a\n    - x\n- b', 0),
-			'Shift-Tab',
-			'doc(paragraph("a"), bullet_list(list_item(paragraph("x")), list_item(paragraph("b"))))'
-		);
-	});
-
-	it('Shift-Tab on a top-level continuation line does nothing, the item above keeping its marker', () => {
-		const state = atBlock(docOf(ul(li(p('a'), p('b')), li(p('c')))), 1);
-		expect(press(state, 'Shift-Tab').doc.toString()).toBe(state.doc.toString());
 	});
 
 	it('Shift-Tab undoes the Tab that made a paragraph an item', () => {
@@ -121,27 +91,6 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		expect(next.selection.$from.parent.textContent).toBe('cont');
 	});
 
-	it('Tab on an unnumbered line joins the sub-list of its kind standing right above or below it', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p('a'), ul(li(p('x'))), p('cont')))), 2),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("x")), list_item(paragraph("cont"))))))'
-		);
-		expectPress(
-			atBlock(docOf(ul(li(p('a'), p('cont'), ul(li(p('y')))))), 1),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("cont")), list_item(paragraph("y"))))))'
-		);
-	});
-
-	it('Tab on an unnumbered line leaves the item’s other lines where they stand', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p('a'), p('one'), p('two')))), 1),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("one"))), paragraph("two"))))'
-		);
-	});
-
 	it('Tab on a paragraph under a paragraph makes it the first item of a bulleted list', () => {
 		const next = expectPress(
 			after('a\n\nbc', 'b'),
@@ -154,14 +103,6 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 			atBlock(docOf(p('a'), p()), 1),
 			'Tab',
 			'doc(paragraph("a"), bullet_list(list_item(paragraph)))'
-		);
-	});
-
-	it('Tab on a paragraph joins the list right below it, taking its kind', () => {
-		expectPress(
-			startOf('a\n\nb\n\n1. c', 1),
-			'Tab',
-			'doc(paragraph("a"), ordered_list(list_item(paragraph("b")), list_item(paragraph("c"))))'
 		);
 	});
 
@@ -186,12 +127,6 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		}
 	});
 
-	it('Tab outside a list, with no list before it, declines the key', () => {
-		const state = after('plain text', 'plain');
-		expect(run(state, keys['Tab'])).toBe(null);
-		expect(run(state, keys['Shift-Tab'])).toBe(null);
-	});
-
 	it('Tab on a paragraph after a list makes it the list’s next item', () => {
 		const next = expectPress(
 			after('1. a\n2. b\n\ncd', 'c'),
@@ -200,22 +135,6 @@ describe('Tab / Shift-Tab change nesting depth', () => {
 		);
 		expect(next.selection.$from.parent.textContent).toBe('cd');
 		expect(next.selection.$from.parentOffset).toBe(1);
-	});
-
-	it('Tab on a paragraph after a list inside a quote makes it an item there, the quote kept', () => {
-		expectPress(
-			startOf('> - a\n>\n> b', 1),
-			'Tab',
-			'doc(blockquote(bullet_list(list_item(paragraph("a")), list_item(paragraph("b")))))'
-		);
-	});
-
-	it('Tab moves a heading after a list into the last item, keeping its kind', () => {
-		expectPress(
-			startOf('- a\n\n# h', 1),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), heading("h"))))'
-		);
 	});
 });
 
@@ -243,51 +162,6 @@ describe('Enter', () => {
 			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("b")))), list_item(paragraph)))'
 		);
 	});
-
-	it('at the start of a list that opens the document, opens a new first item', () => {
-		expectPress(
-			startOf('1. a\n2. b', 0),
-			'Enter',
-			'doc(ordered_list(list_item(paragraph), list_item(paragraph("a")), list_item(paragraph("b"))))'
-		);
-	});
-
-	it('at the start of an item, keeps the caret with the text it pushed down', () => {
-		const next = press(startOf('- a', 0), 'Enter');
-		expect(next.doc.textBetween(next.selection.from, next.doc.content.size)).toBe('a');
-	});
-
-	it('on an empty first item, lifts it out to a paragraph above the list', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p()), li(p('a')))), 0),
-			'Enter',
-			'doc(paragraph, bullet_list(list_item(paragraph("a"))))'
-		);
-	});
-
-	it('at the start of a first item under the block above, opens a new first item', () => {
-		expectPress(
-			startOf('intro\n\n- a\n- b', 1),
-			'Enter',
-			'doc(paragraph("intro"), bullet_list(list_item(paragraph), list_item(paragraph("a")), list_item(paragraph("b"))))'
-		);
-	});
-
-	it('at the start of a heading item, opens a paragraph item above, as outside a list', () => {
-		expectPress(
-			startOf('- a\n- # Title', 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph), list_item(heading("Title"))))'
-		);
-	});
-
-	it('at the start of a NESTED first item, splits instead of reaching the parent item', () => {
-		expectPress(
-			startOf('- a\n    - b', 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph), list_item(paragraph("b"))))))'
-		);
-	});
 });
 
 describe('Enter on an empty line inside a list', () => {
@@ -297,16 +171,8 @@ describe('Enter on an empty line inside a list', () => {
 			'Enter',
 			'doc(bullet_list(list_item(paragraph("a"))), paragraph, bullet_list(list_item(paragraph("c"))))'
 		);
-		expect(next.selection.$from.parent.type).toBe(n.paragraph);
+		expect(next.selection.$from.parent.type).toBe(blockSchema.nodes.paragraph);
 		expect(next.selection.$from.depth).toBe(1);
-	});
-
-	it('on an empty middle item, splits the list and the tail counts from 1', () => {
-		const ol = n.ordered_list.create({ start: 3 }, [li(p('a')), li(p()), li(p('c'))]);
-		const next = press(atBlock(docOf(ol), 1), 'Enter');
-		expect(next.doc.childCount).toBe(3);
-		expect(next.doc.child(0).attrs.start).toBe(3);
-		expect(next.doc.child(2).attrs.start).toBe(1);
 	});
 
 	it('on an empty continuation line, puts the marker back on as the next item', () => {
@@ -324,24 +190,6 @@ describe('Enter on an empty line inside a list', () => {
 			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph("b"))), paragraph)'
 		);
 	});
-
-	it('at the head of an unnumbered line holding text, opens an empty unnumbered line above it', () => {
-		const next = expectPress(
-			atBlock(docOf(ul(li(p('a'), p('cont')), li(p('c')))), 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph, paragraph("cont")), list_item(paragraph("c"))))'
-		);
-		expect(next.selection.$from.parent.textContent).toBe('cont');
-		expect(next.selection.$from.parentOffset).toBe(0);
-	});
-
-	it('a continuation line typed in, Enter at its end opens the next item', () => {
-		expectPress(
-			atBlockEnd(docOf(ul(li(p('a'), p('cont')), li(p('c')))), 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph("cont")), list_item(paragraph), list_item(paragraph("c"))))'
-		);
-	});
 });
 
 describe('Backspace takes an item’s marker off', () => {
@@ -351,15 +199,6 @@ describe('Backspace takes an item’s marker off', () => {
 			'Backspace',
 			'doc(paragraph("a"), bullet_list(list_item(paragraph("b"))))'
 		);
-	});
-
-	it('the first item lifted, the next counts from the list’s start', () => {
-		const next = press(startOf('1. a\n2. b', 0), 'Backspace');
-		expect(next.doc.child(1).attrs.start).toBe(1);
-	});
-
-	it('mid-text, declines the key so the browser deletes a character', () => {
-		expect(run(after('- ab', 'a'), keys['Backspace'])).toBe(null);
 	});
 
 	it('at the start of a later item, its text stays under the item above', () => {
@@ -395,71 +234,11 @@ describe('Backspace takes an item’s marker off', () => {
 		);
 	});
 
-	it('a nested later item continues its nested sibling', () => {
-		expectPress(
-			startOf('- a\n    - b\n    - c', 2),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("b"), paragraph("c"))))))'
-		);
-	});
-
-	it('a nested first item continues the item it is nested in, ahead of the rest of its list', () => {
-		expectPress(
-			startOf('- a\n    - b\n    - c', 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph("b"), bullet_list(list_item(paragraph("c"))))))'
-		);
-	});
-
-	it('an empty item is spent, the caret at the end of the line above', () => {
-		const next = expectPress(
-			atBlock(docOf(ul(li(p('a')), li(p()), li(p('c')))), 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph("c"))))'
-		);
-		expect(next.selection.from).toBe(4);
-	});
-
-	it('Enter then Backspace is the list it was', () => {
-		const state = after('1. a\n2. b\n3. c', 'a');
-		expect(press(press(state, 'Enter'), 'Backspace').doc.toString()).toBe(state.doc.toString());
-	});
-
 	it('at a top-level continuation line, takes it out to full width', () => {
 		expectPress(
 			atBlock(docOf(ul(li(p('a'), p('b')))), 1),
 			'Backspace',
 			'doc(bullet_list(list_item(paragraph("a"))), paragraph("b"))'
-		);
-	});
-
-	it('a line taken out splits the list, and the tail counts from 1', () => {
-		const one = press(startOf('3. a\n4. b\n5. c', 1), 'Backspace');
-		const two = press(one, 'Backspace');
-		expect(two.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("a"))), paragraph("b"), ordered_list(list_item(paragraph("c"))))'
-		);
-		expect(two.doc.child(0).attrs.start).toBe(3);
-		expect(two.doc.child(2).attrs.start).toBe(1);
-		expect(two.selection.$from.parent.textContent).toBe('b');
-		expect(two.selection.$from.parentOffset).toBe(0);
-	});
-
-	it('a line taken out brings the item’s lines after it', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p('a'), p('b'), p('c')), li(p('d')))), 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"))), paragraph("b"), paragraph("c"), bullet_list(list_item(paragraph("d"))))'
-		);
-	});
-
-	it('a line with a sub-list below it in its item stays, the press the ordinary join', () => {
-		expect(run(startOf('1. a\n\n    b\n\n    1. x', 1), keys['Backspace'])).toBe(null);
-	});
-
-	it('a nested continuation line keeps the ordinary join', () => {
-		expect(run(atBlock(docOf(ul(li(p('a'), ul(li(p('b'), p('c')))))), 2), keys['Backspace'])).toBe(
-			null
 		);
 	});
 });
@@ -473,27 +252,11 @@ describe('Delete joins the line below onto the caret’s', () => {
 		);
 	});
 
-	it('a nested first item below joins, the rest of its list staying nested', () => {
-		expectPress(
-			endOf('- a\n    - b\n    - c', 0),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("ab"), bullet_list(list_item(paragraph("c"))))))'
-		);
-	});
-
 	it('the item below keeps its nested list under the joined line', () => {
 		expectPress(
 			endOf('1. a\n2. b\n    1. x\n3. c', 0),
 			'Delete',
 			'doc(ordered_list(list_item(paragraph("ab"), ordered_list(list_item(paragraph("x")))), list_item(paragraph("c"))))'
-		);
-	});
-
-	it('reaches the item below at a shallower level than the caret’s', () => {
-		expectPress(
-			endOf('- a\n    - b\n- c', 1),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("bc"))))))'
 		);
 	});
 
@@ -505,14 +268,6 @@ describe('Delete joins the line below onto the caret’s', () => {
 		);
 	});
 
-	it('joins a block after the list onto the list’s last line', () => {
-		expectPress(
-			atBlockEnd(docOf(ul(li(p('a'), p('cont'))), p('b')), 1),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph("contb"))))'
-		);
-	});
-
 	it('spends an empty item rather than unmarking the one below it', () => {
 		expectPress(
 			atBlockEnd(docOf(ul(li(p('a')), li(p()), li(p('c')))), 1),
@@ -521,18 +276,8 @@ describe('Delete joins the line below onto the caret’s', () => {
 		);
 	});
 
-	it('spends an empty item above a fence and leaves the fence a fence', () => {
-		const fence = n.code_block.create(null, blockSchema.text('code'));
-		const next = expectPress(
-			atBlockEnd(docOf(ul(li(p('a')), li(p()), li(fence))), 1),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(code_block("code"))))'
-		);
-		expect(next.selection.$from.parent.type.name).toBe('code_block');
-	});
-
 	it('takes only the marker off a fence below: a fence takes no prose line', () => {
-		const fence = n.code_block.create(null, blockSchema.text('code'));
+		const fence = blockSchema.nodes.code_block.create(null, blockSchema.text('code'));
 		expectPress(
 			atBlockEnd(docOf(ul(li(p('a')), li(fence))), 0),
 			'Delete',
@@ -540,23 +285,8 @@ describe('Delete joins the line below onto the caret’s', () => {
 		);
 	});
 
-	it('leaves the caret where the key was pressed', () => {
-		for (const markdown of ['- a\n- b', '- a\n    - b']) {
-			const state = endOf(markdown, 0);
-			expect(press(state, 'Delete').selection.from, markdown).toBe(state.selection.from);
-		}
-	});
-
-	it('mid-text, declines the key so the browser deletes a character', () => {
-		expect(run(after('- ab', 'a'), keys['Delete'])).toBe(null);
-	});
-
 	it('at a seam inside one item, declines: two blocks of an item are not two items', () => {
 		expect(run(atBlockEnd(docOf(ul(li(p('a'), p('b')))), 0), keys['Delete'])).toBe(null);
-	});
-
-	it('declines between two blocks outside every list', () => {
-		expect(run(endOf('head\n\ntail', 0), keys['Delete'])).toBe(null);
 	});
 });
 

@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import type { Addr, Document } from '@quillmark/wasm';
+import type { Addr, Content, Document } from '@quillmark/wasm';
 import type { EditorError } from '$lib/core';
 import { mount, quill, viewOf } from './_util.js';
 
@@ -18,6 +18,7 @@ describe('the prose leaf change signal', () => {
 	});
 
 	it('fires onChange for a commit and not for a selection move', () => {
+		quill().writer(doc).set('title', 'Title');
 		const changes: Addr[] = [];
 		const carets: number[] = [];
 		const field = createField({
@@ -31,10 +32,13 @@ describe('the prose leaf change signal', () => {
 		});
 		const view = viewOf(field);
 
-		view.dispatch(view.state.tr.insertText('X', 1));
-		expect(changes).toHaveLength(1);
-		expect(changes[0]).toEqual({ field: 'title' });
-		expect(carets).toHaveLength(1);
+		field.setCaret(1);
+		carets.length = 0;
+
+		view.dispatch(view.state.tr.insertText('X', view.state.selection.head));
+		expect((doc.getStored('title') as Content).text).toBe('TXitle');
+		expect(changes).toEqual([{ field: 'title' }]);
+		expect(carets).toEqual([2]);
 
 		// A caret that only moves: the signal a preview follows, and no recompile.
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
@@ -44,10 +48,9 @@ describe('the prose leaf change signal', () => {
 		field.destroy();
 	});
 
-	it('fires onChange on the FIRST edit to an unset field, which installs', () => {
-		// `colophon` is declared with a `default:` and no stored value, so the first
-		// edit goes down the install branch rather than applyChange. The host's
-		// change signal must not be a property of which branch the commit took.
+	it('fires onChange on the first edit to an unset field, which installs, as on the next', () => {
+		// The first edit takes the install branch rather than `applyChange`, and the signal is no
+		// property of which branch the commit took.
 		const changes: Addr[] = [];
 		const field = createField({
 			doc,
@@ -57,13 +60,16 @@ describe('the prose leaf change signal', () => {
 			inline: true,
 			onChange: (addr) => changes.push(addr)
 		});
-		expect(doc.getStored({ field: 'colophon' })).toBeUndefined();
+		const stored = () => (doc.getStored('colophon') as Content | undefined)?.text;
+		expect(stored()).toBeUndefined();
 
 		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('hello', 1));
-
-		expect(doc.getStored({ field: 'colophon' })).toBeDefined();
+		view.dispatch(view.state.tr.insertText('Motto', 1));
+		expect(stored()).toBe('Motto');
 		expect(changes).toHaveLength(1);
+		view.dispatch(view.state.tr.insertText('!', 6));
+		expect(stored()).toBe('Motto!');
+		expect(changes).toHaveLength(2);
 		field.destroy();
 	});
 

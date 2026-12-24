@@ -285,7 +285,7 @@ A PDF form's page with a control over each of its boxes.
 		font-kerning: none;
 		font-variant-ligatures: none;
 		font-synthesis: none;
-		/* mint: the PDF draws a value in the face's regular weight, which the files are */
+		/* The PDF draws a value in the face's regular weight, which the files are */
 		font-weight: normal;
 		font-style: normal;
 		letter-spacing: 0;

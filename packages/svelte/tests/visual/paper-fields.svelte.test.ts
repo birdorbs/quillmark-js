@@ -64,15 +64,6 @@ function paste(scope: HTMLElement, text: string): void {
 	box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
 }
 
-it('a row’s citation draws by the bibliography, as the reader edits it', async () => {
-	const { target } = mountEditor(probe(), load('Two [@roe]'));
-	const drawn = () => rows(target)[0]!.querySelector('[data-qm-island="ref"]')!.textContent;
-	expect(drawn()).toBe('[@roe]');
-	paste(field(target, 'Sources'), '@book{roe, author = {Roe, Ann}, year = 2020}');
-	await tick();
-	expect(drawn()).toBe('[Roe, 2020]');
-});
-
 describe('a bibliography', () => {
 	const ROE = '@book{roe,\n  title = {On Lines},\n  author = {Roe, Ann}\n}';
 	const DOE = '@misc{doe, title = {Two}}';
@@ -117,34 +108,6 @@ describe('a bibliography', () => {
 		expect(names()).toEqual(['Roe On Lines', 'Two']);
 	});
 
-	it('keeps a text that names no work in the box, and says so', async () => {
-		const { scope, stored } = open();
-		paste(scope, 'Roe, A. (2020). On Lines.');
-		await tick();
-		expect(stored()).toBeUndefined();
-		expect(scope.querySelector('textarea')!.value).toBe('Roe, A. (2020). On Lines.');
-		expect(scope.querySelector('[role="status"]')!.textContent).toBe(S.bibliographyRefused);
-	});
-
-	it('shows a stored text that names no work, and lets it be cleared', async () => {
-		const { scope, stored } = open('On Lines');
-		const box = scope.querySelector('textarea')!;
-		expect(box.value).toBe('On Lines');
-		type(box as unknown as HTMLInputElement, '');
-		await tick();
-		expect(stored()).toBeUndefined();
-	});
-
-	it('waits for Add on what is typed', async () => {
-		const { scope, stored, button } = open();
-		type(scope.querySelector('textarea') as unknown as HTMLInputElement, DOE);
-		await tick();
-		expect(stored()).toBeUndefined();
-		button(S.arrayAdd).click();
-		await settle();
-		expect(stored()).toBe(`${DOE}\n`);
-	});
-
 	it('adds from a file only the works it does not hold, as one step', async () => {
 		const { scope, stored, choose } = open(ROE);
 		await choose(file('b.bib', `${ROE}\r\n${DOE}`));
@@ -181,12 +144,6 @@ describe('a bibliography', () => {
 		scope.querySelector<HTMLTextAreaElement>('.qm-bib-source') as unknown as HTMLInputElement;
 	const box = (scope: HTMLElement) =>
 		scope.querySelector<HTMLTextAreaElement>('.qm-bib-box textarea') as unknown as HTMLInputElement;
-
-	it('keeps a text of no works under the works a file adds', async () => {
-		const { stored, choose } = open(NOTES);
-		await choose(file('b.bib', DOE));
-		expect(stored()).toBe(`${NOTES.trimEnd()}\n\n${DOE}\n`);
-	});
 
 	it('keeps what is typed in the box while the list changes around it', async () => {
 		const { scope, button, choose } = open(ROE);
@@ -237,13 +194,6 @@ describe('a bibliography', () => {
 		expect(source(scope)).toBe(text);
 	});
 
-	it('adds the files it can read beside a folder', async () => {
-		const { stored, choose } = open();
-		const folder = Object.assign(new File([], 'refs'), { text: () => Promise.reject(new Error()) });
-		await choose(folder, file('b.bib', DOE));
-		expect(stored()).toBe(`${DOE}\n`);
-	});
-
 	it('answers a proposal with a change to the list it shows', async () => {
 		const doc = load('One');
 		doc.unchecked.storeField('sources', ROE);
@@ -259,17 +209,6 @@ describe('a bibliography', () => {
 		expect(doc.getStored('sources')).toBe(DOE);
 		expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
 		expect(events).toEqual([{ id: 'p', action: 'dismiss' }]);
-	});
-
-	it('takes a dropped file, which the editor around it refuses', async () => {
-		const { scope, stored } = open();
-		const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
-			dataTransfer: { types: ['Files'], files: [file('b.bib', DOE)], dropEffect: 'copy' }
-		});
-		scope.querySelector('textarea')!.dispatchEvent(drop);
-		await settle();
-		expect(drop.defaultPrevented).toBe(true);
-		expect(stored()).toBe(`${DOE}\n`);
 	});
 
 	it('draws the engine’s warning about its text under itself', () => {

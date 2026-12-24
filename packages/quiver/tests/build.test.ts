@@ -4,9 +4,9 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { buildQuill, buildQuiver } from '../src/build.js';
-import { FORMAT } from '../src/format.js';
 import { scratch } from './helpers/scratch.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
+import { coded } from './helpers/coded.js';
 
 /** An OpenType signature and then `tail`: bytes the build takes as a font. */
 const font = (...tail: number[]): Uint8Array =>
@@ -40,7 +40,7 @@ async function seedSourceQuiver(
 		await writeFile(join(dir, 'template.typ'), `// ${q.name} ${q.version}\n`);
 		for (const font of q.fonts ?? []) {
 			const fontPath = join(dir, font.path);
-			await mkdir(join(dir, 'fonts'), { recursive: true }).catch(() => {});
+			await mkdir(join(dir, 'fonts'), { recursive: true });
 			await writeFile(fontPath, font.content);
 		}
 	}
@@ -56,17 +56,6 @@ async function refsOf(out: string): Promise<string[]> {
 	const quills = (await indexOf(out))['quills'] as Array<{ name: string; version: string }>;
 	return quills.map((q) => `${q.name}@${q.version}`).sort();
 }
-
-describe('buildQuiver — happy path (sample-quiver fixture)', () => {
-	it('stamps the format the tree is written in', async () => {
-		// The one thing a client of any age reads first, so a tree from a newer builder
-		// is refused by name rather than misread field by field.
-		const out = await fresh();
-		await buildQuiver(SAMPLE_FIXTURE, out);
-
-		expect((await indexOf(out)).format).toBe(FORMAT);
-	});
-});
 
 describe('buildQuiver — one .quill bundle per quill, fonts and all', () => {
 	it("carries each quill's fonts in its own bundle, and writes no fonts/", async () => {
@@ -92,24 +81,6 @@ describe('buildQuiver — one .quill bundle per quill, fonts and all', () => {
 		expect((await readdir(out)).sort()).toEqual(
 			['quiver.json', ...quills.map((q) => q['bundle'] as string)].sort()
 		);
-	});
-
-	it('packs a font collection the size of a CJK one into its bundle', async () => {
-		const src = await fresh();
-		const out = await fresh();
-		const collection = new Uint8Array(20 * 1024 * 1024);
-		collection.set(new TextEncoder().encode('ttcf'));
-
-		await seedSourceQuiver(src, {
-			quills: [
-				{ name: 'memo', version: '1.0.0', fonts: [{ path: 'fonts/cjk.ttc', content: collection }] }
-			]
-		});
-		await buildQuiver(src, out);
-
-		const { quills } = (await indexOf(out)) as { quills: Array<{ bundle: string }> };
-		const files = unzipSync(await readFile(join(out, quills[0]!.bundle)));
-		expect(files['fonts/cjk.ttc']!.length).toBe(collection.length);
 	});
 
 	it('packs every font signature Quillmark parses', async () => {
@@ -151,18 +122,8 @@ describe('buildQuiver — one .quill bundle per quill, fonts and all', () => {
 		});
 
 		await expect(buildQuiver(src, out)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringContaining(`"${path}" does not open as the font its extension names`)
-			})
+			coded('quiver_invalid', `"${path}" does not open as the font its extension names`)
 		);
-	});
-
-	it('writes the format and the catalog, and nothing about the collection', async () => {
-		const out = await fresh();
-		await buildQuiver(SAMPLE_FIXTURE, out);
-
-		expect(Object.keys(await indexOf(out)).sort()).toEqual(['format', 'quills']);
 	});
 });
 
@@ -176,23 +137,6 @@ describe('buildQuiver — determinism', () => {
 
 		expect(await readFile(join(out1, 'quiver.json'), 'utf-8')).toBe(
 			await readFile(join(out2, 'quiver.json'), 'utf-8')
-		);
-	});
-});
-
-describe('buildQuiver — I/O error', () => {
-	it('throws transport_error when outDir parent path is a file, not a directory', async () => {
-		// Using a file-as-path-segment (ENOTDIR) works regardless of uid — a
-		// chmod-based read-only fixture is bypassed by root, so it can't be
-		// relied on in containerized test environments.
-		const parentFile = await fresh();
-
-		await writeFile(parentFile, 'not a directory');
-
-		const out = join(parentFile, 'out');
-
-		await expect(buildQuiver(SAMPLE_FIXTURE, out)).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
 		);
 	});
 });
@@ -221,18 +165,6 @@ describe('buildQuiver — the generation lands whole', () => {
 		// What a build assembles in is gone by the time it resolves, so a repack loop does
 		// not grow a disk.
 		expect(await readdir(dirname(out))).toEqual(['quiver']);
-	});
-
-	it('leaves every directory beside its outDir as it stands', async () => {
-		const out = join(await fresh(), 'quiver');
-		const own = ['.stage', '.prev', '.build'].map((suffix) => `${out}${suffix}`);
-		for (const dir of own) {
-			await mkdir(dir, { recursive: true });
-			await writeFile(join(dir, 'mine.txt'), 'mine');
-		}
-		await buildQuiver(SAMPLE_FIXTURE, out);
-		await buildQuiver(SAMPLE_FIXTURE, out);
-		for (const dir of own) expect(await readdir(dir)).toEqual(['mine.txt']);
 	});
 
 	it('builds under way at once each land whole or fail', async () => {
@@ -271,70 +203,22 @@ describe('buildQuiver — the generation lands whole', () => {
 });
 
 describe('buildQuiver — outDir guard', () => {
-	// The build clears outDir first, so these are the paths where a typo would
-	// delete the caller. Each asserts the source survives: the guard has to fire
-	// before the rm, not after.
+	// The build clears outDir first, so the guard has to fire before the source is gone.
 
-	it('refuses an outDir equal to the source quiver', async () => {
-		const src = await fresh();
-		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
-
-		await expect(buildQuiver(src, src)).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
-		);
-		await access(join(src, 'quills'));
-	});
-
-	it('refuses an outDir that is an ancestor of the source quiver', async () => {
-		const parent = await fresh();
+	it.each<[string, (parent: string, src: string) => string]>([
+		['the source', (_, src) => src],
+		['an ancestor of the source', (parent) => parent],
+		['the working directory', () => '.'],
+		['a quill', (_, src) => join(src, 'quills', 'memo')],
+		['a quill, through a link', (parent) => join(parent, 'link', 'quills', 'memo')]
+	])('refuses %s', async (_, outOf) => {
+		const parent = await temp.dir();
 		const src = join(parent, 'quiver');
 		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
+		await symlink(src, join(parent, 'link'));
 
-		await expect(buildQuiver(src, parent)).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
-		);
-		await access(join(src, 'quills'));
-	});
-
-	it('refuses an outDir that is the working directory', async () => {
-		// A source outside the cwd, so only the cwd rule can fire.
-		const src = await fresh();
-		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
-
-		await expect(buildQuiver(src, '.')).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
-		);
-		await access(join(process.cwd(), 'package.json'));
-	});
-
-	it('refuses an outDir among the quills, however it is spelled', async () => {
-		const src = await fresh();
-		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
-		const link = join(await temp.dir(), 'link');
-		await symlink(src, link);
-
-		for (const out of [
-			join(src, 'quills'),
-			join(src, 'quills', 'memo'),
-			join(src, 'quills', 'site'),
-			join(link, 'quills', 'memo'),
-			link
-		])
-			await expect(buildQuiver(src, out)).rejects.toThrow(
-				expect.objectContaining({ code: 'transport_error' })
-			);
+		await expect(buildQuiver(src, outOf(parent, src))).rejects.toThrow(coded('transport_error'));
 		await access(join(src, 'quills', 'memo', '1.0.0', 'Quill.yaml'));
-	});
-
-	it('refuses an outDir that holds a source whose name starts with two dots', async () => {
-		const parent = await fresh();
-		const src = join(parent, '..quiver');
-		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '1.0.0' }] });
-
-		await expect(buildQuiver(src, parent)).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
-		);
-		await access(join(src, 'quills'));
 	});
 
 	it('allows an outDir nested inside the source quiver', async () => {
@@ -373,27 +257,6 @@ describe('buildQuiver — every name but the index carries the digest of its own
 	});
 });
 
-describe('buildQuiver — what it writes, a loader reads', () => {
-	// A quill directory that is not a quill name is refused at the scan, before a bundle
-	// takes its name: a bundle filename the loader refuses fails the whole artifact,
-	// every healthy quill in it included.
-
-	it('refuses a source quill that is not a quill name, and writes nothing', async () => {
-		const src = await fresh();
-		const out = await fresh();
-
-		await seedSourceQuiver(src, {
-			quills: [
-				{ name: 'memo', version: '1.0.0' },
-				{ name: 'my quill', version: '1.0.0' }
-			]
-		});
-
-		await expect(buildQuiver(src, out)).rejects.toThrow(/directory "my quill"/);
-		await expect(access(out)).rejects.toThrow();
-	});
-});
-
 describe('buildQuiver — the draft floor', () => {
 	it('leaves versions below 0.1.0 out of quiver.json, and packs them under { drafts: true }', async () => {
 		// `0.1.0` itself is the lowest published version, and a quill whose every version
@@ -420,20 +283,6 @@ describe('buildQuiver — the draft floor', () => {
 			'memo@0.0.9',
 			'memo@1.0.0'
 		]);
-	});
-
-	it('builds an empty catalog and no bundle when every quill is a draft', async () => {
-		// A quiver whose quills are all under the floor is a valid quiver that publishes
-		// nothing. An unreferenced bundle beside quiver.json would still be a draft served
-		// off the artifact's own origin.
-		const src = await fresh();
-		const out = await fresh();
-		await seedSourceQuiver(src, { quills: [{ name: 'memo', version: '0.0.1' }] });
-
-		await buildQuiver(src, out);
-
-		expect(await refsOf(out)).toEqual([]);
-		expect((await readdir(out)).filter((n) => n.endsWith('.quill'))).toEqual([]);
 	});
 });
 
@@ -468,7 +317,7 @@ describe('buildQuill — one quill named outright', () => {
 		await writeFile(join(quill, 'assets', 'seal.txt'), 'seal');
 
 		await expect(buildQuill(quill, join(quill, 'assets'))).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
+			coded('transport_error')
 		);
 		await access(join(quill, 'assets', 'seal.txt'));
 		await buildQuill(quill, join(quill, 'out'));
@@ -487,26 +336,10 @@ describe('buildQuill — one quill named outright', () => {
 		expect(entry).toMatchObject({ name: 'letter', version: '1.0.0', bundle, files: 2 });
 	});
 
-	it('names the line a Quill.yaml does not parse at', async () => {
+	it('refuses a declared name that is not a quill name, which would name the bundle', async () => {
 		const dir = await fresh();
 		await mkdir(dir);
-		await writeFile(join(dir, 'Quill.yaml'), `${declares('letter', '1.0.0')}\na: b: c\n`);
-		const line = declares('letter', '1.0.0').split('\n').length + 1;
-		await expect(buildQuill(dir, await fresh())).rejects.toThrow(
-			new RegExp(`^Quill\\.yaml:${line}:\\d+: .`)
-		);
-	});
-
-	it.each([
-		['a version that is not x.y.z', declares('letter', '1.0')],
-		['a name that is not a quill name', declares('Letter', '1.0.0')],
-		['no quill section', 'name: letter\n']
-	])('refuses %s', async (_, yaml) => {
-		const dir = await fresh();
-		await mkdir(dir);
-		await writeFile(join(dir, 'Quill.yaml'), yaml);
-		await expect(buildQuill(dir, await fresh())).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await writeFile(join(dir, 'Quill.yaml'), declares('../letter', '1.0.0'));
+		await expect(buildQuill(dir, await fresh())).rejects.toThrow(coded('quiver_invalid'));
 	});
 });

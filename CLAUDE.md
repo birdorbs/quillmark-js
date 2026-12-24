@@ -6,6 +6,8 @@ Each published package's `prose/INVARIANTS.md` holds the rules a change to it mu
 
 Write no comment the code can carry itself. A comment or doc states what is, in present tense: no change history, no issue or PR numbers, no selling. A markdown paragraph is one line. `CHANGELOG.md` entries are records of their release: fix what was wrong, leave the rest.
 
+Companies, people and logos in examples come from quillmark's [Birdorbs companies](https://github.com/birdorbs/quillmark/blob/main/crates/fixtures/resources/birdorbs/README.md).
+
 ## Commands
 
 Run everything from the root; a package script is `npm run <script> -w packages/<name>`.

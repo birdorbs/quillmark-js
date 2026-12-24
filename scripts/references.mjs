@@ -19,11 +19,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { ROOT } from './workspace.mjs';
 
 /** The pages copied: the name `docs` prints each under, and its path under `docs/`. */
-export const PAGES = {
+const PAGES = {
 	'creating-quills': 'quills/creating-quills.md',
 	'wrapping-typst-templates': 'quills/wrapping-typst-templates.md',
 	'typst-backend': 'quills/typst-backend.md',
@@ -37,7 +36,7 @@ export const PAGES = {
 	'app-config': 'app/config.md'
 };
 
-export const OUT = join(ROOT, 'packages/cli/skill/reference');
+const OUT = join(ROOT, 'packages/cli/skill/reference');
 const REPO = 'birdorbs/quillmark';
 const SITE = 'https://quillmark.dev';
 /** The directory of `docs/` the site leaves on GitHub (its `web/scripts/sync.mjs`). */
@@ -47,11 +46,11 @@ const STAMP =
 	/^<!-- birdorbs\/quillmark ([0-9a-f]{40}), docs\/\S+, copied by scripts\/references\.mjs: change it there -->$/;
 
 /** The line under a copied page's title: where it came from, and where to change it. */
-export const stamp = (commit, name) =>
+const stamp = (commit, name) =>
 	`<!-- ${REPO} ${commit}, docs/${PAGES[name]}, copied by scripts/references.mjs: change it there -->`;
 
 /** The one commit the copied pages are stamped with. */
-export function stampedCommit() {
+function stampedCommit() {
 	const commits = new Set(
 		Object.keys(PAGES).map((name) => {
 			const at = join(OUT, `${name}.md`);
@@ -105,7 +104,7 @@ function value(front, key) {
 }
 
 /** The site's page `source` as the terminal prints it. */
-export function transform(source, name, commit) {
+function transform(source, name, commit) {
 	const path = PAGES[name];
 	const front = /^---\n([\s\S]*?)\n---\n/.exec(source);
 	if (front === null) throw new Error(`docs/${path}: no front matter`);
@@ -194,41 +193,39 @@ async function sources(commit, from) {
 }
 
 /** The pages as they stand at `commit`, by file name. */
-export async function expected({ commit, from }) {
+async function expected({ commit, from }) {
 	const out = new Map();
 	for (const [name, source] of await sources(commit, from))
 		out.set(`${name}.md`, transform(source, name, commit));
 	return out;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const args = process.argv.slice(2);
-	const from = args.includes('--from') ? args[args.indexOf('--from') + 1] : undefined;
-	if (args.includes('--check')) {
-		const commit = stampedCommit();
-		const pages = await expected({ commit, from });
-		const held = existsSync(OUT) ? readdirSync(OUT).sort() : [];
-		const errors = [];
-		for (const file of held)
-			if (!pages.has(file)) errors.push(`${file}: not one of the copied pages`);
-		for (const [file, text] of pages) {
-			const at = join(OUT, file);
-			if (!existsSync(at)) errors.push(`${file}: missing`);
-			else if (readFileSync(at, 'utf8') !== text)
-				errors.push(`${file}: differs from ${REPO} ${commit}`);
-		}
-		if (errors.length > 0) {
-			for (const error of errors) console.error(`packages/cli/skill/reference/${error}`);
-			console.error('Run `node scripts/references.mjs` to copy them from quillmark again.');
-			process.exit(1);
-		}
-		console.log(`references: ${pages.size} pages match ${REPO} ${commit}`);
-	} else {
-		const commit = await head(from);
-		const pages = await expected({ commit, from });
-		rmSync(OUT, { recursive: true, force: true });
-		mkdirSync(OUT, { recursive: true });
-		for (const [file, text] of pages) writeFileSync(join(OUT, file), text);
-		console.log(`references: wrote ${pages.size} pages from ${REPO} ${commit}`);
+const args = process.argv.slice(2);
+const from = args.includes('--from') ? args[args.indexOf('--from') + 1] : undefined;
+if (args.includes('--check')) {
+	const commit = stampedCommit();
+	const pages = await expected({ commit, from });
+	const held = existsSync(OUT) ? readdirSync(OUT).sort() : [];
+	const errors = [];
+	for (const file of held)
+		if (!pages.has(file)) errors.push(`${file}: not one of the copied pages`);
+	for (const [file, text] of pages) {
+		const at = join(OUT, file);
+		if (!existsSync(at)) errors.push(`${file}: missing`);
+		else if (readFileSync(at, 'utf8') !== text)
+			errors.push(`${file}: differs from ${REPO} ${commit}`);
 	}
+	if (errors.length > 0) {
+		for (const error of errors) console.error(`packages/cli/skill/reference/${error}`);
+		console.error('Run `node scripts/references.mjs` to copy them from quillmark again.');
+		process.exit(1);
+	}
+	console.log(`references: ${pages.size} pages match ${REPO} ${commit}`);
+} else {
+	const commit = await head(from);
+	const pages = await expected({ commit, from });
+	rmSync(OUT, { recursive: true, force: true });
+	mkdirSync(OUT, { recursive: true });
+	for (const [file, text] of pages) writeFileSync(join(OUT, file), text);
+	console.log(`references: wrote ${pages.size} pages from ${REPO} ${commit}`);
 }

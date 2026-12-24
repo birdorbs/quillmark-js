@@ -60,10 +60,8 @@ describe('what a Diagnostic carries', () => {
 	});
 
 	it('keeps the parse lane engine text out of `args`, which names the block only', () => {
-		// The permanent fallback arm. `args` names the block and stops there, the failure
-		// being placed on `location` in the document's own coordinates, so the parser's
-		// own sentence is reachable only as `message` and returning `undefined` from a
-		// formatter is the correct answer rather than a concession.
+		// `args` names the block and `location` places the failure in the document, so the parser's
+		// own sentence is reachable only as `message`: a formatter answers `undefined` here.
 		let thrown: unknown;
 		try {
 			core.Document.parse('~~~\n$quill: showcase@1.0.0\ntitle: [unclosed\n~~~\n\nBody.\n');

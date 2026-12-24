@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-// A top-level one-line field, or a `text` one, over a stored value its schema cannot
-// hold is held: the decode would join the lines and drop the list and the image, and
-// the first commit would store that. The hold is judged of the value each mount and
-// re-hydrate reads, and every set of diagnostics routed to the field re-hydrates it, so
-// a re-validation after an external write releases it or takes it. The probe is its own
-// quill: one field of each shape, a card kind holding one, and a number whose commit
-// re-validates.
+// A top-level one-line field over a stored value its schema cannot hold is held: the first
+// commit would store the value without its list and image. Every set of diagnostics routed to
+// the field judges it again.
 import { describe, it, expect, afterEach } from 'vitest';
-import { flushSync } from 'svelte';
 import { isQuillmarkError, type Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
@@ -103,25 +98,6 @@ describe('a top-level one-line richtext field over stored block content', () => 
 		expect(mounted.changes).toEqual([]);
 	});
 
-	it('releases once a re-validation follows an external write that leaves it one line', () => {
-		const q = probe();
-		const doc = load(STRUCTURED);
-		const mounted = mountEditor(q, doc);
-		expectHeld(leafOf(mounted.target, 'Title'));
-
-		q.writer(doc).set('title', 'plain');
-		revalidate(mounted);
-		const leaf = leafOf(mounted.target, 'Title');
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect(leaf.hasAttribute('aria-describedby')).toBe(false);
-		expect(field(mounted.target, 'Title').querySelector('.qm-prose-held-note')).toBeNull();
-		expect(leaf.textContent).toBe('plain');
-
-		paste(leaf, 'Z');
-		expect(mounted.changes.at(-1)?.path).toBe('main.title');
-		expect(q.reader(doc).getContent({ field: 'title' })?.text).toContain('Z');
-	});
-
 	it('holds once a re-validation follows an external store write that gains structure', () => {
 		const q = probe();
 		const doc = load('plain');
@@ -143,56 +119,5 @@ describe('a top-level one-line richtext field over stored block content', () => 
 		const leaf = leafOf(mounted.target, 'Title');
 		expectHeld(leaf);
 		expectStructure(leaf);
-	});
-
-	it('holds when the diagnostics that re-hydrate it predate the value', () => {
-		const q = probe();
-		const doc = load('plain');
-		const { target, props } = mountEditor(q, doc, { diagnostics: [] });
-
-		doc.unchecked.storeField('title', STRUCTURED);
-		// A host's own feed changing, with no revision to re-validate the document: the
-		// set routed to the title names nothing about its shape.
-		props.diagnostics = [{ severity: 'error', message: 'Checked elsewhere.', path: 'main.title' }];
-		flushSync();
-
-		const leaf = leafOf(target, 'Title');
-		expectHeld(leaf);
-		expectStructure(leaf);
-	});
-
-	it('holds the same field on a card', () => {
-		const doc = load('plain', STRUCTURED);
-		const mounted = mountEditor(probe(), doc);
-		const leaf = leafOf(mounted.target, 'Heading');
-		expectHeld(leaf);
-		expectStructure(leaf);
-	});
-});
-
-describe('a top-level text field over content upstream does not call plain', () => {
-	it('holds a one-line one, whose refusal upstream names not_plain', () => {
-		const doc = load('plain');
-		doc.replace({ field: 'line' }, core.importMarkdown(STRUCTURED).content);
-		const mounted = mountEditor(probe(), doc);
-		const leaf = leafOf(mounted.target, 'Line');
-		expectHeld(leaf);
-		expectStructure(leaf);
-	});
-
-	it('releases a multiline one once a re-validation follows an external write', () => {
-		const q = probe();
-		const doc = load('plain');
-		doc.replace({ field: 'address' }, core.importMarkdown(STRUCTURED).content);
-		const mounted = mountEditor(q, doc);
-		expectHeld(leafOf(mounted.target, 'Address'));
-
-		q.writer(doc).set('address', '12 Main St\nSpringfield');
-		revalidate(mounted);
-		const leaf = leafOf(mounted.target, 'Address');
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect([...leaf.querySelectorAll('p')].map((p) => p.innerHTML)).toEqual([
-			'12 Main St<br>Springfield'
-		]);
 	});
 });

@@ -1,12 +1,6 @@
-# A version on `main` the registry does not have is a release that did not happen. Eviction
-# from the release queue is one cause and never the only one: a publish that 403s, a bump
-# merged by hand, a run cancelled for any reason. A cancelled run is not a failed one, so
-# nothing notifies; this is what does.
-#
-# On a schedule rather than on push. `main` carries the bump for the minutes a release run
-# takes to gate and publish, so a check on every push fails on every release, and a check
-# that fails routinely is one nobody reads. Drift that survives to the next morning is not
-# a release in flight. A schedule runs on the default branch, the branch this is about.
+# A version on `main` the registry does not have is a release that did not happen, and a
+# cancelled run notifies nobody. On a schedule rather than on push, since `main` carries the
+# bump for the minutes a release takes to publish.
 name: Registry
 
 on:

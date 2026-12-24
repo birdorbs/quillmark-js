@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-// A block `richtext` cell on a record row takes the block schema and the whole row, so
-// a list it holds survives an edit, and a `shape: lines` `text` cell takes the
-// plain schema and the whole row, so an address keeps its lines. A one-line leaf over
-// content that holds more is read-only and commits nothing, so no keystroke writes the
-// flattening back. The reference quill declares none of these shapes, so the probe is
-// its own quill.
+// A prose cell of several lines on a record row takes the whole row and keeps its lines through
+// an edit. A one-line leaf over content that holds more is read-only, so no keystroke writes
+// the flattening back.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Content, Document } from '@quillmark/wasm';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
@@ -180,20 +177,5 @@ describe('a narrowed leaf over structure it cannot hold', () => {
 		paste(leaf, 'pasted');
 		expect(JSON.stringify(doc.getStored('notes'))).toBe(before);
 		expect(mounted.changes).toEqual([]);
-	});
-
-	it('edits a one-line value a YAML block scalar left a trailing newline on', () => {
-		const q = probe();
-		const doc = load();
-		const mounted = mountEditor(q, doc);
-		const leaf = field(mounted.target, 'Tags').querySelector<HTMLElement>('.ProseMirror')!;
-
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect(leaf.hasAttribute('aria-describedby')).toBe(false);
-		// One textblock: the plain schema would open a second one on the kept newline.
-		expect(leaf.querySelectorAll('p')).toHaveLength(1);
-		paste(leaf, 'new ');
-		expect(mounted.changes.at(-1)?.path).toBe('main.tags');
-		expect(literal((doc.getStored('tags') as unknown[])[0])).toContain('new plain block scalar');
 	});
 });

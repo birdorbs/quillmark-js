@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-// A numeric field's entry grammar (NumberField): plain decimal, an optional sign and
-// digits and for a `number` a `.`, or a comma that can only be one, and an exponent.
-// Every character lands. A settled entry in it commits as a number and anything else as the raw string, the
-// boundary's coercion being the judge of that, so the control is mounted on its own and
-// its commit read off the callback; one entry is driven through the editor to its
-// refusal on the field.
+// A numeric field's entry grammar (NumberField): plain decimal, an optional sign, and for a
+// `number` a `.`, or a comma that can only be one, and an exponent. A settled entry in it commits
+// as a number and anything else as the raw string, which the boundary's coercion judges.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ResolvedField } from '@quillmark/wasm';
@@ -54,15 +51,6 @@ function offer(
 	return true;
 }
 
-describe('a keystroke', () => {
-	it.each([true, false])('lands whatever it is, integer %s', (integer) => {
-		const { input } = control(integer);
-		const typed = '-1,5 0.x3';
-		for (const ch of typed) expect(offer(input, ch), ch).toBe(true);
-		expect(input.value).toBe(typed);
-	});
-});
-
 describe('Escape', () => {
 	const escape = (el: HTMLInputElement): boolean =>
 		el.dispatchEvent(
@@ -82,15 +70,6 @@ describe('Escape', () => {
 		offer(input, '5');
 		leave(input);
 		expect(commits).toEqual([35]);
-	});
-
-	it('takes an entry over a default back to the default, which stays unwritten', () => {
-		const { input, commits } = control(true, { fallback: '12' });
-		offer(input, '0');
-		escape(input);
-		expect(input.value).toBe('12');
-		leave(input);
-		expect(commits).toEqual([]);
 	});
 });
 

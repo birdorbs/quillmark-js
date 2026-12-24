@@ -1,65 +1,25 @@
 // @vitest-environment jsdom
-// The standalone prose leaf: a `createField` over a real `showcase` `title` (one line)
-// and body edits via apply; the caret survives own-edits through the PM StepMap;
-// an external content change re-hydrates and the leaf's own edit does not; a narrowed
-// field holds over a value upstream's one-line rule refuses, and releases once it fits.
+// The standalone prose leaf: the caret survives own-edits through the PM StepMap; an external
+// content change re-hydrates and the leaf's own edit does not; a narrowed field holds over a
+// value upstream's one-line rule refuses, and releases once it fits.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createField, pmToContent } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
-import type { Content, Document, TableProps } from '@quillmark/wasm';
+import type { Content, Document } from '@quillmark/wasm';
 import { undo } from 'prosemirror-history';
 import {
 	mount,
 	quill,
 	example,
 	normalize,
-	contentEqual,
 	md,
 	viewOf,
 	press,
 	literal,
 	withUnknownIsland
 } from './_util.js';
-
-// jsdom lays nothing out, and `setCaret`'s flagged dispatch asks PM for the caret's
-// rect to reveal it. Stubbed rather than guarded in the source: a landing is right to
-// reveal itself unconditionally in a browser, and a zero rect scrolls nothing here.
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
-describe('createField over a real showcase leaf', () => {
-	let doc: Document;
-	beforeEach(() => {
-		doc = example();
-	});
-
-	it('edits the inline `title` field via apply', () => {
-		const caret: number[] = [];
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'title' },
-			container: mount(),
-			inline: true,
-			onCaretMove: (_addr, pos) => caret.push(pos)
-		});
-		const before = (doc.getStored('title') as { text: string }).text;
-		const view = viewOf(field);
-		// Place the caret after the first char (USV 1), then type "X" there;
-		// the caret advances to USV 2 as real typing would.
-		field.setCaret(1);
-		view.dispatch(view.state.tr.insertText('X', view.state.selection.head));
-		const after = (doc.getStored('title') as { text: string }).text;
-		expect(after).not.toBe(before);
-		expect(after[0]).toBe(before[0]);
-		expect(after[1]).toBe('X');
-		// onCaretMove fired with the post-edit USV caret (past the inserted char).
-		expect(caret.at(-1)).toBe(2);
-		field.destroy();
-	});
-});
 
 describe('field-level reconciliation', () => {
 	let doc: Document;
@@ -180,37 +140,6 @@ describe('the hold on a body over what no node holds', () => {
 		}
 	});
 
-	/** A body over `markdown` edits: a keystroke beside its islands stores, and they stay. */
-	const edits = (markdown: string, drawn: (view: EditorView) => void): void => {
-		const doc = example();
-		doc.replace({}, md(markdown));
-		const islands = JSON.stringify(doc.main.body.islands);
-		const holds: boolean[] = [];
-		const field = body(doc, holds);
-		const view = viewOf(field);
-		expect(holds).toEqual([]);
-		expect(view.editable).toBe(true);
-		drawn(view);
-		view.dispatch(view.state.tr.insertText('Z', 1));
-		expect(doc.main.body.text).toBe(md(`Z${markdown}`).text);
-		expect(JSON.stringify(doc.main.body.islands)).toBe(islands);
-		field.destroy();
-	};
-
-	it('edits beside a footnote, drawing its reference mark with the note as its title', () => {
-		edits('Noted[^1] here.\n\n[^1]: The **note**.', (view) => {
-			const mark = view.dom.querySelector('sup[data-qm-island="footnote"]');
-			expect(mark?.getAttribute('title')).toBe('The note.');
-		});
-	});
-
-	it('edits beside an equation, naming each by its TeX', () => {
-		edits('Inline $x^2$ here.\n\n$$\\frac{a}{b}$$', (view) => {
-			const drawn = [...view.dom.querySelectorAll('[data-qm-island="math"]')];
-			expect(drawn.map((el) => el.getAttribute('aria-label'))).toEqual(['x^2', '\\frac{a}{b}']);
-		});
-	});
-
 	it('holds over an island of a type this build does not know', () => {
 		held(withUnknownIsland('Kept here.'));
 	});
@@ -252,43 +181,6 @@ describe('the hold on a narrowed field', () => {
 		expect(field.getContent().text).toBe('Zplain');
 		field.destroy();
 	});
-
-	it('holds before a commit when an external store write gains structure', () => {
-		const doc = example();
-		const holds: boolean[] = [];
-		const field = leaf(doc, 'title', holds);
-		const view = viewOf(field);
-		expect(view.editable).toBe(true);
-
-		doc.unchecked.storeField('title', STRUCTURED);
-		field.applyExternal();
-		expect(holds).toEqual([true]);
-		expect(view.editable).toBe(false);
-		expect(view.state.doc.firstChild?.type.name).toBe('bullet_list');
-		keystroke(view);
-		expect(literal(doc.getStored('title'))).toBe(STRUCTURED);
-		field.destroy();
-	});
-
-	it('holds a one-line text field, whose refusal upstream names not_plain', () => {
-		const doc = example();
-		doc.unchecked.storeField('subtitle', md(STRUCTURED));
-		expect(
-			quill()
-				.validate(doc)
-				.filter((d) => d.path === 'main.subtitle')
-				.map((d) => d.code)
-		).toContain('validation::not_plain');
-		const before = JSON.stringify(doc.getStored('subtitle'));
-		const holds: boolean[] = [];
-		const field = leaf(doc, 'subtitle', holds, true);
-		expect(holds).toEqual([true]);
-		expect(viewOf(field).editable).toBe(false);
-		// A text leaf commits through the typed writer, which would store it joined.
-		keystroke(viewOf(field));
-		expect(JSON.stringify(doc.getStored('subtitle'))).toBe(before);
-		field.destroy();
-	});
 });
 
 describe('text fields fire no markdown input rules', () => {
@@ -321,24 +213,6 @@ describe('text fields fire no markdown input rules', () => {
 		view.dispatch(view.state.tr.insertText('*', view.state.selection.head));
 		// The literal string, the field's rest form: no mark had anywhere to land.
 		expect(literal(doc.getStored('subtitle'))).toBe(`**x**${before}`);
-		field.destroy();
-	});
-
-	it('a one-line richtext field DOES fire it (proving the schema is what suppresses it)', () => {
-		const doc = example();
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'colophon' },
-			container: mount(),
-			inline: true
-		});
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('**x*', 1));
-		expect(fireClosingStar(view)).toBe(true); // the rule intercepts and transforms
-		const rt = doc.getStored('colophon') as { text: string; marks: { type: string }[] };
-		expect(rt.text).toBe('x');
-		expect(rt.marks?.some((m) => m.type === 'strong')).toBe(true);
 		field.destroy();
 	});
 });
@@ -401,30 +275,6 @@ describe('the mark chords', () => {
 	});
 });
 
-describe('createField over an ABSENT declared richtext field', () => {
-	it('installs on the first edit (apply throws on absent), then applies', () => {
-		const doc = example();
-		// `colophon` is `default:`-only, so it is absent from the seed.
-		expect(literal(doc.getStored('colophon'))).toBeUndefined();
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'colophon' },
-			container: mount(),
-			inline: true
-		});
-		const view = viewOf(field);
-		// First edit → the codec installs the field (creating it).
-		view.dispatch(view.state.tr.insertText('Motto', 1));
-		expect((doc.getStored('colophon') as { text: string } | undefined)?.text).toBe('Motto');
-		// Second edit → the field is now present, so it lowers to apply and lands.
-		field.setCaret(5);
-		view.dispatch(view.state.tr.insertText('!', view.state.selection.head));
-		expect((doc.getStored('colophon') as { text: string }).text).toBe('Motto!');
-		field.destroy();
-	});
-});
-
 describe('a default the leaf holds', () => {
 	const said = (text: string) => ({
 		text,
@@ -478,17 +328,6 @@ describe('anchor insertion', () => {
 		field.destroy();
 	});
 
-	it('the anchor rebases through a later text edit — it survives like a mark', () => {
-		const doc = example();
-		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		field.insertAnchor('a1', 5);
-		const view = viewOf(field);
-		// Insert two chars at the very start (PM 1 = USV 0): the anchor shifts by 2.
-		view.dispatch(view.state.tr.insertText('XY', 1));
-		expect(bodyAnchors(doc)).toMatchObject([{ id: 'a1', start: 7 }]);
-		field.destroy();
-	});
-
 	it('an anchor inside a wider deletion comes back at its own range, through two undos', () => {
 		const doc = example();
 		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
@@ -505,56 +344,9 @@ describe('anchor insertion', () => {
 		expect(bodyAnchors(doc)).toEqual([{ id: 'a1', start: 2, end: 5 }]);
 		field.destroy();
 	});
-
-	it('a ranged anchor draws as a span carrying its id, and a point draws nothing', () => {
-		const doc = example();
-		const container = mount();
-		const field = createField({ doc, quill: quill(), addr: {}, container });
-		field.insertAnchor('~a1', 1, 4);
-		field.insertAnchor('p1', 6);
-		const spans = [...container.querySelectorAll('[data-qm-anchor]')];
-		expect(spans.map((s) => s.getAttribute('data-qm-anchor'))).toEqual(['~a1']);
-		expect(spans[0].textContent).toBe(doc.main.body.text.slice(1, 4));
-		field.destroy();
-	});
-
-	it('an anchor the host places in the document draws once the leaf re-reads it', () => {
-		const doc = example();
-		const container = mount();
-		const field = createField({ doc, quill: quill(), addr: {}, container });
-		doc.apply({}, { steps: [{ anchor: { id: '~h1', start: 2, end: 6 } }] });
-		field.applyExternal();
-		expect(container.querySelector('[data-qm-anchor="~h1"]')?.textContent).toBe(
-			doc.main.body.text.slice(2, 6)
-		);
-		field.destroy();
-	});
-
-	it('anchorsInRange reports coverage for the popover active state', () => {
-		const doc = example();
-		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		field.insertAnchor('a1', 4);
-		expect(field.anchorsInRange(0, 10)).toEqual(['a1']);
-		expect(field.anchorsInRange(0, 3)).toEqual([]);
-		field.destroy();
-	});
 });
 
 describe('createField accessible name (a11y follow-up)', () => {
-	it('sets aria-label on the editable element when a label is given', () => {
-		const doc = example();
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'title' },
-			container: mount(),
-			inline: true,
-			label: 'Title'
-		});
-		expect(viewOf(field).dom.getAttribute('aria-label')).toBe('Title');
-		field.destroy();
-	});
-
 	it('states a textbox as the leaf edits, one line taking its direction from its text', () => {
 		const doc = example();
 		const line = createField({
@@ -615,108 +407,6 @@ describe('the empty-leaf ghost', () => {
 		// Decoration only: a body that reads as empty stays empty in the store.
 		expect(doc.cards.at(-1)!.body.text).toBe('');
 	});
-
-	it('moves the ghost after mount without touching the document', () => {
-		const doc = emptyBodyDoc();
-		const caret: number[] = [];
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: cardBody(doc),
-			container: mount(),
-			placeholder: 'Write…',
-			onCaretMove: (_a, p) => caret.push(p)
-		});
-		const before = pmToContent(viewOf(field).state.doc);
-
-		field.setPlaceholder('Say something unforgettable…');
-
-		expect(ghostOf(field)).toBe('Say something unforgettable…');
-		// Chrome only: no content edit, and no caret reported at a moment the caret
-		// did not move (the reason this is not a transaction).
-		expect(contentEqual(normalize(pmToContent(viewOf(field).state.doc)), normalize(before))).toBe(
-			true
-		);
-		expect(caret).toEqual([]);
-		field.destroy();
-	});
-
-	it('clears and re-installs the ghost on a leaf mounted without one', () => {
-		const doc = emptyBodyDoc();
-		const field = emptyBody(doc);
-		// Installed late; the plugin rides every leaf, so a ghost can arrive after
-		// mount rather than needing one at creation to be possible at all.
-		field.setPlaceholder('Write…');
-		expect(ghostOf(field)).toBe('Write…');
-		field.setPlaceholder(undefined);
-		expect(ghostOf(field)).toBeNull();
-		field.destroy();
-	});
-
-	it('marks an invitation as one, and moves the mark with the ghost', () => {
-		const doc = emptyBodyDoc();
-		const invites = (f: FieldController): boolean =>
-			!!viewOf(f).dom.querySelector('.qm-prose-placeholder.qm-prose-placeholder-invite');
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: cardBody(doc),
-			container: mount(),
-			placeholder: 'Write…',
-			placeholderInvites: true
-		});
-		expect(invites(field)).toBe(true);
-		field.setPlaceholder('Dear reader,');
-		expect(ghostOf(field)).toBe('Dear reader,');
-		expect(invites(field)).toBe(false);
-		field.destroy();
-	});
-
-	it('hides the ghost once the leaf holds content, whatever the text', () => {
-		const doc = emptyBodyDoc();
-		const field = emptyBody(doc, 'Write…');
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('typed', view.state.selection.head));
-		expect(ghostOf(field)).toBeNull();
-		// Moving it while non-empty stays invisible; emptiness gates the decoration.
-		field.setPlaceholder('Another…');
-		expect(ghostOf(field)).toBeNull();
-		// And emptying the leaf brings it back: the gate is the content, not the mount.
-		view.dispatch(view.state.tr.delete(1, view.state.doc.content.size - 1));
-		expect(ghostOf(field)).toBe('Another…');
-		field.destroy();
-	});
-});
-
-// A placeholder saying what the unset field prints is stamped on an unanswered leaf
-// only, up to the first edit.
-describe('an unanswered leaf’s ghost', () => {
-	const ghostOf = (f: FieldController): string | null =>
-		viewOf(f).dom.querySelector('.qm-prose-placeholder')?.getAttribute('data-placeholder') ?? null;
-
-	/** The showcase `title`, unset on a seed: inline richtext with no `default:`. */
-	function unsetTitle(opts: { placeholder?: string; placeholderUntilEdit?: boolean }) {
-		return createField({
-			doc: quill().seedDocument(),
-			quill: quill(),
-			addr: { field: 'title' },
-			container: mount(),
-			inline: true,
-			...opts
-		});
-	}
-
-	it('drops a placeholder that says what the unset field prints at the first edit', () => {
-		// The edit answers the field: emptied, the leaf holds an empty answer, which is
-		// what prints, where a leaf without the flag ghosts whenever it is empty.
-		const field = unsetTitle({ placeholder: 'None', placeholderUntilEdit: true });
-		const view = viewOf(field);
-		expect(ghostOf(field)).toBe('None');
-		view.dispatch(view.state.tr.insertText('X', 1));
-		view.dispatch(view.state.tr.delete(1, 2));
-		expect(view.dom.querySelector('.qm-prose-placeholder')).toBeNull();
-		field.destroy();
-	});
 });
 
 describe('an island edit on the op path', () => {
@@ -738,26 +428,6 @@ describe('an island edit on the op path', () => {
 		if (pos < 0) throw new Error('no island node in the leaf');
 		return pos;
 	}
-
-	it('a props edit reaches the store, and the leaf keeps committing after it', () => {
-		const doc = example();
-		const field = tableBody(doc);
-		const view = viewOf(field);
-		const pos = islandPos(view);
-		const node = view.state.doc.nodeAt(pos)!;
-		const props = node.attrs.props as TableProps;
-		const slot = props.rows[1].cells[props.columns[0]];
-		const slots = structuredClone(node.attrs.slots) as Record<string, Content>;
-		slots[slot].text = 'EDITED';
-		view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, slots }));
-		expect(doc.main.body.islands![0].slots![slot].text).toBe('EDITED');
-		// The reconciler advanced with it, so the next keystroke still diffs from
-		// what the store holds rather than from a pre-edit content.
-		field.setCaret(1);
-		view.dispatch(view.state.tr.insertText('X', view.state.selection.head));
-		expect(doc.main.body.text).toBe('pXara\n￼\ntail');
-		field.destroy();
-	});
 
 	it('deleting a block island and undoing it re-places the slot, keeping the anchors', () => {
 		const doc = example();

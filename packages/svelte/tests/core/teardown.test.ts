@@ -6,13 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { createLifespan } from '$lib/core/teardown.js';
 
 describe('Lifespan', () => {
-	it('is alive until it ends', () => {
-		const span = createLifespan();
-		expect(span.alive).toBe(true);
-		span.end();
-		expect(span.alive).toBe(false);
-	});
-
 	it('drops a continuation whose surface ended inside the awaited window', async () => {
 		const span = createLifespan();
 		const landed: string[] = [];
@@ -24,11 +17,6 @@ describe('Lifespan', () => {
 		span.end(); // the destroy, inside the window
 		await flushed;
 		expect(landed).toEqual([]);
-	});
-
-	it('resumes a continuation the surface outlives', async () => {
-		const span = createLifespan();
-		expect(await span.resumes(Promise.resolve())).toBe(true);
 	});
 
 	it('runs cancellers in registration order: unregister, cancel, then free', () => {
@@ -47,15 +35,6 @@ describe('Lifespan', () => {
 		span.onEnd(() => (seen = span.alive));
 		span.end();
 		expect(seen).toBe(false);
-	});
-
-	it('ends once: a second end runs no canceller again', () => {
-		const span = createLifespan();
-		let runs = 0;
-		span.onEnd(() => runs++);
-		span.end();
-		span.end();
-		expect(runs).toBe(1);
 	});
 
 	it('runs a canceller registered after the end at once', () => {

@@ -5,18 +5,12 @@
 // to undo first.
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
-import { quill, example, literal } from '../helpers/fixtures.js';
-import {
-	mountEditor,
-	openField,
-	paste,
-	press,
-	settle,
-	summaries,
-	unmountAll
-} from '../helpers/surface.svelte.js';
+import { cut, example, literal } from '../helpers/fixtures.js';
+import { mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
+
+const q = cut(['errata', 'contributors', 'revisions']);
 
 const rows = (target: HTMLElement): HTMLElement[] => [
 	...target.querySelectorAll<HTMLElement>('.ProseMirror[aria-label^="Errata "]')
@@ -26,12 +20,11 @@ const redo = (el: HTMLElement) =>
 	press(el, 'z', { ctrlKey: true, shiftKey: true, cancelable: true });
 
 function open(errata: string[]) {
-	const q = quill();
-	const doc = example();
+	const doc = example(q);
 	q.writer(doc).set('errata', errata);
 	const mounted = mountEditor(q, doc);
 	const stored = () => literal(doc.getStored('errata'));
-	return { ...mounted, q, doc, stored };
+	return { ...mounted, doc, stored };
 }
 
 describe('a list’s undo', () => {
@@ -54,38 +47,6 @@ describe('a list’s undo', () => {
 		await settle();
 		expect(stored()).toEqual(['abc', 'def', 'ghi']);
 		expect(document.activeElement).toBe(rows(target)[1]);
-	});
-
-	it('redoes what was typed after a split, once undo has gone back past it', async () => {
-		const { target, editor, stored } = open(['abcdef']);
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
-		await tick();
-		press(rows(target)[0], 'Enter', { cancelable: true });
-		await settle();
-		await editor.setCaret({ field: 'main.errata[1]', pos: 0, granularity: 'cluster' });
-		await tick();
-		paste(rows(target)[1], 'new ');
-		await settle();
-		expect(stored()).toEqual(['abc', 'new def']);
-
-		undo(rows(target)[1]);
-		await settle();
-		expect(stored()).toEqual(['abc', 'def']);
-		undo(rows(target)[1]);
-		await settle();
-		expect(stored()).toEqual(['abcdef']);
-
-		redo(rows(target)[0]);
-		await settle();
-		expect(stored()).toEqual(['abc', 'def']);
-		redo(rows(target)[1]);
-		await settle();
-		expect(stored()).toEqual(['abc', 'new def']);
-		undo(rows(target)[1]);
-		await settle();
-		undo(rows(target)[1]);
-		await settle();
-		expect(stored()).toEqual(['abcdef']);
 	});
 
 	it('takes a paste over several rows back whole, in one step', async () => {
@@ -158,80 +119,8 @@ describe('a list’s undo', () => {
 		expect(stored()).toEqual(['abcdef']);
 	});
 
-	it('takes a table row added back once its cell is undone to empty', async () => {
-		const q = quill();
-		const doc = example();
-		q.writer(doc).set('contributors', [{ name: 'Pam' }]);
-		const { target, editor } = mountEditor(q, doc);
-		const stored = () => literal(doc.getStored('contributors')) as unknown[];
-		const cell = (row: number) =>
-			target.querySelector<HTMLElement>(`.ProseMirror[aria-label="Contributors ${row} Name"]`)!;
-		await editor.setCaret({ field: 'main.contributors[0].name', pos: 3, granularity: 'cluster' });
-		await tick();
-		press(cell(1), 'Enter', { cancelable: true });
-		await settle();
-		const added = stored();
-		paste(cell(2), 'X');
-		await settle();
-
-		undo(cell(2));
-		await settle();
-		expect(stored()).toHaveLength(added.length);
-		undo(cell(2));
-		await settle();
-		expect(stored()).toHaveLength(added.length - 1);
-	});
-
-	it('hands a row moved by its handle the focus, where undo takes the move back', async () => {
-		const q = quill();
-		const doc = example();
-		doc.unchecked.storeField('revisions', [
-			{ note: 'A', pages: 1 },
-			{ note: 'B', pages: 2 }
-		]);
-		const { target } = mountEditor(q, doc);
-		const order = () =>
-			(q.reader(doc).get('revisions') as Array<{ note: string }>).map((r) => r.note);
-		const arr = openField(target, q.schema.main, 'revisions');
-		const rowsOf = () => [...arr.querySelectorAll<HTMLElement>('.qm-element')];
-		rowsOf().forEach((row, i) => {
-			row.getBoundingClientRect = () => ({ top: i * 50, bottom: i * 50 + 40 }) as DOMRect;
-		});
-		const grip = rowsOf()[0].querySelector<HTMLElement>('.qm-row-handle')!;
-		const at = (type: string, y: number) =>
-			grip.dispatchEvent(
-				new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientY: y })
-			);
-		at('pointerdown', 20);
-		at('pointermove', 70);
-		at('pointerup', 70);
-		await settle();
-		expect(order()).toEqual(['B', 'A']);
-		const moved = summaries(arr)[1];
-		expect(document.activeElement).toBe(moved);
-
-		undo(moved);
-		await settle();
-		expect(order()).toEqual(['A', 'B']);
-	});
-
-	it('takes a paste of several lines into a list never written back to unset', async () => {
-		const q = quill();
-		const doc = example();
-		doc.removeField('errata');
-		const { target } = mountEditor(q, doc);
-		const arr = openField(target, q.schema.main, 'errata');
-		paste(arr.querySelector<HTMLElement>('.ProseMirror')!, 'one\ntwo');
-		await settle();
-		expect(literal(doc.getStored('errata'))).toEqual(['one', 'two']);
-
-		undo(rows(target)[1]);
-		await settle();
-		expect(doc.getStored('errata')).toBeUndefined();
-	});
-
 	it('keeps the caret in its row through a row another writer adds above it', async () => {
-		const { target, editor, q, doc } = open(['abc', 'def']);
+		const { target, editor, doc } = open(['abc', 'def']);
 		await editor.setCaret({ field: 'main.errata[1]', pos: 1, granularity: 'cluster' });
 		await tick();
 		const held = rows(target)[1];

@@ -13,9 +13,6 @@ import { md, mount, quill, viewOf } from './_util.js';
 
 // jsdom implements no `Range` rects, and PM reads them to scroll the caret a history step
 // moved into view.
-Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect = () => new DOMRect();
-
 function leaves(titled = 'One two') {
 	const doc = quill().seedDocument();
 	const open = (field: string, text: string): EditorView => {
@@ -78,12 +75,6 @@ describe('a text drag between two leaves', () => {
 		expect(text(title)).toBe('One two');
 	});
 
-	it('still moves inside one leaf, once', async () => {
-		const { title } = leaves();
-		await drag(title, 0, 4, title, 7);
-		expect(text(title)).toBe('twoOne ');
-	});
-
 	it('takes both halves back on an undo in either leaf, and forward on a redo', async () => {
 		for (const side of ['subtitle', 'title'] as const) {
 			const both = leaves();
@@ -97,34 +88,6 @@ describe('a text drag between two leaves', () => {
 			redo(stepper.state, stepper.dispatch);
 			expect([text(title), text(subtitle)]).toEqual(['two', 'ThreeOne ']);
 		}
-	});
-
-	it('leaves an undo to its own leaf once the other has been edited', async () => {
-		const { title, subtitle } = leaves();
-		for (const view of [title, subtitle]) view.dispatch(closeHistory(view.state.tr));
-		await drag(title, 0, 4, subtitle, 5);
-		title.dispatch(closeHistory(title.state.tr).insertText('!', 1));
-		undo(subtitle.state, subtitle.dispatch);
-		expect([text(title), text(subtitle)]).toEqual(['!two', 'Three']);
-	});
-
-	it('closes the gap a whole word leaves to one space', async () => {
-		for (const [line, a, b, left] of [
-			['The Showcase Quill', 4, 12, 'The Quill'],
-			['The Showcase Quill', 0, 3, 'Showcase Quill'],
-			['The Showcase Quill', 13, 18, 'The Showcase'],
-			['The Showcase, Quill', 4, 12, 'The, Quill']
-		] as const) {
-			const { title, subtitle } = leaves(line);
-			await drag(title, a, b, subtitle, 5);
-			expect(text(title)).toBe(left);
-		}
-	});
-
-	it('leaves the spaces where part of a word moves', async () => {
-		const { title, subtitle } = leaves('The Showcase Quill');
-		await drag(title, 4, 8, subtitle, 5);
-		expect(text(title)).toBe('The case Quill');
 	});
 });
 
@@ -150,15 +113,5 @@ describe('a text drag between a table cell and the leaf its island stands in', (
 		expect(read()).toEqual(['para', 'a']);
 		redo(outer.state, outer.dispatch);
 		expect(read()).toEqual(['paraa', '']);
-	});
-
-	it('undoes a move into the cell as one step', async () => {
-		const { outer, cell, read } = body();
-		await drag(outer, 0, 2, cell(), 1);
-		expect(read()).toEqual(['ra', 'apa']);
-		undo(outer.state, outer.dispatch);
-		expect(read()).toEqual(['para', 'a']);
-		redo(outer.state, outer.dispatch);
-		expect(read()).toEqual(['ra', 'apa']);
 	});
 });

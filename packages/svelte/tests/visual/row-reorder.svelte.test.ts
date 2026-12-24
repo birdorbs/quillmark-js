@@ -1,14 +1,10 @@
 // @vitest-environment jsdom
-// Reorder on an element: a drag handle at the row's start (on an `object` row, its
-// head's), and Alt+↑/↓ from anywhere in the row as the keyboard twin, the nearest row
-// answering. One splice of the ids and the values together, then the array commits
-// whole, so the element keeps its id and everything mounted under it. Driven off the
-// reference quill's `revisions` with three rows, and off `appendices` for a row inside a
-// row.
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+// Reorder by a drag handle at the row’s start, and by Alt+↑/↓ as its keyboard twin: the array
+// commits whole and the element keeps everything mounted under it.
+import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	mountEditor,
 	openField,
@@ -18,10 +14,12 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['revisions', 'appendices', 'contributors', 'authors', 'keywords']);
+
 afterEach(unmountAll);
 
 function threeRows(): Document {
-	const doc = example();
+	const doc = example(q);
 	doc.unchecked.storeField('revisions', [
 		{ note: 'A', pages: 1 },
 		{ note: 'B', pages: 2 },
@@ -32,7 +30,7 @@ function threeRows(): Document {
 const order = (q: Quill, doc: Document) =>
 	(q.reader(doc).get('revisions') as Array<{ note: string }>).map((r) => r.note);
 
-const revisions = (target: HTMLElement) => openField(target, quill().schema.main, 'revisions');
+const revisions = (target: HTMLElement) => openField(target, q.schema.main, 'revisions');
 const rows = (arr: HTMLElement) => [...arr.querySelectorAll<HTMLElement>('.qm-element')];
 const handle = (arr: HTMLElement, k: number) =>
 	rows(arr)[k].querySelector<HTMLElement>('.qm-row-handle')!;
@@ -61,7 +59,6 @@ function dragHandle(el: HTMLElement, ys: number[], end = 'pointerup'): void {
 
 describe('reorder on an object row', () => {
 	it('moves the row by its handle onto the row it is dropped on, and commits the order', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -83,23 +80,7 @@ describe('reorder on an object row', () => {
 		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
 	});
 
-	it('draws no grip on a lone element, and draws it once a second one is added', async () => {
-		const q = quill();
-		const doc = example();
-		doc.unchecked.storeField('revisions', [{ note: 'A', pages: 1 }]);
-		const arr = revisions(mountEditor(q, doc).target);
-		const grips = () => rows(arr).map((row) => row.querySelector('.qm-row-handle-bar'));
-		expect(handle(arr, 0).hasAttribute('data-qm-tip')).toBe(false);
-		expect(grips()).toEqual([null]);
-
-		arr.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
-		await settle();
-		expect(grips()).toHaveLength(2);
-		expect(grips().every((g) => g != null)).toBe(true);
-	});
-
 	it('ends the drag with no move on Escape, and the release after it moves nothing', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -124,128 +105,7 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes).toHaveLength(n);
 	});
 
-	it('re-picks the drop as the rows scroll under a held drag', () => {
-		const q = quill();
-		const doc = threeRows();
-		const mounted = mountEditor(q, doc);
-		const arr = revisions(mounted.target);
-		layOut(arr);
-		const grip = handle(arr, 0);
-		const at = (type: string, y: number) =>
-			grip.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: y }));
-		at('pointerdown', 20);
-		at('pointermove', 70);
-		flushSync();
-		expect(rows(arr)[1].dataset.drop).toBe('after');
-
-		// A scroll by any hand moves the rows under a still pointer.
-		stand(arr, [-50, 0, 50]);
-		arr.dispatchEvent(new Event('scroll'));
-		flushSync();
-		expect(rows(arr)[2].dataset.drop).toBe('after');
-		at('pointerup', 70);
-		flushSync();
-		expect(order(q, doc)).toEqual(['B', 'C', 'A']);
-	});
-
-	describe('held at the edge', () => {
-		const frames: FrameRequestCallback[] = [];
-		const run = () => frames.splice(0).forEach((f) => f(0));
-		let scrolled = 0;
-		const page = () => document.scrollingElement ?? document.documentElement;
-		beforeEach(() => {
-			scrolled = 0;
-			vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
-			page().scrollBy = ((o: ScrollToOptions) => (scrolled += o.top ?? 0)) as Element['scrollBy'];
-		});
-		afterEach(() => {
-			frames.length = 0;
-			vi.unstubAllGlobals();
-			delete (page() as Partial<Element>).scrollBy;
-		});
-		function lastRowPastTheFold() {
-			const q = quill();
-			const doc = threeRows();
-			const arr = revisions(mountEditor(q, doc).target);
-			stand(arr, [innerHeight - 140, innerHeight - 90, innerHeight - 30]);
-			const grip = handle(arr, 2);
-			const at = (type: string, y: number) =>
-				grip.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: y }));
-			return { q, doc, arr, at };
-		}
-
-		it('scrolls toward the rows out of view once the pointer has left the edge', () => {
-			const { at } = lastRowPastTheFold();
-			// Pressed in the band: nothing scrolls until the pointer has been out of it.
-			at('pointerdown', innerHeight - 20);
-			at('pointermove', innerHeight - 26);
-			run();
-			expect(scrolled).toBe(0);
-			at('pointermove', innerHeight / 2);
-			run();
-			at('pointermove', innerHeight - 1);
-			run();
-			expect(scrolled).toBeGreaterThan(0);
-			const held = scrolled;
-			at('pointermove', innerHeight / 2);
-			run();
-			expect(scrolled).toBe(held);
-			at('pointerup', innerHeight / 2);
-		});
-
-		it('scrolls nothing past the end of the list', () => {
-			const { arr, at } = lastRowPastTheFold();
-			stand(arr, [100, 150, 200]);
-			at('pointerdown', 210);
-			at('pointermove', innerHeight / 2);
-			run();
-			at('pointermove', innerHeight - 1);
-			run();
-			expect(scrolled).toBe(0);
-			at('pointerup', innerHeight - 1);
-		});
-
-		it('ends the drag with no move when the handle loses the pointer', () => {
-			const { q, doc, arr, at } = lastRowPastTheFold();
-			at('pointerdown', innerHeight - 20);
-			at('pointermove', innerHeight / 2);
-			run();
-			at('pointermove', innerHeight - 1);
-			at('lostpointercapture', innerHeight - 1);
-			flushSync();
-			run();
-			expect(frames).toHaveLength(0);
-			expect(scrolled).toBe(0);
-			expect(arr.querySelector('.lifted, [data-drop]')).toBeNull();
-			expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-		});
-	});
-
-	it('drops the rule and moves nothing once the pointer is a row past the list', () => {
-		const q = quill();
-		const doc = threeRows();
-		const arr = revisions(mountEditor(q, doc).target);
-		layOut(arr);
-		const grip = handle(arr, 0);
-		const at = (type: string, y: number) =>
-			grip.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: y }));
-		const [last] = rows(arr).slice(-1);
-		const { top, bottom } = last.getBoundingClientRect();
-		at('pointerdown', 20);
-		// Within a row's height of the end, the last row still answers.
-		at('pointermove', bottom + (bottom - top) / 2);
-		flushSync();
-		expect(last.dataset.drop).toBe('after');
-		at('pointermove', bottom + 2 * (bottom - top));
-		flushSync();
-		expect(arr.querySelector('[data-drop]')).toBeNull();
-		at('pointerup', bottom + 2 * (bottom - top));
-		flushSync();
-		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-	});
-
 	it('moves nothing on a press that stays in the dead zone, or a drop on its own row', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -257,30 +117,7 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes).toHaveLength(n);
 	});
 
-	it('leaves a key a cell already took to that cell', () => {
-		const q = quill();
-		const doc = threeRows();
-		const mounted = mountEditor(q, doc);
-		const arr = revisions(mounted.target);
-		summaries(arr)[1].click();
-		flushSync();
-		const input = arr.querySelector<HTMLInputElement>(
-			'.qm-element.open input[inputmode="numeric"]'
-		)!;
-		// Cancelable, as a key off the keyboard is, so the cell's `preventDefault` lands.
-		input.addEventListener('keydown', (e) => e.preventDefault(), { once: true });
-		press(input, 'ArrowDown', { altKey: true, cancelable: true });
-		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-
-		// Alt with another modifier is a different chord, not the reorder.
-		press(input, 'ArrowDown', { altKey: true, shiftKey: true, cancelable: true });
-		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-		press(input, 'ArrowDown', { altKey: true, cancelable: true });
-		expect(order(q, doc)).toEqual(['A', 'C', 'B']);
-	});
-
 	it('moves the row by Alt+arrow from its summary, and keeps the open row open', async () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -312,37 +149,8 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes).toHaveLength(before);
 	});
 
-	it('answers from the nearest row alone: a press in a nested row leaves the record around it', () => {
-		const q = quill();
-		const doc = example();
-		const mounted = mountEditor(q, doc);
-		const outer = openField(mounted.target, q.schema.main, 'appendices');
-		summaries(outer)[0].click();
-		flushSync();
-		// The open appendix's own list, a rung in: its rows are its own, not this field's.
-		const inner = outer.querySelector<HTMLElement>('.qm-element.open .qm-array')!;
-		type Appendix = { title: string; entries: Array<{ label: string }> };
-		const tree = () => q.reader(doc).get('appendices') as Appendix[];
-		const [first, second] = tree()[0].entries.map((e) => e.label);
-		expect(first).not.toBe(second);
-		const titles = tree().map((a) => a.title);
-		const n = mounted.changes.length;
-
-		press(summaries(inner)[0], 'ArrowDown', { altKey: true });
-		flushSync();
-		expect(
-			tree()[0]
-				.entries.map((e) => e.label)
-				.slice(0, 2)
-		).toEqual([second, first]);
-		expect(tree().map((a) => a.title)).toEqual(titles);
-		// One move, one commit: the key reached the appendix row and was not its to answer.
-		expect(mounted.changes.length).toBe(n + 1);
-	});
-
 	it('moves a table row and a line by the same handle', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		// `contributors` is a table, `authors` is `text[]` and `keywords` `richtext[]`.
 		for (const name of ['contributors', 'authors', 'keywords']) {

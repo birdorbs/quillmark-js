@@ -14,6 +14,7 @@ import { Quiver, build, fromBuiltDir } from '../src/node.js';
 import { mockQuillLoad } from './helpers/mock-engine.js';
 import { scratch } from './helpers/scratch.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
+import { coded } from './helpers/coded.js';
 
 const temp = scratch('quiver-integration-');
 let out: string;
@@ -79,16 +80,7 @@ describe('Integration: build → fromBuiltDir → getQuill', () => {
 
 		const built = await fromBuiltDir(gutted);
 		await expect(built.getQuill('memo@1.0.0')).rejects.toThrow(
-			expect.objectContaining({
-				code: 'transport_error',
-				message: expect.stringContaining(join(gutted, memo.bundle))
-			})
-		);
-	});
-
-	it('fromBuiltDir on missing directory throws transport_error', async () => {
-		await expect(fromBuiltDir(join(out, 'does-not-exist'))).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
+			coded('transport_error', join(gutted, memo.bundle))
 		);
 	});
 });

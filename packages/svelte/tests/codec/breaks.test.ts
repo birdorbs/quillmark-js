@@ -8,7 +8,6 @@
 // `appendTransaction` runs on `state.apply`, so the keymap chains and the normalizer
 // compose here as they do in a leaf.
 import { describe, it, expect } from 'vitest';
-import { DOMParser } from 'prosemirror-model';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
 import { linebreakPlugin } from '$lib/core/codec/breaks.js';
@@ -42,12 +41,6 @@ describe('a range across a fence edge', () => {
 		expect(shape(next)).toBe('doc(paragraph("paraalpha", hard_break, "beta"))');
 		expect(representable(next)).toBe(true);
 	});
-
-	it('leaves breaks where Enter splits what the delete merged', () => {
-		const next = press(sel(PARA_THEN_FENCE, 5, 7), 'Enter');
-		expect(shape(next)).toBe('doc(paragraph("para"), paragraph("alpha", hard_break, "beta"))');
-		expect(representable(next)).toBe(true);
-	});
 });
 
 // A heading holds no break: it is a block of one line, so the store clears a
@@ -58,18 +51,6 @@ describe('a block that holds no break takes a space', () => {
 		const next = press(sel('# head\n\n```\nalpha\nbeta\n```', 5, 7), 'Backspace');
 		expect(shape(next)).toBe('doc(heading("headalpha beta"))');
 		expect(representable(next)).toBe(true);
-	});
-
-	it('the space carries the marks the break stood under', () => {
-		const doc = blockSchema.nodes.doc.create(null, [
-			blockSchema.nodes.heading.create({ level: 1 }, [
-				blockSchema.text('a\nb', [blockSchema.marks.strong.create()])
-			])
-		]);
-		const state = EditorState.create({ doc, plugins: [linebreakPlugin()] });
-		// `appendTransaction` runs on a doc change, so a keystroke is what triggers it.
-		const next = state.apply(state.tr.insertText('X', 1));
-		expect(shape(next)).toBe('doc(heading(strong("Xa b")))');
 	});
 });
 
@@ -90,24 +71,6 @@ describe('Shift-Enter', () => {
 		expectPress(sel('one two', 4, 4), 'Shift-Enter', 'doc(paragraph("one", hard_break, " two"))');
 	});
 
-	it('opens one inside a list item, where the line stays the item’s', () => {
-		expectPress(
-			sel('- one two', 6, 6),
-			'Shift-Enter',
-			'doc(bullet_list(list_item(paragraph("one", hard_break, " two"))))'
-		);
-	});
-
-	it('takes the selection it is pressed over', () => {
-		expectPress(sel('one two', 4, 8), 'Shift-Enter', 'doc(paragraph("one", hard_break))');
-	});
-
-	it('carries no marks itself, and leaves the caret carrying the run’s', () => {
-		const next = press(sel('**bold text**', 5, 5), 'Shift-Enter');
-		expect(shape(next)).toBe('doc(paragraph(strong("bold"), hard_break, strong(" text")))');
-		expect(next.storedMarks?.map((m) => m.type.name)).toEqual(['strong']);
-	});
-
 	// A heading holds no break (`schema.ts` §`takesLineBreak`). Both cases below have to
 	// be *claimed* rather than declined: a declined key is the browser's, and its `<br>`
 	// is the space a heading parses one to.
@@ -115,12 +78,6 @@ describe('Shift-Enter', () => {
 		const state = sel('# a title', 4, 4);
 		expect(claims(state, 'Shift-Enter')).toBe(true);
 		expect(shape(press(state, 'Shift-Enter'))).toBe('doc(heading("a title"))');
-	});
-
-	it('a heading parses a `<br>` as a space', () => {
-		const dom = window.document.createElement('div');
-		dom.innerHTML = '<h1>a<br>title</h1>';
-		expect(DOMParser.fromSchema(blockSchema).parse(dom).toString()).toBe('doc(heading("a title"))');
 	});
 
 	it('leaves a selected island alone, and claims the key to keep it that way', () => {

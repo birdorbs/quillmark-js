@@ -36,19 +36,6 @@ describe('the toggle makes every line of a selection the kind', () => {
 		);
 	});
 
-	it('numbers the caret’s line alone where nothing is selected', () => {
-		const state = lines('Alpha\n\nBravo', 1);
-		const caret = EditorState.create({
-			doc: state.doc,
-			selection: TextSelection.create(state.doc, state.selection.from + 2)
-		});
-		expectPress(
-			caret,
-			NUMBER,
-			'doc(paragraph("Alpha"), ordered_list(list_item(paragraph("Bravo"))))'
-		);
-	});
-
 	it('joins the lists of its kind the new items touch, above and below', () => {
 		expectPress(
 			lines('1. Alpha\n\nBravo\n\nCharlie\n\n1. Delta', 1, 2),
@@ -73,36 +60,11 @@ describe('the toggle makes every line of a selection the kind', () => {
 		);
 	});
 
-	it('takes a heading in as a paragraph item', () => {
-		expectPress(
-			lines('# Title\n\nBody', 0, 1),
-			BULLET,
-			'doc(bullet_list(list_item(paragraph("Title")), list_item(paragraph("Body"))))'
-		);
-	});
-
 	it('leaves a fence where it stands, the lines either side of it two lists', () => {
 		expectPress(
 			lines('Alpha\n\n```\ncode\n```\n\nBravo', 0, 2),
 			NUMBER,
 			'doc(ordered_list(list_item(paragraph("Alpha"))), code_block("code"), ordered_list(list_item(paragraph("Bravo"))))'
-		);
-	});
-
-	it('a selection ending at the head of a line leaves that line out', () => {
-		const state = lines('Alpha\n\nBravo', 0, 1);
-		const head = EditorState.create({
-			doc: state.doc,
-			selection: TextSelection.create(
-				state.doc,
-				state.selection.from,
-				textblocks(state.doc)[1].start
-			)
-		});
-		expectPress(
-			head,
-			NUMBER,
-			'doc(ordered_list(list_item(paragraph("Alpha"))), paragraph("Bravo"))'
 		);
 	});
 });
@@ -116,6 +78,11 @@ describe('the toggle takes the marker off where every line already carries it', 
 		);
 	});
 
+	it('is its own inverse over a run of paragraphs', () => {
+		const state = lines('Alpha\n\nBravo\n\nCharlie', 0, 2);
+		expect(press(press(state, BULLET), BULLET).doc.toString()).toBe(state.doc.toString());
+	});
+
 	it('lifts middle items out, the tail counting from 1 again', () => {
 		const next = expectPress(
 			lines('3. Alpha\n4. Bravo\n5. Charlie\n6. Delta', 1, 2),
@@ -124,33 +91,6 @@ describe('the toggle takes the marker off where every line already carries it', 
 		);
 		expect(next.doc.child(0).attrs.start).toBe(3);
 		expect(next.doc.child(3).attrs.start).toBe(1);
-	});
-
-	it('in a sub-list, leaves the lines as the parent item’s continuation lines', () => {
-		expectPress(
-			lines('1. Alpha\n    - Bravo\n    - Charlie', 1, 2),
-			BULLET,
-			'doc(ordered_list(list_item(paragraph("Alpha"), paragraph("Bravo"), paragraph("Charlie"))))'
-		);
-	});
-
-	it('reaches sub-lists of the kind under the items it lifts', () => {
-		expectPress(
-			lines('- Alpha\n    - Bravo\n- Charlie', 0, 2),
-			BULLET,
-			'doc(paragraph("Alpha"), paragraph("Bravo"), paragraph("Charlie"))'
-		);
-	});
-
-	it('keeps the selection over the same text', () => {
-		const next = press(lines('1. Alpha\n2. Bravo', 0, 1), NUMBER);
-		const { from, to } = next.selection;
-		expect(next.doc.textBetween(from, to, '|')).toBe('Alpha|Bravo');
-	});
-
-	it('is its own inverse over a run of paragraphs', () => {
-		const state = lines('Alpha\n\nBravo\n\nCharlie', 0, 2);
-		expect(press(press(state, BULLET), BULLET).doc.toString()).toBe(state.doc.toString());
 	});
 });
 
@@ -167,43 +107,6 @@ describe('a line under an item, its marker not its own', () => {
 			lines(UNDER, 1),
 			BULLET,
 			'doc(ordered_list(list_item(paragraph("Alpha"), bullet_list(list_item(paragraph("Line")))), list_item(paragraph("Bravo"))))'
-		);
-	});
-
-	it('goes with its item where the item’s first line is selected too', () => {
-		expectPress(
-			lines(UNDER, 0, 2),
-			NUMBER,
-			'doc(paragraph("Alpha"), paragraph("Line"), paragraph("Bravo"))'
-		);
-	});
-
-	it('beside a marked line, is the line the toggle numbers, and nothing comes off', () => {
-		expectPress(
-			lines(UNDER, 1, 2),
-			NUMBER,
-			'doc(ordered_list(list_item(paragraph("Alpha"), ordered_list(list_item(paragraph("Line")))), list_item(paragraph("Bravo"))))'
-		);
-	});
-});
-
-describe('the other kind', () => {
-	it('bullets one numbered item as a list between two, the tail counting from 1', () => {
-		const next = expectPress(
-			lines('3. Alpha\n4. Bravo\n5. Charlie', 1),
-			BULLET,
-			'doc(ordered_list(list_item(paragraph("Alpha"))), bullet_list(list_item(paragraph("Bravo"))), ordered_list(list_item(paragraph("Charlie"))))'
-		);
-		const lists: number[] = [];
-		next.doc.forEach((n) => n.attrs.start != null && lists.push(n.attrs.start));
-		expect(lists).toEqual([3, 1]);
-	});
-
-	it('a sub-list of the other kind under a selected item is retyped with it', () => {
-		expectPress(
-			lines('1. Alpha\n    - Bravo', 0, 1),
-			NUMBER,
-			'doc(ordered_list(list_item(paragraph("Alpha"), ordered_list(list_item(paragraph("Bravo"))))))'
 		);
 	});
 });

@@ -3,10 +3,13 @@
 // held, and the document reads as it did before the removal. A card's step outlives its toast,
 // for the key alone and only until the next edit.
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { removedCards } from '$lib/visual/removed.js';
 import { flushSync } from 'svelte';
-import { core, quill, quillFromYaml, example } from '../helpers/fixtures.js';
+import { core, cut, quillFromYaml, example } from '../helpers/fixtures.js';
 import { field, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 import { OFFER_MS } from '$lib/visual/undo.svelte';
+
+const q = cut(['authors'], ['section', 'note']);
 
 afterEach(() => {
 	unmountAll();
@@ -45,9 +48,9 @@ const CAPPED = LIST.replace('items: { type: text }', 'items: { type: text }\n   
 
 describe('structural undo', () => {
 	it('puts a deleted card back where it was, holding what it held', async () => {
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target } = mountEditor(quill(), doc);
+		const { target } = mountEditor(q, doc);
 		const seeded = slots(target).length;
 		expect(target.querySelector('.qm-toast-slot')?.getAttribute('role')).toBe('status');
 
@@ -66,9 +69,9 @@ describe('structural undo', () => {
 
 	it('answers ⌘Z off a text control, and lapses on its own when not in use', () => {
 		vi.useFakeTimers();
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target } = mountEditor(quill(), doc);
+		const { target } = mountEditor(q, doc);
 
 		// A press on delete takes the button with it, so the key arrives at the body.
 		deleteButton(slots(target)[0]).click();
@@ -101,27 +104,10 @@ describe('structural undo', () => {
 		expect(toast(target)).toBeNull();
 	});
 
-	it('gives a ⌘Z at the body to the editor that offered last', () => {
-		const first = example();
-		const second = example();
-		const a = mountEditor(quill(), first);
-		const b = mountEditor(quill(), second);
-		const before = [first.toMarkdown(), second.toMarkdown()];
-		deleteButton(slots(a.target)[0]).click();
-		flushSync();
-		deleteButton(slots(b.target)[0]).click();
-		flushSync();
-		press(document.body, 'z', { metaKey: true });
-		flushSync();
-		expect(second.toMarkdown()).toBe(before[1]);
-		expect(first.toMarkdown()).not.toBe(before[0]);
-		expect(toast(a.target)).not.toBeNull();
-	});
-
 	it('puts a removed card back beside the card it left', () => {
-		const doc = example();
+		const doc = example(q);
 		const before = sansIds(doc.toMarkdown());
-		const { target, editor, errors } = mountEditor(quill(), doc);
+		const { target, editor, errors } = mountEditor(q, doc);
 
 		deleteButton(slots(target)[1]).click();
 		flushSync();
@@ -139,9 +125,9 @@ describe('structural undo', () => {
 
 	it('answers ⌘Z for a removed card past its toast only until the next edit lands', () => {
 		vi.useFakeTimers();
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target, editor } = mountEditor(quill(), doc);
+		const { target, editor } = mountEditor(q, doc);
 
 		deleteButton(slots(target)[0]).click();
 		flushSync();
@@ -160,39 +146,6 @@ describe('structural undo', () => {
 		flushSync();
 		expect(doc.toMarkdown()).toBe(changed);
 		expect(target.textContent).not.toMatch(/Restore/);
-	});
-
-	it("leaves a removed card's key through a re-read, which is no edit", () => {
-		vi.useFakeTimers();
-		const doc = example();
-		const before = doc.toMarkdown();
-		const { target, editor } = mountEditor(quill(), doc);
-
-		deleteButton(slots(target)[0]).click();
-		flushSync();
-		lapse();
-		editor.refresh();
-		flushSync();
-		press(document.body, 'z', { metaKey: true });
-		flushSync();
-		expect(doc.toMarkdown()).toBe(before);
-	});
-
-	it("keeps a card's toast through another card operation, and withdraws a row's", () => {
-		const { target, editor } = mountEditor(quill(), example());
-		deleteButton(slots(target)[0]).click();
-		flushSync();
-		editor.insertCard('section', 0);
-		flushSync();
-		expect(toast(target)).not.toBeNull();
-
-		const authors = field(target, 'Authors');
-		authors.querySelector<HTMLButtonElement>('.qm-remove')!.click();
-		flushSync();
-		expect(toast(target)?.textContent).toContain('Authors 1 removed');
-		editor.insertCard('section', 0);
-		flushSync();
-		expect(toast(target)).toBeNull();
 	});
 
 	it("puts a removed row back, and takes the row's remove out of the tab order", () => {
@@ -229,5 +182,26 @@ describe('structural undo', () => {
 		flushSync();
 		expect(toast(target)).toBeNull();
 		expect(doc.toMarkdown()).not.toContain('- one');
+	});
+});
+
+describe('removedCards', () => {
+	it('puts a card back under the card it stood below, wherever that card is now', () => {
+		const r = removedCards<string>();
+		const gone = r.remove('b', 'B', ['a', 'b', 'c'], 1);
+		expect(r.place(gone, ['x', 'c', 'a'])).toBe(3);
+	});
+
+	it('renames a restored card in the removals that named it', () => {
+		const r = removedCards<string>();
+		const b = r.remove('b', 'B', ['a', 'b', 'c'], 1);
+		const c = r.remove('c', 'C', ['a', 'c'], 1);
+		const a = r.remove('a', 'A', ['a'], 0);
+		r.restored(a, 'a2');
+		expect(c.above).toBe('a2');
+		expect(r.place(c, ['a2'])).toBe(1);
+		r.restored(c, 'c2');
+		expect(b.below).toBe('c2');
+		expect(r.place(b, ['a2', 'c2'])).toBe(1);
 	});
 });

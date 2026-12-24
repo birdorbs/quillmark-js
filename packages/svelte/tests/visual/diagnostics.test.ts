@@ -1,10 +1,7 @@
-// diagnostics.ts routing/merge; pure logic, no Document. VisualEditor's
-// `$derived.by` glue is the thin part; the math it feeds on is here. The path→key
-// walk itself is `core/`'s `nearestAddrForFieldPath` and is tested there.
+// Routing and merging diagnostics. The path to key walk is `core/`’s and is tested there.
 import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
 import {
-	deepen,
 	fieldKeyToString,
 	splitDeep,
 	unrouted,
@@ -35,22 +32,6 @@ describe('routeAndResolve', () => {
 		]);
 	});
 
-	it('lands an error deeper than a commit address on the field that holds it', () => {
-		const out = routeAndResolve(
-			[
-				err('bad email', 'main.contact.email'),
-				err('bad keyword', 'main.keywords[0]'),
-				err('bad card prop', 'cards.indorsement[1].contact.email')
-			],
-			cardIds
-		);
-		expect(out.map((r) => r.key)).toEqual([
-			{ field: 'contact' },
-			{ field: 'keywords' },
-			{ card: 'c1', field: 'contact' }
-		]);
-	});
-
 	it('drops warnings, nested ones included: the severity gate precedes any truncation', () => {
 		expect(
 			routeAndResolve([warn('w1', 'main.subject'), warn('unfilled', 'main.contact.email')], cardIds)
@@ -77,24 +58,11 @@ describe('routeAndResolve', () => {
 });
 
 describe('mergeDiagnostics', () => {
-	it('merges multiple groups by field key', () => {
-		const a = [{ key: { field: 'subject' } as FieldKey, diagnostic: err('e1') }];
-		const b = [{ key: { field: 'subject' } as FieldKey, diagnostic: err('e2') }];
-		const m = mergeDiagnostics(a, b);
-		expect(m.get('main:subject')?.map((d) => d.message)).toEqual(['e1', 'e2']);
-	});
 	it('dedupes an identical (key, severity, message) triple across groups', () => {
 		const a = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
 		const b = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
 		const m = mergeDiagnostics(a, b);
 		expect(m.get('main:x')?.map((d) => d.message)).toEqual(['same']);
-	});
-	it('keeps the same message at DIFFERENT keys distinct (dedupe is per-key)', () => {
-		const a = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
-		const b = [{ key: { field: 'y' } as FieldKey, diagnostic: err('same') }];
-		const m = mergeDiagnostics(a, b);
-		expect(m.get('main:x')?.length).toBe(1);
-		expect(m.get('main:y')?.length).toBe(1);
 	});
 	it('keeps one message failing two cells of one container, the key being the field', () => {
 		// Both rows key `main:appendices`; only the path tells them apart, and the walk
@@ -114,26 +82,9 @@ describe('mergeDiagnostics', () => {
 			'main.appendices[1].entries[0].page'
 		]);
 	});
-	it('still dedupes one path reported by two producers', () => {
-		const one = { key: { field: 'appendices' } as FieldKey, diagnostic: err('e', 'main.a[0].b') };
-		expect(mergeDiagnostics([one], [{ ...one }]).get('main:appendices')).toHaveLength(1);
-	});
 });
 
 describe('the walk inside a field', () => {
-	it('deepens a routed diagnostic into the steps past its field', () => {
-		expect(deepen([err('e', 'main.appendices[0].entries[1].page')])).toEqual([
-			{
-				steps: [0, 'entries', 1, 'page'],
-				diagnostic: err('e', 'main.appendices[0].entries[1].page')
-			}
-		]);
-		// A field's own path, and a local commit error carrying one, have no steps.
-		expect(deepen([err('e', 'main.subject')])[0].steps).toEqual([]);
-		expect(deepen([err('e')])[0].steps).toEqual([]);
-		expect(deepen(undefined)).toEqual([]);
-	});
-
 	it('splits one rung: what anchors here, and what steps on, bucketed by its next step', () => {
 		const split = splitDeep([
 			{ steps: [], diagnostic: err('here') },

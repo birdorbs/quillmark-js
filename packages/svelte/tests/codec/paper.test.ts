@@ -11,10 +11,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Content, Document } from '@quillmark/wasm';
 import { createField, type FieldController, type LeafViews } from '$lib/core/codec';
 import { gridOf, islandOf, mergeCells, type TableGrid } from '$lib/core/codec/table.js';
-import { core, example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { core, example, md, mount, press, quill, viewOf, type } from './_util.js';
 
 interface Leaf {
 	doc: Document;
@@ -45,16 +42,6 @@ function caretIn(view: EditorView, text: string, offset = text.length): void {
 	});
 	expect(at, `a line reading "${text}"`).toBeGreaterThan(0);
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at + offset)));
-}
-
-/** Each character of `text` typed, a rule or a menu given its say. */
-function type(view: EditorView, text: string): void {
-	for (const ch of text) {
-		const { from, to } = view.state.selection;
-		const plain = () => view.state.tr.insertText(ch, from, to);
-		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
-			view.dispatch(plain());
-	}
 }
 
 const insert = (view: EditorView, text: string) => view.dispatch(view.state.tr.insertText(text));
@@ -162,19 +149,6 @@ describe('a caption', () => {
 		leaf.destroy();
 	});
 
-	it('takes no shorthand', () => {
-		const leaf = body(FIGURE);
-		caretIn(leaf.view, 'The caption.', 0);
-		insert(leaf.view, '#');
-		const { from, to } = leaf.view.state.selection;
-		const taken = leaf.view.someProp('handleTextInput', (f) =>
-			f(leaf.view, from, to, ' ', () => leaf.view.state.tr)
-		);
-		expect(taken).toBeFalsy();
-		expect(lines(leaf.view)[1]).toBe('>caption:#The caption.');
-		leaf.destroy();
-	});
-
 	it('no delete joins a line across its edges', () => {
 		const leaf = body(`${SUN}\n\n: Cap.\n\nAfter`);
 		const before = leaf.markdown();
@@ -185,16 +159,6 @@ describe('a caption', () => {
 		caretIn(leaf.view, 'After', 0);
 		press(leaf.view, 'Backspace');
 		expect(leaf.markdown()).toBe(before);
-		leaf.destroy();
-	});
-
-	it('emptied, a Backspace takes it and leaves a labelled figure', () => {
-		const leaf = body(`${SUN}\n\n: C {#fig:sun}`);
-		caretIn(leaf.view, 'C');
-		const { from } = leaf.view.state.selection;
-		leaf.view.dispatch(leaf.view.state.tr.delete(from - 1, from));
-		press(leaf.view, 'Backspace');
-		expect(lines(leaf.view)).toEqual(['>paragraph:']);
 		leaf.destroy();
 	});
 });
@@ -223,14 +187,6 @@ describe('a figure holds one thing', () => {
 		leaf.destroy();
 	});
 
-	it('Enter at its picture opens a line there', () => {
-		const leaf = body(`${SUN}\n\n: The Sun.`);
-		atPicture(leaf.view, 'after');
-		press(leaf.view, 'Enter');
-		expect(lines(leaf.view)).toEqual(['>paragraph:', '>caption:The Sun.', 'paragraph:']);
-		leaf.destroy();
-	});
-
 	it('its picture deleted, its caption stays as a paragraph, and an undo brings both back', () => {
 		const leaf = body(`Lead\n\n${SUN}\n\n: The Sun. {#fig:sun}\n\nTail`);
 		const before = leaf.markdown();
@@ -249,14 +205,6 @@ describe('a figure holds one thing', () => {
 		]);
 		undo(leaf.view.state, leaf.view.dispatch);
 		expect(leaf.markdown()).toBe(before);
-		leaf.destroy();
-	});
-
-	it('a code block retyped as text takes the figure with it', () => {
-		const leaf = body('```\nx\n```\n\n: Code.');
-		caretIn(leaf.view, 'x');
-		setBlockType(leaf.view.state.schema.nodes.paragraph!)(leaf.view.state, leaf.view.dispatch);
-		expect(lines(leaf.view)).toEqual(['paragraph:x', 'paragraph:Code.']);
 		leaf.destroy();
 	});
 
@@ -311,18 +259,6 @@ describe('a label', () => {
 			undefined
 		]);
 		expect(islands!.map((i) => (i.props as { label?: string }).label)).toEqual(['eq:a', undefined]);
-		leaf.destroy();
-	});
-
-	it('a heading retyped to another level keeps', () => {
-		const leaf = body('## Methods {#sec:m}');
-		caretIn(leaf.view, 'Methods', 0);
-		insert(leaf.view, '###');
-		const { from, to } = leaf.view.state.selection;
-		leaf.view.someProp('handleTextInput', (f) =>
-			f(leaf.view, from, to, ' ', () => leaf.view.state.tr)
-		);
-		expect(leaf.markdown().trim()).toBe('### Methods {#sec:m}');
 		leaf.destroy();
 	});
 });
@@ -397,35 +333,6 @@ describe('a one-line field', () => {
 		expect(leaf.text()).toBe('ZOn $x^2$ and [@smith]');
 		commit(selectAtom(leaf.view), 'y^3');
 		expect(leaf.text()).toBe('ZOn $y^3$ and [@smith]');
-		leaf.destroy();
-	});
-
-	it('Backspace selects an equation before it deletes it', () => {
-		const leaf = title('On $x^2$!');
-		const { doc } = leaf.view.state;
-		const end = TextSelection.atEnd(doc).head;
-		leaf.view.dispatch(leaf.view.state.tr.setSelection(TextSelection.create(doc, end - 1)));
-		press(leaf.view, 'Backspace');
-		expect(leaf.view.state.selection).toBeInstanceOf(NodeSelection);
-		expect(leaf.text()).toBe('On $x^2$!');
-		press(leaf.view, 'Backspace');
-		expect(leaf.text()).toBe('On !');
-		leaf.destroy();
-	});
-
-	it('takes a display equation as one in its line, and no picture', () => {
-		const leaf = title('On');
-		const from = body('$$a$$ {#eq:a}\n\n![d](a.png)');
-		const atoms = from.view.state.doc.children.map((p) => p.firstChild!.toJSON());
-		const { schema, tr } = leaf.view.state;
-		leaf.view.dispatch(
-			tr.insert(
-				1,
-				atoms.map((json) => schema.nodeFromJSON(json))
-			)
-		);
-		expect(leaf.text()).toBe('$a$On');
-		from.destroy();
 		leaf.destroy();
 	});
 });

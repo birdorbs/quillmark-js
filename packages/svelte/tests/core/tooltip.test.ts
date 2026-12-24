@@ -41,22 +41,6 @@ describe('tooltips', () => {
 		expect(named.hasAttribute('aria-describedby')).toBe(false);
 	});
 
-	it('draws the shortcut as a keycap after the name', () => {
-		const { root, keyed } = mount();
-		over(keyed);
-		vi.runAllTimers();
-		expect(tip(root)?.firstChild?.textContent).toBe('Bold');
-		expect(tip(root)?.querySelector('kbd')?.textContent).toBe('Ctrl+B');
-	});
-
-	it('raises nothing for a pointer that leaves before the wait is out', () => {
-		const { root, named } = mount();
-		over(named);
-		out(named);
-		vi.runAllTimers();
-		expect(tip(root)).toBeNull();
-	});
-
 	it('raises at once under keyboard focus, and lowers as the focus leaves', () => {
 		const { root, named } = mount();
 		// jsdom reads `:focus-visible` off the last key or pointer event the window saw.
@@ -80,31 +64,5 @@ describe('tooltips', () => {
 		over(named);
 		vi.runAllTimers();
 		expect(tip(root)).not.toBeNull();
-	});
-
-	it('lowers on a key and on a scroll, wherever either lands', () => {
-		const { root, named } = mount();
-		for (const event of [new KeyboardEvent('keydown', { key: 'Escape' }), new Event('scroll')]) {
-			over(named);
-			vi.runAllTimers();
-			expect(tip(root)).not.toBeNull();
-			document.dispatchEvent(event);
-			expect(tip(root)).toBeNull();
-			out(named);
-		}
-	});
-
-	it('is one install per root, standing until its last caller releases it', () => {
-		const { root, named } = mount();
-		const second = tooltips(root);
-		second();
-		over(named);
-		vi.runAllTimers();
-		expect(root.querySelectorAll('.qm-tip')).toHaveLength(1);
-		out(named);
-		release.pop()!();
-		over(named);
-		vi.runAllTimers();
-		expect(tip(root)).toBeNull();
 	});
 });

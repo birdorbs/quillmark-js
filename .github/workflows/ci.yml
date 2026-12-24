@@ -1,8 +1,6 @@
-# The gate in two jobs that run at once, each a run of the root's verbs and neither naming a
-# package: `check` is every verb but the suites, `test` is the suites. Each builds for itself,
-# since the suites spawn and read built artifacts too. One test loads the built client in a
-# browser (TESTING.md §Assertions), which the runner image's Google Chrome answers; nothing
-# here installs one. A third job, `floor`, holds the library's `svelte` peer floor.
+# The gate in two jobs that run at once: `check` is every verb but the suites, `test` is the
+# suites. Each builds for itself, since the suites read built artifacts too. The browser tests
+# (TESTING.md §Assertions) run in the runner image's Google Chrome.
 name: CI
 
 on:
@@ -37,12 +35,11 @@ jobs:
       - run: npm run build
       - run: npm run playground
       - run: npm run check:bundle
+      - run: npm run check:api
       - run: npm run check:pack
-      # The deploys, laid from the tarball rather than the worktree: a `files` field that stopped
-      # shipping a client passes every verb above and fails in a consumer's deploy. `npm pack`
-      # runs `prepack`, so this is the published artifact. Its dependencies resolve out of the
-      # workspace's install, which is the quiver this commit builds rather than the last one
-      # published under its version.
+      # From the tarball: a `files` field that stopped shipping the client passes every verb
+      # above. Dependencies resolve out of the workspace's install, which is the quiver this
+      # commit builds.
       - name: Deploy layout, from the tarball
         run: |
           mkdir -p "$RUNNER_TEMP/pack" "$RUNNER_TEMP/tool"
@@ -63,12 +60,9 @@ jobs:
       - run: npm run build
       - run: npm test
 
-  # The library suite at the lower bound of its `svelte` peer range, so a component reaching
-  # for an API newer than the floor fails here rather than in a consumer. One copy is both
-  # compiler and runtime: a root devDependency lands the floor at the root and the `$svelte`
-  # override resolves every other edge to it, where a workspace's own dev range would nest a
-  # current copy beside it. The toolchain's peer ranges sit above the floor, so the install
-  # leaves peers unresolved; the suite reads no build, so it runs no scripts.
+  # The library suite at the lower bound of its `svelte` peer range. The root devDependency and
+  # the `$svelte` override make one copy both compiler and runtime. The toolchain's peer ranges
+  # sit above the floor, so the install leaves peers unresolved.
   floor:
     runs-on: ubuntu-latest
     steps:

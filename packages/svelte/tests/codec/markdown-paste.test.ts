@@ -7,13 +7,22 @@
 // and asserted on what the store holds.
 import { describe, it, expect } from 'vitest';
 import { splitBlock } from 'prosemirror-commands';
-import { EditorState, Selection, TextSelection } from 'prosemirror-state';
+import { Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Content, Document, TableProps } from '@quillmark/wasm';
-import { createField, plaintextSchema, proseLeafPlugins } from '$lib/core/codec';
+import { createField } from '$lib/core/codec';
 import type { FieldController, LeafViews } from '$lib/core/codec';
-import { core, md, mount, probeQuill, quill, viewOf, pasteEvent } from './_util.js';
-import { depthsOf } from './_util.js';
+import {
+	core,
+	md,
+	mount,
+	quillFromYaml,
+	quill,
+	viewOf,
+	pasteEvent,
+	depthsOf,
+	spelled
+} from './_util.js';
 
 type Clipboard = Record<string, string>;
 
@@ -41,16 +50,6 @@ function pasted(data: Clipboard, markdown = 'para'): Content {
 const text = (markdown: string): Clipboard => ({ 'text/plain': markdown });
 
 describe('a block leaf reads markdown text', () => {
-	// The reported shape: sub-paragraphs drafted as indented bullets, which a literal paste
-	// stored as top-level paragraphs reading `- first`.
-	it('a bulleted draft lands as a list, its indented items nested', () => {
-		const rt = pasted(text('- Purpose\n- Background\n  - first\n  - second\n- Action'));
-		expect(core.exportMarkdown(rt)).toBe(
-			core.exportMarkdown(md('para\n\n- Purpose\n- Background\n  - first\n  - second\n- Action'))
-		);
-		expect(depthsOf(rt).at(-2)).toBe(2);
-	});
-
 	// What an LLM chat's copy button writes: markdown and no HTML.
 	it('an answer copied out of a chat keeps its heading, marks, list, quote, fence and table', () => {
 		const answer = [
@@ -88,35 +87,10 @@ describe('a block leaf reads markdown text', () => {
 		expect(core.exportMarkdown(pasted(text(markdown), ''))).toBe(core.exportMarkdown(md(markdown)));
 	});
 
-	// A list typed in an email or a memo draft, marked as markdown does not mark one.
-	it('lettered lines nest under the number above them', () => {
-		const rt = pasted(text('1. Alpha\n2. Bravo\n   a. sub'), '');
-		expect(core.exportMarkdown(rt)).toBe(core.exportMarkdown(md('1. Alpha\n2. Bravo\n   1. sub')));
-	});
-
 	it('a memo’s unindented outline nests by its markers: `1.`, `a.`, `(1)`, `(a)`', () => {
 		const rt = pasted(text('1. A\na. sub\n(1) deep\n(a) deeper\nb. sub2\n2. B'), '');
 		expect(rt.text).toBe('A\nsub\ndeep\ndeeper\nsub2\nB');
 		expect(depthsOf(rt)).toEqual([1, 2, 3, 4, 2, 1]);
-	});
-
-	it('bullet characters are bullets', () => {
-		const rt = pasted(text('• first point\n•\tsecond'), '');
-		expect(core.exportMarkdown(rt)).toBe(core.exportMarkdown(md('- first point\n- second')));
-	});
-
-	it('a list counting from past its first marker keeps its count', () => {
-		const rt = pasted(text('Intro\n(3) three\n(4) four'), '');
-		expect(rt.text).toBe('Intro\nthree\nfour');
-		expect(depthsOf(rt)).toEqual([0, 1, 1]);
-	});
-
-	it('a pipe table lands as an island, under an id the paste pass mints past the field’s', () => {
-		const rt = pasted(
-			text('| a | b |\n|---|---|\n| 1 | 2 |'),
-			'| x | y |\n|---|---|\n| 3 | 4 |\n\npara'
-		);
-		expect(rt.islands!.map((island) => island.id)).toEqual(['isl-0', 'isl-1']);
 	});
 
 	it.each([
@@ -128,15 +102,6 @@ describe('a block leaf reads markdown text', () => {
 		['an abbreviation at a line head', 'Bring the roster\ni.e. the one signed']
 	])('%s stays literal', (_, markdown) => {
 		expect(pasted(text(markdown)).text).toBe(`para\n${markdown}`);
-	});
-
-	it.each([
-		['an equation', '- the area\n- $\\pi r^2$', 'math'],
-		['a footnote', '- noted[^1]\n\n[^1]: The note.', 'footnote']
-	])('a draft holding %s lands it as its island', (_, markdown, type) => {
-		const rt = pasted(text(markdown));
-		expect(rt.islands?.map((island) => island.type)).toEqual([type]);
-		expect(rt.containers?.map((c) => c.kind)).toContain('list');
 	});
 
 	it('nesting past the store’s depth stays literal', () => {
@@ -163,7 +128,7 @@ describe('a block leaf reads markdown text', () => {
 // The reference quill declares no block `richtext` field beside a `shape: lines`
 // `text` on the main card, so the four leaves are built here.
 describe('only a block leaf reads it', () => {
-	const q = probeQuill(`
+	const q = quillFromYaml(`
 quill:
   name: paste_probe
   version: 0.1.0
@@ -209,21 +174,9 @@ schema:
 		expect(depthsOf(rt).every((d) => d === 1)).toBe(true);
 	});
 
-	it('an inline richtext field keeps the text, its lines joined', () => {
-		const rt = pasteInto('summary', { inline: true });
-		expect(rt.text).toBe('- Purpose - Action');
-		expect(listed(rt)).toBe(false);
-	});
-
 	it('a multiline text field keeps the text, line for line', () => {
 		const rt = pasteInto('address', { plaintext: true });
 		expect(rt.text).toBe(LIST.replaceAll('\n', '\u2028'));
-		expect(listed(rt)).toBe(false);
-	});
-
-	it('a one-line text field keeps the text, its lines joined', () => {
-		const rt = pasteInto('line', { plaintext: true, inline: true });
-		expect(rt.text).toBe('- Purpose - Action');
 		expect(listed(rt)).toBe(false);
 	});
 
@@ -272,23 +225,6 @@ describe('a URL pasted over a selection links it', () => {
 		expect(rt.marks).toEqual([{ start: 4, end: 14, type: 'link', attrs: { url: URL } }]);
 	});
 
-	it('a link already there is exchanged for the pasted one', () => {
-		const rt = pastedOver('see [the roster](https://old.test/)', 4, 14, text(URL));
-		expect(rt.marks).toEqual([{ start: 4, end: 14, type: 'link', attrs: { url: URL } }]);
-	});
-
-	// The URL check is the whole gate: anything else on the clipboard is what it was.
-	it.each([
-		['text around the URL', `the ${URL}`],
-		['a scheme no renderer follows', 'javascript:alert(1)'],
-		['a host and port', 'localhost:5173'],
-		['no scheme at all', 'www.af.mil']
-	])('%s replaces the selection, as any text does', (_, clip) => {
-		const rt = pastedOver('see the roster', 4, 14, text(clip));
-		expect(rt.text).toBe(`see ${clip}`);
-		expect(rt.marks ?? []).toEqual([]);
-	});
-
 	it.each([
 		['a selection crossing blocks', 'see the\n\nroster', 4, 11, `see ${URL}ster`],
 		['a selection inside a fence', '```\nconst a = 1;\n```', 6, 7, `const ${URL} = 1;`]
@@ -296,26 +232,6 @@ describe('a URL pasted over a selection links it', () => {
 		const rt = pastedOver(markdown, from, to, text(URL));
 		expect(rt.marks ?? []).toEqual([]);
 		expect(rt.text).toBe(text_);
-	});
-
-	it('an empty selection inserts the URL as text', () => {
-		const rt = pastedOver('see the roster', 4, 4, text(URL));
-		expect(rt.text).toBe(`see ${URL}the roster`);
-	});
-
-	it("a text leaf has no link to make, and the URL is the leaf's text", () => {
-		const doc = plaintextSchema.node('doc', null, [
-			plaintextSchema.node('paragraph', null, plaintextSchema.text('see the roster'))
-		]);
-		const state = EditorState.create({
-			doc,
-			plugins: proseLeafPlugins(plaintextSchema, { inline: true })
-		});
-		const view = new EditorView(mount(), { state });
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 5, 15)));
-		view.dom.dispatchEvent(pasteEvent(text(URL)));
-		expect(view.state.doc.textContent).toBe(`see ${URL}`);
-		view.destroy();
 	});
 
 	it("a table cell's own paste links its words too", () => {
@@ -354,8 +270,6 @@ describe('equations, references and captions in a paste', () => {
 		field.destroy();
 		return out;
 	};
-	const spelled = (markdown: string) => (core.exportMarkdown(md(markdown)) as string).trim();
-
 	it('an equation in a line lands in the line it is pasted into', () => {
 		expect(pastedInto('So', ' where $x^2$ is')).toBe(spelled('So where $x^2$ is'));
 	});

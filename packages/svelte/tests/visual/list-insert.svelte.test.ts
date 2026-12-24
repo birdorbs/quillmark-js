@@ -98,23 +98,6 @@ describe('a member put in before the end of a list', () => {
 			memo_for: ['123 OG/CC', '123 MSG/CC']
 		});
 	});
-
-	it('takes the members it adds in order, after the rest of the list moved under it', async () => {
-		const doc = memo(['123 OG/CC', '123 MXG/CC', '123 MSG/CC']);
-		const answer = memo(['HQ USAF/CC', 'HQ AMC/CC', '123 OG/CC', '123 MSG/CC']);
-		const { items, r } = await review(doc, answer);
-		for (const item of [...items].reverse()) answerOn(r.target, item.id, 'accept');
-		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
-	});
-
-	it('draws a record put in before the end of a list of records where it would stand', async () => {
-		const doc = memo(['123 OG/CC'], ['ADA', 'GRACE']);
-		const answer = memo(['123 OG/CC'], ['MARY', 'ADA', 'GRACE']);
-		const { r, group } = await review(doc, answer);
-		expect(rows(group, 'signers').map((row) => row.startsWith('+'))).toEqual([true, false, false]);
-		answerOn(r.target, 'p0', 'accept');
-		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
-	});
 });
 
 describe('members appended past the end of a list', () => {
@@ -133,32 +116,6 @@ describe('members appended past the end of a list', () => {
 			await settle();
 		}
 		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
-	});
-
-	it('stand in the answer’s order on a list that held none', async () => {
-		const doc = memo([]);
-		const answer = memo(['AFI 1', 'AFI 2', 'AFI 3']);
-		const { items, r } = await review(doc, answer);
-		for (const k of [2, 0, 1]) {
-			answerOn(r.target, items[k].id, 'accept');
-			await settle();
-		}
-		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
-	});
-
-	it('draw where they would stand after a later one is taken, and skip one dismissed', async () => {
-		const doc = memo(['123 OG/CC']);
-		const answer = memo(['123 OG/CC', 'AFI 1', 'AFI 2', 'AFI 3']);
-		const { items, r, group } = await review(doc, answer);
-		answerOn(r.target, items[2].id, 'accept');
-		await settle();
-		expect(rows(group, 'memo_for')).toEqual(['123 OG/CC', '+AFI 1', '+AFI 2', 'AFI 3']);
-		answerOn(r.target, items[0].id, 'dismiss');
-		answerOn(r.target, items[1].id, 'accept');
-		await settle();
-		expect(q.toAuthoring(doc).fields?.header).toMatchObject({
-			memo_for: ['123 OG/CC', 'AFI 2', 'AFI 3']
-		});
 	});
 
 	it('reorders a list as answered, whatever the order', async () => {

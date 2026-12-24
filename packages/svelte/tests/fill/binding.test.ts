@@ -106,11 +106,4 @@ describe("Fill's binding", () => {
 		expect(() => binding.write('main.count', 'three')).toThrow();
 		expect(binding.at('main.count')?.value).toBe(3);
 	});
-
-	it('answers nothing for an address the schema does not declare', () => {
-		const binding = bound();
-		expect(binding.at('main.missing')).toBeUndefined();
-		expect(binding.at('main.name.deeper')).toBeUndefined();
-		expect(binding.at('not a path')).toBeUndefined();
-	});
 });

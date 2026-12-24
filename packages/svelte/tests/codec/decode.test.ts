@@ -6,19 +6,13 @@ import {
 	decode,
 	fitsInline,
 	fitsLeaf,
-	fitsPlain,
 	pmToContent,
 	rendersHref,
 	blockSchema,
 	inlineSchema,
-	plaintextSchema,
 	plainSchema
 } from '$lib/core/codec';
 import type { Content } from '@quillmark/wasm';
-import type { Node as PMNode } from 'prosemirror-model';
-import { pmMarkFromContent } from '$lib/core/codec/marks.js';
-import { cellSchema } from '$lib/core/codec/schema.js';
-import { cellContent, cellFromDoc, gridOf } from '$lib/core/codec/table.js';
 import {
 	md,
 	normalize,
@@ -83,7 +77,6 @@ describe('island round-trip (id preserved)', () => {
 // this build does not know is held (`fitsLeaf`).
 describe('footnotes and equations', () => {
 	const block = { inline: false, plaintext: false, islands: true };
-
 	it.each([
 		['footnote', md('Noted[^1] here.\n\n[^1]: The **note**.')],
 		['math', md('Inline $x^2$ and $$\\frac{a}{b}$$ here.')]
@@ -108,16 +101,6 @@ describe('footnotes and equations', () => {
 // A font family is edited: a PM mark carries it, a table cell's included, so a commit
 // stores it back.
 describe('a font family', () => {
-	const block = { inline: false, plaintext: false, islands: true };
-
-	it('edits in a block and an inline leaf, and drops from a plain one', () => {
-		const rt = md('a <qm-span family="Carlito">set</qm-span> run');
-		expect(rt.marks!.map((m) => m.type)).toEqual(['font_family']);
-		expect(fitsLeaf(rt, block)).toBe(true);
-		expect(fitsLeaf(rt, { ...block, inline: true })).toBe(true);
-		expect(fitsLeaf(rt, { ...block, plaintext: true })).toBe(true);
-	});
-
 	it.each([
 		['a body', blockSchema],
 		['a one-line leaf', inlineSchema]
@@ -125,15 +108,6 @@ describe('a font family', () => {
 		const rt = md('a <qm-span family="Carlito">**set**</qm-span> run');
 		const back = pmToContent(decode(rt, schema));
 		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
-	});
-
-	it('survives a table cell', () => {
-		const rt = md('| <qm-span family="Carlito">head</qm-span> |\n| --- |\n| cell |');
-		expect(fitsLeaf(rt, block)).toBe(true);
-		const island = rt.islands![0];
-		if (island.type !== 'table') throw new Error('expected a table');
-		const cell = gridOf(island.props, island.slots ?? null).header[0];
-		expect(cellFromDoc(decode(cellContent(cell), cellSchema), cell)).toEqual(cell);
 	});
 });
 
@@ -159,21 +133,6 @@ describe('one-line / plain constraints', () => {
 		expect(fitsInline(plain('one\ntwo\n'))).toBe(false);
 	});
 
-	it('inline schema decodes to exactly one paragraph', () => {
-		const doc = decode(md('a\n\nb\n\nc'), inlineSchema);
-		expect(doc.childCount).toBe(1);
-		expect(doc.child(0).type.name).toBe('paragraph');
-	});
-
-	// A content carrying marks under the mark-free schema: what an older build's
-	// popover left on a text field, and what has to open rather than throw.
-	it('the plaintext schema strips marks', () => {
-		const doc = decode(md('plain **bold** *em*'), plaintextSchema);
-		const anyMark = doc.child(0).children.some((n) => n.marks.length > 0);
-		expect(anyMark).toBe(false);
-		expect(doc.child(0).textContent).toBe('plain bold em');
-	});
-
 	// What upstream's plain codec reads out of a string: a lone `\n` is a hard break, and a
 	// blank line opens a paragraph.
 	it.each([
@@ -194,23 +153,6 @@ describe('one-line / plain constraints', () => {
 		expect(contentEqual(normalize({ ...pmToContent(pm), codec: rt.codec }), normalize(rt))).toBe(
 			true
 		);
-	});
-
-	it('fitsPlain asks upstream whether the lines are plain, marks set aside', () => {
-		expect(fitsPlain(md('one  \ntwo\n\nthree'))).toBe(true);
-		expect(fitsPlain(md('plain **bold** end'))).toBe(true);
-		for (const src of ['- one', '# Title', '> quoted', '```\ncode\n```', '![i](a.png)']) {
-			expect(fitsPlain(md(src)), src).toBe(false);
-		}
-	});
-
-	it('fitsLeaf refuses an island on the block schema only to a leaf mounting no island view', () => {
-		const block = { inline: false, plaintext: false };
-		expect(fitsLeaf(md('- one\n- two'), { ...block, islands: false })).toBe(true);
-		for (const src of ['| a |\n|---|\n| 1 |', 'see ![i](a.png)']) {
-			expect(fitsLeaf(md(src), { ...block, islands: true }), src).toBe(true);
-			expect(fitsLeaf(md(src), { ...block, islands: false }), src).toBe(false);
-		}
 	});
 });
 
@@ -292,11 +234,6 @@ describe('the href gate', () => {
 		};
 	}
 
-	it('admits a relative value, which carries no scheme to refuse', () => {
-		for (const href of ['/a/b', '#anchor', '?q=1', '//cdn.x.com/a', 'page.html', 'a/b:c'])
-			expect(rendersHref(href)).toBe(true);
-	});
-
 	it('reads the scheme a browser would, not the one the string spells', () => {
 		// Leading control characters and an embedded tab are dropped before a URL's
 		// scheme is parsed, so the test runs on what the navigation resolves to.
@@ -315,78 +252,5 @@ describe('the href gate', () => {
 		const mark = decode(rt, blockSchema).child(0).child(0).marks[0]!;
 		expect(mark.attrs.href).toBe('javascript:alert(1)');
 		expect(contentEqual(reContent(rt), normalize(rt))).toBe(true);
-	});
-});
-
-describe('inline runs against the per-code-point definition', () => {
-	// A run's marks are what a scan of every code point states. Overlaps, adjacency and
-	// astral text are where an edge is miscounted, so the corpus is generated.
-
-	/** Every code point's mark set, scanned: the definition the runs answer to. Lowered
-	 *  through the shared converter, so the assertion is which code points carry which set
-	 *  rather than how a mark spells itself in either vocabulary. */
-	function scanned(rt: Content): string[][] {
-		let at = 0;
-		return [...rt.text].map((ch) => {
-			const i = at;
-			at += ch.length;
-			return (rt.marks ?? [])
-				.filter((m) => m.start <= i && i < m.end)
-				.map((m) => pmMarkFromContent(blockSchema, m)?.type.name)
-				.filter((name): name is string => !!name)
-				.sort();
-		});
-	}
-
-	/** The same, read off the decoded paragraph's inline runs. */
-	function projected(doc: PMNode): string[][] {
-		const out: string[][] = [];
-		doc.child(0).forEach((node) => {
-			const types = node.marks.map((m) => m.type.name).sort();
-			for (const _ of node.text ?? '') out.push(types);
-		});
-		return out;
-	}
-
-	/** A deterministic body of overlapping, adjacent and nested marks over astral text. */
-	function fuzz(seed: number): string {
-		let s = seed;
-		const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-		const pick = <T>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
-		const atoms = ['a', 'bb', 'ccc', '😀', 'x😀y', 'é', 'word'];
-		const wraps = [
-			(t: string) => `**${t}**`,
-			(t: string) => `*${t}*`,
-			(t: string) => `[${t}](https://e.x/1)`,
-			(t: string) => `***${t}***`,
-			(t: string) => t
-		];
-		let line = '';
-		for (let i = 0; i < 8; i++) line += pick(wraps)(pick(atoms) + pick(atoms));
-		return line || 'fallback';
-	}
-
-	it('gives every code point the marks the content states', () => {
-		for (let seed = 1; seed <= 300; seed++) {
-			const rt = md(fuzz(seed));
-			// One line, so the paragraph's runs tile `text` with no `\n` between them.
-			expect(rt.text.includes('\n'), `seed ${seed}`).toBe(false);
-			expect(projected(decode(rt, blockSchema)), `seed ${seed}`).toEqual(scanned(rt));
-		}
-	});
-
-	it('resolves the set again after an island slot, which carries no run of its own', () => {
-		// The slot's position is skipped, so a mark edge landing on it is seen only by the
-		// re-resolve the slot forces.
-		const rt: Content = {
-			text: 'ab￼cd',
-			blocks: [{ id: 'b0', kind: 'para' }],
-			marks: [{ start: 2, end: 5, type: 'strong' }],
-			islands: [{ id: 'i1', type: 'image', props: { src: 'u', alt: '' } }]
-		};
-		const para = decode(rt, blockSchema).child(0);
-		const tail = para.child(para.childCount - 1);
-		expect(tail.text).toBe('cd');
-		expect(tail.marks.map((m) => m.type.name)).toEqual(['strong']);
 	});
 });

@@ -1,45 +1,22 @@
 /**
- * Regression tests for the Node entry design.
- *
- * The filesystem factories are free functions in `@quillmark/quiver/node`; the
- * `Quiver` class is the browser-safe one from the main entry, unmodified.
- * Importing `/node` must therefore leave the shared constructor exactly as the
- * main entry left it, so the import-order hazard a runtime patch carries (a
- * `Quiver` binding whose statics depend on what else got imported first) cannot
- * arise.
+ * The filesystem factories are free functions in `@quillmark/quiver/node`: importing it leaves the
+ * main entry's `Quiver` as it was, whatever order the two are imported in.
  */
 
-import { describe, it, expect } from 'vitest';
+import { it, expect } from 'vitest';
 import { Quiver as MainQuiver } from '../src/index.js';
 import { fromDir } from '../src/node.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
 
-describe('node entry — the class is untouched', () => {
-	it('installs no statics on it', () => {
-		for (const verb of ['fromDir', 'fromBuiltDir', 'build']) {
-			expect(MainQuiver).not.toHaveProperty(verb);
-		}
-		expect(typeof MainQuiver.fromBuiltUrl).toBe('function');
-	});
+it("installs no statics on the main entry's class, and returns it", async () => {
+	for (const verb of ['fromDir', 'fromBuiltDir', 'build'])
+		expect(MainQuiver).not.toHaveProperty(verb);
+	expect(await fromDir(SAMPLE_FIXTURE)).toBeInstanceOf(MainQuiver);
 });
 
-describe('node entry — the factories', () => {
-	it("returns the main entry's class", async () => {
-		expect(await fromDir(SAMPLE_FIXTURE)).toBeInstanceOf(MainQuiver);
-	});
-});
-
-/**
- * The `file://` guard sends the reader to the disk factory by name. The name has
- * to be one that resolves: a consumer who follows `Quiver.fromBuiltDir` gets
- * `is not a function`, and the guard's whole job is to be followable.
- */
-describe('the file:// refusal names a real export', () => {
-	const refuse = () => MainQuiver.fromBuiltUrl('file:///tmp/quiver/');
-
-	it('points at the free function, not a static that does not exist', async () => {
-		await expect(refuse()).rejects.toThrow(/\bfromBuiltDir\b/);
-		await expect(refuse()).rejects.toThrow('@quillmark/quiver/node');
-		await expect(refuse()).rejects.not.toThrow(/Quiver\.fromBuiltDir/);
-	});
+it('refuses file:// by the name of a disk factory that exists', async () => {
+	const refused = MainQuiver.fromBuiltUrl('file:///tmp/quiver/');
+	await expect(refused).rejects.toThrow(/\bfromBuiltDir\b/);
+	await expect(refused).rejects.toThrow('@quillmark/quiver/node');
+	await expect(refused).rejects.not.toThrow(/Quiver\.fromBuiltDir/);
 });

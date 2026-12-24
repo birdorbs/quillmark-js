@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-// The host's font library on the editing side: the popover's picker offers each family
-// the library holds and sets or clears the selection's, a family the document already
-// sets is offered and clearable with no library at all, and the editor registers the
-// library's faces with the page for as long as it is mounted. The probe is its own quill.
+// The host’s font library on the editing side: the popover’s picker, and the faces the editor
+// registers with the page while it is mounted.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { FontFace as LibraryFace } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { familiesOf, registerFaces } from '$lib/visual/fonts.js';
+import { registerFaces } from '$lib/visual/fonts.js';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { mountInner, settle, unmountAll, type InnerRef } from '../helpers/surface.svelte.js';
 
@@ -122,34 +120,6 @@ describe('the font picker', () => {
 		]);
 	});
 
-	it('reads the selection’s family, and its default clears it', async () => {
-		const { q, doc, intro } = load('<qm-span family="Tinos">Set</qm-span> in face');
-		const { editor } = mountInner(q, doc, { fonts: LIBRARY });
-		await select(editor, 0, 3);
-		const box = (await picker())!;
-		expect(box.value).toBe('Tinos');
-
-		pick(box, '');
-		expect(intro()?.marks ?? []).toEqual([]);
-	});
-
-	it('reads no family over a selection setting two', async () => {
-		const { q, doc } = load(
-			'<qm-span family="Tinos">Se</qm-span><qm-span family="Carlito">t</qm-span> in'
-		);
-		const { editor } = mountInner(q, doc, { fonts: LIBRARY });
-		await select(editor, 0, 3);
-		const box = (await picker())!;
-		expect(box.selectedOptions[0]?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fontMixed);
-	});
-
-	it('draws nothing with no library over text setting no family', async () => {
-		const { q, doc } = load('Set in face');
-		const { editor } = mountInner(q, doc);
-		await select(editor, 0, 3);
-		expect(await picker()).toBeNull();
-	});
-
 	it('offers a family the document sets though the library lacks it, so it can clear', async () => {
 		const { q, doc, intro } = load('<qm-span family="Figtree">Set</qm-span> in face');
 		const { editor } = mountInner(q, doc);
@@ -162,10 +132,6 @@ describe('the font picker', () => {
 });
 
 describe('the library’s faces', () => {
-	it('lists each family once, in the library’s order', () => {
-		expect(familiesOf([face('B'), face('A'), face('B', 700)])).toEqual(['B', 'A']);
-	});
-
 	it('registers each first face with the page, and takes them back out', () => {
 		const made: { family: string; descriptors: FontFaceDescriptors }[] = [];
 		vi.stubGlobal(

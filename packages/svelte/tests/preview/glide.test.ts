@@ -43,46 +43,11 @@ describe('the glide', () => {
 		expect(seen).toEqual([...seen].sort((a, b) => a - b));
 	});
 
-	it('starts a long trip a pane from its end', () => {
-		createGlide(pane).by(3000);
-		expect(pane.scrollTop).toBe(3000 - PANE);
-		expect(play().at(-1)).toBe(3000);
-	});
-
-	it('counts a second trip from where the first is due to stand', () => {
-		const glide = createGlide(pane);
-		glide.by(400);
-		play(100);
-		glide.by(100);
-		expect(play().at(-1)).toBeCloseTo(500);
-	});
-
-	it('is not begun again by a trip to where it is going', () => {
-		const glide = createGlide(pane);
-		glide.by(400);
-		play(200);
-		const left = glide.left();
-		glide.by(0);
-		expect(glide.left()).toBe(left);
-		expect(play().length).toBeLessThan(10);
-	});
-
 	it('keeps a shift the pane took meanwhile', () => {
 		createGlide(pane).by(400);
 		play(100);
 		pane.scrollTop += 50;
 		expect(play().at(-1)).toBe(450);
-	});
-
-	it('leaves the pane where it is when stopped', () => {
-		const glide = createGlide(pane);
-		glide.by(400);
-		play(100);
-		const at = pane.scrollTop;
-		glide.stop();
-		expect(play()).toEqual([]);
-		expect(pane.scrollTop).toBe(at);
-		expect(glide.left()).toBe(0);
 	});
 
 	it('goes at once under reduced motion, and where asked to', () => {

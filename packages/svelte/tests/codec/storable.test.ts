@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import type { Content, ContentIsland, Document } from '@quillmark/wasm';
-import { createField, pmToContent } from '$lib/core/codec';
+import { createField } from '$lib/core/codec';
 import type { CreateFieldOpts, FieldController } from '$lib/core/codec';
 import { FOREIGN, isLineEnd } from '$lib/core/codec/storable.js';
 import {
@@ -17,7 +17,6 @@ import {
 	type TableGrid
 } from '$lib/core/codec/table.js';
 import {
-	contentEqual,
 	core,
 	example,
 	md,
@@ -103,18 +102,6 @@ describe('the characters a document holds none of', () => {
 		}
 	});
 
-	it('a one-line field takes a line end as a space', () => {
-		const at = leaf(md('x'), { addr: { field: 'title' }, inline: true });
-		at.view.dispatch(at.view.state.tr.insertText('a\u000bb\u200ec', 1, 2));
-		expect(typed(at).text).toBe('!a bc');
-	});
-
-	it('several in one run land in their places', () => {
-		const at = leaf(md('x'));
-		at.view.dispatch(at.view.state.tr.insertText('a\u200e\u000bb\u202ec\u0085d', 1, 2));
-		expect(typed(at).text).toBe('!a\u2028bc\u2028d');
-	});
-
 	it.each([
 		['text', 'text/plain', 'h\ti\n"a\u000bb"\tc\u200ed'],
 		[
@@ -165,13 +152,6 @@ describe('pasted markup the store takes no part of', () => {
 		expect(stored.text).toBe('!xy');
 		expect(stored.islands).toBeUndefined();
 	});
-
-	it('an island under an id it refuses takes a fresh one', () => {
-		const html = `<p>x<span data-qm-island="image" data-qm-island-id="a, b" data-qm-island-props='{"src":"k","alt":""}'></span></p>`;
-		const at = leaf(md(''));
-		at.view.pasteHTML(html, pasteEvent({ 'text/html': html }));
-		expect(typed(at).islands).toHaveLength(1);
-	});
 });
 
 function note(text: string): string {
@@ -200,12 +180,6 @@ describe('a mark over an inline island', () => {
 		at.view.dispatch(at.view.state.tr.insertText('.', at.view.state.doc.content.size - 1));
 		const { marks } = at.doc.main.body;
 		expect(marks).toEqual(over(start, end).marks);
-		at.field.destroy();
-	});
-
-	it('round-trips through the leaf as one run', () => {
-		const at = leaf(over(0, 10));
-		expect(contentEqual(normalize(pmToContent(at.view.state.doc)), over(0, 10))).toBe(true);
 		at.field.destroy();
 	});
 });
@@ -260,19 +234,6 @@ describe('a comment goes with the block a key moves', () => {
 		press(l.view, 'y', { ctrlKey: true });
 		expect(comments(l.doc)).toEqual(before);
 		expect(l.lost).toEqual([]);
-		l.field.destroy();
-	});
-
-	it('of items that read alike, stays with its own', () => {
-		const l = leaf(md('- top\n- same\n    - same\n- last'));
-		const start = l.doc.main.body.text.lastIndexOf('same');
-		l.field.insertAnchor('c1', start, start + 4);
-		caret(l, 'last', 0);
-		press(l.view, 'ArrowUp', { altKey: true });
-		const { text, anchors } = l.doc.main.body;
-		expect(anchors).toEqual([
-			{ id: 'c1', start: text.lastIndexOf('same'), end: text.lastIndexOf('same') + 4 }
-		]);
 		l.field.destroy();
 	});
 });

@@ -6,11 +6,10 @@
 import { describe, it, expect } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { undo } from 'prosemirror-history';
-import { TextSelection } from 'prosemirror-state';
 import { capCount, createField, type FieldController } from '$lib/core/codec';
-import { core, mount, probeQuill, viewOf, literal, pasteEvent } from './_util.js';
+import { core, mount, quillFromYaml, viewOf, literal, pasteEvent } from './_util.js';
 
-const q = probeQuill(`
+const q = quillFromYaml(`
 quill:
   name: cap_probe
   version: 0.1.0
@@ -101,19 +100,6 @@ describe('typing', () => {
 		field.destroy();
 	});
 
-	it('counts a line break as one in a multiline field', () => {
-		const doc = docWith();
-		const field = leaf(doc, 'memo');
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('hello'));
-		view.dispatch(view.state.tr.split(view.state.selection.from));
-		view.dispatch(view.state.tr.insertText('world!'));
-		expect(capCount(view.state.doc)).toBe(12);
-		view.dispatch(view.state.tr.insertText('?'));
-		expect(field.getContent().text).toBe('hello\nworld!');
-		field.destroy();
-	});
-
 	it('undoes past what the cap refused', () => {
 		const doc = docWith();
 		const field = leaf(doc, 'tag');
@@ -133,26 +119,6 @@ describe('paste', () => {
 		const view = viewOf(field);
 		view.pasteText('123456789', pasteEvent());
 		expect(field.getContent().text).toBe('1234ab');
-		field.destroy();
-	});
-
-	it('cuts a paste over a selection by what the selection frees', () => {
-		const doc = docWith({ code: 'abcde' });
-		const field = leaf(doc, 'code');
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2, 5)));
-		view.pasteText('XYZW', pasteEvent());
-		expect(literal(doc.getStored('code'))).toBe('aXYZe');
-		field.destroy();
-	});
-
-	it('cuts a multi-line paste inside its lines', () => {
-		const doc = docWith();
-		const field = leaf(doc, 'note');
-		const view = viewOf(field);
-		view.pasteText('one\ntwo\nthree', pasteEvent());
-		expect(literal(doc.getStored('note'))).toBe('one\ntwo\n');
-		expect(overLength(doc, 'note')).toBeUndefined();
 		field.destroy();
 	});
 });

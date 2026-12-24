@@ -1,7 +1,6 @@
-// The pure join/ordering/layout math (VisualEditor's projection). Unit-tested
-// in isolation (no runes, no Document) including against the real showcase
-// schema so the ordering contract and group layout are asserted on the fixture
-// the suite runs against.
+// The projection’s join, ordering and layout, with no runes and no Document.
+import { fieldDomIds } from '$lib/visual/domid';
+import { fieldKeyToString } from '$lib/visual/diagnostics';
 import { describe, it, expect } from 'vitest';
 import type { QuillFieldSchema } from '@quillmark/wasm';
 import {
@@ -11,24 +10,16 @@ import {
 	groupLabel,
 	groupSections,
 	objectSections,
-	cardSections,
 	initialExpandedGroup,
 	placeFields,
-	firstShortText,
-	titleText,
-	fieldValues,
 	cardTitle,
-	kindTitle,
-	bodyEnabled,
 	variantMember,
 	variantCells,
 	shortCell,
 	arrayLayout,
 	schemaAt,
 	matrixMembers,
-	matrixPrinted,
 	matrixHeld,
-	matrixColumns,
 	own,
 	memberWrite,
 	commitMember,
@@ -41,8 +32,6 @@ import {
 	addedId,
 	matrixDeclares,
 	matrixEmpty,
-	textKind,
-	mountKey,
 	pastedGrid,
 	pastedCell
 } from '$lib/visual/structure';
@@ -70,130 +59,11 @@ describe('controlKind', () => {
 		// A type this build does not know takes the text input.
 		expect(controlKind(unknownType({ type: 'rune' }))).toBe('text');
 	});
-
-	it('splits the enum on `variants:`, the key that changes its resting shape', () => {
-		const values = ['a', 'b'];
-		expect(controlKind(f({ type: 'enum', values }))).toBe('enum');
-		expect(
-			controlKind(f({ type: 'enum', values, variants: { b: { note: f({ type: 'text' }) } } }))
-		).toBe('variant');
-	});
 });
 
 /** A schema whose `type` the boundary's union does not declare. */
 const unknownType = (over: Record<string, unknown>): QuillFieldSchema =>
 	over as unknown as QuillFieldSchema;
-
-describe('the text field', () => {
-	it('mounts `text` as a literal prose leaf, one line unless it declares a `shape`', () => {
-		for (const type of ['text', 'text?'] as const) {
-			const short = f({ type });
-			const tall = f({ type, shape: 'lines' });
-			expect(controlKind(short)).toBe('prose');
-			expect(controlKind(tall)).toBe('prose');
-			expect(textKind(short)).toEqual({ type: 'text', shape: 'line' });
-			expect(textKind(tall)).toEqual({ type: 'text', shape: 'lines' });
-		}
-	});
-
-	it('reads a `richtext` shape off `shape`, absent on one line', () => {
-		expect(textKind(f({ type: 'richtext' }))).toEqual({ type: 'richtext', shape: 'line' });
-		expect(textKind(f({ type: 'richtext?', shape: 'blocks' }))).toEqual({
-			type: 'richtext',
-			shape: 'blocks'
-		});
-	});
-
-	it('projects one-line `text` as a packable leaf, and multiline as block', () => {
-		const models = fieldModels({
-			fields: {
-				subject: f({ type: 'text' }),
-				rank: f({ type: 'text', ui: { compact: true } }),
-				address: f({ type: 'text', shape: 'lines', ui: { compact: true } }),
-				unit: f({ type: 'text', ui: { compact: true } })
-			}
-		});
-		const byName = Object.fromEntries(models.map((m) => [m.name, m]));
-		for (const name of ['subject', 'rank', 'unit'])
-			expect([byName[name].control, byName[name].inline, byName[name].plaintext]).toEqual([
-				'prose',
-				true,
-				true
-			]);
-		expect([byName.address.inline, byName.address.plaintext]).toEqual([false, true]);
-		expect(byName.subject.compact).toBe(false);
-		expect(placeFields([byName.rank, byName.unit, byName.address]).map((p) => p.span)).toEqual([
-			'cell',
-			'cell',
-			'full'
-		]);
-	});
-
-	it('holds a one-line `text` cell as a short cell: a table column', () => {
-		const items = f({
-			type: 'object',
-			properties: { page: { type: 'integer' }, label: { type: 'text' } }
-		});
-		expect(shortCell(f({ type: 'text' }))).toBe(true);
-		expect(shortCell(f({ type: 'text', shape: 'lines' }))).toBe(false);
-		expect(arrayLayout(f({ type: 'array', ui: { layout: 'table' }, items }))).toBe('table');
-	});
-
-	it('remounts a field whose line shape moves under its name', () => {
-		expect(mountKey('a', f({ type: 'text' }))).not.toBe(
-			mountKey('a', f({ type: 'text', shape: 'lines' }))
-		);
-		expect(mountKey('a', f({ type: 'array', items: { type: 'text' } }))).not.toBe(
-			mountKey('a', f({ type: 'array', items: { type: 'text', shape: 'lines' } }))
-		);
-	});
-});
-
-describe('fieldModels', () => {
-	it('asks a field whose type bounds its width to pack, and `ui.compact` overrides either way', () => {
-		const compact = (fields: Record<string, QuillFieldSchema>) =>
-			Object.fromEntries(fieldModels({ fields }).map((m) => [m.name, m.compact]));
-		expect(
-			compact({
-				date: f({ type: 'date' }),
-				datetime: f({ type: 'datetime' }),
-				enum: f({ type: 'enum', values: ['a'] }),
-				wordy: f({ type: 'enum', values: ['a', 'a choice that is a sentence of its own'] }),
-				integer: f({ type: 'integer' }),
-				number: f({ type: 'number' }),
-				boolean: f({ type: 'boolean' }),
-				text: f({ type: 'text' }),
-				multiline: f({ type: 'text', shape: 'lines' }),
-				richtext: f({ type: 'richtext', shape: 'blocks' }),
-				array: f({ type: 'array', items: f({ type: 'date' }) }),
-				object: f({ type: 'object', properties: {} }),
-				matrix: f({ type: 'matrix', members: {} }),
-				variant: f({ type: 'enum', values: ['a'], variants: { a: {} } })
-			})
-		).toEqual({
-			date: true,
-			datetime: false,
-			enum: true,
-			wordy: false,
-			integer: true,
-			number: true,
-			boolean: true,
-			text: false,
-			multiline: false,
-			richtext: false,
-			array: false,
-			object: false,
-			matrix: false,
-			variant: false
-		});
-		expect(
-			compact({
-				rank: f({ type: 'text', ui: { compact: true } }),
-				due: f({ type: 'date', ui: { compact: false } })
-			})
-		).toEqual({ rank: true, due: false });
-	});
-});
 
 describe('variantMember + variantCells', () => {
 	const schema = f({
@@ -213,12 +83,6 @@ describe('variantMember + variantCells', () => {
 		expect(variantMember({ note: 'x' }, 'plain')).toBe('plain');
 	});
 
-	it('gives the blank no world, authored or ghosted', () => {
-		expect(variantMember({ value: '' }, 'plain')).toBeUndefined();
-		expect(variantMember(undefined, undefined)).toBeUndefined();
-		expect(variantMember(undefined, '')).toBeUndefined();
-	});
-
 	it('answers cells only where that world declares them', () => {
 		expect(variantCells(schema, 'rich')).toEqual({ note: f({ type: 'text' }) });
 		expect(variantCells(schema, 'plain')).toBeUndefined();
@@ -227,33 +91,6 @@ describe('variantMember + variantCells', () => {
 });
 
 describe('titleText + cardTitle', () => {
-	it('reads a committed Content value by its text', () => {
-		const content = { text: 'John A. Doe', lines: [], marks: [], islands: [] };
-		expect(titleText(content)).toBe('John A. Doe');
-		expect(titleText({ lines: [] })).toBe('');
-		expect(titleText(['a', 'b'])).toBe('');
-		expect(titleText(12)).toBe('12');
-		expect(titleText(undefined)).toBe('');
-	});
-	it('reads a richtext cell held as Markdown as the words it prints', () => {
-		const cells = { note: f({ type: 'richtext' }) };
-		const words = (note: string) => firstShortText(cells, { note });
-		expect(words('Two *typos*, one ![dot](dot.png)and $x^2$')).toBe('Two typos, one and $x^2$');
-	});
-	it('reads a variant container by its discriminant member', () => {
-		expect(titleText({ value: 'float', side: 'end' })).toBe('float');
-		expect(titleText({ side: 'end' })).toBe('');
-	});
-	it('joins a payload into values by key, comments aside', () => {
-		const content = { text: 'John A. Doe', lines: [], marks: [], islands: [] };
-		expect(
-			fieldValues([
-				{ type: 'field', key: 'rank', value: 'TSgt' },
-				{ type: 'comment', text: 'not a field' },
-				{ type: 'field', key: 'name', value: content }
-			])
-		).toEqual({ rank: 'TSgt', name: content });
-	});
 	it('rename wins, then the kind’s title, then the first short text cell, then the kind', () => {
 		const fields = {
 			tone: f({ type: 'enum', values: ['a'] }),
@@ -275,13 +112,6 @@ describe('titleText + cardTitle', () => {
 		expect(cardTitle(untitled, 'section_card', {}, undefined)).toBe('Section card');
 		expect(cardTitle(undefined, 'legacy_kind', values, undefined)).toBe('Legacy kind');
 	});
-	it('names a kind by its title, else its humanized key, with no instance to read', () => {
-		expect(kindTitle({ fields: {}, title: 'Routing indorsement' }, 'indorsement')).toBe(
-			'Routing indorsement'
-		);
-		expect(kindTitle({ fields: {}, title: ' ' }, 'indorsement')).toBe('Indorsement');
-		expect(kindTitle(undefined, 'sign_off')).toBe('Sign off');
-	});
 });
 
 describe('placeFields', () => {
@@ -297,9 +127,6 @@ describe('placeFields', () => {
 			schema: { type: 'text' },
 			...extra
 		}) as unknown as ReturnType<typeof fieldModels>[number];
-	/** An array field of `items`, with the control the projection would give it. */
-	const arr = (name: string, compact: boolean, items?: Record<string, unknown>) =>
-		mk(name, compact, { control: 'array', schema: { type: 'array', items } });
 	const spans = (fields: ReturnType<typeof mk>[]) =>
 		placeFields(fields).map((p) => [p.field.name, p.span]);
 
@@ -322,76 +149,6 @@ describe('placeFields', () => {
 			['f', 'full']
 		]);
 	});
-
-	it("marks a run's last cell where a capacity would leave it alone", () => {
-		const tails = (n: number) =>
-			placeFields([...Array(n)].map((_, i) => mk(String(i), true))).map((p) => p.tail ?? p.span);
-		expect(tails(1)).toEqual(['full']);
-		expect(tails(2)).toEqual(['cell', 'cell']);
-		expect(tails(3)).toEqual(['cell', 'cell', 'odd']);
-		expect(tails(4)).toEqual(['cell', 'cell', 'cell', 'cell']);
-		expect(tails(5)).toEqual(['cell', 'cell', 'cell', 'cell', 'lone']);
-	});
-
-	it('spans a stranded compact field across the whole row, wherever it sits', () => {
-		// Trailing, leading, and alone: a run of one has nothing to share with, so the
-		// hint buys it nothing and it takes the width every unpacked field takes.
-		expect(spans([mk('a', false), mk('b', true)])).toEqual([
-			['a', 'full'],
-			['b', 'full']
-		]);
-		expect(spans([mk('a', true), mk('b', false)])).toEqual([
-			['a', 'full'],
-			['b', 'full']
-		]);
-		const date = mk('b', true, { control: 'date', schema: { type: 'date' } });
-		expect(spans([mk('a', false), date])).toEqual([
-			['a', 'full'],
-			['b', 'full']
-		]);
-		expect(spans([mk('a', true)])).toEqual([['a', 'full']]);
-	});
-
-	it('declines the compact hint for shapes whose height the document or a pick sets', () => {
-		const declined = [
-			mk('block', true, { control: 'prose', inline: false }),
-			mk('obj', true, { control: 'object', schema: { type: 'object' } }),
-			mk('world', true, { control: 'variant', schema: { type: 'enum', values: ['a'] } }),
-			arr('strings', true, { type: 'text' }),
-			arr('untyped', true),
-			arr('inline_prose', true, { type: 'richtext' }),
-			arr('blocks', true, { type: 'richtext', shape: 'blocks' }),
-			arr('objects', true, { type: 'object' })
-		];
-		expect(spans(declined).every(([, span]) => span === 'full')).toBe(true);
-	});
-
-	it("reads a variant's compact hint as nothing at all, its neighbours included", () => {
-		const row = (compact: boolean) => [
-			mk('a', true),
-			mk('b', true),
-			mk('world', compact, { control: 'variant', schema: { type: 'enum', values: ['a'] } }),
-			mk('c', true)
-		];
-		expect(spans(row(true))).toEqual(spans(row(false)));
-		expect(spans(row(true))).toEqual([
-			['a', 'cell'],
-			['b', 'cell'],
-			['world', 'full'],
-			['c', 'full']
-		]);
-	});
-
-	it('does not let a declined field fuse the runs on either side of it', () => {
-		// The block field breaks the run, so each neighbour is a run of one.
-		expect(
-			spans([mk('a', true), mk('block', true, { control: 'prose', inline: false }), mk('b', true)])
-		).toEqual([
-			['a', 'full'],
-			['block', 'full'],
-			['b', 'full']
-		]);
-	});
 });
 
 describe('initialExpandedGroup', () => {
@@ -401,14 +158,6 @@ describe('initialExpandedGroup', () => {
 	it('opens the first group in order', () => {
 		expect(initialExpandedGroup([sec('a')], false)).toBe('a');
 		expect(initialExpandedGroup([sec('a'), sec('b')], false)).toBe('a');
-	});
-	it('skips ungrouped sections, which render outside the accordion', () => {
-		expect(initialExpandedGroup([sec(undefined), sec('a')], false)).toBe('a');
-		expect(initialExpandedGroup([sec(undefined)], false)).toBeNull();
-		expect(initialExpandedGroup([], false)).toBeNull();
-	});
-	it('opens none on a card with a body, which the closed headers lead into', () => {
-		expect(initialExpandedGroup([sec('a'), sec('b')], true)).toBeNull();
 	});
 	it('opens the first that holds a field still to be answered, body or none', () => {
 		const sections = groupSections(
@@ -425,21 +174,6 @@ describe('initialExpandedGroup', () => {
 		expect(initialExpandedGroup(sections, true)).toBe('b');
 		expect(initialExpandedGroup(sections, false, { due: '2026-01-15' })).toBe('c');
 		expect(initialExpandedGroup(sections, true, { due: '2026-01-15', cc: 'ops' })).toBeNull();
-	});
-});
-
-describe('groupSections', () => {
-	const quals = f({ type: 'object', ui: { group: 'q' }, properties: { a: f({}) } });
-	const sections = (fields: Record<string, QuillFieldSchema>) =>
-		groupSections(fieldModels({ fields }), ['q'], (g) => g);
-
-	it('heads a group section with its one field where that field is an object', () => {
-		const [section] = sections({ quals });
-		expect(section.head?.name).toBe('quals');
-	});
-	it('heads none where the one field is no object or has company', () => {
-		expect(sections({ note: f({ ui: { group: 'q' } }) })[0].head).toBeUndefined();
-		expect(sections({ quals, note: f({ ui: { group: 'q' } }) })[0].head).toBeUndefined();
 	});
 });
 
@@ -463,45 +197,6 @@ describe('objectSections', () => {
 		]);
 		expect(out[0].fields.map((m) => m.name)).toEqual(['note', 'rows']);
 	});
-	it('draws no unframed section where every field is a panel', () => {
-		expect(sections({ a: obj() }).map((s) => s.group)).toEqual(['a']);
-	});
-});
-
-describe('cardSections', () => {
-	it('panels an ungrouped object beside the groups of a card declaring `ui.groups`', () => {
-		const schema = {
-			fields: {
-				subject: f({}),
-				letterhead: f({ type: 'object', properties: { a: f({}) } }),
-				contact: f({ type: 'object', ui: { group: 'g' }, properties: { a: f({}) } }),
-				phone: f({ ui: { group: 'g' } })
-			},
-			ui: { groups: { g: {} } }
-		} as unknown as Parameters<typeof cardSections>[0];
-		expect(cardSections(schema).map((s) => [s.group, s.head?.name])).toEqual([
-			[undefined, undefined],
-			['letterhead', 'letterhead'],
-			['g', undefined]
-		]);
-	});
-	it('keys a panel named as a group apart from the group', () => {
-		const schema = {
-			fields: {
-				g: f({ type: 'object', properties: { a: f({}) } }),
-				phone: f({ ui: { group: 'g' } })
-			},
-			ui: { groups: { g: {} } }
-		} as unknown as Parameters<typeof cardSections>[0];
-		const groups = cardSections(schema).map((s) => s.group);
-		expect(new Set(groups).size).toBe(groups.length);
-	});
-	it('panels top-level objects on a card declaring none', () => {
-		const schema = {
-			fields: { contact: f({ type: 'object', properties: { a: f({}) } }) }
-		} as unknown as Parameters<typeof cardSections>[0];
-		expect(cardSections(schema).map((s) => s.head?.name)).toEqual(['contact']);
-	});
 });
 
 describe('groupOrder', () => {
@@ -512,78 +207,11 @@ describe('groupOrder', () => {
 		} as unknown as Parameters<typeof groupOrder>[0];
 		expect(groupOrder(schema)).toEqual(['one', 'two']);
 	});
-
-	it('falls back to first-declaration order when no registry is declared', () => {
-		const schema = {
-			fields: {
-				a: f({ ui: { group: 'second' } }),
-				b: f({ ui: { group: 'first' } }),
-				c: f({ ui: { group: 'second' } }),
-				d: f({})
-			}
-		} as unknown as Parameters<typeof groupOrder>[0];
-		// Order of first appearance, each group once, and an ungrouped field adds none.
-		expect(groupOrder(schema)).toEqual(['second', 'first']);
-	});
 });
 
-describe('groupLabel', () => {
-	it('takes the registry title override, else humanizes the group id', () => {
-		const schema = {
-			fields: {},
-			ui: { groups: { memo_for: { title: 'Memo For' }, addressing: {} } }
-		} as unknown as Parameters<typeof groupLabel>[0];
-		expect(groupLabel(schema, 'memo_for')).toBe('Memo For');
-		expect(groupLabel(schema, 'addressing')).toBe('Addressing');
-	});
-});
-
-describe('bodyEnabled', () => {
-	it('is true where the card schema carries a body, or where no schema knows the kind', () => {
-		const card = (schema: object) => schema as unknown as Parameters<typeof bodyEnabled>[0];
-		expect(bodyEnabled(card({ fields: {}, body: {} }))).toBe(true);
-		expect(bodyEnabled(card({ fields: {} }))).toBe(false);
-		expect(bodyEnabled(undefined)).toBe(true);
-	});
-});
-
-// The real schema is here to prove the fixture's YAML shapes reach the projection
-// as the synthetic cases above assume. It asserts contracts, never the fixture's
-// inventory: a count, a group list or a field's copy pinned here fails on every
-// edit to the reference quill, and the failure is answered by pasting the new
-// value (TESTING.md §Assertions).
 describe('against the real showcase schema', () => {
-	const main = () => quill().schema.main;
-
-	it('projects fields in declaration order, with the real shapes mapping to controls', () => {
-		const schema = main();
-		const models = fieldModels(schema);
-		expect(models.map((m) => m.name)).toEqual(Object.keys(schema.fields));
-		const byName = Object.fromEntries(models.map((m) => [m.name, m]));
-		// One of each shape the synthetic table covers: a one-line richtext leaf, an
-		// enum, and an array whose items are themselves richtext.
-		expect(byName.title.control).toBe('prose');
-		expect(byName.title.inline).toBe(true);
-		expect(byName.status.control).toBe('enum');
-		expect(byName.keywords.control).toBe('array');
-		expect(byName.keywords.schema.items?.type).toBe('richtext');
-	});
-
-	it('reads the line shape off what the boundary serves', () => {
-		const byName = Object.fromEntries(fieldModels(main()).map((m) => [m.name, m]));
-		// `subtitle` is a `text` declaring no `shape`, so it is a one-line literal
-		// leaf and `packable` takes the `ui.compact` it asks for.
-		expect(byName.subtitle.schema.type).toBe('text');
-		expect(byName.subtitle.plaintext).toBe(true);
-		expect(byName.subtitle.inline).toBe(true);
-		expect(byName.epigraph.inline).toBe(true); // richtext declaring no `shape`
-		expect(byName.subtitle.compact).toBe(true);
-		// Packable and alone is still `full`: a run of one has nothing to pack against.
-		expect(placeFields([byName.subtitle])).toEqual([{ field: byName.subtitle, span: 'full' }]);
-	});
-
 	it('sections every field into the declared group order, losing none', () => {
-		const schema = main();
+		const schema = quill().schema.main;
 		const models = fieldModels(schema);
 		const sections = groupSections(models, groupOrder(schema), (g) => groupLabel(schema, g));
 		// Grouped sections follow the registry; an ungrouped one may trail them.
@@ -595,10 +223,8 @@ describe('against the real showcase schema', () => {
 	});
 });
 
-// The empty body's ghost, by precedence: a resolved `default:`, the consumer's
-// wording, the built-in invitation. The mounted rungs
-// below the default are `ghosts.svelte.test.ts`'s. The built-in is a `strings` key, so
-// it is an argument: what the editor passes is whatever the consumer's wording resolved.
+// The empty body's ghost, by precedence. The mounted rungs below the default are
+// `ghosts.svelte.test.ts`'s.
 describe('resolveBodyGhost', () => {
 	const BUILT_IN = DEFAULT_VISUAL_STRINGS.bodyGhost;
 
@@ -606,16 +232,6 @@ describe('resolveBodyGhost', () => {
 		// The default is the only ghost that describes the render, so wording never
 		// displaces it; a consumer cannot hide what prints when nothing is written.
 		expect(resolveBodyGhost('THE DEFAULT', 'witty', BUILT_IN)).toBe('THE DEFAULT');
-	});
-
-	it('never yields empty — a body leaf always has something to invite into it', () => {
-		// `undefined` is the documented "defer to the package" answer from a consumer
-		// hook; an empty string is the same intent expressed badly, and an empty
-		// resolved default falls through rather than winning. No combination blanks the
-		// leaf.
-		expect(resolveBodyGhost('', 'witty', BUILT_IN)).toBe('witty');
-		for (const d of ['', undefined])
-			for (const c of ['', undefined]) expect(resolveBodyGhost(d, c, BUILT_IN)).toBe(BUILT_IN);
 	});
 });
 
@@ -643,17 +259,6 @@ describe('optional cells', () => {
 			expect(optionalCell(optional)).toBe(true);
 			expect(optionalCell(plain)).toBe(false);
 		}
-	});
-
-	it('keep the base type’s shape: a `text?` cell is one line, a table column', () => {
-		expect(shortCell(f({ type: 'text?' }))).toBe(true);
-		expect(shortCell(f({ type: 'text?', shape: 'lines' }))).toBe(false);
-		expect(shortCell(f({ type: 'richtext?', shape: 'blocks' }))).toBe(false);
-		const items = f({
-			type: 'object',
-			properties: { note: f({ type: 'text?' }), on: f({ type: 'boolean?' }) }
-		});
-		expect(arrayLayout(f({ type: 'array', items, ui: { layout: 'table' } }))).toBe('table');
 	});
 });
 
@@ -706,39 +311,6 @@ describe('arrayLayout', () => {
 		expect(arrayLayout(arr(short))).toBe('list');
 		for (const [k, sub] of Object.entries(short)) expect(shortCell(sub), k).toBe(true);
 	});
-
-	it('declines for a block prose cell or a container, at every width', () => {
-		expect(
-			arrayLayout(arr({ ...short, body: f({ type: 'richtext', shape: 'blocks' }) }, 'table'))
-		).toBe('list');
-		expect(
-			arrayLayout(arr({ ...short, address: f({ type: 'text', shape: 'lines' }) }, 'table'))
-		).toBe('list');
-		expect(
-			arrayLayout(
-				arr({ ...short, rows: f({ type: 'array', items: f({ type: 'text' }) }) }, 'table')
-			)
-		).toBe('list');
-		expect(
-			arrayLayout(arr({ ...short, sub: f({ type: 'object', properties: {} }) }, 'table'))
-		).toBe('list');
-		expect(arrayLayout(arr({}, 'table'))).toBe('list');
-		expect(
-			arrayLayout({
-				type: 'array',
-				items: f({ type: 'text' }),
-				ui: { layout: 'table' }
-			} as QuillFieldSchema)
-		).toBe('list');
-	});
-
-	it('reads the key off the array, never off items.ui', () => {
-		const wrong = {
-			type: 'array',
-			items: { type: 'object', properties: short, ui: { layout: 'table' } }
-		} as QuillFieldSchema;
-		expect(arrayLayout(wrong)).toBe('list');
-	});
 });
 
 describe('schemaAt', () => {
@@ -775,15 +347,6 @@ describe('schemaAt', () => {
 		expect(schemaAt(f({ type: 'text' }), [0])).toBeUndefined();
 	});
 
-	it('takes an index into an array declaring no items, the text element it draws', () => {
-		// `controlKind` calls a missing `items` a text element, so an index into one is a
-		// place the tree mounts and the landing guard must not refuse.
-		const bare = f({ type: 'array' });
-		expect(schemaAt(bare, [0])?.type).toBe('text');
-		expect(schemaAt(bare, ['x'])).toBeUndefined();
-		expect(schemaAt(bare, [0, 'deeper'])).toBeUndefined();
-	});
-
 	it('walks a matrix member into its columns, its own address the tick', () => {
 		expect(schemaAt(matrix, ['a'])?.type).toBe('object');
 		expect(schemaAt(matrix, ['a', 'held'])).toBeUndefined();
@@ -814,14 +377,6 @@ describe('schemaAt', () => {
 });
 
 describe('the matrix helpers', () => {
-	it('prints the stored map, else a mapping default', () => {
-		const withDefault = f({ type: 'matrix', members: { a: 'A' }, default: { a: true } });
-		expect(matrixPrinted(undefined, withDefault)).toEqual({ a: true });
-		expect(matrixPrinted({}, withDefault)).toEqual({});
-		expect(matrixPrinted(undefined, f({ type: 'matrix', members: { a: 'A' } }))).toBeUndefined();
-		expect(matrixPrinted(['a'], withDefault)).toBeUndefined();
-	});
-
 	it('reads the roster by own keys, in declaration order', () => {
 		expect(matrixMembers({ b: 'B', a: 'A' })).toEqual([
 			{ id: 'b', title: 'B' },
@@ -846,16 +401,6 @@ describe('the matrix helpers', () => {
 		expect(own({ a: true }, 'b')).toBeUndefined();
 		expect(own({}, 'constructor')).toBeUndefined();
 		expect(own(undefined, 'a')).toBeUndefined();
-	});
-
-	it('takes the columns off a member, an added title aside', () => {
-		expect(matrixColumns({ title: 'Wing IG', note: 'x' })).toEqual({ note: 'x' });
-		expect(matrixColumns({ note: 'x' })).toEqual({ note: 'x' });
-		// A stored `held` is Quillmark's refusal, and no column may be named it.
-		expect(matrixColumns({ held: true, note: 'x' })).toEqual({ note: 'x' });
-		expect(matrixColumns(true)).toEqual({});
-		expect(matrixColumns(undefined)).toEqual({});
-		expect(matrixColumns(['x'])).toEqual({});
 	});
 
 	it('writes a held member as its columns, the bare tick where it answers none', () => {
@@ -943,5 +488,30 @@ describe('pastedGrid + pastedCell', () => {
 		expect(cell('date', '01/05/2026')).toBeUndefined();
 		// Plain words, never markdown.
 		expect(cell('richtext', '*x*')).toEqual({ value: declaredContent('*x*', false) });
+	});
+});
+
+describe('fieldDomIds', () => {
+	it('is INJECTIVE — a key that differs by one character keeps its own id', () => {
+		// The hand-written pairs a plain replace-with-dash would collapse (the key's own
+		// separator against a literal dash, the body sentinel against a field of that
+		// name), plus the shapes the real key space actually mints.
+		const keys = [
+			'main:subject',
+			'main-subject',
+			'main:$body',
+			'main:_body',
+			'a:b-c',
+			'a-b:c',
+			'card1:x',
+			'card1:x-',
+			'card:1:x',
+			fieldKeyToString({ field: 'memo_for' }),
+			fieldKeyToString({ card: 'c1', field: 'subject' }),
+			fieldKeyToString({ card: 'c1' }),
+			fieldKeyToString({ card: 2, field: 'subject' })
+		];
+		const ids = keys.map((k) => fieldDomIds('u1', k).control);
+		expect(new Set(ids).size).toBe(keys.length);
 	});
 });

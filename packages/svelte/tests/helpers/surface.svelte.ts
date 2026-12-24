@@ -6,13 +6,21 @@ import { mount, unmount, flushSync, tick, type Component } from 'svelte';
 import type { Document, Quill, QuillCardSchema } from '@quillmark/wasm';
 import type { EditorView } from 'prosemirror-view';
 import type { EditorError } from '$lib/core';
-import type { ActiveLeaf, EditorChange, VisualEditorVerbs } from '$lib/visual';
+import type {
+	ActiveLeaf,
+	EditorChange,
+	ReviewDrawn,
+	ReviewEvent,
+	ReviewItem,
+	VisualEditorVerbs
+} from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
 import type { ActiveProse } from '$lib/visual/leaves';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import VisualEditor from '$lib/visual/VisualEditor.svelte';
 import VisualEditorInner from '$lib/visual/VisualEditorInner.svelte';
+import { example } from './fixtures.js';
 
 /**
  * What jsdom lacks and a mount reaches: scroll, animation (the arrival wash notes its host), caret
@@ -97,6 +105,49 @@ export const mountEditor = (q: Quill, doc: Document, extra: Partial<VisualEditor
  *  drives no contenteditable, so one is a transaction dispatched into the leaf's view. */
 export const mountInner = (q: Quill, doc: Document, extra: Partial<VisualEditorProps> = {}) =>
 	mountWith<InnerRef>(VisualEditorInner as Component<VisualEditorProps, InnerRef>, q, doc, extra);
+
+export interface Reviewed<E = VisualEditorVerbs> extends Mounted<E> {
+	doc: Document;
+	events: ReviewEvent[];
+	/** Each report of what the surface draws, the last the current one. */
+	drawn: ReviewDrawn[];
+	/** Each change named current. */
+	lit: (string | undefined)[];
+}
+
+/** An editor over `doc` under review, with all it tells its host. */
+export function mountReview<E = VisualEditorVerbs>(
+	q: Quill,
+	doc: Document,
+	review: ReviewItem[],
+	mount: (
+		q: Quill,
+		doc: Document,
+		extra: Partial<VisualEditorProps>
+	) => Mounted<E> = mountEditor as never
+): Reviewed<E> {
+	const events: ReviewEvent[] = [];
+	const drawn: ReviewDrawn[] = [];
+	const lit: (string | undefined)[] = [];
+	const mounted = mount(q, doc, {
+		review,
+		onReview: (e) => events.push(e),
+		onReviewDrawn: (d) => drawn.push(d),
+		onReviewFocus: (id) => lit.push(id)
+	});
+	return { ...mounted, doc, events, drawn, lit };
+}
+
+/** `mountReview` over the quill's own example, `seed` written to it first. */
+export function reviewExample(
+	q: Quill,
+	items: (doc: Document) => ReviewItem[],
+	seed?: (doc: Document) => void
+): Reviewed {
+	const doc = example(q);
+	seed?.(doc);
+	return mountReview(q, doc, items(doc));
+}
 
 /** The focused leaf's own view, for a transaction to be dispatched into. */
 export const activeView = (editor: InnerRef): EditorView => editor.getActiveLeaf()!.views.view;

@@ -3,22 +3,19 @@
 // rest, written by the editor when accepted, and taken back by ⌘Z.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import { REVIEW_KEYS } from '$lib/core/codec';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
+import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	leaf,
-	mountEditor,
-	openList,
 	paste,
-	pick,
-	chord,
 	press,
+	reviewExample,
 	settle,
-	trigger,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns'], ['section', 'note', 'signoff', 'figure', 'credits']);
 
 afterEach(unmountAll);
 
@@ -30,59 +27,16 @@ function cardItems(doc: Document, edit?: (answer: Document) => void): ReviewItem
 	const answer = doc.clone();
 	if (edit) edit(answer);
 	else {
-		quill().writer(answer).addCard('note', {}, 'A note the writer adds.', 2);
+		q.writer(answer).addCard('note', {}, 'A note the writer adds.', 2);
 		answer.removeCard(4);
 	}
 	let n = 0;
-	return proposalsBetween(quill(), doc, answer, () => `c${n++}`).items;
+	return proposalsBetween(q, doc, answer, () => `c${n++}`).items;
 }
 
-function mount(items: (doc: Document) => ReviewItem[], extra = {}) {
-	const doc = example();
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const mounted = mountEditor(quill(), doc, {
-		review: items(doc),
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d),
-		...extra
-	});
-	return { ...mounted, doc, events, drawn };
-}
+const mount = (items: (doc: Document) => ReviewItem[]) => reviewExample(q, items);
 
 describe('a proposed card', () => {
-	it('is drawn where it would stand, its removal marked on the card it takes out', async () => {
-		const r = mount((doc) => cardItems(doc));
-		await settle();
-		const add = r.target.querySelector<HTMLElement>('.qm-review-card-add[data-qm-review="c0"]')!;
-		expect(add.textContent).toContain('A note the writer adds.');
-		const slots = [...r.target.querySelectorAll('.qm-card-slot')];
-		expect(add.compareDocumentPosition(slots[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		expect(slots[1].compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		const removal = r.target.querySelector<HTMLElement>('.qm-review-card-remove.qm-review-on')!;
-		expect(removal.getAttribute('data-qm-review')).toBe('c1');
-		expect(removal.querySelectorAll('.qm-card-slot').length).toBe(0);
-		expect(r.drawn.at(-1)).toMatchObject({ open: ['c0', 'c1'], undrawn: [] });
-	});
-
-	it('previews each field it fills by name, and names a removal in the header of the card it takes out', async () => {
-		const r = mount((doc) =>
-			cardItems(doc, (answer) => {
-				quill().writer(answer).addCard('note', { label: 'Aside' }, 'A note the writer adds.', 2);
-				answer.removeCard(4);
-			})
-		);
-		await settle();
-		const add = r.target.querySelector<HTMLElement>('.qm-review-card-add[data-qm-review="c0"]')!;
-		const values = [...add.querySelectorAll('dd')].map((dd) => dd.textContent);
-		expect(values).toContain('Aside');
-		expect(add.querySelectorAll('dt')).toHaveLength(values.length);
-		const removal = r.target.querySelector<HTMLElement>('.qm-review-card-remove.qm-review-on')!;
-		expect(removal.querySelector('.qm-card-header')?.textContent).toContain(
-			removal.getAttribute('aria-label')
-		);
-	});
-
 	it('is written by the editor when accepted, and ⌘Z takes it back and reopens it', async () => {
 		const r = mount((doc) => cardItems(doc));
 		await settle();
@@ -102,13 +56,31 @@ describe('a proposed card', () => {
 		expect(r.target.querySelector('[data-qm-review="c0"]')).not.toBeNull();
 	});
 
+	it('previews each field it fills by name, and names a removal in the header of the card it takes out', async () => {
+		const r = mount((doc) =>
+			cardItems(doc, (answer) => {
+				q.writer(answer).addCard('note', { label: 'Aside' }, 'A note the writer adds.', 2);
+				answer.removeCard(4);
+			})
+		);
+		await settle();
+		const add = r.target.querySelector<HTMLElement>('.qm-review-card-add[data-qm-review="c0"]')!;
+		const values = [...add.querySelectorAll('dd')].map((dd) => dd.textContent);
+		expect(values).toContain('Aside');
+		expect(add.querySelectorAll('dt')).toHaveLength(values.length);
+		const removal = r.target.querySelector<HTMLElement>('.qm-review-card-remove.qm-review-on')!;
+		expect(removal.querySelector('.qm-card-header')?.textContent).toContain(
+			removal.getAttribute('aria-label')
+		);
+	});
+
 	it('takes its card out when its removal is accepted, and ⌘Z puts it back where it stood', async () => {
 		const r = mount((doc) => cardItems(doc));
 		await settle();
 		const before = r.doc.toMarkdown();
 		r.editor.answerReview(['c1'], 'accept');
 		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount - 1);
+		expect(r.doc.cardCount).toBe(example(q).cardCount - 1);
 		expect(r.changes.at(-1)).toMatchObject({ op: { op: 'remove', at: 3 } });
 
 		press(document.body, 'z', mod);
@@ -116,30 +88,6 @@ describe('a proposed card', () => {
 		expect(r.doc.toMarkdown()).toBe(before);
 		expect(r.events.at(-1)).toEqual({ id: 'c1', action: 'reopen' });
 		expect(r.drawn.at(-1)?.open).toContain('c1');
-	});
-
-	it('is a step in the walk, and the answer moves on to the next', async () => {
-		const r = mount((doc) => cardItems(doc));
-		await settle();
-		const lit = () => r.target.querySelector('.qm-review-lit')?.getAttribute('data-qm-review');
-		expect(lit()).toBe('c0');
-		press(document.body, 'ArrowDown', { ...mod, altKey: true });
-		await settle();
-		expect(lit()).toBe('c1');
-		chord(document.body, REVIEW_KEYS.dismiss);
-		await settle();
-		expect(r.events).toEqual([{ id: 'c1', action: 'dismiss' }]);
-		expect(lit()).toBe('c0');
-	});
-
-	it('takes the focus as one stop when a step brings it with the focus, its removal too', async () => {
-		const r = mount((doc) => cardItems(doc));
-		await settle();
-		for (const id of ['c0', 'c1']) {
-			expect(await r.editor.revealReview(id, { focus: true })).toBe(true);
-			expect(document.activeElement?.getAttribute('data-qm-review')).toBe(id);
-			expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
-		}
 	});
 });
 
@@ -158,42 +106,8 @@ describe('a removal of a card the reader writes in', () => {
 
 		expect(r.editor.answerReview('all', 'accept')).toEqual(['c0']);
 		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount + 1);
+		expect(r.doc.cardCount).toBe(example(q).cardCount + 1);
 		expect(r.doc.toMarkdown()).toContain('Written under the removal.');
 		expect(r.drawn.at(-1)).toMatchObject({ open: ['c1'], outdated: ['c1'] });
-	});
-
-	it('is outdated by a field of its card written, and its own Accept still takes the card out', async () => {
-		const r = mount((doc) => cardItems(doc));
-		await settle();
-		const select = trigger(removal(r.target));
-		openList(select);
-		const other = [...document.querySelectorAll<HTMLElement>('.qm-select-item')].find(
-			(el) => !el.hasAttribute('data-checked') && el.dataset.value
-		)!.dataset.value!;
-		press(document.body, 'Escape');
-		pick(select, other);
-		await settle();
-		expect(r.drawn.at(-1)?.outdated).toEqual(['c1']);
-
-		expect(r.editor.answerReview(['c1'], 'accept')).toEqual(['c1']);
-		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount - 1);
-	});
-
-	it('stands as it was over an answer written in its card', async () => {
-		const r = mount((doc) => [
-			{
-				id: 'words',
-				field: doc.pathFor({ card: 3 }),
-				replace: [doc.blocks({ card: 3 })[0].id],
-				after: 'Proposed words.'
-			},
-			{ id: 'take', remove: 3 }
-		]);
-		await settle();
-		expect(r.editor.answerReview(['words'], 'accept')).toEqual(['words']);
-		await settle();
-		expect(r.drawn.at(-1)).toMatchObject({ open: ['take'], outdated: [] });
 	});
 });

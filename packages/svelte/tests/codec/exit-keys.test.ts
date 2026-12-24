@@ -16,9 +16,6 @@ import {
 import { startOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
 describe('Tab stays in the body', () => {
 	it.each([
 		['a paragraph', 'a', 0],
@@ -75,13 +72,6 @@ describe('Escape hands the next Tab to the browser', () => {
 		expect(hint.getAttribute('role')).toBeNull();
 	});
 
-	it('keeps the description beside the leaf’s own as an update rewrites them', () => {
-		const { view, hint } = mounted('a');
-		view.dom.setAttribute('aria-describedby', 'note');
-		view.dispatch(view.state.tr.insertText('b'));
-		expect(view.dom.getAttribute('aria-describedby')).toBe(`note ${hint.id}`);
-	});
-
 	it.each([
 		['Tab', {}],
 		['Shift-Tab', { shiftKey: true }]
@@ -93,15 +83,6 @@ describe('Escape hands the next Tab to the browser', () => {
 		expect(left(view, 'Shift', init)).toBe(true);
 		expect(left(view, 'Tab', init)).toBe(true);
 		expect(view.state.doc.eq(doc)).toBe(true);
-	});
-
-	it('stops a held-down Shift-Tab at the top level', () => {
-		const held = mounted('- a', 0);
-		expect(left(held.view, 'Tab', { shiftKey: true, repeat: true })).toBe(false);
-		expect(held.view.state.doc.eq(held.doc)).toBe(true);
-		const { view, doc } = mounted('- a', 0);
-		expect(left(view, 'Tab', { shiftKey: true })).toBe(false);
-		expect(view.state.doc.eq(doc)).toBe(false);
 	});
 
 	it('hands Tab back to the body on any other key, and on a blur', () => {

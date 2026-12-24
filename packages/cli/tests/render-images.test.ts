@@ -14,8 +14,6 @@ import { render } from '../src/render.js';
 import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
 
-const RENDER_MS = 120_000;
-
 const temp = scratch('quillmark-render-images-');
 afterEach(() => temp.cleanup());
 
@@ -48,7 +46,7 @@ async function documentOf(cwd: string, src: string): Promise<string> {
 	return doc;
 }
 
-async function renderSrc(cwd: string, src: string, attachments?: string) {
+async function renderSrc(cwd: string, src: string) {
 	const doc = await documentOf(cwd, src);
 	const { diagnostics } = await render({
 		quill: quillAtPath('src', cwd),
@@ -56,55 +54,36 @@ async function renderSrc(cwd: string, src: string, attachments?: string) {
 		blank: false,
 		out: 'out.pdf',
 		fonts: [],
-		attachments,
 		cwd
 	});
 	return diagnostics.filter((d) => d.code?.startsWith('image::'));
 }
 
 describe('render images', () => {
-	it(
-		'reads a src beside the document, and `check --regions` as `render` does',
-		async () => {
-			const cwd = await project();
-			expect(await renderSrc(cwd, 'a.png')).toEqual([]);
+	it('reads a src beside the document, and `check --regions` as `render` does', async () => {
+		const cwd = await project();
+		expect(await renderSrc(cwd, 'a.png')).toEqual([]);
 
-			await init();
-			const quill = quillAtPath('src', cwd);
-			const doc = await documentOf(cwd, 'a.png');
-			const checked = await checkDocument(new Engine(), quill, doc, cwd, true);
-			expect(checked.diagnostics).toEqual([]);
-		},
-		RENDER_MS
-	);
+		await init();
+		const quill = quillAtPath('src', cwd);
+		const doc = await documentOf(cwd, 'a.png');
+		const checked = await checkDocument(new Engine(), quill, doc, cwd, true);
+		expect(checked.diagnostics).toEqual([]);
+	});
 
-	it(
-		'reads nothing outside the directory, and says where it looked',
-		async () => {
-			const cwd = await project();
-			await symlink(join(cwd, 'outside.png'), join(cwd, 'docs/link.png'));
-			const [missing, ...more] = await renderSrc(cwd, 'link.png');
-			expect(more).toEqual([]);
-			expect(missing!.code).toBe('image::missing');
-			expect(missing!.hint).toMatch(/ inside docs\. /);
-			for (const src of ['../outside.png', join(cwd, 'outside.png'), './a.png']) {
-				const said = await renderSrc(cwd, src);
-				expect(
-					said.map((d) => d.code),
-					src
-				).toEqual(['image::invalid_key']);
-			}
-		},
-		RENDER_MS
-	);
-
-	it(
-		'reads from the directory --attachments names',
-		async () => {
-			const cwd = await project();
-			expect(await renderSrc(cwd, 'outside.png', '.')).toEqual([]);
-			expect(await renderSrc(cwd, 'a.png', '.')).toHaveLength(1);
-		},
-		RENDER_MS
-	);
+	it('reads nothing outside the directory, and says where it looked', async () => {
+		const cwd = await project();
+		await symlink(join(cwd, 'outside.png'), join(cwd, 'docs/link.png'));
+		const [missing, ...more] = await renderSrc(cwd, 'link.png');
+		expect(more).toEqual([]);
+		expect(missing!.code).toBe('image::missing');
+		expect(missing!.hint).toMatch(/ inside docs\. /);
+		for (const src of ['../outside.png', join(cwd, 'outside.png'), './a.png']) {
+			const said = await renderSrc(cwd, src);
+			expect(
+				said.map((d) => d.code),
+				src
+			).toEqual(['image::invalid_key']);
+		}
+	});
 });

@@ -5,14 +5,12 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { execFile } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quillmark } from './helpers/bin.js';
 
 describe('the commands the pages and the plugin spell', () => {
-	const BIN = fileURLToPath(new URL('../dist/bin/quillmark.js', import.meta.url));
 	const SKILLS = fileURLToPath(new URL('../../../plugins/quillmark/skills/', import.meta.url));
 
 	/** Every `.md` page in `dir`, relative to this file. */
@@ -37,11 +35,9 @@ describe('the commands the pages and the plugin spell', () => {
 			)
 		);
 		expect(named.size).toBeGreaterThan(0);
-		for (const name of named)
-			await expect(
-				promisify(execFile)(process.execPath, [BIN, 'docs', name]),
-				name
-			).resolves.toMatchObject({ stdout: expect.stringMatching(/^#{1,3} /) });
+		const { stdout } = await quillmark(['docs'], SKILLS);
+		const listed = [...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1]);
+		for (const name of named) expect(listed).toContain(name);
 	});
 
 	it('name verbs this quillmark has', async () => {
@@ -51,7 +47,7 @@ describe('the commands the pages and the plugin spell', () => {
 			)
 		);
 		expect(spelled.size).toBeGreaterThan(0);
-		const { stdout } = await promisify(execFile)(process.execPath, [BIN, '--help']);
+		const { stdout } = await quillmark(['--help'], SKILLS);
 		for (const verb of spelled) expect(stdout, verb).toMatch(new RegExp(`^ {2}${verb}\\b`, 'm'));
 	});
 });

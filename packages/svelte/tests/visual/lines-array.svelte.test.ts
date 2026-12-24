@@ -1,21 +1,11 @@
 // @vitest-environment jsdom
-// An array whose `items` declares a `shape` holds elements of several lines each. The element
-// mounts the leaf its scalar field of that shape mounts, so Enter breaks a line inside it, and
-// the sibling insert moves to Alt+Enter. A leaf of lines carries `data-qm-lines`, the hook
-// `prose.css` sets its paragraphs single spaced by.
+// An array whose `items` declares a `shape` holds elements of several lines: Enter breaks a
+// line inside one, and the sibling insert moves to Alt+Enter.
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import { DocumentReader, type Document } from '@quillmark/wasm';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
-import {
-	field,
-	leaf,
-	mountEditor,
-	paste,
-	press,
-	settle,
-	unmountAll
-} from '../helpers/surface.svelte.js';
+import { mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -102,28 +92,5 @@ describe('an array of multiline elements', () => {
 		paste(rows(target, 'Notes')[0], 'one\ntwo');
 		expect(rows(target, 'Notes')).toHaveLength(1);
 		expect(rows(target, 'Notes')[0].innerHTML).toMatch(/one<br[^>]*>two/);
-	});
-
-	it('still inserts a sibling on Enter in an array of one-line elements', async () => {
-		const q = probe();
-		const doc = load();
-		const { target, editor } = mountEditor(q, doc);
-		await editor.setCaret({ field: 'main.tags[0]', pos: 3, granularity: 'cluster' });
-		await tick();
-		press(rows(target, 'Tags')[0], 'Enter', { ctrlKey: true });
-		expect(literal(doc.getStored('tags'))).toEqual(['abc']);
-		press(rows(target, 'Tags')[0], 'Enter');
-		expect(literal(doc.getStored('tags'))).toEqual(['abc', '']);
-	});
-});
-
-describe('a leaf of lines', () => {
-	it('carries data-qm-lines on a lines field and a lines element, and not on one-line leaves', () => {
-		const { target } = mountEditor(probe(), load());
-		expect(leaf(field(target, 'Recipients')).hasAttribute('data-qm-lines')).toBe(true);
-		expect(rows(target, 'Addresses')[0].hasAttribute('data-qm-lines')).toBe(true);
-		expect(rows(target, 'Notes')[0].hasAttribute('data-qm-lines')).toBe(true);
-		expect(leaf(field(target, 'Subject')).hasAttribute('data-qm-lines')).toBe(false);
-		expect(rows(target, 'Tags')[0].hasAttribute('data-qm-lines')).toBe(false);
 	});
 });

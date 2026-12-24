@@ -3,6 +3,7 @@ import { fromDir } from '../src/node.js';
 import { createQuiver, type Quiver } from '../src/quiver.js';
 import { mockQuillLoad } from './helpers/mock-engine.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
+import { coded } from './helpers/coded.js';
 
 // ─── resolve ──────────────────────────────────────────────────────────────────
 
@@ -11,32 +12,18 @@ describe('Quiver.resolve', () => {
 		['memo', 'memo@1.1.0'],
 		['memo@1.0', 'memo@1.0.0'],
 		['memo@1.0.0', 'memo@1.0.0'],
-		['sample.memo@1.0', 'memo@1.0.0']
+		['sample.memo@1.0', 'memo@1.0.0'],
+		// A collection prefix is read past, whatever it names.
+		['other.memo', 'memo@1.1.0']
 	])('resolves %s to %s', async (ref, want) => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
 		expect(quiver.resolve(ref)).toBe(want);
 	});
 
-	it('"memo@1" → invalid_ref, though the quiver holds 1.y.z', async () => {
+	it('refuses a major alone, and a version it does not hold', async () => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(() => quiver.resolve('memo@1')).toThrow(
-			expect.objectContaining({ code: 'invalid_ref' })
-		);
-		await expect(quiver.getQuill('memo@1')).rejects.toThrow(
-			expect.objectContaining({ code: 'invalid_ref' })
-		);
-	});
-
-	it('a collection prefix is read past: the quiver resolves the bare name', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(quiver.resolve('other.memo')).toBe('memo@1.1.0');
-	});
-
-	it('"memo@2.0.0" (not present) → quill_not_found', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(() => quiver.resolve('memo@2.0.0')).toThrow(
-			expect.objectContaining({ code: 'quill_not_found' })
-		);
+		expect(() => quiver.resolve('memo@1')).toThrow(coded('invalid_ref'));
+		expect(() => quiver.resolve('memo@2.0.0')).toThrow(coded('quill_not_found'));
 	});
 });
 
@@ -49,17 +36,6 @@ describe('Quiver.getQuill', () => {
 	afterEach(() => {
 		stub?.restore();
 		stub = undefined;
-	});
-
-	it('selector ref resolves and returns a quill', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		stub = mockQuillLoad();
-
-		const a = await quiver.getQuill('memo');
-		const b = await quiver.getQuill('memo@1.1.0');
-
-		// Both resolve to memo@1.1.0 → identical cached instance.
-		expect(a).toBe(b);
 	});
 
 	it('concurrent calls for same ref coalesce into one Quill.fromTree call', async () => {

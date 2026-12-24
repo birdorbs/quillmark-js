@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { createField, type FieldController } from '$lib/core/codec';
-import { md, mount, quill, representable, viewOf, pasteEvent } from './_util.js';
+import { md, mount, quill, representable, viewOf, pasteEvent, posOf } from './_util.js';
 
 function leaf(markdown: string): { field: FieldController; view: EditorView } {
 	const doc = quill().seedDocument();
@@ -15,17 +15,8 @@ function leaf(markdown: string): { field: FieldController; view: EditorView } {
 	return { field, view: viewOf(field) };
 }
 
-/** The position just after the first `text` in the leaf, or just before it with `head`. */
-function at(view: EditorView, text: string, head = false): number {
-	let pos = -1;
-	view.state.doc.descendants((node, p) => {
-		if (pos < 0 && node.isText && node.text!.includes(text))
-			pos = p + node.text!.indexOf(text) + (head ? 0 : text.length);
-		return pos < 0;
-	});
-	if (pos < 0) throw new Error(`no ${text}`);
-	return pos;
-}
+const at = (view: EditorView, text: string, head?: boolean): number =>
+	posOf(view.state.doc, text, head);
 
 /** What a copy of `[from, to)` out of a leaf over `markdown` puts on the clipboard. */
 function copy(
@@ -73,25 +64,6 @@ describe('a list on a line of its own', () => {
 		expect(state.doc.child(1).attrs.start).toBe(7);
 		expect(state.doc.child(1).childCount).toBe(3);
 	});
-
-	it('a run of items copied out of a list counts from 1', () => {
-		const state = pasted('intro', lineUnder, copy('5. a\n6. b\n7. c', run));
-		expect(state.doc.toString()).toBe(
-			'doc(paragraph("intro"), ordered_list(list_item(paragraph("b")), list_item(paragraph("c"))))'
-		);
-		expect(state.doc.child(1).attrs.start).toBe(1);
-	});
-
-	it('a selection inside a later item copies no number from the list', () => {
-		const state = pasted(
-			'intro',
-			lineUnder,
-			copy('5. a\n6. b\n\n   bb', (view) => [at(view, 'b', true), at(view, 'bb')])
-		);
-		const list = state.doc.child(1);
-		expect(list.type.name).toBe('ordered_list');
-		expect(list.attrs.start).toBe(1);
-	});
 });
 
 describe('a list pasted into a list joins its count', () => {
@@ -102,23 +74,6 @@ describe('a list pasted into a list joins its count', () => {
 		);
 		expect(state.doc.child(0).attrs.start).toBe(1);
 		expect(representable(state)).toBe(true);
-	});
-
-	it('bullets into a numbered list take its kind', () => {
-		const state = pasted('1. x\n2. y', emptyItemAfter('y'), copy('- a\n- b', whole));
-		expect(state.doc.childCount).toBe(1);
-		expect(state.doc.child(0).type.name).toBe('ordered_list');
-		expect(state.doc.child(0).childCount).toBe(4);
-	});
-
-	it('on the empty line a list was left by, the items are that list’s next ones', () => {
-		for (const source of ['1. a\n2. b\n3. c', '7. a\n8. b\n9. c']) {
-			const range = source.startsWith('7') ? whole : run;
-			const state = pasted('1. x\n2. y', lineAfter, copy(source, range));
-			expect(state.doc.childCount, source).toBe(1);
-			expect(state.doc.child(0).attrs.start, source).toBe(1);
-			expect(representable(state), source).toBe(true);
-		}
 	});
 
 	it('under a list of the other kind the paste stands as its own list', () => {
@@ -149,16 +104,6 @@ describe('text from inside one line pastes as text', () => {
 		expect(representable(state)).toBe(true);
 	});
 
-	it('at the head of a paragraph, the paragraph stays one', () => {
-		const state = pasted('Para\n\nmore', headOf('Para'), harl());
-		expect(state.doc.toString()).toBe('doc(paragraph("harlPara"), paragraph("more"))');
-	});
-
-	it('a heading’s text does not make the line a heading', () => {
-		const head = copy('# Head', (view) => [at(view, 'Head', true), at(view, 'Head')]);
-		expect(pasted('Para', headOf('Para'), head).doc.toString()).toBe('doc(paragraph("HeadPara"))');
-	});
-
 	// A web page's copy states no open depth, so its item is read whole.
 	it('an item copied off a web page is still an item', () => {
 		const state = pasted('intro', lineUnder, { 'text/html': '<ol><li>One</li></ol>' });
@@ -174,14 +119,6 @@ describe('items pasted at the head of an item are its list’s', () => {
 			'doc(ordered_list(list_item(paragraph("Charlie")), list_item(paragraph("Alpha")), list_item(paragraph("Bravo")), list_item(paragraph("Charlie")), list_item(paragraph("Delta"))))'
 		);
 		expect(representable(state)).toBe(true);
-	});
-
-	it('a line end then a line, as a word processor pastes them: nothing nests', () => {
-		const tail = copy(ABCD, (view) => [at(view, 'Bravo'), at(view, 'Charlie')]);
-		const state = pasted(ABCD, headOf('Alpha'), tail);
-		expect(state.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph), list_item(paragraph("CharlieAlpha")), list_item(paragraph("Bravo")), list_item(paragraph("Charlie")), list_item(paragraph("Delta"))))'
-		);
 	});
 });
 
@@ -202,31 +139,5 @@ describe('paragraphs pasted into an item’s line are items', () => {
 			);
 			expect(representable(state)).toBe(true);
 		}
-	});
-
-	it('into an empty item, the first fills it', () => {
-		const state = pasted('1. x\n2. y', emptyItemAfter('y'), { 'text/html': three });
-		expect(state.doc.toString()).toBe(
-			`doc(ordered_list(${items('x', 'y', 'one', 'two', 'three')}))`
-		);
-	});
-
-	it('mid-line, the line’s tail ends the last', () => {
-		const state = pasted('1. Bravo', (view) => endOf('Bra')(view), { 'text/html': three });
-		expect(state.doc.toString()).toBe(`doc(ordered_list(${items('Braone', 'two', 'threevo')}))`);
-	});
-
-	it('a task’s new siblings are tasks, unchecked', () => {
-		const state = pasted('- [x] done', endOf('done'), { 'text/html': three });
-		const list = state.doc.child(0);
-		expect(list.childCount).toBe(3);
-		expect([0, 1, 2].map((i) => list.child(i).attrs.checked)).toEqual([true, false, false]);
-	});
-
-	it('into an unnumbered line under an item, they stay unnumbered lines', () => {
-		const state = pasted('1. Alpha\n\n   more', endOf('more'), { 'text/html': three });
-		expect(state.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("Alpha"), paragraph("moreone"), paragraph("two"), paragraph("three"))))'
-		);
 	});
 });

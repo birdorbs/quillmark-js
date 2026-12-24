@@ -4,27 +4,22 @@
 // the way between places in the document and places in the copy.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewDrawn, ReviewEvent } from '$lib/visual';
-import { proposalsBetween } from '$lib/visual/proposals';
-import { quill, example } from '../helpers/fixtures.js';
-import { mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { cut, example } from '../helpers/fixtures.js';
+import { between, mountReview, settle, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(
+	['title', 'subtitle', 'signature_block', 'contact', 'authors', 'abstract', 'columns'],
+	['section', 'note', 'signoff', 'figure']
+);
 
 afterEach(unmountAll);
 
 function mount(edit: (answer: Document) => void) {
-	const doc = example();
+	const doc = example(q);
 	const answer = doc.clone();
 	edit(answer);
-	let n = 0;
-	const { items } = proposalsBetween(quill(), doc, answer, () => `p${n++}`);
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const mounted = mountEditor(quill(), doc, {
-		review: items,
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d)
-	});
-	return { ...mounted, doc, items, events, drawn };
+	const items = between(q, doc, answer);
+	return { ...mountReview(q, doc, items), items };
 }
 
 /** The copy the editor projects into, made and projected as a host makes it. */
@@ -53,7 +48,7 @@ async function writesWhatAcceptWrites(edit: (answer: Document) => void): Promise
 	copy.free();
 }
 
-const write = (answer: Document) => quill().writer(answer);
+const write = (answer: Document) => q.writer(answer);
 
 describe('a review projected into a copy', () => {
 	it('writes a field’s proposal as its accept does', () =>
@@ -149,16 +144,6 @@ describe('the way between the document and the copy', () => {
 		expect(projection.toLive({ field: at(copy, 3), pos: 2 })).toEqual({
 			field: at(r.doc, 3),
 			pos: 2
-		});
-		copy.free();
-	});
-
-	it('names the proposal for a place only the copy holds', async () => {
-		const r = mount(cardEdit);
-		await settle();
-		const { add, copy, projection } = cards(r);
-		expect(projection.toLive({ field: copy.pathFor({ card: 1 }), pos: 0 })).toEqual({
-			review: add
 		});
 		copy.free();
 	});

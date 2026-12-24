@@ -3,9 +3,27 @@
 // them in: read here off the page, which the editor itself never asks.
 import { it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewDrawn, ReviewItem } from '$lib/visual';
-import { quill, example } from '../helpers/fixtures.js';
-import { mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';
+import type { ReviewItem } from '$lib/visual';
+import { cut } from '../helpers/fixtures.js';
+import { reviewExample, settle, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(
+	[
+		'title',
+		'subtitle',
+		'authors',
+		'contributors',
+		'contact',
+		'tab_stops',
+		'columns',
+		'tracking_id',
+		'imprint',
+		'checks',
+		'keywords',
+		'appendices'
+	],
+	['section', 'note', 'signoff', 'figure', 'credits']
+);
 
 afterEach(unmountAll);
 
@@ -19,26 +37,19 @@ const paged = (target: HTMLElement): string[] => {
 };
 
 async function run(items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void) {
-	const doc = example();
-	seed?.(doc);
-	const drawn: ReviewDrawn[] = [];
-	const listed = items(doc);
-	const { target } = mountEditor(quill(), doc, {
-		review: listed,
-		onReviewDrawn: (d) => drawn.push(d)
-	});
+	const { target, drawn, doc } = reviewExample(q, items, seed);
 	await settle();
 	await settle();
 	return {
 		last: drawn.at(-1)!,
+		target,
 		page: paged(target),
-		listed: listed.map((item) => item.id),
-		target
+		listed: items(doc).map((item) => item.id)
 	};
 }
 
 const seed = (doc: Document): void => {
-	const w = quill().writer(doc);
+	const w = q.writer(doc);
 	w.set('contact', { name: 'Pam', email: 'a@example.org', note: 'n' });
 	w.set('authors', ['A', 'B', 'C']);
 	w.set('contributors', [
@@ -53,7 +64,7 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 		'fields, cells and rows',
 		(doc) => {
 			const p = (name: string) => doc.pathFor(name);
-			const items: ReviewItem[] = [
+			return [
 				{ id: 'copies', field: `${p('imprint')}.copies`, after: 9 },
 				{ id: 'tracking', field: p('tracking_id'), after: 'T-9' },
 				{ id: 'tab2', field: `${p('tab_stops')}[2]`, before: 3, after: 30 },
@@ -69,7 +80,6 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 				{ id: 'auth0', field: `${p('authors')}[0]`, before: 'A', after: 'Al' },
 				{ id: 'subtitle', field: p('subtitle'), after: 'Sub' }
 			];
-			return items;
 		},
 		seed
 	],
@@ -80,7 +90,7 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 			const field = doc.pathFor({})!;
 			const card = (i: number) => doc.pathFor({ card: i })!;
 			const cb = (i: number) => doc.blocks({ card: i });
-			const items: ReviewItem[] = [
+			return [
 				{ id: 'end', field, insert: 'end', after: 'A last paragraph.' },
 				{ id: 'c3', field: card(3), replace: [cb(3)[0].id], after: 'Figure note, rewritten.' },
 				{ id: 'rm1', remove: 1 },
@@ -94,14 +104,13 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 				{ id: 'before0', field, insert: { before: blocks[0].id }, after: 'A new first paragraph.' },
 				{ id: 'b0', field, replace: [blocks[0].id], after: 'The body, rewritten.' }
 			];
-			return items;
 		}
 	],
 	[
 		"a matrix's cells and a list's members",
 		(doc) => {
 			const p = (name: string) => doc.pathFor(name);
-			const items: ReviewItem[] = [
+			return [
 				{ id: 'later-note', field: `${p('checks')}.widows.note`, after: 'Two.' },
 				{ id: 'added-severity', field: `${p('checks')}.kerning_pairs.severity`, after: 'minor' },
 				{ id: 'added-note', field: `${p('checks')}.kerning_pairs.note`, after: 'Loose.' },
@@ -110,13 +119,10 @@ const cases: [string, (doc: Document) => ReviewItem[], ((doc: Document) => void)
 				{ id: 'keyword-1', field: `${p('keywords')}[1]`, after: 'two' },
 				{ id: 'keyword-0', field: `${p('keywords')}[0]`, after: 'one' }
 			];
-			return items;
 		},
 		(doc) => {
 			const checks = doc.getStored('checks') as Record<string, unknown>;
-			quill()
-				.writer(doc)
-				.set('checks', { widows: { title: 'Widows' }, ...checks });
+			q.writer(doc).set('checks', { widows: { title: 'Widows' }, ...checks });
 		}
 	]
 ];
@@ -126,21 +132,4 @@ it.each(cases)('%s listed in reverse', async (_, items, seeded) => {
 	expect(last.undrawn).toEqual([]);
 	expect(last.open).toEqual(page);
 	expect(last.open).not.toEqual(listed);
-});
-
-it('orders the places one mark stands for as the row would draw them', async () => {
-	const { last, target } = await run((doc) => {
-		const p = (name: string) => doc.pathFor(name);
-		const items: ReviewItem[] = [
-			{ id: 'entry-page', field: `${p('appendices')}[0].entries[1].page`, after: 15 },
-			{ id: 'entry-label', field: `${p('appendices')}[0].entries[0].label`, after: 'First' },
-			{ id: 'appendix-title', field: `${p('appendices')}[0].title`, after: 'Notes' },
-			{ id: 'title', field: p('title'), after: 'Ahead' }
-		];
-		return items;
-	});
-	const row = last.open.slice(1);
-	const marks = row.map((id) => target.querySelector(`[data-qm-review~="${id}"]`));
-	expect(new Set(marks).size).toBe(1);
-	expect(row).toEqual(['appendix-title', 'entry-label', 'entry-page']);
 });

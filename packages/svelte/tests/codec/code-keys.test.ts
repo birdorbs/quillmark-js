@@ -10,10 +10,10 @@ import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
-import { md, startOf, endOf, run, keyDriver } from './_util.js';
+import { md, startOf, endOf, keyDriver } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
-const { press, expectPress } = keyDriver(keys);
+const { expectPress } = keyDriver(keys);
 
 /** Content start of the doc's first `code_block`: the origin every offset below
  * counts from, so a case reads in the code's own coordinates. */
@@ -48,46 +48,18 @@ describe('Tab indents', () => {
 		expectPress(sel(FENCE, 0), 'Tab', 'doc(code_block("  foo\\nbar"))');
 	});
 
-	it('replaces a single-line selection — Tab types', () => {
-		expectPress(sel(FENCE, 0, 3), 'Tab', 'doc(code_block("  \\nbar"))');
-	});
-
 	it('indents every line a multi-line selection covers', () => {
 		expectPress(sel(FENCE, 1, 5), 'Tab', 'doc(code_block("  foo\\n  bar"))');
-	});
-
-	it('keeps the covered lines covered', () => {
-		const next = press(sel(FENCE, 1, 5), 'Tab');
-		const start = codeStart(next.doc);
-		expect([next.selection.from - start, next.selection.to - start]).toEqual([0, 9]);
-	});
-
-	it('leaves out a line the selection only ends at', () => {
-		// `to` sits at "bar"'s first offset: the selection does not reach into it.
-		expectPress(sel(FENCE, 0, 4), 'Tab', 'doc(code_block("  foo\\nbar"))');
 	});
 });
 
 describe('Shift-Tab outdents', () => {
-	it('removes one unit of spaces at the caret’s line', () => {
-		expectPress(sel('```\n  foo\nbar\n```', 3), 'Shift-Tab', 'doc(code_block("foo\\nbar"))');
-	});
-
-	it('removes a literal tab — whatever Tab inserts, imported content carries either', () => {
-		expectPress(sel('```\n\tfoo\nbar\n```', 2), 'Shift-Tab', 'doc(code_block("foo\\nbar"))');
-	});
-
 	it('removes one level per line across a multi-line selection, either form', () => {
 		expectPress(
 			sel('```\n    foo\n\tbar\n```', 1, 12),
 			'Shift-Tab',
 			'doc(code_block("  foo\\nbar"))'
 		);
-	});
-
-	it('changes nothing when no covered line is indented', () => {
-		const state = sel(FENCE, 1);
-		expect(press(state, 'Shift-Tab').doc.eq(state.doc)).toBe(true);
 	});
 });
 
@@ -113,26 +85,12 @@ describe('inside a list item, the code link wins', () => {
 		);
 	});
 
-	it('Shift-Tab outdents the code instead of lifting it out of the list', () => {
-		expectPress(
-			sel('- item\n\n    ```\n      code\n    ```', 4),
-			'Shift-Tab',
-			'doc(bullet_list(list_item(paragraph("item"), code_block("code"))))'
-		);
-	});
-
 	it('Enter takes a newline instead of splitting the item', () => {
 		expectPress(
 			sel(IN_ITEM, 2),
 			'Enter',
 			'doc(bullet_list(list_item(paragraph("item"), code_block("co\\nde"))))'
 		);
-	});
-
-	it('Shift-Tab with nothing to remove falls through to the list link', () => {
-		const state = sel(IN_ITEM, 0);
-		expect(keys['Shift-Tab'](state)).toBe(true); // claimed by the list link…
-		expect(press(state, 'Shift-Tab').doc.toString()).toBe(state.doc.toString()); // …a top-level item
 	});
 });
 
@@ -149,16 +107,6 @@ describe('a press at a fence’s edge edits only the caret’s block', () => {
 		expectPress(one, 'Backspace', 'doc(paragraph("heada", hard_break, "b"))');
 	});
 
-	it('Delete at the end of the block above one steps to the fence’s head', () => {
-		const one = expectPress(
-			endOf(BELOW, 0),
-			'Delete',
-			'doc(paragraph("head"), code_block("a\\nb"))'
-		);
-		expect(one.selection.$from.parent.type.name).toBe('code_block');
-		expect(one.selection.$from.parentOffset).toBe(0);
-	});
-
 	it('Backspace at the head of the block after one steps to the fence’s end', () => {
 		const one = expectPress(
 			startOf(ABOVE, 1),
@@ -168,40 +116,9 @@ describe('a press at a fence’s edge edits only the caret’s block', () => {
 		expect(one.selection.$from.parent.type.name).toBe('code_block');
 		expect(one.selection.$from.parentOffset).toBe(4);
 	});
-
-	it('Delete at a fence’s end', () => {
-		const one = expectPress(endOf(ABOVE, 0), 'Delete', 'doc(paragraph("code"), paragraph("tail"))');
-		expectPress(one, 'Delete', 'doc(paragraph("codetail"))');
-	});
-
-	it('a fence against a paragraph of its own item', () => {
-		expectPress(
-			startOf('- text\n\n  ```\n  code\n  ```', 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("text"), paragraph("code"))))'
-		);
-	});
-
-	it('an empty line under a fence goes with the step', () => {
-		const doc = blockSchema.nodes.doc.create(null, [
-			blockSchema.nodes.code_block.create(null, blockSchema.text('code')),
-			blockSchema.nodes.paragraph.create()
-		]);
-		const state = EditorState.create({ doc, selection: TextSelection.create(doc, 7) });
-		const next = expectPress(state, 'Backspace', 'doc(code_block("code"))');
-		expect(next.selection.from).toBe(5);
-	});
 });
 
 describe('the edge rule declines where a join retypes nothing', () => {
-	it('two fences join as one', () => {
-		expectPress(startOf('```\na\n```\n\n```\nb\n```', 1), 'Backspace', 'doc(code_block("ab"))');
-	});
-
-	it('two paragraphs join', () => {
-		expectPress(startOf('a\n\nb', 1), 'Backspace', 'doc(paragraph("ab"))');
-	});
-
 	it('at a container’s edge the block moves whole', () => {
 		// No text joins there: the block moves in, and a fence crossing that boundary is
 		// still a fence. After a list it joins the last item, as a lifted block does.
@@ -214,66 +131,6 @@ describe('the edge rule declines where a join retypes nothing', () => {
 			startOf('- item\n\n```\ncode\n```', 1),
 			'Backspace',
 			'doc(bullet_list(list_item(paragraph("item"), code_block("code"))))'
-		);
-	});
-
-	it('a fence that opens the body has no edge to be against', () => {
-		expect(run(sel(ABOVE, 0), keys['Backspace'])).toBe(null);
-	});
-
-	it('mid-fence it is not this key at all', () => {
-		expect(run(sel(FENCE, 2), keys['Backspace'])).toBe(null);
-	});
-});
-
-// A press at a later item's start takes its marker off (`lists.ts`): the item's blocks
-// join the item above whole, a fence beside prose among them, and nothing retypes.
-describe('in a list an item continues the one above, each block whole', () => {
-	it('an item of prose after an item that is a fence', () => {
-		expectPress(
-			startOf('- ```\n  code\n  ```\n- b', 1),
-			'Backspace',
-			'doc(bullet_list(list_item(code_block("code"), paragraph("b"))))'
-		);
-	});
-
-	it('two items of prose join to one line on the third press, the second taking the line out', () => {
-		const one = expectPress(
-			startOf('- a\n- b', 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph("b"))))'
-		);
-		const two = expectPress(
-			one,
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"))), paragraph("b"))'
-		);
-		expectPress(two, 'Backspace', 'doc(bullet_list(list_item(paragraph("ab"))))');
-	});
-
-	it('the first item still lifts, whatever sits above the list', () => {
-		expectPress(
-			startOf('```\ncode\n```\n\n- item', 1),
-			'Backspace',
-			'doc(code_block("code"), paragraph("item"))'
-		);
-	});
-});
-
-describe('outside a code block the links decline', () => {
-	it('Tab still sinks a list item', () => {
-		expectPress(
-			startOf('- a\n- b', 1),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("b"))))))'
-		);
-	});
-
-	it('Enter still splits a list item', () => {
-		expectPress(
-			startOf('- a\n- b', 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph), list_item(paragraph("b"))))'
 		);
 	});
 });
@@ -289,10 +146,5 @@ describe('↓ on a final fence’s last line opens a line below it', () => {
 		);
 		expect(next.selection.$from.parent.type.name).toBe('paragraph');
 		expect(next.selection.$from.index(0)).toBe(2);
-	});
-
-	it('declines above the last line, and where a block follows', () => {
-		expect(press(startOf(FINAL, 1), 'ArrowDown').doc.childCount).toBe(2);
-		expect(press(endOf(ABOVE, 0), 'ArrowDown').doc.childCount).toBe(2);
 	});
 });

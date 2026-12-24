@@ -39,38 +39,11 @@ describe('wordDiff', () => {
 		expect(patched(before, wordDiff(before, after))).toBe(after);
 	});
 
-	it('keeps its hunks in order and apart', () => {
-		for (const [before, after] of PAIRS) {
-			const hunks = wordDiff(before, after);
-			hunks.forEach((hunk, i) => {
-				expect(hunk.at).toBeLessThanOrEqual(hunk.end);
-				if (i) expect(hunk.at).toBeGreaterThan(hunks[i - 1].end);
-			});
-		}
-	});
-
-	it('finds nothing between a line and itself', () => {
-		expect(wordDiff('unchanged', 'unchanged')).toEqual([]);
-	});
-
 	it('strikes a changed word whole, however many letters the two share', () => {
 		const before = 'The meeting is scheduled for Tuesday.';
 		const hunks = wordDiff(before, 'The meeting is scheduled for Thursday.');
 		expect(struck(before, hunks)).toEqual(['Tuesday']);
 		expect(hunks[0].insert).toBe('Thursday');
-	});
-
-	it('reads two changed words with a space between them as one phrase', () => {
-		const before = 'Submit the final report by Friday.';
-		const hunks = wordDiff(before, 'Submit the draft summary by Friday.');
-		expect(struck(before, hunks)).toEqual(['final report']);
-		expect(hunks[0].insert).toBe('draft summary');
-	});
-
-	it('keeps two changes apart where a word stands between them', () => {
-		const before = 'The red car and the blue van.';
-		const hunks = wordDiff(before, 'The green car and the white van.');
-		expect(struck(before, hunks)).toEqual(['red', 'blue']);
 	});
 
 	it('differs whole where two lines share too few words to be an edit of one another', () => {

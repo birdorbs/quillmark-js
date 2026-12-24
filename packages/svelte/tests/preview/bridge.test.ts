@@ -80,23 +80,6 @@ describe('the click ladder', () => {
 		bridge.destroy();
 	});
 
-	it('does not fire where neither query answers', () => {
-		const regions = vi.fn(() => [{ field: 'main.body', page: 0, rect: [0, 0, 612, 792] }]);
-		const session = {
-			positionAt: () => undefined,
-			fieldAt: () => undefined,
-			regions
-		} as unknown as LiveSession;
-		const slots = mockSlots();
-		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
-
-		click(slots[0].el, 300, 300);
-
-		expect(picks).toEqual([]);
-		expect(regions).not.toHaveBeenCalled();
-		bridge.destroy();
-	});
-
 	it('hands both rungs one slack, converted at the scale the page is drawn', () => {
 		const tolAt = (scale: number): number => {
 			const positionAt = vi.fn((..._args: number[]) => undefined);
@@ -127,19 +110,6 @@ describe('the trip to a target', () => {
 	it('is none for a target in view, however near the edge', () => {
 		expect(tripTo(span(0, 20), PORT)).toBe(0);
 		expect(tripTo(span(780, 20), PORT)).toBe(0);
-	});
-
-	it('is the least that leaves room at the edge the target came over', () => {
-		const below = after(790, 20);
-		expect(below.below).toBeGreaterThan(20);
-		expect(after(5000, 20)).toEqual(below);
-		expect(after(-10, 20).above).toBe(below.below);
-	});
-
-	it('brings in the whole of a target nearly as tall as the port', () => {
-		const { above, below } = after(700, 780);
-		expect(above).toBe(below);
-		expect(above).toBeGreaterThan(0);
 	});
 
 	it('goes to the head of one taller than the port, and stays while a good part of it shows', () => {

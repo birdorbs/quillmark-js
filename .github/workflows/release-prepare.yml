@@ -48,10 +48,8 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # This job rewrites the lockfile, so it writes under the npm the
-      # `packageManager` pin names rather than whichever the runner ships. A bump
-      # under a mismatched npm resolves optional dependencies differently and
-      # desyncs the lock, which then fails `npm ci` on the release PR alone.
+      # The lockfile is written under the npm `packageManager` pins: another resolves optional
+      # dependencies differently, and `npm ci` then fails on the release PR.
       - name: Enable corepack
         run: corepack enable
 
@@ -77,9 +75,7 @@ jobs:
           # than trusting npm version's partial rewrite.
           npm install --package-lock-only --no-audit --no-fund
 
-          # The registry name, read rather than spelled from the directory: not every
-          # package here is scoped, and a hardcoded `@quillmark/` would name a package
-          # that does not exist for the ones that are not.
+          # The registry name, read since not every package here is scoped.
           echo "name=$(node -p "require('./packages/$PKG/package.json').name")" >> "$GITHUB_OUTPUT"
           echo "next=$NEXT" >> "$GITHUB_OUTPUT"
           echo "Bumping $PKG $CURRENT → $NEXT"
@@ -112,12 +108,8 @@ jobs:
           VERSION="${{ steps.version.outputs.next }}"
           FILE="packages/$PKG/CHANGELOG.md"
 
-          # `## Unreleased` is a permanent fixture at the top of the file: an
-          # entry is written into it by the change that earns it, and a release
-          # names the body already under it. Splicing the version heading in below
-          # the fixture is the whole promotion — the entries do not move, and the
-          # heading stays for the next cycle. Only the first fixture is read; a
-          # later one is stray data and passes through untouched.
+          # The version heading goes in under the first `## Unreleased`, which stays for the
+          # next cycle.
           awk -v hdr="## v${VERSION} - $(date +%Y-%m-%d)" \
             '!done && $0 == "## Unreleased" { print; print ""; print hdr; done=1; next } { print }' \
             "$FILE" > CHANGELOG.new && mv CHANGELOG.new "$FILE"
@@ -131,11 +123,8 @@ jobs:
           VERSION="${{ steps.version.outputs.next }}"
           BRANCH="release/${PKG}-v${VERSION}"
 
-          # Coverage cross-check: what landed under this package since its last
-          # release, for the reviewer to read the curated section against. It
-          # lives in the PR rather than in CHANGELOG.md, so nothing rides onto
-          # main waiting to be deleted. Path-filtered, so a package's tags and a
-          # package's commits answer for that package alone.
+          # What landed under this package since its last release, for the reviewer to read the
+          # curated section against.
           LAST=$(git tag -l --sort=-v:refname \
             | grep -E "^${PKG}-v[0-9]+\.[0-9]+\.[0-9]+$" | head -n1 || true)
           git log --no-merges --pretty='- %s' ${LAST:+"${LAST}..HEAD"} \

@@ -6,8 +6,7 @@
 
  Not in `core/theme.css`: that file is the derivation (public dials in, the
  private `--_qm-*` scale out) and it mints values. This file mints none; every
- declaration reads a rung, exactly as a component's own block must; `check:style`
- holds that over `.css` too.
+ declaration reads a rung, exactly as a component's own block must.
 
  Every selector here is `:where()`-wrapped, so a recipe computes at specificity zero.
  That is the point twice over: a consumer's stylesheet beats the chrome without
@@ -19,8 +18,7 @@
 /* The themed focus ring in place of the raw UA outline, as a
  rule rather than a pair of rungs each control assembles. `--_qm-ring`
  fixes the value; which properties draw a ring, and on what state, is the other
- half of the decision, and `check:style` sees a minted literal but never a
- divergent rule. A control opts in by carrying the marker class.
+ half of the decision, and no gate sees a divergent rule. A control opts in by carrying the marker class.
 
  Two selectors, because focus lands in two places. Usually on the control
  itself; but the date field's focus lives on a segment, so it rings the field
@@ -49,16 +47,14 @@
 /* The type half, for both recipe families at once. A UA control inherits neither
  family nor size, so a control or a button that declares none renders in the UA
  face at the UA size: `--qm-font`, a documented dial, stopping short of the
- package's own surfaces with nothing raised, since an absence mints no literal
- for `check:style`. `font: inherit` first, then the body rung off the ramp:
+ package's own surfaces with nothing raised. `font: inherit` first, then the body rung off the ramp:
  inheriting the size lands the surface on the host page's body size, a rung the
  scale never minted and one a consumer moves by restyling their page rather than
  by turning `--qm-font-size`.
 
  One rule over both families rather than the same two declarations in each,
  because the drift a copy invites here is a box and the button beside it reading
- different rungs, which no gate can see: `check:style`'s type axis holds that
- each side reads a rung, never that both read the same one.
+ different rungs, which no gate can see.
 
  The list is wider than either recipe's chrome: a prose leaf withholds the box
  and still reads the ramp, so `.qm-prose` is
@@ -80,8 +76,7 @@
  numeric inputs, the enum trigger, the date field, and the inline richtext leaves.
  One rule, because a leaf that agrees with the input beside it "by construction" has
  to draw the same declarations, not a copy of them: five hand-kept copies agree
- until one is edited, and nothing raises it (no literal is minted, so `check:style` stays
- green while a control renders subtly the wrong height).
+ until one is edited, and nothing raises it while a control renders subtly the wrong height.
 
  Leading sits on the wide list rather than on the box's own, because a box's
  height is an inset rung plus a line box and nothing else: a leaf and the
@@ -183,8 +178,7 @@
  that distinction rather than share a recipe.
 
  `--_qm-tap-min` is WCAG 2.5.8's floor, read rather than re-expressed per
- control: `min-*` is outside every `check:style` axis, so a second expression of
- the same threshold has nothing watching it. `box-sizing` is what makes it a box
+ control: a second expression of the same threshold has nothing watching it. `box-sizing` is what makes it a box
  floor: a `<button>` takes border-box from the UA sheet and a plain element does
  not, so a control on this recipe that is not a button clears the threshold on its
  content box and stands a padding taller than the button beside it. Declared here,

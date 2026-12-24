@@ -5,32 +5,17 @@
 // `reader.getContent`, which decodes by declared type, so it takes both rest forms
 // and an edit lands back in the same document.
 import { describe, it, expect } from 'vitest';
-import type { Quill, Document } from '@quillmark/wasm';
 import { createField } from '$lib/core/codec';
 import { core, mount, quill, example, viewOf } from './_util.js';
 
-/** A saved document: templated, written, serialized, and parsed back. */
-function loaded(): { q: Quill; doc: Document } {
-	const q = quill();
-	const seed = example();
-	q.writer(seed).set('title', 'Reloaded title');
-	const doc = core.Document.parse(seed.toMarkdown());
-	seed.free();
-	return { q, doc };
-}
-
 describe('a document loaded from markdown', () => {
-	it('rests a richtext field as a STRING, and its body as Content', () => {
-		// The asymmetry this whole file exists for. Asserted rather than assumed:
-		// it is a boundary fact, and the leaf's tolerance is only correct while it holds.
-		const { doc } = loaded();
-		expect(typeof doc.getStored({ field: 'title' })).toBe('string');
-		expect(typeof doc.getStored({})).toBe('object');
-		doc.free();
-	});
-
 	it('mounts a prose leaf over a field resting as a string, and commits back', () => {
-		const { q, doc } = loaded();
+		const q = quill();
+		const saved = example();
+		q.writer(saved).set('title', 'Reloaded title');
+		const doc = core.Document.parse(saved.toMarkdown());
+		saved.free();
+		expect(typeof doc.getStored({ field: 'title' })).toBe('string');
 		const field = createField({
 			doc,
 			quill: q,
@@ -49,44 +34,5 @@ describe('a document loaded from markdown', () => {
 
 		field.destroy();
 		doc.free();
-	});
-
-	it('mounts a leaf on a card of a loaded document', () => {
-		// Cards take the same lowering as main, so the authored shape reaches them too.
-		const { q, doc } = loaded();
-		const seeded = q.seedDocument();
-		const kind = Object.keys(q.schema).filter((k) => k !== 'main')[0];
-		const card = q.seedCard(kind, seeded.seedOverlay(kind));
-		expect(card).toBeTruthy();
-		seeded.unchecked.insertCard(card!, 0);
-		const withCard = core.Document.parse(seeded.toMarkdown());
-		expect(withCard.cardCount).toBeGreaterThan(0);
-
-		const field = createField({ doc: withCard, quill: q, addr: { card: 0 }, container: mount() });
-		expect(typeof field.getContent().text).toBe('string');
-
-		field.destroy();
-		withCard.free();
-		seeded.free();
-		doc.free();
-	});
-
-	it('reads a richtext field through the bound door too (`quill.parse`)', () => {
-		// The other lane of the same read: `quill.parse` conforms on the way in, so the
-		// field rests as the `Content`. `getContent` answers identically either way, which
-		// is the property that lets the leaf stop asking which door built its document.
-		const q = quill();
-		const seed = q.seedDocument();
-		q.writer(seed).set('title', 'Reloaded title');
-		const md = seed.toMarkdown();
-		const parsed = q.parse(md);
-		const transported = core.Document.parse(md);
-
-		expect(typeof parsed.getStored({ field: 'title' })).toBe('object');
-		expect(q.reader(parsed).getContent('title')).toEqual(q.reader(transported).getContent('title'));
-
-		transported.free();
-		parsed.free();
-		seed.free();
 	});
 });

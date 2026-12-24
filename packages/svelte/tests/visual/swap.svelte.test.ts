@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
-// The document swap, driven through a main-card leaf, which is the case a hand
-// reseed misses: composable cards key on session id and would re-mount on their
-// own, the main card is keyed on nothing, and its prose leaves mount once per
-// stable leaf key with `createField` closing over the `doc` handed to them. So a
-// swap the surface does not re-key on leaves the main card rendering — and
-// committing to — the previous document, with every id and index still agreeing.
-//
-// What is asserted is the remount itself: the leaf's DOM node is replaced and its
-// content is the new document's. That is the whole mechanism, because a leaf whose
-// `createField` ran against the new handle commits there by construction.
+// The document swap, driven through a main-card leaf: cards key on session id and remount on their
+// own, while the main card's prose leaves close over the `doc` they mounted with, so a swap the
+// surface does not re-key on leaves them committing to the previous document. Asserted as the
+// remount: a new DOM node over the new content.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Quill, Document } from '@quillmark/wasm';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title', 'authors']);
 
 afterEach(unmountAll);
 
@@ -29,7 +25,6 @@ const titleLeaf = (target: HTMLElement) => target.querySelector('[data-leaf-key$
 
 describe('swapping the doc prop', () => {
 	it('remounts the main card leaf onto the new handle', () => {
-		const q = quill();
 		const a = docWith(q, 'FIRST SUBJECT');
 		const b = docWith(q, 'SECOND SUBJECT');
 		const { target, props, errors } = mountEditor(q, a);
@@ -56,7 +51,6 @@ describe('swapping the doc prop', () => {
 
 describe('swapping the quill prop alone', () => {
 	it('reports rebind-ignored once, at dev severity, and throws it', () => {
-		const q = quill();
 		const a = docWith(q, 'A');
 		const { target, props, errors } = mountEditor(q, a);
 		const fieldView = () => titleLeaf(target)?.querySelector('.ProseMirror')?.firstChild;

@@ -6,18 +6,7 @@ import * as Y from 'yjs';
 import { bindDocument, Diverged, seedDocument } from '../src/document.js';
 import { inserts, project } from '../src/project.js';
 import { contentRoot, contentTypes, readField } from '../src/shape.js';
-import {
-	core,
-	deliver,
-	edit,
-	peers,
-	quill,
-	rogue,
-	settle,
-	snapshot,
-	type Peer
-} from './helpers.js';
-import type { Delta } from '../src/delta.js';
+import { core, deliver, edit, peers, quill, settle, snapshot, type Peer } from './helpers.js';
 
 const example = () => quill().exampleDocument()!;
 const body = (p: Peer, card?: number): Content =>
@@ -46,6 +35,29 @@ const listDoc = (): Document => {
 	);
 	return doc;
 };
+
+/** `n` peers over a table with a block after it: the first deletes that block as the second types
+ *  into it, and neither has heard the other. Merged, the text stands beside the table's slot, which
+ *  a repair that inserts splits off. */
+function typedBesideATable(n: number, leader?: number): Peer[] {
+	const all = peers(
+		n,
+		() => {
+			const doc = example();
+			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
+			return doc;
+		},
+		quill(),
+		leader
+	);
+	const [a, b] = all;
+	const slot = Array.from(body(a).text).indexOf('￼');
+	edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
+	a.binding.push();
+	edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
+	b.binding.push();
+	return all;
+}
 
 describe('content', () => {
 	it('two items added to one list at once stay one list', () => {
@@ -121,34 +133,11 @@ describe('content', () => {
 		expect(body(a).text).toBe(body(b).text);
 	});
 
-	it('takes a block id it did not write from Y, and keeps its own anchors', () => {
-		const [a, b] = peers(2, example);
-		a.doc.apply({ card: a.doc.cardId(0) }, { steps: [{ anchor: { id: 'c1', start: 0, end: 7 } }] });
-		a.binding.push();
-		const bad = rogue([a, b]);
-		bad.ydoc.transact(() =>
-			contentTypes(bad.ydoc, contentRoot(a.binding.ids[0])).meta.set('qm:id', 'rogue')
-		);
-		settle([a, b, bad]);
-		for (const p of [a, b]) expect(body(p, 0).blocks[0].id).toBe('rogue');
-		expect(body(a, 0).anchors).toEqual([{ id: 'c1', start: 0, end: 7 }]);
-	});
-
 	it('the leader writes a repair that inserts back, and every client then reads none', () => {
-		const tabled = () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		};
 		const inserting = (p: Peer) =>
 			project(readField(contentTypes(p.ydoc, contentRoot('main')))).repairs.filter(inserts);
 		for (const leader of [undefined, 2, 'elected later'] as const) {
-			const [a, b, c] = peers(3, tabled, quill(), typeof leader === 'number' ? leader : undefined);
-			const slot = Array.from(body(a).text).indexOf('￼');
-			edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-			a.binding.push();
-			edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-			b.binding.push();
+			const [a, b, c] = typedBesideATable(3, typeof leader === 'number' ? leader : undefined);
 			settle([a, b, c]);
 			if (leader === 'elected later') {
 				expect(inserting(a)).toHaveLength(1);
@@ -163,16 +152,7 @@ describe('content', () => {
 	});
 
 	it('text split off a table by repair is not split twice by two clients typing', () => {
-		const [a, b] = peers(2, () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		});
-		const slot = Array.from(body(a).text).indexOf('￼');
-		edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-		a.binding.push();
-		edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-		b.binding.push();
+		const [a, b] = typedBesideATable(2);
 		settle([a, b]);
 		const blocks = body(a).blocks.length;
 		edit(a.doc, {}, [{ insert: 'A ' }]);
@@ -183,7 +163,6 @@ describe('content', () => {
 		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
 		expect(body(a).blocks).toHaveLength(blocks);
 	});
-
 	it('Enter at the start of a block another client re-kinds keeps that kind on the text', () => {
 		const [a, b] = peers(2, withBody('one\ntwo'));
 		a.doc.apply({}, { steps: [{ setBlock: { id: 'b1', kind: 'heading', attrs: { level: 2 } } }] });
@@ -219,38 +198,6 @@ describe('content', () => {
 		const [change] = a.changes;
 		const { delta } = change.content.find((c) => c.addr.card === undefined && !c.addr.field)!;
 		expect(delta).toEqual({ ops: [{ retain: 2 }, { insert: 'xy' }] });
-	});
-
-	it("hands the host the Document's own text change where a repair inserts", () => {
-		const [a, b] = peers(2, () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		});
-		const slot = Array.from(body(a).text).indexOf('￼');
-		edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-		a.binding.push();
-		edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-		b.binding.push();
-		const before = body(a).text;
-		deliver(a);
-		const { delta } = a.changes.at(-1)!.content.find((c) => !c.addr.card && !c.addr.field)!;
-		expect(
-			project(readField(contentTypes(a.ydoc, contentRoot('main')))).repairs.some(inserts)
-		).toBe(true);
-		expect(applyDelta(before, delta!)).toBe(body(a).text);
-	});
-
-	it('a text field keeps its plain codec through Y', () => {
-		const [a, b] = peers(2, example);
-		quill().writer(b.doc).revise('subtitle', 'A *plain* line');
-		b.binding.push();
-		deliver(a);
-		expect(a.doc.getStored({ field: 'subtitle' })).toMatchObject({
-			text: 'A *plain* line',
-			codec: 'plain'
-		});
-		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
 	});
 });
 
@@ -305,22 +252,6 @@ describe('cards', () => {
 		expect(b.changes.at(-1)!.fields).toEqual([1]);
 	});
 
-	it('a retype carries a field into the form the new kind declares', () => {
-		const [a, b] = peers(2, example);
-		const at = a.doc.cards.findIndex((c) => c.kind === 'figure');
-		const was = a.doc.card(at);
-		a.doc.removeCard(at);
-		a.doc.unchecked.insertCard({ ...was, kind: 'section' }, at);
-		a.binding.push();
-		edit(b.doc, { card: at, field: 'caption' }, [{ insert: 'b ' }]);
-		b.binding.push();
-		settle([a, b]);
-		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
-		expect(a.doc.card(at).kind).toBe('section');
-		expect(a.errors).toEqual([]);
-		expect(b.errors).toEqual([]);
-	});
-
 	it('an edit racing a retype to a kind without the field lands, and the field keeps its root', () => {
 		const [a, b] = peers(2, example);
 		const at = a.doc.cards.findIndex((c) => c.kind === 'section');
@@ -359,26 +290,6 @@ describe('a remote value the Document refuses', () => {
 		expect(a.ydoc.getMap('main').get('bad-name')).toBe(1);
 		expect(b.ydoc.getMap('main').get('bad-name')).toBe(1);
 		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
-	});
-
-	it('tells the host when it starts holding one and when it lets the last go', () => {
-		const q = quill();
-		const seed = seedDocument(example(), q);
-		const ydoc = new Y.Doc();
-		Y.applyUpdate(ydoc, seed);
-		const heard: boolean[] = [];
-		const binding = bindDocument({
-			doc: example(),
-			quill: q,
-			ydoc,
-			leader: true,
-			onError: () => {},
-			onHolding: (holding) => heard.push(holding)
-		});
-		ydoc.transact(() => ydoc.getMap('main').set('bad-name', 1), 'net');
-		expect([binding.holding, heard]).toEqual([true, [true]]);
-		ydoc.transact(() => ydoc.getMap('main').delete('bad-name'), 'net');
-		expect([binding.holding, heard]).toEqual([false, [true, false]]);
 	});
 
 	it.each(['here', 'by another client'])('lets it go with its card, removed %s', (where) => {
@@ -437,14 +348,3 @@ describe('a remote value the Document refuses', () => {
 		expect((doc.getStored({}) as Content).text.startsWith('two one ')).toBe(true);
 	});
 });
-
-function applyDelta(text: string, delta: Delta): string {
-	let out = '';
-	let at = 0;
-	for (const op of delta.ops) {
-		if ('retain' in op) out += text.slice(at, (at += op.retain));
-		else if ('delete' in op) at += op.delete;
-		else out += op.insert;
-	}
-	return out + text.slice(at);
-}

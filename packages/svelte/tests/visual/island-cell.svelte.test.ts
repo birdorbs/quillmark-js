@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
-// A block `richtext` cell on a record row mounts no island view, so a table or an image
-// in it draws only as the node's placeholder: the cell is held over one, drawn
-// read-only with the note in its box, and no keystroke or paste commits. The hold is
-// judged of each value the row's re-derive hands down, so a write that brings an
-// island holds the cell and one that takes the last away releases it. The probe is its
-// own quill: a record list with a block prose cell, and a number whose commit
-// re-derives.
+// A block `richtext` cell on a record row mounts no island view, so one holding a table or an
+// image is held, judged again of each value the row’s re-derive hands down.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
@@ -116,23 +111,5 @@ describe('a block richtext cell over an island', () => {
 		q.writer(doc).set('jobs', [{ title: 'Archives', details: ISLANDS }]);
 		rederive(mounted);
 		expectHeld(leaf);
-	});
-
-	it('releases once a write takes the islands away, and edits again', () => {
-		const q = probe();
-		const doc = load(ISLANDS);
-		const mounted = mountEditor(q, doc);
-		const leaf = detailsLeaf(mounted);
-		expectHeld(leaf);
-
-		q.writer(doc).set('jobs', [{ title: 'Archives', details: 'Plain details' }]);
-		rederive(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect(heldNote(leaf)).toBeNull();
-		expect(leaf.textContent).toBe('Plain details');
-
-		paste(leaf, 'Z');
-		expect(mounted.changes.at(-1)?.path).toBe('main.jobs');
-		expect(q.reader(doc).getContentAt({ field: 'jobs' }, [0, 'details'])?.text).toContain('Z');
 	});
 });

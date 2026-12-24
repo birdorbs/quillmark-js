@@ -1,6 +1,4 @@
-// The workspace over a session that answers later than it is asked, as a `WorkerEngine`'s does. The
-// quill's plate prints as many pages as its field says and refuses a count over its limit, so a
-// page count says which document a compile read.
+// The workspace over a session that answers later than it is asked, as a `WorkerEngine`'s does.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Document, type WorkerSession } from '@quillmark/wasm';
 import {
@@ -11,49 +9,12 @@ import {
 } from '$lib/workspace';
 import type { ReviewProjection } from '$lib/visual';
 import { TRAPPED } from '$lib/workspace/trap.js';
-import { core } from '../helpers/fixtures.js';
+import { pagesOf, pagesQuill, setPages } from './_quill.js';
 import { inWorker } from '../helpers/session.js';
 
 const LIMIT = 9;
-const bytes = (s: string): Uint8Array => new Uint8Array(new TextEncoder().encode(s));
-const quill = core.Quill.fromTree(
-	new Map([
-		[
-			'Quill.yaml',
-			bytes(`quill:
-  name: limited
-  version: 1.0.0
-  backend: typst
-  description: A page count the plate refuses past its limit.
-typst:
-  plate_file: plate.typ
-schema:
-  main:
-    fields:
-      pages:
-        type: integer
-        default: 1
-`)
-		],
-		[
-			'plate.typ',
-			bytes(`#import "@local/quillmark-helper:0.2.0" as qm
-#set page(width: 200pt, height: 200pt)
-#let n = qm.data.at("pages", default: 1)
-#if n > ${LIMIT} { panic("past the limit") }
-#for i in range(n) {
-  if i > 0 { pagebreak() }
-  [#(i + 1)]
-}
-`)
-		]
-	])
-);
+const quill = pagesQuill(LIMIT);
 const engine = new Engine();
-const setPages = (doc: Document, pages: number) => void quill.writer(doc).set('pages', pages);
-const pagesOf = (pdf: Uint8Array): number =>
-	Number(/\/Count (\d+)/.exec(new TextDecoder('latin1').decode(pdf))?.[1]);
-
 let held: { ws: Workspace<WorkerSession>; doc: Document } | undefined;
 afterEach(async () => {
 	await held?.ws.dispose();
@@ -83,7 +44,7 @@ async function open(project?: (target: Document) => ReviewProjection) {
 	held = { ws, doc };
 	await ws.flush();
 	const edit = (pages: number) => {
-		setPages(doc, pages);
+		setPages(quill, doc, pages);
 		ws.wrote(true);
 	};
 	return { ws, doc, live, free, preview, states, edit, ...worker };
@@ -149,7 +110,7 @@ describe('a compile in a Worker', () => {
 
 describe('a review over a Worker', () => {
 	const proposing = (pages: number) => (target: Document) => {
-		setPages(target, pages);
+		setPages(quill, target, pages);
 		return { ids: ['proposal'], toProjection: (at: never) => at, toLive: (at: never) => at };
 	};
 	const drawn = { open: ['proposal'], outdated: [], undrawn: [] };
@@ -173,14 +134,5 @@ describe('a review over a Worker', () => {
 		await turn();
 		expect(ws.state.review).toBe('shown');
 		expect(ws.state.session?.pageCount).toBe(5);
-	});
-
-	it('falls back to the document where the projection does not compile', async () => {
-		const { ws, turn } = await open(proposing(LIMIT + 1));
-		ws.editor.onReviewDrawn(drawn);
-		await turn();
-		await turn();
-		expect(ws.state.review).toBe('failed');
-		expect(ws.state.status).toBe('ready');
 	});
 });

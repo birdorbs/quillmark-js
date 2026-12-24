@@ -1,6 +1,4 @@
-// Hand-written typings for `browser.mjs`, which quillmark's suite imports from TypeScript.
-// Signatures only: the prose is the script's, and a second copy of it here would drift
-// against the one a reader of the implementation sees.
+// Typings for `browser.mjs`, which the cli suite imports from TypeScript.
 
 export interface Viewport {
 	width: number;

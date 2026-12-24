@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { redo, undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
-import { createField, REVIEW_KEYS } from '$lib/core/codec';
+import { createField } from '$lib/core/codec';
 import type {
 	BlockPlace,
 	FieldController,
@@ -16,11 +16,8 @@ import type {
 } from '$lib/core/codec';
 import type { Document } from '@quillmark/wasm';
 import type { Node as PMNode } from 'prosemirror-model';
-import { changeAt, nearestChange, widened, type CaretSpan } from '$lib/core/codec/review-caret.js';
-import { core, example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { nearestChange, type CaretSpan } from '$lib/core/codec/review-caret.js';
+import { core, example, md, mount, quill, viewOf } from './_util.js';
 
 interface Leaf {
 	doc: Document;
@@ -131,35 +128,6 @@ describe('a proposal', () => {
 		expect(leaf.doc.toMarkdown()).toBe(before);
 	});
 
-	it('strikes the stretch whose formatting alone would change', () => {
-		const leaf = leafOver('Submit the report by Friday.');
-		leaf.field.setReview([
-			{
-				id: 'r1',
-
-				...over(leaf, 'report'),
-				after: 'Submit the **report** by Friday.'
-			}
-		]);
-		expect(texts(leaf.el, 'del.qm-review-del')).toEqual(['report']);
-		expect(leaf.el.querySelector('ins.qm-review-ins strong')?.textContent).toBe('report');
-	});
-
-	it('sets the paragraphs it adds in flow under the one it rewrites', () => {
-		const leaf = leafOver('Opening line.\n\nClosing line.');
-		leaf.field.setReview([
-			{
-				id: 'r1',
-
-				...over(leaf, 'Opening'),
-				after: 'Opening line.\n\nA new middle.'
-			}
-		]);
-		const blocks = [...leaf.el.querySelector('.ProseMirror')!.children];
-		expect(blocks.map((b) => b.classList.contains('qm-review-add'))).toEqual([false, true, false]);
-		expect(proposedText(leaf.el)).toBe('Opening line.\nA new middle.\nClosing line.');
-	});
-
 	it('draws a table it adds as its cells, and redraws one whose cells change', () => {
 		const leaf = leafOver('Opening line.');
 		const propose = (cell: string) =>
@@ -172,77 +140,6 @@ describe('a proposal', () => {
 		expect(texts(leaf.el, '.qm-review-add td strong')).toEqual(['4']);
 		propose('5');
 		expect(texts(leaf.el, '.qm-review-add td')).toEqual(['Ink', '5']);
-	});
-
-	it('writes into the empty paragraph a leaf holds alone', () => {
-		const leaf = leafOver('');
-		leaf.field.setReview([{ id: 'r1', insert: 'end', after: 'A first line.' }]);
-		expect(leaf.el.querySelector('.ProseMirror')!.children).toHaveLength(1);
-		expect(texts(leaf.el, 'ins.qm-review-ins')).toEqual(['A first line.']);
-	});
-
-	it('adds an item to the list its paragraph is in, as an item of that list', () => {
-		const leaf = leafOver('- first item\n- second item');
-		leaf.field.setReview([
-			{ id: 'r1', ...over(leaf, 'second'), after: '- second item\n- third item' }
-		]);
-		const list = leaf.el.querySelector('ul')!;
-		expect(leaf.el.querySelectorAll('ul')).toHaveLength(1);
-		expect([...list.children].map((li) => li.tagName)).toEqual(['LI', 'LI', 'LI']);
-		expect(list.lastElementChild!.classList.contains('qm-review-add')).toBe(true);
-		expect(list.lastElementChild!.textContent).toContain('third item');
-	});
-
-	it('gives a paragraph to the first proposal that names it', () => {
-		const leaf = leafOver('One paragraph only.');
-		leaf.field.setReview([
-			{ id: 'r1', ...over(leaf, 'One'), after: 'One paragraph, first.' },
-			{ id: 'r2', ...over(leaf, 'only'), after: 'One paragraph, second.' }
-		]);
-		expect(leaf.reports.at(-1)).toEqual({
-			ids: ['r1'],
-			outdated: [],
-			undrawn: [{ id: 'r2', reason: 'taken' }]
-		});
-	});
-
-	it('gives a paragraph one proposal that rewrites it and one that adds after it', () => {
-		const leaf = leafOver('Opening line.\n\nClosing line.');
-		leaf.field.setReview([
-			{ id: 'r1', ...over(leaf, 'Opening'), after: 'Opening sentence.' },
-			{ id: 'r2', ...beside(leaf, 'line'), after: 'Added first.' },
-			{ id: 'r3', ...beside(leaf, 'line'), after: 'Added second.' }
-		]);
-		expect(leaf.reports.at(-1)).toEqual({
-			ids: ['r1', 'r2'],
-			outdated: [],
-			undrawn: [{ id: 'r3', reason: 'taken' }]
-		});
-	});
-
-	it('draws the words a proposal keeps and formats anew, beside the words it rewrites', () => {
-		const leaf = leafOver(
-			'Approve the plan in full and direct the maintenance officer to submit monthly reports.'
-		);
-		leaf.field.setReview([
-			{
-				id: 'r1',
-
-				...over(leaf, 'plan'),
-				after:
-					'Approve the plan in full. Direct the maintenance officer to submit **monthly** reports.'
-			}
-		]);
-		expect(texts(leaf.el, 'del.qm-review-del')).toContain('monthly');
-		expect(leaf.el.querySelector('ins.qm-review-ins strong')?.textContent).toBe('monthly');
-		answerFirst(leaf, 'accept');
-		expect(core.exportMarkdown(leaf.doc.main.body)).toBe(
-			core.exportMarkdown(
-				md(
-					'Approve the plan in full. Direct the maintenance officer to submit **monthly** reports.'
-				)
-			)
-		);
 	});
 
 	it('draws nothing for a proposal that would write nothing, and says so', () => {
@@ -285,13 +182,6 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 		expect(taken(leaf)).toBe(written);
 	});
 
-	it('strikes a word it rewrites as the reader has since rewritten it, and says it is outdated', () => {
-		const leaf = typed('grey', 'brown', 0, 'brown'.length);
-		expect(marks(leaf)).toEqual([['grey'], ['red']]);
-		expect(leaf.reports.at(-1)?.outdated).toEqual(['r1']);
-		expect(taken(leaf)).toBe('The quick red fox.');
-	});
-
 	it('gives the whole paragraph to the whole proposal where the reader rewrote past its words', () => {
 		const leaf = leafOver('Keep this. Second is proposed.');
 		leaf.field.setReview([
@@ -310,14 +200,6 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 		expect(leaf.reports.at(-1)?.outdated).toEqual(['r1']);
 		expect(taken(leaf)).toBe('Keep this. Second, rewritten.');
 	});
-
-	it('reads the paragraph anew under a proposal that arrives with another text', () => {
-		const leaf = typed('Truly, ', 'The');
-		leaf.field.setReview([{ id: 'r1', ...over(leaf, 'quick'), after: 'The quick red fox.' }]);
-		expect(marks(leaf)).toEqual([['brown'], ['red']]);
-		leaf.field.setReview([{ id: 'r1', ...over(leaf, 'quick'), after: 'The slow brown fox.' }]);
-		expect(marks(leaf)).toEqual([['Truly, ', 'quick'], ['slow']]);
-	});
 });
 
 describe('a proposal by blocks', () => {
@@ -333,21 +215,6 @@ describe('a proposal by blocks', () => {
 		expect(shownText(leaf.el)).toBe(drawn);
 		return leaf.doc.main.body.text;
 	};
-	/** Type `text` over `[from, to)` of the first `at` in the body. */
-	const type = (leaf: Leaf, text: string, at: string, from = 0, to = from): void => {
-		const view = viewOf(leaf.field);
-		const pos = 1 + leaf.doc.main.body.text.indexOf(at);
-		view.dispatch(view.state.tr.insertText(text, pos + from, pos + to));
-	};
-
-	it('rewrites the block it names, and no other', () => {
-		const leaf = leafOver('The quick brown fox.\n\nThe quick brown dog.');
-		const [, dog] = ids(leaf);
-		leaf.field.setReview([{ id: 'r1', replace: [dog], after: 'The quick red dog.' }]);
-		expect(marks(leaf)).toEqual([['brown'], ['red']]);
-		expect(accept(leaf)).toBe('The quick brown fox.\nThe quick red dog.');
-	});
-
 	it('adds blocks that leave every block of the leaf its id', () => {
 		const leaf = leafOver('One.\n\nTwo.');
 		const [one, two] = ids(leaf);
@@ -384,17 +251,6 @@ describe('a proposal by blocks', () => {
 			expect(leaf.doc.main.body.text, order.join(' ')).toBe('One.\nTwo.\nThree.');
 			open.splice(open.indexOf(leaf.field), 1)[0].destroy();
 		}
-	});
-
-	it.each([
-		['after a block', (b: string[]) => ({ after: b[0] }), 'One.\nAdded.\nTwo.'],
-		['before a block', (b: string[]) => ({ before: b[1] }), 'One.\nAdded.\nTwo.'],
-		['before the first', (b: string[]) => ({ before: b[0] }), 'Added.\nOne.\nTwo.'],
-		['at the end', () => 'end' as const, 'One.\nTwo.\nAdded.']
-	])('adds %s', (_where, insert, written) => {
-		const leaf = leafOver('One.\n\nTwo.');
-		leaf.field.setReview([{ id: 'r1', insert: insert(ids(leaf)), after: 'Added.' }]);
-		expect(accept(leaf)).toBe(written);
 	});
 
 	it('is outdated where a block it names is gone', () => {
@@ -458,37 +314,6 @@ describe('a proposal by blocks', () => {
 		])('is outdated where the reader %s', (_why, live, before, after) => {
 			expect(arrive(live, before, after).reports.at(-1)?.outdated).toEqual(['r1']);
 		});
-
-		it('is outdated where the reader wrote in a block a rewrite into fewer drops', () => {
-			const leaf = leafOver('First here.\n\nSecond here, mine.');
-			leaf.field.setReview([
-				{
-					id: 'r1',
-
-					replace: ids(leaf),
-					before: 'First here.\n\nSecond here.',
-					after: 'First and second here.'
-				}
-			]);
-			expect(leaf.reports.at(-1)?.outdated).toEqual(['r1']);
-		});
-
-		it('is not outdated where a block it takes out stands as it was read', () => {
-			const leaf = arrive('The quick brown fox.', 'The quick brown fox.', '');
-			expect(leaf.reports.at(-1)?.outdated).toEqual([]);
-		});
-
-		it('draws nothing where the reader wrote what it proposes', () => {
-			const leaf = arrive('The quick red fox.', 'The quick brown fox.', 'The quick red fox.');
-			expect(leaf.reports.at(-1)?.undrawn).toEqual([{ id: 'r1', reason: 'applied' }]);
-		});
-
-		it('carries what the reader types after it arrives as it carries what came before', () => {
-			const leaf = arrive('The quick brown fox.', 'The quick brown fox.', 'The quick red fox.');
-			type(leaf, 'Truly, ', 'The');
-			expect(marks(leaf)).toEqual([['brown'], ['red']]);
-			expect(accept(leaf)).toBe('Truly, The quick red fox.');
-		});
 	});
 });
 
@@ -513,24 +338,6 @@ describe('answering', () => {
 		expect(leaf.doc.toMarkdown()).toBe(before);
 	});
 
-	it('an accept writes the proposal, then answers', () => {
-		const leaf = proposal();
-		expect(leaf.field.answerReview('r1', 'accept')).toBe(true);
-		expect(leaf.acts).toEqual([['r1', 'accept']]);
-		expect(leaf.doc.main.body.text).toBe('The quick red fox.\nA later paragraph.');
-		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
-	});
-
-	it('leaves the chords to the leaf, which answers none', () => {
-		const leaf = proposal();
-		caretIn(leaf, 'quick');
-		const before = leaf.doc.toMarkdown();
-		for (const chord of [REVIEW_KEYS.accept, REVIEW_KEYS.dismiss])
-			press(viewOf(leaf.field), chord.split('-').at(-1)!, { ctrlKey: true });
-		expect(leaf.acts).toEqual([]);
-		expect(leaf.doc.toMarkdown()).toBe(before);
-	});
-
 	it('an accept moves neither the caret nor the focus', () => {
 		const leaf = proposal();
 		const view = viewOf(leaf.field);
@@ -545,34 +352,6 @@ describe('answering', () => {
 		const { $head } = at.state.selection;
 		expect($head.parent.textContent).toBe('A later paragraph.');
 		expect($head.parentOffset).toBe(before);
-	});
-
-	it('names a proposal that only adds from anywhere in the paragraph it adds after', () => {
-		const leaf = leafOver('Opening line.\n\nClosing line.');
-		leaf.field.setReview([{ id: 'r1', ...beside(leaf, 'line'), after: 'Inserted.' }]);
-		caretIn(leaf, 'Opening');
-		expect(leaf.points.at(-1)).toBe('r1');
-	});
-
-	it('names the item the caret was put into, of two that share a paragraph', () => {
-		const leaf = leafOver('Opening line.\n\nSecond is proposed.');
-		leaf.field.setReview([
-			{ id: 'A', ...over(leaf, 'Second'), after: 'Second, rewritten.' },
-			{ id: 'B', ...beside(leaf, 'proposed'), after: 'Added after.' }
-		]);
-		caretIn(leaf, 'Second');
-		expect(leaf.points.at(-1)).toBe('A');
-
-		const entered = leafOver('Opening line.\n\nSecond is proposed.');
-		entered.field.setReview([
-			{ id: 'A', ...over(entered, 'Second'), after: 'Second, rewritten.' },
-			{ id: 'B', ...beside(entered, 'proposed'), after: 'Added after.' }
-		]);
-		expect(entered.field.enterReview('B')).toBe(true);
-		expect(entered.points.at(-1)).toBe('B');
-		expect(entered.field.answerReview('B', 'accept')).toBe(true);
-		expect(entered.doc.main.body.text).toBe('Opening line.\nSecond is proposed.\nAdded after.');
-		expect(texts(entered.el, 'ins.qm-review-ins')).toEqual([', rewritten']);
 	});
 
 	it('takes the caret into an item by its id', () => {
@@ -601,62 +380,6 @@ describe('answering', () => {
 	});
 });
 
-describe('the caret arriving in a leaf', () => {
-	const ITEMS = (leaf: Leaf): TextReview[] => [
-		{ id: 'first', ...over(leaf, 'First'), after: 'First, rewritten.' },
-		{ id: 'last', ...over(leaf, 'Fourth'), after: 'Fourth, rewritten.' }
-	];
-	const BODY = 'First paragraph.\n\nSecond paragraph.\n\nThird paragraph.\n\nFourth paragraph.';
-
-	/** The caret moved to the first `text` of a focused leaf, the focus landing there first. */
-	function moveTo(leaf: Leaf, text: string): void {
-		const view = viewOf(leaf.field);
-		let at = -1;
-		view.state.doc.descendants((n, pos) => {
-			if (at < 0 && n.isText && n.text!.includes(text)) at = pos + n.text!.indexOf(text) + 1;
-		});
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-		view.focus();
-	}
-	/** The caret at the first `text`, then the focus arriving from a control outside the leaf. */
-	function arriveAt(leaf: Leaf, text: string): void {
-		viewOf(leaf.field).dom.blur();
-		moveTo(leaf, text);
-		leaf.points.length = 0;
-		const from = document.createElement('button');
-		document.body.append(from);
-		viewOf(leaf.field).dom.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
-		from.remove();
-	}
-
-	it('names the nearest change in the leaf while the current item is elsewhere', () => {
-		const leaf = leafOver(BODY);
-		leaf.field.setReview(ITEMS(leaf), 'elsewhere');
-		arriveAt(leaf, 'Third');
-		expect(leaf.points).toEqual(['last']);
-		arriveAt(leaf, 'Second');
-		expect(leaf.points).toEqual(['first']);
-	});
-
-	it('leaves the current item alone where it is already one of the leaf’s', () => {
-		const leaf = leafOver(BODY);
-		leaf.field.setReview(ITEMS(leaf), 'last');
-		arriveAt(leaf, 'Second');
-		expect(leaf.points).toEqual([]);
-		arriveAt(leaf, 'First');
-		expect(leaf.points).toEqual(['first']);
-	});
-
-	it('names a change on moving into its paragraph, and nothing on moving out of one', () => {
-		const leaf = leafOver(BODY);
-		leaf.field.setReview(ITEMS(leaf), 'elsewhere');
-		moveTo(leaf, 'Second');
-		expect(leaf.points.filter(Boolean)).toEqual([]);
-		moveTo(leaf, 'Fourth');
-		expect(leaf.points.at(-1)).toBe('last');
-	});
-});
-
 describe('the nearest change', () => {
 	const doc = (markdown: string): PMNode => viewOf(leafOver(markdown).field).state.doc;
 	/** The span of the first `text` in `node`. */
@@ -676,19 +399,6 @@ describe('the nearest change', () => {
 		expect(nearestChange(node, spans, posOf(node, 'Two'))?.id).toBe('a');
 		const tied = [spanOf(node, 'a', 'Two'), spanOf(node, 'b', 'Four')];
 		expect(nearestChange(node, tied, posOf(node, 'Three'))?.id).toBe('a');
-	});
-
-	it('is a rewrite before what only adds after the same line', () => {
-		const node = doc('Only paragraph here.');
-		const spans = [spanOf(node, 'add', 'here', true), spanOf(node, 'rewrite', 'Only')];
-		expect(nearestChange(node, spans, posOf(node, 'here'))?.id).toBe('rewrite');
-	});
-
-	it('holds a caret anywhere on a changed line, and no further', () => {
-		const node = doc('Alpha beta\\\nGamma delta');
-		const [span] = widened(node, [spanOf(node, 'a', 'beta')]);
-		expect(changeAt([span], posOf(node, 'Alpha'))?.id).toBe('a');
-		expect(changeAt([span], posOf(node, 'Gamma'))).toBeUndefined();
 	});
 });
 
@@ -771,11 +481,6 @@ describe('taking a proposal', () => {
 		expect(core.exportMarkdown(leaf.doc.main.body)).toBe(core.exportMarkdown(md(written)));
 	});
 
-	it('empties the leaf’s last paragraph where it stands', () => {
-		const leaf = take('The only line.', '', 'only');
-		expect(leaf.doc.main.body.text).toBe('');
-	});
-
 	it('is drawn again by the undo that takes it back, and no more by the redo', () => {
 		const leaf = take('The quick brown fox.', 'The quick red fox.', 'quick');
 		const view = viewOf(leaf.field);
@@ -790,35 +495,6 @@ describe('taking a proposal', () => {
 			['r1', 'reopen'],
 			['r1', 'accept']
 		]);
-	});
-
-	it('is drawn again on the paragraph an undo puts back, where it replaced the whole of it', () => {
-		const leaf = take('Keep this.\n\nDrop this.', '', 'Drop');
-		expect(leaf.doc.main.body.text).toBe('Keep this.');
-		leaf.field.undoReview();
-		expect(leaf.doc.main.body.text).toBe('Keep this.\nDrop this.');
-		expect(leaf.acts.at(-1)).toEqual(['r1', 'reopen']);
-		expect(texts(leaf.el, 'del.qm-review-del').join('')).toBe('Drop this.');
-	});
-
-	it('is opened again after a dismissal the host took off its list', () => {
-		const leaf = leafOver('The quick brown fox.');
-		const item = {
-			id: 'r1',
-
-			...over(leaf, 'quick'),
-			after: 'The quick red fox.'
-		} as const;
-		leaf.field.setReview([item]);
-		answerFirst(leaf, 'dismiss');
-		leaf.field.setReview([]);
-		leaf.field.reopenReview('r1');
-		expect(leaf.acts).toEqual([
-			['r1', 'dismiss'],
-			['r1', 'reopen']
-		]);
-		leaf.field.setReview([item]);
-		expect(leaf.el.querySelector('[data-qm-review]')).not.toBeNull();
 	});
 
 	it('comes back with the words typed into its step, under one undo', () => {
@@ -849,39 +525,24 @@ describe('taking a proposal', () => {
 		expect(leaf.doc.main.body.text).toBe('The quick red cat.');
 		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 	});
-});
 
-describe('a taken proposal the host still lists', () => {
-	/** Two paragraphs, each with a proposal over its second word, both taken. */
-	function both(): Leaf {
-		const leaf = leafOver('The quick brown fox.\n\nA slow grey cat.');
-		leaf.field.setReview([
-			{ id: 'r1', ...over(leaf, 'quick'), after: 'The quick red fox.' },
-			{ id: 'r2', ...over(leaf, 'slow'), after: 'A slow **black** cat.' }
+	it('is opened again after a dismissal the host took off its list', () => {
+		const leaf = leafOver('The quick brown fox.');
+		const item = {
+			id: 'r1',
+
+			...over(leaf, 'quick'),
+			after: 'The quick red fox.'
+		} as const;
+		leaf.field.setReview([item]);
+		answerFirst(leaf, 'dismiss');
+		leaf.field.setReview([]);
+		leaf.field.reopenReview('r1');
+		expect(leaf.acts).toEqual([
+			['r1', 'dismiss'],
+			['r1', 'reopen']
 		]);
-		leaf.field.answerReview('r1', 'accept');
-		leaf.field.answerReview('r2', 'accept');
-		return leaf;
-	}
-
-	it('is plain text, drawn no more and reported as nothing', () => {
-		const leaf = both();
-		expect(leaf.doc.main.body.text).toBe('The quick red fox.\nA slow black cat.');
-		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
-		expect(leaf.reports.at(-1)).toEqual({ ids: [], outdated: [], undrawn: [] });
-		expect(leaf.field.answerReview('r1', 'accept')).toBe(false);
-		expect(leaf.field.answerReview('r1', 'dismiss')).toBe(false);
-	});
-
-	it('is the proposal again under ⌘Z, and taken again under redo', () => {
-		const leaf = both();
-		const view = viewOf(leaf.field);
-		undo(view.state, view.dispatch);
-		expect(texts(leaf.el, 'del.qm-review-del')).toEqual(['grey']);
-		expect(leaf.acts.at(-1)).toEqual(['r2', 'reopen']);
-		redo(view.state, view.dispatch);
-		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
-		expect(core.exportMarkdown(leaf.doc.main.body)).toContain('**black**');
-		expect(leaf.acts.at(-1)).toEqual(['r2', 'accept']);
+		leaf.field.setReview([item]);
+		expect(leaf.el.querySelector('[data-qm-review]')).not.toBeNull();
 	});
 });

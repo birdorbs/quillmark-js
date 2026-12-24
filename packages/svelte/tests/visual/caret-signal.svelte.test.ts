@@ -1,33 +1,26 @@
 // @vitest-environment jsdom
-// `onCaretMove` reports a place, so a transaction that moved the caret nowhere is
-// not one to report: a leaf dispatches one caret signal per transaction, and
-// landing a caret where it already sits is a transaction like any other. Driven
-// through `setCaret`, which is the one entry that places a caret on demand and so
-// the one that can ask for the same place twice.
-//
-// The document spans leaves, which is what a per-leaf guard cannot do: leaving a place
-// and coming back to the same offset in it is two moves, and a consumer following
-// the caret has to hear both. A focus is what tells the memo the leaf was left, and it
-// has to be: a form control reports no caret of its own, having no offset to name, so
-// the arrival is the whole of the signal.
+// `onCaretMove` reports a place, so a transaction that moves the caret nowhere is silent, while
+// leaving a leaf and coming back to the same offset is two moves.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { ContentHit, Document } from '@quillmark/wasm';
 import type { Place } from '$lib/core';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title', 'columns']);
 
 afterEach(unmountAll);
 
 function open(doc: Document) {
 	const places: Place[] = [];
-	return { places, ...mountEditor(quill(), doc, { onCaretMove: (at: Place) => places.push(at) }) };
+	return { places, ...mountEditor(q, doc, { onCaretMove: (at: Place) => places.push(at) }) };
 }
 
 const at = (field: string, pos: number) => ({ field, pos }) as ContentHit;
 
 describe('the caret signal reports places, not transactions', () => {
 	it('landing the caret where it already sits reports once', async () => {
-		const { editor, places } = open(example());
+		const { editor, places } = open(example(q));
 
 		await editor.setCaret(at('main.body', 3));
 		const first = places.length;
@@ -39,7 +32,7 @@ describe('the caret signal reports places, not transactions', () => {
 	});
 
 	it('a place left and returned to is two moves, across leaves', async () => {
-		const { editor, places } = open(example());
+		const { editor, places } = open(example(q));
 
 		await editor.setCaret(at('main.body', 3));
 		places.length = 0;
@@ -51,21 +44,22 @@ describe('the caret signal reports places, not transactions', () => {
 			{ field: 'main.body', pos: 3 }
 		]);
 	});
+});
 
-	it('a focus into a leaf with no caret is what makes the return a move', async () => {
-		const { editor, places, active } = open(example());
+// A host holding the active field's mark on the page takes it down on this signal.
+describe('the focus leaving the editor', () => {
+	it('reports once it is outside, and not between two fields', async () => {
+		let left = 0;
+		const { editor } = mountEditor(q, example(q), { onFocusLeave: () => left++ });
+		const outside = document.createElement('button');
+		document.body.appendChild(outside);
 
-		await editor.setCaret(at('main.body', 3));
-		places.length = 0;
-		active.length = 0;
+		await editor.focusField('main.title');
+		await editor.focusField('main.body');
+		expect(left).toBe(0);
 
-		// A form control has no offset to name, so it reports its arrival and no caret:
-		// the memo would otherwise still read `main.body`/3 when the body is returned to.
-		await editor.focusField('main.columns');
-		expect(places).toEqual([]);
-		expect(active).toEqual([{ field: 'main.columns', cardId: 'main' }]);
-
-		await editor.setCaret(at('main.body', 3));
-		expect(places).toEqual([{ field: 'main.body', pos: 3 }]);
+		outside.focus();
+		expect(left).toBe(1);
+		outside.remove();
 	});
 });

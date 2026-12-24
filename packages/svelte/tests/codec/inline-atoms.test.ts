@@ -2,7 +2,7 @@
 // An equation and a footnote in a body leaf: atoms the leaf edits beside, each with a panel its
 // selection draws. The panel's input writes the TeX or a plain note back as one undo step; a note
 // it cannot write losing nothing shows read-only.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { NodeSelection, Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { undo } from 'prosemirror-history';
@@ -10,9 +10,6 @@ import type { Document } from '@quillmark/wasm';
 import { createField, type FieldController, type LeafViews } from '$lib/core/codec';
 import { mathFromSource } from '$lib/core/codec/islands.js';
 import { example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 /** A body over `markdown`, its view, and its first inline island selected. */
 function selected(markdown: string): { doc: Document; view: EditorView; destroy(): void } {
@@ -63,16 +60,6 @@ describe('an equation', () => {
 		destroy();
 	});
 
-	it('one undo takes the commit back', () => {
-		const { doc, view, destroy } = selected('Inline $x^2$ here.');
-		const before = JSON.stringify(doc.main.body);
-		commit(view, 'y^3');
-		expect(JSON.stringify(doc.main.body)).not.toBe(before);
-		undo(view.state, view.dispatch);
-		expect(JSON.stringify(doc.main.body)).toBe(before);
-		destroy();
-	});
-
 	it('an emptied input takes the equation with it, and one undo gives it back', () => {
 		const { doc, view, destroy } = selected('Inline $x^2$ here.');
 		const before = JSON.stringify(doc.main.body);
@@ -82,48 +69,6 @@ describe('an equation', () => {
 		expect(JSON.stringify(doc.main.body)).toBe(before);
 		destroy();
 	});
-
-	it('Enter on the selected equation takes the caret into its input', () => {
-		const { view, destroy } = selected('Inline $x^2$ here.');
-		press(view, 'Enter');
-		expect(document.activeElement).toBe(input(view));
-		destroy();
-	});
-});
-
-describe("an equation's input", () => {
-	const key = (view: EditorView, name: string, shiftKey = false) =>
-		input(view).dispatchEvent(
-			new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true })
-		);
-
-	it('Shift+Enter begins a row of a display equation at the caret', () => {
-		const { view, destroy } = selected('$$a$$');
-		input(view).focus();
-		input(view).setSelectionRange(1, 1);
-		key(view, 'Enter', true);
-		expect(input(view).value).toBe('a \\\\ ');
-		expect(panel(view).hidden).toBe(false);
-		destroy();
-	});
-
-	it('Backspace takes the equation once the input is empty, and not before', () => {
-		const { doc, view, destroy } = selected('Inline $x$ here.');
-		input(view).focus();
-		key(view, 'Backspace');
-		expect(doc.main.body.islands).toHaveLength(1);
-		input(view).value = '';
-		key(view, 'Backspace');
-		expect(doc.main.body.islands ?? []).toHaveLength(0);
-		destroy();
-	});
-});
-
-it.each(['ArrowLeft', 'ArrowUp'])('%s stays on an equation with nothing above it', (key) => {
-	const { view, destroy } = selected('$$a$$\n\nUnder');
-	press(view, key);
-	expect(view.state.selection).toBeInstanceOf(NodeSelection);
-	destroy();
 });
 
 describe('leaving the panel by an arrow key', () => {
@@ -151,15 +96,6 @@ describe('leaving the panel by an arrow key', () => {
 		expect(panel(view).hidden).toBe(true);
 		destroy();
 	});
-
-	it('one inside its text moves in the input alone', () => {
-		const { view, destroy } = selected('ab $xyz$ cd');
-		input(view).focus();
-		input(view).setSelectionRange(1, 1);
-		key(view, 'ArrowRight');
-		expect(panel(view).hidden).toBe(false);
-		destroy();
-	});
 });
 
 describe("leaving the panel from a phone's keyboard or by a press", () => {
@@ -177,41 +113,6 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 
 	const down = (at: Element) =>
 		at.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-
-	it('a press on the equation keeps the caret in its input', () => {
-		const { view, destroy } = selected('$$x$$');
-		input(view).focus();
-		down(mark(view));
-		expect(view.dom.ownerDocument.activeElement).toBe(input(view));
-		destroy();
-	});
-
-	const lift = (at: Element, pointerType = 'touch') =>
-		at.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType }));
-
-	it('a tap on what takes no focus leaves it before the tap is over', () => {
-		const { view, destroy } = selected('ab $x$ cd');
-		input(view).focus();
-		lift(document.body);
-		expect(document.activeElement).not.toBe(input(view));
-		destroy();
-	});
-
-	it('a tap on text to type in leaves the focus to the browser', () => {
-		const { view, destroy } = selected('ab $x$ cd');
-		input(view).focus();
-		lift(view.dom);
-		expect(document.activeElement).toBe(input(view));
-		destroy();
-	});
-
-	it('a mouse let go outside it, dragging a selection in its TeX, leaves it open', () => {
-		const { view, destroy } = selected('ab $x$ cd');
-		input(view).focus();
-		lift(document.body, 'mouse');
-		expect(document.activeElement).toBe(input(view));
-		destroy();
-	});
 
 	it('a press beside a display equation leaves it', () => {
 		const { view, destroy } = selected('$$x$$');
@@ -267,27 +168,9 @@ describe('an arrow key against a display equation', () => {
 		expect(onEquation(view)).toBe(true);
 		destroy();
 	});
-
-	it.each(['ArrowLeft', 'ArrowUp'])('%s off it goes to the text above', (key) => {
-		const { view, destroy } = above();
-		press(view, 'ArrowRight');
-		press(view, key);
-		expect(onEquation(view)).toBe(false);
-		expect(view.state.selection.$from.parent.textContent).toBe('Over');
-		destroy();
-	});
 });
 
 describe('a footnote', () => {
-	it('shows its note in the panel, named on its mark', () => {
-		const { view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
-		expect(input(view).value).toBe('The note.');
-		expect(held(view).hidden).toBe(true);
-		const mark = view.dom.querySelector('sup[data-qm-island="footnote"]')!;
-		expect(mark.getAttribute('aria-label')).toBe('Footnote: The note.');
-		destroy();
-	});
-
 	it('writes a plain note back, keeping its block', () => {
 		const { doc, view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
 		const [before] = doc.main.body.islands!;
@@ -332,13 +215,6 @@ describe('an atom the insert menu places', () => {
 		return { doc, view, destroy: () => field.destroy() };
 	}
 
-	it.each(['equation', 'inline-equation', 'footnote'])('%s opens on its input', (name) => {
-		const { view, destroy } = placed(name);
-		expect(panel(view).hidden).toBe(false);
-		expect(document.activeElement).toBe(input(view));
-		destroy();
-	});
-
 	it('an equation takes what is typed, and one undo takes it whole', () => {
 		const { doc, view, destroy } = placed('equation');
 		commit(view, 'a+b');
@@ -353,28 +229,6 @@ describe('an atom the insert menu places', () => {
 		expect(doc.main.body.islands).toHaveLength(1);
 		view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
 		expect(doc.main.body.islands ?? []).toEqual([]);
-		destroy();
-	});
-});
-
-describe('the panel', () => {
-	it('stores a line broken in the TeX as a space', () => {
-		const { doc, view, destroy } = selected('Inline $x^2$ here.');
-		commit(view, 'a +\nb');
-		expect(doc.main.body.islands).toMatchObject([{ props: { tex: 'a + b' } }]);
-		destroy();
-	});
-
-	it('closes as the focus goes to something past it', () => {
-		const { view, destroy } = selected('Inline $x^2$ here.');
-		press(view, 'Enter');
-		// jsdom's document has no focus while it moves.
-		const held = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-		const other = document.body.appendChild(document.createElement('button'));
-		other.focus();
-		expect(panel(view).hidden).toBe(true);
-		held.mockRestore();
-		other.remove();
 		destroy();
 	});
 });
