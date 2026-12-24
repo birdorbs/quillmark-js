@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+**`leave()` waits for what is typed while it saves.** An edit still queued for the log as the last save landed was dropped without a word.
+
+**`localLog` with no room to compact goes on.** An append whose entry was stored but whose compaction found the storage full was reported as failed, written again on each retry, and ended the session as lost.
+
 **A save waits for the log.** A save made while an edit was on its way stored the edit, and where the log then refused it or the session ended, the saved Document held what no other client had. `save()` now answers once the log has taken every edit made before it, or `false` where the session ends first.
 
 **A refused value goes with its card.** Removing a card that held a remote value the Document refused left the binding holding it, so the client never saved again.

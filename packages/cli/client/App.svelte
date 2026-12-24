@@ -306,6 +306,8 @@
 		// A boot and a repack answer no press, so neither moves the focus.
 		const pressed = phase.kind !== 'booting' && !repacked;
 		phase = { kind: 'opening', ref };
+		// A repack that lands before this open does carries the same text.
+		held = typeof carry === 'string' ? carry : undefined;
 		const previous = open;
 		open = undefined;
 		live = undefined;
@@ -338,7 +340,6 @@
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
 			// why. The document waits it out as text.
-			held = typeof carry === 'string' ? carry : undefined;
 			thrown = diagnosticsOf(err);
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
@@ -526,7 +527,6 @@
 	 */
 	async function reload(): Promise<void> {
 		repacked = true;
-		const carry = open ? open.doc.toMarkdown() : held;
 		let next: Catalog;
 		try {
 			quiver = await openQuiver();
@@ -538,6 +538,9 @@
 			return;
 		}
 		if (swapped && resolved(quiver, swapped.asked)) swapped = undefined;
+		// Read once the quiver is in: the author types on while it is fetched.
+		commitFocused();
+		const carry = open ? open.doc.toMarkdown() : held;
 		const at = picked;
 		if (at && next.quills.some((q) => q.name === at.name && q.versions.includes(at.version)))
 			return mount(`${at.name}@${at.version}`, carry);
@@ -555,7 +558,24 @@
 	// The app keeps an edited document, so the browser asks before it unloads only where
 	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
 	function beforeUnload(event: BeforeUnloadEvent): void {
-		if (stores && edited && (!kept || unsaved)) event.preventDefault();
+		saveNow();
+		if (stores && ((edited && !kept) || refused.length)) event.preventDefault();
+	}
+
+	/** Write what the focused control holds until it is left, a number or an equation half typed. */
+	function commitFocused(): void {
+		const at = document.activeElement;
+		if (at instanceof HTMLElement && at.closest('.qm-pane, .doc-name')) at.blur();
+	}
+
+	function saveNow(): void {
+		commitFocused();
+		flush();
+	}
+
+	/** A hidden page may never run again: a phone ends one with no word to it. */
+	function hidden(): void {
+		if (document.visibilityState === 'hidden') flush();
 	}
 
 	/** A pick from the picker: the reader chose, so a missed link is no longer the news. */
@@ -590,9 +610,14 @@
 	/** Whether the deleted document was the one on screen, which Undo opens again. */
 	let undidOpen = false;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
-	/** Whether the browser refused the last save, as a full store does; said until one lands. */
-	let unsaved = $state.raw(false);
-	let keeping = false;
+	/** The document on screen between its first edit and the browser taking it. */
+	let making: Kept | undefined;
+	/** The documents whose last save the browser refused, as a full store does, each as that save
+	 *  had it: held for the tab, on screen or not, until one lands. */
+	let refused = $state.raw<Kept[]>([]);
+	/** The one the head speaks of: the document on screen before any other. */
+	const unsaved = $derived(refused.find((d) => d.id === onScreen) ?? refused[0]);
+	let onScreen = $state.raw<string | undefined>();
 	/** A link that did not open, said until the next edit or pick: `damaged` where it does not
 	 *  carry the document it was made with, `unopened` where that document did not open here. */
 	let badLink = $state.raw<'damaged' | 'unopened' | undefined>();
@@ -623,7 +648,9 @@
 
 	/** Let go of the document on screen, so the next open is not this tab's to reload. */
 	function leave(): void {
-		flush();
+		saveNow();
+		making = undefined;
+		onScreen = undefined;
 		if (!author && !stores && edited && open && picked) aside.set(picked.name, open.doc.toStored());
 		holding?.release();
 		holding = undefined;
@@ -706,6 +733,7 @@
 		picked = next.at;
 		held = undefined;
 		kept = mine;
+		onScreen = mine?.id;
 		holding = stolen ? undefined : taken;
 		readOnly = mine !== undefined && !holding;
 		if (mine) drawer.sayTabDocument(mine.id);
@@ -715,7 +743,7 @@
 
 	async function openKept(doc: Kept): Promise<void> {
 		drawerOpen = false;
-		if (doc.id === kept?.id) return;
+		if (doc.id === onScreen) return;
 		await openStored(doc.stored, { doc });
 	}
 
@@ -732,19 +760,35 @@
 
 	/** Put `doc` in the drawer. Answers whether the browser took it. */
 	async function store(doc: Kept): Promise<boolean> {
-		unsaved = await drawer.put(doc).then(
-			() => false,
-			() => true
+		const took = await drawer.put(doc).then(
+			() => true,
+			() => false
 		);
-		return !unsaved;
+		refused = [...refused.filter((d) => d.id !== doc.id), ...(took ? [] : [doc])];
+		if (took) retry();
+		return took;
 	}
 
-	/** The first edit: the document on screen becomes the reader's. */
+	/** Try the refused saves again, the browser having room. The document on screen saves as it
+	 *  stands, so an older copy of it never lands over a newer, and one another tab has saved
+	 *  since is that tab's. */
+	function retry(): void {
+		for (const doc of refused) {
+			if (doc.id === onScreen) continue;
+			void latest(doc).then((now) => {
+				if (doc.id === onScreen || !refused.includes(doc)) return;
+				if (now === doc) void store(doc);
+				else refused = refused.filter((d) => d !== doc);
+			});
+		}
+	}
+
+	/** The document on screen becomes the reader's, at its first edit. */
 	async function keep(): Promise<void> {
 		const at = open;
-		if (!at || !picked) return;
+		if (!at || !picked || kept || making) return;
 		const now = Date.now();
-		const doc: Kept = {
+		making = {
 			id: drawer.newId(),
 			quill: picked.name,
 			name: sentName ?? '',
@@ -753,30 +797,47 @@
 			edited: now,
 			...(linked ? { link: linked } : {})
 		};
-		if (!(await store(doc)) || open !== at) return;
-		kept = doc;
+		onScreen = making.id;
+		await firstSave(making);
+	}
+
+	/** Save the document in the making; the head names it once the browser takes it. */
+	async function firstSave(doc: Kept): Promise<void> {
+		if (!(await store(doc)) || making?.id !== doc.id) return;
+		kept = making;
+		making = undefined;
 		asSent = undefined;
 		linked = undefined;
 		sentName = undefined;
 		drawer.persist();
 		drawer.sayTabDocument(doc.id);
 		dropFragment();
-		holding = await hold(doc.id, false, lost);
+		const taken = await hold(doc.id, false, () => {
+			if (kept?.id === doc.id) lost();
+		});
+		if (kept?.id === doc.id) holding = taken;
+		else taken?.release();
 	}
 
 	function flush(): void {
 		if (saveTimer === undefined) return;
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
-		const at = open;
-		if (!kept || !at || readOnly) return;
-		kept = { ...kept, stored: at.doc.toStored(), edited: Date.now() };
-		void store(kept);
+		const doc = kept ?? making;
+		if (!doc || !open || readOnly) return;
+		const now = { ...doc, stored: open.doc.toStored(), edited: Date.now() };
+		if (kept) {
+			kept = now;
+			void store(now);
+		} else {
+			making = now;
+			void firstSave(now);
+		}
 	}
 
+	/** Not put off by the next edit, so typing without a pause is saved as it goes. */
 	function saveSoon(): void {
-		clearTimeout(saveTimer);
-		saveTimer = setTimeout(flush, 400);
+		saveTimer ??= setTimeout(flush, 400);
 	}
 
 	function rename(name: string): void {
@@ -818,13 +879,26 @@
 			return;
 		}
 		flush();
-		shelf = await drawer.list().catch(() => []);
+		shelf = await listed();
 		drawerOpen = true;
 	}
 
-	/** `doc` as the drawer holds it now: another tab may have saved it since it was listed. */
-	const latest = async (doc: Kept): Promise<Kept> =>
-		(await drawer.get(doc.id).catch(() => undefined)) ?? doc;
+	/** `doc` as last saved: by another tab since it was listed, or by this one where the browser
+	 *  refused it. */
+	async function latest(doc: Kept): Promise<Kept> {
+		const saved = await drawer.get(doc.id).catch(() => undefined);
+		const here = refused.find((d) => d.id === doc.id);
+		if (here && !(saved && saved.edited > here.edited)) return here;
+		return saved ?? doc;
+	}
+
+	/** The reader's documents, newest edit first, each refused save in place of what it was to
+	 *  replace. */
+	async function listed(): Promise<Kept[]> {
+		const all = await drawer.list().catch(() => []);
+		const saved = all.filter((d) => !refused.some((r) => r.id === d.id));
+		return [...refused, ...saved].sort((a, b) => b.edited - a.edited);
+	}
 
 	async function duplicate(doc: Kept): Promise<void> {
 		flush();
@@ -833,7 +907,7 @@
 			id: drawer.newId(),
 			quill: doc.quill,
 			name: `${nameOf(doc)} copy`,
-			stored: doc.id === kept?.id ? kept.stored : (await latest(doc)).stored,
+			stored: ((doc.id === onScreen && (kept ?? making)) || (await latest(doc))).stored,
 			made: now,
 			edited: now
 		};
@@ -841,14 +915,24 @@
 	}
 
 	async function trash(doc: Kept): Promise<void> {
+		saveNow();
 		const saved = await latest(doc);
 		await drawer.remove(doc.id);
+		refused = refused.filter((d) => d.id !== doc.id);
 		shelf = shelf.filter((d) => d.id !== doc.id);
 		// The open one as it stands, edits since the drawer was listed included.
-		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : saved;
+		undone =
+			doc.id === onScreen && open
+				? { ...(kept ?? making ?? saved), stored: open.doc.toStored() }
+				: saved;
 		said = undefined;
-		undidOpen = doc.id === kept?.id;
-		if (!undidOpen) return;
+		undidOpen = doc.id === onScreen;
+		if (!undidOpen) {
+			// The delete made room.
+			retry();
+			if (refused.some((d) => d.id === onScreen)) saveSoon();
+			return;
+		}
 		// The next document opens in its place, so what is on screen is still the reader's.
 		clearTimeout(saveTimer);
 		saveTimer = undefined;
@@ -864,7 +948,7 @@
 		if (!doc || !(await store(doc))) return;
 		undone = undefined;
 		toastHeld = false;
-		shelf = await drawer.list();
+		shelf = await listed();
 		if (!undidOpen) return refocus(docsToggle);
 		await openStored(doc.stored, { doc });
 		drawerOpen = true;
@@ -905,9 +989,7 @@
 			return;
 		}
 		flush();
-		const same = (await drawer.list().catch(() => [])).find(
-			(d) => d.stored === stored || d.stored === landed
-		);
+		const same = (await listed()).find((d) => d.stored === stored || d.stored === landed);
 		if (same) return openKept(same);
 		const landedIn = await openStored(stored, { name: nameOfFile(file.name) || undefined });
 		if (landedIn && open) await keep();
@@ -1068,17 +1150,16 @@
 
 	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
-		const first = edit();
+		edit();
 		open?.ws.editor.onChange(change);
-		saveEdit(first);
+		saveEdit();
 	}
 
 	/** What any write to the document clears. The carry's diagnostics describe the document as
 	 *  it arrived; an edit makes them history, and the schema producer speaks for it from here.
 	 *  The last emit's refusal goes with them, being about the document that was in hand when
-	 *  it ran. Answers whether this write is the document's first. */
-	function edit(): boolean {
-		const first = !edited;
+	 *  it ran. */
+	function edit(): void {
 		edited = true;
 		missed = undefined;
 		swapped = undefined;
@@ -1088,20 +1169,13 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
-		return first;
 	}
 
-	/** Save the reader's write; the document's `first` write keeps it before the save, and where
-	 *  the browser refused that, the next one tries again. */
-	function saveEdit(first: boolean): void {
+	/** Save the reader's write; the document's first one keeps it. */
+	function saveEdit(): void {
 		if (!stores || readOnly) return;
-		if (kept) saveSoon();
-		else if ((first || unsaved) && !keeping) {
-			keeping = true;
-			void keep()
-				.finally(() => (keeping = false))
-				.then(saveSoon);
-		}
+		if (kept || making) saveSoon();
+		else void keep();
 	}
 
 	/** The caret and the reveal together: under the threshold a caret placed in the hidden
@@ -1173,13 +1247,14 @@
 
 <svelte:window
 	onbeforeunload={beforeUnload}
-	onpagehide={flush}
+	onpagehide={saveNow}
 	onhashchange={() => !author && void openLink()}
 	onkeydown={printKey}
 	ondragover={dragOver}
 	ondropcapture={(e) => dropping(e, true)}
 	ondrop={(e) => dropping(e, false)}
 />
+<svelte:document onvisibilitychange={hidden} />
 
 {#snippet unopened(why: 'damaged' | 'unopened')}
 	<span class="qm-status" data-testid="bad-link"
@@ -1278,8 +1353,10 @@
 				>
 			{:else if unsaved}
 				<span class="qm-status qm-status-error" data-testid="unsaved"
-					>Not saved. This browser is out of space or blocking storage. Download an editable copy to
-					keep it.</span
+					>{unsaved.id === onScreen ? 'Not saved.' : `“${nameOf(unsaved)}” is not saved.`} This browser
+					is out of space or blocking storage. {unsaved.id === onScreen
+						? 'Download an editable copy to keep it.'
+						: 'Open it and download an editable copy to keep it.'}</span
 				>
 			{:else if badImage}
 				<span class="qm-status" data-testid="bad-image">{badImage}</span>
@@ -1509,7 +1586,7 @@
 			{#if drawerOpen}
 				<Drawer
 					docs={shelf}
-					current={kept?.id}
+					current={onScreen}
 					{forms}
 					{nameOf}
 					{labelOf}

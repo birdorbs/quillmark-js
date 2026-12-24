@@ -149,12 +149,12 @@ const REOPEN = `(async () => {
 	return (await until(() => document.activeElement !== document.body)) !== null;
 })()`;
 
-/** Fail every save as a full store does, at the commit, until `HEAL`. */
+/** Fail every save, as a full store does, until `HEAL`. */
 const BREAK = `(() => {
 	const put = IDBObjectStore.prototype.put;
 	IDBObjectStore.prototype.put = function (...args) {
 		const req = put.apply(this, args);
-		req.addEventListener('success', () => this.transaction.abort());
+		this.transaction.abort();
 		return req;
 	};
 	window.healed = () => (IDBObjectStore.prototype.put = put);

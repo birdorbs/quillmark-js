@@ -26,33 +26,52 @@ export function newId(): string {
 
 let opening: Promise<IDBDatabase> | undefined;
 
-/** One database per base, so two apps on one origin keep apart. */
+/** One database per base, so two apps on one origin keep apart. One that would not open, or
+ *  that the browser closed, is opened afresh by the next to ask. */
 function db(): Promise<IDBDatabase> {
-	opening ??= new Promise((resolve, reject) => {
+	opening ??= new Promise<IDBDatabase>((resolve, reject) => {
 		const req = indexedDB.open(`quillmark:${new URL('.', document.baseURI).pathname}`, 1);
 		req.onupgradeneeded = () => {
 			const store = req.result.createObjectStore(STORE, { keyPath: 'id' });
 			store.createIndex('link', 'link');
 		};
-		req.onsuccess = () => resolve(req.result);
+		req.onsuccess = () => {
+			req.result.onclose = () => (opening = undefined);
+			resolve(req.result);
+		};
 		req.onerror = () => reject(req.error);
+	}).catch((err: unknown) => {
+		opening = undefined;
+		throw err;
 	});
 	return opening;
+}
+
+async function transaction(mode: IDBTransactionMode): Promise<IDBTransaction> {
+	const d = await db();
+	try {
+		return d.transaction(STORE, mode);
+	} catch {
+		// Safari drops a connection without closing it.
+		opening = undefined;
+		return (await db()).transaction(STORE, mode);
+	}
 }
 
 function run<T>(
 	mode: IDBTransactionMode,
 	act: (store: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
-	return db().then(
-		(d) =>
+	return transaction(mode).then(
+		(tx) =>
 			new Promise<T>((resolve, reject) => {
-				const tx = d.transaction(STORE, mode);
 				const req = act(tx.objectStore(STORE));
 				tx.oncomplete = () => resolve(req.result);
 				tx.onerror = () => reject(tx.error);
 				// A full store fails the commit, after every request in it succeeded.
 				tx.onabort = () => reject(tx.error);
+				// Asked for here, since a page on its way out does not live to commit on its own.
+				tx.commit();
 			})
 	);
 }

@@ -12,6 +12,8 @@ class Origin {
 	readonly tabs: EventTarget[] = [];
 	/** A full storage: every new log entry throws, as `localStorage` past its quota does. */
 	full = false;
+	/** The longest log entry it has room for. */
+	room = Infinity;
 
 	tab(): { storage: Storage; events: EventTarget } {
 		const events = new EventTarget();
@@ -28,7 +30,7 @@ class Origin {
 			key: (i) => [...data.keys()][i] ?? null,
 			getItem: (k) => data.get(k) ?? null,
 			setItem: (k, v) => {
-				if (this.full && k.includes(':log:'))
+				if (k.includes(':log:') && (this.full || v.length > this.room))
 					throw new DOMException('the quota has been exceeded', 'QuotaExceededError');
 				data.set(k, String(v));
 				fire(k);
@@ -349,6 +351,56 @@ describe('sessions', () => {
 		const b = await open(origin).join();
 		expect(b.epoch).toBe(a.epoch);
 		expect(text(b).startsWith('kept ')).toBe(true);
+	});
+
+	it('keeps what is typed while a session is being left', async () => {
+		const origin = new Origin();
+		const log = localLog({ room: 'r', ...origin.tab() });
+		let typed = Promise.resolve();
+		const a = await joinSession({
+			log: {
+				...log,
+				append: async (...entry) => {
+					await wait(30);
+					return log.append(...entry);
+				},
+				save: async (saved) => {
+					await typed;
+					return log.save(saved);
+				}
+			},
+			quill: quill(),
+			initial: () => quill().exampleDocument()!,
+			saveDelay: 60_000
+		});
+		let answer!: () => void;
+		typed = new Promise((ok) => (answer = ok));
+		const left = a.leave();
+		await settle();
+		type(a, 'sent ');
+		await settle();
+		type(a, 'queued ');
+		answer();
+		await left;
+		expect(text(await open(origin).join()).startsWith('queued sent ')).toBe(true);
+	});
+
+	it('goes on taking edits where the store has no room to compact', async () => {
+		const origin = new Origin();
+		const tab = open(origin, { compactAt: 2, retry: [1] });
+		const a = await tab.join();
+		type(a, 'one ');
+		await settle();
+		origin.room = Math.max(
+			...[...origin.data].filter(([k]) => k.includes(':log:')).map(([, v]) => v.length + 8)
+		);
+		for (let i = 0; i < 4; i++) {
+			type(a, `${i} `);
+			await settle();
+		}
+		await wait(20);
+		expect(tab.ended.lost).toBeUndefined();
+		expect(snapshot((await open(origin).join()).doc)).toBe(snapshot(a.doc));
 	});
 
 	it('compacts the log and still joins to the same state', async () => {
