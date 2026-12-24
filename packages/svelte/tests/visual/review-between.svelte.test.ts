@@ -5,21 +5,37 @@
 // it alone.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
+import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween, reviewRevised } from '$lib/visual/proposals';
 import { sameValue } from '$lib/visual/review';
 import { fieldValues } from '$lib/visual/structure';
-import { core, quill, example } from '../helpers/fixtures.js';
-import { mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { core, cut, example } from '../helpers/fixtures.js';
+import { between, mountReview, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(
+	[
+		'title',
+		'subtitle',
+		'signature_block',
+		'contributors',
+		'contact',
+		'authors',
+		'abstract',
+		'columns'
+	],
+	['section', 'note', 'signoff', 'figure']
+);
 
 afterEach(unmountAll);
+
+const bodyOf = (d: Document): string[] => d.blocks({}).map((b) => b.markdown);
 
 /** A writer's answer over `base`: words of the body and of a block rich text field rewritten
  *  and added, a one-line rich text field, a text cell, a list's member, a record's cell and a
  *  number changed, a card added and a card taken out. */
 function answered(base: Document): Document {
 	const answer = base.clone();
-	const write = quill().writer(answer);
+	const write = q.writer(answer);
 	write.set('title', 'The Serifton Branch Handbook, *Reviewed*');
 	write.set('subtitle', 'Birdorbs Paper Company, for all staff');
 	write.set('signature_block', ['M. DOWNSCOTT', 'Regional Manager', 'Analyst']);
@@ -46,14 +62,10 @@ function answered(base: Document): Document {
 
 describe('an answer’s review list', () => {
 	it('is drawn whole over the document its writer read, and accepted it is the answer', async () => {
-		const doc = example();
+		const doc = example(q);
 		const answer = answered(doc);
-		const { items } = proposalsBetween(quill(), doc, answer);
-		const drawn: ReviewDrawn[] = [];
-		const { editor } = mountEditor(quill(), doc, {
-			review: items,
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		const { items } = proposalsBetween(q, doc, answer);
+		const { editor, drawn } = mountReview(q, doc, items);
 		await settle();
 		const report = drawn.at(-1)!;
 		expect(report.undrawn).toEqual([]);
@@ -78,19 +90,15 @@ describe('an answer’s review list', () => {
 
 describe('a record or list the answer writes past what a list item names', () => {
 	it('is drawn place by place, and accepted it is the answer', async () => {
-		const doc = example();
+		const doc = example(q);
 		const answer = doc.clone();
-		const write = quill().writer(answer);
+		const write = q.writer(answer);
 		write.set('contact', { name: 'Jim', email: 'g@example.org' });
 		write.set('authors', ['Mark Downscott', 'Dwight Space', 'Jim Helvetica']);
 		expect(doc.getStored('contact')).toBeUndefined();
-		const { items } = proposalsBetween(quill(), doc, answer);
+		const { items } = proposalsBetween(q, doc, answer);
 		expect(items.every((item) => 'field' in item && /[.[]/.test(item.field.slice(5)))).toBe(true);
-		const drawn: ReviewDrawn[] = [];
-		const { editor } = mountEditor(quill(), doc, {
-			review: items,
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		const { editor, drawn } = mountReview(q, doc, items);
 		await settle();
 		expect(drawn.at(-1)!.undrawn).toEqual([]);
 		expect(drawn.at(-1)!.outdated).toEqual([]);
@@ -103,15 +111,11 @@ describe('a record or list the answer writes past what a list item names', () =>
 	});
 
 	it('takes out every member the answer removes, each found where the removals before it left it', async () => {
-		const doc = example();
+		const doc = example(q);
 		const answer = doc.clone();
-		quill().writer(answer).set('contributors', []);
-		const { items } = proposalsBetween(quill(), doc, answer);
-		const drawn: ReviewDrawn[] = [];
-		const { editor } = mountEditor(quill(), doc, {
-			review: items,
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		q.writer(answer).set('contributors', []);
+		const { items } = proposalsBetween(q, doc, answer);
+		const { editor, drawn } = mountReview(q, doc, items);
 		await settle();
 		expect(editor.answerReview('all', 'accept').length).toBe(items.length);
 		await settle();
@@ -124,7 +128,7 @@ describe('a body the answer rewrites whole', () => {
 	/** A template's body, a paragraph, a bullet holding a bullet and two paragraphs, rewritten as
 	 *  the first paragraph rewritten, the rest taken out, and two paragraphs added after it. */
 	function rewritten(): { doc: Document; answer: Document; items: ReviewItem[] } {
-		const doc = example();
+		const doc = example(q);
 		doc.replace(
 			{},
 			core.importMarkdown(
@@ -138,15 +142,13 @@ describe('a body the answer rewrites whole', () => {
 			...rest.map((id) => ({ op: 'delete' as const, id })),
 			{ op: 'insertAfter', id: first, markdown: 'Two.\n\nThree.' }
 		]);
-		let n = 0;
-		return { doc, answer, items: proposalsBetween(quill(), doc, answer, () => `p${n++}`).items };
+		return { doc, answer, items: between(q, doc, answer) };
 	}
-	const bodyOf = (d: Document): string[] => d.blocks({}).map((b) => b.markdown);
 
 	it('accepted whole is the answer, and one ⌘Z takes it back', async () => {
 		const { doc, answer, items } = rewritten();
 		const base = bodyOf(doc);
-		const { editor, target } = mountEditor(quill(), doc, { review: items });
+		const { editor, target } = mountReview(q, doc, items);
 		await settle();
 		expect(editor.answerReview('all', 'accept').length).toBe(items.length);
 		await settle();
@@ -158,7 +160,7 @@ describe('a body the answer rewrites whole', () => {
 
 	it('accepted one item at a time is the answer, last item first', async () => {
 		const { doc, answer, items } = rewritten();
-		const { editor } = mountEditor(quill(), doc, { review: items });
+		const { editor } = mountReview(q, doc, items);
 		await settle();
 		for (const { id } of items.toReversed())
 			expect(editor.answerReview([id], 'accept'), id).toEqual([id]);
@@ -168,16 +170,10 @@ describe('a body the answer rewrites whole', () => {
 
 describe('the host’s list', () => {
 	it('is set once and cleared once, the editor drawing each answer while it stands', async () => {
-		const doc = example();
-		const { items } = proposalsBetween(quill(), doc, answered(doc));
+		const doc = example(q);
+		const { items } = proposalsBetween(q, doc, answered(doc));
 		const [first, second] = items.map((item) => item.id);
-		const drawn: ReviewDrawn[] = [];
-		const events: ReviewEvent[] = [];
-		const { target, editor, props } = mountEditor(quill(), doc, {
-			review: items,
-			onReview: (e) => events.push(e),
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		const { target, editor, props, drawn, events } = mountReview(q, doc, items);
 		await settle();
 		expect(drawn.at(-1)?.open).toHaveLength(items.length);
 
@@ -216,14 +212,12 @@ describe('the host’s list', () => {
 });
 
 describe('a body the answer adds to above its first block', () => {
-	const bodyOf = (d: Document): string[] => d.blocks({}).map((b) => b.markdown);
 	const ahead = (added: string, first = (md: string) => md) => {
-		const doc = example();
+		const doc = example(q);
 		const [lead, ...rest] = doc.toMarkdown({}).split('\n\n');
 		const answer = doc.clone();
 		answer.revise({}, [added, first(lead), ...rest].join('\n\n'));
-		let n = 0;
-		return { doc, answer, items: proposalsBetween(quill(), doc, answer, () => `p${n++}`).items };
+		return { doc, answer, items: between(q, doc, answer) };
 	};
 
 	it.each([
@@ -234,7 +228,7 @@ describe('a body the answer adds to above its first block', () => {
 		const { doc, answer, items } = ahead(added);
 		const first = doc.blocks({})[0].id;
 		expect(items).toMatchObject([{ insert: { before: first }, after: added }]);
-		const { editor, target } = mountEditor(quill(), doc, { review: items });
+		const { editor, target } = mountReview(q, doc, items);
 		await settle();
 		expect(target.querySelector('.qm-review-del')).toBeNull();
 		expect(editor.answerReview(['p0'], 'accept')).toEqual(['p0']);
@@ -250,8 +244,8 @@ describe('a body the answer adds to above its first block', () => {
 			{ insert: { before: first }, after: '## Purpose' }
 		]);
 		for (const order of [items, items.toReversed()]) {
-			const doc = example();
-			const { editor } = mountEditor(quill(), doc, { review: items });
+			const doc = example(q);
+			const { editor } = mountReview(q, doc, items);
 			await settle();
 			for (const { id } of order) expect(editor.answerReview([id], 'accept'), id).toEqual([id]);
 			await settle();
@@ -261,7 +255,7 @@ describe('a body the answer adds to above its first block', () => {
 	});
 
 	it('draws what is added after a block a rewrite retypes, once the rewrite is taken', async () => {
-		const doc = example();
+		const doc = example(q);
 		const [first] = doc.blocks({});
 		const items: ReviewItem[] = [
 			{
@@ -273,11 +267,7 @@ describe('a body the answer adds to above its first block', () => {
 			},
 			{ id: 'p1', field: 'main.body', insert: { after: first.id }, after: first.markdown }
 		];
-		const drawn: ReviewDrawn[] = [];
-		const { editor } = mountEditor(quill(), doc, {
-			review: items,
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		const { editor, drawn } = mountReview(q, doc, items);
 		await settle();
 		expect(editor.answerReview(['p0'], 'accept')).toEqual(['p0']);
 		await settle();
@@ -288,33 +278,25 @@ describe('a body the answer adds to above its first block', () => {
 });
 
 describe('a list held through a revise that writes above the first block', () => {
-	const bodyOf = (d: Document): string[] => d.blocks({}).map((b) => b.markdown);
 	const held = (rewrite: (md: string) => string) => {
-		const doc = example();
+		const doc = example(q);
 		const [first, second] = doc.blocks({});
 		const answer = doc.clone();
 		answer.applyBlocks({}, [
 			{ op: 'replace', id: first.id, markdown: rewrite(first.markdown) },
 			{ op: 'insertAfter', id: first.id, markdown: 'A paragraph the writer adds.' }
 		]);
-		let n = 0;
-		const { items } = proposalsBetween(quill(), doc, answer, () => `p${n++}`);
+		const items = between(q, doc, answer);
 		const was = doc.clone();
 		const added = 'A paragraph the reader adds.';
 		const md = doc.toMarkdown();
-		quill()
-			.writer(doc)
-			.reviseDocument(md.replace(first.markdown, `${added}\n\n${first.markdown}`));
+		q.writer(doc).reviseDocument(md.replace(first.markdown, `${added}\n\n${first.markdown}`));
 		return { doc, items: reviewRevised(items, was, doc), added, first, second };
 	};
 
 	it('draws over the paragraph it read, and accepted keeps what the reader wrote', async () => {
 		const { doc, items, added, first, second } = held((md) => md.replace('little', 'much'));
-		const drawn: ReviewDrawn[] = [];
-		const { editor } = mountEditor(quill(), doc, {
-			review: items,
-			onReviewDrawn: (d) => drawn.push(d)
-		});
+		const { editor, drawn } = mountReview(q, doc, items);
 		await settle();
 		expect(drawn.at(-1)).toMatchObject({ outdated: [], undrawn: [] });
 		expect(editor.answerReview('all', 'accept')).toHaveLength(items.length);

@@ -13,8 +13,6 @@ import { render, withAdoptHints } from '../src/render.js';
 import { quillAtPath } from '../src/quill/target.js';
 import { scratch } from './helpers/collection.js';
 
-const RENDER_MS = 120_000;
-
 const temp = scratch('quillmark-render-hints-');
 afterEach(() => temp.cleanup());
 
@@ -60,29 +58,25 @@ describe('render hints', () => {
 		expect(hinted!.hint).toBe('`npx quillmark adopt` adds it');
 	});
 
-	it(
-		'names adopt for a family it carries, and assets/fonts/ for one it does not',
-		async () => {
-			const [carried] = (await typstFonts()).families.map(({ name }) => name);
-			const cwd = await quillIn(
-				`#text(font: "${carried}")[carried]\n#text(font: "Nosuch Family")[elsewhere]\n`
-			);
-			const { diagnostics } = await render({
-				quill: quillAtPath('src', cwd),
-				blank: false,
-				out: 'out.pdf',
-				fonts: [],
-				cwd
-			});
-			const hintOf = (family: string): string | undefined =>
-				diagnostics.find((d) => d.message.toLowerCase().endsWith(family.toLowerCase()))?.hint;
-			expect(hintOf(carried!)).toContain('`npx quillmark adopt src`');
-			expect(hintOf('Nosuch Family')).toMatch(/in src\/assets\/fonts\/$/);
+	it('names adopt for a family it carries, and assets/fonts/ for one it does not', async () => {
+		const [carried] = (await typstFonts()).families.map(({ name }) => name);
+		const cwd = await quillIn(
+			`#text(font: "${carried}")[carried]\n#text(font: "Nosuch Family")[elsewhere]\n`
+		);
+		const { diagnostics } = await render({
+			quill: quillAtPath('src', cwd),
+			blank: false,
+			out: 'out.pdf',
+			fonts: [],
+			cwd
+		});
+		const hintOf = (family: string): string | undefined =>
+			diagnostics.find((d) => d.message.toLowerCase().endsWith(family.toLowerCase()))?.hint;
+		expect(hintOf(carried!)).toContain('`npx quillmark adopt src`');
+		expect(hintOf('Nosuch Family')).toMatch(/in src\/assets\/fonts\/$/);
 
-			const checked = await checkQuill(new Engine(), quillAtPath('src', cwd), cwd);
-			for (const family of [carried!, 'Nosuch Family'])
-				expect(checked.diagnostics.map((d) => d.hint)).toContain(hintOf(family));
-		},
-		RENDER_MS
-	);
+		const checked = await checkQuill(new Engine(), quillAtPath('src', cwd), cwd);
+		for (const family of [carried!, 'Nosuch Family'])
+			expect(checked.diagnostics.map((d) => d.hint)).toContain(hintOf(family));
+	});
 });

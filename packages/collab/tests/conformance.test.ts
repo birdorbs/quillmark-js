@@ -3,6 +3,7 @@ import * as Y from 'yjs';
 import { checkServerStore, type Caller } from '../src/conformance.js';
 import { localLog } from '../src/local.js';
 import { type Appended, type Opened, type SessionLog } from '../src/session.js';
+import { memoryStorage } from './helpers.js';
 
 const MAX = 1 << 12;
 
@@ -78,25 +79,15 @@ describe('the server-store conformance check', () => {
 	});
 
 	it("fails a store that takes the client's word, as Web Storage must", async () => {
-		const tabs = new Map<string, Map<string, string>>();
+		const rooms = new Map<string, Storage>();
 		const storage = (room: string): Storage => {
-			const data = tabs.get(room) ?? new Map<string, string>();
-			tabs.set(room, data);
-			return {
-				get length() {
-					return data.size;
-				},
-				key: (i) => [...data.keys()][i] ?? null,
-				getItem: (k) => data.get(k) ?? null,
-				setItem: (k, v) => void data.set(k, v),
-				removeItem: (k) => void data.delete(k),
-				clear: () => data.clear()
-			};
+			if (!rooms.has(room)) rooms.set(room, memoryStorage());
+			return rooms.get(room)!;
 		};
 		const failures = await checkServerStore({
 			store: (room) => localLog({ room, storage: storage(room), events: new EventTarget() }),
 			authors: async (room, epoch) =>
-				[...(tabs.get(room)?.keys() ?? [])]
+				Array.from({ length: storage(room).length }, (_, i) => storage(room).key(i)!)
 					.filter((k) => k.includes(`:log:${epoch}:`))
 					.map(() => undefined),
 			maxUpdate: MAX

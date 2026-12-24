@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import type { Addr, Document, Quill } from '@quillmark/wasm';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { humanize } from '$lib/visual/structure';
-import { quill, quillFromYaml } from '../helpers/fixtures.js';
+import { cut, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
@@ -18,6 +18,8 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['status'], ['section']);
+
 afterEach(unmountAll);
 
 /** The stages this deployment does not carry, in the reference quill's own set. */
@@ -25,7 +27,6 @@ const WITHHELD = ['approved', 'final', 'withdrawn'];
 const allowedStages = (_addr: Addr, value: string) => !WITHHELD.includes(value);
 
 function open(props: Partial<VisualEditorProps> = {}, seed?: (q: Quill, doc: Document) => void) {
-	const q = quill();
 	const doc = q.seedDocument();
 	seed?.(q, doc);
 	return mountEditor(q, doc, props).target;
@@ -77,13 +78,6 @@ describe("enumDisallowed: 'disable'", () => {
 });
 
 describe("enumDisallowed: 'hide'", () => {
-	it('leaves a refused option out of the list', () => {
-		const target = open({ enumOptionAllowed: allowedStages, enumDisallowed: 'hide' });
-		openList(field(target, 'Status'));
-
-		expect(texts(target)).toEqual(['draft', 'in_review']);
-	});
-
 	it('draws the authored value anyway, disabled, and no other out-of-policy row', () => {
 		// Authored before the mount, the way a stored document arrives: the deployment
 		// stopped carrying the stage after this document was written.

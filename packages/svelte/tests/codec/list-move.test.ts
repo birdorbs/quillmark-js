@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
-import { md, run, keyDriver, startOf, representable } from './_util.js';
+import { md, run, keyDriver, startOf, representable, posOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
 const { expectPress } = keyDriver(keys);
@@ -11,18 +11,9 @@ const { expectPress } = keyDriver(keys);
 /** A state over `markdown` selecting from the head of `from`'s text to the end of `to`'s. */
 function selecting(markdown: string, from: string, to = from): EditorState {
 	const doc = decode(md(markdown), blockSchema);
-	const find = (text: string, end: boolean) => {
-		let pos = -1;
-		doc.descendants((node, p) => {
-			if (pos < 0 && node.isText && node.text!.includes(text))
-				pos = p + node.text!.indexOf(text) + (end ? text.length : 0);
-			return pos < 0;
-		});
-		return pos;
-	};
 	return EditorState.create({
 		doc,
-		selection: TextSelection.create(doc, find(from, false), find(to, true))
+		selection: TextSelection.create(doc, posOf(doc, from, true), posOf(doc, to))
 	});
 }
 

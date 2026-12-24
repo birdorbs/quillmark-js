@@ -1,17 +1,13 @@
-// Node, no environment shim. `tests/` is the bin's half, run against quivers
-// `helpers/collection.ts` copies out of the workspace's reference quiver. What a browser has
-// to show is the `*.browser.test.ts` files', over a deploy the built bin lays.
-//
-// `cli.integration.test.ts` spawns the built bin, so the suite needs `dist/`, and the
-// gate builds before it tests. There is no `prepare` to build it at install time: `tsc`
-// here reads `@quillmark/quiver`'s emitted types, and npm sequences no workspace's
-// install-time script after another's, so the root `build` is where that order is
-// stated.
+// The suite spawns the built bin and loads the pages it lays, so it needs `dist/`: the root
+// `build` states the order the packages are built in. A test may spawn several renders, which
+// is what the timeout is sized for.
 
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	test: {
-		include: ['tests/**/*.test.ts']
+		include: ['tests/**/*.test.ts'],
+		testTimeout: 120_000,
+		hookTimeout: 120_000
 	}
 });

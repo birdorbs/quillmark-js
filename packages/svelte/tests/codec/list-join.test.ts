@@ -16,16 +16,16 @@ import {
 	representable,
 	startOf,
 	textblocks,
-	docOf
+	docOf,
+	li,
+	ol,
+	p,
+	type,
+	ul
 } from './_util.js';
 
 const { expectPress, press } = keyDriver(bodyKeymap(blockSchema));
 
-const n = blockSchema.nodes;
-const p = (text?: string) => n.paragraph.create(null, text ? blockSchema.text(text) : undefined);
-const li = (...blocks: PMNode[]) => n.list_item.create(null, blocks);
-const ol = (...items: PMNode[]) => n.ordered_list.create(null, items);
-const ul = (...items: PMNode[]) => n.bullet_list.create(null, items);
 /** A selection from `from` chars into textblock `first` to `to` chars into `last`. */
 function across(doc: PMNode, first: number, from: number, last: number, to: number): EditorState {
 	const blocks = textblocks(doc);
@@ -73,7 +73,11 @@ describe('taking the line between two lists joins them', () => {
 	});
 
 	it('the list keeps the start the upper one counted from', () => {
-		const typed = docOf(n.ordered_list.create({ start: 4 }, [li(p('a'))]), p(), ol(li(p('c'))));
+		const typed = docOf(
+			blockSchema.nodes.ordered_list.create({ start: 4 }, [li(p('a'))]),
+			p(),
+			ol(li(p('c')))
+		);
 		const next = press(atBlock(typed, 1), 'Backspace');
 		expect(next.doc.childCount).toBe(1);
 		expect(next.doc.child(0).attrs.start).toBe(4);
@@ -116,14 +120,6 @@ describe('a line numbered beside a list joins it', () => {
 				plugins: [inputRulesPlugin(blockSchema)]
 			})
 		});
-	}
-
-	function type(v: EditorView, text: string): void {
-		for (const ch of text) {
-			const { from, to } = v.state.selection;
-			const deflt = () => v.state.tr.insertText(ch, from, to);
-			if (!v.someProp('handleTextInput', (f) => f(v, from, to, ch, deflt))) v.dispatch(deflt());
-		}
 	}
 
 	it('`1. ` on the line above a list', () => {

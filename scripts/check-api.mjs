@@ -1,208 +1,101 @@
-// The public TypeScript surface, held still. Every published package's `exports` entry that
-// names `types` is read off its built declarations for the names it exports, each a value or
-// a type, and compared with the package's committed `api.json`. A name that appears, vanishes,
-// moves between entries or turns from a type into a value is a difference, so it lands only
-// with a reviewed diff of the snapshot. Names only: a signature that changes under a name is
-// review's. Reads `dist/`, so it runs after the build. Zero deps; run via `npm run check:api`,
-// and `npm run check:api -- --write` rewrites the snapshots.
-//
-// The declarations are the ones `tsc` and `svelte-package` emit, read as text: `export *`,
-// `export { … } from`, `export type { … }`, a local `export { … }`, `export default`, and the
-// `export declare` and `export interface`/`type` forms. A re-export without `type` takes its
-// kind from where the name is declared, followed through the files it is imported from. A
-// form this reader does not know is an error rather than a name it skips.
+// The public TypeScript surface, held still: every name each published package's `exports`
+// entries export with types, and whether it is a value or a type, against the package's
+// committed `api.json`. A name that appears, vanishes or changes kind lands only with a
+// reviewed diff of the snapshot; a signature that changes under a name is review's. Reads
+// `dist/`, so it runs after the build. `npm run check:api -- --write` rewrites the snapshots.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { ROOT, decomment, packages, report } from './workspace.mjs';
+import { join, relative } from 'node:path';
+import ts from 'typescript';
+import { ROOT, packages, report } from './workspace.mjs';
 
 const WRITE = process.argv.includes('--write');
 const COMMAND = 'npm run check:api -- --write';
 
 const errors = [];
-const fail = (msg) => errors.push(msg);
 
-/** `./x.js` beside `from`, as the declaration file it names. */
-function resolveFile(from, spec) {
-	const base = join(dirname(from), spec);
-	const tries = [base.replace(/\.js$/, ''), base].flatMap((b) => [
-		`${b}.d.ts`,
-		join(b, 'index.d.ts')
-	]);
-	const hit = tries.find((p) => existsSync(p));
-	if (!hit) throw new Error(`${relative(ROOT, from)}: cannot resolve "${spec}"`);
-	return hit;
-}
+const typeOnly = (declaration) =>
+	ts.isExportSpecifier(declaration) || ts.isImportSpecifier(declaration)
+		? declaration.isTypeOnly || declaration.parent.parent.isTypeOnly
+		: ts.isImportClause(declaration) && declaration.isTypeOnly;
 
-/** `a`, `b as c`, `type d` in a brace list: `[{ name, as, type }]`. */
-function specifiers(list) {
-	return list
-		.split(',')
-		.map((s) => s.trim())
-		.filter(Boolean)
-		.map((s) => {
-			const m = /^(type\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?$/.exec(s);
-			if (!m) throw new Error(`unread specifier "${s}"`);
-			return { name: m[2], as: m[3] ?? m[2], type: !!m[1] };
-		});
-}
-
-const modules = new Map();
-
-/** What one declaration file declares, imports and exports, read once. */
-function read(file) {
-	if (modules.has(file)) return modules.get(file);
-	const text = decomment(readFileSync(file, 'utf8'));
-	const mod = { file, local: new Map(), imports: new Map(), exports: [] };
-	modules.set(file, mod);
-	const kind = (name, k) => {
-		if (mod.local.get(name) !== 'value') mod.local.set(name, k);
-	};
-	const statements = text.split(/;\s*\n|\n(?=export |declare |import |type |interface )/);
-	for (const raw of statements) {
-		const s = raw.trim().replace(/\s+/g, ' ');
-		if (!s) continue;
-		let m;
-		if ((m = /^import (type )?\{([^}]*)\} from ['"]([^'"]+)['"]/.exec(s))) {
-			if (!m[3].startsWith('.')) continue;
-			for (const sp of specifiers(m[2]))
-				mod.imports.set(sp.as, { from: m[3], name: sp.name, type: !!m[1] || sp.type });
-		} else if ((m = /^import (type )?([\w$]+) from ['"]([^'"]+)['"]/.exec(s))) {
-			if (m[3].startsWith('.'))
-				mod.imports.set(m[2], { from: m[3], name: 'default', type: !!m[1] });
-		} else if (/^import /.test(s)) {
-			continue;
-		} else if ((m = /^export \* from ['"]([^'"]+)['"]$/.exec(s))) {
-			mod.exports.push({ star: m[1] });
-		} else if ((m = /^export (type )?\{([^}]*)\}(?: from ['"]([^'"]+)['"])?$/.exec(s))) {
-			for (const sp of specifiers(m[2]))
-				mod.exports.push({ ...sp, type: !!m[1] || sp.type, from: m[3] });
-		} else if ((m = /^export default ([\w$]+)$/.exec(s))) {
-			mod.exports.push({ name: m[1], as: 'default', type: false });
-		} else if (
-			(m =
-				/^(export )?(?:declare )?(?:abstract )?(const|let|var|function|class|enum|namespace|interface|type) ([\w$]+)/.exec(
-					s
-				))
-		) {
-			const k = ['interface', 'type'].includes(m[2]) ? 'type' : 'value';
-			kind(m[3], k);
-			if (m[1]) mod.exports.push({ name: m[3], as: m[3], type: k === 'type', own: true });
-		} else if (/^export /.test(s)) {
-			throw new Error(`${relative(ROOT, file)}: unread export form "${s.slice(0, 80)}"`);
-		}
+/** `value` or `type`: a name is a type where any step from the entry to its declaration is
+ *  type-only, or where it ends on a declaration with no value. */
+function kindOf(checker, symbol) {
+	const { name } = symbol;
+	while (symbol.flags & ts.SymbolFlags.Alias) {
+		if (symbol.declarations.some(typeOnly)) return 'type';
+		symbol = checker.getImmediateAliasedSymbol(symbol);
+		if (!symbol?.declarations) throw new Error(`"${name}" does not resolve`);
 	}
-	return mod;
+	return symbol.flags & ts.SymbolFlags.Value ? 'value' : 'type';
 }
 
-/** Whether `name` in `file` is a value or a type, following imports and re-exports. */
-function kindOf(file, name, seen = new Set()) {
-	const key = `${file}#${name}`;
-	if (seen.has(key)) throw new Error(`${relative(ROOT, file)}: "${name}" re-exports itself`);
-	seen.add(key);
-	const mod = read(file);
-	if (mod.local.has(name) && name !== 'default') return mod.local.get(name);
-	const imported = mod.imports.get(name);
-	if (imported) {
-		if (imported.type) return 'type';
-		return kindOf(resolveFile(file, imported.from), imported.name, seen);
-	}
-	const surface = exportsOf(file);
-	if (surface.has(name)) return surface.get(name);
-	throw new Error(`${relative(ROOT, file)}: cannot find "${name}"`);
-}
-
-const surfaces = new Map();
-
-/** Every name `file` exports, mapped to `value` or `type`. */
-function exportsOf(file) {
-	if (surfaces.has(file)) return surfaces.get(file);
-	const out = new Map();
-	surfaces.set(file, out);
-	const mod = read(file);
-	for (const e of mod.exports) {
-		if (e.star) {
-			for (const [name, k] of exportsOf(resolveFile(file, e.star)))
-				if (name !== 'default') out.set(name, k);
-			continue;
-		}
-		let k;
-		if (e.type) k = 'type';
-		else if (e.own) k = mod.local.get(e.name);
-		else if (e.from) k = kindOf(resolveFile(file, e.from), e.name);
-		else k = kindOf(file, e.name);
-		out.set(e.as, k);
-	}
-	return out;
-}
-
-/** The package's surface: each entry with types, its names sorted, each to its kind. */
+/** Each entry with types, its names sorted, each to its kind. */
 function surfaceOf({ at, json }) {
-	const api = {};
-	for (const [entry, target] of Object.entries(json.exports ?? {})) {
-		const types = typeof target === 'object' ? target.types : undefined;
-		if (!types) continue;
-		const file = join(at, types);
-		if (!existsSync(file)) {
-			fail(`${json.name} "${entry}": ${relative(ROOT, file)} is not built — run \`npm run build\``);
+	const entries = Object.entries(json.exports)
+		.filter(([, target]) => target.types)
+		.map(([entry, target]) => [entry, join(at, target.types)]);
+	for (const [, file] of entries)
+		if (!existsSync(file))
+			throw new Error(`${relative(ROOT, file)} is not built — run \`npm run build\``);
+	const program = ts.createProgram(
+		entries.map(([, file]) => file),
+		{
+			module: ts.ModuleKind.ESNext,
+			moduleResolution: ts.ModuleResolutionKind.Bundler,
+			target: ts.ScriptTarget.ESNext,
+			types: [],
+			noEmit: true
+		}
+	);
+	const checker = program.getTypeChecker();
+	return Object.fromEntries(
+		entries.map(([entry, file]) => {
+			const module = checker.getSymbolAtLocation(program.getSourceFile(file));
+			const names = checker
+				.getExportsOfModule(module)
+				.map((symbol) => [symbol.name, kindOf(checker, symbol)])
+				.sort(([a], [b]) => (a < b ? -1 : 1));
+			return [entry, Object.fromEntries(names)];
+		})
+	);
+}
+
+const lines = (api) =>
+	Object.entries(api).flatMap(([entry, names]) => [
+		`${entry} (the entry)`,
+		...Object.entries(names).map(([name, kind]) => `${entry} ${name} (${kind})`)
+	]);
+
+const published = packages().filter(
+	({ json }) => !json.private && Object.values(json.exports ?? {}).some((target) => target.types)
+);
+for (const pkg of published) {
+	const at = relative(ROOT, join(pkg.at, 'api.json'));
+	try {
+		const api = surfaceOf(pkg);
+		if (WRITE) {
+			writeFileSync(join(ROOT, at), `${JSON.stringify(api, null, '\t')}\n`);
 			continue;
 		}
-		const names = exportsOf(file);
-		api[entry] = Object.fromEntries([...names].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-	}
-	return api;
-}
-
-/** Every entry in `a` that `b` lacks, and `entry name (kind)` for every name in `a` that `b`
- *  lacks or holds as another kind. */
-function missingFrom(a, b) {
-	const out = [];
-	for (const [entry, names] of Object.entries(a)) {
-		if (!(entry in b)) out.push(`${entry} (the entry)`);
-		for (const [name, k] of Object.entries(names))
-			if (b[entry]?.[name] !== k) out.push(`${entry} ${name} (${k})`);
-	}
-	return out;
-}
-
-let checked = 0;
-for (const pkg of packages()) {
-	if (pkg.json.private || !pkg.json.exports || !Object.keys(pkg.json.exports).length) continue;
-	const snapshot = join(pkg.at, 'api.json');
-	let api;
-	try {
-		api = surfaceOf(pkg);
+		const now = new Set(lines(api));
+		const held = new Set(lines(JSON.parse(readFileSync(join(ROOT, at), 'utf8'))));
+		const diff = [
+			...[...now.difference(held)].map((line) => `+ ${line}`),
+			...[...held.difference(now)].map((line) => `- ${line}`)
+		];
+		if (diff.length)
+			errors.push(
+				`${pkg.json.name}'s surface differs from ${at}; \`${COMMAND}\` rewrites it once the change is meant\n      ${diff.join('\n      ')}`
+			);
 	} catch (e) {
-		fail(`${pkg.json.name}: ${e.message}`);
-		continue;
+		errors.push(`${pkg.json.name}: ${e.message}`);
 	}
-	checked++;
-	const text = `${JSON.stringify(api, null, '\t')}\n`;
-	if (WRITE) {
-		writeFileSync(snapshot, text);
-		continue;
-	}
-	const at = relative(ROOT, snapshot);
-	if (!existsSync(snapshot)) {
-		fail(`${pkg.json.name}: no ${at} — \`${COMMAND}\` writes it`);
-		continue;
-	}
-	const held = JSON.parse(readFileSync(snapshot, 'utf8'));
-	const added = missingFrom(api, held);
-	const removed = missingFrom(held, api);
-	if (!added.length && !removed.length) continue;
-	const lines = [
-		...added.map((n) => `+ ${n}`),
-		...removed.map((n) => `- ${n}`),
-		`\`${COMMAND}\` rewrites ${at} once the change is meant`
-	];
-	fail(`${pkg.json.name}'s surface differs from ${at}:\n      ${lines.join('\n      ')}`);
 }
 
 report(
 	'check:api',
 	errors,
-	WRITE
-		? `check:api: wrote ${checked} snapshots`
-		: `check:api: ${checked} packages match their api.json`
+	`check:api: ${published.length} packages ${WRITE ? 'written to' : 'match'} their api.json`
 );

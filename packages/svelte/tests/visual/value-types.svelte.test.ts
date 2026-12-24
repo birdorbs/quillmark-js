@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
-// The three controls no field-level prose leaf covers: the boolean switch, the object
-// subform, and the array's `object` element. The reference quill declares a field for
-// each, so they are driven off the fixture on disk rather than off a schema patched in
-// memory or hand-built behind the WASM boundary.
-//
-// Each control is driven as a pointer drives it and the value read back through
-// `DocumentReader`, so the commit is judged by the writer's own conformance rather
-// than by a captured callback argument.
+// The boolean switch, the object subform, and the array's `object` element, each driven as a
+// pointer drives it and read back through `DocumentReader`, so the writer's own conformance
+// judges the commit.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { DocumentReader, type Content, type Quill, type Document } from '@quillmark/wasm';
-import { core, quill, literal } from '../helpers/fixtures.js';
+import { core, cut, literal } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
@@ -21,13 +16,14 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['draft_watermark', 'contact', 'revisions', 'authors', 'errata', 'keywords']);
+
 afterEach(unmountAll);
 
 const read = (q: Quill, doc: Document, name: string) => new DocumentReader(q, doc).get(name);
 
 describe('a boolean field', () => {
 	it('commits the switch toggle, and toggles back off', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -52,7 +48,6 @@ describe('a boolean field', () => {
 	it.each(['true', '"False"', '"TRUE"', '0', '-1', 'yes', '" true"'])(
 		'draws %s as the render reads it',
 		(spelled) => {
-			const q = quill();
 			const doc = q.parse(
 				[
 					'~~~',
@@ -80,8 +75,7 @@ describe('a boolean field', () => {
 });
 
 describe('an object field', () => {
-	it('commits the whole object on each property, keeping the properties beside it', () => {
-		const q = quill();
+	it('commits the whole object on each property, keeping the properties beside it, a cleared one as the empty answer', () => {
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -112,34 +106,19 @@ describe('an object field', () => {
 			email: 'dwight@example.org',
 			listed: true
 		});
-	});
 
-	it('commits a cleared text property as the empty answer, never a hole', () => {
-		const q = quill();
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		const props = [
-			...field(target, 'Point of contact').querySelectorAll<HTMLElement>('.qm-object-prop')
-		];
-		typeLeaf(props[0], 'Dwight Space');
-		typeLeaf(props[1], 'dwight@example.org');
-		expect(read(q, doc, 'contact')).toEqual({
-			name: 'Dwight Space',
-			email: 'dwight@example.org'
-		});
-
-		// Cleared to empty: a prose leaf's empty answer, committed as `''` and never as
-		// an `undefined` hole carried through `writer.set`.
 		typeLeaf(props[0], '');
-		expect(read(q, doc, 'contact')).toEqual({ name: '', email: 'dwight@example.org' });
+		expect(read(q, doc, 'contact')).toEqual({
+			name: '',
+			email: 'dwight@example.org',
+			listed: true
+		});
 	});
 
 	// The content property, which is a leaf and not a line pointing elsewhere: it reads
 	// one key in through `reader.getContentAt` at the codec its own type declares, and
 	// the container commits it whole like every other property.
 	it('mounts its content property as a prose leaf reading at the property codec', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		q.writer(doc).set('contact', { name: 'Dwight Space', note: 'ask for *Dwight*, not Mark' });
 		const { target } = mountEditor(q, doc);
@@ -177,7 +156,6 @@ describe('an array of objects', () => {
 	}
 
 	it('adds an element open, and commits its cells through the subform', () => {
-		const q = quill();
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);
 
@@ -205,7 +183,6 @@ describe('an array of objects', () => {
 	});
 
 	it('titles a closed row by its words or else its number, and opens each row on its own', () => {
-		const q = quill();
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);
 
@@ -250,7 +227,6 @@ describe('an array of objects', () => {
 	});
 
 	it('draws a list of one record open on mount where the record names nothing', () => {
-		const q = quill();
 		const doc = emptied(q);
 		doc.unchecked.storeField('revisions', [{ pages: 3 }]);
 		const { target } = mountEditor(q, doc);
@@ -260,7 +236,6 @@ describe('an array of objects', () => {
 	});
 
 	it('draws a list of one record that names itself as its row', () => {
-		const q = quill();
 		const doc = emptied(q);
 		doc.unchecked.storeField('revisions', [{ note: 'Only' }]);
 		const { target } = mountEditor(q, doc);
@@ -271,7 +246,6 @@ describe('an array of objects', () => {
 	});
 
 	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
-		const q = quill();
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);
 
@@ -318,7 +292,6 @@ describe('an array holding a bare value', () => {
 		new DocumentReader(q, doc).resolve().main.fields.find((r) => r.name === name)?.value;
 
 	it('draws a bare string as one row, and an edit writes the list', () => {
-		const q = quill();
 		const doc = loaded('authors: Dwight Space');
 		expect(literal(doc.getStored('authors'))).toBe('Dwight Space');
 		const { target } = mountEditor(q, doc);
@@ -336,7 +309,6 @@ describe('an array holding a bare value', () => {
 	});
 
 	it('draws a bare string as one prose row at its codec, and an add writes the list', () => {
-		const q = quill();
 		const doc = loaded('errata: Page 9 omits the *colophon*.', 'keywords: A *bare* keyword');
 		const { target } = mountEditor(q, doc);
 		const rows = (label: string) =>

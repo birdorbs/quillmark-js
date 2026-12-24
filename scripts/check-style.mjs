@@ -1,52 +1,26 @@
-// The scale, from where it is minted to what a consumer is served. One rule over every
-// scope: a stylesheet reads a rung, it does not mint a value (svelte/INVARIANTS §Styling). The
-// scopes differ only in which prefix they read and which file mints it, so they are a
-// table rather than a script apiece.
+// The scale, from where it is minted to what a consumer is served. A stylesheet reads a rung
+// and does not mint a value (svelte/INVARIANTS §Styling); the scopes differ only in which
+// prefix they read and which file mints it. The axes are in `AXES`.
 //
-//   rhythm   padding / margin / gap / radius, every spelling   a px|rem length
-//   stroke   border / border-*-width                           a length, at any width
-//   type     font                                              anything but a CSS-wide keyword
-//            font-size / font-weight / font-family             a size, a weight, a family
-//            line-height                                       a leading off the two rungs
-//   colour   color / background / border / shadow …            a hex or a colour function
-//   recede   opacity                                           a step off the ladder
-//   motion   transition / animation                            an s|ms time, a curve, `all`
+// A declaration mints anyway by saying why: `/* mint: <reason> */` on it or directly above it.
+// The reason is the mechanism, a bare marker being a suppression.
 //
-// A declaration mints anyway by saying why: a `/* mint: <reason> */` comment on it or
-// directly above it exempts that line, and the gate counts what it let through. The reason
-// is the mechanism — a bare marker is a suppression. A derivation is exempt throughout,
-// being the place its scale's defaults are minted.
+// Beside the axes:
 //
-// Four rules sit beside the table:
+//   · A private rung is defined only in its scope's derivation, `mint:` or no.
+//   · The surfaces rank under a consumer's own CSS: no class, id or attribute of theirs weighs
+//     outside `:where()`, and none declares a cascade layer (THEMING §"Your CSS beats ours").
+//   · Every `--qm-*` dial a surface consumes is documented in THEMING.md, and every `.qm-*`
+//     class the doc promises is carried by something in `src/`.
+//   · A surface draws no class the preset recipes for a host.
 //
-//   · A private rung is defined only in its scope's derivation. Minting one elsewhere
-//     forks the scale rather than trying a value in it, so the escape does not reach it.
-//   · The surfaces rank under a consumer's own CSS: their sheets carry no class, id or
-//     attribute outside `:where()`, and nothing in the scope declares a cascade layer, so
-//     a host's rule wins whatever order a bundler emits the sheets in (THEMING §"Your CSS
-//     beats ours"). The same rank holds over the contract classes wherever a component
-//     draws one, Svelte's scoping class otherwise outranking the bare class a consumer is
-//     told to write, and over the preset's shell, whose sheet is listed as `zero` on its
-//     scope.
-//   · Every `--qm-*` dial a surface consumes is documented in THEMING.md, and every
-//     `.qm-*` class the doc promises is carried by something in `src/` — the halves a
-//     consumer is hurt by. The reverse halves warn, so prose may run ahead of code.
-//   · A surface draws no class the preset recipes for a host, the contract classes aside:
-//     one document holds both under one prefix, so chrome wearing a recipe's name takes
-//     that recipe (§"One name, one thing" below).
+// `--built <dirs…>` (`npm run check:bundle`, after `npm run build`) reads the other end: in a
+// built consumer, every shipped rung the bundle reads is defined in that bundle, and no pole
+// was lowered out of `light-dark()`. A side-effect stylesheet import carries no binding, so a
+// bundler told that module is side-effect-free prunes it and the surface mounts unstyled.
 //
-// `--built <dirs…>` runs the other end instead (`npm run check:bundle`, after
-// `npm run build`): in a built consumer, every rung a shipped stylesheet mints and the bundle
-// reads is defined in that bundle, and no pole was lowered out of `light-dark()`. A
-// side-effect stylesheet import is an edge carrying no binding, so a bundler told that
-// module is side-effect-free prunes it and the surface mounts unstyled, with every
-// `var()` reading the pruned scale invalid at computed-value time and its whole
-// declaration dropped. The rungs are discovered rather than listed, and it is presence
-// against absence, so a renamed scale and a retuned dial both leave it green.
-//
-// What is outside it: a declaration in `.ts` (`preview/paint.ts` carries them in JS
-// strings), a value's own shape past its axis, and the shadow, pole and cross-scope rules — all
-// review's, and visible in a diff.
+// Outside it: a declaration in `.ts`, a value's shape past its axis, and the shadow, pole and
+// cross-scope rules.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -56,11 +30,9 @@ import { ROOT, decomment, filesUnder, packages, report } from './workspace.mjs';
 const THEMING = join(ROOT, 'packages', 'svelte', 'THEMING.md');
 
 /** The closed scales, each with the tree that reads it and the one file that mints it.
- *  `census` marks the scopes the dial contract is measured over, THEMING.md documenting
- *  what the package consumes. `surface` is the one scale declared on a mounted root rather
- *  than on a document, which is the set the rank rule runs over. `exclude` keeps a nested
- *  scope from being scanned twice: the preset ships from inside `src/lib`, because
- *  `svelte-package` reads no other tree. */
+ *  `census` marks the scopes the THEMING.md contract is measured over, `surface` the one the
+ *  rank rule runs over, `zero` a sheet outside it held to the same rank, and `exclude` a
+ *  nested tree that is a scope of its own or generated. */
 const SCOPES = [
 	{
 		dir: 'packages/svelte/src/lib',
@@ -107,64 +79,46 @@ const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklc
 /** A length literal, for the axes whose values are sizes. Rhythm keeps its own narrower
  *  shape (`px|rem`); type and stroke count `em` too. */
 const LENGTH_LITERAL = /\b\d*\.?\d+(px|rem|em)\b/;
-/** The escape, with its reason. The lookahead keeps a comment's own closing delimiter from
- *  reading as one. */
-const MINT = /mint:\s*(?!\*\/)(\S[^*\n]*)/;
+/** The escape, with its reason. */
+const MINT = /mint:\s*\S/;
 /** A class in source, and never a dial: `--qm-space` carries `qm-space` after a dash too.
  *  Sources are read `decomment`ed: a `qm-` name a comment mentions is prose about a class,
  *  not a class drawn. */
 const CLASS_IN_SRC = /(?<![-\w])qm-[\w-]+/g;
 
-// Three shapes of rule. `literal` forbids a pattern — most properties take values a
-// literal cannot be mistaken for, so naming the bad shape is enough. `allowBare` requires a
-// rung, listing the few values legitimate without one, for where any value at all is a
-// scale decision. `only` requires one of a fixed set and takes no rung escape, for the one
-// property where naming a rung is not enough to make a value safe.
+// `literal` forbids a pattern, `allowBare` requires a rung or one of the bare values it names,
+// and `only` requires one of a fixed set, a rung being no escape.
 const AXES = [
 	{
-		// Every spelling of one decision: the physical longhands, the logical ones, and the
-		// radius corners. An axis naming only the physical forms is a gate a rewrite walks
-		// through.
 		props: /^(border(-[\w-]+)?-radius|gap|row-gap|column-gap|(padding|margin)(-[\w-]+)?)$/,
 		literal: /\b\d*\.?\d+(px|rem)\b/,
 		rung: '`var(--_qm-space-…)` / `var(--_qm-radius…)`'
 	},
 	{
-		// Stroke width, which the colour axis below cannot see: it tests `border-*` for a
-		// colour literal, so `border-left: 2px solid var(--_qm-border)` reads a rung, passes,
-		// and renders at a width nothing chose. Shorthands included, since that is where the
-		// width hides.
+		// Shorthands included: `border-left: 2px solid var(--_qm-border)` reads a colour rung.
 		props: /^border(-(top|right|bottom|left))?(-width)?$/,
 		literal: LENGTH_LITERAL,
 		rung: '`var(--_qm-border-width)`'
 	},
 	{ props: /^font-size$/, literal: LENGTH_LITERAL, rung: '`var(--_qm-text-…)`' },
 	{
-		// The CSS-wide keywords carry no hierarchy decision, so they are not a scale escape.
 		props: /^font-weight$/,
 		literal: /\b(\d{3}|bold|bolder|lighter|normal)\b/,
 		rung: '`var(--_qm-weight-…)`'
 	},
 	{
-		// Leading has no literal shape to forbid — a bare number is what a rung resolves to —
-		// so the rung is required instead. `1` is the one bare value that is not a step on
-		// the ramp: a line box collapsed onto its content, structural like `opacity: 0`.
+		// `1` is a line box collapsed onto its content, structural like `opacity: 0`.
 		props: /^line-height$/,
 		allowBare: /^1$/,
 		rung: '`var(--_qm-leading-…)`'
 	},
 	{
-		// A family is a scale decision whatever it names. `inherit` is how a control defers
-		// to its surface, which is reading the scale one level up.
 		props: /^font-family$/,
 		allowBare: /^(inherit|initial|unset|revert)$/,
 		rung: '`var(--_qm-font)` / `var(--_qm-font-mono)`'
 	},
 	{
-		// The shorthand sets family, size and leading in one declaration, past three axes that
-		// each watch a single longhand, so it takes no rung escape: `font: 600 12px/1.2
-		// var(--_qm-font)` names a rung and still mints a size and a leading. A surface defers
-		// with `font: inherit` and restates the rungs it wants as longhands after it.
+		// `font: 600 12px/1.2 var(--_qm-font)` names a rung and still mints a size and a leading.
 		props: /^font$/,
 		only: /^(inherit|initial|unset|revert)$/,
 		fix: 'defer with `font: inherit` and read the rungs as longhands after it'
@@ -177,25 +131,19 @@ const AXES = [
 		rung: '`var(--_qm-…)`'
 	},
 	{
-		// The axis with no natural units of its own: every value looks plausible, so a surface
-		// picking its own drifts silently. `none` carries no time and passes.
 		props: /^(transition|animation)(-(duration|delay))?$/,
 		literal: /\b\d*\.?\d+m?s\b/,
 		rung: '`var(--_qm-duration-…)`'
 	},
 	{
-		// A curve is a rung like any other value, `ease` included: the UA keyword is a curve
-		// the surface chose, not the absence of one. A value-level "does it read a rung" test
-		// passes with the curve spelled out beside the duration, so the keyword is forbidden
-		// instead. The lookbehind keeps `--_qm-ease-arrive` from matching itself.
+		// The keyword is forbidden rather than a rung required, since the duration beside it
+		// reads one. The lookbehind keeps `--_qm-ease-arrive` from matching.
 		props: /^(transition|animation)(-timing-function)?$/,
 		literal: /(?<![-\w])(ease|linear|cubic-bezier|steps|step-(start|end))\b/,
 		rung: '`var(--_qm-ease-…)`'
 	},
 	{
-		// `all` is not a property list, it is the absence of one: it animates whatever a later
-		// edit adds to either rest state, which is the one drift no reviewer sees in the diff
-		// that causes it.
+		// `all` animates whatever a later edit adds to either rest state.
 		props: /^(transition|transition-property)$/,
 		literal: /\ball\b/,
 		lead: 'animates an open set',
@@ -204,7 +152,6 @@ const AXES = [
 ];
 
 const errors = [];
-const warnings = [];
 
 /** A scope's own tree, its nested scopes cut out. */
 const under = (scope, ext) =>
@@ -227,25 +174,14 @@ function styleOf(text, file) {
 	return block ? { css: block[1], base: text.slice(0, block.index).split('\n').length } : undefined;
 }
 
-/** A parsed stylesheet, or undefined with the syntax error reported against the file. */
-function parse(css, rel, base) {
-	try {
-		return postcss.parse(css);
-	} catch (err) {
-		errors.push(`${rel}:${base - 1 + (err.line ?? 1)}: ${err.reason ?? err.message}`);
-		return undefined;
-	}
-}
-
 /** The lines a `mint:` comment excuses: its own, and the one after it, so the escape reads
  *  the same written beside a declaration or above it. */
 function mintedLines(root) {
-	const out = new Map();
+	const out = new Set();
 	root.walkComments((c) => {
-		const m = c.text.match(MINT);
-		if (!m) return;
+		if (!MINT.test(c.text)) return;
 		const { start, end } = c.source;
-		for (let ln = start.line; ln <= end.line + 1; ln++) out.set(ln, m[1].trim());
+		for (let ln = start.line; ln <= end.line + 1; ln++) out.add(ln);
 	});
 	return out;
 }
@@ -300,9 +236,7 @@ function* selectorsOf(root) {
 // ── The bundle half ─────────────────────────────────────────────────────────────
 
 if (process.argv.includes('--built')) {
-	/** The built consumers in this workspace: the client quillmark lays into a
-	 *  deploy, and what Pages holds. A third-party consumer takes the package the same way.
-	 *  CI names the deploys laid from the tarball as arguments. */
+	/** The built consumers in this workspace; CI adds the deploys laid from the tarball. */
 	const bundles = [
 		join(ROOT, 'packages/cli/dist/client'),
 		join(ROOT, 'packages/harness/build'),
@@ -330,10 +264,8 @@ if (process.argv.includes('--built')) {
 			errors.push(`${where}: no such directory — run \`npm run build\` first`);
 			continue;
 		}
-		// Every text asset, not the stylesheets alone: a bundler may inline a sheet into a
-		// chunk, and the paint loop carries style declarations as JS strings. The sheets are
-		// the half that ships unminified, so their prose names the rungs it is about and is
-		// cut; a chunk's is already gone.
+		// Every text asset: a bundler may inline a sheet into a chunk, and the paint loop
+		// carries declarations as JS strings.
 		const defined = new Set();
 		const read = new Map();
 		for (const file of filesUnder(bundle, /\.(css|js|html)$/)) {
@@ -370,7 +302,7 @@ if (process.argv.includes('--built')) {
 // ── The source half ─────────────────────────────────────────────────────────────
 
 const consumed = new Set();
-const mints = [];
+let mints = 0;
 let scanned = 0;
 
 for (const scope of SCOPES) {
@@ -388,8 +320,7 @@ for (const scope of SCOPES) {
 		const rel = relative(ROOT, full);
 		const region = styleOf(readFileSync(full, 'utf8'), full);
 		if (!region) continue;
-		const root = parse(region.css, rel, region.base);
-		if (!root) continue;
+		const root = postcss.parse(region.css, { from: full });
 		scanned++;
 		const minted = mintedLines(root);
 		const derivation = rel === scope.derivation;
@@ -398,22 +329,18 @@ for (const scope of SCOPES) {
 
 		root.walkDecls((decl) => {
 			const ln = at(decl.source.start.line);
-			const excused = minted.get(decl.source.start.line);
+			const excused = minted.has(decl.source.start.line);
 			if (scope.census)
 				for (const [, d] of decl.value.matchAll(/var\(\s*(--qm-[\w-]+)/g)) consumed.add(d);
 
-			// The scale is minted in one file, and forking it is not a value to try, so the
-			// escape does not reach this.
 			if (!derivation && PRIVATE_DEF.test(decl.prop)) {
 				errors.push(
 					`${rel}:${ln}: defines \`${decl.prop}\` — the scale is minted only in ${scope.derivation}`
 				);
 				return;
 			}
-			if (derivation || excused !== undefined) {
-				if (excused !== undefined) mints.push(`${rel}:${ln}: ${excused}`);
-				return;
-			}
+			if (excused) mints++;
+			if (derivation || excused) return;
 
 			for (const axis of AXES) {
 				if (!axis.props.test(decl.prop)) continue;
@@ -463,18 +390,12 @@ for (const scope of SCOPES) {
 	}
 }
 
-// ── The contract, in two directions ──────────────────────────────────────────────
-// A dial a surface consumes and THEMING.md does not document cannot be set by the consumer
-// it exists for, and a promised class the DOM stopped carrying is a rule aimed at nothing.
-// The reverse of each is prose ahead of its code, which is how the next dial gets
-// described, so it warns.
+// ── The contract ─────────────────────────────────────────────────────────────────
 
 const theming = readFileSync(THEMING, 'utf8');
 const documented = new Set([...theming.matchAll(/`(--qm-[\w-]+)`/g)].map((m) => m[1]));
 for (const t of [...consumed].filter((t) => !documented.has(t)).sort())
 	errors.push(`THEMING.md: \`${t}\` consumed but undocumented`);
-for (const t of [...documented].filter((t) => !consumed.has(t)).sort())
-	warnings.push(`THEMING.md: \`${t}\` documented but unconsumed`);
 
 const classes = new Set();
 for (const scope of SCOPES.filter((s) => s.census))
@@ -488,20 +409,13 @@ for (const c of SURFACE_CONTRACT.filter((c) => !promised.has(c)))
 	errors.push(`THEMING.md: \`.${c}\` is held at zero rank but not promised — settle which`);
 
 // ── One name, one thing ──────────────────────────────────────────────────────────
-// The preset's recipes and the surfaces' own chrome draw on one document under one `qm-`
-// prefix, so a chrome element wearing a recipe's name takes that recipe in silence: a
-// boolean control named `.qm-switch` stands its thumb at the pane band's touch floor,
-// three times the track holding it, at the widths where the band exists. Nothing else
-// sees it — the name is right in both files, the rule is right in both files, and no
-// unit test computes layout. The placement handles are the overlap a consumer is told
-// about, so they are the only one.
+// The preset's recipes and the surfaces' chrome share one document and one `qm-` prefix, so
+// chrome wearing a recipe's name takes that recipe in silence, each file right on its own.
 
 const recipes = new Set();
 for (const scope of SCOPES.filter((s) => s.prefix === '--qmh-'))
 	for (const full of under(scope, /\.css$/)) {
-		const root = parse(readFileSync(full, 'utf8'), relative(ROOT, full), 1);
-		if (!root) continue;
-		for (const { sel } of selectorsOf(root))
+		for (const { sel } of selectorsOf(postcss.parse(readFileSync(full, 'utf8'), { from: full })))
 			for (const m of sel.matchAll(CLASS_IN_SRC)) recipes.add(m[0]);
 	}
 for (const scope of SCOPES.filter((s) => s.surface))
@@ -523,6 +437,5 @@ report(
 	errors,
 	`Style OK — ${scanned} sheets over ${SCOPES.length} scopes, ${consumed.size} public dials, ` +
 		`${promised.size} contract classes` +
-		(mints.length ? `, ${mints.length} minted on purpose.` : '.'),
-	[...warnings, ...mints.map((m) => `${m} (minted on purpose)`)]
+		`, ${mints} minted on purpose.`
 );

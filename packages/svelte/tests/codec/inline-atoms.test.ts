@@ -11,9 +11,6 @@ import { createField, type FieldController, type LeafViews } from '$lib/core/cod
 import { mathFromSource } from '$lib/core/codec/islands.js';
 import { example, md, mount, press, quill, viewOf } from './_util.js';
 
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
 /** A body over `markdown`, its view, and its first inline island selected. */
 function selected(markdown: string): { doc: Document; view: EditorView; destroy(): void } {
 	const doc = example();

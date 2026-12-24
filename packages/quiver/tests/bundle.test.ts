@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { unzipSync } from 'fflate';
 import { packFiles } from '../src/bundle.js';
 import { QuiverError } from '../src/errors.js';
+import { coded } from './helpers/coded.js';
 
 const enc = new TextEncoder();
 
@@ -27,7 +28,7 @@ describe('packFiles', () => {
 		'refuses the entry name %s',
 		(name) => {
 			const files = { 'Quill.yaml': enc.encode('x'), [name]: enc.encode('y') };
-			expect(() => packFiles(files)).toThrow(expect.objectContaining({ code: 'quiver_invalid' }));
+			expect(() => packFiles(files)).toThrow(coded('quiver_invalid'));
 		}
 	);
 });

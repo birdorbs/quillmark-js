@@ -11,9 +11,6 @@ import type { FieldController } from '$lib/core/codec';
 import { spliceOf } from '$lib/core/codec/encode.js';
 import { mount, quill, example, md, viewOf, press, contentEqual } from './_util.js';
 
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
 const BODY = [
 	'# Heading **bold** end',
 	'Plain then **strong run** and *emph run* and [a link](https://example.com) and `code` tail 😀 x.',

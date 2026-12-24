@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { createField, type FieldController } from '$lib/core/codec';
-import { md, mount, quill, representable, viewOf, pasteEvent } from './_util.js';
+import { md, mount, quill, representable, viewOf, pasteEvent, posOf } from './_util.js';
 
 function leaf(markdown: string): { field: FieldController; view: EditorView } {
 	const doc = quill().seedDocument();
@@ -15,17 +15,8 @@ function leaf(markdown: string): { field: FieldController; view: EditorView } {
 	return { field, view: viewOf(field) };
 }
 
-/** The position just after the first `text` in the leaf, or just before it with `head`. */
-function at(view: EditorView, text: string, head = false): number {
-	let pos = -1;
-	view.state.doc.descendants((node, p) => {
-		if (pos < 0 && node.isText && node.text!.includes(text))
-			pos = p + node.text!.indexOf(text) + (head ? 0 : text.length);
-		return pos < 0;
-	});
-	if (pos < 0) throw new Error(`no ${text}`);
-	return pos;
-}
+const at = (view: EditorView, text: string, head?: boolean): number =>
+	posOf(view.state.doc, text, head);
 
 /** What a copy of `[from, to)` out of a leaf over `markdown` puts on the clipboard. */
 function copy(

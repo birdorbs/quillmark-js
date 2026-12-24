@@ -1,59 +1,22 @@
 import { describe, it, expect } from 'vitest';
 import { parseQuillRef } from '../src/ref.js';
-import { QuiverError } from '../src/errors.js';
+import { coded } from './helpers/coded.js';
 
-describe('parseQuillRef — valid refs', () => {
-	it('parses bare name: showcase', () => {
-		const result = parseQuillRef('showcase');
-		expect(result.name).toBe('showcase');
-		expect(result.selector).toBeUndefined();
-	});
+describe('parseQuillRef', () => {
+	it.each([
+		['showcase', { name: 'showcase' }],
+		['quill2024', { name: 'quill2024' }],
+		['showcase@1.2', { name: 'showcase', selector: '1.2' }],
+		['showcase@1.2.3', { name: 'showcase', selector: '1.2.3' }],
+		['borb.usaf_memo@1.2', { collection: 'borb', name: 'usaf_memo', selector: '1.2' }]
+	])('parses %s', (ref, want) => expect(parseQuillRef(ref)).toEqual(want));
 
-	it('parses name@major.minor: showcase@1.2', () => {
-		const result = parseQuillRef('showcase@1.2');
-		expect(result.name).toBe('showcase');
-		expect(result.selector).toBe('1.2');
-	});
+	it.each(['showcase@1', 'showcase@0', 'borb.showcase@2'])(
+		'names the selector of %s, a major alone',
+		(ref) =>
+			expect(() => parseQuillRef(ref)).toThrow(coded('invalid_ref', `"${ref.split('@')[1]}"`))
+	);
 
-	it('parses name@x.y.z: showcase@1.2.3', () => {
-		const result = parseQuillRef('showcase@1.2.3');
-		expect(result.name).toBe('showcase');
-		expect(result.selector).toBe('1.2.3');
-	});
-
-	it('parses a collection-prefixed name: borb.usaf_memo@1.2', () => {
-		const result = parseQuillRef('borb.usaf_memo@1.2');
-		expect(result).toEqual({ collection: 'borb', name: 'usaf_memo', selector: '1.2' });
-	});
-
-	it('parses name with digits', () => {
-		const result = parseQuillRef('quill2024');
-		expect(result.name).toBe('quill2024');
-		expect(result.selector).toBeUndefined();
-	});
-});
-
-describe('parseQuillRef — invalid refs', () => {
-	function expectInvalidRef(ref: string) {
-		expect(() => parseQuillRef(ref), `expected "${ref}" to throw invalid_ref`).toThrow(QuiverError);
-		try {
-			parseQuillRef(ref);
-		} catch (err) {
-			expect(err).toBeInstanceOf(QuiverError);
-			expect((err as QuiverError).code).toBe('invalid_ref');
-		}
-	}
-
-	it('names the selector when a major stands alone', () => {
-		for (const ref of ['showcase@1', 'showcase@0', 'borb.showcase@2']) {
-			expect(() => parseQuillRef(ref), ref).toThrow(
-				expect.objectContaining({
-					code: 'invalid_ref',
-					message: expect.stringContaining(`"${ref.split('@')[1]}"`)
-				})
-			);
-		}
-	});
 	it.each([
 		'',
 		'@',
@@ -72,5 +35,5 @@ describe('parseQuillRef — invalid refs', () => {
 		'2memo',
 		'a'.repeat(65),
 		'foo@1.x'
-	])('rejects %j', (ref) => expectInvalidRef(ref));
+	])('rejects %j', (ref) => expect(() => parseQuillRef(ref)).toThrow(coded('invalid_ref')));
 });

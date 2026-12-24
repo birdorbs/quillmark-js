@@ -6,13 +6,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { leafBaseKeymap } from '$lib/core/codec/shortcuts.js';
-import {
-	init,
-	type Content,
-	type ContentContainer,
-	type Document,
-	type Quill
-} from '@quillmark/wasm';
+import { init, type Content, type ContentContainer, type Document } from '@quillmark/wasm';
 import { contentEqual } from '$lib/core/codec/reconcile.js';
 import {
 	blockSchema,
@@ -23,11 +17,17 @@ import {
 	pmToOffset,
 	offsetToPM
 } from '$lib/core/codec';
-import { quill, example, literal } from '../helpers/fixtures.js';
+import { quill, quillFromYaml, example, literal } from '../helpers/fixtures.js';
 
 export const core = await init();
 
-export { quill, example, literal };
+// jsdom measures no `Range`, and ProseMirror asks one to scroll a caret into view.
+if (typeof Range !== 'undefined') {
+	Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
+
+export { quill, quillFromYaml, example, literal };
 export function freshDoc(): Document {
 	return example();
 }
@@ -108,6 +108,10 @@ export function md(markdown: string): Content {
 	return core.importMarkdown(markdown).content;
 }
 
+/** `markdown` as the exporter spells it. */
+export const spelled = (markdown: string): string =>
+	(core.exportMarkdown(md(markdown)) as string).trim();
+
 /** `markdown`'s content with an island of a type this build does not know at its end: what
  *  every leaf holds. */
 export function withUnknownIsland(markdown: string): Content {
@@ -169,6 +173,18 @@ export function endOf(markdown: string, index: number): EditorState {
 	return atBlockEnd(decode(md(markdown), blockSchema), index);
 }
 
+/** The position just after the first `text` in `doc`, or just before it with `head`. */
+export function posOf(doc: PMNode, text: string, head = false): number {
+	let at = -1;
+	doc.descendants((node, pos) => {
+		const found = node.isText ? node.text!.indexOf(text) : -1;
+		if (at < 0 && found >= 0) at = pos + found + (head ? 0 : text.length);
+		return at < 0;
+	});
+	if (at < 0) throw new Error(`no ${JSON.stringify(text)} in ${doc}`);
+	return at;
+}
+
 /** Run `cmd`; the new state, or null when the command declined the key. */
 export function run(state: EditorState, cmd: Command): EditorState | null {
 	let out: EditorState | null = null;
@@ -190,20 +206,6 @@ export function mount(): HTMLElement {
 export const viewOf = (f: FieldController): EditorView =>
 	(f as FieldController & { view: EditorView }).view;
 
-/** A quill over `yaml` and a one-line plate: for a suite whose variable no fixture
- *  quill isolates. */
-export function probeQuill(yaml: string): Quill {
-	// Re-wrapped in this realm's `Uint8Array`: under jsdom the encoder's output comes
-	// from another realm and the boundary refuses it by identity.
-	const bytes = (s: string): Uint8Array => new Uint8Array(new TextEncoder().encode(s));
-	return core.Quill.fromTree(
-		new Map([
-			['Quill.yaml', bytes(yaml)],
-			['plate.typ', bytes('#set page(width: 200pt)\n')]
-		])
-	);
-}
-
 /** Drive one key at a mounted view the way the browser does, through the props the
  *  plugin stack registered. `init` carries the modifiers, which prosemirror-keymap
  *  reads off the event rather than off the key name. `keyDriver` below is the other
@@ -212,6 +214,17 @@ export function probeQuill(yaml: string): Quill {
 export function press(view: EditorView, key: string, init: KeyboardEventInit = {}): void {
 	const event = new KeyboardEvent('keydown', { key, bubbles: true, ...init });
 	view.someProp('handleKeyDown', (f) => f(view, event));
+}
+
+/** Type `text` a character at a time as an input event does: through `handleTextInput`, each
+ *  character no plugin claims inserted as itself. */
+export function type(view: EditorView, text: string): void {
+	for (const ch of text) {
+		const { from, to } = view.state.selection;
+		const plain = () => view.state.tr.insertText(ch, from, to);
+		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
+			view.dispatch(plain());
+	}
 }
 
 /** `doc(bullet_list(list_item(paragraph("a"))))`: PM's own compact rendering. */
@@ -278,8 +291,19 @@ export function assertPositionInverse(doc: PMNode, label = 'position map'): void
 	expect(broken, label).toEqual([]);
 }
 
-/** The doc node over `blocks`. */
-export const docOf = (...blocks: PMNode[]): PMNode => blockSchema.nodes.doc.create(null, blocks);
+// Hand-built nodes, for the shapes markdown has no spelling for: an empty paragraph or item, or
+// a nesting past what the importer takes.
+const node =
+	(name: string) =>
+	(...inner: PMNode[]): PMNode =>
+		blockSchema.nodes[name].create(null, inner);
+export const docOf = node('doc');
+export const li = node('list_item');
+export const ul = node('bullet_list');
+export const ol = node('ordered_list');
+export const quote = node('blockquote');
+export const p = (text?: string): PMNode =>
+	node('paragraph')(...(text ? [blockSchema.text(text)] : []));
 
 /** A paste event jsdom can carry: it implements no `DataTransfer`, and `getData` is all
  *  ProseMirror's paste handler reads. */

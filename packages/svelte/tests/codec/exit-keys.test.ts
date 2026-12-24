@@ -16,9 +16,6 @@ import {
 import { startOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
 describe('Tab stays in the body', () => {
 	it.each([
 		['a paragraph', 'a', 0],

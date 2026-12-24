@@ -5,9 +5,11 @@
 // the card model over the released quill in the middle of the teardown.
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import { example, quill } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { stubLayout } from '../helpers/surface.svelte.js';
 import ReleaseHost from './ReleaseHost.svelte';
+
+const q = cut(['contact']);
 
 let cleanup: (() => void) | undefined;
 afterEach(() => {
@@ -20,7 +22,7 @@ describe('releasing the handles', () => {
 		stubLayout();
 		const target = document.createElement('div');
 		document.body.appendChild(target);
-		const props = $state({ doc: example(), quill: quill(), released: false });
+		const props = $state({ doc: example(q), quill: q, released: false });
 		const app = mount(ReleaseHost, { target, props });
 		cleanup = () => {
 			void unmount(app);

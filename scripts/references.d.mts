@@ -1,6 +1,4 @@
-// Hand-written typings for `references.mjs`, which quillmark's suite imports from
-// TypeScript. Signatures only: the prose is the script's, and a second copy of it here
-// would drift against the one a reader of the implementation sees.
+// Typings for `references.mjs`, which the cli suite imports from TypeScript.
 
 export const PAGES: Record<string, string>;
 export const OUT: string;

@@ -1,20 +1,19 @@
-// What the docs claim, against what the tree holds: a sentence that stops being true without
-// anything failing. Zero deps; run via `npm run check:docs`.
+// What the docs claim against what the tree holds, and where a design doc may live. Run via
+// `npm run check:docs`.
 //
-// A `<DOC> §<Section>` reference resolves, from anywhere in the tree — which is the half of
-// a cross-reference that rots: a heading is renamed in the commit that earns it, and the
-// pointers to it sit in four other packages and in the gates' own failure messages, where
-// nothing looks. Every `.md` the walk finds is a target, keyed by filename, so a pointer at
-// a name the workspace does not carry is a finding rather than a skip, and a new doc is
-// addressable the moment it lands. A section is a heading or a rule's bold lead, so a
-// pointer can name one rule on an invariants page. A bare name resolves to the citing
-// package's own file first, then to the one file in the workspace that carries it; a name
-// several packages carry, as every `INVARIANTS` does, is qualified with the package's
-// directory (`quiver/INVARIANTS §…`) from anywhere else. The sibling quillmark repo is
-// qualified as `quillmark/` and passes through untouched, since its tree is not here.
+//   · A `<DOC> §<Section>` pointer resolves, from any source, script or doc: the heading it
+//     names is renamed in one place and cited from packages nothing else reads. A section is a
+//     heading or a rule's bold lead. A bare name is the citing package's own file, then the one
+//     file in the workspace that carries it; a name several packages carry, as every
+//     `INVARIANTS` does, is qualified (`quiver/INVARIANTS §…`) from outside its package. A
+//     `quillmark/` qualifier is the sibling repository's, and passes.
+//   · A relative link in a doc resolves. The pages copied from quillmark.dev are outside it,
+//     their Markdown samples being links to nothing.
+//   · Every published package keeps its rules in `prose/INVARIANTS.md`, and no other design doc
+//     stands beside it, a level up, or at the root's `prose/`.
 
-import { readFileSync } from 'node:fs';
-import { basename, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 
 /** The sibling repo's qualifier: a pointer under it names a doc this tree does not hold. */
@@ -82,6 +81,28 @@ function resolve(doc, qualifier, from) {
 			`qualify it with the package, as \`<package>/${doc} §…\``
 		);
 	return candidates[0];
+}
+
+/** A relative markdown link target, anchor stripped. */
+const REL_LINK = /\]\((?!https?:|#|mailto:)([^)\s#]+)/g;
+const COPIED = 'packages/cli/skill/reference/';
+
+for (const { rel } of docs.filter(({ rel }) => !rel.startsWith(COPIED)))
+	for (const [, target] of readFileSync(join(ROOT, rel), 'utf8').matchAll(REL_LINK))
+		if (!existsSync(join(ROOT, dirname(rel), target)))
+			errors.push(`${rel}: link target \`${target}\` does not resolve`);
+
+const PAGE = 'INVARIANTS.md';
+if (existsSync(join(ROOT, 'prose'))) errors.push('prose/: a rule lives in its package');
+for (const { dir, at, json } of packages()) {
+	const prose = existsSync(join(at, 'prose')) ? readdirSync(join(at, 'prose')) : [];
+	if (!json.private && !prose.includes(PAGE)) errors.push(`packages/${dir}: no prose/${PAGE}`);
+	const kept = ['README.md', 'CHANGELOG.md', ...(json.files ?? [])];
+	const stray = [
+		...prose.filter((name) => name !== PAGE).map((name) => `prose/${name}`),
+		...readdirSync(at).filter((name) => name.endsWith('.md') && !kept.includes(name))
+	];
+	for (const name of stray) errors.push(`packages/${dir}/${name}: a rule goes in prose/${PAGE}`);
 }
 
 let pointers = 0;

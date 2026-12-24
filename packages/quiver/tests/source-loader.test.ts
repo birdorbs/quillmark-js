@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { scanSourceQuiver, readQuillTree } from '../src/source-loader.js';
 import { scratch } from './helpers/scratch.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
+import { coded } from './helpers/coded.js';
 
 const temp = scratch('quiver-source-');
 afterEach(() => temp.cleanup());
@@ -44,12 +45,8 @@ describe('scanSourceQuiver', () => {
 			quills: [{ name: 'myquill', version: '1.0' }]
 		});
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
 	});
-
-	// --- Missing Quill.yaml ---
 
 	it('throws quiver_invalid when Quill.yaml is missing in a version dir', async () => {
 		const root = await temp.dir();
@@ -57,12 +54,8 @@ describe('scanSourceQuiver', () => {
 			quills: [{ name: 'myquill', version: '1.0.0', hasQuillYaml: false }]
 		});
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
 	});
-
-	// --- Missing quills/ directory ---
 
 	it('returns an empty catalog when quills/ is empty', async () => {
 		const root = await temp.dir();
@@ -73,19 +66,12 @@ describe('scanSourceQuiver', () => {
 	});
 
 	it('throws transport_error when quills/ is absent', async () => {
-		// The path does not point to a quiver at all, which is a missing-path condition
-		// rather than a structural violation within one. Contrast: a missing Quill.yaml
-		// inside a version dir is quiver_invalid.
+		// A path to no quiver at all, where a missing Quill.yaml is a fault within one.
 		const root = await temp.dir();
 		await buildMinimalQuiver(root, { noQuillsDir: true });
 		await writeFile(join(root, 'Quiver.yaml'), 'name: test\n');
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'transport_error',
-				message: expect.stringContaining('quills/')
-			})
-		);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('transport_error', 'quills/'));
 	});
 });
 
@@ -105,10 +91,7 @@ describe('the quill-name charset', () => {
 			await buildMinimalQuiver(root, { quills: [{ name, version: '1.0.0' }] });
 
 			await expect(scanSourceQuiver(root)).rejects.toThrow(
-				expect.objectContaining({
-					code: 'quiver_invalid',
-					message: expect.stringContaining(`directory "${name}"`)
-				})
+				coded('quiver_invalid', `directory "${name}"`)
 			);
 		}
 	);
@@ -165,12 +148,7 @@ describe('readQuillTree', () => {
 		await writeFile(join(root, 'media', 'clip.mp4'), '');
 		await truncate(join(root, 'media', 'clip.mp4'), 600 * 1024 * 1024);
 
-		await expect(readQuillTree(root)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringContaining('"media/clip.mp4"')
-			})
-		);
+		await expect(readQuillTree(root)).rejects.toThrow(coded('quiver_invalid', '"media/clip.mp4"'));
 	});
 
 	it('leaves out what quill.exclude lists, never reading it', async () => {
@@ -187,7 +165,7 @@ describe('readQuillTree', () => {
 
 	it('throws transport_error when directory does not exist', async () => {
 		await expect(readQuillTree('/nonexistent/path/quill')).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error' })
+			coded('transport_error')
 		);
 	});
 });
@@ -216,48 +194,38 @@ describe('the symlink refusal', () => {
 		expect([...tree.keys()].some((path) => path.startsWith('linked/'))).toBe(false);
 	});
 
-	it('refuses a linked quill directory at the scan', async () => {
-		const { root } = await quiverWithOutsideFile();
-		await symlink(join(root, 'quills', 'memo'), join(root, 'quills', 'alias'));
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
-	});
-
-	it('refuses a linked version directory at the scan', async () => {
-		const { root } = await quiverWithOutsideFile();
-		const memo = join(root, 'quills', 'memo');
-		await symlink(join(memo, '1.0.0'), join(memo, '2.0.0'));
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
-	});
-
-	it('refuses a linked quills/, which is what says the path is a quiver at all', async () => {
-		// Followed, the quiver's whole catalog comes from a tree it does not hold.
-		const { root } = await quiverWithOutsideFile();
-		const outside = join(root, '..', 'elsewhere');
-		await rename(join(root, 'quills'), outside);
-		await symlink(outside, join(root, 'quills'));
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
-	});
-
-	it('refuses a linked Quill.yaml sentinel at the rung that reads it', async () => {
-		// `readQuillTree` refuses it too, but from `build`/`getQuill` and naming a
-		// different rung than the one that let it through.
+	it.each<[string, (root: string, secret: string) => Promise<void>]>([
+		[
+			'a linked quill directory',
+			(root) => symlink(join(root, 'quills', 'memo'), join(root, 'quills', 'alias'))
+		],
+		[
+			'a linked version directory',
+			(root) =>
+				symlink(join(root, 'quills', 'memo', '1.0.0'), join(root, 'quills', 'memo', '2.0.0'))
+		],
+		[
+			// Followed, the quiver's whole catalog comes from a tree it does not hold.
+			'a linked quills/',
+			async (root) => {
+				const outside = join(root, '..', 'elsewhere');
+				await rename(join(root, 'quills'), outside);
+				await symlink(outside, join(root, 'quills'));
+			}
+		],
+		[
+			'a linked Quill.yaml',
+			async (root, secret) => {
+				const sentinel = join(root, 'quills', 'memo', '1.0.0', 'Quill.yaml');
+				await rm(sentinel);
+				await symlink(secret, sentinel);
+			}
+		]
+	])('refuses %s at the scan', async (_, link) => {
 		const { root, secret } = await quiverWithOutsideFile();
-		const sentinel = join(root, 'quills', 'memo', '1.0.0', 'Quill.yaml');
-		await rm(sentinel);
-		await symlink(secret, sentinel);
+		await link(root, secret);
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
 	});
 });
 
@@ -277,45 +245,15 @@ describe('a quill sits where its Quill.yaml says', () => {
 		expect(catalog.get('memo')).toEqual(['1.2.0']);
 	});
 
-	it('refuses a two-segment quill.version, even under its x.y.0 directory', async () => {
+	it.each([
+		['a two-segment version, even under its x.y.0', 'memo', '"1.2"', '"1.2"'],
+		['a two-segment version unquoted, read as written', 'memo', '1.2', '"1.2"'],
+		['a version that disagrees with its directory', 'memo', '"1.0.0"', '"1.0.0"'],
+		['a name that disagrees with its directory', 'letter', '"1.2.0"', '"letter"']
+	])('refuses %s', async (_, name, version, said) => {
 		const root = await temp.dir();
-		await seat(root, 'memo', '1.2.0', 'quill:\n  name: memo\n  version: "1.2"\n');
+		await seat(root, 'memo', '1.2.0', `quill:\n  name: ${name}\n  version: ${version}\n`);
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringContaining('"1.2"')
-			})
-		);
-	});
-
-	it('refuses a quill.name that disagrees with its directory', async () => {
-		const root = await temp.dir();
-		await seat(root, 'memo', '1.0.0', 'quill:\n  name: letter\n  version: "1.0.0"\n');
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringMatching(/"letter"/)
-			})
-		);
-	});
-
-	it('reads an unquoted quill.version as written', async () => {
-		const root = await temp.dir();
-		await seat(root, 'memo', '1.0.0', 'quill:\n  name: memo\n  version: 1.2\n');
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid', message: expect.stringMatching(/"1.2"/) })
-		);
-	});
-
-	it('refuses a quill.version that disagrees with its directory', async () => {
-		const root = await temp.dir();
-		await seat(root, 'memo', '1.1.0', 'quill:\n  name: memo\n  version: "1.0.0"\n');
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid', message: expect.stringMatching(/"1.0.0"/) })
-		);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid', said));
 	});
 });

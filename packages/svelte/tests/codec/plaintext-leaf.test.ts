@@ -14,7 +14,7 @@ import type { Content, Document } from '@quillmark/wasm';
 import { createField, hasMarks } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
 import { TextSelection } from 'prosemirror-state';
-import { core, mount, probeQuill, viewOf, literal } from './_util.js';
+import { core, mount, quillFromYaml, viewOf, literal } from './_util.js';
 
 const QUILL_YAML = `
 quill:
@@ -34,7 +34,7 @@ schema:
         type: richtext
 `;
 
-const q = probeQuill(QUILL_YAML);
+const q = quillFromYaml(QUILL_YAML);
 
 const AUTHORED = 'Wing *Motto* Here';
 /** Both content fields authored with the same bytes, through the transport door so

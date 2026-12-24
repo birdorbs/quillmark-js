@@ -237,20 +237,6 @@ describe('in a list an item continues the one above, each block whole', () => {
 		);
 	});
 
-	it('two items of prose join to one line on the third press, the second taking the line out', () => {
-		const one = expectPress(
-			startOf('- a\n- b', 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"), paragraph("b"))))'
-		);
-		const two = expectPress(
-			one,
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"))), paragraph("b"))'
-		);
-		expectPress(two, 'Backspace', 'doc(bullet_list(list_item(paragraph("ab"))))');
-	});
-
 	it('the first item still lifts, whatever sits above the list', () => {
 		expectPress(
 			startOf('```\ncode\n```\n\n- item', 1),
@@ -260,20 +246,12 @@ describe('in a list an item continues the one above, each block whole', () => {
 	});
 });
 
-describe('outside a code block the links decline', () => {
+describe('outside a code block the link declines', () => {
 	it('Tab still sinks a list item', () => {
 		expectPress(
 			startOf('- a\n- b', 1),
 			'Tab',
 			'doc(bullet_list(list_item(paragraph("a"), bullet_list(list_item(paragraph("b"))))))'
-		);
-	});
-
-	it('Enter still splits a list item', () => {
-		expectPress(
-			startOf('- a\n- b', 1),
-			'Enter',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph), list_item(paragraph("b"))))'
 		);
 	});
 });

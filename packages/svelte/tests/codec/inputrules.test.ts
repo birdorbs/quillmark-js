@@ -18,10 +18,7 @@ import {
 import type { FieldController, LeafViews } from '$lib/core/codec';
 import type { TableProps } from '@quillmark/wasm';
 import { gridOf, rowCells, rowCount } from '$lib/core/codec/table.js';
-import { md, mount, press, quill, representable } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { md, mount, press, quill, representable, type } from './_util.js';
 
 function mountView(): EditorView {
 	const state = EditorState.create({
@@ -29,15 +26,6 @@ function mountView(): EditorView {
 		plugins: [inputRulesPlugin(blockSchema)]
 	});
 	return new EditorView(document.createElement('div'), { state });
-}
-
-function type(view: EditorView, text: string): void {
-	for (const ch of text) {
-		const { from, to } = view.state.selection;
-		const deflt = () => view.state.tr.insertText(ch, from, to);
-		const handled = view.someProp('handleTextInput', (f) => f(view, from, to, ch, deflt));
-		if (!handled) view.dispatch(deflt());
-	}
 }
 
 // Mid-sentence, after a non-space char, after a char equal to the captured text, at

@@ -1,262 +1,147 @@
-// The dependency law, enforced. In a workspace a quiver↔svelte edge is one relative path
-// away, so the separation is held by a gate rather than by distance. Zero deps; run via
-// `npm run check:deps`.
+// The dependency law. In a workspace an edge between siblings is one relative path away, so
+// a gate holds them apart. Run via `npm run check:deps`.
 //
-// Six rules:
-//
-//   1. The graph. `@quillmark/wasm` is external and above everything; `svelte` and `quiver`
-//      are siblings at one tier with no edge between them, in either direction; and a node
-//      reaching both is composing them, which is the only way the two meet. `fonts` stands
-//      beside them on the same terms: a client hands its files to the engine, and no
-//      library reaches it. `collab` stands there too: it binds a Document to Yjs and knows no
-//      editor, and the host wires the two. Declared dependencies and source specifiers both, since either
-//      alone is half a check: an undeclared import resolves fine in a workspace, and a
-//      declared dependency nothing imports is still a promise.
-//
-//   2. One wasm per process. A handle minted by one copy of the linear memory and handed
-//      to another is foreign, so what matters is how many copies meet inside one process. A
-//      package a consumer can import puts its copy in the importer's process, so it peers
-//      the artifact and never depends on it, at a `>=` floor (loose, until 1.0 makes a
-//      narrow one honest), capped by a `<` ceiling only at a release that breaks it, which
-//      the root pin sits under; root `overrides` pins the developed-against version to
-//      exactly one, loose ranges permitting two installs rather than preventing them. A
-//      package with no importable entry is a bundled terminal: nothing imports it, so the
-//      copy it bundles meets no other.
-//
-//   3. `/preview` stays free of editor weight, which is what makes the subpath claim (a page
-//      that only displays a document ships no ProseMirror) true, where tree-shaking the root
-//      only hopes, the package carrying `sideEffects: true`. Held at the subpath's edge rather
-//      than by walking the graph: preview reaches its own directory and the shared modules in
-//      `core/`, never the root, and one relative hop further — `../core/codec` — pulls all of
-//      ProseMirror.
-//
-//   4. The lock's platforms. The lock resolves every platform an optional dependency
-//      offers, not the one that wrote it: a lock missing `@rolldown/binding-darwin-arm64`
-//      installs a rolldown with no native binary on a Mac, and npm repairs nothing. CI runs
-//      one platform and the lock is platform-free data, so this is the only place the
-//      breach is visible before a contributor's install fails.
-//
-//   5. A terminal carries what it was developed against. A bundled terminal's runtime
-//      `dependencies` on the artifact or on a sibling are exact: the root pin for the
-//      artifact, the sibling's own version for a sibling. A range there would let an install
-//      run the bin on a release its bundled clients were not built with, so what it renders
-//      locally and what a deploy renders could differ (cli/INVARIANTS §"One pin").
-//
-//   6. The workspace is a layer over the surfaces, never under them: `visual/` and `preview/`
-//      reach nothing in `workspace/`, so a host wiring the primitives by hand carries none of
-//      it (svelte/INVARIANTS §"The workspace").
+//   1. The graph. A package reaches the siblings `ALLOWED` names and no other, by declared
+//      dependency and by import both: an undeclared import resolves fine in a workspace.
+//      `@quillmark/wasm` is external and above everything.
+//   2. One wasm per process, since a handle one copy mints is foreign to another. A package a
+//      consumer can import peers the artifact and never depends on it, at a `>=` floor and,
+//      where a release breaks it, a `<` ceiling; the root `overrides` pins one exact version
+//      inside every range.
+//   3. A terminal, which nothing imports, bundles its copies: its dependencies on the artifact
+//      and on siblings are exactly what it was developed against (cli/INVARIANTS §"One pin").
+//   4. `/preview` stays free of editor weight: it reaches its own directory and the modules
+//      directly in `core/`, never ProseMirror or an editor-side entry (svelte/INVARIANTS
+//      §"`/preview` imports nothing editor-side").
+//   5. The workspace is a layer over the surfaces: `visual/` and `preview/` reach nothing in
+//      `workspace/` (svelte/INVARIANTS §"The workspace").
+//   6. The lock resolves every platform an optional dependency offers. One pruned to the
+//      platform that wrote it installs a rolldown with no native binary elsewhere, and npm
+//      repairs nothing.
 
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 
-/** The graph. An edge absent from this table is a violation; an edge in it is optional. */
+const CLIENT = ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'];
 const ALLOWED = {
-	harness: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts', '@quillmark/collab'],
-	quillmark: ['@quillmark/svelte', '@quillmark/quiver', '@quillmark/fonts'],
+	harness: [...CLIENT, '@quillmark/collab'],
+	quillmark: CLIENT,
 	'@quillmark/svelte': [],
 	'@quillmark/quiver': [],
 	'@quillmark/fonts': [],
 	'@quillmark/collab': []
 };
-
 const WASM = '@quillmark/wasm';
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
 const errors = [];
 const fail = (msg) => errors.push(msg);
 
-const root = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const rootJson = (name) => JSON.parse(readFileSync(join(ROOT, name), 'utf8'));
 const PACKAGES = packages();
 const names = PACKAGES.map((p) => p.json.name);
 
-/** Every import/export-from/dynamic-import specifier in an ESM/Svelte source. */
-function specifiersOf(file) {
-	const src = readFileSync(file, 'utf8');
-	return [
-		/\bimport\s+[^'"]*?\bfrom\s*['"]([^'"]+)['"]/g,
-		/\bexport\s+[^'"]*?\bfrom\s*['"]([^'"]+)['"]/g,
-		/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-		/\bimport\s*['"]([^'"]+)['"]/g
-	].flatMap((re) => [...src.matchAll(re)].map((m) => m[1]));
-}
+/** Every specifier each source under `dir` names, tests and a stylesheet's `@import` included. */
+const imports = (dir) =>
+	filesUnder(dir, /\.(ts|js|svelte|css)$/, { names: ['dist', 'build'] }).flatMap((file) =>
+		[...readFileSync(file, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map(
+			([, spec]) => ({ at: relative(ROOT, file), spec })
+		)
+	);
 
-/** Every source under `dir`, tests included, build output skipped. A stylesheet's `@import`
- *  is a specifier too, so a sheet reaching a forbidden module is seen. */
-const sources = (dir) => filesUnder(dir, /\.(ts|js|svelte|css)$/, { names: ['dist', 'build'] });
+// ── The graph ───────────────────────────────────────────────────────────────────
 
-// ── 1. The graph ────────────────────────────────────────────────────────────────
-
-for (const { dir, json } of PACKAGES) {
+for (const { dir, at, json } of PACKAGES) {
 	const allowed = ALLOWED[json.name];
 	if (!allowed) {
-		fail(
-			`packages/${dir}: \`${json.name}\` is not in the dependency law — state its edges in check-deps.mjs`
-		);
+		fail(`packages/${dir}: \`${json.name}\` is not in the law — state its edges in check-deps.mjs`);
 		continue;
 	}
+	const barred = names.filter((name) => name !== json.name && !allowed.includes(name));
 	for (const field of DEP_FIELDS)
-		for (const dep of Object.keys(json[field] ?? {}))
-			if (names.includes(dep) && !allowed.includes(dep))
+		for (const dep of barred)
+			if (json[field]?.[dep])
 				fail(
-					`packages/${dir}/package.json: \`${field}.${dep}\` — \`${json.name}\` has no edge to \`${dep}\``
+					`packages/${dir}/package.json: \`${field}.${dep}\` — \`${json.name}\` has no such edge`
 				);
+	for (const { at: file, spec } of imports(at))
+		if (barred.some((dep) => spec === dep || spec.startsWith(`${dep}/`)))
+			fail(`${file}: imports "${spec}" — \`${json.name}\` has no such edge`);
 }
 
-const packageOf = (spec) => names.find((n) => spec === n || spec.startsWith(`${n}/`)) ?? null;
+// ── The artifact ────────────────────────────────────────────────────────────────
 
-for (const { at, json } of PACKAGES) {
-	const allowed = ALLOWED[json.name] ?? [];
-	for (const file of sources(at))
-		for (const spec of specifiersOf(file)) {
-			const dep = packageOf(spec);
-			if (dep && dep !== json.name && !allowed.includes(dep))
-				fail(
-					`${relative(ROOT, file)}: imports "${spec}" — \`${json.name}\` has no edge to \`${dep}\``
-				);
-		}
-}
+const pin = rootJson('package.json').overrides[WASM] ?? '';
+if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(pin))
+	fail(`package.json: \`overrides.${WASM}\` is \`${pin}\` — pin exactly one version`);
 
-// ── 2. One wasm per process ─────────────────────────────────────────────────────
+/** Whether release `a` is below `b`, prerelease tags aside. */
+const below = (a, b) => a.split('-')[0].localeCompare(b.split('-')[0], 'en', { numeric: true }) < 0;
 
-const pin = root.overrides?.[WASM];
-if (!pin)
-	fail(
-		`package.json: root \`overrides.${WASM}\` is unset — the developed-against version is pinned there`
-	);
-else if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(pin))
-	fail(`package.json: \`overrides.${WASM}\` is \`${pin}\` — pin exactly one version, not a range`);
-
-const VERSION = /(\d+)\.(\d+)\.(\d+)(?:-[\w.]+)?/.source;
-/** The floor and the optional ceiling of a `>=X [<Y]` range, or null for any other shape. */
-const boundsOf = (range) => {
-	const m = new RegExp(`^>=\\s*${VERSION}(?:\\s+<\\s*${VERSION})?$`).exec(range.trim());
-	if (!m) return null;
-	const floor = [+m[1], +m[2], +m[3]];
-	const ceiling = m[4] === undefined ? null : [+m[4], +m[5], +m[6]];
-	return ceiling && !below(floor, ceiling) ? null : { floor, ceiling };
-};
-/** Lexicographic, not per-position: `0.99.0` is above the floor `0.98.5`. */
-const below = (a, b) => {
-	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-	return false;
-};
-
-/** What a consumer can import: a bare `main`, or an exports map with a module subpath in
- *  it. An empty map is the seal rather than an omission, and `./package.json` publishes a
- *  location rather than a module; neither is a `bin`, an executable being a process that
- *  hands out no handles. */
+/** What a consumer can import: a bare `main`, or an exports map with a module subpath in it. */
 const importable = (json) =>
 	json.main !== undefined ||
 	Object.keys(json.exports ?? {}).some((path) => path !== './package.json');
 
-for (const { dir, json } of PACKAGES) {
-	if (json.private || !importable(json)) continue;
-	for (const f of DEP_FIELDS)
-		if (f !== 'peerDependencies' && json[f]?.[WASM])
-			fail(
-				`packages/${dir}/package.json: \`${f}.${WASM}\` — the artifact is peered, never depended on`
-			);
-	const range = json.peerDependencies?.[WASM];
-	if (!range) {
-		fail(
-			`packages/${dir}/package.json: \`${WASM}\` is not peered — every published package claims a range`
-		);
+for (const { dir, json } of PACKAGES.filter(({ json }) => !json.private)) {
+	const at = `packages/${dir}/package.json`;
+	if (!importable(json)) {
+		for (const [dep, range] of Object.entries(json.dependencies ?? {})) {
+			const want =
+				dep === WASM ? pin : PACKAGES.find((sibling) => sibling.json.name === dep)?.json.version;
+			if (want !== undefined && range !== want)
+				fail(
+					`${at}: \`dependencies.${dep}\` is \`${range}\` — a terminal pins exactly \`${want}\``
+				);
+		}
 		continue;
 	}
-	const bounds = boundsOf(range);
-	const pinned = pin?.split('-')[0].split('.').map(Number);
-	if (!bounds)
-		fail(
-			`packages/${dir}/package.json: \`peerDependencies.${WASM}\` is \`${range}\` — the range is loose until wasm 1.0, a \`>=\` floor and at most a \`<\` ceiling above it`
-		);
-	else if (pinned && below(pinned, bounds.floor))
-		fail(
-			`packages/${dir}/package.json: the root pin \`${pin}\` is below this package's floor \`${range}\``
-		);
-	else if (pinned && bounds.ceiling && !below(pinned, bounds.ceiling))
-		fail(
-			`packages/${dir}/package.json: the root pin \`${pin}\` is not below this package's ceiling \`${range}\``
-		);
+	for (const field of DEP_FIELDS)
+		if (field !== 'peerDependencies' && json[field]?.[WASM])
+			fail(`${at}: \`${field}.${WASM}\` — the artifact is peered, never depended on`);
+	const range = json.peerDependencies?.[WASM] ?? '';
+	const [, floor, ceiling] =
+		/^>=([\d.]+(?:-[\w.]+)?)(?: <([\d.]+(?:-[\w.]+)?))?$/.exec(range) ?? [];
+	if (!floor)
+		fail(`${at}: \`peerDependencies.${WASM}\` is \`${range}\` — write \`>=x.y.z [<x.y.z]\``);
+	else if (below(pin, floor) || (ceiling && !below(pin, ceiling)))
+		fail(`${at}: the root pin \`${pin}\` is outside this package's range \`${range}\``);
 }
 
-// ── 3. The /preview subpath ─────────────────────────────────────────────────────
+// ── The layers in `@quillmark/svelte` ───────────────────────────────────────────
 
 const LIB = join(ROOT, 'packages', 'svelte', 'src', 'lib');
 const SELF = '@quillmark/svelte';
-/** The entries a viewer may reach. Every other entry svelte exports, the root among them,
- *  is editor-side and forbidden, derived rather than listed so a new editing entry is
- *  forbidden the moment it is exported. */
-const NEUTRAL = new Set(['./preview']);
-const svelteExports = PACKAGES.find((p) => p.json.name === SELF)?.json.exports ?? {};
-const editorSide = Object.keys(svelteExports)
-	.filter((k) => !NEUTRAL.has(k))
-	.map((k) => (k === '.' ? `${SELF}$` : `${SELF}/${k.replace(/^\.\//, '')}(/|$)`));
-/** ProseMirror is the weight itself; the editor-side entries are forbidden whether or not
- *  they carry weight of their own. */
-const FORBIDDEN = new RegExp(`^(prosemirror-|${editorSide.join('|')})`);
-/** What preview may reach by relative path: its own directory, and a module directly in
- *  `core/`. `../core/codec/…` is one hop further and pulls all of ProseMirror. */
-const REACHES = /^\.\/|^\.\.\/core\/[\w.-]+$/;
+/** Every entry but `./preview` is editor-side, a new one the moment it is exported. */
+const editorSide = Object.keys(PACKAGES.find((p) => p.json.name === SELF).json.exports)
+	.filter((entry) => entry !== './preview')
+	.map((entry) => entry.replace(/^\./, SELF));
+const preview = imports(join(LIB, 'preview'));
+for (const { at, spec } of preview)
+	if (
+		spec.startsWith('prosemirror-') ||
+		editorSide.includes(spec) ||
+		(spec.startsWith('.') && !/^\.\/|^\.\.\/core\/[\w.-]+$/.test(spec))
+	)
+		fail(`${at}: imports "${spec}" — /preview stays free of editor weight`);
+for (const { at, spec } of [...preview, ...imports(join(LIB, 'visual'))])
+	if (/^\..*\/workspace(\/|$)/.test(spec))
+		fail(`${at}: imports "${spec}" — a surface never imports the workspace`);
 
-let held = 0;
-for (const file of sources(join(LIB, 'preview'))) {
-	held++;
-	for (const spec of specifiersOf(file))
-		if (FORBIDDEN.test(spec) || (spec.startsWith('.') && !REACHES.test(spec)))
-			fail(`${relative(ROOT, file)}: imports "${spec}" — /preview stays free of editor weight`);
-}
+// ── The lock's platforms ────────────────────────────────────────────────────────
 
-// ── 4. The lock's platforms ─────────────────────────────────────────────────────
-
-const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
-// A dependency resolves against the entry nearest its own path, so an optional dep is
-// present if ANY entry ends in `node_modules/<name>`. Names only: which one an install
-// picks is npm's business, and this rule is about the set being whole.
-const resolved = new Set(
-	Object.keys(lock.packages ?? {}).map((path) => path.split('node_modules/').pop())
-);
-let optionals = 0;
-for (const [path, entry] of Object.entries(lock.packages ?? {}))
-	for (const name of Object.keys(entry.optionalDependencies ?? {})) {
-		optionals++;
+const locked = Object.entries(rootJson('package-lock.json').packages);
+const resolved = new Set(locked.map(([path]) => path.split('node_modules/').pop()));
+for (const [path, entry] of locked)
+	for (const name of Object.keys(entry.optionalDependencies ?? {}))
 		if (!resolved.has(name))
 			fail(
 				`package-lock.json: \`${path || '.'}\` names optional \`${name}\` with no entry — the lock was pruned to one platform; delete it and resolve it fresh`
 			);
-	}
-
-// ── 5. A terminal's pins ────────────────────────────────────────────────────────
-
-const versions = Object.fromEntries(PACKAGES.map(({ json }) => [json.name, json.version]));
-let pinned = 0;
-for (const { dir, json } of PACKAGES) {
-	if (json.private || importable(json)) continue;
-	for (const [dep, range] of Object.entries(json.dependencies ?? {})) {
-		const want = dep === WASM ? pin : versions[dep];
-		if (want === undefined) continue;
-		pinned++;
-		if (range !== want)
-			fail(
-				`packages/${dir}/package.json: \`dependencies.${dep}\` is \`${range}\` — a terminal pins exactly what it was developed against, \`${want}\``
-			);
-	}
-}
-
-// ── 6. The workspace layer ──────────────────────────────────────────────────────
-
-const LAYER = /(^|\/)workspace(\/|$)/;
-let surfaces = 0;
-for (const dir of ['visual', 'preview'])
-	for (const file of sources(join(LIB, dir))) {
-		surfaces++;
-		for (const spec of specifiersOf(file))
-			if (spec.startsWith('.') && LAYER.test(spec))
-				fail(`${relative(ROOT, file)}: imports "${spec}" — a surface never imports the workspace`);
-	}
 
 report(
 	'Dependency law check',
 	errors,
-	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, /preview holds ${held} modules, lock resolves ${optionals} optionals, ${pinned} terminal pins exact, ${surfaces} surface modules clear of the workspace.`
+	`Dependency law OK — ${PACKAGES.length} packages, ${WASM} pinned at ${pin}, ${preview.length} imports in /preview.`
 );

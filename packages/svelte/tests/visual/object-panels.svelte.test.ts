@@ -5,14 +5,15 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { guidanceText } from '$lib/visual/guidance';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { field, mountEditor, openField, settle, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title', 'contact'], ['credits']);
 
 afterEach(unmountAll);
 
 // A seed carries one card of each declared kind, after `main`.
 function credits() {
-	const q = quill();
 	const doc = q.seedDocument();
 	const at = doc.cards.findIndex((c) => c.kind === 'credits');
 	const mounted = mountEditor(q, doc);
@@ -50,7 +51,6 @@ describe('a card grouped by top-level objects', () => {
 	});
 
 	it('flags a closed panel holding a diagnostic, and links the message once open', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const at = doc.cards.findIndex((c) => c.kind === 'credits');
 		const { target } = mountEditor(q, doc, {
@@ -126,7 +126,6 @@ describe('a card grouped by top-level objects', () => {
 	});
 
 	it('keeps a legacy `ui.groups` card’s objects as subforms inside its groups', () => {
-		const q = quill();
 		const { target } = mountEditor(q, q.seedDocument());
 		const contact = openField(target, q.schema.main, 'contact');
 		expect(contact.closest('.qm-group')).not.toBeNull();
