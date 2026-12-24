@@ -1,10 +1,10 @@
 # @quillmark/svelte
 
-A form editor and a live page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor draws the form the quill declares, and the preview shows the page it prints.
+A live editor and a page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor shows formatted text, tables and equations as people write them, checks each field the quill declares, and sits beside the page it prints.
 
 [Try it on quillmark.dev](https://quillmark.dev/embed/editor/).
 
-Use this package to put the form inside your own Svelte app. To give people a form with no app of your own, run [Quillmark App](https://quillmark.dev/app/), which is these components already assembled. In another framework, link to Quillmark App or [build a form over `@quillmark/wasm`](https://github.com/birdorbs/quillmark/blob/main/crates/bindings/wasm/README.md#a-form-of-your-own).
+Use this package to put the editor inside your own Svelte app. To give people the editor with no app of your own, run [Quillmark App](https://quillmark.dev/app/), which is these components already assembled. In another framework, link to Quillmark App or [build a form over `@quillmark/wasm`](https://github.com/birdorbs/quillmark/blob/main/crates/bindings/wasm/README.md#a-form-of-your-own).
 
 ## Install
 
@@ -34,7 +34,7 @@ npx quillmark init letter
 npx quillmark pack ./letter -o public/letter.quill
 ```
 
-This component opens it, saves every edit in the browser and downloads the page as a PDF. `createWorkspace` opens the session behind the editor, compiles as the writer types and links the form to the page.
+This component opens it, saves every edit in the browser and downloads the page as a PDF. `createWorkspace` opens the session behind the editor, compiles as the writer types and links the editor to the page.
 
 ```svelte
 <script lang="ts">
@@ -132,7 +132,7 @@ One workspace is one document. To open another, mount the component again with `
 
 | You want                                                  | Use                                                                                                                    |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| A form over a document                                    | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
+| An editor over a document                                 | `VisualEditor`. It needs no session, so it shows before the engine has loaded                                          |
 | The page beside it                                        | `Preview`                                                                                                              |
 | A page to look at, with no editor                         | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
 | Images in documents                                       | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |

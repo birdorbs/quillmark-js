@@ -1,6 +1,6 @@
 # quillmark
 
-**Turn data into documents.** `npx quillmark` turns a document template into a form people fill in, and renders what they enter as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and an HTTP API for code.
+**Turn data into documents.** `npx quillmark` turns a document template into a live editor for people, and renders what they write as a PDF or Word file. It creates the template, checks it, and runs Quillmark App over it: a web page for people and an HTTP API for code.
 
 The template is a quill: a directory holding `Quill.yaml`, which declares the fields, and a layout that prints them, in Typst or over an existing PDF form. [Concepts](https://quillmark.dev/getting-started/concepts/) defines the other terms.
 
@@ -14,7 +14,7 @@ cd my-letter
 npx quillmark serve --watch --open
 ```
 
-`init` writes a one-page letter, and `serve --watch` opens its form beside the page and redraws both each time you save a file. From here:
+`init` writes a one-page letter, and `serve --watch` opens it in the editor beside the page and redraws both each time you save a file. From here:
 
 - **Make it yours.** Edit `Quill.yaml` and `plate.typ` with the page open. [Create a quill](https://quillmark.dev/quills/creating-quills/) changes it one step at a time.
 - **Give it to people.** [Deploy Quillmark App](https://quillmark.dev/app/deploy/).
