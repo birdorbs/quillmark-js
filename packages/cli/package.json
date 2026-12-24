@@ -1,7 +1,7 @@
 {
 	"name": "quillmark",
 	"version": "0.207.0",
-	"description": "Turn a document template into a fill-in form and a PDF or Word file, with a local app and API.",
+	"description": "Turn a document template into a visual editor and a PDF or Word file, with a local app and API.",
 	"type": "module",
 	"license": "Apache-2.0",
 	"repository": {
