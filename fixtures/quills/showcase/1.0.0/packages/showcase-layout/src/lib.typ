@@ -1,29 +1,17 @@
-// The reference quill's page furniture, vendored as an `@local` Typst package so
-// the fixture carries a package tree and fonts the loaders have to move.
+// Page furniture, as an `@local` package so the fixture carries a package tree and
+// fonts for the loaders to move.
 
-// Both faces sit beside this file under `fonts/`. The backend embeds none of its
-// own, so every family Typst can resolve here is one the quill carries: the
-// document names them rather than leaning on a compiler default that resolves to
-// nothing, and a pack that drops or truncates a file surfaces as a missing family
-// rather than as a silent substitution.
+// Both faces are bundled under `fonts/`, so a pack that drops a file shows as a missing
+// family.
 
-/// The text face. All four styles are bundled: a face with no real bold and no
-/// real italic renders emphasis identically to body copy, hiding every mark the
-/// codec lowers.
+/// The text face, in all four styles so that bold and italic show.
 #let text-face = "Tinos"
 
 /// The monospace face, for `raw` and the colophon.
 #let mono-face = "Liberation Mono"
 
-/// A content field flattened to its text, for the running head and nothing else.
-/// A block placed in `page(header:)` takes the field's regions onto that
-/// placement and the flow keeps none, so the head is passed a string it cannot
-/// region instead — a workaround for where the ink is attributed, not a
-/// projection a plate wants. A `str` from the data lane needs no walk: `raw`
-/// takes `data.tracking_id` and `document(title:)` takes the block itself.
-/// Text and the elements that wrap it: a schema leaf's markup is words,
-/// emphasis, links and spaces, so an element this walk misses is one no leaf
-/// produces.
+/// A content field's words, for the running head. Content placed in a header takes the
+/// field's regions there and leaves the flow none, so the head gets a string.
 #let plain-text(c) = {
   if type(c) == str { c }
   else if c == [ ] { " " }
@@ -33,9 +21,7 @@
   else { "" }
 }
 
-/// The `accent` enum's three values, resolved to colour. The domain a plate
-/// branches over is `values ∪ blank`, so an unanswered accent takes an ink of its
-/// own: falling back to a member would print a choice nobody made.
+/// The `accent` enum's colours. A blank accent takes one no member has.
 #let accent-color(name) = (
   slate: rgb("#334155"),
   ink: rgb("#111827"),
@@ -55,15 +41,8 @@
   body,
 )
 
-/// The page setup: margins, a running head, a page-count footer, and the
-/// optional DRAFT wash.
-///
-/// `running-title` is a **string**, not the title's content block: the header
-/// places its ink on every page and the scan attributes the block's spans to
-/// that placement, so passing the block here spends the title's regions on
-/// furniture a click can never land in — the field then has none in the flow at
-/// all. The plate passes `plain-text` instead, and places the block itself in
-/// the flow, where a region can be read back off it.
+/// Margins, a running head, a page-count footer and the optional DRAFT wash.
+/// `running-title` is a string: see `plain-text`.
 #let showcase-page(
   running-title: "",
   status: "draft",
