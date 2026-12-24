@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### New
+
+- **Quillmark App has Print.** The button and ⌘P or Ctrl+P open the print dialog on the document's PDF in Chrome and Edge, the share sheet on a phone, and the PDF in a tab in other browsers. ⌘P and Ctrl+P downloaded the PDF before. A page that is not Letter or A4, such as an envelope, names the paper to load.
+
 ### Fixed
 
 - **Typing in a long document no longer waits for the page.** Quillmark App lays the page out in a Web Worker, so a key lands while it compiles. A site that sets a Content-Security-Policy must allow `worker-src 'self'`. The page `build --single-file` writes still compiles as it did, since a file opened from disk can start no Worker.

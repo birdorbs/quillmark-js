@@ -72,6 +72,7 @@
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
+	import { paperOf, wayToPaper } from './print';
 	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
@@ -103,6 +104,14 @@
 	/** The document on screen, and the workspace over it. */
 	interface Mounted extends Opened {
 		ws: Workspace<PreviewSession>;
+	}
+
+	/** A file the engine wrote, and the size of its first page. */
+	interface Emitted {
+		bytes: Uint8Array;
+		name: string;
+		type: string;
+		first: { widthPt: number; heightPt: number };
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
@@ -150,6 +159,8 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
+	/** The verb that `unemitted` refused. */
+	let emitting = $state.raw<'Download' | 'Print'>('Download');
 
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
@@ -200,7 +211,7 @@
 			? live?.session
 				? 'Compile failed'
 				: 'Open failed'
-			: 'Download failed';
+			: `${emitting} failed`;
 		const note = set.find((d) => d.location) ?? set[0]!;
 		return {
 			said,
@@ -400,30 +411,62 @@
 	const past = $derived(words || keeps);
 
 	/**
-	 * The document out as the file a reader keeps, named by the reader's name for it, else by
+	 * The document as the file a reader keeps, named by the reader's name for it, else by
 	 * its ref as the API names it, `invoice-0.1.0.pdf`.
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
-	async function download(format: 'pdf' | 'docx'): Promise<void> {
+	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
 		const session = live?.session;
-		if (!at || !session) return;
+		if (!at || !session) return undefined;
 		const was = unemitted;
 		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		let file: Emitted | undefined;
 		let failed: Diagnostic[] = [];
 		try {
+			const first = session.pageSize(0);
 			const [artifact] = (await session.render({ format })).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			save(artifact.bytes, `${stem}.${format}`, artifact.mimeType);
+			const { bytes, mimeType: type } = artifact;
+			file = { bytes, name: `${stem}.${format}`, type, first };
 		} catch (err) {
 			failed = diagnosticsOf(err);
 		}
 		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
-		if (open !== at) return;
+		if (open !== at) return file;
+		emitting = verb;
 		unemitted = failed;
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
 		if (was.length || unemitted.length) at.ws.wrote(true);
+		return file;
+	}
+
+	async function download(format: 'pdf' | 'docx'): Promise<void> {
+		const file = await emit(format, 'Download');
+		if (file) save(file.bytes, file.name, file.type);
+	}
+
+	/** Whether a print is on its way, so a second press opens no second dialog. */
+	let printing = false;
+
+	async function printPdf(ready?: Emitted): Promise<void> {
+		if (printing) return;
+		printing = true;
+		const way = wayToPaper();
+		try {
+			const file = ready ?? (await emit('pdf', 'Print'));
+			if (!file) return way.drop();
+			const paper = paperOf(file.first);
+			if (paper) say(`Load ${paper} paper and print at 100%.`, 12_000);
+			const went = await way.send(file.bytes, file.name);
+			if (went === 'late')
+				say('The PDF is ready.', 20_000, { name: 'Print', run: () => printPdf(file) });
+			else if (went === 'blocked')
+				say('The browser blocked the print tab. Download the PDF and print it.', 6000);
+		} finally {
+			printing = false;
+		}
 	}
 
 	/** A pick is a different document, so nothing crosses. */
@@ -903,10 +946,13 @@
 	let formats: HTMLElement | undefined = $state.raw();
 	/** What Copy link did, said in the toast for a moment. */
 	let said = $state.raw<string | undefined>();
+	/** What the toast offers to do about it. */
+	let offered = $state.raw<{ name: string; run: () => unknown } | undefined>();
 	let saidTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function say(text: string, ms: number): void {
+	function say(text: string, ms: number, offer?: typeof offered): void {
 		said = text;
+		offered = offer;
 		clearTimeout(saidTimer);
 		saidTimer = setTimeout(() => (said = undefined), ms);
 	}
@@ -925,14 +971,13 @@
 		act(verb);
 	}
 
-	/** ⌘P or Ctrl+P is a request for the document on paper, which is the PDF, not the page's
-	 *  chrome the browser would print. */
+	/** ⌘P or Ctrl+P prints the document, not the page's chrome the browser would print. */
 	function printKey(event: KeyboardEvent): void {
 		if (event.key !== 'p' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
 			return;
 		if (!writes || !live?.session) return;
 		event.preventDefault();
-		download('pdf');
+		void printPdf();
 	}
 
 	async function copyLink(): Promise<void> {
@@ -1342,6 +1387,13 @@
 				>
 			{/if}
 			{#if writes}
+				<button
+					class="qm-control print"
+					type="button"
+					data-testid="print"
+					disabled={!live?.session}
+					onclick={() => act(printPdf)}>Print</button
+				>
 				<!-- What the page is for, so the one filled button on it, and the formats past
 				     it under its caret: a list under the caret where the head is wide, rows of
 				     the menu where it is not. -->
@@ -1536,7 +1588,20 @@
 
 <div class="toasts">
 	{#if said}
-		<div class="toast" role="status" data-testid="toast">{said}</div>
+		<div class="toast" role="status" data-testid="toast">
+			<span>{said}</span>
+			{#if offered}
+				{@const { name, run } = offered}
+				<button
+					type="button"
+					data-testid="toast-act"
+					onclick={() => {
+						said = undefined;
+						void run();
+					}}>{name}</button
+				>
+			{/if}
+		</div>
 	{/if}
 	{#if undone}
 		<div class="toast" role="status" data-testid="undo-toast">
@@ -1797,9 +1862,13 @@
 			grid-column: -2;
 		}
 
-		/* The menu leads with the file, and the link follows it. */
-		.link {
+		/* The menu leads with the file, then paper, then the link. */
+		.print {
 			order: 1;
+		}
+
+		.link {
+			order: 2;
 		}
 
 		.download {
