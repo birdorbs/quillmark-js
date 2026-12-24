@@ -151,7 +151,7 @@ A compile holds the page's thread, so in a long document or on a slow machine a 
 
 ## Review
 
-`review` takes a list of proposed changes and draws each one where it belongs in the form, with Accept and Dismiss. `proposalsBetween` makes that list from a copy of the document that something else edited:
+`review` takes a list of proposed changes and draws each one where it belongs in the editor, with Accept and Dismiss. `proposalsBetween` makes that list from a copy of the document that something else edited:
 
 ```ts
 const base = doc.clone(); // when the assistant is asked

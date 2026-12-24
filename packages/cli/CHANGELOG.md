@@ -13,7 +13,8 @@
 ### Changed
 
 - **Quillmark App's head is quieter.** Copy link and Print are words alone, and Download is outlined where it was filled, so `--qm-accent` no longer colors it. The site's `description` shows on hovering its name, and in the ⋯ menu on a phone, where it stood under the name.
-- **A document can be named before its first edit**, and an unnamed one goes by its form's name, where it went by the day it was made.
+- **A document can be named before its first edit**, and an unnamed one goes by its template's name, where it went by the day it was made.
+- **Quillmark App says "template" where it said "form"**, in its messages and to a screen reader.
 - **On a phone, Download stands beside the finished page**, where it was only in the ⋯ menu.
 - **A failure of the preview is said in plain words**, above the pages rather than over them.
 - **`quillmark init` lays a letter from Mark Downscott of Birdorbs Paper Company.** The example is about a thermostat; the fields and the page are the same.

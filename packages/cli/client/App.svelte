@@ -1015,7 +1015,7 @@
 			return;
 		}
 		if (!at) {
-			badFile = `That file is a “${ref.split('@')[0]}” form, which isn’t available here.`;
+			badFile = `That file is a “${ref.split('@')[0]}” template, which isn’t available here.`;
 			return;
 		}
 		flush();
@@ -1390,7 +1390,7 @@
 				<span class="qm-status" data-testid="missed"
 					>{author
 						? `No quill named “${missed}” is here, so the first one is open.`
-						: 'That form isn’t available here.'}</span
+						: 'That template isn’t available here.'}</span
 				>
 			{:else if swapped !== undefined}
 				<span class="qm-status" data-testid="swapped"
@@ -1643,8 +1643,8 @@
 						<div class="formless">
 							<div class="qm-panel qm-measure note" data-testid="formless">
 								<p>
-									This form is empty because <code>Quill.yaml</code> declares no field and no body for
-									it.
+									This template is empty because <code>Quill.yaml</code> declares no field and no body
+									for it.
 								</p>
 								{#if author}
 									<p>
