@@ -1,6 +1,6 @@
 # @quillmark/svelte
 
-A live editor and a page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a quill, a document template, and a document. The editor shows formatted text, tables and equations as people write them, checks each field the quill declares, and sits beside the page it prints.
+A live editor and a page preview for [Quillmark](https://quillmark.dev/) documents, as Svelte 5 components. You give them a document and its template, called a quill. The editor shows formatted text, tables and equations as people write them, checks each field the quill declares, and sits beside the page it prints.
 
 [Try it on quillmark.dev](https://quillmark.dev/embed/editor/).
 
@@ -170,17 +170,16 @@ Whether a reference names anything is the engine's answer, so the editor needs e
 
 ## Customizing
 
-| To change                                        | Use                                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| How it looks, light and dark included            | [THEMING.md](THEMING.md)                                                                             |
-| Size and place                                   | The `class` and `style` props                                                                        |
-| The cards of one kind                            | `[data-qm-card="<kind>"]` in your CSS                                                                |
-| Which field a card is titled by                  | `titleFields`, kind to field name. The field is drawn as the card's heading, out of its section      |
-| The words on screen, or their language           | `strings`, on each component. Screen readers read some of them, so translate them all                |
-| The text of an error                             | `formatDiagnostic`                                                                                   |
-| Which options of a choice are offered            | `enumOptionAllowed` and `enumDisallowed`                                                             |
-| How fields are grouped and laid out              | The quill's own `ui` hints ([UI hints](https://quillmark.dev/quills/quill-yaml-reference/#ui-hints)) |
-| Buttons, saving, sign-in, anything the page does | Your own shell, as above                                                                             |
+| To change                              | Use                                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| How it looks, light and dark included  | [THEMING.md](THEMING.md)                                                                             |
+| Size and place                         | The `class` and `style` props                                                                        |
+| The cards of one kind                  | `[data-qm-card="<kind>"]` in your CSS                                                                |
+| Which field a card is titled by        | `titleFields`, kind to field name. The field is drawn as the card's heading, out of its section      |
+| The words on screen, or their language | `strings`, on each component. Screen readers read some of them, so translate them all                |
+| The text of an error                   | `formatDiagnostic`                                                                                   |
+| Which options of a choice are offered  | `enumOptionAllowed` and `enumDisallowed`                                                             |
+| How fields are grouped and laid out    | The quill's own `ui` hints ([UI hints](https://quillmark.dev/quills/quill-yaml-reference/#ui-hints)) |
 
 ### What is closed, and why
 
