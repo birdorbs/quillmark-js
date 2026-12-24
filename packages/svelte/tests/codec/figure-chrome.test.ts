@@ -103,6 +103,21 @@ describe('the caption line', () => {
 		destroy();
 	});
 
+	it('goes with the caret pressed out of the cell, and leaves that caret where it is', async () => {
+		const { view, cells, destroy } = body(`${TABLE}\n\nAfter.`);
+		cells()[0]!.focus();
+		expect(line(view)).not.toBeNull();
+		// Firefox's order: the caret, then the focus, then word of the caret.
+		const text = view.dom.lastElementChild!.firstChild!;
+		const place = () => getSelection()!.collapse(text, 3);
+		document.addEventListener('focusin', place, { capture: true, once: true });
+		view.dom.focus();
+		expect([getSelection()!.anchorNode, getSelection()!.anchorOffset]).toEqual([text, 3]);
+		await expect.poll(() => line(view)).toBeNull();
+		expect(view.state.selection.$head.parent.textContent).toBe('After.');
+		destroy();
+	});
+
 	it('stands under no paragraph, and nothing already captioned', () => {
 		const prose = body('Only words');
 		expect(line(prose.view)).toBeNull();

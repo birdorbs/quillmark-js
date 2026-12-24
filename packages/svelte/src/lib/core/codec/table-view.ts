@@ -876,7 +876,20 @@ class TableIslandView implements NodeView {
 		event.preventDefault();
 	};
 
-	private readonly onSweepUp = (): void => this.endSweep();
+	/**
+	 * The caret goes back to where the sweep began. Clearing the browser's selection leaves Firefox
+	 * nowhere to type, and WebKit drags the focus to the last cell crossed.
+	 */
+	private readonly onSweepUp = (): void => {
+		const { live, origin } = this.sweep!;
+		const view = live && this.cells.find((m) => m.r === origin.r && m.c === origin.c)?.view;
+		if (view) {
+			const { doc, selection } = view.state;
+			view.focus();
+			view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(selection.anchor))));
+		}
+		this.endSweep();
+	};
 
 	private endSweep(): void {
 		if (!this.sweep) return;
@@ -1834,7 +1847,8 @@ class TableIslandView implements NodeView {
 			},
 			handleDOMEvents: {
 				focus: () => {
-					this.clearSelection();
+					// A focus during a sweep is WebKit's text drag, not a press.
+					if (!this.sweep?.live) this.clearSelection();
 					this.retireIsland();
 					this.paintCellCluster();
 					this.markCaret();

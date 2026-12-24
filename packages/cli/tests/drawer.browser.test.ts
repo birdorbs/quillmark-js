@@ -149,6 +149,16 @@ const REOPEN = `(async () => {
 	return (await until(() => document.activeElement !== document.body)) !== null;
 })()`;
 
+/** Pick the document already on screen, which closes the drawer and opens nothing. */
+const REPICK = `(async () => {
+	${PRELUDE}
+	if (by('drawer') === null) by('documents').click();
+	(await until(() => document.querySelector('[data-testid="drawer-open"][aria-current="true"]'))).focus();
+	document.activeElement.click();
+	await until(() => !by('drawer'));
+	return (await until(() => document.activeElement !== document.body)) !== null;
+})()`;
+
 /** Fail every save as a full store does, at the commit, until `HEAL`. */
 const BREAK = `(() => {
 	const put = IDBObjectStore.prototype.put;
@@ -195,6 +205,7 @@ let deleted: Acted;
 let copied: { said: boolean; undo: boolean };
 let undone: Acted;
 let reopened: boolean;
+let repicked: boolean;
 let returned: Seen;
 let refused: boolean;
 let taken: boolean;
@@ -222,6 +233,7 @@ beforeAll(async () => {
 		copied = await page.evaluate<typeof copied>(COPIED);
 		undone = await page.evaluate<Acted>(UNDO);
 		reopened = await page.evaluate<boolean>(REOPEN);
+		repicked = await page.evaluate<boolean>(REPICK);
 		await page.reload();
 		returned = await page.evaluate<Seen>(SEEN);
 		await page.evaluate<boolean>(BREAK);
@@ -283,6 +295,7 @@ describe("the app's drawer", () => {
 		expect(deleted.focused, 'after a delete').toBe(true);
 		expect(undone.focused, 'after Undo').toBe(true);
 		expect(reopened, 'after a document opens').toBe(true);
+		expect(repicked, 'after the open document is picked').toBe(true);
 	});
 
 	it('says when the browser refuses a save, until one lands', () => {
