@@ -478,7 +478,7 @@
 </script>
 
 <span
-	class="qm-date-wrap"
+	class={['qm-date-wrap', { 'qm-date-long': datetime || unread }]}
 	bind:this={wrapEl}
 	onfocusin={enter}
 	onfocusout={leave}
@@ -618,7 +618,11 @@
 		align-items: center;
 		width: 100%;
 		box-sizing: border-box;
-		/* A time beside a date is wider than half a phone's line. */
+	}
+	/* A time, or a value no segment reads, is wider beside a date than half a phone's line.
+	   A date alone holds one line: the toggle wrapped under it rests hidden, and the box
+	   would stand an empty line taller than its neighbours. */
+	.qm-date-long :global(.qm-date) {
 		flex-wrap: wrap;
 	}
 	:global(.qm-object-bare) .qm-date-wrap :global(.qm-date) {
