@@ -24,7 +24,7 @@ Flags on `/`:
 | `?tips`          | Show guidance on the fields                                                                           |
 | `?foreign`       | Add a card of a kind the quill does not declare                                                       |
 
-`showcase/ieee_paper` is a copy of quillmark's `crates/fixtures/resources/quills/ieee_paper`: re-copy it whole to move it. Its example holds a figure, a table, equations, citations and cross-references.
+`showcase/ieee_paper` is a copy of quillmark's `crates/fixtures/resources/quills/ieee_paper`: re-copy it whole to move it. Its example holds captioned tables, equations, citations and cross-references.
 
 ## Reaching it from source
 
