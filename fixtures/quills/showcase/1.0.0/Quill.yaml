@@ -24,13 +24,13 @@ schema:
           title: Print run
     body:
       example: |
-        The body is a full block leaf: paragraphs, emphasis, and the containers the codec round-trips.
+        Welcome to the Serifton branch. We sell paper, and we use as little of it as we can.
 
-        - A bullet, to place a list container.
+        - The supply closet is for supplies.
 
-        - A second one, so the list has a sibling to nest against.
+        - The thermostat is for head office to worry about.
 
-        A closing paragraph, far enough down the page that the body's boxes are two disjoint segments rather than one run.
+        Everything else is a matter of judgment, and most of the judgment is Pam's. Ask at reception.
     fields:
       colophon:
         type: richtext
@@ -41,7 +41,7 @@ schema:
         type: richtext
         ui:
           group: identity
-        example: The Showcase Quill
+        example: The Serifton Branch Handbook
         description: The document's title. Placed in the letterhead and again on the colophon page, so its regions span pages.
 
       subtitle:
@@ -50,7 +50,7 @@ schema:
         ui:
           group: identity
           compact: true
-        example: A reference document
+        example: Birdorbs Paper Company, for new hires
         description: Literal text, so markdown delimiters typed here are the text rather than markup.
 
       authors:
@@ -63,8 +63,8 @@ schema:
           group: identity
           compact: true
         example:
-          - Ada Lovelace
-          - Grace Hopper
+          - Dwight Space
+          - Jim Helvetica
         description: "One-line text elements. Asks for `ui.compact` and is declined: an array grows with the document, and a row is as tall as its tallest cell. The one array declaring a literal `default:`, and a list ghosts nothing — the line prints only while the field is unset."
 
       contact:
@@ -99,8 +99,8 @@ schema:
         ui:
           group: identity
         example:
-          - A. LOVELACE
-          - Author
+          - M. DOWNSCOTT
+          - Branch Manager
         description: Signed by. Placed through the helper's `signature-field`, so its region comes from a widget rather than from glyph spans.
 
       contributors:
@@ -131,11 +131,11 @@ schema:
           group: identity
           layout: table
         example:
-          - name: Ada Lovelace
+          - name: Dwight Space
             role: author
             since: "2025-11-03"
             lead: true
-          - name: Grace Hopper
+          - name: Jim Helvetica
             role: reviewer
         description: "Who worked on it. An `array` of `object` whose every cell is one line tall, asking for `ui.layout: table` on the array's own `ui` and granted it: a column per property under a header, each row carrying its remove alone. Capped at `max: 3`, so the add chip disables at three and the count beside it says why. `name` is a content cell and regions through the plate's loop; the scalar cells reach the preview through the array's own region."
 
@@ -144,7 +144,7 @@ schema:
         shape: blocks
         ui:
           group: content
-        example: "A block richtext leaf: it holds paragraphs, so it never shares a row however compact it asks to be."
+        example: "What a new hire needs to know in the first week: where things are, who to ask, and which printer to leave alone."
         description: "The standing summary. Block richtext — `shape: blocks`, so the leaf takes the block floor."
 
       copies_to:
@@ -154,8 +154,8 @@ schema:
           group: content
         default: ""
         example: |-
-          Research Directorate
-          *Library*, Building 4
+          Head office
+          *Reception*, front desk
         description: "Who receives a copy, one per line. A `richtext` of `shape: lines`: formatted lines with no list, heading or table, so `1.` opening a line stays text."
 
       keywords:
@@ -166,8 +166,8 @@ schema:
         ui:
           group: content
         example:
-          - "*Schema* shapes"
-          - "**Regions** and geometry"
+          - "*Paper* handling"
+          - "**Closets** and thermostats"
         description: An array whose items are themselves richtext. Each element is tracked as its own region (`main.keywords[0]`); the array itself is named by none.
 
       errata:
@@ -178,8 +178,8 @@ schema:
         ui:
           group: content
         example:
-          - Fig. 2 is mislabelled — the **asterisks** here are the text, not emphasis.
-          - Page 4 gives the wrong year.
+          - The sign says **PULL**, asterisks and all. Push.
+          - Page 4 gives the old thermostat setting.
         description: "Corrections, verbatim. A `text` item rests as its literal string, so a row is a text leaf and markdown inside one is text. One line each, so Enter starts the next row."
 
       epigraph:
@@ -217,16 +217,16 @@ schema:
         ui:
           group: content
         example:
-          - title: Sources
+          - title: Floor plan
             entries:
-              - label: Primary
+              - label: Reception
                 page: 12
-                note: Where the *claims* come from.
-              - label: Secondary
+                note: Where the *questions* go.
+              - label: Supply closet
                 page: 14
-          - title: Glossary
+          - title: House rules
             entries:
-              - label: Terms
+              - label: Mugs
                 page: 20
         description: "The two-deep shape: an `array` of `object` whose rows hold an `array` of `object`. A collapsed row reads `Item` and its number at either rung, with its first one-line text cell's words after it. A row holding a list is not a line a spreadsheet holds, so `ui.layout: table` is a load error here and it draws as the record list. `label` and `note` are content cells, so an entry regions at `main.appendices[0].entries[1].label` wherever the plate's loop prints it, the two-rung address a landing walks."
 
@@ -591,7 +591,7 @@ schema:
         items:
           type: text
         example:
-          - G. HOPPER
+          - J. HELVETICA
           - Reviewer
         description: "Line 1: name as signed. Line 2: role."
       signed_on:

@@ -62,20 +62,20 @@ describe('a field', () => {
 			(answer) =>
 				void quill()
 					.writer(answer)
-					.set('authors', ['Ada Lovelace', 'Mary Somerville', 'Emmy Noether'])
+					.set('authors', ['Dwight Space', 'Mark Downscott', 'Kerning Malone'])
 		);
 		expect(items).toMatchObject([
 			{
 				field: 'main.authors[1]',
-				before: { text: 'Grace Hopper' },
-				after: { text: 'Mary Somerville' }
+				before: { text: 'Jim Helvetica' },
+				after: { text: 'Mark Downscott' }
 			},
-			{ field: 'main.authors[2]', after: { text: 'Emmy Noether' } }
+			{ field: 'main.authors[2]', after: { text: 'Kerning Malone' } }
 		]);
 
 		const added = between(
 			(answer) =>
-				void quill().writer(answer).set('authors', ['Ada Lovelace', 'Grace Hopper', 'One', 'Two'])
+				void quill().writer(answer).set('authors', ['Dwight Space', 'Jim Helvetica', 'One', 'Two'])
 		).items;
 		expect(added.map((item) => 'field' in item && item.field)).toEqual([
 			'main.authors[2]',
@@ -83,9 +83,9 @@ describe('a field', () => {
 		]);
 
 		const removed = between(
-			(answer) => void quill().writer(answer).set('authors', ['Grace Hopper'])
+			(answer) => void quill().writer(answer).set('authors', ['Jim Helvetica'])
 		).items;
-		expect(removed).toMatchObject([{ field: 'main.authors[0]', before: { text: 'Ada Lovelace' } }]);
+		expect(removed).toMatchObject([{ field: 'main.authors[0]', before: { text: 'Dwight Space' } }]);
 		expect(removed[0]).not.toHaveProperty('after');
 	});
 
@@ -94,13 +94,13 @@ describe('a field', () => {
 			(answer) =>
 				void quill()
 					.writer(answer)
-					.set('authors', ['Mary Somerville', 'Ada Lovelace', 'Grace Hopper'])
+					.set('authors', ['Mark Downscott', 'Dwight Space', 'Jim Helvetica'])
 		);
 		expect(items).toMatchObject([
 			{
 				field: 'main.authors[0]',
-				ahead: { text: 'Ada Lovelace' },
-				after: [{ text: 'Mary Somerville' }]
+				ahead: { text: 'Dwight Space' },
+				after: [{ text: 'Mark Downscott' }]
 			}
 		]);
 		expect(items[0]).not.toHaveProperty('before');

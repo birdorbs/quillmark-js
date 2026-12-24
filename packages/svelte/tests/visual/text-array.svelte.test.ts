@@ -46,9 +46,9 @@ describe('an array of `text`', () => {
 
 			const { target, errors } = mountEditor(q, doc);
 			expect(rows(target).map((r) => r.textContent)).toEqual(seeded);
-			// The type distinction, on screen: the seed's `**asterisks**` are characters
+			// The type distinction, on screen: the seed's `**PULL**` are characters
 			// in the row, and no emphasis was lowered from them.
-			expect(rows(target)[0].textContent).toContain('**asterisks**');
+			expect(rows(target)[0].textContent).toContain('**PULL**');
 			expect(rows(target)[0].querySelector('em, strong')).toBeNull();
 			// The messages, not just the count: a failure here should name what it saw.
 			expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([]);

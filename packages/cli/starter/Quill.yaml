@@ -19,19 +19,19 @@ schema:
     description: A letter from one person to another.
     body:
       example: |
-        Thank you for your notes on the Analytical Engine. I have read them twice, and I hope to answer each by the end of the week.
+        Head office has asked me to explain the thermostat. I am happy to, because I have done nothing wrong and I have a chart.
     fields:
       sender:
         type: text
-        example: Ada Lovelace
+        example: Mark Downscott
         description: Your name, printed at the top and under the closing.
       recipient:
         type: text
         default: ""
-        example: Mr. Babbage
+        example: Ms. Ligature
         description: Who the letter is to. Leave blank for no greeting.
       date:
         type: date
         default: today
-        example: 1843-07-02
+        example: 2026-02-09
         description: YYYY-MM-DD, or today to date the letter when it is rendered.

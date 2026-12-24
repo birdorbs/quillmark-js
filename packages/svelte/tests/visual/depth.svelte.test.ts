@@ -148,7 +148,7 @@ describe('a nested array property', () => {
 		inner.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
 		flushSync();
 		const tree = read(q, doc, 'appendices') as Array<{ entries: unknown[] }>;
-		expect(tree[1].entries).toEqual([{ label: 'Terms', page: 20 }, {}]);
+		expect(tree[1].entries).toEqual([{ label: 'Mugs', page: 20 }, {}]);
 		// A row added is a row to fill in: it arrives open, and the row it joins stays as it was.
 		expect(inner.querySelectorAll('.qm-element')).toHaveLength(2);
 		expect(summaries(inner).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
@@ -157,7 +157,7 @@ describe('a nested array property', () => {
 		inner.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')[1].click();
 		flushSync();
 		expect((read(q, doc, 'appendices') as Array<{ entries: unknown[] }>)[1].entries).toEqual([
-			{ label: 'Terms', page: 20 }
+			{ label: 'Mugs', page: 20 }
 		]);
 	});
 });

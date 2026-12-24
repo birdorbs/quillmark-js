@@ -52,8 +52,8 @@ afterEach(() => {
 describe("Fill's binding", () => {
 	it('reads a text field as the string it spells, and writes one back', () => {
 		const binding = bound();
-		binding.write('main.name', 'Ada');
-		expect(binding.at('main.name')).toMatchObject({ value: 'Ada', answered: true, name: 'name' });
+		binding.write('main.name', 'Pam');
+		expect(binding.at('main.name')).toMatchObject({ value: 'Pam', answered: true, name: 'name' });
 		expect(binding.at('main.name')?.schema.type).toBe('text');
 	});
 
@@ -67,7 +67,7 @@ describe("Fill's binding", () => {
 	it('clears to nothing held, and to empty where a default would print again', () => {
 		const binding = bound();
 		const resting = binding.at('main.name');
-		binding.write('main.name', 'Ada');
+		binding.write('main.name', 'Pam');
 		binding.write('main.name', undefined);
 		expect(binding.at('main.name')).toEqual(resting);
 		binding.write('main.greeting', undefined);

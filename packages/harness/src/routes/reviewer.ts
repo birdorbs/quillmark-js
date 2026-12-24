@@ -61,7 +61,7 @@ function write(answer: Document, quill: Quill): void {
 	);
 
 	if (answer.getStored('subtitle') !== undefined)
-		writer.set('subtitle', 'A reviewed reference document');
+		writer.set('subtitle', 'Birdorbs Paper Company, for all staff');
 	const keywords = answer.getStored('keywords');
 	if (Array.isArray(keywords)) writer.set('keywords', [...keywords, 'Review']);
 	const contributors = answer.getStored('contributors');
@@ -82,7 +82,7 @@ function write(answer: Document, quill: Quill): void {
 	if (Array.isArray(contributors))
 		writer.set('contributors', [
 			...((answer.getStored('contributors') as unknown[]) ?? []),
-			{ name: 'Alan Turing', role: 'reviewer' }
+			{ name: 'Kerning Malone', role: 'reviewer' }
 		]);
 	const signature = answer.getStored('signature_block');
 	if (Array.isArray(signature) && signature.length > 1)

@@ -47,8 +47,8 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(t.querySelectorAll('.qm-array-table-row')).toHaveLength(2);
 
 		// Each cell is the property's own control, named by the row and the column.
-		expect(nameText(t, 0)).toBe('Ada Lovelace');
-		expect(nameText(t, 1)).toBe('Grace Hopper');
+		expect(nameText(t, 0)).toBe('Dwight Space');
+		expect(nameText(t, 1)).toBe('Jim Helvetica');
 		const row = t.querySelector<HTMLElement>('.qm-array-table-row')!;
 		expect(row.querySelector('.qm-select')?.getAttribute('aria-label')).toBe('Contributors 1 Role');
 		expect(row.querySelector('[role="switch"]')).not.toBeNull();
@@ -111,9 +111,9 @@ schema:
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
-		typeLeaf(nameCell(t, 1), 'Grace B. Hopper');
-		expect(rows(q, doc)[1]).toEqual({ name: 'Grace B. Hopper', role: 'reviewer' });
-		expect(rows(q, doc)[0].name).toBe('Ada Lovelace');
+		typeLeaf(nameCell(t, 1), 'Jim B. Helvetica');
+		expect(rows(q, doc)[1]).toEqual({ name: 'Jim B. Helvetica', role: 'reviewer' });
+		expect(rows(q, doc)[0].name).toBe('Dwight Space');
 		expect(mounted.changes.at(-1)?.path).toBe('main.contributors');
 	});
 
@@ -135,7 +135,7 @@ schema:
 		press(nameCell(t, 1), 'Backspace');
 		await settle();
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc)[1].name).toBe('Grace Hopper');
+		expect(rows(q, doc)[1].name).toBe('Jim Helvetica');
 	});
 
 	it('removes a row cleared under the caret', async () => {
@@ -158,7 +158,7 @@ schema:
 		press(cell, 'Backspace');
 		await settle();
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
 	});
 
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
@@ -193,18 +193,18 @@ schema:
 		cell.focus();
 		press(cell, 'ArrowDown', { altKey: true, cancelable: true });
 		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Grace Hopper', 'Ada Lovelace']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jim Helvetica', 'Dwight Space']);
 		expect(document.activeElement).toBe(nameCell(t, 1));
 		press(nameCell(t, 1), 'ArrowUp', { altKey: true, cancelable: true });
 		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
 
 		t.querySelector<HTMLElement>('.qm-array-table-row')!
 			.querySelector<HTMLButtonElement>('.qm-row-btn.qm-remove')!
 			.click();
 		flushSync();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Grace Hopper']);
-		expect(nameText(t, 0)).toBe('Grace Hopper');
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jim Helvetica']);
+		expect(nameText(t, 0)).toBe('Jim Helvetica');
 		// A pressed remove lands on the row above's: the button is pinned, so the clip
 		// stays where the pointer left it.
 		await settle();
@@ -232,7 +232,7 @@ schema:
 		await settle();
 		expect(document.activeElement).toBe(leads[0]);
 		// Nothing moved but the focus.
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Ada Lovelace', 'Grace Hopper']);
+		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
 	});
 
 	it('lands a paste of spreadsheet cells across the columns and down the rows, to the cap', async () => {
@@ -243,7 +243,7 @@ schema:
 
 		paste(
 			nameCell(t, 1),
-			'Alan Turing\teditor\t2026-01-05\tTRUE\nKatherine Johnson\tnobody\tsoon\n' +
+			'Kerning Malone\teditor\t2026-01-05\tTRUE\nMark Downscott\tnobody\tsoon\n' +
 				'Past the cap\tauthor\n'
 		);
 		await settle();
@@ -251,9 +251,9 @@ schema:
 		expect(after).toHaveLength(q.schema.main.fields.contributors.max!);
 		expect(after[0]).toEqual(before);
 		expect(after[1]).toMatchObject({ role: 'editor', since: '2026-01-05', lead: true });
-		expect(nameText(t, 1)).toBe('Alan Turing');
+		expect(nameText(t, 1)).toBe('Kerning Malone');
 		// A cell whose text its type does not hold is left as it stood: here, unset.
-		expect(nameText(t, 2)).toBe('Katherine Johnson');
+		expect(nameText(t, 2)).toBe('Mark Downscott');
 		expect(after[2]).not.toHaveProperty('role');
 		expect(after[2]).not.toHaveProperty('since');
 		expect(document.activeElement).toBe(nameCell(t, 1));
@@ -264,9 +264,9 @@ schema:
 		const doc = example();
 		const t = table(mountEditor(q, doc).target);
 
-		typeLeaf(nameCell(t, 1), 'Grace Brewster Hopper');
+		typeLeaf(nameCell(t, 1), 'Jim Neue Helvetica');
 		expect(rows(q, doc)).toHaveLength(2);
-		expect(nameText(t, 1)).toBe('Grace Brewster Hopper');
+		expect(nameText(t, 1)).toBe('Jim Neue Helvetica');
 	});
 
 	it('marks the cell a diagnostic names, which keeps its box at rest', () => {

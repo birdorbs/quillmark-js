@@ -551,7 +551,7 @@ describe('adopt <form.pdf>', () => {
 			expect(background.getForm().getFields()).toEqual([]);
 			expect((await gate(root, { strict: true })).fail).toBe(0);
 			const result = await renderedAgainst(root, 'leave_request', form, {
-				name: 'Ada Lovelace',
+				name: 'Dwight Space',
 				reason: 'Family visit',
 				paid: true,
 				kind: 'Sick',

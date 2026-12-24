@@ -50,7 +50,7 @@ describe('a control under a proposal', () => {
 				quill().writer(doc).set('issued', '2026-03-01');
 				quill()
 					.writer(doc)
-					.set('contributors', [{ name: 'Ada', role: 'author', since: '2025-11-03' }]);
+					.set('contributors', [{ name: 'Pam', role: 'author', since: '2025-11-03' }]);
 			}
 		);
 		await settle();
@@ -86,8 +86,8 @@ describe('a step through the review', () => {
 			{
 				id: 'sub',
 				field: doc.pathFor('subtitle'),
-				before: 'A reference document',
-				after: 'A revised reference document'
+				before: 'Birdorbs Paper Company, for new hires',
+				after: 'Birdorbs Paper Company, for every new hire'
 			}
 		]);
 		await settle();
