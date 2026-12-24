@@ -4,7 +4,7 @@ The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quil
 
 `npm run playground`, after `npm run build`, fetches quillmark's quills, gates all four with `quillmark check` and builds the site into `playground/dist/`. `scripts/playground.mjs` adds what the app does not write: the link-preview tags and the files in `static/`.
 
-`letter` is kept here, a fuller letter than the one `quillmark init` lays. `invoice`, `status_report` and `paper` are quillmark's fixtures in `crates/fixtures/resources/quills/`, fetched from GitHub at the release the workspace pins, so a change to one is made there and shows here once the pin reaches a release that has it. `paper` is `ieee_paper` under a name that sorts after `invoice`: the app opens on the first quill by name, so `invoice` leads.
+`letter` is kept here, a fuller letter than the one `quillmark init` lays. `invoice`, `status_report` and `paper` are quillmark's fixtures in `crates/fixtures/resources/quills/`, fetched from GitHub at the commit `QUILLMARK` names in `scripts/playground.mjs`. A change to one is made there and shows here once `QUILLMARK` names a commit that has it, with no quillmark release between. `paper` is `ieee_paper` under a name that sorts after `invoice`: the app opens on the first quill by name, so `invoice` leads.
 
 `app.yaml` turns `web.documents` off, so a first-time visitor meets the live editor, its page and a picker over the four quills, and the site keeps nothing they type.
 

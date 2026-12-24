@@ -19,6 +19,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYGROUND = join(ROOT, 'playground');
 const OUT = join(PLAYGROUND, 'dist');
 const SITE = 'https://play.quillmark.dev/';
+/** The quillmark commit the playground's quills come from. */
+const QUILLMARK = '581767874cf84b69897543248018545922fc53ad';
 /** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
 const FIXTURES = { invoice: 'invoice', status_report: 'status_report', paper: 'ieee_paper' };
 
@@ -27,22 +29,12 @@ const quillmark = (...args) =>
 		stdio: 'inherit'
 	});
 
-const { devDependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-const tag = `v${devDependencies['@quillmark/wasm']}`;
 const repo = mkdtempSync(join(tmpdir(), 'playground-'));
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'inherit' });
 try {
-	const args = [
-		'-c',
-		'advice.detachedHead=false',
-		'clone',
-		'--quiet',
-		'--depth=1',
-		'--branch',
-		tag
-	];
-	execFileSync('git', [...args, 'https://github.com/birdorbs/quillmark.git', repo], {
-		stdio: 'inherit'
-	});
+	git('init', '--quiet');
+	git('fetch', '--quiet', '--depth=1', 'https://github.com/birdorbs/quillmark.git', QUILLMARK);
+	git('checkout', '--quiet', 'FETCH_HEAD');
 	for (const [name, fixture] of Object.entries(FIXTURES)) {
 		const quill = join(PLAYGROUND, 'quills', name);
 		rmSync(quill, { recursive: true, force: true });
