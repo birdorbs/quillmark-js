@@ -1,10 +1,10 @@
 # Version a quill
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
 
 > Version Quillmark quills by what a change costs a stored document: when to bump PATCH, MINOR or MAJOR, and how documents pin a quill version.
 
-A quill's `version` in `Quill.yaml` is `MAJOR.MINOR.PATCH`, quoted. Bump it by how much a change disturbs the documents already written. Quillmark does not migrate documents between quill versions: rewrite them, or keep serving the old version.
+A quill's `version` in `Quill.yaml` is `MAJOR.MINOR.PATCH`, quoted. Quillmark does not migrate documents between quill versions: rewrite them, or keep serving the old version.
 
 ## Choosing the bump
 

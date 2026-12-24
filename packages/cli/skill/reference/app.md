@@ -1,18 +1,14 @@
 # Run Quillmark App
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/app/index.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/index.md, copied by scripts/references.mjs: change it there -->
 
-> Turn a document template into a web page people fill in: run Quillmark App over your quills with one command, then send your team a link to the form and its PDF.
+> Turn a document template into a web page people fill in: run Quillmark App over your quills with one command, then send your team a link to the editor and its PDF.
 
-Quillmark App turns a [quill](https://quillmark.dev/getting-started/concepts/) into a web page people fill in. A visitor fills in the form beside the page it prints, and downloads a PDF or a Word file.
+Quillmark App turns a [quill](https://quillmark.dev/getting-started/concepts/), a document template, into a web page you share as a link. People write in the live editor and download a PDF or a Word file.
 
-![Quillmark App: a letter's form on the left and its rendered page on the right, with a Download PDF button](https://quillmark.dev/assets/app/letter.png)
+![Quillmark App: a letter in the editor on the left and its rendered page on the right, with a Download PDF button](https://quillmark.dev/assets/app/letter.png)
 
-It is open source and you run it yourself, with no account and no hosted service. What a visitor types stays in their browser.
-
-## Try it
-
-The [Quickstart](https://quillmark.dev/getting-started/quickstart/) opens the app on a starter letter in two commands. The [playground](https://play.quillmark.dev/) is the app over three quills, with saved documents turned off.
+You host it yourself, and what a visitor types stays in their browser. To try it first, open the [playground](https://play.quillmark.dev/), or run it on a starter letter with the [Quickstart](https://quillmark.dev/getting-started/quickstart/).
 
 ## From your document to a link
 
@@ -21,7 +17,7 @@ The [Quickstart](https://quillmark.dev/getting-started/quickstart/) opens the ap
 | You have | Start from |
 |---|---|
 | The document as a PDF, a picture, or a Word file saved as PDF | [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/), Anthropic's coding assistant, which compares its page with yours until they match |
-| A PDF form with fillable fields | [Fill a PDF form](acroform-backend.md): the quill prints onto the PDF form's own pages and gives PDF only |
+| A PDF form with fillable fields | [Fill a PDF form](acroform-backend.md), which gives PDF only |
 | A Typst project or template | [Wrap a Typst template](wrapping-typst-templates.md) |
 | Nothing yet | [Create a quill](creating-quills.md), a tutorial from the starter letter |
 
@@ -43,9 +39,9 @@ npx quillmark build
 
 ### 4. Send the link
 
-A visitor opens the link, fills in the form and downloads the PDF. The form first shows the quill's made-up example values, for the visitor to replace or clear. To open one quill among several, add its name to the address, as in `?quill=letter`, or its name and version, as in `?quill=letter@1.0`.
+The editor first shows the quill's made-up example values, for the visitor to replace or clear. To open one quill among several, add its name to the address, as in `?quill=letter`, or its name and version, as in `?quill=letter@1.0`.
 
-**Copy link** carries the whole document after `#`, so anyone with the link can read it.
+A visitor shares what they wrote with **Copy link**. That link carries the whole document after `#`, so anyone who has it can read it.
 
 ## More than one quill
 

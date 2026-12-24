@@ -1,15 +1,23 @@
 # Fill a PDF form
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Fill a PDF form you already have: ship the form's pages and a Form.yaml that places each field, and Quillmark fills them from the document.
 
-A PDF form quill fills in a PDF form you already have. You supply the form's pages and a file that says where each field goes. It has no plate and compiles no Typst. Its backend is named `acroform`.
+A PDF form quill fills in a PDF form you already have. It has no plate and compiles no Typst. Its backend is named `acroform`.
+
+`adopt` writes the whole quill from a fillable or XFA PDF. It works out the box positions and removes the form's own fields:
+
+```sh
+npx quillmark adopt form.pdf -o my_form
+```
+
+The field names come from the PDF, so rename the unclear ones: the field's key in `Quill.yaml`, and the `schema_field` that names it in `Form.yaml`. [Claude Code](https://quillmark.dev/quills/claude-code/#from-a-pdf-form) can adopt the form and name the fields with you.
 
 ## The files a quill ships
 
 ```
-my-form/
+my_form/
 ├── Quill.yaml
 ├── form.pdf     # the form's pages, with its fillable fields removed
 └── Form.yaml    # where each field goes and which document field fills it
@@ -19,12 +27,6 @@ my-form/
 - **`Form.yaml`** places each field (`page`, `rect`) and names the document field that fills it (`schema_field`). The field's kind, options and tooltip come from the quill's schema.
 
 Quillmark writes the fields fresh from `Form.yaml` over the background, and every field uses one style: a standard font in auto-sized black text.
-
-You need not write these by hand. `adopt` makes all three from a fillable or XFA PDF, and [Claude Code](https://quillmark.dev/quills/claude-code/) does the same and then names the fields with you. It works out the box positions and removes the PDF form's own fields:
-
-```sh
-npx quillmark adopt form.pdf -o my_form
-```
 
 If you prepare `form.pdf` with another tool and Quillmark refuses its cross-reference streams, `qpdf --object-streams=disable in.pdf form.pdf` rewrites it.
 
@@ -37,17 +39,17 @@ quill:
   name: sample_form
   version: "0.1.0"
   backend: acroform
-  description: "Demo PDF form."
+  description: "A new hire form."
 
 schema:
   main:
     fields:
       full_name:
         type: text
-        description: Full legal name of the applicant.
+        description: Full legal name of the new hire.
       agree:
         type: boolean
-        description: Whether the applicant agrees to the terms.
+        description: Whether the new hire has read the handbook.
 ```
 
 ## `Form.yaml`
@@ -115,7 +117,7 @@ A bound field's widget comes from its schema field, and its value from the docum
 | array of one-line `text` | text box | one element per line |
 | `object`, `matrix`, array of objects | none: bind the fields inside it | |
 
-- A matrix member binds at its own address (`qualifications.flight_cc`), and its columns bind as text boxes beside it (`qualifications.flight_cc.detail`). An open matrix fails to load, since a PDF form has no box for an item a document adds.
+- A matrix member binds at its own address (`qualifications.forklift`), and its columns bind as text boxes beside it (`qualifications.forklift.detail`). An open matrix fails to load, since a PDF form has no box for an item a document adds.
 - A text box is multi-line when the schema field's `shape` is `lines`, when it binds an array, or when its value holds a line break.
 - A `max:` on a `text` field caps what a person can type in a viewer.
 - An unanswered `integer` renders `0`. A number box that should rest empty until answered declares its type optional, `integer?` or `number?`.

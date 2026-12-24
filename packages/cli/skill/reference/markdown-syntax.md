@@ -1,6 +1,6 @@
 # Write a document
 
-<!-- birdorbs/quillmark 8c295347b3697e9a3fa450a9b7355b568cf869f6, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
 
 > Write a Quillmark document by hand: YAML fields and cards between ~~~ lines, a Markdown body, and the syntax for tables, math, figures, footnotes and citations.
 
@@ -9,20 +9,20 @@ A Quillmark document is a text file: YAML fields between two `~~~` lines, then a
 ```
 ~~~
 $quill: status_report
-project: Harbor Migration
+project: Printer Replacement
 issued: 2026-01-15
 state: at_risk
 ~~~
 
-The cutover rehearsal slipped a week. **Production holds its date** if the data owners sign off by Friday.
+The new printer does not fit through the door. **Installation holds its date** if head office approves a wider one by Friday.
 
 ~~~
 $kind: milestone
-title: Cutover rehearsal
+title: Installation rehearsal
 due: 2026-02-02
 ~~~
 
-Sign-off pending from the data owners.
+To be held in the parking lot with a cardboard printer.
 ```
 
 Four mistakes account for most broken documents:
@@ -67,8 +67,8 @@ summary: |
   several lines.
 tags: [budget, draft]
 author:
-  name: Jane Doe
-  email: jane@example.com
+  name: Dwight Space
+  email: dwight@birdorbs.example
 ```
 
 YAML reads an unquoted value by its shape, so `zip: 02134` prints `2134` and `version: 1.10` prints `1.1`, with no warning. A space and `#` start a comment, so `task: Approve item #12` loses its end.
@@ -171,12 +171,12 @@ A pipe table holds one header row and each column's alignment. For widths, merge
 ```markdown
 <table widths="1 2 2" aligns="left left right" align="center">
 <thead>
-<tr><th colspan="3">FLIGHT X PERSONNEL</th></tr>
-<tr><th>Date</th><th colspan="2">POC</th></tr>
+<tr><th colspan="3">CLOSET DUTY</th></tr>
+<tr><th>Date</th><th colspan="2">Guard</th></tr>
 </thead>
 <tbody>
-<tr><td rowspan="2" valign="middle">12 Nov</td><td>SSgt Doe</td><td>555-0101</td></tr>
-<tr><td>SrA Roe</td><td>555-0102</td></tr>
+<tr><td rowspan="2" valign="middle">12 Nov</td><td>Dwight Space</td><td>555-0101</td></tr>
+<tr><td>Pam Bézier</td><td>555-0102</td></tr>
 </tbody>
 </table>
 ```
@@ -210,8 +210,8 @@ A family the app does not have keeps the surrounding font, with a warning. A pai
 **A newline is a line break.** An address or a signature block prints as written, and Markdown wrapped at a fixed width prints ragged:
 
 ```markdown
-1st Lt Jane Doe
-Flight Commander
+Mark Downscott
+Branch Manager
 
 A second paragraph.
 ```
