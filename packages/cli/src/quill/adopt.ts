@@ -8,7 +8,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { Diagnostic } from '@quillmark/wasm';
@@ -19,9 +19,8 @@ import { fieldless } from '../render.js';
 import { identity, placed, snakeCase } from './identity.js';
 import { openIn, shellWord, within } from './paths.js';
 import { Usage, VERSION, typstMain } from './target.js';
+import { assertEmpty, writeTree, type Files } from './tree.js';
 import { NAMESPACE, Universe, type Fetch, type Listed } from './universe.js';
-
-type Files = Map<string, Uint8Array>;
 
 export interface Adopted {
 	/** `plate` is a Typst quill's alone. */
@@ -86,14 +85,6 @@ const UNIVERSE_SPEC = /^@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*)(?::(\d+\.\d+\.\d+))?
 const IMPORTED = /"@([a-z0-9-]+)\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)"/g;
 const UNKNOWN_FAMILY = 'unknown font family: ';
 const ESCAPES_ROOT = 'would escape the project root';
-
-async function writeTree(root: string, files: Files): Promise<void> {
-	for (const [path, bytes] of files) {
-		const at = join(root, path);
-		await mkdir(dirname(at), { recursive: true });
-		await writeFile(at, bytes);
-	}
-}
 
 /** `manifest` with `namespace` under `[package]`: a vendored manifest names none, and loads
  *  as `@local`, where its importers name `@preview`. */
@@ -195,14 +186,6 @@ async function declared(project: Files): Promise<Existing> {
 		doc.free();
 		quill.free();
 	}
-}
-
-/** Where `out` may be laid: nowhere that holds anything. */
-async function assertEmpty(out: string): Promise<void> {
-	if (!existsSync(out)) return;
-	if (!(await stat(out)).isDirectory()) throw new Error(`${out} is a file; name a directory`);
-	if ((await readdir(out)).length > 0)
-		throw new Error(`${out} is not empty; name an empty or new directory`);
 }
 
 /** A PDF form as an acroform quill, rendered once before anything is written. */

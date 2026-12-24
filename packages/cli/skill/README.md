@@ -26,6 +26,9 @@ npx quillmark adopt <form.pdf> -o quills/<name>/0.1.0 --name <name>
 # lay a quill, <name>@0.1.0, to write the schema and plate into
 npx quillmark init quills/<name>/0.1.0
 
+# or start from a finished quill in the gallery, https://gallery.quillmark.dev/llms.txt
+npx quillmark init quills/<name> --from <gallery name>
+
 # measure a source: fonts, margins, every line and image in points from the top-left
 node node_modules/quillmark/skill/scripts/intake.mjs design/<name>/source/<file>.pdf
 

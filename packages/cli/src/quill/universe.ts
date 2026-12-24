@@ -1,7 +1,6 @@
 /**
  * Typst Universe, as `adopt` reads it: the index that names every package version, and a
- * version's archive. The one place this package reaches the network
- * (INVARIANTS §"Where a quill comes from").
+ * version's archive.
  */
 
 import { untar } from './tar.js';
@@ -16,7 +15,7 @@ export type Fetch = (url: string) => Promise<Uint8Array>;
 
 /** Why a fetch that failed may not have used the proxy the environment names: Node's fetch
  *  reads `HTTPS_PROXY` only under `NODE_USE_ENV_PROXY=1` or `--use-env-proxy`. */
-function proxyUnused(): string {
+export function proxyUnused(): string {
 	const named = ['HTTPS_PROXY', 'https_proxy'].find((name) => process.env[name]);
 	const used =
 		process.env.NODE_USE_ENV_PROXY === '1' ||
