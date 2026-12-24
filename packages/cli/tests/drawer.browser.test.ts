@@ -95,6 +95,7 @@ const LISTED = `(async () => {
 /** Delete the document from its ⋯ menu, as a hand does. */
 const DELETE = `(async () => {
 	${PRELUDE}
+	by('drawer-more').focus();
 	by('drawer-more').click();
 	(await until(() => document.querySelector(':popover-open [data-testid="drawer-delete"]'))).click();
 	const toast = (await until(() => by('undo-toast'))) !== null;
@@ -104,7 +105,8 @@ const DELETE = `(async () => {
 		toast,
 		rows: document.querySelectorAll('[data-testid="drawer-open"]').length,
 		kept: by('doc-name') !== null,
-		holds: holds()
+		holds: holds(),
+		focused: (await until(() => document.activeElement !== document.body)) !== null
 	};
 })()`;
 
@@ -119,6 +121,7 @@ const COPIED = `(async () => {
 
 const UNDO = `(async () => {
 	${PRELUDE}
+	by('undo').focus();
 	by('undo').click();
 	await until(() => by('doc-name'));
 	await until(holds);
@@ -126,8 +129,24 @@ const UNDO = `(async () => {
 		toast: by('undo-toast') !== null,
 		rows: document.querySelectorAll('[data-testid="drawer-open"]').length,
 		kept: by('doc-name') !== null,
-		holds: holds()
+		holds: holds(),
+		focused: (await until(() => document.activeElement !== document.body)) !== null
 	};
+})()`;
+
+/** Reopen the kept document from the drawer, after New put the example in its place. */
+const REOPEN = `(async () => {
+	${PRELUDE}
+	by('drawer-new').click();
+	await until(() => by('drawer-form') || !by('drawer'));
+	by('drawer-form')?.click();
+	await until(() => !by('doc-name'));
+	await until(field);
+	by('documents').click();
+	(await until(() => by('drawer-open'))).focus();
+	by('drawer-open').click();
+	await until(() => by('doc-name'));
+	return (await until(() => document.activeElement !== document.body)) !== null;
 })()`;
 
 /** Fail every save as a full store does, at the commit, until `HEAL`. */
@@ -160,6 +179,8 @@ interface Acted {
 	rows: number;
 	kept: boolean;
 	holds: boolean;
+	/** Whether the focus stands on something, where the control pressed is gone. */
+	focused: boolean;
 }
 
 const temp = scratch('quillmark-drawer-');
@@ -173,6 +194,7 @@ let listed: Listed;
 let deleted: Acted;
 let copied: { said: boolean; undo: boolean };
 let undone: Acted;
+let reopened: boolean;
 let returned: Seen;
 let refused: boolean;
 let taken: boolean;
@@ -199,6 +221,7 @@ beforeAll(async () => {
 		deleted = await page.evaluate<Acted>(DELETE);
 		copied = await page.evaluate<typeof copied>(COPIED);
 		undone = await page.evaluate<Acted>(UNDO);
+		reopened = await page.evaluate<boolean>(REOPEN);
 		await page.reload();
 		returned = await page.evaluate<Seen>(SEEN);
 		await page.evaluate<boolean>(BREAK);
@@ -254,6 +277,12 @@ describe("the app's drawer", () => {
 		expect(undone.holds).toBe(true);
 		expect(returned.kept).toBe(true);
 		expect(returned.holds).toBe(true);
+	});
+
+	it('keeps the focus on the page where a press takes its own control away', () => {
+		expect(deleted.focused, 'after a delete').toBe(true);
+		expect(undone.focused, 'after Undo').toBe(true);
+		expect(reopened, 'after a document opens').toBe(true);
 	});
 
 	it('says when the browser refuses a save, until one lands', () => {

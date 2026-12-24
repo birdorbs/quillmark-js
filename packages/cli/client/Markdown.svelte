@@ -95,7 +95,7 @@
 			bind:value={draft}></textarea>
 
 		{#if refused}
-			<p class="qm-status qm-status-error" data-testid="markdown-refused">{refused}</p>
+			<p class="qm-status qm-status-error" role="alert" data-testid="markdown-refused">{refused}</p>
 		{/if}
 
 		<div class="row">

@@ -420,6 +420,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 		} else if (stop.door === 'in-place') {
 			el = document.createElement('div');
 			el.setAttribute('role', widget.kind === 'choice' ? 'combobox' : 'textbox');
+			if (widget.kind === 'choice') el.setAttribute('aria-expanded', 'false');
 			el.addEventListener('pointerdown', (e) => (pressed = { x: e.clientX, y: e.clientY }));
 			el.addEventListener('focus', () => {
 				if (quiet === el) {
