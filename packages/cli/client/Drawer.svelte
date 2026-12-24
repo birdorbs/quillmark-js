@@ -77,6 +77,17 @@
 		verb();
 	}
 
+	/** Delete `kept`, the focus going on to a row beside its own, which is on its way out. */
+	function remove(event: MouseEvent, kept: Kept): void {
+		const row = (event.currentTarget as HTMLElement).closest('li');
+		act(event, () => {
+			(row?.nextElementSibling ?? row?.previousElementSibling)
+				?.querySelector<HTMLElement>('.open')
+				?.focus();
+			onDelete(kept);
+		});
+	}
+
 	let picker: HTMLInputElement | undefined = $state.raw();
 
 	function picked(): void {
@@ -207,7 +218,7 @@
 						class="act"
 						type="button"
 						data-testid="drawer-delete"
-						onclick={(e) => act(e, () => onDelete(kept))}>Delete</button
+						onclick={(e) => remove(e, kept)}>Delete</button
 					>
 				</div>
 			</li>

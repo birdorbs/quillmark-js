@@ -59,6 +59,15 @@ describe("enumDisallowed: 'disable'", () => {
 		).toEqual(WITHHELD);
 	});
 
+	it('is a combobox over its list, so a reader hears its value and each option', () => {
+		const target = open();
+		const trigger = field(target, 'Status').querySelector<HTMLElement>('.qm-select')!;
+		expect(trigger.getAttribute('role')).toBe('combobox');
+		openList(field(target, 'Status'));
+		const list = document.getElementById(trigger.getAttribute('aria-controls')!);
+		expect(list?.getAttribute('role')).toBe('listbox');
+	});
+
 	it('offers every option when no hook is set', () => {
 		const target = open();
 		openList(field(target, 'Status'));
