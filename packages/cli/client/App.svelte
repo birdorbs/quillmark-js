@@ -147,6 +147,8 @@
 	let swapped = $state.raw<{ asked: string; opened: string } | undefined>();
 	/** Whether the reader has edited the document on screen since it opened. */
 	let edited = $state.raw(false);
+	/** How many fields hold an entry the editor refused, which the page prints the last good value of. */
+	let refusedFields = $state.raw(0);
 
 	// ── The errors ──────────────────────────────────────────────────────────────
 	/** The diagnostics of a throw outside the workspace: a quiver or a quill that would not
@@ -193,9 +195,10 @@
 				at: undefined,
 				message: 'The render engine failed and cannot recover. Reload the page to preview again.'
 			};
-		if (unfit)
+		const fix = Math.max(unfit, refusedFields);
+		if (fix)
 			return {
-				said: `Fix ${unfit} field${unfit === 1 ? '' : 's'} to update the preview.`,
+				said: `Fix ${fix} field${fix === 1 ? '' : 's'} to update the preview.`,
 				at: undefined,
 				message: undefined
 			};
@@ -300,7 +303,11 @@
 	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
 	 * surfaces go before the old workspace frees its session, and the old document after.
 	 */
-	async function mount(ref: string, carry?: string | Document): Promise<void> {
+	async function mount(
+		ref: string,
+		carry?: string | Document,
+		example: boolean = examples
+	): Promise<void> {
 		if (!engine || !quiver) return;
 		const from = engine;
 		const mine = ++turn;
@@ -317,7 +324,7 @@
 		surfaced = undefined;
 		unemitted = [];
 		try {
-			const next = await openRef(quiver, ref, carry, examples);
+			const next = await openRef(quiver, ref, carry, example);
 			if (mine !== turn) return next.doc.free();
 			held = undefined;
 			thrown = [];
@@ -337,6 +344,7 @@
 			open = { ...next, ws };
 			live = ws.state;
 			edited = false;
+			refusedFields = 0;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -475,10 +483,10 @@
 	}
 
 	/** A pick is a different document, so nothing crosses. */
-	async function pick(name: string, version: string): Promise<void> {
+	async function pick(name: string, version: string, example?: boolean): Promise<void> {
 		picked = { name, version };
 		held = undefined;
-		await mount(`${name}@${version}`);
+		await mount(`${name}@${version}`, undefined, example);
 	}
 
 	/** `asked` as the quiver resolves it, or undefined where it does not. */
@@ -595,6 +603,8 @@
 
 	/** The kept document on screen; undefined until the reader edits what opened. */
 	let kept = $state.raw<Kept | undefined>();
+	/** Whether the form's own example is on screen, untouched. */
+	const atExample = $derived(stores && !edited && !kept && open?.carry.how === 'example');
 	/** Whether another tab holds the document on screen. */
 	let readOnly = $state.raw(false);
 	let holding: Hold | undefined;
@@ -637,8 +647,7 @@
 		}))
 	);
 	const shortDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-	const nameOf = (doc: Kept): string =>
-		doc.name || `${labelOf(doc.quill)}, ${shortDay.format(doc.made)}`;
+	const nameOf = (doc: Kept): string => doc.name || labelOf(doc.quill);
 
 	/** The tab carries the document's name before the site's, as the head does. */
 	const siteTitle = document.title;
@@ -842,7 +851,11 @@
 	}
 
 	function rename(name: string): void {
-		if (!kept) return;
+		if (!kept) {
+			sentName = name.trim() || undefined;
+			if (sentName) void keep();
+			return;
+		}
 		kept = { ...kept, name: name.trim() };
 		void store(kept);
 	}
@@ -940,7 +953,7 @@
 		leave();
 		const next = shelf[0];
 		const opened = next !== undefined && (await openStored(next.stored, { doc: next }));
-		if (!opened && picked) await pick(picked.name, picked.version);
+		if (!opened && picked) await pick(picked.name, picked.version, false);
 		drawerOpen = true;
 	}
 
@@ -1025,14 +1038,14 @@
 		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
 	}
 
-	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
+	/** A new document of `quill`, blank: its example is a first visit's. */
 	function startNew(quill: string): void {
 		drawerOpen = false;
 		missed = undefined;
 		swapped = undefined;
 		leave();
 		const versions = catalog?.quills.find((q) => q.name === quill)?.versions;
-		if (versions) void pick(quill, versions[0]);
+		if (versions) void pick(quill, versions[0], false);
 	}
 
 	// ── The verbs ───────────────────────────────────────────────────────────────
@@ -1291,12 +1304,6 @@
 		<div class="site">
 			{#if site}
 				<h1 class="name" data-testid="site-name">{site.name}</h1>
-				{#if site.description}
-					<!-- Its title holds it untruncated. -->
-					<p class="said" data-testid="site-said" title={site.description}>
-						{site.description}
-					</p>
-				{/if}
 			{/if}
 		</div>
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
@@ -1308,27 +1315,20 @@
 				<!-- The document is the head's title and its form a crumb before it; before a
 				     document is kept, what is on screen is the form's own example, and the form
 				     is the title. -->
-				<span class={['form', { crumb: kept || sentName }]} data-testid="pick-quill"
-					>{labelOf(picked.name)}</span
-				>
-				{#if kept}
+				{#if kept?.name || sentName}
+					<span class="form crumb">{labelOf(picked.name)}</span>
 					<span class="sep" aria-hidden="true">/</span>
-					<!-- The name in the head is the sign the document is kept. -->
-					<input
-						class="doc-name"
-						aria-label="Document name"
-						data-testid="doc-name"
-						value={kept.name}
-						placeholder={shortDay.format(kept.made)}
-						disabled={readOnly}
-						onchange={(e) => rename(e.currentTarget.value)}
-						onkeydown={nameKey}
-					/>
-				{:else if sentName}
-					<!-- The sender's name for a linked document, which its first edit keeps. -->
-					<span class="sep" aria-hidden="true">/</span>
-					<span class="doc-name sent" data-testid="sent-name">{sentName}</span>
 				{/if}
+				<input
+					class="doc-name"
+					aria-label="Document name"
+					data-testid="doc-name"
+					value={kept?.name ?? sentName ?? ''}
+					placeholder={labelOf(picked.name)}
+					disabled={readOnly}
+					onchange={(e) => rename(e.currentTarget.value)}
+					onkeydown={nameKey}
+				/>
 			{/if}
 		</div>
 		<!-- Standing, as every live region here is: one inserted with its words may go unheard. -->
@@ -1370,6 +1370,14 @@
 				>
 			{:else if badLink}
 				{@render unopened(badLink)}
+			{:else if atExample && missed === undefined && swapped === undefined}
+				<span class="qm-status">Example</span>
+				<button
+					class="qm-control chip"
+					type="button"
+					data-testid="start-blank"
+					onclick={() => startNew(picked!.name)}>Start blank</button
+				>
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
@@ -1392,6 +1400,22 @@
 				>
 			{/if}
 		</span>
+		{#if writes && open}
+			<!-- Narrow, the file the page is for stays one press away beside the finished page. -->
+			<button
+				class={['qm-icon get', { shown: shown === 2 }]}
+				type="button"
+				aria-label="Download PDF"
+				title="Download PDF"
+				data-testid="download-narrow"
+				disabled={!live?.session}
+				onclick={() => void download('pdf')}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg
+				>
+			</button>
+		{/if}
 		{#if open}
 			<!-- The preset draws this only under its threshold, where the split shows one
 			     track. One switch rather than two segments, so neither icon is a dead target:
@@ -1644,6 +1668,7 @@
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
 							onError={handleSurfaceError}
+							onRefusedChange={(count) => (refusedFields = count)}
 							{fonts}
 							{fontLabels}
 							attachments={images}
@@ -1782,16 +1807,6 @@
 		text-overflow: ellipsis;
 	}
 
-	.said {
-		margin: 0;
-		font-size: var(--qmh-text-label);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
 	/* The phase reads off the end of the line, taking the room between the picker and the
 	   verbs, so neither moves when it clears. Its own row treatment, because this end can carry two independent
 	   readings at once (the open failed, the document is held) and at a word-space
@@ -1867,19 +1882,13 @@
 	}
 
 	.doc-name::placeholder {
-		color: var(--qmh-ink-meta);
+		opacity: 1;
+		color: var(--qmh-ink);
 	}
 
-	.doc-name:not(.sent):hover,
+	.doc-name:hover,
 	.doc-name:focus {
 		border-color: var(--qmh-border);
-	}
-
-	/* A linked document's name as its sender gave it, read-only until an edit keeps it. */
-	.sent {
-		min-inline-size: 0;
-		overflow: hidden;
-		white-space: nowrap;
 	}
 
 	/* A verb the state offers stands as the head's verbs do. */
@@ -1893,6 +1902,10 @@
 
 	.chip:hover {
 		background: var(--qmh-surface-hover);
+	}
+
+	.get {
+		display: none;
 	}
 
 	/* Download with nothing under a caret is a pair of one. */
@@ -1971,14 +1984,27 @@
 					> *
 					> *
 					> .qm-array
-					> .qm-array-tile:has(> .qm-array-table)
+					> .qm-array-tile:has(> .qm-array-table:not(.empty))
 			) {
 			margin-inline: calc(-1 * var(--qmh-space-4));
+			border-inline-width: 0;
 			border-radius: 0;
 		}
 
 		.head:has(.docs) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+
+		.head:has(.get.shown) {
+			grid-template-columns: minmax(0, 1fr) auto auto auto;
+		}
+
+		.head:has(.docs):has(.get.shown) {
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		}
+
+		.get.shown {
+			display: grid;
 		}
 
 		.head > .qm-more {
@@ -2019,7 +2045,7 @@
 		}
 
 		/* The field is a tap target; the sender's name is text. */
-		.doc-name:not(.sent) {
+		.doc-name {
 			min-block-size: var(--qmh-tap);
 		}
 

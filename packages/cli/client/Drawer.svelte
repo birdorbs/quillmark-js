@@ -212,13 +212,19 @@
 						class="act"
 						type="button"
 						data-testid="drawer-duplicate"
-						onclick={(e) => act(e, () => onDuplicate(kept))}>Duplicate</button
+						onclick={(e) => act(e, () => onDuplicate(kept))}
+						><svg viewBox="0 0 24 24" aria-hidden="true"
+							><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg
+						>Duplicate</button
 					>
 					<button
 						class="act"
 						type="button"
 						data-testid="drawer-delete"
-						onclick={(e) => remove(e, kept)}>Delete</button
+						onclick={(e) => remove(e, kept)}
+						><svg viewBox="0 0 24 24" aria-hidden="true"
+							><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg
+						>Delete</button
 					>
 				</div>
 			</li>
@@ -390,7 +396,21 @@
 		flex-direction: column;
 	}
 
+	.act svg {
+		inline-size: var(--qmh-icon);
+		block-size: var(--qmh-icon);
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		color: var(--qmh-ink-meta);
+	}
+
 	.act {
+		display: flex;
+		align-items: center;
+		gap: var(--qmh-space-2);
 		min-block-size: var(--qmh-control);
 		padding: 0 var(--qmh-space-3);
 		border: 0;

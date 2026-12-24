@@ -153,6 +153,7 @@
 		onCaretMove,
 		onChange,
 		onError,
+		onRefusedChange,
 		diagnostics,
 		enumOptionAllowed,
 		enumDisallowed = 'disable',
@@ -237,6 +238,8 @@
 		string,
 		{ key: FieldKey; diagnostics: Diagnostic[]; over: unknown }
 	>();
+
+	$effect(() => onRefusedChange?.(commitErrors.size));
 
 	// A container commits whole, so one cell the writer refuses refuses its neighbours' edits
 	// with it. The value it refused stands as the field's draft: its controls read it, so the
@@ -2575,7 +2578,8 @@
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard}
-				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked)}</button
+				onclick={() => addCard(atIndex, kinds[0], true)}
+				>{@render addWords(marked, kindTitle(schemaOf(quill)[kinds[0]], kinds[0]))}</button
 			>
 		{:else if kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
@@ -2617,8 +2621,10 @@
 	</div>
 {/snippet}
 
-{#snippet addWords(marked: boolean)}
-	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard}</span>{/if}
+{#snippet addWords(marked: boolean, kind?: string)}
+	<Icon name="plus" />{#if marked}<span aria-hidden="true"
+			>{kind ? `Add ${kind}` : merged.addCard}</span
+		>{/if}
 {/snippet}
 
 <style>

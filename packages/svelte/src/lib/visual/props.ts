@@ -87,6 +87,8 @@ export interface VisualEditorProps {
 	 * route. Reaches the prose leaves too, so one handler covers the surface.
 	 */
 	onError?: EditorErrorHandler;
+	/** How many fields hold an entry the editor refused and the document does not. */
+	onRefusedChange?: (count: number) => void;
 	/**
 	 * External diagnostics, routed by `.path` and merged with `quill.validate`
 	 * and local commit errors. Warnings do not draw. A workspace's `state.diagnostics` is
