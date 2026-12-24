@@ -33,13 +33,22 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { CoreSurface, Diagnostic, Document, Engine, Quill, FontFace } from '@quillmark/wasm';
+	import type {
+		CoreSurface,
+		Diagnostic,
+		Document,
+		Engine,
+		FontFace,
+		Quill,
+		WorkerEngine
+	} from '@quillmark/wasm';
 	import type { Quiver } from '@quillmark/quiver';
 	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
 		EditorError,
 		Landing,
+		PreviewSession,
 		Workspace,
 		WorkspaceState
 	} from '@quillmark/svelte';
@@ -93,11 +102,11 @@
 
 	/** The document on screen, and the workspace over it. */
 	interface Mounted extends Opened {
-		ws: Workspace;
+		ws: Workspace<PreviewSession>;
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
-	let engine: Engine | undefined;
+	let engine: Engine | WorkerEngine | undefined;
 	let quiver: Quiver | undefined;
 	let core: CoreSurface | undefined;
 
@@ -116,7 +125,7 @@
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
 	/** The workspace's state over the document on screen. */
-	let live = $state.raw<WorkspaceState | undefined>();
+	let live = $state.raw<WorkspaceState<PreviewSession> | undefined>();
 	/** The faces the suite offers the editor's font picker, once a session has loaded them. */
 	let fonts = $state.raw<FontFace[]>([]);
 	/** The document as text, kept across an open that materialized no quill. */
@@ -248,14 +257,14 @@
 	/** The open in progress; the loser of two overlapping opens drops what it built. */
 	let turn = 0;
 
-	function loadFaces(from: Engine, quill: Quill, mine: number): void {
+	function loadFaces(from: Engine | WorkerEngine, quill: Quill, mine: number): void {
 		void facesFor(from, quill).then((faces) => {
 			if (mine === turn) fonts = faces;
 		});
 	}
 
 	/** Take in what the workspace over the document on screen reports. */
-	function track(state: WorkspaceState, at: Mounted, mine: number): void {
+	function track(state: WorkspaceState<PreviewSession>, at: Mounted, mine: number): void {
 		const had = live?.session;
 		live = state;
 		thrown = [];
@@ -265,8 +274,8 @@
 			phase = { kind: 'ready' };
 			loadFaces(engine!, at.quill, mine);
 		} else if (state.status === 'trapped') {
-			// The strip over the paint says why; the picker stands free, though every open
-			// after a trap ends the same way.
+			// The strip over the paint says why; the picker stands free, since the next open
+			// starts another Worker. In the single file it ends the same way.
 			phase = { kind: 'ready' };
 		} else if (!state.session && state.status === 'refused') {
 			// Failed with the surfaces up: the head says the state, and the strip over the
@@ -297,7 +306,7 @@
 			held = undefined;
 			thrown = [];
 			carried = next.carry.stranded;
-			const ws = createWorkspace({
+			const ws = createWorkspace<PreviewSession>({
 				engine: from,
 				quill: next.quill,
 				doc: next.doc,
@@ -396,20 +405,23 @@
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
-	function download(format: 'pdf' | 'docx'): void {
+	async function download(format: 'pdf' | 'docx'): Promise<void> {
 		const at = open;
 		const session = live?.session;
 		if (!at || !session) return;
 		const was = unemitted;
+		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		let failed: Diagnostic[] = [];
 		try {
-			const [artifact] = session.render({ format }).artifacts;
+			const [artifact] = (await session.render({ format })).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			unemitted = [];
-			const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
 			save(artifact.bytes, `${stem}.${format}`, artifact.mimeType);
 		} catch (err) {
-			unemitted = diagnosticsOf(err);
+			failed = diagnosticsOf(err);
 		}
+		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
+		if (open !== at) return;
+		unemitted = failed;
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
 		if (was.length || unemitted.length) at.ws.wrote(true);
 	}

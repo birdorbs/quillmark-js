@@ -56,6 +56,8 @@ The rules a change to `quillmark` must keep, the reason behind each, and the des
 
 ## The app
 
+**The app compiles in a Web Worker, and the single file on the page.** A compile on the page's thread holds the keys typed during it, longer the longer the document and the slower the machine, so `client/engine.ts` builds a `WorkerEngine`. Its answers come late: whatever reads one checks that the document it asked about is still the one on screen. A page opened from disk has no script a Worker can load, and its Worker could not reach the files the page carries, so the single file keeps `Engine`.
+
 **`app.yaml` is the deployer's, and it names no secret.** It configures the app over the quills: its name, which quills, what is served, where it listens and the limits on what it is asked. Every key is optional and an unknown one is refused, since a misspelled limit read as absent runs as the default without a word. `--port` beats `PORT`, which a hosting platform sets, and `PORT` beats `listen.port`.
 
 **`app.yaml` and `app.css` never live inside a quill.** Everything in a quill's directory but `out/` rides in its next pack, so either file there would ship in every `.quill` after it, and both are refused where a walk up from them finds a `Quill.yaml`. A lone quill serves with no config; one that wants some is named from outside with `--config` or moved under `quills/`.

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Typing in a long document no longer waits for the page.** Quillmark App lays the page out in a Web Worker, so a key lands while it compiles. A site that sets a Content-Security-Policy must allow `worker-src 'self'`. The page `build --single-file` writes still compiles as it did, since a file opened from disk can start no Worker.
+
 ## v0.207.0 - 2026-12-23
 
 `quillmark` carries `@quillmark/wasm` 0.154.2, so a body holds figures, citations and cross-references, and `adopt` turns a PDF form into a quill. A document this release saves does not open in an earlier one, and a script that reads `--json` has two keys to rename.
