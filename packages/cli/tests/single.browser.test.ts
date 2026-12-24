@@ -23,7 +23,7 @@ const SEEN = inPage(`
 		renders: (await until(() => by('download-doc')?.disabled === false)) !== null,
 		math: await document.fonts.load('1em KaTeX_Main').then((f) => f.length > 0, () => false),
 		link: by('copy-link') !== null,
-		kept: by('doc-name') !== null,
+		kept: kept(),
 		holds: holds(${JSON.stringify(TYPED)})
 	};
 `);
@@ -39,9 +39,7 @@ it('opens from disk on what it carries, and keeps an edit across a reload', asyn
 		expect(await page.evaluate(SEEN)).toEqual({ ...opened, kept: false, holds: false });
 		expect(await page.evaluate(AIM), 'a field takes the caret').toBe(true);
 		await page.type(TYPED);
-		expect(
-			await page.evaluate(inPage(`return (await until(() => by('doc-name'))) !== null;`))
-		).toBe(true);
+		expect(await page.evaluate(inPage(`return (await until(kept)) !== null;`))).toBe(true);
 		await page.reload();
 		expect(await page.evaluate(SEEN)).toEqual({ ...opened, kept: true, holds: true });
 	});

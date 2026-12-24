@@ -88,6 +88,12 @@ export interface VisualEditorProps {
 	 */
 	onError?: EditorErrorHandler;
 	/**
+	 * The fields drawing an error, in the page's order, each time that set changes. An entry the
+	 * editor refused never reaches the document, so the page compiles without it, and only this
+	 * tells the host that the two differ.
+	 */
+	onFieldErrors?: (fields: DocPath[]) => void;
+	/**
 	 * External diagnostics, routed by `.path` and merged with `quill.validate`
 	 * and local commit errors. Warnings do not draw. A workspace's `state.diagnostics` is
 	 * this list. `session.warnings` is a getter Svelte does not track, so a host that compiles

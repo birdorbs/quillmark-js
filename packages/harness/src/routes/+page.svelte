@@ -720,7 +720,7 @@
 			{@const [first, ...rest] = outs}
 			<div class={['download', { 'qm-pair': rest.length }]}>
 				<button
-					class="qm-control qm-filled"
+					class="qm-control qm-lead"
 					type="button"
 					data-testid={TESTID[first]}
 					disabled={opening || !now?.session}
@@ -728,7 +728,7 @@
 				>
 				{#if rest.length}
 					<button
-						class="qm-control qm-filled qm-caret"
+						class="qm-control qm-lead qm-caret"
 						type="button"
 						popovertarget="formats"
 						aria-label="More formats"

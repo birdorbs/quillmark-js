@@ -15,7 +15,7 @@ const SEEN = inPage(`
 	await pause(1000);
 	return {
 		drawer: by('documents') !== null,
-		named: by('doc-name') !== null,
+		named: kept(),
 		file: by('save-file') !== null,
 		link: by('copy-link') !== null,
 		stored: (await indexedDB.databases()).length > 0,

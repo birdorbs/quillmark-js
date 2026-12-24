@@ -54,9 +54,6 @@
 	--qmh-accent: var(--qm-accent, var(--qmh-ink));
 	--qmh-on-accent: var(--qmh-surface);
 	--qmh-accent-hover: color-mix(in oklab, var(--qmh-accent), var(--qmh-surface) 15%);
-	/* The rule inside a filled control split in two: the fill, most of the way to the
-	   plate. */
-	--qmh-accent-seam: color-mix(in oklab, var(--qmh-accent), var(--qmh-surface) 35%);
 
 	/* A two-way switch's recessed track, a step into the plate, and its raised thumb: the
 	   plate itself in light, where the lift is the edge, and a lighter tone in dark, where

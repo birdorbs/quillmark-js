@@ -46,6 +46,7 @@
 	import { createWorkspace, init, Preview, VisualEditor } from '@quillmark/svelte';
 	import type {
 		EditorChange,
+		DocPath,
 		EditorError,
 		Landing,
 		PreviewSession,
@@ -107,6 +108,14 @@
 		ws: Workspace<PreviewSession>;
 	}
 
+	/** A failure as the strip says it: the place in the quill's source, or the field to fix. */
+	interface Halt {
+		said: string;
+		message?: string;
+		at?: string;
+		field?: DocPath;
+	}
+
 	/** A file the engine wrote, and the size of its first page. */
 	interface Emitted {
 		bytes: Uint8Array;
@@ -147,6 +156,9 @@
 	let swapped = $state.raw<{ asked: string; opened: string } | undefined>();
 	/** Whether the reader has edited the document on screen since it opened. */
 	let edited = $state.raw(false);
+	/** The fields the editor marks, in the form's order. An entry it refused is on the form and
+	 *  not in the document, so the page prints the value before it. */
+	let marked = $state.raw<DocPath[]>([]);
 
 	// ── The errors ──────────────────────────────────────────────────────────────
 	/** The diagnostics of a throw outside the workspace: a quiver or a quill that would not
@@ -165,61 +177,65 @@
 
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
-	/** How many fields the engine refused, where each refusal is one the editor draws on its
-	 *  field; else 0. */
-	const unfit = $derived.by(() => {
-		if (!open) return 0;
+	/** Whether every refusal of the engine's is one the editor draws on its field. */
+	const onFields = $derived.by(() => {
+		if (!open) return false;
 		const { schema } = open.quill;
 		const errors = (live?.refused ?? []).filter((d) => d.severity === 'error');
-		const places = errors.map(({ path }) => (path ? core!.parseDocPath(path).slice(0, 2) : []));
-		const drawn = ([head, field]: (typeof places)[number]): boolean => {
+		return errors.every(({ path }) => {
+			const [head, field] = path ? core!.parseDocPath(path) : [];
 			const kind = head?.seg === 'main' ? 'main' : head?.seg === 'card' ? head.kind : undefined;
 			return !!kind && field?.seg === 'field' && schema[kind]?.fields[field.name] !== undefined;
-		};
-		return places.every(drawn) ? new Set(places.map((place) => JSON.stringify(place))).size : 0;
+		});
 	});
+	/** The fields to fix before the page is the form's again, where the editor marks them all. */
+	const toFix = $derived(onFields ? marked : []);
 
 	/**
-	 * What the strip over the paint stands for. Five failures reach it and one is shown, in
-	 * this order: a render build that trapped, a compile or open the engine refused, what a
-	 * surface reported, an emit that would not write the file. `at` is the failure's place, or
-	 * a surface's error code.
+	 * What the strip above the pages stands for. Six failures reach it and one is shown, in
+	 * this order: a render build that trapped, a field that needs fixing, a compile or open the
+	 * engine refused, what a surface reported, an emit that would not write the file. `at` is
+	 * the failure's place, which the author's page alone shows.
 	 */
-	const halt = $derived.by(() => {
+	const halt = $derived.by((): Halt | undefined => {
 		if (!open) return undefined;
 		if (live?.status === 'trapped')
+			return { said: 'The preview stopped', message: 'Reload the page to start it again.' };
+		if (toFix.length)
 			return {
-				said: 'Engine stopped',
-				at: undefined,
-				message: 'The render engine failed and cannot recover. Reload the page to preview again.'
-			};
-		if (unfit)
-			return {
-				said: `Fix ${unfit} field${unfit === 1 ? '' : 's'} to update the preview.`,
-				at: undefined,
-				message: undefined
+				said: toFix.length === 1 ? '1 field needs fixing' : `${toFix.length} fields need fixing`,
+				field: toFix[0]
 			};
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
 			return {
-				said: surfaced.code === 'paint-failed' ? 'Paint failed' : 'Editor error',
-				at: surfaced.code,
+				said:
+					surfaced.code === 'paint-failed' ? 'Couldn’t draw the page' : 'The last edit was lost',
 				message: surfaced.message
 			};
 		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
-		const said = refused.length
-			? live?.session
-				? 'Compile failed'
-				: 'Open failed'
-			: `${emitting} failed`;
 		const note = set.find((d) => d.location) ?? set[0]!;
 		return {
-			said,
+			said: !refused.length
+				? `Couldn’t ${emitting === 'Print' ? 'print' : 'download'}`
+				: live?.session
+					? 'Couldn’t update the preview'
+					: 'Couldn’t open the preview',
 			at: author && note.location ? placeOf(note.location) : undefined,
 			message: note.message
 		};
 	});
+
+	/** Go to the first field to fix, in place of a file or a link that would carry the value
+	 *  before the one on the form. Answers whether there was one. */
+	function mending(): boolean {
+		const field = toFix[0];
+		if (!field) return false;
+		shown = 1;
+		void editorRef?.focusField(field);
+		return true;
+	}
 
 	/** Whether the form has nothing to draw: a main kind with no field and no body, no card
 	 *  kind to add and no card in the document, which is how `adopt` leaves a quill. */
@@ -239,7 +255,9 @@
 	let repacked = $state.raw(false);
 
 	// Surface handles the workspace reaches the two surfaces through.
-	let editorRef: { setCaret(at: Landing): Promise<void> } | undefined = $state.raw();
+	let editorRef:
+		| { setCaret(at: Landing): Promise<void>; focusField(field: DocPath): Promise<void> }
+		| undefined = $state.raw();
 	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. An app
@@ -337,6 +355,7 @@
 			open = { ...next, ws };
 			live = ws.state;
 			edited = false;
+			marked = [];
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -448,6 +467,7 @@
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
+		if (mending()) return;
 		const file = await emit(format, 'Download');
 		if (file) save(file.bytes, file.name, file.type);
 	}
@@ -456,7 +476,7 @@
 	let printing = false;
 
 	async function printPdf(ready?: Emitted): Promise<void> {
-		if (printing) return;
+		if (printing || (!ready && mending())) return;
 		printing = true;
 		const way = wayToPaper();
 		try {
@@ -636,9 +656,7 @@
 			...(q.description ? { description: q.description } : {})
 		}))
 	);
-	const shortDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-	const nameOf = (doc: Kept): string =>
-		doc.name || `${labelOf(doc.quill)}, ${shortDay.format(doc.made)}`;
+	const nameOf = (doc: Kept): string => doc.name || labelOf(doc.quill);
 
 	/** The tab carries the document's name before the site's, as the head does. */
 	const siteTitle = document.title;
@@ -842,8 +860,19 @@
 	}
 
 	function rename(name: string): void {
-		if (!kept) return;
-		kept = { ...kept, name: name.trim() };
+		const named = name.trim();
+		if (making) {
+			// The first save is on its way with the name before this one.
+			making = { ...making, name: named };
+			return saveSoon();
+		}
+		if (!kept) {
+			if (named === (sentName ?? '')) return;
+			sentName = named || undefined;
+			void keep();
+			return;
+		}
+		kept = { ...kept, name: named };
 		void store(kept);
 	}
 
@@ -1019,9 +1048,7 @@
 		const at = open;
 		if (!at || !picked) return;
 		flush();
-		const name = kept
-			? nameOf(kept)
-			: (sentName ?? `${labelOf(picked.name)}, ${shortDay.format(Date.now())}`);
+		const name = kept ? nameOf(kept) : (sentName ?? labelOf(picked.name));
 		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
 	}
 
@@ -1089,7 +1116,7 @@
 
 	async function copyLink(): Promise<void> {
 		const at = open;
-		if (!at) return;
+		if (!at || mending()) return;
 		const link = await linkTo(at.doc.toStored(), kept ? kept.name : (sentName ?? ''));
 		try {
 			await navigator.clipboard.writeText(link);
@@ -1290,13 +1317,7 @@
 		{/if}
 		<div class="site">
 			{#if site}
-				<h1 class="name" data-testid="site-name">{site.name}</h1>
-				{#if site.description}
-					<!-- Its title holds it untruncated. -->
-					<p class="said" data-testid="site-said" title={site.description}>
-						{site.description}
-					</p>
-				{/if}
+				<h1 class="name" data-testid="site-name" title={site.description}>{site.name}</h1>
 			{/if}
 		</div>
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
@@ -1305,30 +1326,23 @@
 					<Picker {catalog} {picked} {labelOf} refs={author} disabled={busy} onPick={chose} />
 				{/if}
 			{:else if picked}
-				<!-- The document is the head's title and its form a crumb before it; before a
-				     document is kept, what is on screen is the form's own example, and the form
-				     is the title. -->
-				<span class={['form', { crumb: kept || sentName }]} data-testid="pick-quill"
-					>{labelOf(picked.name)}</span
-				>
-				{#if kept}
+				<!-- The document is the head's title, its form a crumb before it once it has a name of
+				     its own. Until then the form's name is the title, there to type over. -->
+				{#if kept?.name || sentName}
+					<span class="form crumb">{labelOf(picked.name)}</span>
 					<span class="sep" aria-hidden="true">/</span>
-					<!-- The name in the head is the sign the document is kept. -->
-					<input
-						class="doc-name"
-						aria-label="Document name"
-						data-testid="doc-name"
-						value={kept.name}
-						placeholder={shortDay.format(kept.made)}
-						disabled={readOnly}
-						onchange={(e) => rename(e.currentTarget.value)}
-						onkeydown={nameKey}
-					/>
-				{:else if sentName}
-					<!-- The sender's name for a linked document, which its first edit keeps. -->
-					<span class="sep" aria-hidden="true">/</span>
-					<span class="doc-name sent" data-testid="sent-name">{sentName}</span>
 				{/if}
+				<input
+					class="doc-name"
+					aria-label="Document name"
+					data-testid="doc-name"
+					data-kept={kept ? '' : undefined}
+					value={kept?.name ?? sentName ?? ''}
+					placeholder={labelOf(picked.name)}
+					disabled={readOnly}
+					onchange={(e) => rename(e.currentTarget.value)}
+					onkeydown={nameKey}
+				/>
 			{/if}
 		</div>
 		<!-- Standing, as every live region here is: one inserted with its words may go unheard. -->
@@ -1337,7 +1351,7 @@
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
 				<span class="qm-status" data-testid="phase">Opening{author ? ` ${phase.ref}` : ''}…</span>
-			{:else if phase.kind === 'failed' && !unfit}
+			{:else if phase.kind === 'failed' && !toFix.length}
 				<!-- The head says the state; what went wrong is a sentence, and it belongs
 				     where the panes were rather than on one line of chrome. -->
 				<span class="qm-status qm-status-error" data-testid="phase">Open failed</span>
@@ -1392,6 +1406,22 @@
 				>
 			{/if}
 		</span>
+		{#if writes && open}
+			<!-- Narrow, the file the page is for stays one press away beside the finished page. -->
+			<button
+				class={['qm-icon get', { shown: shown === 2 }]}
+				type="button"
+				aria-label="Download PDF"
+				title="Download PDF"
+				data-testid="download-narrow"
+				disabled={!live?.session}
+				onclick={() => void download('pdf')}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg
+				>
+			</button>
+		{/if}
 		{#if open}
 			<!-- The preset draws this only under its threshold, where the split shows one
 			     track. One switch rather than two segments, so neither icon is a dead target:
@@ -1502,7 +1532,7 @@
 				     the menu where it is not. -->
 				<div class={['download', { 'qm-pair': past }]}>
 					<button
-						class="qm-control qm-filled"
+						class="qm-control qm-lead"
 						type="button"
 						data-testid="download-doc"
 						disabled={!live?.session}
@@ -1510,7 +1540,7 @@
 					>
 					{#if past}
 						<button
-							class="qm-control qm-filled qm-caret"
+							class="qm-control qm-lead qm-caret"
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
@@ -1550,7 +1580,7 @@
 			{:else}
 				{#if words}
 					<button
-						class="qm-control qm-filled"
+						class="qm-control qm-lead"
 						type="button"
 						data-testid="download-word"
 						disabled={!live?.session}
@@ -1644,37 +1674,41 @@
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
 							onError={handleSurfaceError}
+							onFieldErrors={(fields) => (marked = fields)}
 							{fonts}
 							{fontLabels}
 							attachments={images}
 						/>
 					{/if}
 				</section>
-				<section class="pane paint" aria-label="Preview">
-					<div class="strip" role="status">
-						{#if halt}
-							<!-- A document that reaches no paint is a state of the paint, not a row under
-						     it: the failure at the surface it is about, carrying the place to open.
-						     The label says which it stands over: a stale
-						     paint, none, a paint an editor error may have left behind the editor, or
-						     a paint that is whole and would not be written out. -->
-							<div class="stalled" data-testid="stalled">
-								<span class="qm-status qm-status-error">{halt.said}</span>
-								{#if halt.at}
-									<span class="qm-readout at">{halt.at}</span>
-								{/if}
-								{#if halt.message}<span class="what">{halt.message}</span>{/if}
-							</div>
+				<section class="pane" aria-label="Preview">
+					<div class="sheet">
+						<div class="strip" role="status">
+							{#if halt}
+								<div class="stalled" data-testid="stalled">
+									{#if halt.field}
+										<button class="fix" type="button" data-testid="fix" onclick={mending}
+											>{halt.said}</button
+										>
+									{:else}
+										<span>{halt.said}</span>
+									{/if}
+									{#if halt.at}
+										<span class="qm-readout at">{halt.at}</span>
+									{/if}
+									{#if halt.message}<span class="what">{halt.message}</span>{/if}
+								</div>
+							{/if}
+						</div>
+						{#if live?.session}
+							<Preview
+								bind:this={previewRef}
+								session={live.session}
+								onPick={handlePick}
+								onError={handlePreviewError}
+							/>
 						{/if}
 					</div>
-					{#if live?.session}
-						<Preview
-							bind:this={previewRef}
-							session={live.session}
-							onPick={handlePick}
-							onError={handlePreviewError}
-						/>
-					{/if}
 				</section>
 			</div>
 		</main>
@@ -1782,16 +1816,6 @@
 		text-overflow: ellipsis;
 	}
 
-	.said {
-		margin: 0;
-		font-size: var(--qmh-text-label);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-ink-meta);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
 	/* The phase reads off the end of the line, taking the room between the picker and the
 	   verbs, so neither moves when it clears. Its own row treatment, because this end can carry two independent
 	   readings at once (the open failed, the document is held) and at a word-space
@@ -1819,9 +1843,8 @@
 		border-inline-start: var(--qmh-border-width) solid var(--qmh-border);
 	}
 
-	/* The document's name, with its form as a crumb before it: the form's label says what it
-	   is, so an unnamed document is named by its day alone, in the placeholder's ink. Before
-	   a document is kept, the form is the title. */
+	/* The document's name, with its form as a crumb before it. An unnamed document goes by its
+	   form's name, in the placeholder, and has no crumb. */
 	.titled {
 		display: flex;
 		align-items: center;
@@ -1867,19 +1890,13 @@
 	}
 
 	.doc-name::placeholder {
-		color: var(--qmh-ink-meta);
+		opacity: 1;
+		color: var(--qmh-ink);
 	}
 
-	.doc-name:not(.sent):hover,
+	.doc-name:hover,
 	.doc-name:focus {
 		border-color: var(--qmh-border);
-	}
-
-	/* A linked document's name as its sender gave it, read-only until an edit keeps it. */
-	.sent {
-		min-inline-size: 0;
-		overflow: hidden;
-		white-space: nowrap;
 	}
 
 	/* A verb the state offers stands as the head's verbs do. */
@@ -1893,6 +1910,10 @@
 
 	.chip:hover {
 		background: var(--qmh-surface-hover);
+	}
+
+	.get {
+		display: none;
 	}
 
 	/* Download with nothing under a caret is a pair of one. */
@@ -1971,14 +1992,29 @@
 					> *
 					> *
 					> .qm-array
-					> .qm-array-tile:has(> .qm-array-table)
+					> .qm-array-tile:has(> .qm-array-table:not(.empty))
 			) {
 			margin-inline: calc(-1 * var(--qmh-space-4));
+			box-shadow:
+				inset 0 var(--qmh-border-width) 0 var(--qmh-border),
+				inset 0 calc(-1 * var(--qmh-border-width)) 0 var(--qmh-border);
 			border-radius: 0;
 		}
 
 		.head:has(.docs) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
+		}
+
+		.head:has(.get.shown) {
+			grid-template-columns: minmax(0, 1fr) auto auto auto;
+		}
+
+		.head:has(.docs):has(.get.shown) {
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		}
+
+		.get.shown {
+			display: grid;
 		}
 
 		.head > .qm-more {
@@ -2019,7 +2055,7 @@
 		}
 
 		/* The field is a tap target; the sender's name is text. */
-		.doc-name:not(.sent) {
+		.doc-name {
 			min-block-size: var(--qmh-tap);
 		}
 
@@ -2156,22 +2192,17 @@
 		color: var(--qmh-ink);
 	}
 
-	/* Positioned, because the compile failure is laid over this pane. */
-	.pane.paint {
-		position: relative;
+	/* The strip stands above the pages and never over them: the last good ones stay whole
+	   under it, being what the reader was judging. */
+	.sheet {
+		display: flex;
+		flex-direction: column;
+		block-size: 100%;
 	}
 
-	/* The failure over the paint rather than above it. The last good paint, where there is
-	   one, stays whole underneath: it is what the author was judging, and the only
-	   evidence of what the plate did before it stopped compiling. Overlaid rather than stacked, so the
-	   keystroke that breaks a plate and the one that fixes it do not resize the surface
-	   being judged. Its words start on the edge the sheet under it starts on, the desk's
-	   gutter, which is the head's. */
-	.strip {
-		position: absolute;
-		inset-block-start: 0;
-		inset-inline: 0;
-		z-index: 1;
+	.sheet > :global(:last-child:not(.strip)) {
+		flex: 1 1 0;
+		min-block-size: 0;
 	}
 
 	.stalled {
@@ -2180,8 +2211,25 @@
 		align-items: baseline;
 		gap: var(--qmh-space) var(--qmh-space-3);
 		padding: var(--qmh-space-2) var(--qmh-space-4);
-		background: var(--qmh-page);
-		border-block-end: var(--qmh-border-width) solid var(--qmh-alert);
+		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
+		background: var(--qmh-surface);
+		font-size: var(--qmh-text-label);
+		line-height: var(--qmh-leading-tight);
+		color: var(--qmh-alert);
+	}
+
+	.fix {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.fix:hover {
+		text-decoration: underline;
 	}
 
 	/* The place, in the ink the addresses in the band take: it is the one part of this
@@ -2190,14 +2238,11 @@
 		color: var(--qmh-ink);
 	}
 
-	/* One line of it. The strip is the state and the band below is the list, so a
-	   compiler's paragraph truncates here and is read in full there. */
+	/* One line of it, since a compiler's message is a paragraph. */
 	.what {
 		flex: 1 1 auto;
 		min-width: 0;
-		font-size: var(--qmh-text-label);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-alert);
+		color: var(--qmh-ink-meta);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
