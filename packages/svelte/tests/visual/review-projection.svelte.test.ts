@@ -58,15 +58,15 @@ const write = (answer: Document) => quill().writer(answer);
 describe('a review projected into a copy', () => {
 	it('writes a field’s proposal as its accept does', () =>
 		writesWhatAcceptWrites((a) => {
-			write(a).set('title', 'The Showcase Quill, *Reviewed*');
+			write(a).set('title', 'The Serifton Branch Handbook, *Reviewed*');
 			write(a).set('columns', 3);
 		}));
 
 	it('writes places inside a field as their accepts do, a member taken out ahead of one changed', () =>
 		writesWhatAcceptWrites((a) => {
-			write(a).set('signature_block', ['A. LOVELACE', 'Countess', 'Analyst']);
-			write(a).set('contact', { name: 'Grace', email: 'g@example.org' });
-			write(a).set('authors', ['Mary Somerville', 'Ada Lovelace', 'Grace Hopper']);
+			write(a).set('signature_block', ['M. DOWNSCOTT', 'Regional Manager', 'Analyst']);
+			write(a).set('contact', { name: 'Jim', email: 'g@example.org' });
+			write(a).set('authors', ['Mark Downscott', 'Dwight Space', 'Jim Helvetica']);
 		}));
 
 	it('writes the cards a review adds and takes out where their accepts write them', () =>
@@ -98,7 +98,7 @@ describe('a review projected into a copy', () => {
 				{
 					op: 'replace',
 					id: first.id,
-					markdown: 'The body is a block leaf: paragraphs and lists.'
+					markdown: 'Welcome to the Serifton branch. We sell paper, all of it.'
 				},
 				{ op: 'replace', id: second.id, markdown: '- A second bullet, rewritten.' },
 				{ op: 'insertAfter', id: last.id, markdown: 'A paragraph the writer adds.' }
@@ -111,7 +111,7 @@ describe('a review projected into a copy', () => {
 	it('writes nothing of an item it does not draw, nor of one answered', async () => {
 		const r = mount((a) => {
 			write(a).set('columns', 3);
-			write(a).set('subtitle', 'A reviewed reference document');
+			write(a).set('subtitle', 'Birdorbs Paper Company, for all staff');
 		});
 		await settle();
 		const [first, second] = r.drawn.at(-1)!.open;

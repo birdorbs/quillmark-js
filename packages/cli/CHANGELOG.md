@@ -8,6 +8,10 @@
 
 - **Quillmark App has Print.** The button and ⌘P or Ctrl+P open the print dialog on the document's PDF in Chrome and Edge, the share sheet on a phone, and the PDF in a tab in other browsers. ⌘P and Ctrl+P downloaded the PDF before. A page that is not Letter or A4, such as an envelope, names the paper to load.
 
+### Changed
+
+- **`quillmark init` lays a letter from Mark Downscott of Birdorbs Paper Company.** The example is about a thermostat; the fields and the page are the same.
+
 ### Fixed
 
 - **Quillmark App keeps what was typed just before a reload or a close.** A page closed or reloaded within half a second of a keystroke lost what was typed since the last save, and typing without a pause was not saved until it paused. A number, an equation or a note still being typed as the page closes is saved too.

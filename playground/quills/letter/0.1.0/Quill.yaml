@@ -14,36 +14,38 @@ schema:
     description: A letter from one person to another.
     body:
       example: |
-        I enclose my translation of Menabrea's paper, with the **notes** you suggested. They have grown longer than the paper itself, and I hope you will forgive me that.
+        Head office has asked me to explain the **thermostat situation** at the Serifton branch. I am happy to, because I have done nothing wrong and I have a chart.
 
-        > The Analytical Engine weaves algebraical patterns just as the Jacquard loom weaves flowers and leaves.
+        On Monday it read 64 degrees. By noon it read 78. Nobody has confessed. Dwight Space has offered to guard it overnight, and I have asked him to stop offering. He has put his position in writing:
 
-        # Note G
+        > A branch that cannot hold its temperature cannot hold its margins.
 
-        This one sets out how the Engine might compute the numbers of Bernoulli. Please look it over before it goes to Taylor.
+        # What I ask
+
+        I ask only for a small lockable cover and the authority to hold the key. Until then we wear our coats indoors, and sales of heavyweight stock are up four percent.
     fields:
       sender:
         type: text
-        example: Ada Lovelace
+        example: Mark Downscott
         description: Your name, as it appears in the letterhead, the signature and the foot of each page.
       tagline:
         type: text
         default: ""
-        example: Countess of Lovelace
+        example: Branch Manager, Birdorbs Paper Company
         description: A line under your name in the letterhead. Leave blank for none.
       recipient:
         type: text
-        example: Mr. Babbage
+        example: Ms. Ligature
         description: Who the letter is addressed to.
       date:
         type: date
         default: today
-        example: 1843-07-02
+        example: 2026-02-09
         description: YYYY-MM-DD, or today to date the letter when it is rendered.
       subject:
         type: text
         default: ""
-        example: Notes on the Analytical Engine
+        example: The thermostat
         description: One line naming what the letter is about. Leave blank for none.
       closing:
         type: enum
@@ -62,8 +64,8 @@ schema:
         items:
           type: text
         example:
-          - Sketch of the Analytical Engine, translated
-          - Notes A to G
+          - Thermostat log, January
+          - Petition, signed by most of the branch
         description: What travels with the letter. The plate counts them.
 
   postscript:
@@ -71,4 +73,4 @@ schema:
     description: A short note after the signature. The second prints as P.P.S.
     body:
       example: |
-        The diagrams follow by the evening post.
+        The key should be a real key. A code would get out by lunch.

@@ -57,8 +57,8 @@ describe('a line of words under a proposal', () => {
 		{
 			id: 'sub',
 			field: doc.pathFor('subtitle'),
-			before: 'A reference document',
-			after: 'A revised reference document'
+			before: 'Birdorbs Paper Company, for new hires',
+			after: 'Birdorbs Paper Company, for all new hires'
 		}
 	];
 
@@ -71,11 +71,13 @@ describe('a line of words under a proposal', () => {
 		flushSync();
 		await settle();
 		const field = openField(r.target, main, 'subtitle');
-		expect(drawnOf(field, 'sub')).toEqual(['', 'revised ']);
+		expect(drawnOf(field, 'sub')).toEqual(['', 'all ']);
 		expect(r.drawn.at(-1)?.outdated).toEqual([]);
 		r.editor.answerReview(['sub'], 'accept');
 		flushSync();
-		expect(text(r.doc.getStored('subtitle'))).toBe('A revised reference document, in print');
+		expect(text(r.doc.getStored('subtitle'))).toBe(
+			'Birdorbs Paper Company, for all new hires, in print'
+		);
 	});
 
 	it('is outdated where the reader rewrote the words it rewrites, and Accept writes it whole', async () => {
@@ -83,7 +85,7 @@ describe('a line of words under a proposal', () => {
 			{
 				id: 'sub',
 				field: doc.pathFor('subtitle'),
-				before: 'A reference document',
+				before: 'Birdorbs Paper Company, for new hires',
 				after: 'A revised document'
 			}
 		]);
@@ -104,7 +106,7 @@ describe('a line of words under a proposal', () => {
 		await settle();
 		await r.editor.focusField('main.subtitle');
 		const view = activeView(r.editor);
-		view.dispatch(view.state.tr.insertText('revised ', 3));
+		view.dispatch(view.state.tr.insertText('all ', 29));
 		flushSync();
 		await settle();
 		expect(r.drawn.at(-1)?.open).toEqual([]);
@@ -115,7 +117,7 @@ describe('a line of words under a proposal', () => {
 	it('draws a change of formatting alone as the run struck and the run as it would read', async () => {
 		const r = review((doc) => {
 			const title = doc.getStored('title') as Content;
-			const at = title.text.indexOf('Showcase');
+			const at = title.text.indexOf('Handbook');
 			return [
 				{
 					id: 'em',
@@ -127,8 +129,8 @@ describe('a line of words under a proposal', () => {
 		});
 		await settle();
 		const field = openField(r.target, main, 'title');
-		expect(drawnOf(field, 'em')).toEqual(['Showcase', 'Showcase']);
-		expect(field.querySelector('ins[data-qm-review~="em"] em')?.textContent).toBe('Showcase');
+		expect(drawnOf(field, 'em')).toEqual(['Handbook', 'Handbook']);
+		expect(field.querySelector('ins[data-qm-review~="em"] em')?.textContent).toBe('Handbook');
 	});
 });
 

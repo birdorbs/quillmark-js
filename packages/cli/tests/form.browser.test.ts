@@ -78,7 +78,7 @@ beforeAll(async () => {
 
 	await visit(url, { width: 1280, height: 900 }, async (page: Page) => {
 		opened = await page.evaluate(AIM);
-		await page.type('Ada Lovelace');
+		await page.type('Dwight Space');
 		printed = await page.evaluate<boolean>(PRINTED);
 	});
 }, LOAD_MS);

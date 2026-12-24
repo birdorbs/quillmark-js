@@ -100,7 +100,7 @@ const load = (notes: string[] = ['First note', 'Second note']): Document => {
 			'  - title: Archives',
 			'    summary: Old summary',
 			'crew:',
-			'  - who: Ada',
+			'  - who: Pam',
 			'    note: Crew note',
 			'contact:',
 			'  phone: "555"',
