@@ -27,8 +27,10 @@ describe('init --from', () => {
 			)
 		);
 		const lines = theirs!.split('\n');
-		const changed = ours!.split('\n').filter((line, i) => line !== lines[i]);
+		const copied = ours!.split('\n').slice(-lines.length);
+		const changed = copied.filter((line, i) => line !== lines[i]);
 		expect(changed).toEqual(['  name: "my_form"', '  version: "0.1.0"']);
+		expect(ours).toMatch(/^#.*\n#.*npx quillmark docs/);
 		expect(await gate(cwd, { strict: false })).toMatchObject({ pass: 1, fail: 0 });
 	});
 

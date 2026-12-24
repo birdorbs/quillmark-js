@@ -25,6 +25,12 @@ export interface LaidFrom extends Laid {
 	license?: string;
 }
 
+/** What the copy's `Quill.yaml` opens with: an agent working in the copy reads that file, and not
+ *  what `init` printed. */
+const GUIDE = `# A Quillmark quill: this file names its fields, and the page is drawn from them.
+# \`npx quillmark docs\` lists the guides, and \`npx quillmark check\` tests a change.
+`;
+
 /** `yaml` with `quill.name` and `quill.version` replaced where they stand, so its comments and
  *  layout stay the author's. */
 function renamed(yaml: string, id: { name: string; version: string }): string {
@@ -83,7 +89,7 @@ export async function layFrom(
 
 	const files = new Map(tree);
 	const yaml = new TextDecoder().decode(files.get(QUILL_YAML));
-	files.set(QUILL_YAML, new TextEncoder().encode(renamed(yaml, id)));
+	files.set(QUILL_YAML, new TextEncoder().encode(GUIDE + renamed(yaml, id)));
 	await writeTree(at, files);
 	return {
 		at,
