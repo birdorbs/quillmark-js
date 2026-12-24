@@ -20,6 +20,17 @@ npx quillmark serve --watch --open
 - **Give it to people.** [Deploy Quillmark App](https://quillmark.dev/app/deploy/).
 - **Let Claude Code build it** [from your examples](#building-a-quill-with-claude-code).
 
+## Starting from the gallery
+
+[Quillmark Gallery](https://gallery.quillmark.dev/) holds finished quills, from an invoice to a year calendar. Copy the nearest one and change it:
+
+```sh
+npx quillmark init my-invoice --from invoice
+npx quillmark serve my-invoice --watch --open
+```
+
+The copy is yours, under its own name, and keeps the original's licence and any attribution its `provenance.yaml` asks for.
+
 ## Adopting a Typst project
 
 A Typst project you already have becomes a quill where it stands:
@@ -88,7 +99,7 @@ Every machine and CI run then use one release. The package carries the engine, t
 
 | Verb                             | What it does                                                                      |
 | -------------------------------- | --------------------------------------------------------------------------------- |
-| `init [<dir>]`                   | Start a new quill                                                                 |
+| `init [<dir>]`                   | Start a new quill, or a copy of one in the gallery                                |
 | `adopt [<source>]`               | Make a Typst project, a Typst Universe template or a PDF form a quill             |
 | `check [<quill>] [<doc.md> ...]` | Check that a quill renders, or that documents fit their quill                     |
 | `render [<quill>] [<doc.md>]`    | Render an example, a blank form or a document                                     |
