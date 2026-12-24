@@ -1,6 +1,6 @@
 # app.yaml and app.css reference
 
-<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 4ac2ac39950cd44c69dc70bfcd8ec4596907c565, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
@@ -11,12 +11,12 @@ Two optional files configure [Quillmark App](app.md). `app.yaml` names it and se
 Every key is optional. An unknown key is refused, and so is a value of the wrong type.
 
 ```yaml
-name: Office forms
-description: The forms the office fills in.
+name: First Birdorbs Savings & Loan
+description: The documents the bank sends.
 quills: .
 drafts: false
 listen: { host: 127.0.0.1, port: 4175 }
-allow_hosts: [forms.example.org]
+allow_hosts: [documents.example.org]
 web:
   enabled: true
   theme: app.css
@@ -94,31 +94,31 @@ limits:
 
 ```css
 :root {
-	--qm-accent: #0b7285;
+	--qm-accent: #14304f;
 	--qm-radius: 4px;
 	color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--qm-accent: #66d9e8;
+		--qm-accent: #e3b557;
 	}
 }
 ```
 
 | Property | Sets |
 |---|---|
-| `--qm-bg` | The surface: a card of the form, and the fields and panels that step off it |
+| `--qm-bg` | The surface: a card of the editor, and the fields and panels that step off it |
 | `--qm-fg` | The ink: text, labels and borders |
 | `--qm-accent` | The one brand colour: the Download button, focus rings and the mark beside the active field |
 | `--qm-danger` | Errors and the delete control |
 | `--qm-review` | Proposed changes under review |
-| `--qm-font` | The font family of the form and its controls |
+| `--qm-font` | The font family of the editor and its controls |
 | `--qm-font-mono` | The monospace family |
 | `--qm-font-size` | The base text size, which every other size derives from |
 | `--qm-radius` | The corner radius of cards, with controls at half of it |
 | `--qm-space` | The spacing base, which gaps and insets are multiples of |
-| `--qm-tail` | The room left to scroll below the form's last field |
+| `--qm-tail` | The room left to scroll below the editor's last field |
 | `color-scheme` | Whether the app offers light, dark or both |
 
 A theme reaches the web page only. The fonts and colours of the rendered document belong to its quill.

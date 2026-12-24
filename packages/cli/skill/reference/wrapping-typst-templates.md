@@ -1,6 +1,6 @@
 # Wrap a Typst template
 
-<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 4ac2ac39950cd44c69dc70bfcd8ec4596907c565, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a Typst template you already have into a Quillmark quill without rewriting it: adopt the template, declare its arguments as fields, and call it from the plate.
 
@@ -32,10 +32,14 @@ This page wraps a small invoice template. It takes named arguments and a body, a
   ),
   tax-rate: 0.055,
   notes: [Payment by bank transfer. Thank you.],
+  logo: image("logo.svg", alt: "Birdorbs Design Studio"),
+  accent: rgb("#2c5845"),
 )
 
 Thank you for your business. This invoice covers the work agreed in *February*.
 ```
+
+![The invoice it prints: the Birdorbs Design Studio sign, two billed items and a total of $2,797.86, with green labels and rules.](https://quillmark.dev/assets/gallery/wrapped-invoice.png)
 
 ## 1. Adopt the template
 
@@ -79,7 +83,7 @@ Each argument the example file sets becomes a field in [`Quill.yaml`](quill-yaml
 | an `int`, a `float`, a `bool` | `integer`, `number`, `boolean` | the value |
 | an array of strings | `array` of `text` | the value, `.map(qm.str)` where computed |
 | an array of dictionaries | `array` of `object`, a table of rows | the value |
-| a dictionary | `object`, a group in the form | a dictionary built key by key |
+| a dictionary | `object`, a group in the editor | a dictionary built key by key |
 | `none` for "leave this out" | the type its example gives it | `if value != <blank> { .. }` |
 | the trailing body | the Markdown body, never a field | the body, printed only where it is not `""` |
 | an image, a colour, a length, a function | no field: it stays a literal in the plate | the literal |
@@ -162,12 +166,15 @@ The plate is the example file `adopt` kept, with each literal replaced by a fiel
   items: d.items,
   tax-rate: d.tax_rate,
   notes: if d.notes != "" { qm.ink(d, "notes") },
+  logo: image("logo.svg", alt: "Birdorbs Design Studio"),
+  accent: rgb("#2c5845"),
 )
 
 #let body = d.at("$body", default: "")
 #if body != "" { body }
 ```
 
+- **The logo and the accent colour stay as they were.** They belong to the design, so no writer fills them in.
 - **A value the template only prints goes through `qm.ink`.** It keeps its click target through the call ([Print with `ink`](typst-backend.md#print-with-ink)). A table row's text keeps its target too; a number the template formats or sums has none.
 - **A value the template computes with goes through `qm.str`.** A `text` field arrives as content, and a template that calls a string method on an argument needs a string ([Text as a str](typst-backend.md#text-as-a-str)). That text prints without a click target.
 - **A blank is not always what the template tests for.** This template leaves the notes out when they are `none`, and a blank `richtext` is `""`, so the plate turns one into the other. A template that tests a parameter against `""` takes `if value != "" { qm.ink(..) } else { "" }`, since content is never `""`. A blank `date` is `none` and a blank `enum` `""`: where the template calls a method on one, give the field a `default:` ([Blank values](typst-backend.md#blank-values)).
@@ -189,4 +196,4 @@ Both pages come from the same template, so they match line for line, and a diffe
 
 Render a document to `.docx` too, and read its [`docx::` warnings](typst-backend.md#word). None is a reason to edit the template.
 
-Then run `npx quillmark serve --watch --open`, clear the form and look at the blank page. The template decides what a blank page prints, a label with nothing under it included. Where that matters, guard the label in the template's copy under `packages/`, with the smallest edit that works and a note beside it.
+Then run `npx quillmark serve --watch --open`, clear the editor and look at the blank page. The template decides what a blank page prints, a label with nothing under it included. Where that matters, guard the label in the template's copy under `packages/`, with the smallest edit that works and a note beside it.

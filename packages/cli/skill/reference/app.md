@@ -1,8 +1,8 @@
 # Run Quillmark App
 
-<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/index.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 4ac2ac39950cd44c69dc70bfcd8ec4596907c565, docs/app/index.md, copied by scripts/references.mjs: change it there -->
 
-> Turn a document template into a web page people fill in: run Quillmark App over your quills with one command, then send your team a link to the editor and its PDF.
+> Turn a document template into a live editor for your documents: run Quillmark App over your quills with one command, then send your team a link.
 
 Quillmark App turns a [quill](https://quillmark.dev/getting-started/concepts/), a document template, into a web page you share as a link. People write in the live editor and download a PDF or a Word file.
 
@@ -48,7 +48,7 @@ A visitor shares what they wrote with **Copy link**. That link carries the whole
 Several quills, or several versions of one, sit in a `quills/` folder, and the app lists them all:
 
 ```
-my-forms/
+my-documents/
   quills/
     letter/1.0.0/      Quill.yaml, plate.typ
     memo/0.1.0/
