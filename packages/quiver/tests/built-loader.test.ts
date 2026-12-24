@@ -10,6 +10,7 @@ import { packFiles } from '../src/bundle.js';
 import { QuiverError } from '../src/errors.js';
 import { FORMAT } from '../src/format.js';
 import { mockQuillLoad } from './helpers/mock-engine.js';
+import { coded } from './helpers/coded.js';
 
 // The Quiver load path is private (`getQuill` → the loader). To observe the
 // bundle the loader produced, stub `Quill.fromBundle` and read the tree it
@@ -129,24 +130,14 @@ describe('loadBuiltQuiver — happy path', () => {
 });
 
 describe('loadBuiltQuiver — the tree', () => {
-	it('reads one bundle, and nothing of another quill', async () => {
+	it('reads one bundle and nothing of another quill, revalidating quiver.json alone', async () => {
 		const artifact = buildMinimalArtifact();
 		const q = await loadBuiltQuiver(artifact.read);
 		const tree = await loadViaGetQuill(q, 'memo', '1.0.0');
 
 		expect(artifact.log).toEqual(['quiver.json', bundleName('memo', '1.0.0')]);
-		expect(new TextDecoder().decode(tree.get('Quill.yaml'))).toBe('name: memo\n');
-	});
-});
-
-describe('loadBuiltQuiver — the index revalidates', () => {
-	it('asks the reader to revalidate quiver.json and nothing else', async () => {
-		const artifact = buildMinimalArtifact();
-		const q = await loadBuiltQuiver(artifact.read);
-		await loadViaGetQuill(q, 'memo', '1.0.0');
-
 		expect(artifact.revalidated).toEqual(['quiver.json']);
-		expect(artifact.log.length).toBeGreaterThan(1);
+		expect(new TextDecoder().decode(tree.get('Quill.yaml'))).toBe('name: memo\n');
 	});
 });
 
@@ -243,10 +234,7 @@ describe('loadBuiltQuiver — a host answering with something else', () => {
 
 		const q = await loadBuiltQuiver(artifact.read);
 		await expect(q.getQuill('memo@1.0.0')).rejects.toThrow(
-			expect.objectContaining({
-				code: 'transport_error',
-				message: expect.stringContaining('other than a zip')
-			})
+			coded('transport_error', 'other than a zip')
 		);
 	});
 
@@ -291,27 +279,13 @@ describe("loadBuiltQuiver — Quillmark's codec reads the bundle", () => {
 });
 
 describe('loadBuiltQuiver — the format', () => {
-	it('a format above this loader → quiver_invalid naming the upgrade', async () => {
-		await expect(loadBuiltQuiver(indexed({ format: FORMAT + 1, quills: [] }).read)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringContaining('Upgrade @quillmark/quiver')
-			})
-		);
-	});
-
-	it('a format below this loader → quiver_invalid naming the rebuild', async () => {
-		await expect(loadBuiltQuiver(indexed({ format: FORMAT - 1, quills: [] }).read)).rejects.toThrow(
-			expect.objectContaining({
-				code: 'quiver_invalid',
-				message: expect.stringContaining('Rebuild it with a @quillmark/quiver')
-			})
-		);
-	});
-
-	it('an absent format → quiver_invalid', async () => {
-		await expect(loadBuiltQuiver(indexed({ quills: [] }).read)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
+	it.each([
+		['above this loader', FORMAT + 1, 'Upgrade @quillmark/quiver'],
+		['below this loader', FORMAT - 1, 'Rebuild it with a @quillmark/quiver'],
+		['absent', undefined, '']
+	])('%s → quiver_invalid naming the way out', async (_, format, said) => {
+		await expect(loadBuiltQuiver(indexed({ format, quills: [] }).read)).rejects.toThrow(
+			coded('quiver_invalid', said)
 		);
 	});
 });
@@ -321,9 +295,7 @@ describe('loadBuiltQuiver — invalid index', () => {
 	// escape every QuiverError handler downstream.
 	it('quiver.json that is not JSON → quiver_invalid', async () => {
 		const artifact = new MemArtifact({ 'quiver.json': enc.encode('{"format": 1, "na') });
-		await expect(loadBuiltQuiver(artifact.read)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await expect(loadBuiltQuiver(artifact.read)).rejects.toThrow(coded('quiver_invalid'));
 	});
 
 	it('a field this loader does not know is skipped, at the top and on an entry', async () => {
@@ -354,7 +326,7 @@ describe('loadBuiltQuiver — invalid index', () => {
 
 	it('non-canonical semver in quill entry → quiver_invalid', async () => {
 		await expect(withQuill({ version: '1.0', bundle: 'foo@1.0.quill' })).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
+			coded('quiver_invalid')
 		);
 	});
 
@@ -366,9 +338,7 @@ describe('loadBuiltQuiver — invalid index', () => {
 		['a bundle in a subdirectory', { bundle: `x/${bundleName('foo', '1.0.0')}` }],
 		['a bundle named as a zip', { bundle: `foo@1.0.0.${'a'.repeat(32)}.zip` }]
 	])('%s → quiver_invalid', async (_, quill) => {
-		await expect(withQuill(quill)).rejects.toThrow(
-			expect.objectContaining({ code: 'quiver_invalid' })
-		);
+		await expect(withQuill(quill)).rejects.toThrow(coded('quiver_invalid'));
 	});
 
 	it('duplicate name@version → quiver_invalid', async () => {
@@ -401,10 +371,7 @@ describe('filesReader', () => {
 
 	it('a path the map lacks → transport_error naming it', async () => {
 		await expect(filesReader(new Map())('quiver.json', 'no-cache')).rejects.toThrow(
-			expect.objectContaining({
-				code: 'transport_error',
-				message: expect.stringContaining('quiver.json')
-			})
+			coded('transport_error', 'quiver.json')
 		);
 	});
 });
@@ -447,7 +414,7 @@ describe('httpReader', () => {
 	it('an HTTP error → transport_error naming the status', async () => {
 		stubFetch(async () => new Response(null, { status: 404 }));
 		await expect(httpReader('/q/')('quiver.json', 'no-cache')).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error', message: expect.stringContaining('404') })
+			coded('transport_error', '404')
 		);
 	});
 

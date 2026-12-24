@@ -4,49 +4,42 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewEvent, ReviewItem } from '$lib/visual';
-import { quill, example } from '../helpers/fixtures.js';
+import type { ReviewItem } from '$lib/visual';
+import { cut } from '../helpers/fixtures.js';
 import {
 	answerOn,
 	leaf,
-	mountEditor,
 	openField,
 	press,
 	settle,
 	typeLeaf,
 	unmountAll,
-	type Mounted
+	reviewExample,
+	type Reviewed
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['abstract', 'columns']);
 
 afterEach(unmountAll);
 
-const main = quill().schema.main;
+const main = q.schema.main;
 const mod = { ctrlKey: true };
-
-interface Journaled extends Mounted {
-	doc: Document;
-	events: ReviewEvent[];
-}
 
 /** An editor over `items`; a `host` edits its list per answer, an answered item off it and a
  *  reopened one back on, which the editor bears though the set-once contract does not ask it. */
-function journaled(items: (doc: Document) => ReviewItem[], host = false): Journaled {
-	const doc = example();
-	const events: ReviewEvent[] = [];
-	const all = items(doc);
-	const mounted = mountEditor(quill(), doc, {
-		review: all,
-		onReview: (e) => {
-			events.push(e);
-			if (!host) return;
-			const listed = mounted.props.review ?? [];
-			mounted.props.review =
-				e.action === 'reopen'
-					? all.filter((it) => it.id === e.id || listed.includes(it))
-					: listed.filter((it) => it.id !== e.id);
-		}
-	});
-	return { ...mounted, doc, events };
+function journaled(items: (doc: Document) => ReviewItem[], host = false): Reviewed {
+	const r = reviewExample(q, items);
+	if (!host) return r;
+	const { props, events } = r;
+	const all = props.review!;
+	props.onReview = (e) => {
+		events.push(e);
+		const listed = props.review!.map((it) => it.id);
+		props.review = all.filter((it) =>
+			it.id === e.id ? e.action === 'reopen' : listed.includes(it.id)
+		);
+	};
+	return r;
 }
 
 /** The first block of a rich text field, or of the body, as the place a proposal replaces. */
@@ -168,7 +161,7 @@ describe('the answer journal', () => {
 		const r = journaled(mixed);
 		accept(r.target, 'F');
 		expect(r.doc.getStored('columns')).toBe(2);
-		quill().writer(r.doc).set('columns', 1);
+		q.writer(r.doc).set('columns', 1);
 		r.editor.applyExternal(r.doc.pathFor('columns'));
 		flushSync();
 		press(r.target.querySelector<HTMLElement>('.qm-editor')!, 'z', mod);

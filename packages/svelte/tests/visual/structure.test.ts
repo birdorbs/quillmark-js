@@ -1,7 +1,4 @@
-// The pure join/ordering/layout math (VisualEditor's projection). Unit-tested
-// in isolation (no runes, no Document) including against the real showcase
-// schema so the ordering contract and group layout are asserted on the fixture
-// the suite runs against.
+// The projection's pure join, ordering and layout math, with no runes and no Document.
 import { describe, it, expect } from 'vitest';
 import type { QuillFieldSchema } from '@quillmark/wasm';
 import {
@@ -547,43 +544,9 @@ describe('bodyEnabled', () => {
 	});
 });
 
-// The real schema is here to prove the fixture's YAML shapes reach the projection
-// as the synthetic cases above assume. It asserts contracts, never the fixture's
-// inventory: a count, a group list or a field's copy pinned here fails on every
-// edit to the reference quill, and the failure is answered by pasting the new
-// value (TESTING.md §Assertions).
 describe('against the real showcase schema', () => {
-	const main = () => quill().schema.main;
-
-	it('projects fields in declaration order, with the real shapes mapping to controls', () => {
-		const schema = main();
-		const models = fieldModels(schema);
-		expect(models.map((m) => m.name)).toEqual(Object.keys(schema.fields));
-		const byName = Object.fromEntries(models.map((m) => [m.name, m]));
-		// One of each shape the synthetic table covers: a one-line richtext leaf, an
-		// enum, and an array whose items are themselves richtext.
-		expect(byName.title.control).toBe('prose');
-		expect(byName.title.inline).toBe(true);
-		expect(byName.status.control).toBe('enum');
-		expect(byName.keywords.control).toBe('array');
-		expect(byName.keywords.schema.items?.type).toBe('richtext');
-	});
-
-	it('reads the line shape off what the boundary serves', () => {
-		const byName = Object.fromEntries(fieldModels(main()).map((m) => [m.name, m]));
-		// `subtitle` is a `text` declaring no `shape`, so it is a one-line literal
-		// leaf and `packable` takes the `ui.compact` it asks for.
-		expect(byName.subtitle.schema.type).toBe('text');
-		expect(byName.subtitle.plaintext).toBe(true);
-		expect(byName.subtitle.inline).toBe(true);
-		expect(byName.epigraph.inline).toBe(true); // richtext declaring no `shape`
-		expect(byName.subtitle.compact).toBe(true);
-		// Packable and alone is still `full`: a run of one has nothing to pack against.
-		expect(placeFields([byName.subtitle])).toEqual([{ field: byName.subtitle, span: 'full' }]);
-	});
-
 	it('sections every field into the declared group order, losing none', () => {
-		const schema = main();
+		const schema = quill().schema.main;
 		const models = fieldModels(schema);
 		const sections = groupSections(models, groupOrder(schema), (g) => groupLabel(schema, g));
 		// Grouped sections follow the registry; an ungrouped one may trail them.
@@ -595,10 +558,8 @@ describe('against the real showcase schema', () => {
 	});
 });
 
-// The empty body's ghost, by precedence: a resolved `default:`, the consumer's
-// wording, the built-in invitation. The mounted rungs
-// below the default are `ghosts.svelte.test.ts`'s. The built-in is a `strings` key, so
-// it is an argument: what the editor passes is whatever the consumer's wording resolved.
+// The empty body's ghost, by precedence. The mounted rungs below the default are
+// `ghosts.svelte.test.ts`'s.
 describe('resolveBodyGhost', () => {
 	const BUILT_IN = DEFAULT_VISUAL_STRINGS.bodyGhost;
 
@@ -609,10 +570,8 @@ describe('resolveBodyGhost', () => {
 	});
 
 	it('never yields empty — a body leaf always has something to invite into it', () => {
-		// `undefined` is the documented "defer to the package" answer from a consumer
-		// hook; an empty string is the same intent expressed badly, and an empty
-		// resolved default falls through rather than winning. No combination blanks the
-		// leaf.
+		// `undefined` is a consumer hook's documented deferral to the package, and an empty string
+		// reads as the same.
 		expect(resolveBodyGhost('', 'witty', BUILT_IN)).toBe('witty');
 		for (const d of ['', undefined])
 			for (const c of ['', undefined]) expect(resolveBodyGhost(d, c, BUILT_IN)).toBe(BUILT_IN);

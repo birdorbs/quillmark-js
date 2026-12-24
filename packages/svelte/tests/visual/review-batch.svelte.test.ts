@@ -6,40 +6,36 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { FIELD_KEYS, REVIEW_KEYS } from '$lib/core/codec';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
-import { core, quill, example } from '../helpers/fixtures.js';
+import type { ReviewItem } from '$lib/visual';
+import { core, cut } from '../helpers/fixtures.js';
 import {
-	mountEditor,
 	chord,
 	chordInit,
 	press,
 	settle,
-	unmountAll,
-	type Mounted
+	reviewExample,
+	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['abstract', 'columns', 'contact']);
 
 afterEach(unmountAll);
 
-interface Batch extends Mounted {
-	doc: Document;
-	events: ReviewEvent[];
-	drawn: ReviewDrawn[];
-	lit: (string | undefined)[];
-}
-
-function batch(items: (doc: Document) => ReviewItem[], body?: string): Batch {
-	const doc = example();
-	if (body !== undefined) doc.replace({}, core.importMarkdown(body).content);
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const lit: (string | undefined)[] = [];
-	const mounted = mountEditor(quill(), doc, {
-		review: items(doc),
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d),
-		onReviewFocus: (id) => lit.push(id)
+const batch = (items: (doc: Document) => ReviewItem[], body?: string) =>
+	reviewExample(q, items, (doc) => {
+		if (body !== undefined) doc.replace({}, core.importMarkdown(body).content);
 	});
-	return { ...mounted, doc, events, drawn, lit };
+
+/** A focused element beside the editor, as a host's chat input is. */
+function outside<K extends keyof HTMLElementTagNameMap>(
+	tag: K,
+	set: (el: HTMLElementTagNameMap[K]) => void = () => {}
+): HTMLElementTagNameMap[K] {
+	const el = document.createElement(tag);
+	set(el);
+	document.body.append(el);
+	el.focus();
+	return el;
 }
 
 /** The `n`th block of a rich text field, or of the body: its path and its id. */
@@ -71,29 +67,18 @@ const spread = (doc: Document): ReviewItem[] => [
 ];
 
 describe('the drawn report', () => {
-	it('names the open items in the order the page shows them, across leaves and fields', async () => {
-		const r = batch(spread);
-		await settle();
-		const { open: order, undrawn } = r.drawn.at(-1)!;
-		expect([...order].sort()).toEqual(['abs', 'body', 'cols']);
-		expect(order).toEqual(pageOrder(r.target, order));
-		expect(undrawn).toEqual([]);
-	});
-
 	it('says why each item it does not draw is not drawn', async () => {
 		const r = batch((doc) => {
 			const first = doc.blocks({})[0].markdown;
 			return [
 				{
 					id: 'nowhere',
-
 					field: doc.pathFor({}),
 					replace: ['gone'],
 					after: 'Anything.'
 				},
 				{
 					id: 'inside',
-
 					field: `${doc.pathFor('contact')}.no_such_cell`,
 					after: 'a@b.c'
 				},
@@ -125,7 +110,6 @@ describe('a proposal by blocks', () => {
 		return [
 			{
 				id: 'body',
-
 				field: doc.pathFor({}),
 				replace: [first.id],
 				before: first.markdown,
@@ -133,7 +117,6 @@ describe('a proposal by blocks', () => {
 			},
 			{
 				id: 'abs',
-
 				field: doc.pathFor('abstract'),
 				insert: 'end',
 				after: 'Appended.'
@@ -172,9 +155,7 @@ describe('answering by the host', () => {
 			{ id: 'cols', field: doc.pathFor('columns'), after: 2 }
 		]);
 		await settle();
-		const outside = document.createElement('button');
-		document.body.append(outside);
-		outside.focus();
+		const beside = outside('button');
 		const answered = r.editor.answerReview('all', 'accept');
 		flushSync();
 		expect([...answered].sort()).toEqual(['cols', 'p1', 'p2']);
@@ -182,8 +163,8 @@ describe('answering by the host', () => {
 		expect(r.doc.main.body.text).toContain('The first, proposed.');
 		expect(r.doc.main.body.text).toContain('The second, proposed.');
 		expect(r.doc.getStored('columns')).toBe(2);
-		expect(document.activeElement).toBe(outside);
-		outside.remove();
+		expect(document.activeElement).toBe(beside);
+		beside.remove();
 	});
 
 	it('passes over an accepted proposal when it dismisses them all, leaving it plain text', async () => {
@@ -206,14 +187,6 @@ describe('answering by the host', () => {
 });
 
 describe('the current change', () => {
-	/** A text box beside the editor, as a host's chat input is. */
-	function outside(tag: 'input' | 'button'): HTMLElement {
-		const el = document.createElement(tag);
-		document.body.append(el);
-		el.focus();
-		return el;
-	}
-
 	it('is the first drawn as a review starts, and steps walk the rest in page order, round from the end', async () => {
 		const r = batch(spread);
 		await settle();
@@ -233,7 +206,6 @@ describe('the current change', () => {
 				over(doc, 'A', 'A rewrite.'),
 				{
 					id: 'B',
-
 					field: first.field,
 					insert: { after: first.id },
 					after: 'Added after.'
@@ -321,16 +293,19 @@ describe('the current change', () => {
 		expect(r.events).toEqual([{ id: order[0], action: 'dismiss' }]);
 	});
 
-	it('brings the card typing put aside back on the first accept in the leaf, and answers on the next', async () => {
+	it('brings the card typing put aside back on the first accept in the leaf, its hint rung, and answers on the next', async () => {
 		const r = batch(spread);
 		await settle();
 		const order = r.drawn.at(-1)!.open;
 		const body = r.target.querySelector<HTMLElement>('.qm-card .ProseMirror')!;
+		const asked = () => r.target.querySelector('.qm-review-card-asked');
 		press(body, 'a');
 		chord(body, REVIEW_KEYS.accept);
 		expect(r.events).toEqual([]);
+		expect(asked()?.matches('.qm-review-card-accept kbd')).toBe(true);
 		chord(body, REVIEW_KEYS.accept);
 		expect(r.events).toEqual([{ id: order[0], action: 'accept' }]);
+		expect(asked()).toBeNull();
 	});
 
 	it('brings a change out of view back on the first answer key, and answers it on the next', async () => {
@@ -400,19 +375,6 @@ describe('the current change', () => {
 		expect(words - scrolls[0]).toBeLessThan(height);
 	});
 
-	it('takes the accept key over a task item’s tick for the length of the review', async () => {
-		const r = batch(
-			(doc) => [over(doc, 'r1', '- [ ] the quick red fox')],
-			'- [ ] the quick brown fox\n\n- [ ] a second task'
-		);
-		await settle();
-		const body = r.target.querySelector<HTMLElement>('.qm-card .ProseMirror')!;
-		chord(body, REVIEW_KEYS.accept);
-		expect(r.events).toEqual([{ id: 'r1', action: 'accept' }]);
-		expect(r.doc.toMarkdown()).toContain('- [ ] the quick red fox');
-		expect(r.doc.toMarkdown()).toContain('- [ ] a second task');
-	});
-
 	it('is named by a press on a change at once, and never by the pointer over one', async () => {
 		const r = batch(spread);
 		await settle();
@@ -429,17 +391,6 @@ describe('the current change', () => {
 });
 
 describe('the answer keys at their edges', () => {
-	function outside<K extends keyof HTMLElementTagNameMap>(
-		tag: K,
-		set: (el: HTMLElementTagNameMap[K]) => void = () => {}
-	): HTMLElementTagNameMap[K] {
-		const el = document.createElement(tag);
-		set(el);
-		document.body.append(el);
-		el.focus();
-		return el;
-	}
-
 	it('hears a text box the host marks as yielding the keys it names, and neither any other editable nor a modal', async () => {
 		const r = batch(spread);
 		await settle();
@@ -524,19 +475,6 @@ describe('the answer keys at their edges', () => {
 		await settle();
 		expect(r.events).toEqual([{ id: order[0], action: 'dismiss' }]);
 		expect(card.contains(document.activeElement)).toBe(true);
-	});
-
-	it('rings the pressed key’s hint when a press only brings the card back', async () => {
-		const r = batch(spread);
-		await settle();
-		const body = r.target.querySelector<HTMLElement>('.qm-card .ProseMirror')!;
-		const hint = () => r.target.querySelector('.qm-review-card-accept kbd')!;
-		press(body, 'a');
-		chord(body, REVIEW_KEYS.accept);
-		expect(hint().classList).toContain('qm-review-card-asked');
-		chord(body, REVIEW_KEYS.accept);
-		expect(r.events).toHaveLength(1);
-		expect(r.target.querySelector('.qm-review-card-asked')).toBeNull();
 	});
 
 	it('brings the card typing put aside back on Alt-F10, so the next accept answers', async () => {

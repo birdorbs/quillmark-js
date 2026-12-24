@@ -9,7 +9,7 @@ import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import type { Document, Quill } from '@quillmark/wasm';
 import { fieldTitle } from '$lib/visual/structure';
-import { quill, example, literal } from '../helpers/fixtures.js';
+import { cut, example, literal } from '../helpers/fixtures.js';
 import {
 	leaf,
 	mountEditor,
@@ -23,6 +23,8 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['appendices', 'distribution']);
+
 afterEach(unmountAll);
 
 const read = (q: Quill, doc: Document, name: string) => q.reader(doc).get(name);
@@ -32,12 +34,11 @@ const appendixTree = (q: Quill, doc: Document) => read(q, doc, 'appendices') as 
 /** A record row's accessible name: its place, then the words it shows. */
 const rowName = (list: string, n: number, shown?: string) =>
 	[S.elementUntitled(list, n), shown].filter(Boolean).join(', ');
-const appendices = (target: HTMLElement) => openField(target, quill().schema.main, 'appendices');
+const appendices = (target: HTMLElement) => openField(target, q.schema.main, 'appendices');
 
 describe('a nested array property', () => {
 	it('draws as a record list inside the open row', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const outer = appendices(mounted.target);
 		const tree = appendixTree(q, doc);
@@ -62,8 +63,7 @@ describe('a nested array property', () => {
 	});
 
 	it('heads a row with its record’s first text cell, open or closed', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const outer = appendices(mountEditor(q, doc).target);
 		const tree = appendixTree(q, doc);
 		const previews = () =>
@@ -82,8 +82,7 @@ describe('a nested array property', () => {
 	});
 
 	it('opens one entry at a time, two rungs in, and commits the whole tree by value', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const outer = appendices(mounted.target);
 		summaries(outer)[0].click();
@@ -110,8 +109,7 @@ describe('a nested array property', () => {
 	});
 
 	it('keeps the open rows mounted across a commit inside them', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const outer = appendices(mounted.target);
 		summaries(outer)[0].click();
@@ -137,8 +135,7 @@ describe('a nested array property', () => {
 	});
 
 	it('adds a nested row open and removes it, the list committing whole each time', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const outer = appendices(mounted.target);
 		summaries(outer)[1].click();
@@ -167,8 +164,7 @@ describe('a nested array property', () => {
 
 describe('a container inside a variant cell', () => {
 	it('draws the record list under the discriminant and commits it into the container', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const dist = openField(mounted.target, q.schema.main, 'distribution');
 

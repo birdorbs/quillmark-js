@@ -47,6 +47,29 @@ const listDoc = (): Document => {
 	return doc;
 };
 
+/** `n` peers over a table with a block after it: the first deletes that block as the second types
+ *  into it, and neither has heard the other. Merged, the text stands beside the table's slot, which
+ *  a repair that inserts splits off. */
+function typedBesideATable(n: number, leader?: number): Peer[] {
+	const all = peers(
+		n,
+		() => {
+			const doc = example();
+			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
+			return doc;
+		},
+		quill(),
+		leader
+	);
+	const [a, b] = all;
+	const slot = Array.from(body(a).text).indexOf('￼');
+	edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
+	a.binding.push();
+	edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
+	b.binding.push();
+	return all;
+}
+
 describe('content', () => {
 	it('two items added to one list at once stay one list', () => {
 		const [a, b] = peers(2, listDoc);
@@ -135,20 +158,10 @@ describe('content', () => {
 	});
 
 	it('the leader writes a repair that inserts back, and every client then reads none', () => {
-		const tabled = () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		};
 		const inserting = (p: Peer) =>
 			project(readField(contentTypes(p.ydoc, contentRoot('main')))).repairs.filter(inserts);
 		for (const leader of [undefined, 2, 'elected later'] as const) {
-			const [a, b, c] = peers(3, tabled, quill(), typeof leader === 'number' ? leader : undefined);
-			const slot = Array.from(body(a).text).indexOf('￼');
-			edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-			a.binding.push();
-			edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-			b.binding.push();
+			const [a, b, c] = typedBesideATable(3, typeof leader === 'number' ? leader : undefined);
 			settle([a, b, c]);
 			if (leader === 'elected later') {
 				expect(inserting(a)).toHaveLength(1);
@@ -163,16 +176,7 @@ describe('content', () => {
 	});
 
 	it('text split off a table by repair is not split twice by two clients typing', () => {
-		const [a, b] = peers(2, () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		});
-		const slot = Array.from(body(a).text).indexOf('￼');
-		edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-		a.binding.push();
-		edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-		b.binding.push();
+		const [a, b] = typedBesideATable(2);
 		settle([a, b]);
 		const blocks = body(a).blocks.length;
 		edit(a.doc, {}, [{ insert: 'A ' }]);
@@ -222,16 +226,7 @@ describe('content', () => {
 	});
 
 	it("hands the host the Document's own text change where a repair inserts", () => {
-		const [a, b] = peers(2, () => {
-			const doc = example();
-			doc.replace({}, core.importMarkdown('lead\n\n| h |\n| - |\n\ntail').content);
-			return doc;
-		});
-		const slot = Array.from(body(a).text).indexOf('￼');
-		edit(a.doc, {}, [{ retain: slot + 1 }, { delete: '\ntail'.length }]);
-		a.binding.push();
-		edit(b.doc, {}, [{ retain: slot + 2 }, { insert: 'typed ' }]);
-		b.binding.push();
+		const [a, b] = typedBesideATable(2);
 		const before = body(a).text;
 		deliver(a);
 		const { delta } = a.changes.at(-1)!.content.find((c) => !c.addr.card && !c.addr.field)!;

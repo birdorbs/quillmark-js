@@ -4,9 +4,11 @@
 // for the key alone and only until the next edit.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { core, quill, quillFromYaml, example } from '../helpers/fixtures.js';
+import { core, cut, quillFromYaml, example } from '../helpers/fixtures.js';
 import { field, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 import { OFFER_MS } from '$lib/visual/undo.svelte';
+
+const q = cut(['authors'], ['section', 'note']);
 
 afterEach(() => {
 	unmountAll();
@@ -45,9 +47,9 @@ const CAPPED = LIST.replace('items: { type: text }', 'items: { type: text }\n   
 
 describe('structural undo', () => {
 	it('puts a deleted card back where it was, holding what it held', async () => {
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target } = mountEditor(quill(), doc);
+		const { target } = mountEditor(q, doc);
 		const seeded = slots(target).length;
 		expect(target.querySelector('.qm-toast-slot')?.getAttribute('role')).toBe('status');
 
@@ -66,9 +68,9 @@ describe('structural undo', () => {
 
 	it('answers ⌘Z off a text control, and lapses on its own when not in use', () => {
 		vi.useFakeTimers();
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target } = mountEditor(quill(), doc);
+		const { target } = mountEditor(q, doc);
 
 		// A press on delete takes the button with it, so the key arrives at the body.
 		deleteButton(slots(target)[0]).click();
@@ -102,10 +104,10 @@ describe('structural undo', () => {
 	});
 
 	it('gives a ⌘Z at the body to the editor that offered last', () => {
-		const first = example();
-		const second = example();
-		const a = mountEditor(quill(), first);
-		const b = mountEditor(quill(), second);
+		const first = example(q);
+		const second = example(q);
+		const a = mountEditor(q, first);
+		const b = mountEditor(q, second);
 		const before = [first.toMarkdown(), second.toMarkdown()];
 		deleteButton(slots(a.target)[0]).click();
 		flushSync();
@@ -119,9 +121,9 @@ describe('structural undo', () => {
 	});
 
 	it('puts a removed card back beside the card it left', () => {
-		const doc = example();
+		const doc = example(q);
 		const before = sansIds(doc.toMarkdown());
-		const { target, editor, errors } = mountEditor(quill(), doc);
+		const { target, editor, errors } = mountEditor(q, doc);
 
 		deleteButton(slots(target)[1]).click();
 		flushSync();
@@ -139,9 +141,9 @@ describe('structural undo', () => {
 
 	it('answers ⌘Z for a removed card past its toast only until the next edit lands', () => {
 		vi.useFakeTimers();
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target, editor } = mountEditor(quill(), doc);
+		const { target, editor } = mountEditor(q, doc);
 
 		deleteButton(slots(target)[0]).click();
 		flushSync();
@@ -164,9 +166,9 @@ describe('structural undo', () => {
 
 	it("leaves a removed card's key through a re-read, which is no edit", () => {
 		vi.useFakeTimers();
-		const doc = example();
+		const doc = example(q);
 		const before = doc.toMarkdown();
-		const { target, editor } = mountEditor(quill(), doc);
+		const { target, editor } = mountEditor(q, doc);
 
 		deleteButton(slots(target)[0]).click();
 		flushSync();
@@ -179,7 +181,7 @@ describe('structural undo', () => {
 	});
 
 	it("keeps a card's toast through another card operation, and withdraws a row's", () => {
-		const { target, editor } = mountEditor(quill(), example());
+		const { target, editor } = mountEditor(q, example(q));
 		deleteButton(slots(target)[0]).click();
 		flushSync();
 		editor.insertCard('section', 0);

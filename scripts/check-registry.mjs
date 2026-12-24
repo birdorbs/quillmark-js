@@ -1,30 +1,15 @@
-// Every published package's version against the registry's copy of it. A version this
-// branch carries that the registry does not have is a release that did not happen: a run
-// evicted from the concurrency queue, a publish that failed, a bump merged by hand. The
-// version number is spent either way, since the next `release-prepare` bumps from it, so
-// the drift is named rather than waited out. Zero deps; run via `npm run check:registry`.
+// Every published package's version against the registry's copy of it. A version `main` carries
+// that the registry does not have is a release that did not land, and the number is spent
+// either way, since the next `release-prepare` bumps from it. Run via `npm run check:registry`.
 //
-// Not part of `gate`: the release PR carries a bump the registry cannot have yet, and on
-// that branch the drift is the change. On `main` the same fact is a fault, so this runs on
-// its own schedule (`registry.yml`), which also keeps it clear of the release run a
-// push-triggered check would race.
-//
-// The exact version rather than `latest`: a package releasing a patch on an older line
-// serves a `latest` that is legitimately not what this branch holds, and whether this
-// version is published is the whole question.
+// Outside `gate`, since a release PR carries a bump the registry cannot have yet; `registry.yml`
+// runs it on a schedule. It asks for the exact version, `latest` being legitimately another
+// where a package patches an older line.
 
 import { execFileSync } from 'node:child_process';
 import { packages, report } from './workspace.mjs';
 
-/**
- * What `npm view <spec> version` answers: `{ version }` where the registry serves it,
- * `{ absent: true }` where it says E404, and `{ unknown }` for anything else it said.
- *
- * Three answers rather than two: a DNS failure, a 5xx, a proxy, an expired token or a
- * missing `npm` all exit non-zero, and read as absence they report every published
- * package at once — which reads as a catastrophic release failure rather than as the
- * outage it is.
- */
+/** `{ unknown }` keeps an outage from reading as every release having failed at once. */
 function published(spec) {
 	try {
 		return {

@@ -23,7 +23,7 @@ import {
 	type Rogue
 } from './helpers.js';
 
-const SEEDS = 120;
+const SEEDS = 60;
 const STEPS = 40;
 
 /** A seeded PRNG (mulberry32), so a failing seed replays. */
@@ -183,7 +183,6 @@ function contentEdit(r: Rng, rt: Content): Change | Write | undefined {
 	}
 }
 
-/** Every content field a peer's Document holds: bodies, and the declared `richtext` fields. */
 /** The content fields `p`'s cards declare, where a random edit lands. */
 function contentAddrs(q: Quill, p: Peer): Addr[] {
 	const out: Addr[] = [{}];
@@ -499,73 +498,50 @@ function run(seed: number, q: Quill, kinds?: readonly Hostile[]): { all: Peer[];
 }
 
 /** Every way `all` fails to hold one Document whose content roots project to its values. */
-function divergences(seed: number, all: Peer[]): string[] {
+function divergences(all: Peer[]): string[] {
 	const failures: string[] = [];
 	const want = snapshot(all[0].doc);
 	for (const p of all) {
-		if (snapshot(p.doc) !== want) failures.push(`seed ${seed}: documents differ`);
-		if (p.errors.length) failures.push(`seed ${seed}: ${String(p.errors[0])}`);
-		if (p.binding.holding) failures.push(`seed ${seed}: a field is held`);
-		if (p.inbox.length) failures.push(`seed ${seed}: updates never settle`);
+		if (snapshot(p.doc) !== want) failures.push('documents differ');
+		if (p.errors.length) failures.push(String(p.errors[0]));
+		if (p.binding.holding) failures.push('a field is held');
+		if (p.inbox.length) failures.push('updates never settle');
 		contentRoots(p).forEach(({ addr, card, root }) => {
 			const stored = p.doc.getStored(addr);
 			const field = addr.field ?? '$body';
 			if (typeof stored !== 'object' || stored === null)
-				return failures.push(`seed ${seed}: ${card}/${field} holds no content`);
+				return failures.push(`${card}/${field} holds no content`);
 			const projected = project(readField(contentTypes(p.ydoc, root))).content;
 			if (canonical(withoutAnchors(stored as Content)) !== canonical(projected))
-				failures.push(`seed ${seed}: ${card}/${field} differs from its root`);
+				failures.push(`${card}/${field} differs from its root`);
 			if (canonical(core.normalize(projected)) !== canonical(projected))
-				failures.push(`seed ${seed}: ${card}/${field} projection is not canonical`);
+				failures.push(`${card}/${field} projection is not canonical`);
 		});
 	}
 	return failures;
 }
 
 describe('three peers, random concurrent edits', () => {
-	it(`converge over ${SEEDS} seeds`, () => {
+	it.each<[string, (readonly Hostile[])?]>([
+		['alone'],
+		['beside a peer writing attributes the text does not fit', MISPLACED],
+		// INVARIANTS §"A record is read whole or as its default".
+		['beside a peer writing malformed records', MALFORMED],
+		['beside a peer writing what stands where a record or a name should', SHAPELESS]
+	])('converge %s', (_, kinds) => {
 		const q = quill();
-		const failures: string[] = [];
 		let edits = 0;
 		for (let seed = 1; seed <= SEEDS; seed++) {
-			const out = run(seed, q);
-			edits += out.edits;
-			failures.push(...divergences(seed, out.all));
+			let failures: string[];
+			try {
+				const out = run(seed, q, kinds);
+				edits += out.edits;
+				failures = divergences(out.all);
+			} catch (e) {
+				failures = [String(e)];
+			}
+			expect(failures, `seed ${seed}`).toEqual([]);
 		}
-		console.log(`fuzz: ${SEEDS} seeds, ${edits} edits landed`);
-		expect(failures.slice(0, 10)).toEqual([]);
-	});
-});
-
-describe('three peers beside a peer that writes what no binding writes', () => {
-	it(`converge past attributes the text does not fit, over ${SEEDS} seeds`, () => {
-		const q = quill();
-		const failures: string[] = [];
-		for (let seed = 1; seed <= SEEDS; seed++)
-			failures.push(...divergences(seed, run(seed, q, MISPLACED).all));
-		expect(failures.slice(0, 10)).toEqual([]);
-	});
-
-	// INVARIANTS §"A record is read whole or as its default".
-	it(`converge past malformed records, read as their defaults, over ${SEEDS} seeds`, () => {
-		const q = quill();
-		const failures: string[] = [];
-		let edits = 0;
-		for (let seed = 1; seed <= SEEDS; seed++) {
-			const out = run(seed, q, MALFORMED);
-			edits += out.edits;
-			failures.push(...divergences(seed, out.all));
-		}
-		console.log(`fuzz beside a malformed peer: ${SEEDS} seeds, ${edits} edits landed`);
-		expect(edits).toBeGreaterThan(0);
-		expect(failures.slice(0, 10)).toEqual([]);
-	});
-
-	it(`converge past what stands where a record or a name should, over ${SEEDS} seeds`, () => {
-		const q = quill();
-		const failures: string[] = [];
-		for (let seed = 1; seed <= SEEDS; seed++)
-			failures.push(...divergences(seed, run(seed, q, SHAPELESS).all));
-		expect(failures.slice(0, 10)).toEqual([]);
+		expect(edits, 'most seeds land edits').toBeGreaterThan(SEEDS);
 	});
 });

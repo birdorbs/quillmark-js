@@ -1,26 +1,6 @@
 /**
- * Real-engine integration test. Everywhere else in the suite `Quill.fromTree` is
- * stubbed; this file is the only one that materializes a real core `Quill` from a
- * quiver and renders it through a real `Engine`, loading the Typst backend,
- * crossing the WASM-memory seam, and producing artifact bytes.
- *
- * It pins quiver's side of three canonical contracts:
- *   1. a core `Quill` from `getQuill` passes straight to `engine.render` — no
- *      boundary-crossing helper is needed (the Engine hides the seam);
- *   2. the Engine clones the quill, it never consumes it — the same `Quill`
- *      renders a second time;
- *   3. a stored document names its quill: `doc.quillRef` is a ref `getQuill`
- *      accepts, and the per-canonical-ref cache answers it with the one
- *      instance — one materialization per document, however many consumers
- *      resolve.
- *
- * The last block closes the loop the package exists for, against the
- * workspace's reference quill rather than a toy: source layout → `build` →
- * read → unzip → `Quill.fromTree` →
- * `engine.render`. The apps walk the same loop, but only under a human.
- *
- * The Typst backend load makes this the slowest test in the suite (seconds).
- * It is kept in its own file so it stays cheap to skip locally.
+ * The one file that materializes a real core `Quill` from a quiver and renders it through a real
+ * `Engine`; everywhere else `Quill.fromTree` is stubbed.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -32,9 +12,6 @@ import { scratch } from './helpers/scratch.js';
 
 const core = await init();
 
-// Two quills, `memo@1.0.0` and `plain@1.0.0`, both `backend: typst` (see their
-// `Quill.yaml`) and both render-complete — a comment-only `plate.typ`
-// compiles to a valid PDF.
 const RENDER_FIXTURE = fileURLToPath(new URL('./fixtures/render-quiver', import.meta.url));
 
 // The workspace's reference quiver: `showcase@1.0.0`, a published-shape quill with a
@@ -71,7 +48,7 @@ describe('Engine.render against a quiver quill', () => {
 		} finally {
 			second.free();
 		}
-	}, 60000);
+	});
 
 	it('resolves the quill from a stored document and renders', async () => {
 		const quiver = await fromDir(RENDER_FIXTURE);
@@ -102,28 +79,23 @@ describe('Engine.render against a quiver quill', () => {
 		} finally {
 			doc.free();
 		}
-	}, 60000);
+	});
 });
 
 describe('the reference quill, source → build → fetch → render', () => {
-	// One test, the whole pipeline. Every reader shares the index validation and the
-	// unzip path, so `fromBuiltDir` covers them without a server.
 	const temp = scratch('quiver-reference-');
 	let packed: string;
 
 	beforeAll(async () => {
 		packed = join(await temp.dir(), 'packed');
 		await build(REFERENCE_QUIVER, packed);
-	}, 60000);
+	});
 
 	afterAll(() => temp.cleanup());
 
 	it('packs the reference quiver and renders it back out of the artifact', async () => {
 		const built = await fromBuiltDir(packed);
-		// The source quiver carries two quills and the artifact carries one: `usaf_memo`
-		// sits at `0.0.0`, under the draft floor, so a build leaves it out. It is a copy
-		// of a shipped quill rather than that release, and the version is what says so —
-		// the rule the synthetic fixtures assert (build.test.ts), holding over a real one.
+		// `usaf_memo` sits at `0.0.0`, under the draft floor, so a build leaves it out.
 		expect((await fromDir(REFERENCE_QUIVER)).quillNames()).toEqual(['showcase', 'usaf_memo']);
 		expect(built.quillNames()).toEqual(['showcase']);
 		expect(built.resolve('showcase')).toBe('showcase@1.0.0');
@@ -147,12 +119,9 @@ describe('the reference quill, source → build → fetch → render', () => {
 		} finally {
 			doc.free();
 		}
-	}, 120000);
+	});
 
 	it('round-trips the tree byte for byte', async () => {
-		// Zip, read, unzip: the quill that comes back out is the
-		// quill that went in. A build that drops, truncates, or reorders a file
-		// shows up here rather than as a typesetting error downstream.
 		const source = await (await fromDir(REFERENCE_QUIVER)).getQuill('showcase@1.0.0');
 		const built = await (await fromBuiltDir(packed)).getQuill('showcase@1.0.0');
 
@@ -161,5 +130,5 @@ describe('the reference quill, source → build → fetch → render', () => {
 		expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
 		for (const [path, bytes] of before)
 			expect(Buffer.from(after.get(path)!).equals(bytes), path).toBe(true);
-	}, 120000);
+	});
 });

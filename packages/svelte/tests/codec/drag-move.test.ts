@@ -13,9 +13,6 @@ import { md, mount, quill, viewOf } from './_util.js';
 
 // jsdom implements no `Range` rects, and PM reads them to scroll the caret a history step
 // moved into view.
-Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect = () => new DOMRect();
-
 function leaves(titled = 'One two') {
 	const doc = quill().seedDocument();
 	const open = (field: string, text: string): EditorView => {

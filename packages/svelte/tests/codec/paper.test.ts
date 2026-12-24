@@ -11,10 +11,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { Content, Document } from '@quillmark/wasm';
 import { createField, type FieldController, type LeafViews } from '$lib/core/codec';
 import { gridOf, islandOf, mergeCells, type TableGrid } from '$lib/core/codec/table.js';
-import { core, example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { core, example, md, mount, press, quill, viewOf, type } from './_util.js';
 
 interface Leaf {
 	doc: Document;
@@ -45,16 +42,6 @@ function caretIn(view: EditorView, text: string, offset = text.length): void {
 	});
 	expect(at, `a line reading "${text}"`).toBeGreaterThan(0);
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at + offset)));
-}
-
-/** Each character of `text` typed, a rule or a menu given its say. */
-function type(view: EditorView, text: string): void {
-	for (const ch of text) {
-		const { from, to } = view.state.selection;
-		const plain = () => view.state.tr.insertText(ch, from, to);
-		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
-			view.dispatch(plain());
-	}
 }
 
 const insert = (view: EditorView, text: string) => view.dispatch(view.state.tr.insertText(text));
@@ -166,12 +153,8 @@ describe('a caption', () => {
 		const leaf = body(FIGURE);
 		caretIn(leaf.view, 'The caption.', 0);
 		insert(leaf.view, '#');
-		const { from, to } = leaf.view.state.selection;
-		const taken = leaf.view.someProp('handleTextInput', (f) =>
-			f(leaf.view, from, to, ' ', () => leaf.view.state.tr)
-		);
-		expect(taken).toBeFalsy();
-		expect(lines(leaf.view)[1]).toBe('>caption:#The caption.');
+		type(leaf.view, ' ');
+		expect(lines(leaf.view)[1]).toBe('>caption:# The caption.');
 		leaf.destroy();
 	});
 
@@ -318,10 +301,7 @@ describe('a label', () => {
 		const leaf = body('## Methods {#sec:m}');
 		caretIn(leaf.view, 'Methods', 0);
 		insert(leaf.view, '###');
-		const { from, to } = leaf.view.state.selection;
-		leaf.view.someProp('handleTextInput', (f) =>
-			f(leaf.view, from, to, ' ', () => leaf.view.state.tr)
-		);
+		type(leaf.view, ' ');
 		expect(leaf.markdown().trim()).toBe('### Methods {#sec:m}');
 		leaf.destroy();
 	});

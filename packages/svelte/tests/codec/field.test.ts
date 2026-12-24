@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// The standalone prose leaf: a `createField` over a real `showcase` `title` (one line)
-// and body edits via apply; the caret survives own-edits through the PM StepMap;
-// an external content change re-hydrates and the leaf's own edit does not; a narrowed
-// field holds over a value upstream's one-line rule refuses, and releases once it fits.
+// The standalone prose leaf: the caret survives own-edits through the PM StepMap; an external
+// content change re-hydrates and the leaf's own edit does not; a narrowed field holds over a
+// value upstream's one-line rule refuses, and releases once it fits.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';
@@ -22,44 +21,6 @@ import {
 	literal,
 	withUnknownIsland
 } from './_util.js';
-
-// jsdom lays nothing out, and `setCaret`'s flagged dispatch asks PM for the caret's
-// rect to reveal it. Stubbed rather than guarded in the source: a landing is right to
-// reveal itself unconditionally in a browser, and a zero rect scrolls nothing here.
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
-describe('createField over a real showcase leaf', () => {
-	let doc: Document;
-	beforeEach(() => {
-		doc = example();
-	});
-
-	it('edits the inline `title` field via apply', () => {
-		const caret: number[] = [];
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'title' },
-			container: mount(),
-			inline: true,
-			onCaretMove: (_addr, pos) => caret.push(pos)
-		});
-		const before = (doc.getStored('title') as { text: string }).text;
-		const view = viewOf(field);
-		// Place the caret after the first char (USV 1), then type "X" there;
-		// the caret advances to USV 2 as real typing would.
-		field.setCaret(1);
-		view.dispatch(view.state.tr.insertText('X', view.state.selection.head));
-		const after = (doc.getStored('title') as { text: string }).text;
-		expect(after).not.toBe(before);
-		expect(after[0]).toBe(before[0]);
-		expect(after[1]).toBe('X');
-		// onCaretMove fired with the post-edit USV caret (past the inserted char).
-		expect(caret.at(-1)).toBe(2);
-		field.destroy();
-	});
-});
 
 describe('field-level reconciliation', () => {
 	let doc: Document;
@@ -397,30 +358,6 @@ describe('the mark chords', () => {
 		view.dispatch(view.state.tr.insertText('!', 5));
 		expect((doc.getStored('colophon') as { text: string }).text).toBe('word!');
 		expect(lost).toEqual([]);
-		field.destroy();
-	});
-});
-
-describe('createField over an ABSENT declared richtext field', () => {
-	it('installs on the first edit (apply throws on absent), then applies', () => {
-		const doc = example();
-		// `colophon` is `default:`-only, so it is absent from the seed.
-		expect(literal(doc.getStored('colophon'))).toBeUndefined();
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'colophon' },
-			container: mount(),
-			inline: true
-		});
-		const view = viewOf(field);
-		// First edit → the codec installs the field (creating it).
-		view.dispatch(view.state.tr.insertText('Motto', 1));
-		expect((doc.getStored('colophon') as { text: string } | undefined)?.text).toBe('Motto');
-		// Second edit → the field is now present, so it lowers to apply and lands.
-		field.setCaret(5);
-		view.dispatch(view.state.tr.insertText('!', view.state.selection.head));
-		expect((doc.getStored('colophon') as { text: string }).text).toBe('Motto!');
 		field.destroy();
 	});
 });

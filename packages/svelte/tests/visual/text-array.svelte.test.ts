@@ -1,19 +1,14 @@
 // @vitest-environment jsdom
-// An array of `text`, which the reference quill declares as `errata`: rows an
-// author writes verbatim, where markdown in one is the text rather than markup.
-//
-// The type is what the row has to agree with, and it agrees on both lanes. The row
-// reads through `reader.getContentAt`, which decodes an element at the codec its
-// `items` type names, so a literal string opens as content carrying its own
-// asterisks and no mark. It writes back the `Content` every prose leaf hands up,
-// which the typed writer rests as the literal string again — the claim that lets a
-// `text` element mount the same prose leaf its field does.
+// An array of `text`: rows read and written verbatim, where markdown in one is the text rather
+// than markup, and an array of `richtext`, whose rows lower it.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import { DocumentReader, type Quill, type Document } from '@quillmark/wasm';
-import { core, quill, example, literal } from '../helpers/fixtures.js';
+import { core, cut, example, literal } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title', 'errata', 'keywords']);
 
 afterEach(unmountAll);
 
@@ -35,8 +30,7 @@ describe('an array of `text`', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		try {
-			const q = quill();
-			const doc = example();
+			const doc = example(q);
 			// The element rests as plain content; the row reads it through the codec the
 			// declared type names, literally.
 			const held = doc.getStored('errata') as { codec?: string }[];
@@ -61,8 +55,7 @@ describe('an array of `text`', () => {
 	});
 
 	it('adds an element and rests it as plain text', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target } = mountEditor(q, doc);
 
 		const seeded = literal(doc.getStored('errata')) as string[];
@@ -77,9 +70,8 @@ describe('an array of `text`', () => {
 		expect(literal(doc.getStored('errata'))).toEqual(grown);
 	});
 
-	it('removes an element on Backspace only once it reads empty', () => {
-		const q = quill();
-		const doc = example();
+	it('removes an element on Backspace only once it reads empty, the focus going up the list', async () => {
+		const doc = example(q);
 		const { target } = mountEditor(q, doc);
 
 		const seeded = literal(doc.getStored('errata')) as string[];
@@ -91,13 +83,14 @@ describe('an array of `text`', () => {
 		// An added row is the empty one, and it goes.
 		add(target);
 		press(rows(target).at(-1)!, 'Backspace');
+		await settle();
 		expect(rows(target).map((r) => r.textContent)).toEqual(seeded);
+		expect(document.activeElement).toBe(rows(target).at(-1));
 		expect(read(q, doc, 'errata')).toEqual(seeded);
 	});
 
 	it('moves a line on Alt+↑/↓, its leaf and the caret with it', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target } = mountEditor(q, doc);
 		const seeded = literal(doc.getStored('errata')) as string[];
 		const first = rows(target)[0];
@@ -112,9 +105,8 @@ describe('an array of `text`', () => {
 		expect(read(q, doc, 'errata')).toEqual([seeded[1], seeded[0], ...seeded.slice(2)]);
 	});
 
-	it('inserts a sibling on Enter at the end of a line', async () => {
-		const q = quill();
-		const doc = example();
+	it('inserts a sibling on Enter at the end of a line, and focuses it', async () => {
+		const doc = example(q);
 		const { target, editor } = mountEditor(q, doc);
 
 		const seeded = literal(doc.getStored('errata')) as string[];
@@ -125,15 +117,16 @@ describe('an array of `text`', () => {
 		});
 		await tick();
 		press(rows(target)[0], 'Enter');
+		await settle();
 		expect(rows(target)).toHaveLength(seeded.length + 1);
 		// The new row is the first one's sibling, not the list's tail.
 		expect(rows(target)[1].textContent).toBe('');
+		expect(document.activeElement).toBe(rows(target)[1]);
 		expect(literal(doc.getStored('errata'))).toEqual([seeded[0], '', ...seeded.slice(1)]);
 	});
 
 	it('splits a line on Enter short of its end, the caret at the start of the new row', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['abcdef', 'ghi']);
 		const { target, editor } = mountEditor(q, doc);
 
@@ -150,8 +143,7 @@ describe('an array of `text`', () => {
 	});
 
 	it('joins a line onto the one above on Backspace at its start', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['abc', 'def', 'ghi']);
 		const { target, editor } = mountEditor(q, doc);
 
@@ -174,8 +166,7 @@ describe('an array of `text`', () => {
 	});
 
 	it('joins the next line onto this one on Delete at its end', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['abc', 'def']);
 		const { target, editor } = mountEditor(q, doc);
 
@@ -189,8 +180,7 @@ describe('an array of `text`', () => {
 	});
 
 	it('takes a paste of several lines as a row per line', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['']);
 		const { target } = mountEditor(q, doc);
 
@@ -208,8 +198,7 @@ describe('an array of `text`', () => {
 	});
 
 	it('splits the row at the caret, its rest following the last line pasted', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['abcdef']);
 		const { target, editor } = mountEditor(q, doc);
 
@@ -229,8 +218,7 @@ describe('an array of `text`', () => {
 	// lowering a `richtext` one does, so the compile answers it cluster-exact and the
 	// element lane carries the offset down.
 	it('lands a caret at the offset the compile resolved, counting by code point', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		// An astral character before the offset is the hazard: 𝔘 is one code point and
 		// two UTF-16 units, so the offset after it counts both.
 		q.writer(doc).set('errata', [core.importMarkdown('astral \u{1D518} tail here').content]);
@@ -247,10 +235,8 @@ describe('an array of `text`', () => {
 	});
 });
 
-// The `richtext` twin, on a document through the transport door (`Document.parse`):
-// its elements rest as authored strings, the scalar field's rest form, and the row reads
-// one at the codec the declared type names, so the emphasis is lowered by the boundary
-// rather than by the row.
+// The `richtext` twin, through `Document.parse`: its elements rest as authored strings, and the
+// boundary lowers their emphasis at the codec the declared type names.
 describe('an array of richtext loaded from markdown', () => {
 	it('mounts authored-string elements as prose rows, with emphasis lowered', () => {
 		const doc = core.Document.parse(`~~~
@@ -266,7 +252,7 @@ Body.
 `);
 		expect((doc.getStored('keywords') as unknown[]).every((e) => typeof e === 'string')).toBe(true);
 
-		const text = leaves(mountEditor(quill(), doc).target, 'Keywords').map((el) => el.textContent);
+		const text = leaves(mountEditor(q, doc).target, 'Keywords').map((el) => el.textContent);
 		expect(text).toEqual([
 			'Dominion Fleet Intelligence, 2504, Char Orbital Reconnaissance Summary',
 			"Raynor's Raiders Field Report, 2504, Zerg Hive Cluster Activity on Char"
@@ -275,8 +261,7 @@ Body.
 	});
 
 	it('keeps the marks on both halves of a split, and a join mends them', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('keywords', [core.importMarkdown('*Schema* shapes').content]);
 		const { target, editor } = mountEditor(q, doc);
 		const keywords = () => leaves(target, 'Keywords');
@@ -298,7 +283,7 @@ Body.
 // An empty list draws one row to type into, which is no element until it holds one.
 describe('an empty list of lines', () => {
 	const emptied = (): Document => {
-		const doc = example();
+		const doc = example(q);
 		doc.removeField('errata');
 		return doc;
 	};
@@ -307,7 +292,6 @@ describe('an empty list of lines', () => {
 		errata(target).querySelectorAll('.qm-array-row.standing');
 
 	it('draws an empty standing row with its ghost and no remove, and writes nothing for a key', () => {
-		const q = quill();
 		const doc = emptied();
 		const { target, changes } = mountEditor(q, doc);
 
@@ -326,7 +310,6 @@ describe('an empty list of lines', () => {
 	});
 
 	it('becomes the first element at its first edit, keeping its leaf', () => {
-		const q = quill();
 		const doc = emptied();
 		const { target } = mountEditor(q, doc);
 
@@ -339,8 +322,7 @@ describe('an empty list of lines', () => {
 	});
 
 	it('stands again once the last element is removed', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('errata', ['Only']);
 		const { target } = mountEditor(q, doc);
 

@@ -1,17 +1,11 @@
 // @vitest-environment jsdom
-// The variant control: a discriminant select over `values:`, and under it the cells
-// the chosen world brings into play. Driven off the reference quill's `distribution`
-// field on disk — three members, one of them declaring no cells at all — as a pointer
-// drives it, and read back through the document rather than off a captured callback.
-//
-// The claims that are the feature: a world's cells appear and retire with the pick,
-// a cell exists in its own world only (`lift_on` is drawn on an embargoed document and
-// nowhere else), an answer the discriminant strands is kept rather than dropped, and a
-// content cell (`handling`'s two) is a leaf at the depth it sits.
+// The variant control: a discriminant select over `values:`, and under it the cells the chosen
+// world brings into play. A world's cells appear and retire with the pick, an answer the
+// discriminant strands is kept, and a content cell is a leaf at the depth it sits.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { core, quill, quillFromYaml, literal } from '../helpers/fixtures.js';
+import { core, cut, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,
 	leaf,
@@ -21,6 +15,8 @@ import {
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['distribution', 'handling']);
 
 afterEach(unmountAll);
 
@@ -50,7 +46,6 @@ const stored = (doc: Document) => literal(doc.getStored('distribution'));
 
 describe('a variant enum field', () => {
 	it('draws the cells of the world the document renders as, and retires them on a flip', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -75,15 +70,12 @@ describe('a variant enum field', () => {
 	});
 
 	it('names a cell through a real label', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
 		pickWorld(target, 'embargoed');
-		// A cell is named the way every other leaf on the surface is: the label beside it,
-		// reached through `aria-labelledby` since `for` cannot name a `contenteditable`, so
-		// the name is the label's own text and there is no second `aria-label` beside it
-		// for an implementation to have to choose between.
+		// Named by the label beside it, through `aria-labelledby`: `for` cannot name a
+		// `contenteditable`.
 		const cell = cellLeaf(target, 'Lift on');
 		expect(cell.getAttribute('aria-label')).toBeNull();
 		const label = document.getElementById(cell.getAttribute('aria-labelledby') ?? '');
@@ -91,7 +83,6 @@ describe('a variant enum field', () => {
 	});
 
 	it('commits a cell into the container, keeping the discriminant beside it', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -111,7 +102,6 @@ describe('a variant enum field', () => {
 	});
 
 	it('keeps an answer the discriminant strands, through the flip and back', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -132,7 +122,6 @@ describe('a variant enum field', () => {
 	});
 
 	it('clears the discriminant alone, and the whole field when it held nothing else', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -153,16 +142,13 @@ describe('a variant enum field', () => {
 	});
 });
 
-// The reference quill's other variant, and the shape a real quill declares: the
-// `default:` is the blank, the members are markings rather than ids, and the cells are
-// prose. Driven off `handling` on disk exactly as the block above is driven off
-// `distribution`.
+// A variant whose `default:` is the blank, whose members are markings rather than ids, and whose
+// cells are prose.
 describe('a variant whose default is the blank', () => {
 	const held = (doc: Document) => literal(doc.getStored('handling'));
 	const handling = (target: HTMLElement) => trigger(field(target, 'Handling'));
 
 	it('draws the discriminant alone, saying it is optional where the blank has no name', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -175,7 +161,6 @@ describe('a variant whose default is the blank', () => {
 	});
 
 	it('picks a member spelled as it is marked, spaces and all', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -191,7 +176,6 @@ describe('a variant whose default is the blank', () => {
 	});
 
 	it('names its prose cells and mounts a leaf in each', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
@@ -217,7 +201,6 @@ describe('a variant whose default is the blank', () => {
 	// variant's key, so a stored cell decodes at the codec its own type declares
 	// rather than answering `edit::field_not_content` for the `enum` above it.
 	it('reads a stored cell at its own codec, and rests an edited one back at it', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		q.writer(doc).set('handling', {
 			value: 'CONTROLLED',
@@ -233,10 +216,8 @@ describe('a variant whose default is the blank', () => {
 		// `text`, so the asterisks are characters and nothing was lowered from them.
 		expect(leaves[1].querySelector('em, strong')).toBeNull();
 
-		// The write is the other lane: the container commits whole, and the typed writer
-		// rests a cell's `Content` back as the literal string the codec names. (jsdom
-		// implements no contenteditable, so the keystroke that produces one is out of
-		// reach here, as it is for an array's prose row.)
+		// The container commits whole, and the typed writer rests a cell's `Content` as the literal
+		// string the codec names.
 		q.writer(doc).set('handling', {
 			value: 'CONTROLLED',
 			controlled_by: core.importMarkdown('SPEC/BB').content,

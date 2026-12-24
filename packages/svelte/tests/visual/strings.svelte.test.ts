@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
-// The two wording seams, exercised the way a localizing product uses them: one
-// `strings` key overridden and the rest left English, and one diagnostic re-worded
-// through `formatDiagnostic` with the fallback arm still standing behind it.
-//
-// The key checked in the DOM is an accessible name, not decoration, which is the
-// reason the seam exists: an untranslated add trigger does not read as
-// inconsistent to a screen reader, it reads as the wrong language.
+// The two wording seams as a localizing product uses them: one `strings` key overridden and the
+// rest left English, and one diagnostic re-worded through `formatDiagnostic` with the fallback
+// still behind it.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Diagnostic } from '@quillmark/wasm';
@@ -17,13 +13,14 @@ import {
 	diagnosticText
 } from '$lib/visual/strings';
 import type { VisualEditorProps } from '$lib/visual/props';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title', 'authors'], ['section', 'note']);
 
 afterEach(unmountAll);
 
-const open = (props: Partial<VisualEditorProps>) =>
-	mountEditor(quill(), quill().seedDocument(), props);
+const open = (props: Partial<VisualEditorProps>) => mountEditor(q, q.seedDocument(), props);
 
 describe('mergeStrings', () => {
 	it('fills a partial override to the whole key set', () => {

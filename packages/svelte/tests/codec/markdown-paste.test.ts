@@ -12,8 +12,17 @@ import { EditorView } from 'prosemirror-view';
 import type { Content, Document, TableProps } from '@quillmark/wasm';
 import { createField, plaintextSchema, proseLeafPlugins } from '$lib/core/codec';
 import type { FieldController, LeafViews } from '$lib/core/codec';
-import { core, md, mount, probeQuill, quill, viewOf, pasteEvent } from './_util.js';
-import { depthsOf } from './_util.js';
+import {
+	core,
+	md,
+	mount,
+	quillFromYaml,
+	quill,
+	viewOf,
+	pasteEvent,
+	depthsOf,
+	spelled
+} from './_util.js';
 
 type Clipboard = Record<string, string>;
 
@@ -163,7 +172,7 @@ describe('a block leaf reads markdown text', () => {
 // The reference quill declares no block `richtext` field beside a `shape: lines`
 // `text` on the main card, so the four leaves are built here.
 describe('only a block leaf reads it', () => {
-	const q = probeQuill(`
+	const q = quillFromYaml(`
 quill:
   name: paste_probe
   version: 0.1.0
@@ -354,8 +363,6 @@ describe('equations, references and captions in a paste', () => {
 		field.destroy();
 		return out;
 	};
-	const spelled = (markdown: string) => (core.exportMarkdown(md(markdown)) as string).trim();
-
 	it('an equation in a line lands in the line it is pasted into', () => {
 		expect(pastedInto('So', ' where $x^2$ is')).toBe(spelled('So where $x^2$ is'));
 	});

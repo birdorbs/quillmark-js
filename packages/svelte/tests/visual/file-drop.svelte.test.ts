@@ -2,8 +2,10 @@
 // A file dragged onto the editor is refused at its root, or the browser opens it in place
 // of the page; a text drag passes to the control under it.
 import { describe, it, expect, afterEach } from 'vitest';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns']);
 
 afterEach(unmountAll);
 
@@ -15,7 +17,7 @@ function drag(type: string, types: string[]): Event & { dataTransfer: { dropEffe
 
 describe('a drop on the editor', () => {
 	it('refuses a file, over and on drop, wherever in the editor it lands', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const inner = target.querySelector<HTMLElement>('.qm-editor .qm-primary')!;
 		for (const type of ['dragover', 'drop']) {
 			const e = drag(type, ['Files']);
@@ -26,7 +28,7 @@ describe('a drop on the editor', () => {
 	});
 
 	it('leaves a text drag to the control under it', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const root = target.querySelector<HTMLElement>('.qm-editor')!;
 		for (const type of ['dragover', 'drop']) {
 			const e = drag(type, ['text/plain']);

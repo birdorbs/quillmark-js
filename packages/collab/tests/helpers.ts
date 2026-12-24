@@ -12,7 +12,7 @@ import {
 	type RemoteChange
 } from '../src/document.js';
 import { type Delta } from '../src/delta.js';
-import { canonical } from '../src/shape.js';
+import { CARDS, KIND, canonical } from '../src/shape.js';
 
 export const core = await init();
 
@@ -171,4 +171,30 @@ export function edit(doc: Document, addr: Addr, ops: Delta['ops']): void {
 		}
 	}
 	doc.apply(at, { steps });
+}
+
+/** An update over the state `base` adds up to that pushes a card of a kind no Document accepts. */
+export function unknownCard(base: Uint8Array[]): Uint8Array {
+	const y = new Y.Doc();
+	Y.applyUpdate(y, Y.mergeUpdates(base));
+	const before = Y.encodeStateVector(y);
+	y.transact(() => {
+		y.getMap('bogus').set(KIND, 'Not A Kind!');
+		y.getArray<string>(CARDS).push(['bogus']);
+	});
+	return Y.encodeStateAsUpdate(y, before);
+}
+
+export function memoryStorage(): Storage {
+	const data = new Map<string, string>();
+	return {
+		get length() {
+			return data.size;
+		},
+		key: (i) => [...data.keys()][i] ?? null,
+		getItem: (k) => data.get(k) ?? null,
+		setItem: (k, v) => void data.set(k, v),
+		removeItem: (k) => void data.delete(k),
+		clear: () => data.clear()
+	};
 }

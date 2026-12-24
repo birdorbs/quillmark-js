@@ -4,12 +4,11 @@
 // field costs one Tab stop. Which glyph answers is the control's own `aria-describedby`,
 // so a table cell reaches its column's description through the header.
 //
-// And where a description is drawn. A short one stands under its label, the line itself
-// describing the control, and a longer one behind the glyph; either draws its markdown
-// as marks, and describes the control by its words alone.
+// The popover draws a description's markdown as marks; the control is described by its words
+// alone.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { quill, example, quillFromYaml } from '../helpers/fixtures.js';
+import { cut, example, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import {
 	field,
@@ -19,6 +18,8 @@ import {
 	press,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['contact', 'contributors']);
 
 // A raise reads the trigger's target off its `::after`, which jsdom computes none of and
 // says so on every call: the element's own style stands in.
@@ -43,7 +44,7 @@ const describedText = (control: Element): string[] =>
 /** The `contact` subform's `note` cell, whose description stands behind a glyph, its
  *  group opened. */
 function contactNote(target: HTMLElement): { input: HTMLElement; hint: HTMLElement } {
-	const contact = openField(target, quill().schema.main, 'contact');
+	const contact = openField(target, q.schema.main, 'contact');
 	const label = [...contact.querySelectorAll<HTMLLabelElement>('.qm-object .qm-field-label')].find(
 		(l) => l.querySelector('span')?.textContent === 'Note'
 	)!;
@@ -55,14 +56,14 @@ function contactNote(target: HTMLElement): { input: HTMLElement; hint: HTMLEleme
 
 describe('the guidance key', () => {
 	it('keeps every guidance glyph out of the tab order', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const hints = [...target.querySelectorAll<HTMLElement>('.qm-field-hint')];
 		expect(hints.length).toBeGreaterThan(0);
 		expect(hints.filter((h) => h.tabIndex !== -1)).toEqual([]);
 	});
 
 	it('names each glyph for the field it is about', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const { hint } = contactNote(target);
 		const label = hint.closest('.qm-field-label-row')!.querySelector('.qm-field-label span')!;
 		expect(hint.getAttribute('aria-label')).toBe(
@@ -71,7 +72,7 @@ describe('the guidance key', () => {
 	});
 
 	it('raises the focused control’s own description, and lowers it again', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const { input, hint } = contactNote(target);
 		input.focus();
 
@@ -83,7 +84,7 @@ describe('the guidance key', () => {
 	});
 
 	it('lowers on Escape in the control and on focus leaving it', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const { input } = contactNote(target);
 		input.focus();
 
@@ -99,7 +100,7 @@ describe('the guidance key', () => {
 	});
 
 	it('reaches a table column’s description from any cell in it', () => {
-		const { target } = mountEditor(quill(), example());
+		const { target } = mountEditor(q, example(q));
 		const table = field(target, 'Contributors');
 		const cell = table.querySelector<HTMLElement>(
 			'.ProseMirror[aria-label="Contributors 2 Name"]'
@@ -117,18 +118,15 @@ const DESCRIBED_YAML = `quill:
   name: described
   version: 1.0.0
   backend: typst
-  description: A short description and a long one.
+  description: A described field.
 typst:
   plate_file: plate.typ
 schema:
   main:
     fields:
-      short:
+      subject:
         type: text
-        description: Set as \`code\`, *briefly*.
-      long:
-        type: text
-        description: A description that runs well past what one line under a label holds, set as \`code\` and pointing at [a page](https://example.com) for the rest of it.
+        description: Set as \`code\`, *briefly*, after [a page](https://example.com).
 `;
 
 describe('a description', () => {
@@ -137,9 +135,9 @@ describe('a description', () => {
 		return mountEditor(q, q.seedDocument()).target;
 	}
 
-	it.each(['Short', 'Long'])('stands behind its glyph, never under its label: %s', (name) => {
+	it('stands behind its glyph, never under its label', () => {
 		const target = open();
-		const scope = field(target, name);
+		const scope = field(target, 'Subject');
 		const row = scope.querySelector('.qm-field-label-row')!;
 		const [words] = describedText(leaf(scope));
 		expect(row.querySelector('.qm-field-hint')).not.toBeNull();
@@ -149,30 +147,18 @@ describe('a description', () => {
 
 	it('draws its markdown in the popover, described by its words alone', () => {
 		const target = open();
-		const long = field(target, 'Long');
-		const [words] = describedText(leaf(long));
-		expect(words).not.toMatch(/[`\]]/);
+		const subject = field(target, 'Subject');
+		const [words] = describedText(leaf(subject));
+		expect(words).not.toMatch(/[`*\]]/);
 
-		const input = leaf(long);
+		const input = leaf(subject);
 		input.focus();
 		press(input, '/', { ctrlKey: true });
-		expect(raised(target)).toEqual([hintOf(long)]);
+		expect(raised(target)).toEqual([hintOf(subject)]);
 		const surface = document.querySelector<HTMLElement>('.qm-hint-popover')!;
 		expect(surface.textContent).toBe(words);
 		expect(surface.querySelector('code')).not.toBeNull();
 		// A link is drawn as its words: the surface is not one to land in.
 		expect(surface.querySelector('a')).toBeNull();
-	});
-
-	it('raises a short one by the key too', () => {
-		const target = open();
-		const short = field(target, 'Short');
-		const input = leaf(short);
-		input.focus();
-		press(input, '/', { ctrlKey: true });
-		expect(raised(target)).toEqual([hintOf(short)]);
-		const surface = document.querySelector<HTMLElement>('.qm-hint-popover')!;
-		expect(surface.querySelector('code')).not.toBeNull();
-		expect(surface.textContent).not.toMatch(/[`*]/);
 	});
 });

@@ -1,49 +1,24 @@
-// The versions a quillmark bundle carries, read off the resolved manifests. A
-// browser resolves nothing, so the siblings are compiled in and their coordinate is for
-// diagnosis rather than resolution: what a consumer holding a tarball nobody can `npm ls`
-// needs in a bug report is which copies are in there.
-//
-// One mint, at the build. quillmark's `vite.config.ts` defines `__CARRIED__` and writes
-// `dist/client/carried.json` beside the bundle: the define lets a running client name
-// itself in a bug report, the file lets a consumer read the tarball without running
-// anything. `release.yml` renders that file with `--line --from`, so the notes and the
-// bytes are one reading rather than two that `main` can move between while a release PR
-// is open.
+// The versions a quillmark bundle carries, which a consumer holding a tarball nobody can
+// `npm ls` needs in a bug report. quillmark's `vite.config.ts` compiles them into the client
+// and writes them beside it as `carried.json`, and `release.yml` renders that file into the
+// release's notes: `node scripts/carried.mjs --line --from <carried.json>`.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { ROOT, wasmVersion } from './workspace.mjs';
+import { ROOT } from './workspace.mjs';
 
-/** The siblings compiled into the client, by workspace directory. `@quillmark/wasm` is not
- *  one of them: it is external, and read off its own resolved manifest. */
-const SIBLINGS = [
-	{ dir: 'svelte', name: '@quillmark/svelte' },
-	{ dir: 'quiver', name: '@quillmark/quiver' },
-	{ dir: 'fonts', name: '@quillmark/fonts' }
-];
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
-const versionAt = (manifest) => JSON.parse(readFileSync(manifest, 'utf8')).version;
+/** What a client built here carries, keyed by registry name, at the versions installed. */
+export const carried = () =>
+	Object.fromEntries(
+		['svelte', 'quiver', 'fonts', 'wasm'].map((dir) => {
+			const name = `@quillmark/${dir}`;
+			return [name, json(join(ROOT, 'node_modules', name, 'package.json')).version];
+		})
+	);
 
-/** What a client built out of `root` carries, keyed by registry name. */
-export function carried(root = ROOT) {
-	const out = {};
-	for (const { dir, name } of SIBLINGS)
-		out[name] = versionAt(join(root, 'packages', dir, 'package.json'));
-
-	// The resolved copy rather than a declared range: the bundle takes one.
-	out['@quillmark/wasm'] = wasmVersion(root);
-	return out;
-}
-
-/** The same versions as one sentence, for a release's notes. */
-export function line(what = carried()) {
-	const each = Object.entries(what).map(([name, version]) => `\`${name}\` ${version}`);
-	return `Carries ${each.join(', ')}.`;
-}
-
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const from = process.argv.indexOf('--from');
-	const what = from === -1 ? carried() : JSON.parse(readFileSync(process.argv[from + 1], 'utf8'));
-	console.log(process.argv.includes('--line') ? line(what) : JSON.stringify(what, null, '\t'));
+if (import.meta.main) {
+	const each = Object.entries(json(process.argv[process.argv.indexOf('--from') + 1]));
+	console.log(`Carries ${each.map(([name, version]) => `\`${name}\` ${version}`).join(', ')}.`);
 }

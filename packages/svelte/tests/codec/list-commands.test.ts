@@ -9,9 +9,21 @@
 // still lose the user's edit on commit.
 import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import type { Node as PMNode } from 'prosemirror-model';
 import { blockSchema, decode, listKeymap } from '$lib/core/codec';
-import { md, atBlock, atBlockEnd, startOf, endOf, run, keyDriver, docOf } from './_util.js';
+import {
+	md,
+	atBlock,
+	atBlockEnd,
+	startOf,
+	endOf,
+	run,
+	keyDriver,
+	docOf,
+	li,
+	p,
+	ul,
+	posOf
+} from './_util.js';
 
 const keys = listKeymap(blockSchema);
 const { press, expectPress } = keyDriver(keys);
@@ -20,23 +32,12 @@ const { press, expectPress } = keyDriver(keys);
  * mid-text position, where the keys keep their ordinary meaning. */
 function after(markdown: string, caretAfter: string): EditorState {
 	const doc = decode(md(markdown), blockSchema);
-	let pos = -1;
-	doc.descendants((node, p) => {
-		if (pos < 0 && node.isText && node.text?.includes(caretAfter)) {
-			pos = p + node.text.indexOf(caretAfter) + caretAfter.length;
-		}
-		return pos < 0;
+	return EditorState.create({
+		doc,
+		selection: TextSelection.create(doc, posOf(doc, caretAfter))
 	});
-	if (pos < 0) throw new Error(`caret anchor not found: ${JSON.stringify(caretAfter)}`);
-	return EditorState.create({ doc, selection: TextSelection.create(doc, pos) });
 }
 
-// Hand-built nodes for the empty-item shapes: markdown has no spelling for an
-// item with no content, so these cases cannot come from `md()`.
-const n = blockSchema.nodes;
-const p = (text?: string) => n.paragraph.create(null, text ? blockSchema.text(text) : undefined);
-const li = (...blocks: PMNode[]) => n.list_item.create(null, blocks);
-const ul = (...items: PMNode[]) => n.bullet_list.create(null, items);
 describe('Tab / Shift-Tab change nesting depth', () => {
 	it('Tab on the first item at a level is claimed and does nothing — nothing to sink under', () => {
 		for (const [markdown, index] of [
@@ -297,12 +298,16 @@ describe('Enter on an empty line inside a list', () => {
 			'Enter',
 			'doc(bullet_list(list_item(paragraph("a"))), paragraph, bullet_list(list_item(paragraph("c"))))'
 		);
-		expect(next.selection.$from.parent.type).toBe(n.paragraph);
+		expect(next.selection.$from.parent.type).toBe(blockSchema.nodes.paragraph);
 		expect(next.selection.$from.depth).toBe(1);
 	});
 
 	it('on an empty middle item, splits the list and the tail counts from 1', () => {
-		const ol = n.ordered_list.create({ start: 3 }, [li(p('a')), li(p()), li(p('c'))]);
+		const ol = blockSchema.nodes.ordered_list.create({ start: 3 }, [
+			li(p('a')),
+			li(p()),
+			li(p('c'))
+		]);
 		const next = press(atBlock(docOf(ol), 1), 'Enter');
 		expect(next.doc.childCount).toBe(3);
 		expect(next.doc.child(0).attrs.start).toBe(3);
@@ -522,7 +527,7 @@ describe('Delete joins the line below onto the caret’s', () => {
 	});
 
 	it('spends an empty item above a fence and leaves the fence a fence', () => {
-		const fence = n.code_block.create(null, blockSchema.text('code'));
+		const fence = blockSchema.nodes.code_block.create(null, blockSchema.text('code'));
 		const next = expectPress(
 			atBlockEnd(docOf(ul(li(p('a')), li(p()), li(fence))), 1),
 			'Delete',
@@ -532,7 +537,7 @@ describe('Delete joins the line below onto the caret’s', () => {
 	});
 
 	it('takes only the marker off a fence below: a fence takes no prose line', () => {
-		const fence = n.code_block.create(null, blockSchema.text('code'));
+		const fence = blockSchema.nodes.code_block.create(null, blockSchema.text('code'));
 		expectPress(
 			atBlockEnd(docOf(ul(li(p('a')), li(fence))), 0),
 			'Delete',

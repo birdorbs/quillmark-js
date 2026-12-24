@@ -1,18 +1,7 @@
 // @vitest-environment jsdom
-// The shipped quill, drawn. `usaf_memo` is a copy of a real one (fixtures/README.md)
-// and declares nothing for this tier's benefit, so what it asks the surface for is
-// what a quill author asks for: the conformance lane beside `showcase`'s curated one.
-//
-// Two kinds of claim here, and the difference is what survives a re-copy. The first
-// three read the schema the quill happens to declare — every field draws, every group
-// sections, in the order the schema gives — and hold whatever it declares next. The
-// last two name shapes, and are meant to fail when the shape or the surface moves:
-// they are what the tier does with `text` and with a variant whose cells are
-// prose, which is most of this quill.
-//
-// jsdom implements no contenteditable, so a cell's keystroke is out of reach here: the
-// read half is asserted on the mounted leaf and the write half through the typed
-// writer, as an array's prose row asserts them (`text-array`).
+// A real quill, drawn (fixtures/README.md). The first three tests read the schema it declares and
+// hold whatever a re-copy brings; the last two name shapes, `text` and a variant whose cells are
+// prose, and fail when the shape or the surface moves.
 import { describe, it, expect, afterEach } from 'vitest';
 import { fieldModels, groupLabel, groupOrder } from '$lib/visual/structure';
 import { quill, literal } from '../helpers/fixtures.js';
@@ -89,11 +78,8 @@ describe('the shipped quill on the surface', () => {
 		const { target } = mountEditor(q, q.seedDocument());
 		const span = (label: string) =>
 			field(target, label).classList.contains('cell') ? 'cell' : 'full';
-		// `Dissemination` asks to pack and stands alone between block leaves, so its run
-		// is one and it takes the row; `Letterhead seal` opens a run of three inline
-		// neighbours and packs, and `Tag line` ends it, carrying the tail the grid spends
-		// where two tracks would leave it alone. What separates them is the run each lands
-		// in, not what either declares.
+		// `Dissemination` packs alone between block leaves, so it takes the row; `Letterhead seal`
+		// opens a run of three that `Tag line` ends.
 		expect(span('Dissemination')).toBe('full');
 		expect(span('Letterhead seal')).toBe('cell');
 		expect(field(target, 'Tag line').dataset.tail).toBe('odd');

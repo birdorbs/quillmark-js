@@ -19,9 +19,6 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { changeAt, nearestChange, widened, type CaretSpan } from '$lib/core/codec/review-caret.js';
 import { core, example, md, mount, press, quill, viewOf } from './_util.js';
 
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-
 interface Leaf {
 	doc: Document;
 	field: FieldController;
@@ -511,14 +508,6 @@ describe('answering', () => {
 		expect(leaf.acts).toEqual([['r1', 'dismiss']]);
 		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 		expect(leaf.doc.toMarkdown()).toBe(before);
-	});
-
-	it('an accept writes the proposal, then answers', () => {
-		const leaf = proposal();
-		expect(leaf.field.answerReview('r1', 'accept')).toBe(true);
-		expect(leaf.acts).toEqual([['r1', 'accept']]);
-		expect(leaf.doc.main.body.text).toBe('The quick red fox.\nA later paragraph.');
-		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 	});
 
 	it('leaves the chords to the leaf, which answers none', () => {

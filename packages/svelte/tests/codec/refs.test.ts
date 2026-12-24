@@ -16,10 +16,7 @@ import {
 	type RefScope,
 	type SlashState
 } from '$lib/core/codec';
-import { core, example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { core, example, md, mount, press, quill, viewOf, type, spelled } from './_util.js';
 
 const BIB = `@article{vaswani, author = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki},
 	title = {Attention Is All You Need}, year = {2017}}
@@ -78,17 +75,6 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 		destroy: () => field.destroy()
 	};
 }
-
-function type(view: EditorView, text: string): void {
-	for (const ch of text) {
-		const { from, to } = view.state.selection;
-		const plain = () => view.state.tr.insertText(ch, from, to);
-		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
-			view.dispatch(plain());
-	}
-}
-
-const spelled = (markdown: string): string => (core.exportMarkdown(md(markdown)) as string).trim();
 
 const PAPER = `## Prior Work
 

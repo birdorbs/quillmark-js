@@ -32,7 +32,8 @@ import {
 	quill,
 	startOf,
 	viewOf,
-	withUnknownIsland
+	withUnknownIsland,
+	pasteEvent
 } from './_util.js';
 
 const TASKS = '- [x] done\n- [ ] open\n- plain';
@@ -250,13 +251,9 @@ describe('the task key in a body', () => {
 
 describe('a markdown task list pasted as text', () => {
 	function paste(doc: Document, view: EditorView, text: string) {
-		const event = new Event('paste', { bubbles: true, cancelable: true });
-		Object.defineProperty(event, 'clipboardData', {
-			value: { getData: (t: string) => (t === 'text/plain' ? text : ''), setData: () => {} }
-		});
 		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 		splitBlock(view.state, view.dispatch);
-		view.dom.dispatchEvent(event);
+		view.dom.dispatchEvent(pasteEvent({ 'text/plain': text }));
 		return doc.main.body;
 	}
 

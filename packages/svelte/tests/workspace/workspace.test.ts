@@ -1,6 +1,5 @@
 // The workspace over a real engine, with each surface a plain object carrying the verbs the
-// workspace calls. The quill's plate prints as many pages as its field says and refuses a count
-// over its limit, so one field write says which document a session compiled, or refuses it.
+// workspace calls.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Diagnostic, type Document, type LiveSession } from '@quillmark/wasm';
 import {
@@ -12,43 +11,10 @@ import {
 import { TRAPPED } from '$lib/workspace/trap.js';
 import type { DocPath, EditorError, Landing } from '$lib/core';
 import type { ReviewDrawn, ReviewProjection } from '$lib/visual';
-import { core } from '../helpers/fixtures.js';
+import { pagesOf, pagesQuill, setPages } from './_quill.js';
 
 const LIMIT = 50;
-const bytes = (s: string): Uint8Array => new Uint8Array(new TextEncoder().encode(s));
-const quill = core.Quill.fromTree(
-	new Map([
-		[
-			'Quill.yaml',
-			bytes(`quill:
-  name: limited
-  version: 1.0.0
-  backend: typst
-  description: A page count the plate refuses past its limit.
-typst:
-  plate_file: plate.typ
-schema:
-  main:
-    fields:
-      pages:
-        type: integer
-        default: 1
-`)
-		],
-		[
-			'plate.typ',
-			bytes(`#import "@local/quillmark-helper:0.2.0" as qm
-#set page(width: 200pt, height: 200pt)
-#let n = qm.data.at("pages", default: 1)
-#if n > ${LIMIT} { panic("past the limit") }
-#for i in range(n) {
-  if i > 0 { pagebreak() }
-  [#(i + 1)]
-}
-`)
-		]
-	])
-);
+const quill = pagesQuill(LIMIT);
 
 const engine = new Engine();
 const prose = { source: 'prose' } as const;
@@ -64,10 +30,6 @@ afterEach(async () => {
 	}
 	held = [];
 });
-
-function setPages(doc: Document, pages: number): void {
-	quill.writer(doc).set('pages', pages);
-}
 
 /** The sessions the engine handed out, each with its `free` watched. `read` runs once the engine
  *  has compiled the document and before the open resolves. */
@@ -100,17 +62,12 @@ const paintTrap = (): EditorError => ({
 	cause: trapError()
 });
 
-/** The sessions' page counts are the documents' `pages`, so a PDF's page tree says which
- *  document it is. */
-const pagesOf = (pdf: Uint8Array): number =>
-	Number(/\/Count (\d+)/.exec(new TextDecoder('latin1').decode(pdf))?.[1]);
-
 const drawn = (...open: string[]): ReviewDrawn => ({ open, outdated: [], undrawn: [] });
 
 /** A review that writes `pages` into the copy, as one open proposal. */
 function proposing(pages: number, map: Partial<ReviewProjection> = {}) {
 	return (target: Document): ReviewProjection => {
-		setPages(target, pages);
+		setPages(quill, target, pages);
 		return { ids: ['proposal'], toProjection: (at) => at, toLive: (at) => at, ...map };
 	};
 }
@@ -175,7 +132,7 @@ describe('the open', () => {
 
 	it('compiles an edit that landed while the open was in flight', async () => {
 		const watched = watchedEngine((doc) => {
-			setPages(doc, LIMIT + 1);
+			setPages(quill, doc, LIMIT + 1);
 			ws.editor.onChange(structure);
 		});
 		const { ws, settled, preview } = open({ engine: watched.engine });
@@ -186,14 +143,14 @@ describe('the open', () => {
 	});
 
 	it('leaves no session after a refused open, and the next edit opens again', async () => {
-		const { ws, doc, settled, until } = open({}, (doc) => setPages(doc, LIMIT + 1));
+		const { ws, doc, settled, until } = open({}, (doc) => setPages(quill, doc, LIMIT + 1));
 		await settled();
 		expect(ws.state.status).toBe('refused');
 		expect(ws.state.session).toBeUndefined();
 		expect(ws.state.refused.length).toBeGreaterThan(0);
 		expect(ws.state.diagnostics).toEqual(expect.arrayContaining(ws.state.refused));
 
-		setPages(doc, 1);
+		setPages(quill, doc, 1);
 		ws.editor.onChange(field);
 		await until((state) => state.session !== undefined);
 		expect(ws.state.status).toBe('ready');
@@ -210,7 +167,7 @@ describe('the open', () => {
 		} as unknown as Engine;
 		const { ws, doc, settled, until } = open(
 			{ engine: counted },
-			(doc) => setPages(doc, LIMIT + 1),
+			(doc) => setPages(quill, doc, LIMIT + 1),
 			proposing(3)
 		);
 		ws.editor.onReviewDrawn(drawn('proposal'));
@@ -221,7 +178,7 @@ describe('the open', () => {
 		expect(opens).toBeLessThan(3);
 		expect(ws.state.status).toBe('refused');
 
-		setPages(doc, 1);
+		setPages(quill, doc, 1);
 		ws.editor.onChange(structure);
 		await until((state) => state.session !== undefined);
 		expect(ws.state.review).toBe('shown');
@@ -268,13 +225,13 @@ describe('the recompile', () => {
 		await settled();
 		const session = ws.state.session;
 
-		setPages(doc, LIMIT + 1);
+		setPages(quill, doc, LIMIT + 1);
 		ws.editor.onChange(structure);
 		expect(ws.state.status).toBe('refused');
 		expect(ws.state.session).toBe(session);
 		expect(preview.refresh).not.toHaveBeenCalled();
 
-		setPages(doc, 2);
+		setPages(quill, doc, 2);
 		ws.wrote(true);
 		expect(ws.state.status).toBe('ready');
 		expect(ws.state.refused).toEqual([]);
@@ -404,12 +361,12 @@ describe('the file', () => {
 	it('compiles a pending edit first, and refuses a document that does not compile', async () => {
 		const { ws, doc, settled, preview } = open();
 		await settled();
-		setPages(doc, LIMIT + 1);
+		setPages(quill, doc, LIMIT + 1);
 		ws.editor.onChange(prose);
 		expect(await ws.render('pdf')).toBeUndefined();
 		expect(ws.state.status).toBe('refused');
 
-		setPages(doc, 3);
+		setPages(quill, doc, 3);
 		ws.editor.onChange(prose);
 		expect(await ws.render('pdf')).toBeDefined();
 		expect(preview.refresh).toHaveBeenCalledOnce();
@@ -498,7 +455,7 @@ describe("the host's writes", () => {
 		await ws.flush();
 		expect(preview.refresh).not.toHaveBeenCalled();
 
-		setPages(doc, 2);
+		setPages(quill, doc, 2);
 		ws.wrote();
 		await ws.flush();
 		expect(preview.refresh).toHaveBeenCalledOnce();
@@ -545,7 +502,11 @@ describe('the review projection', () => {
 	});
 
 	it('falls back to the document where the projection does not compile', async () => {
-		const { ws, settled, editor } = open({}, (doc) => setPages(doc, 2), proposing(LIMIT + 1));
+		const { ws, settled, editor } = open(
+			{},
+			(doc) => setPages(quill, doc, 2),
+			proposing(LIMIT + 1)
+		);
 		await settled();
 		ws.editor.onReviewDrawn(drawn('proposal'));
 		expect(ws.state.review).toBe('failed');
@@ -626,7 +587,7 @@ describe('the file under a review', () => {
 	it('is refused for a document that does not compile, the projection still painted', async () => {
 		const { ws, doc, settled } = open({}, undefined, proposing(PROPOSED));
 		await settled();
-		setPages(doc, LIMIT + 1);
+		setPages(quill, doc, LIMIT + 1);
 		ws.editor.onReviewDrawn(drawn('proposal'));
 		expect(ws.state.review).toBe('shown');
 

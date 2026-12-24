@@ -9,8 +9,7 @@ import type { FieldController, LeafViews, SlashState } from '$lib/core/codec';
 import { remoteKey } from '$lib/core/codec/remote.js';
 import { filterItems } from '$lib/core/codec/slash.js';
 import type { Document, TableProps } from '@quillmark/wasm';
-import { mount, press, quill, md, stubRects } from './_util.js';
-import { levelsOf } from './_util.js';
+import { mount, press, quill, md, stubRects, levelsOf } from './_util.js';
 
 /** Whether the body's exit link took an Escape: the view leaves the next Tab to the browser. */
 const leaving = (view: EditorView): boolean =>

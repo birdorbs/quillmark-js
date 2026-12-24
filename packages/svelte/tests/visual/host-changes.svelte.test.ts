@@ -4,8 +4,10 @@
 // mounted cards that stay, and reports nothing through `onChange`.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns'], ['section', 'note', 'figure']);
 
 afterEach(() => unmountAll());
 
@@ -17,8 +19,7 @@ const leaf = (target: HTMLElement, key: string) =>
 
 describe('changes the host made', () => {
 	it('moves the card keys with the card ops the document already holds', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, editor, changes } = mountEditor(q, doc);
 		const seeded = slots(target).length;
 		const firstBody = leaf(target, 'c0:$body').querySelector('[contenteditable]');
@@ -41,8 +42,7 @@ describe('changes the host made', () => {
 	});
 
 	it('re-reads a prose leaf the host changed, reporting nothing', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, editor, changes } = mountEditor(q, doc);
 		const delta = { ops: [{ insert: 'Remote ' }] };
 		doc.apply({}, { steps: [{ splice: { at: 0, insert: 'Remote ' } }] });
@@ -53,8 +53,7 @@ describe('changes the host made', () => {
 	});
 
 	it('re-reads a card the host retyped', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, editor } = mountEditor(q, doc);
 		const at = doc.cards.findIndex((c) => c.kind === 'section');
 		const card = doc.card(at);

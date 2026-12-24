@@ -8,7 +8,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	mountEditor,
 	openField,
@@ -18,10 +18,12 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['revisions', 'appendices', 'contributors', 'authors', 'keywords']);
+
 afterEach(unmountAll);
 
 function threeRows(): Document {
-	const doc = example();
+	const doc = example(q);
 	doc.unchecked.storeField('revisions', [
 		{ note: 'A', pages: 1 },
 		{ note: 'B', pages: 2 },
@@ -32,7 +34,7 @@ function threeRows(): Document {
 const order = (q: Quill, doc: Document) =>
 	(q.reader(doc).get('revisions') as Array<{ note: string }>).map((r) => r.note);
 
-const revisions = (target: HTMLElement) => openField(target, quill().schema.main, 'revisions');
+const revisions = (target: HTMLElement) => openField(target, q.schema.main, 'revisions');
 const rows = (arr: HTMLElement) => [...arr.querySelectorAll<HTMLElement>('.qm-element')];
 const handle = (arr: HTMLElement, k: number) =>
 	rows(arr)[k].querySelector<HTMLElement>('.qm-row-handle')!;
@@ -61,7 +63,6 @@ function dragHandle(el: HTMLElement, ys: number[], end = 'pointerup'): void {
 
 describe('reorder on an object row', () => {
 	it('moves the row by its handle onto the row it is dropped on, and commits the order', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -84,8 +85,7 @@ describe('reorder on an object row', () => {
 	});
 
 	it('draws no grip on a lone element, and draws it once a second one is added', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		doc.unchecked.storeField('revisions', [{ note: 'A', pages: 1 }]);
 		const arr = revisions(mountEditor(q, doc).target);
 		const grips = () => rows(arr).map((row) => row.querySelector('.qm-row-handle-bar'));
@@ -99,7 +99,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('ends the drag with no move on Escape, and the release after it moves nothing', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -125,7 +124,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('re-picks the drop as the rows scroll under a held drag', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -164,7 +162,6 @@ describe('reorder on an object row', () => {
 			delete (page() as Partial<Element>).scrollBy;
 		});
 		function lastRowPastTheFold() {
-			const q = quill();
 			const doc = threeRows();
 			const arr = revisions(mountEditor(q, doc).target);
 			stand(arr, [innerHeight - 140, innerHeight - 90, innerHeight - 30]);
@@ -222,7 +219,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('drops the rule and moves nothing once the pointer is a row past the list', () => {
-		const q = quill();
 		const doc = threeRows();
 		const arr = revisions(mountEditor(q, doc).target);
 		layOut(arr);
@@ -245,7 +241,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('moves nothing on a press that stays in the dead zone, or a drop on its own row', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -258,7 +253,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('leaves a key a cell already took to that cell', () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -280,7 +274,6 @@ describe('reorder on an object row', () => {
 	});
 
 	it('moves the row by Alt+arrow from its summary, and keeps the open row open', async () => {
-		const q = quill();
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
@@ -313,8 +306,7 @@ describe('reorder on an object row', () => {
 	});
 
 	it('answers from the nearest row alone: a press in a nested row leaves the record around it', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const outer = openField(mounted.target, q.schema.main, 'appendices');
 		summaries(outer)[0].click();
@@ -341,8 +333,7 @@ describe('reorder on an object row', () => {
 	});
 
 	it('moves a table row and a line by the same handle', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		// `contributors` is a table, `authors` is `text[]` and `keywords` `richtext[]`.
 		for (const name of ['contributors', 'authors', 'keywords']) {

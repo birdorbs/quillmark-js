@@ -8,9 +8,9 @@ import type { Document } from '@quillmark/wasm';
 import { undo } from 'prosemirror-history';
 import { TextSelection } from 'prosemirror-state';
 import { capCount, createField, type FieldController } from '$lib/core/codec';
-import { core, mount, probeQuill, viewOf, literal, pasteEvent } from './_util.js';
+import { core, mount, quillFromYaml, viewOf, literal, pasteEvent } from './_util.js';
 
-const q = probeQuill(`
+const q = quillFromYaml(`
 quill:
   name: cap_probe
   version: 0.1.0
