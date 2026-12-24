@@ -77,12 +77,12 @@ const PICKED = `(async () => {
 	const deadline = Date.now() + 30000;
 	let quill = null;
 	while ((quill === null || !location.search.includes('quill=')) && Date.now() < deadline) {
-		quill = document.querySelector('[data-testid="pick-quill"]');
+		quill = document.querySelector('[data-testid="pick-quill"], [data-testid="doc-name"]');
 		await new Promise((wake) => setTimeout(wake, 50));
 	}
 	const labels = JSON.parse(document.documentElement.dataset.qmLabels ?? '{}');
 	const name = new URLSearchParams(location.search).get('quill')?.split('@')[0];
-	const shown = quill?.tagName === 'SELECT' ? quill.selectedOptions[0]?.textContent : quill?.textContent;
+	const shown = quill?.tagName === 'SELECT' ? quill.selectedOptions[0]?.textContent : quill?.placeholder ?? quill?.textContent;
 	return {
 		shown: shown?.trim() ?? null,
 		label: labels[name]?.title ?? null,

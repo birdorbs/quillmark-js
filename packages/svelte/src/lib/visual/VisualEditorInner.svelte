@@ -153,6 +153,7 @@
 		onCaretMove,
 		onChange,
 		onError,
+		onFieldErrors,
 		diagnostics,
 		enumOptionAllowed,
 		enumDisallowed = 'disable',
@@ -1725,6 +1726,21 @@
 			})
 		)
 	);
+	const errorFields = $derived(
+		[model.main, ...model.cards].flatMap((card) =>
+			cardLayout(card).leaves.flatMap(({ key, name: field }) => {
+				if (!diagByKey.get(key)?.some((d) => d.severity === 'error')) return [];
+				return pathFor(card.isMain ? { field } : { card: cardIndexOf(card.id), field }) ?? [];
+			})
+		)
+	);
+	let reportedFields = '[]';
+	$effect(() => {
+		const key = JSON.stringify(errorFields);
+		if (key === reportedFields) return;
+		reportedFields = key;
+		onFieldErrors?.(errorFields);
+	});
 	const issuesKey = $derived(JSON.stringify(issues));
 	// What a mount starts from is not a change, so the first set is held as said.
 	let spokenKey: string | undefined;
@@ -2569,13 +2585,14 @@
  trapped. -->
 {#snippet seam(atIndex: number)}
 	{@const marked = atIndex === model.cards.length}
+	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
 	<div class={['qm-add-card', { 'qm-add-card-marked': marked }]}>
 		{#if kinds.length === 1}
 			<button
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-				aria-label={merged.addCard}
-				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked)}</button
+				aria-label={merged.addCard(only)}
+				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked, only)}</button
 			>
 		{:else if kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
@@ -2586,7 +2603,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					aria-label={merged.addCard}>{@render addWords(marked)}</DropdownMenu.Trigger
+					aria-label={merged.addCard(only)}>{@render addWords(marked)}</DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
@@ -2617,8 +2634,8 @@
 	</div>
 {/snippet}
 
-{#snippet addWords(marked: boolean)}
-	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard}</span>{/if}
+{#snippet addWords(marked: boolean, kind?: string)}
+	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard(kind)}</span>{/if}
 {/snippet}
 
 <style>

@@ -7,13 +7,17 @@
 ### Breaking
 
 - **`bibliographyAdd` is `bibliographyFile`** in `VisualStrings`, the button that chooses a file. New to translate beside it: `bibliographyRefused`, `bibliographyHeld`, `bibliographyAll` and `bibliographyCancel`.
+- **`addCard` is a function** in `VisualStrings`, given the title of the one card kind a quill declares, or `undefined` where it declares several. The button reads "Add P.S." or "Add", where it read "Add card".
+- **The preset's head draws its verbs as words alone**, and `.qm-lead` outlines the one the page is for, where `.qm-filled` filled it. `.qm-filled` stays for a dialog's action. `--qmh-accent-seam` is gone.
 
 ### New
 
+- **`onFieldErrors` names the fields drawing an error**, in the page's order, each time that set changes. An entry the editor refuses, such as February 31, never reaches the document, so the preview goes on printing the value before it; a host can now say so, and take the reader there with `focusField`.
 - **A `bibliography` field lists its works**, where it was one box of BibTeX. Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. ⌘Z takes back an add or a removal. The value stays the BibTeX source, and what no row draws is kept.
 
 ### Fixed
 
+- **On a touch screen, a table's Add starts where its rows' text does.**
 - **A screen reader hears a dropdown's value, and each option as the arrows reach it.** The closed dropdown is a `combobox`, where it was a button that said its label alone. A test that finds one with `getByRole('button')` looks for `combobox`.
 - **A closed record is spoken with the words it shows**, `Authors, item 1, Martin Haug`, where it was its number alone.
 - **In Firefox, a click from a table's cell into the text beside the table lands where it was pressed.** The caret went back to where it stood before the cell, so what was typed next went there.

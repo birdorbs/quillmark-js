@@ -10,14 +10,14 @@ import { AIM, WINDOW, inPage, serveApp, temp } from './helpers/app.js';
 const TYPED = ' carried-by-the-file';
 
 const SEEN = `{
-	kept: by('doc-name') !== null,
+	kept: kept(),
 	holds: holds(${JSON.stringify(TYPED)}),
 	refused: by('bad-file') !== null
 }`;
 
 /** Download editable copy, with the download caught on its way out: the file's text and its name. */
 const SAVE = inPage(`
-	await until(() => by('doc-name'));
+	await until(kept);
 	let blob;
 	let name;
 	const mint = URL.createObjectURL;
@@ -51,7 +51,7 @@ const DELETE = inPage(`
 	by('documents').click();
 	(await until(() => by('drawer-more'))).click();
 	(await until(() => document.querySelector(':popover-open [data-testid="drawer-delete"]'))).click();
-	await until(() => !by('doc-name') && field());
+	await until(() => !kept() && field());
 	return ${SEEN};
 `);
 
@@ -60,7 +60,7 @@ const drop = (text: string, name: string, settled: string): string =>
 	inPage(`
 	const carried = new DataTransfer();
 	carried.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: 'application/json' }));
-	const at = document.querySelector('.paint');
+	const at = document.querySelector('.pane');
 	for (const type of ['dragover', 'drop'])
 		at.dispatchEvent(new DragEvent(type, { dataTransfer: carried, bubbles: true, cancelable: true }));
 	await until(() => ${settled});
@@ -81,7 +81,7 @@ it('saves the document as a file, prints it, and opens the file dropped back', a
 		});
 
 		expect(await page.evaluate(DELETE)).toEqual({ kept: false, holds: false, refused: false });
-		const opened = `by('doc-name') && holds(${JSON.stringify(TYPED)})`;
+		const opened = `kept() && holds(${JSON.stringify(TYPED)})`;
 		const brought = { kept: true, holds: true, refused: false };
 		expect(
 			await page.evaluate(drop(saved.text, saved.name, opened)),

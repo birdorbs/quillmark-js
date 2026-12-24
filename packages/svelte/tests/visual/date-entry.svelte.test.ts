@@ -7,6 +7,7 @@ import type { Document } from '@quillmark/wasm';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, press, unmountAll } from '../helpers/surface.svelte.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
+import type { VisualEditorProps } from '$lib/visual/props';
 
 afterEach(unmountAll);
 
@@ -27,14 +28,17 @@ schema:
           due: { type: date }
 `);
 
-function open(line = ''): {
+function open(
+	line = '',
+	props: Partial<VisualEditorProps> = {}
+): {
 	dated: HTMLElement;
 	doc: Document;
 	target: HTMLElement;
 	hostWrites: (due: string) => void;
 } {
 	const doc = Q.parse(`~~~\n$quill: dates@1.0.0\n$kind: main\n${line}\n~~~\n`);
-	const { target, editor } = mountEditor(Q, doc);
+	const { target, editor } = mountEditor(Q, doc, props);
 	const hostWrites = (due: string) => {
 		Q.writer(doc).set('due', due);
 		editor.refresh();
@@ -71,6 +75,17 @@ describe('a day its month lacks', () => {
 		expect(drawn(dated)).toBe(shown);
 		expect(said(dated)).toBe(REFUSED);
 		expect(doc.getStored('due')).toBe('2025-12-25');
+	});
+
+	it('is told to the host, whose page prints the date before it, until it is mended', () => {
+		const reports: string[][] = [];
+		const { dated } = open('due: 2025-12-25', { onFieldErrors: (fields) => reports.push(fields) });
+		typeDate(dated, '02312026');
+		leave();
+		expect(reports).toEqual([['main.due']]);
+		typeDate(dated, '03');
+		leave();
+		expect(reports).toEqual([['main.due'], []]);
 	});
 
 	it('is mended by its month, its day or its year', () => {

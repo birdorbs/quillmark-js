@@ -19,7 +19,7 @@ const open = (props: Partial<VisualEditorProps>) => mountEditor(q, q.seedDocumen
 describe('strings on the mounted surface', () => {
 	it('renders an overridden accessible name and leaves the rest English', () => {
 		const { target } = open({
-			strings: { addCard: 'Ajouter une carte' }
+			strings: { addCard: () => 'Ajouter une carte' }
 		});
 
 		// The one queried stands on the rule over the first card, which draws no words, so the
@@ -61,10 +61,10 @@ describe('strings on the mounted surface', () => {
 	});
 
 	it('re-renders when the wording changes under a live mount', () => {
-		const { target, props } = open({ strings: { addCard: 'FIRST' } });
+		const { target, props } = open({ strings: { addCard: () => 'FIRST' } });
 		expect(target.querySelector('.qm-add-btn')?.getAttribute('aria-label')).toBe('FIRST');
 
-		props.strings = { addCard: 'SECOND' };
+		props.strings = { addCard: () => 'SECOND' };
 		flushSync();
 		expect(target.querySelector('.qm-add-btn')?.getAttribute('aria-label')).toBe('SECOND');
 	});

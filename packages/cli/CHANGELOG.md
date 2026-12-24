@@ -12,10 +12,16 @@
 
 ### Changed
 
+- **Quillmark App's head is quieter.** Copy link and Print are words alone, and Download is outlined where it was filled, so `--qm-accent` no longer colors it. The site's `description` shows on hovering its name, and in the ⋯ menu on a phone, where it stood under the name.
+- **A document can be named before its first edit**, and an unnamed one goes by its form's name, where it went by the day it was made.
+- **On a phone, Download stands beside the finished page**, where it was only in the ⋯ menu.
+- **A failure of the preview is said in plain words**, above the pages rather than over them.
 - **`quillmark init` lays a letter from Mark Downscott of Birdorbs Paper Company.** The example is about a thermostat; the fields and the page are the same.
 
 ### Fixed
 
+- **A field that needs fixing is said beside the page, and no longer goes out as its old value.** A date such as February 31 turned its field red while the page, the PDF and a copied link kept the date before it, unsaid. The page now says "1 field needs fixing", and pressing that, Download, Print or Copy link goes to the field.
+- **An empty table's Add no longer touches the edge of a phone's screen.**
 - **Quillmark App keeps what was typed just before a reload or a close.** A page closed or reloaded within half a second of a keystroke lost what was typed since the last save, and typing without a pause was not saved until it paused. A number, an equation or a note still being typed as the page closes is saved too.
 - **A document the browser had no room to save is no longer dropped by opening another.** The tab holds it, the drawer lists it, the head names it, and it is saved once there is room.
 - **Saving recovers from a storage connection the browser dropped.** Every save after it was refused until a reload.

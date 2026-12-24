@@ -1635,6 +1635,11 @@
 		min-height: var(--_qm-box-line);
 		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
 	}
+	@media (hover: none) {
+		.qm-tile > .qm-array-table + .qm-array-foot {
+			padding-inline-start: calc(var(--_qm-space-3) - 2 * var(--_qm-space) + var(--_qm-nest));
+		}
+	}
 	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
 		padding-inline: 0;
 		margin-inline-start: calc(-1 * var(--_qm-space));

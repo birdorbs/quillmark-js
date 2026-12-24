@@ -12,7 +12,7 @@ const HOLDS = `holds(${JSON.stringify(TYPED)})`;
 
 const SEEN = inPage(`
 	const mounted = (await until(field)) !== null;
-	return { mounted, kept: by('doc-name') !== null, holds: ${HOLDS} };
+	return { mounted, kept: kept(), holds: ${HOLDS} };
 `);
 
 /** Open the drawer and list its documents by whether each is marked as on screen. */
@@ -28,7 +28,7 @@ const LISTED = inPage(`
 const LEFT = `{
 	toast: by('undo-toast') !== null,
 	rows: document.querySelectorAll('[data-testid="drawer-open"]').length,
-	kept: by('doc-name') !== null,
+	kept: kept(),
 	holds: ${HOLDS}
 }`;
 
@@ -36,13 +36,13 @@ const LEFT = `{
 const DELETE = inPage(`
 	by('drawer-more').click();
 	(await until(() => document.querySelector(':popover-open [data-testid="drawer-delete"]'))).click();
-	await until(() => by('undo-toast') && !by('doc-name') && field());
+	await until(() => by('undo-toast') && !kept() && field());
 	return ${LEFT};
 `);
 
 const UNDO = inPage(`
 	by('undo').click();
-	await until(() => by('doc-name') && ${HOLDS});
+	await until(() => kept() && ${HOLDS});
 	return ${LEFT};
 `);
 

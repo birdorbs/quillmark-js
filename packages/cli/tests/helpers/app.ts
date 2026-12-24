@@ -45,6 +45,7 @@ export const inPage = (body: string): string => `(async () => {
 	};
 	const pause = (ms) => new Promise((wake) => setTimeout(wake, ms));
 	const by = (id) => document.querySelector('[data-testid="' + id + '"]');
+	const kept = () => by('doc-name')?.hasAttribute('data-kept') ?? false;
 	const pane = () => document.querySelector('.qm-pane');
 	const field = () =>
 		[...(pane()?.querySelectorAll('[contenteditable="true"]') ?? [])]

@@ -48,16 +48,14 @@ it('draws a chosen picture, keeps it across a reload, and refuses a file that is
 			await page.evaluate(
 				choose(
 					`Uint8Array.from(atob('${PNG_BASE64}'), (c) => c.charCodeAt(0))`,
-					`${DRAWN} && by('doc-name')`
+					`${DRAWN} && kept()`
 				)
 			),
 			'the picture is drawn and the head names the document'
 		).toEqual({ answered: true, drawn: true });
 		await page.reload();
 		expect(
-			await page.evaluate(
-				inPage(`return (await until(() => ${DRAWN} && by('doc-name'))) !== null;`)
-			),
+			await page.evaluate(inPage(`return (await until(() => ${DRAWN} && kept())) !== null;`)),
 			'a reload draws it again'
 		).toBe(true);
 		expect(
