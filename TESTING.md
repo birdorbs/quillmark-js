@@ -6,4 +6,4 @@ A committed browser assertion takes one of two shapes. **Presence against absenc
 
 No assertion, browser or node, restates a value another file defines, such as a size, a color token, or a count of a fixture's fields: it fails on the next edit there, and the fix is pasting the new value.
 
-The committed browser tests are `packages/cli/tests/*.browser.test.ts`, each over a built site through `scripts/browser.mjs`. They cover what node cannot: what the drawer keeps across a reload, typing into an editor, a file saved and dropped back, a page opened from disk.
+The committed browser tests are `packages/cli/tests/*.browser.test.ts`, each over a built app through `scripts/browser.mjs`. Each file opens with what it drives.
