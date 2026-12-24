@@ -16,6 +16,9 @@
 
 - **A screen reader hears a dropdown's value, and each option as the arrows reach it.** The closed dropdown is a `combobox`, where it was a button that said its label alone. A test that finds one with `getByRole('button')` looks for `combobox`.
 - **A closed record is spoken with the words it shows**, `Authors, item 1, Martin Haug`, where it was its number alone.
+- **In Firefox, a click from a table's cell into the text beside the table lands where it was pressed.** The caret went back to where it stood before the cell, so what was typed next went there.
+- **Cells selected by a drag stay selected in Safari**, where the drag could end with none, and typing after one lands in the cell the drag began in, where Firefox dropped it.
+- **An equation on its own line has the same gap under it in Firefox** as in other browsers.
 
 ## v0.57.0 - 2026-12-23
 

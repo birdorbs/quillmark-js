@@ -375,12 +375,14 @@ li.ProseMirror-selectednode::after {
 	--_end: 1;
 }
 /* The caret's line after an equation that ends its paragraph is the gap below it, so the text
-   under stands as far off as the text over. */
-.ProseMirror p:has(> .qm-atom-display + .ProseMirror-separator) {
+   under stands as far off as the text over. Firefox takes no separator there, only the break. */
+.ProseMirror p:has(> .qm-atom-display + :is(.ProseMirror-separator, .ProseMirror-trailingBreak)) {
 	/* mint: the line is a gap and not a line of type */
 	line-height: var(--_qm-space-3);
 }
-.ProseMirror p:has(> .qm-atom-display + .ProseMirror-separator) + * {
+.ProseMirror
+	p:has(> .qm-atom-display + :is(.ProseMirror-separator, .ProseMirror-trailingBreak))
+	+ * {
 	margin-top: 0;
 }
 .ProseMirror .qm-atom > [data-qm-island='math'] {

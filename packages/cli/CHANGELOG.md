@@ -15,7 +15,7 @@
 - **Saving recovers from a storage connection the browser dropped.** Every save after it was refused until a reload.
 - **What is typed while `serve --watch` repacks stays.** An edit made while the page fetched the new quills was dropped, and two repacks close together put the example back in the document's place.
 - **Typing in a long document no longer waits for the page.** Quillmark App lays the page out in a Web Worker, so a key lands while it compiles. A site that sets a Content-Security-Policy must allow `worker-src 'self'`. The page `build --single-file` writes still compiles as it did, since a file opened from disk can start no Worker.
-- **The keyboard keeps its place when a document opens or goes.** Opening, starting or duplicating a document moves the focus to the editor, and deleting one moves it to the next row, where each sent a keyboard back to the top of the page.
+- **The keyboard keeps its place when a document opens or goes.** Opening, starting or duplicating a document moves the focus to the editor, and deleting one moves it to the next row, where each sent a keyboard back to the top of the page. Picking the document already open moves it there too.
 - **A screen reader hears the app's messages**, such as "Link copied", "Not saved" and the reason a page did not compile, and a message with a button stays while the pointer or the focus is on it.
 
 ## v0.207.0 - 2026-12-23

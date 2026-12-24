@@ -439,8 +439,9 @@ function washed(field: FieldController): string[] {
 
 /** Sweep a block: press in one cell and travel to another, which is the one gesture
  *  that turns a caret into a selection. The moves are dispatched on the document, where
- *  the view listens, and the boxes are the stubbed geometry `layout` installed. */
-function sweep(field: FieldController, from: number, to: number): void {
+ *  the view listens, and the boxes are the stubbed geometry `layout` installed. `arrive`
+ *  runs over the last cell, before the release. */
+function sweep(field: FieldController, from: number, to: number, arrive?: () => void): void {
 	const boxes = field.el.querySelectorAll('.qm-table-cell');
 	const at = (i: number) => {
 		const r = boxes[i].getBoundingClientRect();
@@ -466,6 +467,7 @@ function sweep(field: FieldController, from: number, to: number): void {
 			})
 		);
 	}
+	arrive?.();
 	document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 }
 
@@ -1506,6 +1508,17 @@ describe('a grip holds a line and a sweep holds cells', () => {
 			['a1', 'a2'],
 			['b1', 'b2']
 		]);
+		field.destroy();
+	});
+
+	it('a sweep outlives the browser moving the focus along it, and gives the caret back', () => {
+		const { field } = tableLeaf(LETTERED);
+		layout(field);
+		sweep(field, 2, 5, () => cellViews(field)[5]!.focus());
+		expect(washed(field)).toEqual(['1,0', '1,1', '2,0', '2,1']);
+		expect(cellViews(field).indexOf(caret(field))).toBe(2);
+		expect(getSelection()!.isCollapsed).toBe(true);
+		expect(cellViews(field)[2]!.dom.contains(getSelection()!.anchorNode)).toBe(true);
 		field.destroy();
 	});
 

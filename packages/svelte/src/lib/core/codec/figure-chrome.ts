@@ -371,13 +371,39 @@ export function figureChromePlugin(strings: () => FigureStrings): Plugin<number 
 				if (cell !== cellKey.getState(view.state))
 					view.dispatch(view.state.tr.setMeta(cellKey, { cell }));
 			};
+			const doc = view.dom.ownerDocument;
+			let settled: ReturnType<typeof setTimeout> | undefined;
+			const holdsCaret = () => {
+				const at = doc.getSelection()?.anchorNode;
+				const el = at instanceof Element ? at : at?.parentElement;
+				return el?.closest('.ProseMirror') === view.dom;
+			};
+			// PM reads the caret in this same event, so what follows it dispatches over the new one.
+			const moved = () => {
+				if (!holdsCaret()) return;
+				stop();
+				settled = setTimeout(() => say(null));
+			};
+			const stop = () => {
+				clearTimeout(settled);
+				doc.removeEventListener('selectionchange', moved);
+			};
 			const focused = (e: FocusEvent) => {
-				if (!(e.target as HTMLElement).closest('.qm-figure-chrome')) say(cellOf(e.target));
+				if ((e.target as HTMLElement).closest('.qm-figure-chrome')) return;
+				stop();
+				const cell = cellOf(e.target);
+				// Firefox moves the caret before the focus and the state hears of it after both, so a
+				// dispatch here would draw the state's old caret over the one just pressed.
+				if (cell === null && holdsCaret()) doc.addEventListener('selectionchange', moved);
+				else say(cell);
 			};
 			view.dom.addEventListener('focusin', focused);
 			return {
 				update: () => bar?.sync(),
-				destroy: () => view.dom.removeEventListener('focusin', focused)
+				destroy: () => {
+					stop();
+					view.dom.removeEventListener('focusin', focused);
+				}
 			};
 		}
 	});
