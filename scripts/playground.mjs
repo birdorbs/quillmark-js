@@ -1,8 +1,17 @@
-// The public playground (playground/README.md): gated, built from the worktree's packages, and given the
-// link-preview tags and static files the app does not write.
+// The public playground (playground/README.md): its quills fetched from quillmark, gated, built from the
+// worktree's packages, and given the link-preview tags and static files the app does not write.
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	cpSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,11 +19,43 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYGROUND = join(ROOT, 'playground');
 const OUT = join(PLAYGROUND, 'dist');
 const SITE = 'https://play.quillmark.dev/';
+/** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
+const FIXTURES = { invoice: 'invoice', status_report: 'status_report', paper: 'ieee_paper' };
 
 const quillmark = (...args) =>
 	execFileSync(process.execPath, [join(ROOT, 'packages/cli/dist/bin/quillmark.js'), ...args], {
 		stdio: 'inherit'
 	});
+
+const { devDependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const tag = `v${devDependencies['@quillmark/wasm']}`;
+const repo = mkdtempSync(join(tmpdir(), 'playground-'));
+try {
+	const args = [
+		'-c',
+		'advice.detachedHead=false',
+		'clone',
+		'--quiet',
+		'--depth=1',
+		'--branch',
+		tag
+	];
+	execFileSync('git', [...args, 'https://github.com/birdorbs/quillmark.git', repo], {
+		stdio: 'inherit'
+	});
+	for (const [name, fixture] of Object.entries(FIXTURES)) {
+		const quill = join(PLAYGROUND, 'quills', name);
+		rmSync(quill, { recursive: true, force: true });
+		cpSync(join(repo, 'crates/fixtures/resources/quills', fixture), quill, { recursive: true });
+		for (const version of readdirSync(quill)) {
+			const at = join(quill, version, 'Quill.yaml');
+			const yaml = readFileSync(at, 'utf8');
+			writeFileSync(at, yaml.replace(`name: ${fixture}\n`, `name: ${name}\n`));
+		}
+	}
+} finally {
+	rmSync(repo, { recursive: true, force: true });
+}
 
 quillmark('check', PLAYGROUND);
 quillmark('build', '--config', join(PLAYGROUND, 'app.yaml'), '--out', OUT);

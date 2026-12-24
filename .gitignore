@@ -28,6 +28,10 @@ packages/cli/client/public/quiver/
 # The app laid out beside a built quiver, the way a deploy serves it (`npm run site`).
 /site/
 
+# The playground's quills that `npm run playground` fetches from quillmark.
+/playground/quills/*
+!/playground/quills/letter/
+
 # dotenv environment variable files
 .env
 .env.*

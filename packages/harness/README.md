@@ -4,7 +4,7 @@ A private app that is not deployed: [play.quillmark.dev](https://play.quillmark.
 
 ## Routes
 
-- **`/`**: the editor and the preview on a workspace, with a quill picker and a download. It opens on `invoice`, the copy in `playground/quills/`. Pasted images live in memory until the page reloads.
+- **`/`**: the editor and the preview on a workspace, with a quill picker and a download. It opens on `invoice`, from `showcase/`. Pasted images live in memory until the page reloads.
 - **`/fill`**: `<Fill>`, which is experimental and in no published app, beside the editor over `sample_form`, a PDF form. `?solo` mounts Fill alone.
 - **`/surfaces`**: the preview and the editor with no workspace, each over its own document.
 
