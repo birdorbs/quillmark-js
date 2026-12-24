@@ -423,8 +423,10 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		},
 		save,
 		async leave() {
-			while (flushing) await flushing;
-			await save();
+			// An edit made while the save is out is sent before the session lets go of the log.
+			do {
+				await save();
+			} while (flushing);
 			if (!ended) {
 				ended = true;
 				stop();

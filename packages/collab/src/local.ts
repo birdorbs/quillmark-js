@@ -155,7 +155,12 @@ export function localLog(opts: LocalLogOpts): Required<SessionLog> {
 					// An entry that is no update merges with nothing, so every entry stays as it stands.
 				}
 				if (merged) {
-					write(epoch, from, to, merged);
+					try {
+						write(epoch, from, to, merged);
+					} catch {
+						// No room for the merged entry beside those it merges, which hold every edit.
+						return 'appended';
+					}
 					for (const e of all) storage.removeItem(e.key);
 				}
 			}
