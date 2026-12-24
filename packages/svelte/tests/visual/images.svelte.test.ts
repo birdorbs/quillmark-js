@@ -2,12 +2,12 @@
 // With a host’s store, an `image` field takes a picture into it and commits `{src, alt}`, and a
 // pasted PNG lands in a block leaf as an image island under the key the store minted.
 import { describe, it, expect, afterEach } from 'vitest';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { TextSelection } from 'prosemirror-state';
 import type { EditorError } from '$lib/core';
 import {
 	activeView,
@@ -15,6 +15,7 @@ import {
 	leaf,
 	mountEditor,
 	mountInner,
+	press,
 	settle,
 	unmountAll
 } from '../helpers/surface.svelte.js';
@@ -227,6 +228,31 @@ describe('a pasted image', () => {
 		expect(errors.map((e) => e.code)).toEqual(['image-key-invalid']);
 		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
 		expect(doc.toMarkdown()).not.toContain('![');
+	});
+
+	it('takes its alt text from the input Enter opens on the selected picture', async () => {
+		const store = memory();
+		q = quillFromYaml(QUILL_YAML);
+		doc = q.parse(answering() + '\n![](img-1.png)\n');
+		await store.store(png());
+		const { target, editor } = mountInner(q, doc, { attachments: store });
+		await editor.focusField('main.body');
+		const view = activeView(editor);
+		let at = -1;
+		view.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'island_inline') at = pos;
+		});
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+		flushSync();
+		const input = target.querySelector<HTMLInputElement>('.qm-image-alt')!;
+		expect(input.hidden).toBe(false);
+		press(view.dom, 'Enter');
+		expect(document.activeElement).toBe(input);
+		input.value = ' A harbour ';
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(doc.toMarkdown()).toContain('![A harbour](img-1.png)');
+		expect(document.activeElement).not.toBe(input);
 	});
 
 	it('lands where it was pasted while the writer types on', async () => {
