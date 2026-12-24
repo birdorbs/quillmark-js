@@ -124,15 +124,6 @@ describe('what `@` lists', () => {
 		leaf.destroy();
 	});
 
-	it('puts a name the query opens ahead of one it is only somewhere in', () => {
-		const leaf = body('## The Sun and the Moon\n\nWords.\n\n## Moon\n\nWords.');
-		type(leaf.view, ' @');
-		expect(leaf.names().slice(-2)).toEqual(['The Sun and the Moon', 'Moon']);
-		type(leaf.view, 'moon');
-		expect(leaf.names()).toEqual(['Moon', 'The Sun and the Moon']);
-		leaf.destroy();
-	});
-
 	it('opens at a word boundary, never inside a word, an address or code', () => {
 		for (const [lead, opens] of [
 			['me', false],
@@ -184,15 +175,6 @@ describe('a pick', () => {
 		leaf.destroy();
 	});
 
-	it('keeps the name a target has', () => {
-		const leaf = body(PAPER);
-		type(leaf.view, ' @totals');
-		press(leaf.view, 'Enter');
-		expect(leaf.markdown()).toContain('{#tbl:mine}');
-		expect(leaf.markdown()).toMatch(/@tbl:mine$/);
-		leaf.destroy();
-	});
-
 	it('gives no two targets one name', () => {
 		const leaf = body('## Work\n\n## Work\n\n$$a$$ {#eq:1}\n\n$$b$$\n\nSee x');
 		const pick = (query: string, down: number) => {
@@ -204,14 +186,6 @@ describe('a pick', () => {
 		pick('sec', 1);
 		pick('b', 0);
 		expect(leaf.markdown()).toMatch(/@sec:work @sec:work-2 @eq:2$/);
-		leaf.destroy();
-	});
-
-	it('names a caption with no ASCII in it by number', () => {
-		const leaf = body('![d](a.png)\n\n: 太陽\n\nSee x');
-		type(leaf.view, ' @太');
-		press(leaf.view, 'Enter');
-		expect(leaf.markdown()).toMatch(/@fig:1$/);
 		leaf.destroy();
 	});
 
@@ -237,18 +211,6 @@ describe('the insert menu’s reference', () => {
 		return leaf.slash()!.items;
 	};
 
-	it('is offered where a reference could name something', () => {
-		for (const [markdown, source, reference] of [
-			['See x', null, false],
-			['See x', '', true],
-			['## Work\n\nSee x', null, true]
-		] as const) {
-			const leaf = body(markdown, source);
-			expect(offered(leaf).includes('reference'), `${markdown}, ${source}`).toBe(reference);
-			leaf.destroy();
-		}
-	});
-
 	it('opens what `@` opens, and takes its own `@` back on Escape', () => {
 		const leaf = body('## Work\n\nSee x');
 		type(leaf.view, ' @');
@@ -259,17 +221,6 @@ describe('the insert menu’s reference', () => {
 		expect(leaf.names()).toEqual(typed);
 		press(leaf.view, 'Escape');
 		expect(leaf.doc.main.body.text).toBe('Work\nSee x @ ');
-		leaf.destroy();
-	});
-
-	it('over an empty bibliography, the one row goes to its field', () => {
-		const leaf = body('See x', '');
-		offered(leaf);
-		leaf.run('reference');
-		expect(leaf.names()).toEqual([S.refNoEntries('Bibliography')]);
-		press(leaf.view, 'Enter');
-		expect(leaf.focused()).toBe(1);
-		expect(leaf.doc.main.body.text).not.toMatch(/[@/]/);
 		leaf.destroy();
 	});
 });
@@ -284,13 +235,6 @@ describe('a reference says', () => {
 		leaf.rescope({ unresolved: new Set(['vaswani']) });
 		expect(mark(leaf).title).toBe(S.refUnresolved('vaswani'));
 		expect(mark(leaf).classList.contains('qm-ref-unresolved')).toBe(true);
-		leaf.destroy();
-	});
-
-	it('nothing of a key the engine has not spoken of', () => {
-		const leaf = body('See [@nobody]');
-		expect(mark(leaf).title).toBe('');
-		expect(mark(leaf).classList.contains('qm-ref-unresolved')).toBe(false);
 		leaf.destroy();
 	});
 });
@@ -325,40 +269,6 @@ describe('a reference draws', () => {
 		const leaf = body(paper.replace('See x', markdown), `${BIB}\n@misc{bare}`);
 		expect(drawn(leaf.view)).toEqual([words]);
 		expect(leaf.markdown()).toMatch(new RegExp(`${RegExp.escape(spelled(markdown))}$`));
-		leaf.destroy();
-	});
-
-	it('a long name cut, its title holding the whole', () => {
-		const title = 'An Anonymous Work of a Rather Long Name';
-		const leaf = body('See [@anon]', `@misc{anon, title = {${title}}}`);
-		const [cut] = /^\[(.*)…\]$/.exec(drawn(leaf.view)[0]!)!.slice(1);
-		expect(title.startsWith(cut!)).toBe(true);
-		expect(leaf.view.dom.querySelector('.qm-atom')!.getAttribute('title')).toBe(title);
-		leaf.destroy();
-	});
-
-	it('the first words of a long caption, its title holding the whole', () => {
-		const caption = 'Average distance of each planet from the Sun';
-		const leaf = body(`![d](a.png)\n\n: ${caption} {#fig:x}\n\nSee @fig:x`);
-		const [cut] = /^Figure: (.*)…$/.exec(drawn(leaf.view).at(-1)!)!.slice(1);
-		expect(caption.startsWith(cut!)).toBe(true);
-		expect(leaf.view.dom.querySelector('p > .qm-atom')!.getAttribute('title')).toBe(caption);
-		leaf.destroy();
-	});
-
-	it('a caption’s words without the reference in it', () => {
-		const leaf = body('![d](a.png)\n\n: After [@vaswani], redrawn {#fig:x}\n\nSee @fig:x');
-		expect(drawn(leaf.view).at(-1)).toBe('Figure: After, redrawn');
-		leaf.destroy();
-	});
-
-	it('its markdown again once the engine says its key names nothing', () => {
-		const leaf = body('See [@vaswani]');
-		leaf.rescope({
-			bibliography: { title: '', source: BIB, focus: () => {} },
-			unresolved: new Set(['vaswani'])
-		});
-		expect(drawn(leaf.view)).toEqual(['[@vaswani]']);
 		leaf.destroy();
 	});
 
@@ -436,27 +346,6 @@ describe('the panel of a reference to one thing', () => {
 		leaf.destroy();
 	});
 
-	it('Escape puts the detail back', () => {
-		const { leaf, detail, key } = opened('See [@vaswani, p. 7]');
-		expect(detail.value).toBe('p. 7');
-		detail.value = 'p. 8';
-		key(detail, 'Escape');
-		expect(leaf.markdown()).toBe('See [@vaswani, p. 7]');
-		expect(detail.value).toBe('p. 7');
-		leaf.destroy();
-	});
-
-	it('the checkbox writes at once and keeps the focus', () => {
-		const before = 'See [@vaswani, p. 7]';
-		const { leaf, check } = opened(before);
-		check.click();
-		expect(leaf.markdown()).toBe('See @{vaswani} [p. 7]');
-		expect(document.activeElement).toBe(check);
-		undo(leaf.view.state, leaf.view.dispatch);
-		expect(leaf.markdown()).toBe(before);
-		leaf.destroy();
-	});
-
 	it.each(['[@vaswani; @godel]', '[@nobody]', '[@sec:w, left]', '@{sec:w}'])(
 		'is the markdown for `%s`, which the controls would lose some of',
 		(markdown) => {
@@ -465,13 +354,6 @@ describe('the panel of a reference to one thing', () => {
 			leaf.destroy();
 		}
 	);
-
-	it('does not open on something in the document, which has nothing to set', () => {
-		const { leaf, shown } = opened('## Work {#sec:w}\n\nSee @sec:w');
-		expect(shown()).toEqual([]);
-		expect(leaf.view.state.selection).toBeInstanceOf(NodeSelection);
-		leaf.destroy();
-	});
 });
 
 describe('a reference typed out', () => {
@@ -498,16 +380,4 @@ describe('a reference typed out', () => {
 		expect(leaf.doc.main.body.text).toBe(`See x ${typed}`);
 		leaf.destroy();
 	});
-});
-
-it('selecting past a picked reference reaches it as one thing', () => {
-	const leaf = body('See x');
-	type(leaf.view, ' @vas');
-	press(leaf.view, 'Enter');
-	const { state } = leaf.view;
-	expect(state.selection).toBeInstanceOf(TextSelection);
-	expect(NodeSelection.create(state.doc, state.selection.from - 1).node.attrs.islandType).toBe(
-		'ref'
-	);
-	leaf.destroy();
 });

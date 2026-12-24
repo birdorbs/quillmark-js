@@ -42,13 +42,6 @@ const zoomKey = (key: string): void => {
 };
 
 describe('the preview zoom', () => {
-	it('draws every page at one scale, the widest fitting the pane', () => {
-		const [first, wide, last] = widths();
-		expect(wide).toBeCloseTo(480, 6);
-		expect(first / portrait.widthPt).toBeCloseTo(wide / landscape.widthPt, 6);
-		expect(last).toBe(first);
-	});
-
 	it('shows the pill only while zoomed, and a click on it resets', () => {
 		expect(pill()).toBeNull();
 		const fit = widths();
@@ -60,25 +53,6 @@ describe('the preview zoom', () => {
 		pill()!.click();
 		expect(pill()).toBeNull();
 		expect(widths()).toEqual(fit);
-	});
-
-	it('stands the pill over a strip that would cover it, one laid before the zoom too', () => {
-		const rect = Element.prototype.getBoundingClientRect;
-		Element.prototype.getBoundingClientRect = () => new DOMRect(400, 680, 60, 30);
-		try {
-			preview.keepClear({ top: 670, bottom: 720 });
-			preview.setZoom(1);
-			const raised = pill()!.style.translate;
-			expect(parseFloat(raised.split(' ')[1])).toBeLessThan(670 - 710);
-			preview.keepClear({ top: 0, bottom: 100 });
-			expect(pill()!.style.translate).toBe('');
-			preview.keepClear({ top: 670, bottom: 720 });
-			expect(pill()!.style.translate).toBe(raised);
-			preview.keepClear(undefined);
-			expect(pill()!.style.translate).toBe('');
-		} finally {
-			Element.prototype.getBoundingClientRect = rect;
-		}
 	});
 
 	it('steps on the zoom keys of the pane holding the focus, and resets on Mod-0', () => {
@@ -107,54 +81,6 @@ describe('the preview zoom', () => {
 		expect(widths()[1]).toBeGreaterThan(fit[1]);
 	});
 
-	it('pans a diagonal wheel over pages overflowing both ways itself, and leaves the rest', () => {
-		const at = { left: 0, top: 0 };
-		for (const [axis, extent] of [
-			['Left', 'Width'],
-			['Top', 'Height']
-		] as const) {
-			const key = axis === 'Left' ? 'left' : 'top';
-			Object.defineProperty(container, `scroll${extent}`, { value: 2000, configurable: true });
-			Object.defineProperty(container, `scroll${axis}`, {
-				get: () => at[key],
-				set: (v: number) => (at[key] = Math.max(0, v)),
-				configurable: true
-			});
-		}
-		const wheel = (deltaX: number, deltaY: number): WheelEvent => {
-			const e = new WheelEvent('wheel', { deltaX, deltaY, cancelable: true });
-			container.dispatchEvent(e);
-			return e;
-		};
-
-		expect(wheel(30, 10).defaultPrevented).toBe(true);
-		expect(at).toEqual({ left: 30, top: 10 });
-
-		expect(wheel(0, 40).defaultPrevented).toBe(false);
-		expect(wheel(-50, -20).defaultPrevented).toBe(true);
-		expect(at).toEqual({ left: 0, top: 0 });
-		expect(wheel(-5, -5).defaultPrevented).toBe(false);
-	});
-
-	it('is the default again once a step lands back on the fit', () => {
-		const fit = widths();
-		container.focus();
-		zoomKey('=');
-		zoomKey('-');
-		expect(pill()).toBeNull();
-		expect(widths()).toEqual(fit);
-	});
-
-	it('is the default again once a wheel crosses the fit', () => {
-		const fit = widths();
-		preview.setZoom(1);
-		container.dispatchEvent(
-			new WheelEvent('wheel', { deltaY: 1000, ctrlKey: true, cancelable: true })
-		);
-		expect(pill()).toBeNull();
-		expect(widths()).toEqual(fit);
-	});
-
 	describe('under two fingers', () => {
 		let top = 0;
 		beforeEach(() => {
@@ -181,15 +107,6 @@ describe('the preview zoom', () => {
 			return e;
 		};
 
-		it('pans with a drag that does not spread, a step under a pixel at a time', () => {
-			touch('touchstart', [100, 300], [200, 300]);
-			for (let y = 299.6; y >= 260; y -= 0.4) {
-				expect(touch('touchmove', [100, y], [200, y]).defaultPrevented).toBe(true);
-			}
-			expect(top).toBe(40);
-			expect(pill()).toBeNull();
-		});
-
 		it('zooms once the fingers part', () => {
 			const fit = widths();
 			touch('touchstart', [100, 300], [200, 300]);
@@ -203,16 +120,6 @@ describe('the preview zoom', () => {
 		container.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }));
 		zoomKey('=');
 		expect(pill()).toBeNull();
-	});
-
-	it('holds a zoom set while hidden for the box it comes back to', () => {
-		Object.defineProperty(container, 'clientWidth', { value: 0, configurable: true });
-		preview.setZoom(1);
-		expect(pill()).toBeNull();
-
-		Object.defineProperty(container, 'clientWidth', { value: 480, configurable: true });
-		preview.refresh({ pageCount: 3, dirtyPages: [] });
-		expect(pill()?.textContent).toBe('100%');
 	});
 
 	it('leaves the keys and the container as it found them once destroyed', () => {

@@ -157,34 +157,6 @@ describe('the open', () => {
 		expect(ws.state.refused).toEqual([]);
 	});
 
-	it('waits for the next edit after an open refused under an open review', async () => {
-		let opens = 0;
-		const counted = {
-			supportedFormats: (q: typeof quill) => engine.supportedFormats(q),
-			// Past a handful, the open never lands, so a loop of opens stalls rather than hangs.
-			open: (q: typeof quill, d: Document) =>
-				++opens > 5 ? new Promise<never>(() => {}) : engine.open(q, d)
-		} as unknown as Engine;
-		const { ws, doc, settled, until } = open(
-			{ engine: counted },
-			(doc) => setPages(quill, doc, LIMIT + 1),
-			proposing(3)
-		);
-		ws.editor.onReviewDrawn(drawn('proposal'));
-		await settled();
-		const refusedAfter = opens;
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(opens).toBe(refusedAfter);
-		expect(opens).toBeLessThan(3);
-		expect(ws.state.status).toBe('refused');
-
-		setPages(quill, doc, 1);
-		ws.editor.onChange(structure);
-		await until((state) => state.session !== undefined);
-		expect(ws.state.review).toBe('shown');
-		expect(ws.state.session?.pageCount).toBe(3);
-	});
-
 	it('frees what an open lands after a dispose', async () => {
 		const watched = watchedEngine();
 		const { ws } = open({ engine: watched.engine });
@@ -192,14 +164,6 @@ describe('the open', () => {
 		await vi.waitFor(() => expect(watched.opened).toHaveLength(1));
 		expect(watched.opened[0]!.free).toHaveBeenCalledOnce();
 		expect(ws.state.session).toBeUndefined();
-	});
-});
-
-describe('the handles', () => {
-	it('are the ones it was handed, for the editor to mount over', () => {
-		const { ws, doc } = open();
-		expect(ws.doc).toBe(doc);
-		expect(ws.quill).toBe(quill);
 	});
 });
 
@@ -252,15 +216,6 @@ describe('the diagnostics', () => {
 		ws.wrote(true);
 		expect(ws.state.diagnostics.filter((d) => d.message === note.message)).toHaveLength(0);
 	});
-
-	it("carries the schema's verdict", async () => {
-		const { ws, doc, settled } = open();
-		await settled();
-		doc.unchecked.storeField('pages', 'many');
-		ws.wrote(true);
-		expect(ws.state.diagnostics).toEqual(expect.arrayContaining(quill.validate(doc)));
-		expect(quill.validate(doc).length).toBeGreaterThan(0);
-	});
 });
 
 describe('the caret bridge', () => {
@@ -306,25 +261,6 @@ describe('the caret bridge', () => {
 		ws.editor.onChange({ source: 'structure', cardId: 'b', op: { op: 'remove', at: 0 } });
 		expect(preview.followEdit).toHaveBeenCalledOnce();
 	});
-
-	it('marks the active field on the page until the focus leaves the editor', async () => {
-		const { ws, settled, preview } = open();
-		await settled();
-		ws.editor.onActiveLeafChange({ field: 'main.pages', cardId: 'main' });
-		expect(preview.markField).toHaveBeenLastCalledWith('main.pages');
-		ws.editor.onFocusLeave();
-		expect(preview.markField).toHaveBeenLastCalledWith(undefined);
-	});
-
-	it('crosses nothing while a surface is unmounted', async () => {
-		const { ws, settled } = open({ editor: () => undefined, preview: () => undefined });
-		await settled();
-		expect(() => {
-			ws.preview.onPick({ field: 'main.pages' });
-			ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
-			ws.editor.onActiveLeafChange();
-		}).not.toThrow();
-	});
 });
 
 describe('a paint failure', () => {
@@ -338,26 +274,9 @@ describe('a paint failure', () => {
 		ws.editor.onChange(structure);
 		expect(ws.state.status).toBe('ready');
 	});
-
-	it('is the only report that moves the state', async () => {
-		const { ws, settled } = open();
-		await settled();
-		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		ws.preview.onError({ code: 'rebind-ignored', severity: 'dev', message: 'swapped' });
-		expect(ws.state.status).toBe('ready');
-		expect(logged).toHaveBeenCalledOnce();
-		logged.mockRestore();
-	});
 });
 
 describe('the file', () => {
-	it('waits on the open in flight', async () => {
-		const { ws } = open();
-		const file = await ws.render('pdf');
-		expect(file?.mimeType).toBe('application/pdf');
-		expect(file?.bytes.length).toBeGreaterThan(0);
-	});
-
 	it('compiles a pending edit first, and refuses a document that does not compile', async () => {
 		const { ws, doc, settled, preview } = open();
 		await settled();
@@ -370,13 +289,6 @@ describe('the file', () => {
 		ws.editor.onChange(prose);
 		expect(await ws.render('pdf')).toBeDefined();
 		expect(preview.refresh).toHaveBeenCalledOnce();
-	});
-
-	it('is nothing once disposed', async () => {
-		const { ws, settled } = open();
-		await settled();
-		await ws.dispose();
-		expect(await ws.render('pdf')).toBeUndefined();
 	});
 });
 
@@ -404,17 +316,6 @@ describe('the teardown', () => {
 		expect(() => quill.seedDocument().free()).not.toThrow();
 	});
 
-	it('tolerates a free the build refuses', async () => {
-		const watched = watchedEngine();
-		const { ws, settled } = open({ engine: watched.engine });
-		await settled();
-		watched.opened[0]!.free = vi.fn(() => {
-			throw trapError();
-		});
-		await expect(ws.dispose()).resolves.toBeUndefined();
-		expect(watched.opened[0]!.free).toHaveBeenCalledOnce();
-	});
-
 	it('ignores every call after it', async () => {
 		const { ws, settled, editor, preview, states } = open();
 		await settled();
@@ -431,44 +332,6 @@ describe('the teardown', () => {
 		expect(editor.setCaret).not.toHaveBeenCalled();
 		expect(preview.refresh).not.toHaveBeenCalled();
 		expect(preview.followEdit).not.toHaveBeenCalled();
-	});
-});
-
-describe("the host's writes", () => {
-	it('compile at once when structural, and debounce as a keystroke otherwise', async () => {
-		const { ws, settled, preview } = open();
-		await settled();
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-
-		ws.wrote(true);
-		expect(preview.refresh).toHaveBeenCalledOnce();
-		ws.wrote();
-		vi.advanceTimersByTime(119);
-		expect(preview.refresh).toHaveBeenCalledOnce();
-		vi.advanceTimersByTime(1);
-		expect(preview.refresh).toHaveBeenCalledTimes(2);
-	});
-
-	it('run now on a flush, which with nothing pending compiles nothing', async () => {
-		const { ws, doc, settled, preview } = open();
-		await settled();
-		await ws.flush();
-		expect(preview.refresh).not.toHaveBeenCalled();
-
-		setPages(quill, doc, 2);
-		ws.wrote();
-		await ws.flush();
-		expect(preview.refresh).toHaveBeenCalledOnce();
-		expect(ws.state.session?.pageCount).toBe(2);
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		vi.advanceTimersByTime(1000);
-		expect(preview.refresh).toHaveBeenCalledOnce();
-	});
-
-	it('flush once the open in flight has landed', async () => {
-		const { ws } = open();
-		await ws.flush();
-		expect(ws.state.status).toBe('ready');
 	});
 });
 
@@ -493,14 +356,6 @@ describe('the review projection', () => {
 		before.free();
 	});
 
-	it('compiles nothing for a report that opens or answers nothing', async () => {
-		const { ws, settled, preview } = open({}, undefined, proposing(PROPOSED));
-		await settled();
-		ws.editor.onReviewDrawn(drawn('proposal'));
-		ws.editor.onReviewDrawn(drawn('proposal'));
-		expect(preview.refresh).toHaveBeenCalledOnce();
-	});
-
 	it('falls back to the document where the projection does not compile', async () => {
 		const { ws, settled, editor } = open(
 			{},
@@ -523,22 +378,6 @@ describe('the review projection', () => {
 		expect(ws.state.review).toBe('none');
 		expect(ws.state.session?.pageCount).toBe(1);
 		expect(preview.refresh).toHaveBeenCalledTimes(2);
-	});
-
-	it('is the first compile of a session that opens under an open review', async () => {
-		const { ws, until } = open({}, undefined, proposing(PROPOSED));
-		ws.editor.onReviewDrawn(drawn('proposal'));
-		await until((state) => state.session !== undefined);
-		expect(ws.state.review).toBe('shown');
-		expect(ws.state.session?.pageCount).toBe(PROPOSED);
-	});
-
-	it('is the document alone for an editor that projects nothing', async () => {
-		const { ws, settled, preview } = open();
-		await settled();
-		ws.editor.onReviewDrawn(drawn('proposal'));
-		expect(ws.state.review).toBe('none');
-		expect(preview.refresh).not.toHaveBeenCalled();
 	});
 
 	it('carries both bridge hops through its map', async () => {

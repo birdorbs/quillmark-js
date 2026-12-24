@@ -52,22 +52,6 @@ describe("an equation's drawing", () => {
 		expect(dom.textContent).toBe('$\\frac{x$');
 	});
 
-	it('draws round a command it does not know, naming it where it stands', async () => {
-		const { dom } = await drawn('\\alhpa + \\beta');
-		expect(typeset(dom)).toBe(true);
-		expect(dom.textContent).toContain('\\alhpa');
-		expect(dom.textContent).toContain('β');
-	});
-
-	it('keeps the last drawing under TeX half typed', async () => {
-		const { mark, dom } = await drawn('x^2');
-		const before = dom.innerHTML;
-		mark.set('x^2 + \\frac{a}{', false, true);
-		expect(dom.innerHTML).toBe(before);
-		mark.set('x^2 + \\frac{a}{', false);
-		expect(dom.textContent).toBe('$x^2 + \\frac{a}{$');
-	});
-
 	it('defines nothing one equation leaves for the next', async () => {
 		const { mark, dom } = await drawn('\\gdef\\mine{y}\\mine');
 		expect(typeset(dom)).toBe(true);

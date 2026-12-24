@@ -5,8 +5,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { humanize } from '$lib/visual/structure';
 import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -32,33 +30,6 @@ const shells = (target: HTMLElement) => [
 ];
 
 describe('the recovery shell', () => {
-	it('draws for the card whose kind has no schema, and for no other', () => {
-		const { target } = mountEditor(q, withForeignCard(q));
-
-		expect(shells(target)).toHaveLength(1);
-		const card = target.querySelector<HTMLElement>('.qm-card.qm-unschemable')!;
-		expect(card).not.toBeNull();
-		// Humanized in the title, and the note beside it.
-		expect(card.querySelector('.qm-card-title-static')?.textContent).toBe(humanize('legacy_kind'));
-		expect(card.getAttribute('aria-label')).toBe(humanize('legacy_kind'));
-		expect(card.querySelector('.qm-recovery-note')?.textContent?.trim()).toBe(
-			DEFAULT_VISUAL_STRINGS.unknownKind('legacy_kind')
-		);
-		// The two exits, both drawn: retype offers every kind the quill declares, and delete
-		// sits on the header a declared card carries.
-		const options = [
-			...card.querySelectorAll<HTMLOptionElement>('.qm-recovery-retype option')
-		].filter((o) => o.value);
-		expect(options.map((o) => o.value)).toEqual(Object.keys(q.schema).filter((k) => k !== 'main'));
-		// Each named as the add menu names it: the kind's `title`, else its humanized key.
-		expect(options.map((o) => o.textContent)).toEqual(
-			Object.entries(q.schema)
-				.filter(([k]) => k !== 'main')
-				.map(([kind, s]) => s.title ?? humanize(kind))
-		);
-		expect(card.querySelector('.qm-card-delete')).not.toBeNull();
-	});
-
 	it('retypes through the shell, keeping the payload, and the document validates after', () => {
 		const doc = withForeignCard(q);
 

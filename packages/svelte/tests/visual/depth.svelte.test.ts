@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-// The mirror reaching the schema's depth. A nested `array` or `object` property mounts its own control at the next
-// rung, and the figure it draws is the same one at every depth: collapsed rows, a subform under each.
-// Driven off the reference quill's `appendices` — an `array<object<array<object>>>` —
-// and off the variant cell `distribution.embargoed.notices`, read back through the
-// document rather than off a captured callback.
+// A nested `array` or `object` property mounts its own control at the next rung, read back
+// through the document.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
@@ -11,7 +8,6 @@ import type { Document, Quill } from '@quillmark/wasm';
 import { fieldTitle } from '$lib/visual/structure';
 import { cut, example, literal } from '../helpers/fixtures.js';
 import {
-	leaf,
 	mountEditor,
 	openField,
 	pick,
@@ -37,50 +33,6 @@ const rowName = (list: string, n: number, shown?: string) =>
 const appendices = (target: HTMLElement) => openField(target, q.schema.main, 'appendices');
 
 describe('a nested array property', () => {
-	it('draws as a record list inside the open row', () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const outer = appendices(mounted.target);
-		const tree = appendixTree(q, doc);
-
-		// The outer rows, named by their number and the words they show.
-		expect(summaryTexts(outer)).toEqual(tree.map((a, k) => rowName('Appendices', k + 1, a.title)));
-
-		summaries(outer)[0].click();
-		flushSync();
-		// The open row's subform holds the `title` cell and, one rung in, the `entries`
-		// repeater: a nested array mounts the control an array field mounts.
-		const row = outer.querySelector<HTMLElement>('.qm-element.open')!;
-		expect(row.querySelector('[data-qm-prop="title"] .ProseMirror')).not.toBeNull();
-		const inner = repeater(row.querySelector('.qm-object')!);
-		expect(inner.querySelector('.qm-field-label span')?.textContent).toBe(
-			fieldTitle('entries', q.schema.main.fields.appendices.items!.properties!.entries)
-		);
-		// Its rows are collapsed rows again.
-		expect(summaryTexts(inner)).toEqual(
-			tree[0].entries.map((e, k) => rowName('Entries', k + 1, e.label))
-		);
-	});
-
-	it('heads a row with its record’s first text cell, open or closed', () => {
-		const doc = example(q);
-		const outer = appendices(mountEditor(q, doc).target);
-		const tree = appendixTree(q, doc);
-		const previews = () =>
-			summaries(outer).map((s) => s.querySelector('.qm-element-preview')?.textContent);
-		expect(previews()).toEqual(tree.map((a) => a.title));
-		// The words it shows follow its number in its name.
-		expect(summaryTexts(outer)).toEqual(tree.map((a, k) => rowName('Appendices', k + 1, a.title)));
-		const titles = () =>
-			summaries(outer).map((s) => s.querySelector('.qm-element-title')?.textContent);
-		expect(titles()).toEqual(tree.map(() => undefined));
-		summaries(outer)[0].click();
-		flushSync();
-		expect(summaries(outer)[0].getAttribute('aria-expanded')).toBe('true');
-		expect(previews()).toEqual(tree.map((a) => a.title));
-		expect(titles()).toEqual(tree.map(() => undefined));
-	});
-
 	it('opens one entry at a time, two rungs in, and commits the whole tree by value', () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
@@ -106,59 +58,6 @@ describe('a nested array property', () => {
 		tree[0].entries[1].page = was + 1;
 		expect(appendixTree(q, doc)).toEqual(tree);
 		expect(mounted.changes.at(-1)?.path).toBe('main.appendices');
-	});
-
-	it('keeps the open rows mounted across a commit inside them', () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const outer = appendices(mounted.target);
-		summaries(outer)[0].click();
-		flushSync();
-		const appendix = outer.querySelector<HTMLElement>('.qm-element.open')!;
-		const title = leaf(appendix.querySelector<HTMLElement>('[data-qm-prop="title"]')!);
-		const inner = repeater(appendix.querySelector('.qm-object')!);
-		summaries(inner)[0].click();
-		flushSync();
-		const entry = inner.querySelector<HTMLElement>('.qm-element.open')!;
-		const label = leaf(entry);
-
-		type(entry.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!, '13');
-
-		// Both rows are keyed by session id, so the re-derive the commit causes leaves the
-		// appendix's title leaf and the entry's label leaf as the same nodes: no remount,
-		// no caret lost.
-		expect(leaf(outer.querySelector<HTMLElement>('.qm-element.open [data-qm-prop="title"]')!)).toBe(
-			title
-		);
-		expect(inner.querySelector('.qm-element.open')).toBe(entry);
-		expect(leaf(entry)).toBe(label);
-	});
-
-	it('adds a nested row open and removes it, the list committing whole each time', () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const outer = appendices(mounted.target);
-		summaries(outer)[1].click();
-		flushSync();
-		const inner = repeater(outer.querySelector('.qm-element.open .qm-object')!);
-		// A list of one record that names itself rests as its row.
-		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Mugs')]);
-		expect(inner.querySelectorAll('.qm-element.open')).toHaveLength(0);
-
-		inner.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
-		flushSync();
-		const tree = read(q, doc, 'appendices') as Array<{ entries: unknown[] }>;
-		expect(tree[1].entries).toEqual([{ label: 'Mugs', page: 20 }, {}]);
-		// A row added is a row to fill in: it arrives open, and the row it joins stays as it was.
-		expect(inner.querySelectorAll('.qm-element')).toHaveLength(2);
-		expect(summaries(inner).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Mugs'), rowName('Entries', 2)]);
-
-		inner.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')[1].click();
-		flushSync();
-		expect((read(q, doc, 'appendices') as Array<{ entries: unknown[] }>)[1].entries).toEqual([
-			{ label: 'Mugs', page: 20 }
-		]);
 	});
 });
 

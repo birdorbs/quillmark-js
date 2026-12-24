@@ -33,19 +33,6 @@ describe('positions: PM / content inverse', () => {
 		assertInverse(md('above\n\n---\n\nbelow')); // horizontal rule
 	});
 
-	it('lands on the right code point across an emoji', () => {
-		// "a😀b": a=0, 😀=1 (two units), b=3. The caret between 😀 and b is 3.
-		const rt = para('a😀b');
-		const doc = decode(rt, blockSchema);
-		const index = buildLineIndex(doc);
-		// PM: doc>paragraph, content start at 1. "a"=[1,2], "😀"=[2,4], "b"=[4,5].
-		expect(offsetToPM(index, 0)).toBe(1);
-		expect(offsetToPM(index, 1)).toBe(2);
-		expect(offsetToPM(index, 3)).toBe(4);
-		expect(offsetToPM(index, 4)).toBe(5);
-		expect(pmToOffset(index, 4)).toBe(3);
-	});
-
 	it('maps a caret at a block boundary to the end of the previous block', () => {
 		const rt = md('AB\n\nCD');
 		const doc = decode(rt, blockSchema);

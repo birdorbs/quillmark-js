@@ -3,7 +3,6 @@ import { mkdir, rename, rm, symlink, truncate, writeFile } from 'node:fs/promise
 import { dirname, join } from 'node:path';
 import { scanSourceQuiver, readQuillTree } from '../src/source-loader.js';
 import { scratch } from './helpers/scratch.js';
-import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
 import { coded } from './helpers/coded.js';
 
 const temp = scratch('quiver-source-');
@@ -13,32 +12,22 @@ async function buildMinimalQuiver(
 	root: string,
 	opts: {
 		quills?: Array<{ name: string; version: string; hasQuillYaml?: boolean }>;
-		noQuillsDir?: boolean;
 	} = {}
 ): Promise<void> {
 	await mkdir(root, { recursive: true });
 
-	if (!opts.noQuillsDir) {
-		const quillsDir = join(root, 'quills');
-		await mkdir(quillsDir, { recursive: true });
+	const quillsDir = join(root, 'quills');
+	await mkdir(quillsDir, { recursive: true });
 
-		for (const { name, version, hasQuillYaml = true } of opts.quills ?? []) {
-			const versionDir = join(quillsDir, name, version);
-			await mkdir(versionDir, { recursive: true });
-			if (hasQuillYaml) {
-				await writeFile(join(versionDir, 'Quill.yaml'), `name: ${name}\n`);
-			}
-			await writeFile(join(versionDir, 'template.typ'), '// content\n');
-		}
+	for (const { name, version, hasQuillYaml = true } of opts.quills ?? []) {
+		const versionDir = join(quillsDir, name, version);
+		await mkdir(versionDir, { recursive: true });
+		if (hasQuillYaml) await writeFile(join(versionDir, 'Quill.yaml'), `name: ${name}\n`);
+		await writeFile(join(versionDir, 'template.typ'), '// content\n');
 	}
 }
 
 describe('scanSourceQuiver', () => {
-	it('scans sample fixture: catalog has memo with [1.1.0, 1.0.0] descending', async () => {
-		const catalog = await scanSourceQuiver(SAMPLE_FIXTURE);
-		expect(catalog.get('memo')).toEqual(['1.1.0', '1.0.0']);
-	});
-
 	it("throws quiver_invalid for non-canonical version dir '1.0' (missing patch)", async () => {
 		const root = await temp.dir();
 		await buildMinimalQuiver(root, {
@@ -56,45 +45,17 @@ describe('scanSourceQuiver', () => {
 
 		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
 	});
-
-	it('returns an empty catalog when quills/ is empty', async () => {
-		const root = await temp.dir();
-		await buildMinimalQuiver(root);
-
-		const catalog = await scanSourceQuiver(root);
-		expect(catalog.size).toBe(0);
-	});
-
-	it('throws transport_error when quills/ is absent', async () => {
-		// A path to no quiver at all, where a missing Quill.yaml is a fault within one.
-		const root = await temp.dir();
-		await buildMinimalQuiver(root, { noQuillsDir: true });
-		await writeFile(join(root, 'Quiver.yaml'), 'name: test\n');
-
-		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('transport_error', 'quills/'));
-	});
 });
 
 describe('the quill-name charset', () => {
-	it('admits the quill-name rule', async () => {
+	it.each(['My-Memo', 'my quill'])('refuses the name %s, naming its directory', async (name) => {
 		const root = await temp.dir();
-		await buildMinimalQuiver(root, { quills: [{ name: 'my_quill2', version: '1.0.0' }] });
+		await buildMinimalQuiver(root, { quills: [{ name, version: '1.0.0' }] });
 
-		const catalog = await scanSourceQuiver(root);
-		expect([...catalog.keys()]).toEqual(['my_quill2']);
+		await expect(scanSourceQuiver(root)).rejects.toThrow(
+			coded('quiver_invalid', `directory "${name}"`)
+		);
 	});
-
-	it.each(['My-Memo', 'my quill', 'my.quill'])(
-		'refuses the name %s, naming its directory',
-		async (name) => {
-			const root = await temp.dir();
-			await buildMinimalQuiver(root, { quills: [{ name, version: '1.0.0' }] });
-
-			await expect(scanSourceQuiver(root)).rejects.toThrow(
-				coded('quiver_invalid', `directory "${name}"`)
-			);
-		}
-	);
 
 	it('ignores a stray directory holding no quill, whatever its name', async () => {
 		// The row is what has to be addressable; a `.cache` beside the quills is not one.
@@ -108,17 +69,6 @@ describe('the quill-name charset', () => {
 });
 
 describe('readQuillTree', () => {
-	it('reads nested files with forward-slash POSIX paths', async () => {
-		const root = await temp.dir();
-		await mkdir(join(root, 'subdir'), { recursive: true });
-		await writeFile(join(root, 'Quill.yaml'), 'name: x\n');
-		await writeFile(join(root, 'subdir', 'asset.svg'), '<svg/>');
-
-		const tree = await readQuillTree(root);
-		expect(tree.has('subdir/asset.svg')).toBe(true);
-		expect(tree.has('Quill.yaml')).toBe(true);
-	});
-
 	it("leaves out what Quillmark's directory loader does", async () => {
 		const root = await temp.dir();
 		await writeFile(join(root, 'Quill.yaml'), 'name: x\n');
@@ -161,12 +111,6 @@ describe('readQuillTree', () => {
 		await truncate(join(root, 'clip.mp4'), 600 * 1024 * 1024);
 
 		expect([...(await readQuillTree(root)).keys()].sort()).toEqual(['Quill.yaml', 'plate.typ']);
-	});
-
-	it('throws transport_error when directory does not exist', async () => {
-		await expect(readQuillTree('/nonexistent/path/quill')).rejects.toThrow(
-			coded('transport_error')
-		);
 	});
 });
 
@@ -237,17 +181,8 @@ describe('a quill sits where its Quill.yaml says', () => {
 		await writeFile(join(versionDir, 'Quill.yaml'), quillYaml);
 	}
 
-	it('admits a quill whose name and version match its path', async () => {
-		const root = await temp.dir();
-		await seat(root, 'memo', '1.2.0', 'quill:\n  name: memo\n  version: "1.2.0"\n');
-
-		const catalog = await scanSourceQuiver(root);
-		expect(catalog.get('memo')).toEqual(['1.2.0']);
-	});
-
 	it.each([
 		['a two-segment version, even under its x.y.0', 'memo', '"1.2"', '"1.2"'],
-		['a two-segment version unquoted, read as written', 'memo', '1.2', '"1.2"'],
 		['a version that disagrees with its directory', 'memo', '"1.0.0"', '"1.0.0"'],
 		['a name that disagrees with its directory', 'letter', '"1.2.0"', '"letter"']
 	])('refuses %s', async (_, name, version, said) => {

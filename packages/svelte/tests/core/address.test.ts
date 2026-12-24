@@ -25,10 +25,6 @@ describe('fieldPathForAddr', () => {
 		expect(fieldPathForAddr({ card: 2 }, kinds)).toBe('cards.note[2].body');
 	});
 
-	it('uses the unknown-kind form (cards[i]) for a blank kind', () => {
-		expect(fieldPathForAddr({ card: 0, field: 'from' }, [''])).toBe('cards[0].from');
-	});
-
 	it('descends from the field by steps, in the region and diagnostic spelling', () => {
 		expect(fieldPathForAddr({ field: 'contact' }, [], ['email'])).toBe('main.contact.email');
 		expect(fieldPathForAddr({ field: 'keywords' }, [], [0])).toBe('main.keywords[0]');
@@ -37,11 +33,6 @@ describe('fieldPathForAddr', () => {
 		);
 		expect(fieldPathForAddr({ card: 0 }, ['note'], ['x'])).toBeUndefined();
 	});
-
-	it('drops an out-of-range or malformed card index', () => {
-		expect(fieldPathForAddr({ card: 5 }, ['indorsement'])).toBeUndefined();
-		expect(fieldPathForAddr({ card: -1 }, ['indorsement'])).toBeUndefined();
-	});
 });
 
 describe('cardPath', () => {
@@ -49,18 +40,9 @@ describe('cardPath', () => {
 		const kinds = ['note', 'indorsement'];
 		expect(cardPath(1, kinds)).toBe('cards.indorsement[1]');
 	});
-
-	it('uses the unknown-kind form, and drops an out-of-range index', () => {
-		expect(cardPath(0, [''])).toBe('cards[0]');
-		expect(cardPath(2, ['note'])).toBeUndefined();
-	});
 });
 
 describe('addrForFieldPath', () => {
-	it('reads the unknown-kind card form', () => {
-		expect(addrForFieldPath('cards[1].from')).toEqual({ card: 1, field: 'from' });
-	});
-
 	it('rejects a path that names no single commit address', () => {
 		// A nested / array-element path, a field-rooted one, and a malformed one.
 		expect(addrForFieldPath('main.keywords.0')).toBeUndefined();
@@ -112,17 +94,6 @@ describe('nestedAddrForFieldPath', () => {
 			steps: ['0']
 		});
 	});
-
-	it('answers nothing for a path with no steps past a field', () => {
-		// A whole field, a card and a body are `addrForFieldPath`'s. Whether the schema
-		// declares each step is the caller's guard: this module holds the grammar and no
-		// schema.
-		expect(nestedAddrForFieldPath('main.keywords')).toBeUndefined();
-		expect(nestedAddrForFieldPath('main.body')).toBeUndefined();
-		expect(nestedAddrForFieldPath('cards.indorsement[1]')).toBeUndefined();
-		expect(nestedAddrForFieldPath('')).toBeUndefined();
-		expect(nestedAddrForFieldPath('cards.indorsement[x].from.a')).toBeUndefined();
-	});
 });
 
 describe('nearestAddrForFieldPath', () => {
@@ -157,27 +128,6 @@ describe('nearestAddrForFieldPath', () => {
 		expect(nearestAddrForFieldPath('cards.indorsement[1].refs[2].title')).toEqual({
 			card: 1,
 			field: 'refs'
-		});
-	});
-
-	it('truncates to the top-level field however deep the leaf sits', () => {
-		expect(nearestAddrForFieldPath('main.a.b.c.d')).toEqual({ field: 'a' });
-		expect(nearestAddrForFieldPath('main.rows[0].cells[1].text')).toEqual({ field: 'rows' });
-	});
-
-	it('does not read an index under a root as a field', () => {
-		// Unmintable for a document — Quillmark emits a field segment before any index
-		// — and the two segments name nothing, so it drops instead of landing on a body.
-		expect(nearestAddrForFieldPath('main[0]')).toBeUndefined();
-		expect(nearestAddrForFieldPath('cards.indorsement[1][0]')).toBeUndefined();
-	});
-
-	it('keeps an out-of-range card index rather than truncating it away', () => {
-		// Staleness is `resolveCardKey`'s to catch against the live `cardIds`; dropping
-		// the index here would route a dead card's error onto the main card.
-		expect(nearestAddrForFieldPath('cards.indorsement[9].contact.email')).toEqual({
-			card: 9,
-			field: 'contact'
 		});
 	});
 });

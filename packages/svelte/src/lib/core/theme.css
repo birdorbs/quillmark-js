@@ -1,6 +1,6 @@
 /* The one derivation: public dials in, a closed private scale out (THEMING.md).
    Everything below reads a rung rather than minting a value, which is this file's
-   whole reason for existing and what `check:style` holds everywhere else. Colour,
+   whole reason for existing; `check:style` holds colour to it everywhere else. Colour,
    geometry, type and motion are all derived here, so each is minted in one place
    instead of once per detached root.
 
@@ -344,8 +344,7 @@
 	/* One stroke width for every edge the chrome draws and every rule it ranks
 	   with: a control's, a floating surface's, a card's divider. A
 	   threshold rather than a rhythm choice, like the tap floor: a hairline is a
-	   hairline at any `--qm-space`, so neither derives from a dial. Both exist as rungs because
-	   `check:style`'s border-width axis can only hold a stroke against a token. */
+	   hairline at any `--qm-space`, so neither derives from a dial. */
 	--_qm-border-width: 1px;
 	/* Half a step over it: a blockquote's vertical, the edge of the field the focus is in,
 	   and the ring round the review item being answered. Half, because a whole step reads
@@ -366,8 +365,7 @@
 	--_qm-space-4: calc(var(--_qm-space) * 4);
 	--_qm-space-5: calc(var(--_qm-space) * 5);
 	/* A rung because the two axes are two decisions and the ladder alone cannot hold
-	   them together: `check:style`'s rhythm axis sees each box read a rung, never that
-	   they read the same one, which is the drift `visual/controls.css` already names
+	   them together: each box can read a rung and still not the same one, which is the drift `visual/controls.css` already names
 	   for the type half. Asymmetric because the vertical is what leading leaves once
 	   it has taken the line box, and the horizontal is how far in the text starts,
 	   which nothing else fixes. */
@@ -382,8 +380,7 @@
 	/* The nesting step: how far a subform stands in from the control that holds it, and
 	   what makes the depths read as a ladder rather than as indents that happen to look
 	   alike. A rung because the boxes holding that distance are in two components and
-	   `check:style`'s rhythm axis sees each of them read a rung, never that they read
-	   the same one — the case `--_qm-inset-control` above is cut for. */
+	   can each read a rung and still not the same one — the case `--_qm-inset-control` above is cut for. */
 	--_qm-nest: var(--_qm-space-3);
 	/* The numerals a list marker is given room for: two digits, so a tenth item's number
 	   stands inside the leaf as the first's does. In `ch`, so it tracks the face the

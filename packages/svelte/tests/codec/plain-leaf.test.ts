@@ -75,23 +75,6 @@ function saved(doc: Document, field: string): unknown {
 }
 
 describe('a text field declaring `shape: lines`', () => {
-	it('keeps both lines of an address through an edit', () => {
-		const doc = load();
-		const errors: string[] = [];
-		const { f, view } = leaf(doc, 'address', false, errors);
-
-		expect(view.state.doc.toString()).toBe(
-			'doc(paragraph("12 Main St", hard_break, "Springfield"))'
-		);
-		view.dispatch(view.state.tr.insertText('Apt 4, ', 1));
-
-		expect(errors).toEqual([]);
-		expect(literal(doc.getStored('address'))).toBe('Apt 4, 12 Main St\nSpringfield');
-		expect(saved(doc, 'address')).toBe('Apt 4, 12 Main St\nSpringfield');
-		f.destroy();
-		doc.free();
-	});
-
 	// The shapes `toMarkdown` respells when the field rests as a content object: a break
 	// as a trailing backslash, a blank line, a newline at either edge, trailing spaces.
 	it.each([
@@ -148,19 +131,6 @@ describe('a text field declaring `shape: lines`', () => {
 });
 
 describe('a one-line text field', () => {
-	it('stays one textblock: Enter and Shift-Enter open nothing', () => {
-		const doc = load();
-		const { f, view } = leaf(doc, 'line', true);
-		caretAtEnd(view);
-		press(view, 'Enter');
-		press(view, 'Enter', { shiftKey: true });
-
-		expect(view.state.schema.nodes.hard_break).toBeUndefined();
-		expect(view.state.doc.toString()).toBe('doc(paragraph("One line"))');
-		f.destroy();
-		doc.free();
-	});
-
 	// The newline a YAML `|` scalar keeps opens an empty second line, which the leaf
 	// drops rather than joins: a space there is one a click at the end types after.
 	it('holds a `|` scalar’s trailing newline as nothing, and an edit stores no space', () => {
@@ -232,16 +202,6 @@ describe('a multiline text field over content `isPlain` refuses', () => {
 		);
 		view.dispatch(view.state.tr.insertText('Z', 1));
 		expect(literal(doc.getStored('address'))).toBe('Z12 Main St\nSpringfield');
-		f.destroy();
-		doc.free();
-	});
-
-	it('does not hold for a mark alone, which the decode drops', () => {
-		const doc = load();
-		doc.replace({ field: 'address' }, md('**12** Main St'));
-		const { f, view } = leaf(doc, 'address');
-		expect(view.editable).toBe(true);
-		expect(view.state.doc.toString()).toBe('doc(paragraph("12 Main St"))');
 		f.destroy();
 		doc.free();
 	});

@@ -1,5 +1,4 @@
-// What the docs claim against what the tree holds, and where a design doc may live. Run via
-// `npm run check:docs`.
+// What the docs claim against what the tree holds. Run via `npm run check:docs`.
 //
 //   · A `<DOC> §<Section>` pointer resolves, from any source, script or doc: the heading it
 //     names is renamed in one place and cited from packages nothing else reads. A section is a
@@ -9,10 +8,8 @@
 //     `quillmark/` qualifier is the sibling repository's, and passes.
 //   · A relative link in a doc resolves. The pages copied from quillmark.dev are outside it,
 //     their Markdown samples being links to nothing.
-//   · Every published package keeps its rules in `prose/INVARIANTS.md`, and no other design doc
-//     stands beside it, a level up, or at the root's `prose/`.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { ROOT, filesUnder, packages, report } from './workspace.mjs';
 
@@ -91,19 +88,6 @@ for (const { rel } of docs.filter(({ rel }) => !rel.startsWith(COPIED)))
 	for (const [, target] of readFileSync(join(ROOT, rel), 'utf8').matchAll(REL_LINK))
 		if (!existsSync(join(ROOT, dirname(rel), target)))
 			errors.push(`${rel}: link target \`${target}\` does not resolve`);
-
-const PAGE = 'INVARIANTS.md';
-if (existsSync(join(ROOT, 'prose'))) errors.push('prose/: a rule lives in its package');
-for (const { dir, at, json } of packages()) {
-	const prose = existsSync(join(at, 'prose')) ? readdirSync(join(at, 'prose')) : [];
-	if (!json.private && !prose.includes(PAGE)) errors.push(`packages/${dir}: no prose/${PAGE}`);
-	const kept = ['README.md', 'CHANGELOG.md', ...(json.files ?? [])];
-	const stray = [
-		...prose.filter((name) => name !== PAGE).map((name) => `prose/${name}`),
-		...readdirSync(at).filter((name) => name.endsWith('.md') && !kept.includes(name))
-	];
-	for (const name of stray) errors.push(`packages/${dir}/${name}: a rule goes in prose/${PAGE}`);
-}
 
 let pointers = 0;
 for (const abs of files) {

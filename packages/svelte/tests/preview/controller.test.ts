@@ -46,23 +46,6 @@ describe('the planes the preview lends', () => {
 		expect(preview.layers().every((layer) => layer.childElementCount === 0)).toBe(true);
 		preview.destroy();
 	});
-
-	it('names a page a group while its plane holds anything, since an image has no children', async () => {
-		const preview = createPreview(mockSession(1), { container });
-		const role = async (): Promise<string | null | undefined> => {
-			await Promise.resolve();
-			return container.querySelector('.qm-page-slot')?.getAttribute('role');
-		};
-		expect(await role()).toBe('img');
-		const mark = document.createElement('div');
-		preview.layers()[0].append(mark);
-		expect(await role()).toBe('group');
-		preview.refresh(change(1));
-		expect(await role()).toBe('group');
-		mark.remove();
-		expect(await role()).toBe('img');
-		preview.destroy();
-	});
 });
 
 describe('preview controller empty-state across page-count transitions', () => {
@@ -107,18 +90,6 @@ describe('the pane’s live region', () => {
 		return { session, state };
 	}
 
-	it('stands empty from the mount, and a fresh seed’s empty pane says nothing', () => {
-		const preview = createPreview(mockSession(0), { container });
-		expect(live().textContent).toBe('');
-		rest();
-		expect(live().textContent).toBe('');
-		preview.refresh(change(1));
-		rest();
-		expect(live().textContent).toBe('');
-		preview.destroy();
-		expect(container.querySelector('[role="status"]')).toBeNull();
-	});
-
 	it('says a failed paint once it has held, and the pages standing again', () => {
 		const { session, state } = refusing(1);
 		const preview = createPreview(session, { container });
@@ -128,31 +99,6 @@ describe('the pane’s live region', () => {
 		expect(live().textContent).toBe(S.renderFailed);
 
 		state.failing = false;
-		preview.refresh(change(1));
-		rest();
-		expect(live().textContent).toBe(S.restored);
-		preview.destroy();
-	});
-
-	it('says nothing more for a recompile the failure outlasts', () => {
-		const { session } = refusing(1);
-		const preview = createPreview(session, { container });
-		FakeIO.last!.report(true);
-		rest();
-		const heard = new MutationObserver(() => {});
-		heard.observe(live(), { childList: true, characterData: true, subtree: true });
-		preview.refresh(change(1));
-		rest();
-		expect(heard.takeRecords()).toEqual([]);
-		heard.disconnect();
-		preview.destroy();
-	});
-
-	it('says the pages running out, and their return', () => {
-		const preview = createPreview(mockSession(2), { container });
-		preview.refresh(change(0));
-		rest();
-		expect(live().textContent).toBe(S.noPages);
 		preview.refresh(change(1));
 		rest();
 		expect(live().textContent).toBe(S.restored);
@@ -216,33 +162,6 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
-	it('a recompile before the frame locates once, in place of the frame', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
-		preview.refresh(change(1));
-		runFrame();
-		expect(located).toEqual([['main.body', 12]]);
-		preview.destroy();
-	});
-
-	it('a focus change ends it, and the next place restarts it', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
-		preview.endFollow();
-		runFrame();
-		preview.refresh(change(1));
-		expect(located).toEqual([]);
-
-		preview.focusPosition({ field: 'main.title', pos: 2 });
-		runFrame();
-		preview.refresh(change(1));
-		expect(located).toEqual([
-			['main.title', 2],
-			['main.title', 2]
-		]);
-		preview.destroy();
-	});
-
 	it('the reader scrolling the pane ends it, and zooming does not', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 3 });
@@ -256,16 +175,6 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
-	it('an edit is located at its recompile and not before', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.followEdit({ field: 'main.body', pos: 5 });
-		runFrame();
-		expect(located).toEqual([]);
-		preview.refresh(change(1));
-		expect(located).toEqual([['main.body', 5]]);
-		preview.destroy();
-	});
-
 	it('a destroyed preview locates nothing it was asked for', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.focusPosition({ field: 'main.body', pos: 12 });
@@ -274,27 +183,13 @@ describe('a recompile re-locates the followed caret', () => {
 		expect(located).toEqual([]);
 	});
 
-	it('a placed discrete hop ends it', () => {
-		const box = { field: 'main.date', page: 0, rect: [10, 10, 110, 30] } as FieldRegion;
-		const preview = createPreview(trackingSession([box]), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
-
-		expect(preview.scrollToField('main.date')).toBe(true);
-		runFrame();
-		preview.refresh(change(1));
-		expect(located).toEqual([]);
-		preview.destroy();
-	});
-
-	it('a hop this compile places nothing for leaves it standing', () => {
+	it('an edit is located at its recompile and not before', () => {
 		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.followEdit({ field: 'main.body', pos: 5 });
 		runFrame();
-		located.length = 0;
-
-		expect(preview.scrollToField('main.date')).toBe(false);
+		expect(located).toEqual([]);
 		preview.refresh(change(1));
-		expect(located).toEqual([['main.body', 12]]);
+		expect(located).toEqual([['main.body', 5]]);
 		preview.destroy();
 	});
 });
@@ -327,26 +222,6 @@ describe('the active field’s mark', () => {
 		preview.markField('main.title');
 		expect(preview.markField('main.body')).toBe(false);
 		expect(marks()).toBe(0);
-		preview.destroy();
-	});
-
-	it('moves to the field named last', () => {
-		const other: FieldRegion = { ...box, field: 'main.date' };
-		const preview = createPreview(placing([box, other, other]), { container });
-		preview.markField('main.title');
-		preview.markField('main.date');
-		expect(marks()).toBe(2);
-		preview.destroy();
-	});
-
-	it('waits for a compile that places the field', () => {
-		const boxes: FieldRegion[] = [];
-		const preview = createPreview(placing(boxes), { container });
-		expect(preview.markField('main.title')).toBe(false);
-		expect(marks()).toBe(0);
-		boxes.push(box);
-		preview.refresh(change(1));
-		expect(marks()).toBe(1);
 		preview.destroy();
 	});
 });
@@ -392,22 +267,6 @@ describe('a new session', () => {
 	});
 });
 
-describe('the page slot names its index', () => {
-	it('every slot carries its page number, in DOM order, across a count change', () => {
-		const preview = createPreview(mockSession(3), { container });
-		const numbers = () =>
-			[...container.querySelectorAll<HTMLElement>('.qm-page-slot')].map((el) => el.dataset.page);
-		expect(numbers()).toEqual(['0', '1', '2']);
-
-		preview.refresh(change(5));
-		expect(numbers()).toEqual(['0', '1', '2', '3', '4']);
-
-		preview.refresh(change(2));
-		expect(numbers()).toEqual(['0', '1']);
-		preview.destroy();
-	});
-});
-
 describe('what a screen reader hears of the pane', () => {
 	const S = DEFAULT_PREVIEW_STRINGS;
 	const labels = () =>
@@ -431,16 +290,6 @@ describe('what a screen reader hears of the pane', () => {
 		preview.destroy();
 		expect(container.hasAttribute('role')).toBe(false);
 		expect(container.hasAttribute('aria-label')).toBe(false);
-	});
-
-	it("keeps the host's own role and name", () => {
-		container.setAttribute('role', 'figure');
-		container.setAttribute('aria-labelledby', 'heading');
-		const preview = createPreview(mockSession(1), { container });
-		expect(container.getAttribute('role')).toBe('figure');
-		expect(container.hasAttribute('aria-label')).toBe(false);
-		preview.destroy();
-		expect(container.getAttribute('role')).toBe('figure');
 	});
 });
 

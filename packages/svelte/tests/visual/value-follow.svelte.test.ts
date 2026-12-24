@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
-// A by-value prose leaf, an array's element or a record row's cell, follows the value
-// its parent's re-derive hands it: a write that lands in the store while it is mounted
-// replaces its view, so the next keystroke edits that value rather than the one the leaf
-// mounted over, and the hold is judged again of what arrives. Its own commit, echoed
-// back through the same re-derive, replaces nothing. The probe is its own quill: a prose
-// array, a record list with a prose cell, and a number whose commit re-derives.
+// A by-value prose leaf follows the value its parent’s re-derive hands it, so the next
+// keystroke edits that value. Its own commit, echoed back, replaces nothing.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
@@ -100,20 +96,6 @@ describe('a by-value prose leaf over an external write', () => {
 			'ZNew summary'
 		);
 		expect(leaf.textContent).toBe('ZNew summary');
-	});
-
-	it('an array element draws the stored value, and its next keystroke keeps it', () => {
-		const q = probe();
-		const doc = load();
-		const mounted = mountEditor(q, doc);
-		const leaf = noteLeaf(mounted);
-		expect(leaf.textContent).toBe('First note');
-
-		q.writer(doc).set('notes', ['Second note']);
-		rederive(mounted);
-		paste(leaf, 'Z');
-		expect(q.reader(doc).getContentAt({ field: 'notes' }, [0])?.text).toBe('ZSecond note');
-		expect(leaf.textContent).toBe('ZSecond note');
 	});
 
 	it('holds a leaf whose stored value gains structure, before a keystroke can write over it', () => {

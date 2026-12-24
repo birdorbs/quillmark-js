@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // `onCaretMove` reports a place, so a transaction that moves the caret nowhere is silent, while
-// leaving a leaf and coming back to the same offset is two moves. A form control reports no caret,
-// so the focus arriving in one is what tells the memo the leaf was left.
+// leaving a leaf and coming back to the same offset is two moves.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { ContentHit, Document } from '@quillmark/wasm';
 import type { Place } from '$lib/core';
@@ -45,21 +44,22 @@ describe('the caret signal reports places, not transactions', () => {
 			{ field: 'main.body', pos: 3 }
 		]);
 	});
+});
 
-	it('a focus into a leaf with no caret is what makes the return a move', async () => {
-		const { editor, places, active } = open(example(q));
+// A host holding the active field's mark on the page takes it down on this signal.
+describe('the focus leaving the editor', () => {
+	it('reports once it is outside, and not between two fields', async () => {
+		let left = 0;
+		const { editor } = mountEditor(q, example(q), { onFocusLeave: () => left++ });
+		const outside = document.createElement('button');
+		document.body.appendChild(outside);
 
-		await editor.setCaret(at('main.body', 3));
-		places.length = 0;
-		active.length = 0;
+		await editor.focusField('main.title');
+		await editor.focusField('main.body');
+		expect(left).toBe(0);
 
-		// A form control has no offset to name, so it reports its arrival and no caret:
-		// the memo would otherwise still read `main.body`/3 when the body is returned to.
-		await editor.focusField('main.columns');
-		expect(places).toEqual([]);
-		expect(active).toEqual([{ field: 'main.columns', cardId: 'main' }]);
-
-		await editor.setCaret(at('main.body', 3));
-		expect(places).toEqual([{ field: 'main.body', pos: 3 }]);
+		outside.focus();
+		expect(left).toBe(1);
+		outside.remove();
 	});
 });

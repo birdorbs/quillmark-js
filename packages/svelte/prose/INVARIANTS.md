@@ -4,7 +4,7 @@ The rules a change to `@quillmark/svelte` must keep, the reason behind each, and
 
 ## Core vs chrome
 
-**The chrome is Svelte 5 throughout.** Every component compiles in runes mode, and where Svelte 5 names a successor to a Svelte 4 idiom, the code writes the successor. The compiler refuses half of the old forms and `check:svelte` the rest; the framework-free core is outside the rule and keeps its own listeners.
+**The chrome is Svelte 5 throughout.** Every component compiles in runes mode, and where Svelte 5 names a successor to a Svelte 4 idiom, the code writes the successor. The compiler refuses half of the old forms and review the rest; the framework-free core is outside the rule and keeps its own listeners.
 
 ## Packaging
 

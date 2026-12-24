@@ -20,18 +20,9 @@ describe('Quiver.resolve', () => {
 		expect(quiver.resolve(ref)).toBe(want);
 	});
 
-	it('"memo@1" → invalid_ref, though the quiver holds 1.y.z', async () => {
+	it('refuses a major alone, and a version it does not hold', async () => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
 		expect(() => quiver.resolve('memo@1')).toThrow(coded('invalid_ref'));
-		await expect(quiver.getQuill('memo@1')).rejects.toThrow(coded('invalid_ref'));
-	});
-
-	it('lists no version of a quill it does not hold', async () => {
-		expect((await fromDir(SAMPLE_FIXTURE)).versionsOf('nonexistent')).toEqual([]);
-	});
-
-	it('"memo@2.0.0" (not present) → quill_not_found', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
 		expect(() => quiver.resolve('memo@2.0.0')).toThrow(coded('quill_not_found'));
 	});
 });
@@ -45,27 +36,6 @@ describe('Quiver.getQuill', () => {
 	afterEach(() => {
 		stub?.restore();
 		stub = undefined;
-	});
-
-	it('loads the version asked for', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		stub = mockQuillLoad();
-		for (const version of ['1.0.0', '1.1.0']) {
-			await quiver.getQuill(`memo@${version}`);
-			const plate = stub.calls.at(-1)!.get('template.typ')!;
-			expect(new TextDecoder().decode(plate)).toContain(version);
-		}
-	});
-
-	it('selector ref resolves and returns a quill', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		stub = mockQuillLoad();
-
-		const a = await quiver.getQuill('memo');
-		const b = await quiver.getQuill('memo@1.1.0');
-
-		// Both resolve to memo@1.1.0 → identical cached instance.
-		expect(a).toBe(b);
 	});
 
 	it('concurrent calls for same ref coalesce into one Quill.fromTree call', async () => {

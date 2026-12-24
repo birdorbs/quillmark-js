@@ -12,8 +12,8 @@ export function rungStyle(node: Element): CSSStyleDeclaration {
 
 /**
  * A duration rung off `style`, in ms; `undefined` where the derivation is out of reach (an unstyled
- * root, or jsdom). No rung, no motion: a fallback would restate the scale where `check:style`
- * cannot read it.
+ * root, or jsdom). No rung, no motion: a fallback would restate the scale a second
+ * time.
  */
 export function rungMs(style: CSSStyleDeclaration, rung: string): number | undefined {
 	const raw = style.getPropertyValue(rung).trim();

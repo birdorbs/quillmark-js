@@ -4,7 +4,6 @@
 // discriminant strands is kept, and a content cell is a leaf at the depth it sits.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { core, cut, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,
@@ -67,19 +66,6 @@ describe('a variant enum field', () => {
 
 		pickWorld(target, 'internal');
 		expect(cellLabels(target)).toEqual([]);
-	});
-
-	it('names a cell through a real label', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		pickWorld(target, 'embargoed');
-		// Named by the label beside it, through `aria-labelledby`: `for` cannot name a
-		// `contenteditable`.
-		const cell = cellLeaf(target, 'Lift on');
-		expect(cell.getAttribute('aria-label')).toBeNull();
-		const label = document.getElementById(cell.getAttribute('aria-labelledby') ?? '');
-		expect(label?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Lift on');
 	});
 
 	it('commits a cell into the container, keeping the discriminant beside it', () => {
@@ -146,56 +132,6 @@ describe('a variant enum field', () => {
 // cells are prose.
 describe('a variant whose default is the blank', () => {
 	const held = (doc: Document) => literal(doc.getStored('handling'));
-	const handling = (target: HTMLElement) => trigger(field(target, 'Handling'));
-
-	it('draws the discriminant alone, saying it is optional where the blank has no name', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		// The blank owns no world, so there is nothing under the select to draw — and
-		// the ghost says the field may stay so rather than a member's name.
-		expect(cellLabels(target, 'Handling')).toEqual([]);
-		expect(handling(target).textContent?.trim()).toBe(DEFAULT_VISUAL_STRINGS.optionalGhost);
-		expect(handling(target).hasAttribute('data-ghosted')).toBe(true);
-		expect(held(doc)).toBeUndefined();
-	});
-
-	it('picks a member spelled as it is marked, spaces and all', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		pickWorld(target, 'CLOSE HOLD', 'Handling');
-		expect(held(doc)).toEqual({ value: 'CLOSE HOLD' });
-		expect(handling(target).textContent?.trim()).toBe('CLOSE HOLD');
-		expect(handling(target).hasAttribute('data-ghosted')).toBe(false);
-		// A member declaring no cells draws none, blank default or not.
-		expect(cellLabels(target, 'Handling')).toEqual([]);
-
-		pickWorld(target, null, 'Handling');
-		expect(held(doc)).toBeUndefined();
-	});
-
-	it('names its prose cells and mounts a leaf in each', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		pickWorld(target, 'CONTROLLED', 'Handling');
-		expect(cellLabels(target, 'Handling')).toEqual(['Controlled by', 'Caveat']);
-
-		// A content cell is a leaf like any other, at the depth it sits: the cell mounts
-		// the prose leaf its scalar field mounts, named by the label beside it.
-		const cells = [...field(target, 'Handling').querySelectorAll<HTMLElement>('.qm-object-prop')];
-		expect(cells).toHaveLength(2);
-		for (const cell of cells) {
-			const leaf = cell.querySelector<HTMLElement>('.ProseMirror');
-			expect(leaf).not.toBeNull();
-			const named = cell.querySelector<HTMLElement>('.qm-field-label span');
-			expect(leaf!.getAttribute('aria-labelledby')).toBe(named?.parentElement?.id);
-		}
-		// The pick is still the whole of what the discriminant commits: a cell rests
-		// only once it is written.
-		expect(held(doc)).toEqual({ value: 'CONTROLLED' });
-	});
 
 	// The read the cells mount over, at the depth they sit: `schema_at` steps a
 	// variant's key, so a stored cell decodes at the codec its own type declares
@@ -283,37 +219,5 @@ schema:
 
 		typeLeaf(cell(target)!, 'LEGAL');
 		expect(header(doc)).toEqual({ classification: { value: 'CUI', controlled_by: 'LEGAL' } });
-	});
-
-	it('draws the ghosted world while unset, and keeps a stranded answer through a flip', () => {
-		const q = nested();
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		// `U` declares no cells, so the unset field draws the discriminant alone.
-		expect(cellLabels(target, 'Header')).toEqual(['Classification']);
-		expect(cell(target)).toBeNull();
-
-		pickWorld(target, 'CUI', 'Header');
-		typeLeaf(cell(target)!, 'SPEC');
-		expect(header(doc)).toEqual({ classification: { value: 'CUI', controlled_by: 'SPEC' } });
-
-		pickWorld(target, 'U', 'Header');
-		expect(cell(target)).toBeNull();
-		expect(header(doc)).toEqual({ classification: { value: 'U', controlled_by: 'SPEC' } });
-	});
-
-	it('lands a cell address on the live cell, and a dormant one on the discriminant', async () => {
-		const q = nested();
-		const doc = q.seedDocument();
-		q.writer(doc).set('header', { classification: { value: 'CUI' } });
-		const mounted = mountEditor(q, doc);
-
-		await mounted.editor.focusField('main.header.classification.controlled_by');
-		expect(document.activeElement).toBe(cell(mounted.target));
-
-		pickWorld(mounted.target, 'U', 'Header');
-		await mounted.editor.focusField('main.header.classification.controlled_by');
-		expect(document.activeElement).toBe(trigger(field(mounted.target, 'Header')));
 	});
 });

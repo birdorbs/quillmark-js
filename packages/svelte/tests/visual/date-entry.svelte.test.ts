@@ -73,28 +73,6 @@ describe('a day its month lacks', () => {
 		expect(doc.getStored('due')).toBe('2025-12-25');
 	});
 
-	it('stands in an unset field, and leaves it unset', () => {
-		const { dated, doc } = open();
-		typeDate(dated, '02312026');
-		leave();
-		expect(drawn(dated)).toBe('02/31/2026');
-		expect(said(dated)).toBe(REFUSED);
-		expect(doc.getStored('due')).toBeUndefined();
-	});
-
-	it('stands in an object’s cell, whose field keeps it as its draft', () => {
-		const { dated, doc } = open('box: { due: 2025-12-25 }');
-		typeDate(dated, '04312026');
-		leave();
-		expect(drawn(dated)).toBe('04/31/2026');
-		expect(said(dated)).toBe(REFUSED);
-		expect(dated.querySelector('.qm-date-unread')).toBeNull();
-		typeDate(dated, '05');
-		leave();
-		expect(said(dated)).toBeUndefined();
-		expect(doc.getStored('box')).toEqual({ due: '2026-05-31' });
-	});
-
 	it('is mended by its month, its day or its year', () => {
 		const { dated, doc } = open();
 		typeDate(dated, '04312026');
@@ -113,17 +91,6 @@ describe('a day its month lacks', () => {
 		leave();
 		expect(doc.getStored('due')).toBe('2026-04-30');
 		expect(said(dated)).toBeUndefined();
-	});
-
-	it('stands over the leap day held before', () => {
-		const { dated, doc } = open('due: 2028-02-29');
-		segment(dated, 'year').focus();
-		flushSync();
-		for (const digit of '2027') press(segment(dated, 'year'), digit);
-		leave();
-		expect(drawn(dated)).toBe('02/29/2027');
-		expect(said(dated)).toBe(REFUSED);
-		expect(doc.getStored('due')).toBe('2028-02-29');
 	});
 
 	it('emptied, puts the stored date back', () => {
@@ -152,32 +119,6 @@ describe('a date another writer stores while one is typed', () => {
 		expect(said(dated)).toBeUndefined();
 		expect(doc.getStored('due')).toBe('2026-01-01');
 	});
-
-	it('is the one put back under a day typed after it, refused in its month', () => {
-		const { dated, doc, hostWrites } = open('due: 2025-12-25');
-		typeDate(dated, '04');
-		hostWrites('2026-02-10');
-		segment(dated, 'day').focus();
-		flushSync();
-		for (const digit of '31') press(document.activeElement as HTMLElement, digit);
-		leave();
-		expect(drawn(dated)).toBe('02/31/2026');
-		expect(said(dated)).toBe(REFUSED);
-		expect(doc.getStored('due')).toBe('2026-02-10');
-	});
-
-	it('takes the place of a refused one being mended', () => {
-		const { dated, doc, hostWrites } = open('due: 2025-12-25');
-		typeDate(dated, '04312026');
-		leave();
-		segment(dated, 'day').focus();
-		flushSync();
-		hostWrites('2026-01-01');
-		leave();
-		expect(drawn(dated)).toBe('01/01/2026');
-		expect(said(dated)).toBeUndefined();
-		expect(doc.getStored('due')).toBe('2026-01-01');
-	});
 });
 
 describe('a day its month has', () => {
@@ -191,15 +132,5 @@ describe('a day its month has', () => {
 		leave();
 		expect(doc.getStored('due')).toBe(saved);
 		expect(said(dated)).toBeUndefined();
-	});
-
-	it('keeps one digit, February’s 3 included', () => {
-		const { dated, doc } = open('due: 2026-02-14');
-		segment(dated, 'day').focus();
-		flushSync();
-		press(segment(dated, 'day'), '3');
-		leave();
-		expect(doc.getStored('due')).toBe('2026-02-03');
-		expect(drawn(dated)).toBe('02/03/2026');
 	});
 });

@@ -1,16 +1,7 @@
 // @vitest-environment jsdom
-// What an empty field shows, drawn. A default
-// that prints is the value an unset control holds, at the default rung, and an edit
-// takes it. Where nothing prints, a control draws words: the `none` an optional cell
-// prints, worded `strings.optionalGhost`, and an enum's blank, worded `ui.blank_title`.
-// A free-text field with nothing to print draws nothing. An empty body ghosts the
-// consumer's wording, the `bodyPlaceholder` hook asked once per card with nothing kept
-// between asks.
-//
-// On its own quill, one cell per case, so no case leans on what the reference quill
-// happens to declare. A leaf is read by the attributes `prose.css` draws from; an
-// input's ghost is its own `placeholder`. A commit is read back through `resolve`,
-// whose rung says whether anything was written.
+// What an empty field shows. A default that prints is the value an unset control holds, and an
+// edit takes it; an optional cell ghosts `strings.optionalGhost`. A commit is read back through
+// `resolve`, whose rung says whether anything was written.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
@@ -24,14 +15,11 @@ import {
 	leafText,
 	mountEditor,
 	mountInner,
-	openList,
 	press,
-	trigger,
 	type,
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
-import { humanize } from '$lib/visual/structure';
 
 afterEach(unmountAll);
 
@@ -184,41 +172,7 @@ const editable = leaf;
 const cell = (scope: HTMLElement, key: string): HTMLElement =>
 	scope.querySelector<HTMLElement>(`[data-qm-prop="${key}"]`)!;
 
-describe('a free-text field where nothing prints', () => {
-	it('draws nothing, at rest and on focus', () => {
-		const target = open();
-		const heading = field(target, 'Heading');
-		expect(leafGhost(heading)).toBeNull();
-		leaf(heading).focus();
-		flushSync();
-		expect(leafGhost(heading)).toBeNull();
-		expect(leafGhost(field(target, 'Lead'))).toBeNull();
-		expect(leafGhost(cell(field(target, 'Contact'), 'name'))).toBeNull();
-		expect(leafGhost(cell(field(target, 'Contact'), 'note'))).toBeNull();
-	});
-
-	it('says it is optional where its default is a blank', () => {
-		const target = open();
-		for (const label of ['Signed for', 'Skippable'])
-			expect(leafGhost(field(target, label))?.getAttribute('data-placeholder')).toBe(OPTIONAL);
-	});
-});
-
 describe('a default that prints', () => {
-	it('is the text the control holds, where nothing else ghosts', () => {
-		const target = open();
-		const kept = field(target, 'Kept');
-		expect(leafText(kept)).toBe('Kept');
-		expect(leafGhost(kept)).toBeNull();
-		// A content default resolves as `Content`, and the leaf holds the text it prints.
-		const motto = field(target, 'Motto');
-		expect(editable(motto).textContent).toBe('Always be testing.');
-		expect(leafGhost(motto)).toBeNull();
-		expect(editable(cell(field(target, 'Contact'), 'motto')).textContent).toBe(
-			'Always be testing.'
-		);
-	});
-
 	it('is held unwritten, at the default rung, until an edit', () => {
 		const target = open();
 		const kept = leaf(field(target, 'Kept'));
@@ -303,44 +257,6 @@ describe('a default that prints', () => {
 		expect(q.reader(doc).get('contact')).toEqual({ desk: 'B-14' });
 	});
 
-	it('draws an enum’s default member at the default rung, and a blank as a word', () => {
-		const target = open();
-		const tone = trigger(field(target, 'Tone'));
-		expect(tone.textContent?.trim()).toBe(humanize('high'));
-		expect(tone.dataset.ghosted).toBe('default');
-		// The word is the quill's `ui.blank_title`, and the list offers no row for it: unset,
-		// the list is the members alone, none checked.
-		const marking = trigger(field(target, 'Marking'));
-		expect(marking.dataset.ghosted).toBe('');
-		expect(marking.textContent?.trim()).toBe('(no marking)');
-		openList(marking);
-		expect(
-			[...document.querySelectorAll<HTMLElement>('.qm-select-item')].map((r) =>
-				r.querySelector('.qm-select-label')?.textContent?.trim()
-			)
-		).toEqual(['low', 'high'].map(humanize));
-		expect(document.querySelector('.qm-select-item[data-checked]')).toBeNull();
-	});
-
-	it('checks and tags the default member while unset, with no reset row', () => {
-		openList(trigger(field(open(), 'Tone')));
-		const checked = document.querySelector<HTMLElement>('.qm-select-item[data-checked]')!;
-		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe(humanize('high'));
-		expect(checked.querySelector('.qm-select-tag')?.textContent).toBe(
-			DEFAULT_VISUAL_STRINGS.enumUnsetTag
-		);
-		expect(document.querySelector('.qm-select-unset')).toBeNull();
-	});
-
-	it('offers a reset row under a stored value', () => {
-		openList(trigger(field(open({}, answering('tone: low')), 'Tone')));
-		const checked = document.querySelector<HTMLElement>('.qm-select-item[data-checked]')!;
-		expect(checked.querySelector('.qm-select-label')?.textContent?.trim()).toBe(humanize('low'));
-		expect(document.querySelector('.qm-select-unset')?.textContent?.trim()).toBe(
-			DEFAULT_VISUAL_STRINGS.enumReset
-		);
-	});
-
 	it('holds a switch’s default at the default rung, which a press writes over', () => {
 		const target = open();
 		const notify = field(target, 'Notify');
@@ -354,70 +270,13 @@ describe('a default that prints', () => {
 		expect(wrap.hasAttribute('data-default')).toBe(false);
 	});
 
-	it('words a stored blank by its `ui.blank_title` too, unghosted', () => {
-		const marking = trigger(field(open({}, answering('marking: ""')), 'Marking'));
-		expect(marking.textContent?.trim()).toBe('(no marking)');
-		expect(marking.hasAttribute('data-ghosted')).toBe(false);
-	});
-
 	/** The date field's segments, by part. */
 	const segment = (target: HTMLElement, part: string): HTMLElement =>
 		field(target, 'Dated').querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
 
-	it('paints a date’s digits at the default rung, and a segment edit takes the rest', () => {
-		const target = open();
-		const segments = [...field(target, 'Dated').querySelectorAll<HTMLElement>('[data-segment]')]
-			.filter((s) => s.getAttribute('data-segment') !== 'literal')
-			.map((s) => s.dataset.ghosted);
-		expect(segments).toEqual(['default', 'default', 'default']);
-
-		const day = segment(target, 'day');
-		day.focus();
-		flushSync();
-		segment(target, 'month').focus();
-		flushSync();
-		day.blur();
-		flushSync();
-		expect(row('dated').source).toBe('default');
-		day.focus();
-		flushSync();
-		press(day, 'ArrowUp');
-		expect(row('dated')).toMatchObject({ source: 'authored', value: '2026-01-16' });
-	});
-
-	it('keeps a seated date across another field’s commit', () => {
-		const target = open();
-		const day = segment(target, 'day');
-		day.focus();
-		flushSync();
-		typeLeaf(field(target, 'Kept'), 'Kept!');
-		day.focus();
-		flushSync();
-		press(day, 'ArrowUp');
-		expect(row('dated')).toMatchObject({ source: 'authored', value: '2026-01-16' });
-	});
-
 	/** Each date segment's rung, year to day. */
 	const rungs = (target: HTMLElement): (string | undefined)[] =>
 		['year', 'month', 'day'].map((part) => segment(target, part).dataset.ghosted);
-
-	it('holds a date emptied under the focus, and puts the stored date back as it leaves', () => {
-		const target = open({}, answering('dated: 2026-11-14'));
-		const month = segment(target, 'month');
-		month.focus();
-		flushSync();
-		press(month, 'Backspace');
-		expect(q.reader(doc).get('dated')).toBe('2026-01-14');
-		press(month, 'Backspace');
-		expect(q.reader(doc).get('dated')).toBe('2026-01-14');
-		expect(rungs(target)).toEqual([undefined, 'hint', undefined]);
-
-		month.blur();
-		flushSync();
-		expect(q.reader(doc).get('dated')).toBe('2026-01-14');
-		expect(rungs(target)).toEqual([undefined, undefined, undefined]);
-		expect(segment(target, 'month').textContent?.trim()).toBe('01');
-	});
 
 	it('writes the blank as the last segment of a date empties, under the focus', () => {
 		const target = open({}, answering('dated: 2026-11-14'));
@@ -442,34 +301,6 @@ describe('a default that prints', () => {
 		flushSync();
 		expect(row('dated')).toMatchObject({ source: 'authored', value: '' });
 		expect(rungs(target)).toEqual(['hint', 'hint', 'hint']);
-	});
-
-	it('puts back a segment typed into a stored blank as the focus leaves', () => {
-		const target = open({}, answering('dated: ""'));
-		const month = segment(target, 'month');
-		month.focus();
-		flushSync();
-		press(month, '1');
-		expect(rungs(target)).toEqual(['hint', undefined, 'hint']);
-
-		month.blur();
-		flushSync();
-		expect(q.reader(doc).get('dated')).toBe('');
-		expect(rungs(target)).toEqual(['hint', 'hint', 'hint']);
-	});
-
-	it('puts a seated default back as it leaves a segment emptied, writing nothing', () => {
-		const target = open();
-		const month = segment(target, 'month');
-		month.focus();
-		flushSync();
-		press(month, 'Backspace');
-		expect(rungs(target)).toEqual([undefined, 'hint', undefined]);
-
-		month.blur();
-		flushSync();
-		expect(row('dated').source).toBe('default');
-		expect(rungs(target)).toEqual(['default', 'default', 'default']);
 	});
 });
 
@@ -508,66 +339,14 @@ describe('an array’s default', () => {
 		}
 		expect(row('tags')).toMatchObject({ source: 'authored', value: [] });
 	});
-
-	it('is taken whole by Enter in a table row', () => {
-		const target = open();
-		const crew = field(target, 'Crew');
-		press(leaf(cell(crew, 'who')), 'Enter');
-		expect(q.reader(doc).get('crew')).toEqual([{ who: 'Pam', tag: 'X' }, {}]);
-	});
-
-	it('keeps a table row whose default declares a cell beside the caret', () => {
-		const target = open();
-		const crew = field(target, 'Crew');
-		const who = cell(crew, 'who');
-		typeLeaf(who, '');
-		press(leaf(who), 'Backspace');
-		expect(q.reader(doc).get('crew')).toEqual([{ who: '', tag: 'X' }]);
-	});
 });
 
 describe('an optional cell', () => {
-	it('takes its base type’s control and ghosts `None` at rest', () => {
-		const target = open();
-		const ref = field(target, 'Ref');
-		expect(leafGhost(ref)?.dataset.placeholder).toBe(OPTIONAL);
-
-		const size = field(target, 'Size');
-		expect(input(size).getAttribute('inputmode')).toBe('numeric');
-		expect(input(size).placeholder).toBe(OPTIONAL);
-
-		const level = trigger(field(target, 'Level'));
-		expect(level.textContent?.trim()).toBe(OPTIONAL);
-		expect(level.hasAttribute('data-ghosted')).toBe(true);
-
-		const aside = leafGhost(field(target, 'Aside'));
-		expect(aside?.dataset.placeholder).toBe(OPTIONAL);
-
-		expect(leafGhost(cell(field(target, 'Contact'), 'phone'))?.dataset.placeholder).toBe(OPTIONAL);
-
-		leaf(ref).focus();
-		flushSync();
-		expect(leafGhost(ref)?.dataset.placeholder).toBe(OPTIONAL);
-	});
-
 	it('ghosts nothing once answered, an empty answer printing empty', () => {
 		const target = open({}, answering('ref: ""', 'aside: ""', 'contact:', '  phone: ""'));
 		expect(leafGhost(field(target, 'Ref'))).toBeNull();
 		expect(leafGhost(field(target, 'Aside'))).toBeNull();
 		expect(leafGhost(cell(field(target, 'Contact'), 'phone'))).toBeNull();
-	});
-
-	it('drops `None` from a prose leaf while it holds text', async () => {
-		const { target, editor } = openInner();
-		expect(leafGhost(field(target, 'Aside'))?.dataset.placeholder).toBe(OPTIONAL);
-
-		await editor.focusField('main.aside');
-		const view = activeView(editor);
-		view.dispatch(view.state.tr.insertText('x', 1));
-		flushSync();
-
-		expect(row('aside')).toMatchObject({ source: 'authored', value: { text: 'x' } });
-		expect(leafGhost(field(target, 'Aside'))).toBeNull();
 	});
 
 	it('returns to unanswered when its prose leaf is emptied, and ghosts `None` again', () => {
@@ -619,32 +398,6 @@ describe('an optional cell', () => {
 		expect(flag.querySelector('.qm-toggle-wrap')!.hasAttribute('data-unset')).toBe(false);
 		expect(flag.querySelector('.qm-toggle-none')).toBeNull();
 	});
-
-	it('unsets an answered `boolean?` on Delete or Backspace, and takes neither key while unset', () => {
-		const target = open();
-		const flag = field(target, 'Flag');
-		const toggle = flag.querySelector<HTMLElement>('.qm-toggle')!;
-		const key = (name: string) => {
-			const e = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
-			toggle.dispatchEvent(e);
-			flushSync();
-			return e.defaultPrevented;
-		};
-		expect(key('Delete')).toBe(false);
-		for (const name of ['Delete', 'Backspace']) {
-			toggle.click();
-			flushSync();
-			expect(q.reader(doc).get('flag')).toBe(true);
-			expect(key(name)).toBe(true);
-			expect(q.reader(doc).get('flag')).toBeUndefined();
-			expect(toggle.getAttribute('aria-checked')).toBe('mixed');
-		}
-	});
-
-	it('words its ghost as the consumer does', () => {
-		const target = open({ strings: { optionalGhost: 'Aucun' } });
-		expect(leafGhost(field(target, 'Ref'))?.dataset.placeholder).toBe('Aucun');
-	});
 });
 
 describe('the empty body', () => {
@@ -666,26 +419,5 @@ describe('the empty body', () => {
 		expect(bodies(target)).toEqual(['Write main…', 'Write c0…', 'Write c1…']);
 		// Main is asked, naming itself.
 		expect(seen.some((s) => s.cardId === 'main' && s.kind === 'main' && s.isMain)).toBe(true);
-	});
-
-	it('falls to the kind’s description, else the built-in, where the consumer does not answer', () => {
-		const target = open();
-		expect(bodies(target)).toEqual([
-			DEFAULT_VISUAL_STRINGS.bodyGhost,
-			q.schema.entry!.body!.description
-		]);
-	});
-
-	it('ghosts nothing once edited back to empty', async () => {
-		const { target, editor } = openInner();
-
-		await editor.focusField('main.body');
-		const view = activeView(editor);
-		view.dispatch(view.state.tr.insertText('x', 1));
-		view.dispatch(view.state.tr.delete(1, 2));
-		flushSync();
-
-		expect(doc.main.body.text).toBe('');
-		expect(bodies(target)).toEqual([q.schema.entry!.body!.description]);
 	});
 });

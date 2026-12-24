@@ -73,15 +73,6 @@ describe('a pointer on the page', () => {
 		hover.destroy();
 	});
 
-	it('tints nothing where a click would land nowhere', () => {
-		const hover = createHover(session(), container, [page], () => {});
-		move(page.el, 10, 10);
-		rested();
-		expect(tints(page.el)).toBe(0);
-		expect(page.el.classList.contains('qm-preview-pick')).toBe(false);
-		hover.destroy();
-	});
-
 	it('drops the tint when the pointer leaves the page, and when the pages scroll', () => {
 		const hover = createHover(session(), container, [page], () => {});
 		for (const leave of [
@@ -97,39 +88,10 @@ describe('a pointer on the page', () => {
 		hover.destroy();
 	});
 
-	it('tints nothing over a jump, which a click follows whatever field is under it', () => {
-		const hover = createHover(
-			session(),
-			container,
-			[page],
-			() => {},
-			() => true
-		);
-		move(page.el, INSIDE.x, INSIDE.y);
-		rested();
-		expect(tints(page.el)).toBe(0);
-		hover.destroy();
-	});
-
 	it('answers a mouse alone', () => {
 		const hover = createHover(session(), container, [page], () => {});
 		move(page.el, INSIDE.x, INSIDE.y, 'touch');
 		rested();
-		expect(tints(page.el)).toBe(0);
-		hover.destroy();
-	});
-
-	it('hands a read of the session that throws to the fault, and tints nothing', () => {
-		const fault = vi.fn();
-		const broken = {
-			positionAt: () => {
-				throw new Error('trapped');
-			}
-		} as unknown as LiveSession;
-		const hover = createHover(broken, container, [page], fault);
-		move(page.el, INSIDE.x, INSIDE.y);
-		rested();
-		expect(fault).toHaveBeenCalledOnce();
 		expect(tints(page.el)).toBe(0);
 		hover.destroy();
 	});

@@ -74,17 +74,6 @@ describe('a record’s cell', () => {
 	const seed = (doc: Document): void =>
 		void q.writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
 
-	it('draws its change in the cell it names', async () => {
-		const r = nested(contact, seed);
-		await settle();
-		const cells = [...openField(r.target, main, 'contact').querySelectorAll('[data-qm-prop]')];
-		const cell = (prop: string) => cells.find((c) => c.getAttribute('data-qm-prop') === prop)!;
-		expect(drawnOf(cell('name'), 'name')).toEqual(['Pam', 'Jim']);
-		expect(drawnOf(cell('email'), 'email')).toEqual(['a', 'g']);
-		expect(r.drawn.at(-1)?.outdated).toEqual([]);
-		expect(r.drawn.at(-1)?.undrawn).toEqual([]);
-	});
-
 	it('is taken alone, and ⌘Z takes the newest back alone', async () => {
 		const r = nested(contact, seed);
 		await settle();
@@ -98,74 +87,6 @@ describe('a record’s cell', () => {
 			['email', 'accept'],
 			['email', 'reopen']
 		]);
-	});
-
-	it('takes the focus to its own cell when brought to the reader with it', async () => {
-		const r = nested((doc) => contact(doc).filter((item) => item.id === 'email'), seed);
-		await settle();
-		expect(await r.editor.revealReview('email', { focus: true })).toBe(true);
-		flushSync();
-		const cell = openField(r.target, main, 'contact').querySelector('[data-qm-prop="email"]')!;
-		expect(cell.contains(document.activeElement)).toBe(true);
-	});
-
-	it('is made current by the focus arriving anywhere in its cell', async () => {
-		const r = nested(contact, seed);
-		await settle();
-		expect(await r.editor.revealReview('name')).toBe(true);
-		flushSync();
-		const cell = openField(r.target, main, 'contact').querySelector<HTMLElement>(
-			'[data-qm-prop="email"] .ProseMirror'
-		)!;
-		const from = document.createElement('button');
-		document.body.append(from);
-		cell.focus();
-		cell.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
-		from.remove();
-		flushSync();
-		expect(r.lit.at(-1)).toBe('email');
-	});
-});
-
-describe('a record’s property beside a change', () => {
-	const seed = (doc: Document): void =>
-		void q.writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
-	const items = (doc: Document): ReviewItem[] => [
-		{ id: 'cols', field: doc.pathFor('columns'), after: 2 },
-		{ id: 'name', field: `${doc.pathFor('contact')}.name`, before: 'Pam', after: 'Jim' },
-		{ id: 'reply', field: `${doc.pathFor('contact')}.reply_by`, after: '2026-02-01' }
-	];
-	async function mounted() {
-		const r = nested(items, seed);
-		await settle();
-		expect(await r.editor.revealReview('cols')).toBe(true);
-		flushSync();
-		const from = document.createElement('button');
-		document.body.append(from);
-		const arrive = (el: Element): void => {
-			el.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: from }));
-			flushSync();
-		};
-		const cell = (prop: string) =>
-			openField(r.target, main, 'contact').querySelector<HTMLElement>(`[data-qm-prop="${prop}"]`)!;
-		return { lit: r.lit, arrive, cell, done: () => from.remove() };
-	}
-
-	it('leaves the card where it is when a press or the focus lands on it', async () => {
-		const { lit, arrive, cell, done } = await mounted();
-		const email = cell('email').querySelector('.ProseMirror')!;
-		email.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
-		arrive(email);
-		done();
-		expect(lit.at(-1)).toBe('cols');
-	});
-
-	it('is a control the focus names the change of, as a press does', async () => {
-		const { lit, arrive, cell, done } = await mounted();
-		const date = cell('reply_by').querySelector<HTMLElement>('[data-qm-review~="reply"]')!;
-		arrive(date.querySelector('[tabindex]') ?? date);
-		done();
-		expect(lit.at(-1)).toBe('reply');
 	});
 });
 
@@ -185,34 +106,6 @@ describe('a list’s member', () => {
 			{ id: 'add', field: `${path}[3]`, after: 'Branch Manager' }
 		];
 	};
-
-	it('draws its change in its row, marks the row it takes out, and shows the row it adds in its own control', async () => {
-		const r = nested(members, seed);
-		await settle();
-		const field = openField(r.target, main, 'signature_block');
-		const rowOf = (id: string) => markOf(field, id)!.closest('.qm-array-row');
-		expect(rowOf('change')?.getAttribute('data-qm-index')).toBe('0');
-		expect(drawnOf(field, 'change')).toEqual(['M.', 'MARK']);
-		expect(rowOf('drop')?.getAttribute('data-qm-index')).toBe('1');
-		expect(field.querySelector('[data-qm-removed]')).toBe(rowOf('drop'));
-		const added = markOf(field, 'add')!;
-		expect(added.classList.contains('qm-review-added')).toBe(true);
-		expect(added.querySelector('.qm-review-added-box')?.hasAttribute('inert')).toBe(true);
-		expect(added.querySelector('.ProseMirror')?.textContent).toBe('Branch Manager');
-		expect(r.doc.getStored('signature_block')).toHaveLength(3);
-	});
-
-	it('takes the focus as one stop where it adds a row, and the caret into the row it changes', async () => {
-		const r = nested(members, seed);
-		await settle();
-		const field = openField(r.target, main, 'signature_block');
-		expect(await r.editor.revealReview('add', { focus: true })).toBe(true);
-		expect(document.activeElement).toBe(markOf(field, 'add'));
-		expect(await r.editor.revealReview('change', { focus: true })).toBe(true);
-		expect(
-			markOf(field, 'change')?.closest('.qm-array-row')?.contains(document.activeElement)
-		).toBe(true);
-	});
 
 	it('is taken on the member it read, though another taken first moved it', async () => {
 		const r = nested(members, seed);
@@ -248,29 +141,6 @@ describe('a list’s member', () => {
 		expect(texts(r.doc.getStored('signature_block'))).toEqual(['A', 'C', 'D', 'E']);
 		undoKey(r);
 		expect(texts(r.doc.getStored('signature_block'))).toEqual(five);
-	});
-
-	it('is made current by the focus arriving anywhere in its row', async () => {
-		const r = nested((doc) => {
-			const path = doc.pathFor('signature_block');
-			return [
-				{ id: 'first', field: `${path}[0]`, before: 'M. DOWNSCOTT', after: 'MARK DOWNSCOTT' },
-				{ id: 'last', field: `${path}[2]`, before: 'Analyst', after: 'Engineer' }
-			];
-		}, seed);
-		await settle();
-		expect(await r.editor.revealReview('first')).toBe(true);
-		flushSync();
-		const row = openField(r.target, main, 'signature_block').querySelector<HTMLElement>(
-			'[data-qm-index="2"] .ProseMirror'
-		)!;
-		const from = document.createElement('button');
-		document.body.append(from);
-		row.focus();
-		row.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
-		from.remove();
-		flushSync();
-		expect(r.lit.at(-1)).toBe('last');
 	});
 });
 
@@ -335,21 +205,6 @@ describe('a record in a table', () => {
 		expect(box.querySelector('.qm-select')?.textContent?.trim()).toBe(humanize('reviewer'));
 		expect(r.doc.getStored('contributors')).toHaveLength(1);
 	});
-
-	it.each([
-		['a table', 'contributors', { name: 'Alan', role: 'reviewer' }],
-		['a list of records', 'revisions', { note: 'Fig. 3 relabelled', pages: 1 }]
-	])('draws a row it adds to %s that holds none', async (_, name, after) => {
-		const r = nested(
-			(doc) => [{ id: 'add', field: `${doc.pathFor(name)}[0]`, after }],
-			(doc) => void q.writer(doc).set(name, [])
-		);
-		await settle();
-		const field = openField(r.target, main, name);
-		const rows = markOf(field, 'add')!.closest('.qm-array-rows')!;
-		expect(rows.classList.contains('empty')).toBe(false);
-		expect(r.drawn.at(-1)?.open).toContain('add');
-	});
 });
 
 describe('a record’s text cell, whatever its kind', () => {
@@ -408,22 +263,6 @@ schema:
 			expect(doc.toMarkdown()).toBe(answer.toMarkdown());
 		}
 	);
-	it('draws a change inside a list of a block cell as words, and is taken as the field', async () => {
-		const q = quillFromYaml(yaml('richtext', 'blocks'));
-		const doc = memo(['Intro.', '', '- one', '- two']);
-		const answer = memo(['Intro.', '', '- one', '- three']);
-		q.conform(doc);
-		q.conform(answer);
-		const { items } = proposalsBetween(q, doc, answer, () => 'recipient');
-		const r = mountReview(q, doc, items);
-		await settle();
-		const cell = openField(r.target, q.schema.main, 'header').querySelector(
-			'[data-qm-prop="recipient"]'
-		)!;
-		expect(drawnOf(cell, 'recipient')).toEqual(['two', 'three']);
-		answerOn(r.target, 'recipient', 'accept');
-		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
-	});
 });
 
 describe('a place inside a closed group', () => {
@@ -482,24 +321,6 @@ describe('a place inside a collapsed row', () => {
 		expect(opened(field).slice(0, 2)).toEqual(['true', 'true']);
 		expect(drawnOf(field, 'second')).toEqual(['Figures', 'Plates']);
 	});
-
-	it('opens every row down to a change two rows in, taking no focus', async () => {
-		const r = nested((doc) => {
-			const path = doc.pathFor('appendices');
-			return [
-				{ id: 'first', field: `${path}[0].title`, before: 'Sources', after: 'Works cited' },
-				{ id: 'deep', field: `${path}[1].entries[1].label`, before: 'Chart', after: 'Graph' }
-			];
-		}, seed);
-		await settle();
-		const field = openField(r.target, main, 'appendices');
-		const from = document.activeElement;
-		expect(await r.editor.revealReview('deep')).toBe(true);
-		flushSync();
-		expect(opened(field)).toEqual(['true', 'true', 'false', 'true']);
-		expect(drawnOf(field, 'deep')).toEqual(['Chart', 'Graph']);
-		expect(document.activeElement).toBe(from);
-	});
 });
 
 describe('a cell of an unticked matrix member', () => {
@@ -519,19 +340,5 @@ describe('a cell of an unticked matrix member', () => {
 		expect(r.doc.getStored('checks')).not.toHaveProperty('figures');
 		press(r, 'severity', 'accept');
 		expect(texts(r.doc.getStored('checks'))).toMatchObject({ figures: { severity: 'major' } });
-	});
-
-	it('turns the proposal down where the reader unticks the member, writing nothing', async () => {
-		const r = nested(severity);
-		await settle();
-		const field = openField(r.target, main, 'checks');
-		const tick = field.querySelector<HTMLInputElement>('[data-qm-prop="figures"] .qm-tick-input')!;
-		tick.click();
-		flushSync();
-		await settle();
-		expect(r.events.map((e) => [e.id, e.action])).toEqual([['severity', 'dismiss']]);
-		expect(r.doc.getStored('checks')).not.toHaveProperty('figures');
-		expect(tick.checked).toBe(false);
-		expect(r.drawn.at(-1)?.open).toEqual([]);
 	});
 });

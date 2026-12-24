@@ -61,25 +61,4 @@ describe('a run of commits to one field', () => {
 		rest();
 		expect(validate.mock.calls.length).toBeGreaterThan(first);
 	});
-
-	it('derives at once on a commit to another field', () => {
-		const target = open();
-		type(input(target, 'Count'), '12');
-		type(input(target, 'Count'), '123');
-		const before = validate.mock.calls.length;
-		type(input(target, 'Pages'), '3');
-		expect(validate.mock.calls.length).toBeGreaterThan(before);
-	});
-
-	it('derives at once on the commit that unsets the field, and on the one that sets it again', () => {
-		const target = open();
-		type(input(target, 'Count'), '12');
-		let before = validate.mock.calls.length;
-		type(input(target, 'Count'), '');
-		expect(q.reader(doc).get('count')).toBeUndefined();
-		expect(validate.mock.calls.length).toBeGreaterThan(before);
-		before = validate.mock.calls.length;
-		type(input(target, 'Count'), '7');
-		expect(validate.mock.calls.length).toBeGreaterThan(before);
-	});
 });

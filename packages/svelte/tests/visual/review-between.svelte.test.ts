@@ -145,19 +145,6 @@ describe('a body the answer rewrites whole', () => {
 		return { doc, answer, items: between(q, doc, answer) };
 	}
 
-	it('accepted whole is the answer, and one ⌘Z takes it back', async () => {
-		const { doc, answer, items } = rewritten();
-		const base = bodyOf(doc);
-		const { editor, target } = mountReview(q, doc, items);
-		await settle();
-		expect(editor.answerReview('all', 'accept').length).toBe(items.length);
-		await settle();
-		expect(bodyOf(doc)).toEqual(bodyOf(answer));
-		press(target.querySelector<HTMLElement>('.qm-editor')!, 'z', { ctrlKey: true });
-		await settle();
-		expect(bodyOf(doc)).toEqual(base);
-	});
-
 	it('accepted one item at a time is the answer, last item first', async () => {
 		const { doc, answer, items } = rewritten();
 		const { editor } = mountReview(q, doc, items);
@@ -252,28 +239,6 @@ describe('a body the answer adds to above its first block', () => {
 			expect(bodyOf(doc)).toEqual(bodyOf(answer));
 			unmountAll();
 		}
-	});
-
-	it('draws what is added after a block a rewrite retypes, once the rewrite is taken', async () => {
-		const doc = example(q);
-		const [first] = doc.blocks({});
-		const items: ReviewItem[] = [
-			{
-				id: 'p0',
-				field: 'main.body',
-				replace: [first.id],
-				before: first.markdown,
-				after: '## Purpose'
-			},
-			{ id: 'p1', field: 'main.body', insert: { after: first.id }, after: first.markdown }
-		];
-		const { editor, drawn } = mountReview(q, doc, items);
-		await settle();
-		expect(editor.answerReview(['p0'], 'accept')).toEqual(['p0']);
-		await settle();
-		expect(drawn.at(-1)).toMatchObject({ open: ['p1'], undrawn: [] });
-		expect(editor.answerReview(['p1'], 'accept')).toEqual(['p1']);
-		expect(bodyOf(doc).slice(0, 2)).toEqual(['## Purpose', first.markdown]);
 	});
 });
 

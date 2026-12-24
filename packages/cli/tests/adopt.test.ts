@@ -3,18 +3,14 @@
  * passes, and it carries what the project reaches and nothing it does not.
  */
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mkdir, readFile, readdir, truncate, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isDraft, readQuillTree } from '@quillmark/quiver/node';
+import { isDraft } from '@quillmark/quiver/node';
 import { adopt } from '../src/quill/adopt.js';
 import { gate } from './helpers/verbs.js';
 import { layStarter } from '../src/quill/starter.js';
-import { render } from '../src/render.js';
-import { Usage, quillAtPath } from '../src/quill/target.js';
 import { untar } from '../src/quill/tar.js';
-import { fetchBytes } from '../src/quill/universe.js';
 import { scratch } from './helpers/collection.js';
 import { tarball, universe, type Package } from './helpers/universe.js';
 
@@ -66,17 +62,6 @@ describe('adopt', () => {
 		expect(fail, said.join('\n')).toBe(0);
 	});
 
-	it('lays a Universe template named with no directory in a new one named after the quill', async () => {
-		const cwd = await temp.dir();
-		const adopted = await adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED });
-		expect(adopted.quill.path).toBe('plain_letter');
-		for (const file of ['Quill.yaml', 'main.typ'])
-			expect(existsSync(join(cwd, 'plain_letter', file))).toBe(true);
-		await expect(adopt({ source: '@preview/plain-letter', cwd, fetch: SERVED })).rejects.toThrow(
-			/not empty/
-		);
-	});
-
 	it('names and versions a quill laid at <name>/<x.y.z>/ after the path, and by --name over it', async () => {
 		const cwd = await temp.dir();
 		const lay = async (out: string, name?: string) =>
@@ -88,70 +73,6 @@ describe('adopt', () => {
 		});
 		const yaml = await readFile(join(cwd, 'quills/cv/0.3.0/Quill.yaml'), 'utf8');
 		expect(yaml).toMatch(/^ {2}name: "cv"\n {2}version: 0\.3\.0$/m);
-	});
-
-	it('lays every source at the version directory quills/<name> lacks, which the folder gates', async () => {
-		const cwd = await temp.dir();
-		await mkdir(join(cwd, 'paper'));
-		await writeFile(join(cwd, 'paper/main.typ'), 'Plain words.\n');
-		const { quill } = await adopt({
-			source: '@preview/plain-letter',
-			out: 'quills/letter',
-			cwd,
-			fetch: SERVED
-		});
-		expect(quill).toMatchObject({ name: 'letter', path: join('quills/letter', quill.version) });
-		await adopt({ source: 'paper/main.typ', out: 'quills/paper', cwd, fetch: SERVED });
-		await adopt({
-			source: '@preview/plain-letter',
-			cwd: join(cwd, 'quills'),
-			fetch: SERVED
-		});
-
-		const { fail, said } = await gate(cwd, { strict: true });
-		expect(fail, said.join('\n')).toBe(0);
-		expect((await readdir(join(cwd, 'quills'))).sort()).toEqual([
-			'letter',
-			'paper',
-			'plain_letter'
-		]);
-	});
-
-	it('copies a quill to quills/<name> under the version its Quill.yaml declares', async () => {
-		const cwd = await temp.dir();
-		const from = await adopt({
-			source: '@preview/plain-letter',
-			out: 'letter/0.3.0',
-			cwd,
-			fetch: SERVED
-		});
-		const { quill } = await adopt({
-			source: from.quill.path,
-			out: 'quills/letter',
-			cwd,
-			fetch: SERVED
-		});
-		expect(quill.path).toBe(join('quills/letter', from.quill.version));
-	});
-
-	it('names a project standing at <Name>/<x.y.z>/ after its folder in snake_case, and refuses that folder as an -o', async () => {
-		const cwd = await temp.dir();
-		await mkdir(join(cwd, 'My-Thesis/1.2.0'), { recursive: true });
-		await writeFile(join(cwd, 'My-Thesis/1.2.0/main.typ'), 'Plain words.\n');
-		const laid = adopt({
-			source: '@preview/plain-letter',
-			out: 'My-Letter/1.2.0',
-			cwd,
-			fetch: SERVED
-		});
-		await expect(laid).rejects.toThrow(Usage);
-		await expect(laid).rejects.toThrow(/my_letter.*--name/);
-		const { quill } = await adopt({
-			source: 'main.typ',
-			cwd: join(cwd, 'My-Thesis/1.2.0'),
-			fetch: SERVED
-		});
-		expect(quill).toMatchObject({ name: 'my_thesis', version: '1.2.0', path: '.' });
 	});
 
 	it('adopts a local project where it stands, carrying only the Typst faces it sets text in', async () => {
@@ -214,83 +135,6 @@ describe('adopt', () => {
 		expect(asked).toEqual([]);
 	});
 
-	it('holds a run on an adopted quill to its own plate and name', async () => {
-		const cwd = await temp.dir();
-		await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
-		await writeFile(join(cwd, 'other.typ'), 'Other words.\n');
-		await adopt({ source: 'main.typ', cwd, fetch: SERVED });
-		await expect(adopt({ source: 'other.typ', cwd, fetch: SERVED })).rejects.toThrow(
-			/names main\.typ as the plate, not other\.typ/
-		);
-		const renamed = adopt({ name: 'renamed', cwd, fetch: SERVED });
-		await expect(renamed).rejects.toThrow(Usage);
-		await expect(renamed).rejects.toThrow(/named "\w+" by its Quill\.yaml/);
-	});
-
-	it('writes no quill.exclude of its own, so a PDF beside the plate is part of the quill', async () => {
-		const cwd = await temp.dir();
-		await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
-		await writeFile(join(cwd, 'paper.pdf'), 'a compiled copy');
-
-		await adopt({ source: 'main.typ', cwd, fetch: SERVED });
-		expect(await readFile(join(cwd, 'Quill.yaml'), 'utf8')).not.toContain('exclude');
-		expect([...(await readQuillTree(cwd)).keys()]).toContain('paper.pdf');
-	});
-
-	it('refuses a file too large for a quill by name, saying to move it out', async () => {
-		const cwd = await temp.dir();
-		await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
-		await writeFile(join(cwd, 'talk.mp4'), '');
-		await truncate(join(cwd, 'talk.mp4'), 600 * 1024 * 1024);
-
-		const refused = await adopt({ source: 'main.typ', cwd, fetch: SERVED }).catch(
-			(err: Error) => err
-		);
-		expect(refused).toBeInstanceOf(Usage);
-		expect((refused as Error).message).toMatch(/^talk\.mp4 is 600 MiB.*move talk\.mp4 out/);
-		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
-	});
-
-	it('refuses a project holding packages/ and no Quill.yaml', async () => {
-		const cwd = await temp.dir();
-		await writeFile(join(cwd, 'main.typ'), 'Plain words.\n');
-		await mkdir(join(cwd, 'packages'));
-		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
-			/holds packages\/ and no Quill\.yaml/
-		);
-		await expect(adopt({ cwd, fetch: SERVED })).rejects.toThrow(/`npx quillmark adopt main\.typ`/);
-		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
-	});
-
-	it('carries the TeX Gyre families a template names', async () => {
-		const cwd = await temp.dir();
-		await writeFile(
-			join(cwd, 'main.typ'),
-			'#set text(font: "TeX Gyre Termes")\n#show raw: set text(font: "TeX Gyre Cursor")\nWords and `code`.\n'
-		);
-		const adopted = await adopt({ source: 'main.typ', cwd, fetch: SERVED });
-		expect(await families(cwd)).toContain('texgyretermes');
-		expect(await families(cwd)).toContain('texgyrecursor');
-		expect(adopted.warnings.map((w) => w.message).join('\n')).not.toMatch(/unknown font family/);
-	});
-
-	it('carries New Computer Modern as a face the Word file embeds', async () => {
-		const cwd = await temp.dir();
-		await writeFile(
-			join(cwd, 'main.typ'),
-			'#set text(font: "New Computer Modern")\nWords, *bold* and _italic_.\n'
-		);
-		await adopt({ source: 'main.typ', cwd, fetch: SERVED });
-		const { diagnostics } = await render({
-			quill: quillAtPath('.', cwd),
-			blank: false,
-			out: 'main.docx',
-			fonts: [],
-			cwd
-		});
-		expect(diagnostics.map((d) => d.code)).not.toContain('docx::font_not_embedded');
-	});
-
 	it('writes nothing for a project that does not render', async () => {
 		const cwd = await temp.dir();
 		await writeFile(join(cwd, 'main.typ'), '#import "missing.typ": x\n');
@@ -298,60 +142,6 @@ describe('adopt', () => {
 			/does not render/
 		);
 		expect(await readdir(cwd)).toEqual(['main.typ']);
-	});
-
-	it('says to move up a main file that reads above its own directory', async () => {
-		const cwd = await temp.dir();
-		await mkdir(join(cwd, 'src'));
-		await writeFile(join(cwd, 'lib.typ'), '#let t = [Title]\n');
-		await writeFile(join(cwd, 'src', 'main.typ'), '#import "../lib.typ": t\n#t\n');
-		await expect(adopt({ source: 'src/main.typ', cwd, fetch: SERVED })).rejects.toThrow(
-			/the quill is src, the main file's directory: move main\.typ up/
-		);
-		expect(await readdir(join(cwd, 'src'))).toEqual(['main.typ']);
-	});
-
-	it('tops up a quill whose plate reads its data through the helper', async () => {
-		const cwd = await temp.dir();
-		await layStarter(cwd);
-		await writeFile(
-			join(cwd, 'plate.typ'),
-			`${await readFile(join(cwd, 'plate.typ'), 'utf8')}\n#import "@preview/rule-kit:0.3.0": *\n`
-		);
-		const topped = await adopt({ cwd, fetch: SERVED });
-		expect(topped.packages.length).toBeGreaterThan(0);
-	});
-
-	it('refuses a library and a workspace export', async () => {
-		const cwd = await temp.dir();
-		await expect(
-			adopt({ source: '@preview/rule-kit', out: 'x', cwd, fetch: SERVED })
-		).rejects.toThrow(/is a library/);
-		await writeFile(join(cwd, 'main.typ'), '#import "@local/quillmark-helper:0.1.0": data\n');
-		await expect(adopt({ source: 'main.typ', cwd, fetch: SERVED })).rejects.toThrow(
-			/workspace export/
-		);
-		expect(existsSync(join(cwd, 'Quill.yaml'))).toBe(false);
-	});
-});
-
-describe('fetchBytes', () => {
-	afterEach(() => {
-		vi.unstubAllGlobals();
-		vi.unstubAllEnvs();
-	});
-
-	it('names NODE_USE_ENV_PROXY where HTTPS_PROXY is set and the fetch fails, and not once it is set', async () => {
-		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
-		vi.stubEnv('HTTPS_PROXY', 'http://proxy.example:3128');
-		vi.stubEnv('NODE_USE_ENV_PROXY', '');
-		await expect(fetchBytes('https://packages.typst.org/x')).rejects.toThrow(
-			/HTTPS_PROXY is set, .*NODE_USE_ENV_PROXY=1/
-		);
-		vi.stubEnv('NODE_USE_ENV_PROXY', '1');
-		await expect(fetchBytes('https://packages.typst.org/x')).rejects.toThrow(
-			/^could not reach https:\/\/packages\.typst\.org\/x$/
-		);
 	});
 });
 

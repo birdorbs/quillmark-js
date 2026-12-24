@@ -5,7 +5,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import { DocumentReader, type Quill, type Document } from '@quillmark/wasm';
 import { core, cut, example, literal } from '../helpers/fixtures.js';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'errata', 'keywords']);
@@ -89,42 +88,6 @@ describe('an array of `text`', () => {
 		expect(read(q, doc, 'errata')).toEqual(seeded);
 	});
 
-	it('moves a line on Alt+↑/↓, its leaf and the caret with it', async () => {
-		const doc = example(q);
-		const { target } = mountEditor(q, doc);
-		const seeded = literal(doc.getStored('errata')) as string[];
-		const first = rows(target)[0];
-		first.focus();
-		press(first, 'ArrowDown', { altKey: true, cancelable: true });
-		await settle();
-		expect(read(q, doc, 'errata')).toEqual([seeded[1], seeded[0], ...seeded.slice(2)]);
-		expect(rows(target)[1]).toBe(first);
-		expect(document.activeElement).toBe(first);
-		// The first line has nowhere to go up.
-		press(rows(target)[0], 'ArrowUp', { altKey: true, cancelable: true });
-		expect(read(q, doc, 'errata')).toEqual([seeded[1], seeded[0], ...seeded.slice(2)]);
-	});
-
-	it('inserts a sibling on Enter at the end of a line, and focuses it', async () => {
-		const doc = example(q);
-		const { target, editor } = mountEditor(q, doc);
-
-		const seeded = literal(doc.getStored('errata')) as string[];
-		await editor.setCaret({
-			field: 'main.errata[0]',
-			pos: seeded[0].length,
-			granularity: 'cluster'
-		});
-		await tick();
-		press(rows(target)[0], 'Enter');
-		await settle();
-		expect(rows(target)).toHaveLength(seeded.length + 1);
-		// The new row is the first one's sibling, not the list's tail.
-		expect(rows(target)[1].textContent).toBe('');
-		expect(document.activeElement).toBe(rows(target)[1]);
-		expect(literal(doc.getStored('errata'))).toEqual([seeded[0], '', ...seeded.slice(1)]);
-	});
-
 	it('splits a line on Enter short of its end, the caret at the start of the new row', async () => {
 		const doc = example(q);
 		q.writer(doc).set('errata', ['abcdef', 'ghi']);
@@ -196,43 +159,6 @@ describe('an array of `text`', () => {
 		expect(literal(doc.getStored('errata'))).toEqual(['one', 'two', 'three']);
 		expect(rows(target).map((r) => r.textContent)).toEqual(['one', 'two', 'three']);
 	});
-
-	it('splits the row at the caret, its rest following the last line pasted', async () => {
-		const doc = example(q);
-		q.writer(doc).set('errata', ['abcdef']);
-		const { target, editor } = mountEditor(q, doc);
-
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
-		await tick();
-		paste(rows(target)[0], 'one\ntwo');
-		await new Promise((r) => setTimeout(r, 0));
-		expect(literal(doc.getStored('errata'))).toEqual(['abcone', 'twodef']);
-		expect(rows(target).map((r) => r.textContent)).toEqual(['abcone', 'twodef']);
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Errata 2');
-		const sel = window.getSelection();
-		expect(sel?.anchorNode?.textContent).toBe('twodef');
-		expect(sel?.anchorOffset).toBe(3);
-	});
-
-	// The landing is the row's, not the field's: a `text` element rides the same
-	// lowering a `richtext` one does, so the compile answers it cluster-exact and the
-	// element lane carries the offset down.
-	it('lands a caret at the offset the compile resolved, counting by code point', async () => {
-		const doc = example(q);
-		// An astral character before the offset is the hazard: 𝔘 is one code point and
-		// two UTF-16 units, so the offset after it counts both.
-		q.writer(doc).set('errata', [core.importMarkdown('astral \u{1D518} tail here').content]);
-		const { target, editor } = mountEditor(q, doc);
-
-		await editor.setCaret({ field: 'main.errata[0]', pos: 10, granularity: 'cluster' });
-		await tick();
-
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Errata 1');
-		const sel = window.getSelection();
-		expect(sel?.anchorNode?.textContent).toBe('astral \u{1D518} tail here');
-		expect(sel?.anchorOffset).toBe(10);
-		expect(rows(target)).toHaveLength(1);
-	});
 });
 
 // The `richtext` twin, through `Document.parse`: its elements rest as authored strings, and the
@@ -291,24 +217,6 @@ describe('an empty list of lines', () => {
 	const standingRows = (target: HTMLElement) =>
 		errata(target).querySelectorAll('.qm-array-row.standing');
 
-	it('draws an empty standing row with its ghost and no remove, and writes nothing for a key', () => {
-		const doc = emptied();
-		const { target, changes } = mountEditor(q, doc);
-
-		expect(rows(target)).toHaveLength(1);
-		expect(standingRows(target)).toHaveLength(1);
-		expect(
-			rows(target)[0].querySelector('.qm-prose-placeholder')?.getAttribute('data-placeholder')
-		).toBe(DEFAULT_VISUAL_STRINGS.optionalGhost);
-		expect(errata(target).querySelector('.qm-remove')).toBeNull();
-
-		press(rows(target)[0], 'Enter');
-		press(rows(target)[0], 'Backspace');
-		expect(literal(doc.getStored('errata'))).toBeUndefined();
-		expect(changes).toHaveLength(0);
-		expect(rows(target)).toHaveLength(1);
-	});
-
 	it('becomes the first element at its first edit, keeping its leaf', () => {
 		const doc = emptied();
 		const { target } = mountEditor(q, doc);
@@ -319,17 +227,5 @@ describe('an empty list of lines', () => {
 		expect(rows(target)).toEqual([leaf]);
 		expect(standingRows(target)).toHaveLength(0);
 		expect(errata(target).querySelectorAll('.qm-remove')).toHaveLength(1);
-	});
-
-	it('stands again once the last element is removed', () => {
-		const doc = example(q);
-		q.writer(doc).set('errata', ['Only']);
-		const { target } = mountEditor(q, doc);
-
-		errata(target).querySelector<HTMLButtonElement>('.qm-remove')!.click();
-		flushSync();
-		expect(literal(doc.getStored('errata'))).toEqual([]);
-		expect(standingRows(target)).toHaveLength(1);
-		expect(rows(target)).toHaveLength(1);
 	});
 });

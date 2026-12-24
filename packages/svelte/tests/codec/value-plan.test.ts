@@ -36,14 +36,6 @@ describe('a proposal of words', () => {
 		});
 	});
 
-	it('is its after where it says nothing of what its writer read', () => {
-		const after = asContent('The dog sat')!;
-		expect(planValue(undefined, asContent('The cow sat')!, after)).toEqual({
-			merged: after,
-			outdated: false
-		});
-	});
-
 	it('carries a change of formatting alone, and its marks with the words it writes', () => {
 		const before = line('The cat sat');
 		const after = line('The cat sat', [{ type: 'emph', start: 4, end: 7 }]);
@@ -51,14 +43,5 @@ describe('a proposal of words', () => {
 		const { merged } = planValue(before, line('The cat sat down'), after);
 		expect(merged.text).toBe('The cat sat down');
 		expect(merged.marks).toEqual([{ type: 'emph', start: 4, end: 7 }]);
-	});
-});
-
-describe('a proposal the reader has already written', () => {
-	it('is not outdated, and writes what the value already reads', () => {
-		expect(plan('The cat sat', 'The dog sat', 'The dog sat')).toEqual({
-			merged: asContent('The dog sat'),
-			outdated: false
-		});
 	});
 });

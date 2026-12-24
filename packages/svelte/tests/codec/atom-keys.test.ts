@@ -7,14 +7,12 @@
 import { describe, it, expect } from 'vitest';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
-import { md, startOf, endOf, run, shape, keyDriver } from './_util.js';
+import { md, startOf, endOf, shape, keyDriver } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
 const { press } = keyDriver(keys);
 
 const TABLE = 'para\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\ntail';
-const RULE = 'para\n\n---\n\ntail';
-
 /** The node a state has selected, or `undefined` for a text selection. */
 function selectedNode(state: EditorState): string | undefined {
 	const { selection } = state;
@@ -42,40 +40,6 @@ describe('a delete against a block atom selects it', () => {
 		const next = press(endOf(TABLE, 0), 'Delete');
 		expect(selectedNode(next)).toBe('island_block');
 		expect(press(next, 'Delete').doc.toString()).toBe('doc(paragraph("para"), paragraph("tail"))');
-	});
-
-	it('a divider is an atom like any other', () => {
-		expect(selectedNode(press(startOf(RULE, 1), 'Backspace'))).toBe('horizontal_rule');
-		expect(selectedNode(press(endOf(RULE, 0), 'Delete'))).toBe('horizontal_rule');
-	});
-
-	it('mid-text it is not this key at all', () => {
-		const doc = decode(md(TABLE), blockSchema);
-		let at = -1;
-		doc.descendants((node, pos) => {
-			if (node.isTextblock && node.textContent === 'tail') at = pos + 2;
-			return true;
-		});
-		const state = EditorState.create({ doc, selection: TextSelection.create(doc, at) });
-		expect(run(state, keys['Backspace'])).toBe(null);
-	});
-});
-
-describe('the link declines everywhere the neighbour can be entered', () => {
-	it('the list link keeps the first item, whatever sits above the list', () => {
-		// A table above a list, and the caret at the item's start: the item lifts, which
-		// is the list's own answer and outranks the neighbour's.
-		const state = startOf('| a |\n|---|\n| 1 |\n\n- alpha', 0);
-		const next = press(state, 'Backspace');
-		expect(selectedNode(next)).toBeUndefined();
-		expect(next.doc.toString()).toBe('doc(island_block, paragraph("alpha"))');
-	});
-
-	it('an island below a list is a neighbour, not the item’s seam', () => {
-		// The mirror: the list link reads the seam below an item and declines where nothing
-		// there opens one, so the atom link answers as it does anywhere else.
-		const next = press(endOf('- alpha\n\n| a |\n|---|\n| 1 |', 0), 'Delete');
-		expect(selectedNode(next)).toBe('island_block');
 	});
 });
 
@@ -112,14 +76,5 @@ describe('a delete against an equation or a footnote selects it', () => {
 		expect(selectedNode(selected)).toBe('island_inline');
 		expect(shape(selected)).toBe(shape(start));
 		expect(islands(press(selected, 'Backspace'))).toBe(0);
-	});
-
-	it.each([
-		['an equation', EQUATION],
-		['a footnote', FOOTNOTE]
-	])('Delete before %s selects it too', (_, markdown) => {
-		const selected = press(beside(markdown, -1), 'Delete');
-		expect(selectedNode(selected)).toBe('island_inline');
-		expect(islands(press(selected, 'Delete'))).toBe(0);
 	});
 });

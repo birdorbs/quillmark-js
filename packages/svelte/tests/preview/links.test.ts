@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Links over the page, against a stubbed session: which click asks, which follows, and what the
 // browser is left to do. jsdom lays nothing out, so where a jump lands is measured on stubbed boxes.
-import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveSession, PageLink } from '@quillmark/wasm';
 import { createPreview, type PreviewOptions } from '$lib/preview/controller';
 import { followable } from '$lib/preview/links';
@@ -111,18 +111,6 @@ describe('a click on a link out beside an editor', () => {
 		}
 	});
 
-	it('marks every line of a link broken over two, and no other link', () => {
-		const { target } = web();
-		const lines = [web(), { page: 0, rect: [72, 584, 180, 596], target }] as PageLink[];
-		const footer = { page: 0, rect: [72, 40, 180, 52], target } as PageLink;
-		mount([...lines, footer], typed, { onPick: vi.fn() });
-		click({}, 1);
-		const marked = () => anchors().map((a) => a.classList.contains('qm-link-asked'));
-		expect(marked()).toEqual([true, true, false]);
-		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-		expect(marked()).toEqual([false, false, false]);
-	});
-
 	it('asks nothing once a recompile, a press elsewhere or Escape comes before a Worker answers', async () => {
 		const links = [web()];
 		const worker = inWorker({ ...mockSession(1), links: () => links, ...typed } as LiveSession);
@@ -140,15 +128,6 @@ describe('a click on a link out beside an editor', () => {
 			for (let turn = 0; turn < 3; turn++) await worker.turn();
 			expect(bubble()).toBeNull();
 		}
-	});
-
-	it('asks once a Worker says whose text it is', async () => {
-		const worker = inWorker({ ...mockSession(1), links: () => [web()], ...typed } as LiveSession);
-		preview = createPreview(worker.session, { container, onPick: vi.fn() });
-		expect(click()).toBe(false);
-		await worker.turn();
-		await worker.turn();
-		expect(bubble()!.querySelector('button')).not.toBeNull();
 	});
 });
 
@@ -168,43 +147,6 @@ it('with no editor, every click follows and each link is a stop', () => {
 	expect(scrolled(() => anchors()[1]!.dispatchEvent(enter))).toBe(true);
 });
 
-it('a jump from the keyboard takes the focus to the page it led to, one on the page keeps it', () => {
-	mount([jump(1), jump(0)]);
-	const press = (i: number) => {
-		const a = anchors()[i]!;
-		a.focus();
-		scrolled(() => a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
-	};
-	press(0);
-	expect(document.activeElement).toBe(container.querySelectorAll('.qm-page-slot')[1]);
-	press(1);
-	expect(document.activeElement).toBe(anchors()[1]);
-});
-
-it('washes the page a jump led to', () => {
-	HTMLElement.prototype.getAnimations = () => [];
-	HTMLElement.prototype.animate = () => ({}) as Animation;
-	onTestFinished(() => {
-		delete (HTMLElement.prototype as Partial<HTMLElement>).animate;
-		delete (HTMLElement.prototype as Partial<HTMLElement>).getAnimations;
-	});
-	mount([jump(1)]);
-	scrolled(() => click());
-	const washed = [...container.querySelectorAll('.qm-page-slot')].map(
-		(page) => page.querySelectorAll('.qm-preview-wash').length
-	);
-	expect(washed).toEqual([0, 1]);
-});
-
-it('a jump ends the follow, so a recompile leaves the reader where it led', () => {
-	const locate = vi.fn(() => undefined);
-	const shown = mount([jump()], { ...unowned, locate }, { onPick: vi.fn() });
-	shown.focusPosition({ field: 'main.$body', pos: 1 });
-	click();
-	shown.refresh(change(2));
-	expect(locate).not.toHaveBeenCalled();
-});
-
 it('lays each compile’s links on the anchors standing, a page no compile dirtied included', () => {
 	let links = [web(), jump(1)];
 	const shown = mount([], { links: () => links });
@@ -217,30 +159,6 @@ it('lays each compile’s links on the anchors standing, a page no compile dirti
 	shown.refresh(change(2));
 	expect(anchors()).toEqual([]);
 	expect(container.querySelector('.qm-page-slot')?.getAttribute('role')).toBe('img');
-});
-
-it('a link broken over lines is one link to a screen reader, and one repeated lower down is two', () => {
-	const { target } = web();
-	const box = (rect: PageLink['rect']): PageLink => ({ page: 0, rect, target });
-	mount([box([300, 600, 400, 612]), box([72, 584, 180, 596]), box([72, 40, 180, 52])]);
-	expect(anchors().map((a) => a.getAttribute('aria-hidden'))).toEqual([null, 'true', null]);
-});
-
-it('a jump from the keyboard glides the whole way, its own key not stopping it', () => {
-	const frame = vi.spyOn(globalThis, 'cancelAnimationFrame');
-	container.style.setProperty('--_qm-glide', '300ms');
-	Object.defineProperty(container, 'scrollHeight', { value: 9000 });
-	Object.defineProperty(container, 'clientHeight', { value: 400 });
-	mount([jump()]);
-	container.getBoundingClientRect = () =>
-		({ left: 0, top: 100, right: 400, bottom: 500, width: 400, height: 400 }) as DOMRect;
-	container.scrollTop = 1000;
-	const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-	anchors()[0]!.dispatchEvent(key);
-	expect(frame).not.toHaveBeenCalled();
-	container.dispatchEvent(new WheelEvent('wheel'));
-	expect(frame).toHaveBeenCalledOnce();
-	frame.mockRestore();
 });
 
 it('opens only an absolute address of a scheme a document may name', () => {

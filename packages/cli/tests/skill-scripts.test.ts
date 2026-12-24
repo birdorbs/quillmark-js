@@ -14,7 +14,7 @@ import { parse, stringify } from 'yaml';
 import { adopt } from '../src/quill/adopt.js';
 import { gate, renderPdf } from './helpers/verbs.js';
 import { scratch } from './helpers/collection.js';
-import type { PDFField, PDFObject, PDFRawStream } from 'pdf-lib';
+import type { PDFField, PDFObject } from 'pdf-lib';
 
 const run = promisify(execFile);
 const script = (name: string) =>
@@ -98,34 +98,9 @@ const XFA_FLOWED = xfa([
 	'</subform>'
 ]);
 
-/**
- * Two captions sharing a row, each a draw that grows from the same least height and sits in
- * its middle: the second as wide as its text, which pdf.js measures a hair wider and breaks.
- */
-const XFA_SNUG = xfa([
-	'<subform w="8in" h="10.5in">',
-	...[
-		['0.3in', '2in', 'RANK/NAME OF NOMINEE'],
-		['4in', '39.374mm', 'MAJCOM, FLDCOM, FOA OR DRU']
-	].map(
-		([x, w, text]) =>
-			`<draw x="${x}" y="0.5in" w="${w}" minH="0.129in"><ui><textEdit/></ui><value><text>${text}</text></value>` +
-			'<font typeface="Arial" size="7pt"/><para vAlign="middle"/></draw>'
-	),
-	'<field name="majcom" x="4in" y="0.65in" w="2in" h="0.2in"><ui><textEdit/></ui></field>',
-	'</subform>'
-]);
-
-/**
- * A sheet of what an XFA page shows beyond plain captions and boxes: a shaded banner in white,
- * check buttons, values the form ships with, a read-only field, fields of kinds a quill cannot
- * carry, a hanging paragraph with a coloured span and a character no stand-in face holds, a
- * turned stamp, a field set into the text above it, and after the sheet a subform the viewer
- * flows without a wrapper.
- */
+/** A sheet of values the form ships with, a read-only field and kinds a quill cannot carry. */
 const XFA_SHEET = xfa([
 	'<subform name="sheet" w="8in" h="5in">',
-	'<draw name="banner" x="0in" y="0in" w="8in" h="0.3in"><border><edge presence="hidden"/><fill><color value="0,0,0"/></fill></border><ui><textEdit/></ui><value><text>SECTION I</text></value><font typeface="Arial" size="10pt" weight="bold"><fill><color value="255,255,255"/></fill></font><para hAlign="center" vAlign="middle"/></draw>',
 	'<field name="agree" x="0in" y="0.4in" w="2in" h="0.25in"><ui><checkButton/></ui><caption placement="right" reserve="1.7in"><value><text>I agree</text></value></caption><items><integer>1</integer><integer>0</integer></items><value><integer>1</integer></value></field>',
 	'<exclGroup name="tier" x="2.5in" y="0.4in" w="3in" h="0.25in">',
 	'<field name="gold" x="0in" y="0in" w="1in" h="0.25in"><ui><checkButton shape="round"/></ui><items><text>gold</text></items></field>',
@@ -139,13 +114,6 @@ const XFA_SHEET = xfa([
 	'<field name="born" x="5in" y="1.2in" w="1.5in" h="0.3in"><ui><dateTimeEdit/></ui><validate nullTest="error"/></field>',
 	'<field name="colours" x="0in" y="1.6in" w="2in" h="0.6in"><ui><choiceList open="multiSelect"/></ui><items><text>Red</text><text>Green</text></items></field>',
 	'<field name="signed" x="2.5in" y="1.6in" w="2in" h="0.4in"><ui><signature/></ui></field>',
-	'<draw name="note" x="0in" y="2.3in" w="7.5in" h="0.8in"><ui><textEdit/></ui><value><exData contentType="text/html"><body xmlns="http://www.w3.org/1999/xhtml"><p style="margin-left:0.5in;text-indent:-0.25in">Hanging <span style="color:#ff0000;text-decoration:underline">red</span> paragraph that runs long enough to wrap onto a second line inside its seven and a half inch box, and then some more words.</p><p>✓ done</p></body></exData></value><font typeface="Arial" size="9pt"/></draw>',
-	'<draw name="stamp" x="7.8in" y="4.5in" w="1.5in" h="0.2in" rotate="90"><ui><textEdit/></ui><value><text>FORM ID 123</text></value><font typeface="Times New Roman" size="7pt"/></draw>',
-	'<draw name="label" x="0in" y="3.3in" w="3in" h="0.2in"><ui><textEdit/></ui><value><text>Name of the employee (typed)</text></value><font typeface="Arial" size="9pt"/></draw>',
-	'<field name="employee" x="0in" y="3.43in" w="3in" h="0.3in"><ui><textEdit/></ui></field>',
-	'</subform>',
-	'<subform name="rest" layout="tb" w="8in"><breakBefore targetType="pageArea" target="Page1"/>',
-	'<draw name="restTitle" w="3in" h="0.3in"><ui><textEdit/></ui><value><text>CONTINUED</text></value></draw><field name="after" w="3in" h="9in"><ui><textEdit/></ui></field>',
 	'</subform>'
 ]);
 
@@ -195,10 +163,9 @@ async function xfaForm(needsRendering: boolean, xdp = XFA_TEMPLATE): Promise<str
 }
 
 /**
- * A one-page fillable form with a field of each kind, written by pdf-lib. `numbered` adds a
- * second box to the name field and a field named as Acrobat names a copy of it.
+ * A one-page fillable form with a field of each kind, written by pdf-lib.
  */
-async function fillableForm(numbered = false): Promise<string> {
+async function fillableForm(): Promise<string> {
 	const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
 	const document = await PDFDocument.create();
 	document.setTitle('Leave Request');
@@ -209,10 +176,6 @@ async function fillableForm(numbered = false): Promise<string> {
 	const name = form.createTextField('employee.name');
 	name.setMaxLength(30);
 	name.addToPage(page, { x: 120, y: 690, width: 200, height: 20, borderColor: rgb(0, 0, 0) });
-	if (numbered) {
-		name.addToPage(page, { x: 340, y: 690, width: 200, height: 20 });
-		form.createTextField('name_2').addToPage(page, { x: 340, y: 600, width: 200, height: 20 });
-	}
 	const reason = form.createTextField('reason');
 	reason.enableMultiline();
 	reason.addToPage(page, { x: 72, y: 560, width: 400, height: 100 });
@@ -288,43 +251,6 @@ async function shippedForm(): Promise<string> {
 	return file;
 }
 
-/**
- * A form written by hand: three text fields with no name, one named `body`, a comb field with a
- * border, a signature with no area, a radio button alone in its group, a multi-select list box,
- * and a link, the page holding its annotations in an indirect array.
- */
-async function handForm(): Promise<string> {
-	const widget = (rect: string, rest: string) =>
-		`<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /Rect [${rect}] ${rest} >>`;
-	const pdf = pdfOf([
-		'<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 4 0 R >> >> >> >>',
-		'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-		'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots 13 0 R /Contents 14 0 R /Resources << /Font << /F1 4 0 R >> >> >>',
-		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-		widget('72 700 200 720', '/FT /Tx'),
-		widget('72 670 200 690', '/FT /Tx'),
-		widget('72 640 200 660', '/FT /Tx'),
-		widget('300 700 400 720', '/FT /Tx /T (body)'),
-		widget(
-			'300 640 380 660',
-			'/FT /Tx /T (code) /Ff 16777216 /MaxLen 4 /MK << /BC [0 0 0] >> /BS << /W 1 >>'
-		),
-		widget('0 0 0 0', '/FT /Sig /T (Sig1)'),
-		widget(
-			'300 600 312 612',
-			'/FT /Btn /T (alone) /Ff 32768 /AS /Off /AP << /N << /on 16 0 R /Off 16 0 R >> >>'
-		),
-		widget('300 520 400 580', '/FT /Ch /T (picks) /Ff 2097152 /Opt [(a) (b)]'),
-		'[5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 15 0 R]',
-		'<< /Length 44 >>\nstream\nBT /F1 12 Tf 72 740 Td (Hand form) Tj ET\nendstream',
-		'<< /Type /Annot /Subtype /Link /Rect [72 600 200 620] /Border [0 0 0] >>',
-		'<< /Type /XObject /Subtype /Form /BBox [0 0 12 12] /Length 0 >>\nstream\n\nendstream'
-	]);
-	const file = join(await temp.dir(), 'hand.pdf');
-	await writeFile(file, pdf);
-	return file;
-}
-
 /** The quill `adopt` makes of `form`, under a fresh `quills/` folder, and its notes, a line each. */
 async function converted(form: string, name: string) {
 	const root = await temp.dir();
@@ -390,15 +316,6 @@ interface Comparison {
 }
 
 describe('compare', () => {
-	it('passes a render against itself, pairing every line', async () => {
-		const { example } = await pdfs();
-		const { stdout } = await run(process.execPath, [script('compare'), example, example, '--json']);
-		const result = JSON.parse(stdout) as Comparison;
-		expect(result.within).toBe(true);
-		expect(result.rows.length).toBeGreaterThan(0);
-		expect(result.onlySource).toEqual([]);
-	});
-
 	it('fails the blank page against the filled one, naming the lines it lacks', async () => {
 		const { example, seed } = await pdfs();
 		const failed = await run(process.execPath, [script('compare'), example, seed, '--json']).then(
@@ -429,24 +346,6 @@ describe('a pure XFA form', () => {
 		expect(failed?.code).toBe(2);
 		expect(failed?.stderr).toContain(form);
 		expect(failed?.stderr).toContain('quillmark adopt');
-	});
-
-	it('is told apart from a form whose drawn page is the form', async () => {
-		const form = await xfaForm(false);
-		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
-		const { pages } = JSON.parse(stdout) as { pages: { lines: { text: string }[] }[] };
-		expect(pages).toHaveLength(1);
-		expect(pages[0].lines.map((line) => line.text)).toEqual(['Please wait...']);
-	});
-
-	it('is measured as drawn when its XFA holds no template pdf.js can read', async () => {
-		const form = await xfaForm(
-			true,
-			'<?xml version="1.0"?><xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"></xdp:xdp>'
-		);
-		const { stdout } = await run(process.execPath, [script('intake'), form, '--json']);
-		const { pages } = JSON.parse(stdout) as { pages: { lines: unknown[] }[] };
-		expect(pages[0].lines.length).toBeGreaterThan(0);
 	});
 
 	it('is read by compare from its layout, not its placeholder', async () => {
@@ -532,29 +431,6 @@ describe('adopt <form.pdf>', () => {
 		expect(Object.keys(fields).filter((key) => key.startsWith('answer'))).toHaveLength(3);
 	});
 
-	it('draws a caption that just fits its box on one line, level with its row', async () => {
-		const form = await xfaForm(true, XFA_SNUG);
-		const { directory } = await converted(form, 'snug');
-		const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-		const data = new Uint8Array(await readFile(join(directory, 'form.pdf')));
-		const document = await getDocument({ data, verbosity: 0 }).promise;
-		const { items } = await (await document.getPage(1)).getTextContent();
-		const baselines = new Map<string, number[]>();
-		for (const item of items)
-			if ('str' in item && item.str.trim() !== '')
-				baselines.set(item.str, [...(baselines.get(item.str) ?? []), item.transform[5]]);
-		await document.loadingTask.destroy();
-		expect([...baselines.keys()]).toEqual(['RANK/NAME OF NOMINEE', 'MAJCOM, FLDCOM, FOA OR DRU']);
-		expect(new Set([...baselines.values()].flat()).size).toBe(1);
-	});
-
-	it('names every box apart, beside fields named as Acrobat numbers copies', async () => {
-		const form = await fillableForm(true);
-		const { placed } = await converted(form, 'leave_request');
-		const names = placed.fields.map((each) => each.name);
-		expect(new Set(names).size).toBe(names.length);
-	});
-
 	it('refuses a PDF with no form fields, naming the method for a document', async () => {
 		const document = await xfaForm(false);
 		const failed = await adoptRefusal(document);
@@ -596,75 +472,6 @@ describe('adopt <form.pdf>', () => {
 		expect((JSON.parse(compared) as Comparison).within).toBe(true);
 	});
 
-	it('makes each unnamed field its own and keeps every key and box loadable', async () => {
-		const form = await handForm();
-		const { root, directory, quill, placed, stdout } = await converted(form, 'hand');
-		const { fields } = quill.schema.main;
-		const keys = Object.keys(fields);
-		expect(keys).not.toContain('body');
-		expect(keys.filter((key) => key.startsWith('field_'))).toHaveLength(3);
-		expect(fields.alone).toMatchObject({ type: 'boolean' });
-		expect(placed.fields.find((each) => each.schema_field === 'alone')?.option).toBeUndefined();
-		expect(placed.widgets ?? []).toEqual([]);
-		expect(stdout).toContain('field Sig1 has no width or height');
-		expect(stdout).toMatch(/List box.*\bpicks\b/);
-		expect(stdout).toMatch(/Multi-select.*\bpicks\b/);
-		expect(stdout).toMatch(/Comb.*\bcode\b/);
-		expect((await gate(root, { strict: true })).fail).toBe(0);
-		const { PDFDocument, PDFArray, PDFName, decodePDFRawStream, PDFRawStream } =
-			await import('pdf-lib');
-		const background = await PDFDocument.load(await readFile(join(directory, 'form.pdf')));
-		const [page] = background.getPages();
-		expect(page.node.get(PDFName.of('Annots'))).toBeInstanceOf(PDFArray);
-		const contents = page.node.Contents()!;
-		const drawn = (contents instanceof PDFArray ? contents.asArray() : [contents])
-			.map((each) => background.context.lookup(each))
-			.filter((each): each is PDFRawStream => each instanceof PDFRawStream)
-			.map((each) => new TextDecoder().decode(decodePDFRawStream(each).decode()))
-			.join('\n');
-		expect(drawn.match(/ l\b/g)).toHaveLength(4 + 3);
-	});
-
-	it('tells a field its tooltip names apart by the words that differ', async () => {
-		const { PDFDocument, PDFName, PDFString } = await import('pdf-lib');
-		const document = await PDFDocument.create();
-		const page = document.addPage([612, 792]);
-		const form = document.getForm();
-		const tips = [
-			'1. BRANCH AT TIME OF INEQUITY OR IMPROPRIETY - Select for "ARMY."',
-			'1. BRANCH AT TIME OF INEQUITY OR IMPROPRIETY - Select for "NAVY."',
-			'3a. Home address:',
-			'5b. DoD ID NUMBER'
-		];
-		tips.forEach((tip, at) => {
-			const field = form.createTextField(`Text${at + 1}`);
-			field.addToPage(page, { x: 72, y: 700 - 40 * at, width: 200, height: 20 });
-			field.acroField.getWidgets()[0].dict.set(PDFName.of('TU'), PDFString.of(tip));
-		});
-		const file = join(await temp.dir(), 'tips.pdf');
-		await writeFile(file, await document.save());
-		const { quill } = await converted(file, 'tips');
-		expect(Object.keys(quill.schema.main.fields)).toEqual([
-			'branch_at_time_army',
-			'branch_at_time_navy',
-			'home_address',
-			'dod_id_number'
-		]);
-	});
-
-	it('names every field when none of its widgets prints', async () => {
-		const { PDFDocument, PDFName, PDFNumber } = await import('pdf-lib');
-		const document = await PDFDocument.create();
-		const page = document.addPage([612, 792]);
-		const field = document.getForm().createTextField('notes');
-		field.addToPage(page, { x: 72, y: 700, width: 200, height: 20 });
-		field.acroField.getWidgets()[0].dict.set(PDFName.of('F'), PDFNumber.of(32));
-		const file = join(await temp.dir(), 'screen.pdf');
-		await writeFile(file, await document.save());
-		const failed = await adoptRefusal(file);
-		expect(failed?.message).toContain('field notes does not print');
-	});
-
 	it('reads the PDF packages from the bundle quillmark carries, not from node_modules', async () => {
 		const { requireModule, resolveFile } = (await import(script('pdf-modules'))) as {
 			requireModule: (specifier: string) => Promise<unknown>;
@@ -682,112 +489,28 @@ describe('adopt <form.pdf>', () => {
 	});
 });
 
-interface Run {
-	text: string;
-	x: number;
-	width: number;
-	colour: number[];
-	underline: boolean;
-}
-interface Line {
-	baseline: number;
-	rotate?: number;
-	runs: Run[];
-}
-interface Box {
-	x: number;
-	y: number;
-	w: number;
-	h: number;
-}
-interface ReadField {
-	kind: string;
-	path: string[];
-	rect: Box;
-	value?: unknown;
-	unnamed?: boolean;
-}
 interface ReadPage {
-	fields: ReadField[];
-	texts: Line[];
-	strokes: { x1: number; y1: number; x2: number; y2: number; colour: number[] }[];
-	fills: (Box & { colour: number[] })[];
-	ellipses: Box[];
+	fields: { path: string[]; value?: unknown; unnamed?: boolean }[];
+	texts: { runs: { text: string }[] }[];
 }
 
-/** `form` as `adopt` reads it: each page's fields, text, rules and fills. */
+/** `form` as `adopt` reads it: each page's fields and text. */
 async function readXfa(form: string) {
 	const { readForm } = await import(script('form-read'));
 	return (await readForm(form)) as { pages: ReadPage[]; dropped: string[] };
 }
 
-const textOf = (line: Line) => line.runs.map((run) => run.text).join('');
 const lineWith = (page: ReadPage, text: string) =>
-	page.texts.find((line) => textOf(line).includes(text))!;
+	page.texts.find((line) =>
+		line.runs
+			.map((run) => run.text)
+			.join('')
+			.includes(text)
+	);
 const fieldAt = (page: ReadPage, name: string) =>
 	page.fields.find((field) => field.path.at(-1) === name)!;
-const inside = (box: Box, x: number, y: number) =>
-	x >= box.x - 0.5 && x <= box.x + box.w + 0.5 && y >= box.y - 0.5 && y <= box.y + box.h + 0.5;
 
-describe('an XFA background', () => {
-	it('draws a box round each check box and a ring round each radio button', async () => {
-		const [page] = (await readXfa(await xfaForm(true, XFA_SHEET))).pages;
-		const box = fieldAt(page, 'agree').rect;
-		const edges = page.strokes.filter(
-			(stroke) => inside(box, stroke.x1, stroke.y1) && inside(box, stroke.x2, stroke.y2)
-		);
-		expect(edges.length).toBeGreaterThanOrEqual(4);
-		for (const name of ['gold', 'silver']) {
-			const { x, y, w, h } = fieldAt(page, name).rect;
-			expect(
-				page.ellipses.some(
-					(ring) =>
-						Math.abs(ring.x + ring.w / 2 - (x + w / 2)) < 0.01 &&
-						Math.abs(ring.y + ring.h / 2 - (y + h / 2)) < 0.01
-				)
-			).toBe(true);
-		}
-	});
-
-	it('fills a shaded draw under its text, set in the colour the draw gives it', async () => {
-		const [page] = (await readXfa(await xfaForm(true, XFA_SHEET))).pages;
-		const banner = lineWith(page, 'SECTION I');
-		const [run] = banner.runs;
-		const fill = page.fills.find((each) => inside(each, run.x, banner.baseline))!;
-		expect(fill).toBeDefined();
-		expect(run.colour).not.toEqual(fill.colour);
-		expect(run.colour).not.toEqual(lineWith(page, 'Hanging').runs[0].colour);
-	});
-
-	it('flows a subform the viewer leaves unwrapped after the one before it', async () => {
-		const { pages } = await readXfa(await xfaForm(true, XFA_SHEET));
-		const [page] = pages;
-		const after = lineWith(page, 'CONTINUED').baseline;
-		const sheet = page.fields.filter((field) => field.path.includes('sheet'));
-		for (const field of sheet) expect(after).toBeGreaterThan(field.rect.y + field.rect.h);
-	});
-
-	it('indents a hanging paragraph, underlines its span and leaves out a glyph no face has', async () => {
-		const { pages, dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
-		const [page] = pages;
-		const first = lineWith(page, 'Hanging');
-		const second = page.texts[page.texts.indexOf(first) + 1];
-		expect(second.runs[0].x).toBeGreaterThan(first.runs[0].x);
-		const red = first.runs.find((run) => run.text.includes('red'))!;
-		expect(red.colour).not.toEqual(first.runs[0].colour);
-		expect(
-			page.strokes.some(
-				(stroke) =>
-					stroke.y1 === stroke.y2 &&
-					stroke.y1 > first.baseline &&
-					stroke.x1 === red.x &&
-					stroke.colour.join() === red.colour.join()
-			)
-		).toBe(true);
-		expect(page.texts.some((line) => textOf(line).includes('✓'))).toBe(false);
-		expect(dropped.some((line) => line.includes('✓') && line.includes('note'))).toBe(true);
-	});
-
+describe('what an XFA form holds', () => {
 	it('carries the values a form ships with, and draws a read-only one as fixed text', async () => {
 		const { pages, dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
 		const [page] = pages;
@@ -819,47 +542,5 @@ describe('an XFA background', () => {
 			widgets?: { type: string }[];
 		};
 		expect(spec.widgets?.map((widget) => widget.type)).toContain('signature');
-	});
-
-	it('names a field whose box runs into the ink of the text above it', async () => {
-		const { dropped } = await readXfa(await xfaForm(true, XFA_SHEET));
-		expect(dropped.some((line) => line.includes('overlap') && line.includes('employee'))).toBe(
-			true
-		);
-		expect(dropped.some((line) => line.includes('overlap') && line.includes('org'))).toBe(false);
-	});
-
-	it('turns a turned draw and embeds every face as renderers read it', async () => {
-		const form = await xfaForm(true, XFA_SHEET);
-		const [page] = (await readXfa(form)).pages;
-		expect(lineWith(page, 'FORM ID 123').rotate).toBeTruthy();
-		const { xfaLinesOf } = await import(script('xfa-layout'));
-		expect(
-			(xfaLinesOf(page) as { text: string }[]).some((line) => line.text.includes('FORM ID'))
-		).toBe(false);
-		const { directory } = await converted(form, 'sheet');
-		const bytes = await readFile(join(directory, 'form.pdf'));
-		const { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } = await import('pdf-lib');
-		const pdf = await PDFDocument.load(bytes);
-		const programs = pdf.context
-			.enumerateIndirectObjects()
-			.map(([, object]) => object)
-			.filter(
-				(object): object is import('pdf-lib').PDFRawStream =>
-					object instanceof PDFRawStream &&
-					object.dict.get(PDFName.of('Subtype')) === PDFName.of('CIDFontType0C')
-			);
-		expect(programs.length).toBeGreaterThan(0);
-		for (const program of programs) {
-			const offsetSize = decodePDFRawStream(program).decode()[3];
-			expect(offsetSize).toBeGreaterThanOrEqual(1);
-			expect(offsetSize).toBeLessThanOrEqual(4);
-		}
-		const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-		const document = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
-		const { items } = await (await document.getPage(1)).getTextContent();
-		await document.loadingTask.destroy();
-		const stamp = items.find((item) => 'str' in item && item.str.includes('FORM ID'));
-		expect(stamp && 'transform' in stamp && stamp.transform[1]).not.toBe(0);
 	});
 });

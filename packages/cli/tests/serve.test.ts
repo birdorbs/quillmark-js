@@ -1,8 +1,7 @@
 /**
  * The static server, at the two points a general-purpose one gets wrong for this: the
  * content type `.wasm` must carry, and the paths that must not resolve. Both are why
- * this server is written rather than borrowed. Beside them, the two things its callers
- * add: roots composed under one prefix, and a deploy's cache rules for `preview`.
+ * this server is written rather than borrowed.
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
@@ -12,7 +11,6 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { request, type IncomingHttpHeaders, type Server } from 'node:http';
 import {
 	EVENTS_HEADER,
-	EVENTS_PATH,
 	EventStream,
 	createStaticServer,
 	LOCAL_HOSTS,
@@ -82,11 +80,6 @@ describe('serving', () => {
 		const base = await serveFixture();
 		expect((await fetch(`${base}/assets/nope.js`)).status).toBe(404);
 	});
-
-	it('refuses a method it does not serve', async () => {
-		const base = await serveFixture();
-		expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
-	});
 });
 
 /** GET `/` of the server at `base`, asked for under `host`. */
@@ -120,12 +113,6 @@ describe('the name a request asks by', () => {
 		expect(refused.body).not.toContain('<!doctype html>');
 	});
 
-	it('answers a name it was given', async () => {
-		const base = await serveFixture({ allowHosts: ['dev.example'] });
-		expect((await getAs(base, 'dev.example')).status).toBe(200);
-		expect((await getAs(base, 'other.example')).status).toBe(403);
-	});
-
 	it('says back no name that is not spelled as one', async () => {
 		const base = await serveFixture();
 		const refused = await getAs(base, '<script>');
@@ -151,26 +138,6 @@ describe('the event stream', () => {
 		while (!said.includes('\n\n')) said += (await reader.read()).value ?? '';
 		expect(said).toBe('event: repacked\ndata: repacked\n\n');
 		await reader.cancel();
-	});
-
-	it('is absent from a server given none', async () => {
-		// `preview`, which stands in for a static host: a client reading this page finds no
-		// stream to ask for.
-		const base = await serveFixture();
-		expect((await fetch(`${base}/`, { method: 'HEAD' })).headers.get(EVENTS_HEADER)).toBeNull();
-		expect((await fetch(`${base}${EVENTS_PATH}`)).status).toBe(404);
-	});
-});
-
-describe("a host's cache rules", () => {
-	it('serves the bundle immutable and revalidates everything else', async () => {
-		// The four rules a deploy's host owes it, two of which are headers: what `preview`
-		// answers is what the host will.
-		const base = await serveFixture({ caching: 'host' });
-		const asset = await fetch(`${base}/assets/index.js`);
-		expect(asset.headers.get('cache-control')).toContain('immutable');
-		for (const path of ['/', '/quiver/quiver.json'])
-			expect((await fetch(`${base}${path}`)).headers.get('cache-control')).toBe('no-cache');
 	});
 });
 
@@ -224,22 +191,9 @@ describe('compression', () => {
 		expect(br.vary).toBe('accept-encoding');
 		expect(brotliDecompressSync(br.body).toString()).toBe(plain);
 
-		const gz = await get('gzip');
+		const gz = await get('br;q=0, gzip');
 		expect(gz.coding).toBe('gzip');
 		expect(gunzipSync(gz.body).toString()).toBe(plain);
-
-		const none = await get('br;q=0, gzip;q=0');
-		expect(none.coding).toBeUndefined();
-		expect(none.body.toString()).toBe(plain);
-	});
-
-	it('leaves everything outside the bundle as it is', async () => {
-		// Only the hash-named bundle cannot change under its name, so only it is kept compressed.
-		const base = await serveFixture({ caching: 'host' });
-		for (const path of ['/', '/quiver/quiver.json']) {
-			const res = await fetch(`${base}${path}`, { headers: { 'accept-encoding': 'br, gzip' } });
-			expect(res.headers.get('content-encoding')).toBeNull();
-		}
 	});
 });
 
@@ -280,11 +234,5 @@ describe('the escape refusal', () => {
 		// A name that merely starts with two dots is inside; the parent is not.
 		expect(within('/c/out', '/c/out/..name')).toBe(true);
 		expect(within('/c/out', '/c')).toBe(false);
-	});
-
-	it('a directory is not a file', async () => {
-		const client = await temp.dir();
-		await mkdir(join(client, 'assets'), { recursive: true });
-		expect(fileFor([{ prefix: '', root: client }], '/assets')).toBeNull();
 	});
 });

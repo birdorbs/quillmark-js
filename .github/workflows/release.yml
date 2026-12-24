@@ -81,9 +81,7 @@ jobs:
           fi
 
           echo "pkg=$PKG" >> "$GITHUB_OUTPUT"
-          # The registry name, read rather than spelled from the directory: not every
-          # package here is scoped, and a hardcoded `@quillmark/` would name a package
-          # that does not exist for the ones that are not.
+          # The registry name, read since not every package here is scoped.
           echo "name=$(node -p "require('./packages/$PKG/package.json').name")" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=${PKG}-v${VERSION}" >> "$GITHUB_OUTPUT"
@@ -93,10 +91,7 @@ jobs:
 
       - run: npm ci
 
-      # ci.yml's two jobs in one script, up to its tarball checks, which follow. `build`
-      # is among them because the suite reads what it writes, and it stays
-      # workspace-wide: the suite is the whole workspace's whichever package is being
-      # released, so a scoped build leaves quillmark's bin or its client missing.
+      # Workspace-wide whichever package is released: the suite reads every package's build.
       - name: Gate
         run: npm run gate
 
@@ -134,19 +129,15 @@ jobs:
           TGZ: ${{ steps.pack.outputs.tgz }}
         run: npm run check:pack -w "packages/$PKG" -- "$RUNNER_TEMP/pack/$TGZ"
 
-      # The font suite's promise to stored documents, held against the release it follows:
-      # outside a breaking version, no family the registry's latest names is gone and no face
-      # it shipped changed its bytes (fonts/INVARIANTS §Rules). Before the tag, since a published version is
-      # permanent and a family it drops strands every document that named it.
+      # The font suite's promise to stored documents, held against the release it follows
+      # (fonts/INVARIANTS §Rules).
       - name: Font suite, against the registry
         if: steps.release.outputs.pkg == 'fonts'
         run: node scripts/check-fonts.mjs --published
 
-      # ci.yml's deploy rehearsal, which is quillmark's alone: it is the only package
-      # carrying a client, and a `files` field that stopped shipping one passes every
-      # check above and fails in a consumer's deploy. Extracted beside the worktree
-      # rather than inside it and installed from the registry, so nothing resolves out of
-      # the workspace and the bin runs on the bytes it ships and the pins it names.
+      # ci.yml's deploy rehearsal, for the one package carrying a client. Extracted beside the
+      # worktree and installed from the registry, so the bin runs on the bytes it ships and the
+      # pins it names.
       - name: Deploy layout, from the tarball
         if: steps.release.outputs.pkg == 'cli'
         env:

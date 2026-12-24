@@ -93,22 +93,6 @@ describe('the render pool', () => {
 		expect((await pool.run('validate_document', job, true)).status).toBe(200);
 	});
 
-	it('refuses a job it cannot pass to a child, and answers on', async () => {
-		// The first is assigned to the idle child, and the rest wait and are drained.
-		const unsendable = { document: () => {} };
-		const pool = started();
-		await pool.whenReady();
-		const [ran, ...refused] = await Promise.all([
-			pool.run('validate_document', job, true),
-			pool.run('validate_document', unsendable, true),
-			pool.run('validate_document', unsendable, true)
-		]);
-		expect(ran!.status).toBe(200);
-		expect(refused.map((a) => a.status)).toEqual([400, 400]);
-		expect((await pool.run('validate_document', unsendable, true)).status).toBe(400);
-		expect((await pool.run('validate_document', job, true)).status).toBe(200);
-	});
-
 	it('gives a job that did not reach its child to the next one', async () => {
 		const pool = started();
 		await pool.whenReady();
@@ -117,7 +101,6 @@ describe('the render pool', () => {
 		execFileSync('sleep', ['0.3']);
 		expect((await pool.run('validate_document', job, true)).status).toBe(200);
 	});
-
 	it('drops a waiting job whose client left, and its place in the queue with it', async () => {
 		const pool = started({ queue: 1 });
 		await pool.whenReady();

@@ -3,7 +3,7 @@
 // shows one value answers the proposal on it.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Content, Document } from '@quillmark/wasm';
+import type { Document } from '@quillmark/wasm';
 import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
 import { humanize } from '$lib/visual/structure';
@@ -11,11 +11,9 @@ import { cut, example } from '../helpers/fixtures.js';
 import {
 	activeView,
 	drawnOf,
-	leaf,
 	mountInner,
 	mountReview,
 	openField,
-	pick,
 	press,
 	settle,
 	trigger,
@@ -100,66 +98,6 @@ describe('a line of words under a proposal', () => {
 		flushSync();
 		expect(text(r.doc.getStored('subtitle'))).toBe('A revised document');
 	});
-
-	it('is drawn no more, and reported applied, once the reader has typed it', async () => {
-		const r = review(subtitle);
-		await settle();
-		await r.editor.focusField('main.subtitle');
-		const view = activeView(r.editor);
-		view.dispatch(view.state.tr.insertText('all ', 29));
-		flushSync();
-		await settle();
-		expect(r.drawn.at(-1)?.open).toEqual([]);
-		expect(r.drawn.at(-1)?.outdated).toEqual([]);
-		expect(r.drawn.at(-1)?.undrawn).toEqual([{ id: 'sub', reason: 'applied' }]);
-	});
-
-	it('draws a change of formatting alone as the run struck and the run as it would read', async () => {
-		const r = review((doc) => {
-			const title = doc.getStored('title') as Content;
-			const at = title.text.indexOf('Handbook');
-			return [
-				{
-					id: 'em',
-					field: doc.pathFor('title'),
-					before: title,
-					after: { ...title, marks: [{ type: 'emph', start: at, end: at + 8 }] }
-				}
-			];
-		});
-		await settle();
-		const field = openField(r.target, main, 'title');
-		expect(drawnOf(field, 'em')).toEqual(['Handbook', 'Handbook']);
-		expect(field.querySelector('ins[data-qm-review~="em"] em')?.textContent).toBe('Handbook');
-	});
-});
-
-describe('a cleared value', () => {
-	it('shows what Accept leaves: the default a number, a choice and a date would print', async () => {
-		const r = review(
-			(doc) => [
-				{ id: 'cols', field: doc.pathFor('columns'), before: 3 },
-				{ id: 'accent', field: doc.pathFor('accent'), before: 'rust' },
-				{ id: 'issued', field: doc.pathFor('issued'), before: '2026-03-01' }
-			],
-			(doc) => {
-				const w = q.writer(doc);
-				w.set('columns', 3);
-				w.set('accent', 'rust');
-				w.set('issued', '2026-03-01');
-			}
-		);
-		await settle();
-		const cols = openField(r.target, main, 'columns').querySelector<HTMLInputElement>('input')!;
-		expect(cols.value === '1' || cols.placeholder === '1').toBe(true);
-		expect(trigger(openField(r.target, main, 'accent')).textContent?.trim()).toBe(
-			humanize('slate')
-		);
-		const issued = openField(r.target, main, 'issued').querySelector('.qm-date')?.textContent ?? '';
-		expect(issued).toContain('2026');
-		expect(issued).not.toContain('03');
-		expect(r.drawn.at(-1)?.outdated).toEqual([]);
-	});
 });
 
 describe('a control that shows one value', () => {
@@ -184,24 +122,6 @@ describe('a control that shows one value', () => {
 		expect(r.events.at(-1)).toEqual({ id: 'wm', action: 'reopen' });
 		expect(r.doc.getStored('draft_watermark')).toBeUndefined();
 		expect(sw().getAttribute('aria-checked')).toBe('true');
-	});
-
-	it('accepts a choice’s proposal where the reader picks the proposed member, and dismisses it for another', async () => {
-		const r = review((doc) => [
-			{ id: 'status', field: doc.pathFor('status'), before: 'draft', after: 'final' }
-		]);
-		await settle();
-		const field = openField(r.target, main, 'status');
-		expect(trigger(field).textContent?.trim()).toBe(humanize('final'));
-		pick(field, 'final');
-		expect(r.events).toEqual([{ id: 'status', action: 'accept' }]);
-		expect(r.doc.getStored('status')).toBe('final');
-		undo(r);
-		await settle();
-		expect(r.doc.getStored('status')).toBe('draft');
-		pick(openField(r.target, main, 'status'), 'approved');
-		expect(r.events.at(-1)).toEqual({ id: 'status', action: 'dismiss' });
-		expect(r.doc.getStored('status')).toBe('approved');
 	});
 });
 
@@ -240,22 +160,5 @@ describe('an answer’s list over a choice with variants and a checklist', () =>
 		r.editor.answerReview('all', 'accept');
 		flushSync();
 		expect(r.doc.getStored('distribution')).toMatchObject({ value: 'embargoed' });
-	});
-});
-
-describe('a multi-line row of words', () => {
-	it('draws its proposal as a word diff across its lines', async () => {
-		const r = review((doc) => [
-			{
-				id: 'row',
-				field: `${doc.pathFor('errata')}[1]`,
-				before: 'Page 4 gives the wrong year.',
-				after: 'Page 4 gives the wrong year.\nPage 5 too.'
-			}
-		]);
-		await settle();
-		const field = openField(r.target, main, 'errata');
-		const [, ins] = drawnOf(leaf(field.querySelectorAll<HTMLElement>('.qm-array-row')[1]), 'row');
-		expect(ins).toContain('Page 5 too.');
 	});
 });

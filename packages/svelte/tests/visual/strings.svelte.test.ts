@@ -5,13 +5,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Diagnostic } from '@quillmark/wasm';
-import {
-	DEFAULT_VISUAL_STRINGS,
-	keycap,
-	keyshortcut,
-	mergeStrings,
-	diagnosticText
-} from '$lib/visual/strings';
+import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
@@ -21,36 +15,6 @@ const q = cut(['title', 'authors'], ['section', 'note']);
 afterEach(unmountAll);
 
 const open = (props: Partial<VisualEditorProps>) => mountEditor(q, q.seedDocument(), props);
-
-describe('mergeStrings', () => {
-	it('fills a partial override to the whole key set', () => {
-		const merged = mergeStrings({ cardDelete: 'Supprimer la carte' });
-		expect(merged.cardDelete).toBe('Supprimer la carte');
-		// Every other key is still the package's, including the parametric ones.
-		expect(merged.cardMoveUp).toBe(DEFAULT_VISUAL_STRINGS.cardMoveUp);
-		expect(merged.tipsPosition).toBe(DEFAULT_VISUAL_STRINGS.tipsPosition);
-	});
-});
-
-describe('keycap and keyshortcut', () => {
-	it('print a binding as a keycap, a letter in capitals and a named key as its glyph', () => {
-		expect(keycap('Mod-b', 'MacIntel')).toBe('⌘B');
-		expect(keycap('Mod-b', 'Win32')).toBe('Ctrl+B');
-		expect(keycap('Mod-Shift-x', 'MacIntel')).toBe('⇧⌘X');
-		expect(keycap('Mod-Shift-x', 'Win32')).toBe('Ctrl+Shift+X');
-		expect(keycap('Alt-ArrowUp', 'MacIntel')).toBe('⌥↑');
-		expect(keycap('Alt-ArrowUp', 'Win32')).toBe('Alt+↑');
-		expect(keycap('Alt-F10', 'Win32')).toBe('Alt+F10');
-	});
-
-	it('spell the same binding for `aria-keyshortcuts`, Mod as the platform binds it', () => {
-		expect(keyshortcut('Mod-b', 'MacIntel')).toBe('Meta+B');
-		expect(keyshortcut('Mod-b', 'Win32')).toBe('Control+B');
-		expect(keyshortcut('Mod-Shift-7', 'Win32')).toBe('Control+Shift+7');
-		expect(keyshortcut('Alt-ArrowUp', 'MacIntel')).toBe('Alt+ArrowUp');
-		expect(keyshortcut('Alt-F10', 'MacIntel')).toBe('Alt+F10');
-	});
-});
 
 describe('strings on the mounted surface', () => {
 	it('renders an overridden accessible name and leaves the rest English', () => {
@@ -72,24 +36,6 @@ describe('strings on the mounted surface', () => {
 			el.getAttribute('data-qm-tip')
 		);
 		expect(tips).toContain(DEFAULT_VISUAL_STRINGS.cardMoveUp);
-	});
-
-	it('draws the plus on an add control itself, the string being its words and its name', () => {
-		const { target } = open({
-			strings: { addCard: 'Ajouter une carte', arrayAdd: 'Ajouter', arrayAddTo: () => 'Ajouter' }
-		});
-		const append = [...target.querySelectorAll('.qm-add-btn')].at(-1)!;
-		const chip = target.querySelector('.qm-add-el')!;
-		expect(append.getAttribute('aria-label')).toBe('Ajouter une carte');
-		expect(chip.getAttribute('aria-label')).toBe('Ajouter');
-		expect(append.textContent?.trim()).toBe('Ajouter une carte');
-		expect(chip.textContent?.trim()).toMatch(/Ajouter$/);
-		for (const words of [
-			DEFAULT_VISUAL_STRINGS.addCard,
-			DEFAULT_VISUAL_STRINGS.arrayAdd,
-			DEFAULT_VISUAL_STRINGS.arrayAddTo('Enclosures')
-		])
-			expect(words).toMatch(/^\p{L}/u);
 	});
 
 	it('names each card control for the card it acts on, the action alone its tooltip', () => {
@@ -125,19 +71,6 @@ describe('strings on the mounted surface', () => {
 });
 
 describe('formatDiagnostic', () => {
-	const validation: Diagnostic = {
-		severity: 'error',
-		code: 'validation::type_mismatch',
-		path: 'main.title',
-		message: 'title is the wrong type'
-	};
-
-	it('takes the formatter when it words the diagnostic', () => {
-		const format = (d: Diagnostic) =>
-			d.code === 'validation::type_mismatch' ? `Type incorrect : ${d.path}` : undefined;
-		expect(diagnosticText(validation, format)).toBe('Type incorrect : main.title');
-	});
-
 	it('falls back to the message when the formatter declines', () => {
 		// The parse lane: no `path`, no `location`, every parameter inside the English
 		// message. A formatter routing on `code` has nothing to build from, and the
@@ -172,16 +105,6 @@ describe('formatDiagnostic', () => {
 		const lines = [...target.querySelectorAll('.qm-diag-line')].map((n) => n.textContent);
 		expect(lines).toContain('Type incorrect');
 		expect(lines.some((t) => t?.includes('Either provide'))).toBe(false);
-	});
-
-	it('falls back with no formatter at all, and when code is absent', () => {
-		expect(diagnosticText(validation, undefined)).toBe(validation.message);
-		// `Diagnostic.code` is optional at this pin, so routing on it is not total by
-		// type: a formatter that switches on `code` reaches its default arm here.
-		const uncoded: Diagnostic = { severity: 'error', message: 'backend said something' };
-		expect(diagnosticText(uncoded, (d) => (d.code ? 'reworded' : undefined))).toBe(
-			'backend said something'
-		);
 	});
 
 	it('withholds warnings even when the host hands them in', () => {

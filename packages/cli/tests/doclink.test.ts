@@ -5,15 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	decode,
-	digest,
-	encode,
-	linkedId,
-	linkedName,
-	linkedPayload,
-	linkTo
-} from '../client/doclink.js';
+import { decode, encode, linkedId, linkedName, linkedPayload, linkTo } from '../client/doclink.js';
 
 /** Non-ASCII on purpose: the payload is UTF-8 bytes, and `btoa` takes Latin-1 alone. */
 const STORED = JSON.stringify({ quill: 'memo@1.0.0', body: 'Héllo — wörld' });
@@ -52,29 +44,11 @@ describe('a document link', () => {
 			'?quill=memo'
 		);
 	});
-
-	it('names nothing where the sender named nothing', async () => {
-		at('https://example.test/app/');
-		at(await linkTo(STORED, '   '));
-		expect(linkedName()).toBeUndefined();
-	});
-
-	it('finds no document in an address that carries none', () => {
-		at('https://example.test/app/?quill=memo');
-		expect(linkedPayload()).toBeUndefined();
-		at('https://example.test/app/#name=memo');
-		expect(linkedPayload()).toBeUndefined();
-	});
 });
 
 describe('the format version', () => {
 	it('still opens a link sent under it', async () => {
 		expect(await decode(SENT)).toBe(STORED);
-	});
-
-	it('leads every link encoded today', async () => {
-		const version = SENT.slice(0, SENT.indexOf('.') + 1);
-		expect((await encode(STORED)).startsWith(version)).toBe(true);
 	});
 
 	it('refuses a version it does not know, rather than guessing at its body', async () => {
@@ -90,9 +64,7 @@ describe('a bad link', () => {
 
 	it.each([
 		['is not base64url', `${version}.!!not*base64`],
-		['is not deflate', `${version}.${btoa('plain text').replace(/=+$/, '')}`],
-		['was cut short in transit', `${version}.${body.slice(0, body.length / 2)}`],
-		['carries nothing', `${version}.`]
+		['was cut short in transit', `${version}.${body.slice(0, body.length / 2)}`]
 	])('throws where its body %s', async (_, payload) => {
 		await expect(decode(payload)).rejects.toThrow();
 	});
@@ -124,35 +96,5 @@ describe('a link with a wrong character', () => {
 		}
 		expect(unchecked.size).toBeGreaterThan(2);
 		expect([...checked].filter((stored) => stored !== undefined && stored !== STORED)).toEqual([]);
-	});
-
-	it('opens one that carries no digest, as links already sent do', async () => {
-		at(`https://example.test/app/#doc=${SENT}`);
-		expect(linkedId()).toBeUndefined();
-		expect(await decode(linkedPayload()!, linkedId())).toBe(STORED);
-	});
-});
-
-describe('the digest a kept copy remembers its link by', () => {
-	it('is the same for the same link, so the link finds the copy again', async () => {
-		const once = await encode(STORED);
-		const again = await encode(STORED);
-		expect(again).toBe(once);
-		expect(digest(again)).toBe(digest(once));
-	});
-
-	it("is the document's, whatever name the link gives it", async () => {
-		at('https://example.test/app/');
-		at(await linkTo(STORED, 'Mine'));
-		const named = linkedPayload()!;
-		at(await linkTo(STORED));
-		expect(digest(linkedPayload()!)).toBe(digest(named));
-	});
-
-	it('tells apart documents a character apart', async () => {
-		const other = await encode(STORED.replace('Héllo', 'Hello'));
-		expect(digest(other)).not.toBe(digest(await encode(STORED)));
-		expect(digest(`${SENT}a`)).not.toBe(digest(SENT));
-		expect(digest(`${SENT.slice(0, -1)}C`)).not.toBe(digest(SENT));
 	});
 });

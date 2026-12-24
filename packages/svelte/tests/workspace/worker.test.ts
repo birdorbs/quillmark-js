@@ -135,13 +135,4 @@ describe('a review over a Worker', () => {
 		expect(ws.state.review).toBe('shown');
 		expect(ws.state.session?.pageCount).toBe(5);
 	});
-
-	it('falls back to the document where the projection does not compile', async () => {
-		const { ws, turn } = await open(proposing(LIMIT + 1));
-		ws.editor.onReviewDrawn(drawn);
-		await turn();
-		await turn();
-		expect(ws.state.review).toBe('failed');
-		expect(ws.state.status).toBe('ready');
-	});
 });

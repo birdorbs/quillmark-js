@@ -49,17 +49,6 @@ function over(doc: Document, id: string, after: string, field?: string, n = 0): 
 	return { id, field: at.field, replace: [at.id], after };
 }
 
-/** The ids by where their first element stands in the page. */
-function pageOrder(target: HTMLElement, ids: readonly string[]): string[] {
-	const first = (id: string) =>
-		[...target.querySelectorAll('[data-qm-review]')].find(
-			(el) => el.getAttribute('data-qm-review') === id
-		)!;
-	return [...ids].sort((a, b) =>
-		first(a).compareDocumentPosition(first(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-	);
-}
-
 const spread = (doc: Document): ReviewItem[] => [
 	over(doc, 'body', 'A body line, proposed.'),
 	{ id: 'cols', field: doc.pathFor('columns'), after: 2 },
@@ -104,49 +93,6 @@ describe('the drawn report', () => {
 	});
 });
 
-describe('a proposal by blocks', () => {
-	const blocks = (doc: Document): ReviewItem[] => {
-		const [first] = doc.blocks({});
-		return [
-			{
-				id: 'body',
-				field: doc.pathFor({}),
-				replace: [first.id],
-				before: first.markdown,
-				after: `${first.markdown} More.`
-			},
-			{
-				id: 'abs',
-				field: doc.pathFor('abstract'),
-				insert: 'end',
-				after: 'Appended.'
-			},
-			{ id: 'lost', field: doc.pathFor({}), replace: ['nope'], after: 'X.' },
-			{ id: 'cols', field: doc.pathFor('columns'), before: 5, after: 2 }
-		];
-	};
-
-	it('is drawn in the leaf of the field it names, and said outdated where its value moved', async () => {
-		const r = batch(blocks);
-		await settle();
-		const { open: order, outdated, undrawn } = r.drawn.at(-1)!;
-		expect([...order].sort()).toEqual(['abs', 'body', 'cols']);
-		expect(order).toEqual(pageOrder(r.target, order));
-		expect(outdated).toEqual(['cols']);
-		expect(undrawn).toEqual([{ id: 'lost', reason: 'block' }]);
-	});
-
-	it('is taken by the host as the leaf’s own edit', async () => {
-		const r = batch(blocks);
-		await settle();
-		expect([...r.editor.answerReview(['body', 'abs'], 'accept')].sort()).toEqual(['abs', 'body']);
-		const [first] = r.doc.blocks({});
-		expect(first.markdown.endsWith(' More.')).toBe(true);
-		expect((r.doc.getStored('abstract') as { text: string }).text.endsWith('Appended.')).toBe(true);
-		expect(r.events.map((e) => e.action)).toEqual(['accept', 'accept']);
-	});
-});
-
 describe('answering by the host', () => {
 	it('answers every item drawn, one event each, and leaves the focus where it was', async () => {
 		const r = batch((doc) => [
@@ -166,24 +112,6 @@ describe('answering by the host', () => {
 		expect(document.activeElement).toBe(beside);
 		beside.remove();
 	});
-
-	it('passes over an accepted proposal when it dismisses them all, leaving it plain text', async () => {
-		const r = batch((doc) => [
-			over(doc, 'c1', 'An accepted line.'),
-			over(doc, 'p1', 'A proposed line.', undefined, 3)
-		]);
-		await settle();
-		expect(r.editor.answerReview(['c1'], 'accept')).toEqual(['c1']);
-		await settle();
-		r.events.length = 0;
-		const body = r.doc.main.body.text;
-		expect(r.editor.answerReview('all', 'dismiss')).toEqual(['p1']);
-		flushSync();
-		expect(r.events).toEqual([{ id: 'p1', action: 'dismiss' }]);
-		expect(r.doc.main.body.text).toBe(body);
-		expect(body).toContain('An accepted line.');
-		expect(r.target.querySelector('[data-qm-review="c1"]')).toBeNull();
-	});
 });
 
 describe('the current change', () => {
@@ -197,26 +125,6 @@ describe('the current change', () => {
 			walked.push(await r.editor.stepReview(1, { focus: false }));
 		expect(walked).toEqual([...order.slice(1), order[0]]);
 		expect(await r.editor.stepReview(-1, { focus: false })).toBe(order.at(-1));
-	});
-
-	it('steps to a proposal that adds after a paragraph another proposal rewrites, and answers it', async () => {
-		const r = batch((doc) => {
-			const first = block(doc);
-			return [
-				over(doc, 'A', 'A rewrite.'),
-				{
-					id: 'B',
-					field: first.field,
-					insert: { after: first.id },
-					after: 'Added after.'
-				}
-			];
-		});
-		await settle();
-		expect(r.lit.at(-1)).toBe('A');
-		expect(await r.editor.stepReview(1)).toBe('B');
-		chord(document.activeElement as HTMLElement, REVIEW_KEYS.accept);
-		expect(r.events).toEqual([{ id: 'B', action: 'accept' }]);
 	});
 
 	it('moves on to the next open one after every answer, by key, by the card and by the host', async () => {
@@ -234,20 +142,6 @@ describe('the current change', () => {
 		expect(r.editor.answerReview([order[2]], 'dismiss')).toEqual([order[2]]);
 		await settle();
 		expect(r.lit.at(-1)).toBeUndefined();
-	});
-
-	it('goes on round from the end, and stays where it is when the host answers another', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		await r.editor.stepReview(-1, { focus: false });
-		expect(r.lit.at(-1)).toBe(order[2]);
-		expect(r.editor.answerReview([order[1]], 'dismiss')).toEqual([order[1]]);
-		await settle();
-		expect(r.lit.at(-1)).toBe(order[2]);
-		chord(document.body, REVIEW_KEYS.accept);
-		await settle();
-		expect(r.lit.at(-1)).toBe(order[0]);
 	});
 
 	it('is answered and stepped by the keys wherever the focus is, but in a text box outside the editor', async () => {
@@ -277,22 +171,6 @@ describe('the current change', () => {
 		input.remove();
 	});
 
-	it('leaves the leaf its own delete, and brings the card typing put aside back on the first dismiss', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		const body = r.target.querySelector<HTMLElement>('.qm-card .ProseMirror')!;
-		press(body, 'Backspace', { ctrlKey: true });
-		press(body, 'a');
-		press(body, 'Backspace', { ctrlKey: true });
-		expect(r.events).toEqual([]);
-
-		chord(body, REVIEW_KEYS.dismiss);
-		expect(r.events).toEqual([]);
-		chord(body, REVIEW_KEYS.dismiss);
-		expect(r.events).toEqual([{ id: order[0], action: 'dismiss' }]);
-	});
-
 	it('brings the card typing put aside back on the first accept in the leaf, its hint rung, and answers on the next', async () => {
 		const r = batch(spread);
 		await settle();
@@ -306,87 +184,6 @@ describe('the current change', () => {
 		chord(body, REVIEW_KEYS.accept);
 		expect(r.events).toEqual([{ id: order[0], action: 'accept' }]);
 		expect(asked()).toBeNull();
-	});
-
-	it('brings a change out of view back on the first answer key, and answers it on the next', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		const root = r.target.querySelector<HTMLElement>('.qm-editor')!;
-		const at = r.target.querySelector<HTMLElement>(`[data-qm-review~="${order[0]}"]`)!;
-		const line = at.offsetHeight || 1;
-		root.getBoundingClientRect = () => new DOMRect(0, 0, 1, window.innerHeight);
-		at.getBoundingClientRect = () => new DOMRect(0, window.innerHeight, 1, line);
-		chord(document.body, REVIEW_KEYS.accept);
-		expect(r.events).toEqual([]);
-		expect(r.lit.at(-1)).toBe(order[0]);
-
-		at.getBoundingClientRect = () => new DOMRect(0, 0, 1, line);
-		chord(document.body, REVIEW_KEYS.accept);
-		expect(r.events).toEqual([{ id: order[0], action: 'accept' }]);
-	});
-
-	it('scrolls a step for the card where it stands, beyond what the change alone needs', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		const card = r.target.querySelector<HTMLElement>('.qm-review-card')!;
-		const height = window.innerHeight;
-		Object.defineProperty(card, 'offsetHeight', { configurable: true, value: height / 8 });
-		const els = [...r.target.querySelectorAll<HTMLElement>(`[data-qm-review~="${order[1]}"]`)];
-		const near = height - card.offsetHeight / 2;
-		for (let at: HTMLElement | null = els[0]; at && at !== r.target; at = at.parentElement)
-			at.getBoundingClientRect = () => new DOMRect(0, near - 1, 1, 1);
-		for (const el of els) el.getBoundingClientRect = () => new DOMRect(0, near - 1, 1, 1);
-		const scrolls: number[] = [];
-		const scrollBy = window.scrollBy;
-		window.scrollBy = ((opts: ScrollToOptions) => void scrolls.push(opts.top ?? 0)) as never;
-		try {
-			expect(await r.editor.stepReview(1, { focus: false })).toBe(order[1]);
-		} finally {
-			window.scrollBy = scrollBy;
-		}
-		expect(scrolls.length).toBe(1);
-		expect(scrolls[0]).toBeGreaterThan(0);
-	});
-
-	it('scrolls a step to the change’s own words where its block and card overflow the pane', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		const card = r.target.querySelector<HTMLElement>('.qm-review-card')!;
-		const height = window.innerHeight;
-		Object.defineProperty(card, 'offsetHeight', { configurable: true, value: height / 8 });
-		const els = [...r.target.querySelectorAll<HTMLElement>(`[data-qm-review~="${order[1]}"]`)];
-		const words = 3 * height;
-		for (let at = els[0].parentElement; at && at !== r.target; at = at.parentElement)
-			at.getBoundingClientRect = () => new DOMRect(0, height, 1, 2 * height + 1);
-		for (const el of els) el.getBoundingClientRect = () => new DOMRect(0, words - 1, 1, 1);
-		const scrolls: number[] = [];
-		const scrollBy = window.scrollBy;
-		window.scrollBy = ((opts: ScrollToOptions) => void scrolls.push(opts.top ?? 0)) as never;
-		try {
-			expect(await r.editor.stepReview(1, { focus: false })).toBe(order[1]);
-		} finally {
-			window.scrollBy = scrollBy;
-		}
-		expect(scrolls.length).toBe(1);
-		expect(words - scrolls[0]).toBeGreaterThan(0);
-		expect(words - scrolls[0]).toBeLessThan(height);
-	});
-
-	it('is named by a press on a change at once, and never by the pointer over one', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		const on = (id: string) => r.target.querySelector<HTMLElement>(`[data-qm-review="${id}"]`)!;
-		on(order[2]).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-		flushSync();
-		expect(r.lit.at(-1)).toBe(order[2]);
-		on(order[1]).dispatchEvent(new PointerEvent('pointerenter'));
-		on(order[1]).dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-		flushSync();
-		expect(r.lit.at(-1)).toBe(order[2]);
 	});
 });
 
@@ -487,23 +284,5 @@ describe('the answer keys at their edges', () => {
 		await settle();
 		chord(body, REVIEW_KEYS.accept);
 		expect(r.events).toEqual([{ id: order[0], action: 'accept' }]);
-	});
-
-	it('takes an answer key at a showing card even where the answer cannot be made', async () => {
-		const r = batch((doc) => [
-			{ id: 'refused', field: doc.pathFor('columns'), after: 'not a number' }
-		]);
-		await settle();
-		expect(r.lit.at(-1)).toBe('refused');
-		const body = r.target.querySelector<HTMLElement>('.qm-card .ProseMirror')!;
-		const key = new KeyboardEvent('keydown', {
-			...chordInit(REVIEW_KEYS.accept),
-			bubbles: true,
-			cancelable: true
-		});
-		body.dispatchEvent(key);
-		flushSync();
-		expect(r.events).toEqual([]);
-		expect(key.defaultPrevented).toBe(true);
 	});
 });

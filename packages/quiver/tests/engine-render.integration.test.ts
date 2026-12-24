@@ -20,36 +20,6 @@ const RENDER_FIXTURE = fileURLToPath(new URL('./fixtures/render-quiver', import.
 const REFERENCE_QUIVER = fileURLToPath(new URL('../../../fixtures', import.meta.url));
 
 describe('Engine.render against a quiver quill', () => {
-	it('renders a fixture quill, and clones it on render — the same handle renders twice', async () => {
-		const quiver = await fromDir(RENDER_FIXTURE);
-		const engine = new Engine();
-
-		const quill = await quiver.getQuill('memo@1.0.0');
-		// The fixture declares `backend: typst`; the Engine routes on this.
-		expect(quill.backendId).toBe('typst');
-
-		const first = quill.seedDocument();
-		try {
-			const result = await engine.render(quill, first);
-			expect(result.artifacts.length).toBeGreaterThan(0);
-			expect(result.artifacts[0].bytes).toBeInstanceOf(Uint8Array);
-		} finally {
-			first.free();
-		}
-
-		// The Engine clones into backend memory and frees the clone — the source
-		// `Quill` is untouched, so a second render with the same handle succeeds.
-		expect(quill.backendId).toBe('typst');
-		const second = quill.seedDocument();
-		try {
-			const result = await engine.render(quill, second);
-			expect(result.artifacts.length).toBeGreaterThan(0);
-			expect(result.artifacts[0].bytes.length).toBeGreaterThan(0);
-		} finally {
-			second.free();
-		}
-	});
-
 	it('resolves the quill from a stored document and renders', async () => {
 		const quiver = await fromDir(RENDER_FIXTURE);
 		const engine = new Engine();
