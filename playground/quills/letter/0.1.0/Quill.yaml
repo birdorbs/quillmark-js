@@ -22,7 +22,7 @@ schema:
 
         # What I ask
 
-        I ask only for a small lockable cover and the authority to hold the key. Until then we are wearing our coats indoors, and sales of heavyweight stock are up four percent.
+        I ask only for a small lockable cover and the authority to hold the key. Until then we wear our coats indoors, and sales of heavyweight stock are up four percent.
     fields:
       sender:
         type: text

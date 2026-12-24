@@ -99,17 +99,17 @@ describe('an object field', () => {
 
 		// The second property commits the object by value, so the first has to ride
 		// along: a commit that carried only the edited key would drop it.
-		typeLeaf(props[1], 'ada@example.org');
+		typeLeaf(props[1], 'dwight@example.org');
 		expect(read(q, doc, 'contact')).toEqual({
 			name: 'Dwight Space',
-			email: 'ada@example.org'
+			email: 'dwight@example.org'
 		});
 
 		props[3].querySelector<HTMLElement>('[role="switch"]')!.click();
 		flushSync();
 		expect(read(q, doc, 'contact')).toEqual({
 			name: 'Dwight Space',
-			email: 'ada@example.org',
+			email: 'dwight@example.org',
 			listed: true
 		});
 	});
@@ -123,16 +123,16 @@ describe('an object field', () => {
 			...field(target, 'Point of contact').querySelectorAll<HTMLElement>('.qm-object-prop')
 		];
 		typeLeaf(props[0], 'Dwight Space');
-		typeLeaf(props[1], 'ada@example.org');
+		typeLeaf(props[1], 'dwight@example.org');
 		expect(read(q, doc, 'contact')).toEqual({
 			name: 'Dwight Space',
-			email: 'ada@example.org'
+			email: 'dwight@example.org'
 		});
 
 		// Cleared to empty: a prose leaf's empty answer, committed as `''` and never as
 		// an `undefined` hole carried through `writer.set`.
 		typeLeaf(props[0], '');
-		expect(read(q, doc, 'contact')).toEqual({ name: '', email: 'ada@example.org' });
+		expect(read(q, doc, 'contact')).toEqual({ name: '', email: 'dwight@example.org' });
 	});
 
 	// The content property, which is a leaf and not a line pointing elsewhere: it reads

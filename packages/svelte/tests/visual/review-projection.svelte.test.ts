@@ -64,7 +64,7 @@ describe('a review projected into a copy', () => {
 
 	it('writes places inside a field as their accepts do, a member taken out ahead of one changed', () =>
 		writesWhatAcceptWrites((a) => {
-			write(a).set('signature_block', ['M. DOWNSCOTT', 'Branch Manager', 'Analyst']);
+			write(a).set('signature_block', ['M. DOWNSCOTT', 'Regional Manager', 'Analyst']);
 			write(a).set('contact', { name: 'Jim', email: 'g@example.org' });
 			write(a).set('authors', ['Mark Downscott', 'Dwight Space', 'Jim Helvetica']);
 		}));

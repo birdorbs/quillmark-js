@@ -249,7 +249,7 @@
       v(10pt)
       // The region keys on this card's own `$path`, so a click lands on this
       // instance's field rather than on the kind's first.
-      qm.signature-field("Signoff_" + str(i), width: 180pt, height: 34pt, field: path + "signature_block")
+      block(below: 4pt, qm.signature-field("Signoff_" + str(i), width: 180pt, height: 34pt, field: path + "signature_block"))
       for line in card.at("signature_block", default: ()) {
         line
         linebreak()

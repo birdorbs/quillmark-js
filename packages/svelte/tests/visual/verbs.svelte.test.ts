@@ -414,13 +414,13 @@ describe('a landing on an array element', () => {
 		const { editor, errors } = mountEditor(q, example());
 
 		// `keywords[0]` is `*Paper* handling`: 14 USV of content, the markup stripped.
-		// USV 5 closes the emphasized word, so a caret that landed on the row and
+		// USV 3 is inside the emphasized word, so a caret that landed on the row and
 		// guessed would sit at 0 in some other text node.
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 5, granularity: 'cluster' });
+		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 
 		expect(document.activeElement?.getAttribute('aria-label')).toBe('Keywords 1');
-		expect(caret()).toEqual({ text: 'Paper', offset: 5 });
+		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
 		expect(errors).toHaveLength(0);
 	});
 
@@ -428,7 +428,7 @@ describe('a landing on an array element', () => {
 		const q = quill();
 		const { editor, errors } = mountEditor(q, example());
 
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 5, granularity: 'cluster' });
+		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 
 		// A `'segment'` hit landed on origin-less ink: `pos` is the segment start, not a
@@ -436,11 +436,11 @@ describe('a landing on an array element', () => {
 		// as a caret that did not move, a landing at 0 being what a guess would also give.
 		await editor.setCaret({ field: 'main.keywords[0]', pos: 0, granularity: 'segment' });
 		await tick();
-		expect(caret()).toEqual({ text: 'Paper', offset: 5 });
+		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
 
 		await editor.setCaret({ field: 'main.keywords[0]' });
 		await tick();
-		expect(caret()).toEqual({ text: 'Paper', offset: 5 });
+		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
 		expect(errors).toHaveLength(0);
 	});
 
