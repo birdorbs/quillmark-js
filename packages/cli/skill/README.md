@@ -42,7 +42,7 @@ npx quillmark render <name> design/<name>/fixtures/<doc>.md -o design/<name>/com
 node node_modules/quillmark/skill/scripts/compare.mjs <source.pdf> <render.pdf> --tolerance 1
 
 npx quillmark check --strict             # the gate: every quill under quills/
-npx quillmark serve --watch <name> --open  # the form beside the page it prints, redrawn on save
+npx quillmark serve --watch <name> --open  # the editor beside the page it prints, redrawn on save
 ```
 
 ## Changing a finished quill

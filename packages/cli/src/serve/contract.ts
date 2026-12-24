@@ -68,7 +68,7 @@ const documentOut: Schema = {
 
 const title: Schema = {
 	type: 'string',
-	description: 'What a person calls the form, `main.title`, where the quill declares one.'
+	description: 'What a person calls the template, `main.title`, where the quill declares one.'
 };
 
 const strict: Schema = {

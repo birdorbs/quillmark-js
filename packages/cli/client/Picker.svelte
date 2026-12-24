@@ -49,7 +49,7 @@
 	     printed: a label naming nothing is worse than the markup it saves. -->
 	{#if catalog.quills.length > 1}
 		<label class="field">
-			<span class="unseen">form</span>
+			<span class="unseen">template</span>
 			<select
 				class="qm-control qm-pick name"
 				data-testid="pick-quill"
@@ -64,7 +64,7 @@
 		</label>
 	{:else}
 		<div class="field">
-			<span class="unseen">form</span>
+			<span class="unseen">template</span>
 			<span class="only name" data-testid="pick-quill">{picked ? labelOf(picked.name) : ''}</span>
 		</div>
 	{/if}

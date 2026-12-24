@@ -18,7 +18,7 @@ Flags on `/`:
 | `?examples=off`  | Open the blank form rather than the example                                                           |
 | `?review`        | Show proposed changes, with `?quill=showcase`                                                         |
 | `?collab=<room>` | Join the document to every tab on the same room                                                       |
-| `?stats`         | Show what the link between form and page last did                                                     |
+| `?stats`         | Show what the link between editor and page last did                                                   |
 | `?worker`        | Compile and paint in a Web Worker (`WorkerEngine`)                                                    |
 | `?diagnostics`   | Add a button that injects a render error                                                              |
 | `?tips`          | Show guidance on the fields                                                                           |

@@ -21,7 +21,7 @@ function usage(verb?: string): string {
 		...names.map((name) => `  ${name.padEnd(width)}${VERBS[name]!.summary}`)
 	]);
 	return [
-		`quillmark ${VERSION}: build fill-in document forms, render them to PDF or Word,`,
+		`quillmark ${VERSION}: build document templates, render them to PDF or Word,`,
 		'and serve them as an app.',
 		'',
 		'Usage: quillmark <verb> [<quill>] [options]',
