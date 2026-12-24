@@ -198,7 +198,7 @@
 		const fix = Math.max(unfit, refusedFields);
 		if (fix)
 			return {
-				said: `Fix ${fix} field${fix === 1 ? '' : 's'} to update the preview.`,
+				said: fix === 1 ? '1 field needs fixing' : `${fix} fields need fixing`,
 				at: undefined,
 				message: undefined
 			};
