@@ -2,7 +2,7 @@ quill:
   name: showcase
   version: 1.0.0
   backend: typst
-  description: The workspace's reference quill. Declares every schema shape the JS tier draws a control for.
+  description: Every schema shape the JS tier draws a control for.
 
 typst:
   plate_file: plate.typ
@@ -35,14 +35,14 @@ schema:
       colophon:
         type: richtext
         default: ""
-        description: Set in the bundled monospace face at the foot of the last page. The one field declaring no `ui.group`, so it stands above the groups.
+        description: Set in monospace at the foot of the last page. The one field in no `ui.group`.
 
       title:
         type: richtext
         ui:
           group: identity
         example: The Serifton Branch Handbook
-        description: The document's title. Placed in the letterhead and again on the colophon page, so its regions span pages.
+        description: The document's title. Printed on two pages, so its regions span both.
 
       subtitle:
         type: text
@@ -51,7 +51,7 @@ schema:
           group: identity
           compact: true
         example: Birdorbs Paper Company, for new hires
-        description: Literal text, so markdown delimiters typed here are the text rather than markup.
+        description: Literal text, so `*a*` prints its asterisks.
 
       authors:
         type: array
@@ -65,7 +65,7 @@ schema:
         example:
           - Dwight Space
           - Jim Helvetica
-        description: "One-line text elements. Asks for `ui.compact` and is declined: an array grows with the document, and a row is as tall as its tallest cell. The one array declaring a literal `default:`, and a list ghosts nothing — the line prints only while the field is unset."
+        description: Who wrote it. Asks for `ui.compact`, which an array is refused. The one array with a `default:` of its own.
 
       contact:
         type: object
@@ -86,11 +86,11 @@ schema:
           note:
             type: text
             default: ""
-            description: How to reach them, in their own words. A content property, which reads at its codec one key in and mounts the prose leaf a card-level `text` field mounts.
+            description: How to reach them.
         title: Point of contact
         ui:
           group: identity
-        description: "A nested subform, one property per control it draws. A namespace carries no literal of its own — an absent container descends into its cells, so what a blank `contact` renders is what its properties declare. The one field labelled by a `title` rather than by its humanized key."
+        description: Who to ask. An object with one property per control, labelled by its `title`.
 
       signature_block:
         type: array
@@ -101,7 +101,7 @@ schema:
         example:
           - M. DOWNSCOTT
           - Branch Manager
-        description: Signed by. Placed through the helper's `signature-field`, so its region comes from a widget rather than from glyph spans.
+        description: Who signs. Printed by `signature-field`, so its region is a widget's.
 
       contributors:
         type: array
@@ -137,7 +137,7 @@ schema:
             lead: true
           - name: Jim Helvetica
             role: reviewer
-        description: "Who worked on it. An `array` of `object` whose every cell is one line tall, asking for `ui.layout: table` on the array's own `ui` and granted it: a column per property under a header, each row carrying its remove alone. Capped at `max: 3`, so the add chip disables at three and the count beside it says why. `name` is a content cell and regions through the plate's loop; the scalar cells reach the preview through the array's own region."
+        description: Who worked on it. A table of one-line cells, capped at three rows.
 
       abstract:
         type: richtext
@@ -145,7 +145,7 @@ schema:
         ui:
           group: content
         example: "What a new hire needs to know in the first week: where things are, who to ask, and which printer to leave alone."
-        description: "The standing summary. Block richtext — `shape: blocks`, so the leaf takes the block floor."
+        description: The summary, as block richtext.
 
       copies_to:
         type: richtext
@@ -156,7 +156,7 @@ schema:
         example: |-
           Head office
           *Reception*, front desk
-        description: "Who receives a copy, one per line. A `richtext` of `shape: lines`: formatted lines with no list, heading or table, so `1.` opening a line stays text."
+        description: "Who receives a copy, one per line. `shape: lines`, so `1.` opening a line stays text."
 
       keywords:
         type: array
@@ -168,7 +168,7 @@ schema:
         example:
           - "*Paper* handling"
           - "**Closets** and thermostats"
-        description: An array whose items are themselves richtext. Each element is tracked as its own region (`main.keywords[0]`); the array itself is named by none.
+        description: An array of richtext. Each element has a region of its own.
 
       errata:
         type: array
@@ -180,14 +180,14 @@ schema:
         example:
           - The sign says **PULL**, asterisks and all. Push.
           - Page 4 gives the old thermostat setting.
-        description: "Corrections, verbatim. A `text` item rests as its literal string, so a row is a text leaf and markdown inside one is text. One line each, so Enter starts the next row."
+        description: Corrections, verbatim. An array of literal text.
 
       epigraph:
         type: richtext
         default: "*Everything here exists to be tested.*"
         ui:
           group: content
-        description: A one-line richtext leaf carrying a literal default, so an unset one has a ghost to show.
+        description: A one-line richtext with a `default:`, so a blank one shows a ghost.
 
       appendices:
         type: array
@@ -212,7 +212,7 @@ schema:
                     type: richtext
                     default: ""
               default: []
-              description: The appendix's entries, a record list one rung further in.
+              description: The appendix's entries.
         default: []
         ui:
           group: content
@@ -228,7 +228,7 @@ schema:
             entries:
               - label: Mugs
                 page: 20
-        description: "The two-deep shape: an `array` of `object` whose rows hold an `array` of `object`. A collapsed row reads `Item` and its number at either rung, with its first one-line text cell's words after it. A row holding a list is not a line a spreadsheet holds, so `ui.layout: table` is a load error here and it draws as the record list. `label` and `note` are content cells, so an entry regions at `main.appendices[0].entries[1].label` wherever the plate's loop prints it, the two-rung address a landing walks."
+        description: A record list inside a record list.
 
       columns:
         type: integer
@@ -252,7 +252,7 @@ schema:
         ui:
           group: layout
           compact: true
-        description: Stamp DRAFT across the page. Also bound to a checkbox widget, so a boolean reaches the region table.
+        description: Stamp DRAFT across the page. Also printed as a widget, so a boolean has a region.
 
       tab_stops:
         type: array
@@ -261,14 +261,14 @@ schema:
         default: []
         ui:
           group: layout
-        description: "Where the body's tab stops fall, in points. An array of numbers, so each row is a number input: a number has no empty answer, so the add chip opens a standing row that commits once it holds one."
+        description: Where the body's tab stops fall, in points. A number has no blank, so a new row waits for one.
 
       duplex:
         type: boolean?
         ui:
           group: layout
           compact: true
-        description: "Print on both sides. An optional boolean, so the switch has a third answer, unset, which Delete takes it back to."
+        description: Print on both sides. `boolean?`, so it can also be unset.
 
       accent:
         type: enum
@@ -280,7 +280,7 @@ schema:
         ui:
           group: layout
           compact: true
-        description: "The rule and heading colour. Every member is a value, so the only way to unset it is the control's own clear affordance — the contrast the field below draws."
+        description: The rule and heading colour.
 
       status:
         type: enum
@@ -294,7 +294,7 @@ schema:
           group: meta
           compact: true
         example: draft
-        description: "Where the document is in its life. Which stage this is remains a human's call, so the field declares no `default:` and asks."
+        description: Where the document is in its life. An enum with no `default:`, so it asks.
 
       distribution:
         type: enum
@@ -315,7 +315,7 @@ schema:
           embargoed:
             lift_on:
               type: text
-              description: When the hold lifts, as the notice words it. A variant carries plain data, so a date is spelled here as text.
+              description: When the hold lifts, in words.
             held_by:
               type: text
               default: ""
@@ -331,10 +331,10 @@ schema:
                     type: richtext
                     default: ""
               default: []
-              description: Who was told of the hold, and what they were told. A variant cell holding a record list whose rows carry a `richtext` cell, so a container draws at the one depth a variant reaches and its content cells region under it.
+              description: Who was told of the hold, and what they were told.
         ui:
           group: meta
-        description: "Who may have it. A field declaring `variants:`, so it rests as a container (`{value, …the member's fields}`) rather than a bare string. `embargoed` brings three cells into play and obliges one of them, required in that world and silent in every other; `public` brings a licence with a default to ghost; `internal` brings none, so the subform goes. An answer stranded by a flip is kept and warned, never dropped."
+        description: Who may have it. `public` and `embargoed` each bring fields of their own; `internal` brings none.
 
       handling:
         type: enum
@@ -347,14 +347,14 @@ schema:
           CONTROLLED:
             controlled_by:
               type: text
-              description: Who set the marking. Declares no `default:`, so it is required in this world and asked in no other.
+              description: Who set the marking.
             caveat:
               type: text
               default: ""
-              description: The trailing caveat the marking carries. Blank to omit.
+              description: The caveat after the marking. Blank to omit.
         ui:
           group: meta
-        description: "How a copy is handled. The variant whose `default:` is the blank, which owns no world: an unset field draws the discriminant alone and ghosts the em dash, where `distribution` ghosts a member and draws its cells. Its cells are prose rather than data, a member is spelled as it is marked rather than as an id humanizes, and a value carries a space."
+        description: How a copy is handled. Variants again, with a blank `default:` and ids that hold a space.
 
       issued:
         type: date
@@ -362,7 +362,7 @@ schema:
         ui:
           group: meta
           compact: true
-        description: YYYY-MM-DD. A literal default, so the date control has a ghost to show.
+        description: YYYY-MM-DD. Has a `default:`, so a blank one shows a ghost.
 
       revised_at:
         type: datetime
@@ -392,7 +392,7 @@ schema:
         default: []
         ui:
           group: meta
-        description: One switch per proof round, on where the round passed. An array of booleans, so a new row starts off.
+        description: Whether each proof round passed. An array of booleans.
 
       review_dates:
         type: array
@@ -401,7 +401,7 @@ schema:
         default: []
         ui:
           group: meta
-        description: When it was reviewed. An array of dates, so each row is the date control and a new row starts blank.
+        description: When it was reviewed. An array of dates.
 
       tracking_id:
         type: text
@@ -409,14 +409,14 @@ schema:
         ui:
           group: meta
           compact: true
-        description: A free-text handle. One-line text with no closed domain, which the plate sets as code through `qm.str`.
+        description: The document's number, printed as code.
 
       reference:
         type: text?
         ui:
           group: meta
           compact: true
-        description: "What the document answers to. An optional cell: unanswered, a `text?` prints `none` rather than the blank, so it declares no `default:` and ghosts `None`."
+        description: What the document answers to. `text?`, so a blank one reads `none`.
 
       revisions:
         type: array
@@ -430,17 +430,17 @@ schema:
             detail:
               type: text
               default: ""
-              description: What changed, in the reviser's own words. A content cell, and so a cell of a row the preview can land a click on.
+              description: What changed.
             rationale:
               type: richtext
               shape: blocks
               default: ""
-              description: Why it changed, at whatever length. Block richtext, so the cell holds paragraphs and lists and spans the row under its label; one holding a table or an image is held read-only.
+              description: Why it changed. Block richtext in a row.
             passage:
               type: text
               shape: lines
               default: ""
-              description: The changed passage as it now reads, line for line. Multiline text, so the cell holds lines and spans the row too.
+              description: The passage as it now reads. Multiline text in a row.
         default: []
         ui:
           group: meta
@@ -463,7 +463,7 @@ schema:
               | --- | --- | --- |
               | Inner | 18pt | 24pt |
               | Outer | 18pt | 20pt |
-        description: "The revision log. An array of objects: each element collapses to a summary row reading `Item` and its number, then its first one-line text cell's words, and opens onto a subform. The content cells region — `main.revisions[0].detail` is the fixture's one-rung nested-row address — and the scalar cells beside them reach the preview through the array's own region."
+        description: The revision log. A record list whose rows hold prose.
 
       checks:
         type: matrix
@@ -495,7 +495,7 @@ schema:
           kerning_pairs:
             title: Kerning pairs
             severity: major
-        description: "The review checklist: a `matrix`, a vocabulary someone ticks. Six members on one flat roster, set abreast by `ui.compact`, and `open: true`, so a document adds its own items beside them, each a snake_case key carrying a `title`. Two columns, one of them prose, unfold under a held member. A member is held by being present, and an unticked one is absent. It declares no `default:`, so it seeds empty. `note` is a content cell, so a held member's regions at `main.checks.spelling.note`, and a member's own address is its tick."
+        description: The review checklist. An open matrix with two columns.
 
       imprint:
         type: object
@@ -510,10 +510,10 @@ schema:
             description: How many to print.
         ui:
           group: imprint
-        description: "An object alone in its group: the section is its frame, so the header names it and carries this description, and its properties stand at the section's depth with no rung of their own."
+        description: An object alone in its group, so the group's header names it.
 
   section:
-    description: A titled division of the document. The kind declares no `title`, so each card is named by its own first short text cell, the `heading`.
+    description: A titled division. With no `title`, each card is named by its `heading`.
     ui:
       groups:
         structure: {}
@@ -565,7 +565,7 @@ schema:
 
   note:
     title: Marginal note
-    description: A short aside. Its fields are ungrouped, so the card renders no accordion.
+    description: A short aside, with ungrouped fields.
     body:
     fields:
       label:
@@ -584,7 +584,7 @@ schema:
 
   signoff:
     title: Sign-off
-    description: Who signed, and when. The kind that renders no body leaf at all.
+    description: Who signed, and when. The one kind with no body.
     fields:
       signature_block:
         type: array
@@ -624,7 +624,7 @@ schema:
               default: end
               description: Which margin the figure floats to.
         example: float
-        description: How the figure sits in the flow. The one variant-bearing enum on a card kind.
+        description: How the figure sits in the flow. The one `variants:` on a card kind.
       caption:
         type: richtext
         default: ""
@@ -633,12 +633,12 @@ schema:
 
   credits:
     title: Credits
-    description: "Who made it. The kind that groups by top-level `object` and declares no `ui.groups`, so each object draws as a panel of its own in declaration order, and the fields beside them, declared first, stand unframed above."
+    description: Who made it. Each top-level object draws as a panel.
     fields:
       edition:
         type: text
         default: ""
-        description: Which edition this is. A top-level scalar, so it stands above the panels.
+        description: Which edition this is.
       translators:
         type: array
         items:
@@ -647,11 +647,11 @@ schema:
             name:
               type: text
         default: []
-        description: An `array` of `object`, which stays a record list rather than becoming a panel.
+        description: Who translated it. A record list, not a panel.
       publisher:
         type: object
         title: Publisher
-        description: Who published it. A top-level object, so a panel, headed by its `title` and carrying this description beside the header.
+        description: Who published it.
         properties:
           name:
             type: text
@@ -666,7 +666,7 @@ schema:
               country:
                 type: text
                 default: ""
-            description: An object inside the panel's object, which draws as the nested subform it would anywhere. There is never a panel inside a panel.
+            description: Where they are. An object inside a panel, which draws as a subform.
       rights:
         type: object
         title: Rights
@@ -678,5 +678,5 @@ schema:
           year:
             type: integer
             default: 2026
-        description: The second panel, closed while the first is open.
+        description: Who owns it.
 

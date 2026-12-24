@@ -50,15 +50,14 @@ function write(answer: Document, quill: Quill): void {
 		if (block) answer.applyBlocks(addr, [{ op: 'insertAfter', id: block.id, markdown }]);
 	};
 
-	rewrite(body, 'disjoint', (md) => md.replace('disjoint', 'separate'));
-	rewrite(body, ' emphasis,', (md) => md.replace(' emphasis,', ''));
-	rewrite(body, 'A second one', (md) => md.replace('A second one', 'A second bullet'));
-	add(body, '- A third, to show a proposal adding an item.', 'A second bullet');
-	add(body, 'A paragraph the reviewer would add.');
-	rewrite({ field: 'title' }, 'Showcase', (md) => `${md}, Reviewed`);
-	rewrite({ field: 'abstract' }, 'never shares', (md) =>
-		md.replace('never shares', 'does not share')
+	rewrite(body, 'We sell paper', (md) => md.replace('as little of it as we can', 'some of it'));
+	rewrite(body, 'most of the judgment', (md) =>
+		md.replace(', and most of the judgment', ', most of which')
 	);
+	add(body, '- The printer is not to be argued with.', 'The thermostat');
+	add(body, 'Welcome aboard. Please bring your own mug.');
+	rewrite({ field: 'title' }, 'Handbook', (md) => `${md}, Revised`);
+	rewrite({ field: 'abstract' }, 'leave alone', (md) => md.replace('leave alone', 'avoid'));
 
 	if (answer.getStored('subtitle') !== undefined)
 		writer.set('subtitle', 'Birdorbs Paper Company, for all staff');
@@ -100,7 +99,7 @@ function write(answer: Document, quill: Quill): void {
 		writer.addCard(
 			'note',
 			{ label: 'Aside', tone: 'warning' },
-			'A note the reviewer would add.',
+			'Dwight has asked that this handbook be longer.',
 			1
 		);
 	if (answer.cardCount > 2) answer.removeCard(answer.cardCount - 1);
