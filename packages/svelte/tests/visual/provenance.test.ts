@@ -78,9 +78,9 @@ describe('resolve over the real showcase schema', () => {
 
 	it('flips a field to `authored` (no ghost) once a value is stored, back on clear', () => {
 		const doc = quill().seedDocument();
-		doc.unchecked.storeField('tracking_id', 'ACME-9');
+		doc.unchecked.storeField('tracking_id', 'CLOSET-9');
 		const authored = resolved(doc);
-		expect(authored.tracking_id).toMatchObject({ source: 'authored', value: { text: 'ACME-9' } });
+		expect(authored.tracking_id).toMatchObject({ source: 'authored', value: { text: 'CLOSET-9' } });
 		// An authored field ghosts nothing; the control shows its own value.
 		expect(ghostDefault(authored.tracking_id)).toBeUndefined();
 
