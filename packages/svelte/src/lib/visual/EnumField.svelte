@@ -112,6 +112,8 @@
 	 * along with the editor's subtree. `undefined` falls back to bits-ui's default. */
 	let wrapEl = $state<HTMLElement | undefined>(undefined);
 	const portalTarget = $derived(wrapEl?.closest<HTMLElement>('[data-qm-root]') ?? undefined);
+
+	const listId = $props.id();
 </script>
 
 <span class="qm-select-wrap" bind:this={wrapEl}>
@@ -131,8 +133,12 @@
 			onCommit(v === UNSET ? undefined : v);
 		}}
 	>
+		<!-- `combobox`, where the primitive leaves a button: a button's name is its label alone, so
+		     its value went unsaid, and it takes no `aria-activedescendant`, so the options did too. -->
 		<Select.Trigger
 			class="qm-select qm-control-box qm-focus-ring"
+			role="combobox"
+			aria-controls={listId}
 			{id}
 			aria-label={id ? undefined : label}
 			aria-describedby={describedBy}
@@ -143,6 +149,7 @@
 		</Select.Trigger>
 		<Select.Portal to={portalTarget}>
 			<Select.Content
+				id={listId}
 				collisionBoundary={portalTarget ?? []}
 				strategy="absolute"
 				align="start"

@@ -12,6 +12,11 @@
 
 - **A `bibliography` field lists its works**, where it was one box of BibTeX. Each is a row named as the `@` menu names it, which opens onto its own BibTeX and is removed by its ✕. **Add** takes a paste or a file, skips a work the list holds word for word, and says so where the text names no work. ⌘Z takes back an add or a removal. The value stays the BibTeX source, and what no row draws is kept.
 
+### Fixed
+
+- **A screen reader hears a dropdown's value, and each option as the arrows reach it.** The closed dropdown is a `combobox`, where it was a button that said its label alone. A test that finds one with `getByRole('button')` looks for `combobox`.
+- **A closed record is spoken with the words it shows**, `Authors, item 1, Martin Haug`, where it was its number alone.
+
 ## v0.57.0 - 2026-12-23
 
 The editor writes an academic paper, with figures, equations, citations and cross-references, and is drawn as one page rather than a stack of boxed cards. It needs `@quillmark/wasm` 0.154.1, and a host that themes or translates it has changes to make.

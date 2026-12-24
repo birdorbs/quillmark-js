@@ -226,7 +226,7 @@ describe('an array of objects', () => {
 		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
 
 		// A closed row with words to show draws them in place of its number, and an open
-		// one its number; the name it is spoken by keeps the number either way.
+		// one its number; the name it is spoken by holds the number, and the words it draws.
 		const heads = () =>
 			summaries(arr).map((r) =>
 				r.querySelector(':is(.qm-element-title, .qm-element-preview)')?.textContent?.trim()
@@ -234,8 +234,9 @@ describe('an array of objects', () => {
 		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
 		expect(rows[0].querySelector('.qm-element-title')).toBeNull();
 		rows.forEach((r, k) => {
-			expect(r.getAttribute('aria-label')).toBe(S.elementUntitled('Revisions', k + 1));
+			expect(r.getAttribute('aria-label')).toContain(S.elementUntitled('Revisions', k + 1));
 		});
+		expect(rows[0].getAttribute('aria-label')).toContain('Fig. 2 relabelled');
 		expect(rows[1].getAttribute('aria-label')!.toLowerCase()).toContain(
 			S.elementItem(2).toLowerCase()
 		);

@@ -1,6 +1,6 @@
 # quillmark-js
 
-**Data in. Pages out.** The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a form people fill in and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
+**Turn data into documents.** The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a form people fill in and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
 
 Try it in the [playground](https://play.quillmark.dev/), or with Node 22 or later:
 

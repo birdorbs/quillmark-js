@@ -502,9 +502,11 @@
 	// An open row's subform, on the row's id: the landing below walks into it.
 	const objEls: Record<string, Subform | undefined> = $state({});
 
-	/** A row's accessible name: `label` + the title it draws. */
+	/** A row's accessible name: its place in the list, then what it shows of its record. */
 	function elementName(k: number): string {
-		return label != null ? t.strings.elementUntitled(label, k + 1) : t.strings.elementItem(k + 1);
+		const place =
+			label != null ? t.strings.elementUntitled(label, k + 1) : t.strings.elementItem(k + 1);
+		return [place, preview(k)].filter(Boolean).join(', ');
 	}
 	/** What a collapsed row shows of its record: the cell a card's title reads. */
 	const preview = (k: number): string | undefined =>

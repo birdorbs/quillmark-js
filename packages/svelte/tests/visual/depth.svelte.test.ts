@@ -29,6 +29,9 @@ const read = (q: Quill, doc: Document, name: string) => q.reader(doc).get(name);
 
 type Appendix = { title: string; entries: Array<{ label: string; page: number }> };
 const appendixTree = (q: Quill, doc: Document) => read(q, doc, 'appendices') as Appendix[];
+/** A record row's accessible name: its place, then the words it shows. */
+const rowName = (list: string, n: number, shown?: string) =>
+	[S.elementUntitled(list, n), shown].filter(Boolean).join(', ');
 const appendices = (target: HTMLElement) => openField(target, quill().schema.main, 'appendices');
 
 describe('a nested array property', () => {
@@ -39,8 +42,8 @@ describe('a nested array property', () => {
 		const outer = appendices(mounted.target);
 		const tree = appendixTree(q, doc);
 
-		// The outer rows, named by their number.
-		expect(summaryTexts(outer)).toEqual(tree.map((_, k) => S.elementUntitled('Appendices', k + 1)));
+		// The outer rows, named by their number and the words they show.
+		expect(summaryTexts(outer)).toEqual(tree.map((a, k) => rowName('Appendices', k + 1, a.title)));
 
 		summaries(outer)[0].click();
 		flushSync();
@@ -52,9 +55,9 @@ describe('a nested array property', () => {
 		expect(inner.querySelector('.qm-field-label span')?.textContent).toBe(
 			fieldTitle('entries', q.schema.main.fields.appendices.items!.properties!.entries)
 		);
-		// Its rows are collapsed rows again, named by their number.
+		// Its rows are collapsed rows again.
 		expect(summaryTexts(inner)).toEqual(
-			tree[0].entries.map((_, k) => S.elementUntitled('Entries', k + 1))
+			tree[0].entries.map((e, k) => rowName('Entries', k + 1, e.label))
 		);
 	});
 
@@ -66,8 +69,8 @@ describe('a nested array property', () => {
 		const previews = () =>
 			summaries(outer).map((s) => s.querySelector('.qm-element-preview')?.textContent);
 		expect(previews()).toEqual(tree.map((a) => a.title));
-		// The preview is no part of the row's name.
-		expect(summaryTexts(outer)).toEqual(tree.map((_, k) => S.elementUntitled('Appendices', k + 1)));
+		// The words it shows follow its number in its name.
+		expect(summaryTexts(outer)).toEqual(tree.map((a, k) => rowName('Appendices', k + 1, a.title)));
 		const titles = () =>
 			summaries(outer).map((s) => s.querySelector('.qm-element-title')?.textContent);
 		expect(titles()).toEqual(tree.map(() => undefined));
@@ -142,7 +145,7 @@ describe('a nested array property', () => {
 		flushSync();
 		const inner = repeater(outer.querySelector('.qm-element.open .qm-object')!);
 		// A list of one record that names itself rests as its row.
-		expect(summaryTexts(inner)).toEqual([S.elementUntitled('Entries', 1)]);
+		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Terms')]);
 		expect(inner.querySelectorAll('.qm-element.open')).toHaveLength(0);
 
 		inner.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
@@ -152,7 +155,7 @@ describe('a nested array property', () => {
 		// A row added is a row to fill in: it arrives open, and the row it joins stays as it was.
 		expect(inner.querySelectorAll('.qm-element')).toHaveLength(2);
 		expect(summaries(inner).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-		expect(summaryTexts(inner)).toEqual([1, 2].map((n) => S.elementUntitled('Entries', n)));
+		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Terms'), rowName('Entries', 2)]);
 
 		inner.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')[1].click();
 		flushSync();
@@ -187,7 +190,7 @@ describe('a container inside a variant cell', () => {
 			notices: [{ party: 'Legal' }]
 		});
 		// The row keeps its number whatever it holds, and as the list's one row stays open.
-		expect(summaryTexts(notices)).toEqual([S.elementUntitled('Notices', 1)]);
+		expect(summaryTexts(notices)).toEqual([rowName('Notices', 1, 'Legal')]);
 		expect(notices.querySelectorAll('.qm-element.open')).toHaveLength(1);
 	});
 });

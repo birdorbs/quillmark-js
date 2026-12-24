@@ -303,6 +303,8 @@
 		if (!engine || !quiver) return;
 		const from = engine;
 		const mine = ++turn;
+		// A boot and a repack answer no press, so neither moves the focus.
+		const pressed = phase.kind !== 'booting' && !repacked;
 		phase = { kind: 'opening', ref };
 		const previous = open;
 		open = undefined;
@@ -341,6 +343,7 @@
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
 		}
+		if (pressed) await refocus();
 	}
 
 	// ── The door ────────────────────────────────────────────────────────────────
@@ -584,7 +587,6 @@
 	let drawerOpen = $state.raw(false);
 	/** A deleted document, kept for Undo until the toast goes. */
 	let undone = $state.raw<Kept | undefined>();
-	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	/** Whether the deleted document was the one on screen, which Undo opens again. */
 	let undidOpen = false;
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -793,6 +795,17 @@
 	}
 
 	let docsToggle: HTMLButtonElement | undefined = $state.raw();
+	let editorPane: HTMLElement | undefined = $state.raw();
+
+	/** Take up a focus whose control the press removed, which else starts over at the top of the
+	 *  page. An inert editor, another tab holding the document, leaves it to the toggle. */
+	async function refocus(to?: HTMLElement): Promise<void> {
+		await tick();
+		for (const at of [to ?? editorPane, docsToggle]) {
+			if (document.activeElement !== document.body) return;
+			at?.focus({ preventScroll: true });
+		}
+	}
 
 	function closeDrawer(restore: boolean): void {
 		drawerOpen = false;
@@ -834,8 +847,6 @@
 		// The open one as it stands, edits since the drawer was listed included.
 		undone = doc.id === kept?.id && open ? { ...kept, stored: open.doc.toStored() } : saved;
 		said = undefined;
-		clearTimeout(undoTimer);
-		undoTimer = setTimeout(() => (undone = undefined), 6000);
 		undidOpen = doc.id === kept?.id;
 		if (!undidOpen) return;
 		// The next document opens in its place, so what is on screen is still the reader's.
@@ -852,11 +863,11 @@
 		const doc = undone;
 		if (!doc || !(await store(doc))) return;
 		undone = undefined;
+		toastHeld = false;
 		shelf = await drawer.list();
-		if (undidOpen) {
-			await openStored(doc.stored, { doc });
-			drawerOpen = true;
-		}
+		if (!undidOpen) return refocus(docsToggle);
+		await openStored(doc.stored, { doc });
+		drawerOpen = true;
 	}
 
 	/**
@@ -944,18 +955,31 @@
 	// ── The verbs ───────────────────────────────────────────────────────────────
 	/** The other formats, under Download's caret. */
 	let formats: HTMLElement | undefined = $state.raw();
-	/** What Copy link did, said in the toast for a moment. */
-	let said = $state.raw<string | undefined>();
-	/** What the toast offers to do about it. */
-	let offered = $state.raw<{ name: string; run: () => unknown } | undefined>();
-	let saidTimer: ReturnType<typeof setTimeout> | undefined;
-
-	function say(text: string, ms: number, offer?: typeof offered): void {
-		said = text;
-		offered = offer;
-		clearTimeout(saidTimer);
-		saidTimer = setTimeout(() => (said = undefined), ms);
+	/** What a verb did, said in the toast for `ms`, with what it offers to do about it. */
+	interface Said {
+		text: string;
+		ms: number;
+		offer?: { name: string; run: () => unknown };
 	}
+	let said = $state.raw<Said | undefined>();
+	/** Whether the pointer or the focus is in a toast, which stays while it is. */
+	let toastHeld = $state.raw(false);
+
+	function say(text: string, ms: number, offer?: Said['offer']): void {
+		said = { text, ms, ...(offer ? { offer } : {}) };
+	}
+
+	$effect(() => {
+		if (!said || toastHeld) return;
+		const timer = setTimeout(() => (said = undefined), said.ms);
+		return () => clearTimeout(timer);
+	});
+
+	$effect(() => {
+		if (!undone || toastHeld) return;
+		const timer = setTimeout(() => (undone = undefined), 6000);
+		return () => clearTimeout(timer);
+	});
 
 	/** Wide, the other formats drop under the caret; narrow, they are rows of the ⋯ menu. */
 	function placeFormats(event: ToggleEvent): void {
@@ -1158,7 +1182,7 @@
 />
 
 {#snippet unopened(why: 'damaged' | 'unopened')}
-	<span class="qm-status" role="status" data-testid="bad-link"
+	<span class="qm-status" data-testid="bad-link"
 		>{why === 'damaged'
 			? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
 			: 'That link didn’t open.'}</span
@@ -1231,7 +1255,8 @@
 				{/if}
 			{/if}
 		</div>
-		<span class={['state', { opening: busy }]}>
+		<!-- Standing, as every live region here is: one inserted with its words may go unheard. -->
+		<span class={['state', { opening: busy }]} role="status">
 			{#if phase.kind === 'booting'}
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
@@ -1247,19 +1272,19 @@
 				{/if}
 			{:else if readOnly}
 				{#if badLink}{@render unopened(badLink)}{/if}
-				<span class="qm-status" role="status">Open in another tab</span>
+				<span class="qm-status">Open in another tab</span>
 				<button class="qm-control chip" type="button" data-testid="edit-here" onclick={editHere}
 					>Edit here</button
 				>
 			{:else if unsaved}
-				<span class="qm-status qm-status-error" role="status" data-testid="unsaved"
+				<span class="qm-status qm-status-error" data-testid="unsaved"
 					>Not saved. This browser is out of space or blocking storage. Download an editable copy to
 					keep it.</span
 				>
 			{:else if badImage}
-				<span class="qm-status" role="status" data-testid="bad-image">{badImage}</span>
+				<span class="qm-status" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
-				<span class="qm-status" role="status" data-testid="bad-file">{badFile}</span>
+				<span class="qm-status" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
 				<span class="qm-status">Your edited copy</span>
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
@@ -1270,13 +1295,13 @@
 			{:else if missed !== undefined}
 				<!-- A sentence rather than a state word: the link the reader followed is the
 				     news, and the form on screen is not the one it named. -->
-				<span class="qm-status" role="status" data-testid="missed"
+				<span class="qm-status" data-testid="missed"
 					>{author
 						? `No quill named “${missed}” is here, so the first one is open.`
 						: 'That form isn’t available here.'}</span
 				>
 			{:else if swapped !== undefined}
-				<span class="qm-status" role="status" data-testid="swapped"
+				<span class="qm-status" data-testid="swapped"
 					>{author
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
@@ -1497,7 +1522,13 @@
 				/>
 			{/if}
 			<div class="qm-split qm-seam panes" data-qm-show={shown}>
-				<section class="pane" aria-label="Editor" inert={readOnly}>
+				<section
+					class="pane"
+					aria-label="Editor"
+					tabindex="-1"
+					inert={readOnly}
+					bind:this={editorPane}
+				>
 					{#if formless}
 						<!-- An empty card says nothing, so the room it took names the file the form
 						     is drawn from and what to write there. -->
@@ -1542,20 +1573,22 @@
 					{/if}
 				</section>
 				<section class="pane paint" aria-label="Preview">
-					{#if halt}
-						<!-- A document that reaches no paint is a state of the paint, not a row under
+					<div class="strip" role="status">
+						{#if halt}
+							<!-- A document that reaches no paint is a state of the paint, not a row under
 						     it: the failure at the surface it is about, carrying the place to open.
 						     The label says which it stands over: a stale
 						     paint, none, a paint an editor error may have left behind the editor, or
 						     a paint that is whole and would not be written out. -->
-						<div class="stalled" data-testid="stalled" role="status">
-							<span class="qm-status qm-status-error">{halt.said}</span>
-							{#if halt.at}
-								<span class="qm-readout at">{halt.at}</span>
-							{/if}
-							{#if halt.message}<span class="what">{halt.message}</span>{/if}
-						</div>
-					{/if}
+							<div class="stalled" data-testid="stalled">
+								<span class="qm-status qm-status-error">{halt.said}</span>
+								{#if halt.at}
+									<span class="qm-readout at">{halt.at}</span>
+								{/if}
+								{#if halt.message}<span class="what">{halt.message}</span>{/if}
+							</div>
+						{/if}
+					</div>
 					{#if live?.session}
 						<Preview
 							bind:this={previewRef}
@@ -1586,25 +1619,37 @@
 	{/if}
 </div>
 
-<div class="toasts">
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- The handlers hold the toast while it is in use and add no interaction. -->
+<div
+	class="toasts"
+	role="status"
+	onpointerenter={() => (toastHeld = true)}
+	onpointerleave={() => (toastHeld = false)}
+	onfocusin={() => (toastHeld = true)}
+	onfocusout={() => (toastHeld = false)}
+>
 	{#if said}
-		<div class="toast" role="status" data-testid="toast">
-			<span>{said}</span>
-			{#if offered}
-				{@const { name, run } = offered}
+		<div class="toast" data-testid="toast">
+			<span>{said.text}</span>
+			{#if said.offer}
+				{@const { offer } = said}
 				<button
 					type="button"
 					data-testid="toast-act"
 					onclick={() => {
+						// Read before the toast goes, and its offer with it.
+						const { run } = offer;
 						said = undefined;
+						toastHeld = false;
 						void run();
-					}}>{name}</button
+					}}>{offer.name}</button
 				>
 			{/if}
 		</div>
 	{/if}
 	{#if undone}
-		<div class="toast" role="status" data-testid="undo-toast">
+		<div class="toast" data-testid="undo-toast">
 			<span>Deleted “{nameOf(undone)}”</span>
 			<button type="button" data-testid="undo" onclick={undo}>Undo</button>
 		</div>
@@ -1931,8 +1976,9 @@
 			font-size: var(--qmh-text-title);
 		}
 
+		/* Out of the grid, so it takes no row, and still a region a reader hears fill. */
 		.state:empty {
-			display: none;
+			position: absolute;
 		}
 
 		.links {
@@ -1989,6 +2035,22 @@
 		flex: 1 1 0;
 	}
 
+	/* Inside its edge, which is the split's to clip at, and over the editor that fills it. */
+	.pane:focus-visible {
+		position: relative;
+		outline: none;
+	}
+
+	.pane:focus-visible::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		outline: var(--qmh-ring-width) solid var(--qmh-ink);
+		outline-offset: calc(-1 * var(--qmh-ring-width));
+		pointer-events: none;
+	}
+
 	/* The editor's room when there is no form to draw, on the ground the editor paints, with
 	   the note on the plane its first card would have stood on, at its gutter. */
 	.formless {
@@ -2027,11 +2089,14 @@
 	   keystroke that breaks a plate and the one that fixes it do not resize the surface
 	   being judged. Its words start on the edge the sheet under it starts on, the desk's
 	   gutter, which is the head's. */
-	.stalled {
+	.strip {
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline: 0;
 		z-index: 1;
+	}
+
+	.stalled {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
