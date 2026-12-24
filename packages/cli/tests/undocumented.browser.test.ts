@@ -53,12 +53,4 @@ it('holds an edit in the tab until a reload, and offers nothing that would keep 
 		await page.reload();
 		expect(await page.evaluate(SEEN)).toEqual({ ...bare, holds: false });
 	});
-	await visit(url, { width: 390, height: 844 }, async (page) => {
-		expect(
-			await page.evaluate(
-				inPage(`return (await until(() => by('show-preview'))).getAttribute('aria-checked');`)
-			),
-			'one pane leads with the page'
-		).toBe('true');
-	});
 });

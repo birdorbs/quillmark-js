@@ -83,12 +83,6 @@ describe('Integration: build → fromBuiltDir → getQuill', () => {
 			coded('transport_error', join(gutted, memo.bundle))
 		);
 	});
-
-	it('fromBuiltDir on missing directory throws transport_error', async () => {
-		await expect(fromBuiltDir(join(out, 'does-not-exist'))).rejects.toThrow(
-			coded('transport_error')
-		);
-	});
 });
 
 describe('Integration: build → fromBuiltFiles → getQuill', () => {

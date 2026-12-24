@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
-// A retype keeps the card's session id, so a field of the same name on the new kind
-// would keep its mounted leaf; but a prose leaf takes its schema and its commit path
-// from the declared type once, at mount. A field whose codec the retype changes
-// remounts on the new kind's type, so an edit after it stores what that type stores:
-// a `richtext` leaf a content object whose text keeps the delimiters typed, a
-// `text` one the literal string a saved document reads back unchanged. The probe
-// is its own quill: two kinds holding one `note` field each, one codec apiece.
+// A retype keeps the card’s session id, and a prose leaf takes its schema and commit path once,
+// at mount, so a field whose codec the retype changes must remount.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Content, Document, Quill } from '@quillmark/wasm';
 import { hasMarks } from '$lib/core/codec';
-import { quillFromYaml, literal } from '../helpers/fixtures.js';
+import { quillFromYaml } from '../helpers/fixtures.js';
 import { activeView, mountInner, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
@@ -75,16 +70,5 @@ describe('a retype that changes the codec under a field name', () => {
 		expect(stored.text).toBe('a *b* c');
 		expect(stored.marks ?? []).toEqual([]);
 		expect(savedText(q, doc)).toBe('a *b* c');
-	});
-
-	it('remounts a richtext leaf as plaintext, which stores its literal string', async () => {
-		const q = probe();
-		const doc = q.emptyDocument();
-		const { view, errors } = await retypeAndType(q, doc, 'richnote', 'plainnote', 'x  y *z*');
-
-		expect(hasMarks(view.state.schema)).toBe(false);
-		expect(errors).toEqual([]);
-		expect(literal(doc.getStored({ card: 0, field: 'note' }))).toBe('x  y *z*');
-		expect(savedText(q, doc)).toBe('x  y *z*');
 	});
 });

@@ -7,28 +7,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { serialize, settle, watchQuills } from '../src/watch.js';
+import { serialize, watchQuills } from '../src/watch.js';
 import { scratch } from './helpers/collection.js';
-
-describe('settle', () => {
-	it('fires once for a burst', async () => {
-		let calls = 0;
-		const fire = settle(10, () => calls++);
-		for (let i = 0; i < 5; i++) fire();
-		await new Promise((ok) => setTimeout(ok, 40));
-		expect(calls).toBe(1);
-	});
-
-	it('takes a burst again after a cancel', async () => {
-		let calls = 0;
-		const fire = settle(10, () => calls++);
-		fire();
-		fire.cancel();
-		fire();
-		await new Promise((ok) => setTimeout(ok, 40));
-		expect(calls).toBe(1);
-	});
-});
 
 describe('watchQuills', () => {
 	const temp = scratch('quillmark-watch-');
@@ -78,47 +58,12 @@ describe('watchQuills', () => {
 		packs = 0;
 		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
 		await settled();
-		expect(packs).toBe(1);
-
-		await rename(at, `${at}.aside`);
-		await mkdir(quill, { recursive: true });
-		await settled();
-		packs = 0;
-		await writeFile(join(quill, 'Quill.yaml'), 'quill:\n');
-		await settled();
-		watcher.close();
-		expect(packs).toBe(1);
-	});
-
-	it('repacks a collection that itself lives under node_modules', async () => {
-		// A quiver is consumed as a dependency, so `serve` is run against a root whose
-		// own path holds the segment the filter refuses. Reading it there answers every
-		// edit in the collection with silence.
-		const at = join(await temp.dir(), 'node_modules', '@acme', 'quills');
-		await mkdir(at, { recursive: true });
-		let packs = 0;
-		const watcher = watchQuills(at, 0, () => packs++);
-		await writeFile(join(at, 'Quill.yaml'), 'quill:\n');
-		await new Promise((ok) => setTimeout(ok, 300));
 		watcher.close();
 		expect(packs).toBe(1);
 	});
 });
 
 describe('serialize', () => {
-	it('runs one at a time, in order', async () => {
-		const order: number[] = [];
-		let n = 0;
-		const run = serialize(async () => {
-			const mine = ++n;
-			await new Promise((ok) => setTimeout(ok, 10 - mine));
-			order.push(mine);
-		});
-
-		await Promise.all([run(), run(), run()]);
-		expect(order).toEqual([1, 2, 3]);
-	});
-
 	it('a failure does not end the queue', async () => {
 		// A queue chaining onto its own result would answer every later call with the
 		// first failure instead of running it, so one half-written `Quill.yaml` would

@@ -170,7 +170,7 @@ li.ProseMirror-selectednode::after {
 	font-family: var(--_qm-font);
 	font-size: var(--_qm-text-body);
 	font-style: normal;
-	/* mint: the panel is chrome over a line that may be set bold */
+	/* the panel is chrome over a line that may be set bold */
 	font-weight: normal;
 	line-height: var(--_qm-leading-body);
 	text-align: start;
@@ -377,7 +377,7 @@ li.ProseMirror-selectednode::after {
 /* The caret's line after an equation that ends its paragraph is the gap below it, so the text
    under stands as far off as the text over. Firefox takes no separator there, only the break. */
 .ProseMirror p:has(> .qm-atom-display + :is(.ProseMirror-separator, .ProseMirror-trailingBreak)) {
-	/* mint: the line is a gap and not a line of type */
+	/* the line is a gap and not a line of type */
 	line-height: var(--_qm-space-3);
 }
 .ProseMirror
@@ -701,11 +701,11 @@ li.ProseMirror-selectednode::after {
 	margin-top: var(--_qm-space-5);
 }
 .ProseMirror h1 {
-	/* mint: two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	/* two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: calc(1.125em * 1.125);
 }
 .ProseMirror h2 {
-	/* mint: one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
+	/* one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: 1.125em;
 }
 

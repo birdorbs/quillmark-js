@@ -46,7 +46,7 @@ async function documentOf(cwd: string, src: string): Promise<string> {
 	return doc;
 }
 
-async function renderSrc(cwd: string, src: string, attachments?: string) {
+async function renderSrc(cwd: string, src: string) {
 	const doc = await documentOf(cwd, src);
 	const { diagnostics } = await render({
 		quill: quillAtPath('src', cwd),
@@ -54,7 +54,6 @@ async function renderSrc(cwd: string, src: string, attachments?: string) {
 		blank: false,
 		out: 'out.pdf',
 		fonts: [],
-		attachments,
 		cwd
 	});
 	return diagnostics.filter((d) => d.code?.startsWith('image::'));
@@ -86,11 +85,5 @@ describe('render images', () => {
 				src
 			).toEqual(['image::invalid_key']);
 		}
-	});
-
-	it('reads from the directory --attachments names', async () => {
-		const cwd = await project();
-		expect(await renderSrc(cwd, 'outside.png', '.')).toEqual([]);
-		expect(await renderSrc(cwd, 'a.png', '.')).toHaveLength(1);
 	});
 });

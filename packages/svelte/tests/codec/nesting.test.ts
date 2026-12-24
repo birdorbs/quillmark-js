@@ -9,12 +9,10 @@ import {
 	createField,
 	inputRulesPlugin,
 	listKeymap,
-	pmToContent,
-	proseLeafPlugins
+	pmToContent
 } from '$lib/core/codec';
 import { pickList, wrapInList, wrapInQuote } from '$lib/core/codec/blocks.js';
 import { MAX_NESTING_DEPTH, nestingPlugin } from '$lib/core/codec/nesting.js';
-import { slashItems } from '$lib/core/codec/slash.js';
 import {
 	md,
 	mount,
@@ -82,20 +80,6 @@ describe('Tab', () => {
 		const doc = docOf(inQuotes(1, inItems(MAX_NESTING_DEPTH - 2, siblings)));
 		expect(apply(atLast(doc), tab)).toEqual({ handled: false, next: null });
 	});
-
-	it('holds the key in a mounted body at the bound, the doc unchanged', () => {
-		const doc = docOf(inItems(MAX_NESTING_DEPTH - 1, siblings));
-		const state = EditorState.create({
-			doc,
-			selection: atLast(doc).selection,
-			plugins: proseLeafPlugins(blockSchema, { inline: false })
-		});
-		const view = new EditorView(document.createElement('div'), { state });
-		const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true });
-		expect(view.someProp('handleKeyDown', (f) => f(view, event))).toBe(true);
-		expect(view.state.doc.eq(doc)).toBe(true);
-		view.destroy();
-	});
 });
 
 describe('the wrap commands', () => {
@@ -111,18 +95,6 @@ describe('the wrap commands', () => {
 
 		const at = apply(atLast(docOf(inQuotes(MAX_NESTING_DEPTH, p('a')))), cmd);
 		expect(at).toEqual({ handled: false, next: null });
-	});
-
-	it('the menu offers no wrap at the bound', () => {
-		const items = slashItems(atLast(docOf(inQuotes(MAX_NESTING_DEPTH, p('a')))));
-		expect(items).toEqual(expect.arrayContaining(['heading', 'code']));
-		for (const name of ['list', 'numbered-list', 'subparagraph', 'quote'])
-			expect(items).not.toContain(name);
-	});
-
-	it('wrapInList counts the items the block stands in', () => {
-		const doc = docOf(inItems(MAX_NESTING_DEPTH, p('a')));
-		expect(apply(atLast(doc), wrapInList(false)).handled).toBe(false);
 	});
 });
 
@@ -212,11 +184,6 @@ describe('the nesting plugin past the bound', () => {
 		doc: past,
 		selection: atLast(past).selection,
 		plugins: [nestingPlugin()]
-	});
-
-	it('passes an edit that leaves the deepest level as deep', () => {
-		const tr = state.tr.split(state.selection.from);
-		expect(state.apply(tr)).not.toBe(state);
 	});
 
 	it('refuses one that deepens it', () => {

@@ -17,8 +17,8 @@
    so it is declared at `:root` and everything on the page reads it. A single namespace
    could not be both.
 
-   Literals live here and nowhere else in the preset: `check:style` runs its axes over
-   the sheets beside it, with this file exempt as the place the defaults are minted.
+   Literals live here and nowhere else in the preset; `check:style` holds the sheets beside
+   it to that for colour.
 
    The poles fall back to the surfaces' own pair, so a host that turns no dial lands on
    the plane an editor mounted in it paints at both poles. The dials sit in front, so

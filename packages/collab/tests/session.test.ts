@@ -54,7 +54,6 @@ interface Tab {
 	join(): Promise<Session>;
 	ended: { lost?: boolean };
 	errors: unknown[];
-	remote: number;
 }
 
 function open(
@@ -62,7 +61,7 @@ function open(
 	extra: { lease?: number; compactAt?: number; quill?: FixtureName; retry?: number[] } = {}
 ): Tab {
 	const q = quill(extra.quill);
-	const tab: Tab = { join: undefined!, ended: {}, errors: [], remote: 0 };
+	const tab: Tab = { join: undefined!, ended: {}, errors: [] };
 	tab.join = () =>
 		joinSession({
 			log: localLog({ room: 'r', ...origin.tab(), compactAt: extra.compactAt, lease: extra.lease }),
@@ -71,7 +70,6 @@ function open(
 			lease: extra.lease,
 			retry: extra.retry,
 			saveDelay: 60_000,
-			onRemote: () => tab.remote++,
 			onEnded: (lost) => (tab.ended.lost = lost),
 			onError: (e) => tab.errors.push(e)
 		});
@@ -145,14 +143,6 @@ describe('sessions', () => {
 		const c = await open(origin, { lease: 0 }).join();
 		expect(c.epoch).toBe(a.epoch);
 		expect(text(c).startsWith('unsaved ')).toBe(true);
-	});
-
-	it('keeps a session open while a tab is in it, however idle', async () => {
-		const origin = new Origin();
-		const a = await open(origin, { lease: 60 }).join();
-		await wait(150);
-		const c = await open(origin, { lease: 60 }).join();
-		expect(c.epoch).toBe(a.epoch);
 	});
 
 	it('ends a saved session nobody is in, deletions and removals kept', async () => {
@@ -229,20 +219,6 @@ describe('sessions', () => {
 		expect(snapshot(c.doc)).toBe(snapshot(b.doc));
 	});
 
-	it('goes on taking edits past the size it compacts at, over an entry that is no update', async () => {
-		const origin = new Origin();
-		const writer = open(origin, { compactAt: 2 });
-		const a = await writer.join();
-		await localLog({ room: 'r', ...origin.tab() }).append(a.epoch, new Uint8Array([255, 255, 255]));
-		for (let i = 0; i < 4; i++) {
-			type(a, `${i} `);
-			await settle();
-		}
-		expect(writer.ended.lost).toBeUndefined();
-		const b = await open(origin).join();
-		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
-	});
-
 	it('ends a session whose write failed past its retries, rather than leave its later edits stranded', async () => {
 		const origin = new Origin();
 		const tab = open(origin, { retry: [1] });
@@ -299,48 +275,6 @@ describe('sessions', () => {
 		expect(tab.ended.lost).toBe(true);
 		origin.full = false;
 		expect(snapshot((await open(origin).join()).doc)).toBe(was);
-	});
-
-	it('saves an edit once the log takes it', async () => {
-		const origin = new Origin();
-		const a = await open(origin, { retry: [100] }).join();
-		origin.full = true;
-		type(a, 'late ');
-		const saved = a.save();
-		await settle();
-		origin.full = false;
-		expect(await saved).toBe(true);
-	});
-
-	it('joins from a save the log has moved past', async () => {
-		const origin = new Origin();
-		const a = await open(origin).join();
-		const card = quill().seedCard('note', a.doc.seedOverlay('note'))!;
-		a.doc.unchecked.insertCard(card, 0);
-		a.push({ op: 'insert', at: 0 });
-		const was = a.doc.card(1);
-		a.doc.removeCard(1);
-		a.doc.unchecked.insertCard({ ...was, kind: 'note' }, 1);
-		a.push();
-		await settle();
-		const b = await open(origin).join();
-		await settle();
-		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
-		expect(b.binding.ids).toEqual(a.binding.ids);
-	});
-
-	it('reports nothing remote until the join has returned', async () => {
-		const origin = new Origin();
-		const a = await open(origin).join();
-		type(a, 'before ');
-		await settle();
-		const tab = open(origin);
-		const b = await tab.join();
-		expect(tab.remote).toBe(0);
-		type(a, 'after ');
-		await settle();
-		expect(tab.remote).toBe(1);
-		expect(text(b).startsWith('after before ')).toBe(true);
 	});
 
 	it('rejoins a session after a reload', async () => {

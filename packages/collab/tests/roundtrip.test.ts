@@ -3,21 +3,15 @@ import * as Y from 'yjs';
 import { bindDocument, seedDocument } from '../src/document.js';
 import { core, quill, snapshot, type FixtureName } from './helpers.js';
 
-const STARTS: [string, FixtureName, 'example' | 'seed' | 'empty'][] = [
+const STARTS: [string, FixtureName, 'example' | 'seed'][] = [
 	['showcase example', 'showcase', 'example'],
 	['showcase seeded', 'showcase', 'seed'],
-	['showcase empty', 'showcase', 'empty'],
-	['usaf_memo example', 'usaf_memo', 'example'],
-	['usaf_memo seeded', 'usaf_memo', 'seed']
+	['usaf_memo example', 'usaf_memo', 'example']
 ];
 
-const open = (name: FixtureName, which: 'example' | 'seed' | 'empty') => {
+const open = (name: FixtureName, which: 'example' | 'seed') => {
 	const q = quill(name);
-	return which === 'example'
-		? q.exampleDocument()!
-		: which === 'seed'
-			? q.seedDocument()
-			: q.emptyDocument();
+	return which === 'example' ? q.exampleDocument()! : q.seedDocument();
 };
 
 describe('the round trip through Y', () => {

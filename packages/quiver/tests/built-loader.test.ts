@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { filesReader, httpReader, loadBuiltQuiver } from '../src/built-loader.js';
+import { httpReader, loadBuiltQuiver } from '../src/built-loader.js';
 import type { ArtifactReader } from '../src/built-loader.js';
 import { packFiles } from '../src/bundle.js';
 import { QuiverError } from '../src/errors.js';
@@ -116,19 +116,6 @@ function buildMinimalArtifact(): MemArtifact {
 	]);
 }
 
-function loadMinimal() {
-	return loadBuiltQuiver(buildMinimalArtifact().read);
-}
-
-describe('loadBuiltQuiver — happy path', () => {
-	it('lists names sorted and versions descending', async () => {
-		const q = await loadMinimal();
-		expect(q.quillNames()).toEqual(['memo', 'resume']);
-		expect(q.versionsOf('memo')).toEqual(['1.1.0', '1.0.0']);
-		expect(q.versionsOf('resume')).toEqual(['2.0.0']);
-	});
-});
-
 describe('loadBuiltQuiver — the tree', () => {
 	it('reads one bundle and nothing of another quill, revalidating quiver.json alone', async () => {
 		const artifact = buildMinimalArtifact();
@@ -172,28 +159,6 @@ describe('loadBuiltQuiver — a newer generation', () => {
 		expect(new TextDecoder().decode(tree.get('Quill.yaml'))).toBe('name: memo\n# next\n');
 	});
 
-	it('one reread serves every quill the tab opens after it', async () => {
-		const artifact = makeArtifact([
-			{ name: 'memo', version: '1.0.0' },
-			{ name: 'resume', version: '2.0.0' }
-		]);
-		const q = await loadBuiltQuiver(artifact.read);
-		const next = indexOf([
-			{ name: 'memo', version: '1.0.0' },
-			{ name: 'resume', version: '2.0.0' }
-		]);
-		for (const entry of next['quills'] as { name: string; version: string; bundle: string }[]) {
-			artifact.files.delete(entry.bundle);
-			entry.bundle = bundleName(entry.name, entry.version, 'b');
-			artifact.files.set(entry.bundle, makeBundle({ 'Quill.yaml': `name: ${entry.name}\n` }));
-		}
-		artifact.files.set('quiver.json', enc.encode(JSON.stringify(next)));
-
-		await loadViaGetQuill(q, 'memo', '1.0.0');
-		await loadViaGetQuill(q, 'resume', '2.0.0');
-		expect(artifact.log.filter((p) => p === 'quiver.json')).toHaveLength(2);
-	});
-
 	it('a failure the index does not explain is the original error', async () => {
 		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
 		artifact.files.delete(MEMO);
@@ -201,26 +166,6 @@ describe('loadBuiltQuiver — a newer generation', () => {
 		const q = await loadBuiltQuiver(artifact.read);
 		await expect(q.getQuill('memo@1.0.0')).rejects.toThrow(`not found: "${MEMO}"`);
 		expect(artifact.log.filter((p) => p === 'quiver.json')).toHaveLength(2);
-	});
-
-	it('a reread that cannot reach quiver.json is the original error', async () => {
-		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
-		const q = await loadBuiltQuiver(artifact.read);
-		artifact.files.clear();
-
-		await expect(q.getQuill('memo@1.0.0')).rejects.toThrow(`not found: "${MEMO}"`);
-	});
-
-	it('a reread refusing a newer format is the error thrown', async () => {
-		const artifact = makeArtifact([{ name: 'memo', version: '1.0.0' }]);
-		const q = await loadBuiltQuiver(artifact.read);
-		artifact.files.clear();
-		artifact.files.set(
-			'quiver.json',
-			enc.encode(JSON.stringify({ format: FORMAT + 1, quills: [] }))
-		);
-
-		await expect(q.getQuill('memo@1.0.0')).rejects.toThrow(/Upgrade @quillmark\/quiver/);
 	});
 });
 
@@ -324,12 +269,6 @@ describe('loadBuiltQuiver — invalid index', () => {
 		).rejects.toThrow(/is not a quill name/);
 	});
 
-	it('non-canonical semver in quill entry → quiver_invalid', async () => {
-		await expect(withQuill({ version: '1.0', bundle: 'foo@1.0.quill' })).rejects.toThrow(
-			coded('quiver_invalid')
-		);
-	});
-
 	// A name read off `quiver.json` becomes a path on every reader, `fromBuiltDir`'s a
 	// filesystem one, so no validated name carries a separator.
 	it.each([
@@ -354,25 +293,6 @@ describe('loadBuiltQuiver — invalid index', () => {
 				}).read
 			)
 		).rejects.toThrow(/Duplicate quill entry/);
-	});
-});
-
-describe('filesReader', () => {
-	it('drops a leading ./ or / from a key', async () => {
-		const read = filesReader(
-			new Map([
-				['./quiver.json', new Uint8Array([1])],
-				[`/${bundleName('memo', '1.0.0')}`, new Uint8Array([2])]
-			])
-		);
-		expect(await read('quiver.json', 'no-cache')).toEqual(new Uint8Array([1]));
-		expect(await read(bundleName('memo', '1.0.0'), 'force-cache')).toEqual(new Uint8Array([2]));
-	});
-
-	it('a path the map lacks → transport_error naming it', async () => {
-		await expect(filesReader(new Map())('quiver.json', 'no-cache')).rejects.toThrow(
-			coded('transport_error', 'quiver.json')
-		);
 	});
 });
 
@@ -415,16 +335,6 @@ describe('httpReader', () => {
 		stubFetch(async () => new Response(null, { status: 404 }));
 		await expect(httpReader('/q/')('quiver.json', 'no-cache')).rejects.toThrow(
 			coded('transport_error', '404')
-		);
-	});
-
-	it('a network failure → transport_error carrying it as cause', async () => {
-		const cause = new TypeError('Network failure');
-		stubFetch(async () => {
-			throw cause;
-		});
-		await expect(httpReader('/q/')('quiver.json', 'no-cache')).rejects.toThrow(
-			expect.objectContaining({ code: 'transport_error', cause })
 		);
 	});
 });

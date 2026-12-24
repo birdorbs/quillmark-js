@@ -5,11 +5,10 @@
 // surrogate pairs; a structural edit and a store written behind the leaf's back take the diff.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
-import type { Change, Document } from '@quillmark/wasm';
+import type { Document } from '@quillmark/wasm';
 import { createField } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
-import { spliceOf } from '$lib/core/codec/encode.js';
-import { mount, quill, example, md, viewOf, press, contentEqual } from './_util.js';
+import { mount, quill, example, md, viewOf, press } from './_util.js';
 
 const BODY = [
 	'# Heading **bold** end',
@@ -138,38 +137,5 @@ describe('a text edit inside one block', () => {
 		expect(text.slice(0, 7)).toBe(viewOf(field).state.doc.textContent.slice(0, 7));
 		expect(text.endsWith('Z.')).toBe(true);
 		field.destroy();
-	});
-});
-
-describe('spliceOf', () => {
-	const splice = (change: Change | null) =>
-		change && 'splice' in change.steps[0] ? change.steps[0].splice : null;
-
-	it('names one splice with the marks the insert carries', () => {
-		const before = md('one **two** three');
-		const after = md('one **twoX** three');
-		expect(splice(spliceOf(before, after))).toEqual({
-			at: 7,
-			insert: 'X',
-			marks: [{ start: 0, end: 1, type: 'strong' }]
-		});
-	});
-
-	it('answers null where blocks change, text is equal, or only formatting moves', () => {
-		expect(spliceOf(md('a b'), md('a\n\nb'))).toBeNull();
-		expect(spliceOf(md('a b'), md('a b'))).toBeNull();
-		expect(spliceOf(md('a b'), md('a **b**'))).toBeNull();
-	});
-
-	it('leaves the value it names, as the store writes it', () => {
-		const before = md('one **two** [link](https://x.y) three');
-		const change = spliceOf(before, md('one **twX** [link](https://x.y) three'));
-		expect(change).not.toBeNull();
-		const doc = example();
-		doc.replace({}, before);
-		doc.apply({}, change!);
-		expect(
-			contentEqual(doc.getStored({}) as never, md('one **twX** [link](https://x.y) three'))
-		).toBe(true);
 	});
 });

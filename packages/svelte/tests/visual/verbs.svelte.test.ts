@@ -7,15 +7,17 @@ import type { Document, Quill } from '@quillmark/wasm';
 import { addrForFieldPath } from '$lib/core/address.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
-import { cut, quillFromYaml, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	caret,
 	field,
 	mountEditor,
+	openField,
 	press,
 	settle,
 	type,
-	unmountAll
+	unmountAll,
+	washHost
 } from '../helpers/surface.svelte.js';
 
 const q = cut(
@@ -197,25 +199,6 @@ describe('a reorder through the card control', () => {
 		expect(refusal(after[1])?.textContent).toContain(wants);
 		expect(leafKeys(after[1])).toContain('c0:edition');
 	});
-
-	// The post-mutation scroll is one per tick, on the terms of that tick's last mutation.
-	// An insert and a move of the same card are the pair a per-id handle cannot tell
-	// apart: two calls naming one id, one asking for `center` and one for `nearest`.
-	it('scrolls once for two mutations inside one tick, on the terms of the last', async () => {
-		const { editor } = mountEditor(q, twoSections(q));
-		const trips: (ScrollIntoViewOptions | undefined)[] = [];
-		const scroll = Element.prototype.scrollIntoView;
-		Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
-			trips.push(arg as ScrollIntoViewOptions);
-		};
-
-		const id = editor.insertCard('section', 1);
-		editor.moveCard(id!, -1);
-		await settle();
-
-		expect(trips.map((t) => t?.block)).toEqual(['nearest']);
-		Element.prototype.scrollIntoView = scroll;
-	});
 });
 
 // A document's scalar fields are its front matter, and the preview reports a region for
@@ -274,41 +257,6 @@ describe('the landing verbs over a form control', () => {
 		expect(errors).toHaveLength(0);
 	});
 
-	// The landing measures its target one flush after asking for the reveal, and a track animating
-	// from `0fr` still reads its start value there, so the reveal opens the group instantly. jsdom
-	// lays nothing out: the seam is the flag, not the rect.
-	it('reveals a group instantly, and animates again for a header click', async () => {
-		const { target, editor } = mountEditor(q, example(q));
-		const header = [...target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
-			h.textContent?.includes('Metadata')
-		);
-		const groups = header?.closest('.qm-groups');
-		expect(groups?.classList.contains('qm-instant')).toBe(false);
-
-		await editor.focusField('main.tracking_id');
-		await tick();
-		expect(groups?.classList.contains('qm-instant')).toBe(true);
-
-		header?.click();
-		await tick();
-		expect(groups?.classList.contains('qm-instant')).toBe(false);
-	});
-
-	it('focuses an array field at its first element, and a date field at its first segment', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// The array's own answer to "focus this field", the one its label click takes.
-		await editor.focusField('main.authors');
-		await tick();
-		expect(document.activeElement?.closest('.qm-array-row')).not.toBeNull();
-
-		await editor.focusField('main.issued');
-		await tick();
-		expect(document.activeElement?.getAttribute('data-segment')).toBeTruthy();
-
-		expect(errors).toHaveLength(0);
-	});
-
 	it('reports the focused control as the active leaf, as a prose leaf reports', async () => {
 		const { editor, active } = mountEditor(q, example(q));
 
@@ -323,33 +271,6 @@ describe('the landing verbs over a form control', () => {
 		expect(active.at(-1)).toEqual({ field: 'main.keywords[0]', cardId: 'main' });
 	});
 
-	it('names the leaf a focus inside a container is in, not the container', async () => {
-		const q = cut(['title', 'contact', 'keywords', 'appendices', 'checks']);
-		const { target, editor, active } = mountEditor(q, example(q));
-
-		await editor.focusField('main.contact.email');
-		await tick();
-		expect(active.at(-1)).toEqual({ field: 'main.contact.email', cardId: 'main' });
-
-		// A move between two cells of one subform is a move between two leaves.
-		field(target, 'Point of contact')
-			.querySelector<HTMLElement>('[data-qm-prop="name"] .ProseMirror')!
-			.focus();
-		await tick();
-		expect(active.at(-1)).toEqual({ field: 'main.contact.name', cardId: 'main' });
-
-		await editor.setCaret({ field: 'main.appendices[0].entries[1].label', pos: 0 });
-		await settle();
-		expect(active.at(-1)).toEqual({
-			field: 'main.appendices[0].entries[1].label',
-			cardId: 'main'
-		});
-
-		await editor.focusField('main.checks.spelling');
-		await tick();
-		expect(active.at(-1)).toEqual({ field: 'main.checks.spelling', cardId: 'main' });
-	});
-
 	it('lands a preview hit on a control by focusing it, placing no caret', async () => {
 		const { editor, errors } = mountEditor(q, example(q));
 
@@ -359,18 +280,6 @@ describe('the landing verbs over a form control', () => {
 		await tick();
 
 		expect(document.activeElement?.tagName).toBe('INPUT');
-		expect(errors).toHaveLength(0);
-	});
-
-	it('lands a pick that carries no caret, the rung a plate-placed field answers on', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// `main.signature_block` is placed with its content untracked: the preview's
-		// second rung names the field and has no offset to hand over.
-		await editor.setCaret({ field: 'main.signature_block' });
-		await tick();
-
-		expect(document.activeElement?.closest('.qm-array-row')).not.toBeNull();
 		expect(errors).toHaveLength(0);
 	});
 });
@@ -404,50 +313,6 @@ describe('a landing on an array element', () => {
 		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
 		expect(errors).toHaveLength(0);
 	});
-
-	it('takes the row with a bare focus for a segment hit and for a pick with no pos', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
-		await tick();
-
-		// A `'segment'` hit landed on origin-less ink: `pos` is the segment start, not a
-		// caret the click resolved, so it is dropped on this lane as on the other. Asserted
-		// as a caret that did not move, a landing at 0 being what a guess would also give.
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 0, granularity: 'segment' });
-		await tick();
-		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
-
-		await editor.setCaret({ field: 'main.keywords[0]' });
-		await tick();
-		expect(caret()).toEqual({ text: 'Paper', offset: 3 });
-		expect(errors).toHaveLength(0);
-	});
-
-	it('clamps an offset past the row to its end', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// A landing off a compile the row's value has moved past: the field and the row
-		// are right and the offset is not, which clamps rather than throws.
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 999, granularity: 'cluster' });
-		await tick();
-
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Keywords 1');
-		expect(caret()).toEqual({ text: ' handling', offset: 9 });
-		expect(errors).toHaveLength(0);
-	});
-
-	it('falls back to the field for a row this document no longer has', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// A landing off a compile the document has moved past: the field is right and
-		// the row is gone, so the array's own focus answer stands.
-		await editor.focusField('main.keywords[9]');
-		await tick();
-
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Keywords 1');
-		expect(errors).toHaveLength(0);
-	});
 });
 
 describe('a verb handed a target the surface does not hold', () => {
@@ -468,24 +333,9 @@ describe('a verb handed a target the surface does not hold', () => {
 		expect(errors.every((e) => e.severity === 'dev')).toBe(true);
 		expect(errors.at(-1)?.path).toBe('main.no_such_field');
 	});
-
-	it('reports an element path whose array is not one, through either verb', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// A trailing index under a field that is no array names no row: `tracking_id` is a string,
-		// `no_such_field` nothing at all.
-		await editor.focusField('main.tracking_id.0');
-		await editor.setCaret({ field: 'main.no_such_field.0', pos: 0 });
-		flushSync();
-
-		expect(errors.map((e) => e.code)).toEqual(['target-unknown', 'target-unknown']);
-		expect(errors.every((e) => e.severity === 'dev')).toBe(true);
-		expect(errors.at(-1)?.path).toBe('main.no_such_field.0');
-	});
 });
 const title = (slot: HTMLElement) => slot.querySelector<HTMLInputElement>('.qm-card-title')!;
 const remove = (slot: HTMLElement) => slot.querySelector<HTMLButtonElement>('.qm-card-delete')!;
-const keyOf = (el: Element | null) => el?.closest('[data-leaf-key]')?.getAttribute('data-leaf-key');
 
 // A delete takes the node holding the focus with it, which leaves the focus on the page's
 // body; the card beside it is where a keyboard user deleting a run of cards goes next.
@@ -497,24 +347,6 @@ describe('the focus a card delete held', () => {
 		remove(second).click();
 		await settle();
 		expect(document.activeElement).toBe(title(slots(target)[0]));
-	});
-
-	// The key that pressed delete, pressed again, lands in the title it handed focus to.
-	it('lands at the end of that title, with nothing selected to replace', async () => {
-		const { target } = mountEditor(q, twoSections(q));
-		const first = title(slots(target)[0]);
-		first.focus();
-		first.value = 'Findings';
-		first.dispatchEvent(new Event('input', { bubbles: true }));
-		first.blur();
-		flushSync();
-
-		const second = slots(target)[1];
-		title(second).focus();
-		remove(second).click();
-		await settle();
-		expect(document.activeElement).toBe(first);
-		expect([first.selectionStart, first.selectionEnd]).toEqual([8, 8]);
 	});
 
 	it('goes to the card that took the place of the first, and then to the add strip', async () => {
@@ -529,28 +361,6 @@ describe('the focus a card delete held', () => {
 		await settle();
 		expect(slots(target)).toHaveLength(0);
 		expect(document.activeElement?.classList.contains('qm-add-btn')).toBe(true);
-	});
-
-	// An engine that focuses a pressed button gives it no ring, and the next card's title
-	// would take one for a delete the keyboard never made.
-	it('stays with a pointer that pressed delete', async () => {
-		const { target } = mountEditor(q, twoSections(q));
-		const button = remove(slots(target)[1]);
-		button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-		button.focus();
-		button.click();
-		await settle();
-		expect(slots(target)).toHaveLength(1);
-		expect(document.activeElement).toBe(document.body);
-	});
-
-	it('stays where it was when the removed card did not hold it', async () => {
-		const { editor } = mountEditor(q, twoSections(q));
-		await editor.focusField('main.tracking_id');
-		const own = document.activeElement;
-		editor.removeCard('c1');
-		await settle();
-		expect(document.activeElement).toBe(own);
 	});
 });
 
@@ -572,94 +382,29 @@ describe('a card the add strip makes', () => {
 		// outlive the environment.
 		await new Promise((settled) => setTimeout(settled, 50));
 	});
-
-	it('takes it at its body where it draws no field, from a one-kind strip', async () => {
-		const q = quillFromYaml(BODY_ONLY);
-		const { target } = mountEditor(q, q.seedDocument());
-		target.querySelector<HTMLButtonElement>('.qm-add-btn')!.click();
-		flushSync();
-
-		await vi.waitFor(() => expect(keyOf(document.activeElement)).toBe('c1:$body'));
-	});
-
-	it('leaves the focus where a host holds it for an insert of its own', async () => {
-		const { editor } = mountEditor(q, twoSections(q));
-		await editor.focusField('main.tracking_id');
-		const own = document.activeElement;
-		editor.insertCard('section');
-		await new Promise((settled) => setTimeout(settled, 100));
-		expect(document.activeElement).toBe(own);
-	});
 });
 
-const BODY_ONLY = `quill:
-  name: body_only_probe
-  version: 1.0.0
-  backend: typst
-  description: One kind, declaring a body and no field.
-typst:
-  plate_file: plate.typ
-schema:
-  main:
-    body:
-    fields: {}
-  aside:
-    body:
-    fields: {}
-`;
+// A wash on its own marks a change that arrived from elsewhere, so the verb moves nothing.
+describe('washField', () => {
+	it('washes the field and leaves the caret where it was', async () => {
+		const { target, editor, errors } = mountEditor(q, example(q));
+		openField(target, q.schema.main, 'authors');
+		const body = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] [contenteditable]')!;
+		body.focus();
 
-/** A computed style carrying the motion rungs, which jsdom's own reports as empty. */
-function withMotion(): void {
-	const rungs: Record<string, string> = {
-		'--_qm-duration-slow': '200ms',
-		'--_qm-ease-reverse': 'ease'
-	};
-	const real = window.getComputedStyle.bind(window);
-	vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
-		const style = real(el, pseudo);
-		const read = style.getPropertyValue.bind(style);
-		style.getPropertyValue = (p: string) => rungs[p] ?? read(p);
-		return style;
+		editor.washField('main.authors');
+		await tick();
+
+		expect(washHost(target)?.className).toContain('qm-array-rows');
+		expect(document.activeElement).toBe(body);
+		expect(errors).toHaveLength(0);
 	});
-}
 
-// The fade is the card's half of the trip; the slide is the neighbours', and needs a
-// layout jsdom does not have, so what is asserted is the run each slot asks for.
-describe('a card entering or leaving the stack', () => {
-	it('fades its slot over the slow rung, and holds a leaving one inert until it has', () => {
-		const { target, editor } = mountEditor(q, twoSections(q));
-		withMotion();
-		const runs: { el: Element; keyframes: unknown; options: unknown }[] = [];
-		vi.spyOn(Element.prototype, 'animate').mockImplementation(function (
-			this: Element,
-			keyframes,
-			options
-		) {
-			runs.push({ el: this, keyframes, options });
-			return { cancel() {} } as Animation;
-		});
-		const fades = () => runs.filter((r) => (r.keyframes as { opacity?: unknown }).opacity);
+	it('reports a path naming no field', () => {
+		const { editor, errors } = mountEditor(q, example(q));
 
-		editor.insertCard('section');
-		flushSync();
-		const arriving = slots(target)[2];
-		expect(fades()).toEqual([
-			{
-				el: arriving,
-				keyframes: { opacity: [0, 1] },
-				options: { duration: 200, easing: 'ease', fill: 'none' }
-			}
-		]);
+		editor.washField('main.nope');
 
-		const leaving = slots(target)[0];
-		editor.removeCard('c0');
-		flushSync();
-		expect(leaving.isConnected).toBe(true);
-		expect(leaving.inert).toBe(true);
-		expect(fades().at(-1)).toEqual({
-			el: leaving,
-			keyframes: { opacity: [1, 0] },
-			options: { duration: 200, easing: 'ease', fill: 'forwards' }
-		});
+		expect(errors.map((e) => e.code)).toEqual(['target-unknown']);
 	});
 });

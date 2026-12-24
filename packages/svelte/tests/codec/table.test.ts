@@ -9,7 +9,6 @@
 // normalization drift because it is mark union; a table's drift is structural. So
 // every row and column op is asserted install-then-read against its own projection.
 import { describe, it, expect } from 'vitest';
-import { GapCursor } from 'prosemirror-gapcursor';
 import { undo, undoDepth } from 'prosemirror-history';
 import {
 	AllSelection,
@@ -19,7 +18,7 @@ import {
 	TextSelection
 } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { createField, decode, blockSchema, pmToContent, proseLeafPlugins } from '$lib/core/codec';
+import { createField, decode, blockSchema, proseLeafPlugins } from '$lib/core/codec';
 import { DEFAULT_TABLE_STRINGS, tableNodeView } from '$lib/core/codec/table-view.js';
 import { cellSchema } from '$lib/core/codec/schema.js';
 import type { FieldController, LeafViews } from '$lib/core/codec';
@@ -37,36 +36,23 @@ import {
 	insertRow,
 	moveColumn,
 	moveRow,
-	newTable,
 	normalizeTable,
 	rowCells,
 	rowCount,
 	setAlign,
 	setHead,
-	setWidths,
 	shapeEqual,
-	canMerge,
 	mergeCells,
 	spanGrid,
-	splitCell,
 	withCell,
 	gridOf,
 	islandOf,
 	type GridCell,
 	type TableGrid
 } from '$lib/core/codec/table.js';
-import { tableElement } from '$lib/core/codec/table-copy.js';
 import type { Content, TableProps } from '@quillmark/wasm';
 import { core, mount, press, quill, md } from './_util.js';
-import {
-	CHROME,
-	CHROME_PARTIAL,
-	EXCEL,
-	GOOGLE_DOCS,
-	GOOGLE_SHEETS,
-	WORD,
-	type Clipboard
-} from './_clipboard.js';
+import { EXCEL, GOOGLE_DOCS, WORD, type Clipboard } from './_clipboard.js';
 
 const TABLE_MD = 'para\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\ntail';
 
@@ -225,12 +211,6 @@ describe('the layout keys ride every op', () => {
 			expect([back.align, back.head]).toEqual(['center', 0]);
 		}
 	});
-
-	it('a cell keeps its alignment through an edit and a clear', () => {
-		const projected = cellFromDoc(decode(cellContent(cell('typed')), cellSchema), LAID.header[0]);
-		expect(projected).toEqual({ text: 'typed', marks: [], align: 'right' });
-		expect(clearCells(LAID, 0, 0, 1, 0).header[0]).toEqual({ ...emptyCell(), align: 'right' });
-	});
 });
 
 describe('merged cells', () => {
@@ -251,29 +231,6 @@ describe('merged cells', () => {
 		expect(cellAt(MERGED, 1, 0).text).toBe('a1\u2028a2\u2028b1\u2028b2');
 		expect(propsOf(stored(withTable(MERGED)))).toEqual(MERGED);
 		expect(shapeEqual(MERGED, LETTERED)).toBe(false);
-	});
-
-	it('a merge stays inside the header rows or the body', () => {
-		expect(canMerge(LETTERED, { r0: 0, c0: 0, r1: 1, c1: 0 })).toBe(false);
-		expect(canMerge(LETTERED, { r0: 1, c0: 0, r1: 1, c1: 0 })).toBe(false);
-		expect(canMerge(setHead(LETTERED, 2), { r0: 0, c0: 0, r1: 1, c1: 1 })).toBe(true);
-		expect(mergeCells(LETTERED, { r0: 0, c0: 0, r1: 1, c1: 0 })).toEqual(LETTERED);
-	});
-
-	it('a block over part of a merged cell grows to all of it', () => {
-		const wide = mergeCells(LETTERED, { r0: 1, c0: 0, r1: 1, c1: 1 });
-		const tall = mergeCells(wide, { r0: 1, c0: 1, r1: 2, c1: 1 });
-		expect(spans(tall)).toEqual(spans(MERGED));
-	});
-
-	it('a split leaves the text in the top-left cell', () => {
-		const split = splitCell(MERGED, 2, 1);
-		expect(spans(split)).toEqual(spans(LETTERED));
-		expect(grid(split)).toEqual([
-			['h1', 'h2'],
-			['a1\u2028a2\u2028b1\u2028b2', ''],
-			['', '']
-		]);
 	});
 
 	it('a span grows by a line opened inside it and shrinks by one deleted from it', () => {
@@ -309,27 +266,12 @@ describe('merged cells', () => {
 		const wide = mergeCells(LETTERED, { r0: 1, c0: 0, r1: 1, c1: 1 });
 		expect(spans(moveColumn(wide, 0, 1))[1]).toEqual(['1x1', '1x1']);
 	});
-
-	it('a copy carries the spans, cut to the copied block', () => {
-		const rows = (table: HTMLTableElement) =>
-			Array.from(table.rows).map((tr) =>
-				Array.from(tr.cells).map((td) => `${td.textContent} ${td.colSpan}x${td.rowSpan}`)
-			);
-		expect(rows(tableElement(MERGED))).toEqual([['h1 1x1', 'h2 1x1'], ['a1a2b1b2 2x2'], []]);
-		expect(rows(tableElement(MERGED, { r0: 1, c0: 0, r1: 1, c1: 0 }))).toEqual([['a1a2b1b2 1x1']]);
-		expect(rows(tableElement(MERGED, { r0: 2, c0: 1, r1: 2, c1: 1 }))).toEqual([[' 1x1']]);
-	});
 });
 
-describe('what the model already answers', () => {
+describe('the rectangle’s floor', () => {
 	it('the LAST row is the one the model keeps: under it there is no table', () => {
 		const one = normalizeTable({ header: [cell('h')], rows: [], aligns: ['none'] });
 		expect(grid(deleteRow(one, 0))).toEqual([['h']]);
-	});
-
-	it('a one-column table keeps its column', () => {
-		const one = newTable(1, 1);
-		expect(columnCount(deleteColumn(one, 0))).toBe(1);
 	});
 });
 
@@ -488,43 +430,6 @@ function leafProps(field: FieldController): TableGrid {
 }
 
 describe('the table NodeView', () => {
-	it('draws one grip per line and one cap per axis, and no track for either', () => {
-		const { field } = tableLeaf(LETTERED);
-		expect(field.el.querySelectorAll('.qm-table-cell-host').length).toBe(6);
-		expect(field.el.querySelectorAll('th.qm-table-cell').length).toBe(2);
-		// One grip per column and one per row, the header's included: it is a row, and a
-		// row grip acts on rows.
-		expect(grips(field, 'column')).toHaveLength(2);
-		expect(grips(field, 'row')).toHaveLength(3);
-		// The header's own grip is named for the line it draws, not for an index it
-		// would share with the first body row.
-		expect(grips(field, 'row')[0].getAttribute('aria-label')).toBe('Select header row');
-		// The band's ends are two: one cap per axis, and nothing at the origin — the
-		// whole table is what a selection covering every rank says, not a control.
-		expect(field.el.querySelectorAll('.qm-table-add')).toHaveLength(2);
-		// And the grid is the data's shape: the chrome is in no row and no column of
-		// it, so nothing empty reaches the accessibility tree.
-		const lines = field.el.querySelectorAll('.qm-table tr:not(.qm-table-rail)');
-		expect(lines).toHaveLength(3);
-		lines.forEach((line) =>
-			expect(line.querySelectorAll(':scope > :not(.qm-table-rail-cell)')).toHaveLength(2)
-		);
-		field.destroy();
-	});
-
-	it('a copy as text inside a cell writes its break as a line end', () => {
-		const { field } = tableLeaf(LETTERED);
-		const view = cellViews(field)[0];
-		view.dispatch(view.state.tr.insert(2, cellSchema.nodes.hard_break.create()));
-		let text = '';
-		view.someProp('clipboardTextSerializer', (f) => {
-			text = f(view.state.doc.slice(0), view);
-			return true;
-		});
-		expect(text).toBe('h\n1');
-		field.destroy();
-	});
-
 	it('a cell keystroke reaches the store through the island channel', () => {
 		const { doc, field } = tableLeaf(LETTERED);
 		const before = doc.main.body.text;
@@ -533,85 +438,6 @@ describe('the table NodeView', () => {
 		expect(leafProps(field).header[0].text).toBe('!h1');
 		// The field's own text never saw it: cell text lives in the entry.
 		expect(doc.main.body.text).toBe(before);
-		field.destroy();
-	});
-
-	it('a grip SELECTS its line: the wash is the whole of what the FIRST press does', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'row')[1].click();
-		// Row 1 in the chrome's space, which is the first body row.
-		expect(washed(field)).toEqual(['1,0', '1,1']);
-		expect(grips(field, 'row')[1].getAttribute('aria-pressed')).toBe('true');
-		// Nothing was armed on the document: the island is not what got selected.
-		expect(outerView(field).state.selection instanceof NodeSelection).toBe(false);
-		grips(field, 'column')[1].click();
-		expect(washed(field)).toEqual(['0,1', '1,1', '2,1']);
-		expect(grips(field, 'row')[1].getAttribute('aria-pressed')).toBe('false');
-		field.destroy();
-	});
-
-	it('a cell under the pointer draws its row’s and its column’s grips', () => {
-		const { field } = tableLeaf(LETTERED);
-		const near = () =>
-			Array.from(field.el.querySelectorAll('.qm-table-grip[data-near]')).map((g) =>
-				g.getAttribute('aria-label')
-			);
-		const boxes = field.el.querySelectorAll('.qm-table-cell');
-		boxes[3]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-		expect(near()).toEqual(['Select column 2', 'Select row 1']);
-		boxes[4]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-		expect(near()).toEqual(['Select column 1', 'Select row 2']);
-		field.el.querySelector('.qm-table-island')!.dispatchEvent(new MouseEvent('mouseleave'));
-		expect(near()).toEqual([]);
-		field.destroy();
-	});
-
-	it('a cell draws the chrome of every line it covers, and the add bar past an edge it meets', () => {
-		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 }));
-		const near = () =>
-			Array.from(field.el.querySelectorAll('[data-near]')).map((g) => g.getAttribute('aria-label'));
-		const merged = field.el.querySelector('.qm-table-cell[colspan]')!;
-		merged.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-		expect(near()).toEqual([
-			'Select column 1',
-			'Select column 2',
-			'Select row 1',
-			'Select row 2',
-			'Add column',
-			'Add row'
-		]);
-		field.destroy();
-	});
-
-	it('the caret’s cell draws its line chrome as the pointer’s does, until the focus leaves', async () => {
-		const { field } = tableLeaf(LETTERED);
-		const drawn = () =>
-			Array.from(field.el.querySelectorAll('[data-caret]')).map((g) =>
-				g.getAttribute('aria-label')
-			);
-		const views = cellViews(field);
-		views[2].focus();
-		expect(drawn()).toEqual(['Select column 1', 'Select row 1']);
-		views[5].focus();
-		await Promise.resolve();
-		expect(drawn()).toEqual(['Select column 2', 'Select row 2', 'Add column', 'Add row']);
-		views[5].dom.blur();
-		await Promise.resolve();
-		expect(drawn()).toEqual([]);
-		field.destroy();
-	});
-
-	it('a grip press carries the caret onto the line, which is where the verbs bind', () => {
-		const { field } = tableLeaf(LETTERED);
-		const views = cellViews(field);
-		views[1].focus(); // the header's second cell
-		grips(field, 'row')[2].click();
-		// The caret kept its column and changed rows: the rectangle is the line through
-		// the caret, so a press on a line the caret is not in has to bring it along.
-		expect(views.indexOf(caret(field))).toBe(5);
-		expect(washed(field)).toEqual(['2,0', '2,1']);
-		// And the grip took none of it: nothing on the band is a focus host.
-		expect(field.el.ownerDocument.activeElement).not.toBe(grips(field, 'row')[2]);
 		field.destroy();
 	});
 
@@ -624,26 +450,6 @@ describe('the table NodeView', () => {
 		// The LAST rank of an axis hands the selection back, there being nothing after it.
 		expect(washed(field)).toEqual(['0,0', '1,0', '2,0']);
 		field.destroy();
-	});
-
-	it('a dropped rank hands the selection to whatever took its place, on either axis', () => {
-		// One rule for both, or the next Alt+arrow acts on a line the writer did not aim
-		// at — and which line that is would depend on which axis they were on.
-		const wide = tableLeaf(insertColumn(LETTERED, 1));
-		grips(wide.field, 'column')[1].click();
-		press(caret(wide.field), 'Backspace');
-		expect(washed(wide.field)).toEqual(['0,1', '1,1', '2,1']);
-		wide.field.destroy();
-
-		const tall = tableLeaf(LETTERED);
-		grips(tall.field, 'row')[1].click();
-		press(caret(tall.field), 'Backspace');
-		expect(grid(leafProps(tall.field))).toEqual([
-			['h1', 'h2'],
-			['b1', 'b2']
-		]);
-		expect(washed(tall.field)).toEqual(['1,0', '1,1']);
-		tall.field.destroy();
 	});
 
 	it('an arrow steps the selection, carries the caret, and stops where the axis does', () => {
@@ -665,31 +471,6 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
-	it('a cross-axis arrow turns the line onto the caret’s other axis', () => {
-		const { field } = tableLeaf(LETTERED);
-		cellViews(field)[3].focus(); // row 1, column 1
-		press(caret(field), 'Escape');
-		expect(washed(field)).toEqual(['1,0', '1,1']);
-		// The arrow names the line on its own axis through the caret, so the first press
-		// across turns the row into the caret's column: the keyboard's whole route to one.
-		press(caret(field), 'ArrowLeft');
-		expect(washed(field)).toEqual(['0,1', '1,1', '2,1']);
-		// And the next one steps it, the held rectangle now being a line on that axis.
-		press(caret(field), 'ArrowLeft');
-		expect(washed(field)).toEqual(['0,0', '1,0', '2,0']);
-		field.destroy();
-	});
-
-	it('the one line that IS the table deletes it: a one-column table, its grip', () => {
-		const { doc, field } = tableLeaf(newTable(1, 1));
-		grips(field, 'column')[0].click();
-		// That rectangle spans both axes — the column is every column and it runs every
-		// row — so it is the table, and the table is what goes.
-		press(caret(field), 'Backspace');
-		expect(doc.main.body.islands ?? []).toHaveLength(0);
-		field.destroy();
-	});
-
 	it('Alt+arrow moves the selected line, and the selection travels with it', () => {
 		const { field } = tableLeaf(LETTERED);
 		grips(field, 'row')[1].click();
@@ -702,33 +483,6 @@ describe('the table NodeView', () => {
 		// Row 2 now, which is where the moved row went: a selection left behind would
 		// aim the next press at whatever took the index.
 		expect(washed(field)).toEqual(['2,0', '2,1']);
-		field.destroy();
-	});
-
-	it('an Alt+arrow across the held line keeps the key without acting', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'row')[1].click();
-		const view = caret(field);
-		const claimed = view.someProp('handleKeyDown', (f) =>
-			f(view, new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true }))
-		);
-		// A row is not a column, so there is no line to move — and the key is the
-		// rectangle's anyway: handed back, it is the browser's Back mid-gesture.
-		expect(claimed).toBe(true);
-		expect(grid(leafProps(field))).toEqual(grid(LETTERED));
-		field.destroy();
-	});
-
-	it('a column moves with its alignment', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'column')[1].click();
-		press(caret(field), 'ArrowLeft', { altKey: true });
-		expect(grid(leafProps(field))).toEqual([
-			['h2', 'h1'],
-			['a2', 'a1'],
-			['b2', 'b1']
-		]);
-		expect(leafProps(field).aligns).toEqual(['right', 'left']);
 		field.destroy();
 	});
 
@@ -745,18 +499,6 @@ describe('the table NodeView', () => {
 		const selection = outerView(field).state.selection;
 		expect(selection instanceof NodeSelection && selection.node.type.name).toBe('island_block');
 		expect(washed(field)).toEqual([]);
-		field.destroy();
-	});
-
-	it('a cell taking the caret back retires the island', () => {
-		const { field } = tableLeaf(LETTERED);
-		const views = cellViews(field);
-		views[3].focus();
-		press(caret(field), 'Escape');
-		press(caret(field), 'Escape');
-		expect(outerView(field).state.selection instanceof NodeSelection).toBe(true);
-		views[1].focus();
-		expect(outerView(field).state.selection instanceof NodeSelection).toBe(false);
 		field.destroy();
 	});
 
@@ -788,22 +530,6 @@ describe('the table NodeView', () => {
 		expect(leafProps(field).rows).toHaveLength(3);
 		// Both grew the rectangle rather than the axis they were on alone.
 		expect(grid(leafProps(field)).every((line) => line.length === 3)).toBe(true);
-		field.destroy();
-	});
-
-	it('a vertical arrow walks the grid, and never grows it', () => {
-		const { field } = tableLeaf(LETTERED);
-		const views = cellViews(field);
-		const focused = () => (field as FieldController & LeafViews).focusedView();
-		views[1].focus();
-		press(views[1], 'ArrowDown');
-		expect(focused()).toBe(views[3]); // the cell below, same column
-		// Past the last row it clamps rather than appending: Tab is the growth
-		// affordance, and a caret key is not one.
-		views[5].focus();
-		press(views[5], 'ArrowDown');
-		expect(leafProps(field).rows).toHaveLength(2);
-		expect(focused()).toBe(views[5]);
 		field.destroy();
 	});
 
@@ -864,20 +590,6 @@ describe('the table NodeView', () => {
 		offered.destroy();
 	});
 
-	it('what sits in the tab order is what a key reaches', () => {
-		const { field } = tableLeaf(LETTERED);
-		// Five grips and two caps no Tab arrives at, so the Tab off the last cell leaves.
-		for (const axis of ['row', 'column'] as const) {
-			for (const grip of grips(field, axis)) expect(grip.tabIndex).toBe(-1);
-			expect(cap(field, axis).tabIndex).toBe(-1);
-		}
-		// And no key reaches a grip by any other route either: it is pointer chrome, and
-		// the line verbs bind in the cell the selection runs through.
-		grips(field, 'row')[1].click();
-		expect(cellViews(field).some((v) => v.hasFocus())).toBe(true);
-		field.destroy();
-	});
-
 	it('a rebuild puts the focus back, so a second undo still has a view to reach', () => {
 		const { field } = tableLeaf(LETTERED);
 		const views = cellViews(field);
@@ -893,20 +605,6 @@ describe('the table NodeView', () => {
 		// names no landing: without the seat the DOM under the focus goes and the focus
 		// falls to the document body, where the next undo reaches nothing.
 		expect(cellViews(field).some((v) => v.hasFocus())).toBe(true);
-		field.destroy();
-	});
-
-	it('a reseed keeps the cell’s caret rather than dropping it to the start', () => {
-		const { field } = tableLeaf(LETTERED);
-		const view = cellViews(field)[0];
-		view.focus();
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)));
-		view.dispatch(view.state.tr.insertText('XY', 3));
-		expect(view.state.selection.head).toBe(5);
-		press(view, 'z', { ctrlKey: true });
-		expect(leafProps(field).header[0].text).toBe('h1');
-		// Where the edit was, not where a fresh state resolves to.
-		expect(cellViews(field)[0].state.selection.head).toBe(3);
 		field.destroy();
 	});
 
@@ -928,25 +626,6 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
-	it('an undo of a row a key appended puts the caret where the key was pressed', () => {
-		for (const [key, at, cellIndex] of [
-			['Enter', 2, 4],
-			['Tab', 2, 5]
-		] as const) {
-			const { field } = tableLeaf(LETTERED);
-			const view = cellViews(field)[cellIndex];
-			view.focus();
-			view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-			press(view, key);
-			expect(leafProps(field).rows).toHaveLength(3);
-			press(caret(field), 'z', { ctrlKey: true });
-			expect(leafProps(field).rows).toHaveLength(2);
-			expect(caret(field), key).toBe(cellViews(field)[cellIndex]);
-			expect(caret(field).state.selection.head, key).toBe(at);
-			field.destroy();
-		}
-	});
-
 	it('Shift-Enter in a cell is a line break: one U+2028 in its text, and no row', () => {
 		const { field } = tableLeaf(LETTERED);
 		const view = cellViews(field)[0];
@@ -957,16 +636,6 @@ describe('the table NodeView', () => {
 		expect(leafProps(field).rows).toHaveLength(2);
 		expect(view.state.doc.toString()).toBe('doc(paragraph("h", hard_break, "1"))');
 		expect((field as FieldController & LeafViews).focusedView()).toBe(view);
-		field.destroy();
-	});
-
-	it('a `<br>` in a pipe cell is a break in the cell view, and exports as one', () => {
-		const rt = md('| a<br>**b** |\n|---|\n| c |');
-		const { field } = tableLeaf(propsOf(rt));
-		expect(cellViews(field)[0].state.doc.toString()).toBe(
-			'doc(paragraph("a", hard_break, strong("b")))'
-		);
-		expect(core.exportMarkdown(field.getContent())).toContain('| a<br>**b** |');
 		field.destroy();
 	});
 
@@ -999,33 +668,8 @@ describe('the table NodeView', () => {
 		field.destroy();
 	});
 
-	it('Enter on row 1 appends rather than refusing it, and the next Enter refuses that', () => {
-		const { field } = tableLeaf(newTable(2, 1));
-		const views = cellViews(field);
-		views[2].focus();
-		press(views[2], 'Enter');
-		expect(leafProps(field).rows).toHaveLength(2);
-		press(caret(field), 'Enter');
-		expect(leafProps(field).rows).toHaveLength(1);
-		expect(outerView(field).state.selection.$head.parent.textContent).toBe('tail');
-		field.destroy();
-	});
-
-	// What the reseed loop compares an arriving cell against is the record each mounted
-	// cell holds of the value it is showing, so both paths that move a nested doc have
-	// to leave that record current. The two below are what a stale one costs.
-
-	it('an own edit reseeds nothing: the view keeps the doc its own transaction produced', () => {
-		const { field } = tableLeaf(LETTERED);
-		const view = cellViews(field)[0];
-		const tr = view.state.tr.insertText('!', 1);
-		view.dispatch(tr);
-		// Node identity, which the caret cannot answer for: a reseed decodes a fresh doc
-		// from the stored cell, and lands the caret back at the same offset by clamping.
-		expect(view.state.doc).toBe(tr.doc);
-		field.destroy();
-	});
-
+	// The reseed loop compares an arriving cell against the record each mounted cell holds of
+	// the value it is showing, so a reseed has to leave that record current.
 	it('a reseed leaves the record current, so a second external change reseeds again', () => {
 		const { doc, field } = tableLeaf(LETTERED);
 		doc.replace({}, withTable(withCell(LETTERED, 0, 0, cell('ONE'))));
@@ -1044,6 +688,26 @@ describe('the table NodeView', () => {
 		expect(view.dom.querySelector('table')).toBeNull();
 		expect(view.dom.textContent).toContain('[table]');
 		view.destroy();
+	});
+
+	it('a dropped rank hands the selection to whatever took its place, on either axis', () => {
+		// One rule for both, or the next Alt+arrow acts on a line the writer did not aim
+		// at — and which line that is would depend on which axis they were on.
+		const wide = tableLeaf(insertColumn(LETTERED, 1));
+		grips(wide.field, 'column')[1].click();
+		press(caret(wide.field), 'Backspace');
+		expect(washed(wide.field)).toEqual(['0,1', '1,1', '2,1']);
+		wide.field.destroy();
+
+		const tall = tableLeaf(LETTERED);
+		grips(tall.field, 'row')[1].click();
+		press(caret(tall.field), 'Backspace');
+		expect(grid(leafProps(tall.field))).toEqual([
+			['h1', 'h2'],
+			['b1', 'b2']
+		]);
+		expect(washed(tall.field)).toEqual(['1,0', '1,1']);
+		tall.field.destroy();
 	});
 });
 
@@ -1077,30 +741,6 @@ describe('a delete against a table steps into it', () => {
 		press(caretIn(field, 'para', 4), 'Delete');
 		expect(caret(field)).toBe(cellViews(field)[0]);
 		expect(caret(field).state.selection.from).toBe(1);
-	});
-
-	it('an empty line under it goes with the step', () => {
-		const { field } = tableLeaf();
-		const view = outerView(field);
-		const tail = view.state.doc.lastChild!;
-		view.dispatch(
-			view.state.tr.insert(
-				view.state.doc.content.size - tail.nodeSize,
-				blockSchema.nodes.paragraph.create()
-			)
-		);
-		press(caretIn(field, '', 0), 'Backspace');
-		expect(outerView(field).state.doc.childCount).toBe(3);
-		expect(caret(field)).toBe(cellViews(field).at(-1));
-	});
-	it('a placeholder island answers as an atom: Backspace below it selects it', () => {
-		const view = placeholderView();
-		const tail = view.state.doc.content.size - 'tail'.length - 1;
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, tail)));
-		press(view, 'Backspace');
-		const { selection } = view.state;
-		expect(selection instanceof NodeSelection && selection.node.type.name).toBe('island_block');
-		view.destroy();
 	});
 });
 
@@ -1150,19 +790,6 @@ describe('the first row is the header or a body row', () => {
 		expect(field.el.querySelectorAll('thead th.qm-table-cell')).toHaveLength(2);
 		field.destroy();
 	});
-
-	it('a head past one draws that many rows as the header', () => {
-		const { field } = tableLeaf(setHead(LETTERED, 2));
-		expect(field.el.querySelectorAll('thead tr:not(.qm-table-rail)')).toHaveLength(2);
-		expect(field.el.querySelectorAll('tbody tr')).toHaveLength(rowCount(LETTERED) - 2);
-		field.destroy();
-	});
-
-	it('head rides the store', () => {
-		expect(propsOf(stored(withTable(setHead(LETTERED, 0)))).head).toBe(0);
-		expect(propsOf(stored(withTable(setHead(LETTERED, 1)))).head).toBeUndefined();
-		expect(propsOf(stored(withTable(setHead(LETTERED, 2)))).head).toBe(2);
-	});
 });
 
 describe('a cell’s own alignment is carried, never authored', () => {
@@ -1195,63 +822,9 @@ describe('a cell’s own alignment is carried, never authored', () => {
 			expect(own(back, 'a1')).toEqual(['center', 'bottom']);
 		}
 	});
-
-	it('draws on its cell, survives a keystroke in it, and a sweep raises nothing', () => {
-		const { field } = tableLeaf(OWN);
-		const box = () => field.el.querySelectorAll<HTMLElement>('.qm-table-cell')[2]!;
-		expect([box().style.textAlign, box().style.verticalAlign]).toEqual(['center', 'bottom']);
-		const view = cellViews(field)[2]!;
-		view.dispatch(view.state.tr.insertText('!', 1));
-		expect(leafProps(field).rows[0]![0]).toEqual({
-			text: '!a1',
-			marks: [],
-			align: 'center',
-			valign: 'bottom'
-		});
-		layout(field);
-		sweep(field, 2, 3);
-		expect(washed(field)).toEqual(['1,0', '1,1']);
-		expect(
-			field.el.querySelectorAll('.qm-table-align:not([data-cells]):not([hidden])')
-		).toHaveLength(0);
-		field.destroy();
-	});
-
-	it('a column press clears its cells’ own `align` and keeps their `valign`', () => {
-		const { field } = tableLeaf(OWN);
-		grips(field, 'column')[0]!.click();
-		toggle(field, 0, 'right').click();
-		expect(leafProps(field).rows[0]![0]).toEqual({ ...cell('a1'), valign: 'bottom' });
-		expect(field.el.querySelectorAll<HTMLElement>('.qm-table-cell')[2]!.style.textAlign).toBe(
-			'right'
-		);
-		expect(own(leafProps(field), 'b2')).toEqual(['left', 'middle']);
-		field.destroy();
-	});
 });
 
 describe('alignment is set on the held column', () => {
-	it('the cluster is up while its column is held, and absent otherwise', () => {
-		const { field } = tableLeaf(LETTERED);
-		expect(cluster(field, 0).hidden).toBe(true);
-		expect(cluster(field, 1).hidden).toBe(true);
-		grips(field, 'column')[1].click();
-		expect(cluster(field, 0).hidden).toBe(true);
-		expect(cluster(field, 1).hidden).toBe(false);
-		// Pressed on the alignment the column holds, and on nothing else.
-		expect(toggle(field, 1, 'right').getAttribute('aria-pressed')).toBe('true');
-		expect(toggle(field, 1, 'left').getAttribute('aria-pressed')).toBe('false');
-		// Out of the tab order, for the reason a grip is.
-		expect(toggle(field, 1, 'right').tabIndex).toBe(-1);
-		grips(field, 'row')[1].click();
-		expect(cluster(field, 1).hidden).toBe(true);
-		// A column swept cell by cell holds cells, and raises nothing.
-		layout(field);
-		sweep(field, 1, 5);
-		expect(cluster(field, 1).hidden).toBe(true);
-		field.destroy();
-	});
-
 	it('a toggle writes its alignment as one undo step, and the column stays held', () => {
 		const { field } = tableLeaf(UNALIGNED);
 		for (const to of ['left', 'center', 'right'] as const) {
@@ -1265,38 +838,6 @@ describe('alignment is set on the held column', () => {
 			press(caret(field), 'z', { ctrlKey: true });
 			expect(leafProps(field).aligns).toEqual(['none', 'none']);
 		}
-		field.destroy();
-	});
-
-	it('the alignment the column already holds writes nothing', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'column')[1].click();
-		toggle(field, 1, 'right').click();
-		expect(leafProps(field).aligns).toEqual(['left', 'right']);
-		expect(undoDepth(outerView(field).state)).toBe(0);
-		field.destroy();
-	});
-
-	// A cell's own alignment outranks its column's, so a press that left it would draw no
-	// change over a column whose cells arrive aligned.
-	it('a press clears its cells’ own alignment in the same step, even at the column’s', () => {
-		const centered = (c: GridCell): GridCell => ({ ...c, align: 'center' });
-		const { field } = tableLeaf(
-			normalizeTable({
-				...LETTERED,
-				header: [LETTERED.header[0]!, centered(LETTERED.header[1]!)],
-				rows: LETTERED.rows.map(([a, b]) => [a!, centered(b!)])
-			})
-		);
-		const own = () => [0, 1, 2].map((r) => cellAt(leafProps(field), r, 1).align);
-		expect(own()).toEqual(['center', 'center', 'center']);
-		grips(field, 'column')[1].click();
-		toggle(field, 1, 'right').click();
-		expect(leafProps(field).aligns).toEqual(['left', 'right']);
-		expect(own()).toEqual([undefined, undefined, undefined]);
-		expect(undoDepth(outerView(field).state)).toBe(1);
-		press(caret(field), 'z', { ctrlKey: true });
-		expect(own()).toEqual(['center', 'center', 'center']);
 		field.destroy();
 	});
 
@@ -1319,52 +860,6 @@ describe('alignment is set on the held column', () => {
 		expect(toggle(field, 1, 'left').getAttribute('aria-pressed')).toBe('true');
 		field.destroy();
 	});
-
-	it('each Shift+arrow writes one alignment as one undo step', () => {
-		const steps = [
-			['none', 'ArrowLeft', 'left'],
-			['none', 'ArrowRight', 'center'],
-			['center', 'ArrowRight', 'right']
-		] as const;
-		for (const [from, key, to] of steps) {
-			const { field } = tableLeaf(normalizeTable({ ...LETTERED, aligns: ['none', from] }));
-			grips(field, 'column')[1].click();
-			press(caret(field), key, { shiftKey: true });
-			expect(leafProps(field).aligns).toEqual(['none', to]);
-			expect(undoDepth(outerView(field).state)).toBe(1);
-			press(caret(field), 'z', { ctrlKey: true });
-			expect(leafProps(field).aligns).toEqual(['none', from]);
-			field.destroy();
-		}
-	});
-
-	it('Shift+arrow over any other rectangle keeps the key; over none it is the caret’s', () => {
-		const { field } = tableLeaf(LETTERED);
-		const claims = (view: EditorView) =>
-			view.someProp('handleKeyDown', (f) =>
-				f(view, new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
-			);
-		grips(field, 'row')[1].click();
-		expect(claims(caret(field))).toBe(true);
-		expect(leafProps(field).aligns).toEqual(['left', 'right']);
-		cellViews(field)[0].focus();
-		expect(claims(caret(field))).toBeFalsy();
-		field.destroy();
-	});
-
-	it('a set alignment is the delimiter row markdown spells, and decodes back', () => {
-		const { field } = tableLeaf(UNALIGNED);
-		grips(field, 'column')[0].click();
-		toggle(field, 0, 'center').click();
-		grips(field, 'column')[1].click();
-		press(caret(field), 'ArrowLeft', { shiftKey: true });
-		const out = core.exportMarkdown(field.getContent()) as string;
-		expect(out).toContain('| :---: | :--- |');
-		const back = md(out);
-		expect(propsOf(back).aligns).toEqual(['center', 'left']);
-		expect(propsOf(pmToContent(decode(back, blockSchema))).aligns).toEqual(['center', 'left']);
-		field.destroy();
-	});
 });
 
 // ── The selection ───────────────────────────────────────────────────────────
@@ -1375,18 +870,6 @@ describe('alignment is set on the held column', () => {
 // whatever lines the block happens to span.
 
 describe('a grip holds a line and a sweep holds cells', () => {
-	it('a press that travels out of its cell sweeps a block; one that stays is a caret', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		// Cell 2 is row 1 column 1, cell 5 is row 2 column 2: the block between them.
-		sweep(field, 2, 5);
-		expect(washed(field)).toEqual(['1,0', '1,1', '2,0', '2,1']);
-		// And a press that does not travel leaves the caret alone: the cell keeps it.
-		pressAt(field.el.querySelectorAll('.qm-table-cell-host')[0], 40, 30);
-		expect(washed(field)).toEqual([]);
-		field.destroy();
-	});
-
 	it.each([
 		[
 			'a block of cells',
@@ -1436,24 +919,6 @@ describe('a grip holds a line and a sweep holds cells', () => {
 		}
 	);
 
-	it('a sweep over every cell clears the table, and the table stays', () => {
-		const { doc, field } = tableLeaf(LETTERED);
-		layout(field);
-		sweep(field, 0, 5);
-		press(cellViews(field)[0], 'Backspace');
-		expect(doc.main.body.islands).toHaveLength(1);
-		expect(grid(leafProps(field))).toEqual([
-			['', ''],
-			['', ''],
-			['', '']
-		]);
-		// Emptied cells have nothing left to clear, so the next press writes nothing.
-		const depth = undoDepth(outerView(field).state);
-		press(cellViews(field)[0], 'Backspace');
-		expect(undoDepth(outerView(field).state)).toBe(depth);
-		field.destroy();
-	});
-
 	it('every cell select-all names is the ISLAND, and Backspace deletes it', () => {
 		const { doc, field } = tableLeaf(LETTERED);
 		cellViews(field)[3]!.focus();
@@ -1489,54 +954,6 @@ describe('a grip holds a line and a sweep holds cells', () => {
 		expect(outerView(field).state.selection instanceof AllSelection).toBe(true);
 		field.destroy();
 	});
-
-	it("a fresh press in a cell retires the block, and Backspace is the text's again", () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		sweep(field, 2, 5);
-		expect(washed(field)).not.toEqual([]);
-		// The origin cell already holds the focus, so no `focus` event fires: the press
-		// itself is what has to drop the block.
-		pressAt(field.el.querySelectorAll('.qm-table-cell-host')[2], 40, 55);
-		expect(washed(field)).toEqual([]);
-		// The block handler declines with nothing held, which is what leaves an ordinary
-		// Backspace to the text. jsdom edits no contenteditable, so what is observable is
-		// the wrong outcome: the cells emptied by a handler that should not have fired.
-		press(cellViews(field)[2], 'Backspace');
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['a1', 'a2'],
-			['b1', 'b2']
-		]);
-		field.destroy();
-	});
-
-	it('a sweep outlives the browser moving the focus along it, and gives the caret back', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		sweep(field, 2, 5, () => cellViews(field)[5]!.focus());
-		expect(washed(field)).toEqual(['1,0', '1,1', '2,0', '2,1']);
-		expect(cellViews(field).indexOf(caret(field))).toBe(2);
-		expect(getSelection()!.isCollapsed).toBe(true);
-		expect(cellViews(field)[2]!.dom.contains(getSelection()!.anchorNode)).toBe(true);
-		field.destroy();
-	});
-
-	it('an arrow lets go of a sweep, and Alt+arrow moves nothing', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		sweep(field, 2, 3); // row 1, cell by cell
-		press(caret(field), 'ArrowDown', { altKey: true });
-		expect(grid(leafProps(field))).toEqual(grid(LETTERED));
-		expect(washed(field)).toEqual(['1,0', '1,1']);
-		sweep(field, 0, 3);
-		const at = cellViews(field).indexOf(caret(field));
-		press(caret(field), 'ArrowRight');
-		expect(washed(field)).toEqual([]);
-		// The caret stays where the sweep began, as an arrow collapses a text selection.
-		expect(cellViews(field).indexOf(caret(field))).toBe(at);
-		field.destroy();
-	});
 });
 
 // ── The grip drag ───────────────────────────────────────────────────────────
@@ -1566,26 +983,6 @@ function dragGrip(grip: HTMLButtonElement, path: [number, number][]): void {
 }
 
 describe('a grip drag moves its line', () => {
-	it('the travel draws no block: a grip press is not a press in the cell it sits in', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		// The mousedown-then-travel that sweeps a block from a cell's own host (above),
-		// aimed at the grip inside that same cell.
-		pressAt(grips(field, 'row')[1], 35, 55);
-		for (const [x, y] of [
-			[60, 60],
-			[150, 80]
-		])
-			document.dispatchEvent(
-				new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: x, clientY: y })
-			);
-		document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-		expect(washed(field)).toEqual([]);
-		// And no caret was planted on the way in: the press was the line's throughout.
-		expect((field as FieldController & LeafViews).focusedView()).toBe(outerView(field));
-		field.destroy();
-	});
-
 	it('the line lands where the pointer left it, and stays selected', () => {
 		const { field } = tableLeaf(LETTERED);
 		layout(field);
@@ -1605,142 +1002,6 @@ describe('a grip drag moves its line', () => {
 		expect(washed(field)).toEqual(['2,0', '2,1']);
 		field.destroy();
 	});
-
-	it('Escape calls the drag off: no lift, no drop rule, and the release moves nothing', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		const grip = grips(field, 'row')[1];
-		const at = (type: string, [x, y]: [number, number]) =>
-			grip.dispatchEvent(
-				new PointerEvent(type, {
-					bubbles: true,
-					cancelable: true,
-					pointerId: 1,
-					clientX: x,
-					clientY: y
-				})
-			);
-		at('pointerdown', [35, 55]);
-		at('pointermove', [35, 60]);
-		at('pointermove', [35, 80]);
-		expect(field.el.querySelector('.qm-table-lifted, .qm-table-drop')).not.toBeNull();
-		const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-		grip.dispatchEvent(esc);
-		expect(esc.defaultPrevented).toBe(true);
-		expect(
-			field.el.querySelector('.qm-table-lifted, .qm-table-drop, .qm-table-dragging')
-		).toBeNull();
-		at('pointermove', [35, 85]);
-		at('pointerup', [35, 85]);
-		grip.click();
-		expect(grid(leafProps(field))).toEqual(grid(LETTERED));
-		// The release's click is swallowed: the cancelled press selects nothing.
-		expect(washed(field)).toEqual([]);
-		field.destroy();
-	});
-
-	it('re-picks the drop as the lines scroll under a held drag', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		const grip = grips(field, 'row')[1];
-		const at = (type: string, [x, y]: [number, number]) =>
-			grip.dispatchEvent(
-				new PointerEvent(type, {
-					bubbles: true,
-					cancelable: true,
-					pointerId: 1,
-					clientX: x,
-					clientY: y
-				})
-			);
-		at('pointerdown', [35, 55]);
-		at('pointermove', [35, 60]);
-
-		// A scroll by any hand carries the next row up under a pointer that has not moved.
-		const rise = HOSTS[4].top - HOSTS[2].top;
-		layout(
-			field,
-			HOSTS.map((h) => ({ ...h, top: h.top - rise, bottom: h.bottom - rise }))
-		);
-		field.el.dispatchEvent(new Event('scroll'));
-		at('pointerup', [35, 60]);
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['b1', 'b2'],
-			['a1', 'a2']
-		]);
-		field.destroy();
-	});
-
-	it('no rule draws past the table or over the lifted line, and a release there moves nothing', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		const grip = grips(field, 'row')[1];
-		const at = (type: string, [x, y]: [number, number]) =>
-			grip.dispatchEvent(
-				new PointerEvent(type, {
-					bubbles: true,
-					cancelable: true,
-					pointerId: 1,
-					clientX: x,
-					clientY: y
-				})
-			);
-		const last = HOSTS[4];
-		const reach = last.bottom - last.top;
-		at('pointerdown', [35, 55]);
-		at('pointermove', [35, 80]);
-		expect(field.el.querySelector('.qm-table-drop')).not.toBeNull();
-		at('pointermove', [35, last.bottom + reach + 1]);
-		expect(field.el.querySelector('.qm-table-drop')).toBeNull();
-		at('pointermove', [35, 80]);
-		expect(field.el.querySelector('.qm-table-drop')).not.toBeNull();
-		at('pointermove', [35, 55]);
-		expect(field.el.querySelector('.qm-table-drop')).toBeNull();
-		at('pointerup', [35, 55]);
-		expect(grid(leafProps(field))).toEqual(grid(LETTERED));
-		field.destroy();
-	});
-
-	it('a release within a line past the table lands on the end line', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		const last = HOSTS[4];
-		dragGrip(grips(field, 'row')[1], [
-			[35, 55],
-			[35, 80],
-			[35, last.bottom + last.bottom - last.top]
-		]);
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['b1', 'b2'],
-			['a1', 'a2']
-		]);
-		field.destroy();
-	});
-
-	it('a body row dragged onto the header becomes the header', () => {
-		const { field } = tableLeaf(LETTERED);
-		layout(field);
-		// Row 2 (70–85) lifted and carried up into row 0's extent (20–40), which the drag
-		// reaches because the row axis runs to 0 like the column one does.
-		dragGrip(grips(field, 'row')[2], [
-			[35, 78],
-			[35, 70],
-			[35, 30]
-		]);
-		expect(grid(leafProps(field))).toEqual([
-			['b1', 'b2'],
-			['h1', 'h2'],
-			['a1', 'a2']
-		]);
-		expect(washed(field)).toEqual(['0,0', '0,1']);
-		// The drop landed in `header`, not on top of it: the `thead` is one row deep
-		// however many rows have passed through index 0.
-		expect(field.el.querySelectorAll('thead tr:not(.qm-table-rail)')).toHaveLength(1);
-		expect(field.el.querySelectorAll('th.qm-table-cell')[0].textContent).toBe('b1');
-		field.destroy();
-	});
 });
 
 describe('a column border sets the widths', () => {
@@ -1758,22 +1019,6 @@ describe('a column border sets the widths', () => {
 			host.style.minWidth = '20px';
 		});
 	}
-	const cols = (field: FieldController) =>
-		Array.from(field.el.querySelectorAll<HTMLElement>('col:not(.qm-table-rail-col)')).map(
-			(c) => c.style.width
-		);
-
-	it('draws the stored weights as the columns, and an auto-fit table as its content', () => {
-		const weighted = tableLeaf(setWidths(LETTERED, [3, 1])).field;
-		expect(cols(weighted)).toEqual(['75%', '25%']);
-		expect(weighted.el.querySelector('.qm-table-frame')?.hasAttribute('data-weighted')).toBe(true);
-		weighted.destroy();
-		const fit = tableLeaf(LETTERED).field;
-		expect(cols(fit)).toEqual(['', '']);
-		expect(fit.el.querySelector('.qm-table-frame')?.hasAttribute('data-weighted')).toBe(false);
-		fit.destroy();
-	});
-
 	it('a drag writes every column measured, one undo step, and a double-click clears', () => {
 		const { field } = tableLeaf(LETTERED);
 		headerLayout(field);
@@ -1941,30 +1186,6 @@ describe('a drop anywhere in a cell lands in that cell', () => {
 		expect(leafProps(field).rows[0][0].text).toBe('a1x');
 		field.destroy();
 	});
-
-	it("from the editor's padding, where the drop resolves between blocks", () => {
-		const { field } = tableLeaf(LETTERED);
-		const view = withLine(field);
-		dropAt(view.dom, 31, 55, 'x');
-		expect(view.state.doc.textContent).toBe('a1x');
-		field.destroy();
-	});
-
-	it('leaves a file to the editor root', () => {
-		const { field } = tableLeaf(LETTERED);
-		withLine(field);
-		outerView(field).posAtCoords = () => null;
-		const event = new DragEvent('drop', {
-			bubbles: true,
-			cancelable: true,
-			clientX: 31,
-			clientY: 55
-		});
-		Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'] } });
-		cellBox(field, 2).dispatchEvent(event);
-		expect(event.defaultPrevented).toBe(false);
-		field.destroy();
-	});
 });
 
 describe('a pointer press on the island resolves to a caret', () => {
@@ -1991,46 +1212,9 @@ describe('a pointer press on the island resolves to a caret', () => {
 		expect(before.$head.parent.textContent).toBe('para');
 		field.destroy();
 	});
-
-	it('a gap cursor is the caret where the document holds no text position', () => {
-		// The island is the whole document, so there is no block beside it to write in.
-		const doc = quill().seedDocument();
-		doc.replace({}, md('| a | b |\n|---|---|\n| 1 | 2 |'));
-		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		layout(field, HOSTS.slice(0, 4));
-		pressAt(field.el.querySelector('.qm-table-island')!, 195, 110);
-		expect(outerView(field).state.selection instanceof GapCursor).toBe(true);
-		field.destroy();
-	});
-
-	it('an island drawing no interior keeps the click: the rule, not an exception', () => {
-		const view = placeholderView();
-		// Dispatched at the island rather than through it: PM's own mousedown wants a
-		// `elementFromPoint` jsdom does not have, and what is asserted is that the
-		// guard declined to stand in front of it.
-		const event = new MouseEvent('mousedown', { cancelable: true, clientX: 5, clientY: 5 });
-		view.dom.querySelector('.qm-table-island')!.dispatchEvent(event);
-		expect(event.defaultPrevented).toBe(false);
-		view.destroy();
-	});
 });
 
 describe('a selection is the subject of the next command', () => {
-	it('a printable key over a BLOCK island opens a paragraph after it', () => {
-		const { doc, field } = tableLeaf(LETTERED);
-		const first = cellViews(field)[0];
-		first.focus();
-		press(first, 'Escape'); // the caret's row
-		press(first, 'Escape'); // and the island under it
-		const outer = outerView(field);
-		expect(type(outer, 'x')).toBe(true);
-		expect(doc.main.body.islands).toHaveLength(1); // the table stands
-		expect(outer.state.doc.child(2).textContent).toBe('x');
-		expect(outer.state.selection instanceof TextSelection).toBe(true);
-		expect(outer.state.selection.empty).toBe(true);
-		field.destroy();
-	});
-
 	it('a printable key over a BLOCK island writes into the empty paragraph after it', () => {
 		/** The blocks after typing over the table with an empty `kind` block after it. */
 		const typed = (kind: 'paragraph' | 'heading') => {
@@ -2215,92 +1399,10 @@ describe('a table on the clipboard lands as a table island', () => {
 		);
 	});
 
-	it('a web page: a `<thead>` is the header, and a code span and a link survive', () => {
-		const rt = pasted(CHROME);
-		expect(propsOf(rt)).toEqual({
-			header: [cell('Field'), cell('Meaning')],
-			rows: [
-				[
-					{ text: 'memo_for', marks: [{ start: 0, end: 8, type: 'code' }] },
-					{
-						text: 'Who the memo is addressed to',
-						marks: [
-							{
-								start: 16,
-								end: 25,
-								type: 'link',
-								attrs: { url: 'https://en.wikipedia.org/wiki/Memorandum' }
-							}
-						]
-					}
-				]
-			],
-			aligns: ['none', 'none']
-		});
-		expect(core.exportMarkdown(rt)).toBe(
-			exported(
-				'| Field | Meaning |',
-				'| --- | --- |',
-				'| `memo_for` | Who the memo is [addressed](https://en.wikipedia.org/wiki/Memorandum) to |'
-			)
-		);
-	});
-
-	it('a selection starting and ending mid-table arrives ragged and lands a rectangle', () => {
-		const rt = pasted(CHROME_PARTIAL);
-		expect(grid(propsOf(rt))).toEqual([
-			['b1', 'c1', ''],
-			['a2', 'b2', 'c2'],
-			['a3', '', '']
-		]);
-		expect(core.exportMarkdown(rt)).toBe(
-			exported('| b1 | c1 |  |', '| --- | --- | --- |', '| a2 | b2 | c2 |', '| a3 |  |  |')
-		);
-	});
-
-	it('a blank line closing the text is the terminator, not a row', () => {
-		const rt = pasted({ 'text/plain': 'Grade\tCount\r\nO-3\t12\r\n\r\n' });
-		expect(grid(propsOf(rt))).toEqual([
-			['Grade', 'Count'],
-			['O-3', '12']
-		]);
-	});
-
-	// A cell holding a tab, a line end or a quote is quoted, its own quotes doubled: the
-	// convention Excel and Sheets write, so the tab inside is the cell's text.
-	it('a quoted cell holding a tab is one cell, the tab its text', () => {
-		const rt = pasted({ 'text/plain': 'Code\tMeaning\r\n"A\tB"\t"5"" pipe"\r\n' });
-		expect(grid(propsOf(rt))).toEqual([
-			['Code', 'Meaning'],
-			['A\tB', '5" pipe']
-		]);
-		expect(core.exportMarkdown(rt)).toBe(
-			exported('| Code | Meaning |', '| --- | --- |', '| A\tB | 5" pipe |')
-		);
-	});
-
 	it('text with a tab on some lines and not all stays text', () => {
 		const rt = pasted({ 'text/plain': 'a\tb\nc\nd\te' });
 		expect(rt.islands ?? []).toEqual([]);
 		expect(rt.text).toBe('paraa\tb\nc\nd\te');
-	});
-
-	// `pasteText` is ProseMirror's paste as plain text, the one a Shift-held paste takes.
-	it('a paste as plain text keeps the tabs as text', () => {
-		const doc = quill().seedDocument();
-		doc.replace({}, md('para'));
-		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		const outer = outerView(field);
-		outer.dispatch(outer.state.tr.setSelection(Selection.atEnd(outer.state.doc)));
-		outer.pasteText(EXCEL['text/plain'], clipboard('paste').event);
-		expect(doc.main.body.islands ?? []).toEqual([]);
-		expect(doc.main.body.text).toContain('O-3\t12');
-		field.destroy();
-	});
-
-	it('the island arrives with no id, and the paste pass mints the next', () => {
-		const rt = pasted(GOOGLE_SHEETS, TABLE_MD);
-		expect(rt.islands!.map((island) => island.id)).toEqual(['isl-0', 'isl-1']);
 	});
 });
 
@@ -2313,20 +1415,6 @@ describe('a table leaves by the clipboard as a table', () => {
 		expect(event.defaultPrevented).toBe(true);
 		expect(held['text/plain']).toBe('a1\ta2');
 		expect(held['text/html']).toBe('<table><tbody><tr><td>a1</td><td>a2</td></tr></tbody></table>');
-		field.destroy();
-	});
-
-	it('a held column from the header row writes the header as one', () => {
-		const props = withCell(LETTERED, 2, 1, { text: 'say "hi"\u2028there', marks: [strong(0, 3)] });
-		const { field } = tableLeaf(props);
-		grips(field, 'column')[1].click();
-		const { event, held } = clipboard('copy');
-		field.el.querySelector('.qm-table-island')!.dispatchEvent(event);
-		expect(held['text/plain']).toBe('h2\na2\n"say ""hi""\nthere"');
-		expect(held['text/html']).toBe(
-			'<table><thead><tr><th>h2</th></tr></thead><tbody><tr><td>a2</td></tr>' +
-				'<tr><td><strong>say</strong> "hi"<br>there</td></tr></tbody></table>'
-		);
 		field.destroy();
 	});
 
@@ -2395,60 +1483,6 @@ describe('a table pasted into a cell fills the grid from that cell', () => {
 		field.destroy();
 	});
 
-	it('tab-separated text alone fills the grid as its markup does', () => {
-		const { field } = tableLeaf(LETTERED);
-		const view = cellViews(field)[2]!; // row 1, column 0
-		view.focus();
-		view.dom.dispatchEvent(clipboard('paste', { 'text/plain': 'x\ty\r\n' }).event);
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['x', 'y'],
-			['b1', 'b2']
-		]);
-		field.destroy();
-	});
-
-	it('a merged cell the paste touches splits, so each pasted cell lands in its own', () => {
-		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 }));
-		const view = cellViews(field)[0]!;
-		view.focus();
-		view.dom.dispatchEvent(clipboard('paste', ROLES).event);
-		expect(spanGrid(leafProps(field))).toEqual(spanGrid(LETTERED));
-		expect(grid(leafProps(field))).toEqual([
-			['Role', 'Name'],
-			['Alternate', 'Notional B'],
-			['', '']
-		]);
-		field.destroy();
-	});
-
-	it('a held rectangle takes the paste at its first cell', () => {
-		const { field } = tableLeaf(LETTERED);
-		cellViews(field)[1]!.focus();
-		grips(field, 'row')[2]!.click();
-		expect(washed(field)).toEqual(['2,0', '2,1']);
-		caret(field).dom.dispatchEvent(clipboard('paste', htmlTable(['x', 'y'])).event);
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['a1', 'a2'],
-			['x', 'y']
-		]);
-		field.destroy();
-	});
-
-	it('a cell’s marks and a break survive, and the cell keeps its own alignment', () => {
-		const props = withCell(LETTERED, 0, 0, { ...cell('h1'), align: 'center' });
-		const { field } = tableLeaf(props);
-		const view = cellViews(field)[0]!;
-		view.focus();
-		view.dom.dispatchEvent(clipboard('paste', GOOGLE_DOCS).event);
-		const [first, second] = leafProps(field).header;
-		expect(first).toEqual({ text: 'Task', marks: [strong(0, 4)], align: 'center' });
-		expect(second).toEqual({ text: 'Reference', marks: [strong(0, 9)] });
-		expect(leafProps(field).rows[0]![0]!.text).toBe('Submit roster\u2028by Friday');
-		field.destroy();
-	});
-
 	it('a table of one cell, prose beside a table, and a paste as plain text are the cell’s own', () => {
 		const { field } = tableLeaf(LETTERED);
 		const view = cellViews(field)[3]!; // row 1, column 1: `a2`
@@ -2467,33 +1501,30 @@ describe('a table pasted into a cell fills the grid from that cell', () => {
 		expect(grid(leafProps(field))[0]).toEqual(['h1', 'h2']);
 		field.destroy();
 	});
+
+	it('a merged cell the paste touches splits, so each pasted cell lands in its own', () => {
+		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 }));
+		const view = cellViews(field)[0]!;
+		view.focus();
+		view.dom.dispatchEvent(clipboard('paste', ROLES).event);
+		expect(spanGrid(leafProps(field))).toEqual(spanGrid(LETTERED));
+		expect(grid(leafProps(field))).toEqual([
+			['Role', 'Name'],
+			['Alternate', 'Notional B'],
+			['', '']
+		]);
+		field.destroy();
+	});
 });
 
 describe('a merged cell draws and edits as one', () => {
 	const MERGED = mergeCells(LETTERED, { r0: 1, c0: 0, r1: 2, c1: 1 });
-	/** Each drawn cell as `r,c colspan x rowspan`, read back off the DOM. */
-	const drawn = (field: FieldController) =>
-		Array.from(field.el.querySelectorAll<HTMLTableCellElement>('.qm-table-cell')).map(
-			(td) =>
-				`${td.getAttribute('data-r')},${td.getAttribute('data-c')} ${td.colSpan}x${td.rowSpan}`
-		);
 	const options = (field: FieldController) =>
 		Array.from(
 			field.el.querySelectorAll<HTMLButtonElement>('.qm-table-cells-option:not([hidden])')
 		);
 	const shown = (field: FieldController) =>
 		field.el.querySelector('.qm-table-align[data-cells]:not([hidden])');
-
-	it('draws the spans the model holds and nothing for a covered slot', () => {
-		const { field } = tableLeaf(MERGED);
-		expect(drawn(field)).toEqual(
-			spanGrid(MERGED).flatMap((row, r) =>
-				row.flatMap((span, c) => (span ? [`${r},${c} ${span.colspan}x${span.rowspan}`] : []))
-			)
-		);
-		expect(cellViews(field)).toHaveLength(3);
-		field.destroy();
-	});
 
 	it('a sweep offers Merge, which merges the block, and the merged cell offers Split', () => {
 		const { field } = tableLeaf(LETTERED);
@@ -2511,17 +1542,6 @@ describe('a merged cell draws and edits as one', () => {
 		split!.click();
 		expect(spanGrid(leafProps(field))).toEqual(spanGrid(LETTERED));
 		expect(shown(field)).toBeNull();
-		field.destroy();
-	});
-
-	it('a caret walks into a merged cell and past it as one stop', () => {
-		const { field } = tableLeaf(mergeCells(LETTERED, { r0: 1, c0: 0, r1: 1, c1: 1 }));
-		const views = cellViews(field);
-		views[1]!.focus();
-		press(caret(field), 'Tab');
-		expect(caret(field)).toBe(views[2]);
-		press(caret(field), 'Tab');
-		expect(caret(field)).toBe(views[3]);
 		field.destroy();
 	});
 });

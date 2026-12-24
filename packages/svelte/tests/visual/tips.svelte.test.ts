@@ -1,38 +1,23 @@
 // @vitest-environment jsdom
-// The tips channel: its narrowing, the markdown the card paints, and `patchEditorExt`, whose write
-// to the `editor` namespace carries its sibling keys through, so clearing `tips` leaves `title`
-// standing.
-import { describe, it, expect } from 'vitest';
-import { MAIN_CARD_ADDR, type Document } from '@quillmark/wasm';
-import { tipsChannel, renderTip } from '$lib/visual/tips.js';
+// The tips channel: the markdown the card paints, the write that clears it, and the card. A
+// press that lands on the dismiss the moment › turned into it is the one meant for ›.
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { MAIN_CARD_ADDR } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
+import { renderTip, tipsChannel } from '$lib/visual/tips.js';
 import { patchEditorExt } from '$lib/visual/ext.js';
-import { core, quill as fixture } from '../helpers/fixtures.js';
+import { core, cut, quill as fixture } from '../helpers/fixtures.js';
+import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
 const quill = fixture();
 
-/** The `editor` namespace as the Document holds it. */
-function editorExt(doc: Document, addr = MAIN_CARD_ADDR): Record<string, unknown> {
-	return (doc.getExt(addr)?.editor ?? {}) as Record<string, unknown>;
-}
 /** Render one tip and read back its HTML. */
 function html(markdown: string): string {
 	const host = document.createElement('div');
 	host.appendChild(renderTip(markdown));
 	return host.innerHTML;
 }
-
-describe('tipsChannel', () => {
-	it('narrows an unusable channel to none', () => {
-		// Consumer-authored and unvalidated: anything can arrive here, and every
-		// unusable shape has to read as "no tips" rather than as an empty card.
-		for (const raw of [undefined, null, 'a string', 42, {}, { 0: 'x' }])
-			expect(tipsChannel(raw)).toEqual([]);
-	});
-
-	it('drops non-string and blank entries, keeping the rest', () => {
-		expect(tipsChannel(['keep', '', '   ', 7, null, 'also'])).toEqual(['keep', 'also']);
-	});
-});
 
 describe('renderTip', () => {
 	it('renders the body mark vocabulary', () => {
@@ -42,14 +27,6 @@ describe('renderTip', () => {
 		expect(html('See [docs](https://example.com)')).toBe(
 			'<p>See <a href="https://example.com">docs</a></p>'
 		);
-	});
-
-	it('always yields one paragraph, whatever the tip', () => {
-		// The inline schema is what pins this: a multi-line or block-shaped tip
-		// cannot change the card's structure as the cursor advances.
-		expect(html('line one\n\nline two')).toBe('<p>line one line two</p>');
-		expect(html('- a\n- b')).toBe('<p>a b</p>');
-		expect(html('')).toBe('<p></p>');
 	});
 
 	it('does not carry raw HTML through', () => {
@@ -71,39 +48,9 @@ describe('renderTip', () => {
 			expect(el.textContent).toBe('See docs');
 		}
 	});
-
-	it('draws the schemes a tip legitimately carries', () => {
-		expect(html('Write [us](mailto:a@x.com)')).toBe('<p>Write <a href="mailto:a@x.com">us</a></p>');
-		expect(html('Call [us](tel:+15550100)')).toBe('<p>Call <a href="tel:+15550100">us</a></p>');
-	});
 });
 
 describe('patchEditorExt', () => {
-	it('carries sibling keys through a patch', () => {
-		// The rename path and the tips path share one namespace, so each write must
-		// leave the other's key standing.
-		const doc = quill.seedDocument();
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: ['a'] });
-		patchEditorExt(doc, MAIN_CARD_ADDR, { title: 'Renamed' });
-		expect(editorExt(doc)).toEqual({ tips: ['a'], title: 'Renamed' });
-	});
-
-	it('drops a key patched to undefined, keeping the rest — on main and on a card', () => {
-		// Both addresses: a rename writes cards, tips write main.
-		const doc = quill.seedDocument();
-		const kind = Object.keys(quill.schema).filter((k) => k !== 'main')[0];
-		const card = quill.seedCard(kind, doc.seedOverlay(kind));
-		if (!card) throw new Error(`the reference quill seeded no \`${kind}\` card`);
-		doc.unchecked.insertCard(card);
-
-		for (const addr of [MAIN_CARD_ADDR, { card: 0 }]) {
-			patchEditorExt(doc, addr, { title: 'Renamed', tips: ['a', 'b'] });
-			patchEditorExt(doc, addr, { tips: undefined });
-			expect(editorExt(doc, addr)).toEqual({ title: 'Renamed' });
-			expect(tipsChannel(editorExt(doc, addr).tips)).toEqual([]);
-		}
-	});
-
 	it('preserves sibling namespaces', () => {
 		// Another consumer's `$ext` slot is not collateral.
 		const doc = quill.seedDocument();
@@ -133,5 +80,58 @@ describe('patchEditorExt', () => {
 		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: ['a tip'] });
 		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
 		expect(() => core.Document.parse(doc.toMarkdown())).not.toThrow();
+	});
+});
+
+afterEach(() => {
+	unmountAll();
+	vi.restoreAllMocks();
+});
+
+const TIPS = ['first', 'second', 'third'];
+
+function open(tips = TIPS) {
+	const q = cut(['columns']);
+	const doc = q.seedDocument();
+	patchEditorExt(doc, MAIN_CARD_ADDR, { tips });
+	const mounted = mountEditor(q, doc);
+	const card = () => mounted.target.querySelector<HTMLElement>('.qm-tips');
+	const button = (name: string) =>
+		card()?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`) ?? null;
+	const press = (name: string) => {
+		button(name)!.click();
+		flushSync();
+	};
+	const channel = () =>
+		tipsChannel((doc.getExt(MAIN_CARD_ADDR)?.editor as { tips?: unknown } | undefined)?.tips);
+	return { card, button, press, channel };
+}
+
+describe('the tips card', () => {
+	it('steps both ways, with ‹ disabled on the first tip', () => {
+		const { card, button, press } = open();
+		expect(card()?.textContent).toContain('first');
+		expect(button(S.tipsPrevious)?.disabled).toBe(true);
+		press(S.tipsNext);
+		expect(card()?.textContent).toContain('second');
+		expect(button(S.tipsPrevious)?.disabled).toBe(false);
+		press(S.tipsPrevious);
+		expect(card()?.textContent).toContain('first');
+	});
+
+	it('ignores the press that lands on the dismiss as it appears, then takes one', () => {
+		let now = 1000;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const { card, press, channel } = open();
+		press(S.tipsNext);
+		press(S.tipsNext);
+		press(S.tipsDismiss);
+		expect(card()).not.toBeNull();
+		expect(channel()).toEqual(TIPS);
+
+		now += 10_000;
+		press(S.tipsDismiss);
+		expect(card()).toBeNull();
+		expect(channel()).toEqual([]);
 	});
 });

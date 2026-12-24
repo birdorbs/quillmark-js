@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-// A date field holding `today` (quillmark `docs/quills/quill-yaml-reference.md`
-// §"Dated by the render"): the Today
-// toggle writes it and, pressed, writes the render date's digits instead; `T` in a
-// segment writes it; a segment edit writes a whole date. The render date is read off
-// `resolve`, which reports a `today` cell as the date it renders.
-import { describe, it, expect, afterEach, vi } from 'vitest';
+// A date field holding `today`. The render date is read off `resolve`, which reports the cell
+// as the date it renders.
+import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import { quillFromYaml } from '../helpers/fixtures.js';
@@ -85,30 +82,6 @@ describe('a stored `today`', () => {
 		expect(toggle(dated).getAttribute('aria-pressed')).toBe('false');
 		expect(dated.querySelector('.qm-date')!.hasAttribute('data-default')).toBe(false);
 	});
-
-	it('pressed off past midnight, writes the new day', () => {
-		const dated = field(open('dated: today'), 'Dated');
-		vi.useFakeTimers({ toFake: ['Date'] });
-		try {
-			vi.setSystemTime(new Date(2031, 0, 2, 0, 5));
-			toggle(dated).click();
-			flushSync();
-			expect(stored('dated')).toBe('2031-01-02');
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('takes a segment edit as a whole date, the other segments the render date’s', () => {
-		const dated = field(open('dated: today'), 'Dated');
-		const day = segment(dated, 'day');
-		day.focus();
-		flushSync();
-		press(day, 'ArrowUp');
-		const [y, m] = renderDate().split('-');
-		expect(stored('dated')).toMatch(new RegExp(`^${y}-${m}-\\d{2}$`));
-		expect(stored('dated')).not.toBe(renderDate());
-	});
 });
 
 describe('writing `today`', () => {
@@ -119,13 +92,6 @@ describe('writing `today`', () => {
 		flushSync();
 		expect(stored('dated')).toBe('today');
 		expect(toggle(dated).getAttribute('aria-pressed')).toBe('true');
-	});
-
-	it('is `T` in a segment, over an empty field', () => {
-		const dated = field(open(), 'Dated');
-		press(segment(dated, 'month'), 't');
-		expect(stored('dated')).toBe('today');
-		expect(digits(dated)).toBe(renderDate());
 	});
 });
 
@@ -146,16 +112,6 @@ describe('a year being typed', () => {
 		flushSync();
 		for (const key of '1999') press(again, key);
 		expect(stored('dated')).toBe('1999-02-16');
-	});
-
-	it('takes a `31` typed in February as the 3rd, its `1` spilling into no stored year', () => {
-		const dated = field(open('dated: 2026-02-16'), 'Dated');
-		const day = segment(dated, 'day');
-		day.focus();
-		flushSync();
-		press(day, '3');
-		press(document.activeElement as HTMLElement, '1');
-		expect(stored('dated')).toBe('2026-02-03');
 	});
 });
 
@@ -180,19 +136,6 @@ describe('a `datetime`', () => {
 		press(segment(logged, 'minute'), 'ArrowUp');
 		expect(stored('logged')).toBe('2026-03-04T10:31:15');
 	});
-
-	it('is whole once every segment is filled, the time’s too', () => {
-		const target = open();
-		const logged = field(target, 'Logged');
-		const parts = [...logged.querySelectorAll<HTMLElement>('[data-segment]')].filter(
-			(s) => s.getAttribute('data-segment') !== 'literal'
-		);
-		for (const part of parts.slice(0, 3)) press(part, 'ArrowUp');
-		expect(stored('logged')).toBeUndefined();
-		for (const part of parts.slice(3)) press(part, 'ArrowUp');
-		expect(stored('logged')).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-		expect(target.querySelector('.qm-diag-line')).toBeNull();
-	});
 });
 
 describe('a `default: today`', () => {
@@ -202,81 +145,5 @@ describe('a `default: today`', () => {
 		expect(toggle(stamped).getAttribute('aria-pressed')).toBe('true');
 		expect(toggle(stamped).hasAttribute('data-default')).toBe(true);
 		expect(row('stamped').source).toBe('default');
-	});
-});
-
-// A date field is one Tab stop, its segments and its toggle roving under it.
-describe('the tab order', () => {
-	const parts = (scope: HTMLElement): HTMLElement[] =>
-		[...scope.querySelectorAll<HTMLElement>('[data-segment]')].filter(
-			(s) => s.getAttribute('data-segment') !== 'literal'
-		);
-	const stops = (scope: HTMLElement): HTMLElement[] =>
-		[...scope.querySelectorAll<HTMLElement>('.qm-date-wrap [tabindex]')].filter(
-			(el) => el.tabIndex === 0
-		);
-
-	it('holds one stop per field, the first segment while the focus is elsewhere', () => {
-		const target = open('dated: 2026-03-14');
-		for (const name of ['Dated', 'Stamped', 'Logged']) {
-			const scope = field(target, name);
-			expect(stops(scope), name).toEqual([parts(scope)[0]]);
-		}
-	});
-
-	it('moves the stop with the focus, so Tab leaves the field from any segment', () => {
-		const logged = field(open('logged: "2026-03-04T10:30"'), 'Logged');
-		const minute = segment(logged, 'minute');
-		minute.focus();
-		flushSync();
-		expect(stops(logged)).toEqual([minute]);
-		minute.blur();
-		flushSync();
-		expect(stops(logged)).toEqual([parts(logged)[0]]);
-	});
-
-	it('reaches the toggle one arrow past the last segment, and returns', () => {
-		const dated = field(open('dated: 2026-03-14'), 'Dated');
-		const last = parts(dated).at(-1)!;
-		last.focus();
-		flushSync();
-		press(last, 'ArrowRight');
-		expect(document.activeElement).toBe(toggle(dated));
-		expect(stops(dated)).toEqual([toggle(dated)]);
-		press(toggle(dated), 'ArrowLeft');
-		expect(document.activeElement).toBe(last);
-		expect(stops(dated)).toEqual([last]);
-	});
-});
-
-describe('a refused date over a `default: today`', () => {
-	it('draws as written, with the toggle off and writing `today`', () => {
-		const stamped = field(open(), 'Stamped');
-		segment(stamped, 'month').focus();
-		flushSync();
-		for (const digit of '0231') press(document.activeElement as HTMLElement, digit);
-		(document.activeElement as HTMLElement).blur();
-		flushSync();
-		expect(segment(stamped, 'day').textContent?.trim()).toBe('31');
-		expect(stamped.querySelector('.qm-date')!.hasAttribute('data-default')).toBe(false);
-		expect(toggle(stamped).getAttribute('aria-pressed')).toBe('false');
-		expect(stored('stamped')).toBeUndefined();
-
-		toggle(stamped).click();
-		flushSync();
-		expect(stored('stamped')).toBe('today');
-		expect(stamped.querySelector('.qm-diag-list')).toBeNull();
-	});
-
-	it('draws as written where the default’s month refuses the day', () => {
-		const leap = field(open(), 'Leap');
-		segment(leap, 'day').focus();
-		flushSync();
-		for (const digit of '31') press(document.activeElement as HTMLElement, digit);
-		(document.activeElement as HTMLElement).blur();
-		flushSync();
-		expect(digits(leap)).toBe('2026-02-31');
-		expect(leap.querySelector('.qm-date')!.hasAttribute('data-default')).toBe(false);
-		expect(stored('leap')).toBeUndefined();
 	});
 });

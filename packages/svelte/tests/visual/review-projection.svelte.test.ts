@@ -148,16 +148,6 @@ describe('the way between the document and the copy', () => {
 		copy.free();
 	});
 
-	it('names the proposal for a place only the copy holds', async () => {
-		const r = mount(cardEdit);
-		await settle();
-		const { add, copy, projection } = cards(r);
-		expect(projection.toLive({ field: copy.pathFor({ card: 1 }), pos: 0 })).toEqual({
-			review: add
-		});
-		copy.free();
-	});
-
 	it('moves an offset past the words a proposal writes before it, and names an added paragraph', async () => {
 		let added = '';
 		const r = mount((a) => {

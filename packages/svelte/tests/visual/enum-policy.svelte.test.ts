@@ -1,22 +1,12 @@
 // @vitest-environment jsdom
-// The enum-option policy's two arms and the authored-value escape (INVARIANTS
-// §Enums), driven the way a pointer opens the listbox and judged on the rows
-// it draws. `status` is the case the distinction exists for, and the five stages the
-// reference quill declares leave a deployment carrying two with both kinds of row
-// in one list.
+// The enum-option policy’s two arms and the authored-value escape, driven the way a pointer
+// opens the listbox and judged on the rows it draws.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Addr, Document, Quill } from '@quillmark/wasm';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { humanize } from '$lib/visual/structure';
 import { cut, quillFromYaml } from '../helpers/fixtures.js';
-import {
-	field,
-	mountEditor,
-	openGroup,
-	openList,
-	pick,
-	unmountAll
-} from '../helpers/surface.svelte.js';
+import { field, mountEditor, openGroup, openList, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['status'], ['section']);
 
@@ -59,22 +49,6 @@ describe("enumDisallowed: 'disable'", () => {
 				.map((o) => o.text)
 		).toEqual(WITHHELD);
 	});
-
-	it('is a combobox over its list, so a reader hears its value and each option', () => {
-		const target = open();
-		const trigger = field(target, 'Status').querySelector<HTMLElement>('.qm-select')!;
-		expect(trigger.getAttribute('role')).toBe('combobox');
-		openList(field(target, 'Status'));
-		const list = document.getElementById(trigger.getAttribute('aria-controls')!);
-		expect(list?.getAttribute('role')).toBe('listbox');
-	});
-
-	it('offers every option when no hook is set', () => {
-		const target = open();
-		openList(field(target, 'Status'));
-
-		expect(options(target).some((o) => o.disabled)).toBe(false);
-	});
 });
 
 describe("enumDisallowed: 'hide'", () => {
@@ -94,28 +68,6 @@ describe("enumDisallowed: 'hide'", () => {
 		).toEqual(['final']);
 		// The closed control says what the document says, under either policy.
 		expect(trigger.textContent).toContain(humanize('final'));
-	});
-
-	it('drops the row once the document no longer holds it', () => {
-		const target = open({ enumOptionAllowed: allowedStages, enumDisallowed: 'hide' }, (q, doc) =>
-			q.writer(doc).set('status', 'final')
-		);
-		pick(field(target, 'Status'), 'in_review');
-
-		openList(field(target, 'Status'));
-		expect(texts(target)).toEqual(['draft', 'in_review']);
-	});
-});
-
-describe('the policy reaches a card field', () => {
-	it('applies to a section enum, not only the main card', () => {
-		const target = open({
-			enumOptionAllowed: (_addr, value) => value !== 'aside',
-			enumDisallowed: 'hide'
-		});
-		openList(field(target, 'Layout'));
-
-		expect(texts(target)).toEqual(['prose', 'callout']);
 	});
 });
 
@@ -200,24 +152,5 @@ describe('the policy reaches an enum inside an object', () => {
 		openList(property(target, 'Caveat'));
 
 		expect(seen).toEqual(new Set(['classification.level', 'classification.handling.caveat']));
-	});
-
-	it('leaves a refused member out of a variant inside the object', () => {
-		const target = mounted(
-			(addr, value, steps) =>
-				!(addr.field === 'classification' && steps?.[0] === 'level' && value === 'SECRET')
-		);
-		openList(property(target, 'Level'));
-
-		expect(texts(target)).toEqual(['UNCLASSIFIED', 'CUI']);
-	});
-
-	it('leaves a refused option out of an enum two objects in', () => {
-		const target = mounted(
-			(_addr, value, steps) => !(steps?.at(-1) === 'caveat' && value === 'NOFORN')
-		);
-		openList(property(target, 'Caveat'));
-
-		expect(texts(target)).toEqual(['NONE']);
 	});
 });

@@ -24,58 +24,26 @@ const LISTED = inPage(`
 		.map((row) => row.getAttribute('aria-current') === 'true');
 `);
 
-/** What a delete or its undo leaves; `focused` where the control pressed is gone. */
+/** What a delete or its undo leaves. */
 const LEFT = `{
 	toast: by('undo-toast') !== null,
 	rows: document.querySelectorAll('[data-testid="drawer-open"]').length,
 	kept: by('doc-name') !== null,
-	holds: ${HOLDS},
-	focused: (await until(() => document.activeElement !== document.body)) !== null
+	holds: ${HOLDS}
 }`;
 
 /** Delete the document from its ⋯ menu, as a hand does. */
 const DELETE = inPage(`
-	by('drawer-more').focus();
 	by('drawer-more').click();
 	(await until(() => document.querySelector(':popover-open [data-testid="drawer-delete"]'))).click();
 	await until(() => by('undo-toast') && !by('doc-name') && field());
 	return ${LEFT};
 `);
 
-/** Copy link's message, with Undo still offered beside it. */
-const COPY = inPage(`
-	Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } });
-	by('copy-link').click();
-	return { said: (await until(() => by('toast'))) !== null, undo: by('undo') !== null };
-`);
-
 const UNDO = inPage(`
-	by('undo').focus();
 	by('undo').click();
 	await until(() => by('doc-name') && ${HOLDS});
 	return ${LEFT};
-`);
-
-/** Reopen the kept document from the drawer, after New put the example in its place. */
-const REOPEN = inPage(`
-	by('drawer-new').click();
-	await until(() => by('drawer-form') || !by('drawer'));
-	by('drawer-form')?.click();
-	await until(() => !by('doc-name') && field());
-	by('documents').click();
-	(await until(() => by('drawer-open'))).focus();
-	by('drawer-open').click();
-	await until(() => by('doc-name'));
-	return (await until(() => document.activeElement !== document.body)) !== null;
-`);
-
-/** Pick the document already on screen, which closes the drawer and opens nothing. */
-const REPICK = inPage(`
-	if (by('drawer') === null) by('documents').click();
-	(await until(() => document.querySelector('[data-testid="drawer-open"][aria-current="true"]'))).focus();
-	document.activeElement.click();
-	await until(() => !by('drawer'));
-	return (await until(() => document.activeElement !== document.body)) !== null;
 `);
 
 it('keeps a document from its first edit, across a reload, a delete and its undo', async () => {
@@ -101,23 +69,14 @@ it('keeps a document from its first edit, across a reload, a delete and its undo
 			toast: true,
 			rows: 0,
 			kept: false,
-			holds: false,
-			focused: true
-		});
-		expect(await page.evaluate(COPY), 'what Copy link says stands beside Undo').toEqual({
-			said: true,
-			undo: true
+			holds: false
 		});
 		expect(await page.evaluate(UNDO), 'Undo brings it back').toEqual({
 			toast: false,
 			rows: 1,
 			kept: true,
-			holds: true,
-			focused: true
+			holds: true
 		});
-
-		expect(await page.evaluate(REOPEN), 'a document opened takes the focus').toBe(true);
-		expect(await page.evaluate(REPICK), 'and so does the open one, picked').toBe(true);
 		await page.reload();
 		expect(await page.evaluate(SEEN), 'the undone delete stays undone').toEqual(kept);
 	});

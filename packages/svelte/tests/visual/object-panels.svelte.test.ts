@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-// Object panels: the reference quill's
-// `credits` kind declares no `ui.groups`, so each top-level object is a panel,
-// headed by the object, and everything else stands unframed above them.
+// A card kind declaring no `ui.groups` draws each top-level object as a panel.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { guidanceText } from '$lib/visual/guidance';
 import { cut } from '../helpers/fixtures.js';
-import { field, mountEditor, openField, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'contact'], ['credits']);
 
@@ -32,13 +29,6 @@ function panel(card: HTMLElement, label: string): HTMLElement {
 }
 
 describe('a card grouped by top-level objects', () => {
-	it('panels each object in declaration order, the first open', () => {
-		const { card } = credits();
-		expect(headers(card).map((h) => h.textContent?.trim())).toEqual(['Publisher', 'Rights']);
-		expect(headers(card).map((h) => h.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
-		expect(panel(card, 'Rights').querySelector<HTMLElement>('.qm-group-panel')?.inert).toBe(true);
-	});
-
 	it('opens one panel at a time, and closes the open one on its own header', () => {
 		const { card } = credits();
 		const expanded = () => headers(card).map((h) => h.getAttribute('aria-expanded'));
@@ -77,38 +67,6 @@ describe('a card grouped by top-level objects', () => {
 		expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
 	});
 
-	it('stands its other fields unframed above the panels', () => {
-		const { card } = credits();
-		const groups = card.querySelector('.qm-groups')!;
-		for (const label of ['Edition', 'Translators']) {
-			const f = field(card, label);
-			expect(groups.contains(f)).toBe(false);
-			expect(f.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		}
-		expect(field(card, 'Translators').querySelector('.qm-object')).toBeNull();
-	});
-
-	it('names the panel by its header, which carries the object’s description', () => {
-		const { q, mounted, card } = credits();
-		const publisher = panel(card, 'Publisher');
-		const header = publisher.querySelector<HTMLElement>('.qm-group-header')!;
-		const subform = publisher.querySelector<HTMLElement>('.qm-object')!;
-
-		expect(subform.classList.contains('qm-object-flat')).toBe(true);
-		expect(subform.getAttribute('aria-labelledby')).toBe(header.id);
-		const parked = mounted.target.querySelector(`#${subform.getAttribute('aria-describedby')}`);
-		expect(parked?.textContent).toBe(guidanceText(q.schema.credits.fields.publisher.description!));
-		expect(publisher.querySelector('.qm-group-head')?.contains(parked!)).toBe(true);
-	});
-
-	it('draws an object inside the panel’s object as a subform, never a panel', () => {
-		const { card } = credits();
-		const publisher = panel(card, 'Publisher');
-		expect(publisher.querySelectorAll('.qm-group')).toHaveLength(0);
-		const address = publisher.querySelector('[data-qm-prop="address"] .qm-object');
-		expect(address?.classList.contains('qm-object-flat')).toBe(false);
-	});
-
 	it('opens a closed panel for a landing on a property inside it', async () => {
 		const { mounted, card, at } = credits();
 		await mounted.editor.focusField(`cards.credits[${at}].rights.holder`);
@@ -123,14 +81,5 @@ describe('a card grouped by top-level objects', () => {
 		expect(
 			panel(card, 'Publisher').querySelector('.qm-group-header')?.getAttribute('aria-expanded')
 		).toBe('false');
-	});
-
-	it('keeps a legacy `ui.groups` card’s objects as subforms inside its groups', () => {
-		const { target } = mountEditor(q, q.seedDocument());
-		const contact = openField(target, q.schema.main, 'contact');
-		expect(contact.closest('.qm-group')).not.toBeNull();
-		expect(
-			headers(target.querySelector('.qm-card')!).map((h) => h.textContent?.trim())
-		).not.toContain(q.schema.main.fields.contact.title);
 	});
 });

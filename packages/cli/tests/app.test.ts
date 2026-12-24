@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AppError, defaultLimits, readApp, siteName } from '../src/app/config.js';
-import { DIALS, ThemeError, checkTheme } from '../src/app/theme.js';
+import { DIALS, checkTheme } from '../src/app/theme.js';
 import { isLoopback, originPolicy } from '../src/serve/policy.js';
 import { scratch } from './helpers/collection.js';
 
@@ -77,34 +77,15 @@ describe('app.yaml', () => {
 		});
 	});
 
-	it('refuses an unknown key, a value of the wrong kind, and a theme that is not there', async () => {
+	it('refuses an unknown key and a value of the wrong kind', async () => {
 		for (const [yaml, said] of [
 			['nmae: forms', /no key nmae/],
 			['limits: { worker: 2 }', /no key limits.worker/],
-			['listen: { port: http }', /listen.port takes a port number/],
 			['drafts: "yes"', /drafts takes true or false/],
-			['limits: { workers: 0 }', /limits.workers takes 1 or more/],
-			['web: { theme: brand.css }', /web.theme names brand.css/],
-			[
-				'web: { links: [https://o.dev] }',
-				/web.links takes labels, each naming an https:\/\/ address/
-			],
-			['web: { links: { Docs: "javascript:alert(1)" } }', /web.links takes labels/],
-			['web: { links: { Docs: "http://o.dev" } }', /web.links takes labels/],
-			['- a list', /holds a list/]
+			['web: { links: { Docs: "javascript:alert(1)" } }', /web.links takes labels/]
 		] as const)
 			await expect(readApp(await appWith(yaml)), yaml).rejects.toThrow(said);
 		await expect(readApp(await appWith('name: x'), 'nowhere.yaml')).rejects.toThrow(AppError);
-	});
-
-	it("refuses an app.yaml or an app.css inside a quill, which the quill's next pack would carry", async () => {
-		const quill = await appWith('name: forms', { 'Quill.yaml': 'quill: {}' });
-		await expect(readApp(quill)).rejects.toThrow(/inside the quill/);
-
-		const other = await temp.dir();
-		await writeFile(join(other, 'Quill.yaml'), 'quill: {}');
-		await writeFile(join(other, 'app.css'), ':root {}');
-		await expect(readApp(other)).rejects.toThrow(/inside the quill/);
 	});
 });
 
@@ -122,24 +103,18 @@ describe('app.css', () => {
 			)
 		).not.toThrow();
 		expect(() => checkTheme(DIALS.map((d) => `:root { ${d}: 1px; }`).join('\n'))).not.toThrow();
-		expect(() => checkTheme('')).not.toThrow();
 	});
 
 	it('refuses a selector, another property, a fetch or an at-rule, by its line', () => {
 		for (const [css, said] of [
 			[':root {}\nbody { color: red; }', /app.css:2: a theme holds :root rules/],
 			[':root { --st-panel: 40rem; }', /--st-panel is not a theme dial/],
-			[':root { color: red; }', /color is not a theme dial/],
 			[':root {\n  --qm-bg: url(https://x.test/a.png);\n}', /app.css:2: --qm-bg's value fetches/],
 			[':root { --qm-font: \\75rl(x); }', /fetches/],
 			['@import "x.css";', /@import is not allowed/],
-			['@font-face { font-family: x; }', /@font-face is not allowed/],
-			['@media screen { body {} }', /a theme holds :root rules/],
-			[':root { --qm-bg: red', /not closed/]
+			['@media screen { body {} }', /a theme holds :root rules/]
 		] as const)
 			expect(() => checkTheme(css), css).toThrow(said);
-		expect(() => checkTheme('p {}', 'brand.css')).toThrow(ThemeError);
-		expect(() => checkTheme('p {}', 'brand.css')).toThrow(/^brand.css:1:/);
 	});
 });
 

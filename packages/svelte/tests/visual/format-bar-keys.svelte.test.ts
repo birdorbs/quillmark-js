@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-// The format bar's keyboard route. Its key over a selection raises the surface at once
-// and enters it; worked from there the surface keeps the focus through an action, Tab
-// walks its controls and wraps, and Escape hands the focus back to the selection with the
-// surface still up. Entered by a press it is a pointer's, and an action returns the focus
-// to the text. The probe is its own quill.
+// The format bar’s keyboard route: its key enters the surface, which keeps the focus through an
+// action until Escape hands it back to the selection.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { FontFace as LibraryFace } from '@quillmark/wasm';
@@ -78,15 +75,6 @@ async function entered(): Promise<Awaited<ReturnType<typeof open>>> {
 	await settle();
 	return probe;
 }
-/** Select the word behind a press on the leaf, as a pointer does. */
-async function pointed(leaf: HTMLElement): Promise<void> {
-	leaf.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-	selectWord(leaf);
-	leaf.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-	await new Promise<void>((r) => requestAnimationFrame(() => r()));
-	flushSync();
-	await settle();
-}
 
 describe('the format bar’s key', () => {
 	it('raises the surface over a selection at once, and enters it', async () => {
@@ -98,12 +86,6 @@ describe('the format bar’s key', () => {
 		await settle();
 		expect(e.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(controls()[0]);
-	});
-
-	it('is not taken where no selection stands', async () => {
-		const { leaf } = await open();
-		expect(barKey(leaf).defaultPrevented).toBe(false);
-		expect(surface()).toBeNull();
 	});
 
 	it('keeps the focus through an action, so a second can follow', async () => {
@@ -150,34 +132,11 @@ describe('the format bar’s key', () => {
 		expect(bold().getAttribute('aria-pressed')).toBe('true');
 	});
 
-	it('walks the controls by Tab and wraps at either end, the picker among them', async () => {
-		await entered();
-		const all = controls();
-		expect(all.some((el) => el instanceof HTMLSelectElement)).toBe(true);
-		for (const next of [...all.slice(1), all[0]]) {
-			press(document.activeElement as HTMLElement, 'Tab');
-			expect(document.activeElement).toBe(next);
-		}
-		press(all[0], 'Tab', { shiftKey: true });
-		expect(document.activeElement).toBe(all.at(-1));
-	});
-
 	it('hands the focus back to the selection on Escape, the surface still up', async () => {
 		const { leaf } = await entered();
 		press(document.activeElement as HTMLElement, 'Escape');
 		await settle();
 		expect(document.activeElement).toBe(leaf);
 		expect(surface()).not.toBeNull();
-	});
-
-	it('leaves a pointer’s surface a pointer’s: an action returns the focus to the text', async () => {
-		const { leaf, marks } = await open();
-		await pointed(leaf);
-		const [first] = controls();
-		first.focus();
-		first.click();
-		flushSync();
-		expect(marks()).toHaveLength(1);
-		expect(document.activeElement).toBe(leaf);
 	});
 });

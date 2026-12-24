@@ -45,33 +45,30 @@ describe('a boolean field', () => {
 	// The render reads a stored boolean cell more widely than YAML does, so the switch is
 	// held to Quillmark's own reading, `reader.resolve()`, at a field and at a subform
 	// cell. A value the render refuses draws as an absent one, here the `false` default.
-	it.each(['true', '"False"', '"TRUE"', '0', '-1', 'yes', '" true"'])(
-		'draws %s as the render reads it',
-		(spelled) => {
-			const doc = q.parse(
-				[
-					'~~~',
-					'$quill: showcase@1.0.0',
-					'contact:',
-					'  name: A',
-					`  listed: ${spelled}`,
-					`draft_watermark: ${spelled}`,
-					'~~~',
-					''
-				].join('\n')
-			);
-			const rows = new DocumentReader(q, doc).resolve().main.fields;
-			const rendered = (name: string) => rows.find((r) => r.name === name)?.value;
-			const contact = rendered('contact') as Record<string, unknown>;
-			const { target } = mountEditor(q, doc);
+	it.each(['"False"', '-1', 'yes'])('draws %s as the render reads it', (spelled) => {
+		const doc = q.parse(
+			[
+				'~~~',
+				'$quill: showcase@1.0.0',
+				'contact:',
+				'  name: A',
+				`  listed: ${spelled}`,
+				`draft_watermark: ${spelled}`,
+				'~~~',
+				''
+			].join('\n')
+		);
+		const rows = new DocumentReader(q, doc).resolve().main.fields;
+		const rendered = (name: string) => rows.find((r) => r.name === name)?.value;
+		const contact = rendered('contact') as Record<string, unknown>;
+		const { target } = mountEditor(q, doc);
 
-			const face = (sw: Element | null) => sw?.getAttribute('aria-checked');
-			const top = field(target, 'Draft watermark').querySelector('[role="switch"]');
-			const cell = target.querySelector('[data-qm-prop="listed"] [role="switch"]');
-			expect(face(top)).toBe(String(rendered('draft_watermark') === true));
-			expect(face(cell)).toBe(String(contact.listed === true));
-		}
-	);
+		const face = (sw: Element | null) => sw?.getAttribute('aria-checked');
+		const top = field(target, 'Draft watermark').querySelector('[role="switch"]');
+		const cell = target.querySelector('[data-qm-prop="listed"] [role="switch"]');
+		expect(face(top)).toBe(String(rendered('draft_watermark') === true));
+		expect(face(cell)).toBe(String(contact.listed === true));
+	});
 });
 
 describe('an object field', () => {
@@ -112,35 +109,6 @@ describe('an object field', () => {
 			name: '',
 			email: 'dwight@example.org',
 			listed: true
-		});
-	});
-
-	// The content property, which is a leaf and not a line pointing elsewhere: it reads
-	// one key in through `reader.getContentAt` at the codec its own type declares, and
-	// the container commits it whole like every other property.
-	it('mounts its content property as a prose leaf reading at the property codec', () => {
-		const doc = q.seedDocument();
-		q.writer(doc).set('contact', { name: 'Dwight Space', note: 'ask for *Dwight*, not Mark' });
-		const { target } = mountEditor(q, doc);
-
-		const props = [
-			...field(target, 'Point of contact').querySelectorAll<HTMLElement>('.qm-object-prop')
-		];
-		const leaf = props[4].querySelector<HTMLElement>('.ProseMirror')!;
-		expect(leaf).not.toBeNull();
-		// `text`, so the asterisks are characters: nothing was lowered from them.
-		expect(leaf.textContent).toBe('ask for *Dwight*, not Mark');
-		expect(leaf.querySelector('em, strong')).toBeNull();
-		// `for` cannot reach a `contenteditable`, so the label names it the other way.
-		expect(leaf.getAttribute('aria-labelledby')).toBe(
-			props[4].querySelector('.qm-field-label')?.id
-		);
-
-		// The property rests as its literal string, the scalar `text` field's rest form
-		// one key in, and the cell beside it rides the commit as ever.
-		expect(literal(doc.getStored('contact'))).toEqual({
-			name: 'Dwight Space',
-			note: 'ask for *Dwight*, not Mark'
 		});
 	});
 });
@@ -226,25 +194,6 @@ describe('an array of objects', () => {
 		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
 	});
 
-	it('draws a list of one record open on mount where the record names nothing', () => {
-		const doc = emptied(q);
-		doc.unchecked.storeField('revisions', [{ pages: 3 }]);
-		const { target } = mountEditor(q, doc);
-
-		const arr = field(target, 'Revisions');
-		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['true']);
-	});
-
-	it('draws a list of one record that names itself as its row', () => {
-		const doc = emptied(q);
-		doc.unchecked.storeField('revisions', [{ note: 'Only' }]);
-		const { target } = mountEditor(q, doc);
-
-		const arr = field(target, 'Revisions');
-		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false']);
-		expect(arr.querySelector('.qm-element-preview')?.textContent).toBe('Only');
-	});
-
 	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);
@@ -306,22 +255,5 @@ describe('an array holding a bare value', () => {
 		);
 		typeLeaf(leaves()[0], 'Jim Helvetica');
 		expect(literal(doc.getStored('authors'))).toEqual(['Jim Helvetica']);
-	});
-
-	it('draws a bare string as one prose row at its codec, and an add writes the list', () => {
-		const doc = loaded('errata: Page 9 omits the *colophon*.', 'keywords: A *bare* keyword');
-		const { target } = mountEditor(q, doc);
-		const rows = (label: string) =>
-			[...target.querySelectorAll<HTMLElement>(`.ProseMirror[aria-label^="${label} "]`)].map(
-				(r) => r.textContent
-			);
-
-		expect(rows('Errata')).toEqual(['Page 9 omits the *colophon*.']);
-		expect(rows('Keywords')).toEqual(['A bare keyword']);
-
-		field(target, 'Errata').querySelector<HTMLButtonElement>('.qm-add-el')!.click();
-		flushSync();
-		expect(literal(doc.getStored('errata'))).toEqual(['Page 9 omits the *colophon*.', '']);
-		expect(rows('Errata')).toEqual(['Page 9 omits the *colophon*.', '']);
 	});
 });

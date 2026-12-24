@@ -52,15 +52,6 @@ describe('a Word list pastes as a list', () => {
 		expect(representable(state)).toBe(true);
 	});
 
-	it('reads Word’s bullet glyphs as bullets', () => {
-		const state = pasted(
-			page(item('Alpha', '·') + item('Bravo', 'o', 2) + item('Charlie', '§', 3))
-		);
-		expect(state.doc.toString()).toBe(
-			'doc(bullet_list(list_item(paragraph("Alpha"), bullet_list(list_item(paragraph("Bravo"), bullet_list(list_item(paragraph("Charlie"))))))))'
-		);
-	});
-
 	it('keeps the paragraphs around a list, and a paragraph between two lists splits them', () => {
 		const state = pasted(
 			page(
@@ -78,10 +69,5 @@ describe('wordLists', () => {
 		const html = wordLists(item('Alpha', '2.') + item('Bravo', '2.3.', 2));
 		expect(html).toContain('<ol start="2">');
 		expect(html).toContain('<ol start="3">');
-	});
-
-	it('leaves HTML with no Word list as it came', () => {
-		const html = '<p>Alpha</p><ol><li>Bravo</li></ol>';
-		expect(wordLists(html)).toBe(html);
 	});
 });

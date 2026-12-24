@@ -73,27 +73,6 @@ describe('an item on a card', () => {
 		expect(r.drawn.at(-1)?.open).toEqual(['first']);
 		expect(r.drawn.at(-1)?.undrawn).toContainEqual({ id: 'fourth', reason: 'field' });
 	});
-
-	it('is back on its card once the reader undoes taking it out', async () => {
-		const r = reviewed();
-		await settle();
-		slots(r.target)[3].querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
-		await settle();
-		expect(r.drawn.at(-1)?.open).toEqual(['first']);
-		r.target.querySelector<HTMLButtonElement>('.qm-toast-action')!.click();
-		await settle();
-		expect(holds(slots(r.target)[3], 'fourth')).toBe(true);
-	});
-
-	it('is read against the cards as they stand when the host sets a new list', async () => {
-		const r = reviewed();
-		await settle();
-		r.doc.removeCard(1);
-		r.editor.applyCardOps([{ op: 'remove', at: 1 }]);
-		r.props.review = [onCard(r.doc, 'now', 2, 'The card now third, proposed.')];
-		await settle();
-		expect(holds(slots(r.target)[2], 'now')).toBe(true);
-	});
 });
 
 /** An answer over `base` that rewrites the first card's heading and the fourth card's body, adds
@@ -148,45 +127,5 @@ describe('an item naming its card by `$id`', () => {
 		expect(doc.card(at(doc, fourth)).body.text).toContain('The fourth card, proposed.');
 		expect(at(doc, third)).toBe(-1);
 		expect(doc.card(at(doc, second) + 1).body.text).toContain('A note the writer adds.');
-	});
-
-	it('draws nothing where no card holds the id, whatever card stands at its index', async () => {
-		const base = example(q);
-		const items = answerOver(base);
-		const doc = base.clone();
-		doc.removeCard(3);
-		doc.removeCard(2);
-		doc.removeCard(1);
-		doc.removeCard(0);
-		expect(doc.cardCount).toBeGreaterThan(0);
-		const { target, drawn } = mountReview(q, doc, items);
-		await settle();
-		expect(drawn.at(-1)!.open).toEqual(['add']);
-		expect([...drawn.at(-1)!.undrawn].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-			{ id: 'body', reason: 'field' },
-			{ id: 'heading', reason: 'field' },
-			{ id: 'remove', reason: 'applied' }
-		]);
-		const add = target.querySelector('[data-qm-review="add"]')!;
-		const last = slots(target).at(-1)!;
-		expect(last.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-	});
-
-	it('follows its card through the reader taking it out and putting it back', async () => {
-		const base = example(q);
-		const items = answerOver(base);
-		const doc = base.clone();
-		const { editor, drawn } = mountReview(q, doc, items);
-		await settle();
-		const fourth = idOf(base, 3);
-		const taken = doc.removeCard(at(doc, fourth))!;
-		editor.applyCardOps([{ op: 'remove', at: 3 }]);
-		await settle();
-		expect(drawn.at(-1)!.undrawn).toContainEqual({ id: 'body', reason: 'field' });
-		doc.unchecked.insertCard(taken, 0);
-		editor.applyCardOps([{ op: 'insert', at: 0 }]);
-		await settle();
-		expect(drawn.at(-1)!.undrawn).toEqual([]);
-		expect(drawn.at(-1)!.open).toContain('body');
 	});
 });

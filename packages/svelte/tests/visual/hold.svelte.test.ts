@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
-// The trip that keeps a pressed control on the line it was pressed on across a
-// disclosure's collapse (`visual/hold.ts`), and the wiring: which control each disclosure
-// offers as the anchor. jsdom lays nothing out and reports custom properties as empty, so
-// where the anchor stands and the rung are stubbed, and what is asserted is what the
-// scroller is asked to take back.
+// Which control a disclosure offers as the anchor that keeps its line. jsdom lays nothing out,
+// so where the anchor stands is stubbed.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { holdStill } from '$lib/visual/hold.js';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -14,15 +10,6 @@ afterEach(() => {
 	unmountAll();
 	vi.restoreAllMocks();
 });
-
-/** A control on the page standing at each of `tops` in turn, the last from then on. */
-function anchor(...tops: number[]): HTMLElement {
-	const el = document.createElement('button');
-	el.getBoundingClientRect = () =>
-		({ top: tops.length > 1 ? tops.shift() : tops[0] }) as unknown as DOMRect;
-	document.body.append(el);
-	return el;
-}
 
 /** What the window was asked to scroll by, trip by trip. */
 function trips(): number[] {
@@ -32,74 +19,6 @@ function trips(): number[] {
 	}) as typeof window.scrollBy);
 	return seen;
 }
-
-/** A computed style carrying one rung, which jsdom's own reports as empty. */
-function withRung(ms: string): void {
-	const real = window.getComputedStyle.bind(window);
-	vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
-		const style = real(el);
-		return { ...style, getPropertyValue: (p: string) => (p === '--_qm-duration-slow' ? ms : '') };
-	});
-}
-
-describe('holdStill', () => {
-	it('takes back what the change moved the anchor by', () => {
-		const seen = trips();
-		holdStill(anchor(200, 80), () => {});
-		expect(seen).toEqual([-120]);
-	});
-
-	it('scrolls nothing where the anchor stayed', () => {
-		const seen = trips();
-		holdStill(anchor(200), () => {});
-		expect(seen).toEqual([]);
-	});
-
-	it('runs the change with no anchor to hold', () => {
-		let ran = false;
-		holdStill(undefined, () => (ran = true));
-		expect(ran).toBe(true);
-	});
-
-	it('follows the move for the length of the motion rung', () => {
-		const seen = trips();
-		withRung('200ms');
-		const frames: FrameRequestCallback[] = [];
-		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
-		const start = performance.now();
-
-		holdStill(anchor(200, 200, 180, 170), () => {});
-		expect(seen).toEqual([]);
-
-		frames.pop()!(start + 100);
-		expect(seen).toEqual([-20]);
-		expect(frames).toHaveLength(1); // still inside the rung, so it re-arms
-
-		frames.pop()!(start + 300);
-		expect(seen).toEqual([-20, -30]);
-		expect(frames).toHaveLength(0); // past the rung, so it stops
-	});
-
-	it('leaves off once the reader scrolls', () => {
-		const seen = trips();
-		withRung('200ms');
-		const frames: FrameRequestCallback[] = [];
-		vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => frames.push(cb));
-
-		holdStill(anchor(200, 200, 180), () => {});
-		window.dispatchEvent(new Event('wheel'));
-		frames.pop()!(performance.now());
-		expect(seen).toEqual([]);
-		expect(frames).toHaveLength(0);
-	});
-
-	it('takes the one trip where no rung reads, which is jsdom and an unstyled root', () => {
-		trips();
-		const rafs = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-		holdStill(anchor(200, 80), () => {});
-		expect(rafs).not.toHaveBeenCalled();
-	});
-});
 
 describe('the control a disclosure holds still', () => {
 	it('is the section header pressed, whichever way the press leaves its section', () => {

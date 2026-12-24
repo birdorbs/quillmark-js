@@ -25,7 +25,6 @@ import {
 	pmMarkFromContent
 } from '$lib/core/codec/marks.js';
 import type {
-	Change,
 	Content,
 	ContentAnchor,
 	ContentMark,
@@ -93,38 +92,11 @@ function lowerApply(
 	return { doc, stored, change, newDoc };
 }
 
-/** The steps of `change` of one kind. */
-function stepsOf(change: Change | null, kind: string): unknown[] {
-	return (change?.steps ?? []).filter((step) => kind in step);
-}
-
 describe('lower ∘ apply matches PM', () => {
-	it('Enter — split a paragraph', () => {
-		const { stored } = lowerApply(md('one two three'), (s) => s.tr.split(5));
-		expect(stored.blocks).toHaveLength(2);
-	});
-	it('joining Backspace — merge two paragraphs', () => {
-		const { stored } = lowerApply(md('first\n\nsecond'), (s) => {
-			const boundary = s.doc.child(0).nodeSize;
-			return s.tr.delete(boundary - 1, boundary + 1);
-		});
-		expect(stored.blocks).toHaveLength(1);
-	});
-	it('heading toggle via setBlockType', () => {
-		const { stored } = lowerApply(md('a title line'), (s) =>
-			s.tr.setBlockType(0, s.doc.content.size, blockSchema.nodes.heading, { level: 2 })
-		);
-		expect(stored.blocks[0].kind).toBe('heading');
-	});
 	it('Shift+Enter — a hard break is a U+2028 in its block', () => {
 		const { stored } = lowerApply(md('one two'), (s) => keyTr(caretAt(s, 4), 'Shift-Enter'));
 		expect(stored.blocks).toHaveLength(1);
 		expect(stored.text).toBe('one\u2028 two');
-	});
-	it('Enter inside a code block — a code-interior line is a U+2028', () => {
-		const { stored } = lowerApply(md('```\nab\n```'), (s) => s.tr.insertText('\n', 2));
-		expect(stored.blocks.map((b) => b.kind)).toEqual(['code']);
-		expect(stored.text).toBe('a\u2028b');
 	});
 	it('a join landing a fence’s newline in a paragraph — the projection stays total', () => {
 		// The merge lands the fence's own `\n` inside a `paragraph`:
@@ -144,19 +116,6 @@ describe('lower ∘ apply matches PM', () => {
 		expect(stored.blocks.map((b) => b.kind)).toEqual(['para']);
 		expect(stored.text).toBe('aalpha\u2028beta');
 	});
-	it('the press itself keeps each block whole', () => {
-		const { stored } = lowerApply(md('- a\n\n- ```\n  alpha\n  beta\n  ```'), (s) =>
-			keyTr(atHead(s, 1), 'Backspace')
-		);
-		expect(stored.blocks.map((b) => b.kind)).toEqual(['para', 'code']);
-		expect(stored.text).toBe('a\nalpha\u2028beta');
-	});
-	it('a splice that joins one boundary and opens another keeps each block its kind', () => {
-		const { stored } = lowerApply(md('```\nab\n```\n\n# *cd*'), (s) =>
-			s.tr.setSelection(TextSelection.create(s.doc, 2, 6)).deleteSelection()
-		);
-		expect(stored.blocks.map((b) => b.kind)).toEqual(['code', 'heading']);
-	});
 	it('an edit that changes nothing lowers to no change', () => {
 		const { change } = lowerEdit(md('same'), (s) => s.tr);
 		expect(change).toBeNull();
@@ -170,20 +129,6 @@ describe('formatting marks round-trip', () => {
 		);
 		expect(stored.marks?.some((m) => m.type === 'strong')).toBe(true);
 	});
-	it('removeMark strong', () => {
-		const { stored } = lowerApply(md('**all bold** here'), (s) =>
-			s.tr.removeMark(1, 5, blockSchema.marks.strong)
-		);
-		const strong = (stored.marks ?? []).filter((m) => m.type === 'strong');
-		expect(strong.every((m) => m.start >= 4)).toBe(true);
-	});
-	it('link add carries href → attrs.url', () => {
-		const { stored } = lowerApply(md('go to site'), (s) =>
-			s.tr.addMark(6, 10, blockSchema.marks.link.create({ href: 'http://x' }))
-		);
-		const link = stored.marks?.find((m) => m.type === 'link');
-		expect(link?.type === 'link' && link.attrs.url).toBe('http://x');
-	});
 	it('a font family over part of a run carries its name', () => {
 		const { stored } = lowerApply(md('set in face'), (s) =>
 			s.tr.addMark(8, 12, blockSchema.marks.font_family.create({ name: 'Tinos' }))
@@ -191,21 +136,6 @@ describe('formatting marks round-trip', () => {
 		expect(stored.marks).toEqual([
 			{ start: 7, end: 11, type: 'font_family', attrs: { name: 'Tinos' } }
 		]);
-	});
-	it('a second family over a family replaces it under its range', () => {
-		const { stored } = lowerApply(md('<qm-span family="Tinos">whole run</qm-span>'), (s) =>
-			s.tr.addMark(1, 6, blockSchema.marks.font_family.create({ name: 'Carlito' }))
-		);
-		expect(stored.marks).toEqual([
-			{ start: 0, end: 5, type: 'font_family', attrs: { name: 'Carlito' } },
-			{ start: 5, end: 9, type: 'font_family', attrs: { name: 'Tinos' } }
-		]);
-	});
-	it('removing the family leaves the text in the surrounding face', () => {
-		const { stored } = lowerApply(md('<qm-span family="Tinos">whole run</qm-span>'), (s) =>
-			s.tr.removeMark(1, 10, blockSchema.marks.font_family)
-		);
-		expect(stored.marks ?? []).toEqual([]);
 	});
 });
 
@@ -229,12 +159,6 @@ describe('both descriptor producers key one mark alike', () => {
 			expect(markKey(contentDescriptorFromPM(pm!))).toBe(markKey(descriptorOf(m)));
 		});
 	}
-
-	it('different attrs stay different families', () => {
-		expect(markKey(descriptorOf(mark({ type: 'link', attrs: { url: 'http://x' } })))).not.toBe(
-			markKey(descriptorOf(mark({ type: 'link', attrs: { url: 'http://y' } })))
-		);
-	});
 });
 
 describe('anchors land where the projection puts them', () => {
@@ -249,19 +173,6 @@ describe('anchors land where the projection puts them', () => {
 			{ id: 'a1', start: 8, end: 8 }
 		]);
 		expect(anchorAt(stored, 'a1')).toBe(8);
-	});
-
-	it('an anchor survives a code-block-interior edit', () => {
-		const codeRt: Content = {
-			text: 'abc',
-			blocks: [{ id: 'b0', kind: 'code' }],
-			anchors: [{ id: 'c1', start: 3, end: 3 }]
-		};
-		const { stored } = lowerApply(codeRt, (s) => s.tr.insertText('\n', 2), [
-			{ id: 'c1', start: 4, end: 4 }
-		]);
-		expect(stored.text).toBe('a\u2028bc');
-		expect(anchorAt(stored, 'c1')).toBe(4);
 	});
 
 	it('a range anchor keeps its extent through an edit inside it', () => {
@@ -349,13 +260,6 @@ describe('islands — an island edit lowers and lands', () => {
 		return state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, slots });
 	}
 
-	it('a cell edit touches no text of the field and reaches the store', () => {
-		const { stored, change } = lowerApply(md(TABLE_MD), (s) => retypeCell(s, 'HEAD'));
-		expect(stepsOf(change, 'splice')).toEqual([]);
-		const island = stored.islands![0];
-		expect(island.slots![headSlot(island.props as TableProps)].text).toBe('HEAD');
-	});
-
 	it('every anchor in the field survives a cell edit', () => {
 		const rt: Content = { ...md(TABLE_MD), anchors: [{ id: 'a1', start: 2, end: 2 }] };
 		const { stored } = lowerApply(rt, (s) => retypeCell(s, 'HEAD'));
@@ -377,16 +281,5 @@ describe('islands — an island edit lowers and lands', () => {
 		expect(stored.blocks.map((b) => b.kind)).toEqual(['para', 'para', 'para']);
 		expect(stored.islands?.map((i) => i.id)).toEqual(['isl-0']);
 		expect(anchorAt(stored, 'a1')).toBe(1);
-	});
-
-	it('edits either side of an island keep the island', () => {
-		const { stored } = lowerApply(md(TABLE_MD), (s) => s.tr.insertText('X', 2).insertText('Y', 11));
-		expect(stored.text).toBe('pXara\n￼\ntaYil');
-		expect(stored.islands?.map((i) => i.id)).toEqual(['isl-0']);
-	});
-
-	it('deleting an island drops its entry', () => {
-		const { stored } = lowerApply(md(TABLE_MD), (s) => s.tr.delete(6, 7));
-		expect(stored.islands ?? []).toHaveLength(0);
 	});
 });

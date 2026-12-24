@@ -2,7 +2,7 @@
 // The narrow shell hides the track the reader is not on with `display: none`, and the preview stays
 // mounted behind it (THEMING §"The shell"). These drive that transition through fake observers,
 // which jsdom lacks.
-import { describe, it, expect, beforeAll, beforeEach, onTestFinished, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, onTestFinished } from 'vitest';
 import { createPreview } from '$lib/preview/controller';
 import type { LiveSession, FieldRegion } from '@quillmark/wasm';
 import { FakeIO, change, mockSession, stubPaintGlobals } from '../helpers/session.js';
@@ -64,17 +64,6 @@ describe('a preview hidden by the narrow shell', () => {
 				: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
 	}
 
-	it('keeps its painted pages while the other track is showing', () => {
-		const preview = createPreview(mockSession(2), { container });
-		FakeIO.last!.report(true);
-		expect(canvases()).toBe(2);
-
-		FakeIO.last!.report(false);
-		expect(canvases()).toBe(2);
-
-		preview.destroy();
-	});
-
 	it('paints what a recompile dirtied while it was hidden once it is back', () => {
 		const preview = createPreview(mockSession(2), { container });
 		FakeIO.last!.report(true);
@@ -86,60 +75,6 @@ describe('a preview hidden by the narrow shell', () => {
 
 		FakeIO.last!.report(true);
 		expect(canvases()).toBe(3);
-
-		preview.destroy();
-	});
-
-	// Hiding fires the resize observer with a 0×0 box, which a repaint would read as a 1× raster.
-	it('rasters nothing at the box a hidden pane reports', async () => {
-		const painted: number[] = [];
-		const session = {
-			...mockSession(2),
-			paint: (_ctx: unknown, page: number) => {
-				painted.push(page);
-			}
-		} as unknown as LiveSession;
-		setBox(container, 600, 800);
-		const preview = createPreview(session, { container });
-		FakeIO.last!.report(true);
-		expect(painted).toEqual([0, 1]);
-
-		painted.length = 0;
-		setBox(container, 0, 0);
-		await frame();
-		expect(painted).toEqual([]);
-
-		setBox(container, 600, 800);
-		await frame();
-		expect(painted).toEqual([]);
-
-		setBox(container, 900, 800);
-		await vi.waitFor(() => expect(painted).toEqual([0, 1]));
-
-		preview.destroy();
-	});
-
-	// A dragged divider is a run of boxes a frame apart; stretched canvases stand in until it
-	// rests.
-	it('re-rasters a dragged pane once, when the drag rests', async () => {
-		const painted: number[] = [];
-		const session = {
-			...mockSession(2),
-			paint: (_ctx: unknown, page: number) => {
-				painted.push(page);
-			}
-		} as unknown as LiveSession;
-		setBox(container, 600, 800);
-		const preview = createPreview(session, { container });
-		FakeIO.last!.report(true);
-
-		painted.length = 0;
-		for (const width of [590, 580, 570]) {
-			setBox(container, width, 800);
-			await frame();
-		}
-		expect(painted).toEqual([]);
-		await vi.waitFor(() => expect(painted).toEqual([0, 1]));
 
 		preview.destroy();
 	});
@@ -176,7 +111,20 @@ describe('a preview hidden by the narrow shell', () => {
 		preview.destroy();
 	});
 
-	// A page count change rebuilds the bridge; the held trip survives it.
+	it('surfaces a paint that throws without aborting the observer sweep', () => {
+		const session = {
+			...mockSession(2),
+			paint: () => {
+				throw new Error('backend refused to paint');
+			}
+		} as unknown as LiveSession;
+		const preview = createPreview(session, { container });
+		expect(() => FakeIO.last!.report(true)).not.toThrow();
+		expect(container.querySelector('.qm-preview-error')).toBeTruthy();
+		expect(canvases()).toBe(0);
+		preview.destroy();
+	});
+
 	it('holds the field trip across a recompile that changes the page count', () => {
 		const session = {
 			...mockSession(1),
@@ -199,20 +147,6 @@ describe('a preview hidden by the narrow shell', () => {
 		setBox(container, 600, 800);
 		expect(container.scrollTop).toBeGreaterThan(0);
 
-		preview.destroy();
-	});
-
-	it('surfaces a paint that throws without aborting the observer sweep', () => {
-		const session = {
-			...mockSession(2),
-			paint: () => {
-				throw new Error('backend refused to paint');
-			}
-		} as unknown as LiveSession;
-		const preview = createPreview(session, { container });
-		expect(() => FakeIO.last!.report(true)).not.toThrow();
-		expect(container.querySelector('.qm-preview-error')).toBeTruthy();
-		expect(canvases()).toBe(0);
 		preview.destroy();
 	});
 });

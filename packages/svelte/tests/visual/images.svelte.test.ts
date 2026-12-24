@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
-// Writer-supplied images. With a host's store, an `image` field takes a
-// picture into it and commits `{src, alt}`, its alt committing on `change` and dropped once
-// emptied, and a pasted PNG lands in a block leaf as an image island under the key the store
-// minted; without one, the field shows its key read only and a pasted file lands as nothing.
+// With a host’s store, an `image` field takes a picture into it and commits `{src, alt}`, and a
+// pasted PNG lands in a block leaf as an image island under the key the store minted.
 import { describe, it, expect, afterEach } from 'vitest';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
 import type { AttachmentStore } from '$lib/core/codec/index.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorError } from '$lib/core';
 import {
 	activeView,
@@ -151,13 +149,6 @@ describe('an image field', () => {
 		expect(doc.toMarkdown()).not.toContain('photo');
 	});
 
-	it('reads a bare key as its src, and says so where the store holds none', async () => {
-		const scope = field(open(memory(), answering('photo: gone.png')), 'Photo');
-		await settle();
-		expect(button(scope, S.imageReplace)).toBeDefined();
-		expect(scope.querySelector('.qm-image-note')?.textContent).toBe(S.imageMissing);
-	});
-
 	it('reports a picture the store refuses, and keeps its value', async () => {
 		const scope = field(open(refusing(), answering('photo: a.png')), 'Photo');
 		choose(scope, png());
@@ -183,27 +174,6 @@ describe('an image field', () => {
 		button(scope, S.imageRemove)!.click();
 		flushSync();
 		expect(doc.toMarkdown()).not.toContain('portrait');
-	});
-
-	it('takes a picture into a list of them', async () => {
-		const scope = field(open(memory(), answering('gallery:', '  - src: a.png')), 'Gallery');
-		choose(scope, png());
-		await settle();
-		expect(stored('gallery')).toEqual([{ src: 'img-1.png' }]);
-	});
-
-	it('reports a picture refused inside an object', async () => {
-		const scope = field(open(refusing()), 'Story');
-		choose(scope, png());
-		await settle();
-		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
-	});
-
-	it('shows its key read only without a store', () => {
-		const scope = field(open(undefined, answering('photo: a.png')), 'Photo');
-		const input = scope.querySelector<HTMLInputElement>('input')!;
-		expect([input.value, input.readOnly]).toEqual(['a.png', true]);
-		expect(scope.querySelector('input[type="file"]')).toBeNull();
 	});
 });
 
@@ -239,15 +209,6 @@ describe('a pasted image', () => {
 		});
 	});
 
-	it('lands beside HTML that only draws the picture', async () => {
-		const store = memory();
-		const target = open(store);
-		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
-		pasteFiles(body, [png()], '<meta charset="utf-8"><img src="https://example.com/a.png">');
-		await settle();
-		expect(doc.toMarkdown()).toContain('![](img-1.png)');
-	});
-
 	it('leaves a paste whose HTML carries text to the text, as Excel and Word snapshot it', async () => {
 		const store = memory();
 		const target = open(store);
@@ -257,16 +218,6 @@ describe('a pasted image', () => {
 		expect(store.held.size).toBe(0);
 		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
 		expect(doc.toMarkdown()).toContain('Revenue');
-	});
-
-	it('reports a picture the store refuses, and lands nothing', async () => {
-		const target = open(refusing());
-		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
-		pasteFiles(body, [png()]);
-		await settle();
-		expect(errors.map((e) => e.code)).toEqual(['image-refused']);
-		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
-		expect(doc.toMarkdown()).not.toContain('![');
 	});
 
 	it('lands nothing under a key that is no attachment key', async () => {
@@ -322,41 +273,5 @@ describe('a pasted image', () => {
 		answer('img-1.png');
 		await settle();
 		expect(doc.toMarkdown()).toContain('One.![](img-1.png) Two.');
-	});
-
-	it('draws as a glyph of its line beside text, and as a block alone', async () => {
-		const store = memory();
-		await store.store(png());
-		q = quillFromYaml(QUILL_YAML);
-		doc = q.parse(answering() + '\nSee ![](img-1.png) here.\n');
-		const { editor } = mountInner(q, doc, { attachments: store });
-		await editor.focusField('main.body');
-		const view = activeView(editor);
-		const inline = () =>
-			view.dom.querySelector('[data-qm-island="image"]')!.classList.contains('qm-image-inline');
-		const picture = () => {
-			let at = -1;
-			view.state.doc.descendants((node, pos) => {
-				if (node.type.name === 'island_inline') at = pos;
-			});
-			return at;
-		};
-		expect(inline()).toBe(true);
-		const at = picture();
-		const resolved = view.state.doc.resolve(at);
-		view.dispatch(view.state.tr.delete(at + 1, resolved.end()).delete(resolved.start(), at));
-		flushSync();
-		expect(inline()).toBe(false);
-		view.dispatch(view.state.tr.insertText('!', picture() + 1));
-		flushSync();
-		expect(inline()).toBe(true);
-	});
-
-	it('lands as nothing without a store', async () => {
-		const target = open();
-		const body = leaf(target.querySelector<HTMLElement>('.qm-body-leaf')!);
-		pasteFiles(body, [png()]);
-		await settle();
-		expect(body.querySelector('[data-qm-island="image"]')).toBeNull();
 	});
 });

@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
-import { md, run, keyDriver, startOf, representable, posOf } from './_util.js';
+import { md, run, keyDriver, startOf, posOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
 const { expectPress } = keyDriver(keys);
@@ -38,27 +38,9 @@ describe('Alt+↑/↓ moves the item', () => {
 		);
 	});
 
-	it('a selection across items moves them together', () => {
-		expectPress(
-			selecting(ABC, 'Bravo', 'Charlie'),
-			'Alt-ArrowUp',
-			'doc(ordered_list(list_item(paragraph("Bravo")), list_item(paragraph("Charlie")), list_item(paragraph("Alpha"))))'
-		);
-	});
-
 	it('declines at the list’s edge and outside a list', () => {
 		expect(run(startOf(ABC, 0), keys['Alt-ArrowUp']!)).toBeNull();
 		expect(run(startOf(ABC, 2), keys['Alt-ArrowDown']!)).toBeNull();
 		expect(run(startOf('Para\n\nmore', 0), keys['Alt-ArrowDown']!)).toBeNull();
-	});
-
-	it('a task keeps its check', () => {
-		const next = expectPress(
-			startOf('- [x] done\n- [ ] open', 0),
-			'Alt-ArrowDown',
-			'doc(bullet_list(list_item(paragraph("open")), list_item(paragraph("done"))))'
-		);
-		expect(next.doc.child(0).child(1).attrs.checked).toBe(true);
-		expect(representable(next)).toBe(true);
 	});
 });

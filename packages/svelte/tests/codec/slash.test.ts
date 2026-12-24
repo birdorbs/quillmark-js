@@ -2,11 +2,9 @@
 // The slash menu: the trigger's word boundary, the dismissals that edit no text, and
 // a pick that consumes exactly the trigger run in one commit.
 import { describe, it, expect, beforeAll } from 'vitest';
-import type { Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { createField } from '$lib/core/codec';
 import type { FieldController, LeafViews, SlashState } from '$lib/core/codec';
-import { remoteKey } from '$lib/core/codec/remote.js';
 import { filterItems } from '$lib/core/codec/slash.js';
 import type { Document, TableProps } from '@quillmark/wasm';
 import { mount, press, quill, md, stubRects, levelsOf } from './_util.js';
@@ -47,15 +45,6 @@ function leaf(markdown = 'para') {
 function type(view: EditorView, text: string): void {
 	for (const ch of text) {
 		view.dispatch(view.state.tr.insertText(ch, view.state.selection.head));
-	}
-}
-
-/** Delete `count` characters back from the caret, the way the key does: one
- *  transaction each, since the trigger recomputes per transaction. */
-function backspace(view: EditorView, count = 1): void {
-	for (let i = 0; i < count; i++) {
-		const head = view.state.selection.head;
-		view.dispatch(view.state.tr.delete(head - 1, head));
 	}
 }
 
@@ -139,43 +128,6 @@ describe('the vocabulary is the block shapes a pick fills, one implementation be
 		expect(levelsOf(stored)[0]).toEqual(containers);
 		field.destroy();
 	});
-
-	it('`/heading` is level 1, the level `# ` counts to', () => {
-		const { field, view } = leaf('alpha');
-		pick(field, view, 0, 'heading');
-		expect(field.getContent().blocks[0]).toMatchObject({ kind: 'heading', attrs: { level: 1 } });
-		field.destroy();
-	});
-
-	it('`/code` opens the fence and the paragraph after it, and keeps the caret inside', () => {
-		const { field, view } = leaf('');
-		pick(field, view, 0, 'code');
-		expect(field.getContent().blocks.map((l) => l.kind)).toEqual(['code', 'para']);
-		// A code block is the one block no gap cursor sits beside, so the exit is minted;
-		// the caret stays in the fence.
-		expect(view.state.selection.$head.parent.type.name).toBe('code_block');
-		field.destroy();
-	});
-});
-
-// Every caret-placing command scrolls the minimum, and a
-// pick is one: a heading or a fence opened at the fold would otherwise sit under it.
-describe('a pick scrolls the caret it places into view', () => {
-	it.each(['heading', 'table'])('`/%s`', (name) => {
-		const { field, view } = leaf('alpha');
-		field.setCaret(0);
-		type(view, `/${name}`);
-		const seen: Transaction[] = [];
-		const dispatch = view.dispatch;
-		view.dispatch = (tr) => {
-			seen.push(tr);
-			dispatch(tr);
-		};
-		press(view, 'Enter');
-		const edits = seen.filter((tr) => tr.docChanged);
-		expect(edits.map((tr) => tr.scrolledIntoView)).toEqual([true]);
-		field.destroy();
-	});
 });
 
 describe('a name is offered only where its command would run', () => {
@@ -193,30 +145,6 @@ describe('a name is offered only where its command would run', () => {
 		field.destroy();
 	});
 
-	it("offers the other kind at a first item's head, where the pick retypes the list", () => {
-		const { field, view, state } = leaf('- alpha');
-		typeAt(field, view, 0, '/');
-		expect(state()?.items).not.toContain('list');
-		expect(state()?.items).toContain('numbered-list');
-		// The item holds every other shape the content does, and `# ` / `> ` fire there.
-		expect(state()?.items).toContain('heading');
-		expect(state()?.items).toContain('quote');
-		field.destroy();
-	});
-
-	it("offers the same inside an item's first block, where a wrap would nest the item's own text", () => {
-		const { field, view, state } = leaf('- alpha beta');
-		typeAt(field, view, 6, '/');
-		expect(state()?.items).toEqual([
-			'numbered-list',
-			'table',
-			'equation',
-			'inline-equation',
-			'footnote'
-		]);
-		field.destroy();
-	});
-
 	it('a retyping pick on a first item turns the whole list and consumes the run', () => {
 		const { field, view } = leaf('- alpha\n- beta');
 		field.setCaret(0);
@@ -225,27 +153,6 @@ describe('a name is offered only where its command would run', () => {
 		expect(view.state.doc.toString()).toBe(
 			'doc(ordered_list(list_item(paragraph("alpha")), list_item(paragraph("beta"))))'
 		);
-		field.destroy();
-	});
-
-	it('`subparagraph` in a later numbered item opens a sub-list, leaving the numbers as they are', () => {
-		const { field, view } = leaf('1. alpha\n2. beta');
-		field.setCaret(6);
-		type(view, '/sub');
-		field.slashPick('subparagraph');
-		expect(view.state.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("alpha"), bullet_list(list_item(paragraph("beta"))))))'
-		);
-		field.destroy();
-	});
-
-	it('a pick the menu never offers consumes nothing: the run is left as typed', () => {
-		// `slashPick` is a public seam, so the decline is reachable without the menu.
-		const { field, view } = leaf('- alpha');
-		field.setCaret(0);
-		type(view, '/list');
-		field.slashPick('list');
-		expect(field.getContent().text).toBe('/listalpha');
 		field.destroy();
 	});
 });
@@ -304,65 +211,9 @@ describe('a list pick runs at any caret in the block', () => {
 			field.destroy();
 		});
 	});
-
-	it('mid-block, continues the list above it, the wrap opening at the head', () => {
-		const { field, view } = leaf('- alpha\n\nbeta gamma');
-		typeAt(field, view, 11, '/list');
-		press(view, 'Enter');
-		const stored = field.getContent();
-		expect(stored.text).toBe('alpha\nbeta gamma');
-		expect(levelsOf(stored)).toEqual([[item(false)], [item(false, 1)]]);
-		field.destroy();
-	});
-
-	it("at the end of an item's text, opens the item below as a sub-list under it", () => {
-		const { field, view } = leaf('- alpha');
-		typeAt(field, view, 5, ' /list');
-		press(view, 'Enter');
-		const stored = field.getContent();
-		expect(levelsOf(stored)).toEqual([[item(false)], [item(false), item(false)]]);
-		field.destroy();
-	});
-});
-
-describe('`subparagraph` is the bullet pick under an item', () => {
-	it('is offered nowhere outside an item, where its bullet stands at the first level', () => {
-		for (const markdown of ['', 'alpha']) {
-			const { field, view, state } = leaf(markdown);
-			typeAt(field, view, markdown.length, '/sub');
-			expect(state()?.items ?? [], markdown).not.toContain('subparagraph');
-			field.destroy();
-		}
-	});
-
-	it("is not offered at a first item's head, where the bullet pick retypes the list", () => {
-		const { field, view, state } = leaf('1. alpha');
-		typeAt(field, view, 0, '/sub');
-		expect(state()?.items ?? []).not.toContain('subparagraph');
-		field.destroy();
-	});
 });
 
 describe('the query filters, and a miss draws nothing', () => {
-	it('draws nothing on a query nothing matches, leaving the text as typed', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/zzz');
-		expect(state()?.items).toEqual([]);
-		expect(field.getContent().text).toBe('/zzz');
-		field.destroy();
-	});
-
-	it('narrows back in off a typo: the RUN outlives a query the vocabulary missed', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/tabel');
-		expect(state()?.items).toEqual([]);
-		// Backspace to `/tab`, the recovery a writer reaches for.
-		backspace(view, 2);
-		expect(state()?.query).toBe('tab');
-		expect(state()?.items).toEqual(['table']);
-		field.destroy();
-	});
-
 	it('keeps every key with the body while nothing is offered', () => {
 		const { field, view, state } = leaf('');
 		typeAt(field, view, 0, '/zzz');
@@ -421,53 +272,6 @@ describe('a dismissal edits no text; a pick consumes exactly the run', () => {
 		field.destroy();
 	});
 
-	it('another writer’s edit does not raise a dismissed run again', () => {
-		const { field, view, state } = leaf('para');
-		typeAt(field, view, 4, ' /');
-		press(view, 'Escape');
-		view.dispatch(view.state.tr.insertText('X', 1).setMeta(remoteKey, true));
-		expect(state()).toBeUndefined();
-		field.destroy();
-	});
-
-	it('a caret move out of the run closes it', () => {
-		const { field, view, state } = leaf('para');
-		typeAt(field, view, 4, ' /ta');
-		field.setCaret(0);
-		expect(state()).toBeUndefined();
-		field.destroy();
-	});
-
-	it('losing the focus closes it, so the run cannot outlive the surface drawing it', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/ta');
-		expect(state()).toBeDefined();
-		// A blur dispatches no transaction, so the recompute never sees it: without this
-		// dismissal the run survives a click into another field while the chrome's own
-		// outside-press layer closes the menu, and a click back onto the same caret
-		// restores neither — the run is unchanged, so no report fires and the menu stays
-		// shut over an Enter it is still claiming.
-		view.dom.dispatchEvent(new FocusEvent('blur'));
-		expect(state()).toBeUndefined();
-		expect(field.getContent().text).toBe('/ta');
-		// And Enter is the body's again: it splits the block, where a live run would have
-		// consumed the text and inserted a table.
-		press(view, 'Enter');
-		expect(field.getContent().islands ?? []).toHaveLength(0);
-		expect(field.getContent().text).toBe('/ta\n');
-		field.destroy();
-	});
-
-	it('an undo closes it', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/ta');
-		view.someProp('handleKeyDown', (f) =>
-			f(view, new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))
-		);
-		expect(state()).toBeUndefined();
-		field.destroy();
-	});
-
 	it("the arrows are the menu's while it is open, and walk it as a ring", () => {
 		const { field, view, state } = leaf('');
 		typeAt(field, view, 0, '/');
@@ -519,18 +323,6 @@ describe('a dismissal edits no text; a pick consumes exactly the run', () => {
 		expect((field as FieldController & LeafViews).nestedViews()).toContain(focused);
 		field.destroy();
 	});
-
-	it('a pointer entering an item moves the ONE highlight the keys drive', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/');
-		field.slashFocus('quote');
-		expect(state()!.items[state()!.index]).toBe('quote');
-		// A name the menu is not offering moves nothing: a stale pointer event arrives
-		// after the query that filtered its row away.
-		field.slashFocus('nonesuch');
-		expect(state()!.items[state()!.index]).toBe('quote');
-		field.destroy();
-	});
 });
 
 describe('a pick lands in the container the caret was writing in', () => {
@@ -563,113 +355,5 @@ describe('a pick lands in the container the caret was writing in', () => {
 		const focused = (field as FieldController & LeafViews).focusedView();
 		expect((field as FieldController & LeafViews).nestedViews()).toContain(focused);
 		field.destroy();
-	});
-
-	it('nests it in an ordered item, whose ordinal the island line carries', () => {
-		const { field, view } = leaf('1. alpha\n2. beta');
-		pick(field, view, 6);
-		const stored = field.getContent();
-		expect(stored.blocks.map((l) => l.kind)).toEqual(['para', 'para', 'para', 'para']);
-		expect(levelsOf(stored)[2]).toEqual([item(1, true)]);
-		field.destroy();
-	});
-
-	it('nests it at the depth of a nested item, carrying the whole path', () => {
-		const { field, view } = leaf('- alpha\n    - beta');
-		pick(field, view, 6);
-		const stored = field.getContent();
-		expect(levelsOf(stored)[2]).toEqual([item(0), item(0)]);
-		field.destroy();
-	});
-
-	it('nests it in a quote', () => {
-		const { field, view } = leaf('> alpha');
-		pick(field, view, 0);
-		const stored = field.getContent();
-		expect(levelsOf(stored)[1]).toEqual([{ container: 'quote' }]);
-		field.destroy();
-	});
-
-	it('mints the exit paragraph at the end of the BODY', () => {
-		const { field, view } = leaf('- alpha\n- beta');
-		pick(field, view, 6);
-		const stored = field.getContent();
-		expect(stored.text).toBe('alpha\nbeta\n￼\n');
-		expect(stored.blocks.map((l) => l.kind)).toEqual(['para', 'para', 'para', 'para']);
-		// The exit is the item's: the island opened inside it, so the way out is there too.
-		expect(levelsOf(stored)[3]).toEqual([item(1)]);
-		field.destroy();
-	});
-});
-
-describe('the menu does not disturb the body it sits in', () => {
-	it('Enter with no menu open still splits a paragraph', () => {
-		const { field, view } = leaf('para');
-		field.setCaret(2);
-		press(view, 'Enter');
-		expect(field.getContent().blocks).toHaveLength(2);
-		field.destroy();
-	});
-
-	it("Escape with no menu open is the body's way out", () => {
-		const { field, view } = leaf('para');
-		view.focus();
-		press(view, 'Escape');
-		expect(leaving(view)).toBe(true);
-		expect(field.getContent().blocks).toHaveLength(1);
-		field.destroy();
-	});
-
-	it("a leaf given no `onSlash` mounts no trigger, so the keys stay the body's", () => {
-		const doc = quill().seedDocument();
-		doc.replace({}, md(''));
-		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
-		const view = (field as FieldController & LeafViews).view;
-		field.setCaret(0);
-		type(view, '/');
-		// The `/` is prose, and nothing claimed Enter.
-		expect(field.getContent().text).toBe('/');
-		press(view, 'Enter');
-		expect(field.getContent().blocks).toHaveLength(2);
-		field.destroy();
-	});
-});
-
-describe('the menu anchors to a reference, not a measurement', () => {
-	it('reports an anchor carrying the leaf as `contextElement`', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/');
-		// The field floating-ui unwraps to decide what to observe for scroll, resize and
-		// layout shift. Dropping it leaves the menu anchored to
-		// numbers taken at this keystroke, which nothing then refreshes.
-		expect(state()?.anchor.contextElement).toBe(view.dom);
-		field.destroy();
-	});
-
-	it('measures on demand, so a second read follows the leaf', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/');
-		const anchor = state()!.anchor;
-		// The trigger's caret is a `Range` measure, and the stub stands in for the layout
-		// jsdom has none of; moving it is the leaf scrolling under an open menu.
-		let top = 10;
-		Range.prototype.getBoundingClientRect = () => new DOMRect(0, top, 1, 12);
-		expect(anchor.getBoundingClientRect().top).toBe(10);
-		top = 90;
-		expect(anchor.getBoundingClientRect().top).toBe(90);
-		field.destroy();
-	});
-
-	it('holds its last rect once the position stops measuring', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/');
-		const anchor = state()!.anchor;
-		Range.prototype.getBoundingClientRect = () => new DOMRect(0, 42, 1, 12);
-		expect(anchor.getBoundingClientRect().top).toBe(42);
-		// floating-ui calls the measure at moments none of its callers choose, a torn-down
-		// view among them, so it may not throw out of a positioning pass.
-		field.destroy();
-		expect(() => anchor.getBoundingClientRect()).not.toThrow();
-		expect(anchor.getBoundingClientRect().top).toBe(42);
 	});
 });

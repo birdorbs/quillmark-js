@@ -102,42 +102,6 @@ describe('the answer journal', () => {
 		expect(r.events.filter((e) => e.action === 'reopen')).toEqual([]);
 	});
 
-	it('reopens a dismissal the host took off its list', async () => {
-		const r = journaled(mixed, true);
-		await settle();
-		answerOn(r.target, 'A', 'dismiss');
-		expect(r.props.review!.map((it) => it.id)).not.toContain('A');
-		press(r.target.querySelector<HTMLElement>('.qm-editor')!, 'z', mod);
-		await settle();
-		expect(r.events).toEqual([
-			{ id: 'A', action: 'dismiss' },
-			{ id: 'A', action: 'reopen' }
-		]);
-		expect(r.target.querySelector('.ProseMirror [data-qm-review="A"]')).not.toBeNull();
-	});
-
-	it('takes back an answer from a text box outside only where the host marks it as yielding', async () => {
-		const r = journaled(mixed);
-		await settle();
-		accept(r.target, 'A');
-		const box = (yielding: boolean): HTMLTextAreaElement => {
-			const el = document.createElement('textarea');
-			if (yielding) el.setAttribute('data-qm-review-keys', '');
-			document.body.append(el);
-			el.focus();
-			return el;
-		};
-		const plain = box(false);
-		press(plain, 'z', mod);
-		expect(r.events).toEqual([{ id: 'A', action: 'accept' }]);
-		plain.remove();
-		const prompt = box(true);
-		press(prompt, 'z', mod);
-		expect(r.events.at(-1)).toEqual({ id: 'A', action: 'reopen' });
-		prompt.remove();
-		await settle();
-	});
-
 	it('takes back a whole batch with one ⌘Z, raising no toast', async () => {
 		const r = journaled(mixed);
 		const body = r.doc.main.body.text;

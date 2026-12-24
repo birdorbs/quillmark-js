@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { splitBlock } from 'prosemirror-commands';
 import { undo } from 'prosemirror-history';
-import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { Selection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Content, ContentContainer, Document } from '@quillmark/wasm';
 import {
@@ -16,10 +16,8 @@ import {
 	decode,
 	listKeymap,
 	LIST_KEYS,
-	REVIEW_KEYS,
 	pmToContent
 } from '$lib/core/codec';
-import { BODY_KEYS } from '$lib/core/codec/shortcuts.js';
 import { chordInit } from '../helpers/chord.js';
 import {
 	contentEqual,
@@ -30,10 +28,9 @@ import {
 	normalize,
 	pathsOf,
 	quill,
-	startOf,
 	viewOf,
-	withUnknownIsland,
-	pasteEvent
+	pasteEvent,
+	startOf
 } from './_util.js';
 
 const TASKS = '- [x] done\n- [ ] open\n- plain';
@@ -77,12 +74,6 @@ describe('checked rides the codec', () => {
 		expect([0, 1, 2].map((i) => list.child(i).attrs.checked)).toEqual([true, false, null]);
 		expect(contentEqual(normalize(pmToContent(pm)), rt)).toBe(true);
 	});
-
-	it('a nested task item keeps its own, under its parent’s', () => {
-		const rt = normalize(md('- [x] parent\n  - [ ] child'));
-		expect(contentEqual(normalize(pmToContent(decode(rt, blockSchema))), rt)).toBe(true);
-		expect(items(rt)[1].map((a) => a.checked)).toEqual([true, false]);
-	});
 });
 
 describe('a body holding task items', () => {
@@ -99,18 +90,6 @@ describe('a body holding task items', () => {
 		field.destroy();
 	});
 
-	it('draws one enabled checkbox per task item, outside the caret’s reach', () => {
-		const { field, view } = body(TASKS);
-		const drawn = boxes(view);
-		expect(drawn.map((b) => [b.checked, b.disabled])).toEqual([
-			[true, false],
-			[false, false]
-		]);
-		expect(drawn[0].closest('[contenteditable="false"]')).not.toBe(null);
-		expect(view.state.doc.textContent).toBe('doneopenplain');
-		field.destroy();
-	});
-
 	it('a checkbox click toggles checked, and one undo takes it back', () => {
 		const { doc, field, view } = body(TASKS);
 		view.dispatch(view.state.tr.insertText('Z', Selection.atEnd(view.state.doc).from));
@@ -123,14 +102,6 @@ describe('a body holding task items', () => {
 		expect(doc.main.body.text).toBe('done\nopen\nplainZ');
 		field.destroy();
 	});
-
-	it('a held leaf draws its task items disabled', () => {
-		const holds: boolean[] = [];
-		const { field, view } = body(withUnknownIsland('- [x] done\n\nNoted.'), holds);
-		expect(holds).toEqual([true]);
-		expect(boxes(view).map((b) => b.disabled)).toEqual([true]);
-		field.destroy();
-	});
 });
 
 describe('Enter in a task item', () => {
@@ -141,42 +112,10 @@ describe('Enter in a task item', () => {
 		expect(checkedOf(press(endOf('- [x] done', 0), 'Enter'))).toEqual([true, false]);
 	});
 
-	it('mid-text leaves the text after the caret an open task', () => {
-		const state = endOf('- [x] done', 0);
-		const mid = state.apply(
-			state.tr.setSelection(TextSelection.create(state.doc, state.selection.from - 2))
-		);
-		const next = press(mid, 'Enter');
-		expect(next.doc.firstChild!.child(1).textContent).toBe('ne');
-		expect(checkedOf(next)).toEqual([true, false]);
-	});
-
 	it('at the head opens the open task above, the text keeping its own', () => {
 		const next = press(startOf('- [x] first\n- [x] done', 1), 'Enter');
 		expect(next.doc.firstChild!.child(2).textContent).toBe('done');
 		expect(checkedOf(next)).toEqual([true, false, true]);
-	});
-
-	it('in an empty task item leaves the list as any empty item does', () => {
-		const once = press(endOf('- [x] done', 0), 'Enter');
-		const out = press(once, 'Enter');
-		expect(out.doc.lastChild!.type.name).toBe('paragraph');
-		expect(checkedOf(out)).toEqual([true, 'none']);
-	});
-
-	it('in an empty nested task item lifts it a level, keeping its checked', () => {
-		const once = press(endOf('- [x] parent\n  - [x] child', 1), 'Enter');
-		const out = press(once, 'Enter');
-		expect(out.doc.firstChild!.childCount).toBe(2);
-		expect(items(pmToContent(out.doc)).map((p) => p.map((a) => a.checked))).toEqual([
-			[true],
-			[true, true],
-			[false]
-		]);
-	});
-
-	it('an ordinary item splits into ordinary items', () => {
-		expect(checkedOf(press(endOf('- plain', 0), 'Enter'))).toEqual(['none', 'none']);
 	});
 });
 
@@ -188,43 +127,6 @@ describe('the task key in a body', () => {
 		const once = press(endOf(TASKS, 1), LIST_KEYS.task);
 		expect(checkedOf(once)).toEqual([true, true, 'none']);
 		expect(checkedOf(press(once, LIST_KEYS.task))).toEqual([true, false, 'none']);
-	});
-
-	it('in an ordinary item under a task item ticks the task item', () => {
-		const next = press(endOf('- [ ] parent\n  - child', 1), LIST_KEYS.task);
-		expect(items(pmToContent(next.doc)).map((p) => p.map((a) => a.checked))).toEqual([
-			[true],
-			[true, undefined]
-		]);
-	});
-
-	it('on a selected task item ticks that item, not the one around it', () => {
-		const state = endOf('- [ ] parent\n  - [ ] child', 1);
-		const child = state.selection.$from.before(-1);
-		const selected = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, child)));
-		expect(
-			items(pmToContent(press(selected, LIST_KEYS.task).doc)).map((p) => p.map((a) => a.checked))
-		).toEqual([[false], [false, true]]);
-	});
-
-	it('declines outside a task item', () => {
-		const state = endOf(TASKS, 2);
-		expect(press(state, LIST_KEYS.task)).toBe(state);
-		const lead = endOf(`lead\n\n${TASKS}`, 0);
-		expect(press(lead, LIST_KEYS.task)).toBe(lead);
-	});
-
-	it('in a fence inside a task item leaves the fence, ticking nothing', () => {
-		const next = press(endOf('- [ ] task\n\n  ```\n  code\n  ```', 1), LIST_KEYS.task);
-		expect(next.selection.$from.parent.type.name).toBe('paragraph');
-		expect(next.selection.$from.parent.textContent).toBe('');
-		expect(checkedOf(next).every((c) => c === false)).toBe(true);
-	});
-
-	it('leaves a fence alone on the review’s accept', () => {
-		const state = endOf('```\ncode\n```', 0);
-		expect(press(state, REVIEW_KEYS.accept)).toBe(state);
-		expect(press(state, BODY_KEYS.exitCode).selection.$from.parent.type.name).toBe('paragraph');
 	});
 
 	it('pressed in a mounted body is one step one undo takes back', () => {

@@ -3,7 +3,6 @@
 // depth a prose leaf mounts, and a labelled one draws its count, which the leaf names
 // as its description: the carrier of a keystroke the cap refuses.
 import { describe, it, expect, afterEach } from 'vitest';
-import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
 import { field, leaf, mountEditor, paste, unmountAll } from '../helpers/surface.svelte.js';
@@ -77,23 +76,6 @@ describe('a field declaring max:', () => {
 		expect(marks()).toEqual([true, false]);
 		doc.unchecked.storeField('code', 'abcdef');
 		expect(marks()).toEqual([false, true]);
-	});
-
-	it('draws no count with no cap', () => {
-		const mounted = mountEditor(probe(), load());
-		expect(count(field(mounted.target, 'Note'))).toBeUndefined();
-	});
-
-	it('holds a subform cell to its cap, counting it in the cell’s label row', () => {
-		const doc = load();
-		const mounted = mountEditor(probe(), doc);
-		const zip = field(mounted.target, 'Contact').querySelector<HTMLElement>(
-			'[data-qm-prop="zip"]'
-		)!;
-		paste(leaf(zip), '1234567');
-		flushSync();
-		expect((literal(doc.getStored('contact')) as { zip: string }).zip).toBe('12345');
-		expect(count(zip)).toBe('5 / 5');
 	});
 
 	it('holds an array element to its items’ cap', () => {

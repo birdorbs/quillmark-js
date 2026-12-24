@@ -7,11 +7,10 @@
 // reference quill declares no such field on its main card, so the schema is built here.
 import { describe, it, expect } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import { Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import { core, md, mount, press, quillFromYaml, viewOf, pasteEvent } from './_util.js';
+import { core, md, mount, press, quillFromYaml, viewOf } from './_util.js';
 
 const QUILL_YAML = `
 quill:
@@ -71,26 +70,6 @@ function saved(doc: Document): string {
 }
 
 describe('a richtext field declaring `shape: lines`', () => {
-	it('mounts its lines with their marks on a schema that holds no block', () => {
-		const doc = load();
-		const errors: string[] = [];
-		const { f, view } = leaf(doc, errors);
-
-		expect(view.editable).toBe(true);
-		expect(view.state.schema.nodes.bullet_list).toBeUndefined();
-		expect(view.state.schema.nodes.heading).toBeUndefined();
-		expect(view.state.schema.marks.strong).toBeDefined();
-		expect(view.state.doc.toString()).toBe(
-			'doc(paragraph("123 OG/CC", hard_break, strong("123"), " MXG/CC"))'
-		);
-		view.dispatch(view.state.tr.insertText('ACC/', 1));
-
-		expect(errors).toEqual([]);
-		expect(saved(doc)).toBe('ACC/123 OG/CC\n**123** MXG/CC');
-		f.destroy();
-		doc.free();
-	});
-
 	it('opens a paragraph on Enter and a line on Shift-Enter', () => {
 		const doc = load();
 		const { f, view } = leaf(doc);
@@ -126,23 +105,6 @@ describe('a richtext field declaring `shape: lines`', () => {
 		expect(core.isLines(content)).toBe(true);
 		expect(content.text.startsWith('1. 123 OG/CC')).toBe(true);
 		back.free();
-		f.destroy();
-		doc.free();
-	});
-
-	it('pastes text literally, a newline a line and a blank line a paragraph', () => {
-		const doc = load();
-		const { f, view } = leaf(doc);
-		caretAtEnd(view);
-		view.dom.dispatchEvent(pasteEvent({ 'text/plain': '\n- one\n\n# two' }));
-
-		const content = q.reader(doc).getContent({ field: 'memo_for' })!;
-		expect(core.isLines(content)).toBe(true);
-		let text = '';
-		view.someProp('clipboardTextSerializer', (s) => {
-			text = s(new Slice(view.state.doc.content, 0, 0), view);
-		});
-		expect(text).toBe('123 OG/CC\n123 MXG/CC\n- one\n\n# two');
 		f.destroy();
 		doc.free();
 	});

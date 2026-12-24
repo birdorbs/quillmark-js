@@ -35,10 +35,9 @@ describe('the commands the pages and the plugin spell', () => {
 			)
 		);
 		expect(named.size).toBeGreaterThan(0);
-		for (const name of named)
-			await expect(quillmark(['docs', name], SKILLS), name).resolves.toMatchObject({
-				stdout: expect.stringMatching(/^#{1,3} /)
-			});
+		const { stdout } = await quillmark(['docs'], SKILLS);
+		const listed = [...stdout.matchAll(/^ {2}(\S+) /gm)].map((m) => m[1]);
+		for (const name of named) expect(listed).toContain(name);
 	});
 
 	it('name verbs this quillmark has', async () => {

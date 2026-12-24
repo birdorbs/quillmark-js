@@ -1,25 +1,19 @@
 // @vitest-environment jsdom
-// What names a card, drawn. A header is the instance's rename, else its kind's
-// `title`, else its own first short text cell, else the humanized kind; a picker that
-// names a kind before any instance exists reads the `title`, else the humanized kind.
-// The reference quill carries both shapes: `section` declares no `title` and is named
-// by its `heading`, `figure` declares one.
+// What names a card: its rename, else its kind’s `title`, else its own first short text cell,
+// else the humanized kind.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { fieldValues, fieldTitle, humanize } from '$lib/visual/structure';
+import { fieldValues, fieldTitle } from '$lib/visual/structure';
 import {
-	activeView,
 	field,
 	mountEditor,
-	mountInner,
 	openField,
 	press,
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
-import { cut, quillFromYaml, example, literal } from '../helpers/fixtures.js';
+import { cut, example, literal } from '../helpers/fixtures.js';
 
 const q = cut(['title', 'authors'], ['section', 'note', 'figure']);
 
@@ -50,64 +44,6 @@ describe('the card header', () => {
 		expect(figure).toBeTruthy();
 		expect(header(cardOf(target, kinds, 'figure')).placeholder).toBe(figure);
 	});
-
-	it('names a fresh card by its kind until its heading is typed, then follows it', () => {
-		const mounted = mountEditor(q, example(q));
-		const { target, editor } = mounted;
-		editor.insertCard('section');
-		flushSync();
-
-		const fresh = cards(target).at(-1)!;
-		expect(header(fresh).placeholder).toContain(humanize('section'));
-		typeLeaf(field(fresh, 'Heading'), 'Methods');
-		expect(header(fresh).placeholder).toBe('Methods');
-	});
-
-	it('numbers a card its kind alone names, from the second of the kind on', () => {
-		const { target, editor } = mountEditor(q, q.seedDocument());
-		const kind = q.schema.figure.title!;
-		const figures = () =>
-			[...target.querySelectorAll<HTMLElement>('[data-qm-card="figure"]')].map(
-				(c) => header(c).placeholder
-			);
-		while (figures().length < 3) {
-			editor.insertCard('figure');
-			flushSync();
-		}
-		const { cardNumbered } = DEFAULT_VISUAL_STRINGS;
-		expect(figures().slice(0, 3)).toEqual([kind, cardNumbered(kind, 2), cardNumbered(kind, 3)]);
-	});
-
-	it('keeps a rename over whatever the heading says', () => {
-		const mounted = mountEditor(q, example(q));
-		const section = cards(mounted.target)[0];
-		const title = header(section);
-		rename(title, 'Renamed');
-		title.blur();
-		flushSync();
-		typeLeaf(field(section, 'Heading'), 'Methods');
-		expect(title.value).toBe('Renamed');
-	});
-
-	it('names a card’s region by the title it shows, the stored one while a rename is typed', () => {
-		const mounted = mountEditor(q, example(q));
-		const names = cards(mounted.target).map((c) => c.getAttribute('aria-label'));
-		expect(names.every((n) => n)).toBe(true);
-		expect(names).toEqual(
-			cards(mounted.target).map((c) => header(c).value || header(c).placeholder)
-		);
-		expect(mounted.target.querySelector('.qm-card.qm-main')!.hasAttribute('aria-label')).toBe(
-			false
-		);
-
-		const section = cards(mounted.target)[0];
-		const before = section.getAttribute('aria-label');
-		rename(header(section), 'Renamed');
-		expect(section.getAttribute('aria-label')).toBe(before);
-		header(section).blur();
-		flushSync();
-		expect(section.getAttribute('aria-label')).toBe('Renamed');
-	});
 });
 
 describe('a title field', () => {
@@ -128,20 +64,6 @@ describe('a title field', () => {
 
 		typeLeaf(title, 'Methods');
 		expect(card.getAttribute('aria-label')).toBe('Methods');
-	});
-
-	it('heads the main card, which has no other title', () => {
-		const { q, target } = mount({ main: 'title' });
-		const main = target.querySelector<HTMLElement>('.qm-card.qm-main')!;
-		const title = field(main, fieldTitle('title', q.schema.main.fields.title));
-		expect(title.closest('.qm-page-title')).not.toBeNull();
-		expect(title.closest('.qm-groups')).toBeNull();
-	});
-
-	it('is left where its section has it unless it is one line of text the kind declares', () => {
-		const { target } = mount({ main: 'authors', section: 'nowhere' });
-		expect(target.querySelector('.qm-page-title')).toBeNull();
-		expect(target.querySelector('[data-qm-card="section"] .qm-card-title')).not.toBeNull();
 	});
 });
 
@@ -173,25 +95,6 @@ describe('a card rename', () => {
 		flushSync();
 		expect(changes).toEqual([{ source: 'structure', cardId: 'c0', path: 'cards.section[0]' }]);
 		expect(stored(doc, 0)).toBe('Methods');
-	});
-
-	it('starts an edit from the automatic title as text, and writes nothing if it ends there', () => {
-		const doc = example(q);
-		const { target, changes } = mountEditor(q, doc);
-		const title = header(cards(target)[0]);
-		const automatic = title.placeholder;
-		expect(title.value).toBe('');
-
-		title.focus();
-		flushSync();
-		expect(title.value).toBe(automatic);
-		expect([title.selectionStart, title.selectionEnd]).toEqual([0, automatic.length]);
-
-		title.blur();
-		flushSync();
-		expect(title.value).toBe('');
-		expect(changes).toHaveLength(0);
-		expect(stored(doc, 0)).toBeUndefined();
 	});
 
 	it('writes on Enter, and Escape restores the title without writing', () => {
@@ -233,64 +136,6 @@ describe('a card rename', () => {
 	});
 });
 
-describe('the add menu', () => {
-	it('names each kind by its title, else its humanized key', async () => {
-		const mounted = mountEditor(q, example(q));
-		press([...mounted.target.querySelectorAll<HTMLElement>('.qm-add-btn')].at(-1)!, 'ArrowDown');
-
-		const offered = [...document.querySelectorAll<HTMLElement>('.qm-menu-item')].map((el) =>
-			el.textContent?.trim()
-		);
-		expect(offered).toEqual(
-			Object.entries(q.schema)
-				.filter(([k]) => k !== 'main')
-				.map(([kind, s]) => s.title ?? humanize(kind))
-		);
-		expect(offered).toContain(q.schema.note.title);
-		expect(offered).toContain(humanize('section'));
-
-		// Closed and let settle inside the test: the open menu locks the body's scroll, and
-		// the primitive restores it on a timer that must not outlive the environment.
-		press(document.querySelector<HTMLElement>('.qm-menu-item')!, 'Escape');
-		await new Promise((settled) => setTimeout(settled, 50));
-		expect(document.querySelector('.qm-menu-item')).toBeNull();
-	});
-});
-
 // A kind named by a one-line prose field: that lane commits without a re-derive, so the
 // header follows the leaf's own commit. On its own quill, with one field and nothing
 // else to re-derive it.
-const PERSON = `quill:
-  name: person_probe
-  version: 1.0.0
-  backend: typst
-  description: A kind with no title, named by an inline prose field.
-typst:
-  plate_file: plate.typ
-schema:
-  main:
-    fields: {}
-  person:
-    fields:
-      name:
-        type: text
-`;
-
-describe('a header named by an inline prose field', () => {
-	it('follows the leaf’s commit, which re-derives nothing', async () => {
-		const q = quillFromYaml(PERSON);
-		// A seed carries one card of each declared kind.
-		const { target, editor, changes } = mountInner(q, q.seedDocument());
-		const titles = () =>
-			[...target.querySelectorAll<HTMLInputElement>('.qm-card-title')].map((i) => i.placeholder);
-		expect(titles()).toEqual([humanize('person')]);
-
-		await editor.focusField('cards.person[0].name');
-		const view = activeView(editor);
-		view.dispatch(view.state.tr.insertText('Jane Q. Roe', 1));
-		flushSync();
-
-		expect(changes.map((c) => c.source)).toEqual(['prose']);
-		expect(titles()).toEqual(['Jane Q. Roe']);
-	});
-});

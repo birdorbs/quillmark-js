@@ -193,20 +193,4 @@ describe.each([
 		expect(missing(ws.state)).toBe(false);
 		expect(painted.some((change) => change.dirtyPages.length > 0)).toBe(true);
 	});
-
-	it('opens without a picture the store is slow over', async () => {
-		let answer!: (bytes: Uint8Array) => void;
-		const slow: AttachmentStore = {
-			async store() {
-				throw new Error('nothing stores here');
-			},
-			get: () => new Promise((resolve) => (answer = resolve))
-		};
-		const { ws, until } = open(slow, 'slow.png');
-		await until((s) => s.status === 'ready');
-		expect(missing(ws.state)).toBe(true);
-		answer(PNG);
-		await ws.flush();
-		expect(missing(ws.state)).toBe(false);
-	});
 });

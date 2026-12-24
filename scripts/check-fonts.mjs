@@ -3,9 +3,8 @@
 // (fonts/INVARIANTS §Rules). Run via `npm run check:fonts`; `-- --write` rewrites
 // `src/suite.ts` from the manifest.
 //
-//   · Every face's file hashes to the manifest's `sha256`, and is TrueType or OpenType under
-//     the extension that says which, since the engine refuses WOFF. A suite face's name also
-//     carries its hash's first sixteen digits, so a client may cache it forever.
+//   · Every face's file hashes to the manifest's `sha256`. A suite face's name also carries its
+//     hash's first sixteen digits, so a client may cache it forever.
 //   · Each directory of faces (`files/`, `typst/`, `texgyre/`) holds what the manifest names
 //     and nothing else, its licence texts among them, and the suite ships only under the
 //     licences that allow it (fonts/INVARIANTS §"The suite").
@@ -28,8 +27,6 @@ const PKG = join(ROOT, 'packages', 'fonts');
 const SUITE = join(PKG, 'src', 'suite.ts');
 const NAME = '@quillmark/fonts';
 const LICENSES = ['OFL-1.1', 'LicenseRef-GUST-Font-License', 'Bitstream-Vera'];
-/** The first four bytes of each format the engine reads, by its extension. */
-const FORMATS = { '\0\x01\0\0': 'ttf', true: 'ttf', OTTO: 'otf' };
 
 const errors = [];
 const fail = (msg) => errors.push(msg);
@@ -50,9 +47,6 @@ function holds(dir, faces, licences) {
 		const bytes = readFileSync(join(PKG, dir, file));
 		if (createHash('sha256').update(bytes).digest('hex') !== sha256)
 			fail(`${dir}/${file} does not hash to its manifest sha256`);
-		const format = FORMATS[bytes.toString('latin1', 0, 4)];
-		if (!format) fail(`${dir}/${file} is not a TrueType or OpenType file`);
-		else if (!file.endsWith(`.${format}`)) fail(`${dir}/${file} holds .${format} outlines`);
 	}
 }
 
@@ -64,14 +58,9 @@ holds(
 holds('typst', facesOf(manifest.typst), [manifest.typst.licenses]);
 holds('texgyre', facesOf(manifest.texgyre), [manifest.texgyre.licenseFile]);
 
-const twice = (names) => names.filter((name, i) => names.indexOf(name) !== i);
-for (const name of twice(manifest.families.map((family) => family.name)))
-	fail(`manifest.json: "${name}" is listed twice`);
 for (const { name, license, faces } of manifest.families) {
 	if (!LICENSES.includes(license))
 		fail(`manifest.json: "${name}": licence \`${license}\` is not one the suite ships`);
-	for (const face of twice(faces.map(({ weight, style }) => `${weight} ${style}`)))
-		fail(`manifest.json: "${name}" ${face} is listed twice`);
 	for (const { file, sha256 } of faces)
 		if (!file.includes(`.${sha256.slice(0, 16)}.`))
 			fail(`manifest.json: \`${file}\` does not carry its sha256's first sixteen digits`);

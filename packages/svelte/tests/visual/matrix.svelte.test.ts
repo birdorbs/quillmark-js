@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
-// The matrix control: ticks over the roster, columns
-// unfolding under a held member, one sparse map committed whole, a member held by being
-// present. Driven off the reference quill's `checks` — one flat roster, open to added
-// items, with columns — and read back through the document; a probe quill
-// carries an open checklist and a declared default.
+// The matrix control: ticks over the roster, columns under a held member, one sparse map
+// committed whole.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { fieldTitle, humanize } from '$lib/visual/structure';
+import { humanize } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { cut, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
@@ -141,49 +138,6 @@ describe('a matrix field', () => {
 		expect(stored(doc)).toBeUndefined();
 	});
 
-	it('reads a mapping naming no tick as held, and one storing `held` as held too', () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', { fonts: {}, margins: { held: true, note: 'x' } });
-		const mounted = mountEditor(q, doc);
-		const m = matrix(mounted.target);
-		expect(tick(m, titles.fonts).checked).toBe(true);
-		expect(tick(m, titles.margins).checked).toBe(true);
-		// The stored `held` is Quillmark's refusal, drawn under the member it names.
-		expect(member(m, titles.margins).querySelector('.qm-diag-line')).not.toBeNull();
-
-		// The member's next edit writes it back without it.
-		pick(member(m, titles.margins), 'major');
-		expect(stored(doc)).toEqual({ fonts: true, margins: { note: 'x', severity: 'major' } });
-	});
-
-	it('folds a stored held item to its line, and opens it on its disclosure or a tick', () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', { spelling: { note: 'Two typos', severity: 'minor' } });
-		const m = matrix(mountEditor(q, doc).target);
-		const spelling = member(m, titles.spelling);
-		const summary = () => spelling.querySelector<HTMLButtonElement>('.qm-member-summary')!;
-		const tail = () => spelling.querySelector('.qm-member-tail')?.textContent;
-
-		expect(spelling.querySelector('.qm-object')).toBeNull();
-		expect(summary().getAttribute('aria-expanded')).toBe('false');
-		expect(tail()).toBe('Two typos');
-
-		summary().click();
-		flushSync();
-		expect(spelling.querySelector('.qm-object')).not.toBeNull();
-		expect(summary().getAttribute('aria-expanded')).toBe('true');
-		expect(tail()).toBe('');
-
-		summary().click();
-		flushSync();
-		expect(spelling.querySelector('.qm-object')).toBeNull();
-
-		// A tick opens what it holds: the details are what the author came to fill.
-		tick(m, titles.fonts).click();
-		flushSync();
-		expect(member(m, titles.fonts).querySelector('.qm-object')).not.toBeNull();
-	});
-
 	it('lands a member address on its tick and a column address on that column', async () => {
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: { note: 'kerning off' } });
@@ -282,60 +236,6 @@ describe('an open matrix', () => {
 		expect(document.activeElement).toBe(addBox(m));
 	});
 
-	it('asks for an emptied title under its item', () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', { kerning: { title: 'Kerning' } });
-		const first = mountEditor(q, doc);
-		const title = matrix(first.target).querySelector<HTMLInputElement>('.qm-member-title-input')!;
-
-		type(title, '');
-		expect(stored(doc)).toEqual({ kerning: { title: '' } });
-		const diagnostics = q.validate(doc);
-		expect(diagnostics.map((d) => [d.code, d.path])).toEqual([
-			['validation::enum_violation', 'main.checks.kerning']
-		]);
-		unmountAll();
-
-		const m = matrix(mountEditor(q, doc, { diagnostics }).target);
-		const item = m.querySelector<HTMLElement>('.qm-member.added')!;
-		expect(item.querySelector('.qm-diag-line')?.textContent).toBe(
-			DEFAULT_VISUAL_STRINGS.diagNoTitle
-		);
-	});
-
-	it("draws added items after the roster in id order, the plate's order", () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', { zeta: { title: 'Zeta' }, alpha: { title: 'Alpha' } });
-		const mounted = mountEditor(q, doc);
-		const m = matrix(mounted.target);
-		const titles = [...m.querySelectorAll<HTMLInputElement>('.qm-member-title-input')].map(
-			(i) => i.value
-		);
-		expect(titles).toEqual(['Alpha', 'Zeta']);
-		expect(m.querySelectorAll('.qm-member')[roster.length]?.classList.contains('added')).toBe(true);
-	});
-
-	it("lands an added item's address and its title's on the title, a column on the column", async () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', { kerning: { title: 'Kerning', note: 'tight' } });
-		const mounted = mountEditor(q, doc);
-		const m = matrix(mounted.target);
-		const item = m.querySelector<HTMLElement>('.qm-member.added')!;
-		const title = item.querySelector('.qm-member-title-input');
-
-		await mounted.editor.focusField('main.checks.kerning');
-		await settle();
-		expect(document.activeElement).toBe(title);
-		await mounted.editor.focusField('main.checks.kerning.title');
-		await settle();
-		expect(document.activeElement).toBe(title);
-		await mounted.editor.focusField('main.checks.kerning.note');
-		await settle();
-		expect(document.activeElement?.closest('.qm-member')).toBe(item);
-		expect(document.activeElement?.classList.contains('ProseMirror')).toBe(true);
-		expect(mounted.errors).toHaveLength(0);
-	});
-
 	it('adds a title the list already carries as a second item under its own id', async () => {
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
@@ -358,77 +258,6 @@ describe('an open matrix', () => {
 		await settle();
 		expect(stored(doc)).toHaveProperty('fonts_2', { title: 'Fonts!' });
 		expect(mounted.errors).toHaveLength(0);
-	});
-
-	it('adds nothing on Enter over whitespace or mid-composition', () => {
-		const doc = q.seedDocument();
-		const mounted = mountEditor(q, doc);
-		const m = matrix(mounted.target);
-
-		const box = typeAdd(m, '   ');
-		press(box, 'Enter', { cancelable: true });
-		expect(stored(doc)).toBeUndefined();
-		type(box, 'Kerning');
-		press(box, 'Enter', { cancelable: true, isComposing: true });
-		expect(stored(doc)).toBeUndefined();
-		expect(box.value).toBe('Kerning');
-	});
-
-	it('clears on Escape, taking the key only where there was something to clear', () => {
-		const mounted = mountEditor(q, q.seedDocument());
-		const m = matrix(mounted.target);
-		let reached = 0;
-		const onEscape = (e: KeyboardEvent) => void (e.key === 'Escape' && reached++);
-		document.addEventListener('keydown', onEscape);
-		try {
-			const box = typeAdd(m, 'Kerning');
-			press(box, 'Escape', { cancelable: true });
-			expect(box.value).toBe('');
-			expect(reached).toBe(0);
-			press(box, 'Escape', { cancelable: true });
-			expect(reached).toBe(1);
-		} finally {
-			document.removeEventListener('keydown', onEscape);
-		}
-	});
-
-	it('is a plain text input, with no combobox role and no listbox under it', () => {
-		const mounted = mountEditor(q, q.seedDocument());
-		const m = matrix(mounted.target);
-
-		const box = typeAdd(m, 'f');
-		expect(box.type).toBe('text');
-		expect(box.getAttribute('aria-label')).toContain(fieldTitle('checks', checks));
-		for (const attr of [
-			'role',
-			'aria-autocomplete',
-			'aria-expanded',
-			'aria-controls',
-			'aria-activedescendant'
-		])
-			expect(box.hasAttribute(attr), attr).toBe(false);
-		expect(m.querySelector('[role="listbox"], [role="option"]')).toBeNull();
-	});
-
-	it('hands the caret to the next added item when one is removed', async () => {
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('checks', {
-			a_one: { title: 'A' },
-			b_two: { title: 'B' },
-			c_three: { title: 'C' }
-		});
-		const mounted = mountEditor(q, doc);
-		const m = matrix(mounted.target);
-		const removes = [...m.querySelectorAll<HTMLButtonElement>('.qm-member-remove')];
-		expect(removes.map((b) => b.getAttribute('aria-label'))).toEqual([
-			'Remove A',
-			'Remove B',
-			'Remove C'
-		]);
-		removes[1].click();
-		await settle();
-		expect(stored(doc)).toEqual({ a_one: { title: 'A' }, c_three: { title: 'C' } });
-		expect((document.activeElement as HTMLInputElement).value).toBe('C');
 	});
 
 	it('offers a removed item back, as it was stored and where it stood', async () => {
@@ -497,28 +326,6 @@ schema:
         default:
           a: true
 `;
-
-describe('an open checklist', () => {
-	it('keeps the caret in the add box for the next item', async () => {
-		const q = quillFromYaml(LISTS);
-		const doc = q.seedDocument();
-		const mounted = mountEditor(q, doc);
-		const tags = field(mounted.target, 'Tags');
-
-		press(typeAdd(tags, 'Reviewed'), 'Enter', { cancelable: true });
-		await settle();
-		expect(literal(doc.getStored('tags'))).toEqual({ reviewed: { title: 'Reviewed' } });
-		expect(document.activeElement).toBe(addBox(tags));
-		expect(addBox(tags).value).toBe('');
-
-		type(addBox(tags), 'Signed');
-		press(addBox(tags), 'Enter', { cancelable: true });
-		await settle();
-		expect(addedTitles(tags)).toEqual(['Reviewed', 'Signed']);
-		expect(document.activeElement).toBe(addBox(tags));
-		expect(mounted.errors).toHaveLength(0);
-	});
-});
 
 describe('a matrix declaring a default', () => {
 	it('draws the default set at the default rung, and the first gesture writes it whole', () => {

@@ -1,7 +1,5 @@
-# Deploys the playground (playground/README.md) to GitHub Pages on every push to main. Separate from
-# ci.yml, which gates PRs and never deploys. The Actions-based Pages pipeline (no gh-pages
-# branch): build → upload artifact → deploy. The site is served at the root of
-# play.quillmark.dev, the custom domain set in the repository's Pages settings.
+# Deploys the playground (playground/README.md) to GitHub Pages on every push to main. It is
+# served at the root of play.quillmark.dev, the custom domain set in the repository's Pages settings.
 name: Deploy playground
 
 on:
@@ -14,8 +12,7 @@ on:
 permissions:
   contents: read
 
-# One live deployment at a time; a newer push supersedes a queued one, but a
-# running publish is left to finish rather than cancelled mid-flight.
+# A newer push supersedes a queued deployment and leaves a running one to finish.
 concurrency:
   group: pages
   cancel-in-progress: false

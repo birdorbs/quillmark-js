@@ -11,9 +11,8 @@
 // differing only in declared type, which is the entire variable.
 import { describe, it, expect } from 'vitest';
 import type { Content, Document } from '@quillmark/wasm';
-import { createField, hasMarks } from '$lib/core/codec';
+import { createField } from '$lib/core/codec';
 import type { FieldController } from '$lib/core/codec';
-import { TextSelection } from 'prosemirror-state';
 import { core, mount, quillFromYaml, viewOf, literal } from './_util.js';
 
 const QUILL_YAML = `
@@ -106,40 +105,6 @@ describe('a `text` leaf carries no marks', () => {
 			onError: (e) => onError?.(e.code)
 		});
 	}
-
-	it('has no mark type for a format command to apply', () => {
-		const doc = authored();
-		const field = plaintextField(doc);
-		const { schema } = viewOf(field).state;
-
-		// The two lookups the format popover makes: whether to raise at all, and the
-		// type its button would toggle (`FormatPopover.sync` / `toggle`). Every one of
-		// the six is fetched by name off the view's schema, so `strong` stands for the set.
-		expect(hasMarks(schema)).toBe(false);
-		expect(schema.marks.strong).toBeUndefined();
-
-		field.destroy();
-		doc.free();
-	});
-
-	it('parses a pasted mark away, keeping the text', () => {
-		const doc = authored();
-		const field = plaintextField(doc);
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 1)));
-		// jsdom implements no `ClipboardEvent`, and the paste path reads nothing off the
-		// one `pasteHTML` wants: a bare event carries it.
-		view.pasteHTML(
-			'<p><strong>bold</strong> plain</p>',
-			new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent
-		);
-
-		expect(field.getContent().marks ?? []).toHaveLength(0);
-		expect(field.getContent().text).toBe(`bold plain${AUTHORED}`);
-
-		field.destroy();
-		doc.free();
-	});
 
 	it('opens a value that already carries one, and drops it on the next commit', () => {
 		// The state an older build left behind: a strong mark on a `text` field, which

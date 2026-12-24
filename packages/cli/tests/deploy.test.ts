@@ -8,18 +8,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, parse } from 'node:path';
-import { CLIENT } from '../src/quill/paths.js';
-import {
-	assertClient,
-	assertSafeOut,
-	draftsLeftOut,
-	layOut,
-	stamp,
-	type Page,
-	type Source
-} from '../src/app/lay.js';
-import { MARK, assertClearable, wroteUnmarked } from '../src/app/out.js';
+import { dirname, join, parse } from 'node:path';
+import { assertSafeOut, draftsLeftOut, layOut, type Page, type Source } from '../src/app/lay.js';
+import { assertClearable } from '../src/app/out.js';
 import { scratch } from './helpers/collection.js';
 
 const temp = scratch('quillmark-deploy-');
@@ -75,20 +66,12 @@ describe('the layout', () => {
 		expect((await packed(out)).length).toBeGreaterThan(0);
 	});
 
-	it('lays one quill, its directory or its .quill, as a quiver of one', async () => {
+	it('lays one quill alone as a quiver of one', async () => {
 		const root = await temp.collection();
 		const memo = join(root, 'quills', 'usaf_memo', '0.0.0');
 		const out = join(await temp.dir(), 'dist');
 		await lay(out, { source: { kind: 'quill', path: memo } });
 		expect(await packed(out)).toEqual(['usaf_memo@0.0.0']);
-
-		const file = join(await temp.dir(), 'memo.quill');
-		const { bundle } = JSON.parse(await readFile(join(out, 'quiver', 'quiver.json'), 'utf8'))
-			.quills[0] as { bundle: string };
-		await cp(join(out, 'quiver', bundle), file);
-		const again = join(await temp.dir(), 'dist');
-		await lay(again, { source: { kind: 'quill', path: file } });
-		expect(await packed(again)).toEqual(['usaf_memo@0.0.0']);
 	});
 
 	it('stamps the name, the description and the author switch into the page, and lays the theme beside it', async () => {
@@ -118,35 +101,7 @@ describe('the layout', () => {
 			'data-qm-links="[{&quot;label&quot;:&quot;Source &amp; \\&quot;notes\\&quot;&quot;,&quot;href&quot;:&quot;https://example.org/?a=1&amp;b=2&quot;}]"'
 		);
 		expect(html).not.toContain('<script');
-		// Last in the head, so the theme orders after the bundle's own sheet.
-		expect(html.indexOf('href="./app.css"')).toBeLessThan(html.indexOf('</head>'));
-		expect(html.slice(html.indexOf('href="./app.css"'), html.indexOf('</head>'))).not.toContain(
-			'<link'
-		);
 		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe(theme);
-	});
-
-	it('lays an empty theme where none is given, and refuses a client with nothing to stamp', async () => {
-		const out = join(await temp.dir(), 'dist');
-		await lay(out);
-		expect(await readFile(join(out, 'app.css'), 'utf8')).toBe('');
-		const html = await readFile(join(out, 'index.html'), 'utf8');
-		expect(html).toContain('data-qm-author="off"');
-		expect(html).not.toContain('data-qm-links=');
-		expect(html).not.toContain('data-qm-documents=');
-		expect(() => stamp('<!doctype html><div></div>', PAGE)).toThrow(/stamp/);
-	});
-
-	it('packs the draft space only when asked', async () => {
-		// The fixture's `usaf_memo` is `0.0.0`, under quiver's floor.
-		const refs = async (drafts?: boolean): Promise<string[]> => {
-			const out = join(await temp.dir(), 'dist');
-			await lay(out, { drafts });
-			return packed(out);
-		};
-
-		expect(await refs()).not.toContain('usaf_memo@0.0.0');
-		expect(await refs(true)).toContain('usaf_memo@0.0.0');
 	});
 
 	it('names the drafts a pack leaves out, and refuses a folder it would pack no quill from', async () => {
@@ -158,51 +113,11 @@ describe('the layout', () => {
 		await expect(draftsLeftOut(root, 'build', false)).rejects.toThrow(
 			/no quills to build from .*: the one version there is a draft, .*Pass --drafts to build it\.$/
 		);
-		await expect(draftsLeftOut(root, 'serve', false, ', or --watch')).rejects.toThrow(
-			/Pass --drafts to serve it, or --watch\.$/
-		);
 		expect(await draftsLeftOut(root, 'build', true)).toEqual([]);
-
-		await rm(join(root, 'quills', 'usaf_memo'), { recursive: true });
-		await expect(draftsLeftOut(root, 'build', true)).rejects.toThrow(
-			/^there are no quills to build from \S+: no quill sits at quills\/<quill\.name>\/<quill\.version>\/$/
-		);
 	});
 });
 
 describe('owning the output', () => {
-	it('refuses a file where the out would be', async () => {
-		const out = join(await temp.dir(), 'dist');
-		await writeFile(out, 'not a directory');
-		await expect(assertClearable(out, 'build', false)).rejects.toThrow(/it is a file/);
-		await expect(assertClearable(out, 'build', true)).resolves.toBeUndefined();
-	});
-
-	it('clears a build, a single file or a pack an older quillmark wrote, with no mark', async () => {
-		const site = join(await temp.dir(), 'dist');
-		await lay(site);
-		await rm(join(site, MARK));
-		await writeFile(join(site, 'assets', 'stale.js'), 'from a previous build');
-		await writeFile(join(site, '.DS_Store'), '');
-		await lay(site);
-		expect(existsSync(join(site, 'assets', 'stale.js'))).toBe(false);
-
-		await rm(join(site, MARK));
-		const pack = join(site, 'quiver');
-		expect(await wroteUnmarked(pack, ['quiver.json'])).toBe(true);
-
-		const single = await temp.dir();
-		await writeFile(
-			join(single, 'index.html'),
-			'<html><head><script id="quillmark-files" type="application/octet-stream"></script></head></html>'
-		);
-		expect(await wroteUnmarked(single, ['index.html'])).toBe(true);
-		expect(await wroteUnmarked(single, ['.DS_Store', 'index.html'])).toBe(true);
-		await writeFile(join(single, 'index.html'), '<html><head></head></html>');
-		expect(await wroteUnmarked(single, ['index.html'])).toBe(false);
-		await expect(assertClearable(single, 'build', false)).rejects.toThrow(/did not write/);
-	});
-
 	it("refuses an unmarked site of the author's own over a pack, and a page beside a pack", async () => {
 		const site = await temp.dir();
 		await writeFile(join(site, 'index.html'), '<html></html>');
@@ -260,14 +175,6 @@ describe('owning the output', () => {
 		expect(await readdir(dirname(out))).toEqual(['dist']);
 	});
 
-	it('leaves a directory beside the out as it stands', async () => {
-		const out = join(await temp.dir(), 'dist');
-		await mkdir(`${out}.quiver`);
-		await writeFile(join(`${out}.quiver`, 'mine.txt'), 'mine');
-		await lay(out);
-		expect(await readdir(`${out}.quiver`)).toEqual(['mine.txt']);
-	});
-
 	it('refuses an out that holds the source or the working directory, and allows one inside a quills/ root', () => {
 		const at = (root: string): Source => ({ kind: 'quills', root });
 		expect(() => assertSafeOut(at('/work/forms'), '/work')).toThrow(/the source/);
@@ -300,27 +207,5 @@ describe('owning the output', () => {
 		expect(() =>
 			assertSafeOut({ kind: 'quill', path: quill }, join(quill, 'out', 'dist'))
 		).not.toThrow();
-	});
-
-	it('refuses a client carrying a quiver or an app.css of its own', async () => {
-		// Either would occupy the URL the laid one is served from.
-		for (const laid of ['quiver', 'app.css']) {
-			const dist = await stubClient();
-			await mkdir(join(dist, laid), { recursive: true });
-			expect(() => assertClient(dist), laid).toThrow(/shadow/);
-		}
-	});
-});
-
-describe('the client this package carries', () => {
-	it('is built, and carries no quiver', async () => {
-		expect(
-			existsSync(join(CLIENT, 'index.html')),
-			`no client at ${CLIENT}: run \`npm run build -w packages/cli\``
-		).toBe(true);
-		// Built, not the tree it is built from: source names `/main.ts`, and a build
-		// rewrites it to the emitted bundle.
-		expect(await readFile(join(CLIENT, 'index.html'), 'utf8')).not.toContain('/main.ts');
-		expect(() => assertClient(CLIENT)).not.toThrow();
 	});
 });

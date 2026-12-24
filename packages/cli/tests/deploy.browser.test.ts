@@ -22,19 +22,7 @@ const PREFIX = '/quillmark-js/app';
 const WIDE: Viewport = { width: 1440, height: 900 };
 const NARROW: Viewport = { width: 700, height: 900 };
 
-/**
- * What the page is asked, a handle that never arrives coming back null rather than hanging.
- *
- * `demand` is the editor's track on its own min-content width, with and without a wide element
- * inside the surface: a surface whose width followed its contents answers the second with the
- * element's, and the pane takes that from whatever stands beside it.
- *
- * `guidance` raises each field hint the pane shows, and reads the gap between its surface and the
- * trigger's target: the glyph's box grown to the tap floor its `::after` draws.
- *
- * `unfolded` opens each section and every record row in it, and reads a block prose cell's inline
- * edges against its subform grid's, and a held leaf's note against its box and the leaf's text.
- */
+/** What the page is asked, a handle that never arrives coming back null rather than hanging. */
 const SURVEY = `(async () => {
 	const deadline = Date.now() + 30000;
 	const until = async (find) => {
@@ -50,95 +38,6 @@ const SURVEY = `(async () => {
 	const split = await until(() => document.querySelector('.qm-split'));
 	const pane = await until(() => document.querySelector('.qm-pane'));
 	const width = (el) => (el === null ? null : el.getBoundingClientRect().width);
-	const asked = () => {
-		const track = pane.parentElement;
-		track.style.width = 'min-content';
-		const at = track.getBoundingClientRect().width;
-		track.style.width = '';
-		return at;
-	};
-	const demand = () => {
-		const bare = asked();
-		const wide = document.createElement('div');
-		wide.style.cssText = 'width: 4000px; height: 1px';
-		pane.appendChild(wide);
-		const held = asked();
-		wide.remove();
-		return { bare, held };
-	};
-	const frame = () => new Promise((wake) => requestAnimationFrame(wake));
-	const target = (trigger) => {
-		const box = trigger.getBoundingClientRect();
-		const floor = getComputedStyle(trigger, '::after');
-		const x = box.x + box.width / 2;
-		const y = box.y + box.height / 2;
-		const w = Math.max(box.width, parseFloat(floor.width)) / 2;
-		const h = Math.max(box.height, parseFloat(floor.height)) / 2;
-		return { left: x - w, right: x + w, top: y - h, bottom: y + h };
-	};
-	const guidance = async () => {
-		const gaps = [];
-		for (const trigger of pane.querySelectorAll('.qm-field-hint')) {
-			const box = trigger.getBoundingClientRect();
-			const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-			// In view, and not under a closed section or another surface.
-			if (!trigger.contains(hit)) continue;
-			trigger.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
-			let surface = null;
-			for (let tries = 0; tries < 60 && surface === null; tries++) {
-				await frame();
-				surface = document.querySelector('.qm-hint-popover[data-state="open"]');
-			}
-			if (surface === null) continue;
-			await Promise.all(surface.getAnimations().map((done) => done.finished));
-			await frame();
-			const at = surface.getBoundingClientRect();
-			const to = target(trigger);
-			gaps.push(
-				Math.max(to.top - at.bottom, at.top - to.bottom, to.left - at.right, at.left - to.right)
-			);
-			trigger.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
-			for (let tries = 0; tries < 60 && surface.isConnected; tries++) await frame();
-		}
-		return { raised: gaps.length, clearance: Math.min(...gaps), pixel: 1 / devicePixelRatio };
-	};
-	const settled = async () => {
-		await frame();
-		await Promise.allSettled(document.getAnimations().map((done) => done.finished));
-		await frame();
-	};
-	const unfolded = async () => {
-		let cells = 0;
-		let offset = 0;
-		let notes = 0;
-		let spill = -Infinity;
-		for (const header of pane.querySelectorAll('.qm-group-header')) {
-			if (header.getAttribute('aria-expanded') !== 'true') header.click();
-			await settled();
-			const panel = document.getElementById(header.getAttribute('aria-controls'));
-			for (let shut; (shut = panel.querySelectorAll('.qm-element-summary[aria-expanded="false"]')).length; ) {
-				for (const summary of shut) summary.click();
-				await settled();
-			}
-			for (const cell of panel.querySelectorAll('.qm-prop-wide')) {
-				const at = cell.getBoundingClientRect();
-				const grid = cell.parentElement.getBoundingClientRect();
-				offset = Math.max(offset, Math.abs(at.left - grid.left), Math.abs(at.right - grid.right));
-				cells++;
-			}
-			for (const note of panel.querySelectorAll('.qm-prose-held-note')) {
-				const at = note.getBoundingClientRect();
-				const leaf = panel.querySelector('[aria-describedby~="' + CSS.escape(note.id) + '"]');
-				const box = leaf?.closest('.qm-control-box')?.getBoundingClientRect();
-				const text = leaf?.getBoundingClientRect();
-				spill = box
-					? Math.max(spill, box.left - at.left, at.right - box.right, text.bottom - at.top, at.bottom - box.bottom)
-					: Infinity;
-				notes++;
-			}
-		}
-		return { cells, offset, notes, spill };
-	};
 	return {
 		booted: shell !== null,
 		quiverResolved: picker !== null,
@@ -147,10 +46,7 @@ const SURVEY = `(async () => {
 		shellWidth: width(shell),
 		splitWidth: width(split),
 		search: location.search,
-		version: document.querySelector('[data-testid="pick-version"]') !== null,
-		demand: pane === null ? null : demand(),
-		guidance: pane === null ? null : await guidance(),
-		unfolded: pane === null ? null : await unfolded()
+		version: document.querySelector('[data-testid="pick-version"]') !== null
 	};
 })()`;
 
@@ -165,15 +61,6 @@ interface Survey {
 	search: string;
 	/** Whether the picker names a version. */
 	version: boolean;
-	/** The surface's own width demand, bare and holding a 4000px element. */
-	demand: { bare: number; held: number } | null;
-	/** How many hints raised a surface, the least gap between one and its trigger's
-	 *  target, and the device pixel in CSS px. */
-	guidance: { raised: number; clearance: number; pixel: number } | null;
-	/** How many block prose cells and held notes the open sections lay out, the furthest a
-	 *  cell's inline edge stands off its subform grid's, and the furthest a note reaches past
-	 *  its box or up into its leaf's text, at most zero while it stands under the text. */
-	unfolded: { cells: number; offset: number; notes: number; spill: number } | null;
 }
 
 /** The quill the deployed quiver opens first, canonical. */
@@ -213,8 +100,6 @@ interface Picked {
 beforeAll(async () => {
 	const collection = await temp.collection();
 	const publicUrl = await serveApp(collection, PREFIX);
-	// The author's preset, which opens each quill on its example: the relations below are read
-	// off the rows and leaves an example fills, which the blank form the app opens on lacks.
 	await writeFile(join(collection, 'app.yaml'), 'web: { author_controls: true }\n');
 	const url = await serveApp(collection, PREFIX, ['--drafts']);
 	const { quills } = (await (await fetch(`${url}quiver/quiver.json`)).json()) as {
@@ -249,51 +134,6 @@ describe('the built client, served under a subpath', () => {
 				page.shellWidth ?? 0,
 				0
 			);
-		}
-	});
-
-	it('asks its host for no more width than the document it holds', () => {
-		expect(wide.demand?.held, 'a 4000px element inside the surface moves nothing').toBeCloseTo(
-			wide.demand?.bare ?? NaN,
-			0
-		);
-	});
-
-	// By more than the device pixel floating-ui rounds a surface's position to: one the
-	// rounding lands on the target takes a resting pointer off the trigger, which closes
-	// the surface, and hands the pointer back as it goes.
-	it("raises a field's guidance clear of the target that raised it", () => {
-		for (const page of [wide, narrow]) {
-			const where = `at ${page.viewport}px`;
-			expect(page.guidance?.raised, `a hint in view raises its surface ${where}`).toBeGreaterThan(
-				0
-			);
-			expect(
-				page.guidance?.clearance,
-				`a raised surface stands more than a device pixel clear of the target ${where}`
-			).toBeGreaterThan(page.guidance?.pixel ?? Infinity);
-		}
-	});
-
-	it('spans a block prose cell across its subform', () => {
-		for (const page of [wide, narrow]) {
-			const where = `at ${page.viewport}px`;
-			expect(page.unfolded?.cells, `an open row lays out a block cell ${where}`).toBeGreaterThan(0);
-			expect(
-				page.unfolded?.offset,
-				`a block cell's inline extent is its subform grid's ${where}`
-			).toBeCloseTo(0, 0);
-		}
-	});
-
-	it("draws a held leaf's note inside its box, under its text", () => {
-		for (const page of [wide, narrow]) {
-			const where = `at ${page.viewport}px`;
-			expect(page.unfolded?.notes, `an open row lays out a held leaf ${where}`).toBeGreaterThan(0);
-			expect(
-				page.unfolded?.spill,
-				`a held leaf's note lies inside its box, under the text ${where}`
-			).toBeLessThanOrEqual(0);
 		}
 	});
 

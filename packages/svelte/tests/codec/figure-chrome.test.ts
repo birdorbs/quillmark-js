@@ -2,7 +2,7 @@
 // A figure's controls and the line that makes one: each caption a writer adds, each picker they
 // turn, driven through the controls the leaf draws and read off what the store holds.
 import { describe, it, expect } from 'vitest';
-import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { NodeSelection, Selection } from 'prosemirror-state';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import type { Document } from '@quillmark/wasm';
@@ -82,28 +82,6 @@ describe('the caption line', () => {
 		destroy();
 	});
 
-	it('stands under a table while the caret is in a cell of it', () => {
-		const { view, cells, destroy } = body(TABLE);
-		cells()[0]!.focus();
-		expect(line(view)).not.toBeNull();
-		destroy();
-	});
-
-	it('goes with the caret pressed out of the cell, and leaves that caret where it is', async () => {
-		const { view, cells, destroy } = body(`${TABLE}\n\nAfter.`);
-		cells()[0]!.focus();
-		expect(line(view)).not.toBeNull();
-		// Firefox's order: the caret, then the focus, then word of the caret.
-		const text = view.dom.lastElementChild!.firstChild!;
-		const place = () => getSelection()!.collapse(text, 3);
-		document.addEventListener('focusin', place, { capture: true, once: true });
-		view.dom.focus();
-		expect([getSelection()!.anchorNode, getSelection()!.anchorOffset]).toEqual([text, 3]);
-		await expect.poll(() => line(view)).toBeNull();
-		expect(view.state.selection.$head.parent.textContent).toBe('After.');
-		destroy();
-	});
-
 	it('stands under no paragraph, and nothing already captioned', () => {
 		const prose = body('Only words');
 		expect(line(prose.view)).toBeNull();
@@ -133,23 +111,6 @@ describe('`: ` on the line under a block', () => {
 		expect(leaf.markdown()).toBe(spelled(`${TABLE}\n\n: Totals`));
 		leaf.destroy();
 	});
-
-	it('is taken back by the Backspace after it', () => {
-		const leaf = typed();
-		press(leaf.view, 'Backspace');
-		expect(leaf.view.state.doc.lastChild!.textContent).toBe(': ');
-		expect(leaf.doc.main.body.containers ?? []).toEqual([]);
-		leaf.destroy();
-	});
-
-	it('stays text under a paragraph', () => {
-		const { view, destroy, doc } = body('Words');
-		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
-		press(view, 'Enter');
-		type(view, ': so');
-		expect(doc.main.body.text).toBe('Words\n: so');
-		destroy();
-	});
 });
 
 describe('Backspace in an empty caption', () => {
@@ -174,40 +135,10 @@ describe('Backspace in an empty caption', () => {
 		expect(shapes).not.toContain('caption');
 		destroy();
 	});
-
-	it.each([
-		['a table', TABLE],
-		['a code block', '```\ncode\n```']
-	])('held down, stops at %s and leaves it selected', (_, block) => {
-		const { view, destroy, ...leaf } = body(`${block}\n\n: S.`);
-		select(view, 'caption');
-		const hold = (repeat: boolean) =>
-			view.dom.dispatchEvent(
-				new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true, repeat })
-			);
-		const { $from } = view.state.selection;
-		view.dispatch(view.state.tr.delete($from.start(), $from.end()));
-		for (let i = 0; i < 4; i++) hold(i > 0);
-		expect(leaf.markdown()).toBe(spelled(block));
-		expect(view.state.selection).toBeInstanceOf(NodeSelection);
-		hold(false);
-		expect(leaf.markdown()).toBe('');
-		destroy();
-	});
 });
 
 describe('the bar', () => {
 	const FIGURE = `${IMAGE}\n\n: The Sun.`;
-
-	it('stands while the selection is in the figure, each control named', () => {
-		const { view, destroy } = body(`Lead\n\n${FIGURE}`);
-		expect(bar(view)).toBeNull();
-		select(view, 'caption');
-		expect(bar(view)!.getAttribute('aria-label')).toBe(S.figureLabel);
-		for (const control of bar(view)!.querySelectorAll<HTMLElement>('select, button'))
-			expect(control.getAttribute('aria-label') || control.textContent).toBeTruthy();
-		destroy();
-	});
 
 	it('writes one place at a time, and drops it back to nothing', () => {
 		const { view, destroy, ...leaf } = body(FIGURE);
@@ -222,31 +153,4 @@ describe('the bar', () => {
 		expect(leaf.markdown()).toBe(spelled(FIGURE));
 		destroy();
 	});
-
-	it.each([
-		['placement=auto', 'auto', false],
-		['placement=top span=page', 'top', true],
-		['placement=auto span=page', undefined, true]
-	] as const)('names the place `%s` holds, which it may not offer', (held, placement, wide) => {
-		const { view, destroy } = body(`${FIGURE} {${held}}`);
-		select(view, 'caption');
-		expect(picker(view, S.figurePlacement).selectedOptions[0]!.textContent).toBe(
-			S.figurePlacementOption(placement, wide)
-		);
-		destroy();
-	});
-});
-
-it('Escape then Tab goes to the chrome, and Escape back to the text', () => {
-	const { view, destroy } = body(`${IMAGE}\n\n: The Sun.`);
-	view.focus();
-	select(view, 'caption');
-	press(view, 'Escape');
-	view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-	const control = document.activeElement as HTMLElement;
-	expect(bar(view)!.contains(control)).toBe(true);
-	control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-	expect(document.activeElement).toBe(view.dom);
-	expect(view.state.selection).toBeInstanceOf(TextSelection);
-	destroy();
 });

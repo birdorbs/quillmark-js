@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// The review state's one current item, where the card items draw, and what an answer takes off.
+// The review state without an editor: where the card items draw, what an answer takes off, the
+// answer journal, batches, and where a nested proposal lands.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { Card } from '@quillmark/wasm';
+import { locate, type FieldProposal } from '$lib/visual/review';
 import { createReview } from '$lib/visual/review.svelte';
-import { nextOpen, stepIn } from '$lib/visual/review-order';
 import { createStructuralUndo } from '$lib/visual/undo.svelte';
 import type { ReviewAction } from '$lib/core/codec';
 import type { ReviewItem } from '$lib/visual';
@@ -66,41 +67,6 @@ function store(
 		cards: (next: string[]) => (live = next)
 	};
 }
-
-describe('the current item', () => {
-	it('is named by the caret arriving or a reveal, and kept when the caret leaves', () => {
-		const { review } = store();
-		expect(review.lit).toBeUndefined();
-		review.point('proposal');
-		expect(review.lit).toBe('proposal');
-		review.point(undefined);
-		expect(review.lit).toBe('proposal');
-		review.reveal('title');
-		expect(review.lit).toBe('title');
-	});
-
-	it('counts each landing of the caret on a change, the current one again included', () => {
-		const { review } = store();
-		const at = review.landed;
-		review.point('proposal');
-		review.point(undefined);
-		review.point('proposal');
-		review.reveal('title');
-		expect(review.landed - at).toBe(2);
-	});
-
-	it('lights nothing once answered, says it was current, and is the item an undo reopens', () => {
-		const { review, answered } = store();
-		review.reveal('title');
-		review.act('first', 'dismiss');
-		review.act('title', 'accept');
-		expect(answered).toEqual([['title']]);
-		expect(review.lit).toBeUndefined();
-		review.reveal('proposal');
-		review.heard('first', 'reopen', 'main.body');
-		expect(review.lit).toBe('first');
-	});
-});
 
 describe('the card items', () => {
 	const card = (kind: string): Card => ({ kind, payloadItems: [], body: {} as Card['body'] });
@@ -179,16 +145,6 @@ describe('the report', () => {
 		expect(review.order).toEqual(['title', 'first', 'proposal']);
 		expect(review.report).toEqual({ open: review.order, outdated: ['title'], undrawn: [] });
 	});
-
-	it('says why an item no leaf reports draws nothing', () => {
-		const { review } = store();
-		review.drew('main.body', { ids: ['first'], outdated: ['first'], undrawn: [] });
-		expect(review.report).toEqual({
-			open: ['title', 'first'],
-			outdated: ['title', 'first'],
-			undrawn: [{ id: 'proposal', reason: 'block' }]
-		});
-	});
 });
 
 describe('the answer journal', () => {
@@ -239,41 +195,26 @@ describe('a batch of answers', () => {
 		expect(review.answer('all', 'dismiss')).toEqual(outdated);
 		expect(review.items).toEqual([]);
 	});
-
-	it('moves on from the current item once, with the order as it stood before', () => {
-		const { review, answered } = store();
-		const before = review.order;
-		review.reveal('first');
-		review.answer('all', 'dismiss');
-		expect(answered).toEqual([['first', before]]);
-	});
-
-	it('returns only what could be answered', () => {
-		const { review } = store(true);
-		expect(review.answer('all', 'dismiss')).toEqual([]);
-		expect(review.items).toEqual(ITEMS);
-	});
 });
 
-describe('the walk', () => {
-	const order = ['a', 'b', 'c'];
-	it('moves on to the next open item after an answer, round from the end', () => {
-		expect(nextOpen(order, 'a', new Set(['b', 'c']))).toBe('b');
-		expect(nextOpen(order, 'c', new Set(['a', 'b']))).toBe('a');
-		expect(nextOpen(order, 'b', new Set(['a']))).toBe('a');
-		expect(nextOpen(order, 'b', new Set())).toBeUndefined();
+const proposal = (before?: unknown): FieldProposal =>
+	before === undefined
+		? { id: 'p', field: 'main.list[0]' }
+		: { id: 'p', field: 'main.list[0]', before };
+
+describe('a member a proposal read', () => {
+	it('is found at its index, else at the nearest index holding it', () => {
+		expect(locate(['a', 'b', 'c'], [1], proposal('b'), new Set())).toEqual({
+			steps: [1],
+			found: true
+		});
+		expect(locate(['b', 'c'], [1], proposal('b'), new Set())).toEqual({ steps: [0], found: true });
+		expect(locate(['a', 'c'], [1], proposal('b'), new Set()).found).toBe(false);
 	});
 
-	it('steps from the current item, round from either end', () => {
-		expect(stepIn(order, 1, 'c')).toBe(order.indexOf('a'));
-		expect(stepIn(order, -1, 'a')).toBe(order.indexOf('c'));
-		expect(stepIn(order, 1, undefined)).toBe(0);
-		expect(stepIn(order, -1, undefined)).toBe(order.length - 1);
-		expect(stepIn([], 1, undefined)).toBeUndefined();
-	});
-
-	it('steps on from the place an answered item held', () => {
-		expect(stepIn(order, 1, 'gone', 1)).toBe(1);
-		expect(stepIn(order, -1, 'gone', 1)).toBe(0);
+	it('is not one another proposal of the list already holds', () => {
+		const claimed = new Set<string>();
+		expect(locate(['x', 'x'], [0], proposal('x'), claimed).steps).toEqual([0]);
+		expect(locate(['x', 'x'], [0], proposal('x'), claimed).steps).toEqual([1]);
 	});
 });

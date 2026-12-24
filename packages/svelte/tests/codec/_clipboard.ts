@@ -1,7 +1,7 @@
 // What a copy out of each source app puts on the clipboard, by MIME type: the markup and
 // the text each writes for a table, cut to a few rows. The spellings are the apps' own —
 // Word's `MsoNormal` paragraphs and `o:p` ends, Docs' guid wrapper and per-cell `style`,
-// Excel's fragment comments and classes, Sheets' origin element — since what a reader
+// Excel's fragment comments and classes — since what a reader
 // skips is as much the contract as what it reads.
 
 /** Clipboard contents, keyed by MIME type. */
@@ -58,63 +58,37 @@ table.MsoTableGrid
   <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><b><span
   style='font-family:"Times New Roman",serif'>Office<o:p></o:p></span></b></p>
   </td>
-  <td width=208 valign=top style='width:155.8pt;border:solid windowtext 1.0pt;
-  border-left:none;mso-border-left-alt:solid windowtext .5pt;mso-border-alt:
-  solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
+  <td width=208 valign=top>
   <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><b><span
   style='font-family:"Times New Roman",serif'>Symbol<o:p></o:p></span></b></p>
   </td>
-  <td width=208 valign=top style='width:155.8pt;border:solid windowtext 1.0pt;
-  border-left:none;mso-border-left-alt:solid windowtext .5pt;mso-border-alt:
-  solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
+  <td width=208 valign=top>
   <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><b><span
   style='font-family:"Times New Roman",serif'>Phone<o:p></o:p></span></b></p>
   </td>
  </tr>
  <tr style='mso-yfti-irow:1'>
-  <td width=208 rowspan=2 valign=top style='width:155.8pt;border:solid windowtext 1.0pt;
-  border-top:none;mso-border-top-alt:solid windowtext .5pt;mso-border-alt:solid windowtext .5pt;
-  padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'>Plans<o:p></o:p></span></p>
+  <td width=208 rowspan=2 valign=top>
+  <p class=MsoNormal><span>Plans<o:p></o:p></span></p>
   </td>
-  <td width=208 valign=top style='width:155.8pt;border-top:none;border-left:
-  none;border-bottom:solid windowtext 1.0pt;border-right:solid windowtext 1.0pt;
-  mso-border-top-alt:solid windowtext .5pt;mso-border-left-alt:solid windowtext .5pt;
-  mso-border-alt:solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'>XP<o:p></o:p></span></p>
+  <td width=208 valign=top>
+  <p class=MsoNormal><span>XP<o:p></o:p></span></p>
   </td>
-  <td width=208 valign=top style='width:155.8pt;border-top:none;border-left:
-  none;border-bottom:solid windowtext 1.0pt;border-right:solid windowtext 1.0pt;
-  mso-border-top-alt:solid windowtext .5pt;mso-border-left-alt:solid windowtext .5pt;
-  mso-border-alt:solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'>555-0100<o:p></o:p></span></p>
+  <td width=208 valign=top>
+  <p class=MsoNormal><span>555-0100<o:p></o:p></span></p>
   </td>
  </tr>
  <tr style='mso-yfti-irow:2'>
-  <td width=208 valign=top style='width:155.8pt;border-top:none;border-left:
-  none;border-bottom:solid windowtext 1.0pt;border-right:solid windowtext 1.0pt;
-  mso-border-top-alt:solid windowtext .5pt;mso-border-left-alt:solid windowtext .5pt;
-  mso-border-alt:solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'>XPX<o:p></o:p></span></p>
+  <td width=208 valign=top>
+  <p class=MsoNormal><span>XPX<o:p></o:p></span></p>
   </td>
-  <td width=208 valign=top style='width:155.8pt;border-top:none;border-left:
-  none;border-bottom:solid windowtext 1.0pt;border-right:solid windowtext 1.0pt;
-  mso-border-top-alt:solid windowtext .5pt;mso-border-left-alt:solid windowtext .5pt;
-  mso-border-alt:solid windowtext .5pt;padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'><o:p>&nbsp;</o:p></span></p>
+  <td width=208 valign=top>
+  <p class=MsoNormal><span><o:p>&nbsp;</o:p></span></p>
   </td>
  </tr>
  <tr style='mso-yfti-irow:3;mso-yfti-lastrow:yes'>
-  <td width=624 colspan=3 valign=top style='width:467.5pt;border:solid windowtext 1.0pt;
-  border-top:none;mso-border-top-alt:solid windowtext .5pt;mso-border-alt:solid windowtext .5pt;
-  padding:0in 5.4pt 0in 5.4pt'>
-  <p class=MsoNormal style='margin-bottom:0in;line-height:normal'><span
-  style='font-family:"Times New Roman",serif'>See <i>attached</i> roster<o:p></o:p></span></p>
+  <td width=624 colspan=3 valign=top>
+  <p class=MsoNormal><span>See <i>attached</i> roster<o:p></o:p></span></p>
   </td>
  </tr>
 </table>
@@ -144,44 +118,13 @@ href="file:///C:/Users/user/AppData/Local/Temp/msohtmlclip1/01/clip.htm">
 <link rel=File-List
 href="file:///C:/Users/user/AppData/Local/Temp/msohtmlclip1/01/clip_filelist.xml">
 <style>
-<!--table
-	{mso-displayed-decimal-separator:"\\.";
-	mso-displayed-thousand-separator:"\\,";}
-@page
-	{margin:.75in .7in .75in .7in;
-	mso-header-margin:.3in;
-	mso-footer-margin:.3in;}
-tr
-	{mso-height-source:auto;}
-col
-	{mso-width-source:auto;}
-br
-	{mso-data-placement:same-cell;}
+<!--
 td
-	{padding-top:1px;
-	padding-right:1px;
-	padding-left:1px;
-	mso-ignore:padding;
-	color:black;
-	font-size:11.0pt;
+	{color:black;
 	font-weight:400;
-	font-style:normal;
-	text-decoration:none;
-	font-family:Calibri, sans-serif;
-	mso-font-charset:0;
-	mso-number-format:General;
-	text-align:general;
-	vertical-align:bottom;
-	border:none;
-	mso-background-source:auto;
-	mso-pattern:auto;
-	mso-protection:locked visible;
-	white-space:nowrap;
-	mso-rotate:0;}
+	white-space:nowrap;}
 .xl65
-	{font-weight:700;
-	font-family:Calibri, sans-serif;
-	mso-font-charset:0;}
+	{font-weight:700;}
 .xl66
 	{white-space:normal;}
 -->
@@ -239,31 +182,4 @@ export const GOOGLE_DOCS_PROSE: Clipboard = {
 		'<p dir="ltr" style="line-height:1.38;margin-top:0pt;margin-bottom:0pt;"><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">See </span><a href="https://www.e-publishing.af.mil/" style="text-decoration:none;"><span style="font-size:11pt;font-family:Arial,sans-serif;color:#1155cc;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:underline;-webkit-text-decoration-skip:none;text-decoration-skip-ink:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">AFI 33-360</span></a><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">.</span></p>' +
 		'</b>',
 	'text/plain': 'Plain, bold, italic, both, underlined and struck.\nSee AFI 33-360.'
-};
-
-/** Google Sheets: the `<google-sheets-html-origin>` element and its stylesheet ahead of the
- *  table, and the text beside it, whose rows end `\n` and whose cell holding a line break
- *  is quoted. */
-export const GOOGLE_SHEETS: Clipboard = {
-	'text/html':
-		'<google-sheets-html-origin><style type="text/css"><!--td {border: 1px solid #cccccc;}br {mso-data-placement:same-cell;}--></style><table xmlns="http://www.w3.org/1999/xhtml" cellspacing="0" cellpadding="0" dir="ltr" border="1" style="table-layout:fixed;font-size:10pt;font-family:Arial;width:0px;border-collapse:collapse;border:none" data-sheets-root="1"><colgroup><col width="100"/><col width="100"/><col width="140"/></colgroup><tbody>' +
-		'<tr style="height:21px;"><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;font-weight:bold;">Unit</td><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;font-weight:bold;">Strength</td><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;font-weight:bold;">Note</td></tr>' +
-		'<tr style="height:21px;"><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;">1st Wing</td><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;text-align:right;" data-sheets-value="{&quot;1&quot;:3,&quot;3&quot;:42}">42</td><td style="overflow:hidden;padding:2px 3px 2px 3px;vertical-align:bottom;wrap-strategy:4;white-space:normal;word-wrap:break-word;">Line one<br>Line two</td></tr>' +
-		'</tbody></table>',
-	'text/plain': 'Unit\tStrength\tNote\n1st Wing\t42\t"Line one\nLine two"'
-};
-
-/** Chrome, a whole table copied off a web page: a `<thead>`, every element carrying the
- *  computed style Chrome inlines, a `<code>` span and a link. */
-export const CHROME: Clipboard = {
-	'text/html':
-		'<meta charset=\'utf-8\'><table class="wikitable" style="box-sizing: border-box; margin: 1em 0px; background-color: rgb(248, 249, 250); color: rgb(32, 33, 34); border: 1px solid rgb(162, 169, 177); border-collapse: collapse; font-family: sans-serif; font-size: 14px;"><thead style="box-sizing: border-box;"><tr style="box-sizing: border-box;"><th style="box-sizing: border-box; border: 1px solid rgb(162, 169, 177); padding: 0.2em 0.4em; background-color: rgb(234, 236, 240); text-align: center;">Field</th><th style="box-sizing: border-box; border: 1px solid rgb(162, 169, 177); padding: 0.2em 0.4em; background-color: rgb(234, 236, 240); text-align: center;">Meaning</th></tr></thead>' +
-		'<tbody style="box-sizing: border-box;"><tr style="box-sizing: border-box;"><td style="box-sizing: border-box; border: 1px solid rgb(162, 169, 177); padding: 0.2em 0.4em;"><code style="box-sizing: border-box; font-family: monospace; background-color: rgb(248, 249, 250);">memo_for</code></td><td style="box-sizing: border-box; border: 1px solid rgb(162, 169, 177); padding: 0.2em 0.4em;">Who the memo is <a href="https://en.wikipedia.org/wiki/Memorandum" style="box-sizing: border-box; color: rgb(51, 102, 204); text-decoration: none;">addressed</a> to</td></tr></tbody></table>'
-};
-
-/** Chrome, a selection that starts and ends mid-table: Chrome writes the rows it crossed
- *  and only the cells inside the selection, so the first and last rows are short. */
-export const CHROME_PARTIAL: Clipboard = {
-	'text/html':
-		'<meta charset=\'utf-8\'><table style="border-collapse: collapse; color: rgb(0, 0, 0); font-family: &quot;Times New Roman&quot;; font-size: medium;"><tbody><tr><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">b1</td><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">c1</td></tr><tr><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">a2</td><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">b2</td><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">c2</td></tr><tr><td style="border: 1px solid rgb(0, 0, 0); padding: 4px;">a3</td></tr></tbody></table>'
 };

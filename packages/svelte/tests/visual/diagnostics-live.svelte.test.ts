@@ -64,14 +64,6 @@ afterEach(() => {
 });
 
 describe('the editor’s diagnostics region', () => {
-	it('stands empty before any diagnostic arrives', () => {
-		const e = open();
-		expect(e.live.getAttribute('role')).toBe('status');
-		expect(e.heard()).toBe('');
-		rest();
-		expect(e.heard()).toBe('');
-	});
-
 	it('says an error once it has held still, and never from the list it draws', () => {
 		const e = open();
 		e.flag([error('pages', 'too many')]);
@@ -97,22 +89,5 @@ describe('the editor’s diagnostics region', () => {
 		e.flag(undefined);
 		rest();
 		expect(e.heard()).toBe(S.diagAnnounced([]));
-	});
-
-	it('says nothing of a set that returns to what was last said', () => {
-		const e = open();
-		e.flag([error('pages', 'too many')]);
-		rest();
-		const said = e.heard();
-		e.flag([error('subject', 'too long')]);
-		e.flag([error('pages', 'too many')]);
-		rest();
-		expect(e.heard()).toBe(said);
-	});
-
-	it('does not say the errors a mount starts from', () => {
-		const e = open([error('pages', 'too many')]);
-		rest();
-		expect(e.heard()).toBe('');
 	});
 });

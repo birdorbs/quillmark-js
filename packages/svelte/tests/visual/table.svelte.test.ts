@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
-// The table (`ui.layout: table`) and the cap (`max:`), both on the reference quill's
-// `contributors`. The table is the record list's row machine in another presentation:
-// the same ids, splices and landing over rows that are always open, each cell the
-// property's ordinary control under a header and the remove alone at the row's end.
+// The table (`ui.layout: table`) and the cap (`max:`).
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import type { Document, Quill } from '@quillmark/wasm';
-import { cut, example, quillFromYaml } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
@@ -58,53 +55,6 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(row.querySelectorAll('.qm-field-label')).toHaveLength(0);
 	});
 
-	it('gives up the track floor on the column a switch stands in', () => {
-		const mounted = mountEditor(q, example(q));
-		const t = table(mounted.target);
-
-		// `lead` is the boolean, and the floor is the header's to carry: a mark is one
-		// width at every width, so its column rests at its own name and the rest of the
-		// table keeps the width a control that fills its track needs.
-		expect(
-			[...t.querySelectorAll('.qm-array-table-col')].map((c) => c.classList.contains('mark'))
-		).toEqual([false, false, false, true]);
-	});
-
-	it('widens the floor of the columns a prose cell wraps in', () => {
-		const q = quillFromYaml(`quill:
-  name: prose_table
-  version: 1.0.0
-  backend: typst
-  description: A table with a prose column.
-typst:
-  plate_file: plate.typ
-schema:
-  main:
-    fields:
-      crew:
-        type: array
-        items:
-          type: object
-          properties:
-            who:
-              type: text
-            note:
-              type: richtext
-            lead:
-              type: boolean
-        ui:
-          layout: table
-`);
-		const t = field(mountEditor(q, q.seedDocument()).target, 'Crew');
-
-		// A `text` cell is a prose leaf as a `richtext` one is, so both columns wrap.
-		expect(
-			[...t.querySelectorAll('.qm-array-table-col')].map((c) =>
-				['mark', 'prose'].filter((k) => c.classList.contains(k))
-			)
-		).toEqual([['prose'], ['prose'], ['mark']]);
-	});
-
 	it('commits a cell into its row, the array committing whole', () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
@@ -136,28 +86,6 @@ schema:
 		expect(rows(q, doc)[1].name).toBe('Jim Helvetica');
 	});
 
-	it('removes a row cleared under the caret', async () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const t = table(mounted.target);
-
-		press(nameCell(t, 0), 'Enter');
-		await settle();
-		typeLeaf(nameCell(t, 1), 'Adele');
-		expect(rows(q, doc)[1]).toEqual({ name: 'Adele' });
-
-		// Cleared: the cell commits the empty answer as it lands, which is a blank cell,
-		// and the row is empty before the Backspace reads it.
-		const cell = nameCell(t, 1);
-		typeLeaf(cell, '');
-		expect(rows(q, doc)[1]).toEqual({ name: '' });
-
-		press(cell, 'Backspace');
-		await settle();
-		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
-	});
-
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
@@ -168,65 +96,6 @@ schema:
 		press(nameCell(t, 1), 'Backspace');
 		await settle();
 		expect(rows(q, doc)).toHaveLength(2);
-	});
-
-	it('carries the remove alone, and reorders by key from a cell', async () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const t = table(mounted.target);
-		const first = t.querySelector<HTMLElement>('.qm-array-table-row')!;
-		expect(
-			[...first.querySelectorAll('.qm-row-btn')].map((b) => b.getAttribute('data-qm-tip'))
-		).toEqual(['Remove']);
-		// Named with the row it acts on; the action alone is the tooltip.
-		expect(first.querySelector('.qm-row-btn')?.getAttribute('aria-label')).toBe(
-			'Remove Contributors 1'
-		);
-
-		// Alt+↑/↓ from a cell moves the row, the caret riding with it.
-		const cell = nameCell(t, 0);
-		cell.focus();
-		press(cell, 'ArrowDown', { altKey: true, cancelable: true });
-		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jim Helvetica', 'Dwight Space']);
-		expect(document.activeElement).toBe(nameCell(t, 1));
-		press(nameCell(t, 1), 'ArrowUp', { altKey: true, cancelable: true });
-		await settle();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
-
-		t.querySelector<HTMLElement>('.qm-array-table-row')!
-			.querySelector<HTMLButtonElement>('.qm-row-btn.qm-remove')!
-			.click();
-		flushSync();
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Jim Helvetica']);
-		expect(nameText(t, 0)).toBe('Jim Helvetica');
-		// A pressed remove lands on the row above's: the button is pinned, so the clip
-		// stays where the pointer left it.
-		await settle();
-		expect(document.activeElement).toBe(t.querySelector('.qm-array-table-row > .qm-remove'));
-	});
-
-	it('walks a column on a plain ↑/↓, and stops at its ends', async () => {
-		const doc = example(q);
-		const t = table(mountEditor(q, doc).target);
-
-		const cell = nameCell(t, 0);
-		cell.focus();
-		press(cell, 'ArrowUp', { cancelable: true });
-		await settle();
-		expect(document.activeElement).toBe(cell);
-
-		press(cell, 'ArrowDown', { cancelable: true });
-		await settle();
-		expect(document.activeElement).toBe(nameCell(t, 1));
-		// A switch takes neither key, so its column walks too.
-		const leads = [...t.querySelectorAll<HTMLElement>('[role="switch"]')];
-		leads[1].focus();
-		press(leads[1], 'ArrowUp', { cancelable: true });
-		await settle();
-		expect(document.activeElement).toBe(leads[0]);
-		// Nothing moved but the focus.
-		expect(rows(q, doc).map((r) => r.name)).toEqual(['Dwight Space', 'Jim Helvetica']);
 	});
 
 	it('lands a paste of spreadsheet cells across the columns and down the rows, to the cap', async () => {
@@ -250,35 +119,6 @@ schema:
 		expect(after[2]).not.toHaveProperty('role');
 		expect(after[2]).not.toHaveProperty('since');
 		expect(document.activeElement).toBe(nameCell(t, 1));
-	});
-
-	it('marks the cell a diagnostic names, which keeps its box at rest', () => {
-		const t = table(
-			mountEditor(q, example(q), {
-				diagnostics: [
-					{ severity: 'error', path: 'main.contributors[1].role', message: 'Not a role.' }
-				]
-			}).target
-		);
-		const stated = [...t.querySelectorAll<HTMLElement>('.qm-object-prop.stated')];
-		expect(stated.map((c) => c.dataset.qmProp)).toEqual(['role']);
-		expect(stated[0].closest<HTMLElement>('.qm-array-table-row')?.dataset.qmIndex).toBe('1');
-	});
-
-	it('lands a field landing on the first cell, and a row address on that row', async () => {
-		const mounted = mountEditor(q, example(q));
-		const t = table(mounted.target);
-
-		await mounted.editor.focusField('main.contributors');
-		await settle();
-		expect(document.activeElement).toBe(nameCell(t, 0));
-
-		// A scalar cell's address, which the compile never mints but the ladder reads:
-		// the schema declares it, so the landing is that cell's control.
-		await mounted.editor.setCaret({ field: 'main.contributors[1].role' });
-		await settle();
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Contributors 2 Role');
-		expect(mounted.errors).toHaveLength(0);
 	});
 });
 

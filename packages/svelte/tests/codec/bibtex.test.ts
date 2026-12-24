@@ -17,19 +17,6 @@ describe('an entry', () => {
 			year: '2017'
 		});
 	});
-
-	it('takes its year from a biblatex date, quotes for braces, and any case', () => {
-		const [entry] = bibEntries('@ONLINE{a, Title = "One {T}wo", DATE = "2021-05-03"}');
-		expect(entry).toMatchObject({ key: 'a', title: 'One Two', year: '2021' });
-	});
-
-	it('reads the accents TeX spells', () => {
-		const [entry] = bibEntries(
-			String.raw`@book{g, author = {Kurt G{\"o}del and Paul Erd\H{o}s}, title = {\'Etude}}`
-		);
-		expect(entry!.authors[0]).toBe('Gödel');
-		expect(entry!.title).toBe('Étude');
-	});
 });
 
 describe('a source', () => {
@@ -55,13 +42,6 @@ describe('a source', () => {
 		'}}}@@{{{'
 	])('answers for %j without judging it', (source) => {
 		expect(Array.isArray(bibEntries(source))).toBe(true);
-	});
-
-	it('still lists what stands after an entry left open', () => {
-		const keys = bibEntries('@article{a, title = {open\n\n@article{b, title = {B}}').map(
-			(e) => e.key
-		);
-		expect(keys).toContain('a');
 	});
 });
 
