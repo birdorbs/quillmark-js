@@ -1,39 +1,22 @@
-import { expect, it } from 'vitest';
+// A log that carries, or is offered, an update no Document accepts.
+import { expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import type { Quill } from '@quillmark/wasm';
 import { admits } from '../src/admit.js';
-import { seedDocument } from '../src/document.js';
-import { joinSession } from '../src/session.js';
+import { Diverged, seedDocument } from '../src/document.js';
+import { joinSession, type SessionLog } from '../src/session.js';
 import { localLog } from '../src/local.js';
-import { CARDS, KIND } from '../src/shape.js';
-import { quill } from './helpers.js';
+import { core, memoryStorage, quill, unknownCard } from './helpers.js';
 
-/** An update over `base` that pushes a card of a kind no quill declares. */
-function unknownCard(base: Uint8Array[]): Uint8Array {
-	const y = new Y.Doc();
-	Y.applyUpdate(y, Y.mergeUpdates(base));
-	const before = Y.encodeStateVector(y);
-	y.transact(() => {
-		y.getMap('bogus').set(KIND, 'Not A Kind!');
-		y.getArray<string>(CARDS).push(['bogus']);
+const join = (log: SessionLog, q: Quill, onEnded?: () => void) =>
+	joinSession({
+		log,
+		quill: q,
+		initial: () => q.exampleDocument()!,
+		saveDelay: 60_000,
+		onEnded,
+		onError: () => {}
 	});
-	const update = Y.encodeStateAsUpdate(y, before);
-	y.destroy();
-	return update;
-}
-
-function memoryStorage(): Storage {
-	const data = new Map<string, string>();
-	return {
-		get length() {
-			return data.size;
-		},
-		key: (i: number) => [...data.keys()][i] ?? null,
-		getItem: (k: string) => data.get(k) ?? null,
-		setItem: (k: string, v: string) => void data.set(k, String(v)),
-		removeItem: (k: string) => void data.delete(k),
-		clear: () => data.clear()
-	} as Storage;
-}
 
 it('admits an update a follower takes, and not one whose card list no Document accepts', async () => {
 	const q = quill();
@@ -55,15 +38,7 @@ it('a localLog given the quill refuses such an update, and the room stays joinab
 	const storage = memoryStorage();
 	const q = quill();
 	const mk = () => localLog({ room: 'r', storage, events: new EventTarget(), quill: q });
-	const join = () =>
-		joinSession({
-			log: mk(),
-			quill: q,
-			initial: () => q.exampleDocument()!,
-			saveDelay: 60_000,
-			onError: () => {}
-		});
-	const first = await join();
+	const first = await join(mk(), q);
 	await first.leave();
 	first.doc.free();
 
@@ -73,8 +48,27 @@ it('a localLog given the quill refuses such an update, and the room stays joinab
 	expect(await log.append(cur.epoch, unknownCard([cur.seed, ...read.updates]))).toBe('refused');
 	expect((await log.since(cur.epoch))!.count).toBe(read.count);
 
-	const again = await join();
+	const again = await join(mk(), q);
 	expect(again.epoch).toBe(cur.epoch);
 	await again.leave();
 	again.doc.free();
+});
+
+it('a join whose first pull diverges rejects with Diverged, frees what it made, and never ends', async () => {
+	const storage = memoryStorage();
+	const q = quill();
+	const mk = () => localLog({ room: 'r', storage, events: new EventTarget() });
+	await (await join(mk(), q)).leave();
+	const log = mk();
+	const cur = (await log.current())!;
+	const read = (await log.since(cur.epoch))!;
+	expect(await log.append(cur.epoch, unknownCard([cur.seed, ...read.updates]))).toBe('appended');
+
+	const free = vi.spyOn(core.Document.prototype, 'free');
+	const destroy = vi.spyOn(Y.Doc.prototype, 'destroy');
+	const onEnded = vi.fn();
+	await expect(join(mk(), q, onEnded)).rejects.toBeInstanceOf(Diverged);
+	expect(onEnded).not.toHaveBeenCalled();
+	expect(destroy).toHaveBeenCalled();
+	expect(free.mock.calls.length).toBe(2);
 });

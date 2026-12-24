@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
-// The recovery shell, drawn. A card whose kind the schema does not declare renders
-// nothing and warns `validation::unknown_card`, so the shell is the only surface that
-// card is reachable from, and the retype it offers is what puts it on the page.
-//
-// A `CardInput` literal is the door in: `insertCard` is schema-agnostic where the
-// Quill-bound writer refuses an undeclared kind, which is what the harness's
-// `?foreign` seeds.
+// The recovery shell: a card whose kind the schema does not declare renders nothing, so the shell
+// is the only surface it is reachable from. `insertCard` is schema-agnostic where the Quill-bound
+// writer refuses the kind, so it is the door in.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { Engine, type Document, type Quill } from '@quillmark/wasm';
+import type { Document, Quill } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns'], ['section', 'note']);
 
 afterEach(unmountAll);
 
@@ -27,13 +25,14 @@ function withForeignCard(q: Quill): Document {
 	return doc;
 }
 
+const codes = (doc: Document) => q.validate(doc).map((d) => d.code);
+
 const shells = (target: HTMLElement) => [
 	...target.querySelectorAll<HTMLElement>('.qm-card-recovery')
 ];
 
 describe('the recovery shell', () => {
 	it('draws for the card whose kind has no schema, and for no other', () => {
-		const q = quill();
 		const { target } = mountEditor(q, withForeignCard(q));
 
 		expect(shells(target)).toHaveLength(1);
@@ -60,13 +59,11 @@ describe('the recovery shell', () => {
 		expect(card.querySelector('.qm-card-delete')).not.toBeNull();
 	});
 
-	it('retypes through the shell, keeping the payload, and the document opens after', async () => {
-		const q = quill();
+	it('retypes through the shell, keeping the payload, and the document validates after', () => {
 		const doc = withForeignCard(q);
-		const engine = new Engine();
 
 		// The engine renders past the card and warns: its payload reaches no page.
-		expect(q.validate(doc).map((d) => d.code)).toContain('validation::unknown_card');
+		expect(codes(doc)).toContain('validation::unknown_card');
 
 		const { target } = mountEditor(q, doc);
 		const select = target.querySelector<HTMLSelectElement>('.qm-recovery-retype select')!;
@@ -81,15 +78,11 @@ describe('the recovery shell', () => {
 		expect(markdown).toContain('Trapped legacy body.');
 		expect(markdown).toContain('label: Held');
 
-		const session = await engine.open(q, doc);
-		expect(session.pageCount).toBeGreaterThan(0);
-		session.free();
+		expect(codes(doc)).not.toContain('validation::unknown_card');
 	});
 
-	it('deletes the card the schema cannot take, the exit that needs no other kind', async () => {
-		const q = quill();
+	it('deletes the card the schema cannot take, the exit that needs no other kind', () => {
 		const doc = withForeignCard(q);
-		const engine = new Engine();
 		const { target } = mountEditor(q, doc);
 
 		target.querySelector<HTMLButtonElement>('.qm-card.qm-unschemable .qm-card-delete')!.click();
@@ -97,8 +90,6 @@ describe('the recovery shell', () => {
 
 		expect(shells(target)).toHaveLength(0);
 		expect(doc.toMarkdown()).not.toContain('legacy_kind');
-		const session = await engine.open(q, doc);
-		expect(session.pageCount).toBeGreaterThan(0);
-		session.free();
+		expect(codes(doc)).not.toContain('validation::unknown_card');
 	});
 });

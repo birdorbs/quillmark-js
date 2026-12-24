@@ -2,59 +2,25 @@
  * `serve`'s REST face as a client reaches it: the built bin serving a copy of the reference
  * quills, asked over HTTP. Every answer is held to its operation's output schema, or to the
  * failure's, which is what keeps the OpenAPI document true.
- *
- * It runs against `dist/`, since the pool forks the compiled worker.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { get, request } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { init } from '@quillmark/wasm';
 import { decode } from '../client/doclink.js';
 import { FAILURE, OPERATIONS, operation } from '../src/serve/contract.js';
 import { violations } from '../src/serve/schema.js';
+import { serving, stopServers } from './helpers/bin.js';
 import { scratch } from './helpers/collection.js';
 
-const BIN = fileURLToPath(new URL('../dist/bin/quillmark.js', import.meta.url));
-/** A pack, a pool of render builds and the first render. */
-const START_MS = 120_000;
-
 const temp = scratch('quillmark-serve-api-');
-const children: ChildProcess[] = [];
-/** What each server printed, by its address. */
-const printed = new Map<string, () => string>();
+/** What the server at `api` printed. */
+let printed: () => string;
 let api: URL;
 let tight: URL;
 let guarded: URL;
-
-/** `serve` started in `cwd`, and the address it prints. */
-function serving(cwd: string): Promise<URL> {
-	const child = spawn(process.execPath, [BIN, 'serve', '-p', '0'], {
-		cwd,
-		stdio: ['ignore', 'pipe', 'pipe']
-	});
-	children.push(child);
-	return new Promise<URL>((ok, no) => {
-		let out = '';
-		const timer = setTimeout(() => no(new Error(`no address in: ${out}`)), START_MS);
-		child.stdout.on('data', (chunk: Buffer) => {
-			out += chunk.toString();
-			const match = /http:\/\/\S+/.exec(out);
-			if (match) {
-				clearTimeout(timer);
-				const url = new URL(match[0]);
-				printed.set(url.origin, () => out);
-				ok(url);
-			}
-		});
-		child.stderr.on('data', (chunk: Buffer) => (out += chunk.toString()));
-		child.on('exit', (code) => no(new Error(`exited ${code}: ${out}`)));
-	});
-}
 
 /** The status of a GET to `path` asked by the name `host`, which fetch will not set. */
 function statusFor(base: URL, path: string, host: string): Promise<number> {
@@ -114,9 +80,6 @@ async function pictured(root: string): Promise<void> {
 }
 
 beforeAll(async () => {
-	expect(existsSync(BIN), `${BIN} is missing: run \`npm run build -w packages/cli\` first`).toBe(
-		true
-	);
 	const source = await temp.collection();
 	await pictured(source);
 	const small = await temp.collection();
@@ -129,11 +92,13 @@ beforeAll(async () => {
 		join(strict, 'app.yaml'),
 		'api: { cors_origins: [https://forms.example.org] }\nlimits: { workers: 1 }\n'
 	);
-	[api, tight, guarded] = await Promise.all([serving(source), serving(small), serving(strict)]);
-}, START_MS);
+	const served = await Promise.all([source, small, strict].map((at) => serving(['serve'], at)));
+	[api, tight, guarded] = served.map(({ url }) => url) as [URL, URL, URL];
+	printed = served[0]!.said;
+});
 
 afterAll(async () => {
-	for (const child of children) child.kill('SIGTERM');
+	stopServers();
 	await temp.cleanup();
 });
 
@@ -151,6 +116,9 @@ async function held(res: Response, name: (typeof OPERATIONS)[number]['name']) {
 	expect(violations(schema, body), JSON.stringify(body).slice(0, 400)).toEqual([]);
 	return body;
 }
+
+const code = async (res: Response): Promise<string> =>
+	((await held(res, 'render_document')) as { error: { code: string } }).error.code;
 
 describe('serve /api', () => {
 	it('lists the quills, drafts left out, each with its formats', async () => {
@@ -236,16 +204,12 @@ describe('serve /api', () => {
 
 		const many = await post(api, 'api/render', { quill: 'showcase', format: 'svg' });
 		expect(many.status).toBe(400);
-		expect(((await held(many, 'render_document')) as { error: { code: string } }).error.code).toBe(
-			'serve::many_artifacts'
-		);
+		expect(await code(many)).toBe('serve::many_artifacts');
 		const one = await post(api, 'api/render', { quill: 'showcase', format: 'svg', pages: [0] });
 		expect(one.headers.get('content-type')).toMatch(/svg/);
-	}, 60_000);
+	});
 
 	it('refuses a page selection in its own words, before the render where it can', async () => {
-		const code = async (res: Response) =>
-			((await held(res, 'render_document')) as { error: { code: string } }).error.code;
 		for (const body of [
 			{ quill: 'showcase', pages: [0] },
 			{ quill: 'showcase', format: 'svg', pages: [] },
@@ -256,7 +220,7 @@ describe('serve /api', () => {
 			expect(res.status, JSON.stringify(body)).toBe(400);
 			expect(await code(res)).toBe('serve::pages_invalid');
 		}
-	}, 60_000);
+	});
 
 	it('takes a Markdown document as the body, with the rest in the query', async () => {
 		const blank = (await (await fetch(new URL('api/quills/showcase', api))).json()) as {
@@ -275,7 +239,7 @@ describe('serve /api', () => {
 		expect((await held(verdict, 'validate_document')).ref).toMatch(/^showcase@/);
 		const wrong = await markdown('api/render?nonesuch=1');
 		expect(wrong.status).toBe(400);
-	}, 60_000);
+	});
 
 	it('makes a link the app opens the document from, at the address it was asked by', async () => {
 		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n\nFrom the API.\n';
@@ -329,7 +293,7 @@ describe('serve /api', () => {
 		expect(counted.error.message).toMatch(/ 1 error and 1 warning /);
 		const verdict = await post(api, 'api/validate', { document, strict: true });
 		expect(((await held(verdict, 'validate_document')) as { ok: boolean }).ok).toBe(false);
-	}, 60_000);
+	});
 
 	it('takes attachments as multipart file parts', async () => {
 		const form = new FormData();
@@ -353,10 +317,10 @@ describe('serve /api', () => {
 			);
 		expect(await codes(await asked(true))).toContain('image::unsupported');
 		expect(await codes(await asked(false))).toContain('image::missing');
-	}, 60_000);
+	});
 
 	it('refuses what does not fit, by status', async () => {
-		for (const [body, status, code] of [
+		for (const [body, status, said] of [
 			[{ quill: 'nope' }, 404, 'serve::unknown_quill'],
 			[{ quill: 'showcase', nonesuch: 1 }, 400, 'serve::invalid_request'],
 			[{ quill: 'showcase', format: 'odt' }, 400, 'serve::invalid_request'],
@@ -365,8 +329,7 @@ describe('serve /api', () => {
 		] as const) {
 			const res = await post(api, 'api/render', body);
 			expect(res.status, JSON.stringify(body)).toBe(status);
-			const failed = (await held(res, 'render_document')) as { error: { code: string } };
-			expect(failed.error.code).toBe(code);
+			expect(await code(res)).toBe(said);
 		}
 		const wrong = await fetch(new URL('api/render', api));
 		expect(wrong.status).toBe(405);
@@ -403,22 +366,17 @@ describe('serve /api', () => {
 				body
 			});
 			expect(res.status, body.slice(0, 60)).toBe(400);
-			const failed = (await held(res, 'render_document')) as { error: { code: string } };
-			expect(failed.error.code).toBe('serve::invalid_request');
+			expect(await code(res)).toBe('serve::invalid_request');
 		}
 		expect((await post(api, 'api/render', { quill: 'showcase' })).status).toBe(200);
-	}, 60_000);
+	});
 
 	it('holds a request to the limits app.yaml sets', async () => {
 		const big = await post(tight, 'api/render', { document: 'x'.repeat(4096) });
 		expect(big.status).toBe(413);
-		expect(((await held(big, 'render_document')) as { error: { code: string } }).error.code).toBe(
-			'serve::request_too_large'
-		);
+		expect(await code(big)).toBe('serve::request_too_large');
 		const long = await post(tight, 'api/render', { document: 'x'.repeat(1024) });
-		expect(((await held(long, 'render_document')) as { error: { code: string } }).error.code).toBe(
-			'serve::document_too_large'
-		);
+		expect(await code(long)).toBe('serve::document_too_large');
 		expect(await chunked(tight, 'api/render', 4096)).toMatchObject({
 			status: 413,
 			connection: 'close',
@@ -430,7 +388,7 @@ describe('serve /api', () => {
 		const slow = await post(tight, 'api/render', { quill: 'showcase' });
 		expect(slow.status).toBe(504);
 		await held(slow, 'render_document');
-	}, 60_000);
+	});
 
 	it('reads a body spelled as an answer as the request it is', async () => {
 		for (const body of [
@@ -465,15 +423,6 @@ describe('serve /api', () => {
 		for (const req of holders) req.destroy();
 		expect(await until(400)).toBe(400);
 	});
-
-	it('exits where its port is taken', async () => {
-		const child = spawn(process.execPath, [BIN, 'serve', '-p', api.port], {
-			cwd: await temp.collection(),
-			stdio: 'ignore'
-		});
-		children.push(child);
-		expect(await new Promise((ok) => child.on('exit', ok))).toBeGreaterThan(0);
-	}, 60_000);
 
 	it('answers pages from its own origin and the listed ones, and refuses the rest', async () => {
 		const own = await fetch(new URL('/api/quills', api), { headers: { origin: api.origin } });
@@ -589,9 +538,7 @@ describe('serve /api', () => {
 		expect(answers.map((a) => a.status)).toEqual(Array(20).fill(200));
 		const file = answers[0]!;
 		expect(Number(file.headers.get('x-quillmark-warnings'))).toBeGreaterThanOrEqual(0);
-		expect(printed.get(api.origin)!()).toMatch(
-			/^\d{4}-\d\d-\d\dT\S+Z \S+ POST \/api\/render 200 \d+ms$/m
-		);
-		expect(printed.get(api.origin)!()).toMatch(/ 403 \d+ms serve::origin_refused$/m);
-	}, 120_000);
+		expect(printed()).toMatch(/^\d{4}-\d\d-\d\dT\S+Z \S+ POST \/api\/render 200 \d+ms$/m);
+		expect(printed()).toMatch(/ 403 \d+ms serve::origin_refused$/m);
+	});
 });

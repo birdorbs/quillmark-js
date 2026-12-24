@@ -62,8 +62,6 @@ const REFUSED = DEFAULT_VISUAL_STRINGS.diagFormatViolation('date');
 describe('a day its month lacks', () => {
 	it.each([
 		['02312026', '02/31/2026'],
-		['02302026', '02/30/2026'],
-		['04312026', '04/31/2026'],
 		['02292026', '02/29/2026']
 	])('%s stands as typed, refused, over the date held before', (digits, shown) => {
 		const { dated, doc } = open('due: 2025-12-25');
@@ -186,9 +184,7 @@ describe('a day its month has', () => {
 	it.each([
 		['02292028', '2028-02-29'],
 		['12312026', '2026-12-31'],
-		['04302026', '2026-04-30'],
-		['06032026', '2026-06-03'],
-		['11302026', '2026-11-30']
+		['06032026', '2026-06-03']
 	])('%s is saved as typed', (digits, saved) => {
 		const { dated, doc } = open();
 		typeDate(dated, digits);

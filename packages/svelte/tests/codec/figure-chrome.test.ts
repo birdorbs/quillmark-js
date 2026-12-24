@@ -12,10 +12,7 @@ import {
 	type FieldController,
 	type LeafViews
 } from '$lib/core/codec';
-import { core, example, md, mount, press, quill, viewOf } from './_util.js';
-
-Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+import { core, example, md, mount, press, quill, viewOf, type, spelled } from './_util.js';
 
 interface Leaf {
 	doc: Document;
@@ -38,8 +35,6 @@ function body(markdown: string): Leaf {
 	};
 }
 
-const spelled = (markdown: string): string => (core.exportMarkdown(md(markdown)) as string).trim();
-
 /** The selection put on the first node `named` picks out: the caret in text, the node itself where
  *  it is an atom. */
 function select(view: EditorView, name: string): void {
@@ -55,15 +50,6 @@ function select(view: EditorView, name: string): void {
 			atom ? NodeSelection.create(doc, at) : Selection.near(doc.resolve(at + 1)) // its first caret
 		)
 	);
-}
-
-function type(view: EditorView, text: string): void {
-	for (const ch of text) {
-		const { from, to } = view.state.selection;
-		const plain = () => view.state.tr.insertText(ch, from, to);
-		if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, plain)))
-			view.dispatch(plain());
-	}
 }
 
 const line = (view: EditorView) => view.dom.querySelector<HTMLButtonElement>('.qm-caption-add');

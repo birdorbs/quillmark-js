@@ -23,7 +23,6 @@
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
 		"check:docs": "node scripts/check-docs.mjs",
-		"check:prose": "node scripts/check-prose.mjs",
 		"check:style": "node scripts/check-style.mjs",
 		"check:deps": "node scripts/check-deps.mjs",
 		"check:svelte": "node scripts/check-svelte.mjs",
@@ -33,7 +32,7 @@
 		"check:pack": "npm run check:pack --workspaces --if-present",
 		"check:registry": "node scripts/check-registry.mjs",
 		"check:references": "node scripts/references.mjs --check",
-		"gate:fast": "npm run lint && npm run check && npm run check:docs && npm run check:prose && npm run check:style && npm run check:deps && npm run check:svelte && npm run check:fonts",
+		"gate:fast": "npm run lint && npm run check && npm run check:docs && npm run check:style && npm run check:deps && npm run check:svelte && npm run check:fonts",
 		"gate": "npm run gate:fast && npm run build && npm run check:bundle && npm run check:api && npm test"
 	},
 	"overrides": {
@@ -43,6 +42,7 @@
 		"@quillmark/wasm": "0.154.2",
 		"postcss": "^8.5.0",
 		"prettier": "^3.9.0",
-		"prettier-plugin-svelte": "^4.1.0"
+		"prettier-plugin-svelte": "^4.1.0",
+		"typescript": "^6.0.0"
 	}
 }

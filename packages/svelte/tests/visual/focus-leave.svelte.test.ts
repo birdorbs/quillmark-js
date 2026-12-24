@@ -3,15 +3,17 @@
 // is not one: a host holding the active field's mark on the page takes it down on the first and
 // keeps it through the second.
 import { describe, it, expect, afterEach } from 'vitest';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['title']);
 
 afterEach(unmountAll);
 
 describe('the focus leaving the editor', () => {
 	it('reports once it is outside, and not between two fields', async () => {
 		let left = 0;
-		const { editor } = mountEditor(quill(), example(), { onFocusLeave: () => left++ });
+		const { editor } = mountEditor(q, example(q), { onFocusLeave: () => left++ });
 		const outside = document.createElement('button');
 		document.body.appendChild(outside);
 

@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
-// The label row, drawn. An unset field whose
-// `default:` prints is tagged beside its label as showing it, and the tag describes its
-// control. A field written over such a default holds the way back at the row's end, named
-// for the field, and taking it unsets the field and lands the focus on its control.
-//
-// On its own quill, one cell per case. A commit is read back through `resolve`, whose
-// rung says whether anything is written.
+// The label row. An unset field whose `default:` prints is tagged beside its label, and the tag
+// describes its control. A field written over such a default holds the way back at the row's end. A
+// commit is read back through `resolve`, whose rung says whether anything is written.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';

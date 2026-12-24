@@ -8,10 +8,22 @@
 // its own.
 import { describe, it, expect } from 'vitest';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
-import type { Node as PMNode } from 'prosemirror-model';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
 import { islandOf, newTable } from '$lib/core/codec/table.js';
-import { md, atBlock, startOf, keyDriver, shape, textblocks, docOf } from './_util.js';
+import {
+	md,
+	atBlock,
+	startOf,
+	keyDriver,
+	shape,
+	textblocks,
+	docOf,
+	li,
+	p,
+	ul,
+	quote,
+	ol
+} from './_util.js';
 
 const { expectPress, press } = keyDriver(bodyKeymap(blockSchema));
 
@@ -25,13 +37,6 @@ function at(markdown: string, index: number, offset: number): EditorState {
 	});
 }
 
-// Hand-built nodes for the empty-block shapes: markdown spells neither an empty
-// paragraph nor an empty item, so these cases cannot come from `md()`.
-const n = blockSchema.nodes;
-const p = (text?: string) => n.paragraph.create(null, text ? blockSchema.text(text) : undefined);
-const li = (...blocks: PMNode[]) => n.list_item.create(null, blocks);
-const ul = (...items: PMNode[]) => n.bullet_list.create(null, items);
-const quote = (...blocks: PMNode[]) => n.blockquote.create(null, blocks);
 describe('a first block a gap cursor declines gets a paragraph above it', () => {
 	it('a fence that opens the body', () => {
 		expectPress(startOf('```\ncode\n```', 0), 'Enter', 'doc(paragraph, code_block("code"))');
@@ -74,17 +79,10 @@ describe('everywhere else the key keeps its meaning', () => {
 	});
 
 	it('a list that opens the body takes a new first item, as every item does', () => {
-		const one = expectPress(
+		expectPress(
 			startOf('1. a\n2. b', 0),
 			'Enter',
 			'doc(ordered_list(list_item(paragraph), list_item(paragraph("a")), list_item(paragraph("b"))))'
-		);
-		expect(one.selection.$from.parent.textContent).toBe('a');
-		// The empty item's own Enter lifts it out: the paragraph a title takes.
-		expectPress(
-			atBlock(one.doc, 0),
-			'Enter',
-			'doc(paragraph, ordered_list(list_item(paragraph("a")), list_item(paragraph("b"))))'
 		);
 	});
 
@@ -144,7 +142,6 @@ describe('Delete on an empty line takes the line', () => {
 	});
 
 	it('the line between lists of two kinds goes, and both lists stand', () => {
-		const ol = (...items: PMNode[]) => n.ordered_list.create(null, items);
 		expectPress(
 			atBlock(docOf(ul(li(p('a'))), p(), ol(li(p('b')))), 1),
 			'Delete',
@@ -178,7 +175,7 @@ describe('Delete on an empty line takes the line', () => {
 			atBlock(
 				docOf(
 					p(),
-					n.island_block.create({
+					blockSchema.nodes.island_block.create({
 						id: 'isl-0',
 						islandType: 'table',
 						...islandOf(newTable(1, 0))

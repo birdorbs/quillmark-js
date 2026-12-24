@@ -8,8 +8,10 @@ import { MAIN_CARD_ADDR } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { patchEditorExt } from '$lib/visual/ext.js';
 import { tipsChannel } from '$lib/visual/tips.js';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns']);
 
 afterEach(() => {
 	unmountAll();
@@ -19,7 +21,6 @@ afterEach(() => {
 const TIPS = ['first', 'second', 'third'];
 
 function open(tips = TIPS) {
-	const q = quill();
 	const doc = q.seedDocument();
 	patchEditorExt(doc, MAIN_CARD_ADDR, { tips });
 	const mounted = mountEditor(q, doc);

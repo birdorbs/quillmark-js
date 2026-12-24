@@ -4,21 +4,23 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { REVIEW_KEYS } from '$lib/core/codec';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
+import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual/proposals';
-import { quill, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	leaf,
-	mountEditor,
 	openList,
 	paste,
 	pick,
 	chord,
 	press,
+	reviewExample,
 	settle,
 	trigger,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['columns'], ['section', 'note', 'signoff', 'figure', 'credits']);
 
 afterEach(unmountAll);
 
@@ -30,25 +32,14 @@ function cardItems(doc: Document, edit?: (answer: Document) => void): ReviewItem
 	const answer = doc.clone();
 	if (edit) edit(answer);
 	else {
-		quill().writer(answer).addCard('note', {}, 'A note the writer adds.', 2);
+		q.writer(answer).addCard('note', {}, 'A note the writer adds.', 2);
 		answer.removeCard(4);
 	}
 	let n = 0;
-	return proposalsBetween(quill(), doc, answer, () => `c${n++}`).items;
+	return proposalsBetween(q, doc, answer, () => `c${n++}`).items;
 }
 
-function mount(items: (doc: Document) => ReviewItem[], extra = {}) {
-	const doc = example();
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const mounted = mountEditor(quill(), doc, {
-		review: items(doc),
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d),
-		...extra
-	});
-	return { ...mounted, doc, events, drawn };
-}
+const mount = (items: (doc: Document) => ReviewItem[]) => reviewExample(q, items);
 
 describe('a proposed card', () => {
 	it('is drawn where it would stand, its removal marked on the card it takes out', async () => {
@@ -68,7 +59,7 @@ describe('a proposed card', () => {
 	it('previews each field it fills by name, and names a removal in the header of the card it takes out', async () => {
 		const r = mount((doc) =>
 			cardItems(doc, (answer) => {
-				quill().writer(answer).addCard('note', { label: 'Aside' }, 'A note the writer adds.', 2);
+				q.writer(answer).addCard('note', { label: 'Aside' }, 'A note the writer adds.', 2);
 				answer.removeCard(4);
 			})
 		);
@@ -108,7 +99,7 @@ describe('a proposed card', () => {
 		const before = r.doc.toMarkdown();
 		r.editor.answerReview(['c1'], 'accept');
 		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount - 1);
+		expect(r.doc.cardCount).toBe(example(q).cardCount - 1);
 		expect(r.changes.at(-1)).toMatchObject({ op: { op: 'remove', at: 3 } });
 
 		press(document.body, 'z', mod);
@@ -158,7 +149,7 @@ describe('a removal of a card the reader writes in', () => {
 
 		expect(r.editor.answerReview('all', 'accept')).toEqual(['c0']);
 		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount + 1);
+		expect(r.doc.cardCount).toBe(example(q).cardCount + 1);
 		expect(r.doc.toMarkdown()).toContain('Written under the removal.');
 		expect(r.drawn.at(-1)).toMatchObject({ open: ['c1'], outdated: ['c1'] });
 	});
@@ -178,7 +169,7 @@ describe('a removal of a card the reader writes in', () => {
 
 		expect(r.editor.answerReview(['c1'], 'accept')).toEqual(['c1']);
 		await settle();
-		expect(r.doc.cardCount).toBe(example().cardCount - 1);
+		expect(r.doc.cardCount).toBe(example(q).cardCount - 1);
 	});
 
 	it('stands as it was over an answer written in its card', async () => {

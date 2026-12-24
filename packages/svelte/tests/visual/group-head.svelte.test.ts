@@ -5,8 +5,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Quill } from '@quillmark/wasm';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
-import { quill } from '../helpers/fixtures.js';
+import { cut } from '../helpers/fixtures.js';
 import { mountEditor, openGroup, unmountAll } from '../helpers/surface.svelte.js';
+
+const q = cut(['imprint']);
 
 afterEach(unmountAll);
 
@@ -21,7 +23,6 @@ function section(q: Quill, target: HTMLElement): HTMLElement {
 
 describe('an object alone in its group', () => {
 	it('is named by the section header and draws no label of its own', () => {
-		const q = quill();
 		const mounted = mountEditor(q, q.seedDocument());
 		const group = section(q, mounted.target);
 		const header = group.querySelector<HTMLElement>('.qm-group-header')!;
@@ -35,7 +36,6 @@ describe('an object alone in its group', () => {
 	});
 
 	it('parks its description on the header, where the subform reads it', () => {
-		const q = quill();
 		const mounted = mountEditor(q, q.seedDocument());
 		const group = section(q, mounted.target);
 		const subform = group.querySelector<HTMLElement>('.qm-object')!;

@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
-// The editor's verbs reached from outside its chrome, which is the whole point of
-// them: a host toolbar, command palette or shortcut drives the same functions the
-// card header calls, through `bind:this`, and gets the same `onChange`. They speak
-// the public vocabulary — a `CardId` for a card, a `DocPath` for a place — so a host
-// drives them with what the hooks handed it.
+// The editor's verbs as a host drives them: through `bind:this`, by `CardId` for a card and
+// `DocPath` for a place, with the `onChange` a click reports.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
 import { addrForFieldPath } from '$lib/core/address.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
-import { quill, quillFromYaml, example } from '../helpers/fixtures.js';
+import { cut, quillFromYaml, example } from '../helpers/fixtures.js';
 import {
 	caret,
 	field,
@@ -20,6 +17,11 @@ import {
 	type,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(
+	['authors', 'signature_block', 'keywords', 'font_size', 'issued', 'tracking_id'],
+	['section', 'note']
+);
 
 afterEach(() => {
 	unmountAll();
@@ -32,8 +34,7 @@ const leafKeys = (slot: HTMLElement) =>
 
 describe('the card verbs', () => {
 	it('insert, move, retype and remove, all reported as the click is', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, editor, changes } = mountEditor(q, doc);
 		// The example holds one card per declared kind; the verbs are asserted
 		// against that count rather than a number pinned to the fixture's inventory.
@@ -81,8 +82,7 @@ describe('the card verbs', () => {
 	});
 
 	it('inserts at a given index, and clamps one outside the stack', () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 		const seeded = slots(target).length;
 
 		const first = editor.insertCard('section', 0);
@@ -96,8 +96,7 @@ describe('the card verbs', () => {
 	});
 
 	it('focuses a leaf by its path', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 
 		await editor.focusField('cards.section[0].body');
 		await tick();
@@ -121,11 +120,8 @@ function twoCards(q: Quill, kind: string): Document {
 }
 const twoSections = (q: Quill): Document => twoCards(q, 'section');
 
-// A card's address does not survive a `moveCard` (`Addr` and `DocPath` are both
-// positional), so every card-naming payload carries the session `cardId` beside it:
-// after a move the address a host captured
-// names the other card, and the key still names the one that moved. The id-keyed
-// commit-error map rides the same fact, so a refused write travels with its card.
+// An address is positional, so after a move the one a host captured names the other card, while
+// `cardId` still names the one that moved. The commit-error map keys on it too.
 describe('a reorder through the card control', () => {
 	/** Focus a card's body leaf where PM listens: on the view's own element, and focus
 	 *  does not bubble. */
@@ -142,7 +138,6 @@ describe('a reorder through the card control', () => {
 	const refusal = (slot: HTMLElement) => slot.querySelector<HTMLElement>('.qm-diag-line');
 
 	it('moves the key with the card and leaves the address behind', () => {
-		const q = quill();
 		const { target, changes, active } = mountEditor(q, twoSections(q));
 		expect(slots(target)).toHaveLength(2);
 
@@ -166,7 +161,6 @@ describe('a reorder through the card control', () => {
 	});
 
 	it('keeps the focus on a move button that reaches its edge, inert and out of the tab order', () => {
-		const q = quill();
 		const { target, changes } = mountEditor(q, twoSections(q));
 		const moveUp = slots(target)[1].querySelector<HTMLButtonElement>('.qm-card-reorder button')!;
 		moveUp.focus();
@@ -184,9 +178,9 @@ describe('a reorder through the card control', () => {
 	});
 
 	it('carries a refused commit with the card, not with the index', () => {
-		const q = quill();
 		// `credits` carries the fixture's card-side `integer` (`rights.year`), whose input
 		// hands an entry outside its grammar to the writer, which refuses it.
+		const q = cut(['title'], ['section', 'credits']);
 		const { target } = mountEditor(q, twoCards(q, 'credits'));
 
 		const wants = DEFAULT_VISUAL_STRINGS.diagTypeMismatch('integer');
@@ -208,7 +202,6 @@ describe('a reorder through the card control', () => {
 	// An insert and a move of the same card are the pair a per-id handle cannot tell
 	// apart: two calls naming one id, one asking for `center` and one for `nearest`.
 	it('scrolls once for two mutations inside one tick, on the terms of the last', async () => {
-		const q = quill();
 		const { editor } = mountEditor(q, twoSections(q));
 		const trips: (ScrollIntoViewOptions | undefined)[] = [];
 		const scroll = Element.prototype.scrollIntoView;
@@ -230,8 +223,7 @@ describe('a reorder through the card control', () => {
 // landing that reached content leaves only covered the smaller half of the bridge.
 describe('the landing verbs over a form control', () => {
 	it('focuses a text field, revealing the collapsed group holding it', async () => {
-		const q = quill();
-		const { target, editor, errors } = mountEditor(q, example());
+		const { target, editor, errors } = mountEditor(q, example(q));
 
 		// `meta` is not the initially-expanded group, so the control starts inside
 		// an `inert` panel: the reveal is half of the landing, not a nicety.
@@ -258,8 +250,7 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('reveals, scrolls to and washes a field without focusing it', async () => {
-		const q = quill();
-		const { target, editor, errors } = mountEditor(q, example());
+		const { target, editor, errors } = mountEditor(q, example(q));
 		const header = [...target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes('Metadata')
 		);
@@ -283,15 +274,11 @@ describe('the landing verbs over a form control', () => {
 		expect(errors).toHaveLength(0);
 	});
 
-	// The landing measures its target one flush after asking for the reveal, and a track
-	// animating from `0fr` still reads its start value there: a target under a group that
-	// had to open was measured against a panel that had not moved, and settled past the
-	// fold. Layout is a thing jsdom does not have, so the seam is the flag rather than the
-	// rect: the reveal moves the accordion instantly, and the header gesture the motion is
-	// there for is what restores it.
+	// The landing measures its target one flush after asking for the reveal, and a track animating
+	// from `0fr` still reads its start value there, so the reveal opens the group instantly. jsdom
+	// lays nothing out: the seam is the flag, not the rect.
 	it('reveals a group instantly, and animates again for a header click', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 		const header = [...target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes('Metadata')
 		);
@@ -308,8 +295,7 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('focuses an array field at its first element, and a date field at its first segment', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// The array's own answer to "focus this field", the one its label click takes.
 		await editor.focusField('main.authors');
@@ -324,8 +310,7 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('reports the focused control as the active leaf, as a prose leaf reports', async () => {
-		const q = quill();
-		const { editor, active } = mountEditor(q, example());
+		const { editor, active } = mountEditor(q, example(q));
 
 		await editor.focusField('main.tracking_id');
 		await tick();
@@ -339,8 +324,8 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('names the leaf a focus inside a container is in, not the container', async () => {
-		const q = quill();
-		const { target, editor, active } = mountEditor(q, example());
+		const q = cut(['title', 'contact', 'keywords', 'appendices', 'checks']);
+		const { target, editor, active } = mountEditor(q, example(q));
 
 		await editor.focusField('main.contact.email');
 		await tick();
@@ -366,8 +351,7 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('lands a preview hit on a control by focusing it, placing no caret', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// A `pos` a control has no coordinate to spend: the field is revealed and
 		// focused, which is the whole of what a click on plate-placed ink can mean.
@@ -379,8 +363,7 @@ describe('the landing verbs over a form control', () => {
 	});
 
 	it('lands a pick that carries no caret, the rung a plate-placed field answers on', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// `main.signature_block` is placed with its content untracked: the preview's
 		// second rung names the field and has no offset to hand over.
@@ -397,8 +380,7 @@ describe('the landing verbs over a form control', () => {
 // a field the schema declares an array, reveals the parent, and takes the row.
 describe('a landing on an array element', () => {
 	it('takes the row the address names rather than the first', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		await editor.setCaret({ field: 'main.keywords[1]', pos: 4 });
 		await tick();
@@ -410,8 +392,7 @@ describe('a landing on an array element', () => {
 	});
 
 	it('places the caret at the offset the compile resolved, inside the row', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// `keywords[0]` is `*Paper* handling`: 14 USV of content, the markup stripped.
 		// USV 3 is inside the emphasized word, so a caret that landed on the row and
@@ -425,8 +406,7 @@ describe('a landing on an array element', () => {
 	});
 
 	it('takes the row with a bare focus for a segment hit and for a pick with no pos', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
 		await tick();
@@ -445,8 +425,7 @@ describe('a landing on an array element', () => {
 	});
 
 	it('clamps an offset past the row to its end', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// A landing off a compile the row's value has moved past: the field and the row
 		// are right and the offset is not, which clamps rather than throws.
@@ -459,8 +438,7 @@ describe('a landing on an array element', () => {
 	});
 
 	it('falls back to the field for a row this document no longer has', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		// A landing off a compile the document has moved past: the field is right and
 		// the row is gone, so the array's own focus answer stands.
@@ -474,8 +452,7 @@ describe('a landing on an array element', () => {
 
 describe('a verb handed a target the surface does not hold', () => {
 	it('no-ops and reports target-unknown at dev, for a card and for a path', async () => {
-		const q = quill();
-		const { target, editor, changes, errors } = mountEditor(q, example());
+		const { target, editor, changes, errors } = mountEditor(q, example(q));
 
 		editor.removeCard('c99');
 		editor.moveCard('c99', 1);
@@ -493,13 +470,10 @@ describe('a verb handed a target the surface does not hold', () => {
 	});
 
 	it('reports an element path whose array is not one, through either verb', async () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
-		// The element rung is schema-guarded: a trailing index under a field that is no
-		// array is a nested address the tree mounts nothing at, and reading it as a row
-		// would land the caret in a field the path does not name. `tracking_id` is
-		// a string; `no_such_field` is nothing at all.
+		// A trailing index under a field that is no array names no row: `tracking_id` is a string,
+		// `no_such_field` nothing at all.
 		await editor.focusField('main.tracking_id.0');
 		await editor.setCaret({ field: 'main.no_such_field.0', pos: 0 });
 		flushSync();
@@ -517,7 +491,6 @@ const keyOf = (el: Element | null) => el?.closest('[data-leaf-key]')?.getAttribu
 // body; the card beside it is where a keyboard user deleting a run of cards goes next.
 describe('the focus a card delete held', () => {
 	it('goes to the title of the card before it', async () => {
-		const q = quill();
 		const { target } = mountEditor(q, twoSections(q));
 		const second = slots(target)[1];
 		title(second).focus();
@@ -528,7 +501,6 @@ describe('the focus a card delete held', () => {
 
 	// The key that pressed delete, pressed again, lands in the title it handed focus to.
 	it('lands at the end of that title, with nothing selected to replace', async () => {
-		const q = quill();
 		const { target } = mountEditor(q, twoSections(q));
 		const first = title(slots(target)[0]);
 		first.focus();
@@ -546,7 +518,6 @@ describe('the focus a card delete held', () => {
 	});
 
 	it('goes to the card that took the place of the first, and then to the add strip', async () => {
-		const q = quill();
 		const { target } = mountEditor(q, twoSections(q));
 		title(slots(target)[0]).focus();
 		remove(slots(target)[0]).click();
@@ -563,7 +534,6 @@ describe('the focus a card delete held', () => {
 	// An engine that focuses a pressed button gives it no ring, and the next card's title
 	// would take one for a delete the keyboard never made.
 	it('stays with a pointer that pressed delete', async () => {
-		const q = quill();
 		const { target } = mountEditor(q, twoSections(q));
 		const button = remove(slots(target)[1]);
 		button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -575,7 +545,6 @@ describe('the focus a card delete held', () => {
 	});
 
 	it('stays where it was when the removed card did not hold it', async () => {
-		const q = quill();
 		const { editor } = mountEditor(q, twoSections(q));
 		await editor.focusField('main.tracking_id');
 		const own = document.activeElement;
@@ -589,7 +558,6 @@ describe('the focus a card delete held', () => {
 // not: the host holds the focus it means to, and an insert behind it moves none.
 describe('a card the add strip makes', () => {
 	it('takes the focus at its first field, once the centring scroll has run', async () => {
-		const q = quill();
 		const { target } = mountEditor(q, twoSections(q));
 		press([...target.querySelectorAll<HTMLElement>('.qm-add-btn')].at(-1)!, 'ArrowDown');
 		const pick = [...document.querySelectorAll<HTMLElement>('.qm-menu-item')].find(
@@ -615,7 +583,6 @@ describe('a card the add strip makes', () => {
 	});
 
 	it('leaves the focus where a host holds it for an insert of its own', async () => {
-		const q = quill();
 		const { editor } = mountEditor(q, twoSections(q));
 		await editor.focusField('main.tracking_id');
 		const own = document.activeElement;
@@ -660,7 +627,6 @@ function withMotion(): void {
 // layout jsdom does not have, so what is asserted is the run each slot asks for.
 describe('a card entering or leaving the stack', () => {
 	it('fades its slot over the slow rung, and holds a leaving one inert until it has', () => {
-		const q = quill();
 		const { target, editor } = mountEditor(q, twoSections(q));
 		withMotion();
 		const runs: { el: Element; keyframes: unknown; options: unknown }[] = [];

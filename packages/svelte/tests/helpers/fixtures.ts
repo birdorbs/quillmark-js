@@ -55,12 +55,39 @@ export function quill(name: FixtureName = 'showcase'): Quill {
 }
 
 /**
- * A fixture quill's example document, every field and body filled. A fresh `Document` per call, the
+ * The reference quill cut to `fields` of its main card and to `kinds` beside it, over a one-line
+ * plate: a mount costs what it draws, so a suite mounts the shapes it is about.
+ */
+export function cut(fields: string[], kinds: string[] = []): Quill {
+	const yaml = readFileSync(join(ROOTS.showcase, 'Quill.yaml'), 'utf8');
+	let schema = false;
+	let kind = '';
+	let inFields = false;
+	let kept = true;
+	const lines = yaml.split('\n').filter((line) => {
+		if (line === 'schema:') return (schema = true);
+		if (!schema) return true;
+		const [, indent, key] = /^( *)(\w+):/.exec(line) ?? [];
+		if (indent?.length === 2) {
+			kind = key;
+			inFields = false;
+			kept = kind === 'main' || kinds.includes(kind);
+		} else if (kind === 'main' && indent?.length === 4) {
+			inFields = key === 'fields';
+			kept = true;
+		} else if (kind === 'main' && inFields && indent?.length === 6) kept = fields.includes(key);
+		return kept;
+	});
+	return quillFromYaml(lines.join('\n'));
+}
+
+/**
+ * A quill's example document, every field and body filled. A fresh `Document` per call, the
  * caller's to free.
  */
-export function example(name: FixtureName = 'showcase'): Document {
-	const doc = quill(name).exampleDocument();
-	if (!doc) throw new Error(`fixture quill ${name} declares no example`);
+export function example(of: FixtureName | Quill = 'showcase'): Document {
+	const doc = (typeof of === 'string' ? quill(of) : of).exampleDocument();
+	if (!doc) throw new Error('the quill declares no example');
 	return doc;
 }
 

@@ -19,7 +19,9 @@ import {
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
-import { quill, quillFromYaml, example, literal } from '../helpers/fixtures.js';
+import { cut, quillFromYaml, example, literal } from '../helpers/fixtures.js';
+
+const q = cut(['title', 'authors'], ['section', 'note', 'figure']);
 
 afterEach(unmountAll);
 
@@ -34,8 +36,7 @@ const cardOf = (target: HTMLElement, kinds: string[], kind: string) =>
 
 describe('the card header', () => {
 	it('names an untitled kind’s card by its heading, and a titled kind’s by the title', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const kinds = doc.cards.map((c) => c.kind);
 		const mounted = mountEditor(q, doc);
 		const { target } = mounted;
@@ -51,8 +52,7 @@ describe('the card header', () => {
 	});
 
 	it('names a fresh card by its kind until its heading is typed, then follows it', () => {
-		const q = quill();
-		const mounted = mountEditor(q, example());
+		const mounted = mountEditor(q, example(q));
 		const { target, editor } = mounted;
 		editor.insertCard('section');
 		flushSync();
@@ -64,7 +64,6 @@ describe('the card header', () => {
 	});
 
 	it('numbers a card its kind alone names, from the second of the kind on', () => {
-		const q = quill();
 		const { target, editor } = mountEditor(q, q.seedDocument());
 		const kind = q.schema.figure.title!;
 		const figures = () =>
@@ -80,8 +79,7 @@ describe('the card header', () => {
 	});
 
 	it('keeps a rename over whatever the heading says', () => {
-		const q = quill();
-		const mounted = mountEditor(q, example());
+		const mounted = mountEditor(q, example(q));
 		const section = cards(mounted.target)[0];
 		const title = header(section);
 		rename(title, 'Renamed');
@@ -92,7 +90,7 @@ describe('the card header', () => {
 	});
 
 	it('names a card’s region by the title it shows, the stored one while a rename is typed', () => {
-		const mounted = mountEditor(quill(), example());
+		const mounted = mountEditor(q, example(q));
 		const names = cards(mounted.target).map((c) => c.getAttribute('aria-label'));
 		expect(names.every((n) => n)).toBe(true);
 		expect(names).toEqual(
@@ -114,8 +112,7 @@ describe('the card header', () => {
 
 describe('a title field', () => {
 	const mount = (titleFields: Record<string, string>) => {
-		const q = quill();
-		return { q, ...mountEditor(q, example(), { titleFields }) };
+		return { q, ...mountEditor(q, example(q), { titleFields }) };
 	};
 
 	it('stands as the card’s heading, out of its section, and names the card as it is typed', () => {
@@ -164,8 +161,7 @@ const stored = (doc: Document, at: number) =>
 // structure change saves once.
 describe('a card rename', () => {
 	it('writes once, on blur', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, changes } = mountEditor(q, doc);
 		const title = header(cards(target)[0]);
 
@@ -180,8 +176,7 @@ describe('a card rename', () => {
 	});
 
 	it('starts an edit from the automatic title as text, and writes nothing if it ends there', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, changes } = mountEditor(q, doc);
 		const title = header(cards(target)[0]);
 		const automatic = title.placeholder;
@@ -200,8 +195,7 @@ describe('a card rename', () => {
 	});
 
 	it('writes on Enter, and Escape restores the title without writing', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, changes } = mountEditor(q, doc);
 		const title = header(cards(target)[0]);
 
@@ -219,8 +213,7 @@ describe('a card rename', () => {
 	});
 
 	it('holds the edit across a change elsewhere, which re-derives the card', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const { target, changes } = mountEditor(q, doc);
 		const section = cards(target)[0];
 		const title = header(section);
@@ -242,8 +235,7 @@ describe('a card rename', () => {
 
 describe('the add menu', () => {
 	it('names each kind by its title, else its humanized key', async () => {
-		const q = quill();
-		const mounted = mountEditor(q, example());
+		const mounted = mountEditor(q, example(q));
 		press([...mounted.target.querySelectorAll<HTMLElement>('.qm-add-btn')].at(-1)!, 'ArrowDown');
 
 		const offered = [...document.querySelectorAll<HTMLElement>('.qm-menu-item')].map((el) =>

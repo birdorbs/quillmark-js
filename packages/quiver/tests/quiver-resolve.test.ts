@@ -3,6 +3,7 @@ import { fromDir } from '../src/node.js';
 import { createQuiver, type Quiver } from '../src/quiver.js';
 import { mockQuillLoad } from './helpers/mock-engine.js';
 import { SAMPLE_FIXTURE } from './helpers/fixtures.js';
+import { coded } from './helpers/coded.js';
 
 // ─── resolve ──────────────────────────────────────────────────────────────────
 
@@ -11,7 +12,9 @@ describe('Quiver.resolve', () => {
 		['memo', 'memo@1.1.0'],
 		['memo@1.0', 'memo@1.0.0'],
 		['memo@1.0.0', 'memo@1.0.0'],
-		['sample.memo@1.0', 'memo@1.0.0']
+		['sample.memo@1.0', 'memo@1.0.0'],
+		// A collection prefix is read past, whatever it names.
+		['other.memo', 'memo@1.1.0']
 	])('resolves %s to %s', async (ref, want) => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
 		expect(quiver.resolve(ref)).toBe(want);
@@ -19,24 +22,17 @@ describe('Quiver.resolve', () => {
 
 	it('"memo@1" → invalid_ref, though the quiver holds 1.y.z', async () => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(() => quiver.resolve('memo@1')).toThrow(
-			expect.objectContaining({ code: 'invalid_ref' })
-		);
-		await expect(quiver.getQuill('memo@1')).rejects.toThrow(
-			expect.objectContaining({ code: 'invalid_ref' })
-		);
+		expect(() => quiver.resolve('memo@1')).toThrow(coded('invalid_ref'));
+		await expect(quiver.getQuill('memo@1')).rejects.toThrow(coded('invalid_ref'));
 	});
 
-	it('a collection prefix is read past: the quiver resolves the bare name', async () => {
-		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(quiver.resolve('other.memo')).toBe('memo@1.1.0');
+	it('lists no version of a quill it does not hold', async () => {
+		expect((await fromDir(SAMPLE_FIXTURE)).versionsOf('nonexistent')).toEqual([]);
 	});
 
 	it('"memo@2.0.0" (not present) → quill_not_found', async () => {
 		const quiver = await fromDir(SAMPLE_FIXTURE);
-		expect(() => quiver.resolve('memo@2.0.0')).toThrow(
-			expect.objectContaining({ code: 'quill_not_found' })
-		);
+		expect(() => quiver.resolve('memo@2.0.0')).toThrow(coded('quill_not_found'));
 	});
 });
 
@@ -49,6 +45,16 @@ describe('Quiver.getQuill', () => {
 	afterEach(() => {
 		stub?.restore();
 		stub = undefined;
+	});
+
+	it('loads the version asked for', async () => {
+		const quiver = await fromDir(SAMPLE_FIXTURE);
+		stub = mockQuillLoad();
+		for (const version of ['1.0.0', '1.1.0']) {
+			await quiver.getQuill(`memo@${version}`);
+			const plate = stub.calls.at(-1)!.get('template.typ')!;
+			expect(new TextDecoder().decode(plate)).toContain(version);
+		}
 	});
 
 	it('selector ref resolves and returns a quill', async () => {

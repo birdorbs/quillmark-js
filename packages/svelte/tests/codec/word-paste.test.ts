@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
 import { wordLists } from '$lib/core/codec/word-paste.js';
-import { md, mount, quill, representable, viewOf } from './_util.js';
+import { md, mount, quill, representable, viewOf, pasteEvent } from './_util.js';
 
 /** A Word list paragraph, as the clipboard carries one. */
 function item(text: string, marker: string, level = 1, list = 'l0', lfo = 'lfo1'): string {
@@ -30,11 +30,7 @@ function pasted(html: string) {
 	const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
 	const view = viewOf(field);
 	view.dispatch(view.state.tr.setSelection(TextSelection.atStart(view.state.doc)));
-	const event = new Event('paste', { bubbles: true, cancelable: true });
-	Object.defineProperty(event, 'clipboardData', {
-		value: { getData: (type: string) => (type === 'text/html' ? html : ''), setData: () => {} }
-	});
-	view.dom.dispatchEvent(event);
+	view.dom.dispatchEvent(pasteEvent({ 'text/html': html }));
 	const state = view.state;
 	field.destroy();
 	return state;

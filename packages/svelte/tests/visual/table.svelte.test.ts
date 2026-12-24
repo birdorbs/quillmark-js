@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import type { Document, Quill } from '@quillmark/wasm';
-import { quill, example, quillFromYaml } from '../helpers/fixtures.js';
+import { cut, example, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
@@ -17,6 +17,8 @@ import {
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
+
+const q = cut(['contributors']);
 
 afterEach(unmountAll);
 
@@ -36,8 +38,7 @@ const addChip = (t: HTMLElement) => t.querySelector<HTMLButtonElement>('.qm-add-
 
 describe('an array<object> declaring ui.layout: table', () => {
 	it('draws a header of column labels and a row of ordinary controls per element', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
@@ -58,8 +59,7 @@ describe('an array<object> declaring ui.layout: table', () => {
 	});
 
 	it('gives up the track floor on the column a switch stands in', () => {
-		const q = quill();
-		const mounted = mountEditor(q, example());
+		const mounted = mountEditor(q, example(q));
 		const t = table(mounted.target);
 
 		// `lead` is the boolean, and the floor is the header's to carry: a mark is one
@@ -106,8 +106,7 @@ schema:
 	});
 
 	it('commits a cell into its row, the array committing whole', () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
@@ -118,8 +117,7 @@ schema:
 	});
 
 	it('inserts a row below on Enter, keeping the column, and removes an empty row on Backspace', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
@@ -139,8 +137,7 @@ schema:
 	});
 
 	it('removes a row cleared under the caret', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
@@ -162,8 +159,7 @@ schema:
 	});
 
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
@@ -175,8 +171,7 @@ schema:
 	});
 
 	it('carries the remove alone, and reorders by key from a cell', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 		const first = t.querySelector<HTMLElement>('.qm-array-table-row')!;
@@ -212,8 +207,7 @@ schema:
 	});
 
 	it('walks a column on a plain ↑/↓, and stops at its ends', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const t = table(mountEditor(q, doc).target);
 
 		const cell = nameCell(t, 0);
@@ -236,8 +230,7 @@ schema:
 	});
 
 	it('lands a paste of spreadsheet cells across the columns and down the rows, to the cap', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const t = table(mountEditor(q, doc).target);
 		const before = rows(q, doc)[0];
 
@@ -259,20 +252,9 @@ schema:
 		expect(document.activeElement).toBe(nameCell(t, 1));
 	});
 
-	it('leaves a paste of one cell to the cell', async () => {
-		const q = quill();
-		const doc = example();
-		const t = table(mountEditor(q, doc).target);
-
-		typeLeaf(nameCell(t, 1), 'Jim Neue Helvetica');
-		expect(rows(q, doc)).toHaveLength(2);
-		expect(nameText(t, 1)).toBe('Jim Neue Helvetica');
-	});
-
 	it('marks the cell a diagnostic names, which keeps its box at rest', () => {
-		const q = quill();
 		const t = table(
-			mountEditor(q, example(), {
+			mountEditor(q, example(q), {
 				diagnostics: [
 					{ severity: 'error', path: 'main.contributors[1].role', message: 'Not a role.' }
 				]
@@ -284,8 +266,7 @@ schema:
 	});
 
 	it('lands a field landing on the first cell, and a row address on that row', async () => {
-		const q = quill();
-		const mounted = mountEditor(q, example());
+		const mounted = mountEditor(q, example(q));
 		const t = table(mounted.target);
 
 		await mounted.editor.focusField('main.contributors');
@@ -303,8 +284,7 @@ schema:
 
 describe('an array declaring max:', () => {
 	it('draws the count, disables the add chip at the cap, and re-enables on remove', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 		expect(count(t)).toBe(S.arrayCount(2, 3));

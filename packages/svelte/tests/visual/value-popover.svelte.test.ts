@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-// The formatting popover over a by-value prose leaf: an array's element, a cell of an
-// open record row, a field-level subform's cell and a table's cell register no
-// controller, and each announces its views on focus under the field it stands in, so
-// the active-leaf seam hands back the focused one and a mark toggled at its view
-// commits by value, as a keystroke does. A `text` element declares no marks and a
-// held leaf announces nothing, so neither raises it. A field's own leaf answers through
-// its controller's views. Over every leaf the surface draws the six mark buttons and
-// withholds the anchor's, an anchor drawing nothing until comments do. Mod-K is a press
-// of the Link button wherever the button stands, a table island’s cell included. A
-// select-all raises it as any range does, in a leaf and in a cell. The
-// probe is its own quill.
+// The formatting popover over a by-value prose leaf. An array's element, a cell of an open row, a
+// subform's cell and a table's cell register no controller: each announces its views on focus under
+// its field, so the active-leaf seam hands back the focused one and a mark toggled at its view
+// commits by value. A `text` element declares no marks and a held leaf announces nothing, so
+// neither raises it. Mod-K is a press of the Link button wherever the button stands.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { toggleMark } from 'prosemirror-commands';

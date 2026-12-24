@@ -11,7 +11,7 @@ import { Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import { core, md, mount, press, probeQuill, viewOf } from './_util.js';
+import { core, md, mount, press, quillFromYaml, viewOf, pasteEvent } from './_util.js';
 
 const QUILL_YAML = `
 quill:
@@ -30,7 +30,7 @@ schema:
         default: ""
 `;
 
-const q = probeQuill(QUILL_YAML);
+const q = quillFromYaml(QUILL_YAML);
 const load = (): Document =>
 	core.Document.parse(
 		[
@@ -68,14 +68,6 @@ function saved(doc: Document): string {
 	const content = q.reader(back).getContent({ field: 'memo_for' });
 	back.free();
 	return content ? (core.exportMarkdown(content) as string) : '';
-}
-
-function paste(view: EditorView, text: string): void {
-	const event = new Event('paste', { bubbles: true, cancelable: true });
-	Object.defineProperty(event, 'clipboardData', {
-		value: { getData: (type: string) => (type === 'text/plain' ? text : '') }
-	});
-	view.dom.dispatchEvent(event);
 }
 
 describe('a richtext field declaring `shape: lines`', () => {
@@ -142,7 +134,7 @@ describe('a richtext field declaring `shape: lines`', () => {
 		const doc = load();
 		const { f, view } = leaf(doc);
 		caretAtEnd(view);
-		paste(view, '\n- one\n\n# two');
+		view.dom.dispatchEvent(pasteEvent({ 'text/plain': '\n- one\n\n# two' }));
 
 		const content = q.reader(doc).getContent({ field: 'memo_for' })!;
 		expect(core.isLines(content)).toBe(true);

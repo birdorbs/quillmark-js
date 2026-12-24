@@ -1,24 +1,18 @@
 // @vitest-environment jsdom
-// Where the arrival wash lands, which is the address's own granularity: a landing
-// naming one element washes that row, and one naming the field washes the field's
-// box. The wash answers "here" for a click made somewhere else, so a box wider than
-// what the click resolved names the wrong thing — the field where the pick said the
-// row.
-//
-// Asserted as the host the wash played on and never as its paint: every host draws
-// the wash at mount, and which one a landing plays is the whole of what the
-// granularity decides.
+// Where the arrival wash lands: on the row where the address names one element, on the field's box
+// where it names the field. Asserted as the host the wash played on, never as its paint.
 import { describe, it, expect, afterEach } from 'vitest';
-import { flushSync, tick } from 'svelte';
-import { quill, example } from '../helpers/fixtures.js';
+import { tick } from 'svelte';
+import { cut, example } from '../helpers/fixtures.js';
 import { mountEditor, openField, unmountAll, washHost } from '../helpers/surface.svelte.js';
+
+const q = cut(['keywords', 'contributors', 'authors', 'tracking_id']);
 
 afterEach(unmountAll);
 
 describe('the arrival wash', () => {
 	it('washes the row an element landing named, not the list around it', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 
 		await editor.setCaret({ field: 'main.keywords[1]', pos: 4, granularity: 'cluster' });
 		await tick();
@@ -30,8 +24,7 @@ describe('the arrival wash', () => {
 	});
 
 	it('washes a table row with the plane it drew at mount, adding nothing to the tree', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 
 		// The row is a subgrid, and a box added to a laid-out one resizes its tracks in
 		// WebKit: the wash is the row's own `::after`, so a landing only plays it.
@@ -51,8 +44,7 @@ describe('the arrival wash', () => {
 	});
 
 	it('washes the whole list where the address named the field', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 
 		await editor.focusField('main.keywords');
 		await tick();
@@ -61,8 +53,7 @@ describe('the arrival wash', () => {
 	});
 
 	it('washes the list again where the row is one this document no longer has', async () => {
-		const q = quill();
-		const { target, editor } = mountEditor(q, example());
+		const { target, editor } = mountEditor(q, example(q));
 
 		// A landing off a compile the document has moved past: the field is right and
 		// the row is gone, so the landing falls back to the field and the wash with it.
@@ -77,8 +68,7 @@ describe('the arrival wash', () => {
 // scroll are theirs, so the verb plays the wash and moves nothing.
 describe('washField', () => {
 	it('washes the field and leaves the caret where it was', async () => {
-		const q = quill();
-		const { target, editor, errors } = mountEditor(q, example());
+		const { target, editor, errors } = mountEditor(q, example(q));
 		openField(target, q.schema.main, 'authors');
 		const body = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] [contenteditable]')!;
 		body.focus();
@@ -92,8 +82,7 @@ describe('washField', () => {
 	});
 
 	it('washes nothing in a closed group, and leaves it closed', async () => {
-		const q = quill();
-		const { target, editor, errors } = mountEditor(q, example());
+		const { target, editor, errors } = mountEditor(q, example(q));
 		const header = [...target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes('Metadata')
 		);
@@ -108,8 +97,7 @@ describe('washField', () => {
 	});
 
 	it('reports a path naming no field', () => {
-		const q = quill();
-		const { editor, errors } = mountEditor(q, example());
+		const { editor, errors } = mountEditor(q, example(q));
 
 		editor.washField('main.nope');
 

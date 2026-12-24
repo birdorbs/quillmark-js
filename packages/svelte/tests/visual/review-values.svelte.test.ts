@@ -4,50 +4,50 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
+import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
-import { quill, example } from '../helpers/fixtures.js';
+import { humanize } from '$lib/visual/structure';
+import { cut, example } from '../helpers/fixtures.js';
 import {
 	activeView,
 	drawnOf,
 	leaf,
 	mountInner,
+	mountReview,
 	openField,
 	pick,
 	press,
 	settle,
 	trigger,
 	type InnerRef,
-	type Mounted,
+	type Reviewed,
 	unmountAll
 } from '../helpers/surface.svelte.js';
-import { humanize } from '$lib/visual/structure';
+
+const q = cut([
+	'title',
+	'subtitle',
+	'columns',
+	'accent',
+	'issued',
+	'draft_watermark',
+	'status',
+	'distribution',
+	'errata'
+]);
 
 afterEach(unmountAll);
 
-const main = quill().schema.main;
+const main = q.schema.main;
 
-interface Reviewed extends Mounted<InnerRef> {
-	doc: Document;
-	events: ReviewEvent[];
-	drawn: ReviewDrawn[];
-}
-
-function review(items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void): Reviewed {
-	const doc = example();
+function review(items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void) {
+	const doc = example(q);
 	seed?.(doc);
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const mounted = mountInner(quill(), doc, {
-		review: items(doc),
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d)
-	});
-	return { ...mounted, doc, events, drawn };
+	return mountReview(q, doc, items(doc), mountInner);
 }
 
 const text = (value: unknown): unknown => (value as { text?: string } | undefined)?.text ?? value;
-const undo = (r: Reviewed): void => {
+const undo = (r: Reviewed<InnerRef>): void => {
 	press(r.target.querySelector<HTMLElement>('.qm-editor') ?? document.body, 'z', { ctrlKey: true });
 	flushSync();
 };
@@ -143,7 +143,7 @@ describe('a cleared value', () => {
 				{ id: 'issued', field: doc.pathFor('issued'), before: '2026-03-01' }
 			],
 			(doc) => {
-				const w = quill().writer(doc);
+				const w = q.writer(doc);
 				w.set('columns', 3);
 				w.set('accent', 'rust');
 				w.set('issued', '2026-03-01');
@@ -211,7 +211,7 @@ describe('an answer’s list over a choice with variants and a checklist', () =>
 			const answer = doc.clone();
 			edit(answer);
 			const { items } = proposalsBetween(
-				quill(),
+				q,
 				doc,
 				answer,
 				(() => {
@@ -228,7 +228,7 @@ describe('an answer’s list over a choice with variants and a checklist', () =>
 		const r = review(
 			between(
 				(answer) =>
-					void quill().writer(answer).set('distribution', { value: 'embargoed', lift_on: 'June' })
+					void q.writer(answer).set('distribution', { value: 'embargoed', lift_on: 'June' })
 			)
 		);
 		await settle();

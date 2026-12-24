@@ -1,20 +1,12 @@
 // The harness, served from source in one verb, and asked a question in a browser.
 //
-// The harness resolves `@quillmark/svelte` and `@quillmark/quiver` through the
-// workspace symlink to each one's `dist`, so a source edit is invisible until that
-// package is rebuilt — and then invisible again until Vite's caches are dropped and the
-// dev server restarted. HMR alone, `--force` alone, and a rebuild without a restart each
-// serve the previous CSS with nothing failing: the scope hash on the served rule still
-// matches while its body is the old one. So the sequence is not optional and is not a
-// checklist; it is this script, and `npm run dev` is it.
+// The harness resolves its siblings through the workspace symlink to each one's `dist`, so a
+// source edit shows only after that package is rebuilt, Vite's caches are dropped and the dev
+// server restarted. Short of all three the previous CSS is served with nothing failing: the
+// scope hash on the served rule still matches while its body is the old one.
 //
-// `--probe` is the other half. jsdom computes no layout, so every CSS-level fact in
-// `@quillmark/svelte` — `position`, whether a `@container` rule applied at all, a
-// clip, the specificity between two rules, whether a longhand against a two-value rung
-// parsed — is invisible to that package's suite by construction. This is where one is
-// asked: a real browser over a page built the way a consumer's is, answering an
-// expression the author writes, printed as JSON. What the answer may then be committed
-// as is one of the two shapes in TESTING.md §Assertions; what it is for here is finding out.
+// jsdom computes no layout, so `--probe` is where a CSS fact of `@quillmark/svelte` is asked:
+// a browser over the served page evaluates the expression and the answer prints as JSON.
 //
 //   node scripts/harness.mjs                       # serve, and hold the port
 //   node scripts/harness.mjs --probe '<expr>'      # serve, ask, print, stop

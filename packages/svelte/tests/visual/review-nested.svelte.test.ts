@@ -4,44 +4,38 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewDrawn, ReviewEvent, ReviewItem } from '$lib/visual';
+import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
-import { groupLabel } from '$lib/visual/structure';
-import { core, quill, example, quillFromYaml } from '../helpers/fixtures.js';
+import { groupLabel, humanize } from '$lib/visual/structure';
+import { core, cut, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	answerOn,
 	drawnOf,
-	mountEditor,
+	mountReview,
 	openField,
 	press as key,
 	settle,
-	type Mounted,
+	type Reviewed,
+	reviewExample,
 	unmountAll
 } from '../helpers/surface.svelte.js';
-import { humanize } from '$lib/visual/structure';
+
+const q = cut([
+	'contact',
+	'signature_block',
+	'contributors',
+	'appendices',
+	'columns',
+	'revisions',
+	'checks'
+]);
 
 afterEach(unmountAll);
 
-const main = quill().schema.main;
+const main = q.schema.main;
 
-interface Nested extends Mounted {
-	doc: Document;
-	events: ReviewEvent[];
-	drawn: ReviewDrawn[];
-}
-
-function nested(items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void): Nested {
-	const doc = example();
-	seed?.(doc);
-	const events: ReviewEvent[] = [];
-	const drawn: ReviewDrawn[] = [];
-	const mounted = mountEditor(quill(), doc, {
-		review: items(doc),
-		onReview: (e) => events.push(e),
-		onReviewDrawn: (d) => drawn.push(d)
-	});
-	return { ...mounted, doc, events, drawn };
-}
+const nested = (items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void) =>
+	reviewExample(q, items, seed);
 
 /** The first element drawing item `id`. */
 const markOf = (root: ParentNode, id: string): Element | null =>
@@ -56,31 +50,29 @@ const texts = (value: unknown): unknown =>
 		)
 	);
 /** ⌘Z from the editor's root, which takes back the newest answer. */
-const undoKey = (r: Nested): void => {
+const undoKey = (r: Reviewed): void => {
 	key(r.target.querySelector<HTMLElement>('.qm-editor')!, 'z', { ctrlKey: true });
 	flushSync();
 };
-const press = (r: Nested, id: string, action: 'accept' | 'dismiss'): void =>
+const press = (r: Reviewed, id: string, action: 'accept' | 'dismiss'): void =>
 	answerOn(r.target, id, action);
 
 describe('a record’s cell', () => {
 	const contact = (doc: Document): ReviewItem[] => [
 		{
 			id: 'name',
-
 			field: `${doc.pathFor('contact')}.name`,
 			before: 'Pam',
 			after: 'Jim'
 		},
 		{
 			id: 'email',
-
 			field: `${doc.pathFor('contact')}.email`,
 			after: 'g@example.org'
 		}
 	];
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
+		void q.writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
 
 	it('draws its change in the cell it names', async () => {
 		const r = nested(contact, seed);
@@ -116,14 +108,9 @@ describe('a record’s cell', () => {
 		const cell = openField(r.target, main, 'contact').querySelector('[data-qm-prop="email"]')!;
 		expect(cell.contains(document.activeElement)).toBe(true);
 	});
+
 	it('is made current by the focus arriving anywhere in its cell', async () => {
-		const lit: (string | undefined)[] = [];
-		const doc = example();
-		seed(doc);
-		const r = mountEditor(quill(), doc, {
-			review: contact(doc),
-			onReviewFocus: (id) => lit.push(id)
-		});
+		const r = nested(contact, seed);
 		await settle();
 		expect(await r.editor.revealReview('name')).toBe(true);
 		flushSync();
@@ -136,26 +123,20 @@ describe('a record’s cell', () => {
 		cell.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
 		from.remove();
 		flushSync();
-		expect(lit.at(-1)).toBe('email');
+		expect(r.lit.at(-1)).toBe('email');
 	});
 });
 
 describe('a record’s property beside a change', () => {
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
+		void q.writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
 	const items = (doc: Document): ReviewItem[] => [
 		{ id: 'cols', field: doc.pathFor('columns'), after: 2 },
 		{ id: 'name', field: `${doc.pathFor('contact')}.name`, before: 'Pam', after: 'Jim' },
 		{ id: 'reply', field: `${doc.pathFor('contact')}.reply_by`, after: '2026-02-01' }
 	];
 	async function mounted() {
-		const lit: (string | undefined)[] = [];
-		const doc = example();
-		seed(doc);
-		const r = mountEditor(quill(), doc, {
-			review: items(doc),
-			onReviewFocus: (id) => lit.push(id)
-		});
+		const r = nested(items, seed);
 		await settle();
 		expect(await r.editor.revealReview('cols')).toBe(true);
 		flushSync();
@@ -167,7 +148,7 @@ describe('a record’s property beside a change', () => {
 		};
 		const cell = (prop: string) =>
 			openField(r.target, main, 'contact').querySelector<HTMLElement>(`[data-qm-prop="${prop}"]`)!;
-		return { r, lit, arrive, cell, done: () => from.remove() };
+		return { lit: r.lit, arrive, cell, done: () => from.remove() };
 	}
 
 	it('leaves the card where it is when a press or the focus lands on it', async () => {
@@ -190,13 +171,12 @@ describe('a record’s property beside a change', () => {
 
 describe('a list’s member', () => {
 	const seed = (doc: Document): void =>
-		void quill().writer(doc).set('signature_block', ['M. DOWNSCOTT', 'Author', 'Analyst']);
+		void q.writer(doc).set('signature_block', ['M. DOWNSCOTT', 'Author', 'Analyst']);
 	const members = (doc: Document): ReviewItem[] => {
 		const path = doc.pathFor('signature_block');
 		return [
 			{
 				id: 'change',
-
 				field: `${path}[0]`,
 				before: 'M. DOWNSCOTT',
 				after: 'MARK DOWNSCOTT'
@@ -258,7 +238,7 @@ describe('a list’s member', () => {
 					{ id: 'd', field: `${path}[3]`, before: 'D' }
 				];
 			},
-			(doc) => void quill().writer(doc).set('signature_block', five)
+			(doc) => void q.writer(doc).set('signature_block', five)
 		);
 		await settle();
 		press(r, 'b', 'accept');
@@ -269,18 +249,15 @@ describe('a list’s member', () => {
 		undoKey(r);
 		expect(texts(r.doc.getStored('signature_block'))).toEqual(five);
 	});
+
 	it('is made current by the focus arriving anywhere in its row', async () => {
-		const lit: (string | undefined)[] = [];
-		const doc = example();
-		seed(doc);
-		const path = doc.pathFor('signature_block');
-		const r = mountEditor(quill(), doc, {
-			review: [
+		const r = nested((doc) => {
+			const path = doc.pathFor('signature_block');
+			return [
 				{ id: 'first', field: `${path}[0]`, before: 'M. DOWNSCOTT', after: 'MARK DOWNSCOTT' },
 				{ id: 'last', field: `${path}[2]`, before: 'Analyst', after: 'Engineer' }
-			],
-			onReviewFocus: (id) => lit.push(id)
-		});
+			];
+		}, seed);
 		await settle();
 		expect(await r.editor.revealReview('first')).toBe(true);
 		flushSync();
@@ -293,7 +270,7 @@ describe('a list’s member', () => {
 		row.dispatchEvent(new FocusEvent('focus', { relatedTarget: from }));
 		from.remove();
 		flushSync();
-		expect(lit.at(-1)).toBe('last');
+		expect(r.lit.at(-1)).toBe('last');
 	});
 });
 
@@ -304,7 +281,7 @@ describe('a place that holds nothing it read', () => {
 	])('is outdated where %s no longer holds what was read', async (_, name, at, before, value) => {
 		const r = nested(
 			(doc) => [{ id: 'p', field: `${doc.pathFor(name)}${at}`, before }],
-			(doc) => void quill().writer(doc).set(name, value)
+			(doc) => void q.writer(doc).set(name, value)
 		);
 		await settle();
 		expect(r.drawn.at(-1)?.outdated).toEqual(['p']);
@@ -317,19 +294,16 @@ describe('a record in a table', () => {
 			(doc) => [
 				{
 					id: 'role',
-
 					field: `${doc.pathFor('contributors')}[1].role`,
 					before: 'author',
 					after: 'editor'
 				}
 			],
 			(doc) =>
-				void quill()
-					.writer(doc)
-					.set('contributors', [
-						{ name: 'Pam', role: 'author' },
-						{ name: 'Jim', role: 'author' }
-					])
+				void q.writer(doc).set('contributors', [
+					{ name: 'Pam', role: 'author' },
+					{ name: 'Jim', role: 'author' }
+				])
 		);
 		await settle();
 		const row = markOf(r.target, 'role')!.closest('.qm-array-row');
@@ -350,10 +324,7 @@ describe('a record in a table', () => {
 					after: { name: 'Alan', role: 'reviewer' }
 				}
 			],
-			(doc) =>
-				void quill()
-					.writer(doc)
-					.set('contributors', [{ name: 'Pam', role: 'author' }])
+			(doc) => void q.writer(doc).set('contributors', [{ name: 'Pam', role: 'author' }])
 		);
 		await settle();
 		const added = markOf(openField(r.target, main, 'contributors'), 'add')!;
@@ -371,7 +342,7 @@ describe('a record in a table', () => {
 	])('draws a row it adds to %s that holds none', async (_, name, after) => {
 		const r = nested(
 			(doc) => [{ id: 'add', field: `${doc.pathFor(name)}[0]`, after }],
-			(doc) => void quill().writer(doc).set(name, [])
+			(doc) => void q.writer(doc).set(name, [])
 		);
 		await settle();
 		const field = openField(r.target, main, name);
@@ -426,14 +397,13 @@ schema:
 			q.conform(doc);
 			q.conform(answer);
 			const { items } = proposalsBetween(q, doc, answer, () => 'recipient');
-			const drawn: ReviewDrawn[] = [];
-			const r = mountEditor(q, doc, { review: items, onReviewDrawn: (d) => drawn.push(d) });
+			const r = mountReview(q, doc, items);
 			await settle();
 			const cell = openField(r.target, q.schema.main, 'header').querySelector(
 				'[data-qm-prop="recipient"]'
 			)!;
 			expect(drawnOf(cell, 'recipient')).toEqual(['MXG', 'OG']);
-			expect(drawn.at(-1)?.open).toEqual(['recipient']);
+			expect(r.drawn.at(-1)?.open).toEqual(['recipient']);
 			answerOn(r.target, 'recipient', 'accept');
 			expect(doc.toMarkdown()).toBe(answer.toMarkdown());
 		}
@@ -445,7 +415,7 @@ schema:
 		q.conform(doc);
 		q.conform(answer);
 		const { items } = proposalsBetween(q, doc, answer, () => 'recipient');
-		const r = mountEditor(q, doc, { review: items });
+		const r = mountReview(q, doc, items);
 		await settle();
 		const cell = openField(r.target, q.schema.main, 'header').querySelector(
 			'[data-qm-prop="recipient"]'
@@ -482,18 +452,16 @@ describe('a place inside a closed group', () => {
 
 describe('a place inside a collapsed row', () => {
 	const seed = (doc: Document): void =>
-		void quill()
-			.writer(doc)
-			.set('appendices', [
-				{ title: 'Sources', entries: [] },
-				{
-					title: 'Figures',
-					entries: [
-						{ label: 'Map', page: 1 },
-						{ label: 'Chart', page: 2 }
-					]
-				}
-			]);
+		void q.writer(doc).set('appendices', [
+			{ title: 'Sources', entries: [] },
+			{
+				title: 'Figures',
+				entries: [
+					{ label: 'Map', page: 1 },
+					{ label: 'Chart', page: 2 }
+				]
+			}
+		]);
 	/** Whether each row of `list` stands open, outermost rows first. */
 	const opened = (list: Element): (string | null)[] =>
 		[...list.querySelectorAll('.qm-element-summary')].map((s) => s.getAttribute('aria-expanded'));

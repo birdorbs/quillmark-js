@@ -1,11 +1,7 @@
 // @vitest-environment jsdom
-// The tips channel: the narrowing the derive reads, the markdown render
-// the card paints, and the load-bearing one: that a write to the `editor` namespace
-// carries its sibling keys through, so clearing `tips` leaves `title` standing.
-//
-// These exercise `patchEditorExt` itself, the function the editor calls, not a
-// restatement of it: the invariant fails silently, so a test asserting a hand-copy
-// would keep passing while the shipped write regressed.
+// The tips channel: its narrowing, the markdown the card paints, and `patchEditorExt`, whose write
+// to the `editor` namespace carries its sibling keys through, so clearing `tips` leaves `title`
+// standing.
 import { describe, it, expect } from 'vitest';
 import { MAIN_CARD_ADDR, type Document } from '@quillmark/wasm';
 import { tipsChannel, renderTip } from '$lib/visual/tips.js';
@@ -65,15 +61,8 @@ describe('renderTip', () => {
 	});
 
 	it('draws a link the mark refuses as inert text', () => {
-		// The card paints outside a `contenteditable`, so a rendered href is a plain
-		// click away — and the tip is the document's own (`$ext.editor.tips`), which
-		// makes the author of the tip the author of the document. An href is an
-		// attribute value rather than markup, so the round-trip above does not reach
-		// it; the mark's own gate does (`codec/schema.ts`).
-		//
-		// No anchor and no `href` is the whole of it: the refused value rides on the
-		// span under a `data-` name so a copy keeps the mark, which is a
-		// value the DOM holds rather than a target anything follows.
+		// The card paints outside a `contenteditable`, so an href is a plain click away, and the tip
+		// is the document's own. The refused value rides on the span under a `data-` name.
 		for (const scheme of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>']) {
 			const el = document.createElement('div');
 			el.innerHTML = html(`See [docs](${scheme})`);
@@ -100,10 +89,7 @@ describe('patchEditorExt', () => {
 	});
 
 	it('drops a key patched to undefined, keeping the rest — on main and on a card', () => {
-		// The dismissal write (`VisualEditor.dismissTips`), and the hazard a
-		// namespace-wide write would cause: `tips` and `title` are sibling keys of one
-		// namespace, so clearing the channel by replacing the namespace destroys the
-		// rename. Both addresses, since rename writes cards and tips write main.
+		// Both addresses: a rename writes cards, tips write main.
 		const doc = quill.seedDocument();
 		const kind = Object.keys(quill.schema).filter((k) => k !== 'main')[0];
 		const card = quill.seedCard(kind, doc.seedOverlay(kind));

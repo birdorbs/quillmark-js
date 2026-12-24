@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-// A numeric field's entry grammar (NumberField): plain decimal, an optional sign and
-// digits and for a `number` a `.`, or a comma that can only be one, and an exponent.
-// Every character lands. A settled entry in it commits as a number and anything else as the raw string, the
-// boundary's coercion being the judge of that, so the control is mounted on its own and
-// its commit read off the callback; one entry is driven through the editor to its
-// refusal on the field.
+// A numeric field's entry grammar (NumberField): plain decimal, an optional sign, and for a
+// `number` a `.`, or a comma that can only be one, and an exponent. A settled entry in it commits
+// as a number and anything else as the raw string, which the boundary's coercion judges.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ResolvedField } from '@quillmark/wasm';

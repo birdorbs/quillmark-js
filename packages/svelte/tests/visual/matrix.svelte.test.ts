@@ -9,7 +9,7 @@ import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { fieldTitle, humanize } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { quill, quillFromYaml, literal } from '../helpers/fixtures.js';
+import { cut, quillFromYaml, literal } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
@@ -22,14 +22,16 @@ import {
 	unmountAll
 } from '../helpers/surface.svelte.js';
 
+const q = cut(['checks']);
+
 afterEach(unmountAll);
 
 const stored = (doc: Document) => literal(doc.getStored('checks'));
-const checks = quill().schema.main.fields.checks;
+const checks = q.schema.main.fields.checks;
 const titles = checks.members!;
 const roster = Object.values(titles);
 const held = (n: number, added = 0) => DEFAULT_VISUAL_STRINGS.matrixHeld(n, roster.length + added);
-const matrix = (target: HTMLElement) => openField(target, quill().schema.main, 'checks');
+const matrix = (target: HTMLElement) => openField(target, q.schema.main, 'checks');
 /** A member's box, by its title. */
 function member(m: HTMLElement, title: string): HTMLElement {
 	const found = [...m.querySelectorAll<HTMLElement>('.qm-member')].find(
@@ -57,7 +59,6 @@ function typeAdd(m: HTMLElement, words: string): HTMLInputElement {
 
 describe('a matrix field', () => {
 	it('draws the roster as real checkboxes in declaration order, each titled by a label for it', () => {
-		const q = quill();
 		const mounted = mountEditor(q, q.seedDocument());
 		const m = matrix(mounted.target);
 
@@ -77,7 +78,6 @@ describe('a matrix field', () => {
 	});
 
 	it('ticks by writing the member and unticks by removing it, a retick restoring its columns', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
@@ -120,7 +120,6 @@ describe('a matrix field', () => {
 	});
 
 	it('reads the bare true spelling as held, and keeps it held through an edit elsewhere', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: true });
 		const mounted = mountEditor(q, doc);
@@ -143,7 +142,6 @@ describe('a matrix field', () => {
 	});
 
 	it('reads a mapping naming no tick as held, and one storing `held` as held too', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: {}, margins: { held: true, note: 'x' } });
 		const mounted = mountEditor(q, doc);
@@ -159,7 +157,6 @@ describe('a matrix field', () => {
 	});
 
 	it('folds a stored held item to its line, and opens it on its disclosure or a tick', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { spelling: { note: 'Two typos', severity: 'minor' } });
 		const m = matrix(mountEditor(q, doc).target);
@@ -188,7 +185,6 @@ describe('a matrix field', () => {
 	});
 
 	it('lands a member address on its tick and a column address on that column', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: { note: 'kerning off' } });
 		const mounted = mountEditor(q, doc);
@@ -219,7 +215,6 @@ describe('a matrix field', () => {
 	});
 
 	it('draws a diagnostic under the member it names, and under its column when drawn', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: { severity: 'major' } });
 		const diagnostics = [
@@ -242,7 +237,6 @@ describe('a matrix field', () => {
 
 describe('an open matrix', () => {
 	it('adds what was typed as a held item, titled, with the columns a member has', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
@@ -265,7 +259,6 @@ describe('an open matrix', () => {
 	});
 
 	it('retitles an added item in place and removes it whole', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', {
 			spelling: true,
@@ -290,7 +283,6 @@ describe('an open matrix', () => {
 	});
 
 	it('asks for an emptied title under its item', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { kerning: { title: 'Kerning' } });
 		const first = mountEditor(q, doc);
@@ -312,7 +304,6 @@ describe('an open matrix', () => {
 	});
 
 	it("draws added items after the roster in id order, the plate's order", () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { zeta: { title: 'Zeta' }, alpha: { title: 'Alpha' } });
 		const mounted = mountEditor(q, doc);
@@ -325,7 +316,6 @@ describe('an open matrix', () => {
 	});
 
 	it("lands an added item's address and its title's on the title, a column on the column", async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { kerning: { title: 'Kerning', note: 'tight' } });
 		const mounted = mountEditor(q, doc);
@@ -347,7 +337,6 @@ describe('an open matrix', () => {
 	});
 
 	it('adds a title the list already carries as a second item under its own id', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
@@ -372,7 +361,6 @@ describe('an open matrix', () => {
 	});
 
 	it('adds nothing on Enter over whitespace or mid-composition', () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
@@ -387,7 +375,6 @@ describe('an open matrix', () => {
 	});
 
 	it('clears on Escape, taking the key only where there was something to clear', () => {
-		const q = quill();
 		const mounted = mountEditor(q, q.seedDocument());
 		const m = matrix(mounted.target);
 		let reached = 0;
@@ -406,7 +393,6 @@ describe('an open matrix', () => {
 	});
 
 	it('is a plain text input, with no combobox role and no listbox under it', () => {
-		const q = quill();
 		const mounted = mountEditor(q, q.seedDocument());
 		const m = matrix(mounted.target);
 
@@ -425,7 +411,6 @@ describe('an open matrix', () => {
 	});
 
 	it('hands the caret to the next added item when one is removed', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', {
 			a_one: { title: 'A' },
@@ -447,7 +432,6 @@ describe('an open matrix', () => {
 	});
 
 	it('offers a removed item back, as it was stored and where it stood', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const before = {
 			a_one: { title: 'A', severity: 'major' },
@@ -469,7 +453,6 @@ describe('an open matrix', () => {
 	});
 
 	it('adds what was typed when the focus leaves the box, and leaves the focus where it went', async () => {
-		const q = quill();
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);

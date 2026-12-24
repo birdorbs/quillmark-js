@@ -81,9 +81,6 @@ describe('geometry: synthetic round-trip', () => {
 	});
 
 	it('pxToPt measures a length in the space clickToPdfPt lands a point', () => {
-		// A length is the distance between two points, so the length transform and the
-		// point transform have to agree on it wherever the page is drawn. This is what
-		// makes the click slack a distance in the space the queries rank distances in.
 		for (const cssW of [300, 612, 1500]) {
 			const cssH = (cssW / pageSize.widthPt) * pageSize.heightPt;
 			const span = 17;
@@ -129,14 +126,8 @@ describe('geometry: against a real compiled session (showcase)', () => {
 		expect(checked).toBeGreaterThan(0);
 	});
 
-	// What the click slack stands on, and the one thing about it no diff shows: the
-	// session ranks placements by distance rather than growing each box, so a slack only
-	// ever fills a miss. If a pin traded that ranking for grown boxes, every click this
-	// pane places today could move, and nothing else here would notice.
-	//
-	// Held at the wide end of the range a slack converts into, with the fill asserted
-	// beside it: a tolerance that changed nothing would satisfy the first assertion by
-	// doing nothing.
+	// The session ranks placements by distance rather than growing each box; grown boxes would
+	// move clicks that land today. Held at the wide end of the range a slack converts into.
 	it('a slack only ever fills a miss: every exact hit answers the same under one', () => {
 		const pageSize = showcase.pageSize(0);
 		const step = 12;
@@ -162,13 +153,9 @@ describe('geometry: against a real compiled session (showcase)', () => {
 	});
 
 	it('answers fieldAt wherever positionAt answers, at that field or the one holding it', () => {
-		// The ladder's premise: `positionAt` over span-tracked content, `fieldAt` over
-		// every placement, the second a superset of the first. If it ever stopped being
-		// one, a click on content would fall through to a rung that named nothing. Ink a
-		// plate composes around an element meets that element at a shared edge, where the
-		// placement is the container and the span is the element, so the coarser answer
-		// is a prefix of the finer on a path boundary. The ladder reads `positionAt`
-		// first, so the finer one is what a click lands on.
+		// The ladder's premise. Ink a plate composes around an element meets that element at a
+		// shared edge, where the placement is the container and the span is the element, so the
+		// coarser answer may be a prefix of the finer on a path boundary.
 		let placementOnly = 0;
 		for (const region of showcase.regions()) {
 			const [x0, y0, x1, y1] = region.rect;
@@ -185,8 +172,7 @@ describe('geometry: against a real compiled session (showcase)', () => {
 				}
 			}
 		}
-		// …and the second rung is not dead weight: the span-less addresses answer it
-		// and nothing else, so without it a click on them resolves to no field.
+		// The span-less addresses answer the second rung alone.
 		expect(placementOnly).toBeGreaterThan(0);
 	});
 });
@@ -236,10 +222,8 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 			const boxes = boxesForField(field, showcase.fieldBoxes(field), () => regions);
 			expect(boxes.length, `no box for ${field}`).toBeGreaterThan(0);
 		}
-		// The array is named by the ink the plate composes around its elements — the
-		// separator between the boxed keywords — and each element by the ink it carries
-		// itself. A host holding the declared path reaches every row it prints either
-		// way, so the second rung answers with both, whatever the fixture seeds.
+		// The array is named by the ink the plate composes around its elements, each element by
+		// the ink it carries itself, and the second rung answers with both.
 		expect(showcase.fieldBoxes('main.keywords')).toEqual([]);
 		const under = regions.filter(
 			(r) => r.field === 'main.keywords' || r.field.startsWith('main.keywords[')
@@ -265,8 +249,6 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 	});
 
 	it('gives every address the shipped quill serves a box of its own', async () => {
-		// The invariant above, over a plate nobody here wrote: a region a real quill's
-		// plate mints is a region this tier has to be able to box.
 		const session = await open(undefined, 'usaf_memo');
 		const regions = session.regions();
 		expect(regions.length).toBeGreaterThan(0);
@@ -304,12 +286,8 @@ describe('geometry: the addresses a compile serves (showcase)', () => {
 	});
 
 	it('gives a nested row its own region through its content cell, and nothing through its scalars', async () => {
-		// The nested-row address a landing has to resolve through, and the reason the
-		// fixture declares a content cell in a row at all: a content value carries its own
-		// spans, so it regions wherever a plate places it, while a scalar's address is the
-		// read path's and the codegen tracks a literal one only.
-		// The plate loops, so `note` and `pages` reach the preview through the array and
-		// `detail` reaches it as its own row; `pages` is the row's one scalar.
+		// A content value carries its own spans, so it regions wherever a plate places it; a
+		// scalar's address is the read path's, and the plate reads `pages` in a loop.
 		const session = await open((doc) =>
 			doc.unchecked.storeField('revisions', [
 				{ note: 'Fig. 2 relabelled', pages: 1, detail: 'The caption named the wrong figure.' },

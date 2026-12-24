@@ -1865,9 +1865,6 @@ function layout(field: FieldController, hosts: Box[] = HOSTS): void {
 // jsdom implements no `Range` rects, and PM reads them to scroll a caret it just
 // moved into view. The one browser API a landing past the island touches, stubbed at
 // the zero box: what is under test is where the caret went, not what scrolled.
-Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-Range.prototype.getBoundingClientRect = () => domRect({ left: 0, top: 0, right: 0, bottom: 0 });
-
 /** A press at a viewport point, on the element under it: `mousedown` is where the
  *  guard sits, being where PM arms the selection the mouseup would take. */
 function pressAt(target: Element, x: number, y: number): void {

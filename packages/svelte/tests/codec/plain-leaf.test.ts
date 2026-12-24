@@ -12,7 +12,7 @@ import { Slice } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import { core, md, mount, press, probeQuill, viewOf, literal } from './_util.js';
+import { core, md, mount, press, quillFromYaml, viewOf, literal, pasteEvent } from './_util.js';
 
 const QUILL_YAML = `
 quill:
@@ -34,7 +34,7 @@ schema:
         default: ""
 `;
 
-const q = probeQuill(QUILL_YAML);
+const q = quillFromYaml(QUILL_YAML);
 const load = (): Document =>
 	core.Document.parse(
 		[
@@ -72,16 +72,6 @@ function saved(doc: Document, field: string): unknown {
 	const value = q.reader(back).get(field);
 	back.free();
 	return value;
-}
-
-/** A paste as the DOM delivers one: jsdom implements no `DataTransfer`, and `getData`
- *  is all ProseMirror's paste handler reads. */
-function paste(view: EditorView, text: string): void {
-	const event = new Event('paste', { bubbles: true, cancelable: true });
-	Object.defineProperty(event, 'clipboardData', {
-		value: { getData: (type: string) => (type === 'text/plain' ? text : '') }
-	});
-	view.dom.dispatchEvent(event);
 }
 
 describe('a text field declaring `shape: lines`', () => {
@@ -144,7 +134,7 @@ describe('a text field declaring `shape: lines`', () => {
 		const doc = load();
 		const { f, view } = leaf(doc, 'address');
 		caretAtEnd(view);
-		paste(view, '\none\n\ntwo');
+		view.dom.dispatchEvent(pasteEvent({ 'text/plain': '\none\n\ntwo' }));
 
 		expect(saved(doc, 'address')).toBe('12 Main St\nSpringfield\none\n\ntwo');
 		let text = '';

@@ -1,11 +1,6 @@
-// One page loaded in a real browser, over the debugging protocol it already speaks: a
-// spawn, an endpoint read off stderr, three protocol calls. Node's own `WebSocket` is the
-// transport, so a load costs the workspace no dependency, and the browser is whatever the
-// host has.
-//
-// The workspace's, not one package's: quillmark's suite loads a laid site with it and
-// `scripts/harness.mjs` loads a served harness with it, which is how a CSS fact in
-// `@quillmark/svelte` is asked of a browser at all (TESTING.md §Assertions).
+// One page loaded in a real browser over the debugging protocol, with Node's own `WebSocket` as
+// the transport and whatever browser the host has. `packages/cli`'s suite and
+// `scripts/harness.mjs` drive pages with it (TESTING.md §Assertions).
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';

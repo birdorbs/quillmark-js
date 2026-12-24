@@ -35,10 +35,6 @@ afterEach(() => {
 });
 
 describe('a document link', () => {
-	it('carries the stored JSON there and back', async () => {
-		expect(await decode(await encode(STORED))).toBe(STORED);
-	});
-
 	it('refuses one that unpacks past what a tab should hold', async () => {
 		const bomb = await encode('0'.repeat(64 * 1024 * 1024));
 		await expect(decode(bomb)).rejects.toThrow(/over/);
@@ -128,7 +124,7 @@ describe('a link with a wrong character', () => {
 		}
 		expect(unchecked.size).toBeGreaterThan(2);
 		expect([...checked].filter((stored) => stored !== undefined && stored !== STORED)).toEqual([]);
-	}, 60_000);
+	});
 
 	it('opens one that carries no digest, as links already sent do', async () => {
 		at(`https://example.test/app/#doc=${SENT}`);

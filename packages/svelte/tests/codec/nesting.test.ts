@@ -15,13 +15,24 @@ import {
 import { pickList, wrapInList, wrapInQuote } from '$lib/core/codec/blocks.js';
 import { MAX_NESTING_DEPTH, nestingPlugin } from '$lib/core/codec/nesting.js';
 import { slashItems } from '$lib/core/codec/slash.js';
-import { md, mount, pathsOf, quill, representable, textblocks, viewOf, docOf } from './_util.js';
+import {
+	md,
+	mount,
+	pathsOf,
+	quill,
+	representable,
+	textblocks,
+	viewOf,
+	docOf,
+	depthsOf,
+	li,
+	p,
+	pasteEvent,
+	quote,
+	type,
+	ul
+} from './_util.js';
 
-const n = blockSchema.nodes;
-const p = (text: string) => n.paragraph.create(null, blockSchema.text(text));
-const li = (...blocks: PMNode[]) => n.list_item.create(null, blocks);
-const ul = (...items: PMNode[]) => n.bullet_list.create(null, items);
-const quote = (...blocks: PMNode[]) => n.blockquote.create(null, blocks);
 /** `inner` under `levels` list items, each carrying a line of its own. */
 function inItems(levels: number, inner: PMNode): PMNode {
 	return levels === 0 ? inner : ul(li(p(`l${levels}`), inItems(levels - 1, inner)));
@@ -45,12 +56,9 @@ function apply(state: EditorState, cmd: Command): { handled: boolean; next: Edit
 	return { handled, next };
 }
 
-/** The deepest nesting over any block, as the store counts it: a list's item or a
- *  quote is a level, the list around an item none. */
+/** The deepest nesting over any block, as the store counts it. */
 function deepest(state: EditorState): number {
-	return Math.max(
-		...pathsOf(pmToContent(state.doc)).map((path) => path.filter((c) => c.kind !== 'list').length)
-	);
+	return Math.max(...depthsOf(pmToContent(state.doc)));
 }
 
 describe('Tab', () => {
@@ -126,12 +134,7 @@ describe('the `> ` and `- ` shorthands', () => {
 			plugins: [inputRulesPlugin(blockSchema)]
 		});
 		const view = new EditorView(document.createElement('div'), { state });
-		for (const ch of text) {
-			const { from, to } = view.state.selection;
-			const deflt = () => view.state.tr.insertText(ch, from, to);
-			if (!view.someProp('handleTextInput', (f) => f(view, from, to, ch, deflt)))
-				view.dispatch(deflt());
-		}
+		type(view, text);
 		return view;
 	}
 
@@ -169,16 +172,6 @@ describe('a paste into a deep body', () => {
 		return { field, view, changes };
 	}
 
-	/** A browser's paste of `text` with no HTML beside it. jsdom implements no
-	 *  `DataTransfer`, and `getData` is all ProseMirror's handler reads. */
-	function pasteEvent(text: string): ClipboardEvent {
-		const event = new Event('paste', { bubbles: true, cancelable: true });
-		Object.defineProperty(event, 'clipboardData', {
-			value: { getData: (type: string) => (type === 'text/plain' ? text : ''), setData: () => {} }
-		});
-		return event as ClipboardEvent;
-	}
-
 	/** A bullet list `levels` deep. */
 	const listOf = (levels: number): string =>
 		Array.from({ length: levels }, (_, i) => `${'  '.repeat(i)}- i${i + 1}`).join('\n');
@@ -194,7 +187,7 @@ describe('a paste into a deep body', () => {
 		const thrown: unknown[] = [];
 		const onError = (e: ErrorEvent) => thrown.push(e.error);
 		window.addEventListener('error', onError);
-		view.dom.dispatchEvent(pasteEvent(listOf(levels)));
+		view.dom.dispatchEvent(pasteEvent({ 'text/plain': listOf(levels) }));
 		window.removeEventListener('error', onError);
 		expect(thrown).toEqual([]);
 		const after = field.getContent();
@@ -228,7 +221,7 @@ describe('the nesting plugin past the bound', () => {
 
 	it('refuses one that deepens it', () => {
 		const range = state.selection.$from.blockRange()!;
-		const tr = state.tr.wrap(range, [{ type: n.blockquote }]);
+		const tr = state.tr.wrap(range, [{ type: blockSchema.nodes.blockquote }]);
 		expect(state.apply(tr)).toBe(state);
 	});
 });

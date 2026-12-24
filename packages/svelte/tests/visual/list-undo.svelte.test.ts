@@ -5,7 +5,7 @@
 // to undo first.
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
-import { quill, example, literal } from '../helpers/fixtures.js';
+import { cut, example, literal } from '../helpers/fixtures.js';
 import {
 	mountEditor,
 	openField,
@@ -18,6 +18,8 @@ import {
 
 afterEach(unmountAll);
 
+const q = cut(['errata', 'contributors', 'revisions']);
+
 const rows = (target: HTMLElement): HTMLElement[] => [
 	...target.querySelectorAll<HTMLElement>('.ProseMirror[aria-label^="Errata "]')
 ];
@@ -26,12 +28,11 @@ const redo = (el: HTMLElement) =>
 	press(el, 'z', { ctrlKey: true, shiftKey: true, cancelable: true });
 
 function open(errata: string[]) {
-	const q = quill();
-	const doc = example();
+	const doc = example(q);
 	q.writer(doc).set('errata', errata);
 	const mounted = mountEditor(q, doc);
 	const stored = () => literal(doc.getStored('errata'));
-	return { ...mounted, q, doc, stored };
+	return { ...mounted, doc, stored };
 }
 
 describe('a list’s undo', () => {
@@ -159,8 +160,7 @@ describe('a list’s undo', () => {
 	});
 
 	it('takes a table row added back once its cell is undone to empty', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		q.writer(doc).set('contributors', [{ name: 'Pam' }]);
 		const { target, editor } = mountEditor(q, doc);
 		const stored = () => literal(doc.getStored('contributors')) as unknown[];
@@ -183,8 +183,7 @@ describe('a list’s undo', () => {
 	});
 
 	it('hands a row moved by its handle the focus, where undo takes the move back', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		doc.unchecked.storeField('revisions', [
 			{ note: 'A', pages: 1 },
 			{ note: 'B', pages: 2 }
@@ -216,8 +215,7 @@ describe('a list’s undo', () => {
 	});
 
 	it('takes a paste of several lines into a list never written back to unset', async () => {
-		const q = quill();
-		const doc = example();
+		const doc = example(q);
 		doc.removeField('errata');
 		const { target } = mountEditor(q, doc);
 		const arr = openField(target, q.schema.main, 'errata');
@@ -231,7 +229,7 @@ describe('a list’s undo', () => {
 	});
 
 	it('keeps the caret in its row through a row another writer adds above it', async () => {
-		const { target, editor, q, doc } = open(['abc', 'def']);
+		const { target, editor, doc } = open(['abc', 'def']);
 		await editor.setCaret({ field: 'main.errata[1]', pos: 1, granularity: 'cluster' });
 		await tick();
 		const held = rows(target)[1];
