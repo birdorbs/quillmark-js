@@ -24,7 +24,7 @@ const PAGE: Page = {
 	name: 'forms',
 	named: false,
 	authorControls: false,
-	documents: true,
+	save: true,
 	links: [],
 	theme: ''
 };
@@ -83,7 +83,7 @@ describe('the layout', () => {
 				description: 'The <office> forms $`.',
 				named: true,
 				authorControls: true,
-				documents: false,
+				save: false,
 				links: [{ label: 'Source & "notes"', href: 'https://example.org/?a=1&b=2' }],
 				theme
 			}
@@ -96,7 +96,7 @@ describe('the layout', () => {
 		);
 		expect(html).toContain('data-qm-name="Forms &amp; &quot;notes&quot; $&amp; $&#39;"');
 		expect(html).toContain('data-qm-author="on"');
-		expect(html).toContain('data-qm-documents="off"');
+		expect(html).toContain('data-qm-save="off"');
 		expect(html).toContain(
 			'data-qm-links="[{&quot;label&quot;:&quot;Source &amp; \\&quot;notes\\&quot;&quot;,&quot;href&quot;:&quot;https://example.org/?a=1&amp;b=2&quot;}]"'
 		);
