@@ -7,7 +7,7 @@
 ### New
 
 - **`init --from` starts a quill from the gallery.** `npx quillmark init my-invoice --from invoice` copies the invoice from [Quillmark Gallery](https://gallery.quillmark.dev/) under the new name, with its fonts, packages and licence, ready to change. An unknown name lists the quills there are.
-- **`init` names the guide a coding agent follows**, `npx quillmark docs make-quill`, and that guide now says when to start from the gallery.
+- **`init` names the guide a coding agent follows**, `npx quillmark docs make-quill`, and that guide now says when to start from the gallery. A copy from the gallery opens its `Quill.yaml` with the same pointer, for an agent that works in it later.
 - **Quillmark App has Print.** The button and ⌘P or Ctrl+P open the print dialog on the document's PDF in Chrome and Edge, the share sheet on a phone, and the PDF in a tab in other browsers. ⌘P and Ctrl+P downloaded the PDF before. A page that is not Letter or A4, such as an envelope, names the paper to load.
 
 ### Changed
