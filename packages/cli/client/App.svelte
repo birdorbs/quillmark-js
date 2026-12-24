@@ -63,6 +63,7 @@
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
 	import { diagnosticsOf, messageOf, placeOf } from './notes';
+	import { paperOf, print } from './print';
 	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
@@ -141,6 +142,8 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
+	/** The verb that `unemitted` refused. */
+	let emitting = $state.raw<'Download' | 'Print'>('Download');
 
 	/** The first diagnostic of the throw naming a place in the quill's source. */
 	const placed = $derived(thrown.find((d) => d.location));
@@ -191,7 +194,7 @@
 			? live?.session
 				? 'Compile failed'
 				: 'Open failed'
-			: 'Download failed';
+			: `${emitting} failed`;
 		const note = set.find((d) => d.location) ?? set[0]!;
 		return {
 			said,
@@ -391,27 +394,48 @@
 	const past = $derived(words || keeps);
 
 	/**
-	 * The document out as the file a reader keeps, named by the reader's name for it, else by
+	 * The document as the file a reader keeps, named by the reader's name for it, else by
 	 * its ref as the API names it, `invoice-0.1.0.pdf`.
 	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
 	 * refusal lands in `unemitted`, its own lane beside the compile's.
 	 */
-	function download(format: 'pdf' | 'docx'): void {
+	function emit(
+		format: 'pdf' | 'docx',
+		verb: typeof emitting
+	): { bytes: Uint8Array; name: string; type: string } | undefined {
 		const at = open;
 		const session = live?.session;
-		if (!at || !session) return;
+		if (!at || !session) return undefined;
 		const was = unemitted;
+		emitting = verb;
 		try {
 			const [artifact] = session.render({ format }).artifacts;
 			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
 			unemitted = [];
 			const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
-			save(artifact.bytes, `${stem}.${format}`, artifact.mimeType);
+			return { bytes: artifact.bytes, name: `${stem}.${format}`, type: artifact.mimeType };
 		} catch (err) {
 			unemitted = diagnosticsOf(err);
+			return undefined;
+		} finally {
+			// The editor's diagnostics carry the emit's, and are re-read at a compile.
+			if (was.length || unemitted.length) at.ws.wrote(true);
 		}
-		// The editor's diagnostics carry the emit's, and are re-read at a compile.
-		if (was.length || unemitted.length) at.ws.wrote(true);
+	}
+
+	function download(format: 'pdf' | 'docx'): void {
+		const file = emit(format, 'Download');
+		if (file) save(file.bytes, file.name, file.type);
+	}
+
+	async function printPdf(): Promise<void> {
+		const file = emit('pdf', 'Print');
+		const session = live?.session;
+		if (!file || !session) return;
+		const paper = paperOf(session.pageSize(0));
+		if (paper) say(`Load ${paper} paper and print at 100%.`, 12_000);
+		if (!(await print(file.bytes, file.name)))
+			say('The browser blocked the print tab. Download the PDF and print it.', 6000);
 	}
 
 	/** A pick is a different document, so nothing crosses. */
@@ -913,14 +937,13 @@
 		act(verb);
 	}
 
-	/** ⌘P or Ctrl+P is a request for the document on paper, which is the PDF, not the page's
-	 *  chrome the browser would print. */
+	/** ⌘P or Ctrl+P prints the document, not the page's chrome the browser would print. */
 	function printKey(event: KeyboardEvent): void {
 		if (event.key !== 'p' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey)
 			return;
 		if (!writes || !live?.session) return;
 		event.preventDefault();
-		download('pdf');
+		void printPdf();
 	}
 
 	async function copyLink(): Promise<void> {
@@ -1330,6 +1353,13 @@
 				>
 			{/if}
 			{#if writes}
+				<button
+					class="qm-control print"
+					type="button"
+					data-testid="print"
+					disabled={!live?.session}
+					onclick={() => act(printPdf)}>Print</button
+				>
 				<!-- What the page is for, so the one filled button on it, and the formats past
 				     it under its caret: a list under the caret where the head is wide, rows of
 				     the menu where it is not. -->
@@ -1785,9 +1815,13 @@
 			grid-column: -2;
 		}
 
-		/* The menu leads with the file, and the link follows it. */
-		.link {
+		/* The menu leads with the file, then paper, then the link. */
+		.print {
 			order: 1;
+		}
+
+		.link {
+			order: 2;
 		}
 
 		.download {
