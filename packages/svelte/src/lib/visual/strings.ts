@@ -121,10 +121,10 @@ export interface VisualStrings
 
 	// ── The add affordance ────────────────────────────────────────────────────
 	/** The trailing strip's visible words and every strip's accessible name. Words alone,
-	 * as every add control's string is: the control draws its own `+`. One string over
-	 * one kind and many: the trigger seeds a card, and which kind is the menu's word
-	 * to say or the schema's to have already settled. */
-	addCard: string;
+	 * as every add control's string is: the control draws its own `+`. `kind` is the title of
+	 * the one kind the schema declares; absent where there are several, whose names the menu
+	 * the control opens says. */
+	addCard: (kind: string | undefined) => string;
 
 	// ── Array control ─────────────────────────────────────────────────────────
 	/** A list's add chip: its words after the `+` the chip draws, and its accessible name. */
@@ -478,7 +478,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	undoRemoved: (what) => `${what} removed`,
 	undoDeleted: (what) => `${what} deleted`,
 	undoAction: 'Undo',
-	addCard: 'Add card',
+	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',

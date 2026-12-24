@@ -35,7 +35,7 @@ const LEAVE_AND_LIST = inPage(`
 	(await until(() => by('drawer-new'))).click();
 	await new Promise((wake) => requestAnimationFrame(wake));
 	by('drawer-form')?.click();
-	await until(() => !by('doc-name') && field());
+	await until(() => !kept() && field());
 	by('documents').click();
 	return (await until(() => by('drawer-open'))) !== null;
 `);
@@ -46,7 +46,7 @@ const OPEN_ONE_SAVED_SINCE = inPage(`
 	const stored = doc.stored.replaceAll('${FIRST}', '${ELSEWHERE}');
 	await drawer('readwrite', (s) => s.put({ ...doc, stored }));
 	by('drawer-open').click();
-	return (await until(() => by('doc-name') && holds('${ELSEWHERE}'))) !== null;
+	return (await until(() => kept() && holds('${ELSEWHERE}'))) !== null;
 `);
 
 /** Put `beside` after the page's address, for a reload to boot on. */
@@ -56,7 +56,7 @@ const address = (beside: string): string =>
 const BOOTED = inPage(`
 	await until(() => field() && !by('phase'));
 	return {
-		kept: by('doc-name') !== null,
+		kept: kept(),
 		badLink: by('bad-link') !== null,
 		missed: by('missed') !== null
 	};

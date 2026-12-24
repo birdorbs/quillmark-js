@@ -7,7 +7,7 @@
  *
  * Every class here lands on the host's DOM. What a head holds (a wordmark, a title, which
  * verbs) stays the host's; how a head stands, and how its switch, its menu and its one
- * filled action read, is the same in every tool built on the package.
+ * leading action read, is the same in every tool built on the package.
  */
 
 /* ── The head ──────────────────────────────────────────────────────────────── */
@@ -196,8 +196,7 @@
 	stroke: none;
 }
 
-/* A verb's box at the head's control height, on the head's own plate, outlined, so it
-   reads as a choice rather than as a control turned off. */
+/* A verb at the head's control height, its word alone until the pointer finds it. */
 .qm-menu .qm-control {
 	min-block-size: var(--qmh-control);
 	padding-inline: var(--qmh-space-3);
@@ -208,14 +207,25 @@
 	background: var(--qmh-surface);
 }
 
+/* The one verb the page is for, outlined among the plain ones. */
+.qm-menu .qm-control.qm-lead {
+	border-color: var(--qmh-border);
+}
+
 .qm-menu .qm-control:hover:not(:disabled) {
 	background: var(--qmh-surface-hover);
 }
 
-/* The one filled action, which the page is for: the accent where the theme sets one, else
-   the ink. Disabled, it is a plain control in the meta ink. */
-.qm-menu .qm-control.qm-filled {
-	border-color: var(--qmh-border);
+/* The one filled action, as a dialog's: the accent where the theme sets one, else the ink. Disabled, it is a plain control in the meta ink. */
+.qm-control.qm-filled {
+	background: var(--qmh-accent);
+	border-color: var(--qmh-accent);
+	color: var(--qmh-on-accent);
+}
+
+.qm-control.qm-filled:hover:not(:disabled) {
+	background: var(--qmh-accent-hover);
+	border-color: var(--qmh-accent-hover);
 }
 
 .qm-control.qm-filled:disabled {
@@ -244,7 +254,7 @@
 	border-end-start-radius: 0;
 }
 
-.qm-menu .qm-caret.qm-filled {
+.qm-menu .qm-caret.qm-lead {
 	border-inline-start-width: 0;
 }
 
@@ -355,7 +365,7 @@
 	}
 
 	.qm-menu .qm-control,
-	.qm-menu .qm-control.qm-filled {
+	.qm-menu .qm-control.qm-lead {
 		min-block-size: var(--qmh-tap);
 		padding-inline: var(--qmh-space-3);
 		border-color: transparent;
@@ -364,9 +374,7 @@
 		text-align: start;
 	}
 
-	.qm-menu .qm-control:hover:not(:disabled),
-	.qm-menu .qm-control.qm-filled:hover:not(:disabled) {
-		border-color: transparent;
+	.qm-menu .qm-control:hover:not(:disabled) {
 		background: var(--qmh-surface-hover);
 	}
 
@@ -374,8 +382,8 @@
 		color: var(--qmh-ink-meta);
 	}
 
-	/* The one the page is for keeps its weight where it loses its fill. */
-	.qm-menu .qm-filled {
+	/* The one the page is for keeps a weight where it loses its outline. */
+	.qm-menu .qm-lead {
 		font-weight: var(--qmh-weight-strong);
 	}
 

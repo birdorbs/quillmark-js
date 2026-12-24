@@ -50,7 +50,7 @@
 	const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 	const when = (t: number): string =>
 		new Date(t).toDateString() === new Date().toDateString() ? time.format(t) : day.format(t);
-	/** An unnamed document is named by its form and day, so its meta says the time alone. */
+	/** An unnamed document is named by its form, so its meta says the time alone. */
 	const metaOf = (kept: Kept): string =>
 		kept.name ? `${labelOf(kept.quill)} · ${when(kept.edited)}` : when(kept.edited);
 
