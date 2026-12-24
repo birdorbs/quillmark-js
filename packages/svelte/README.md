@@ -4,7 +4,7 @@ A form editor and a live page preview for [Quillmark](https://quillmark.dev/) do
 
 [Try it on quillmark.dev](https://quillmark.dev/embed/editor/).
 
-Use this package to put the form inside your own Svelte app. To give people a form with no app of your own, run [Quillmark App](https://quillmark.dev/app/), which is these components already assembled. In another framework, link to Quillmark App or build a form over [`@quillmark/wasm`](https://www.npmjs.com/package/@quillmark/wasm).
+Use this package to put the form inside your own Svelte app. To give people a form with no app of your own, run [Quillmark App](https://quillmark.dev/app/), which is these components already assembled. In another framework, link to Quillmark App or [build a form over `@quillmark/wasm`](https://github.com/birdorbs/quillmark/blob/main/crates/bindings/wasm/README.md#a-form-of-your-own).
 
 ## Install
 
