@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark e632f978cdc09d118bc48af6e4be14ab7ee4ebc0, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 4ac2ac39950cd44c69dc70bfcd8ec4596907c565, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the HTTP API.
 
@@ -25,10 +25,10 @@ The app in `dist/` needs a web server: opened from disk, it is blank. To hand it
 
 **GitHub Pages**
 
-Commit this as `.github/workflows/forms.yml`, and set the repository's Pages source to **GitHub Actions**:
+Commit this as `.github/workflows/documents.yml`, and set the repository's Pages source to **GitHub Actions**:
 
 ```yaml
-name: Forms
+name: Documents
 on:
   push:
     branches: [main]
@@ -103,7 +103,7 @@ Copy `dist/` to any web server, and follow four rules:
 - Answer a missing path with a `404`, not with `index.html`.
 - Serve over https: nothing else protects the files in transit.
 
-On a free GitHub Pages, Netlify or Vercel plan the site is public: anyone with its address can open the blank forms. For a form meant to stay inside your organization, serve `dist/` from a private host or behind your access proxy.
+On a free GitHub Pages, Netlify or Vercel plan the site is public: anyone with its address can open your templates. To keep them inside your organization, serve `dist/` from a private host or behind your access proxy.
 
 `@latest` takes the newest release on every deploy. To hold every deploy to one release, pin it with `npm install --save-dev quillmark`, and run `npm ci` before `npx quillmark`.
 
@@ -113,7 +113,7 @@ Run `serve` when code needs the [HTTP API](app-api.md). Off your own machine, it
 
 ```yaml
 # app.yaml
-allow_hosts: [forms.example.org]
+allow_hosts: [documents.example.org]
 ```
 
 ```sh
