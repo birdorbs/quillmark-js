@@ -87,6 +87,7 @@
 		linkedPayload,
 		linkTo
 	} from './doclink';
+	import { focusOn } from './focus';
 	import { hold, type Hold } from './hold';
 	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
 
@@ -251,7 +252,7 @@
 	/** The menu opens on its first verb, so a keyboard lands in what it opened. */
 	function opened(event: ToggleEvent): void {
 		if (event.newState === 'open')
-			menu?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+			focusOn(menu?.querySelector<HTMLButtonElement>('button:not(:disabled)'));
 	}
 
 	/** Run a verb from the list, closing the menu first where it is one: a download or a
@@ -715,7 +716,7 @@
 
 	async function openKept(doc: Kept): Promise<void> {
 		drawerOpen = false;
-		if (doc.id === kept?.id) return;
+		if (doc.id === kept?.id) return refocus();
 		await openStored(doc.stored, { doc });
 	}
 
@@ -803,13 +804,13 @@
 		await tick();
 		for (const at of [to ?? editorPane, docsToggle]) {
 			if (document.activeElement !== document.body) return;
-			at?.focus({ preventScroll: true });
+			focusOn(at, { preventScroll: true });
 		}
 	}
 
 	function closeDrawer(restore: boolean): void {
 		drawerOpen = false;
-		if (restore) docsToggle?.focus();
+		if (restore) focusOn(docsToggle);
 	}
 
 	async function toggleDrawer(): Promise<void> {

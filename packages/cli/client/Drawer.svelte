@@ -9,6 +9,7 @@
 <script lang="ts">
 	import type { Kept } from './drawer';
 	import { ACCEPT } from './docfile';
+	import { focusOn } from './focus';
 
 	interface Form {
 		name: string;
@@ -69,7 +70,7 @@
 		if (!at) return;
 		menu.style.insetBlockStart = `${at.bottom}px`;
 		menu.style.insetInlineStart = `${at.right - menu.offsetWidth}px`;
-		menu.querySelector<HTMLButtonElement>('button')?.focus();
+		focusOn(menu.querySelector<HTMLButtonElement>('button'));
 	}
 
 	function act(event: Event, verb: () => void): void {
@@ -81,9 +82,8 @@
 	function remove(event: MouseEvent, kept: Kept): void {
 		const row = (event.currentTarget as HTMLElement).closest('li');
 		act(event, () => {
-			(row?.nextElementSibling ?? row?.previousElementSibling)
-				?.querySelector<HTMLElement>('.open')
-				?.focus();
+			const beside = row?.nextElementSibling ?? row?.previousElementSibling;
+			focusOn(beside?.querySelector<HTMLElement>('.open'));
 			onDelete(kept);
 		});
 	}
@@ -98,7 +98,7 @@
 
 	let panel: HTMLElement | undefined = $state.raw();
 	$effect(() => {
-		panel?.querySelector<HTMLElement>('button')?.focus();
+		focusOn(panel?.querySelector<HTMLElement>('button'));
 	});
 
 	/** A press anywhere but the drawer and its toggle closes it, and the press goes on to land. */
