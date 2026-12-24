@@ -1,6 +1,6 @@
 # quillmark-js
 
-The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a form people fill in and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
+**Data in. Pages out.** The JavaScript packages of [Quillmark](https://quillmark.dev/), which turns a document template into a form people fill in and a PDF or Word file. The engine, the other languages and the issues live in [birdorbs/quillmark](https://github.com/birdorbs/quillmark).
 
 Try it in the [playground](https://play.quillmark.dev/), or with Node 22 or later:
 
@@ -11,14 +11,15 @@ cd letter && npx quillmark serve --watch --open
 
 ## Packages
 
-| To                                                     | Use                                                                                             |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Make a template, check it, and run it as a web app     | [`quillmark`](packages/cli)                                                                     |
-| Put the form and its live page in a Svelte app         | [`@quillmark/svelte`](packages/svelte)                                                          |
-| Load many templates, or many versions, in your own app | [`@quillmark/quiver`](packages/quiver)                                                          |
-| Offer writers a choice of fonts                        | [`@quillmark/fonts`](packages/fonts)                                                            |
-| Let several people edit one document                   | [`@quillmark/collab`](packages/collab)                                                          |
-| Render from JavaScript with no form                    | [`@quillmark/wasm`](https://www.npmjs.com/package/@quillmark/wasm), built in birdorbs/quillmark |
+| To                                                     | Use                                                                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Make a template, check it, and run it as a web app     | [`quillmark`](packages/cli)                                                                                                                         |
+| Put the form and its live page in a Svelte app         | [`@quillmark/svelte`](packages/svelte)                                                                                                              |
+| Load many templates, or many versions, in your own app | [`@quillmark/quiver`](packages/quiver)                                                                                                              |
+| Offer writers a choice of fonts                        | [`@quillmark/fonts`](packages/fonts)                                                                                                                |
+| Let several people edit one document                   | [`@quillmark/collab`](packages/collab)                                                                                                              |
+| Build your own form in React, Vue or plain JavaScript  | [`@quillmark/wasm`](https://github.com/birdorbs/quillmark/blob/main/crates/bindings/wasm/README.md#a-form-of-your-own), built in birdorbs/quillmark |
+| Render from JavaScript with no form                    | [`@quillmark/wasm`](https://www.npmjs.com/package/@quillmark/wasm)                                                                                  |
 
 [`playground`](playground) is Quillmark App as play.quillmark.dev serves it, and [`harness`](packages/harness) is the private app a change to these packages is checked in.
 
