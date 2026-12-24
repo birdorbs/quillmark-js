@@ -145,7 +145,7 @@ describe('a nested array property', () => {
 		flushSync();
 		const inner = repeater(outer.querySelector('.qm-element.open .qm-object')!);
 		// A list of one record that names itself rests as its row.
-		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Terms')]);
+		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Mugs')]);
 		expect(inner.querySelectorAll('.qm-element.open')).toHaveLength(0);
 
 		inner.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
@@ -155,7 +155,7 @@ describe('a nested array property', () => {
 		// A row added is a row to fill in: it arrives open, and the row it joins stays as it was.
 		expect(inner.querySelectorAll('.qm-element')).toHaveLength(2);
 		expect(summaries(inner).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Terms'), rowName('Entries', 2)]);
+		expect(summaryTexts(inner)).toEqual([rowName('Entries', 1, 'Mugs'), rowName('Entries', 2)]);
 
 		inner.querySelectorAll<HTMLButtonElement>('.qm-row-btn.qm-remove')[1].click();
 		flushSync();
