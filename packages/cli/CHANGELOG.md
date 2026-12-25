@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`web.documents` in `app.yaml` is `web.save`.** Rename the key; what it turns off is the same. `quillmark` refuses the old name.
+
+### Changed
+
+- **An app with `web.save: false` opens on the editor on a phone**, as every other app does, where it opened on the finished page.
+
 ## v0.208.0 - 2026-12-24
 
 ### New

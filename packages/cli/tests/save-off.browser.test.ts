@@ -1,4 +1,4 @@
-/** The app with `web.documents` off (INVARIANTS §"`web.documents: false` is an app that keeps
+/** The app with `web.save` off (INVARIANTS §"`web.save: false` is an app that keeps
  *  nothing"). */
 
 import { writeFile } from 'node:fs/promises';
@@ -41,7 +41,7 @@ const AWAY_AND_BACK = inPage(`
 
 it('holds an edit in the tab until a reload, and offers nothing that would keep it', async () => {
 	const collection = await temp.collection();
-	await writeFile(join(collection, 'app.yaml'), 'web: { documents: false }\n');
+	await writeFile(join(collection, 'app.yaml'), 'web: { save: false }\n');
 	const url = await serveApp(collection, '', ['--drafts']);
 
 	await visit(url, WINDOW, async (page) => {

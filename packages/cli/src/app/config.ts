@@ -57,7 +57,7 @@ export interface App {
 		enabled: boolean;
 		theme?: string;
 		authorControls: boolean;
-		documents: boolean;
+		save: boolean;
 		links: Link[];
 	};
 	api: { enabled: boolean; corsOrigins: string[] };
@@ -97,7 +97,7 @@ const KEYS: Record<string, Kind> = {
 	'web.enabled': 'boolean',
 	'web.theme': 'string',
 	'web.author_controls': 'boolean',
-	'web.documents': 'boolean',
+	'web.save': 'boolean',
 	'web.links': 'links',
 	'api.enabled': 'boolean',
 	'api.cors_origins': 'strings',
@@ -252,7 +252,7 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 			enabled: get('web.enabled') ?? true,
 			theme,
 			authorControls: get('web.author_controls') ?? false,
-			documents: get('web.documents') ?? true,
+			save: get('web.save') ?? true,
 			links: Object.entries(get<Record<string, string>>('web.links') ?? {}).map(
 				([label, href]) => ({ label, href })
 			)
