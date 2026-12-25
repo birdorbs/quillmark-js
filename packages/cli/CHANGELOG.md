@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **A shut section's pill is outlined** in Quillmark App, in the line that runs beside an open one, where it was a grey fill.
+
 ## v0.209.0 - 2026-12-25
 
 ### Breaking
