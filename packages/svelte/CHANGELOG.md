@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **A shut section's pill is outlined** in the line that runs beside an open one, where it was a grey fill.
+
 ## v0.58.0 - 2026-12-24
 
 ### Breaking

@@ -759,6 +759,7 @@
 	 a size container. */
 	.qm-group {
 		--name-line: calc(var(--_qm-text-body) * var(--_qm-leading-tight));
+		--line: calc(2 * var(--_qm-border-width)) solid var(--_qm-ink-label);
 		--head: max(var(--_qm-tap-min), calc(var(--name-line) + 5 * var(--_qm-space)));
 		position: relative;
 		max-width: 100%;
@@ -774,7 +775,7 @@
 		position: absolute;
 		inset-block: calc((var(--head) - var(--name-line)) / 2) var(--_qm-space-3);
 		inset-inline-start: 0;
-		border-inline-start: calc(2 * var(--_qm-border-width)) solid var(--_qm-ink-label);
+		border-inline-start: var(--line);
 		pointer-events: none;
 	}
 	/* A pill while shut and a plain name while open. Both set the name in by one step, so it
@@ -800,13 +801,17 @@
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
+	/* The open section's line, drawn round the name and inside the pill's size, so the
+	 name stands where it does open. */
 	.qm-group:not(.qm-open) .qm-group-header {
-		background: var(--_qm-surface-pill);
+		border: var(--line);
+		padding: calc(var(--_qm-space) + var(--_qm-space-half) - 2 * var(--_qm-border-width))
+			calc(var(--_qm-nest) - 2 * var(--_qm-border-width));
 		color: var(--_qm-ink-default);
 	}
 	@media (hover: hover) {
 		.qm-group:not(.qm-open) .qm-group-header:hover {
-			background: var(--_qm-surface-band);
+			background: var(--_qm-surface-hover);
 			color: var(--_qm-ink);
 		}
 	}
@@ -925,12 +930,6 @@
 	}
 	/* The placeholder's GrayText would read the automatic title as disabled. */
 	@media (forced-colors: active) {
-		.qm-group:not(.qm-open) .qm-group-header {
-			outline: var(--_qm-border-width) solid ButtonText;
-		}
-		.qm-group:not(.qm-open) .qm-group-header:focus-visible {
-			outline: var(--_qm-ring);
-		}
 		.qm-card-title::placeholder {
 			color: CanvasText;
 		}
