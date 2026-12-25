@@ -13,9 +13,10 @@
 
    Two scales rather than one because they answer to different roots. `--_qm-*` is
    declared on each mounted root, out of reach from an ancestor, so a surface holds its
-   scale wherever it is dropped. A host scale has the opposite job: it is the document,
-   so it is declared at `:root` and everything on the page reads it. A single namespace
-   could not be both.
+   scale wherever it is dropped. A host scale is the document's, so it is declared at
+   `:root` and everything on the page reads it, and it is derived again on a `.qm-embed`,
+   which stands in a page that is not the preset's and turns its dials there: a rung
+   resolves where it is declared, so one stated at `:root` alone would hold the page's.
 
    Literals live here and nowhere else in the preset; `check:style` holds the sheets beside
    it to that for colour.
@@ -24,7 +25,8 @@
    the plane an editor mounted in it paints at both poles. The dials sit in front, so
    `--qm-bg`/`--qm-fg` on an ancestor retunes page and surface together. */
 
-:root {
+:root,
+.qm-embed {
 	/* ── Colour ──────────────────────────────────────────────────────────────── */
 	/* The dial is the plate, exactly as it is the card one level down: a plate beside
 	   a mounted editor is the same plane as a card in it, so both read the pole and
@@ -157,7 +159,8 @@
 /* Collapse the scale, not each transition: every animated recipe reads the rung, so one
    override reaches all of them with no `*` rule touching mounted package elements. */
 @media (prefers-reduced-motion: reduce) {
-	:root {
+	:root,
+	.qm-embed {
 		--qmh-duration: 1ms;
 		--qmh-slide: 1ms;
 	}

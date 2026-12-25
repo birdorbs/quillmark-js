@@ -100,7 +100,7 @@ It follows the same `--qm-*` properties. Its classes go on your own elements, an
 | `.qm-control` | A button or a select                                                            |
 | `.qm-measure` | A column at reading width                                                       |
 
-If you draw your own focus ring with a bare `:focus-visible`, keep it off the components, which draw theirs:
+The preset draws a focus ring inside `.qm-page`, `.qm-workspace` and `.qm-embed`, and nowhere else. If you draw your own with a bare `:focus-visible`, keep it off the components, which draw theirs:
 
 ```css
 :focus-visible:not(:where([data-qm-root], [data-qm-root] *)) {
@@ -141,6 +141,38 @@ Five classes lay an editor and a preview side by side on a full screen, and one 
 | `.qm-frame`     | The border around one component                                                        |
 
 Keep both components mounted: a hidden one keeps its scroll and its caret. When a click on the preview lands in the editor on a narrow screen, set `shown` to the editor's pane, or the reader sees nothing happen.
+
+### In a page
+
+To stand the editor and its page in a column of your site, put the same head and split in a `.qm-embed` in place of the `.qm-workspace`:
+
+```svelte
+<div class="qm-embed">
+	<header class="qm-bar qm-head">
+		<div class="qm-switch"><!-- the pane switch --></div>
+		<div class="qm-verbs"><!-- your buttons --></div>
+	</header>
+	<div class="qm-split qm-seam" data-qm-show={shown}>
+		<section><!-- <VisualEditor class="qm-pane" /> --></section>
+		<section class="qm-sheet">
+			<div role="status"><!-- <p class="qm-strip"> while something is wrong --></div>
+			<!-- <Preview /> -->
+		</section>
+	</div>
+</div>
+```
+
+| Class       | What it is                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `.qm-embed` | The box. It shows one pane when it is under `50rem` wide itself, whatever the window is        |
+| `.qm-head`  | One row at the top of the box                                                                  |
+| `.qm-verbs` | Buttons at the row's end, at every width. `.qm-lead` outlines the main one                     |
+| `.qm-tabs`  | More than two views, as buttons with `aria-pressed` or `aria-selected`. A second row on phones |
+| `.qm-seam`  | On the split: the panes meet at a line, with no gap                                            |
+| `.qm-sheet` | The preview's pane, with room above the page for a strip                                       |
+| `.qm-strip` | What is wrong, over the page: a `<button>` that goes to it, or text, and a `.qm-status`        |
+
+Set the `--qm-*` properties on the `.qm-embed` or above it. The panes are as tall as one letter page; set `grid-template-rows` on your split for another height. In `.qm-tabs`, give the preview's own tab `.qm-switch` too, and it shows only while one pane does.
 
 ### The head
 
