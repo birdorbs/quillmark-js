@@ -171,8 +171,8 @@
 	   fixed tone stepped off the first sits level with `raised` in dark. Translucent, as
 	   the accent's tint is, so the step is the same over each. */
 	--_qm-surface-hover: color-mix(in oklab, var(--_qm-fg) 8%, transparent);
-	/* A pressable at rest on the page, a shut section's pill. The page is the darker plane,
-	   so a fill a little over the hover step reads there without reaching a field's tone. */
+	/* A pressable at rest, a button in the preview's link bubble: a fill a little over the
+	   hover step. */
 	--_qm-surface-pill: color-mix(in oklab, var(--_qm-fg) 9%, transparent);
 	/* A band laid on the field rather than cut into it: a table's header, the pill a
 	   grip draws, the off switch's track and the unticked box. A resting fill, where
