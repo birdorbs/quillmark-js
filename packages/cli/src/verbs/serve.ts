@@ -61,6 +61,9 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 			`${app.file}: web.enabled and api.enabled are both false, so nothing is served`
 		);
 
+	if (app.api.mcp && !app.api.enabled)
+		throw new AppError(`${app.file}: api.mcp is served with the API, and api.enabled is false`);
+
 	const watch = args.switches.has('--watch');
 	const format = await formatter();
 	const { isQuillmarkError } = await import('@quillmark/wasm');
@@ -94,6 +97,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					describe,
 					author: watch,
 					links: app.web.enabled && !watch,
+					mcp: app.api.mcp,
 					...apiGuard({ corsOrigins: app.api.corsOrigins })
 				});
 			await loadCatalog(quiver, describe, !watch);
@@ -107,6 +111,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 	const url = `http://${loopback ? 'localhost' : (names[0] ?? host)}:${bound}/`;
 	io.out(`serving ${url}`);
 	io.out(`  ${serving}`);
+	if (app.api.mcp) io.out(`  MCP at ${url}api/mcp`);
 	if (source.kind === 'quills')
 		for (const note of unreadNotes('serve', source.root, io.cwd)) io.err(printedNote(note));
 	if (left.length > 0) io.err(printedNote(draftsNote('serve', left)));

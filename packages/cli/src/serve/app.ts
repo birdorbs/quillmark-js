@@ -46,6 +46,7 @@ export interface AppRoutes {
 	route: Route;
 	/** Called after each repack lands, before the page is told. */
 	repacked?: () => Promise<void>;
+	/** Resolves once the requests in hand are answered. */
 	close?: () => Promise<void>;
 }
 
@@ -113,8 +114,12 @@ export async function runApp(options: AppOptions): Promise<Running> {
 					);
 			})
 		: undefined;
+	let stopping = false;
 	for (const signal of ['SIGINT', 'SIGTERM'] as const)
 		process.on(signal, () => {
+			// A second signal does not wait for the renders the first let finish.
+			if (stopping) process.exit(0);
+			stopping = true;
 			watcher?.close();
 			void Promise.resolve(routes?.close?.()).finally(() => process.exit(0));
 		});

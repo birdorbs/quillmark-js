@@ -8,12 +8,16 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { get, request } from 'node:http';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { init } from '@quillmark/wasm';
 import { decode } from '../client/doclink.js';
 import { FAILURE, OPERATIONS, operation } from '../src/serve/contract.js';
 import { violations } from '../src/serve/schema.js';
 import { serving, stopServers } from './helpers/bin.js';
 import { scratch } from './helpers/collection.js';
+
+/** The quill's blank form, asked for by name. */
+const EMPTY = { quill: 'showcase', document: { fields: {} } };
 
 const temp = scratch('quillmark-serve-api-');
 let api: URL;
@@ -88,7 +92,7 @@ beforeAll(async () => {
 	const strict = await temp.collection();
 	await writeFile(
 		join(strict, 'app.yaml'),
-		'api: { cors_origins: [https://forms.example.org] }\nlimits: { workers: 1 }\n'
+		'api: { mcp: true, cors_origins: [https://forms.example.org] }\nlimits: { workers: 1 }\n'
 	);
 	const served = await Promise.all([source, small, strict].map((at) => serving(['serve'], at)));
 	[api, tight, guarded] = served.map(({ url }) => url) as [URL, URL, URL];
@@ -150,8 +154,10 @@ describe('serve /api', () => {
 		expect(good.status).toBe(200);
 		const verdict = (await held(good, 'validate_document')) as {
 			ok: boolean;
+			pages: number;
 		};
 		expect(verdict.ok).toBe(true);
+		expect(verdict.pages).toBeGreaterThan(0);
 
 		const unparsed = await post(api, 'api/validate', { document: '~~~\n$quill: showcase\n' });
 		expect(unparsed.status).toBe(200);
@@ -163,33 +169,47 @@ describe('serve /api', () => {
 		expect(refused.diagnostics.length).toBeGreaterThan(0);
 	});
 
-	it('renders the example as the bytes of one file, and every page as JSON when asked', async () => {
-		const pdf = await post(api, 'api/render', { quill: 'showcase' });
+	it('renders a document as the bytes of one file, and every page as JSON when asked', async () => {
+		const pdf = await post(api, 'api/render', { ...EMPTY });
 		expect(pdf.status).toBe(200);
 		expect(pdf.headers.get('content-type')).toBe('application/pdf');
 		expect(pdf.headers.get('content-disposition')).toMatch(/filename="showcase-.*\.pdf"/);
 		expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 5))).toBe('%PDF-');
 
-		const pages = await post(
-			api,
-			'api/render',
-			{ quill: 'showcase', blank: true, format: 'svg' },
-			'application/json'
-		);
+		const pages = await post(api, 'api/render', { ...EMPTY, format: 'svg' }, 'application/json');
 		const rendered = (await held(pages, 'render_document')) as {
 			artifacts: { page?: number; bytes: string }[];
 		};
 		expect(rendered.artifacts.length).toBeGreaterThan(1);
 		expect(rendered.artifacts.every((a) => a.page !== undefined && a.bytes !== '')).toBe(true);
 
-		const one = await post(api, 'api/render', { quill: 'showcase', format: 'svg', pages: [0] });
+		const one = await post(api, 'api/render', {
+			...EMPTY,
+			format: 'svg',
+			pages: [0]
+		});
 		expect(one.headers.get('content-type')).toMatch(/svg/);
+		const second = await post(
+			api,
+			'api/render',
+			{ ...EMPTY, format: 'svg', pages: [1] },
+			'application/json'
+		);
+		expect((await held(second, 'render_document')).artifacts).toMatchObject([{ page: 1 }]);
+	});
+
+	it('refuses a query key that only a Markdown body reads', async () => {
+		const body = { quill: 'showcase', document: { fields: { nonesuch: 1 } } };
+		const res = await post(api, 'api/render?strict=true', body);
+		expect(res.status).toBe(400);
+		expect(await code(res)).toBe('serve::invalid_request');
+		expect((await post(api, 'api/render?trace=1', body)).status).toBe(200);
 	});
 
 	it('refuses a page selection in its own words, before the render where it can', async () => {
 		for (const body of [
-			{ quill: 'showcase', format: 'svg', pages: [] },
-			{ quill: 'showcase', format: 'svg', pages: [9999] }
+			{ ...EMPTY, format: 'svg', pages: [] },
+			{ ...EMPTY, format: 'svg', pages: [9999] }
 		]) {
 			const res = await post(api, 'api/render', body);
 			expect(res.status, JSON.stringify(body)).toBe(400);
@@ -246,6 +266,75 @@ describe('serve /api', () => {
 		}
 	});
 
+	it('takes a link wherever it takes a document, and refuses a damaged one', async () => {
+		const markdown = '~~~\n$quill: showcase\n~~~\n\nFrom the API.\n';
+		const { url } = (await held(
+			await post(api, 'api/link', { document: markdown, name: 'A draft' }),
+			'link_document'
+		)) as { url: string };
+		const both = (await held(
+			await post(api, 'api/validate', { document: url }),
+			'validate_document'
+		)) as { document: { markdown: string } };
+		expect(both.document.markdown).toContain('From the API.');
+		expect((await post(api, 'api/render', { document: url })).status).toBe(200);
+
+		const at = url.indexOf('doc=1.') + 12;
+		const wrong = url.slice(0, at) + (url[at] === 'A' ? 'B' : 'A') + url.slice(at + 1);
+		for (const document of [wrong, url.slice(0, at + 20)]) {
+			const res = await post(api, 'api/validate', { document });
+			expect(res.status).toBe(400);
+			expect(await code(res)).toBe('serve::link_damaged');
+		}
+	});
+
+	it('answers MCP where app.yaml turns it on: the operations but the render, by their own names', async () => {
+		expect((await post(api, 'api/mcp', {})).status).toBe(404);
+		for (const versionNegotiation of [{ mode: 'legacy' }, { mode: 'auto' }] as const) {
+			const client = new Client({ name: 'test', version: '1.0.0' }, { versionNegotiation });
+			await client.connect(new StreamableHTTPClientTransport(new URL('api/mcp', guarded)));
+			const { tools } = await client.listTools();
+			expect(tools.map(({ name, inputSchema }) => ({ name, inputSchema }))).toEqual(
+				OPERATIONS.filter((o) => o.name !== 'render_document').map(({ name, input }) => ({
+					name,
+					inputSchema: input
+				}))
+			);
+			const call = async (name: (typeof OPERATIONS)[number]['name'], args = {}) => {
+				const { content, isError } = await client.callTool({ name, arguments: args });
+				const [said] = content as { text: string }[];
+				const body = JSON.parse(said!.text) as Record<string, unknown>;
+				expect(violations(isError ? FAILURE : operation(name).output, body)).toEqual([]);
+				return { body, isError };
+			};
+			await call('list_quills');
+			await call('get_quill', { quill: 'showcase' });
+			const { body: link } = await call('link_document', EMPTY);
+			expect(new URL(link.url as string).origin).toBe(guarded.origin);
+			const { body: verdict } = await call('validate_document', { document: link.url });
+			expect(verdict.ok).toBe(true);
+			expect((await call('validate_document', {})).isError).toBe(true);
+			expect((await call('get_quill', { quill: 'nope' })).isError).toBe(true);
+			await client.close();
+		}
+	});
+
+	it('builds a link on no forwarded value that is not a host or a web scheme', async () => {
+		for (const headers of [
+			{ 'x-forwarded-proto': 'javascript' },
+			{ 'x-forwarded-host': 'forms.example.org@elsewhere.example' },
+			{ 'x-forwarded-host': 'elsewhere.example/x?' }
+		] as Record<string, string>[]) {
+			const res = await fetch(new URL('api/link', api), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...headers },
+				body: JSON.stringify({ quill: 'showcase', document: { fields: {} } })
+			});
+			const { url } = (await held(res, 'link_document')) as { url: string };
+			expect(new URL(url).origin, JSON.stringify(headers)).toBe(api.origin);
+		}
+	});
+
 	it('refuses a document that draws a warning under strict, and passes it without', async () => {
 		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n';
 		const loose = await post(api, 'api/render', { document });
@@ -258,38 +347,42 @@ describe('serve /api', () => {
 		};
 		expect(refused.error.code).toBe('serve::strict_refused');
 		expect(refused.diagnostics.map((d) => d.code)).toContain('validation::unknown_field');
-		const verdict = await post(api, 'api/validate', { document, strict: true });
-		expect(((await held(verdict, 'validate_document')) as { ok: boolean }).ok).toBe(false);
 	});
 
-	it('takes attachments as multipart file parts', async () => {
+	it('takes attachments as multipart file parts, and validates with them as it renders', async () => {
 		const form = new FormData();
 		form.set(
 			'request',
 			JSON.stringify({ document: '~~~\n$quill: pictured\n~~~\n\n![A photo](photo.png)\n' })
 		);
-		const asked = (with_: boolean) => {
+		const asked = (path: string, with_: boolean) => {
 			const body = new FormData();
 			for (const [k, v] of form.entries()) body.set(k, v);
 			if (with_) body.set('photo.png', new Blob(['text, not a PNG']), 'photo.png');
-			return fetch(new URL('api/render', api), {
+			return fetch(new URL(path, api), {
 				method: 'POST',
 				headers: { accept: 'application/json' },
 				body
 			});
 		};
-		const codes = async (res: Response) =>
-			((await held(res, 'render_document')) as { diagnostics: { code: string }[] }).diagnostics.map(
-				(d) => d.code
-			);
-		expect(await codes(await asked(true))).toContain('image::unsupported');
-		expect(await codes(await asked(false))).toContain('image::missing');
+		for (const [path, op] of [
+			['api/render', 'render_document'],
+			['api/validate', 'validate_document']
+		] as const) {
+			const codes = async (with_: boolean) =>
+				(
+					(await held(await asked(path, with_), op)) as { diagnostics: { code: string }[] }
+				).diagnostics.map((d) => d.code);
+			expect(await codes(true), op).toContain('image::unsupported');
+			expect(await codes(false), op).toContain('image::missing');
+		}
 	});
 
 	it('refuses what does not fit, by status', async () => {
 		for (const [body, status, said] of [
-			[{ quill: 'nope' }, 404, 'serve::unknown_quill'],
-			[{ quill: 'showcase', format: 'odt' }, 400, 'serve::invalid_request'],
+			[{ ...EMPTY, quill: 'nope' }, 404, 'serve::unknown_quill'],
+			[{ quill: 'showcase' }, 400, 'serve::invalid_request'],
+			[{ ...EMPTY, format: 'odt' }, 400, 'serve::invalid_request'],
 			[{ document: { fields: {} } }, 400, 'serve::quill_unnamed'],
 			[{ document: '~~~\n$quill: showcase\n' }, 422, 'serve::document_refused']
 		] as const) {
@@ -327,7 +420,7 @@ describe('serve /api', () => {
 			expect(res.status, body.slice(0, 60)).toBe(400);
 			expect(await code(res)).toBe('serve::invalid_request');
 		}
-		expect((await post(api, 'api/render', { quill: 'showcase' })).status).toBe(200);
+		expect((await post(api, 'api/render', { ...EMPTY })).status).toBe(200);
 	});
 
 	it('holds a request to the limits app.yaml sets', async () => {
@@ -341,10 +434,10 @@ describe('serve /api', () => {
 			connection: 'close',
 			code: 'serve::request_too_large'
 		});
-		const sharp = await post(tight, 'api/render', { quill: 'showcase', format: 'png', ppi: 300 });
+		const sharp = await post(tight, 'api/render', { ...EMPTY, format: 'png', ppi: 300 });
 		expect(sharp.status).toBe(400);
 		// A 1 ms budget no render meets: the child is killed and replaced.
-		const slow = await post(tight, 'api/render', { quill: 'showcase' });
+		const slow = await post(tight, 'api/render', { ...EMPTY });
 		expect(slow.status).toBe(504);
 		await held(slow, 'render_document');
 	});

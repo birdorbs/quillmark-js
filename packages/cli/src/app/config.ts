@@ -60,7 +60,7 @@ export interface App {
 		save: boolean;
 		links: Link[];
 	};
-	api: { enabled: boolean; corsOrigins: string[] };
+	api: { enabled: boolean; mcp: boolean; corsOrigins: string[] };
 	limits: Limits;
 }
 
@@ -100,6 +100,7 @@ const KEYS: Record<string, Kind> = {
 	'web.save': 'boolean',
 	'web.links': 'links',
 	'api.enabled': 'boolean',
+	'api.mcp': 'boolean',
 	'api.cors_origins': 'strings',
 	...Object.fromEntries(Object.keys(defaultLimits()).map((k) => [`limits.${k}`, 'count']))
 };
@@ -257,7 +258,11 @@ export async function readApp(cwd: string, config?: string): Promise<App> {
 				([label, href]) => ({ label, href })
 			)
 		},
-		api: { enabled: get('api.enabled') ?? true, corsOrigins: get('api.cors_origins') ?? [] },
+		api: {
+			enabled: get('api.enabled') ?? true,
+			mcp: get('api.mcp') ?? false,
+			corsOrigins: get('api.cors_origins') ?? []
+		},
 		limits
 	};
 }
