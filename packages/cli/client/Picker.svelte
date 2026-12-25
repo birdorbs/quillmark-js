@@ -1,8 +1,9 @@
 <!--
   The page's quill and version: two axes over the quiver's catalog, which is in memory by the
   time the quiver exists (`quillNames` and `versionsOf` are sync), so this needs no loading
-  state of its own. The app draws it, without the reference, only where it keeps no
-  documents: with a drawer, a reader chooses a form where a document starts, in its New.
+  state of its own. The author's page always draws it. The app does, without the
+  reference, only where it keeps no documents: with a drawer, a reader chooses a form where a
+  document starts, in its New.
 
   An axis holding one value is not a choice, so it is printed rather than offered (a
   working tree is usually one quill at one version). What stays either way is the fact,
@@ -26,12 +27,14 @@
 		labelOf: (name: string) => string;
 		/** Whether the quill's own name and version show, which only an author types. */
 		refs?: boolean;
+		/** Whether the document's name follows, which says a lone form's title. */
+		crumb?: boolean;
 		/** Inert while an open is in flight: a second pick mid-open would race it. */
 		disabled: boolean;
 		onPick: (name: string, version: string) => void;
 	}
 
-	let { catalog, picked, labelOf, refs = true, disabled, onPick }: Props = $props();
+	let { catalog, picked, labelOf, refs = true, crumb = false, disabled, onPick }: Props = $props();
 
 	/** Versions of the picked quill, newest first (`versionsOf`'s own order). */
 	const versions = $derived(catalog.quills.find((q) => q.name === picked?.name)?.versions ?? []);
@@ -62,7 +65,7 @@
 				{/each}
 			</select>
 		</label>
-	{:else}
+	{:else if !crumb}
 		<div class="field">
 			<span class="unseen">template</span>
 			<span class="only name" data-testid="pick-quill">{picked ? labelOf(picked.name) : ''}</span>

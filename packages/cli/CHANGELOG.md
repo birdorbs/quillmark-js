@@ -17,6 +17,8 @@
 
 ### Changed
 
+- **`serve --watch` keeps the documents you write**, in the browser, as `serve` does, with the drawer, **Open file** and **Download editable copy**. A reload dropped them. An edited document carries over as the template changes, its version included, and one you have not edited shows the template's current example after each save. **New** opens the example again. An app with `web.author_controls` on keeps documents too, unless `web.save` is off.
+- **A reload after New stays on the new form**, where it opened the last document edited.
 - **`POST /api/validate` runs every check a PDF render does**, and answers `pages`. A missing image, a letter no font holds and the template's own warnings, such as milestones that do not add up to the fee, came only from a render. It takes `attachments`, as a render does, and takes as long as a render.
 - **`strict` refuses a Word file only for what validate finds in the document.** A `docx::` warning, about what Word cannot hold, is listed and refuses nothing.
 

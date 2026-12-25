@@ -24,9 +24,8 @@
   own files a failure is), and without them a quill opens on its example. `serve --watch`
   stamps them on.
 
-  The author's page stores no document, so a boot is a seed or the quill's example and a reload is
-  the reseed: the carry is what keeps an edited `default:` off a field the document
-  holds, and F5 is what puts it back. What
+  A document the reader edited crosses a repack and a reload; one nobody touched is opened
+  afresh by both, so an author sees the example as it now stands. What else
   outlives a boot is which quill, in the URL, since a link names it (`link.ts`), and
   whether a quill opens on its example, in the browser, since it is the author's habit
   rather than the link's (`examples.ts`).
@@ -135,11 +134,11 @@
 	const links = stampedLinks();
 	/** Whether the author's controls show; the app hides them. */
 	const author = authorControls();
-	/** Whether the page keeps what the reader edits: the app does unless `web.save` is off. */
-	const stores = !author && keepsDocuments();
-	/** Where the app keeps no documents, each form's edited one as stored, for the tab alone. */
+	/** Whether the page keeps what the reader edits: it does unless `web.save` is off. */
+	const stores = keepsDocuments();
+	/** Where the page keeps no documents, each form's edited one as stored, for the tab alone. */
 	const aside = new Map<string, string>();
-	/** Where the pictures a reader adds live: the app keeps them as it keeps the document. */
+	/** Where the pictures a reader adds live: kept as the document is. */
 	const images = stores ? keptImages() : tabImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
 	let open = $state.raw<Mounted | undefined>();
@@ -353,7 +352,8 @@
 			});
 			open = { ...next, ws };
 			live = ws.state;
-			edited = false;
+			// A repack carries only what the reader edited.
+			edited = repacked && carry !== undefined;
 			marked = [];
 		} catch (err) {
 			if (mine !== turn) return;
@@ -400,10 +400,17 @@
 		const at = landing(quiver!, asked) ?? picked;
 		if (!at) return 'there are no quills to open';
 		sourceText = undefined;
+		flush();
+		// Another quill's document is another document.
+		if (at.name !== picked?.name) leave();
 		repacked = false;
 		picked = at;
 		held = undefined;
 		await mount(`${at.name}@${at.version}`, text);
+		if (open?.carry.how === 'carried') {
+			edited = true;
+			saveEdit();
+		}
 		return undefined;
 	}
 
@@ -411,14 +418,13 @@
 	/** Whether a quill opens on its example document rather than the seed. */
 	let examples = $state.raw(!author || examplesOn());
 
-	/** Either way the quill opens afresh, discarding the document in hand. */
+	/** Either way the quill opens afresh, in place of the document in hand. */
 	async function toggleExamples(): Promise<void> {
 		examples = !examples;
 		sayExamples(examples);
-		const at = open;
-		if (!at) return;
-		repacked = false;
-		await mount(at.ref);
+		if (!open || !picked) return;
+		leave();
+		await pick(picked.name, picked.version);
 	}
 
 	// ── The file ────────────────────────────────────────────────────────────────
@@ -497,6 +503,7 @@
 	async function pick(name: string, version: string): Promise<void> {
 		picked = { name, version };
 		held = undefined;
+		drawer.sayTabDocument(drawer.FRESH);
 		await mount(`${name}@${version}`);
 	}
 
@@ -542,8 +549,10 @@
 	});
 
 	/**
-	 * A repack landed: mint a fresh `Quiver`, re-read the catalog, and carry the document
-	 * into the quill that came out; a ref that vanished falls back to the catalog.
+	 * A repack landed: mint a fresh `Quiver`, re-read the catalog, and carry the reader's
+	 * document into the quill that came out, on its newest version where the one on screen went
+	 * away. A document nobody edited gives way to the example as it now stands, and a quill that
+	 * vanished to the catalog's first.
 	 */
 	async function reload(): Promise<void> {
 		repacked = true;
@@ -559,23 +568,37 @@
 		}
 		if (swapped && resolved(quiver, swapped.asked)) swapped = undefined;
 		// Read once the quiver is in: the author types on while it is fetched.
-		commitFocused();
-		const carry = open ? open.doc.toMarkdown() : held;
-		const at = picked;
-		if (at && next.quills.some((q) => q.name === at.name && q.versions.includes(at.version)))
-			return mount(`${at.name}@${at.version}`, carry);
-		// The ref went away under the author (a version directory renamed), so the
-		// document has nothing to land in: whatever the catalog holds now, seeded.
-		const first = next.quills[0];
-		if (!first) {
+		saveNow();
+		const was = picked && `${picked.name}@${picked.version}`;
+		const at = was && resolveOrNewest((ref) => quiver!.resolve(ref), was)?.ref;
+		if (!at) {
+			// The document has nothing to land in; a kept one stays in the drawer.
+			leave();
+			const first = next.quills[0];
+			if (first) return pick(first.name, first.versions[0]);
 			thrown = [];
 			phase = { kind: 'failed', message: 'there are no quills to open' };
 			return;
 		}
-		await pick(first.name, first.versions[0]);
+		const [name, version] = at.split('@');
+		picked = { name: name!, version: version! };
+		let carry: string | Document | undefined;
+		if (edited || kept || making || held !== undefined) {
+			// The text names its version, so it crosses to that one alone. The stored document
+			// crosses to any, and stands in where the last open left no text.
+			if (at === was) carry = open ? open.doc.toMarkdown() : held;
+			const stored = open ? open.doc.toStored() : (kept ?? making)?.stored;
+			if (carry === undefined && stored) carry = core!.Document.fromStored(stored);
+		}
+		await mount(at, carry);
+		// The seed stands in for a document that was refused, and is not that document.
+		if (open?.carry.how === 'reseeded') {
+			leave();
+			repacked = true;
+		}
 	}
 
-	// The app keeps an edited document, so the browser asks before it unloads only where
+	// An edited document is kept, so the browser asks before it unloads only where
 	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
 	function beforeUnload(event: BeforeUnloadEvent): void {
 		saveNow();
@@ -609,8 +632,8 @@
 	}
 
 	// ── The drawer ──────────────────────────────────────────────────────────────
-	// The app keeps a document from its first edit, whatever it opened from; the author's page
-	// keeps nothing (INVARIANTS §"The app keeps what the reader edits").
+	// The page keeps a document from its first edit, whatever it opened from
+	// (INVARIANTS §"The app keeps what the reader edits").
 
 	/** The kept document on screen; undefined until the reader edits what opened. */
 	let kept = $state.raw<Kept | undefined>();
@@ -667,9 +690,10 @@
 	/** Let go of the document on screen, so the next open is not this tab's to reload. */
 	function leave(): void {
 		saveNow();
+		repacked = false;
 		making = undefined;
 		onScreen = undefined;
-		if (!author && !stores && edited && open && picked) aside.set(picked.name, open.doc.toStored());
+		if (!stores && edited && open && picked) aside.set(picked.name, open.doc.toStored());
 		holding?.release();
 		holding = undefined;
 		kept = undefined;
@@ -922,9 +946,11 @@
 	}
 
 	/** The reader's documents, newest edit first, each refused save in place of what it was to
-	 *  replace. */
+	 *  replace. The author's page lists those of the quills it serves. */
 	async function listed(): Promise<Kept[]> {
-		const all = await drawer.list().catch(() => []);
+		let all = await drawer.list().catch(() => []);
+		// Every quill an author serves shares one address, and so one database.
+		if (author) all = all.filter((d) => resolved(quiver!, d.quill));
 		const saved = all.filter((d) => !refused.some((r) => r.id === d.id));
 		return [...refused, ...saved].sort((a, b) => b.edited - a.edited);
 	}
@@ -1155,25 +1181,37 @@
 		return false;
 	}
 
-	/** Where the app boots: a link's document, else this tab's, else the last-edited one, and
-	 *  with nothing kept the example opens. An address naming another quill opens it afresh, and
-	 *  a link that did not open is still said over what opened in its place. */
-	async function bootApp(): Promise<boolean> {
-		if (await openLink()) return true;
+	/** Where the page boots: a link's document, else this tab's, else the last-edited one served
+	 *  here, and with nothing kept the example opens. A tab left on a fresh form and an address
+	 *  naming another quill open afresh, and a link that did not open is still said over what
+	 *  opened in its place. */
+	async function bootKept(): Promise<boolean> {
+		if (!author && (await openLink())) return true;
 		if (!stores) return false;
 		const bad = badLink;
 		const asked = askedRef()?.split('@')[0];
 		const id = drawer.tabDocument();
+		if (id === drawer.FRESH) return false;
 		const mine = id ? await drawer.get(id).catch(() => undefined) : undefined;
-		const last = (await drawer.list().catch(() => []))[0];
+		const last = (await drawer.list().catch(() => [])).find((d) => resolved(quiver!, d.quill));
 		for (const doc of [mine, last]) {
 			if (!doc || (asked !== undefined && asked !== doc.quill)) continue;
-			await openStored(doc.stored, { doc });
+			const landed = await openStored(doc.stored, { doc });
 			badLink = bad;
 			if (open) return true;
+			if (!landed) continue;
+			// An author's quill mid-edit keeps the document for the repack that mends it.
+			if (author && !(await loads(`${picked!.name}@${picked!.version}`))) return true;
+			leave();
 		}
 		return false;
 	}
+
+	const loads = (ref: string): Promise<boolean> =>
+		quiver!.getQuill(ref).then(
+			() => true,
+			() => false
+		);
 
 	// ── The surfaces ────────────────────────────────────────────────────────────
 	function handleChange(change: EditorChange): void {
@@ -1245,7 +1283,7 @@
 				const ready = await built;
 				if (cancelled) return;
 				engine = ready;
-				if (!author && (await bootApp())) return;
+				if (await bootKept()) return;
 				await pick(at.name, at.version);
 			} catch (err) {
 				if (!cancelled) {
@@ -1297,7 +1335,7 @@
 		     toggle, the site, the document, then the page's verbs at the line's end. Narrow, the document is the
 		     title, and the pane switch and the actions menu take the end: the site's name and
 		     every verb move into the menu, so the form starts under one band. The author's head is
-		     the app's, its picker standing where the document's name does and its instruments
+		     the app's, its picker standing where the form's crumb does and its instruments
 		     among the verbs. -->
 		{#if stores}
 			<button
@@ -1320,14 +1358,23 @@
 			{/if}
 		</div>
 		<div class={['titled', { named: kept ? kept.name : sentName }]}>
-			{#if !stores}
-				{#if catalog}
-					<Picker {catalog} {picked} {labelOf} refs={author} disabled={busy} onPick={chose} />
-				{/if}
-			{:else if picked}
+			{#if catalog && (author || !stores)}
+				<Picker
+					{catalog}
+					{picked}
+					{labelOf}
+					refs={author}
+					crumb={stores}
+					disabled={busy}
+					onPick={chose}
+				/>
+			{/if}
+			{#if stores && picked}
 				<!-- The document is the head's title, its form a crumb before it once it has a name of
 				     its own. Until then the form's name is the title, there to type over. -->
-				{#if kept?.name || sentName}
+				{#if author}
+					<span class="sep" aria-hidden="true">/</span>
+				{:else if kept?.name || sentName}
 					<span class="form crumb">{labelOf(picked.name)}</span>
 					<span class="sep" aria-hidden="true">/</span>
 				{/if}
@@ -1397,11 +1444,11 @@
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
 				>
-			{:else if repacked && open && (open.carry.how === 'carried' || open.carry.how === 'reseeded')}
+			{:else if repacked && open && open.carry.how !== 'seeded' && open.carry.how !== 'example'}
 				<!-- An open session says so by painting the page, so the only word here is
 				     what a repack did to the document that was already in hand. -->
 				<span class="qm-status" data-testid="phase"
-					>Repacked · document {open.carry.how === 'carried' ? 'carried' : 'reseeded'}</span
+					>Repacked · document {open.carry.how === 'reseeded' ? 'reseeded' : 'carried'}</span
 				>
 			{/if}
 		</span>
@@ -1505,7 +1552,7 @@
 					class="qm-control"
 					type="button"
 					data-testid="edit-source"
-					disabled={!carrying}
+					disabled={!carrying || readOnly}
 					onclick={() => act(openSource)}>Edit source</button
 				>
 			{/if}
@@ -2034,7 +2081,12 @@
 		/* A named document's name is the title here, and its crumb goes; an unnamed one keeps
 		   the form before its day. */
 		.named > .form.crumb,
-		.named > .sep {
+		.sep {
+			display: none;
+		}
+
+		/* The author's crumb goes with the room for it: New in the drawer chooses the form. */
+		.titled:has(> .doc-name) > :global(.picker) {
 			display: none;
 		}
 

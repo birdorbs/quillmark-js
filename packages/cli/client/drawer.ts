@@ -103,6 +103,9 @@ export function persist(): void {
 /** The document this tab holds, so a reload lands on it and a new tab does not. */
 const TAB = 'quillmark.document';
 
+/** What the tab holds in a document's place where it opened a form afresh, which no id is. */
+export const FRESH = 'fresh';
+
 export function tabDocument(): string | undefined {
 	try {
 		return sessionStorage.getItem(TAB) ?? undefined;
