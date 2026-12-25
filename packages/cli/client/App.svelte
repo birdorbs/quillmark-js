@@ -1681,21 +1681,19 @@
 					{/if}
 				</section>
 				<section class="pane" aria-label="Preview">
-					<div class="sheet">
-						<div class="strip" role="status">
+					<div class="qm-sheet">
+						<div role="status">
 							{#if halt}
-								<div class="stalled" data-testid="stalled">
+								<div class="qm-strip" data-testid="stalled">
 									{#if halt.field}
-										<button class="fix" type="button" data-testid="fix" onclick={mending}
-											>{halt.said}</button
-										>
+										<button type="button" data-testid="fix" onclick={mending}>{halt.said}</button>
 									{:else}
 										<span>{halt.said}</span>
 									{/if}
 									{#if halt.at}
-										<span class="qm-readout at">{halt.at}</span>
+										<span class="qm-readout">{halt.at}</span>
 									{/if}
-									{#if halt.message}<span class="what">{halt.message}</span>{/if}
+									{#if halt.message}<span class="qm-status">{halt.message}</span>{/if}
 								</div>
 							{/if}
 						</div>
@@ -1723,7 +1721,7 @@
 				{#if author && placed?.location}
 					<!-- A `Quill.yaml` mid-edit is what lands here, and the line it failed at is
 					     what the author does next. -->
-					<span class="qm-readout at" data-testid="reason-at">{placeOf(placed.location)}</span>
+					<span class="qm-readout" data-testid="reason-at">{placeOf(placed.location)}</span>
 				{/if}
 			{/if}
 		</main>
@@ -2189,62 +2187,6 @@
 
 	.note a {
 		color: var(--qmh-ink);
-	}
-
-	/* The strip stands above the pages and never over them: the last good ones stay whole
-	   under it, being what the reader was judging. */
-	.sheet {
-		display: flex;
-		flex-direction: column;
-		block-size: 100%;
-	}
-
-	.sheet > :global(:last-child:not(.strip)) {
-		flex: 1 1 0;
-		min-block-size: 0;
-	}
-
-	.stalled {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--qmh-space) var(--qmh-space-3);
-		padding: var(--qmh-space-2) var(--qmh-space-4);
-		border-block-end: var(--qmh-border-width) solid var(--qmh-border);
-		background: var(--qmh-surface);
-		font-size: var(--qmh-text-label);
-		line-height: var(--qmh-leading-tight);
-		color: var(--qmh-alert);
-	}
-
-	.fix {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-	}
-
-	.fix:hover {
-		text-decoration: underline;
-	}
-
-	/* The place, in the ink the addresses in the band take: it is the one part of this
-	   strip an author acts on. */
-	.at {
-		color: var(--qmh-ink);
-	}
-
-	/* One line of it, since a compiler's message is a paragraph. */
-	.what {
-		flex: 1 1 auto;
-		min-width: 0;
-		color: var(--qmh-ink-meta);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	/* Where the panes were. It takes the same room and the same ground, the tone behind

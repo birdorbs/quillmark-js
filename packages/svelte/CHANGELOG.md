@@ -4,9 +4,17 @@
 
 ## Unreleased
 
+## v0.59.0 - 2026-12-25
+
+### New
+
+- **The preset draws an editor standing in a page.** `.qm-embed` in place of `.qm-workspace` puts the same head and split in a column of your site. It goes down to one pane by its own width, not the window's, and takes `--qm-*` properties set on it. See [In a page](THEMING.md#in-a-page).
+- **`.qm-verbs`, `.qm-tabs`, `.qm-sheet` and `.qm-strip`** in the preset: a head's buttons at every width, more than two views as tabs, and the strip over the page that says what is wrong.
+
 ### Changed
 
 - **A shut section's pill is outlined** in the line that runs beside an open one, where it was a grey fill.
+- **The preset's focus ring stays inside `.qm-page`, `.qm-workspace` and `.qm-embed`**, where it reached every control on the page. If you use the preset's classes outside all three, put `.qm-page` on your `<body>` or draw a ring of your own.
 
 ## v0.58.0 - 2026-12-24
 

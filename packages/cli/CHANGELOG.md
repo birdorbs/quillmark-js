@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+## v0.209.1 - 2026-12-25
+
+### Changed
+
+- **A shut section's pill is outlined** in Quillmark App, in the line that runs beside an open one, where it was a grey fill.
+
+## v0.209.0 - 2026-12-25
+
 ### Breaking
 
 - **`POST /api/render` with no `document` is a `400`**, `serve::document_missing`, where it rendered the quill's example. Send `example: true` for the example; `blank: true` is as it was. A request that names two of the three is refused, where `blank` beside a document was ignored.
