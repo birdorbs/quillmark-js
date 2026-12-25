@@ -31,7 +31,7 @@ describe('app.yaml', () => {
 			enabled: true,
 			theme: undefined,
 			authorControls: false,
-			documents: true,
+			save: true,
 			links: []
 		});
 		expect(app.api).toEqual({ enabled: true, corsOrigins: [] });
@@ -48,7 +48,7 @@ describe('app.yaml', () => {
 				'drafts: true',
 				'listen: { host: 0.0.0.0, port: 8080 }',
 				'allow_hosts: [forms.example.org]',
-				'web: { author_controls: true, documents: false, links: { GitHub: "https://github.com/o/r", Docs: "https://o.dev/" } }',
+				'web: { author_controls: true, save: false, links: { GitHub: "https://github.com/o/r", Docs: "https://o.dev/" } }',
 				'api: { cors_origins: ["https://example.org"] }',
 				'limits: { workers: 2, max_ppi: 150 }'
 			].join('\n'),
@@ -63,7 +63,7 @@ describe('app.yaml', () => {
 			enabled: true,
 			theme: join(dir, 'app.css'),
 			authorControls: true,
-			documents: false,
+			save: false,
 			links: [
 				{ label: 'GitHub', href: 'https://github.com/o/r' },
 				{ label: 'Docs', href: 'https://o.dev/' }

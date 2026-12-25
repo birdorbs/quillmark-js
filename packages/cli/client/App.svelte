@@ -135,7 +135,7 @@
 	const links = stampedLinks();
 	/** Whether the author's controls show; the app hides them. */
 	const author = authorControls();
-	/** Whether the page keeps what the reader edits: the app does unless `web.documents` is off. */
+	/** Whether the page keeps what the reader edits: the app does unless `web.save` is off. */
 	const stores = !author && keepsDocuments();
 	/** Where the app keeps no documents, each form's edited one as stored, for the tab alone. */
 	const aside = new Map<string, string>();
@@ -260,9 +260,8 @@
 		| undefined = $state.raw();
 	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
-	/** Which of the split's two tracks is showing; read only under the preset's threshold. An app
-	 *  that keeps nothing always boots on a finished example, so there the page leads. */
-	let shown = $state.raw<1 | 2>(author || stores ? 1 : 2);
+	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
+	let shown = $state.raw<1 | 2>(1);
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();

@@ -2,7 +2,7 @@ name: Quillmark playground
 description: Write in the live editor, get a PDF or Word file. Nothing is saved or sent.
 quills: .
 web:
-  documents: false
+  save: false
   links:
     Make your own: https://quillmark.dev/getting-started/quickstart/
     GitHub: https://github.com/birdorbs/quillmark

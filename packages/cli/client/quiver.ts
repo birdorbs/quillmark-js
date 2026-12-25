@@ -45,9 +45,9 @@ export function authorControls(): boolean {
 	return document.documentElement.dataset.qmAuthor !== 'off';
 }
 
-/** Whether the page keeps the documents a visitor edits: `app.yaml`'s `web.documents`. */
+/** Whether the page keeps the documents a visitor edits: `app.yaml`'s `web.save`. */
 export function keepsDocuments(): boolean {
-	return document.documentElement.dataset.qmDocuments !== 'off';
+	return document.documentElement.dataset.qmSave !== 'off';
 }
 
 /**
