@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.59.0 - 2026-12-25
+
 ### New
 
 - **The preset draws an editor standing in a page.** `.qm-embed` in place of `.qm-workspace` puts the same head and split in a column of your site. It goes down to one pane by its own width, not the window's, and takes `--qm-*` properties set on it. See [In a page](THEMING.md#in-a-page).
