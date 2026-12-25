@@ -4,9 +4,16 @@
  * time or memory budget and a trap poisons the instance (INVARIANTS §"The app").
  */
 
-import type { AuthoringDocument, Diagnostic, Document, Engine, Quill } from '@quillmark/wasm';
+import type {
+	AuthoringDocument,
+	Diagnostic,
+	Document,
+	Engine,
+	LiveSession,
+	Quill
+} from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver/node';
-import { deflateRawSync } from 'node:zlib';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { Format } from './contract.js';
 
 /** An answer: the HTTP status, and the body as JSON or the bytes of one artifact. */
@@ -14,7 +21,7 @@ export interface Answer {
 	status: number;
 	body: unknown;
 	/** Set where the body is one artifact's bytes. */
-	bytes?: { data: Uint8Array; mimeType: string; filename: string };
+	bytes?: { data: Uint8Array; mimeType: string; filename?: string };
 	/** Set where the engine trapped: the process that ran it is discarded. */
 	trapped?: boolean;
 	headers?: Record<string, string>;
@@ -35,10 +42,14 @@ export const fail = (
 	}
 });
 
+/** By attachment key; base64 over JSON, bytes after multipart. */
+export type Attachments = Record<string, string | Uint8Array>;
+
 export interface ValidateInput {
+	/** Markdown, a link the app opens, or the authoring form. */
 	document: string | AuthoringDocument;
 	quill?: string;
-	strict?: boolean;
+	attachments?: Attachments;
 }
 
 export interface LinkInput {
@@ -48,18 +59,15 @@ export interface LinkInput {
 }
 
 export interface RenderInput {
-	document?: string | AuthoringDocument;
+	document: string | AuthoringDocument;
 	quill?: string;
 	format?: Format;
 	today?: string;
 	ppi?: number;
 	title?: string;
 	pages?: number[];
-	blank?: boolean;
-	example?: boolean;
 	strict?: boolean;
-	/** By attachment key; base64 over JSON, bytes after multipart. */
-	attachments?: Record<string, string | Uint8Array>;
+	attachments?: Attachments;
 }
 
 export interface Context {
@@ -67,19 +75,53 @@ export interface Context {
 	quiver: Quiver;
 	isQuillmarkError(err: unknown): err is { diagnostics: Diagnostic[]; message: string };
 	parse(markdown: string): Document;
+	fromStored(stored: string): Document;
 }
 
 const TRAP = 'runtime::backend_trapped';
 const PAST_THE_END = 'backend::page_index_out_of_bounds';
+const DECLINED = 'backend::declined_construct';
+
+/** A document as the app's link carries it: any address with a `#doc=` fragment, or the fragment. */
+const LINKED = /^\s*\S*#(\S*\bdoc=\S*)\s*$/;
+
+/** The most a link's document may unpack to, as in the app's `client/doclink.ts`. */
+const MAX_LINKED_BYTES = 16 * 1024 * 1024;
+
+/** The stored JSON a link carries, or undefined where `text` is Markdown. Throws an `Answer`
+ *  where the link does not unpack to the document its `id` names. */
+function linked(text: string): string | undefined {
+	const hash = LINKED.exec(text)?.[1];
+	if (hash === undefined) return undefined;
+	const at = new URLSearchParams(hash);
+	const payload = at.get('doc') ?? '';
+	const id = at.get('id');
+	try {
+		if (!payload.startsWith(`${LINK_FORMAT}.`)) throw new Error('unknown link format');
+		const stored = inflateRawSync(Buffer.from(payload.slice(LINK_FORMAT.length + 1), 'base64url'), {
+			maxOutputLength: MAX_LINKED_BYTES
+		}).toString('utf8');
+		if (id !== null && id !== digest(stored)) throw new Error('another document');
+		return stored;
+	} catch {
+		throw fail(
+			400,
+			'link_damaged',
+			'the link in `document` is damaged, so it does not open',
+			'Copy the whole link again, every character of it.'
+		);
+	}
+}
 
 /** The quill a request names. Throws an `Answer` where it names none served. */
 async function chosen(
 	ctx: Context,
-	input: { document?: string | AuthoringDocument; quill?: string }
+	input: { document: string | AuthoringDocument; quill?: string }
 ): Promise<{ quill: Quill; ref: string }> {
 	let asked = input.quill;
 	if (asked === undefined && typeof input.document === 'string') {
-		const probe = ctx.parse(input.document);
+		const stored = linked(input.document);
+		const probe = stored === undefined ? ctx.parse(input.document) : ctx.fromStored(stored);
 		try {
 			asked = probe.quillRef;
 		} finally {
@@ -91,9 +133,7 @@ async function chosen(
 			400,
 			'quill_unnamed',
 			'name the quill',
-			input.document !== undefined
-				? 'An authoring document names no quill: pass `quill`.'
-				: 'Pass `quill` to render its example or its blank form.'
+			'An authoring document names no quill: pass `quill`.'
 		);
 	let ref: string;
 	try {
@@ -103,21 +143,26 @@ async function chosen(
 			404,
 			'unknown_quill',
 			`no quill ${asked} is served here`,
-			'`GET /api/quills` lists the quills served.'
+			'`list_quills`, at `GET /api/quills`, lists the quills served.'
 		);
 	}
 	return { quill: await ctx.quiver.getQuill(ref), ref };
 }
 
-/** The request's document under `quill`, or the blank form or example it asks for in its place. */
+/** The request's document under `quill`, and what reading it warned of. */
 function parsed(
 	ctx: Context,
 	quill: Quill,
 	ref: string,
-	input: { document?: string | AuthoringDocument; quill?: string; blank?: boolean }
-): Document {
-	if (typeof input.document === 'string') {
-		const doc = quill.parse(input.document);
+	input: { document: string | AuthoringDocument; quill?: string }
+): { doc: Document; read: Diagnostic[] } {
+	if (typeof input.document !== 'string') {
+		const doc = quill.fromAuthoring(input.document);
+		return { doc, read: doc.warnings };
+	}
+	const stored = linked(input.document);
+	const doc = stored === undefined ? quill.parse(input.document) : ctx.fromStored(stored);
+	try {
 		if (input.quill !== undefined) {
 			const named = doc.quillRef;
 			let theirs: string | undefined;
@@ -126,20 +171,38 @@ function parsed(
 			} catch {
 				theirs = undefined;
 			}
-			if (theirs !== ref) {
-				doc.free();
+			if (theirs !== ref)
 				throw fail(
 					400,
 					'quill_mismatch',
 					`the document names ${named}, and the request names ${input.quill}`,
-					'Drop `quill`: a Markdown document names its own.'
+					'Drop `quill`: a Markdown document or a link names its own.'
 				);
-			}
 		}
-		return doc;
+		const conformed = stored === undefined ? [] : quill.conform(doc);
+		return { doc, read: [...doc.warnings, ...conformed] };
+	} catch (err) {
+		doc.free();
+		throw err;
 	}
-	if (input.document !== undefined) return quill.fromAuthoring(input.document);
-	return input.blank ? quill.seedDocument() : (quill.exampleDocument() ?? quill.seedDocument());
+}
+
+/** The bytes of the attachments the document names, or undefined where the request sends none. */
+function attached(
+	quill: Quill,
+	doc: Document,
+	attachments: Attachments | undefined
+): Record<string, Uint8Array> | undefined {
+	if (attachments === undefined) return undefined;
+	const named = new Set(quill.references(doc));
+	return Object.fromEntries(
+		Object.entries(attachments)
+			.filter(([key]) => named.has(key))
+			.map(([key, value]) => [
+				key,
+				typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : value
+			])
+	);
 }
 
 const both = (quill: Quill, doc: Document) => ({
@@ -197,25 +260,48 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 		return verdict(err);
 	}
 	let doc: Document;
+	let read: Diagnostic[];
 	try {
-		doc = parsed(ctx, quill, ref, input);
+		({ doc, read } = parsed(ctx, quill, ref, input));
 	} catch (err) {
 		return verdict(err, ref);
 	}
+	let session: LiveSession | undefined;
 	try {
-		const diagnostics = [...doc.warnings, ...quill.validate(doc)];
-		return {
+		const held = quill.validate(doc);
+		const document = both(quill, doc);
+		const said = (diagnostics: Diagnostic[], pages?: number): Answer => ({
 			status: 200,
 			body: {
-				ok: input.strict
-					? diagnostics.length === 0
-					: !diagnostics.some((d) => d.severity === 'error'),
+				ok: !diagnostics.some((d) => d.severity === 'error'),
 				ref,
+				...(pages === undefined ? {} : { pages }),
 				diagnostics,
-				document: both(quill, doc)
+				document
 			}
-		};
+		});
+		if (held.some((d) => d.severity === 'error')) return said([...read, ...held]);
+		// The compile says a declined construct again, with what it did in its place.
+		const kept = held.filter((d) => d.code !== DECLINED);
+		try {
+			session = await ctx.engine.open(
+				quill,
+				doc,
+				undefined,
+				attached(quill, doc, input.attachments)
+			);
+			const { warnings } = session.render({ format: 'pdf' });
+			return said([...read, ...kept, ...warnings], session.pageCount);
+		} catch (err) {
+			const answer = answerOf(ctx, err, 200);
+			if (answer.status !== 200) return answer;
+			const { diagnostics } = answer.body as { diagnostics: Diagnostic[] };
+			return said([...read, ...kept, ...diagnostics]);
+		}
+	} catch (err) {
+		return verdict(err, ref);
 	} finally {
+		session?.free();
 		doc.free();
 	}
 }
@@ -244,7 +330,7 @@ const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
 	fail(
 		422,
 		'strict_refused',
-		`${ref} finds ${counted(diagnostics)} in the document, and \`strict\` refuses any diagnostic`,
+		`${ref} finds ${counted(diagnostics)} in the document, and \`strict\` refuses them`,
 		diagnostics.some((d) => d.severity === 'error')
 			? 'Fix what the diagnostics name.'
 			: 'Fix what the diagnostics name, or drop `strict` to take a document with warnings.',
@@ -283,14 +369,15 @@ export async function linkDocument(ctx: Context, input: LinkInput): Promise<Answ
 	let doc: Document | undefined;
 	try {
 		const { quill, ref } = await chosen(ctx, input);
-		doc = parsed(ctx, quill, ref, input);
+		const opened = parsed(ctx, quill, ref, input);
+		doc = opened.doc;
 		return {
 			status: 200,
 			body: {
 				ok: true,
 				ref,
 				fragment: linkFragment(doc.toStored(), input.name),
-				diagnostics: [...doc.warnings, ...quill.validate(doc)]
+				diagnostics: [...opened.read, ...quill.validate(doc)]
 			}
 		};
 	} catch (err) {
@@ -309,9 +396,10 @@ export async function renderDocument(
 	let doc: Document | undefined;
 	try {
 		const { quill, ref } = await chosen(ctx, input);
-		doc = parsed(ctx, quill, ref, input);
+		const opened = parsed(ctx, quill, ref, input);
+		doc = opened.doc;
 		if (input.strict) {
-			const said = [...doc.warnings, ...quill.validate(doc)];
+			const said = [...opened.read, ...quill.validate(doc)];
 			if (said.length > 0) return strictly(ref, said);
 		}
 		const supported = await ctx.engine.supportedFormats(quill);
@@ -322,27 +410,23 @@ export async function renderDocument(
 				`${ref} does not write ${format}`,
 				`It writes ${supported.join(', ')}.`
 			);
-		const named = new Set(input.attachments === undefined ? [] : quill.references(doc));
-		const attachments =
-			input.attachments === undefined
-				? undefined
-				: Object.fromEntries(
-						Object.entries(input.attachments)
-							.filter(([key]) => named.has(key))
-							.map(([key, value]) => [
-								key,
-								typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : value
-							])
-					);
 		const options = {
 			format,
 			...(input.ppi === undefined ? {} : { ppi: input.ppi }),
 			...(input.title === undefined ? {} : { title: input.title }),
 			...(input.pages === undefined ? {} : { pages: input.pages })
 		};
-		const result = await ctx.engine.render(quill, doc, options, input.today, attachments);
-		const diagnostics = [...doc.warnings, ...result.warnings];
-		if (input.strict && diagnostics.length > 0) return strictly(ref, diagnostics);
+		const result = await ctx.engine.render(
+			quill,
+			doc,
+			options,
+			input.today,
+			attached(quill, doc, input.attachments)
+		);
+		const diagnostics = [...opened.read, ...result.warnings];
+		// What Word cannot hold is the format's, and no change to the document mends it.
+		const theirs = diagnostics.filter((d) => !d.code?.startsWith('docx::'));
+		if (input.strict && theirs.length > 0) return strictly(ref, theirs);
 		const paged = format === 'png' || format === 'svg';
 		if (!json) {
 			if (result.artifacts.length !== 1)

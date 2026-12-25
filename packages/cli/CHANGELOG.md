@@ -4,6 +4,30 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`POST /api/render` needs a `document`, and `blank` is gone.** A request without one is a `400`, where it rendered the quill's example or, under `blank: true`, its blank form. Send `document: {"fields": {}}` for the blank form, and the `example` that `GET /api/quills/{ref}` returns for the example.
+- **`POST /api/validate` takes no `strict`.** Read `diagnostics` for whether there is any warning.
+- **A request key in the query beside a JSON or multipart body is a `400`**, where `?strict=true` was ignored and the document rendered without it. The query carries the request only beside a `text/markdown` body.
+
+### New
+
+- **`serve` answers MCP at `/api/mcp`** under `api: { mcp: true }` in `app.yaml`, so an assistant lists the quills, reads one, validates a document and makes a link a person opens to finish and download it. It is off by default and keeps nothing.
+- **`document` takes a link to a document in the app** wherever it takes Markdown. A link that lost or changed a character is refused, `serve::link_damaged`.
+
+### Changed
+
+- **`POST /api/validate` runs every check a PDF render does**, and answers `pages`. A missing image, a letter no font holds and the template's own warnings, such as milestones that do not add up to the fee, came only from a render. It takes `attachments`, as a render does, and takes as long as a render.
+- **`strict` refuses a Word file only for what validate finds in the document.** A `docx::` warning, about what Word cannot hold, is listed and refuses nothing.
+
+### Fixed
+
+- **`serve` finishes the renders in hand when it is stopped.** SIGTERM and SIGINT killed them, so a deploy dropped requests. It now answers new work `503`, reports no worker ready at `/healthz`, and exits once the last request is answered or `limits.render_timeout_ms` has passed. A second signal ends it at once.
+- **A page of a JSON render always carries its `page`**, where a one-page PNG or SVG answer left it out.
+- **`POST /api/link` builds its `url` from `X-Forwarded-Host` and `X-Forwarded-Proto` only where they are a host and `http` or `https`**, and otherwise from the address the request reached.
+- **A `strict` refusal no longer suggests dropping `strict` where the document has an error**, which a render refuses either way.
+- **The OpenAPI document spells `ok` as a boolean constant**, where some client generators dropped every answer that held it.
+
 ## v0.209.1 - 2026-12-25
 
 ### Changed
@@ -14,22 +38,11 @@
 
 ### Breaking
 
-- **`POST /api/render` with no `document` is a `400`**, `serve::document_missing`, where it rendered the quill's example. Send `example: true` for the example; `blank: true` is as it was. A request that names two of the three is refused, where `blank` beside a document was ignored.
-- **A request key in the query beside a JSON or multipart body is a `400`**, where `?strict=true` was ignored and the document rendered without it. The query carries the request only beside a `text/markdown` body.
 - **`web.documents` in `app.yaml` is `web.save`.** Rename the key; what it turns off is the same. `quillmark` refuses the old name.
 
 ### Changed
 
 - **An app with `web.save: false` opens on the editor on a phone**, as every other app does, where it opened on the finished page.
-
-### Fixed
-
-- **`serve` finishes the renders in hand when it is stopped.** SIGTERM and SIGINT killed them, so a deploy dropped requests. It now answers new work `503`, reports no worker ready at `/healthz`, and exits once the last request is answered or `limits.render_timeout_ms` has passed. A second signal ends it at once.
-- **`Accept` is read by its weights**, so `application/pdf, application/json;q=0.1` answers the PDF, where any mention of JSON answered base64.
-- **A page of a JSON render always carries its `page`**, where a one-page PNG or SVG answer left it out.
-- **`POST /api/link` builds its `url` from `X-Forwarded-Host` and `X-Forwarded-Proto` only where they are a host and `http` or `https`**, and otherwise from the address the request reached.
-- **A `strict` refusal no longer suggests dropping `strict` where the document has an error**, which a render refuses either way.
-- **The OpenAPI document spells `ok` as a boolean constant**, where some client generators dropped every answer that held it.
 
 ## v0.208.0 - 2026-12-24
 

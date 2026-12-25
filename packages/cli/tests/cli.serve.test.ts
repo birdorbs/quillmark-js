@@ -137,7 +137,7 @@ describe('quillmark serve --watch over a running render worker', () => {
 		fetch(new URL('api/render', url), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ quill, example: true }),
+			body: JSON.stringify({ quill, document: { fields: {} } }),
 			signal: AbortSignal.timeout(30_000)
 		});
 	const repacks = (said: string): number => said.split('\n').filter((l) => l === 'repacked').length;
@@ -213,7 +213,7 @@ describe('quillmark serve', () => {
 			fetch(new URL('api/render', url), {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ quill: 'showcase', example: true })
+				body: JSON.stringify({ quill: 'showcase', document: { fields: {} } })
 			}).then(async (res) => (await res.arrayBuffer(), res.status))
 		);
 		// One worker, so the rest are waiting or rendering once the first is answered.

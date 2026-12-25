@@ -34,7 +34,7 @@ describe('app.yaml', () => {
 			save: true,
 			links: []
 		});
-		expect(app.api).toEqual({ enabled: true, corsOrigins: [] });
+		expect(app.api).toEqual({ enabled: true, mcp: false, corsOrigins: [] });
 		expect(app.limits).toEqual(defaultLimits());
 		expect(siteName(app, join(dir, 'forms'))).toEqual({ name: 'forms' });
 	});

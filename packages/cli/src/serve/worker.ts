@@ -41,7 +41,13 @@ async function start(dir: string): Promise<Context> {
 		} catch {
 			continue;
 		}
-	return { engine, quiver, isQuillmarkError, parse: (markdown) => core.Document.parse(markdown) };
+	return {
+		engine,
+		quiver,
+		isQuillmarkError,
+		parse: (markdown) => core.Document.parse(markdown),
+		fromStored: (stored) => core.Document.fromStored(stored)
+	};
 }
 
 const dir = process.argv[2];

@@ -1,8 +1,7 @@
 /**
  * What `serve` answers, as one table: five operations, each with a name, a description and the
- * JSON Schemas of what it takes and returns. The REST routes and the OpenAPI document are read
- * off this table, and the names and schemas are what tools for an agent would be made from, so
- * no face can say a different thing (INVARIANTS §"The app").
+ * JSON Schemas of what it takes and returns. The REST routes, the OpenAPI document and the MCP
+ * tools are read off this table, so no face can say a different thing (INVARIANTS §"The app").
  */
 
 import type { Schema } from './schema.js';
@@ -53,7 +52,11 @@ const authoring: Schema = {
 
 const documentIn: Schema = {
 	anyOf: [
-		{ type: 'string', description: 'Markdown, whose `$quill:` line names its quill.' },
+		{
+			type: 'string',
+			description:
+				'Markdown, whose `$quill:` line names its quill; or a link to a document in this app, copied whole.'
+		},
 		authoring
 	]
 };
@@ -71,9 +74,11 @@ const title: Schema = {
 	description: 'What a person calls the template, `main.title`, where the quill declares one.'
 };
 
-const strict: Schema = {
-	type: 'boolean',
-	description: 'Refuse a document that draws any warning, as `quillmark check --strict` does.'
+const attachments: Schema = {
+	type: 'object',
+	additionalProperties: { type: 'string' },
+	description:
+		"The files a document's images name, by attachment key, in base64. Multipart carries them as file parts instead."
 };
 
 const formats: Schema = { type: 'array', items: { type: 'string', enum: [...FORMATS] } };
@@ -173,7 +178,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'validate_document',
 		description:
-			"A document held to its quill's schema. `ok` is false where any diagnostic is an error, or under `strict` where there is any diagnostic at all; the canonical document comes back for a repair turn. A verdict is data, so a document that fails is still a 200.",
+			'Every check a PDF render makes of a document: its schema, its images, its letters and what the template itself checks. `ok` is false where any diagnostic is an error, and a warning, such as totals that do not agree, is for you to settle. The document comes back in both forms, to edit and send again.',
 		method: 'POST',
 		path: '/api/validate',
 		input: {
@@ -183,7 +188,7 @@ export const OPERATIONS: readonly Operation[] = [
 			properties: {
 				document: documentIn,
 				quill: { ...reference, description: 'Needed where the document is the authoring form.' },
-				strict
+				attachments
 			}
 		},
 		output: {
@@ -193,6 +198,7 @@ export const OPERATIONS: readonly Operation[] = [
 			properties: {
 				ok: { type: 'boolean' },
 				ref: { type: 'string' },
+				pages: { type: 'integer', description: 'How many pages the PDF has, where it renders.' },
 				diagnostics,
 				document: documentOut
 			}
@@ -201,15 +207,16 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'render_document',
 		description:
-			"A document rendered to PDF, Word, PNG or SVG: `document`, or the quill's own example under `example`, or its blank form under `blank`. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes. Under `strict`, a document that draws any warning is a 422 with the diagnostics.",
+			"A document rendered to PDF, Word, PNG or SVG. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes. Under `strict`, a document that `validate_document` finds anything in is a 422 with the diagnostics.",
 		method: 'POST',
 		path: '/api/render',
 		input: {
 			type: 'object',
+			required: ['document'],
 			additionalProperties: false,
 			properties: {
 				document: documentIn,
-				quill: reference,
+				quill: { ...reference, description: 'Needed where the document is the authoring form.' },
 				format: { type: 'string', enum: [...FORMATS], description: 'Default: pdf.' },
 				today: {
 					type: 'string',
@@ -223,15 +230,12 @@ export const OPERATIONS: readonly Operation[] = [
 					items: { type: 'integer', minimum: 0 },
 					description: 'A subset of png or svg pages, from 0, each named once.'
 				},
-				blank: { type: 'boolean', description: "The quill's blank form, in place of a document." },
-				example: { type: 'boolean', description: "The quill's example, in place of a document." },
-				strict,
-				attachments: {
-					type: 'object',
-					additionalProperties: { type: 'string' },
+				strict: {
+					type: 'boolean',
 					description:
-						"The files a document's images name, by attachment key, in base64. Multipart carries them as file parts instead."
-				}
+						'Refuse a document that draws any warning `validate_document` lists. What Word cannot hold, a `docx::` warning, refuses nothing.'
+				},
+				attachments
 			}
 		},
 		output: {
@@ -263,7 +267,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'link_document',
 		description:
-			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. The diagnostics are what `validate_document` would say; a document with errors still makes a link.",
+			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. The diagnostics are the schema's alone, so validate first; a document with errors still makes a link.",
 		method: 'POST',
 		path: '/api/link',
 		input: {
@@ -311,7 +315,7 @@ const REFUSALS: Record<string, string> = {
 	'404': 'No such quill is served, or no page here opens a link.',
 	'413': 'Over a size limit.',
 	'415': 'Neither JSON, Markdown nor multipart.',
-	'422': 'The document does not parse or render, or draws a warning under `strict`.',
+	'422': 'The document does not parse or render, or `strict` refuses its warnings.',
 	'500': 'The engine failed on this document.',
 	'503':
 		'Every render process is busy and the queue is full, or the requests in hand are too large together.',
@@ -330,7 +334,7 @@ const retryAfter = {
 	'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
 };
 
-export const MIME: Record<Format, string> = {
+const MIME: Record<Format, string> = {
 	pdf: 'application/pdf',
 	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 	png: 'image/png',
@@ -449,7 +453,7 @@ function requestBody(
 			...(sample === undefined ? {} : { example: sample.markdown })
 		}
 	};
-	if (op.name === 'render_document')
+	if (op.input.properties?.attachments !== undefined)
 		content['multipart/form-data'] = {
 			schema: {
 				type: 'object',
