@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.210.0 - 2026-12-25
+
 ### Breaking
 
 - **`POST /api/render` needs a `document`, and `blank` is gone.** A request without one is a `400`, where it rendered the quill's example or, under `blank: true`, its blank form. Send `document: {"fields": {}}` for the blank form, and the `example` that `GET /api/quills/{ref}` returns for the example.

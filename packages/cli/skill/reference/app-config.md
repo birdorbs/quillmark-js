@@ -1,6 +1,6 @@
 # app.yaml and app.css reference
 
-<!-- birdorbs/quillmark 2090a0c506d7db9ffdcfd688d94654f289920e4b, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 1339cf15a29cb0865c5af8b57e8aaeecc1999546, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
