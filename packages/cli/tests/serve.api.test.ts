@@ -164,7 +164,7 @@ describe('serve /api', () => {
 	});
 
 	it('renders the example as the bytes of one file, and every page as JSON when asked', async () => {
-		const pdf = await post(api, 'api/render', { quill: 'showcase' });
+		const pdf = await post(api, 'api/render', { quill: 'showcase', example: true });
 		expect(pdf.status).toBe(200);
 		expect(pdf.headers.get('content-type')).toBe('application/pdf');
 		expect(pdf.headers.get('content-disposition')).toMatch(/filename="showcase-.*\.pdf"/);
@@ -182,14 +182,61 @@ describe('serve /api', () => {
 		expect(rendered.artifacts.length).toBeGreaterThan(1);
 		expect(rendered.artifacts.every((a) => a.page !== undefined && a.bytes !== '')).toBe(true);
 
-		const one = await post(api, 'api/render', { quill: 'showcase', format: 'svg', pages: [0] });
+		const one = await post(api, 'api/render', {
+			quill: 'showcase',
+			example: true,
+			format: 'svg',
+			pages: [0]
+		});
 		expect(one.headers.get('content-type')).toMatch(/svg/);
+		const second = await post(
+			api,
+			'api/render',
+			{ quill: 'showcase', example: true, format: 'svg', pages: [1] },
+			'application/json'
+		);
+		expect((await held(second, 'render_document')).artifacts).toMatchObject([{ page: 1 }]);
+	});
+
+	it('renders the example or the blank form only when asked for one, and alone', async () => {
+		const missing = await post(api, 'api/render', { quill: 'showcase', strict: true });
+		expect(missing.status).toBe(400);
+		expect(await code(missing)).toBe('serve::document_missing');
+		for (const two of [
+			{ document: { fields: {} }, blank: true },
+			{ blank: true, example: true }
+		]) {
+			const res = await post(api, 'api/render', { quill: 'showcase', ...two });
+			expect(res.status, JSON.stringify(two)).toBe(400);
+			expect(await code(res)).toBe('serve::invalid_request');
+		}
+	});
+
+	it('answers the file where Accept weighs it over JSON', async () => {
+		const body = { quill: 'showcase', blank: true };
+		for (const [accept, type] of [
+			['application/json;q=0.1, application/pdf', 'application/pdf'],
+			['application/json;q=0', 'application/pdf'],
+			['application/json, text/plain, */*', 'application/json']
+		] as const)
+			expect(
+				(await post(api, 'api/render', body, accept)).headers.get('content-type'),
+				accept
+			).toContain(type);
+	});
+
+	it('refuses a query key that only a Markdown body reads', async () => {
+		const body = { quill: 'showcase', document: { fields: { nonesuch: 1 } } };
+		const res = await post(api, 'api/render?strict=true', body);
+		expect(res.status).toBe(400);
+		expect(await code(res)).toBe('serve::invalid_request');
+		expect((await post(api, 'api/render?trace=1', body)).status).toBe(200);
 	});
 
 	it('refuses a page selection in its own words, before the render where it can', async () => {
 		for (const body of [
-			{ quill: 'showcase', format: 'svg', pages: [] },
-			{ quill: 'showcase', format: 'svg', pages: [9999] }
+			{ quill: 'showcase', example: true, format: 'svg', pages: [] },
+			{ quill: 'showcase', example: true, format: 'svg', pages: [9999] }
 		]) {
 			const res = await post(api, 'api/render', body);
 			expect(res.status, JSON.stringify(body)).toBe(400);
@@ -246,6 +293,22 @@ describe('serve /api', () => {
 		}
 	});
 
+	it('builds a link on no forwarded value that is not a host or a web scheme', async () => {
+		for (const headers of [
+			{ 'x-forwarded-proto': 'javascript' },
+			{ 'x-forwarded-host': 'forms.example.org@elsewhere.example' },
+			{ 'x-forwarded-host': 'elsewhere.example/x?' }
+		] as Record<string, string>[]) {
+			const res = await fetch(new URL('api/link', api), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...headers },
+				body: JSON.stringify({ quill: 'showcase', document: { fields: {} } })
+			});
+			const { url } = (await held(res, 'link_document')) as { url: string };
+			expect(new URL(url).origin, JSON.stringify(headers)).toBe(api.origin);
+		}
+	});
+
 	it('refuses a document that draws a warning under strict, and passes it without', async () => {
 		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n';
 		const loose = await post(api, 'api/render', { document });
@@ -288,7 +351,7 @@ describe('serve /api', () => {
 
 	it('refuses what does not fit, by status', async () => {
 		for (const [body, status, said] of [
-			[{ quill: 'nope' }, 404, 'serve::unknown_quill'],
+			[{ quill: 'nope', example: true }, 404, 'serve::unknown_quill'],
 			[{ quill: 'showcase', format: 'odt' }, 400, 'serve::invalid_request'],
 			[{ document: { fields: {} } }, 400, 'serve::quill_unnamed'],
 			[{ document: '~~~\n$quill: showcase\n' }, 422, 'serve::document_refused']
@@ -327,7 +390,7 @@ describe('serve /api', () => {
 			expect(res.status, body.slice(0, 60)).toBe(400);
 			expect(await code(res)).toBe('serve::invalid_request');
 		}
-		expect((await post(api, 'api/render', { quill: 'showcase' })).status).toBe(200);
+		expect((await post(api, 'api/render', { quill: 'showcase', example: true })).status).toBe(200);
 	});
 
 	it('holds a request to the limits app.yaml sets', async () => {
@@ -344,7 +407,7 @@ describe('serve /api', () => {
 		const sharp = await post(tight, 'api/render', { quill: 'showcase', format: 'png', ppi: 300 });
 		expect(sharp.status).toBe(400);
 		// A 1 ms budget no render meets: the child is killed and replaced.
-		const slow = await post(tight, 'api/render', { quill: 'showcase' });
+		const slow = await post(tight, 'api/render', { quill: 'showcase', example: true });
 		expect(slow.status).toBe(504);
 		await held(slow, 'render_document');
 	});

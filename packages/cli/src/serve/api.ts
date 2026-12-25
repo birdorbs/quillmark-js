@@ -10,9 +10,11 @@ import { MAX_ATTACHMENTS, RECYCLE_AFTER, RECYCLE_RSS_MB, type Limits } from '../
 import type { AppRoutes } from './app.js';
 import { loadCatalog, type Catalog } from './catalog.js';
 import {
+	MIME,
 	OPERATIONS,
 	openapi,
 	operation,
+	type Format,
 	type Operation,
 	type Sample,
 	type Served,
@@ -225,6 +227,22 @@ async function inputOf(req: IncomingMessage, body: Buffer): Promise<Read<unknown
 	}
 }
 
+/** The query keys that spell a key of `op`'s input, which only a Markdown body reads there. */
+function strayQuery(req: IncomingMessage, op: Operation): Answer | undefined {
+	if ((req.headers['content-type'] ?? '').toLowerCase().startsWith('text/markdown'))
+		return undefined;
+	const known = op.input.properties ?? {};
+	const query = new URL(req.url ?? '/', 'http://localhost').searchParams;
+	const stray = [...query.keys()].find((key) => Object.hasOwn(known, key));
+	if (stray === undefined) return undefined;
+	return fail(
+		400,
+		'invalid_request',
+		`\`${stray}\` is in the query, which is read only beside a text/markdown body`,
+		`Put \`${stray}\` in the JSON request.`
+	);
+}
+
 /** How deep a request nests. The engine holds a document's value to 128 levels, so this is past
  *  any document it takes, and far short of where walking or serializing one overflows the stack. */
 const MAX_DEPTH = 256;
@@ -316,6 +334,28 @@ function overLimits(limits: Limits, input: Record<string, unknown>): Answer | un
 			`Ask for ${limits.max_ppi} or less, or raise limits.max_ppi in app.yaml.`
 		);
 	return undefined;
+}
+
+/** A render that names not exactly one of a document, the example and the blank form. */
+function sourceRefused(input: Record<string, unknown>): Answer | undefined {
+	const named = [
+		...(input.document === undefined ? [] : ['document']),
+		...['example', 'blank'].filter((key) => input[key] === true)
+	];
+	if (named.length === 1) return undefined;
+	if (named.length === 0)
+		return fail(
+			400,
+			'document_missing',
+			'the request carries no `document`',
+			"Send `document`, or `example: true` for the quill's example, or `blank: true` for its blank form."
+		);
+	return fail(
+		400,
+		'invalid_request',
+		`the request names ${named.map((key) => `\`${key}\``).join(' and ')}, and a render takes one`,
+		'Send one of `document`, `example` and `blank`.'
+	);
 }
 
 /** The formats a page is picked from; the rest render whole. */
@@ -443,26 +483,59 @@ function servedOf(catalog: Catalog): Served[] {
 const first = (value: string | string[] | undefined): string | undefined =>
 	(Array.isArray(value) ? value[0] : value)?.split(',')[0]?.trim() || undefined;
 
-/** The app's root as the caller reached it, a proxy's forwarded name and scheme first. */
+/** A host name or address, with or without a port, and nothing a URL reads as more. */
+const HOST = /^([a-z0-9._-]+|\[[0-9a-f:.]+\])(:\d+)?$/i;
+
+/** The app's root as the caller reached it, a proxy's forwarded name and scheme first where
+ *  each is one. */
 function rootUrl(req: IncomingMessage): string {
+	const said = first(req.headers['x-forwarded-proto'])?.toLowerCase();
 	const proto =
-		first(req.headers['x-forwarded-proto']) ??
-		('encrypted' in req.socket && req.socket.encrypted ? 'https' : 'http');
-	const host = first(req.headers['x-forwarded-host']) ?? req.headers.host ?? 'localhost';
+		said === 'http' || said === 'https'
+			? said
+			: 'encrypted' in req.socket && req.socket.encrypted
+				? 'https'
+				: 'http';
+	const forwarded = first(req.headers['x-forwarded-host']);
+	const host =
+		forwarded !== undefined && HOST.test(forwarded) ? forwarded : (req.headers.host ?? 'localhost');
 	return `${proto}://${host}/`;
 }
 
-const accepts = (req: IncomingMessage, type: string): boolean =>
-	(req.headers.accept ?? '').toLowerCase().includes(type);
+/** Whether `Accept` names JSON, and weighs it no lower than the file it would have instead. */
+export function prefersJson(accept: string | undefined, file: string): boolean {
+	const weights = new Map<string, number>();
+	for (const range of (accept ?? '').toLowerCase().split(',')) {
+		const [type, ...params] = range.split(';').map((part) => part.trim());
+		const q = params.find((param) => param.startsWith('q='))?.slice(2);
+		weights.set(type!, q === undefined || !Number.isFinite(Number(q)) ? 1 : Number(q));
+	}
+	const json = weights.get('application/json') ?? 0;
+	const other =
+		weights.get(file) ?? weights.get(`${file.split('/')[0]}/*`) ?? weights.get('*/*') ?? 0;
+	return json > 0 && json >= other;
+}
 
-/** The route `serve` answers ahead of its files: true where it answered. */
+const closing = (): Answer =>
+	fail(503, 'closing', 'the server is stopping', 'Retry after a moment.');
+
+/** The route `serve` answers ahead of its files, true where it answered; and `drain`, which
+ *  refuses new work and resolves once the requests in hand are answered, or `ms` has passed. */
 export function apiRoute(options: ApiOptions) {
 	const { pool, limits, engine } = options;
 	const held: Held = { bytes: 0, limit: limits.request_bytes * pool.size * LARGEST_PER_WORKER };
 	const posts = new Map(OPERATIONS.filter((o) => o.method === 'POST').map((o) => [o.path, o]));
+	const inHand = new Set<ServerResponse>();
+	let draining = false;
+	const drain = async (ms: number): Promise<void> => {
+		draining = true;
+		const end = performance.now() + ms;
+		while (inHand.size > 0 && performance.now() < end)
+			await new Promise((ok) => setTimeout(ok, 20));
+	};
 	const isGet = (path: string) =>
 		path === '/api/openapi.json' || path === '/api/quills' || path.startsWith('/api/quills/');
-	return async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
+	const route = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
 		const started = performance.now();
 		const path = new URL(req.url ?? '/', 'http://localhost').pathname;
 		const head = req.method === 'HEAD';
@@ -474,7 +547,7 @@ export function apiRoute(options: ApiOptions) {
 		const answer = await (async (): Promise<Answer | undefined> => {
 			if (path === '/healthz') {
 				if (method !== 'GET') return notAllowed(path, 'GET, HEAD');
-				const ready = pool.ready;
+				const ready = draining ? 0 : pool.ready;
 				return {
 					status: ready > 0 ? 200 : 503,
 					body: { ok: ready > 0, workers: { ready, size: pool.size } }
@@ -525,6 +598,11 @@ export function apiRoute(options: ApiOptions) {
 					'no page served here opens a link',
 					'A link opens in `quillmark serve` with web.enabled, not under --watch.'
 				);
+			if (draining) return closing();
+			inHand.add(res);
+			res.once('close', () => inHand.delete(res));
+			const stray = strayQuery(req, op);
+			if (stray !== undefined) return stray;
 			const body = await bodyOf(req, limits.request_bytes, held, (bytes) => (holds += bytes));
 			if ('refusal' in body) return body.refusal;
 			const read = await inputOf(req, body.value);
@@ -535,13 +613,17 @@ export function apiRoute(options: ApiOptions) {
 			const over =
 				overLimits(limits, input as Record<string, unknown>) ??
 				(op.name === 'render_document'
-					? pagesRefused(input as Record<string, unknown>)
+					? (sourceRefused(input as Record<string, unknown>) ??
+						pagesRefused(input as Record<string, unknown>))
 					: undefined);
 			if (over !== undefined) return over;
 			const done = await pool.run(
 				op.name as 'validate_document' | 'render_document' | 'link_document',
 				input,
-				accepts(req, 'application/json'),
+				prefersJson(
+					req.headers.accept,
+					MIME[((input as { format?: Format }).format ?? 'pdf') as Format]
+				),
 				gone.signal
 			);
 			if (op.name !== 'link_document' || done.status !== 200) return done;
@@ -554,6 +636,7 @@ export function apiRoute(options: ApiOptions) {
 		if (path !== '/healthz') logged(req, path, answer, started);
 		return true;
 	};
+	return { route, drain };
 }
 
 function notAllowed(path: string, allow: string): Answer {
@@ -588,6 +671,9 @@ export interface RestOptions {
 	headers?: ApiOptions['headers'];
 }
 
+/** How long a stop waits for its last refusals to be written. */
+const FLUSH_MS = 1000;
+
 /** The REST face over the quiver at `quiver`, every quill loaded first. */
 export async function restRoutes(options: RestOptions): Promise<AppRoutes> {
 	const { Engine } = await import('@quillmark/wasm');
@@ -606,22 +692,28 @@ export async function restRoutes(options: RestOptions): Promise<AppRoutes> {
 			await pool.close();
 			throw err;
 		});
+	const { route, drain } = apiRoute({
+		catalog: () => catalog,
+		engine: new Engine(),
+		pool,
+		limits: options.limits,
+		version: options.version,
+		site: options.site,
+		links: options.links,
+		admit: options.admit,
+		headers: options.headers
+	});
 	return {
-		route: apiRoute({
-			catalog: () => catalog,
-			engine: new Engine(),
-			pool,
-			limits: options.limits,
-			version: options.version,
-			site: options.site,
-			links: options.links,
-			admit: options.admit,
-			headers: options.headers
-		}),
+		route,
 		repacked: async () => {
 			catalog = await loadCatalog(options.quiver, options.describe, !options.author);
 			pool.recycle();
 		},
-		close: () => pool.close()
+		close: async () => {
+			await drain(options.limits.render_timeout_ms);
+			await pool.close();
+			// What the pool refused as it closed is still being written.
+			await drain(FLUSH_MS);
+		}
 	};
 }

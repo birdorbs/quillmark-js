@@ -4,6 +4,20 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`POST /api/render` with no `document` is a `400`**, `serve::document_missing`, where it rendered the quill's example. Send `example: true` for the example; `blank: true` is as it was. A request that names two of the three is refused, where `blank` beside a document was ignored.
+- **A request key in the query beside a JSON or multipart body is a `400`**, where `?strict=true` was ignored and the document rendered without it. The query carries the request only beside a `text/markdown` body.
+
+### Fixed
+
+- **`serve` finishes the renders in hand when it is stopped.** SIGTERM and SIGINT killed them, so a deploy dropped requests. It now answers new work `503`, reports no worker ready at `/healthz`, and exits once the last request is answered or `limits.render_timeout_ms` has passed. A second signal ends it at once.
+- **`Accept` is read by its weights**, so `application/pdf, application/json;q=0.1` answers the PDF, where any mention of JSON answered base64.
+- **A page of a JSON render always carries its `page`**, where a one-page PNG or SVG answer left it out.
+- **`POST /api/link` builds its `url` from `X-Forwarded-Host` and `X-Forwarded-Proto` only where they are a host and `http` or `https`**, and otherwise from the address the request reached.
+- **A `strict` refusal no longer suggests dropping `strict` where the document has an error**, which a render refuses either way.
+- **The OpenAPI document spells `ok` as a boolean constant**, where some client generators dropped every answer that held it.
+
 ## v0.208.0 - 2026-12-24
 
 ### New

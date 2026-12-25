@@ -137,7 +137,7 @@ describe('quillmark serve --watch over a running render worker', () => {
 		fetch(new URL('api/render', url), {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ quill }),
+			body: JSON.stringify({ quill, example: true }),
 			signal: AbortSignal.timeout(30_000)
 		});
 	const repacks = (said: string): number => said.split('\n').filter((l) => l === 'repacked').length;
@@ -202,6 +202,25 @@ describe('quillmark serve', () => {
 			quills: { version: string }[];
 		};
 		expect(quills.map((q) => q.version)).toContain('0.0.0');
+	});
+
+	it('finishes the renders in hand when it is told to stop', async () => {
+		const source = await temp.collection();
+		await writeFile(join(source, 'app.yaml'), 'limits: { workers: 1 }\n');
+		const { url, child } = await serving(['serve'], source);
+		const exited = new Promise((ok) => child.once('exit', ok));
+		const asked = Array.from({ length: 4 }, () =>
+			fetch(new URL('api/render', url), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ quill: 'showcase', example: true })
+			}).then(async (res) => (await res.arrayBuffer(), res.status))
+		);
+		// One worker, so the rest are waiting or rendering once the first is answered.
+		await Promise.race(asked);
+		child.kill('SIGTERM');
+		expect(await Promise.all(asked)).toEqual([200, 200, 200, 200]);
+		expect(await exited).toBe(0);
 	});
 
 	it('refuses to start when a quill does not load, a theme it does not take, and a public address it was given no name for', async () => {

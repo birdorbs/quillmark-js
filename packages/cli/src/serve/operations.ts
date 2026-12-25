@@ -56,6 +56,7 @@ export interface RenderInput {
 	title?: string;
 	pages?: number[];
 	blank?: boolean;
+	example?: boolean;
 	strict?: boolean;
 	/** By attachment key; base64 over JSON, bytes after multipart. */
 	attachments?: Record<string, string | Uint8Array>;
@@ -74,8 +75,7 @@ const PAST_THE_END = 'backend::page_index_out_of_bounds';
 /** The quill a request names. Throws an `Answer` where it names none served. */
 async function chosen(
 	ctx: Context,
-	input: { document?: string | AuthoringDocument; quill?: string },
-	need: 'document' | 'any'
+	input: { document?: string | AuthoringDocument; quill?: string }
 ): Promise<{ quill: Quill; ref: string }> {
 	let asked = input.quill;
 	if (asked === undefined && typeof input.document === 'string') {
@@ -91,9 +91,9 @@ async function chosen(
 			400,
 			'quill_unnamed',
 			'name the quill',
-			need === 'document' || input.document !== undefined
+			input.document !== undefined
 				? 'An authoring document names no quill: pass `quill`.'
-				: 'With no document, pass `quill` to render its example or its blank form.'
+				: 'Pass `quill` to render its example or its blank form.'
 		);
 	let ref: string;
 	try {
@@ -109,7 +109,7 @@ async function chosen(
 	return { quill: await ctx.quiver.getQuill(ref), ref };
 }
 
-/** The request's document under `quill`, or its example or blank form where it gives none. */
+/** The request's document under `quill`, or the blank form or example it asks for in its place. */
 function parsed(
 	ctx: Context,
 	quill: Quill,
@@ -192,7 +192,7 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 	let quill: Quill;
 	let ref: string;
 	try {
-		({ quill, ref } = await chosen(ctx, input, 'document'));
+		({ quill, ref } = await chosen(ctx, input));
 	} catch (err) {
 		return verdict(err);
 	}
@@ -245,7 +245,9 @@ const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
 		422,
 		'strict_refused',
 		`${ref} finds ${counted(diagnostics)} in the document, and \`strict\` refuses any diagnostic`,
-		'Fix what the diagnostics name, or drop `strict` to take a document with warnings.',
+		diagnostics.some((d) => d.severity === 'error')
+			? 'Fix what the diagnostics name.'
+			: 'Fix what the diagnostics name, or drop `strict` to take a document with warnings.',
 		diagnostics
 	);
 
@@ -280,7 +282,7 @@ export function linkFragment(stored: string, name?: string): string {
 export async function linkDocument(ctx: Context, input: LinkInput): Promise<Answer> {
 	let doc: Document | undefined;
 	try {
-		const { quill, ref } = await chosen(ctx, input, 'document');
+		const { quill, ref } = await chosen(ctx, input);
 		doc = parsed(ctx, quill, ref, input);
 		return {
 			status: 200,
@@ -306,7 +308,7 @@ export async function renderDocument(
 	const format = input.format ?? 'pdf';
 	let doc: Document | undefined;
 	try {
-		const { quill, ref } = await chosen(ctx, input, 'any');
+		const { quill, ref } = await chosen(ctx, input);
 		doc = parsed(ctx, quill, ref, input);
 		if (input.strict) {
 			const said = [...doc.warnings, ...quill.validate(doc)];
@@ -341,7 +343,7 @@ export async function renderDocument(
 		const result = await ctx.engine.render(quill, doc, options, input.today, attachments);
 		const diagnostics = [...doc.warnings, ...result.warnings];
 		if (input.strict && diagnostics.length > 0) return strictly(ref, diagnostics);
-		const paged = result.artifacts.length > 1;
+		const paged = format === 'png' || format === 'svg';
 		if (!json) {
 			if (result.artifacts.length !== 1)
 				return fail(

@@ -83,7 +83,7 @@ const failure: Schema = {
 	required: ['ok', 'error', 'diagnostics'],
 	additionalProperties: false,
 	properties: {
-		ok: { enum: [false] },
+		ok: { type: 'boolean', const: false },
 		error: {
 			type: 'object',
 			required: ['code', 'message'],
@@ -121,7 +121,7 @@ export const OPERATIONS: readonly Operation[] = [
 			required: ['ok', 'quills'],
 			additionalProperties: false,
 			properties: {
-				ok: { enum: [true] },
+				ok: { type: 'boolean', const: true },
 				quills: {
 					type: 'array',
 					items: {
@@ -158,7 +158,7 @@ export const OPERATIONS: readonly Operation[] = [
 			required: ['ok', 'ref', 'description', 'backend', 'formats', 'schema', 'blank'],
 			additionalProperties: false,
 			properties: {
-				ok: { enum: [true] },
+				ok: { type: 'boolean', const: true },
 				ref: { type: 'string' },
 				title,
 				description: { type: 'string' },
@@ -201,7 +201,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'render_document',
 		description:
-			"A document rendered to PDF, Word, PNG or SVG. With no document, the quill's example, or its blank form under `blank`. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes. Under `strict`, a document that draws any warning is a 422 with the diagnostics.",
+			"A document rendered to PDF, Word, PNG or SVG: `document`, or the quill's own example under `example`, or its blank form under `blank`. Asked for JSON, it answers with each artifact's bytes in base64; otherwise with the one artifact's bytes. Under `strict`, a document that draws any warning is a 422 with the diagnostics.",
 		method: 'POST',
 		path: '/api/render',
 		input: {
@@ -223,7 +223,8 @@ export const OPERATIONS: readonly Operation[] = [
 					items: { type: 'integer', minimum: 0 },
 					description: 'A subset of png or svg pages, from 0, each named once.'
 				},
-				blank: { type: 'boolean', description: 'The blank form, where no document is given.' },
+				blank: { type: 'boolean', description: "The quill's blank form, in place of a document." },
+				example: { type: 'boolean', description: "The quill's example, in place of a document." },
 				strict,
 				attachments: {
 					type: 'object',
@@ -238,7 +239,7 @@ export const OPERATIONS: readonly Operation[] = [
 			required: ['ok', 'ref', 'format', 'diagnostics', 'artifacts'],
 			additionalProperties: false,
 			properties: {
-				ok: { enum: [true] },
+				ok: { type: 'boolean', const: true },
 				ref: { type: 'string' },
 				format: { type: 'string', enum: [...FORMATS] },
 				diagnostics,
@@ -280,7 +281,7 @@ export const OPERATIONS: readonly Operation[] = [
 			required: ['ok', 'ref', 'url', 'fragment', 'diagnostics'],
 			additionalProperties: false,
 			properties: {
-				ok: { enum: [true] },
+				ok: { type: 'boolean', const: true },
 				ref: { type: 'string' },
 				url: {
 					type: 'string',
@@ -329,7 +330,7 @@ const retryAfter = {
 	'Retry-After': { description: 'Seconds to wait.', schema: { type: 'integer' } }
 };
 
-const MIME: Record<Format, string> = {
+export const MIME: Record<Format, string> = {
 	pdf: 'application/pdf',
 	docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 	png: 'image/png',

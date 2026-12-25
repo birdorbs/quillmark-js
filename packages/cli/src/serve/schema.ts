@@ -12,6 +12,7 @@ export interface Schema {
 	additionalProperties?: boolean | Schema;
 	items?: Schema;
 	enum?: unknown[];
+	const?: unknown;
 	anyOf?: Schema[];
 	minimum?: number;
 	maximum?: number;
@@ -47,6 +48,8 @@ export function violations(schema: Schema, value: unknown, at = '$'): string[] {
 	}
 	if (schema.enum !== undefined && !schema.enum.includes(value))
 		out.push(`${at}: is not one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
+	if (schema.const !== undefined && value !== schema.const)
+		out.push(`${at}: is not ${JSON.stringify(schema.const)}`);
 	if (
 		schema.anyOf !== undefined &&
 		!schema.anyOf.some((s) => violations(s, value, at).length === 0)
