@@ -61,7 +61,7 @@ const HEAD = `<link rel="canonical" href="${SITE}" />
 		<meta property="og:image" content="${SITE}og.png" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content="An invoice in the live editor and as its finished page, beside the words: Data in. Pages out." />
+		<meta property="og:image:alt" content="An invoice in the live editor and as its finished page, beside the words: Data into Documents" />
 		<meta name="twitter:card" content="summary_large_image" />
 	</head>`;
 const index = join(OUT, 'index.html');
