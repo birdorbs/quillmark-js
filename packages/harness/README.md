@@ -7,8 +7,9 @@ A private app that is not deployed: [play.quillmark.dev](https://play.quillmark.
 - **`/`**: the editor and the preview on a workspace, with a quill picker and a download. It opens on `invoice`, from `showcase/`. Pasted images live in memory until the page reloads.
 - **`/fill`**: `<Fill>`, which is experimental and in no published app, beside the editor over `sample_form`, a PDF form. `?solo` mounts Fill alone.
 - **`/surfaces`**: the preview and the editor with no workspace, each over its own document.
+- **`/embed`**: the editor and the preview standing in a page, on the preset's `.qm-embed`. `?width=40rem` narrows the column, `?tabs` adds the tabs and the picker of quillmark.dev's front page, and `?quill=<name>` opens another quill.
 
-Nothing links to `/fill` and `/surfaces`: go to their addresses.
+Nothing links to `/fill`, `/surfaces` and `/embed`: go to their addresses.
 
 Flags on `/`:
 

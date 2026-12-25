@@ -165,6 +165,54 @@
 	}
 }
 
+/* ── The tabs ──────────────────────────────────────────────────────────────── */
+
+/* The ways to see one document, where a head offers more than the two a `.qm-flip` holds:
+   the switch's track, a word to a cell, and its lift under the one showing. A tab for the
+   pane that stands beside the others takes `.qm-switch` too, so it is there only while one
+   pane shows. */
+.qm-tabs {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(max-content, 1fr);
+	flex: 0 0 auto;
+	padding: var(--qmh-space-half);
+	border-radius: var(--qmh-radius);
+	background: var(--qmh-track);
+}
+
+.qm-tabs > button {
+	align-items: center;
+	justify-content: center;
+	min-block-size: var(--qmh-cell);
+	margin: 0;
+	padding: 0 var(--qmh-space-3);
+	border: 0;
+	border-radius: calc(var(--qmh-radius) - var(--qmh-space-half));
+	background: none;
+	color: var(--qmh-ink-meta);
+	font: inherit;
+	font-size: var(--qmh-text-label);
+	font-weight: var(--qmh-weight-mid);
+	cursor: pointer;
+}
+
+.qm-tabs > button:hover {
+	color: var(--qmh-ink);
+}
+
+.qm-tabs > button:is([aria-selected='true'], [aria-pressed='true']) {
+	background: var(--qmh-thumb);
+	box-shadow: var(--qmh-lift);
+	color: var(--qmh-ink);
+}
+
+@media (forced-colors: active) {
+	.qm-tabs > button:is([aria-selected='true'], [aria-pressed='true']) {
+		outline: var(--qmh-border-width) solid CanvasText;
+	}
+}
+
 /* ── The verbs ─────────────────────────────────────────────────────────────── */
 
 /* The head's verbs, one list either way so a control has one place in the markup: a row
@@ -196,8 +244,17 @@
 	stroke: none;
 }
 
+/* The verbs of a head with too few to fold away, an embedded one's: the same row, at every
+   width. */
+.qm-verbs {
+	display: flex;
+	align-items: center;
+	gap: var(--qmh-space-2);
+	margin-inline-start: auto;
+}
+
 /* A verb at the head's control height, its word alone until the pointer finds it. */
-.qm-menu .qm-control {
+:is(.qm-menu, .qm-verbs) .qm-control {
 	min-block-size: var(--qmh-control);
 	padding-inline: var(--qmh-space-3);
 	font-weight: var(--qmh-weight-mid);
@@ -208,11 +265,11 @@
 }
 
 /* The one verb the page is for, outlined among the plain ones. */
-.qm-menu .qm-control.qm-lead {
+:is(.qm-menu, .qm-verbs) .qm-control.qm-lead {
 	border-color: var(--qmh-border);
 }
 
-.qm-menu .qm-control:hover:not(:disabled) {
+:is(.qm-menu, .qm-verbs) .qm-control:hover:not(:disabled) {
 	background: var(--qmh-surface-hover);
 }
 
@@ -245,7 +302,7 @@
 	border-end-end-radius: 0;
 }
 
-.qm-menu .qm-caret,
+:is(.qm-menu, .qm-verbs) .qm-caret,
 .qm-caret {
 	display: grid;
 	place-items: center;
@@ -254,7 +311,7 @@
 	border-end-start-radius: 0;
 }
 
-.qm-menu .qm-caret.qm-lead {
+:is(.qm-menu, .qm-verbs) .qm-caret.qm-lead {
 	border-inline-start-width: 0;
 }
 
@@ -281,7 +338,7 @@
 	flex-direction: column;
 }
 
-.qm-menu .qm-dropdown .qm-control,
+:is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control,
 .qm-dropdown .qm-control {
 	border-color: transparent;
 	background: none;
@@ -289,7 +346,7 @@
 	text-align: start;
 }
 
-.qm-menu .qm-dropdown .qm-control:hover,
+:is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control:hover,
 .qm-dropdown .qm-control:hover {
 	background: var(--qmh-surface-hover);
 }
@@ -307,6 +364,49 @@
 
 .qm-menu a:hover {
 	color: var(--qmh-ink);
+}
+
+/* ── The strip ─────────────────────────────────────────────────────────────── */
+
+/* What is wrong with the page, over it in a `.qm-sheet` and never across it, since the last
+   good page is what the reader was judging. */
+.qm-strip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--qmh-space) var(--qmh-space-3);
+	margin: 0;
+	padding: var(--qmh-space-2) var(--qmh-space-4);
+	border-block-end: var(--qmh-border-width) solid var(--qmh-border);
+	background: var(--qmh-surface);
+	font-size: var(--qmh-text-label);
+	line-height: var(--qmh-leading-tight);
+	color: var(--qmh-alert);
+}
+
+/* What is wrong, as the press that goes to it. */
+.qm-strip > button {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.qm-strip > button:hover {
+	text-decoration: underline;
+}
+
+/* The detail, on one line, since a compiler's message is a paragraph. */
+.qm-strip > .qm-status {
+	flex: 1 1 auto;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* ── Narrow ────────────────────────────────────────────────────────────────── */
@@ -422,6 +522,29 @@
 
 	.qm-menu a:hover {
 		background: var(--qmh-surface-hover);
+	}
+}
+
+/* An embedded head closes up on the width of its own box. */
+@container qm-embed (width < 50rem) {
+	.qm-head {
+		gap: var(--qmh-space) var(--qmh-space-2);
+		padding-inline: var(--qmh-space-2);
+	}
+}
+
+/* An embedded head is one row. Under the width where tabs, a title and a download stand
+   abreast in words, the tabs take a second one, the width of the box. */
+@container qm-embed (width < 38rem) {
+	.qm-head:has(> .qm-tabs) {
+		flex-wrap: wrap;
+		row-gap: var(--qmh-space-2);
+		padding-block: var(--qmh-space-2);
+	}
+
+	.qm-head > .qm-tabs {
+		order: 1;
+		flex: 1 0 100%;
 	}
 }
 

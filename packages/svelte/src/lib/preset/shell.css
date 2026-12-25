@@ -63,6 +63,20 @@
 	min-height: 0;
 }
 
+/* The preview's pane where a strip may stand over the page: a column whose last child, the
+   preview, takes the room the strip leaves. Before the thresholds, which hide a pane at the
+   same rank. */
+:where(.qm-sheet) {
+	display: flex;
+	flex-direction: column;
+	block-size: 100%;
+}
+
+:where(.qm-sheet > :last-child:not([role='status'])) {
+	flex: 1 1 0;
+	min-block-size: 0;
+}
+
 /* The band that switches them, and nothing at the widths where both tracks are showing
    and there is nothing to switch. Where it stands is the host's, like any other band; what
    goes in it is a pair of `.qm-control`s, which already carry the on-state a pressed
@@ -95,7 +109,7 @@
    the width with room for two tracks and has no body left to put them in. A desktop window
    that short wants one mount for the same reason. */
 @media (width < 50rem), (height < 30rem) {
-	:where(.qm-switch) {
+	:where(.qm-switch:not(.qm-embed *)) {
 		display: flex;
 		gap: var(--qmh-space);
 	}
@@ -109,12 +123,12 @@
 		min-height: var(--qmh-tap);
 	}
 
-	:where(.qm-split) {
+	:where(.qm-split:not(.qm-embed *)) {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	:where(.qm-split:not([data-qm-show='2']) > :nth-child(2)),
-	:where(.qm-split[data-qm-show='2'] > :nth-child(1)) {
+	:where(.qm-split:not(.qm-embed *, [data-qm-show='2']) > :nth-child(2)),
+	:where(.qm-split[data-qm-show='2']:not(.qm-embed *) > :nth-child(1)) {
 		display: none;
 	}
 }
@@ -152,5 +166,47 @@
 	:where(.qm-frame) {
 		border-inline: none;
 		border-radius: 0;
+	}
+}
+
+/* The shell in a page: a head and a split standing in a site's own column, where
+   `.qm-workspace` is the screen. It is a box on the page, so it draws its edge and its
+   plate, and it answers to the width it is given and not to the window's: a docs column
+   is narrow on a wide screen, and a short window says nothing of a box the page scrolls. */
+:where(.qm-embed) {
+	container: qm-embed / inline-size;
+	border: var(--qmh-border-width) solid var(--qmh-border);
+	border-radius: var(--qmh-radius);
+	overflow: hidden;
+	background: var(--qmh-surface);
+	color: var(--qmh-ink);
+	font-family: var(--qmh-font);
+	font-size: var(--qmh-text-label);
+	line-height: var(--qmh-leading-tight);
+}
+
+/* As tall as one letter page at the width and margins the preview gives it, so the page a
+   visitor came to see stands whole. Where scrollbars take room the preview reserves it, and
+   the page is a little shorter than its pane. A host with another height in mind states its
+   own row. */
+:where(.qm-embed .qm-split) {
+	grid-template-rows: calc((50cqi - 2 * var(--qmh-space-4)) * 11 / 8.5 + 2 * var(--qmh-space-4));
+}
+
+/* The split's threshold, asked of the box. */
+@container qm-embed (width < 50rem) {
+	:where(.qm-embed .qm-switch) {
+		display: flex;
+		gap: var(--qmh-space);
+	}
+
+	:where(.qm-embed .qm-split) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: calc((100cqi - 2 * var(--qmh-space-4)) * 11 / 8.5 + 2 * var(--qmh-space-4));
+	}
+
+	:where(.qm-embed .qm-split:not([data-qm-show='2']) > :nth-child(2)),
+	:where(.qm-embed .qm-split[data-qm-show='2'] > :nth-child(1)) {
+		display: none;
 	}
 }
