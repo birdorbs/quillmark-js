@@ -8,6 +8,11 @@
 
 - **`POST /api/render` with no `document` is a `400`**, `serve::document_missing`, where it rendered the quill's example. Send `example: true` for the example; `blank: true` is as it was. A request that names two of the three is refused, where `blank` beside a document was ignored.
 - **A request key in the query beside a JSON or multipart body is a `400`**, where `?strict=true` was ignored and the document rendered without it. The query carries the request only beside a `text/markdown` body.
+- **`web.documents` in `app.yaml` is `web.save`.** Rename the key; what it turns off is the same. `quillmark` refuses the old name.
+
+### Changed
+
+- **An app with `web.save: false` opens on the editor on a phone**, as every other app does, where it opened on the finished page.
 
 ### Fixed
 
