@@ -148,6 +148,7 @@ export const serveVerb: Verb = {
 		'      --allow-host <h>  Also answer requests for <h>; repeat for more.',
 		'  -w, --watch           Repack and reload the page on every save, with the',
 		"                        author's controls: the loop while you write a quill.",
+		'                        Documents you edit are kept, as without it.',
 		'  -D, --drafts          Include versions below 0.1.0, as --watch does.',
 		"      --config <file>   The app's app.yaml. Default: app.yaml here, if any.",
 		'      --open            Open it in your browser.',

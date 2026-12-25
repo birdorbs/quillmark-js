@@ -1,6 +1,6 @@
 // The pictures a reader adds to a document: the editor's and the workspace's attachment store
-// (INVARIANTS §"A picture stays in the browser that added it"). The app keeps them in this
-// browser beside the drawer, the author's page for the tab alone.
+// (INVARIANTS §"A picture stays in the browser that added it"). They are kept in this
+// browser beside the drawer, or for the tab alone where `web.save` is off.
 
 import type { AttachmentStore } from '@quillmark/svelte';
 import { newId, persist } from './drawer.js';
@@ -80,7 +80,7 @@ function run<T>(
 	);
 }
 
-/** The app's: kept in this browser, and asking it not to evict them, as the drawer's first keep does. */
+/** Kept in this browser, and asking it not to evict them, as the drawer's first keep does. */
 export function keptImages(): AttachmentStore {
 	return storeOver(
 		async (key, bytes) => {
@@ -91,7 +91,7 @@ export function keptImages(): AttachmentStore {
 	);
 }
 
-/** The author's page keeps nothing past the tab. */
+/** Where `web.save` is off, nothing is kept past the tab. */
 export function tabImages(): AttachmentStore {
 	const held = new Map<string, Uint8Array>();
 	return storeOver(

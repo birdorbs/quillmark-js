@@ -14,7 +14,7 @@ cd my-letter
 npx quillmark serve --watch --open
 ```
 
-`init` writes the template of a one-page letter, called a [quill](https://quillmark.dev/getting-started/concepts/). `serve --watch` opens it in the live editor beside the page, and redraws both each time you save a file. From here:
+`init` writes the template of a one-page letter, called a [quill](https://quillmark.dev/getting-started/concepts/). `serve --watch` opens it in the live editor beside the page, redraws both each time you save a file, and keeps the documents you write in your browser. From here:
 
 - **Make it yours.** [Create a quill](https://quillmark.dev/quills/creating-quills/) changes the letter one step at a time.
 - **Give it to people.** [Deploy Quillmark App](https://quillmark.dev/app/deploy/).
