@@ -149,7 +149,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'get_quill',
 		description:
-			'One quill: the JSON Schema of its authoring document, its blank form, and its example where it declares one, each in both forms. The schema is what a document for `validate_document` and `render_document` fills in.',
+			'One quill: the JSON Schema of its authoring document, its blank form, and its example where it declares one, each in both forms. The schema is what a document fills in.',
 		method: 'GET',
 		path: '/api/quills/{ref}',
 		input: {
