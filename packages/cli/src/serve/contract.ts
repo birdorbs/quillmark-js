@@ -267,7 +267,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'link_document',
 		description:
-			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. The diagnostics are the schema's alone, so validate first; a document with errors still makes a link.",
+			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. A link carries no images: tell the person to add them on the page. The diagnostics are the schema's alone, so validate first; a document with errors still makes a link.",
 		method: 'POST',
 		path: '/api/link',
 		input: {
