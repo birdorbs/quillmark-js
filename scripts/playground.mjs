@@ -20,7 +20,7 @@ const PLAYGROUND = join(ROOT, 'playground');
 const OUT = join(PLAYGROUND, 'dist');
 const SITE = 'https://play.quillmark.dev/';
 /** The quillmark commit the playground's quills come from. */
-const QUILLMARK = '581767874cf84b69897543248018545922fc53ad';
+const QUILLMARK = '8902b1e4bf10cd83506d73c86057dfc23cb37d22';
 /** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
 const FIXTURES = { invoice: 'invoice', status_report: 'status_report', paper: 'ieee_paper' };
 
