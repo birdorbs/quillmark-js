@@ -1,6 +1,6 @@
 # app.yaml and app.css reference
 
-<!-- birdorbs/quillmark 4ac2ac39950cd44c69dc70bfcd8ec4596907c565, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 2090a0c506d7db9ffdcfd688d94654f289920e4b, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
@@ -21,7 +21,7 @@ web:
   enabled: true
   theme: app.css
   author_controls: false
-  documents: true
+  save: true
   links: { Handbook: https://example.org/handbook }
 api:
   enabled: true
@@ -56,7 +56,7 @@ limits:
 | `web.enabled` | `true` | Whether the web page is served. `false` serves only the API |
 | `web.theme` | `app.css` beside the file | The theme file |
 | `web.links` | None | Links in the app's header, as labels mapped to `https://` addresses |
-| `web.documents` | `true` | Whether the app keeps documents in the visitor's browser. Turn it off for a public demo or a shared computer |
+| `web.save` | `true` | Whether the app saves documents in the visitor's browser. Turn it off for a public demo or a shared computer |
 | `web.author_controls` | `false` | Whether the app shows the author's controls, such as the document's source |
 
 ### The API
