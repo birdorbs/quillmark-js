@@ -1371,24 +1371,30 @@
 		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), { card: true });
 		if (held) void focusAfterRemove(i);
 	}
+	/** The leaf of card `id`'s field or body, `main`'s under its own id. */
+	const proseOf = (id: CardId, field?: string) =>
+		leaves.prose(fieldKeyToString({ card: id === 'main' ? undefined : id, field }));
+	/** Card `at`, or `main` before the first. */
+	const cardAt = (at: number) => (at < 0 ? doc.main : doc.card(at));
 	/** Write card `at`'s body whole, its leaf reading it back outside its own history. */
 	function writeBody(at: number, content: Content): void {
-		doc.replace({ card: doc.cardId(at) }, content);
-		leaves.prose(fieldKeyToString({ card: cardIds[at] }))?.applyExternal();
+		doc.replace(at < 0 ? {} : { card: doc.cardId(at) }, content);
+		proseOf(cardIds[at] ?? 'main')?.applyExternal();
 	}
+	const bodyChanged = (at: number): void => proseChanged(at < 0 ? {} : { card: at });
 	/** Put the caret at `pos` in a prose leaf of card `id` once the tree has drawn it. */
 	async function caretIn(id: CardId, field: string | undefined, pos: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
-		leaves.prose(fieldKeyToString({ card: id, field }))?.setCaret(pos);
+		proseOf(id, field)?.setCaret(pos);
 	}
 	/** Start a section at the paragraph `cut` names, holding the text under it. ⌘Z puts the text
 	 *  back with the `# ` literal, as a shorthand's undo does. */
 	function splitCard(id: CardId, cut: SectionCut): boolean {
 		const at = cardIndexOf(id);
-		if (!sections || at < 0) return false;
+		if (!sections || (at < 0 && id !== 'main')) return false;
 		const seeded = quill.seedCard(sections, doc.seedOverlay(sections));
 		if (!seeded) return false;
-		const before = doc.card(at).body;
+		const before = cardAt(at).body;
 		try {
 			writeBody(at, cut.before);
 			doc.unchecked.insertCard({ ...seeded, title: cut.title, body: cut.after }, at + 1);
@@ -1405,20 +1411,20 @@
 		const added = seq.next();
 		setCards([...cardIds.slice(0, at + 1), added, ...cardIds.slice(at + 1)]);
 		bump('structure', added, at + 1, { op: 'insert', at: at + 1 });
-		proseChanged({ card: at });
+		bodyChanged(at);
 		void caretIn(added, TITLE, 0);
 		undo.offer(
 			'',
 			() => {
 				const now = cardIndexOf(added);
 				const from = cardIndexOf(id);
-				if (now < 0 || from < 0) return;
+				if (now < 0 || (from < 0 && id !== 'main')) return;
 				doc.removeCard(now);
 				setCards(cardIds.filter((x) => x !== added));
 				forget(added);
 				writeBody(from, cut.literal);
 				bump('structure', added, undefined, { op: 'remove', at: now });
-				proseChanged({ card: from });
+				bodyChanged(from);
 				void caretIn(id, undefined, cut.caret);
 			},
 			{ standing: true, quiet: true }
@@ -1428,13 +1434,13 @@
 	/** Take section `id` into the one before it, its title a paragraph. */
 	function joinCard(id: CardId): boolean {
 		const at = cardIndexOf(id);
-		const prev = cardIds[at - 1];
-		if (!sections || at < 1 || prev === undefined) return false;
-		if (doc.card(at).kind !== sections || doc.card(at - 1).kind !== sections) return false;
-		const leaf = leaves.prose(fieldKeyToString({ card: prev }));
+		if (!sections || at < 0 || doc.card(at).kind !== sections) return false;
+		const prev = cardIds[at - 1] ?? 'main';
+		if (at > 0 && doc.card(at - 1).kind !== sections) return false;
+		const leaf = proseOf(prev);
 		if (!leaf) return false;
 		const card = doc.card(at);
-		const before = doc.card(at - 1).body;
+		const before = cardAt(at - 1).body;
 		const { content, caret } = leaf.joined(
 			card.title ?? { text: '', blocks: [{ id: 'b0', kind: 'para' }] },
 			card.body
@@ -1444,19 +1450,19 @@
 		forget(id);
 		writeBody(at - 1, content);
 		bump('structure', id, undefined, { op: 'remove', at });
-		proseChanged({ card: at - 1 });
+		bodyChanged(at - 1);
 		void caretIn(prev, undefined, caret);
 		undo.offer(
 			'',
 			() => {
 				const i = cardIndexOf(prev);
-				if (i < 0) return;
+				if (i < 0 && prev !== 'main') return;
 				writeBody(i, before);
 				placeCardInto(doc, card, i + 1);
 				const back = seq.next();
 				setCards([...cardIds.slice(0, i + 1), back, ...cardIds.slice(i + 1)]);
 				bump('structure', back, i + 1, { op: 'insert', at: i + 1 });
-				proseChanged({ card: i });
+				bodyChanged(i);
 				void caretIn(back, TITLE, 0);
 			},
 			{ standing: true, quiet: true }
@@ -1629,7 +1635,7 @@
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
 			remove: () => removeCardById(id),
-			split: (cut: SectionCut) => !isMain && splitCard(id, cut),
+			split: (cut: SectionCut) => splitCard(id, cut),
 			join: () => joinCard(id),
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
@@ -3029,7 +3035,7 @@
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
 	.qm-add-card-bare {
-		min-height: calc(2 * var(--_qm-space-3));
+		min-height: 0;
 	}
 	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
 	 one thing that says a card can start here.

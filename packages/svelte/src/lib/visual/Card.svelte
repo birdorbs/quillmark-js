@@ -259,7 +259,14 @@
  shows none and stays the unnamed form the regions follow. -->
 <section
 	bind:this={el}
-	class={['qm-card', { 'qm-main': card.isMain, 'qm-unschemable': card.unschemable }]}
+	class={[
+		'qm-card',
+		{
+			'qm-main': card.isMain,
+			'qm-unschemable': card.unschemable,
+			'qm-card-section': section
+		}
+	]}
 	data-qm-card={card.kind}
 	aria-label={card.isMain ? undefined : named}
 >
@@ -509,6 +516,18 @@
 		flex-direction: column;
 		gap: var(--_qm-space-3);
 		background: inherit;
+	}
+	/* A section's rule says where it starts, so its title is a step smaller and close to its text.
+	 What a tap target stands taller than the title's line overhangs both. */
+	.qm-card-section {
+		--_qm-text-title: calc(var(--_qm-text-body) * 1.4);
+		gap: var(--_qm-space);
+	}
+	.qm-card-section > .qm-card-header {
+		margin-block: calc(
+			-1 * var(--_qm-space) -
+				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
+		);
 	}
 	.qm-page-title {
 		margin-block-end: var(--_qm-space);
