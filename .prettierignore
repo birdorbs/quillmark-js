@@ -10,6 +10,7 @@ fixtures/
 packages/cli/starter/
 packages/harness/showcase/
 playground/quills/
+playground/documents/
 
 # quillmark.dev's pages, copied byte for byte from the quillmark repository by
 # scripts/references.mjs, whose --check would fail on any reformatting.

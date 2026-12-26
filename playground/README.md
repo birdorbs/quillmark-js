@@ -9,3 +9,5 @@ The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quil
 `app.yaml` turns `web.save` off, so a first-time visitor meets the live editor, its page and a picker over the four quills, and the site keeps nothing they type.
 
 `static/404.html` forwards an address the playground does not serve to its front page with the query and the fragment, which can carry a document. The build lays it as `playground.html` too, an address linked from outside the repository.
+
+[play.quillmark.dev/charged-ieee](https://play.quillmark.dev/charged-ieee) opens the paper on `documents/charged-ieee.md`, the sample paper of Typst's [charged-ieee](https://typst.app/universe/package/charged-ieee) template, which is MIT-0. The build writes the page that forwards there and fails when the document no longer fits the quill. The sample's figure is left out, since a link carries no picture.
