@@ -15,6 +15,7 @@
 //   node scripts/references.mjs                 write the pages from quillmark's main
 //   node scripts/references.mjs --check         refetch the stamped commit and compare
 //   node scripts/references.mjs --from <repo>   read a quillmark checkout at its HEAD instead
+//   node scripts/references.mjs --commit <sha>  write the pages from that commit of quillmark
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -204,7 +205,8 @@ async function expected({ commit, from }) {
 }
 
 const args = process.argv.slice(2);
-const from = args.includes('--from') ? args[args.indexOf('--from') + 1] : undefined;
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const from = option('--from');
 if (args.includes('--check')) {
 	const commit = stampedCommit();
 	const pages = await expected({ commit, from });
@@ -225,7 +227,8 @@ if (args.includes('--check')) {
 	}
 	console.log(`references: ${pages.size} pages match ${REPO} ${commit}`);
 } else {
-	const commit = head(from);
+	const commit = option('--commit') ?? head(from);
+	if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error(`not a full commit: ${commit}`);
 	const pages = await expected({ commit, from });
 	rmSync(OUT, { recursive: true, force: true });
 	mkdirSync(OUT, { recursive: true });
