@@ -1,6 +1,6 @@
 # app.yaml and app.css reference
 
-<!-- birdorbs/quillmark 1339cf15a29cb0865c5af8b57e8aaeecc1999546, docs/app/config.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 2ff919bcd937797b2bdb6d25c0cfbbddb0dbaa05, docs/app/config.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of app.yaml and every property of app.css, the two optional files that name, configure and theme Quillmark App.
 
@@ -25,6 +25,7 @@ web:
   links: { Handbook: https://example.org/handbook }
 api:
   enabled: true
+  mcp: false
   cors_origins: [https://intranet.example.org]
 limits:
   workers: 2
@@ -66,6 +67,7 @@ limits:
 | Key | Default | Sets |
 |---|---|---|
 | `api.enabled` | `true` | Whether the [HTTP API](app-api.md) is served |
+| `api.mcp` | `false` | Whether `/api/mcp` answers [assistants](app-api.md#from-an-assistant), and validate answers [links](app-api.md#hand-a-document-to-a-person) |
 | `api.cors_origins` | None | The origins whose browser pages may call the API |
 
 ### Limits
