@@ -417,7 +417,10 @@
 <!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
  ahead of the control's own history, which never held it. -->
 <div
-	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': heading }]}
+	class={[
+		'qm-field',
+		{ cell: span === 'cell', mark: field.control === 'boolean', 'qm-field-heading': heading }
+	]}
 	data-tail={tail}
 	oninput={() => (dropped = undefined)}
 	onfocusout={(e) => {
@@ -431,7 +434,7 @@
 		undoReset();
 	}}
 >
-	{#if !ownsLabel && !headed}
+	{#snippet name()}
 		<FieldLabel
 			label={field.label}
 			controlId={labelable ? domIds.control : undefined}
@@ -447,6 +450,9 @@
 			onReset={resettable && !dropped ? reset : undefined}
 			onUndoReset={dropped ? undoReset : undefined}
 		/>
+	{/snippet}
+	{#if !ownsLabel && !headed && field.control !== 'boolean'}
+		{@render name()}
 	{/if}
 	<!-- The control and what hangs under it, in one grid cell: the diagnostics stack
 	 inside the control's track rather than claiming a track of their own (the subgrid
@@ -540,6 +546,7 @@
 					id={domIds.control}
 					{describedBy}
 					onCommit={answerOrCommit}
+					name={headed ? undefined : name}
 				/>
 			{:else if field.control === 'date'}
 				<DateField
@@ -662,7 +669,9 @@
 		min-width: 0;
 	}
 	/* The way back to a default arrives with the field's hover or focus (`FieldLabel`). */
-	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset) {
+	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset),
+	.qm-field:is(:hover, :focus-within)
+		:global(.qm-toggle-wrap > .qm-field-label-row > .qm-field-reset) {
 		pointer-events: auto;
 		opacity: 1;
 	}
@@ -706,6 +715,11 @@
 		grid-template-rows: subgrid;
 		row-gap: var(--_qm-space);
 		align-items: start;
+	}
+	/* A switch carries its name beside it (`BooleanField`), so it leaves the label track to
+	 its neighbours and stands on the line of their boxes. */
+	.qm-field.cell.mark > .qm-field-stack {
+		grid-row: 2;
 	}
 	/* A run's last cell where its capacity would leave it alone in the row (`RunTail`). */
 	.qm-field.cell[data-tail='odd'] {

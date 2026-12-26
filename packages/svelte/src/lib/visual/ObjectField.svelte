@@ -368,7 +368,7 @@
 					{
 						figure: bare && kind === 'number',
 						words: bare && kind === 'prose',
-						mark: bare && kind === 'boolean',
+						mark: kind === 'boolean',
 						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
@@ -377,11 +377,11 @@
 				data-qm-prop={key}
 				data-tail={placements?.get(key)?.tail}
 			>
-				{#if ids && kind !== 'array' && kind !== 'matrix'}
+				{#snippet name()}
 					<FieldLabel
 						label={fieldTitle(key, sub)}
-						controlId={labelable ? ids.control : undefined}
-						id={ids.label}
+						controlId={labelable ? ids?.control : undefined}
+						id={ids?.label}
 						descriptionId={describes}
 						onActivate={labelable ? undefined : () => focusProp(key)}
 						description={sub.description}
@@ -389,6 +389,9 @@
 						max={cap?.max}
 						{countId}
 					/>
+				{/snippet}
+				{#if ids && kind !== 'array' && kind !== 'matrix' && kind !== 'boolean'}
+					{@render name()}
 				{/if}
 				<!-- The control and its diagnostics share the control's track, as `Field`'s stack
 				     does: the property's subgrid holds two tracks, so a third child would land on
@@ -432,6 +435,7 @@
 							fallback={sub.default as boolean | undefined}
 							optional={optionalCell(sub)}
 							onCommit={commitCell}
+							name={ids ? name : undefined}
 						/>
 					{:else if kind === 'date'}
 						<DateField
@@ -641,6 +645,15 @@
 		gap: var(--_qm-space);
 		min-width: 0;
 	}
+	/* A switch's name is beside it, so it stands on the line of its neighbours' boxes, and
+	   alone in the row it keeps no track for a label. */
+	.qm-object:not(.qm-object-bare) .qm-object-prop.mark > .qm-prop-stack {
+		grid-row: 2;
+	}
+	.qm-object:not(.qm-object-bare) .qm-object-prop.mark.qm-prop-wide {
+		display: block;
+		grid-row: auto;
+	}
 	/* A run's last cell where its capacity would leave it alone (`RunTail`). */
 	.qm-object-prop[data-tail='odd'] {
 		grid-column: var(--tail-odd);
@@ -755,9 +768,6 @@
 	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */
 	.qm-object-bare .qm-object-prop.mark {
 		min-width: max-content;
-	}
-	.qm-object-bare :global(.qm-toggle) {
-		flex-shrink: 0;
 	}
 	@media (prefers-contrast: more) {
 		.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {

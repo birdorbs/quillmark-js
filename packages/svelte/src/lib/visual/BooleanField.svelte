@@ -13,10 +13,14 @@
  unsets it: the answer taken back is a key's, as emptying any other control is, and no
  control is drawn for it.
 
+ A labelled switch draws its label too (`name`), after it on one line. A label over a switch
+ has no box under it to belong to, and reads as a caption of the box above.
+
  An unset switch draws its `default:` at the default rung, as every control draws a
  printed default: a checked track takes the accent's default rung.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { Switch } from 'bits-ui';
 	import { wording } from './strings.js';
 	import './controls.css';
@@ -39,8 +43,20 @@
 		describedBy?: string;
 		/** The answer, or `undefined` where an optional cell's was taken back. */
 		onCommit: (v: boolean | undefined) => void;
+		/** The field's label row (`FieldLabel`), drawn beside the switch. Absent in a table's
+		 * cell and a list's row, which something else names. */
+		name?: Snippet;
 	}
-	let { value, fallback, optional = false, label, id, describedBy, onCommit }: Props = $props();
+	let {
+		value,
+		fallback,
+		optional = false,
+		label,
+		id,
+		describedBy,
+		onCommit,
+		name
+	}: Props = $props();
 
 	const t = wording();
 
@@ -102,7 +118,10 @@
 			>
 		{/snippet}
 	</Switch.Root>
-	{#if unset}<span class="qm-toggle-none" aria-hidden="true">{t.strings.optionalGhost}</span>{/if}
+	{@render name?.()}
+	{#if unset}<span class={['qm-toggle-none', { aside: name }]} aria-hidden="true"
+			>{t.strings.optionalGhost}</span
+		>{/if}
 </span>
 
 <style>
@@ -118,6 +137,24 @@
 		align-items: center;
 		min-height: var(--_qm-box-line);
 	}
+	/* Under a finger the switch is the size a phone draws its own. */
+	@media (pointer: coarse) {
+		.qm-toggle-wrap {
+			--thumb: 1.5rem;
+		}
+	}
+	/* The label takes the rest of the line and the target's height, so the words are as
+	 easy to press as the switch. */
+	.qm-toggle-wrap > :global(.qm-field-label-row) {
+		flex: 1;
+		margin-inline-start: var(--_qm-space-3);
+	}
+	.qm-toggle-wrap > :global(.qm-field-label-row > .qm-field-label) {
+		min-height: var(--_qm-tap-min);
+	}
+	.qm-toggle-wrap > :global(.qm-field-label-row > .qm-field-reset:last-child) {
+		inset-block-start: auto;
+	}
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
 	/* The track is the drawn box and the target is `.qm-tap-floor`'s (controls.css): a
@@ -127,6 +164,7 @@
 	 surface reaches this control at the size every other control on it holds. */
 	.qm-toggle-wrap :global(.qm-toggle) {
 		display: inline-flex;
+		flex-shrink: 0;
 		align-items: center;
 		width: calc(2 * var(--thumb) + 2 * var(--_qm-space-half));
 		height: calc(var(--thumb) + 2 * var(--_qm-space-half));
@@ -178,6 +216,10 @@
 		margin-inline-start: var(--_qm-space-2);
 		font-size: var(--_qm-text-body);
 		color: var(--_qm-ink-label);
+	}
+	/* Beside a label the word stands at the line's end, where a field's count does. */
+	.qm-toggle-none.aside {
+		font-size: var(--_qm-text-label);
 	}
 	/* Forced colours drop the track's fill and the thumb's with it, so the switch would
 	 draw nothing: the system's stroke draws the track, and its text and highlight colours
