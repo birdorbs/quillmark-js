@@ -49,7 +49,7 @@
 		"@modelcontextprotocol/server": "2.6.0",
 		"@quillmark/fonts": "0.6.1",
 		"@quillmark/quiver": "0.45.0",
-		"@quillmark/wasm": "0.154.2",
+		"@quillmark/wasm": "0.155.0",
 		"yaml": "2.9.1"
 	},
 	"devDependencies": {

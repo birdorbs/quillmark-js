@@ -1,6 +1,6 @@
 # Write a plate
 
-<!-- birdorbs/quillmark f5f30e0431c382210706e2b817a0c558def27107, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 76d217f0632264cc3fb70574916252f60ed09bd9, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -333,4 +333,4 @@ A text field does as well: `qm.str(qm.data.subject)`. Print the title on the pag
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/f5f30e0431c382210706e2b817a0c558def27107/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/76d217f0632264cc3fb70574916252f60ed09bd9/docs/migrations/index.md) names the new version.

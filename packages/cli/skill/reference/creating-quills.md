@@ -1,6 +1,6 @@
 # Create a quill
 
-<!-- birdorbs/quillmark f5f30e0431c382210706e2b817a0c558def27107, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 76d217f0632264cc3fb70574916252f60ed09bd9, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
 
 > Build a quill, a document template, step by step: take the starter letter and add a field, a choice, a list and a card beside the live page.
 

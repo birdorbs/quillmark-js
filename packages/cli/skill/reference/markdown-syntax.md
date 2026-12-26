@@ -1,6 +1,6 @@
 # Write a document
 
-<!-- birdorbs/quillmark f5f30e0431c382210706e2b817a0c558def27107, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 76d217f0632264cc3fb70574916252f60ed09bd9, docs/authoring/markdown-syntax.md, copied by scripts/references.mjs: change it there -->
 
 > Write a Quillmark document by hand: # lines for the title and each card, YAML fields under them, a Markdown body, and the syntax for tables, math, figures, footnotes and citations.
 
