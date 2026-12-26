@@ -6,7 +6,7 @@
 // A gesture that lands as two transactions in one leaf, a drag between a table cell and the
 // leaf its island stands in, runs its second under {@link joinStep} and undoes as one step.
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history';
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type Command } from 'prosemirror-state';
 import { mayNest } from './nesting.js';
 import { isRemote } from './remote.js';
 
@@ -49,4 +49,13 @@ export function undoStepPlugin(): Plugin {
 			return true;
 		}
 	});
+}
+
+/** A redo that keeps its key with nothing to redo: a keymap tries a shifted key that declines without
+ *  its shift, and Mod-z is the undo. */
+export function redoOnly(redo: Command): Command {
+	return (...args) => {
+		redo(...args);
+		return true;
+	};
 }

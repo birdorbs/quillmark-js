@@ -12,7 +12,8 @@ import {
 	type TriggerRun
 } from './trigger.js';
 
-/** A kind of card the menu offers, and which of a title and a body it takes text into. */
+/** A kind of card the menu offers, and which of a printed title and a body it takes text
+ *  into. */
 export interface CardKind {
 	id: string;
 	name: string;

@@ -1112,13 +1112,13 @@ export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 	return cardSchema === undefined || cardSchema.body != null;
 }
 
-/** The kind `# ` starts: a quill's only kind, where a card of it is what a heading is, a title and the
- *  text under it with no field between them. */
+/** The kind `# ` starts: a quill's only kind, where a card of it is what a heading is, a printed
+ *  title and the text under it with no field between them. */
 export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): string | undefined {
 	const kinds = Object.keys(schema).filter((kind) => kind !== 'main');
 	const only = kinds.length === 1 ? schema[kinds[0]!] : undefined;
 	const fields = Object.keys(only?.fields ?? {});
-	return only?.body != null && fields.length === 1 && fields[0] === TITLE ? kinds[0] : undefined;
+	return only?.title && only.body != null && fields.length === 1 ? kinds[0] : undefined;
 }
 
 // ── Session identity ─────────────

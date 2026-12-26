@@ -538,4 +538,9 @@
 	:where(.qm-chip) {
 		opacity: 1;
 	}
+	.qm-menu-surface .qm-menu-item[data-highlighted] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
 }

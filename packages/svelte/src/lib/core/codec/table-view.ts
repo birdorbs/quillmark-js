@@ -33,7 +33,7 @@ import { atomPlugin, type AtomStrings } from './inline-atoms.js';
 import { refMarksPlugin, refMenuPlugin, type RefHost, type RefMenuState } from './refs.js';
 import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
-import { TYPING } from './undo.js';
+import { redoOnly, TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
 import { islandPastePlugin, sliceText, type IslandNodeAttrs } from './islands.js';
 import { tableElement, tableText } from './table-copy.js';
@@ -2097,8 +2097,8 @@ class TableIslandView implements NodeView {
 			...breakKeymap(cellSchema),
 			// One undo stack per leaf: Mod-z unwinds a cell keystroke and a row op in order.
 			[FIELD_KEYS.undo]: () => undo(this.outer.state, this.outer.dispatch),
-			[FIELD_KEYS.redoAlt]: () => redo(this.outer.state, this.outer.dispatch),
-			[FIELD_KEYS.redo]: () => redo(this.outer.state, this.outer.dispatch),
+			[FIELD_KEYS.redoAlt]: redoOnly(() => redo(this.outer.state, this.outer.dispatch)),
+			[FIELD_KEYS.redo]: redoOnly(() => redo(this.outer.state, this.outer.dispatch)),
 			[T.erase]: erase,
 			[T.eraseAlt]: erase,
 			ArrowUp: chainCommands(line('row', -1, false), walk('up')),

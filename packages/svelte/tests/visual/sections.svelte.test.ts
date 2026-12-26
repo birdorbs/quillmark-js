@@ -189,7 +189,36 @@ describe('the `#` menu', () => {
 		undoKey();
 		await settle();
 		expect(doc.cards).toHaveLength(0);
-		expect(body(doc)).toContain('#finCrack');
+		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
+	});
+
+	it('takes the card back once what was typed since is undone', async () => {
+		const doc = parse('Above.', '', 'Crack');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		const v = activeView(editor);
+		v.dispatch(v.state.tr.insertText('Old '));
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Old Crack');
+		undoKey();
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Crack');
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+	});
+
+	it('puts a line no title holds in the body', async () => {
+		const doc = parse('Above.', '', 'Crack[^1]', '', '[^1]: Seen twice.');
+		const { target, editor } = mountInner(varied, doc);
+		const line = viewOf(editor, main(target)).state.doc.child(1).textContent;
+		await typed(editor, main(target), line, '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('');
+		expect(sectionsOf(doc)[0]![1]).toContain('Seen twice.');
 	});
 
 	it('leaves in place what the kind has no room for', async () => {
@@ -198,9 +227,8 @@ describe('the `#` menu', () => {
 		await typed(editor, main(target), 'Crack', '#sta');
 		press(main(target), 'Enter');
 		await settle();
-		expect(body(doc)).toBe('Above.\n\nBelow.');
+		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
 		expect(doc.cards.map((c) => c.kind)).toEqual(['stamp']);
-		expect(sectionsOf(doc)[0]![0]).toBe('Crack');
 	});
 
 	it('joins no card holding a field the text could not keep', async () => {

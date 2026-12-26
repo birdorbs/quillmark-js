@@ -80,14 +80,11 @@ describe('structural undo', () => {
 		flushSync();
 		expect(doc.toMarkdown()).toBe(before);
 
-		// A text control keeps its own ⌘Z unless the removal handed it the focus.
+		// So does a leaf's, the removal being the last thing that happened.
 		deleteButton(slots(target)[0]).click();
 		flushSync();
 		const title = leaf(target.querySelector<HTMLElement>('.qm-card-header')!);
 		press(title, 'z', { ctrlKey: true });
-		flushSync();
-		expect(toast(target)).not.toBeNull();
-		undoButton(target).click();
 		flushSync();
 		expect(doc.toMarkdown()).toBe(before);
 

@@ -104,7 +104,7 @@ import {
 	type SectionCut
 } from './sections.js';
 import { focusKind, kindPlugin, pickKind, type CardKind, type KindMenuState } from './kinds.js';
-import { undoStepPlugin } from './undo.js';
+import { redoOnly, undoStepPlugin } from './undo.js';
 import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
 import { taskPlugin } from './tasks.js';
@@ -304,6 +304,9 @@ export interface FieldController {
 	/** Place the caret at the text nearest a viewport point, the point first brought inside
 	 *  the editable: a press in the margin around it lands where a press on its edge would. */
 	setCaretAt(x: number, y: number): void;
+	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
+	 *  over a table, a picture or a display equation the leaf begins with. */
+	setCaretFirst(): void;
 	/**
 	 * External content change → re-hydrate this leaf (gated by reconcile), and re-evaluate its
 	 * hold against the value now stored. Where the hold stands, the difference lands as one
@@ -1260,6 +1263,20 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
 		},
+		setCaretFirst(): void {
+			const { doc, schema: s } = view.state;
+			const start = Selection.atStart(doc);
+			const atom = start.$from.nodeAfter;
+			const block =
+				!(start instanceof TextSelection) ||
+				(start.$from.depth > 1 && start.$from.node(1).type === s.nodes.figure) ||
+				atom?.attrs.islandType === 'image' ||
+				(atom?.attrs.islandType === 'math' && atom.attrs.props?.display);
+			if (inline || held || !block) return controller.setCaret(0);
+			view.focus();
+			const tr = view.state.tr.insert(0, s.nodes.paragraph!.create());
+			view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)).scrollIntoView());
+		},
 		setCaretAt(x: number, y: number): void {
 			const box = view.dom.getBoundingClientRect();
 			const left = Math.min(Math.max(x, box.left + 1), box.right - 1);
@@ -1654,8 +1671,8 @@ function ghostPlugin(opts: {
 function editorKeymap(schema: Schema, inline: boolean): Record<string, Command> {
 	const map: Record<string, Command> = {
 		[FIELD_KEYS.undo]: undo,
-		[FIELD_KEYS.redo]: redo,
-		[FIELD_KEYS.redoAlt]: redo,
+		[FIELD_KEYS.redo]: redoOnly(redo),
+		[FIELD_KEYS.redoAlt]: redoOnly(redo),
 		...markKeymap(schema)
 	};
 	if (inline) {

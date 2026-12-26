@@ -7,11 +7,19 @@
 ### New
 
 - **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. In a quill whose one kind is a title and a body, `# ` starts it too; in any other, `# ` is still a heading.
-- **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to what is next in the card.
-- **`strings.cardKindsLabel`** names the `#` menu to a screen reader.
+- **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to the card's text.
+- **⌘Z takes back a card's move and its adding**, as it does its deletion, and still does once what was typed since is undone.
+- **`strings.cardKindsLabel`** names the `#` menu to a screen reader, and `cardMoved` and `cardJoined` say what a move and a join did.
+
+### Fixed
+
+- **Redo with nothing left to redo no longer undoes**, on a keyboard that sends ⇧⌘Z in lower case.
+- **High contrast shows the highlighted row of a menu** and the ring round a focused body.
+- **A held card title covers the lines of the list under it**, and the menu on a line between cards scrolls where it is taller than the room it has.
 
 ### Changed
 
+- **A new card takes the focus at its title** where the page prints one.
 - **A card is added at the end from a button for each kind**, such as "#Finding" and "#Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
 - **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
 

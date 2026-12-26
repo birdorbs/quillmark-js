@@ -111,6 +111,10 @@ export interface VisualStrings
 	undoRemoved: (what: string) => string;
 	/** The same notice where a card went, the word its control's own: `Findings deleted`. */
 	undoDeleted: (what: string) => string;
+	/** Said to a screen reader once a card has moved, its place among the cards from 1. */
+	cardMoved: (card: string, place: number, count: number) => string;
+	/** Said to a screen reader once Backspace has taken a card into the text before it. */
+	cardJoined: string;
 	/** The toast's button, which puts it back. */
 	undoAction: string;
 
@@ -472,6 +476,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
 	undoDeleted: (what) => `${what} deleted`,
+	cardMoved: (card, place, count) => `${card} moved to ${place} of ${count}`,
+	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
 	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
 	cardKindsLabel: 'Add card',

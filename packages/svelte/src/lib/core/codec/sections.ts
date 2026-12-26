@@ -7,7 +7,7 @@ import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import { Plugin, type EditorState } from 'prosemirror-state';
 import type { Content } from '@quillmark/wasm';
 import { pmToContent } from './encode.js';
-import { landIslands } from './islands.js';
+import { isLineIsland, landIslands } from './islands.js';
 import type { CardKind } from './kinds.js';
 import { buildLineIndex, pmToOffset } from './positions.js';
 import type { AnchorPos } from './marks.js';
@@ -20,7 +20,8 @@ export interface SectionCut {
 	title: Content;
 	/** The body past it. */
 	after: Content;
-	/** The body uncut, with the `# ` its text, and the offset past it: what an undo restores. */
+	/** The body uncut and the caret in it, what an undo restores: with the `# ` its text, as a
+	 *  shorthand's undo leaves it, and without the run a menu took. */
 	literal: Content;
 	caret: number;
 }
@@ -72,9 +73,17 @@ export function cutSection(
 	};
 }
 
+const titles = (line: PMNode): boolean => {
+	let fits = true;
+	line.descendants((n) => {
+		if (n.attrs.islandType && !isLineIsland(n.attrs.islandType)) fits = false;
+	});
+	return fits;
+};
+
 /** The cut a kind picked at the caret makes, its run standing from the head of the line to there. The
- *  rest of the line is the card's title and what is under it the card's body, and what the kind has
- *  no place for stays. A part with nothing to say is absent, and the card keeps what it is seeded
+ *  rest of the line is the card's title and what is under it the card's body. A line no printed
+ *  title can hold goes into the body, and what the kind has no place for stays. A part with nothing to say is absent, and the card keeps what it is seeded
  *  with. */
 export function cutKind(
 	state: EditorState,
@@ -89,10 +98,9 @@ export function cutKind(
 	const line = pmToOffset(index, $from.start());
 	const head = pmToOffset(index, $from.pos);
 	const end = pmToOffset(index, $from.end());
-	const literal = pmToContent(doc, [...anchors]);
-	const size = literal.text.length;
+	const size = pmToContent(doc).text.length;
 	const tail = $from.parent.cut($from.parentOffset);
-	const named = kind.title && tail.content.size > 0;
+	const named = kind.title && tail.content.size > 0 && titles(tail);
 	const under = [...(named || !tail.content.size ? [] : [tail]), ...blocks.slice(at + 1)];
 	const from = named || !tail.content.size ? end + 1 : head;
 	const above = blocks.slice(0, at);
@@ -107,8 +115,15 @@ export function cutKind(
 				]),
 		...(named && { title: pmToContent(part(doc, [tail]), within(anchors, head, end)) }),
 		...(kind.body && under.length && { after: pmToContent(part(doc, under), moved) }),
-		literal,
-		caret: head
+		literal: pmToContent(state.tr.delete($from.start(), $from.pos).doc, [
+			...within(anchors, 0, line),
+			...within(anchors, head, size).map((a) => ({
+				...a,
+				start: a.start + line,
+				end: a.end + line
+			}))
+		]),
+		caret: line
 	};
 }
 

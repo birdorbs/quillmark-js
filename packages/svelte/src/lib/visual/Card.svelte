@@ -53,7 +53,7 @@
 		offered: readonly CardKind[];
 		/** Start a card of `kind` where `cut` parts this one's body. */
 		start: (kind: string, cut: KindCut) => boolean;
-		/** Go from the title to what the card holds next. */
+		/** Go from the title to the card's text, or its first field without one. */
 		past: () => void;
 		/** Take this card into the one before it; false where that has no body, or this one holds a
 		 *  field the text could not keep. */
@@ -536,7 +536,8 @@
 	.qm-card-header {
 		position: var(--title-hold, relative);
 		top: 0;
-		z-index: 2;
+		/* Over a list's own lines, which are raised off its rows. */
+		z-index: 3;
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
@@ -862,7 +863,7 @@
 	}
 	@media (forced-colors: active) {
 		.qm-body-leaf::before {
-			box-shadow: inset 0 0 0 var(--_qm-ring-width) Highlight;
+			border: var(--_qm-ring-width) solid Highlight;
 		}
 		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
 			opacity: 1;

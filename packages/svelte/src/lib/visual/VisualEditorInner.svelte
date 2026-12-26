@@ -281,14 +281,14 @@
 	const offered = $derived<CardKind[]>(
 		kinds.map((k) => {
 			const schema = schemaOf(quill)[k]!;
-			const title = TITLE in (schema.fields ?? {});
+			const title = !!schema.title;
 			return { id: k, name: kindTitle(schema, k), title, body: bodyEnabled(schema) };
 		})
 	);
 
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
 	// offers on the same toast a card's does.
-	const undo = createStructuralUndo();
+	const undo = createStructuralUndo(() => doc.toMarkdown());
 	setStructuralUndo(undo);
 
 	/**
@@ -401,10 +401,13 @@
 	 *  On the document, since a removal under the pointer leaves the focus on the body, and
 	 *  captured, so a leaf the removal handed the focus to hears the key after the offer. */
 	function onUndoKey(e: KeyboardEvent): void {
-		if (undoChord(e) !== 'undo' || !undo.accepts(e.target, rootEl)) return;
+		if (undoChord(e) !== 'undo') return;
+		if (!undo.retrace(e.target, rootEl)) {
+			if (!undo.accepts(e.target, rootEl)) return;
+			undo.take();
+		}
 		e.preventDefault();
 		e.stopPropagation();
-		undo.take();
 	}
 	// ── Review (`review.svelte.ts`): the host's list, published to the tree ─────
 	// A field item's path resolves here, against the live card keys, as a diagnostic's does:
@@ -1280,7 +1283,18 @@
 			// Centred: the new card is the subject, and the neighbours it landed between
 			// are what say where it went.
 			const scrolled = scrollCardIntoView(id, 'center');
-			if (land) void landInCard(id, scrolled, from);
+			if (land) {
+				void landInCard(id, scrolled, from);
+				undo.record(() => {
+					doc.removeCard(atIndex);
+					const gone = cardIds[atIndex]!;
+					arm.arm();
+					setCards(cardIds.filter((_, k) => k !== atIndex));
+					forget(gone);
+					bump('structure', gone, undefined, { op: 'remove', at: atIndex });
+					void focusAfterRemove(atIndex);
+				});
+			}
 			return id;
 		} catch (e) {
 			reportError(onError, {
@@ -1293,8 +1307,8 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its first field past the title, which a card can do
-	 * without, else its body, else its title.
+	 * Focus the card the strip just added: its title where the page prints one, so what is typed
+	 * next names it, else its first field, else its body.
 	 *
 	 * After the centring scroll has run rather than beside it: a control's `focus()`
 	 * takes the browser's own scroll, which cuts a smooth one short wherever it had
@@ -1308,7 +1322,16 @@
 		if (!(await scrolled) || !(await span.resumes(scrollSettled()))) return;
 		const now = document.activeElement;
 		if (now !== from && now !== document.body) return;
-		await landPast(id);
+		const at = cardIndexOf(id);
+		if (at < 0) return;
+		if (offered.find((k) => k.id === doc.card(at).kind)?.title) cardRefs[at]?.focusHeader();
+		else await landPast(id);
+	}
+	/** Enter from a title: to the text the card holds, or its first field without one. */
+	function enterFromTitle(id: CardId): void {
+		const body = proseOf(id);
+		if (body) body.setCaretFirst();
+		else void landPast(id);
 	}
 	/** Focus what card `id` holds past its title. */
 	async function landPast(id: CardId): Promise<void> {
@@ -1338,7 +1361,12 @@
 		const from = cardIndexOf(id);
 		if (from < 0) return;
 		const to = from + dir;
-		if (to < 0 || to >= doc.cardCount) return;
+		if (!shiftCard(from, to)) return;
+		undo.record(() => void shiftCard(to, from));
+	}
+	function shiftCard(from: number, to: number): boolean {
+		if (to < 0 || to >= doc.cardCount) return false;
+		const id = cardIds[from]!;
 		const focused = document.activeElement;
 		const held = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
 		arm.arm();
@@ -1353,6 +1381,9 @@
 		// `nearest`: the card was already in view and only needs to stay there, so one
 		// that never left the viewport moves it not at all.
 		void scrollCardIntoView(id, 'nearest');
+		const shown = model.cards[to];
+		if (shown) told = merged.cardMoved(nameOf(shown), to + 1, cardIds.length);
+		return true;
 	}
 	/** Give the focus back to the control a move was made from. The reconcile reorders by
 	 *  re-inserting slots, and a re-inserted node loses the focus to the page's body with no
@@ -1442,21 +1473,22 @@
 		undo.offer(
 			'',
 			() => {
-				const now = cardIndexOf(added);
-				const from = cardIndexOf(id);
-				if (now < 0 || (from < 0 && id !== 'main')) return;
-				doc.removeCard(now);
-				setCards(cardIds.filter((x) => x !== added));
-				forget(added);
-				writeBody(from, cut.literal);
-				bump('structure', added, undefined, { op: 'remove', at: now });
-				bodyChanged(from);
-				void caretIn(id, undefined, cut.caret);
+				const gone = cardIds[at + 1];
+				if (gone === undefined) return;
+				doc.removeCard(at + 1);
+				setCards(cardIds.filter((x) => x !== gone));
+				forget(gone);
+				writeBody(at, cut.literal);
+				bump('structure', gone, undefined, { op: 'remove', at: at + 1 });
+				bodyChanged(at);
+				void caretIn(cardIds[at] ?? 'main', undefined, cut.caret);
 			},
 			{ standing: true, quiet: true }
 		);
 		return added;
 	}
+	/** What a move or a join did, for a screen reader: neither moves the focus somewhere that says. */
+	let told = $state('');
 	/** Take card `id` into the one before it, its title a paragraph. */
 	function joinCard(id: CardId): boolean {
 		const at = cardIndexOf(id);
@@ -1478,11 +1510,11 @@
 		bump('structure', id, undefined, { op: 'remove', at });
 		bodyChanged(at - 1);
 		void caretIn(prev, undefined, caret);
+		told = merged.cardJoined;
 		undo.offer(
 			'',
 			() => {
-				const i = cardIndexOf(prev);
-				if (i < 0 && prev !== 'main') return;
+				const i = at - 1;
 				writeBody(i, before);
 				placeCardInto(doc, card, i + 1);
 				const back = seq.next();
@@ -1666,7 +1698,7 @@
 				return offered;
 			},
 			start: (kind: string, cut: KindCut) => startKind(id, kind, cut),
-			past: () => void landPast(id),
+			past: () => enterFromTitle(id),
 			join: () => joinCard(id),
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
@@ -2606,6 +2638,7 @@
 		onAnswer={answerCurrent}
 	/>
 	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>
+	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->
 	<div class="qm-visually-hidden qm-diag-live" role="status">{spoken}</div>
@@ -2719,7 +2752,7 @@
 						     derivation, like FormatPopover and the enum listbox. The root is the
 						     flip's boundary for the reason it is theirs: it is the box that clips
 						     the surface where the consumer scrolls one. -->
-						<div class="qm-menu-surface" data-qm-root>
+						<div class="qm-menu-surface qm-kind-menu" data-qm-root>
 							{#each kinds as k (k)}
 								<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
 									>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
@@ -2745,6 +2778,7 @@
 				type="button"
 				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(kind)}
+				onmousedown={(e) => e.preventDefault()}
 				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '#' : '+ '}{kind}</button
 			>
 		{/each}
@@ -2760,7 +2794,7 @@
 	.qm-toast-slot {
 		position: sticky;
 		bottom: var(--_qm-space-3);
-		z-index: 2;
+		z-index: 3;
 		display: flex;
 		flex: var(--toast-room, 0 0 0);
 		justify-content: center;
@@ -3083,6 +3117,10 @@
 	}
 	.qm-card-slot > .qm-add-card-bare {
 		margin-block-end: var(--_qm-space);
+	}
+	.qm-kind-menu {
+		max-height: var(--bits-dropdown-menu-content-available-height);
+		overflow-y: auto;
 	}
 	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
 	 one thing that says a card can start here.
