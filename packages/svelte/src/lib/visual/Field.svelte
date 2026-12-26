@@ -664,6 +664,9 @@
 	/* The way back to a default arrives with the field's hover or focus (`FieldLabel`). */
 	.qm-field:is(:hover, :focus-within) > :global(.qm-field-label-row > .qm-field-reset) {
 		pointer-events: auto;
+	}
+	.qm-field:is(:hover, :focus-within)
+		> :global(.qm-field-label-row > .qm-field-reset > .qm-field-reset-word) {
 		opacity: 1;
 	}
 	/* A heading is the value itself, at the size of what it names: the page's, or a card's

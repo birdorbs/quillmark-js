@@ -993,7 +993,9 @@ li.ProseMirror-selectednode::after {
 	justify-content: center;
 	border-radius: var(--_qm-radius-pill);
 	background: var(--_qm-surface-band);
+	opacity: 0;
 	transition:
+		opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
@@ -1078,24 +1080,22 @@ li.ProseMirror-selectednode::after {
    selected line's grip and the lifted one stay drawn through a gesture the pointer has
    travelled off.
 
-   Opacity rather than absence, so every control keeps its box and is hit-tested wherever
-   it sits. Neither family holds focus, so neither carries a focus rung: what a keyboard
+   The bar's opacity rather than the control's absence, so every control keeps its box and is
+   hit-tested wherever it sits, and a tap on a cell lands (INVARIANTS §"A tap reaches what it
+   lands on"). Neither family holds focus, so neither carries a focus rung: what a keyboard
    draws a line with is the cell the selection runs through (`table-view.ts` §`cellKeys`),
    and the wash and the selected grip's tint are what say so.
 
    Where nothing hovers, the add bars rest drawn, as a form table's row actions do: a tap
    on a band it cannot see would otherwise grow the table blind. The grips come up with the
    caret's cell, which a tap gives. */
-:is(.qm-table-grip, .qm-table-add) {
-	opacity: 0;
-	transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-}
-.qm-table-add:is([data-near], [data-caret], :hover),
-.qm-table-grip:is([data-near], [data-caret], :hover, [aria-pressed='true'], .qm-table-lifted) {
+.qm-table-add:is([data-near], [data-caret], :hover) > .qm-table-add-bar,
+.qm-table-grip:is([data-near], [data-caret], :hover, [aria-pressed='true'], .qm-table-lifted)
+	> .qm-table-grip-bar {
 	opacity: 1;
 }
 @media (hover: none) {
-	.qm-table-add {
+	.qm-table-add-bar {
 		opacity: 1;
 	}
 }
