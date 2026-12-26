@@ -631,8 +631,8 @@ export function diagnosticText(
 
 /** A value that is not `expected`, by the comma in it where that is what is wrong. */
 function misTyped(expected: string, value: string | undefined, strings: VisualStrings): string {
-	if ((expected === 'number' || expected === 'integer') && value?.includes(',')) {
-		const plain = value.replace(/,/g, '').trim();
+	if ((expected === 'number' || expected === 'integer') && /^[^.]*,/.test(value ?? '')) {
+		const plain = value!.replace(/,/g, '').trim();
 		const n = Number(plain);
 		if (plain && (expected === 'integer' ? Number.isInteger(n) : Number.isFinite(n)))
 			return strings.diagNumberComma(plain);

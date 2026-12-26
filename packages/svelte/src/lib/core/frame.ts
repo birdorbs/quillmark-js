@@ -88,7 +88,8 @@ function bandOf(scroller: HTMLElement | undefined, foot: number): Band {
 	};
 }
 
-/** Scroll the box `target` scrolls in sideways, a table's, the least that shows it. */
+/** Scroll the box `target` scrolls in sideways, a table's, the least that shows it, or the control
+ *  in it that holds the focus: a row is wider than its table shows. */
 function frameInline(
 	target: HTMLElement,
 	stop: HTMLElement | undefined,
@@ -102,7 +103,8 @@ function frameInline(
 		const style = getComputedStyle(at);
 		const left = port.left + at.clientLeft + px(style.scrollPaddingLeft);
 		const right = port.left + at.clientLeft + at.clientWidth - px(style.scrollPaddingRight);
-		const box = target.getBoundingClientRect();
+		const focused = target.contains(document.activeElement) ? document.activeElement! : target;
+		const box = focused.getBoundingClientRect();
 		const dx =
 			box.left < left || box.right - box.left > right - left
 				? box.left - left

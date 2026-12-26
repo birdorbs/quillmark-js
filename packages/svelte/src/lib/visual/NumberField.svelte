@@ -19,7 +19,9 @@
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
  digits. A comma stands for the `.` where it can only be one, since the decimal key of a
- comma locale's keypad types nothing else; `1,500` reads two ways and is refused. Every
+ comma locale's keypad types nothing else; `1,500` reads two ways and is refused. A mark that
+ groups thousands is read past where the entry says which it is: it repeats, or the other
+ follows it, as in `1,250.50` and `1.250,50`. Every
  character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
  as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid
@@ -116,8 +118,11 @@
 
 	/** The number an entry spells, `NaN` where it spells none or could be read as two. */
 	function read(entry: string): number {
-		const thousands = /^[+-]?[1-9]\d{0,2},\d{3}$/.test(entry);
-		const plain = integer || thousands ? entry : entry.replace(',', '.');
+		const either = /^[+-]?[1-9]\d{0,2},\d{3}$/.test(entry);
+		const grouped = /^[+-]?[1-9]\d{0,2}(?:([.,])\d{3}(?:\1\d{3})*(?!\1)[.,]\d+|(?:,\d{3}){2,})$/;
+		const mark = grouped.test(entry) && /[.,]/.exec(entry)?.[0];
+		const digits = mark ? entry.replaceAll(mark, '') : entry;
+		const plain = integer || either ? entry : digits.replace(',', '.');
 		return whole.test(plain) ? Number(plain) : NaN;
 	}
 

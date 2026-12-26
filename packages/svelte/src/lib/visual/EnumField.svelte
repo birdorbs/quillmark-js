@@ -262,7 +262,7 @@
 		box-sizing: border-box;
 		min-width: var(--bits-select-anchor-width);
 		max-width: var(--bits-select-content-available-width);
-		max-height: 16rem;
+		max-height: min(16rem, var(--bits-select-content-available-height));
 		overflow-y: auto;
 	}
 	/* A row is a check track, the member, and the default's tag at the end. */

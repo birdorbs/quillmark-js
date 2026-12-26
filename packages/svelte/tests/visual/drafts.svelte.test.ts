@@ -134,6 +134,22 @@ describe('a container holding a value its writer refuses', () => {
 		expect(said()[0]).toBe(diagInside('Count', diagTypeMismatch('integer')));
 	});
 
+	it('takes the focus to the cell at fault, and to the first once none is', async () => {
+		const { target, editor } = open('rows: [{ title: a, count: 1 }, { title: b, count: 2 }]');
+		const rows = field(target, 'Rows');
+		openRow(rows, 1);
+		type(count(rows, 0), 'x');
+		await settle();
+		await editor.focusField('main.rows');
+		await settle();
+		expect(document.activeElement).toBe(count(rows, 0));
+		type(count(rows, 0), '5');
+		await settle();
+		await editor.focusField('main.rows');
+		await settle();
+		expect(document.activeElement).not.toBe(count(rows, 0));
+	});
+
 	it('gives way to a value another writer stores', async () => {
 		const { target, doc, editor } = open('box: { title: a, count: twelve }');
 		const box = field(target, 'Box');
