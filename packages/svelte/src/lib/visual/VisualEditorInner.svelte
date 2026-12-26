@@ -1889,9 +1889,15 @@
 	// consumer wiring the bridge reads the difference off nothing else.
 
 	/** Reveal and focus the field at `field`, placing no caret inside it: a form control
-	 *  takes the same handoff a click on its label does (`Field`, `leaves.ts`). */
+	 *  takes the same handoff a click on its label does (`Field`, `leaves.ts`). A container
+	 *  with a cell at fault lands in that cell. */
 	export async function focusField(field: DocPath): Promise<void> {
-		const found = await revealLeaf(field);
+		const target = leafTargetFor(field);
+		const faults = target && !target.steps ? diagByKey.get(target.key) : undefined;
+		const fault = faults?.find(
+			(d) => d.severity === 'error' && d.path && leafTargetFor(d.path)?.steps
+		);
+		const found = await revealLeaf(fault?.path ?? field);
 		if (!found) return missed(`no mounted field at ${field}`, field);
 		const box = await land(found, undefined);
 		if (span.alive) bloom(box);
@@ -2742,7 +2748,7 @@
 	:global(:where(.qm-editor.qm-pane)) {
 		height: 100%;
 		overflow: hidden auto;
-		overscroll-behavior: none contain;
+		overscroll-behavior: none auto;
 		padding-inline: max(var(--_qm-space-4), calc((100% - var(--_qm-measure)) / 2));
 		scroll-padding-block-start: calc(
 			max(var(--_qm-tap-min), var(--_qm-text-title) * var(--_qm-leading-tight)) + var(--_qm-space-3)

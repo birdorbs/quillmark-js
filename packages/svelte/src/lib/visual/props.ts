@@ -209,7 +209,8 @@ export interface VisualEditorVerbs {
 	 *  element where the path names one inside a list, and the field's focus otherwise. Opens the
 	 *  group holding the field. */
 	setCaret(at: Landing): Promise<void>;
-	/** Open the group holding `field`, scroll to it and focus it. */
+	/** Open the group holding `field`, scroll to it and focus it, or the first cell at fault in
+	 *  it. */
 	focusField(field: DocPath): Promise<void>;
 	/** Open the group holding `field`, scroll to it and flash it without focusing it, so a touch
 	 *  screen raises no keyboard. */

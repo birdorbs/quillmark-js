@@ -1964,7 +1964,8 @@
 	 The pad is the clip box's, the ring on a cell at that box's own edge reaching past
 	 its content; the margin takes the same distance back. The box keeps the pinned
 	 tracks clear of the scrolls it makes itself, so a cell scrolled into view lands
-	 beside a pinned button rather than under it. The box is a container, so a header
+	 beside a pinned button rather than under it, and a caret scrolled into view, which
+	 stands a cell's pad in, takes the first column all the way home. The box is a container, so a header
 	 cell can state its floor as a share of the width the columns have.
 
 	 The names are the array's own: `.qm-table` is the codec's island (`prose.css`), an
@@ -1985,7 +1986,9 @@
 		gap: var(--_qm-space);
 		overflow-x: auto;
 		container-type: inline-size;
-		scroll-padding-inline: calc(var(--_grip-track) + var(--_qm-space) + var(--_qm-ring-reach))
+		scroll-padding-inline: calc(
+				var(--_grip-track) + var(--_qm-space) + var(--_qm-ring-reach) + var(--_qm-space-3)
+			)
 			calc(var(--_qm-tap-min) + var(--_qm-space));
 		padding: var(--_qm-ring-reach);
 		margin: calc(-1 * var(--_qm-ring-reach));
