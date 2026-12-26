@@ -13,20 +13,11 @@ const SECOND = ' typed-after';
 /** What the other tab saves in place of the first, as long as it, so no mark's range moves. */
 const ELSEWHERE = 'saved-beyond';
 
-/** Follow a link to the document on screen with `from` in it read as `to`, and `beside` after
- *  its payload. */
-const follow = (from: string, to: string, beside = ''): string =>
-	inPage(`
-	const doc = await saved('${FIRST}');
-	const stored = doc.stored.replaceAll('${from}', '${to}');
-	const packed = new Uint8Array(await new Response(
-		new Blob([stored]).stream().pipeThrough(new CompressionStream('deflate-raw'))
-	).arrayBuffer());
-	const text = btoa(String.fromCharCode(...packed))
-		.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-	location.hash = 'doc=1.' + text + '${beside}';
+/** Follow a link to a document no server holds. */
+const FOLLOW = inPage(`
+	location.hash = 'd=gone';
 	const said = (await until(() => by('bad-link'))) !== null;
-	return { moved: stored !== doc.stored, said, holds: holds('${FIRST}') };
+	return { said, holds: holds('${FIRST}') };
 `);
 
 /** Start a new document, then list the drawer over it. */
@@ -68,19 +59,13 @@ it('keeps the document on screen, or in the drawer, whatever is opened over it',
 		await page.type(` ${FIRST}`);
 		expect(await page.evaluate(SAVED(FIRST)), 'the first edit is saved').toBe(true);
 
-		const stayed = { moved: true, said: true, holds: true };
-		expect(
-			await page.evaluate(follow('showcase@', 'nowhere@')),
-			'a link to a form not served is said, over the document'
-		).toEqual(stayed);
+		expect(await page.evaluate(FOLLOW), 'a link that opens nothing is said, over it').toEqual({
+			said: true,
+			holds: true
+		});
 		await page.evaluate(AIM);
 		await page.type(SECOND);
 		expect(await page.evaluate(SAVED(SECOND)), 'which goes on saving').toBe(true);
-		// Other words than the ones the link's `id` is the digest of, as a typo in it makes.
-		expect(
-			await page.evaluate(follow(FIRST, ELSEWHERE, '&id=0')),
-			'a damaged link opens nothing'
-		).toEqual(stayed);
 
 		expect(await page.evaluate(LEAVE_AND_LIST), 'the drawer lists it').toBe(true);
 		expect(
@@ -88,9 +73,9 @@ it('keeps the document on screen, or in the drawer, whatever is opened over it',
 			'it opens as another tab last saved it, not as the drawer listed it'
 		).toBe(true);
 
-		await page.evaluate(address('#doc=1.damaged&id=0'));
+		await page.evaluate(address('#d=gone'));
 		await page.reload();
-		expect(await page.evaluate(BOOTED), 'a damaged link boots on it, and says so').toMatchObject({
+		expect(await page.evaluate(BOOTED), 'an expired link boots on it, and says so').toMatchObject({
 			kept: true,
 			badLink: true
 		});

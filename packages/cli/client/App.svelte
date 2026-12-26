@@ -77,16 +77,7 @@
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
 	import type { Kept } from './drawer';
-	import {
-		decode,
-		digest,
-		dropFragment,
-		heldDocument,
-		heldId,
-		linkedId,
-		linkedName,
-		linkedPayload
-	} from './doclink';
+	import { dropFragment, heldDocument, heldId } from './doclink';
 	import { focusOn } from './focus';
 	import { hold, type Hold } from './hold';
 	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
@@ -640,12 +631,12 @@
 	/** Whether another tab holds the document on screen. */
 	let readOnly = $state.raw(false);
 	let holding: Hold | undefined;
-	/** The link, as `Kept.link` has it, the unkept document on screen came from. */
+	/** The id of the link the unkept document on screen came from. */
 	let linked: string | undefined;
-	/** The name a link gave the unkept document on screen, which its first edit keeps. */
+	/** The name the unkept document on screen came by, which its first edit keeps. */
 	let sentName = $state.raw<string | undefined>();
-	/** What a link carried, where the reader's copy of it opened instead. */
-	let asSent = $state.raw<{ stored: string; link: string; name?: string } | undefined>();
+	/** What a link names, where the reader's edited copy of it opened instead. */
+	let asSent = $state.raw<{ stored: string; link: string } | undefined>();
 	let shelf = $state.raw<Kept[]>([]);
 	let drawerOpen = $state.raw(false);
 	/** A deleted document, kept for Undo until the toast goes. */
@@ -662,10 +653,8 @@
 	const unsaved = $derived(refused.find((d) => d.id === onScreen) ?? refused[0]);
 	let onScreen = $state.raw<string | undefined>();
 	/** A link that did not open, said until the next edit or pick: `expired` where the server no
-	 *  longer holds its document, `damaged` where it does not carry the one it was made with, and
-	 *  `unopened` where that document did not open here. */
-	type BadLink = 'expired' | 'damaged' | 'unopened';
-	let badLink = $state.raw<BadLink | undefined>();
+	 *  longer holds its document, `unopened` where that document did not open here. */
+	let badLink = $state.raw<'expired' | 'unopened' | undefined>();
 	/** Why the file the reader opened did not, said until the next edit or open. */
 	let badFile = $state.raw<string | undefined>();
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
@@ -799,7 +788,7 @@
 
 	async function openAsSent(): Promise<void> {
 		const sent = asSent;
-		if (sent) await openStored(sent.stored, { link: sent.link, name: sent.name });
+		if (sent) await openStored(sent.stored, { link: sent.link });
 	}
 
 	/** Put `doc` in the drawer. Answers whether the browser took it. */
@@ -1141,55 +1130,36 @@
 		void printPdf();
 	}
 
-	/** What a link on the address gave: a document, or why it gave none. */
-	type Sent = { stored: string; link: string; name?: string };
-
-	/** The document the server holds under `id`, its pictures in the page's store. */
-	async function sentHeld(id: string): Promise<Sent | BadLink> {
-		const held = await heldDocument(id).catch(() => null);
-		if (held === null) return 'unopened';
-		if (held === undefined) return 'expired';
-		for (const [key, bytes] of Object.entries(held.images))
-			await images.put(key, bytes).catch(() => {});
-		return { stored: held.stored, link: id };
-	}
-
-	/** The document the fragment carries whole. */
-	async function sentWhole(payload: string, id?: string): Promise<Sent | BadLink> {
-		const stored = await decode(payload, id).catch(() => undefined);
-		if (stored === undefined) return 'damaged';
-		const name = linkedName();
-		return { stored, link: digest(payload), ...(name ? { name } : {}) };
-	}
-
-	/** Open the document the address's link gives: the reader's copy of it where they have one,
-	 *  else the document as sent. One the server holds is kept at once, since the server lets go
-	 *  of it. */
+	/** Open the document the address's link names: the reader's copy of it where they have one,
+	 *  else the document the server holds, which is kept at once, since the server lets go of it. */
 	async function openLink(): Promise<boolean> {
-		const held = heldId();
-		const payload = linkedPayload();
-		const id = linkedId();
-		if (held === undefined && !payload && id === undefined) return false;
-		const got = held === undefined ? await sentWhole(payload ?? '', id) : await sentHeld(held);
-		const [sent, bad]: [Sent?, BadLink?] = typeof got === 'string' ? [undefined, got] : [got];
-		const link = sent?.link ?? held;
-		const copy = stores && link ? await drawer.byLink(link).catch(() => undefined) : undefined;
-		const stored = copy?.stored ?? sent?.stored;
-		if (stored !== undefined) {
+		const link = heldId();
+		if (link === undefined) return false;
+		let bad: typeof badLink = 'unopened';
+		try {
+			const copy = stores ? await drawer.byLink(link).catch(() => undefined) : undefined;
+			const sent = await heldDocument(link).catch((err: unknown) => {
+				if (copy) return undefined;
+				throw err;
+			});
+			if (!sent && !copy) bad = 'expired';
+			for (const [key, bytes] of Object.entries(sent?.images ?? {}))
+				await images.put(key, bytes).catch(() => {});
+			const stored = copy?.stored ?? sent?.stored;
 			// The copy on screen already is the reader's, its lock this tab's.
 			const opened =
 				(copy !== undefined && copy.id === kept?.id) ||
-				(await openStored(stored, copy ? { doc: copy } : { link, name: sent?.name }).catch(
-					() => false
-				));
+				(stored !== undefined && (await openStored(stored, copy ? { doc: copy } : { link })));
 			// A copy kept as it arrived is not the reader's edit until they make one.
-			if (opened && copy && sent && (!held || copy.edited > copy.made)) asSent = sent;
+			if (opened && copy && sent && copy.edited > copy.made) asSent = { stored: sent.stored, link };
 			if (opened && open) {
-				if (held && !copy && stores) await keep();
+				if (!copy && stores) await keep();
 				return true;
 			}
+		} catch {
+			// The head says the link did not open.
 		}
-		badLink = bad ?? 'unopened';
+		badLink = bad;
 		dropFragment();
 		return false;
 	}
@@ -1334,13 +1304,11 @@
 />
 <svelte:document onvisibilitychange={hidden} />
 
-{#snippet unopened(why: BadLink)}
+{#snippet unopened(why: 'expired' | 'unopened')}
 	<span class="qm-status" data-testid="bad-link"
 		>{why === 'expired'
 			? 'That link has expired. Ask for a new one.'
-			: why === 'damaged'
-				? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
-				: 'That link didn’t open.'}</span
+			: 'That link didn’t open.'}</span
 	>
 {/snippet}
 

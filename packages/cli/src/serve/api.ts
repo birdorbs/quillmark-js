@@ -486,11 +486,8 @@ function rootUrl(req: IncomingMessage): string {
 	return `${proto}://${host}/`;
 }
 
-/** A link to a kept document, or the fragment alone. */
+/** A link to a kept document, or its fragment alone. */
 const LINK = /^\s*\S*#d=([\w-]+)\s*$/;
-
-/** A link of an earlier release, which carried the document itself and which only the page opens. */
-const CARRIED = /^\s*\S*#\S*\bdoc=\S*\s*$/;
 
 /** Where the page asks for a kept document. */
 const LINKS = '/api/links/';
@@ -559,8 +556,8 @@ export function apiRoute(options: ApiOptions) {
 		const { document, attachments } = input;
 		if (typeof document !== 'string') return { value: input };
 		const id = LINK.exec(document)?.[1];
-		if (id === undefined && !CARRIED.test(document)) return { value: input };
-		const doc = id === undefined ? undefined : await kept.get(id);
+		if (id === undefined) return { value: input };
+		const doc = await kept.get(id);
 		if (doc === undefined)
 			return {
 				refusal: fail(

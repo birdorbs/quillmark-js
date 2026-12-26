@@ -276,15 +276,11 @@ describe('serve /api', () => {
 		expect(drawn.status).toBe(200);
 	});
 
-	it('refuses a link whose document it does not hold, or that an earlier release made', async () => {
-		for (const document of [
-			`${guarded.href}#d=AAAAAAAAAAAAAAAAAAAAAA`,
-			`${guarded.href}#doc=1.q1YqLM3M&id=0`
-		]) {
-			const res = await post(guarded, 'api/validate', { document });
-			expect(res.status).toBe(404);
-			expect(await code(res)).toBe('serve::link_expired');
-		}
+	it('refuses a link whose document it does not hold', async () => {
+		const document = `${guarded.href}#d=AAAAAAAAAAAAAAAAAAAAAA`;
+		const res = await post(guarded, 'api/validate', { document });
+		expect(res.status).toBe(404);
+		expect(await code(res)).toBe('serve::link_expired');
 	});
 
 	it('keeps no document where MCP is off', async () => {

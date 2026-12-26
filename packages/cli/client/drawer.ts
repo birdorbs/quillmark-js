@@ -11,8 +11,7 @@ export interface Kept {
 	stored: string;
 	made: number;
 	edited: number;
-	/** The link it was first opened from, by its id or the digest of what it carried, so the same
-	 *  link finds it again. */
+	/** The id of the link it was first opened from, so the same link finds it again. */
 	link?: string;
 }
 
