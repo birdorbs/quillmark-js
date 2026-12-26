@@ -11,6 +11,9 @@
 		type FieldController,
 		type RefMenuState,
 		type RefScope,
+		type CardKind,
+		type KindCut,
+		type KindMenuState,
 		type SectionCut,
 		type SlashState,
 		type TextCap
@@ -81,6 +84,9 @@
 		onError?: EditorErrorHandler;
 		/** `# ` starts a card here (`createField`). */
 		onSection?: (cut: SectionCut) => boolean;
+		/** The kinds `#` offers, and what starts a card of one (`createField`). */
+		cardKinds?: readonly CardKind[];
+		onKind?: (kind: string, cut: KindCut) => boolean;
 		/** The editor's leaf registry (`leaves.ts`). Registering the controller is what
 		 *  makes this leaf a caret target and not merely a focus one. */
 		leaves?: LeafRegistry;
@@ -114,6 +120,8 @@
 		onChange,
 		onError,
 		onSection,
+		cardKinds,
+		onKind,
 		leaves,
 		diagnostics
 	}: Props = $props();
@@ -138,6 +146,8 @@
 
 	/** The `@` menu's, pushed the same way. */
 	let refs: RefMenuState | undefined = $state.raw();
+	/** And the `#` menu's. */
+	let kinds: KindMenuState | undefined = $state.raw();
 
 	/** What this leaf's references can name past its own words, and which name nothing. */
 	const papers = paper();
@@ -212,6 +222,11 @@
 				onChange,
 				onError,
 				onSection: onSection && ((cut) => onSection(cut)),
+				cardKinds: () => cardKinds ?? [],
+				onKinds: (next) => {
+					kinds = next;
+				},
+				onKind: (kind, cut) => onKind?.(kind, cut) ?? false,
 				heldNoteId: heldId,
 				onHold: (next) => {
 					held = next;
@@ -293,6 +308,14 @@
 	position={t.strings.slashPosition}
 	onPick={(id) => controller?.refPick(id)}
 	onPoint={(id) => controller?.refFocus(id)}
+/>
+<TriggerMenu
+	menu={kinds && { ...kinds, rows: kinds.items.map(({ id, name }) => ({ id, name })) }}
+	leaf={() => controller?.el}
+	label={t.strings.cardKindsLabel}
+	position={t.strings.slashPosition}
+	onPick={(id) => controller?.kindPick(id)}
+	onPoint={(id) => controller?.kindFocus(id)}
 />
 
 <style>

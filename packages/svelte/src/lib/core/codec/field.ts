@@ -95,7 +95,15 @@ import { listPastePlugin } from './list-paste.js';
 import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
-import { cutSection, joinSection, sectionPlugin, type SectionCut } from './sections.js';
+import {
+	cutKind,
+	cutSection,
+	joinSection,
+	sectionPlugin,
+	type KindCut,
+	type SectionCut
+} from './sections.js';
+import { focusKind, kindPlugin, pickKind, type CardKind, type KindMenuState } from './kinds.js';
 import { undoStepPlugin } from './undo.js';
 import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
@@ -167,6 +175,13 @@ export interface CreateFieldOpts {
 	/** `# ` typed at the head of a paragraph: true where the caller starts a card there, and the
 	 *  leaf then edits nothing. Absent or false leaves the shorthand a heading (`sections.ts`). */
 	onSection?(cut: SectionCut): boolean;
+	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
+	 *  mounts the menu (`kinds.ts`). */
+	cardKinds?: () => readonly CardKind[];
+	/** The `#` menu's live state, or `undefined` when it is closed. */
+	onKinds?(state: KindMenuState | undefined): void;
+	/** A kind picked off the menu: the caller starts a card of it, and the leaf edits nothing. */
+	onKind?(kind: string, cut: KindCut): boolean;
 	/**
 	 * The island chrome's wording, read live so a locale swap re-renders. Absent leaves the
 	 * package's English.
@@ -359,6 +374,9 @@ export interface FieldController {
 	/** The same for the `@` menu's row `id`: the cursor onto it, and its pick. */
 	refFocus(id: string): void;
 	refPick(id: string): void;
+	/** The same for the `#` menu's kind `id`. */
+	kindFocus(id: string): void;
+	kindPick(id: string): void;
 	/** Redraw what the leaf's references say of themselves, their scope having moved. */
 	refreshRefs(): void;
 	/** The current PM selection as a content `{ from, to }` range (the boundary currency). */
@@ -769,6 +787,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 
 	// The menu's report channel; the vocabulary is the codec's own constant (`slash.ts`).
 	const slash = block ? opts.onSlash : undefined;
+	const kinds = block && opts.onKinds ? opts.cardKinds : undefined;
 
 	const refs: Omit<RefHost, 'leaf'> | undefined =
 		holdsIslands(schema) && opts.refs
@@ -935,6 +954,18 @@ export function createField(opts: CreateFieldOpts): FieldController {
 									const cut = cutSection(now, readAnchors());
 									return !!cut && opts.onSection!(cut);
 								})
+							]
+						: []),
+					...(kinds
+						? [
+								kindPlugin(
+									{
+										kinds,
+										start: (now, kind) =>
+											opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
+									},
+									opts.onKinds!
+								)
 							]
 						: []),
 					...(block && opts.attachments
@@ -1372,6 +1403,12 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		},
 		refPick(id: string): void {
 			if (referring) runRefRow(referring, id);
+		},
+		kindFocus(id: string): void {
+			if (kinds) focusKind(view, id);
+		},
+		kindPick(id: string): void {
+			if (kinds) pickKind(view, id);
 		},
 		refreshRefs(): void {
 			if (!refs) return;

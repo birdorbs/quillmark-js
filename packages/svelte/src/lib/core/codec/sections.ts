@@ -8,6 +8,7 @@ import { Plugin, type EditorState } from 'prosemirror-state';
 import type { Content } from '@quillmark/wasm';
 import { pmToContent } from './encode.js';
 import { landIslands } from './islands.js';
+import type { CardKind } from './kinds.js';
 import { buildLineIndex, pmToOffset } from './positions.js';
 import type { AnchorPos } from './marks.js';
 
@@ -23,6 +24,10 @@ export interface SectionCut {
 	literal: Content;
 	caret: number;
 }
+
+/** A body cut where a card of a kind picked starts. */
+export type KindCut = Omit<SectionCut, 'title' | 'after'> &
+	Partial<Pick<SectionCut, 'title' | 'after'>>;
 
 const part = (doc: PMNode, blocks: PMNode[]): PMNode =>
 	doc.type.create(null, blocks.length ? blocks : doc.type.schema.nodes.paragraph!.create());
@@ -64,6 +69,46 @@ export function cutSection(
 			}))
 		),
 		caret: head + 1
+	};
+}
+
+/** The cut a kind picked at the caret makes, its run standing from the head of the line to there. The
+ *  rest of the line is the card's title and what is under it the card's body, and what the kind has
+ *  no place for stays. A part with nothing to say is absent, and the card keeps what it is seeded
+ *  with. */
+export function cutKind(
+	state: EditorState,
+	anchors: readonly AnchorPos[],
+	kind: CardKind
+): KindCut {
+	const { $from } = state.selection;
+	const { doc } = state;
+	const at = $from.index(0);
+	const blocks = Array.from({ length: doc.childCount }, (_, i) => doc.child(i));
+	const index = buildLineIndex(doc);
+	const line = pmToOffset(index, $from.start());
+	const head = pmToOffset(index, $from.pos);
+	const end = pmToOffset(index, $from.end());
+	const literal = pmToContent(doc, [...anchors]);
+	const size = literal.text.length;
+	const tail = $from.parent.cut($from.parentOffset);
+	const named = kind.title && tail.content.size > 0;
+	const under = [...(named || !tail.content.size ? [] : [tail]), ...blocks.slice(at + 1)];
+	const from = named || !tail.content.size ? end + 1 : head;
+	const above = blocks.slice(0, at);
+	const kept = within(anchors, 0, Math.max(0, line - 1));
+	const moved = within(anchors, from, size);
+	return {
+		before: kind.body
+			? pmToContent(part(doc, above), kept)
+			: pmToContent(part(doc, [...above, ...under]), [
+					...kept,
+					...moved.map((a) => ({ ...a, start: a.start + line, end: a.end + line }))
+				]),
+		...(named && { title: pmToContent(part(doc, [tail]), within(anchors, head, end)) }),
+		...(kind.body && under.length && { after: pmToContent(part(doc, under), moved) }),
+		literal,
+		caret: head
 	};
 }
 

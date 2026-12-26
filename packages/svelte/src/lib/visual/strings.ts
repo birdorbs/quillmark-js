@@ -119,6 +119,8 @@ export interface VisualStrings
 	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
 	 * menu of several. */
 	addCard: (kind: string | undefined) => string;
+	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
+	cardKindsLabel: string;
 
 	// ── Array control ─────────────────────────────────────────────────────────
 	/** A list's add chip: its words after the `+` the chip draws, and its accessible name. */
@@ -472,6 +474,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	undoDeleted: (what) => `${what} deleted`,
 	undoAction: 'Undo',
 	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
+	cardKindsLabel: 'Add card',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',

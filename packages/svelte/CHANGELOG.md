@@ -6,11 +6,14 @@
 
 ### New
 
-- **Sections read as headings.** In a quill whose one card kind is a title and a body, a card shows no kind over its title and no add on its divider. Typing `# ` at the start of a paragraph begins a new card with the text under it, Backspace at the start of a title joins the card to the one before, and Enter in a title goes to the text.
+- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. In a quill whose one kind is a title and a body, `# ` starts it too; in any other, `# ` is still a heading.
+- **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to what is next in the card.
+- **`strings.cardKindsLabel`** names the `#` menu to a screen reader.
 
 ### Changed
 
-- **A card is added at the end from a button for each kind**, such as "+ Finding" and "+ Remark", under the last line, in place of one button on it that opened a menu. The `+` between two cards is as it was.
+- **A card is added at the end from a button for each kind**, such as "#Finding" and "#Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
+- **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
 
 ## v0.60.0 - 2026-12-26
 

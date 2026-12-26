@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// In a quill whose cards are the sections of one text, `# ` starts one and Backspace at the head of
-// its title takes it back into the one before.
+// `#` starts a card in a body, `# ` one that is a title and a text, and Backspace at the head of its
+// title takes it back into the text before.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document } from '@quillmark/wasm';
@@ -141,5 +141,76 @@ describe('a section', () => {
 		await settle();
 		expect(body()).toBe('Summary.');
 		expect(sectionsOf(doc)).toEqual([['One', 'Text.']]);
+	});
+});
+
+describe('the `#` menu', () => {
+	const varied = quillOf(
+		'  finding:\n    title: {}\n    body: {}\n    fields:\n      risk: { type: text, default: "" }\n' +
+			'  stamp:\n    fields:\n      mark: { type: text, default: "" }\n',
+		'    body: {}\n'
+	);
+	const names = (target: HTMLElement) =>
+		[...target.querySelectorAll('.qm-trigger-item')].map((el) => el.textContent.trim());
+	const main = (target: HTMLElement) =>
+		target.querySelector<HTMLElement>('.qm-main .qm-body-leaf .ProseMirror')!;
+	const body = (doc: Document) => core.exportMarkdown(doc.main.body).toString().trim();
+	async function typed(editor: InnerRef, el: HTMLElement, paragraph: string, text: string) {
+		const v = viewOf(editor, el);
+		let at = -1;
+		v.state.doc.descendants((n, pos) => {
+			if (n.isTextblock && n.textContent === paragraph) at = pos + 1;
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)));
+		for (const char of text) v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		return v;
+	}
+
+	it('lists the kinds, and `# ` is a heading still', async () => {
+		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
+		await typed(editor, main(target), 'One', '#');
+		expect(names(document.body)).toEqual(['Finding', 'Stamp']);
+		press(main(target), 'Escape');
+		await settle();
+		expect(await hash(editor, main(target), 'Two')).toBeTruthy();
+		expect(main(target).querySelector('h2')?.textContent).toBe('Two');
+	});
+
+	it('gives the text to a kind with a body', async () => {
+		const doc = parse('Above.', '', 'Crack', '', 'Below.');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('Above.');
+		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
+		expect(sectionsOf(doc)).toEqual([['Crack', 'Below.']]);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		expect(body(doc)).toContain('#finCrack');
+	});
+
+	it('leaves in place what the kind has no room for', async () => {
+		const doc = parse('Above.', '', 'Crack', '', 'Below.');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#sta');
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('Above.\n\nBelow.');
+		expect(doc.cards.map((c) => c.kind)).toEqual(['stamp']);
+		expect(sectionsOf(doc)[0]![0]).toBe('Crack');
+	});
+
+	it('joins no card holding a field the text could not keep', async () => {
+		const doc = parse('One', '', '# finding :: Two', '', '~~~yaml', 'risk: high', '~~~');
+		const { target, editor } = mountInner(varied, doc);
+		const title = leaves(target, '.qm-card-header')[0]!;
+		const v = viewOf(editor, title);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atStart(v.state.doc)));
+		press(title, 'Backspace');
+		await settle();
+		expect(doc.cards).toHaveLength(1);
 	});
 });

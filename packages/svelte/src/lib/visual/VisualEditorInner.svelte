@@ -94,7 +94,7 @@
 		type LeafProjection,
 		type LeafViews
 	} from '../core/codec/index.js';
-	import type { SectionCut } from '../core/codec/index.js';
+	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
 		controlKind,
@@ -278,6 +278,13 @@
 
 	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'main'));
 	const sections = $derived(sectionKind(schemaOf(quill)));
+	const offered = $derived<CardKind[]>(
+		kinds.map((k) => {
+			const schema = schemaOf(quill)[k]!;
+			const title = TITLE in (schema.fields ?? {});
+			return { id: k, name: kindTitle(schema, k), title, body: bodyEnabled(schema) };
+		})
+	);
 
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
 	// offers on the same toast a card's does.
@@ -1301,6 +1308,10 @@
 		if (!(await scrolled) || !(await span.resumes(scrollSettled()))) return;
 		const now = document.activeElement;
 		if (now !== from && now !== document.body) return;
+		await landPast(id);
+	}
+	/** Focus what card `id` holds past its title. */
+	async function landPast(id: CardId): Promise<void> {
 		const at = cardIndexOf(id);
 		const shown = model.cards[at];
 		if (!shown) return;
@@ -1390,29 +1401,44 @@
 	/** Start a section at the paragraph `cut` names, holding the text under it. ⌘Z puts the text
 	 *  back with the `# ` literal, as a shorthand's undo does. */
 	function splitCard(id: CardId, cut: SectionCut): boolean {
+		const added = sections && startCard(id, sections, cut);
+		if (added) void caretIn(added, TITLE, 0);
+		return !!added;
+	}
+	/** Start a card of a kind picked off the `#` menu, the caret going on to its title. */
+	function startKind(id: CardId, kind: string, cut: KindCut): boolean {
+		const from = document.activeElement;
+		const added = startCard(id, kind, cut);
+		if (!added) return false;
+		const scrolled = scrollCardIntoView(added, 'nearest');
+		if (offered.find((k) => k.id === kind)?.title) void caretIn(added, TITLE, 0);
+		else void landInCard(added, scrolled, from);
+		return true;
+	}
+	function startCard(id: CardId, kind: string, cut: KindCut): CardId | undefined {
 		const at = cardIndexOf(id);
-		if (!sections || (at < 0 && id !== 'main')) return false;
-		const seeded = quill.seedCard(sections, doc.seedOverlay(sections));
-		if (!seeded) return false;
+		if (at < 0 && id !== 'main') return undefined;
+		const seeded = quill.seedCard(kind, doc.seedOverlay(kind));
+		if (!seeded) return undefined;
 		const before = cardAt(at).body;
 		try {
 			writeBody(at, cut.before);
-			doc.unchecked.insertCard({ ...seeded, title: cut.title, body: cut.after }, at + 1);
+			const { title = seeded.title, after = seeded.body } = cut;
+			doc.unchecked.insertCard({ ...seeded, title, body: after }, at + 1);
 		} catch (e) {
 			writeBody(at, before);
 			reportError(onError, {
 				code: 'card-op-failed',
 				severity: 'error',
-				message: `starting a ${sections} card failed: ${errorMessage(e)}`,
+				message: `starting a ${kind} card failed: ${errorMessage(e)}`,
 				cause: e
 			});
-			return false;
+			return undefined;
 		}
 		const added = seq.next();
 		setCards([...cardIds.slice(0, at + 1), added, ...cardIds.slice(at + 1)]);
 		bump('structure', added, at + 1, { op: 'insert', at: at + 1 });
 		bodyChanged(at);
-		void caretIn(added, TITLE, 0);
 		undo.offer(
 			'',
 			() => {
@@ -1429,14 +1455,14 @@
 			},
 			{ standing: true, quiet: true }
 		);
-		return true;
+		return added;
 	}
-	/** Take section `id` into the one before it, its title a paragraph. */
+	/** Take card `id` into the one before it, its title a paragraph. */
 	function joinCard(id: CardId): boolean {
 		const at = cardIndexOf(id);
-		if (!sections || at < 0 || doc.card(at).kind !== sections) return false;
+		if (at < 0 || Object.keys(model.cards[at]?.values ?? {}).some((name) => name !== TITLE))
+			return false;
 		const prev = cardIds[at - 1] ?? 'main';
-		if (at > 0 && doc.card(at - 1).kind !== sections) return false;
 		const leaf = proseOf(prev);
 		if (!leaf) return false;
 		const card = doc.card(at);
@@ -1636,6 +1662,11 @@
 			move: (dir: -1 | 1) => moveCardById(id, dir),
 			remove: () => removeCardById(id),
 			split: (cut: SectionCut) => splitCard(id, cut),
+			get offered() {
+				return offered;
+			},
+			start: (kind: string, cut: KindCut) => startKind(id, kind, cut),
+			past: () => void landPast(id),
 			join: () => joinCard(id),
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
@@ -2543,7 +2574,6 @@
 					isFirst={i === 0}
 					isLast={i === model.cards.length - 1}
 					{kinds}
-					section={c.kind === sections}
 					ops={opsFor(c.id, false)}
 					{enumDisallowed}
 					onFocus={handleFocus}
@@ -2646,24 +2676,24 @@
 
 <!-- The rule a card starts under, and on it the button that starts another there.
 
- The button is gated on the schema declaring a card kind, there being nothing to seed
+ The button stands where `#` cannot start one, under a card with no body to type it in. It is
+ gated on the schema declaring a card kind, there being nothing to seed
  otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
 {#snippet seam(atIndex: number)}
 	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	{@const bare = sections !== undefined}
+	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.main}
+	{@const bare = !!above?.hasBody}
 	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
-		{#if bare}
-			<!-- A section starts where `# ` is typed. -->
-		{:else if kinds.length === 1}
+		{#if !bare && kinds.length === 1}
 			<button
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(only)}
 				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
-		{:else if kinds.length}
+		{:else if !bare && kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
 			 disclosure: it floats out of the page, so raising it moves no card, and
 			 it dismisses on pick, on Escape and on a click outside, none of which a
@@ -2704,8 +2734,10 @@
 {/snippet}
 
 <!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. A section's shows the `# ` that starts one. -->
+ for these rather than finds them by position. Each shows what starts one from the keyboard, where
+ a document has a body to type it in. -->
 {#snippet adds()}
+	{@const typed = model.main.hasBody || offered.some((k) => k.body)}
 	<div class="qm-add-kinds">
 		{#each kinds as k (k)}
 			{@const kind = kindTitle(schemaOf(quill)[k], k)}
@@ -2713,8 +2745,7 @@
 				type="button"
 				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(kind)}
-				onclick={() => addCard(model.cards.length, k, true)}
-				><Icon name="plus" /><span>{k === sections ? `# ${kind}` : kind}</span></button
+				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '#' : '+ '}{kind}</button
 			>
 		{/each}
 	</div>
@@ -3096,7 +3127,6 @@
 	.qm-add-kind {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--_qm-space);
 		max-width: 100%;
 		min-height: var(--pill);
 		padding: var(--_qm-space) var(--_qm-space-3);
@@ -3106,11 +3136,6 @@
 		line-height: var(--_qm-leading-tight);
 		text-align: start;
 		overflow-wrap: anywhere;
-	}
-	.qm-add-kind :global(svg) {
-		flex: none;
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
 	}
 	@media (hover: hover) {
 		.qm-add-kind:hover {

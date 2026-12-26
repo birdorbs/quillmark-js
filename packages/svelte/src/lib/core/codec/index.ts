@@ -47,7 +47,8 @@ export type { TableChromeStrings } from './table-view.js';
 // the pixels (`visual/TriggerMenu.svelte` is the only off-barrel caller).
 export { DEFAULT_SLASH_STRINGS } from './slash.js';
 export type { SlashState, SlashStrings } from './slash.js';
-export type { SectionCut } from './sections.js';
+export type { KindCut, SectionCut } from './sections.js';
+export type { CardKind, KindMenuState } from './kinds.js';
 
 // References: the `@` menu's model and picks, and what a leaf's references can name past its own
 // content.

@@ -33,7 +33,7 @@
 	import CardControls from './CardControls.svelte';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import { review } from './review.svelte.js';
-	import type { SectionCut } from '../core/codec/index.js';
+	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 
 	/** The per-card operation bundle the VisualEditor builds (all resolve id→index lazily). */
 	interface CardOps {
@@ -49,7 +49,14 @@
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
 		split: (cut: SectionCut) => boolean;
-		/** Take this card into the one before it; false with none to take it. */
+		/** The kinds of card `#` offers in the body. */
+		offered: readonly CardKind[];
+		/** Start a card of `kind` where `cut` parts this one's body. */
+		start: (kind: string, cut: KindCut) => boolean;
+		/** Go from the title to what the card holds next. */
+		past: () => void;
+		/** Take this card into the one before it; false where that has no body, or this one holds a
+		 *  field the text could not keep. */
 		join: () => boolean;
 		retype: (kind: string) => void;
 		diagFor: (field?: string) => Diagnostic[] | undefined;
@@ -65,9 +72,6 @@
 		isFirst: boolean;
 		isLast: boolean;
 		kinds: string[];
-		/** The card is a section of one text (`sectionKind`): its kind goes unsaid, and Enter and
-		 *  Backspace cross its title's edges. */
-		section?: boolean;
 		ops: CardOps;
 		enumDisallowed?: 'hide' | 'disable';
 		onFocus?: (addr: Addr, steps?: readonly PathStep[]) => void;
@@ -88,7 +92,6 @@
 		isFirst,
 		isLast,
 		kinds,
-		section = false,
 		ops,
 		enumDisallowed,
 		onFocus,
@@ -106,10 +109,11 @@
 		card.unschemable ? humanize(card.kind) : card.title.trim() || card.standIn
 	);
 
-	/** Whether the header names the card's kind over its title: once the title says something
-	 *  else. A stand-in made of the kind's name says it already. */
+	/** Whether the header names the card's kind over its title: where the quill has others to tell
+	 *  it from, once the title says something else. A stand-in made of the kind's name says it
+	 *  already. */
 	const kindApart = $derived(
-		!card.isMain && !section && (card.standInPrints || card.title.trim() !== '')
+		!card.isMain && kinds.length > 1 && (card.standInPrints || card.title.trim() !== '')
 	);
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
@@ -126,13 +130,12 @@
 		e.currentTarget.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
 	}
 	function onHeaderKeydown(e: KeyboardEvent): void {
-		if (!section || !title || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey)
-			return;
+		if (!title || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
 		if (!(e.target as HTMLElement).closest('.ProseMirror')) return;
 		if (e.key === 'Enter') {
 			e.preventDefault();
 			e.stopPropagation();
-			leaves?.prose(ops.leafKey(undefined))?.setCaret(0);
+			ops.past();
 		} else if (e.key === 'Backspace') {
 			const at = leaves?.prose(ops.leafKey(title.name))?.selectionRange();
 			if (!at || at.from !== 0 || at.to !== 0 || !ops.join()) return;
@@ -263,8 +266,7 @@
 		'qm-card',
 		{
 			'qm-main': card.isMain,
-			'qm-unschemable': card.unschemable,
-			'qm-card-section': section
+			'qm-unschemable': card.unschemable
 		}
 	]}
 	data-qm-card={card.kind}
@@ -385,6 +387,8 @@
 						{quill}
 						addr={ops.makeAddr(undefined)}
 						onSection={ops.split}
+						cardKinds={ops.offered}
+						onKind={ops.start}
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}
@@ -514,23 +518,8 @@
 	.qm-card {
 		display: flex;
 		flex-direction: column;
-		gap: var(--_qm-space-3);
-		background: inherit;
-	}
-	/* A section's rule says where it starts, so its title is a step smaller and close to its text.
-	 What a tap target stands taller than the title's line overhangs both. */
-	.qm-card-section {
-		--_qm-text-title: calc(var(--_qm-text-body) * 1.4);
 		gap: var(--_qm-space);
-	}
-	.qm-card-section > .qm-card-header {
-		margin-block: calc(
-			-1 * var(--_qm-space) -
-				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
-		);
-	}
-	.qm-card-section .qm-body-leaf {
-		padding-block-start: var(--_qm-space);
+		background: inherit;
 	}
 	.qm-page-title {
 		margin-block-end: var(--_qm-space);
@@ -556,6 +545,20 @@
 		margin-block: calc(-1 * var(--_qm-space));
 		background: inherit;
 		container-type: inline-size;
+	}
+	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
+	 tap target is taller than the title's line overhangs both. */
+	.qm-card-header:not(.qm-card-header-kind) {
+		margin-block: calc(
+			-1 * var(--_qm-space) -
+				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
+		);
+	}
+	.qm-card-header + .qm-card-body > .qm-card-meta {
+		margin-block-start: var(--_qm-space);
+	}
+	.qm-card-header + .qm-card-body > .qm-body-leaf:first-child {
+		padding-block-start: var(--_qm-space);
 	}
 	/* The title's first line and a control's floor are centred on each other, and whichever is
 	 the shorter takes the difference: the title as its block pad, the controls as their drop. */

@@ -1,5 +1,6 @@
 <!--
- The menu a trigger character opens: `/`, which inserts, and `@`, which refers. The leaf's own
+ The menu a trigger character opens: `/`, which inserts, `@`, which refers, and `#`, which starts a
+ card. The leaf's own
  surface, not the shell's: the trigger belongs to one caret in one leaf, so it is mounted by
  `ProseField` beside the view it reads from, unlike the one shell-owned format
  popover that follows whichever leaf is active.
