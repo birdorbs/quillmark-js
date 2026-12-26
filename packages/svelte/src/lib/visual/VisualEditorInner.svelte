@@ -1392,6 +1392,10 @@
 		if (!(await span.resumes(tick()))) return;
 		if (el.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 	}
+	/** A deleted card's place is taken by the next, its delete under the same finger, so a press
+	 *  this soon after a delete is the second half of a double tap. */
+	const DOUBLE_TAP_MS = 500;
+	let deletedAt = -Infinity;
 	function removeCardById(id: string): void {
 		const i = cardIndexOf(id);
 		if (i < 0) return;
@@ -1692,7 +1696,12 @@
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
-			remove: () => removeCardById(id),
+			remove: (pressed: boolean) => {
+				const now = performance.now();
+				if (pressed && now - deletedAt < DOUBLE_TAP_MS) return;
+				deletedAt = now;
+				removeCardById(id);
+			},
 			split: (cut: SectionCut) => splitCard(id, cut),
 			get offered() {
 				return offered;

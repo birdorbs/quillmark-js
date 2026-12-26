@@ -25,7 +25,8 @@
 		name: string;
 		onMoveUp: () => void;
 		onMoveDown: () => void;
-		onDelete: () => void;
+		/** `pressed`: by a pointer, not a key. */
+		onDelete: (pressed: boolean) => void;
 	}
 	let { isFirst, isLast, name, onMoveUp, onMoveDown, onDelete }: Props = $props();
 
@@ -58,7 +59,7 @@
 		class="qm-chip qm-card-delete qm-focus-ring"
 		data-qm-tip={t.strings.cardDelete}
 		aria-label={t.strings.cardAction(t.strings.cardDelete, name)}
-		onclick={onDelete}><Icon name="trash-2" /></button
+		onclick={(e) => onDelete(e.detail > 0)}><Icon name="trash-2" /></button
 	>
 </div>
 

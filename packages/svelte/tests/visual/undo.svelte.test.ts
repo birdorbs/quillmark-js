@@ -14,6 +14,7 @@ const q = cut(['authors'], ['section', 'note']);
 afterEach(() => {
 	unmountAll();
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 });
 
 const slots = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>('.qm-card-slot')];
@@ -98,6 +99,44 @@ describe('structural undo', () => {
 		toast(target)!.dispatchEvent(new Event('pointerleave'));
 		vi.advanceTimersByTime(OFFER_MS + 1);
 		flushSync();
+		expect(toast(target)).toBeNull();
+	});
+
+	it('takes a double tap on delete as one', () => {
+		vi.useFakeTimers();
+		const doc = example(q);
+		const { target } = mountEditor(q, doc);
+		const count = slots(target).length;
+		const tap = () => {
+			deleteButton(slots(target)[0]).dispatchEvent(
+				new MouseEvent('click', { bubbles: true, detail: 1 })
+			);
+			flushSync();
+		};
+		tap();
+		tap();
+		expect(slots(target)).toHaveLength(count - 1);
+		vi.advanceTimersByTime(1000);
+		tap();
+		expect(slots(target)).toHaveLength(count - 2);
+	});
+
+	it("keeps a deleted card's toast on a touch screen until the next edit has had its while", () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query === '(pointer: coarse)',
+			addEventListener() {},
+			removeEventListener() {}
+		}));
+		const { target, editor } = mountEditor(q, example(q));
+		deleteButton(slots(target)[0]).click();
+		flushSync();
+		lapse();
+		expect(toast(target)).not.toBeNull();
+		editor.insertCard('section');
+		flushSync();
+		expect(toast(target)).not.toBeNull();
+		lapse();
 		expect(toast(target)).toBeNull();
 	});
 

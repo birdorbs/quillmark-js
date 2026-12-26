@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- **A double tap on a card's delete takes one card**, not the next as well.
+- **On a touch screen, the undo for a deleted card stays until the next edit**, where it went after six seconds.
 - **Redo with nothing left to redo no longer undoes**, on a keyboard that sends ⇧⌘Z in lower case.
 - **High contrast shows the highlighted row of a menu** and the ring round a focused body.
 - **A held card title covers the lines of the list under it**, and the menu on a line between cards scrolls where it is taller than the room it has.

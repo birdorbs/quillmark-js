@@ -45,7 +45,7 @@
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
 		move: (dir: -1 | 1) => void;
-		remove: () => void;
+		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
 		split: (cut: SectionCut) => boolean;
@@ -468,7 +468,7 @@
 			{name}
 			onMoveUp={() => ops.move(-1)}
 			onMoveDown={() => ops.move(1)}
-			onDelete={() => ops.remove()}
+			onDelete={(pressed) => ops.remove(pressed)}
 		/>
 	</div>
 {/snippet}

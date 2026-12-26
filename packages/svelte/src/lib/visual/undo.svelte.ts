@@ -19,6 +19,9 @@
 // key is the only way back past the toast, and only until the next edit, so it never brings
 // back a card the user has since worked past.
 //
+// Where the pointer is a finger there may be no key, so a card's toast stands there until the
+// next edit and lapses from then.
+//
 // A standing step rides the same toast and the same key: the review answers since the
 // reader's last edit, which land outside every leaf's history. ⌘Z anywhere in the editor is
 // its, a text leaf's own included. Its restore is good against the document it was offered
@@ -78,7 +81,8 @@ export interface StructuralUndo {
 	 *  has no fresher step or text control of its own to answer. False when it did not. */
 	retrace(target: EventTarget | null, root: Element | undefined): boolean;
 	/** An edit landed: a held step is no longer the last thing that happened. A standing one
-	 *  goes, toast and all; a card's keeps its toast until it lapses, but not the key past it. */
+	 *  goes, toast and all; a card's keeps its toast until it lapses, but not the key past it, and one waiting
+	 *  for an edit starts to lapse. */
 	settle(): void;
 	/** Name the control the removal handed the focus to. ⌘Z there is the offer's until the
 	 *  control takes an edit or the focus leaves it: the key that removed is the key that
@@ -130,6 +134,8 @@ export function createStructuralUndo(
 	let handed: Element | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let paused = false;
+	/** The toast waits for the next edit before it starts to lapse. */
+	let waits = false;
 	const stop = (): void => {
 		if (timer !== undefined) clearTimeout(timer);
 		timer = undefined;
@@ -137,10 +143,12 @@ export function createStructuralUndo(
 	const lower = (): void => {
 		stop();
 		paused = false;
+		waits = false;
 		handed = undefined;
 		current = undefined;
 	};
 	const lapse = (): void => {
+		if (waits) return;
 		timer = setTimeout(lower, OFFER_MS);
 	};
 	const clear = (): void => {
@@ -169,6 +177,7 @@ export function createStructuralUndo(
 			latest = self;
 			if (quiet) return offer;
 			current = offer;
+			waits = card && !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 			lapse();
 			return offer;
 		},
@@ -190,6 +199,9 @@ export function createStructuralUndo(
 		settle() {
 			if (last?.standing) clear();
 			else last = undefined;
+			if (!waits) return;
+			waits = false;
+			if (!paused) lapse();
 		},
 		hand(el) {
 			if (!current || !el) return;
