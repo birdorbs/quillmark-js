@@ -705,6 +705,7 @@
 	}
 	:global(.qm-card-header) .qm-field-heading :global(.qm-control-box) {
 		font-size: var(--_qm-text-title);
+		outline-offset: var(--_qm-space-half);
 	}
 	/* A row-sharing field subgrids onto the section's row tracks instead of sizing its
 	 own: two tracks, the label and the control's stack, taken from the parent, so

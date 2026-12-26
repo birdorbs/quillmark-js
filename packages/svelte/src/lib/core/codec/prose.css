@@ -820,6 +820,11 @@ li.ProseMirror-selectednode::after {
 	margin-top: 0;
 	margin-left: calc(var(--_qm-space-3) * -1);
 }
+/* A table that opens a body has no block over it to hang on, and takes back the leaf's own pad. */
+.ProseMirror > .qm-table-island:first-child,
+.ProseMirror > figure:first-child > .qm-table-island:first-child {
+	margin-top: calc(var(--_qm-space-2) * -1);
+}
 /* Width from above, never from the columns. The scroller below caps at `100%` of this
    box, and a percentage is no cap while an ancestor is being sized to what it holds: a
    leaf taking its width from its own contents is asked for the table's max-content width

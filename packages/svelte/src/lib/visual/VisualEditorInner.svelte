@@ -109,6 +109,7 @@
 		titleOf,
 		titleFirst,
 		humanize,
+		partMain,
 		placeCardInto,
 		sectionKind,
 		bodyEnabled,
@@ -478,7 +479,7 @@
 			return card?.values[key.field];
 		},
 		leafFor: proseKeyFor,
-		layout: () => [cardLayout(model.main), ...model.cards.map(cardLayout)],
+		layout: () => drawn.map(cardLayout),
 		listedCards: () => cardsListed(),
 		liveCards: () => cardIds,
 		cardFor: cardKeyFor,
@@ -1525,7 +1526,7 @@
 	async function focusAfterRemove(at: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
-		else rootEl?.querySelector<HTMLElement>('.qm-add-btn')?.focus();
+		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
 		undo.hand(document.activeElement);
 	}
 	function retypeCardById(id: string, kind: string): void {
@@ -1747,6 +1748,12 @@
 	const bibField = $derived(
 		Object.entries(schemaOf(quill).main?.fields ?? {}).find(([, schema]) => takesLines(schema))
 	);
+	/** `main` as the page parts it, and every card in the order it stands. A bibliography stands past
+	 *  the sections of a text, where it prints, and with `main`'s other fields in any other quill. */
+	const ends = $derived(
+		sections && bibField ? partMain(model.main, bibField[0]) : { front: model.main }
+	);
+	const drawn = $derived([ends.front, ...model.cards, ...(ends.back ? [ends.back] : [])]);
 	const bibSource = $derived.by(() => {
 		if (!bibField) return '';
 		const { values, provenance } = model.main;
@@ -1775,7 +1782,7 @@
 	const SPOKEN_MS = 500;
 	/** Every error a leaf of the page draws, in the page's order, under its field's label. */
 	const issues = $derived(
-		[model.main, ...model.cards].flatMap((card) =>
+		drawn.flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name, schema }) => {
 				const field = name !== undefined && schema ? fieldTitle(name, schema) : merged.bodyLabel;
 				return (diagByKey.get(key) ?? []).map((d) => ({
@@ -1786,7 +1793,7 @@
 		)
 	);
 	const errorFields = $derived(
-		[model.main, ...model.cards].flatMap((card) =>
+		drawn.flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name: field }) => {
 				if (!diagByKey.get(key)?.some((d) => d.severity === 'error')) return [];
 				return pathFor(card.isMain ? { field } : { card: cardIndexOf(card.id), field }) ?? [];
@@ -2472,6 +2479,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="qm-editor {className ?? ''}"
+	class:qm-of-sections={sections !== undefined}
 	{style}
 	data-qm-root
 	bind:this={rootEl}
@@ -2489,7 +2497,7 @@
 	<div class="qm-primary">
 		<Card
 			bind:this={mainCard}
-			card={model.main}
+			card={ends.front}
 			{doc}
 			{quill}
 			isFirst={true}
@@ -2558,7 +2566,27 @@
 		</div>
 	{/each}
 	{@render cardsAdded('end')}
-	{#if kinds.length}{@render seam(model.cards.length)}{/if}
+	{#if kinds.length}{@render adds()}{/if}
+	{#if ends.back}
+		<div class="qm-card-slot">
+			<div class="qm-add-card qm-add-card-bare"></div>
+			<Card
+				card={ends.back}
+				{doc}
+				{quill}
+				isFirst={true}
+				isLast={true}
+				{kinds}
+				ops={opsFor('main', true)}
+				{enumDisallowed}
+				onFocus={handleFocus}
+				onCaretMove={handleCaret}
+				onChange={proseChanged}
+				{onError}
+				{leaves}
+			/>
+		</div>
+	{/if}
 	<ReviewCard
 		bind:this={answerCard}
 		id={reviewing.lit}
@@ -2641,19 +2669,16 @@
 	{/if}
 {/snippet}
 
-<!-- The rule a card starts under, and on it the button that starts another there. The one past
- the last card is the append point, which a reader looks for rather than finds by position,
- so it alone says itself in words.
+<!-- The rule a card starts under, and on it the button that starts another there.
 
  The button is gated on the schema declaring a card kind, there being nothing to seed
  otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
 {#snippet seam(atIndex: number)}
-	{@const marked = atIndex === model.cards.length}
 	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	{@const bare = !marked && sections !== undefined}
-	<div class={['qm-add-card', { 'qm-add-card-marked': marked, 'qm-add-card-bare': bare }]}>
+	{@const bare = sections !== undefined}
+	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
 		{#if bare}
 			<!-- A section starts where `# ` is typed. -->
 		{:else if kinds.length === 1}
@@ -2661,7 +2686,7 @@
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(only)}
-				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked, only)}</button
+				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
 		{:else if kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
@@ -2672,7 +2697,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					aria-label={merged.addCard(only)}>{@render addWords(marked)}</DropdownMenu.Trigger
+					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
@@ -2703,8 +2728,21 @@
 	</div>
 {/snippet}
 
-{#snippet addWords(marked: boolean, kind?: string)}
-	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard(kind)}</span>{/if}
+<!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
+ for these rather than finds them by position. A section's shows the `# ` that starts one. -->
+{#snippet adds()}
+	<div class="qm-add-kinds">
+		{#each kinds as k (k)}
+			{@const kind = kindTitle(schemaOf(quill)[k], k)}
+			<button
+				type="button"
+				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
+				aria-label={merged.addCard(kind)}
+				onclick={() => addCard(model.cards.length, k, true)}
+				><Icon name="plus" /><span>{k === sections ? `# ${kind}` : kind}</span></button
+			>
+		{/each}
+	</div>
 {/snippet}
 
 <style>
@@ -3034,8 +3072,13 @@
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
+	/* Sections are one text, so each ends where its words do. */
+	.qm-of-sections {
+		--_qm-paper-lines: 1;
+	}
 	.qm-add-card-bare {
 		min-height: 0;
+		margin-block-end: var(--_qm-space);
 	}
 	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
 	 one thing that says a card can start here.
@@ -3063,17 +3106,43 @@
 		width: var(--_qm-glyph-control);
 		height: var(--_qm-glyph-control);
 	}
-	.qm-add-card-marked :global(.qm-add-btn) {
-		width: auto;
-		min-height: var(--_qm-tap-min);
-		padding-inline: var(--_qm-space-3);
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-	}
 	.qm-add-card :global(.qm-add-btn:hover),
 	.qm-add-card :global(.qm-add-btn[data-state='open']) {
 		border-color: var(--_qm-well-edge-active);
 		color: var(--_qm-ink);
+	}
+	/* No rule runs under these: a rule starts a card, and here there is none yet. */
+	/* The pills stand as tall under a finger as under a pointer, their targets overhanging, and
+	 the lines keep the targets apart. */
+	.qm-add-kinds {
+		--pill: calc(var(--_qm-space) * 7);
+		display: flex;
+		flex-wrap: wrap;
+		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-2);
+	}
+	.qm-add-kind {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--_qm-space);
+		max-width: 100%;
+		min-height: var(--pill);
+		padding: var(--_qm-space) var(--_qm-space-3);
+		border: var(--_qm-border-width) solid var(--_qm-divider);
+		font-size: var(--_qm-text-label);
+		font-weight: var(--_qm-weight-mid);
+		line-height: var(--_qm-leading-tight);
+		text-align: start;
+		overflow-wrap: anywhere;
+	}
+	.qm-add-kind :global(svg) {
+		flex: none;
+		width: var(--_qm-glyph-control);
+		height: var(--_qm-glyph-control);
+	}
+	@media (hover: hover) {
+		.qm-add-kind:hover {
+			border-color: var(--_qm-well-edge-active);
+		}
 	}
 	@media (forced-colors: active) {
 		.qm-add-card::before {

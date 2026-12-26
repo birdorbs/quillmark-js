@@ -529,6 +529,9 @@
 				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
 		);
 	}
+	.qm-card-section .qm-body-leaf {
+		padding-block-start: var(--_qm-space);
+	}
 	.qm-page-title {
 		margin-block-end: var(--_qm-space);
 	}
@@ -798,13 +801,15 @@
 	.qm-group-panel-inner > .qm-fields {
 		padding-block: var(--_qm-space-half) var(--_qm-space-3);
 	}
-	/* The body: the page's own text, on the page's own column. */
+	/* The body: the page's own text, on the page's own column. Its foot pad is room for the ring,
+	 handed back so the text ends where a field would. */
 	.qm-body-leaf {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
 		padding-block: var(--_qm-space-2);
+		margin-block-end: calc(-1 * var(--_qm-space-2));
 	}
 	/* A reading measure, held by the end padding so the strip past it still lands a
 	 caret. A box runs the column's width because its box says where it ends; a line of

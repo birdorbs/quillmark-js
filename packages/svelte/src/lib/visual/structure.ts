@@ -1121,6 +1121,19 @@ export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): 
 	return only?.body != null && fields.length === 1 && fields[0] === TITLE ? kinds[0] : undefined;
 }
 
+/** `main` in the two parts the page draws, `last` in the one past the cards. */
+export function partMain(main: CardModel, last: string): { front: CardModel; back?: CardModel } {
+	const field = main.sections.flatMap((s) => s.fields).find((f) => f.name === last);
+	if (!field) return { front: main };
+	const sections = main.sections
+		.map((s) => ({ ...s, fields: s.fields.filter((f) => f !== field) }))
+		.filter((s) => s.fields.length);
+	return {
+		front: { ...main, sections },
+		back: { ...main, sections: [{ group: undefined, label: '', fields: [field] }], hasBody: false }
+	};
+}
+
 // ── Session identity ─────────────
 // Cards are positional in the content and `doc.cards` re-allocates on each read,
 // so a stable card-instance key cannot be the card object (a fresh object every

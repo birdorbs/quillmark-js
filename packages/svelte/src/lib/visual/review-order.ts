@@ -87,6 +87,8 @@ export function orderOf(drawn: Drawn): string[] {
 		for (const item of drawn.adds.get(lead) ?? []) take(item.id);
 	};
 	drawn.layout.forEach((card, n) => {
+		// `main`'s fields past the cards stand past what is proposed after the last.
+		if (n > 0 && card.key === drawn.layout[0]!.key) adds('end');
 		const removal = drawn.removes.get(card.key);
 		if (removal) take(removal.id);
 		for (const at of card.leaves) leaf(at);

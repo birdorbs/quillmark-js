@@ -361,7 +361,7 @@ describe('the focus a card delete held', () => {
 		remove(slots(target)[0]).click();
 		await settle();
 		expect(slots(target)).toHaveLength(0);
-		expect(document.activeElement?.classList.contains('qm-add-btn')).toBe(true);
+		expect(document.activeElement?.classList.contains('qm-add-kind')).toBe(true);
 	});
 });
 
@@ -370,18 +370,14 @@ describe('the focus a card delete held', () => {
 describe('a card the add strip makes', () => {
 	it('takes the focus at its first field, once the centring scroll has run', async () => {
 		const { target } = mountEditor(q, twoSections(q));
-		press([...target.querySelectorAll<HTMLElement>('.qm-add-btn')].at(-1)!, 'ArrowDown');
-		const pick = [...document.querySelectorAll<HTMLElement>('.qm-menu-item')].find(
+		const add = [...target.querySelectorAll<HTMLElement>('.qm-add-kind')].find(
 			(el) => el.textContent?.trim() === humanize('section')
 		)!;
-		pick.click();
+		add.click();
 		flushSync();
 
 		const heading = field(slots(target)[2], 'Heading').querySelector('.ProseMirror');
 		await vi.waitFor(() => expect(document.activeElement).toBe(heading));
-		// The open menu locks the body's scroll and restores it on a timer that must not
-		// outlive the environment.
-		await new Promise((settled) => setTimeout(settled, 50));
 	});
 });
 

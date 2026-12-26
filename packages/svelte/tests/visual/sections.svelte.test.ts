@@ -19,7 +19,7 @@ import { schemaOf } from '../../src/lib/core/schema.js';
 
 afterEach(unmountAll);
 
-const quillOf = (cards: string, body = '') =>
+const quillOf = (cards: string, body = '', fields = '{}') =>
 	quillFromYaml(`quill:
   name: essay
   version: 1.0.0
@@ -30,7 +30,7 @@ typst:
 schema:
   main:
     title: {}
-    fields: {}
+    fields: ${fields}
 ${body}${cards}`);
 const essay = quillOf('  section:\n    title: {}\n    body: {}\n');
 const abstracted = quillOf('  section:\n    title: {}\n    body: {}\n', '    body: {}\n');
@@ -141,5 +141,21 @@ describe('a section', () => {
 		await settle();
 		expect(body()).toBe('Summary.');
 		expect(sectionsOf(doc)).toEqual([['One', 'Text.']]);
+	});
+
+	it('stands before the bibliography, which a landing still finds', async () => {
+		const cited = quillOf(
+			'  section:\n    title: {}\n    body: {}\n',
+			'',
+			'{ refs: { type: bibliography }, note: { type: text, default: "" } }'
+		);
+		const { target, editor } = mountInner(cited, parse('# section :: One', '', 'Text.'));
+		const order = [...target.querySelectorAll('.qm-card')].map((c) => c.textContent);
+		expect(order).toHaveLength(3);
+		expect(order[0]).toContain('Note');
+		expect(order[0]).not.toContain('Refs');
+		expect(order[2]).toContain('Refs');
+		await editor.focusField('main.refs');
+		expect(target.querySelectorAll('.qm-card')[2]!.contains(document.activeElement)).toBe(true);
 	});
 });

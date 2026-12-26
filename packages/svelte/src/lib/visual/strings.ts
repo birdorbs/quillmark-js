@@ -115,10 +115,9 @@ export interface VisualStrings
 	undoAction: string;
 
 	// ── The add affordance ────────────────────────────────────────────────────
-	/** The trailing strip's visible words and every strip's accessible name. Words alone,
-	 * as every add control's string is: the control draws its own `+`. `kind` is the title of
-	 * the one kind the schema declares; absent where there are several, whose names the menu
-	 * the control opens says. */
+	/** The accessible name of each control that adds a card. `kind` is the title of the kind it
+	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
+	 * menu of several. */
 	addCard: (kind: string | undefined) => string;
 
 	// ── Array control ─────────────────────────────────────────────────────────
