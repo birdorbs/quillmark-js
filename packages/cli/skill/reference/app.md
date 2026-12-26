@@ -1,6 +1,6 @@
 # Run Quillmark App
 
-<!-- birdorbs/quillmark 1339cf15a29cb0865c5af8b57e8aaeecc1999546, docs/app/index.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 14e4695a9cc1cfadbc2a21ae98013e609c8abcbc, docs/app/index.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a document template into a live editor for your documents: run Quillmark App over your quills with one command, then send your team a link.
 
@@ -41,7 +41,7 @@ npx quillmark build
 
 The editor first shows the quill's made-up example values, for the visitor to replace or clear. To open one quill among several, add its name to the address, as in `?quill=letter`, or its name and version, as in `?quill=letter@1.0`.
 
-A visitor shares what they wrote with **Copy link**. That link carries the whole document after `#`, so anyone who has it can read it.
+A visitor sends what they wrote as the PDF, or as the file **Download editable copy** saves, which **Open file** opens in the app again.
 
 ## More than one quill
 
@@ -62,4 +62,4 @@ Each directory's name and version match what its `Quill.yaml` declares. [Version
 
 ## For code as well as people
 
-`npx quillmark serve` runs the same app beside an [HTTP API](app-api.md) that validates and renders documents, so a script or a service in any language gets the same pages. `build` writes the app without the API.
+`npx quillmark serve` runs the same app beside an [HTTP API](app-api.md) that validates and renders documents, so a script or a service in any language gets the same pages, and [an assistant](app-api.md#from-an-assistant) can fill one in. `build` writes the app without the API.

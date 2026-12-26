@@ -1,6 +1,6 @@
 # Quill.yaml reference
 
-<!-- birdorbs/quillmark 1339cf15a29cb0865c5af8b57e8aaeecc1999546, docs/quills/quill-yaml-reference.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 14e4695a9cc1cfadbc2a21ae98013e609c8abcbc, docs/quills/quill-yaml-reference.md, copied by scripts/references.mjs: change it there -->
 
 > Every key of Quill.yaml: quill metadata, field types and constraints, card kinds, UI hints and the typst section.
 

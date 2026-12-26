@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.211.0 - 2026-12-26
+
 ### Breaking
 
 - **`POST /api/link` and the MCP tool `link_document` are gone.** Under `api: { mcp: true }`, `validate_document` and `POST /api/validate` answer a short `url` that opens the document in the web page. The server keeps the document in memory for 24 hours, up to 256 MB in all, and writes nothing to disk; a restart ends the links.
