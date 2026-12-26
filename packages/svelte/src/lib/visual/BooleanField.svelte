@@ -74,7 +74,7 @@
  stands every child of it at `--qmh-tap`, so a track wearing it grows a thumb three times
  its own height over the labels around it (`preset/shell.css`). -->
 <span
-	class="qm-toggle-wrap"
+	class={['qm-toggle-wrap', { labelled: id }]}
 	data-unset={unset ? '' : undefined}
 	data-default={defaulted ? '' : undefined}
 >
@@ -106,8 +106,8 @@
 </span>
 
 <style>
-	/* The switch stands on the first line of the boxes beside it: a row of controls tops
-	 out together, and a mark carries no line of its own to sit on.
+	/* In a table's cell or a list's row the switch centres on the first line of the boxes
+	 beside it, a mark carrying no line of its own to sit on.
 
 	 One length, the thumb's, and the track is two of them around the inset: the travel
 	 is a thumb's width at every setting of `--qm-space`, where a track sized apart from
@@ -117,6 +117,17 @@
 		display: flex;
 		align-items: center;
 		min-height: var(--_qm-box-line);
+	}
+	/* Under its label the switch tops out where a box would and is as tall as it is drawn.
+	 Centred in a box's height, it stood nearer the next field than its own label did. */
+	.qm-toggle-wrap.labelled {
+		min-height: 0;
+	}
+	/* Under a finger the switch is the size a phone draws its own. */
+	@media (pointer: coarse) {
+		.qm-toggle-wrap {
+			--thumb: 1.5rem;
+		}
 	}
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
