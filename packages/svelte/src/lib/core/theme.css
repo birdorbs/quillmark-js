@@ -432,8 +432,8 @@
 	   smaller of the two. */
 	--_qm-text-body: var(--qm-font-size, 0.875rem);
 	--_qm-text-label: calc(var(--_qm-text-body) / 1.125);
-	--_qm-text-title: calc(var(--_qm-text-body) * 1.375);
-	--_qm-text-heading: calc(var(--_qm-text-body) * 1.75);
+	--_qm-text-title: calc(var(--_qm-text-body) * 1.5);
+	--_qm-text-heading: calc(var(--_qm-text-body) * 2);
 	/* Paper: the document body answers to the preview's paper where every other
 	   surface here answers to the control beside it, so a rung shared with the chrome
 	   makes a consumer asking for larger prose take larger inputs with it. One step of

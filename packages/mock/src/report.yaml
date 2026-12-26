@@ -1,0 +1,44 @@
+quill:
+  name: security_report
+  version: 0.1.0
+  backend: typst
+  description: A security review and its findings
+
+typst:
+  plate_file: plate.typ
+
+schema:
+  main:
+    title: Security report
+    body:
+      description: What was tested and how.
+    fields:
+      title:
+        type: text
+        default: ""
+      client:
+        type: text
+        default: ""
+        ui:
+          compact: true
+      date:
+        type: date
+        default: ""
+        ui:
+          compact: true
+  finding:
+    title: Finding
+    body:
+      description: What is wrong and how it was found.
+    fields:
+      severity:
+        type: enum
+        values: [critical, high, medium, low]
+        default: ""
+        ui:
+          compact: true
+      score:
+        type: number
+        default: 0
+        ui:
+          compact: true

@@ -702,11 +702,10 @@ li.ProseMirror-selectednode::after {
 }
 .ProseMirror h1 {
 	/* two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
-	font-size: calc(1.125em * 1.125);
+	font-size: 1.125em;
 }
 .ProseMirror h2 {
-	/* one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
-	font-size: 1.125em;
+	font-size: 1em;
 }
 
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data

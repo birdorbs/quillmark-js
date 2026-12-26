@@ -431,7 +431,7 @@
 		undoReset();
 	}}
 >
-	{#if !ownsLabel && !headed}
+	{#if !ownsLabel && !headed && !heading}
 		<FieldLabel
 			label={field.label}
 			controlId={labelable ? domIds.control : undefined}

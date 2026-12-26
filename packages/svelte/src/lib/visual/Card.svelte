@@ -296,12 +296,15 @@
 		{@render recoveryShell()}
 	{:else}
 		{#if !card.isMain}
-			<header class={['qm-card-header', { 'qm-card-header-field': title }]} {@attach stuckHeader}>
+			<header class={['qm-card-header', { 'qm-card-header-field': title, 'qm-card-header-kind': !title && card.titleOverride }]} {@attach stuckHeader}>
 				{#if title}
 					{@render titleLeaf(title)}
 				{:else}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div class="qm-card-rename" onmousedown={onRenameMousedown}>
+						{#if card.titleOverride}<span class="qm-card-kind"
+								>{kindTitle(schemaOf(quill)[card.kind], card.kind)}</span
+							>{/if}
 						<span class="qm-card-title-sizer" data-value={shownTitle || card.titlePlaceholder}>
 							<textarea
 								class="qm-card-title qm-focus-ring"
@@ -310,9 +313,6 @@
 								value={shownTitle}
 								placeholder={card.titlePlaceholder}
 								aria-label={t.strings.cardAction(t.strings.cardTitle, named)}
-								aria-describedby={noteId}
-								data-qm-tip={t.strings.cardTitleNote}
-								data-qm-tip-align="start"
 								enterkeyhint="done"
 								onmousedown={onTitleMousedown}
 								onfocus={onTitleFocus}
@@ -320,7 +320,6 @@
 								onkeydown={onTitleKeydown}
 								oninput={onTitleInput}></textarea>
 						</span>
-						<span class="qm-visually-hidden" id={noteId}>{t.strings.cardTitleNote}</span>
 					</div>
 				{/if}
 				{@render controls(shownTitle || card.titlePlaceholder)}
@@ -657,8 +656,36 @@
 		overflow: hidden;
 		overflow-wrap: anywhere;
 	}
+	.qm-card-kind {
+		display: block;
+		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-tight);
+		color: var(--_qm-ink-label);
+		margin-block-end: var(--_qm-space-half);
+	}
+	.qm-card-header:global([data-stuck]):not(:focus-within) .qm-card-kind {
+		display: none;
+	}
+	.qm-card-header:not(.qm-card-header-kind):global([data-stuck]) .qm-card-title-sizer::after {
+		color: var(--_qm-ink-label);
+	}
+	/* The controls stand on the kind's line, so the title under it has the whole width. */
+	.qm-card-header-kind > .qm-card-header-right {
+		position: absolute;
+		inset-inline-end: 0;
+		margin-block-start: calc(
+			var(--title-pad) +
+				(var(--_qm-text-label) * var(--_qm-leading-tight) - var(--_qm-tap-min)) / 2
+		);
+	}
+	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
+		margin-block-start: 0;
+	}
+	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-rename {
+		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+	}
 	.qm-card-title::placeholder {
-		color: var(--_qm-ink);
+		color: var(--_qm-ink-label);
 		opacity: 1;
 	}
 	/* Held at the top, the mirror is what is drawn, cut to its line with an ellipsis, which a
