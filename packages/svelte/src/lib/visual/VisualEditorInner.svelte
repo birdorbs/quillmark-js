@@ -287,6 +287,14 @@
 		})
 	);
 
+	/** The kinds whose heading the page prints: a declared title, or a field of that name. */
+	const headed = $derived.by(() => {
+		const { schema } = quill;
+		return new Set(
+			kinds.filter((k) => schema[k]?.title || Object.hasOwn(schema[k]!.fields, TITLE))
+		);
+	});
+
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
 	// offers on the same toast a card's does.
 	const undo = createStructuralUndo(() => doc.toMarkdown());
@@ -402,7 +410,12 @@
 	 *  On the document, since a removal under the pointer leaves the focus on the body, and
 	 *  captured, so a leaf the removal handed the focus to hears the key after the offer. */
 	function onUndoKey(e: KeyboardEvent): void {
-		if (undoChord(e) !== 'undo') return;
+		const chord = undoChord(e);
+		if (chord === 'redo' && undo.redo(e.target, rootEl)) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+		if (chord !== 'undo') return;
 		if (!undo.retrace(e.target, rootEl)) {
 			if (!undo.accepts(e.target, rootEl)) return;
 			undo.take();
@@ -1286,15 +1299,18 @@
 			const scrolled = scrollCardIntoView(id, 'center');
 			if (land) {
 				void landInCard(id, scrolled, from);
-				undo.record(() => {
-					doc.removeCard(atIndex);
-					const gone = cardIds[atIndex]!;
-					arm.arm();
-					setCards(cardIds.filter((_, k) => k !== atIndex));
-					forget(gone);
-					bump('structure', gone, undefined, { op: 'remove', at: atIndex });
-					void focusAfterRemove(atIndex);
-				});
+				undo.record(
+					() => {
+						doc.removeCard(atIndex);
+						const gone = cardIds[atIndex]!;
+						arm.arm();
+						setCards(cardIds.filter((_, k) => k !== atIndex));
+						forget(gone);
+						bump('structure', gone, undefined, { op: 'remove', at: atIndex });
+						void focusAfterRemove(atIndex);
+					},
+					() => void addCard(atIndex, kind, true)
+				);
 			}
 			return id;
 		} catch (e) {
@@ -1325,7 +1341,7 @@
 		if (now !== from && now !== document.body) return;
 		const at = cardIndexOf(id);
 		if (at < 0) return;
-		if (offered.find((k) => k.id === doc.card(at).kind)?.title) cardRefs[at]?.focusHeader();
+		if (headed.has(doc.card(at).kind)) cardRefs[at]?.focusHeader();
 		else await landPast(id);
 	}
 	/** Enter from a title: to the text the card holds, or its first field without one. */
@@ -1363,7 +1379,10 @@
 		if (from < 0) return;
 		const to = from + dir;
 		if (!shiftCard(from, to)) return;
-		undo.record(() => void shiftCard(to, from));
+		undo.record(
+			() => void shiftCard(to, from),
+			() => moveCardById(cardIds[from]!, dir)
+		);
 	}
 	function shiftCard(from: number, to: number): boolean {
 		if (to < 0 || to >= doc.cardCount) return false;
@@ -1415,7 +1434,10 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), { card: true });
+		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), {
+			card: true,
+			again: () => removeCardById(cardIds[i]!)
+		});
 		if (held) void focusAfterRemove(i);
 	}
 	/** The leaf of card `id`'s field or body, `main`'s under its own id. */
@@ -1447,7 +1469,7 @@
 		const added = startCard(id, kind, cut);
 		if (!added) return false;
 		const scrolled = scrollCardIntoView(added, 'nearest');
-		if (offered.find((k) => k.id === kind)?.title) void caretIn(added, TITLE, 0);
+		if (headed.has(kind)) void caretIn(added, TITLE, 0);
 		else void landInCard(added, scrolled, from);
 		return true;
 	}
@@ -1488,7 +1510,14 @@
 				bodyChanged(at);
 				void caretIn(cardIds[at] ?? 'main', undefined, cut.caret);
 			},
-			{ standing: true, quiet: true }
+			{
+				standing: true,
+				quiet: true,
+				again: () => {
+					const back = startCard(cardIds[at] ?? 'main', kind, cut);
+					if (back) void caretIn(back, TITLE, 0);
+				}
+			}
 		);
 		return added;
 	}
@@ -1528,7 +1557,7 @@
 				bodyChanged(i);
 				void caretIn(back, TITLE, 0);
 			},
-			{ standing: true, quiet: true }
+			{ standing: true, quiet: true, again: () => void joinCard(cardIds[at]!) }
 		);
 		return true;
 	}
@@ -2750,6 +2779,7 @@
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
+						aria-label={merged.cardKindsLabel}
 						collisionBoundary={rootEl ?? []}
 						strategy="absolute"
 						sideOffset={spacePx(rootEl)}

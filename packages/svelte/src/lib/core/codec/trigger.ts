@@ -7,7 +7,13 @@
 // in the contenteditable, not a focus-taking listbox that would move the selection a pick is
 // measured against.
 import { keydownHandler } from 'prosemirror-keymap';
-import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
+import {
+	Plugin,
+	type Command,
+	type EditorState,
+	type PluginKey,
+	type Transaction
+} from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { ISLAND_SLOT } from './islands.js';
@@ -128,6 +134,13 @@ export function triggerPlugin<T>(
 			dispatch?.(state.tr.setMeta(key, { op: 'index', index } satisfies TriggerMeta));
 			return true;
 		};
+	const take: Command = (state, _dispatch, view) => {
+		const menu = live(state);
+		if (!menu || !view) return false;
+		const { run, items } = menu;
+		trigger.pick(view, run, items[Math.min(run.index, items.length - 1)]!);
+		return true;
+	};
 	return new Plugin<TriggerRun | null>({
 		key,
 		state: {
@@ -160,13 +173,8 @@ export function triggerPlugin<T>(
 			handleKeyDown: keydownHandler({
 				ArrowDown: move(1),
 				ArrowUp: move(-1),
-				Enter: (state, _dispatch, view) => {
-					const menu = live(state);
-					if (!menu || !view) return false;
-					const { run, items } = menu;
-					trigger.pick(view, run, items[Math.min(run.index, items.length - 1)]!);
-					return true;
-				},
+				Enter: take,
+				Tab: take,
 				Escape: (state, _dispatch, view) => {
 					const menu = live(state);
 					if (!menu || !view) return false;

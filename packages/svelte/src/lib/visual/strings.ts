@@ -66,7 +66,7 @@ export interface VisualStrings
 	documentTitle: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
-	 * the title the header shows: `Delete card, Findings`. An action alone stays the
+	 * the title the header shows: `Delete, Findings`. An action alone stays the
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
@@ -455,8 +455,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_LEAVE_STRINGS,
 	cardMoveUp: 'Move up',
 	cardMoveDown: 'Move down',
-	cardDelete: 'Delete card',
-	cardTitle: 'Card title',
+	cardDelete: 'Delete',
+	cardTitle: 'Title',
 	documentTitle: 'Document title',
 	cardAction: (action, card) => `${action}, ${card}`,
 	cardNumbered: (title, n) => `${title} ${n}`,
@@ -480,7 +480,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
 	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
-	cardKindsLabel: 'Add card',
+	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',

@@ -539,6 +539,9 @@
 	:where(.qm-chip) {
 		opacity: 1;
 	}
+	:where(.qm-icon-btn, .qm-chip, .qm-add-affordance):where(:disabled, [aria-disabled='true']) {
+		color: GrayText;
+	}
 	:where(.qm-menu-item[data-highlighted]) {
 		--_qm-ink: HighlightText;
 		--_qm-ink-default: HighlightText;

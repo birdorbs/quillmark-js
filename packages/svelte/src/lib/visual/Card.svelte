@@ -112,9 +112,12 @@
 	/** Whether the header names the card's kind over its title: where the quill has others to tell
 	 *  it from, once the title says something else. A stand-in made of the kind's name says it
 	 *  already. */
-	const kindApart = $derived(
-		!card.isMain && kinds.length > 1 && (card.standInPrints || card.title.trim() !== '')
-	);
+	const kindName = $derived(kindTitle(schemaOf(quill)[card.kind], card.kind));
+	const kindApart = $derived.by(() => {
+		if (card.isMain || kinds.length < 2) return false;
+		const says = card.title.trim() || (card.standInPrints ? card.standIn : '');
+		return says !== '' && says.toLowerCase() !== kindName.toLowerCase();
+	});
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
 	let entered = $state<boolean>();
@@ -454,7 +457,7 @@
 		{@render leaf(f, 'full', undefined, false, {
 			label: card.isMain ? t.strings.documentTitle : t.strings.cardTitle,
 			standIn: card.standIn,
-			kind: kindShown ? kindTitle(schemaOf(quill)[card.kind], card.kind) : undefined
+			kind: kindShown ? kindName : undefined
 		})}
 	{/key}
 {/snippet}

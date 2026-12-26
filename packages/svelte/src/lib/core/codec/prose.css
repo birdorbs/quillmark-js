@@ -1367,3 +1367,9 @@ li.ProseMirror-selectednode::after {
 		outline: var(--_qm-border-width) solid CanvasText;
 	}
 }
+
+@media (forced-colors: active) {
+	.ProseMirror .qm-prose-placeholder[data-placeholder]::after {
+		color: GrayText;
+	}
+}

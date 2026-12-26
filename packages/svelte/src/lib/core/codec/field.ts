@@ -107,6 +107,7 @@ import {
 	focusKind,
 	kindPlugin,
 	literalHashPlugin,
+	spentHashPlugin,
 	pickKind,
 	type CardKind,
 	type KindMenuState
@@ -940,6 +941,11 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		// Seed anchor plugin positions in PM coords via a fresh index over pmDoc.
 		const seedIndex = buildLineIndex(pmDoc);
 		const seededAnchors = anchors.map((a) => toPM(seedIndex, a));
+		const kindHost = kinds && {
+			kinds,
+			start: (now: EditorState, kind: CardKind) =>
+				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
+		};
 		const built = EditorState.create({
 			doc: pmDoc,
 			plugins: proseLeafPlugins(schema, {
@@ -967,18 +973,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 								})
 							]
 						: []),
-					...(kinds
-						? [
-								kindPlugin(
-									{
-										kinds,
-										start: (now, kind) =>
-											opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
-									},
-									opts.onKinds!
-								)
-							]
-						: []),
+					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), spentHashPlugin(kindHost!)] : []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),

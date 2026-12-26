@@ -23,7 +23,7 @@ export interface CardKind {
 
 export type KindMenuState = MenuState<CardKind>;
 
-interface KindHost {
+export interface KindHost {
 	kinds: () => readonly CardKind[];
 	/** Start a card of `kind` at the run the caret ends; false edits nothing. */
 	start: (state: EditorState, kind: CardKind) => boolean;
@@ -67,27 +67,65 @@ export function kindPlugin(
 	return plugin;
 }
 
-const literalKey = new PluginKey<number | null>('quill-kinds-literal');
+/** What became of a run since it ended: `literal`, a `#` whose menu was closed over it, and
+ *  `heading`, the one a space after it made, while the caret is in it. */
+interface Spent {
+	literal: number | null;
+	heading: number | null;
+}
+
+const spentKey = new PluginKey<Spent>('quill-kinds-spent');
+
+/** Mounted past {@link kindPlugin}, whose run it reads on both sides of a transaction. Enter at the
+ *  end of a `# ` heading that says a kind's name and nothing else starts a card of it, as the
+ *  add buttons read. */
+export function spentHashPlugin(host: KindHost): Plugin {
+	return new Plugin<Spent>({
+		key: spentKey,
+		state: {
+			init: () => ({ literal: null, heading: null }),
+			apply: (tr, prev, old, next) => {
+				const run = key.getState(old);
+				const ended = run && !key.getState(next) ? run : undefined;
+				const { $from } = next.selection;
+				const heading = $from.parent.type === next.schema.nodes.heading ? $from.start() : null;
+				const kept = prev.heading === null ? null : tr.mapping.map(prev.heading, -1);
+				const at = prev.literal === null ? undefined : tr.mapping.mapResult(prev.literal);
+				return {
+					literal:
+						ended && !tr.docChanged && trigger.offers(old, ended).length
+							? ended.from
+							: at && !at.deletedAfter
+								? at.pos
+								: null,
+					heading:
+						heading !== null && ((ended && tr.docChanged) || heading === kept) ? heading : null
+				};
+			}
+		},
+		props: {
+			handleKeyDown: (view, e) => {
+				const { state } = view;
+				const { $from, empty } = state.selection;
+				if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
+				if (view.composing || !empty || spentKey.getState(state)?.heading !== $from.start())
+					return false;
+				if ($from.depth !== 1 || $from.parentOffset !== $from.parent.content.size) return false;
+				const said = $from.parent.textContent.trim().toLowerCase();
+				const kind = host.kinds().find(({ name }) => name.toLowerCase() === said);
+				return !!kind && host.start(state, kind);
+			}
+		}
+	});
+}
 
 /** Keeps a `#` whose menu was closed over it as text: a space after it is a space, where it would
  *  start a heading or a card. Mounted ahead of both shorthands. */
 export function literalHashPlugin(): Plugin {
-	return new Plugin<number | null>({
-		key: literalKey,
-		state: {
-			init: () => null,
-			apply: (tr, prev, old, next) => {
-				const run = key.getState(old);
-				const closed = run && !tr.docChanged && !key.getState(next);
-				if (closed && trigger.offers(old, run).length) return run.from;
-				if (prev === null) return null;
-				const at = tr.mapping.mapResult(prev);
-				return at.deletedAfter ? null : at.pos;
-			}
-		},
+	return new Plugin({
 		props: {
 			handleTextInput: (view, from, to, text) => {
-				const at = literalKey.getState(view.state);
+				const at = spentKey.getState(view.state)?.literal;
 				if (text !== ' ' || from !== to || at == null || from !== at + 1) return false;
 				view.dispatch(view.state.tr.insertText(' ', from));
 				return true;

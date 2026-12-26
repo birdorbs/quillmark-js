@@ -189,6 +189,35 @@ describe('the `#` menu', () => {
 		expect(main(target).querySelector('h2')).toBeNull();
 	});
 
+	it('starts a card at Enter past a `# ` heading that is its kind’s name', async () => {
+		const doc = parse('One', '', 'Two');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Two', '#');
+		const v = activeView(editor);
+		const at = v.state.selection.head;
+		expect(v.someProp('handleTextInput', (f) => f(v, at, at, ' ', () => v.state.tr))).toBe(true);
+		v.dispatch(v.state.tr.delete(v.state.selection.$from.start(), v.state.selection.$from.end()));
+		v.dispatch(v.state.tr.insertText('finding'));
+		press(main(target), 'Enter');
+		await settle();
+		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
+	});
+
+	it('is made again by redo once undone', async () => {
+		const doc = parse('One', '', 'Two');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Two', '#');
+		press(main(target), 'Enter');
+		await settle();
+		const cut = sectionsOf(doc);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, shiftKey: true });
+		await settle();
+		expect(sectionsOf(doc)).toEqual(cut);
+	});
+
 	it('gives the text to a kind with a body', async () => {
 		const doc = parse('Above.', '', 'Crack', '', 'Below.');
 		const { target, editor } = mountInner(varied, doc);
