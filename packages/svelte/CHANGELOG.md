@@ -18,6 +18,7 @@
 - **A date typed with no time stays in a `datetime` field**, marked for the time it lacks, where leaving the field emptied it.
 - **A date in a table keeps its column's width on a phone**, where it ran under the cell beside it.
 - **A time that wraps under its date wraps whole.**
+- **The first tap on a field in iOS Safari puts the caret in it and opens the keyboard.** A text field with a description, a date and a table's cell each took a second tap.
 
 ## v0.59.0 - 2026-12-25
 

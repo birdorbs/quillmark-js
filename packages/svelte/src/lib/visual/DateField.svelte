@@ -745,13 +745,14 @@
 	.qm-date-today[data-default] {
 		color: var(--_qm-ink-default);
 	}
-	.qm-date-wrap:not(:focus-within) .qm-date-today[aria-pressed='false'] {
+	.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] > :global(*) {
 		opacity: 0;
+	}
+	.qm-date-wrap:not(:focus-within) .qm-date-today[aria-pressed='false'] {
 		pointer-events: none;
 	}
 	@media (hover: hover) {
-		.qm-date-wrap:not(:focus-within):hover .qm-date-today[aria-pressed='false'] {
-			opacity: 1;
+		.qm-date-wrap:hover .qm-date-today[aria-pressed='false'] {
 			pointer-events: auto;
 		}
 	}

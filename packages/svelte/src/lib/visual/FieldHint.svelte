@@ -274,19 +274,23 @@
 		cursor: help;
 		padding: 0;
 		background: none;
+	}
+	/* The glyph fades and the button does not (INVARIANTS §"A tap reaches what it lands on"). */
+	.qm-field-hint > :global(svg) {
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	:global(:is(.qm-field, .qm-object-prop):is(:hover, :focus-within) > .qm-field-label-row)
-		> .qm-field-hint,
+		> .qm-field-hint
+		> :global(svg),
 	:global(:is(.qm-array, .qm-matrix):is(:hover, :focus-within) > * > .qm-field-label-row)
-		> .qm-field-hint,
+		> .qm-field-hint
+		> :global(svg),
 	:global(.qm-array-table:is(:hover, :focus-within) .qm-array-table-col > .qm-field-label-row)
-		> .qm-field-hint,
-	:global(.qm-group:is(:hover, :focus-within) > .qm-group-head) > .qm-field-hint,
-	.qm-field-hint:hover,
-	.qm-field-hint:focus-visible,
-	.qm-field-hint[aria-expanded='true'] {
+		> .qm-field-hint
+		> :global(svg),
+	:global(.qm-group:is(:hover, :focus-within) > .qm-group-head) > .qm-field-hint > :global(svg),
+	.qm-field-hint:is(:hover, :focus-visible, [aria-expanded='true']) > :global(svg) {
 		opacity: 1;
 	}
 	/* The lift, the translucency, the blur and the scale-in come from

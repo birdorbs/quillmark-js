@@ -123,7 +123,9 @@
 			id={resetId}
 			aria-labelledby={id ? `${resetId} ${id}` : undefined}
 			onclick={onUndoReset ?? onReset}
-			>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</button
+			><span class="qm-field-reset-word"
+				>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</span
+			></button
 		>
 	{/if}
 	{#if count != null && max != null && nearCap(count, max)}
@@ -198,15 +200,21 @@
 		padding: 0;
 		border: 0;
 		border-radius: var(--_qm-radius-inner);
-		background: var(--_qm-page);
+		background: none;
 		font-family: inherit;
 		cursor: pointer;
 		pointer-events: none;
+	}
+	/* The word fades and the button does not (INVARIANTS §"A tap reaches what it lands on"). */
+	.qm-field-reset-word {
+		background: var(--_qm-page);
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-field-reset:is(:focus-visible, .undo) {
 		pointer-events: auto;
+	}
+	.qm-field-reset:is(:focus-visible, .undo) > .qm-field-reset-word {
 		opacity: 1;
 	}
 	.qm-field-reset.undo {
