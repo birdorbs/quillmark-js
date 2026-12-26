@@ -77,16 +77,7 @@
 	import Drawer from './Drawer.svelte';
 	import * as drawer from './drawer';
 	import type { Kept } from './drawer';
-	import {
-		decode,
-		digest,
-		dropFragment,
-		linkable,
-		linkedId,
-		linkedName,
-		linkedPayload,
-		linkTo
-	} from './doclink';
+	import { dropFragment, heldDocument, heldId } from './doclink';
 	import { focusOn } from './focus';
 	import { hold, type Hold } from './hold';
 	import { fileNameOf, nameOfFile, TYPE as FILE_TYPE } from './docfile';
@@ -226,7 +217,7 @@
 		};
 	});
 
-	/** Go to the first field to fix, in place of a file or a link that would carry the value
+	/** Go to the first field to fix, in place of a file that would carry the value
 	 *  before the one on the form. Answers whether there was one. */
 	function mending(): boolean {
 		const field = toFix[0];
@@ -640,12 +631,12 @@
 	/** Whether another tab holds the document on screen. */
 	let readOnly = $state.raw(false);
 	let holding: Hold | undefined;
-	/** The digest of the link the unkept document on screen came from. */
+	/** The id of the link the unkept document on screen came from. */
 	let linked: string | undefined;
-	/** The name a link gave the unkept document on screen, which its first edit keeps. */
+	/** The name the unkept document on screen came by, which its first edit keeps. */
 	let sentName = $state.raw<string | undefined>();
-	/** What a link carried, where the reader's copy of it opened instead. */
-	let asSent = $state.raw<{ stored: string; link: string; name?: string } | undefined>();
+	/** What a link names, where the reader's edited copy of it opened instead. */
+	let asSent = $state.raw<{ stored: string; link: string } | undefined>();
 	let shelf = $state.raw<Kept[]>([]);
 	let drawerOpen = $state.raw(false);
 	/** A deleted document, kept for Undo until the toast goes. */
@@ -661,9 +652,9 @@
 	/** The one the head speaks of: the document on screen before any other. */
 	const unsaved = $derived(refused.find((d) => d.id === onScreen) ?? refused[0]);
 	let onScreen = $state.raw<string | undefined>();
-	/** A link that did not open, said until the next edit or pick: `damaged` where it does not
-	 *  carry the document it was made with, `unopened` where that document did not open here. */
-	let badLink = $state.raw<'damaged' | 'unopened' | undefined>();
+	/** A link that did not open, said until the next edit or pick: `expired` where the server no
+	 *  longer holds its document, `unopened` where that document did not open here. */
+	let badLink = $state.raw<'expired' | 'unopened' | undefined>();
 	/** Why the file the reader opened did not, said until the next edit or open. */
 	let badFile = $state.raw<string | undefined>();
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
@@ -797,7 +788,7 @@
 
 	async function openAsSent(): Promise<void> {
 		const sent = asSent;
-		if (sent) await openStored(sent.stored, { link: sent.link, name: sent.name });
+		if (sent) await openStored(sent.stored, { link: sent.link });
 	}
 
 	/** Put `doc` in the drawer. Answers whether the browser took it. */
@@ -1139,40 +1130,32 @@
 		void printPdf();
 	}
 
-	async function copyLink(): Promise<void> {
-		const at = open;
-		if (!at || mending()) return;
-		const link = await linkTo(at.doc.toStored(), kept ? kept.name : (sentName ?? ''));
-		try {
-			await navigator.clipboard.writeText(link);
-		} catch {
-			// No clipboard on a plain-http address: the link goes in the address bar to copy.
-			window.history.replaceState(window.history.state, '', link);
-			return say('Couldn’t copy. The link is in the address bar.', 6000);
-		}
-		say('Link copied', 2000);
-	}
-
-	/** Open the document the address's fragment carries: the reader's copy of it where
-	 *  they edited it before, else the document as sent. */
+	/** Open the document the address's link names: the reader's copy of it where they have one,
+	 *  else the document the server holds, which is kept at once, since the server lets go of it. */
 	async function openLink(): Promise<boolean> {
-		const payload = linkedPayload();
-		const id = linkedId();
-		if (!payload && id === undefined) return false;
-		let bad: typeof badLink = 'damaged';
+		const link = heldId();
+		if (link === undefined) return false;
+		let bad: typeof badLink = 'unopened';
 		try {
-			const stored = await decode(payload ?? '', id);
-			bad = 'unopened';
-			const link = digest(payload!);
-			const name = linkedName();
 			const copy = stores ? await drawer.byLink(link).catch(() => undefined) : undefined;
+			const sent = await heldDocument(link).catch((err: unknown) => {
+				if (copy) return undefined;
+				throw err;
+			});
+			if (!sent && !copy) bad = 'expired';
+			for (const [key, bytes] of Object.entries(sent?.images ?? {}))
+				await images.put(key, bytes).catch(() => {});
+			const stored = copy?.stored ?? sent?.stored;
 			// The copy on screen already is the reader's, its lock this tab's.
 			const opened =
-				copy !== undefined && copy.id === kept?.id
-					? true
-					: await openStored(stored, copy ? { doc: copy } : { link, name });
-			if (opened && copy) asSent = { stored, link, ...(name ? { name } : {}) };
-			if (opened && open) return true;
+				(copy !== undefined && copy.id === kept?.id) ||
+				(stored !== undefined && (await openStored(stored, copy ? { doc: copy } : { link })));
+			// A copy kept as it arrived is not the reader's edit until they make one.
+			if (opened && copy && sent && copy.edited > copy.made) asSent = { stored: sent.stored, link };
+			if (opened && open) {
+				if (!copy && stores) await keep();
+				return true;
+			}
 		} catch {
 			// The head says the link did not open.
 		}
@@ -1321,10 +1304,10 @@
 />
 <svelte:document onvisibilitychange={hidden} />
 
-{#snippet unopened(why: 'damaged' | 'unopened')}
+{#snippet unopened(why: 'expired' | 'unopened')}
 	<span class="qm-status" data-testid="bad-link"
-		>{why === 'damaged'
-			? 'That link is damaged, so its document didn’t open. Copy the whole link again.'
+		>{why === 'expired'
+			? 'That link has expired. Ask for a new one.'
 			: 'That link didn’t open.'}</span
 	>
 {/snippet}
@@ -1554,15 +1537,6 @@
 					data-testid="edit-source"
 					disabled={!carrying || readOnly}
 					onclick={() => act(openSource)}>Edit source</button
-				>
-			{/if}
-			{#if !author && linkable()}
-				<button
-					class="qm-control link"
-					type="button"
-					data-testid="copy-link"
-					disabled={!open}
-					onclick={() => act(copyLink)}>Copy link</button
 				>
 			{/if}
 			{#if writes}
@@ -2065,13 +2039,9 @@
 			grid-column: -2;
 		}
 
-		/* The menu leads with the file, then paper, then the link. */
+		/* The menu leads with the file, then paper. */
 		.print {
 			order: 1;
-		}
-
-		.link {
-			order: 2;
 		}
 
 		.download {

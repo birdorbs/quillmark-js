@@ -2,7 +2,8 @@
  * The REST face: `/api` read off the operations table, and `/healthz`; and at `/api/mcp`, where
  * it is turned on, the MCP face over the same operations. The main process
  * answers `list_quills` and `get_quill` from the quills it loaded at start and never parses a
- * request's document; `validate_document`, `render_document` and `link_document` go to the pool.
+ * request's document; `validate_document` and `render_document` go to the pool. It holds what a
+ * validate read for a person to open, at `/api/links/{id}`, which the app's page alone asks.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -19,8 +20,9 @@ import {
 	type Served,
 	type Titled
 } from './contract.js';
+import { KeptDocuments } from './kept.js';
 import { mcpAnswer } from './mcp.js';
-import { fail, type Answer } from './operations.js';
+import { fail, type Answer, type Attachments } from './operations.js';
 import { Pool } from './pool.js';
 import { violations } from './schema.js';
 
@@ -32,7 +34,7 @@ export interface ApiOptions {
 	version: string;
 	/** What the OpenAPI document calls the API. */
 	site?: Titled;
-	/** Whether a page served here opens a link: `serve`'s with its web page, not under `--watch`. */
+	/** Whether a validate keeps the document it read and answers a link to it. */
 	links: boolean;
 	/** Whether `/api/mcp` answers. */
 	mcp: boolean;
@@ -484,6 +486,12 @@ function rootUrl(req: IncomingMessage): string {
 	return `${proto}://${host}/`;
 }
 
+/** A link to a kept document, or its fragment alone. */
+const LINK = /^\s*\S*#d=([\w-]+)\s*$/;
+
+/** Where the page asks for a kept document. */
+const LINKS = '/api/links/';
+
 const accepts = (req: IncomingMessage, type: string): boolean =>
 	(req.headers.accept ?? '').toLowerCase().includes(type);
 
@@ -497,6 +505,7 @@ export function apiRoute(options: ApiOptions) {
 	const held: Held = { bytes: 0, limit: limits.request_bytes * pool.size * LARGEST_PER_WORKER };
 	const posts = new Map(OPERATIONS.filter((o) => o.method === 'POST').map((o) => [o.path, o]));
 	const inHand = new Set<ServerResponse>();
+	const kept = new KeptDocuments();
 	let draining = false;
 	const drain = async (ms: number): Promise<void> => {
 		draining = true;
@@ -523,14 +532,58 @@ export function apiRoute(options: ApiOptions) {
 			overLimits(limits, input as Record<string, unknown>) ??
 			(op.name === 'render_document' ? pagesRefused(input as Record<string, unknown>) : undefined);
 		if (over !== undefined) return over;
-		const done = await pool.run(op.name, input, json, gone);
-		if (op.name !== 'link_document' || done.status !== 200) return done;
-		const linked = done.body as { fragment: string };
-		return { ...done, body: { ...linked, url: `${rootUrl(req)}${linked.fragment}` } };
+		const found = await resolved(input as Asked);
+		if ('refusal' in found) return found.refusal;
+		const { read, ...done } = await pool.run(op.name, found.value, json, gone);
+		if (!options.links || read === undefined) return done;
+		const id = await kept.keep({
+			stored: read.stored,
+			images: Object.fromEntries(
+				Object.entries(read.images).map(([key, sent]) => {
+					const bytes = found.value.attachments![sent]!;
+					return [key, typeof bytes === 'string' ? Buffer.from(bytes, 'base64') : bytes];
+				})
+			)
+		});
+		return { ...done, body: { ...(done.body as object), url: `${rootUrl(req)}#d=${id}` } };
 	};
-	const tools = OPERATIONS.filter(
-		(o) => o.name !== 'render_document' && (options.links || o.name !== 'link_document')
-	);
+	interface Asked {
+		document: unknown;
+		attachments?: Attachments;
+	}
+	/** `input` with the kept document its link names, under the images sent beside it. */
+	const resolved = async (input: Asked): Promise<Read<Asked & { stored?: string }>> => {
+		const { document, attachments } = input;
+		if (typeof document !== 'string') return { value: input };
+		const id = LINK.exec(document)?.[1];
+		if (id === undefined) return { value: input };
+		const doc = await kept.get(id);
+		if (doc === undefined)
+			return {
+				refusal: fail(
+					404,
+					'link_expired',
+					'the link in `document` names no document this server holds',
+					'A link lasts 24 hours, and until the server restarts. Send the document itself.'
+				)
+			};
+		return {
+			value: { ...input, stored: doc.stored, attachments: { ...doc.images, ...attachments } }
+		};
+	};
+	const opened = async (id: string): Promise<Answer> => {
+		const doc = await kept.get(id);
+		if (doc === undefined) return fail(404, 'link_expired', 'this server holds no such document');
+		const images = Object.entries(doc.images).map(([key, bytes]) => [
+			key,
+			Buffer.from(bytes).toString('base64')
+		]);
+		return {
+			status: 200,
+			body: { ok: true, stored: doc.stored, images: Object.fromEntries(images) }
+		};
+	};
+	const tools = OPERATIONS.filter((o) => o.name !== 'render_document');
 	const route = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
 		const started = performance.now();
 		const path = new URL(req.url ?? '/', 'http://localhost').pathname;
@@ -578,6 +631,10 @@ export function apiRoute(options: ApiOptions) {
 				}
 				return described(engine, options.catalog(), ref);
 			}
+			if (options.links && path.startsWith(LINKS)) {
+				if (method !== 'GET') return notAllowed(LINKS, 'GET, HEAD');
+				return opened(path.slice(LINKS.length));
+			}
 			const mcp = options.mcp && path === '/api/mcp';
 			const op = posts.get(path);
 			if (op === undefined && !mcp)
@@ -588,13 +645,6 @@ export function apiRoute(options: ApiOptions) {
 					'`GET /api/openapi.json` lists the routes.'
 				);
 			if (method !== 'POST') return notAllowed(path, 'POST');
-			if (op?.name === 'link_document' && !options.links)
-				return fail(
-					404,
-					'no_link_page',
-					'no page served here opens a link',
-					'A link opens in `quillmark serve` with web.enabled, not under --watch.'
-				);
 			if (draining) return closing();
 			inHand.add(res);
 			res.once('close', () => inHand.delete(res));
@@ -626,7 +676,9 @@ export function apiRoute(options: ApiOptions) {
 		if (answer === undefined) return false;
 		if (answer.status === 204) res.writeHead(204, extra).end();
 		else write(res, answer, extra, head);
-		if (path !== '/healthz') logged(req, path, answer, started);
+		// Whoever has a link's id can open its document.
+		const said = path.startsWith(LINKS) ? LINKS : path;
+		if (path !== '/healthz') logged(req, said, answer, started);
 		return true;
 	};
 	return { route, drain };

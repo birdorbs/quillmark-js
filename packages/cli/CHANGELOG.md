@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+### Breaking
+
+- **`POST /api/link` and the MCP tool `link_document` are gone.** Under `api: { mcp: true }`, `validate_document` and `POST /api/validate` answer a short `url` that opens the document in the web page. The server keeps the document in memory for 24 hours, up to 256 MB in all, and writes nothing to disk; a restart ends the links.
+- **A `#doc=` link no longer opens**, in the page or as a `document`. Someone who still needs one opens it before you upgrade and presses **Download editable copy**; **Open file** reads that file after.
+- **`document` takes the new link**, and an expired one is a `404`, `serve::link_expired`.
+- **Quillmark App has no Copy link.** Send the PDF, or the file **Download editable copy** writes, which **Open file** reads.
+
+### New
+
+- **A link brings the document's images.** The logo or photo sent as an attachment is on the page when the person opens the link.
+- **A document opened from a short link is saved in the browser at once**, so it is there after the link expires. An expired link says so.
+
 ## v0.210.0 - 2026-12-25
 
 ### Breaking

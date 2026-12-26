@@ -1,6 +1,6 @@
 /**
- * The operations that read a request's document, `validate_document`, `render_document` and
- * `link_document`. They run in a child process alone (`worker.ts`), since the engine has no
+ * The operations that read a request's document, `validate_document` and `render_document`. They
+ * run in a child process alone (`worker.ts`), since the engine has no
  * time or memory budget and a trap poisons the instance (INVARIANTS §"The app").
  */
 
@@ -13,7 +13,7 @@ import type {
 	Quill
 } from '@quillmark/wasm';
 import type { Quiver } from '@quillmark/quiver/node';
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import type { Format } from './contract.js';
 
 /** An answer: the HTTP status, and the body as JSON or the bytes of one artifact. */
@@ -25,6 +25,9 @@ export interface Answer {
 	/** Set where the engine trapped: the process that ran it is discarded. */
 	trapped?: boolean;
 	headers?: Record<string, string>;
+	/** The document a validate read, for the main process to keep: as stored, and the key it names
+	 *  each image by beside the attachment that image came as. */
+	read?: { stored: string; images: Record<string, string> };
 }
 
 export const fail = (
@@ -46,20 +49,17 @@ export const fail = (
 export type Attachments = Record<string, string | Uint8Array>;
 
 export interface ValidateInput {
-	/** Markdown, a link the app opens, or the authoring form. */
+	/** Markdown, or the authoring form. */
 	document: string | AuthoringDocument;
+	/** The stored document a link in `document` named, which the main process found. */
+	stored?: string;
 	quill?: string;
 	attachments?: Attachments;
 }
 
-export interface LinkInput {
-	document: string | AuthoringDocument;
-	quill?: string;
-	name?: string;
-}
-
 export interface RenderInput {
 	document: string | AuthoringDocument;
+	stored?: string;
 	quill?: string;
 	format?: Format;
 	today?: string;
@@ -82,46 +82,14 @@ const TRAP = 'runtime::backend_trapped';
 const PAST_THE_END = 'backend::page_index_out_of_bounds';
 const DECLINED = 'backend::declined_construct';
 
-/** A document as the app's link carries it: any address with a `#doc=` fragment, or the fragment. */
-const LINKED = /^\s*\S*#(\S*\bdoc=\S*)\s*$/;
-
-/** The most a link's document may unpack to, as in the app's `client/doclink.ts`. */
-const MAX_LINKED_BYTES = 16 * 1024 * 1024;
-
-/** The stored JSON a link carries, or undefined where `text` is Markdown. Throws an `Answer`
- *  where the link does not unpack to the document its `id` names. */
-function linked(text: string): string | undefined {
-	const hash = LINKED.exec(text)?.[1];
-	if (hash === undefined) return undefined;
-	const at = new URLSearchParams(hash);
-	const payload = at.get('doc') ?? '';
-	const id = at.get('id');
-	try {
-		if (!payload.startsWith(`${LINK_FORMAT}.`)) throw new Error('unknown link format');
-		const stored = inflateRawSync(Buffer.from(payload.slice(LINK_FORMAT.length + 1), 'base64url'), {
-			maxOutputLength: MAX_LINKED_BYTES
-		}).toString('utf8');
-		if (id !== null && id !== digest(stored)) throw new Error('another document');
-		return stored;
-	} catch {
-		throw fail(
-			400,
-			'link_damaged',
-			'the link in `document` is damaged, so it does not open',
-			'Copy the whole link again, every character of it.'
-		);
-	}
-}
-
 /** The quill a request names. Throws an `Answer` where it names none served. */
 async function chosen(
 	ctx: Context,
-	input: { document: string | AuthoringDocument; quill?: string }
+	{ document, stored, quill: named }: ValidateInput
 ): Promise<{ quill: Quill; ref: string }> {
-	let asked = input.quill;
-	if (asked === undefined && typeof input.document === 'string') {
-		const stored = linked(input.document);
-		const probe = stored === undefined ? ctx.parse(input.document) : ctx.fromStored(stored);
+	let asked = named;
+	if (asked === undefined && typeof document === 'string') {
+		const probe = stored === undefined ? ctx.parse(document) : ctx.fromStored(stored);
 		try {
 			asked = probe.quillRef;
 		} finally {
@@ -154,13 +122,13 @@ function parsed(
 	ctx: Context,
 	quill: Quill,
 	ref: string,
-	input: { document: string | AuthoringDocument; quill?: string }
+	input: ValidateInput
 ): { doc: Document; read: Diagnostic[] } {
 	if (typeof input.document !== 'string') {
 		const doc = quill.fromAuthoring(input.document);
 		return { doc, read: doc.warnings };
 	}
-	const stored = linked(input.document);
+	const { stored } = input;
 	const doc = stored === undefined ? quill.parse(input.document) : ctx.fromStored(stored);
 	try {
 		if (input.quill !== undefined) {
@@ -203,6 +171,39 @@ function attached(
 				typeof value === 'string' ? new Uint8Array(Buffer.from(value, 'base64')) : value
 			])
 	);
+}
+
+/** The extension of an image the app draws, by its first bytes. */
+function extensionOf(bytes: Uint8Array): 'png' | 'jpg' | undefined {
+	if (Buffer.from(bytes.subarray(0, 4)).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return 'png';
+	if (Buffer.from(bytes.subarray(0, 3)).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'jpg';
+	return undefined;
+}
+
+/**
+ * `doc` as the app opens it: each image sent with it named by a key of the shape the app's own
+ * image store answers (`client/images.ts`), made from its bytes, since two documents may each
+ * name a `logo.png`.
+ */
+function readOf(doc: Document, attachments: Attachments = {}): NonNullable<Answer['read']> {
+	const renamed = new Map<string, string>();
+	for (const [key, value] of Object.entries(attachments)) {
+		const bytes = typeof value === 'string' ? Buffer.from(value, 'base64') : value;
+		const extension = extensionOf(bytes);
+		if (extension === undefined) continue;
+		const digest = createHash('sha256').update(bytes).digest('hex').slice(0, 32);
+		renamed.set(key, `images/${digest}.${extension}`);
+	}
+	const images: Record<string, string> = {};
+	// An `image` field is stored as it was sent, `{ src }` or the key alone.
+	function rename(this: { type?: unknown }, at: string, value: unknown): unknown {
+		const names = at === 'src' || (at === 'value' && this.type === 'field');
+		const key = names && typeof value === 'string' ? renamed.get(value) : undefined;
+		if (key === undefined) return value;
+		images[key] = value as string;
+		return key;
+	}
+	return { stored: JSON.stringify(JSON.parse(doc.toStored()), rename), images };
 }
 
 const both = (quill: Quill, doc: Document) => ({
@@ -270,6 +271,7 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 	try {
 		const held = quill.validate(doc);
 		const document = both(quill, doc);
+		const opens = readOf(doc, input.attachments);
 		const said = (diagnostics: Diagnostic[], pages?: number): Answer => ({
 			status: 200,
 			body: {
@@ -278,7 +280,8 @@ export async function validateDocument(ctx: Context, input: ValidateInput): Prom
 				...(pages === undefined ? {} : { pages }),
 				diagnostics,
 				document
-			}
+			},
+			read: opens
 		});
 		if (held.some((d) => d.severity === 'error')) return said([...read, ...held]);
 		// The compile says a declined construct again, with what it did in its place.
@@ -336,56 +339,6 @@ const strictly = (ref: string, diagnostics: Diagnostic[]): Answer =>
 			: 'Fix what the diagnostics name, or drop `strict` to take a document with warnings.',
 		diagnostics
 	);
-
-/** The version of the `#doc=` payload the app's `client/doclink.ts` decodes. */
-const LINK_FORMAT = '1';
-
-/** `digest` in the app's `client/doclink.ts`, which refuses a link whose `id` is not its
- *  document's. */
-function digest(text: string): string {
-	let h1 = 0xdeadbeef;
-	let h2 = 0x41c6ce57;
-	for (let i = 0; i < text.length; i++) {
-		const c = text.charCodeAt(i);
-		h1 = Math.imul(h1 ^ c, 2654435761);
-		h2 = Math.imul(h2 ^ c, 1597334677);
-	}
-	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
-
-/** The app's `#doc=` fragment for a stored document: deflate-raw, base64url, behind its format,
- *  with the document's digest beside. */
-export function linkFragment(stored: string, name?: string): string {
-	const payload = `${LINK_FORMAT}.${deflateRawSync(Buffer.from(stored, 'utf8')).toString('base64url')}`;
-	const hash = new URLSearchParams({ doc: payload, id: digest(stored) });
-	if (name?.trim()) hash.set('name', name.trim());
-	return `#${hash.toString()}`;
-}
-
-/** A document as the fragment the app opens it from, with what holding it to its quill says. */
-export async function linkDocument(ctx: Context, input: LinkInput): Promise<Answer> {
-	let doc: Document | undefined;
-	try {
-		const { quill, ref } = await chosen(ctx, input);
-		const opened = parsed(ctx, quill, ref, input);
-		doc = opened.doc;
-		return {
-			status: 200,
-			body: {
-				ok: true,
-				ref,
-				fragment: linkFragment(doc.toStored(), input.name),
-				diagnostics: [...opened.read, ...quill.validate(doc)]
-			}
-		};
-	} catch (err) {
-		return answerOf(ctx, err, 422);
-	} finally {
-		doc?.free();
-	}
-}
 
 export async function renderDocument(
 	ctx: Context,

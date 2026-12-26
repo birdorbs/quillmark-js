@@ -10,7 +10,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { init } from '@quillmark/wasm';
-import { decode } from '../client/doclink.js';
 import { FAILURE, OPERATIONS, operation } from '../src/serve/contract.js';
 import { violations } from '../src/serve/schema.js';
 import { serving, stopServers } from './helpers/bin.js';
@@ -18,6 +17,10 @@ import { scratch } from './helpers/collection.js';
 
 /** The quill's blank form, asked for by name. */
 const EMPTY = { quill: 'showcase', document: { fields: {} } };
+
+/** A one-pixel PNG. */
+const PIXEL =
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 const temp = scratch('quillmark-serve-api-');
 let api: URL;
@@ -90,6 +93,7 @@ beforeAll(async () => {
 		'limits: { workers: 1, request_bytes: 2048, document_bytes: 512, max_ppi: 72, render_timeout_ms: 1 }\n'
 	);
 	const strict = await temp.collection();
+	await pictured(strict);
 	await writeFile(
 		join(strict, 'app.yaml'),
 		'api: { mcp: true, cors_origins: [https://forms.example.org] }\nlimits: { workers: 1 }\n'
@@ -234,58 +238,54 @@ describe('serve /api', () => {
 		expect((await held(verdict, 'validate_document')).ref).toMatch(/^showcase@/);
 	});
 
-	it('makes a link the app opens the document from, at the address it was asked by', async () => {
-		const document = '~~~\n$quill: showcase\nnonesuch: kept\n~~~\n\nFrom the API.\n';
-		const res = await fetch(new URL('api/link', api), {
+	/** A verdict's document, and its `url` where it has one. */
+	async function validated(
+		base: URL,
+		body: object,
+		headers: Record<string, string> = {}
+	): Promise<{ url?: string; document: { markdown: string } }> {
+		const res = await fetch(new URL('api/validate', base), {
 			method: 'POST',
-			headers: {
-				'content-type': 'application/json',
-				'x-forwarded-host': 'forms.example.org',
-				'x-forwarded-proto': 'https'
-			},
-			body: JSON.stringify({ document, name: 'A draft' })
+			headers: { 'content-type': 'application/json', ...headers },
+			body: JSON.stringify(body)
 		});
 		expect(res.status).toBe(200);
-		const link = (await held(res, 'link_document')) as {
-			url: string;
-			fragment: string;
-			diagnostics: { code?: string }[];
+		return (await held(res, 'validate_document')) as never;
+	}
+
+	it('links a validated document with its images, which the page and any operation open', async () => {
+		const document = '~~~\n$quill: pictured\n~~~\n\nBeside it ![A photo](photo.png)\n';
+		const attachments = { 'photo.png': PIXEL };
+		const { url } = await validated(guarded, { document, attachments });
+		const at = new URL(url!);
+		expect(at.origin).toBe(guarded.origin);
+
+		const kept = await fetch(new URL(`api/links/${at.hash.slice('#d='.length)}`, guarded));
+		expect(kept.headers.get('cache-control')).toBe('no-store');
+		const { stored, images } = (await kept.json()) as {
+			stored: string;
+			images: Record<string, string>;
 		};
-		expect(link.url).toBe(`https://forms.example.org/${link.fragment}`);
-		expect(link.diagnostics.map((d) => d.code)).toContain('validation::unknown_field');
-		const hash = new URLSearchParams(link.fragment.slice(1));
-		expect(hash.get('name')).toBe('A draft');
-		const { Document } = await init();
-		const opened = Document.fromStored(await decode(hash.get('doc')!, hash.get('id')!));
-		const sent = Document.parse(document);
-		try {
-			expect(opened.toMarkdown()).toBe(sent.toMarkdown());
-		} finally {
-			opened.free();
-			sent.free();
-		}
+		expect(Object.values(images)).toEqual([PIXEL]);
+		expect(stored).toContain(Object.keys(images)[0]);
+
+		const again = await validated(guarded, { document: url });
+		expect(again.document.markdown).toContain('Beside it');
+		expect(again.url).not.toBe(url);
+		const drawn = await post(guarded, 'api/render', { document: again.url, strict: true });
+		expect(drawn.status).toBe(200);
 	});
 
-	it('takes a link wherever it takes a document, and refuses a damaged one', async () => {
-		const markdown = '~~~\n$quill: showcase\n~~~\n\nFrom the API.\n';
-		const { url } = (await held(
-			await post(api, 'api/link', { document: markdown, name: 'A draft' }),
-			'link_document'
-		)) as { url: string };
-		const both = (await held(
-			await post(api, 'api/validate', { document: url }),
-			'validate_document'
-		)) as { document: { markdown: string } };
-		expect(both.document.markdown).toContain('From the API.');
-		expect((await post(api, 'api/render', { document: url })).status).toBe(200);
+	it('refuses a link whose document it does not hold', async () => {
+		const document = `${guarded.href}#d=AAAAAAAAAAAAAAAAAAAAAA`;
+		const res = await post(guarded, 'api/validate', { document });
+		expect(res.status).toBe(404);
+		expect(await code(res)).toBe('serve::link_expired');
+	});
 
-		const at = url.indexOf('doc=1.') + 12;
-		const wrong = url.slice(0, at) + (url[at] === 'A' ? 'B' : 'A') + url.slice(at + 1);
-		for (const document of [wrong, url.slice(0, at + 20)]) {
-			const res = await post(api, 'api/validate', { document });
-			expect(res.status).toBe(400);
-			expect(await code(res)).toBe('serve::link_damaged');
-		}
+	it('keeps no document where MCP is off', async () => {
+		expect((await validated(api, EMPTY)).url).toBeUndefined();
+		expect((await fetch(new URL('api/links/any', api))).status).toBe(404);
 	});
 
 	it('answers MCP where app.yaml turns it on: the operations but the render, by their own names', async () => {
@@ -309,9 +309,9 @@ describe('serve /api', () => {
 			};
 			await call('list_quills');
 			await call('get_quill', { quill: 'showcase' });
-			const { body: link } = await call('link_document', EMPTY);
-			expect(new URL(link.url as string).origin).toBe(guarded.origin);
-			const { body: verdict } = await call('validate_document', { document: link.url });
+			const { body: sent } = await call('validate_document', EMPTY);
+			expect(new URL(sent.url as string).origin).toBe(guarded.origin);
+			const { body: verdict } = await call('validate_document', { document: sent.url });
 			expect(verdict.ok).toBe(true);
 			expect((await call('validate_document', {})).isError).toBe(true);
 			expect((await call('get_quill', { quill: 'nope' })).isError).toBe(true);
@@ -319,19 +319,18 @@ describe('serve /api', () => {
 		}
 	});
 
-	it('builds a link on no forwarded value that is not a host or a web scheme', async () => {
-		for (const headers of [
-			{ 'x-forwarded-proto': 'javascript' },
-			{ 'x-forwarded-host': 'forms.example.org@elsewhere.example' },
-			{ 'x-forwarded-host': 'elsewhere.example/x?' }
-		] as Record<string, string>[]) {
-			const res = await fetch(new URL('api/link', api), {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', ...headers },
-				body: JSON.stringify({ quill: 'showcase', document: { fields: {} } })
-			});
-			const { url } = (await held(res, 'link_document')) as { url: string };
-			expect(new URL(url).origin, JSON.stringify(headers)).toBe(api.origin);
+	it('builds a link on the forwarded address, where it is a host and a web scheme', async () => {
+		for (const [headers, origin] of [
+			[
+				{ 'x-forwarded-host': 'forms.example.org', 'x-forwarded-proto': 'https' },
+				'https://forms.example.org'
+			],
+			[{ 'x-forwarded-proto': 'javascript' }, guarded.origin],
+			[{ 'x-forwarded-host': 'forms.example.org@elsewhere.example' }, guarded.origin],
+			[{ 'x-forwarded-host': 'elsewhere.example/x?' }, guarded.origin]
+		] as [Record<string, string>, string][]) {
+			const { url } = await validated(guarded, EMPTY, headers);
+			expect(new URL(url!).origin, JSON.stringify(headers)).toBe(origin);
 		}
 	});
 

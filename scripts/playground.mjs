@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import {
 	copyFileSync,
 	cpSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	readdirSync,
@@ -15,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromBuiltDir } from '@quillmark/quiver/node';
-import { init, isQuillmarkError } from '@quillmark/wasm';
+import { init } from '@quillmark/wasm';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYGROUND = join(ROOT, 'playground');
@@ -57,6 +58,9 @@ quillmark('build', '--config', join(PLAYGROUND, 'app.yaml'), '--out', OUT);
 cpSync(join(PLAYGROUND, 'static'), OUT, { recursive: true });
 copyFileSync(join(OUT, '404.html'), join(OUT, 'playground.html'));
 
+/** What `og.png` shows. */
+const INVOICE =
+	'An invoice in the live editor and as its finished page, beside the words: Data into Documents';
 const preview = (address, image, alt) => `<link rel="canonical" href="${address}" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="${address}" />
@@ -71,54 +75,60 @@ const page = readFileSync(index, 'utf8');
 if (!page.includes('</head>')) throw new Error(`${index} has no </head> to add the tags before`);
 writeFileSync(
 	index,
-	page.replace('</head>', () =>
-		preview(
-			SITE,
-			'og.png',
-			'An invoice in the live editor and as its finished page, beside the words: Data into Documents'
-		)
-	)
+	page.replace('</head>', () => preview(SITE, 'og.png', INVOICE))
 );
 
-// A document's own address: a page that forwards to the app with the document in the fragment.
-const { linkDocument } = await import('../packages/cli/dist/serve/operations.js');
-const core = await init();
-const { status, body } = await linkDocument(
-	{
-		quiver: await fromBuiltDir(join(OUT, 'quiver')),
-		isQuillmarkError,
-		parse: (markdown) => core.Document.parse(markdown)
-	},
-	{ document: readFileSync(join(PLAYGROUND, 'documents/charged-ieee.md'), 'utf8') }
-);
-if (status !== 200 || body.diagnostics.length > 0)
-	throw new Error(`charged-ieee.md: ${JSON.stringify(body, null, 2)}`);
-const TITLE = 'Typst’s charged-ieee sample paper in the Quillmark playground';
-const ABOUT =
-	'The sample paper from Typst’s charged-ieee template, in a live editor. Download it as PDF or Word.';
-const target = `/${body.fragment}`.replaceAll('&', '&amp;');
-writeFileSync(
-	join(OUT, 'charged-ieee.html'),
-	`<!doctype html>
+/** Write `/address`, a page that forwards to `target` in the app. */
+const forward = (address, target, { title, about, image, alt }) =>
+	writeFileSync(
+		join(OUT, `${address}.html`),
+		`<!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>${TITLE}</title>
-		<meta name="description" content="${ABOUT}" />
-		<meta property="og:title" content="${TITLE}" />
-		<meta property="og:description" content="${ABOUT}" />
-		${preview(
-			`${SITE}charged-ieee`,
-			'charged-ieee.png',
-			'Typst’s charged-ieee sample paper in the live editor and as its finished page, beside the words: Data into Documents'
-		)}
+		<title>${title}</title>
+		<meta name="description" content="${about}" />
+		<meta property="og:title" content="${title}" />
+		<meta property="og:description" content="${about}" />
+		${preview(`${SITE}${address}`, image, alt)}
 	<body>
-		<p><a href="${target}">Open the paper in the Quillmark playground</a></p>
+		<p><a href="${target}">Open it in the Quillmark playground</a></p>
 		<script>
 			location.replace(document.querySelector('a').href);
 		</script>
 	</body>
 </html>
 `
+	);
+
+for (const name of readdirSync(join(PLAYGROUND, 'quills'))) {
+	const words = name.replaceAll('_', ' ');
+	forward(name.replaceAll('_', '-'), `/?quill=${name}`, {
+		title: `${words[0].toUpperCase()}${words.slice(1)} in the Quillmark playground`,
+		about: `Write a${/^[aeiou]/.test(words) ? 'n' : ''} ${words} in a live editor. Download it as PDF or Word.`,
+		image: 'og.png',
+		alt: INVOICE
+	});
+}
+
+// The sample paper is a file at the address where the app asks for the document `#d=` names.
+await init();
+const quiver = await fromBuiltDir(join(OUT, 'quiver'));
+const paper = await quiver.getQuill('paper');
+const sample = paper.parse(readFileSync(join(PLAYGROUND, 'documents/charged-ieee.md'), 'utf8'));
+const diagnostics = [...sample.warnings, ...paper.validate(sample)];
+if (diagnostics.length > 0)
+	throw new Error(`charged-ieee.md: ${JSON.stringify(diagnostics, null, 2)}`);
+mkdirSync(join(OUT, 'api/links'), { recursive: true });
+writeFileSync(
+	join(OUT, 'api/links/charged-ieee'),
+	JSON.stringify({ stored: sample.toStored(), images: {} })
 );
+forward('charged-ieee', '/#d=charged-ieee', {
+	title: 'Typst’s charged-ieee sample paper in the Quillmark playground',
+	about:
+		'The sample paper from Typst’s charged-ieee template, in a live editor. Download it as PDF or Word.',
+	image: 'charged-ieee.png',
+	alt: 'Typst’s charged-ieee sample paper in the live editor and as its finished page, beside the words: Data into Documents'
+});
