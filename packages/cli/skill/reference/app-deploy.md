@@ -1,6 +1,6 @@
 # Deploy Quillmark App
 
-<!-- birdorbs/quillmark 1339cf15a29cb0865c5af8b57e8aaeecc1999546, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 2ff919bcd937797b2bdb6d25c0cfbbddb0dbaa05, docs/app/deploy.mdx, copied by scripts/references.mjs: change it there -->
 
 > Put Quillmark App where people can reach it: a static site on GitHub Pages, Netlify or Vercel, or quillmark serve on a Node host for the web page and the HTTP API.
 
@@ -21,7 +21,7 @@ npx quillmark check && npx quillmark build -o dist
 
 `build` writes the app, your quills and the theme into `dist/`. It works at a domain's root or a subpath with no base path to set; end a subpath's address with `/`.
 
-The app in `dist/` needs a web server: opened from disk, it is blank. To hand it to someone as a file instead, `build --single-file` writes one `index.html`, about 20 MB, that opens with a double-click. It has no **Copy link**.
+The app in `dist/` needs a web server: opened from disk, it is blank. To hand it to someone as a file instead, `build --single-file` writes one `index.html`, about 20 MB, that opens with a double-click.
 
 **GitHub Pages**
 
@@ -148,6 +148,7 @@ Only the API needs sizing. The app renders in each visitor's browser, after a do
 - Each worker holds about 170 MB at rest, and one render can grow it to about 2 GiB.
 - A worker that ends a job past 1.5 GiB, or passes the render timeout, is replaced. A document that exhausts the engine costs that worker and not the server.
 - Requests beyond the workers wait in a queue, and a full queue answers `503`.
+- On `SIGTERM` the server finishes the requests in hand, for up to `render_timeout_ms`, then exits. Give the platform's stop grace period at least that long: Docker's default is 10 seconds.
 
 Give the container roughly 1.5 GiB per worker plus the main process, and set the worker count to match:
 
