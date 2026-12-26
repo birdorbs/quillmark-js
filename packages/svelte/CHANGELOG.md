@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.59.1 - 2026-12-26
+
 ### Changed
 
 - **A switch stands as close under its label as a box does**, where the gap made the label read as a caption of the field above. On a touch screen the switch is the size a phone draws its own.
