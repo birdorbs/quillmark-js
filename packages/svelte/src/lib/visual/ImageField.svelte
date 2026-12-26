@@ -116,11 +116,16 @@
 				aria-label={src ? t.strings.imageReplace : t.strings.imageChoose}
 				onchange={chosen}
 			/>
-			<button type="button" class="qm-chip" onclick={() => fileEl?.click()}>
-				{src ? t.strings.imageReplace : t.strings.imageChoose}
+			<button
+				type="button"
+				class="qm-chip qm-tap-floor"
+				aria-label={src ? undefined : t.strings.imageChoose}
+				onclick={() => fileEl?.click()}
+			>
+				{src ? t.strings.imageReplace : `+ ${t.strings.imageChoose}`}
 			</button>
 			{#if src}
-				<button type="button" class="qm-chip" onclick={() => onCommit(undefined)}>
+				<button type="button" class="qm-chip qm-tap-floor" onclick={() => onCommit(undefined)}>
 					{t.strings.imageRemove}
 				</button>
 			{/if}
@@ -168,6 +173,15 @@
 	.qm-image-actions {
 		display: flex;
 		gap: var(--_qm-space);
+	}
+	/* Words on the field's own edge, at a box's gap under the label (`.qm-tap-floor`). */
+	.qm-image-actions .qm-chip {
+		padding: 0;
+		font-weight: var(--_qm-weight-mid);
+		line-height: var(--_qm-leading-tight);
+	}
+	.qm-image-actions {
+		gap: var(--_qm-space-3);
 	}
 	.qm-image-file {
 		position: absolute;

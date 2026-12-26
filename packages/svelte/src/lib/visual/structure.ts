@@ -255,6 +255,10 @@ export function textCap(f: QuillFieldSchema | undefined): TextCap | undefined {
 	return { max: f.max, trimEnd: kind?.type === 'text' && kind.shape === 'line' };
 }
 
+/** Whether a count is worth drawing: its cap a quarter or less away, reached or passed. */
+export const nearCap = (count: number, max: number): boolean =>
+	max - count <= Math.max(1, Math.floor(max / 4));
+
 /**
  * A scalar `default:` as the text an unset control holds, where it prints: as
  * declared, `undefined` for none, a blank or a non-scalar. A default of spaces prints

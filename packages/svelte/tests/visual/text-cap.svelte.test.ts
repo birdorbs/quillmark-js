@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A `text` or `richtext` field declaring `max:` holds its value to the cap at every
-// depth a prose leaf mounts, and a labelled one draws its count, which the leaf names
-// as its description: the carrier of a keystroke the cap refuses.
+// depth a prose leaf mounts, and near it a labelled one draws its count, which the leaf
+// names as its description: the carrier of a keystroke the cap refuses.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml, literal } from '../helpers/fixtures.js';
@@ -47,7 +47,7 @@ describe('a field declaring max:', () => {
 		const doc = load();
 		const mounted = mountEditor(probe(), doc);
 		const code = field(mounted.target, 'Code');
-		expect(count(code)).toBe('0 / 5');
+		expect(count(code)).toBeUndefined();
 
 		paste(leaf(code), 'abcdefgh');
 		expect(literal(doc.getStored('code'))).toBe('abcde');

@@ -117,6 +117,7 @@
 		declaredContent,
 		fieldTitle,
 		leafFlags,
+		nearCap,
 		pastedCell,
 		pastedGrid,
 		renderedBoolean,
@@ -278,7 +279,7 @@
 	}
 	const atCap = $derived(max != null && arr.length >= max);
 	/** The count draws once the cap is a quarter or less away, and always at it. */
-	const nearCap = $derived(max != null && max - arr.length <= Math.max(1, Math.floor(max / 4)));
+	const counted = $derived(max != null && nearCap(arr.length, max));
 	const routed = $derived(splitDeep(diagnostics));
 	const foot = $derived(
 		unrouted(routed, (step) => typeof step === 'number' && step >= 0 && step < arr.length)
@@ -923,14 +924,14 @@
 	): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (id === undefined) return focusEmpty();
+		// A pressed remove lands on a neighbour's rather than in its text, which would raise a
+		// phone's keyboard. Without the focus scroll: a table's is pinned, so it is in view where it
+		// stands, and the scroll the browser would make is to its unpinned place at the row's end.
+		if (fromRemove && (table || control !== 'object'))
+			return void rowEls[id]
+				?.querySelector<HTMLElement>('.qm-remove')
+				?.focus({ preventScroll: true });
 		if (table) {
-			// Without the focus scroll: the remove is pinned, so it is in view where it
-			// stands, and the scroll the browser would make is to its unpinned place at
-			// the row's end.
-			if (fromRemove)
-				return void rowEls[id]
-					?.querySelector<HTMLElement>('.qm-remove')
-					?.focus({ preventScroll: true });
 			const cells = cellEls[id];
 			if (column && cells) void cells.focusPath([column]);
 			else cells?.focus();
@@ -1461,11 +1462,11 @@
 			class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
 			bind:this={addEl}
 			aria-label={name}
-			aria-describedby={nearCap ? countId : undefined}
+			aria-describedby={counted ? countId : undefined}
 			disabled={atCap}
 			onclick={add}>{`+ ${words}`}</button
 		>
-		{#if max != null && nearCap}
+		{#if max != null && counted}
 			<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
 		{/if}
 	</span>
@@ -1641,6 +1642,7 @@
 		}
 	}
 	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
+		min-height: 0;
 		padding-inline: 0;
 		margin-inline-start: calc(-1 * var(--_qm-space));
 	}
