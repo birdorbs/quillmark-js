@@ -8,6 +8,10 @@
 
 - **A switch stands as close under its label as a box does**, where the gap made the label read as a caption of the field above. On a touch screen the switch is the size a phone draws its own.
 
+### Fixed
+
+- **The first tap on a field in iOS Safari puts the caret in it and opens the keyboard.** A text field with a description, a date and a table's cell each took a second tap.
+
 ## v0.59.0 - 2026-12-25
 
 ### New

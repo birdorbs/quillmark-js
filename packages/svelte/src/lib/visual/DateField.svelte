@@ -699,7 +699,7 @@
 	.qm-date-today[data-default] {
 		color: var(--_qm-ink-default);
 	}
-	.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] {
+	.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] > :global(*) {
 		opacity: 0;
 	}
 </style>
