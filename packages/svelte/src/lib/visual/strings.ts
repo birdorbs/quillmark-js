@@ -629,14 +629,13 @@ export function diagnosticText(
 	return (format ? format(d) : undefined) ?? (strings && builtIn(d, strings)) ?? d.message;
 }
 
-/** A value that is not `expected`, by the comma in it where that is what is wrong. */
+/** A value that is not `expected`, by its commas where they separate thousands: without them
+ *  `1,500` is the number meant, and `1,5` another one. */
 function misTyped(expected: string, value: string | undefined, strings: VisualStrings): string {
-	if ((expected === 'number' || expected === 'integer') && /^[^.]*,/.test(value ?? '')) {
-		const plain = value!.replace(/,/g, '').trim();
-		const n = Number(plain);
-		if (plain && (expected === 'integer' ? Number.isInteger(n) : Number.isFinite(n)))
-			return strings.diagNumberComma(plain);
-	}
+	const entry = value?.trim() ?? '';
+	const grouped = /^[+-]?\d{1,3}(?:,\d{3})+(\.\d+)?$/.exec(entry);
+	if (grouped && (expected === 'number' || (expected === 'integer' && !grouped[1])))
+		return strings.diagNumberComma(entry.replaceAll(',', ''));
 	return strings.diagTypeMismatch(expected);
 }
 
