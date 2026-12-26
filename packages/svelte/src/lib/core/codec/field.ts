@@ -95,6 +95,7 @@ import { listPastePlugin } from './list-paste.js';
 import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
+import { cutSection, joinSection, sectionPlugin, type SectionCut } from './sections.js';
 import { undoStepPlugin } from './undo.js';
 import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
@@ -163,6 +164,9 @@ export interface CreateFieldOpts {
 	onHold?(held: boolean): void;
 	/** Suppress the markdown-shorthand input rules. */
 	noInputRules?: boolean;
+	/** `# ` typed at the head of a paragraph: true where the caller starts a card there, and the
+	 *  leaf then edits nothing. Absent or false leaves the shorthand a heading (`sections.ts`). */
+	onSection?(cut: SectionCut): boolean;
 	/**
 	 * The island chrome's wording, read live so a locale swap re-renders. Absent leaves the
 	 * package's English.
@@ -304,6 +308,9 @@ export interface FieldController {
 	focus(): void;
 	/** The current stored content for this addr (for tests / reconcile). */
 	getContent(): Content;
+	/** This body with a card's title and body after it, and the offset they start at; nothing is
+	 *  written (`sections.ts`). */
+	joined(title: Content, body: Content): { content: Content; caret: number };
 	/**
 	 * Insert an identity anchor `id` over content offsets `[pos, end)`, a point where `end` is
 	 * absent. It folds into the plugin's set and commits with the next change. The id is
@@ -922,6 +929,14 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
+					...(block && opts.onSection
+						? [
+								sectionPlugin((now) => {
+									const cut = cutSection(now, readAnchors());
+									return !!cut && opts.onSection!(cut);
+								})
+							]
+						: []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
@@ -1250,6 +1265,15 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		},
 		getContent(): Content {
 			return readLeaf(reader, addr);
+		},
+		joined(title: Content, body: Content) {
+			return joinSection(
+				view.state.doc,
+				readAnchors(),
+				decode(title, schema),
+				decode(body, schema),
+				anchorsFromContent(body)
+			);
 		},
 		insertAnchor(id: string, pos: number, end: number = pos): void {
 			// A text field carries no anchors (§Inline mode), and a held one commits nothing.

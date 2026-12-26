@@ -17,6 +17,7 @@ For Quillmark 0.155, where every card has a title of its own.
 
 ### New
 
+- **Sections read as headings.** In a quill whose one card kind is a title and a body, a card shows no kind over its title and no add on its divider. Typing `# ` at the start of a paragraph begins a new card with the text under it, Backspace at the start of a title joins the card to the one before, and Enter in a title goes to the text.
 - **The document's title is typed at the top of the page**, where the quill declares one.
 
 ### Changed

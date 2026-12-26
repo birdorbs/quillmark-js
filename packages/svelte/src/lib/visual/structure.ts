@@ -1112,6 +1112,15 @@ export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 	return cardSchema === undefined || cardSchema.body != null;
 }
 
+/** The kind whose cards are the sections of one text, in a quill that has one: its only kind, with a
+ *  title the page prints and a body, and no field between them. */
+export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): string | undefined {
+	const kinds = Object.keys(schema).filter((kind) => kind !== 'main');
+	const only = kinds.length === 1 ? schema[kinds[0]!] : undefined;
+	const fields = Object.keys(only?.fields ?? {});
+	return only?.body != null && fields.length === 1 && fields[0] === TITLE ? kinds[0] : undefined;
+}
+
 // ── Session identity ─────────────
 // Cards are positional in the content and `doc.cards` re-allocates on each read,
 // so a stable card-instance key cannot be the card object (a fresh object every

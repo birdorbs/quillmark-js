@@ -33,6 +33,7 @@
 	import CardControls from './CardControls.svelte';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import { review } from './review.svelte.js';
+	import type { SectionCut } from '../core/codec/index.js';
 
 	/** The per-card operation bundle the VisualEditor builds (all resolve id→index lazily). */
 	interface CardOps {
@@ -45,6 +46,11 @@
 		drafted: (name: string, value: unknown) => boolean;
 		move: (dir: -1 | 1) => void;
 		remove: () => void;
+		/** Start a card at the paragraph `cut` names; false where the document's cards are no
+		 *  sections. */
+		split: (cut: SectionCut) => boolean;
+		/** Take this card into the one before it; false with none to take it. */
+		join: () => boolean;
 		retype: (kind: string) => void;
 		diagFor: (field?: string) => Diagnostic[] | undefined;
 		/** Consumer enum-option policy for a field, or for an enum `steps` down inside it;
@@ -59,6 +65,9 @@
 		isFirst: boolean;
 		isLast: boolean;
 		kinds: string[];
+		/** The card is a section of one text (`sectionKind`): its kind goes unsaid, and Enter and
+		 *  Backspace cross its title's edges. */
+		section?: boolean;
 		ops: CardOps;
 		enumDisallowed?: 'hide' | 'disable';
 		onFocus?: (addr: Addr, steps?: readonly PathStep[]) => void;
@@ -79,6 +88,7 @@
 		isFirst,
 		isLast,
 		kinds,
+		section = false,
 		ops,
 		enumDisallowed,
 		onFocus,
@@ -98,7 +108,9 @@
 
 	/** Whether the header names the card's kind over its title: once the title says something
 	 *  else. A stand-in made of the kind's name says it already. */
-	const kindApart = $derived(!card.isMain && (card.standInPrints || card.title.trim() !== ''));
+	const kindApart = $derived(
+		!card.isMain && !section && (card.standInPrints || card.title.trim() !== '')
+	);
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
 	let entered = $state<boolean>();
@@ -112,6 +124,21 @@
 		if (e.button !== 0 || (e.target as HTMLElement).closest('.ProseMirror, button')) return;
 		e.preventDefault();
 		e.currentTarget.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
+	}
+	function onHeaderKeydown(e: KeyboardEvent): void {
+		if (!section || !title || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey)
+			return;
+		if (!(e.target as HTMLElement).closest('.ProseMirror')) return;
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			e.stopPropagation();
+			leaves?.prose(ops.leafKey(undefined))?.setCaret(0);
+		} else if (e.key === 'Backspace') {
+			const at = leaves?.prose(ops.leafKey(title.name))?.selectionRange();
+			if (!at || at.from !== 0 || at.to !== 0 || !ops.join()) return;
+			e.preventDefault();
+			e.stopPropagation();
+		}
 	}
 	let bodyField = $state<ProseField | undefined>(undefined);
 	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
@@ -246,6 +273,7 @@
 				onfocusin={() => (entered ??= kindApart)}
 				onfocusout={onHeaderFocusout}
 				onmousedown={onHeaderMousedown}
+				onkeydowncapture={onHeaderKeydown}
 				{@attach stuckHeader}
 			>
 				{#if title}{@render titleLeaf(title)}{/if}
@@ -349,6 +377,7 @@
 						{doc}
 						{quill}
 						addr={ops.makeAddr(undefined)}
+						onSection={ops.split}
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}

@@ -11,6 +11,7 @@
 		type FieldController,
 		type RefMenuState,
 		type RefScope,
+		type SectionCut,
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
@@ -78,6 +79,8 @@
 		/** A commit landed on this leaf: the prose change lane. */
 		onChange?: (addr: Addr) => void;
 		onError?: EditorErrorHandler;
+		/** `# ` starts a card here (`createField`). */
+		onSection?: (cut: SectionCut) => boolean;
 		/** The editor's leaf registry (`leaves.ts`). Registering the controller is what
 		 *  makes this leaf a caret target and not merely a focus one. */
 		leaves?: LeafRegistry;
@@ -110,6 +113,7 @@
 		onCaretMove,
 		onChange,
 		onError,
+		onSection,
 		leaves,
 		diagnostics
 	}: Props = $props();
@@ -207,6 +211,7 @@
 				onCaretMove,
 				onChange,
 				onError,
+				onSection: onSection && ((cut) => onSection(cut)),
 				heldNoteId: heldId,
 				onHold: (next) => {
 					held = next;

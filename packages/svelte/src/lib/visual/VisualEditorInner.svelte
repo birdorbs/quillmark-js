@@ -51,6 +51,7 @@
 	import type {
 		Addr,
 		Card as CardData,
+		Content,
 		Diagnostic,
 		Document,
 		PathStep,
@@ -93,6 +94,7 @@
 		type LeafProjection,
 		type LeafViews
 	} from '../core/codec/index.js';
+	import type { SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
 		controlKind,
@@ -108,6 +110,7 @@
 		titleFirst,
 		humanize,
 		placeCardInto,
+		sectionKind,
 		bodyEnabled,
 		provenanceMap,
 		resolvedByCardIndex,
@@ -274,6 +277,7 @@
 	}
 
 	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'main'));
+	const sections = $derived(sectionKind(schemaOf(quill)));
 
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
 	// offers on the same toast a card's does.
@@ -1367,6 +1371,98 @@
 		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), { card: true });
 		if (held) void focusAfterRemove(i);
 	}
+	/** Write card `at`'s body whole, its leaf reading it back outside its own history. */
+	function writeBody(at: number, content: Content): void {
+		doc.replace({ card: doc.cardId(at) }, content);
+		leaves.prose(fieldKeyToString({ card: cardIds[at] }))?.applyExternal();
+	}
+	/** Put the caret at `pos` in a prose leaf of card `id` once the tree has drawn it. */
+	async function caretIn(id: CardId, field: string | undefined, pos: number): Promise<void> {
+		if (!(await span.resumes(tick()))) return;
+		leaves.prose(fieldKeyToString({ card: id, field }))?.setCaret(pos);
+	}
+	/** Start a section at the paragraph `cut` names, holding the text under it. ⌘Z puts the text
+	 *  back with the `# ` literal, as a shorthand's undo does. */
+	function splitCard(id: CardId, cut: SectionCut): boolean {
+		const at = cardIndexOf(id);
+		if (!sections || at < 0) return false;
+		const seeded = quill.seedCard(sections, doc.seedOverlay(sections));
+		if (!seeded) return false;
+		const before = doc.card(at).body;
+		try {
+			writeBody(at, cut.before);
+			doc.unchecked.insertCard({ ...seeded, title: cut.title, body: cut.after }, at + 1);
+		} catch (e) {
+			writeBody(at, before);
+			reportError(onError, {
+				code: 'card-op-failed',
+				severity: 'error',
+				message: `starting a ${sections} card failed: ${errorMessage(e)}`,
+				cause: e
+			});
+			return false;
+		}
+		const added = seq.next();
+		setCards([...cardIds.slice(0, at + 1), added, ...cardIds.slice(at + 1)]);
+		bump('structure', added, at + 1, { op: 'insert', at: at + 1 });
+		proseChanged({ card: at });
+		void caretIn(added, TITLE, 0);
+		undo.offer(
+			'',
+			() => {
+				const now = cardIndexOf(added);
+				const from = cardIndexOf(id);
+				if (now < 0 || from < 0) return;
+				doc.removeCard(now);
+				setCards(cardIds.filter((x) => x !== added));
+				forget(added);
+				writeBody(from, cut.literal);
+				bump('structure', added, undefined, { op: 'remove', at: now });
+				proseChanged({ card: from });
+				void caretIn(id, undefined, cut.caret);
+			},
+			{ standing: true, quiet: true }
+		);
+		return true;
+	}
+	/** Take section `id` into the one before it, its title a paragraph. */
+	function joinCard(id: CardId): boolean {
+		const at = cardIndexOf(id);
+		const prev = cardIds[at - 1];
+		if (!sections || at < 1 || prev === undefined) return false;
+		if (doc.card(at).kind !== sections || doc.card(at - 1).kind !== sections) return false;
+		const leaf = leaves.prose(fieldKeyToString({ card: prev }));
+		if (!leaf) return false;
+		const card = doc.card(at);
+		const before = doc.card(at - 1).body;
+		const { content, caret } = leaf.joined(
+			card.title ?? { text: '', blocks: [{ id: 'b0', kind: 'para' }] },
+			card.body
+		);
+		doc.removeCard(at);
+		setCards(cardIds.filter((x) => x !== id));
+		forget(id);
+		writeBody(at - 1, content);
+		bump('structure', id, undefined, { op: 'remove', at });
+		proseChanged({ card: at - 1 });
+		void caretIn(prev, undefined, caret);
+		undo.offer(
+			'',
+			() => {
+				const i = cardIndexOf(prev);
+				if (i < 0) return;
+				writeBody(i, before);
+				placeCardInto(doc, card, i + 1);
+				const back = seq.next();
+				setCards([...cardIds.slice(0, i + 1), back, ...cardIds.slice(i + 1)]);
+				bump('structure', back, i + 1, { op: 'insert', at: i + 1 });
+				proseChanged({ card: i });
+				void caretIn(back, TITLE, 0);
+			},
+			{ standing: true, quiet: true }
+		);
+		return true;
+	}
 	/** The removals not yet restored, each the place its step puts it back (`removed.ts`). */
 	const removed = removedCards<ReturnType<typeof doc.card>>();
 	/** The removal's undo: the card back beside the neighbours it left, under a fresh session
@@ -1533,6 +1629,8 @@
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
 			remove: () => removeCardById(id),
+			split: (cut: SectionCut) => !isMain && splitCard(id, cut),
+			join: () => joinCard(id),
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
 			enumAllowed: (field: string, value: string, steps?: readonly PathStep[]) =>
@@ -2439,6 +2537,7 @@
 					isFirst={i === 0}
 					isLast={i === model.cards.length - 1}
 					{kinds}
+					section={c.kind === sections}
 					ops={opsFor(c.id, false)}
 					{enumDisallowed}
 					onFocus={handleFocus}
@@ -2547,8 +2646,11 @@
 {#snippet seam(atIndex: number)}
 	{@const marked = atIndex === model.cards.length}
 	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	<div class={['qm-add-card', { 'qm-add-card-marked': marked }]}>
-		{#if kinds.length === 1}
+	{@const bare = !marked && sections !== undefined}
+	<div class={['qm-add-card', { 'qm-add-card-marked': marked, 'qm-add-card-bare': bare }]}>
+		{#if bare}
+			<!-- A section starts where `# ` is typed. -->
+		{:else if kinds.length === 1}
 			<button
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
@@ -2925,6 +3027,9 @@
 		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
+	}
+	.qm-add-card-bare {
+		min-height: calc(2 * var(--_qm-space-3));
 	}
 	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
 	 one thing that says a card can start here.
