@@ -2472,7 +2472,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="qm-editor {className ?? ''}"
-	class:qm-of-sections={sections !== undefined}
 	{style}
 	data-qm-root
 	bind:this={rootEl}
@@ -3047,10 +3046,6 @@
 		inset-block-start: calc(50% - var(--_qm-border-width) / 2);
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
-	}
-	/* Sections are one text, so each ends where its words do. */
-	.qm-of-sections {
-		--_qm-paper-lines: 1;
 	}
 	.qm-add-card-bare {
 		min-height: 0;
