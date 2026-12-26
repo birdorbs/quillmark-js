@@ -8,6 +8,8 @@ The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quil
 
 `app.yaml` turns `web.save` off, so a first-time visitor meets the live editor, its page and a picker over the four quills, and the site keeps nothing they type.
 
-`static/404.html` forwards an address the playground does not serve to its front page with the query and the fragment, which can carry a document. The build lays it as `playground.html` too, an address linked from outside the repository.
+`static/404.html` forwards an address the playground does not serve to its front page with the query and the fragment, which can name a document. The build lays it as `playground.html` too, an address linked from outside the repository.
 
-[play.quillmark.dev/charged-ieee](https://play.quillmark.dev/charged-ieee) opens the paper on `documents/charged-ieee.md`, the sample paper of Typst's [charged-ieee](https://typst.app/universe/package/charged-ieee) template, which is MIT-0. The build writes the page that forwards there and fails when the document no longer fits the quill. The sample's figure is left out, since a link carries no picture.
+Each quill has an address of its own, `/invoice`, `/letter`, `/paper` and `/status-report`: a page the build writes that forwards to the app on that quill's example.
+
+[play.quillmark.dev/charged-ieee](https://play.quillmark.dev/charged-ieee) opens `paper` on a second document, `documents/charged-ieee.md`: the sample paper of Typst's [charged-ieee](https://typst.app/universe/package/charged-ieee) template, which is MIT-0, without its figure. It forwards to `/#d=charged-ieee`, and the build writes the document to `api/links/charged-ieee`, the file the app fetches for that link. The build fails when the document no longer fits the quill.
