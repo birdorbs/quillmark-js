@@ -11,6 +11,7 @@
 ### Fixed
 
 - **A number typed with both marks is read**: `1,250.50`, `1.250,50` and `1,000,000`. They were refused, and the advice for the second was a thousandth of it. `1,500` alone still reads two ways and is refused.
+- **The advice to leave out a comma is given only where it separates thousands.** A stored `1,5` was answered with 15.
 - **`focusField` on a list or an object with an entry to fix lands on that entry**, where it went to the first cell. A landing on a cell past a table's edge scrolls the table to it.
 - **A long dropdown fits the room it opens in**, where its first options could stand out of reach.
 - **Typing in the first column of a table brings the column fully into view.**

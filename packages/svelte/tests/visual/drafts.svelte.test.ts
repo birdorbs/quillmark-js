@@ -134,6 +134,17 @@ describe('a container holding a value its writer refuses', () => {
 		expect(said()[0]).toBe(diagInside('Count', diagTypeMismatch('integer')));
 	});
 
+	it('advises leaving a comma out only where it separates thousands', () => {
+		const { diagTypeMismatch, diagNumberComma } = DEFAULT_VISUAL_STRINGS;
+		const said = (value: string) => {
+			const { target } = open(`box: { count: "${value}" }`);
+			return field(target, 'Box').querySelector('.qm-diag-line')?.textContent;
+		};
+		expect(said('1,500')).toBe(diagNumberComma('1500'));
+		expect(said('1,5')).toBe(diagTypeMismatch('integer'));
+		expect(said('1,500.5')).toBe(diagTypeMismatch('integer'));
+	});
+
 	it('takes the focus to the cell at fault, and to the first once none is', async () => {
 		const { target, editor } = open('rows: [{ title: a, count: 1 }, { title: b, count: 2 }]');
 		const rows = field(target, 'Rows');
