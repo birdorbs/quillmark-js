@@ -78,8 +78,10 @@ describe('typed text and the value it is', () => {
 	it('clears on empty text, and refuses text that is no number', () => {
 		expect(valueOf('text', '')).toEqual({ clear: true });
 		expect(valueOf('number', '  ')).toEqual({ clear: true });
-		for (const text of ['twelve', '0x10', '1e3', '1.2.3'])
+		for (const text of ['twelve', '0x10', '1e3', '1.2.3', '1,500'])
 			expect(valueOf('number', text)).toEqual({ refused: true });
+		expect(valueOf('number', '1,5')).toEqual({ value: 1.5 });
+		expect(valueOf('number', '1,250.50')).toEqual({ value: 1250.5 });
 		expect(valueOf('number', ' -1.50 ')).toEqual({ value: -1.5 });
 	});
 });

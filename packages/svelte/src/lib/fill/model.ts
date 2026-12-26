@@ -1,6 +1,7 @@
 // Fill's rules, as pure functions over `session.widgets()` and the schema: which boxes are one
 // stop, the order a reader meets them in, the door each opens by, and how typed text is a value.
 import type { QuillFieldSchema, Widget } from '@quillmark/wasm';
+import { plainMarks } from '../core/number.js';
 
 /**
  * How a stop takes an answer. A rule over the widget and the schema leaf it binds, never the
@@ -103,7 +104,8 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 export function valueOf(typed: Typed, text: string): Written {
 	if (typed === 'number') {
 		if (text.trim() === '') return { clear: true };
-		return NUMBER.test(text.trim()) ? { value: Number(text) } : { refused: true };
+		const plain = plainMarks(text.trim());
+		return NUMBER.test(plain) ? { value: Number(plain) } : { refused: true };
 	}
 	if (typed === 'date') return text.trim() === '' ? { clear: true } : { value: text.trim() };
 	if (text === '') return { clear: true };
