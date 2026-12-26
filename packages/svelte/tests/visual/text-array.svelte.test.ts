@@ -167,7 +167,6 @@ describe('an array of richtext loaded from markdown', () => {
 	it('mounts authored-string elements as prose rows, with emphasis lowered', () => {
 		const doc = core.Document.parse(`~~~
 $quill: showcase@1.0.0
-$kind: main
 title: Probe
 keywords:
   - Dominion Fleet Intelligence, 2504, *Char Orbital Reconnaissance Summary*

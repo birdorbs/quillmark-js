@@ -99,8 +99,8 @@ export function proposalsBetween(
 		now: Card,
 		answerAt: number | undefined
 	): void => {
-		const before = fieldValues(was.payloadItems);
-		const after = fieldValues(now.payloadItems);
+		const before = fieldValues(was);
+		const after = fieldValues(now);
 		const fields = schema?.fields ?? {};
 		for (const name of keysOf(fields, before, after)) {
 			const f = fields[name] as QuillFieldSchema | undefined;

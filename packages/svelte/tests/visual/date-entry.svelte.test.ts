@@ -37,7 +37,7 @@ function open(
 	target: HTMLElement;
 	hostWrites: (due: string) => void;
 } {
-	const doc = Q.parse(`~~~\n$quill: dates@1.0.0\n$kind: main\n${line}\n~~~\n`);
+	const doc = Q.parse(`~~~\n$quill: dates@1.0.0\n${line}\n~~~\n`);
 	const { target, editor } = mountEditor(Q, doc, props);
 	const hostWrites = (due: string) => {
 		Q.writer(doc).set('due', due);

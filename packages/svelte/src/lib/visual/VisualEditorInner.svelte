@@ -47,13 +47,13 @@
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
 	import { focusModality } from '../core/modality.js';
-	import { schemaOf } from '../core/schema.js';
+	import { schemaOf, TITLE } from '../core/schema.js';
 	import type {
 		Addr,
+		Card as CardData,
 		Diagnostic,
 		Document,
 		PathStep,
-		PayloadItem,
 		QuillFieldSchema,
 		Resolved
 	} from '@quillmark/wasm';
@@ -97,15 +97,14 @@
 		IdSeq,
 		controlKind,
 		isContainer,
-		shortCell,
 		takesLines,
 		schemaAt,
 		cardSections,
-		cardTitle,
 		kindTitle,
 		fieldValues,
 		fieldTitle,
-		titleFieldOf,
+		titleDefault,
+		titleOf,
 		titleFirst,
 		humanize,
 		placeCardInto,
@@ -147,7 +146,6 @@
 	let {
 		doc,
 		quill,
-		titleFields,
 		onActiveLeafChange,
 		onFocusLeave,
 		onCaretMove,
@@ -266,7 +264,7 @@
 	/** The field's value as the document holds it, read anew. */
 	function storedValue(id: CardId, isMain: boolean, name: string): unknown {
 		const at = isMain ? 0 : cardIndexOf(id);
-		return at < 0 ? undefined : fieldValues((isMain ? doc.main : doc.card(at)).payloadItems)[name];
+		return at < 0 ? undefined : fieldValues(isMain ? doc.main : doc.card(at))[name];
 	}
 	/** The field's value as its control is handed it, read anew. */
 	function fieldValue(id: CardId, isMain: boolean, name: string): unknown {
@@ -338,21 +336,15 @@
 		const shown = isMain ? standing.main : standing.cards[at];
 		if (!running || value === undefined || !shown || !Object.hasOwn(shown.values, name))
 			return rederive();
-		const fresh = fieldValues((isMain ? doc.main : doc.card(at)).payloadItems);
-		const cardSchema = schemaOf(quill)[isMain ? 'main' : shown.kind];
+		const fresh = fieldValues(isMain ? doc.main : doc.card(at));
 		patched = {
 			...patched,
 			[id]: {
 				...shown,
-				values: { ...shown.values, [name]: fresh[name] },
-				titlePlaceholder: cardTitle(cardSchema, shown.kind, fresh, undefined, shown.titleField)
+				title: titleText(fresh[TITLE]),
+				values: { ...shown.values, [name]: fresh[name] }
 			}
 		};
-		if (id in liveTitles) {
-			const titles = { ...liveTitles };
-			delete titles[id];
-			liveTitles = titles;
-		}
 		clearTimeout(rest);
 		rest = setTimeout(() => {
 			if (span.alive) rederive();
@@ -637,15 +629,8 @@
 	} {
 		const { add } = item;
 		const schema = schemaOf(quill)[add.kind];
-		const values = fieldValues(add.payloadItems);
-		const named = (add.ext?.editor as { title?: unknown } | undefined)?.title;
-		const title = cardTitle(
-			schema,
-			add.kind,
-			values,
-			typeof named === 'string' ? named : undefined,
-			titleFieldOf(schema, add.kind, titleFields)
-		);
+		const { [TITLE]: named, ...values } = fieldValues(add);
+		const title = titleText(named).trim() || kindTitle(schema, add.kind);
 		const words = { on: merged.reviewOn, off: merged.reviewOff };
 		const fields = Object.entries(values).flatMap(([key, v]) => {
 			const value = reviewText(v, words);
@@ -1099,53 +1084,35 @@
 		onChange?.({ source: 'prose', cardId, path: pathFor(plain) });
 	}
 
-	/** A header named by the card's own values, after a prose commit to one that can name
-	 *  it: the one piece of the model that lane moves, held beside the model and dropped
-	 *  on the next bump, which rebuilds it from the document. The card is read only for its
-	 *  title field, or for a one-line prose field of a kind declaring no `title`
-	 *  (`cardTitle`). */
+	/** The titles typed since the last derive, by session key: the one piece of the model a prose
+	 *  commit moves, held beside it and dropped on the next bump, which reads the document. */
 	let liveTitles = $state<Record<CardId, string>>({});
-	function refreshTitle(addr: Addr, cardId: CardId): void {
-		const { card: at, field } = addr;
-		if (typeof at !== 'number' || field == null) return;
-		const shown = model.cards[at];
-		const cardSchema = shown && schemaOf(quill)[shown.kind];
-		if (!cardSchema) return;
-		if (shown.titleField === undefined ? cardSchema.title?.trim() : shown.titleField !== field)
-			return;
-		const sub = Object.hasOwn(cardSchema.fields, field) ? cardSchema.fields[field] : undefined;
-		if (!sub || !shortCell(sub)) return;
-		liveTitles = {
-			...liveTitles,
-			[cardId]: cardTitle(
-				cardSchema,
-				shown.kind,
-				fieldValues(doc.card(at).payloadItems),
-				undefined,
-				shown.titleField
-			)
-		};
+	function refreshTitle({ card: at, field }: Addr, cardId: CardId): void {
+		if (field !== TITLE || typeof at !== 'number') return;
+		liveTitles = { ...liveTitles, [cardId]: titleText(doc.card(at).title) };
 	}
-	/** Each card's automatic title. A card its kind alone names is told from the others of the
-	 *  kind by its place among them, from the second on. */
-	const autoTitles = $derived.by(() => {
+	/** Each card's place among those of its kind, from 1. */
+	const places = $derived.by(() => {
 		const seen = new Map<string, number>();
 		return new Map(
 			model.cards.map((c) => {
 				const n = (seen.get(c.kind) ?? 0) + 1;
 				seen.set(c.kind, n);
-				const title = liveTitles[c.id] ?? c.titlePlaceholder;
-				const alike = n > 1 && title === kindTitle(schemaOf(quill)[c.kind], c.kind);
-				return [c.id, alike ? merged.cardNumbered(title, n) : title];
+				return [c.id, n];
 			})
 		);
 	});
+	/** `c` with the title as typed, and a stand-in that tells it from the others of its kind, from
+	 *  the second on. */
 	function titled(c: CardModel): CardModel {
-		const title = autoTitles.get(c.id) ?? c.titlePlaceholder;
-		return title === c.titlePlaceholder ? c : { ...c, titlePlaceholder: title };
+		const title = liveTitles[c.id] ?? c.title;
+		const n = places.get(c.id) ?? 1;
+		const standIn = c.standInPrints || n < 2 ? c.standIn : merged.cardNumbered(c.standIn, n);
+		return title === c.title && standIn === c.standIn ? c : { ...c, title, standIn };
 	}
 	function nameOf(c: CardModel): string {
-		return c.titleOverride || titled(c).titlePlaceholder;
+		const { title, standIn } = titled(c);
+		return title.trim() || standIn;
 	}
 
 	// ── Commit routing ──────────────────────────────────────────────────────────
@@ -1315,7 +1282,8 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its first field, else its body, else its title.
+	 * Focus the card the strip just added: its first field past the title, which a card can do
+	 * without, else its body, else its title.
 	 *
 	 * After the centring scroll has run rather than beside it: a control's `focus()`
 	 * takes the browser's own scroll, which cuts a smooth one short wherever it had
@@ -1332,7 +1300,8 @@
 		const at = cardIndexOf(id);
 		const shown = model.cards[at];
 		if (!shown) return;
-		const first = (shown.sections.find((s) => s.group == null) ?? shown.sections[0])?.fields[0];
+		const past = titleOf(shown.sections) ? shown.sections.slice(1) : shown.sections;
+		const first = (past.find((s) => s.group == null) ?? past[0])?.fields[0];
 		const path = first || shown.hasBody ? pathFor({ card: at, field: first?.name }) : undefined;
 		const found = path && (await revealLeaf(path));
 		if (found) await land(found, undefined);
@@ -1485,17 +1454,8 @@
 			});
 		}
 	}
-	/** A title's blur can fire as the surface is torn down, against a document that may be
-	 *  freed. */
-	function renameCardById(id: string, title: string): void {
-		if (!span.alive) return;
-		const i = cardIndexOf(id);
-		if (i < 0) return;
-		patchEditorExt(doc, { card: i }, { title });
-		bump('structure', id, i);
-	}
-	/** The only write tips make. `undefined` drops the key while `title` and any later
-	 *  sibling ride through; `ext.ts` holds why that matters. */
+	/** The only write tips make. `undefined` drops the key while any sibling rides through;
+	 *  `ext.ts` holds why that matters. */
 	function dismissTips(): void {
 		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
 		// Document-level chrome, not a leaf's: no addr, as for a card removal, and no
@@ -1574,7 +1534,6 @@
 			move: (dir: -1 | 1) => moveCardById(id, dir),
 			remove: () => removeCardById(id),
 			retype: (kind: string) => retypeCardById(id, kind),
-			rename: (title: string) => renameCardById(id, title),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
 			enumAllowed: (field: string, value: string, steps?: readonly PathStep[]) =>
 				enumOptionAllowed?.(makeAddr(id, isMain, field), value, steps) ?? true
@@ -1586,17 +1545,12 @@
 		id: string,
 		isMain: boolean,
 		kind: string,
-		card: {
-			payloadItems: readonly PayloadItem[];
-			ext?: Record<string, unknown>;
-		},
+		card: Pick<CardData, 'title' | 'payloadItems'>,
 		cardSchema: Parameters<typeof cardSections>[0] | undefined,
 		rows: ResolvedCardRows
 	): CardModel {
-		const values = fieldValues(card.payloadItems);
-		const titleField = titleFieldOf(cardSchema, kind, titleFields);
-		const sections = cardSchema ? titleFirst(cardSections(cardSchema), titleField) : [];
-		const extEditor = card.ext?.editor as { title?: string } | undefined;
+		const sections = cardSchema ? titleFirst(cardSections(cardSchema)) : [];
+		const printed = titleDefault(cardSchema);
 		const hasBody = bodyEnabled(cardSchema);
 		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
@@ -1605,11 +1559,11 @@
 			kind,
 			// `main` always resolves `schema.main`, so it is never unschemable.
 			unschemable: !isMain && !cardSchema,
-			titleField,
-			titleOverride: titleField === undefined ? (extEditor?.title ?? '') : '',
-			titlePlaceholder: cardTitle(cardSchema, kind, values, undefined, titleField),
-			values,
-			provenance: provenanceMap(rows.fields),
+			title: titleText(card.title),
+			standIn: printed ?? kindTitle(cardSchema, isMain ? (quill.metadata.name ?? kind) : kind),
+			standInPrints: printed !== undefined,
+			values: fieldValues(card),
+			provenance: provenanceMap(rows),
 			sections,
 			hasBody,
 			// The body ghosts its resolved `default:` exactly as a scalar does, and falls
@@ -1656,6 +1610,7 @@
 			tips: tipsChannel((main.ext?.editor as { tips?: unknown } | undefined)?.tips),
 			main: buildCard('main', true, 'main', main, schema.main, {
 				fields: resolved?.main.fields ?? [],
+				title: resolved?.main.title ?? null,
 				body: resolved?.main.body ?? null
 			}),
 			cards: cards.map((c, i) =>

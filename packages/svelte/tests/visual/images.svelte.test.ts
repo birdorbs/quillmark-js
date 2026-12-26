@@ -100,7 +100,7 @@ function stray(): AttachmentStore {
 	};
 }
 const answering = (...lines: string[]) =>
-	['~~~', '$quill: pictured@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
+	['~~~', '$quill: pictured@1.0.0', ...lines, '~~~', ''].join('\n');
 const stored = (name: string): unknown =>
 	q
 		.reader(doc)

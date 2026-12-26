@@ -175,7 +175,6 @@ Whether a reference names anything is the engine's answer, so the editor needs e
 | How it looks, light and dark included  | [THEMING.md](THEMING.md)                                                                             |
 | Size and place                         | The `class` and `style` props                                                                        |
 | The cards of one kind                  | `[data-qm-card="<kind>"]` in your CSS                                                                |
-| Which field a card is titled by        | `titleFields`, kind to field name. The field is drawn as the card's heading, out of its section      |
 | The words on screen, or their language | `strings`, on each component. Screen readers read some of them, so translate them all                |
 | The text of an error                   | `formatDiagnostic`                                                                                   |
 | Which options of a choice are offered  | `enumOptionAllowed` and `enumDisallowed`                                                             |

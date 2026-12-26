@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // A real quill, drawn (fixtures/README.md).
 import { describe, it, expect, afterEach } from 'vitest';
+import { schemaOf } from '$lib/core/schema';
 import { quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -14,7 +15,7 @@ describe('the shipped quill on the surface', () => {
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
 
-		const schema = q.schema;
+		const schema = schemaOf(q);
 		// The seed lays the main card and one `indorsement`; both are declared kinds, so
 		// neither falls to the recovery shell.
 		expect(target.querySelectorAll('.qm-card').length).toBe(2);

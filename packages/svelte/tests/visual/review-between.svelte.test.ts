@@ -78,8 +78,8 @@ describe('an answer’s review list', () => {
 		expect(doc.blocks({ field: 'abstract' }).map((b) => b.markdown)).toEqual(
 			answer.blocks({ field: 'abstract' }).map((b) => b.markdown)
 		);
-		const now = fieldValues(doc.main.payloadItems);
-		const want = fieldValues(answer.main.payloadItems);
+		const now = fieldValues(doc.main);
+		const want = fieldValues(answer.main);
 		for (const name of ['title', 'subtitle', 'signature_block', 'contributors', 'columns'])
 			expect(sameValue(now[name], want[name]), name).toBe(true);
 		const cards = (d: Document) =>
@@ -104,8 +104,8 @@ describe('a record or list the answer writes past what a list item names', () =>
 		expect(drawn.at(-1)!.outdated).toEqual([]);
 		expect(editor.answerReview('all', 'accept').length).toBe(items.length);
 		await settle();
-		const now = fieldValues(doc.main.payloadItems);
-		const want = fieldValues(answer.main.payloadItems);
+		const now = fieldValues(doc.main);
+		const want = fieldValues(answer.main);
 		for (const name of ['contact', 'authors'])
 			expect(sameValue(now[name], want[name]), name).toBe(true);
 	});
@@ -190,10 +190,7 @@ describe('the host’s list', () => {
 		expect(drawn.at(-1)).toMatchObject({ open: [] });
 		expect(target.querySelector('[data-qm-review]')).toBeNull();
 		expect(
-			sameValue(fieldValues(doc.main.payloadItems).signature_block, [
-				'M. DOWNSCOTT',
-				'Regional Manager'
-			])
+			sameValue(fieldValues(doc.main).signature_block, ['M. DOWNSCOTT', 'Regional Manager'])
 		).toBe(true);
 	});
 });

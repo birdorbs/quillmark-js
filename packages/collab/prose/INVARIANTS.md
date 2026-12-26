@@ -21,7 +21,7 @@ Each client keeps its own WASM `Document`, and `bindDocument` keeps it equal to 
 
 ## The Y form
 
-**What has no Y form is carried by the saved Document alone**: anchors, the rest of `$ext`, `$seed` overlays, payload comments and `x-` marks. Anchors survive remote changes because `replace` carries them. A field type that gains a Y form needs a round-trip test (I8).
+**What has no Y form is carried by the saved Document alone**: anchors, `$ext`, `$seed` overlays, payload comments and `x-` marks. Anchors survive remote changes because `replace` carries them. A field type that gains a Y form needs a round-trip test (I8).
 
 **A card's Y id lasts one session; its `$id` is synced.** Two clients that place a card at once mint one `$id` for two cards, and every client gives the first the claim and re-keys the second.
 

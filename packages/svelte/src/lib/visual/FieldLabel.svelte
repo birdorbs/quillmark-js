@@ -42,6 +42,9 @@
 
 	interface Props {
 		label: string;
+		/** The label of a title: heard and not drawn, with the kind of card it titles in its place
+		 *  where the title does not say it. */
+		over?: { kind?: string };
 		/** The labelable control this names: a `for` target. Unset for a control
 		 * `for` cannot reach, which takes `id` + `onActivate` instead. */
 		controlId?: string;
@@ -70,6 +73,7 @@
 	}
 	let {
 		label,
+		over,
 		controlId,
 		id,
 		descriptionId,
@@ -85,16 +89,26 @@
 	}: Props = $props();
 
 	const resetId = $props.id();
+	const counted = $derived(count != null && max != null && nearCap(count, max));
 </script>
 
-<div class="qm-field-label-row">
+<div
+	class={[
+		'qm-field-label-row',
+		{ 'qm-visually-hidden': over && over.kind === undefined && !counted }
+	]}
+>
+	{#if over?.kind !== undefined}<span class="qm-field-kind">{over.kind}</span>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 	<!-- The handler stands in for exactly what `for` would have done, on the controls
 	     where `for` is inert. It adds no keyboard surface because it needs none: a
 	     label is not a tab stop, and the control it hands focus to is already the
 	     keyboard's own way in. -->
 	<label
-		class={['qm-field-label', { targeted: controlId != null || onActivate != null }]}
+		class={[
+			'qm-field-label',
+			{ targeted: controlId != null || onActivate != null, 'qm-visually-hidden': over }
+		]}
 		{id}
 		for={controlId}
 		onclick={onActivate}
@@ -111,7 +125,7 @@
 		 the spec makes a label's activation behaviour do nothing for a click
 		 targeted at interactive content inside it; but the naming is reason
 		 enough to keep both out. -->
-		<FieldHint {description} {label} describedBy={descriptionId} />
+		{#if !over}<FieldHint {description} {label} describedBy={descriptionId} />{/if}
 		<span class="qm-visually-hidden" id={descriptionId}>{guidanceText(description)}</span>
 	{/if}
 	{#if onUndoReset || (!defaulted && onReset)}
@@ -128,7 +142,7 @@
 			></button
 		>
 	{/if}
-	{#if count != null && max != null && nearCap(count, max)}
+	{#if counted && count != null && max != null}
 		<span class={['qm-field-count', { full: count === max, over: count > max }]} id={countId}
 			>{t.strings.textCount(count, max)}</span
 		>
@@ -147,6 +161,15 @@
 		align-items: center;
 		gap: var(--_qm-space);
 		min-width: 0;
+	}
+	/* Out of the flow, so the field's gap does not stand over the control. */
+	.qm-field-label-row:global(.qm-visually-hidden) {
+		position: absolute;
+	}
+	.qm-field-kind {
+		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-tight);
+		color: var(--_qm-ink-label);
 	}
 	.qm-field-label {
 		display: inline-flex;

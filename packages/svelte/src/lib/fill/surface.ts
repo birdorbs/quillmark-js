@@ -10,7 +10,7 @@ import { applyPercentRect, rectToPercent } from '../preview/geometry.js';
 import { ACTUAL, MAX_ZOOM } from '../preview/zoom.js';
 import { guidanceText, renderGuidance } from '../visual/guidance.js';
 import { schemaOf } from '../core/schema.js';
-import { fieldTitle, humanize } from '../visual/structure.js';
+import { fieldTitle, humanize, kindTitle } from '../visual/structure.js';
 import { createBinding, type Bound } from './binding.js';
 import { ASCENT, familyOf, FILL_FACES, loadFaces, type FillFaces } from './faces.js';
 import { adds, shapeOf, stopsOf, textOf, valueOf, type Box, type Stop } from './model.js';
@@ -448,7 +448,7 @@ export function createFill(initial: LiveSession, opts: FillOptions): FillControl
 			el.setAttribute('role', 'note');
 			el.title =
 				stop.closed === 'vacant' && widget.vacant
-					? t.vacant(schemaOf(quill)[widget.vacant.card]?.title ?? humanize(widget.vacant.card))
+					? t.vacant(kindTitle(schemaOf(quill)[widget.vacant.card], widget.vacant.card))
 					: stop.closed === 'signature'
 						? t.signature
 						: t.signer;

@@ -43,7 +43,7 @@ let q: Quill;
 let doc: Document;
 function open(...lines: string[]) {
 	q = quillFromYaml(QUILL_YAML);
-	doc = q.parse(['~~~', '$quill: lists@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n'));
+	doc = q.parse(['~~~', '$quill: lists@1.0.0', ...lines, '~~~', ''].join('\n'));
 	return mountEditor(q, doc);
 }
 const stored = (name: string): unknown => q.reader(doc).get(name);

@@ -12,25 +12,25 @@ describe('a document loaded from markdown', () => {
 	it('mounts a prose leaf over a field resting as a string, and commits back', () => {
 		const q = quill();
 		const saved = example();
-		q.writer(saved).set('title', 'Reloaded title');
+		q.writer(saved).set('colophon', 'Reloaded line');
 		const doc = core.Document.parse(saved.toMarkdown());
 		saved.free();
-		expect(typeof doc.getStored({ field: 'title' })).toBe('string');
+		expect(typeof doc.getStored({ field: 'colophon' })).toBe('string');
 		const field = createField({
 			doc,
 			quill: q,
-			addr: { field: 'title' },
+			addr: { field: 'colophon' },
 			container: mount(),
 			inline: true
 		});
-		expect(field.getContent().text).toContain('Reloaded title');
+		expect(field.getContent().text).toContain('Reloaded line');
 
 		// The half a tolerant read alone would not buy: the commit has to land too,
 		// and it brings the field to content rest, so the authored shape is transient.
 		const view = viewOf(field);
 		view.dispatch(view.state.tr.insertText('!', 1));
-		expect(doc.toMarkdown()).toContain('!Reloaded title');
-		expect(typeof doc.getStored({ field: 'title' })).toBe('object');
+		expect(doc.toMarkdown()).toContain('!Reloaded line');
+		expect(typeof doc.getStored({ field: 'colophon' })).toBe('object');
 
 		field.destroy();
 		doc.free();

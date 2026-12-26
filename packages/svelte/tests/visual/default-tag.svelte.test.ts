@@ -75,7 +75,7 @@ const row = (name: string): ResolvedField =>
 		.main.fields.find((r: ResolvedField) => r.name === name)!;
 /** A document answering the given main-card lines. */
 const answering = (...lines: string[]) =>
-	['~~~', '$quill: standing@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
+	['~~~', '$quill: standing@1.0.0', ...lines, '~~~', ''].join('\n');
 
 const tag = (scope: HTMLElement) => scope.querySelector<HTMLElement>('.qm-field-default');
 const reset = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-field-reset');

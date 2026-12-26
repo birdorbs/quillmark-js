@@ -16,6 +16,18 @@
  `DiagnosticList`, non-gating; each set also re-evaluates a prose leaf's hold
  (`ProseField`).
 -->
+<script lang="ts" module>
+	/** What a title says beside its value. */
+	export interface FieldHeading {
+		/** Its accessible name. */
+		label: string;
+		/** What a blank one draws in its place. */
+		standIn: string;
+		/** The kind of card it titles, drawn over it. */
+		kind?: string;
+	}
+</script>
+
 <script lang="ts">
 	import type {
 		Document,
@@ -114,9 +126,9 @@
 		/** The section's header names this field and parks its description, under this
 		 * field's own label and description ids ({@link GroupSection.head}). */
 		headed?: boolean;
-		/** Drawn as the title of its card or of the page: its label over the value at a
-		 *  heading's size, in no box ({@link CardModel.titleField}). */
-		heading?: boolean;
+		/** Drawn as the title of its card or of the page: the value at a heading's size, in no
+		 *  box. */
+		heading?: FieldHeading;
 	}
 	let {
 		field,
@@ -140,7 +152,7 @@
 		leaves,
 		diagnostics,
 		headed = false,
-		heading = false
+		heading
 	}: Props = $props();
 
 	const t = wording();
@@ -182,7 +194,12 @@
 		since && since.row === provenance ? since.written : provenance?.source === 'authored'
 	);
 	const defaulted = $derived(
-		scalar && !written && provenance?.source === 'default' && printed !== undefined && !proposed
+		scalar &&
+			!heading &&
+			!written &&
+			provenance?.source === 'default' &&
+			printed !== undefined &&
+			!proposed
 	);
 	const resettable = $derived(scalar && written && declared !== undefined);
 	const defaultId = $derived(`${domIds.control}-default`);
@@ -417,7 +434,7 @@
 <!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
  ahead of the control's own history, which never held it. -->
 <div
-	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': heading }]}
+	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': !!heading }]}
 	data-tail={tail}
 	oninput={() => (dropped = undefined)}
 	onfocusout={(e) => {
@@ -433,7 +450,8 @@
 >
 	{#if !ownsLabel && !headed}
 		<FieldLabel
-			label={field.label}
+			label={heading?.label ?? field.label}
+			over={heading && { kind: heading.kind }}
 			controlId={labelable ? domIds.control : undefined}
 			id={domIds.label}
 			descriptionId={domIds.description}
@@ -444,7 +462,7 @@
 			{countId}
 			{defaulted}
 			{defaultId}
-			onReset={resettable && !dropped ? reset : undefined}
+			onReset={resettable && !heading && !dropped ? reset : undefined}
 			onUndoReset={dropped ? undoReset : undefined}
 		/>
 	{/if}
@@ -456,6 +474,8 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="qm-field-control qm-wash"
+			data-qm-tip={heading ? field.description : undefined}
+			data-qm-tip-align={heading ? 'start' : undefined}
 			{@attach registerControl}
 			onfocusin={(e) => {
 				reportFocus?.(e);
@@ -471,9 +491,9 @@
 					inline={field.inline}
 					plaintext={field.plaintext}
 					paragraphs={field.paragraphs}
-					fallback={printed ? (ghost as Content) : undefined}
-					placeholder={proposed ? undefined : heading ? t.strings.titleGhost : ghosted}
-					emptyUnsets={optional}
+					fallback={printed && !heading ? (ghost as Content) : undefined}
+					placeholder={proposed ? undefined : heading ? heading.standIn : ghosted}
+					emptyUnsets={optional || !!heading}
 					labelledBy={domIds.label}
 					describedBy={proseDescribedBy}
 					defaultNoteId={defaultId}
@@ -670,7 +690,7 @@
 		opacity: 1;
 	}
 	/* A heading is the value itself, at the size of what it names: the page's, or a card's
-	 (`.qm-card-header`). In no box, so its label over it is what says it is a field. */
+	 (`.qm-card-header`). In no box, and its stand-in is what says it can be written. */
 	.qm-field-heading :global(.qm-control-box) {
 		padding: 0;
 		border-radius: var(--_qm-radius-inner);

@@ -71,10 +71,6 @@ const load = (): Document =>
 			'    address: |',
 			'      12 Main St',
 			'      Springfield',
-			'notes:',
-			'  - |',
-			'    - one',
-			'    - two',
 			'tags:',
 			'  - |',
 			'    plain block scalar',
@@ -163,6 +159,7 @@ describe('a narrowed leaf over structure it cannot hold', () => {
 	it('draws the structure read-only, as a focusable textbox with a note, and commits nothing', () => {
 		const q = probe();
 		const doc = load();
+		doc.unchecked.storeField('notes', [core.importMarkdown('- one\n- two').content]);
 		const before = JSON.stringify(doc.getStored('notes'));
 		const mounted = mountEditor(q, doc);
 		const leaf = field(mounted.target, 'Notes').querySelector<HTMLElement>('.ProseMirror')!;

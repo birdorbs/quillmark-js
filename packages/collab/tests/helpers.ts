@@ -140,7 +140,7 @@ export function snapshot(doc: Document): string {
 	const card = (c: ReturnType<Document['card']>) => ({
 		id: c.id,
 		kind: c.kind,
-		title: (c.ext?.editor as { title?: string } | undefined)?.title,
+		title: c.title,
 		fields: Object.fromEntries(
 			c.payloadItems.flatMap((i) => (i.type === 'field' ? [[i.key, i.value]] : []))
 		),

@@ -1,9 +1,10 @@
 // The Y shape of a document: which root holds what, and the read that flattens a content field.
 //
 // A card is `main` or its id. Its fields that are neither `richtext` nor `text` are keys of the
-// card's own `Y.Map`, beside `$kind` and `$title`; each content field is a root of its own,
-// `<card>/<field>`, and the body is `<card>/$body`. A field name is `[A-Za-z_][A-Za-z0-9_]*`, so
-// none of `/`, `$`, `@` or `#` can collide with one. `$cards` orders the composable cards.
+// card's own `Y.Map`, beside `$kind`; each content field is a root of its own, `<card>/<field>`,
+// as is the card's title, `<card>/title`, whether or not its kind declares one, and the body is
+// `<card>/$body`. A field name is `[A-Za-z_][A-Za-z0-9_]*`, so none of `/`, `$`, `@` or `#` can
+// collide with one. `$cards` orders the composable cards.
 import * as Y from 'yjs';
 import type { ContentBlock, ContentMark } from '@quillmark/wasm';
 
@@ -11,7 +12,8 @@ export const MAIN = 'main';
 export const CARDS = '$cards';
 export const SESSION = '$session';
 export const KIND = '$kind';
-export const TITLE = '$title';
+/** The name a card's title goes by, in an address and in Y. */
+export const TITLE = 'title';
 /** A composable card's `$id`, as its Document holds it. */
 export const ID = '$id';
 export const BODY = '$body';

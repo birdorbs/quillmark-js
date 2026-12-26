@@ -11,6 +11,7 @@ import { cut, example } from '../helpers/fixtures.js';
 import {
 	caret,
 	field,
+	leaf,
 	mountEditor,
 	openField,
 	press,
@@ -334,7 +335,7 @@ describe('a verb handed a target the surface does not hold', () => {
 		expect(errors.at(-1)?.path).toBe('main.no_such_field');
 	});
 });
-const title = (slot: HTMLElement) => slot.querySelector<HTMLInputElement>('.qm-card-title')!;
+const title = (slot: HTMLElement) => leaf(slot.querySelector<HTMLElement>('.qm-card-header')!);
 const remove = (slot: HTMLElement) => slot.querySelector<HTMLButtonElement>('.qm-card-delete')!;
 
 // A delete takes the node holding the focus with it, which leaves the focus on the page's

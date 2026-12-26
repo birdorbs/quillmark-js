@@ -44,7 +44,6 @@ const authored = (): Document =>
 		[
 			'~~~',
 			'$quill: codec_probe@0.1.0',
-			'$kind: main',
 			`note: ${AUTHORED}`,
 			`tag: ${AUTHORED}`,
 			'~~~',

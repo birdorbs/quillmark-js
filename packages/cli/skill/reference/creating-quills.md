@@ -1,6 +1,6 @@
 # Create a quill
 
-<!-- birdorbs/quillmark 2ff919bcd937797b2bdb6d25c0cfbbddb0dbaa05, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark f5f30e0431c382210706e2b817a0c558def27107, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
 
 > Build a quill, a document template, step by step: take the starter letter and add a field, a choice, a list and a card beside the live page.
 
@@ -26,7 +26,7 @@ The `schema:` block declares what a document holds. `main` is the document itsel
 ```yaml
 schema:
   main:
-    title: Letter
+    label: Letter
     description: A letter from one person to another.
     body:
       example: |
@@ -156,7 +156,7 @@ A **card** is a part of a document a writer can repeat, such as a P.S. Declare e
 
 ```yaml
   postscript:
-    title: P.S.
+    label: P.S.
     description: A short note after the signature.
     body:
       example: |

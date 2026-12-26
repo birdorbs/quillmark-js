@@ -60,23 +60,18 @@ export interface VisualStrings
 	cardMoveUp: string;
 	cardMoveDown: string;
 	cardDelete: string;
-	/** The card-title input's own word in its accessible name, which {@link cardAction}
-	 *  completes with the card's title: `Card title, Findings`. */
+	/** A card's title, to a screen reader. */
 	cardTitle: string;
-	/** What renaming a card does, raised beside a title the editor keeps and the page never
-	 *  prints. A title that is a field of the card carries its label instead. */
-	cardTitleNote: string;
+	/** The document's own title, to a screen reader. */
+	documentTitle: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
 	 * the title the header shows: `Delete card, Findings`. An action alone stays the
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
-	/** The title of a kind's second card and on, where the kind's own title names every one
-	 *  alike: `Indorsement 2`. Parametric, so word order stays the translator's. */
+	/** What names a kind's second card and on while it has no title: `Indorsement 2`. Parametric, so word order stays the translator's. */
 	cardNumbered: (title: string, n: number) => string;
-	/** What an empty title ghosts, where a field stands as the title of its card. */
-	titleGhost: string;
 
 	/** A closed panel's header, spoken after its name (`Layout, has an issue`) when a field
 	 *  inside holds a diagnostic: the leading separator is part of the wording. */
@@ -457,10 +452,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardMoveDown: 'Move down',
 	cardDelete: 'Delete card',
 	cardTitle: 'Card title',
-	cardTitleNote: 'Shown only here, not on the page',
+	documentTitle: 'Document title',
 	cardAction: (action, card) => `${action}, ${card}`,
 	cardNumbered: (title, n) => `${title} ${n}`,
-	titleGhost: 'Untitled',
 	groupFlagged: ', has an issue',
 	groupReviewed: ', has changes to review',
 	reviewAccept: 'Accept',

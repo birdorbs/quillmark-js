@@ -12,7 +12,6 @@ import {
 	objectSections,
 	initialExpandedGroup,
 	placeFields,
-	cardTitle,
 	variantMember,
 	variantCells,
 	shortCell,
@@ -87,30 +86,6 @@ describe('variantMember + variantCells', () => {
 		expect(variantCells(schema, 'rich')).toEqual({ note: f({ type: 'text' }) });
 		expect(variantCells(schema, 'plain')).toBeUndefined();
 		expect(variantCells(schema, undefined)).toBeUndefined();
-	});
-});
-
-describe('titleText + cardTitle', () => {
-	it('rename wins, then the kind’s title, then the first short text cell, then the kind', () => {
-		const fields = {
-			tone: f({ type: 'enum', values: ['a'] }),
-			heading: f({ type: 'text' }),
-			lead: f({ type: 'richtext' })
-		};
-		const titled = { fields, title: 'Routing indorsement' };
-		const untitled = { fields };
-		const values = { tone: 'a', heading: 'Findings' };
-		expect(cardTitle(titled, 'indorsement', values, 'Custom')).toBe('Custom');
-		// A kind declaring `title` names every instance with it, whatever each one holds.
-		expect(cardTitle(titled, 'indorsement', values, '')).toBe('Routing indorsement');
-		// One declaring none names each from its own values: the enum is not a text
-		// cell, and an empty heading names the card by its kind, not by the next cell.
-		expect(cardTitle(untitled, 'section', values, undefined)).toBe('Findings');
-		expect(cardTitle(untitled, 'section', { heading: ' ', lead: 'A lead' }, undefined)).toBe(
-			'Section'
-		);
-		expect(cardTitle(untitled, 'section_card', {}, undefined)).toBe('Section card');
-		expect(cardTitle(undefined, 'legacy_kind', values, undefined)).toBe('Legacy kind');
 	});
 });
 

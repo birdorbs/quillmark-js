@@ -6,7 +6,6 @@ import {
 	type Content,
 	type Document,
 	type PathStep,
-	type PayloadItem,
 	type QuillCardSchema,
 	type QuillFieldSchema,
 	type QuillFieldType,
@@ -16,6 +15,7 @@ import {
 import type { TextCap } from '../core/codec/index.js';
 import { ISLAND_SLOT } from '../core/codec/islands.js';
 import { core } from '../core/lifecycle.js';
+import { TITLE } from '../core/schema.js';
 
 /** The control a field type maps to. */
 export type ControlKind =
@@ -82,15 +82,14 @@ export interface CardModel {
 	 * to a declared kind re-projects it, delete removes it. Always `false` for `main`.
 	 */
 	unschemable: boolean;
-	/** The field that names the card on the page ({@link titleFieldOf}), drawn as its heading
-	 *  and out of its section. {@link CardModel.sections} opens on it alone. */
-	titleField?: string;
-	/** Raw `$ext.editor.title` override (composable cards), empty under a
-	 *  {@link CardModel.titleField}, which leaves nothing to rename. */
-	titleOverride: string;
-	/** The header an unrenamed card shows ({@link cardTitle} below its rename rung),
-	 *  which the rename input ghosts (composable cards). */
-	titlePlaceholder: string;
+	/** The card's title as words, empty where it has none. The leaf that edits it is the first of
+	 *  {@link CardModel.sections} ({@link titleOf}). */
+	title: string;
+	/** What a blank title draws in its place: the `default:` that prints, else a name for the card
+	 *  that never does. */
+	standIn: string;
+	/** The stand-in is the title's `default:`, and so does not name the card's kind. */
+	standInPrints: boolean;
 	values: Record<string, unknown>;
 	/**
 	 * Field name → its resolved provenance row (`{ value, source }`), parallel to
@@ -115,25 +114,29 @@ export interface CardModel {
 }
 
 /** A card's resolved rows keyed by field name, parallel to {@link CardModel.values}. */
-export function provenanceMap(fields: ResolvedField[]): Record<string, ResolvedField> {
-	return Object.fromEntries(fields.map((f) => [f.name, f]));
+export function provenanceMap({
+	fields,
+	title
+}: Pick<ResolvedCardRows, 'fields' | 'title'>): Record<string, ResolvedField> {
+	return Object.fromEntries((title ? [title, ...fields] : fields).map((f) => [f.name, f]));
 }
 
-/** A card's resolved fields and its `body` sibling. */
+/** A card's resolved fields and their `title` and `body` siblings. */
 export interface ResolvedCardRows {
 	fields: ResolvedField[];
+	title: ResolvedField | null;
 	body: ResolvedField | null;
 }
 
 /** Shared so a per-card miss allocates nothing. */
-export const NO_RESOLVED_ROWS: ResolvedCardRows = { fields: [], body: null };
+export const NO_RESOLVED_ROWS: ResolvedCardRows = { fields: [], title: null, body: null };
 
 /**
  * Resolved rows keyed by `ResolvedCard.index`, not array position. Empty when `resolved` is absent:
  * a `resolve` failure degrades to no ghosts, never a blank form.
  */
 export function resolvedByCardIndex(resolved: Resolved | undefined): Map<number, ResolvedCardRows> {
-	return new Map((resolved?.cards ?? []).map((c) => [c.index, { fields: c.fields, body: c.body }]));
+	return new Map((resolved?.cards ?? []).map((c) => [c.index, c]));
 }
 
 /** What an unset field shows of its `default:`: the resolved value the render would
@@ -1039,10 +1042,14 @@ export function placeFields(fields: FieldModel[]): PlacedField[] {
 	return out;
 }
 
-/** A card's field values by key, off its payload items. */
-export function fieldValues(items: readonly PayloadItem[]): Record<string, unknown> {
+/** A card's field values by key, its title among them. */
+export function fieldValues({
+	title,
+	payloadItems
+}: Pick<Card, 'title' | 'payloadItems'>): Record<string, unknown> {
 	const values: Record<string, unknown> = {};
-	for (const p of items) if (p.type === 'field') values[p.key] = p.value;
+	if (title) values[TITLE] = title;
+	for (const p of payloadItems) if (p.type === 'field') values[p.key] = p.value;
 	return values;
 }
 
@@ -1066,60 +1073,39 @@ export function titleText(v: unknown): string {
 	return typeof member === 'string' ? member : '';
 }
 
-/** A card kind's name: its schema `title`, else the humanized kind. What names a kind
+/** A card kind's name: its schema `label`, else the humanized kind. What names a kind
  *  before there is an instance of it: the add menu, the retype select. */
 export function kindTitle(cardSchema: QuillCardSchema | undefined, kind: string): string {
-	const t = cardSchema?.title;
-	return t && t.trim() ? t : humanize(kind);
+	return cardSchema?.label?.trim() || humanize(kind);
 }
 
-/**
- * The field the host names as `kind`'s title, where the kind declares it as one line of text;
- * `undefined` for any other, so a stale name draws the field where its section has it.
- */
-export function titleFieldOf(
-	cardSchema: QuillCardSchema | undefined,
-	kind: string,
-	titleFields: Readonly<Record<string, string>> | undefined
-): string | undefined {
-	const name = own(titleFields, kind);
-	const field = name === undefined ? undefined : own(cardSchema?.fields, name);
-	return field && controlKind(field) === 'prose' && shortCell(field) ? name : undefined;
+/** The title's leaf among a card's `sections`, `undefined` for a card that draws none. */
+export function titleOf(sections: readonly GroupSection[]): FieldModel | undefined {
+	const first = sections[0]?.fields[0];
+	return first?.name === TITLE && first.control === 'prose' ? first : undefined;
 }
 
-/** `sections` opening on the title field alone, ahead of the ungrouped fields, so the order a
- *  card is read, landed in and reviewed in is the order it is drawn in. */
-export function titleFirst(sections: GroupSection[], name: string | undefined): GroupSection[] {
-	const title = sections.flatMap((s) => s.fields).find((f) => f.name === name);
-	if (!title) return sections;
+/** What a title's `default:` prints, `undefined` where the kind declares none or a blank one. */
+export function titleDefault(cardSchema: QuillCardSchema | undefined): string | undefined {
+	const title = cardSchema?.fields[TITLE];
+	const held = title?.default;
+	const content =
+		typeof held === 'string' ? declaredContent(held, baseType(title!) === 'richtext') : held;
+	return titleText(content).trim() || undefined;
+}
+
+/** `sections` opening on the title alone, ahead of the ungrouped fields, so the order a card is
+ *  read, landed in and reviewed in is the order it is drawn in. A title is one line whatever
+ *  shape a field of its name declares. */
+export function titleFirst(sections: GroupSection[]): GroupSection[] {
+	const title = sections.flatMap((s) => s.fields).find((f) => f.name === TITLE);
+	if (title?.control !== 'prose') return sections;
 	return [
-		{ group: undefined, label: '', fields: [title] },
+		{ group: undefined, label: '', fields: [{ ...title, inline: true, paragraphs: false }] },
 		...sections
 			.map((s) => ({ ...s, fields: s.fields.filter((f) => f !== title) }))
 			.filter((s) => s.fields.length)
 	];
-}
-
-/**
- * A card instance's header: the title field's own words, where the host names one; else the
- * per-instance `$ext.editor.title` rename; else the kind's schema `title`, which names every
- * instance alike; else the instance's own first short text cell ({@link firstShortText}); else
- * the humanized kind. Empty renames fall through, so a cleared rename reverts to what the
- * schema says.
- */
-export function cardTitle(
-	cardSchema: QuillCardSchema | undefined,
-	kind: string,
-	values: Record<string, unknown>,
-	extTitle: string | undefined,
-	titleField?: string
-): string {
-	const field = titleField === undefined ? undefined : own(cardSchema?.fields, titleField);
-	if (field) return firstShortText({ [titleField!]: field }, values) ?? kindTitle(cardSchema, kind);
-	if (extTitle && extTitle.trim()) return extTitle;
-	const t = cardSchema?.title;
-	if (t && t.trim()) return t;
-	return firstShortText(cardSchema?.fields, values) ?? humanize(kind);
 }
 
 export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {

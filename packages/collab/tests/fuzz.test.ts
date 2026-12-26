@@ -305,7 +305,7 @@ function edit(r: Rng, q: Quill, p: Peer): boolean {
 			}
 			case 'rename': {
 				if (!doc.cardCount) return false;
-				doc.storeExt({ card: r.int(doc.cardCount) }, { editor: { title: r.pick(WORDS) } });
+				doc.revise({ card: doc.card(r.int(doc.cardCount)).id, field: 'title' }, r.pick(WORDS));
 				break;
 			}
 		}

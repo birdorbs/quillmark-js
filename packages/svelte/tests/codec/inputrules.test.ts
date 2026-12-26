@@ -93,6 +93,8 @@ describe('`# ` over a paragraph carrying a break', () => {
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
 		type(view, '# ');
 		expect(view.state.doc.toString()).toBe('doc(heading("line one line two"))');
+		// The first level is the title's.
+		expect(view.state.doc.firstChild?.attrs.level).toBe(2);
 		expect(representable(view.state)).toBe(true);
 		view.destroy();
 	});

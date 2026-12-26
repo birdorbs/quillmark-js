@@ -3,7 +3,7 @@
 // commit would store the value without its list and image. Every set of diagnostics routed to
 // the field judges it again.
 import { describe, it, expect, afterEach } from 'vitest';
-import { isQuillmarkError, type Document } from '@quillmark/wasm';
+import { isQuillmarkError, type Content, type Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
@@ -21,13 +21,13 @@ const YAML = `quill:
   name: inline_held
   version: 1.0.0
   backend: typst
-  description: Narrowed and plain fields, at the top level and on a card.
+  description: Narrowed and plain fields.
 typst:
   plate_file: plate.typ
 schema:
   main:
     fields:
-      title:
+      subject:
         type: richtext
       line:
         type: text
@@ -38,30 +38,14 @@ schema:
         default: ""
       pages:
         type: integer
-  note:
-    fields:
-      heading:
-        type: richtext
 `;
 const probe = () => quillFromYaml(YAML);
-const STRUCTURED = '- one\n- two\n\npara ![i](a.png)';
-const load = (title: string, ...cards: string[]): Document =>
-	core.Document.parse(
-		[
-			'~~~',
-			'$quill: inline_held@1.0.0',
-			`title: ${JSON.stringify(title)}`,
-			'~~~',
-			'',
-			...cards.flatMap((heading) => [
-				'~~~',
-				'$kind: note',
-				`heading: ${JSON.stringify(heading)}`,
-				'~~~',
-				''
-			])
-		].join('\n')
-	);
+const STRUCTURED = core.importMarkdown('- one\n- two\n\npara ![i](a.png)').content;
+const load = (subject: Content | string): Document => {
+	const doc = core.Document.parse('~~~\n$quill: inline_held@1.0.0\n~~~\n');
+	doc.unchecked.storeField('subject', subject);
+	return doc;
+};
 
 const leafOf = (target: HTMLElement, label: string): HTMLElement =>
 	field(target, label).querySelector<HTMLElement>('.ProseMirror')!;
@@ -89,12 +73,12 @@ describe('a top-level one-line richtext field over stored block content', () => 
 	it('draws the list and the image read-only, where a paste lands nothing', () => {
 		const doc = load(STRUCTURED);
 		const mounted = mountEditor(probe(), doc);
-		const leaf = leafOf(mounted.target, 'Title');
+		const leaf = leafOf(mounted.target, 'Subject');
 
 		expectHeld(leaf);
 		expectStructure(leaf);
 		paste(leaf, 'Z');
-		expect(doc.getStored('title')).toBe(STRUCTURED);
+		expect(doc.getStored('subject')).toEqual(STRUCTURED);
 		expect(mounted.changes).toEqual([]);
 	});
 
@@ -102,21 +86,21 @@ describe('a top-level one-line richtext field over stored block content', () => 
 		const q = probe();
 		const doc = load('plain');
 		const mounted = mountEditor(q, doc);
-		expect(leafOf(mounted.target, 'Title').getAttribute('contenteditable')).toBe('true');
+		expect(leafOf(mounted.target, 'Subject').getAttribute('contenteditable')).toBe('true');
 
 		// The typed writer refuses the value outright; the store takes it verbatim, as the
 		// source view and an import do.
 		let refused: string | undefined;
 		try {
-			q.writer(doc).set('title', STRUCTURED);
+			q.writer(doc).set('subject', STRUCTURED);
 		} catch (e) {
 			refused = isQuillmarkError(e) ? e.diagnostics[0]?.code : undefined;
 		}
 		expect(refused).toBe('edit::field_not_single_line');
-		doc.unchecked.storeField('title', STRUCTURED);
+		doc.unchecked.storeField('subject', STRUCTURED);
 		revalidate(mounted);
 
-		const leaf = leafOf(mounted.target, 'Title');
+		const leaf = leafOf(mounted.target, 'Subject');
 		expectHeld(leaf);
 		expectStructure(leaf);
 	});

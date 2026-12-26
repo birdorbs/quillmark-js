@@ -29,9 +29,7 @@ let doc: Document;
 let validate: ReturnType<typeof vi.spyOn>;
 function open(): HTMLElement {
 	q = quillFromYaml(QUILL_YAML);
-	doc = q.parse(
-		['~~~', '$quill: run@1.0.0', '$kind: main', 'count: 1', 'pages: 2', '~~~', ''].join('\n')
-	);
+	doc = q.parse(['~~~', '$quill: run@1.0.0', 'count: 1', 'pages: 2', '~~~', ''].join('\n'));
 	validate = vi.spyOn(q, 'validate');
 	return mountEditor(q, doc).target;
 }

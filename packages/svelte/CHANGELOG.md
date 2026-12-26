@@ -4,6 +4,21 @@
 
 ## Unreleased
 
+For Quillmark 0.155, where every card has a title of its own.
+
+### Breaking
+
+- **Requires `@quillmark/wasm` 0.155.** Follow its [migration guide](https://quillmark.dev/migrations/0.154-to-0.155/) for documents kept as Markdown; stored documents open as they are.
+- **A card's title is part of the document**, typed in the card's header as one line of formatted text, and printed where the quill prints titles. `$ext.editor.title`, the name the editor kept to itself, is neither read nor written, so names given to cards before this no longer show.
+- **`titleFields` is gone.** A field named `title` is drawn as the heading without it. For a heading drawn from any other field, declare `title:` in the quill.
+- **An untitled card is named by its kind and its number**, "Finding 2", in gray, where it took the words of its first field. Once it has a title, its kind stands small above it.
+- **The heading commands write `##` and `###`**, and typing `# ` gives `##`, since `#` is the title's. Headings already in a document keep their level.
+- **The strings `cardTitleNote` and `titleGhost` are gone**, and `documentTitle` is new: the name a screen reader gives the document's title.
+
+### New
+
+- **The document's title is typed at the top of the page**, where the quill declares one.
+
 ### Changed
 
 - **A scroll past the top or bottom of an editor in a pane goes on to the page around it**, where a finger on the form was stuck there.
