@@ -25,7 +25,7 @@ const SITE = 'https://play.quillmark.dev/';
 /** The quillmark commit the playground's quills come from. */
 const QUILLMARK = '8902b1e4bf10cd83506d73c86057dfc23cb37d22';
 /** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
-const FIXTURES = { invoice: 'invoice', status_report: 'status_report', paper: 'ieee_paper' };
+const FIXTURES = { invoice: 'invoice', paper: 'ieee_paper' };
 
 const quillmark = (...args) =>
 	execFileSync(process.execPath, [join(ROOT, 'packages/cli/dist/bin/quillmark.js'), ...args], {

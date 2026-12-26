@@ -1,15 +1,15 @@
 # playground
 
-The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quillmark App over four everyday quills, a static site that renders in the visitor's browser. `.github/workflows/deploy-playground.yml` deploys it on every push to `main`, built from this repository's own packages, so it runs the engine the workspace pins.
+The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quillmark App over three everyday quills, a static site that renders in the visitor's browser. `.github/workflows/deploy-playground.yml` deploys it on every push to `main`, built from this repository's own packages, so it runs the engine the workspace pins.
 
-`npm run playground`, after `npm run build`, fetches quillmark's quills, gates all four with `quillmark check` and builds the site into `playground/dist/`. `scripts/playground.mjs` adds what the app does not write: Quillmark's logo as the favicon, the link-preview tags and the files in `static/`.
+`npm run playground`, after `npm run build`, fetches quillmark's quills, gates all three with `quillmark check` and builds the site into `playground/dist/`. `scripts/playground.mjs` adds what the app does not write: Quillmark's logo as the favicon, the link-preview tags and the files in `static/`.
 
-`letter` is kept here, a fuller letter than the one `quillmark init` lays. `invoice`, `status_report` and `paper` are quillmark's fixtures in `crates/fixtures/resources/quills/`, fetched from GitHub at the commit `QUILLMARK` names in `scripts/playground.mjs`. A change to one is made there and shows here once `QUILLMARK` names a commit that has it, with no quillmark release between. `paper` is `ieee_paper` under a name that sorts after `invoice`: the app opens on the first quill by name, so `invoice` leads.
+`letter` is kept here, a fuller letter than the one `quillmark init` lays. `invoice` and `paper` are quillmark's fixtures in `crates/fixtures/resources/quills/`, fetched from GitHub at the commit `QUILLMARK` names in `scripts/playground.mjs`. A change to one is made there and shows here once `QUILLMARK` names a commit that has it, with no quillmark release between. `paper` is `ieee_paper` under a name that sorts after `invoice`: the app opens on the first quill by name, so `invoice` leads.
 
-`app.yaml` turns `web.save` off, so a first-time visitor meets the live editor, its page and a picker over the four quills, and the site keeps nothing they type.
+`app.yaml` turns `web.save` off, so a first-time visitor meets the live editor, its page and a picker over the three quills, and the site keeps nothing they type.
 
 `static/404.html` forwards an address the playground does not serve to its front page with the query and the fragment, which can name a document. The build lays it as `playground.html` too, an address linked from outside the repository.
 
-Each quill has an address of its own, `/invoice`, `/letter`, `/paper` and `/status-report`: a page the build writes that forwards to the app on that quill's example.
+Each quill has an address of its own, `/invoice`, `/letter` and `/paper`: a page the build writes that forwards to the app on that quill's example.
 
 [play.quillmark.dev/charged-ieee](https://play.quillmark.dev/charged-ieee) opens `paper` on a second document, `documents/charged-ieee.md`: the sample paper of Typst's [charged-ieee](https://typst.app/universe/package/charged-ieee) template, which is MIT-0, without its figure. It forwards to `/#d=charged-ieee`, and the build writes the document to `api/links/charged-ieee`, the file the app fetches for that link. The build fails when the document no longer fits the quill.
