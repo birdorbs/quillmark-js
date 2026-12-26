@@ -1,5 +1,5 @@
 // The public playground (playground/README.md): its quills fetched from quillmark, gated, built from the
-// worktree's packages, and given the link-preview tags and static files the app does not write.
+// worktree's packages, and given the logo, link-preview tags and static files the app does not write.
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -57,6 +57,9 @@ quillmark('build', '--config', join(PLAYGROUND, 'app.yaml'), '--out', OUT);
 
 cpSync(join(PLAYGROUND, 'static'), OUT, { recursive: true });
 copyFileSync(join(OUT, '404.html'), join(OUT, 'playground.html'));
+copyFileSync(join(ROOT, 'packages/harness/static/favicon.svg'), join(OUT, 'favicon.svg'));
+
+const ICON = '<link rel="icon" href="/favicon.svg" type="image/svg+xml" />';
 
 /** What `og.png` shows. */
 const INVOICE =
@@ -72,10 +75,12 @@ const preview = (address, image, alt) => `<link rel="canonical" href="${address}
 	</head>`;
 const index = join(OUT, 'index.html');
 const page = readFileSync(index, 'utf8');
+const APP_ICON = /<link\s+rel="icon"[^>]*>/;
 if (!page.includes('</head>')) throw new Error(`${index} has no </head> to add the tags before`);
+if (!APP_ICON.test(page)) throw new Error(`${index} has no icon to replace`);
 writeFileSync(
 	index,
-	page.replace('</head>', () => preview(SITE, 'og.png', INVOICE))
+	page.replace(APP_ICON, ICON).replace('</head>', () => preview(SITE, 'og.png', INVOICE))
 );
 
 /** Write `/address`, a page that forwards to `target` in the app. */
@@ -88,6 +93,7 @@ const forward = (address, target, { title, about, image, alt }) =>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>${title}</title>
+		${ICON}
 		<meta name="description" content="${about}" />
 		<meta property="og:title" content="${title}" />
 		<meta property="og:description" content="${about}" />
