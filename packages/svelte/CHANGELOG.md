@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.60.0 - 2026-12-26
+
 For Quillmark 0.155, where every card has a title of its own.
 
 ### Breaking
