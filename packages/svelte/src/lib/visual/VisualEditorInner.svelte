@@ -109,7 +109,6 @@
 		titleOf,
 		titleFirst,
 		humanize,
-		partMain,
 		placeCardInto,
 		sectionKind,
 		bodyEnabled,
@@ -479,7 +478,7 @@
 			return card?.values[key.field];
 		},
 		leafFor: proseKeyFor,
-		layout: () => drawn.map(cardLayout),
+		layout: () => [cardLayout(model.main), ...model.cards.map(cardLayout)],
 		listedCards: () => cardsListed(),
 		liveCards: () => cardIds,
 		cardFor: cardKeyFor,
@@ -1748,12 +1747,6 @@
 	const bibField = $derived(
 		Object.entries(schemaOf(quill).main?.fields ?? {}).find(([, schema]) => takesLines(schema))
 	);
-	/** `main` as the page parts it, and every card in the order it stands. A bibliography stands past
-	 *  the sections of a text, where it prints, and with `main`'s other fields in any other quill. */
-	const ends = $derived(
-		sections && bibField ? partMain(model.main, bibField[0]) : { front: model.main }
-	);
-	const drawn = $derived([ends.front, ...model.cards, ...(ends.back ? [ends.back] : [])]);
 	const bibSource = $derived.by(() => {
 		if (!bibField) return '';
 		const { values, provenance } = model.main;
@@ -1782,7 +1775,7 @@
 	const SPOKEN_MS = 500;
 	/** Every error a leaf of the page draws, in the page's order, under its field's label. */
 	const issues = $derived(
-		drawn.flatMap((card) =>
+		[model.main, ...model.cards].flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name, schema }) => {
 				const field = name !== undefined && schema ? fieldTitle(name, schema) : merged.bodyLabel;
 				return (diagByKey.get(key) ?? []).map((d) => ({
@@ -1793,7 +1786,7 @@
 		)
 	);
 	const errorFields = $derived(
-		drawn.flatMap((card) =>
+		[model.main, ...model.cards].flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name: field }) => {
 				if (!diagByKey.get(key)?.some((d) => d.severity === 'error')) return [];
 				return pathFor(card.isMain ? { field } : { card: cardIndexOf(card.id), field }) ?? [];
@@ -2497,7 +2490,7 @@
 	<div class="qm-primary">
 		<Card
 			bind:this={mainCard}
-			card={ends.front}
+			card={model.main}
 			{doc}
 			{quill}
 			isFirst={true}
@@ -2566,26 +2559,9 @@
 		</div>
 	{/each}
 	{@render cardsAdded('end')}
-	{#if kinds.length}{@render adds()}{/if}
-	{#if ends.back}
-		<div class="qm-card-slot">
-			<div class="qm-add-card qm-add-card-bare"></div>
-			<Card
-				card={ends.back}
-				{doc}
-				{quill}
-				isFirst={true}
-				isLast={true}
-				{kinds}
-				ops={opsFor('main', true)}
-				{enumDisallowed}
-				onFocus={handleFocus}
-				onCaretMove={handleCaret}
-				onChange={proseChanged}
-				{onError}
-				{leaves}
-			/>
-		</div>
+	{#if kinds.length}
+		<div class="qm-add-card qm-add-card-bare"></div>
+		{@render adds()}
 	{/if}
 	<ReviewCard
 		bind:this={answerCard}
@@ -3078,6 +3054,8 @@
 	}
 	.qm-add-card-bare {
 		min-height: 0;
+	}
+	.qm-card-slot > .qm-add-card-bare {
 		margin-block-end: var(--_qm-space);
 	}
 	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the

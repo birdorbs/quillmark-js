@@ -6,11 +6,11 @@
 
 ### New
 
-- **Sections read as headings.** In a quill whose one card kind is a title and a body, a card shows no kind over its title and no add on its divider. Typing `# ` at the start of a paragraph begins a new card with the text under it, Backspace at the start of a title joins the card to the one before, and Enter in a title goes to the text. A bibliography stands after the last section.
+- **Sections read as headings.** In a quill whose one card kind is a title and a body, a card shows no kind over its title and no add on its divider. Typing `# ` at the start of a paragraph begins a new card with the text under it, Backspace at the start of a title joins the card to the one before, and Enter in a title goes to the text.
 
 ### Changed
 
-- **A card is added at the end from a button for each kind**, such as "+ Finding" and "+ Remark", in place of one button on a line of its own that opened a menu. The `+` between two cards is as it was.
+- **A card is added at the end from a button for each kind**, such as "+ Finding" and "+ Remark", under the last line, in place of one button on it that opened a menu. The `+` between two cards is as it was.
 
 ## v0.60.0 - 2026-12-26
 
