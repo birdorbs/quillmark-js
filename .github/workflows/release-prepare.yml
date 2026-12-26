@@ -30,6 +30,10 @@ on:
           - patch
           - minor
           - major
+      docs:
+        description: For cli, the quillmark commit its pages are copied from, in full. Blank for main; name one where main describes an engine the CLI does not pin yet.
+        required: false
+        type: string
 
 jobs:
   prepare:
@@ -92,7 +96,9 @@ jobs:
       # §"What `docs` prints").
       - name: Copy the site's pages
         if: inputs.package == 'cli'
-        run: node scripts/references.mjs
+        env:
+          DOCS: ${{ inputs.docs }}
+        run: node scripts/references.mjs ${DOCS:+--commit "$DOCS"}
 
       - name: Refuse a release already in flight
         run: |
