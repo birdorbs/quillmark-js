@@ -13,14 +13,10 @@
  unsets it: the answer taken back is a key's, as emptying any other control is, and no
  control is drawn for it.
 
- A labelled switch draws its label too (`name`), after it on one line. A label over a switch
- has no box under it to belong to, and reads as a caption of the box above.
-
  An unset switch draws its `default:` at the default rung, as every control draws a
  printed default: a checked track takes the accent's default rung.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { Switch } from 'bits-ui';
 	import { wording } from './strings.js';
 	import './controls.css';
@@ -43,20 +39,8 @@
 		describedBy?: string;
 		/** The answer, or `undefined` where an optional cell's was taken back. */
 		onCommit: (v: boolean | undefined) => void;
-		/** The field's label row (`FieldLabel`), drawn beside the switch. Absent in a table's
-		 * cell and a list's row, which something else names. */
-		name?: Snippet;
 	}
-	let {
-		value,
-		fallback,
-		optional = false,
-		label,
-		id,
-		describedBy,
-		onCommit,
-		name
-	}: Props = $props();
+	let { value, fallback, optional = false, label, id, describedBy, onCommit }: Props = $props();
 
 	const t = wording();
 
@@ -90,7 +74,7 @@
  stands every child of it at `--qmh-tap`, so a track wearing it grows a thumb three times
  its own height over the labels around it (`preset/shell.css`). -->
 <span
-	class="qm-toggle-wrap"
+	class={['qm-toggle-wrap', { labelled: id }]}
 	data-unset={unset ? '' : undefined}
 	data-default={defaulted ? '' : undefined}
 >
@@ -118,15 +102,12 @@
 			>
 		{/snippet}
 	</Switch.Root>
-	{@render name?.()}
-	{#if unset}<span class={['qm-toggle-none', { aside: name }]} aria-hidden="true"
-			>{t.strings.optionalGhost}</span
-		>{/if}
+	{#if unset}<span class="qm-toggle-none" aria-hidden="true">{t.strings.optionalGhost}</span>{/if}
 </span>
 
 <style>
-	/* The switch stands on the first line of the boxes beside it: a row of controls tops
-	 out together, and a mark carries no line of its own to sit on.
+	/* In a table's cell or a list's row the switch centres on the first line of the boxes
+	 beside it, a mark carrying no line of its own to sit on.
 
 	 One length, the thumb's, and the track is two of them around the inset: the travel
 	 is a thumb's width at every setting of `--qm-space`, where a track sized apart from
@@ -137,23 +118,16 @@
 		align-items: center;
 		min-height: var(--_qm-box-line);
 	}
+	/* Under its label the switch tops out where a box would and is as tall as it is drawn.
+	 Centred in a box's height, it stood nearer the next field than its own label did. */
+	.qm-toggle-wrap.labelled {
+		min-height: 0;
+	}
 	/* Under a finger the switch is the size a phone draws its own. */
 	@media (pointer: coarse) {
 		.qm-toggle-wrap {
 			--thumb: 1.5rem;
 		}
-	}
-	/* The label takes the rest of the line and the target's height, so the words are as
-	 easy to press as the switch. */
-	.qm-toggle-wrap > :global(.qm-field-label-row) {
-		flex: 1;
-		margin-inline-start: var(--_qm-space-3);
-	}
-	.qm-toggle-wrap > :global(.qm-field-label-row > .qm-field-label) {
-		min-height: var(--_qm-tap-min);
-	}
-	.qm-toggle-wrap > :global(.qm-field-label-row > .qm-field-reset:last-child) {
-		inset-block-start: auto;
 	}
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
@@ -164,7 +138,6 @@
 	 surface reaches this control at the size every other control on it holds. */
 	.qm-toggle-wrap :global(.qm-toggle) {
 		display: inline-flex;
-		flex-shrink: 0;
 		align-items: center;
 		width: calc(2 * var(--thumb) + 2 * var(--_qm-space-half));
 		height: calc(var(--thumb) + 2 * var(--_qm-space-half));
@@ -216,10 +189,6 @@
 		margin-inline-start: var(--_qm-space-2);
 		font-size: var(--_qm-text-body);
 		color: var(--_qm-ink-label);
-	}
-	/* Beside a label the word stands at the line's end, where a field's count does. */
-	.qm-toggle-none.aside {
-		font-size: var(--_qm-text-label);
 	}
 	/* Forced colours drop the track's fill and the thumb's with it, so the switch would
 	 draw nothing: the system's stroke draws the track, and its text and highlight colours

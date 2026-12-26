@@ -279,7 +279,6 @@
 	}
 	:global(:is(.qm-field, .qm-object-prop):is(:hover, :focus-within) > .qm-field-label-row)
 		> .qm-field-hint,
-	:global(.qm-toggle-wrap:is(:hover, :focus-within) > .qm-field-label-row) > .qm-field-hint,
 	:global(:is(.qm-array, .qm-matrix):is(:hover, :focus-within) > * > .qm-field-label-row)
 		> .qm-field-hint,
 	:global(.qm-array-table:is(:hover, :focus-within) .qm-array-table-col > .qm-field-label-row)

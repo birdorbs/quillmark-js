@@ -6,7 +6,7 @@
 
 ### Changed
 
-- **A switch stands beside its label**, where the label was over it and read as a caption of the field above. A press on the words flips it, and on a touch screen the switch is the size a phone draws its own.
+- **A switch stands as close under its label as a box does**, where the gap made the label read as a caption of the field above. On a touch screen the switch is the size a phone draws its own.
 
 ## v0.59.0 - 2026-12-25
 
