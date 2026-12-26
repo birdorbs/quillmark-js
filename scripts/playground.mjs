@@ -14,6 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fromBuiltDir } from '@quillmark/quiver/node';
+import { init, isQuillmarkError } from '@quillmark/wasm';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYGROUND = join(ROOT, 'playground');
@@ -55,13 +57,13 @@ quillmark('build', '--config', join(PLAYGROUND, 'app.yaml'), '--out', OUT);
 cpSync(join(PLAYGROUND, 'static'), OUT, { recursive: true });
 copyFileSync(join(OUT, '404.html'), join(OUT, 'playground.html'));
 
-const HEAD = `<link rel="canonical" href="${SITE}" />
+const preview = (address, image, alt) => `<link rel="canonical" href="${address}" />
 		<meta property="og:type" content="website" />
-		<meta property="og:url" content="${SITE}" />
-		<meta property="og:image" content="${SITE}og.png" />
+		<meta property="og:url" content="${address}" />
+		<meta property="og:image" content="${SITE}${image}" />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content="An invoice in the live editor and as its finished page, beside the words: Data into Documents" />
+		<meta property="og:image:alt" content="${alt}" />
 		<meta name="twitter:card" content="summary_large_image" />
 	</head>`;
 const index = join(OUT, 'index.html');
@@ -69,5 +71,54 @@ const page = readFileSync(index, 'utf8');
 if (!page.includes('</head>')) throw new Error(`${index} has no </head> to add the tags before`);
 writeFileSync(
 	index,
-	page.replace('</head>', () => HEAD)
+	page.replace('</head>', () =>
+		preview(
+			SITE,
+			'og.png',
+			'An invoice in the live editor and as its finished page, beside the words: Data into Documents'
+		)
+	)
+);
+
+// A document's own address: a page that forwards to the app with the document in the fragment.
+const { linkDocument } = await import('../packages/cli/dist/serve/operations.js');
+const core = await init();
+const { status, body } = await linkDocument(
+	{
+		quiver: await fromBuiltDir(join(OUT, 'quiver')),
+		isQuillmarkError,
+		parse: (markdown) => core.Document.parse(markdown)
+	},
+	{ document: readFileSync(join(PLAYGROUND, 'documents/charged-ieee.md'), 'utf8') }
+);
+if (status !== 200 || body.diagnostics.length > 0)
+	throw new Error(`charged-ieee.md: ${JSON.stringify(body, null, 2)}`);
+const TITLE = 'Typst’s charged-ieee sample paper in the Quillmark playground';
+const ABOUT =
+	'The sample paper from Typst’s charged-ieee template, in a live editor. Download it as PDF or Word.';
+const target = `/${body.fragment}`.replaceAll('&', '&amp;');
+writeFileSync(
+	join(OUT, 'charged-ieee.html'),
+	`<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>${TITLE}</title>
+		<meta name="description" content="${ABOUT}" />
+		<meta property="og:title" content="${TITLE}" />
+		<meta property="og:description" content="${ABOUT}" />
+		${preview(
+			`${SITE}charged-ieee`,
+			'charged-ieee.png',
+			'Typst’s charged-ieee sample paper in the live editor and as its finished page, beside the words: Data into Documents'
+		)}
+	<body>
+		<p><a href="${target}">Open the paper in the Quillmark playground</a></p>
+		<script>
+			location.replace(document.querySelector('a').href);
+		</script>
+	</body>
+</html>
+`
 );
