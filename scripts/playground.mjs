@@ -23,7 +23,7 @@ const PLAYGROUND = join(ROOT, 'playground');
 const OUT = join(PLAYGROUND, 'dist');
 const SITE = 'https://play.quillmark.dev/';
 /** The quillmark commit the playground's quills come from. */
-const QUILLMARK = 'bcd6673e502e97a31c0096c9bd4ec223ef035a69';
+const QUILLMARK = 'fdc8bd9cd260823bfa87258771eb59516631877a';
 /** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
 const FIXTURES = { invoice: 'invoice', paper: 'ieee_paper' };
 
@@ -123,10 +123,7 @@ await init();
 const quiver = await fromBuiltDir(join(OUT, 'quiver'));
 const paper = await quiver.getQuill('paper');
 const sample = paper.parse(readFileSync(join(PLAYGROUND, 'documents/charged-ieee.md'), 'utf8'));
-// The paper numbers its sections from the first level, which a file's text otherwise leaves to titles.
-const diagnostics = [...sample.warnings, ...paper.validate(sample)].filter(
-	(d) => d.code !== 'parse::stray_heading'
-);
+const diagnostics = [...sample.warnings, ...paper.validate(sample)];
 if (diagnostics.length > 0)
 	throw new Error(`charged-ieee.md: ${JSON.stringify(diagnostics, null, 2)}`);
 mkdirSync(join(OUT, 'api/links'), { recursive: true });

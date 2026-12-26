@@ -3,7 +3,7 @@
 #let d = qm.data
 
 #show: ieee.with(
-  title: [#qm.ink(d, "title")],
+  title: [#qm.ink(d, "$title")],
   abstract: qm.ink(d, "abstract"),
   authors: d.authors.map(a => {
     let o = (name: qm.str(a.name))
@@ -22,4 +22,9 @@
 // A quote's body arrives as paragraphs, which the template would indent.
 #show quote.where(block: true): set par(first-line-indent: 0pt)
 
-#d.at("$body", default: none)
+#for card in d.at("$cards", default: ()) {
+  // PDF/UA-1 rejects an empty heading, so a section with a blank title prints its text alone.
+  if card.at("$title") != "" { heading(qm.ink(card, "$title")) }
+  parbreak()
+  card.at("$body", default: none)
+}
