@@ -180,7 +180,6 @@
 		width: 100%;
 		border: none;
 		font: inherit;
-		color: inherit;
 		text-align: left;
 		white-space: nowrap;
 	}

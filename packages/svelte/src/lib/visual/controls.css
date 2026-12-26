@@ -443,6 +443,7 @@
 	padding: var(--_qm-space) var(--_qm-space-2);
 	border-radius: var(--_qm-radius-inner);
 	background: transparent;
+	color: inherit;
 	cursor: pointer;
 	user-select: none;
 	outline: none;
@@ -538,7 +539,9 @@
 	:where(.qm-chip) {
 		opacity: 1;
 	}
-	.qm-menu-surface .qm-menu-item[data-highlighted] {
+	:where(.qm-menu-item[data-highlighted]) {
+		--_qm-ink: HighlightText;
+		--_qm-ink-default: HighlightText;
 		forced-color-adjust: none;
 		background: Highlight;
 		color: HighlightText;
