@@ -368,7 +368,7 @@
 					{
 						figure: bare && kind === 'number',
 						words: bare && kind === 'prose',
-						mark: bare && kind === 'boolean',
+						mark: bare && (kind === 'boolean' || kind === 'date'),
 						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
@@ -752,7 +752,7 @@
 	.qm-object-bare .qm-object-prop.words > .qm-prop-stack {
 		min-width: min-content;
 	}
-	/* A switch is its column's floor: the track rests at the mark and shrinks no further. */
+	/* A switch or a date is its column's floor: the track rests at it and shrinks no further. */
 	.qm-object-bare .qm-object-prop.mark {
 		min-width: max-content;
 	}

@@ -93,6 +93,15 @@ describe('writing `today`', () => {
 		expect(stored('dated')).toBe('today');
 		expect(toggle(dated).getAttribute('aria-pressed')).toBe('true');
 	});
+
+	it('gives back the date it replaced when pressed off', () => {
+		const dated = field(open('dated: 2026-03-14'), 'Dated');
+		toggle(dated).click();
+		flushSync();
+		toggle(dated).click();
+		flushSync();
+		expect(stored('dated')).toBe('2026-03-14');
+	});
 });
 
 describe('a year being typed', () => {
@@ -128,6 +137,38 @@ describe('a `datetime`', () => {
 		const logged = field(target, 'Logged');
 		press(segment(logged, 'minute'), 'ArrowUp');
 		expect(stored('logged')).toBe('2026-03-04T10:31');
+		expect(target.querySelector('.qm-diag-line')).toBeNull();
+	});
+
+	it('refuses a date with no time, its digits standing until the time is typed', () => {
+		const target = open();
+		const logged = field(target, 'Logged');
+		const type = (part: string, keys: string) => {
+			segment(logged, part).focus();
+			flushSync();
+			for (const key of keys) press(segment(logged, part), key);
+		};
+		const leave = () => {
+			(document.activeElement as HTMLElement).blur();
+			flushSync();
+		};
+		type('month', '03');
+		type('day', '12');
+		type('year', '2027');
+		leave();
+		expect(digits(logged)).toBe('2027-03-12');
+		expect(stored('logged')).toBeUndefined();
+		expect(target.querySelector('.qm-diag-line')).not.toBeNull();
+
+		segment(logged, 'month').focus();
+		flushSync();
+		leave();
+		expect(digits(logged)).toBe('2027-03-12');
+
+		type('hour', '07');
+		type('minute', '30');
+		leave();
+		expect(stored('logged')).toBe('2027-03-12T07:30');
 		expect(target.querySelector('.qm-diag-line')).toBeNull();
 	});
 

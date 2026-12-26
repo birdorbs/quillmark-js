@@ -10,7 +10,7 @@
  the local date, which is what `resolve` and a session opened without a date both
  render. The Today toggle writes `today`, and pressed, writes those digits; `T` in a
  segment writes `today` too. An edit to a segment writes a whole date, the other
- segments the render date's. A `default: today` presses the toggle at the default
+ segments the render date's. Pressed off, the toggle gives back the date it was pressed over, where there was one. A `default: today` presses the toggle at the default
  rung while the field is unset.
 
  Styled rather than a native `<input type="date">`: that control's calendar popup
@@ -22,8 +22,9 @@
  minute. It stores `YYYY-MM-DDThh:mm`, and `:ss` after it where the stored value
  carried seconds, which no segment shows and an edit keeps. `today` is no value of its
  type, so it draws no toggle and takes no `T`. The value is whole only with every
- segment filled, the time's too, so a date typed with no time is held and, on
- leaving, put back as any half-typed date is.
+ segment filled, the time's too, so a date typed into an empty field with no time is, on leaving, handed
+ up for the writer to refuse, as a day its month lacks is, and its digits stand. Over a stored value it is
+ put back as any half-typed date is.
 
  The boundary is a string, and the local is too. The primitive speaks
  `CalendarDate`, or `CalendarDateTime` for a `datetime`; the document speaks
@@ -238,15 +239,20 @@
 	);
 
 	function write(next: string): void {
-		typedDay = refused = undefined;
+		typedDay = refused = replaced = undefined;
 		held = false;
 		partial = false;
 		local = next;
 		seat = false;
 		commit(next);
 	}
+	/** The date the toggle's press replaced, which pressing it off gives back. */
+	let replaced: string | undefined;
 	function toggle(): void {
-		write(follows ? renderDate().toString() : TODAY);
+		if (follows) return write(replaced ?? renderDate().toString());
+		const over = parsed && !refused ? local : undefined;
+		write(TODAY);
+		replaced = over;
 	}
 	function shortcut(e: KeyboardEvent): void {
 		if (datetime || e.key.toLowerCase() !== 't' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -339,22 +345,38 @@
 		held = partial = seat = false;
 		generation++;
 	}
-	/** Leaving with a typed day drawn. */
-	function leaveTyped(day: string): void {
-		if (typedDate() || !reported || reported.year < WHOLE_YEAR) {
-			if (refused) commit(refused.over);
-			return putBack();
-		}
-		const text = spell(reported).replace(/-\d\d(?=T|$)/, `-${day.padStart(2, '0')}`);
+	/** The date a `datetime` stands at with its time unfinished, as the text the writer refuses. */
+	function untimed(): string | undefined {
+		if (!datetime || entered) return undefined;
+		const typed = Object.fromEntries(
+			segmentEls()
+				.filter((el) => !el.hasAttribute('data-ghosted'))
+				.map((el) => [el.dataset.segment, el.textContent ?? ''])
+		);
+		const { year, month, day, hour, minute } = typed;
+		if (!month || !day || Number(year ?? 0) < WHOLE_YEAR || (hour && minute)) return undefined;
+		return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+	}
+	/** Hand `text` up to be refused, over the value the focus found, its digits left standing. */
+	function refuse(text: string): void {
 		if (refused?.text === text) return;
 		refused = { text, over: entered, at: local };
 		seat = false;
 		if (value !== entered) commit(entered);
 		commit(text);
 	}
+	/** Leaving with a typed day drawn. */
+	function leaveTyped(day: string): void {
+		if (typedDate() || !reported || reported.year < WHOLE_YEAR) {
+			if (refused) commit(refused.over);
+			return putBack();
+		}
+		refuse(spell(reported).replace(/-\d\d(?=T|$)/, `-${day.padStart(2, '0')}`));
+	}
 	/** Another writer's value stands over what is typed here. */
 	function yieldTo(next: string | undefined): void {
 		entered = committed = next;
+		replaced = undefined;
 		reported = toDateValue(span(next) ?? '');
 		dayKey = '';
 		dayBefore = undefined;
@@ -406,6 +428,8 @@
 	function leave(e: FocusEvent): void {
 		if (within(e)) return;
 		stop = undefined;
+		const dated = untimed();
+		if (dated) return refuse(dated);
 		if (typedDay !== undefined) return leaveTyped(typedDay);
 		const seated = seat;
 		seat = false;
@@ -545,7 +569,9 @@
 					{@const hour = segments.find((seg) => seg.part === 'hour')?.value}
 					{@const twelve = segments.some((seg) => seg.part === 'dayPeriod')}
 					{@const first = segments.find((seg) => seg.part !== 'literal')?.part}
-					{#each segments as seg, i (i)}
+					{@const split = segments.findIndex((seg) => seg.part === 'hour')}
+					{@const dated = split < 0 ? segments : segments.slice(0, split)}
+					{#snippet segment(seg: (typeof segments)[number])}
 						{@const typed = seg.part === 'day' ? typedDay : undefined}
 						{@const shown = typed
 							? { text: stop === 'day' ? typed : typed.padStart(2, '0'), ghosted: undefined }
@@ -562,7 +588,13 @@
 								<span {...props} {...roving} {...day}>{shown.text}</span>
 							{/snippet}
 						</BitsDateField.Segment>
-					{/each}
+					{/snippet}
+					{#each dated as seg, i (i)}{@render segment(seg)}{/each}
+					{#if split >= 0}
+						<span class="qm-date-time">
+							{#each segments.slice(split) as seg, i (i)}{@render segment(seg)}{/each}
+						</span>
+					{/if}
 					{#if unread}
 						<span class="qm-date-unread">{unread}</span>
 					{/if}
@@ -610,6 +642,19 @@
 			clip-path: inset(50%);
 		}
 	}
+	:global(.qm-object-bare) .qm-date-today-word {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* The time wraps whole, never between its hour and its minutes. */
+	.qm-date-time {
+		display: inline-flex;
+		align-items: center;
+		margin-inline-start: calc(-1 * var(--_qm-space-half));
+	}
 	/* The box is `.qm-control-box` (controls.css), carried on the primitive's own
 	   element beside `.qm-focus-ring-within`; the segments inherit its size and ink
 	   rungs, so the field and its neighbours agree without a second rule. */
@@ -640,7 +685,7 @@
 	}
 	/* The first segment's pad sits inside the box's inset rather than after it, so its
 	   digits start on the column every other box's text starts on. */
-	.qm-date-wrap :global(.qm-date-segment:first-child) {
+	.qm-date-wrap :global(.qm-date > .qm-date-segment:first-child) {
 		margin-inline-start: calc(-1 * var(--_qm-space-half));
 	}
 	.qm-date-wrap :global(.qm-date-segment:focus) {
@@ -667,7 +712,8 @@
 	}
 	/* The toggle's state is its fill and its glyph, never the pointer: a hover fill
 	 would read as pressed. Off, it rests hidden until the pointer or the focus is in the
-	 field, still holding its width so the digits never shift. It sits inside the box's line, so
+	 field, still holding its width so the digits never shift, and takes no press while hidden: a tap on a date's
+	 blank end would write today over it. It sits inside the box's line, so
 	 the box stands as tall as the inputs beside it. Its pad sits inside the box's
 	 inset, so its label ends on the column the digits start on from the other side,
 	 and its fill stands about as far off the box's end as off its top and bottom. */
@@ -701,5 +747,13 @@
 	}
 	.qm-date-wrap:not(:hover, :focus-within) .qm-date-today[aria-pressed='false'] > :global(*) {
 		opacity: 0;
+	}
+	.qm-date-wrap:not(:focus-within) .qm-date-today[aria-pressed='false'] {
+		pointer-events: none;
+	}
+	@media (hover: hover) {
+		.qm-date-wrap:hover .qm-date-today[aria-pressed='false'] {
+			pointer-events: auto;
+		}
 	}
 </style>

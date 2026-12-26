@@ -33,6 +33,7 @@
 -->
 <script lang="ts">
 	import FieldHint from './FieldHint.svelte';
+	import { nearCap } from './structure.js';
 	import { guidanceText } from './guidance.js';
 	import { wording } from './strings.js';
 	import './controls.css';
@@ -52,7 +53,7 @@
 		onActivate?: () => void;
 		/** Schema `description`, or undefined: the affordance renders only when set. */
 		description?: string;
-		/** A capped field's character count, drawn at the row's end. */
+		/** A capped field's character count, drawn at the row's end near the cap. */
 		count?: number;
 		/** The cap the count is of. */
 		max?: number;
@@ -127,7 +128,7 @@
 			></button
 		>
 	{/if}
-	{#if count != null && max != null}
+	{#if count != null && max != null && nearCap(count, max)}
 		<span class={['qm-field-count', { full: count === max, over: count > max }]} id={countId}
 			>{t.strings.textCount(count, max)}</span
 		>

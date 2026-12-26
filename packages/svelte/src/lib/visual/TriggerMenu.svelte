@@ -175,8 +175,6 @@
 	   taken back here: a scoped block is unlayered, so a reset would outrank the recipe's
 	   highlight; the resting transparent is the recipe's own (controls.css). */
 	.qm-trigger-item {
-		display: flex;
-		align-items: baseline;
 		gap: var(--_qm-space-3);
 		width: 100%;
 		border: none;

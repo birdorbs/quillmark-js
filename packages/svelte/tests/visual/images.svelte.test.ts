@@ -115,7 +115,7 @@ function choose(scope: HTMLElement, file: File): void {
 }
 const button = (scope: HTMLElement, name: string) =>
 	[...scope.querySelectorAll<HTMLButtonElement>('button')].find(
-		(b) => b.textContent?.trim() === name
+		(b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === name
 	);
 const png = () => new File([PNG], 'shot.png', { type: 'image/png' });
 

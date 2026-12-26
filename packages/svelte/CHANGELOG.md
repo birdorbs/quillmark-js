@@ -7,9 +7,17 @@
 ### Changed
 
 - **A switch stands as close under its label as a box does**, where the gap made the label read as a caption of the field above. On a touch screen the switch is the size a phone draws its own.
+- **A character count shows only near its limit**, in the last quarter of a field's `max:`, as a list's does.
+- **An empty image field and an empty list of records stand as close under their label as a box does.**
+- **A menu's rows are 44px tall on a touch screen**, as the fields are.
+- **Removing a line of a list leaves the focus on the next line's remove**, where it went into the text and raised a phone's keyboard.
 
 ### Fixed
 
+- **A tap on the empty end of a date no longer writes today over it.** The Today toggle takes no press while hidden, and pressed off it gives back the date it replaced.
+- **A date typed with no time stays in a `datetime` field**, marked for the time it lacks, where leaving the field emptied it.
+- **A date in a table keeps its column's width on a phone**, where it ran under the cell beside it.
+- **A time that wraps under its date wraps whole.**
 - **The first tap on a field in iOS Safari puts the caret in it and opens the keyboard.** A text field with a description, a date and a table's cell each took a second tap.
 
 ## v0.59.0 - 2026-12-25

@@ -436,6 +436,10 @@
 	outline: none;
 }
 :where(.qm-menu-item) {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-height: var(--_qm-tap-min);
 	padding: var(--_qm-space) var(--_qm-space-2);
 	border-radius: var(--_qm-radius-inner);
 	background: transparent;
