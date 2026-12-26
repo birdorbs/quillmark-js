@@ -17,7 +17,6 @@ const SEEN = inPage(`
 		drawer: by('documents') !== null,
 		named: kept(),
 		file: by('save-file') !== null,
-		link: by('copy-link') !== null,
 		stored: (await indexedDB.databases()).length > 0,
 		holds: ${HOLDS}
 	};
@@ -47,7 +46,7 @@ it('holds an edit in the tab until a reload, and offers nothing that would keep 
 	await visit(url, WINDOW, async (page) => {
 		expect(await page.evaluate(AIM), 'a field takes the caret').toBe(true);
 		await page.type(TYPED);
-		const bare = { drawer: false, named: false, file: false, link: true, stored: false };
+		const bare = { drawer: false, named: false, file: false, stored: false };
 		expect(await page.evaluate(SEEN)).toEqual({ ...bare, holds: true });
 		expect(await page.evaluate(AWAY_AND_BACK)).toEqual({ away: false, back: true });
 		await page.reload();

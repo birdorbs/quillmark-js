@@ -1,21 +1,28 @@
 /**
- * The app's document link (`client/doclink.ts`), in Node: the compressor, base64 and the
+ * The link that carries its document (`client/doclink.ts`), which people hold in mail and chat
+ * and the app still opens, in Node: the compressor, base64 and the
  * fragment's parsing are the platform's, so what a browser does with a link is what runs here,
  * with `window` stood in by an address.
  */
 
+import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decode, encode, linkedId, linkedName, linkedPayload, linkTo } from '../client/doclink.js';
+import { decode, digest, linkedId, linkedName, linkedPayload } from '../client/doclink.js';
 
 /** Non-ASCII on purpose: the payload is UTF-8 bytes, and `btoa` takes Latin-1 alone. */
 const STORED = JSON.stringify({ quill: 'memo@1.0.0', body: 'Héllo — wörld' });
 
-/**
- * `STORED` as a link sent today carries it. Links outlive releases in mail and chat, so a
- * change that stops this decoding breaks every link already sent; a new encoding takes a new
- * format version and keeps reading this one.
- */
+/** `STORED` as a link carries it: a change that stops this decoding breaks every link sent. */
 const SENT = '1.q1YqLM3MyVGyUspNzc13MNQz0DNQ0lFKyk-pVLJS8ji8MicnX-FRwxSF8sPbinJSlGoB';
+
+const encode = (stored: string): string => `1.${deflateRawSync(stored).toString('base64url')}`;
+
+/** A link to `STORED`, named `name`. */
+function sent(name: string): string {
+	const at = new URL('https://example.test/app/?quill=memo');
+	at.hash = String(new URLSearchParams({ doc: encode(STORED), id: digest(STORED), name }));
+	return at.href;
+}
 
 /** The page at `href`, as far as the link reads and writes it. */
 function at(href: string): void {
@@ -28,21 +35,14 @@ afterEach(() => {
 
 describe('a document link', () => {
 	it('refuses one that unpacks past what a tab should hold', async () => {
-		const bomb = await encode('0'.repeat(64 * 1024 * 1024));
+		const bomb = encode('0'.repeat(64 * 1024 * 1024));
 		await expect(decode(bomb)).rejects.toThrow(/over/);
 	});
 
 	it('carries it in a fragment that survives a URL', async () => {
-		at('https://example.test/app/?quill=memo#doc=stale');
-		const link = await linkTo(STORED, '  Q3 memo & notes = draft  ');
-		at(link);
-		const payload = linkedPayload();
-		expect(payload).toBeDefined();
-		expect(await decode(payload!)).toBe(STORED);
+		at(sent('  Q3 memo & notes = draft  '));
+		expect(await decode(linkedPayload()!, linkedId())).toBe(STORED);
 		expect(linkedName()).toBe('Q3 memo & notes = draft');
-		expect(new URL(link).search, 'the query is kept, the old fragment replaced').toBe(
-			'?quill=memo'
-		);
 	});
 });
 
@@ -80,8 +80,7 @@ describe('a link with a wrong character', () => {
 	}
 
 	it('opens the document that was sent or none, where unchecked it can open another', async () => {
-		at('https://example.test/app/');
-		const { hash } = new URL(await linkTo(STORED));
+		const { hash } = new URL(sent('memo'));
 		expect(await opens(hash, true)).toBe(STORED);
 		const unchecked = new Set<string | undefined>();
 		const checked = new Set<string | undefined>();

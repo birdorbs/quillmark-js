@@ -22,7 +22,6 @@ const SEEN = inPage(`
 		opened,
 		renders: (await until(() => by('download-doc')?.disabled === false)) !== null,
 		math: await document.fonts.load('1em KaTeX_Main').then((f) => f.length > 0, () => false),
-		link: by('copy-link') !== null,
 		kept: kept(),
 		holds: holds(${JSON.stringify(TYPED)})
 	};
@@ -34,8 +33,7 @@ it('opens from disk on what it carries, and keeps an edit across a reload', asyn
 	expect((await readdir(out)).sort()).toEqual([MARK, 'index.html'].sort());
 
 	await visit(pathToFileURL(join(out, 'index.html')).href, WINDOW, async (page) => {
-		// A page on disk has no address to send, so it offers no link.
-		const opened = { opened: true, renders: true, math: true, link: false };
+		const opened = { opened: true, renders: true, math: true };
 		expect(await page.evaluate(SEEN)).toEqual({ ...opened, kept: false, holds: false });
 		expect(await page.evaluate(AIM), 'a field takes the caret').toBe(true);
 		await page.type(TYPED);

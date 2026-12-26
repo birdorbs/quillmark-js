@@ -23,12 +23,20 @@ function extensionOf(bytes: Uint8Array): 'png' | 'jpg' | undefined {
 	return undefined;
 }
 
+/** The page's store, which also takes a picture under the key a link's document names it by. */
+export interface ImageStore extends AttachmentStore {
+	put(key: string, bytes: Uint8Array): Promise<void>;
+}
+
 /** A store over `keep` and `read`, which see only keys of its own shape and bytes it checked. */
 function storeOver(
 	keep: (key: string, bytes: Uint8Array) => Promise<unknown>,
 	read: (key: string) => Promise<unknown>
-): AttachmentStore {
+): ImageStore {
 	return {
+		async put(key, bytes) {
+			if (OWN.test(key) && extensionOf(bytes)) await keep(key, bytes);
+		},
 		async store(file) {
 			if (file.size > MAX_IMAGE_BYTES) throw new Refused('The image is over 10 MB.');
 			const bytes = new Uint8Array(await file.arrayBuffer());
@@ -81,7 +89,7 @@ function run<T>(
 }
 
 /** Kept in this browser, and asking it not to evict them, as the drawer's first keep does. */
-export function keptImages(): AttachmentStore {
+export function keptImages(): ImageStore {
 	return storeOver(
 		async (key, bytes) => {
 			await run('readwrite', (s) => s.put(bytes, key));
@@ -92,7 +100,7 @@ export function keptImages(): AttachmentStore {
 }
 
 /** Where `web.save` is off, nothing is kept past the tab. */
-export function tabImages(): AttachmentStore {
+export function tabImages(): ImageStore {
 	const held = new Map<string, Uint8Array>();
 	return storeOver(
 		async (key, bytes) => held.set(key, bytes),

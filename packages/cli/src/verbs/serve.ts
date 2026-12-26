@@ -96,7 +96,7 @@ async function serve(args: Args, io: Io): Promise<Outcome | undefined> {
 					site: siteName(app, rootOf(source)),
 					describe,
 					author: watch,
-					links: app.web.enabled && !watch,
+					links: app.api.mcp && app.web.enabled && !watch,
 					mcp: app.api.mcp,
 					...apiGuard({ corsOrigins: app.api.corsOrigins })
 				});

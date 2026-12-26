@@ -1,5 +1,5 @@
 /**
- * What `serve` answers, as one table: five operations, each with a name, a description and the
+ * What `serve` answers, as one table: four operations, each with a name, a description and the
  * JSON Schemas of what it takes and returns. The REST routes, the OpenAPI document and the MCP
  * tools are read off this table, so no face can say a different thing (INVARIANTS §"The app").
  */
@@ -55,7 +55,7 @@ const documentIn: Schema = {
 		{
 			type: 'string',
 			description:
-				'Markdown, whose `$quill:` line names its quill; or a link to a document in this app, copied whole.'
+				'Markdown, whose `$quill:` line names its quill; or the `url` `validate_document` answered for a document.'
 		},
 		authoring
 	]
@@ -104,7 +104,7 @@ const failure: Schema = {
 };
 
 export interface Operation {
-	name: 'list_quills' | 'get_quill' | 'validate_document' | 'render_document' | 'link_document';
+	name: 'list_quills' | 'get_quill' | 'validate_document' | 'render_document';
 	description: string;
 	method: 'GET' | 'POST';
 	/** The route, with `{ref}` where the reference rides in the path. */
@@ -178,7 +178,7 @@ export const OPERATIONS: readonly Operation[] = [
 	{
 		name: 'validate_document',
 		description:
-			'Every check a PDF render makes of a document: its schema, its images, its letters and what the template itself checks. `ok` is false where any diagnostic is an error, and a warning, such as totals that do not agree, is for you to settle. The document comes back in both forms, to edit and send again.',
+			'Every check a PDF render makes of a document: its schema, its images, its letters and what the template itself checks. `ok` is false where any diagnostic is an error, and a warning, such as totals that do not agree, is for you to settle. The document comes back in both forms, to edit and send again. `url`, where there is one, opens it with its images in this app’s web page for 24 hours, for a person to review, finish and download: give it to them once the document is right.',
 		method: 'POST',
 		path: '/api/validate',
 		input: {
@@ -200,7 +200,12 @@ export const OPERATIONS: readonly Operation[] = [
 				ref: { type: 'string' },
 				pages: { type: 'integer', description: 'How many pages the PDF has, where it renders.' },
 				diagnostics,
-				document: documentOut
+				document: documentOut,
+				url: {
+					type: 'string',
+					description:
+						"Where the document opens in the web page, at the address the request reached, a proxy's `X-Forwarded-Host` and `X-Forwarded-Proto` first. Only where `api.mcp` is on and the page is served, and not under `--watch`."
+				}
 			}
 		}
 	},
@@ -263,43 +268,6 @@ export const OPERATIONS: readonly Operation[] = [
 				}
 			}
 		}
-	},
-	{
-		name: 'link_document',
-		description:
-			"A link that opens the document in this app's web page, for a person to review, finish and download: the document rides in the link's fragment, so the server keeps nothing. The diagnostics are the schema's alone, so validate first; a document with errors still makes a link.",
-		method: 'POST',
-		path: '/api/link',
-		input: {
-			type: 'object',
-			required: ['document'],
-			additionalProperties: false,
-			properties: {
-				document: documentIn,
-				quill: { ...reference, description: 'Needed where the document is the authoring form.' },
-				name: { type: 'string', description: 'What the page names the document.' }
-			}
-		},
-		output: {
-			type: 'object',
-			required: ['ok', 'ref', 'url', 'fragment', 'diagnostics'],
-			additionalProperties: false,
-			properties: {
-				ok: { type: 'boolean', const: true },
-				ref: { type: 'string' },
-				url: {
-					type: 'string',
-					description:
-						"The link, at the address the request reached, a proxy's `X-Forwarded-Host` and `X-Forwarded-Proto` first."
-				},
-				fragment: {
-					type: 'string',
-					description:
-						"The link's `#doc=` fragment, for an app served under another address or path."
-				},
-				diagnostics
-			}
-		}
 	}
 ];
 
@@ -312,7 +280,7 @@ export const operation = (name: Operation['name']): Operation =>
 const REFUSALS: Record<string, string> = {
 	'400': 'The request does not fit the operation.',
 	'403': 'A browser page at an origin `api.cors_origins` does not list.',
-	'404': 'No such quill is served, or no page here opens a link.',
+	'404': 'No such quill is served, or the link in `document` has expired.',
 	'413': 'Over a size limit.',
 	'415': 'Neither JSON, Markdown nor multipart.',
 	'422': 'The document does not parse or render, or `strict` refuses its warnings.',
@@ -326,8 +294,7 @@ const STATUSES: Record<Operation['name'], string[]> = {
 	list_quills: ['403'],
 	get_quill: ['400', '403', '404'],
 	validate_document: ['400', '403', '404', '413', '415', '500', '503', '504'],
-	render_document: ['400', '403', '404', '413', '415', '422', '500', '503', '504'],
-	link_document: ['400', '403', '404', '413', '415', '422', '500', '503', '504']
+	render_document: ['400', '403', '404', '413', '415', '422', '500', '503', '504']
 };
 
 const retryAfter = {
