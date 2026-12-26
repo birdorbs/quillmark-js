@@ -207,6 +207,12 @@ export function resolveBodyGhost(
 	return resolvedDefault || custom || builtIn;
 }
 
+/** A body description's first sentence: what the body is for. What follows it is the syntax a
+ *  document written by hand or by a model needs, and the editor's menus stand in for that. */
+export function bodyInvitation(description: string | undefined): string | undefined {
+	return description?.trim().match(/^[^]*?[.!?](?=\s+\p{Lu}|$)|^[^]+$/u)?.[0];
+}
+
 /** Whether a cell is optional: a `t?` type, which renders `none` unanswered and so
  *  never declares a `default:` (quillmark `docs/quills/quill-yaml-reference.md`
  *  §"Optional fields"). */

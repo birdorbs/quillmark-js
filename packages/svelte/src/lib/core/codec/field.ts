@@ -103,7 +103,14 @@ import {
 	type KindCut,
 	type SectionCut
 } from './sections.js';
-import { focusKind, kindPlugin, pickKind, type CardKind, type KindMenuState } from './kinds.js';
+import {
+	focusKind,
+	kindPlugin,
+	literalHashPlugin,
+	pickKind,
+	type CardKind,
+	type KindMenuState
+} from './kinds.js';
 import { redoOnly, undoStepPlugin } from './undo.js';
 import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
@@ -951,6 +958,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
+					...(kinds ? [literalHashPlugin()] : []),
 					...(block && opts.onSection
 						? [
 								sectionPlugin((now) => {

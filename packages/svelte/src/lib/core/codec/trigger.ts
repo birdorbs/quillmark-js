@@ -174,11 +174,18 @@ export function triggerPlugin<T>(
 					return true;
 				}
 			}),
+			// A press in the text closes the menu wherever it lands, the caret it is at included,
+			// where no selection change would end the run.
 			// A run belongs to a focused caret. A blur dispatches no transaction, so the run outlives
 			// it while the chrome's outside-press layer closes the menu; refocusing the same caret
 			// would leave the surface shut over keys it still claims. An item's own press never
 			// reaches here: the chrome swallows its `mousedown`.
 			handleDOMEvents: {
+				mousedown: (view) => {
+					const menu = live(view.state);
+					if (menu) dismiss(trigger, view, menu.run);
+					return false;
+				},
 				blur: (view) => {
 					const run = key.getState(view.state);
 					if (run) dismiss(trigger, view, run);

@@ -177,6 +177,18 @@ describe('the `#` menu', () => {
 		expect(main(target).querySelector('h2')?.textContent).toBe('Two');
 	});
 
+	it('leaves a `#` as text once its menu is closed over it', async () => {
+		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
+		const v = await typed(editor, main(target), 'One', '#');
+		press(main(target), 'Escape');
+		const at = v.state.selection.head;
+		const took = v.someProp('handleTextInput', (f) => f(v, at, at, ' ', () => v.state.tr));
+		await settle();
+		expect(took).toBe(true);
+		expect(main(target).querySelector('p')?.textContent).toBe('# One');
+		expect(main(target).querySelector('h2')).toBeNull();
+	});
+
 	it('gives the text to a kind with a body', async () => {
 		const doc = parse('Above.', '', 'Crack', '', 'Below.');
 		const { target, editor } = mountInner(varied, doc);

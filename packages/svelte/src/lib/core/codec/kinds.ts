@@ -1,7 +1,7 @@
 // The `#` menu, where a document has several kinds of card: `#` at the head of a paragraph lists
 // them, and a pick starts a card there. `# ` stays the heading shorthand (`inputrules.ts`), a space
 // ending the run.
-import { PluginKey, type EditorState, type Plugin } from 'prosemirror-state';
+import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import {
 	ending,
@@ -65,6 +65,35 @@ export function kindPlugin(
 	const plugin = triggerPlugin(trigger, onState);
 	plugin.spec.host = host;
 	return plugin;
+}
+
+const literalKey = new PluginKey<number | null>('quill-kinds-literal');
+
+/** Keeps a `#` whose menu was closed over it as text: a space after it is a space, where it would
+ *  start a heading or a card. Mounted ahead of both shorthands. */
+export function literalHashPlugin(): Plugin {
+	return new Plugin<number | null>({
+		key: literalKey,
+		state: {
+			init: () => null,
+			apply: (tr, prev, old, next) => {
+				const run = key.getState(old);
+				const closed = run && !tr.docChanged && !key.getState(next);
+				if (closed && trigger.offers(old, run).length) return run.from;
+				if (prev === null) return null;
+				const at = tr.mapping.mapResult(prev);
+				return at.deletedAfter ? null : at.pos;
+			}
+		},
+		props: {
+			handleTextInput: (view, from, to, text) => {
+				const at = literalKey.getState(view.state);
+				if (text !== ' ' || from !== to || at == null || from !== at + 1) return false;
+				view.dispatch(view.state.tr.insertText(' ', from));
+				return true;
+			}
+		}
+	});
 }
 
 /** Move the menu's cursor onto the kind `id`, or pick it: a pointer's half of the keys. */

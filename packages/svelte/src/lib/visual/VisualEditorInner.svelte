@@ -116,6 +116,7 @@
 		resolvedByCardIndex,
 		ghostDefault,
 		titleText,
+		bodyInvitation,
 		resolveBodyGhost,
 		NO_RESOLVED_ROWS,
 		type CardModel,
@@ -1750,7 +1751,8 @@
 			bodyGhost: hasBody
 				? resolveBodyGhost(
 						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ?? cardSchema?.body?.description,
+						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ??
+							bodyInvitation(cardSchema?.body?.description),
 						merged.bodyGhost
 					)
 				: undefined,

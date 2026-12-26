@@ -335,7 +335,7 @@ export interface VisualStrings
 	bodyGhost: string;
 	/**
 	 * Per-CARD wording, in place of {@link VisualStrings.bodyGhost}; `undefined`
-	 * takes the kind's `body.description`, the quill's own words for what the body
+	 * takes the first sentence of the kind's `body.description`, the quill's own words for what the body
 	 * holds, and then the flat ghost. A body `default:` outranks all three
 	 * (`resolveBodyGhost`). Pure and uncached ({@link BodyPlaceholder}).
 	 */

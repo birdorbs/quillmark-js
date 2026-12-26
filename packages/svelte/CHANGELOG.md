@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- **An empty body invites with the first sentence of its kind's `body.description`**, not the whole of it.
+- **A `#` stays text once its menu is closed**, by Escape or a tap anywhere else, so a space after it starts no heading and no card.
 - **A double tap on a card's delete takes one card**, not the next as well.
 - **On a touch screen, the undo for a deleted card stays until the next edit**, where it went after six seconds.
 - **Redo with nothing left to redo no longer undoes**, on a keyboard that sends ⇧⌘Z in lower case.
