@@ -146,7 +146,7 @@ describe('the hold on a body over what no node holds', () => {
 });
 
 describe('the hold on a narrowed field', () => {
-	const STRUCTURED = '- one\n- two\n\npara ![i](a.png)';
+	const STRUCTURED = md('- one\n- two\n\npara ![i](a.png)');
 	/** The transaction a keystroke dispatches, at the first text position. */
 	const keystroke = (view: EditorView) =>
 		view.dispatch(view.state.tr.insertText('Z', Selection.atStart(view.state.doc).from));
@@ -163,17 +163,17 @@ describe('the hold on a narrowed field', () => {
 
 	it('releases when the value an external write leaves is inline, and then commits', () => {
 		const doc = example();
-		doc.unchecked.storeField('title', STRUCTURED);
+		doc.unchecked.storeField('colophon', STRUCTURED);
 		const holds: boolean[] = [];
-		const field = leaf(doc, 'title', holds);
+		const field = leaf(doc, 'colophon', holds);
 		const view = viewOf(field);
 		expect(holds).toEqual([true]);
 		expect(view.editable).toBe(false);
 		expect(view.state.doc.firstChild?.type.name).toBe('bullet_list');
 		keystroke(view);
-		expect(literal(doc.getStored('title'))).toBe(STRUCTURED);
+		expect(doc.getStored('colophon')).toEqual(STRUCTURED);
 
-		quill().writer(doc).set('title', 'plain');
+		quill().writer(doc).set('colophon', 'plain');
 		field.applyExternal();
 		expect(holds).toEqual([true, false]);
 		expect(view.editable).toBe(true);

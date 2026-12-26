@@ -130,7 +130,7 @@ export interface Page {
 	/** The theme's text, already checked; empty for none. */
 	theme: string;
 	/** What the picker calls each quill where the author's controls are off, by name: the
-	 *  newest version's `main.title` and description. Read from the packed quills when the
+	 *  newest version's `main.label` and description. Read from the packed quills when the
 	 *  page is laid. */
 	labels?: Record<string, Label>;
 }
@@ -151,7 +151,7 @@ export async function labelsOf(dir: string): Promise<Record<string, Label>> {
 		const quill = await quiver
 			.getQuill(`${name}@${quiver.versionsOf(name)[0]}`)
 			.catch(() => undefined);
-		const title = quill?.schema.main.title?.trim();
+		const title = quill?.schema.main.label?.trim();
 		const description = quill?.metadata.description?.trim();
 		if (title || description)
 			labels[name] = { ...(title ? { title } : {}), ...(description ? { description } : {}) };

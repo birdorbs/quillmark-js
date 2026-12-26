@@ -39,7 +39,7 @@
 	outline-offset: calc(-1 * var(--_qm-ring-width));
 }
 @media not (forced-colors: active) {
-	:where([data-qm-pointer] :is(.qm-control-box, .qm-input, .qm-link-input, .qm-card-title)) {
+	:where([data-qm-pointer] :is(.qm-control-box, .qm-input, .qm-link-input)) {
 		outline: none;
 	}
 }

@@ -121,7 +121,7 @@ describe('an item naming its card by `$id`', () => {
 
 		expect(editor.answerReview('all', 'accept')).toHaveLength(items.length);
 		await settle();
-		expect(fieldValues(doc.card(at(doc, first)).payloadItems).heading).toMatchObject({
+		expect(fieldValues(doc.card(at(doc, first))).heading).toMatchObject({
 			text: 'A heading, proposed'
 		});
 		expect(doc.card(at(doc, fourth)).body.text).toContain('The fourth card, proposed.');

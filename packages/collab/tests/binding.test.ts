@@ -243,13 +243,33 @@ describe('cards', () => {
 		expect([a, b].flatMap((p) => p.errors)).toEqual([]);
 	});
 
-	it('syncs a card title and keeps the rest of $ext local', () => {
+	it('merges what two peers write in one card title, and drops an emptied one', () => {
 		const [a, b] = peers(2, example);
-		a.doc.storeExt({ card: 1 }, { editor: { title: 'Aside', tips: false }, mine: 1 });
+		const title = { card: 1, field: 'title' };
+		edit(a.doc, title, [{ insert: 'Aside' }]);
 		a.binding.push();
-		deliver(b);
-		expect(b.doc.getExt({ card: 1 })).toEqual({ editor: { title: 'Aside' } });
-		expect(b.changes.at(-1)!.fields).toEqual([1]);
+		settle([a, b]);
+		expect(b.doc.card(1).title?.text).toBe('Aside');
+
+		edit(a.doc, title, [{ insert: 'An ' }]);
+		edit(b.doc, title, [{ retain: 5 }, { insert: ' on paper' }]);
+		a.binding.push();
+		b.binding.push();
+		settle([a, b]);
+		for (const p of [a, b]) expect(p.doc.card(1).title?.text).toBe('An Aside on paper');
+
+		a.doc.removeField(title);
+		a.binding.push();
+		settle([a, b]);
+		expect(b.doc.card(1).title).toBeUndefined();
+	});
+
+	it('keeps $ext local', () => {
+		const [a, b] = peers(2, example);
+		a.doc.storeExt({ card: 1 }, { editor: { tips: false } });
+		a.binding.push();
+		settle([a, b]);
+		expect(b.doc.getExt({ card: 1 })).toBeUndefined();
 	});
 
 	it('an edit racing a retype to a kind without the field lands, and the field keeps its root', () => {

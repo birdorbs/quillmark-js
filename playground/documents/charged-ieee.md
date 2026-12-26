@@ -1,7 +1,7 @@
-~~~
+# A Typesetting System to Untangle the Scientific Writing Process
+
+~~~yaml
 $quill: paper@0.1
-$kind: main
-title: A Typesetting System to Untangle the Scientific Writing Process
 authors:
   - name: Martin Haug
     department: Co-Founder

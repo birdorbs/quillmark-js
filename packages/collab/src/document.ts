@@ -16,7 +16,6 @@ import * as Y from 'yjs';
 import type {
 	Addr,
 	Card,
-	CardAddr,
 	CardInput,
 	Content,
 	Document,
@@ -138,7 +137,6 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		...(c === MAIN ? {} : { card: c }),
 		...(field === undefined ? {} : { field })
 	});
-	const cardAddr = (c: CardRef): CardAddr => (c === MAIN ? {} : { card: c });
 	const cardOf = (c: CardRef): Card => (c === MAIN ? doc.main : doc.card(c));
 	/** `addr` naming its card by `$id`, as a content write takes it. */
 	const writeAddr = (addr: Addr): Addr =>
@@ -149,9 +147,14 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		Object.hasOwn(schemas, kind) ? schemas[kind] : undefined;
 	const refs = (): CardRef[] => [MAIN, ...ids.map((_, i) => i)];
 
-	/** The form `schema` declares for field `name`; an undeclared field is a value. */
+	/** The form `schema` declares for field `name`; a title is content on every kind, and an
+	 *  undeclared field is a value. */
 	const declared = (schema: QuillCardSchema | undefined, name: string): Form =>
-		schema && Object.hasOwn(schema.fields, name) ? formOf(schema.fields[name].type) : 'value';
+		name === TITLE
+			? 'content'
+			: schema && Object.hasOwn(schema.fields, name)
+				? formOf(schema.fields[name].type)
+				: 'value';
 	/** The form `value` is written in: a content root where the kind declares one or the value is
 	 *  content, else a value. */
 	const formFor = (declared: Form, value: unknown): Form =>
@@ -326,16 +329,11 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		const map = ydoc.getMap<unknown>(name);
 		if (c !== MAIN && map.get(KIND) !== card.kind) map.set(KIND, card.kind);
 		if (c !== MAIN && map.get(ID) !== card.id) map.set(ID, card.id);
-		const title = titleOf(card.ext);
-		if ((map.get(TITLE) ?? null) !== (title ?? null)) {
-			if (title === undefined) map.delete(TITLE);
-			else map.set(TITLE, title);
-		}
 		const schema = schemaOf(c, card.kind);
 		pushContent(contentRoot(name), addrOf(c), card.body, renames);
 
 		const seen = new Set<string>();
-		for (const item of fieldItems(card.payloadItems)) {
+		for (const item of fieldItems(card)) {
 			const addr = addrOf(c, item.key);
 			const form = formFor(declared(schema, item.key), item.value);
 			const root = contentRoot(name, item.key);
@@ -528,18 +526,18 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		const kind = map.get(KIND) as string;
 		const schema = kindSchema(kind);
 		const order = Object.keys(schema?.fields ?? {});
-		const held = yFields(name);
+		const held = yFields(name).filter((k) => k !== TITLE);
 		const keys = [
 			...order.filter((k) => held.includes(k)),
 			...held.filter((k) => !order.includes(k)).sort()
 		];
-		const title = map.get(TITLE);
+		const title = yValue(name, TITLE);
 		return {
 			kind,
 			id,
+			...(title !== undefined && { title: title as Content | string }),
 			payloadItems: keys.map((key) => ({ type: 'field', key, value: yValue(name, key) })),
-			body: projectRoot(contentRoot(name)),
-			...(typeof title === 'string' ? { ext: { editor: { title } } } : {})
+			body: projectRoot(contentRoot(name))
 		};
 	}
 
@@ -576,13 +574,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		}
 		held.delete(name);
 		const card = cardOf(c);
-		const title = map.get(TITLE);
-		if ((typeof title === 'string' ? title : undefined) !== titleOf(card.ext)) {
-			storeTitle(cardAddr(c), typeof title === 'string' ? title : undefined);
-			moved = true;
-		}
 		const schema = schemaOf(c, card.kind);
-		const keys = new Set([...yFields(name), ...fieldItems(card.payloadItems).map((i) => i.key)]);
+		const keys = new Set([...yFields(name), ...fieldItems(card).map((i) => i.key)]);
 		for (const key of keys) {
 			const form = arrived(map, key);
 			const addr = addrOf(c, key);
@@ -667,17 +660,6 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			held.add(root);
 			report(e);
 		}
-	}
-
-	function storeTitle(addr: CardAddr, title: string | undefined): void {
-		const ext = doc.getExt(addr) ?? {};
-		const editor = { ...((ext.editor as Record<string, unknown> | undefined) ?? {}) };
-		if (title === undefined) delete editor.title;
-		else editor.title = title;
-		const { editor: _, ...rest } = ext;
-		const next = Object.keys(editor).length ? { ...rest, editor } : rest;
-		if (Object.keys(next).length) doc.storeExt(addr, next);
-		else if (doc.getExt(addr)) doc.removeExt(addr);
 	}
 
 	// ── Wiring ───────────────────────────────────────────────────────────────
@@ -817,13 +799,12 @@ function formOf(type: string): Form {
 	return base === 'richtext' || base === 'text' ? 'content' : 'value';
 }
 
-function fieldItems(items: PayloadItem[]): { key: string; value: unknown }[] {
-	return items.filter((i): i is Extract<PayloadItem, { type: 'field' }> => i.type === 'field');
-}
-
-function titleOf(ext: Record<string, unknown> | undefined): string | undefined {
-	const t = (ext?.editor as { title?: unknown } | undefined)?.title;
-	return typeof t === 'string' ? t : undefined;
+/** A card's fields, its title among them under the name an address gives it. */
+function fieldItems({ title, payloadItems }: Card): { key: string; value: unknown }[] {
+	const fields = payloadItems.filter(
+		(i): i is Extract<PayloadItem, { type: 'field' }> => i.type === 'field'
+	);
+	return title ? [{ key: TITLE, value: title }, ...fields] : fields;
 }
 
 const sameAddr = (a: Addr, b: Addr): boolean => a.card === b.card && a.field === b.field;

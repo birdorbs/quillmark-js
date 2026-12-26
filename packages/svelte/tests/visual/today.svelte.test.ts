@@ -35,7 +35,7 @@ let q: Quill;
 let doc: Document;
 function open(...lines: string[]): HTMLElement {
 	q = quillFromYaml(QUILL_YAML);
-	doc = q.parse(['~~~', '$quill: today@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n'));
+	doc = q.parse(['~~~', '$quill: today@1.0.0', ...lines, '~~~', ''].join('\n'));
 	return mountEditor(q, doc).target;
 }
 

@@ -3,7 +3,7 @@
 // schema refuses is refused here too and the document is left as it was.
 import type { Document, DocPathSeg, Quill, QuillFieldSchema, Resolved } from '@quillmark/wasm';
 import { core } from '../core/lifecycle.js';
-import { schemaOf } from '../core/schema.js';
+import { schemaOf, TITLE } from '../core/schema.js';
 import type { DocPath } from '../core/address.js';
 import type { Cell } from './model.js';
 
@@ -51,16 +51,17 @@ function routeOf(path: DocPath): Route | undefined {
 		return undefined;
 	}
 	const [head, field, ...rest] = segs;
-	if (!head || field?.seg !== 'field') return undefined;
+	const name = field?.seg === 'title' ? TITLE : field?.seg === 'field' ? field.name : undefined;
+	if (!head || name === undefined) return undefined;
 	const steps: Step[] = [];
 	for (const seg of rest) {
 		if (seg.seg === 'field') steps.push(seg.name);
 		else if (seg.seg === 'index') steps.push(seg.index);
 		else return undefined;
 	}
-	if (head.seg === 'main') return { addr: { field: field.name }, kind: 'main', steps };
+	if (head.seg === 'main') return { addr: { field: name }, kind: 'main', steps };
 	if (head.seg === 'card' && head.kind)
-		return { addr: { card: head.index, field: field.name }, kind: head.kind, steps };
+		return { addr: { card: head.index, field: name }, kind: head.kind, steps };
 	return undefined;
 }
 
@@ -133,12 +134,14 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 
 	function fieldOf(route: Route): { value: unknown; authored: boolean } | undefined {
 		resolved ??= reader.resolve();
-		const fields =
+		const card =
 			route.addr.card === undefined
-				? resolved.main.fields
-				: resolved.cards.find((card) => card.index === route.addr.card)?.fields;
-		const held = fields?.find((f) => f.name === route.addr.field);
-		return held && { value: literal(held.value), authored: held.source === 'authored' };
+				? resolved.main
+				: resolved.cards.find((card) => card.index === route.addr.card);
+		const held =
+			card?.fields.find((f) => f.name === route.addr.field) ??
+			(route.addr.field === TITLE ? card?.title : undefined);
+		return held ? { value: literal(held.value), authored: held.source === 'authored' } : undefined;
 	}
 
 	/** The document's own value of the card field `route` lies in: no default, no blank. */

@@ -268,7 +268,8 @@ function markdownInputRules(schema: Schema): InputRule[] {
 
 	// Block shorthands. Each command answers for the schema it is run against, so a
 	// schema without the node declines rather than being guarded here.
-	rules.push(blockRule(/^(#{1,6})\s$/, (match) => toHeading(match[1].length)));
+	// The first level is the title's, so a body's `# ` is its second.
+	rules.push(blockRule(/^(#{1,6})\s$/, (match) => toHeading(Math.max(2, match[1].length))));
 	rules.push(blockRule(/^---$/, insertDivider));
 	// `- ` / `1. ` / `1) ` at the start of a block, here or nested inside an item; at the
 	// start of an item's own first block the command retypes the item's list instead.

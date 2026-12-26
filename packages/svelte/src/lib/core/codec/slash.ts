@@ -315,11 +315,11 @@ const refer: Command = (state, dispatch) => {
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
- * `numbered-list`). `heading` is level 1, the level `# ` counts to.
+ * `numbered-list`). `heading` is level 2, the first a body has: level 1 is the document's title and its cards'.
  */
 export const SLASH_COMMANDS: Record<string, Command> = {
-	heading: toHeading(1),
-	subheading: toHeading(2),
+	heading: toHeading(2),
+	subheading: toHeading(3),
 	list: pickList(false),
 	'numbered-list': pickList(true),
 	// A memo letters a bullet under an item as a subparagraph, the word its writer has.

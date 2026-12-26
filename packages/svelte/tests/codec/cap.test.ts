@@ -41,7 +41,6 @@ const docWith = (fields: Record<string, string> = {}): Document =>
 		[
 			'~~~',
 			'$quill: cap_probe@0.1.0',
-			'$kind: main',
 			...Object.entries(fields).map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
 			'~~~',
 			'',

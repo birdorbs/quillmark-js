@@ -158,7 +158,7 @@ const row = (name: string): ResolvedField =>
 
 /** A document answering the given main-card lines. */
 const answering = (...lines: string[]) =>
-	['~~~', '$quill: ghosts@1.0.0', '$kind: main', ...lines, '~~~', ''].join('\n');
+	['~~~', '$quill: ghosts@1.0.0', ...lines, '~~~', ''].join('\n');
 
 const input = (scope: HTMLElement): HTMLInputElement => scope.querySelector('input')!;
 /** The texts of the prose leaves inside `scope`, in DOM order. */
@@ -412,7 +412,7 @@ describe('the empty body', () => {
 			seen.push(ctx);
 			return `Write ${ctx.cardId}…`;
 		};
-		const entry = ['~~~', '$kind: entry', '~~~', ''].join('\n');
+		const entry = '# entry ::\n';
 		const target = open({ strings: { bodyPlaceholder } }, `${answering()}\n${entry}\n${entry}`);
 		// The hook carries each card and keeps nothing between asks, so two cards of one
 		// kind can read two ways.

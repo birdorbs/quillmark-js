@@ -99,7 +99,6 @@
 	import { LABELS as fontLabels, loadSuite } from '@quillmark/fonts';
 	import { DEFAULT_FIXTURE, fixtureNames, fixtureQuill } from './fixture';
 	import { bodyGhostByKind } from './body-ghost';
-	import { TITLE_FIELDS } from './title-fields';
 	import { seedReview } from './reviewer';
 	import { memoryStore } from './attachments';
 	import Mark from './Mark.svelte';
@@ -913,7 +912,6 @@
 							bind:this={editorRef}
 							doc={ws.doc}
 							quill={ws.quill}
-							titleFields={TITLE_FIELDS[fixture]}
 							onActiveLeafChange={handleActiveLeaf}
 							onFocusLeave={ws.editor.onFocusLeave}
 							onCaretMove={handleCaretMove}

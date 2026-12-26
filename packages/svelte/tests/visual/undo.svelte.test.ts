@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { removedCards } from '$lib/visual/removed.js';
 import { flushSync } from 'svelte';
 import { core, cut, quillFromYaml, example } from '../helpers/fixtures.js';
-import { field, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import { field, leaf, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 import { OFFER_MS } from '$lib/visual/undo.svelte';
 
 const q = cut(['authors'], ['section', 'note']);
@@ -83,7 +83,7 @@ describe('structural undo', () => {
 		// A text control keeps its own ⌘Z unless the removal handed it the focus.
 		deleteButton(slots(target)[0]).click();
 		flushSync();
-		const title = target.querySelector<HTMLInputElement>('.qm-card-title')!;
+		const title = leaf(target.querySelector<HTMLElement>('.qm-card-header')!);
 		press(title, 'z', { ctrlKey: true });
 		flushSync();
 		expect(toast(target)).not.toBeNull();

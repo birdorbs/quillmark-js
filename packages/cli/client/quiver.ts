@@ -72,7 +72,7 @@ function labels(): Record<string, { title?: string; description?: string }> {
 	}
 }
 
-/** What the app calls a form: its `main.title`, else its name in words. A description is a
+/** What the app calls a form: its `main.label`, else its name in words. A description is a
  *  sentence, said beside the label where a form is chosen and never as its name. */
 export function labelOf(catalog: Catalog | undefined, name: string): string {
 	const title = catalog?.quills.find((q) => q.name === name)?.title;

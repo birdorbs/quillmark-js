@@ -1,7 +1,6 @@
 // The `$ext.editor` namespace: editor-only chrome state that never reaches the
-// render backend (quillmark `docs/authoring/markdown-syntax.md` §"Fields and cards"). Card rename
-// keeps `title` here and the tips channel keeps `tips`; both, and every key added
-// later, write through the one verb below.
+// render backend (quillmark `docs/authoring/markdown-syntax.md` §"`$` keys"). The tips
+// channel keeps `tips` here; it, and every key added later, writes through the one verb below.
 //
 // Kept out of VisualEditor.svelte so the write the editor performs is the write a
 // test can call: the invariant this module exists to hold fails silently, and a
@@ -15,8 +14,8 @@ import type { Document, CardAddr } from '@quillmark/wasm';
  *
  * **The whole map is the write unit.** `storeExt` replaces `$ext` entire, so a writer
  * that stores only its own key silently destroys every sibling namespace, and a
- * namespace-replacing write destroys the sibling keys inside it. `tips` and `title`
- * are siblings here, so either would wipe every renamed card's title. Routing every
+ * namespace-replacing write destroys the sibling keys inside it, a host's own or one a
+ * later release adds. Routing every
  * writer through this function is what makes that unexpressible rather than merely
  * documented: key N+1 inherits the merge instead of re-deriving it.
  *
@@ -27,7 +26,7 @@ import type { Document, CardAddr } from '@quillmark/wasm';
  * **A namespace emptied of keys is removed, not stored empty**, and `$ext` goes with
  * it when `editor` was the last namespace — `removeExt` being the one call that drops
  * the map, where `storeExt({})` records an explicit empty one. So a document nothing
- * has renamed or hinted carries no editor slot rather than an empty one. A patch
+ * has hinted carries no editor slot rather than an empty one. A patch
  * dropping keys the namespace does not have writes nothing, so dismissing tips on a
  * document that carries none is not a mutation.
  */

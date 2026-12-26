@@ -8,7 +8,7 @@ import type { Diagnostic } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { cut } from '../helpers/fixtures.js';
-import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+import { leaf, mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'authors'], ['section', 'note']);
 
@@ -44,8 +44,8 @@ describe('strings on the mounted surface', () => {
 		const card = [...target.querySelectorAll('.qm-card')].find((c) =>
 			c.querySelector('.qm-card-controls')
 		)!;
-		const title = card.querySelector<HTMLInputElement>('.qm-card-title')!;
-		const name = title.value || title.placeholder;
+		const title = leaf(card.querySelector<HTMLElement>('.qm-card-header')!);
+		const name = title.textContent || title.querySelector<HTMLElement>('p')!.dataset.placeholder!;
 		const controls = [...card.querySelectorAll('.qm-card-controls button')];
 		expect(controls.map((b) => b.getAttribute('aria-label'))).toEqual(
 			[S.cardMoveUp, S.cardMoveDown, S.cardDelete].map((a) => S.cardAction(a, name))
@@ -55,8 +55,6 @@ describe('strings on the mounted surface', () => {
 			S.cardMoveDown,
 			S.cardDelete
 		]);
-		// The title input is one of them, and the card's own section carries the title alone.
-		expect(title.getAttribute('aria-label')).toBe(S.cardAction(S.cardTitle, name));
 		expect(card.getAttribute('aria-label')).toBe(name);
 	});
 

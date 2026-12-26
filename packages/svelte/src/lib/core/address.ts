@@ -7,6 +7,7 @@
 // `core()`.
 import type { Addr, DocPathSeg, HitGranularity, PathStep } from '@quillmark/wasm';
 import { core } from './lifecycle.js';
+import { TITLE } from './schema.js';
 
 /**
  * A canonical field address: `main.<field>` / `main.body` / `cards.<kind>[<i>].<field>`, cards
@@ -204,6 +205,7 @@ function addrForSegs(segs: DocPathSeg[]): Addr | undefined {
 	if (rest.length > 1) return undefined;
 	const tail = rest[0];
 	if (tail.seg === 'body') return addr;
+	if (tail.seg === 'title') return { ...addr, field: TITLE };
 	if (tail.seg === 'field') return { ...addr, field: tail.name };
 	return undefined;
 }

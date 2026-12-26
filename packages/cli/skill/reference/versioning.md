@@ -1,6 +1,6 @@
 # Version a quill
 
-<!-- birdorbs/quillmark 2ff919bcd937797b2bdb6d25c0cfbbddb0dbaa05, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 76d217f0632264cc3fb70574916252f60ed09bd9, docs/quills/versioning.md, copied by scripts/references.mjs: change it there -->
 
 > Version Quillmark quills by what a change costs a stored document: when to bump PATCH, MINOR or MAJOR, and how documents pin a quill version.
 
@@ -23,10 +23,10 @@ This is not standard semver. The compatibility boundary is `MAJOR.MINOR`: every 
 A document targets a version in the `$quill` line of its first block:
 
 ```markdown
-~~~
+# Quarterly Report
+
+~~~yaml
 $quill: my_quill@1.2
-$kind: main
-title: Quarterly Report
 ~~~
 ```
 

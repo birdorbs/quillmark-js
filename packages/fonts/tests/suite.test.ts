@@ -74,7 +74,7 @@ describe('the engine reads the suite as the manifest states it', () => {
 
 	it('sets a run in every family, where an engine without the suite falls back', async () => {
 		const runs = FAMILIES.map((f) => `<qm-span family="${f}">${f}</qm-span>`).join(' ');
-		const doc = quill.parse(`~~~\n$quill: showcase\n$kind: main\ntitle: Fonts\n~~~\n\n${runs}\n`);
+		const doc = quill.parse(`~~~\n$quill: showcase\ntitle: Fonts\n~~~\n\n${runs}\n`);
 		const unknown = async (engine: Engine): Promise<number> =>
 			(await engine.render(quill, doc, { format: 'pdf' })).warnings.filter(
 				(w) => w.code === 'typst::unknown_font_family'

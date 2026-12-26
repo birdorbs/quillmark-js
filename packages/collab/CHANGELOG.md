@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+For Quillmark 0.155, which it now requires.
+
+**A card's title syncs as text**, so two people typing in one title both keep their words, where the last to write replaced the other's. The name kept in `$ext.editor.title` no longer syncs.
+
+**Every client in a room upgrades together.** A client of an earlier version does not show or keep the titles a newer one writes. A room made before keeps its fields and cards; the card names it held in `$ext.editor.title` stay behind.
+
 ## v0.10.1 - 2026-12-24
 
 **`leave()` waits for what is typed while it saves.** An edit still queued for the log as the last save landed was dropped without a word.

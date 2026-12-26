@@ -65,7 +65,7 @@
 #if qm.data.recipient != "" [Dear #qm.ink(qm.data, "recipient"),]
 
 // The body is Markdown, and these rules dress what it may hold: a `>` quote stands
-// indented on both sides in italic, and a `#` heading is a subtitle in spaced capitals.
+// indented on both sides in italic, and a heading is a subtitle in spaced capitals.
 #show quote.where(block: true): it => block(spacing: 1.35em, inset: (x: 2em), text(style: "italic", it.body))
 #show heading: it => block(above: 1.7em, below: 1em, caps(size: 8pt, fill: accent, it.body))
 

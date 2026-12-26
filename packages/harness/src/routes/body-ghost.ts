@@ -1,13 +1,13 @@
 import type { QuillSchema } from '@quillmark/wasm';
 import type { BodyPlaceholder } from '@quillmark/svelte';
 
-/** Each kind's empty body worded from its schema title, so a postscript's reads "Write the
- *  postscript…". A title set in capitals keeps them, so a "P.S." stays one; a kind with no title
+/** Each kind's empty body worded from its label, so a postscript's reads "Write the
+ *  postscript…". A label set in capitals keeps them, so a "P.S." stays one; a kind with no label
  *  takes the package's word. */
 export function bodyGhostByKind(schema: QuillSchema): BodyPlaceholder {
 	return ({ kind }) => {
-		const title = schema[kind]?.title?.trim();
-		if (!title) return undefined;
-		return `Write the ${title === title.toUpperCase() ? title : title.toLowerCase()}…`;
+		const label = schema[kind]?.label?.trim();
+		if (!label) return undefined;
+		return `Write the ${label === label.toUpperCase() ? label : label.toLowerCase()}…`;
 	};
 }

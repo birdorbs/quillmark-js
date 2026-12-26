@@ -175,7 +175,11 @@
 		return errors.every(({ path }) => {
 			const [head, field] = path ? core!.parseDocPath(path) : [];
 			const kind = head?.seg === 'main' ? 'main' : head?.seg === 'card' ? head.kind : undefined;
-			return !!kind && field?.seg === 'field' && schema[kind]?.fields[field.name] !== undefined;
+			const card = kind && schema[kind];
+			if (!card) return false;
+			// The editor draws a title on every card, and on the document where the quill declares one.
+			if (field?.seg === 'title') return kind !== 'main' || !!(card.title ?? card.fields.title);
+			return field?.seg === 'field' && card.fields[field.name] !== undefined;
 		});
 	});
 	/** The fields to fix before the page is the form's again, where the editor marks them all. */

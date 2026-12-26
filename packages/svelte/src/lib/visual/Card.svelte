@@ -1,7 +1,7 @@
 <!--
  One card, a stretch of the page: its title, its top-level objects (or legacy `ui.group`s)
  as an accordion, its fields packed by `ui.compact`, and its body. `main` takes no controls,
- and no title but the field the host names as one. Every prose leaf takes a parent-built live address, so a card
+ and a title only where its quill declares one. Every prose leaf takes a parent-built live address, so a card
  reorder re-targets its commits without a remount.
 -->
 <script lang="ts">
@@ -15,11 +15,18 @@
 	import { schemaOf } from '../core/schema.js';
 	import type { LeafRegistry } from './leaves.js';
 	import type { CardModel, FieldModel, FieldSpan, RunTail } from './structure.js';
-	import { placeFields, humanize, initialExpandedGroup, kindTitle, mountKey } from './structure.js';
+	import {
+		placeFields,
+		humanize,
+		initialExpandedGroup,
+		kindTitle,
+		mountKey,
+		titleOf
+	} from './structure.js';
 	import { holdStill } from './hold.js';
 	import { stuckHeader } from './stuck.svelte.js';
 	import type { FieldDomIds } from './domid.js';
-	import Field from './Field.svelte';
+	import Field, { type FieldHeading } from './Field.svelte';
 	import FieldHint from './FieldHint.svelte';
 	import { guidanceText } from './guidance.js';
 	import ProseField from './ProseField.svelte';
@@ -39,7 +46,6 @@
 		move: (dir: -1 | 1) => void;
 		remove: () => void;
 		retype: (kind: string) => void;
-		rename: (title: string) => void;
 		diagFor: (field?: string) => Diagnostic[] | undefined;
 		/** Consumer enum-option policy for a field, or for an enum `steps` down inside it;
 		 *  true when no hook set. */
@@ -85,67 +91,27 @@
 
 	const reviewing = review();
 
-	// The rename in flight, written once on blur or Enter. Held apart from the stored
-	// title because a re-derive mid-edit hands `card` back with the title it stored.
-	let draft = $state<string | undefined>(undefined);
-	const shownTitle = $derived(draft ?? card.titleOverride);
-	/** What names the card to assistive tech: its section, and its title input after the
-	 *  input's own word. The stored title, never the rename in flight, so no name changes
-	 *  under the reader typing it. */
+	/** What names the card to assistive tech, on its section and its controls. */
 	const named = $derived(
-		card.unschemable ? humanize(card.kind) : card.titleOverride.trim() || card.titlePlaceholder
+		card.unschemable ? humanize(card.kind) : card.title.trim() || card.standIn
 	);
 
-	// The automatic title is the placeholder, which takes no caret or selection, so an edit
-	// starts from it as text and leaves it unwritten if it ends there. Naming a card that has
-	// only the automatic one replaces it, so it is selected whole; a title the reader wrote
-	// takes the caret where the press lands, a word of it being what a long one needs mended.
-	function onTitleFocus(e: FocusEvent): void {
-		draft = card.titleOverride || card.titlePlaceholder;
-		const input = e.currentTarget as HTMLTextAreaElement;
-		// Ahead of the render, which would land after the selection below and collapse it.
-		input.value = draft;
-		// A focus the shell hands over (`focusHeader`) is not armed for replacement: the key
-		// that pressed a delete, pressed again, would retitle the card it landed on.
-		if (handed) input.setSelectionRange(input.value.length, input.value.length);
-		else if (!pressed || !card.titleOverride) input.select();
+	/** Whether the header names the card's kind over its title: once the title says something
+	 *  else. A stand-in made of the kind's name says it already. */
+	const kindApart = $derived(!card.isMain && (card.standInPrints || card.title.trim() !== ''));
+	/** The same as the caret entered the title, held until it leaves, so the line stands still
+	 *  under what is typed. */
+	let entered = $state<boolean>();
+	const kindShown = $derived(entered ?? kindApart);
+	function onHeaderFocusout(e: FocusEvent & { currentTarget: HTMLElement }): void {
+		const to = e.relatedTarget;
+		if (!(to instanceof Node && e.currentTarget.contains(to))) entered = undefined;
 	}
-	let handed = false;
-	let pressed = false;
-	function onTitleBlur(): void {
-		const title = draft === card.titlePlaceholder ? '' : draft;
-		if (title !== undefined && title !== card.titleOverride) ops.rename(title);
-		draft = undefined;
-	}
-	// A press on an unfocused automatic title would place a caret on mouseup, collapsing the
-	// focus-time select-all.
-	function onTitleMousedown(e: MouseEvent): void {
-		const el = e.currentTarget as HTMLTextAreaElement;
-		if (document.activeElement === el) return;
-		pressed = true;
-		if (!card.titleOverride) {
-			e.preventDefault();
-			el.focus();
-		}
-		requestAnimationFrame(() => (pressed = false));
-	}
-	/** A title is one line of text however many it wraps to, so a pasted break is a space. */
-	function onTitleInput(e: Event): void {
-		const el = e.currentTarget as HTMLTextAreaElement;
-		if (/[\r\n]/.test(el.value)) {
-			const at = el.selectionEnd;
-			el.value = el.value.replace(/[\r\n]/g, ' ');
-			el.setSelectionRange(at, at);
-		}
-		draft = el.value;
-	}
-	// A press on the region's empty width enters the title edit, and starts no text
-	// selection on the wrapper. A press on the input itself is `onTitleMousedown`'s.
-	function onRenameMousedown(e: MouseEvent): void {
-		const input = (e.currentTarget as HTMLElement).querySelector('textarea');
-		if (!input || e.target === input) return;
+	// A press beside a short title's words, in the width that is the title's, enters it.
+	function onHeaderMousedown(e: MouseEvent & { currentTarget: HTMLElement }): void {
+		if (e.button !== 0 || (e.target as HTMLElement).closest('.ProseMirror, button')) return;
 		e.preventDefault();
-		input.focus();
+		e.currentTarget.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
 	}
 	let bodyField = $state<ProseField | undefined>(undefined);
 	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
@@ -157,28 +123,8 @@
 		e.preventDefault();
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
-	function onTitleKeydown(e: KeyboardEvent): void {
-		const el = e.currentTarget as HTMLTextAreaElement;
-		if (e.key === 'Enter') {
-			e.preventDefault();
-			el.blur();
-		} else if (e.key === 'Escape') {
-			e.preventDefault();
-			draft = undefined;
-			el.blur();
-		}
-	}
-
-	const noteId = $props.id();
-
-	const title = $derived(
-		card.titleField === undefined
-			? undefined
-			: card.sections[0]?.fields.find((f) => f.name === card.titleField)
-	);
-	const ungrouped = $derived(
-		card.sections.filter((s) => s.group == null && !(title && s.fields[0] === title))
-	);
+	const title = $derived(titleOf(card.sections));
+	const ungrouped = $derived(card.sections.filter((s) => s.group == null && s.fields[0] !== title));
 	const grouped = $derived(card.sections.filter((s) => s.group != null));
 
 	// A schema that declares no fields still gets a body, and an empty payload block would
@@ -267,15 +213,13 @@
 		const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block });
 	}
-	/** Focus the title with the caret at its end, or the header's first live control on a
-	 *  recovery shell, which has no title to focus. */
+	/** Focus the title, or the header's first live control on a recovery shell, which has no title
+	 *  to focus. */
 	export function focusHeader(): void {
-		handed = true;
 		const controls = el?.querySelectorAll<HTMLElement>(
-			".qm-card-header :is(textarea, [contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
+			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
 		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
-		handed = false;
 	}
 </script>
 
@@ -296,34 +240,16 @@
 		{@render recoveryShell()}
 	{:else}
 		{#if !card.isMain}
-			<header class={['qm-card-header', { 'qm-card-header-field': title }]} {@attach stuckHeader}>
-				{#if title}
-					{@render titleLeaf(title)}
-				{:else}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<div class="qm-card-rename" onmousedown={onRenameMousedown}>
-						<span class="qm-card-title-sizer" data-value={shownTitle || card.titlePlaceholder}>
-							<textarea
-								class="qm-card-title qm-focus-ring"
-								dir="auto"
-								rows="1"
-								value={shownTitle}
-								placeholder={card.titlePlaceholder}
-								aria-label={t.strings.cardAction(t.strings.cardTitle, named)}
-								aria-describedby={noteId}
-								data-qm-tip={t.strings.cardTitleNote}
-								data-qm-tip-align="start"
-								enterkeyhint="done"
-								onmousedown={onTitleMousedown}
-								onfocus={onTitleFocus}
-								onblur={onTitleBlur}
-								onkeydown={onTitleKeydown}
-								oninput={onTitleInput}></textarea>
-						</span>
-						<span class="qm-visually-hidden" id={noteId}>{t.strings.cardTitleNote}</span>
-					</div>
-				{/if}
-				{@render controls(shownTitle || card.titlePlaceholder)}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<header
+				class={['qm-card-header', { 'qm-card-header-kind': kindShown }]}
+				onfocusin={() => (entered ??= kindApart)}
+				onfocusout={onHeaderFocusout}
+				onmousedown={onHeaderMousedown}
+				{@attach stuckHeader}
+			>
+				{#if title}{@render titleLeaf(title)}{/if}
+				{@render controls(named)}
 			</header>
 		{:else if title}
 			<div class="qm-page-title">{@render titleLeaf(title)}</div>
@@ -442,7 +368,13 @@
 	{/if}
 </section>
 
-{#snippet leaf(f: FieldModel, span: FieldSpan, tail?: RunTail, headed = false, heading = false)}
+{#snippet leaf(
+	f: FieldModel,
+	span: FieldSpan,
+	tail?: RunTail,
+	headed = false,
+	heading?: FieldHeading
+)}
 	<Field
 		field={f}
 		{span}
@@ -477,10 +409,14 @@
 	</div>
 {/snippet}
 
-<!-- The field the host names as this kind's title, where the title stands: what is typed in the
- heading is what prints. -->
 {#snippet titleLeaf(f: FieldModel)}
-	{#key mountKey(f.name, f.schema)}{@render leaf(f, 'full', undefined, false, true)}{/key}
+	{#key mountKey(f.name, f.schema)}
+		{@render leaf(f, 'full', undefined, false, {
+			label: card.isMain ? t.strings.documentTitle : t.strings.cardTitle,
+			standIn: card.standIn,
+			kind: kindShown ? kindTitle(schemaOf(quill)[card.kind], card.kind) : undefined
+		})}
+	{/key}
 {/snippet}
 
 {#snippet controls(name: string)}
@@ -605,107 +541,47 @@
 		 the page's column rather than the pad around it. */
 		margin-inline-end: calc(-1 * (var(--_qm-tap-min) - var(--_qm-glyph-control)) / 2);
 	}
-	/* The rename hit region is the header's free width at full height, so a press
-	 anywhere left of the controls enters the title edit. */
-	.qm-card-rename {
+	.qm-card-header > :global(.qm-field) {
 		flex: 1;
-		min-width: 0;
 		align-self: stretch;
 		padding-block: var(--title-pad);
 		cursor: text;
 	}
-	/* Autosize: the ::after mirrors the text into the same grid cell as the field, so the
-	 field takes the height its lines wrap to. Both carry the same nothing for a box model,
-	 inherit the same type tokens and break the same way, which is what makes the two
-	 measure alike. */
-	.qm-card-title-sizer {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		font-size: var(--_qm-text-title);
-		font-weight: var(--_qm-weight-strong);
-		line-height: var(--_qm-leading-tight);
-		font-family: inherit;
+	/* Under its kind, the title has the whole width and the controls stand centred on the
+	 kind's line. */
+	.qm-card-header-kind > :global(.qm-field) {
+		padding-block: 0;
 	}
-	.qm-card-title-sizer::after {
-		content: attr(data-value) ' ';
-		grid-area: 1 / 1;
-		visibility: hidden;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-	}
-	/* The title draws no box in any state: a card title is already the one line that
-	 reads as the card's name, and the region's `cursor: text` answers the pointer. The
-	 automatic title is the field's placeholder and still the card's name, so it draws at
-	 the ink a typed one does: a reader names the card by it either way. */
-	.qm-card-title {
-		grid-area: 1 / 1;
-		display: block;
-		width: 100%;
-		height: 100%;
-		min-width: 0;
-		box-sizing: border-box;
-		font: inherit;
-		/* `font: inherit` does not carry colour: a form control defaults to the UA's own
-		 text colour rather than the header's ink without this line. */
-		color: var(--_qm-ink);
-		border: none;
-		border-radius: var(--_qm-radius-inner);
-		margin: 0;
-		padding: 0;
-		background: transparent;
-		resize: none;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-	}
-	.qm-card-title::placeholder {
-		color: var(--_qm-ink);
-		opacity: 1;
-	}
-	/* Held at the top, the mirror is what is drawn, cut to its line with an ellipsis, which a
-	 text field cannot draw; the field lies over it unseen and takes the press. */
-	.qm-card-header:global([data-stuck]):not(:focus-within) .qm-card-title-sizer::after {
-		visibility: visible;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.qm-card-header:global([data-stuck]):not(:focus-within) .qm-card-title {
-		opacity: 0;
-	}
-	/* Under a title field, the controls stand centred on its label's line and the title has
-	 the width below. */
-	.qm-card-header-field > :global(.qm-field) {
-		flex: 1;
-	}
-	.qm-card-header-field > .qm-card-header-right {
+	.qm-card-header-kind > .qm-card-header-right {
 		position: absolute;
 		inset-inline-end: 0;
 		margin-block-start: calc(
 			(var(--_qm-text-label) * var(--_qm-leading-tight) - var(--_qm-tap-min)) / 2
 		);
 	}
-	.qm-card-header-field:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
-		margin-block-start: 0;
-	}
-	.qm-card-header-field > :global(.qm-field > .qm-field-label-row) {
+	.qm-card-header-kind > :global(.qm-field > .qm-field-label-row) {
 		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
 	}
 	/* Held at the top it is the title alone, one line of it beside the controls. */
-	.qm-card-header-field:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
+	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
 		min-width: 0;
 		padding-block: var(--title-pad);
+	}
+	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
 		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
 	}
-	.qm-card-header-field:global([data-stuck]):not(:focus-within)
+	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
+		margin-block-start: var(--controls-drop);
+	}
+	.qm-card-header:global([data-stuck]):not(:focus-within)
 		> :global(.qm-field > .qm-field-label-row) {
 		display: none;
 	}
-	.qm-card-header-field:global([data-stuck]):not(:focus-within) > :global(.qm-field .ProseMirror) {
+	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field .ProseMirror) {
 		max-height: calc(1em * var(--_qm-leading-tight));
 		overflow: hidden;
 	}
-	.qm-card-header-field:global([data-stuck]):not(:focus-within)
-		> :global(.qm-field .ProseMirror > *) {
+	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field .ProseMirror > *) {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -904,7 +780,7 @@
 		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
 		opacity: 1;
 	}
-	/* One typographic role with the editable title above. */
+	/* One typographic role with a title. */
 	.qm-card-title-static {
 		font-size: var(--_qm-text-title);
 		font-weight: var(--_qm-weight-strong);
@@ -928,11 +804,7 @@
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
 	}
-	/* The placeholder's GrayText would read the automatic title as disabled. */
 	@media (forced-colors: active) {
-		.qm-card-title::placeholder {
-			color: CanvasText;
-		}
 		.qm-body-leaf::before {
 			box-shadow: inset 0 0 0 var(--_qm-ring-width) Highlight;
 		}

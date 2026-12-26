@@ -15,7 +15,7 @@ typst:
 # opens on and `check` renders; it never prints anywhere else.
 schema:
   main:
-    title: Letter
+    label: Letter
     description: A letter from one person to another.
     body:
       example: |

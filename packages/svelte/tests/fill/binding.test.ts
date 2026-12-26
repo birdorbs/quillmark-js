@@ -32,6 +32,8 @@ schema:
           email:
             type: text
   row:
+    title:
+      default: Untitled row
     fields:
       label:
         type: text
@@ -55,6 +57,21 @@ describe("Fill's binding", () => {
 		binding.write('main.name', 'Pam');
 		expect(binding.at('main.name')).toMatchObject({ value: 'Pam', answered: true, name: 'name' });
 		expect(binding.at('main.name')?.schema.type).toBe('text');
+	});
+
+	it('reads and writes a card title at the path its page region names', () => {
+		const binding = bound();
+		doc.unchecked.insertCard({ kind: 'row' });
+		expect(binding.at('cards.row[0].title')).toMatchObject({
+			value: { text: 'Untitled row' },
+			answered: false
+		});
+		binding.write('cards.row[0].title', 'Reams');
+		expect(doc.card(0).title?.text).toBe('Reams');
+		expect(binding.at('cards.row[0].title')).toMatchObject({
+			value: { text: 'Reams' },
+			answered: true
+		});
 	});
 
 	it('tells a default from an answer', () => {

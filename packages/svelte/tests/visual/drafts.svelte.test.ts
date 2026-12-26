@@ -60,7 +60,7 @@ schema:
 `);
 
 const open = (fields: string): Mounted & { doc: Document } => {
-	const doc = Q.parse(`~~~\n$quill: drafts@0.1.0\n$kind: main\n${fields}\n~~~\n`);
+	const doc = Q.parse(`~~~\n$quill: drafts@0.1.0\n${fields}\n~~~\n`);
 	return { ...mountEditor(Q, doc), doc };
 };
 
