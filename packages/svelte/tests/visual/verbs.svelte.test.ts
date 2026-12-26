@@ -371,7 +371,7 @@ describe('a card the add strip makes', () => {
 	it('takes the focus at its first field, once the centring scroll has run', async () => {
 		const { target } = mountEditor(q, twoSections(q));
 		const add = [...target.querySelectorAll<HTMLElement>('.qm-add-kind')].find(
-			(el) => el.textContent?.trim() === `#${humanize('section')}`
+			(el) => el.textContent?.trim() === `# ${humanize('section')}`
 		)!;
 		add.click();
 		flushSync();

@@ -22,7 +22,7 @@
 ### Changed
 
 - **A new card takes the focus at its title** where the page prints one.
-- **A card is added at the end from a button for each kind**, such as "#Finding" and "#Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
+- **A card is added at the end from a button for each kind**, such as "# Finding" and "# Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
 - **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
 
 ## v0.60.0 - 2026-12-26

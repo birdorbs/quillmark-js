@@ -2788,7 +2788,7 @@
 				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(kind)}
 				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '#' : '+ '}{kind}</button
+				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '# ' : '+ '}{kind}</button
 			>
 		{/each}
 	</div>

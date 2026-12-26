@@ -29,7 +29,7 @@ describe('strings on the mounted surface', () => {
 		expect(append.map((b) => b.textContent?.trim())).toEqual(
 			Object.keys(schemaOf(q))
 				.filter((k) => k !== 'main')
-				.map((k) => `#${kindTitle(schemaOf(q)[k], k)}`)
+				.map((k) => `# ${kindTitle(schemaOf(q)[k], k)}`)
 		);
 		expect(append[0]?.getAttribute('aria-label')).toBe('Ajouter une carte');
 
