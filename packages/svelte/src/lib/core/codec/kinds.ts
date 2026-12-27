@@ -27,6 +27,8 @@ export interface KindHost {
 	kinds: () => readonly CardKind[];
 	/** Start a card of `kind` at the run the caret ends; false edits nothing. */
 	start: (state: EditorState, kind: CardKind) => boolean;
+	/** Start a section at the heading the caret is in; false edits nothing. */
+	section: (state: EditorState) => boolean;
 }
 
 const key = new PluginKey<TriggerRun | null>('quill-kinds');
@@ -76,9 +78,9 @@ interface Spent {
 
 const spentKey = new PluginKey<Spent>('quill-kinds-spent');
 
-/** Mounted past {@link kindPlugin}, whose run it reads on both sides of a transaction. Enter at the
- *  end of a `# ` heading that says a kind's name and nothing else starts a card of it, as the
- *  add buttons read. */
+/** Mounted past {@link kindPlugin}, whose run it reads on both sides of a transaction. Enter in
+ *  a `# ` heading just typed starts a card: of the kind it names, as the add buttons read, or else a
+ *  section where the quill has one. */
 export function spentHashPlugin(host: KindHost): Plugin {
 	return new Plugin<Spent>({
 		key: spentKey,
@@ -110,17 +112,19 @@ export function spentHashPlugin(host: KindHost): Plugin {
 				if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
 				if (view.composing || !empty || spentKey.getState(state)?.heading !== $from.start())
 					return false;
-				if ($from.depth !== 1 || $from.parentOffset !== $from.parent.content.size) return false;
+				if ($from.depth !== 1) return false;
 				const said = $from.parent.textContent.trim().toLowerCase();
-				const kind = host.kinds().find(({ name }) => name.toLowerCase() === said);
-				return !!kind && host.start(state, kind);
+				const kind =
+					$from.parentOffset === $from.parent.content.size &&
+					host.kinds().find(({ name }) => name.toLowerCase() === said);
+				return kind ? host.start(state, kind) : host.section(state);
 			}
 		}
 	});
 }
 
 /** Keeps a `#` whose menu was closed over it as text: a space after it is a space, where it would
- *  start a heading or a card. Mounted ahead of both shorthands. */
+ *  start a heading. Mounted ahead of that shorthand. */
 export function literalHashPlugin(): Plugin {
 	return new Plugin({
 		props: {

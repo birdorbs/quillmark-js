@@ -95,14 +95,7 @@ import { listPastePlugin } from './list-paste.js';
 import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
-import {
-	cutKind,
-	cutSection,
-	joinSection,
-	sectionPlugin,
-	type KindCut,
-	type SectionCut
-} from './sections.js';
+import { cutKind, cutSection, joinSection, type KindCut, type SectionCut } from './sections.js';
 import {
 	focusKind,
 	kindPlugin,
@@ -180,8 +173,8 @@ export interface CreateFieldOpts {
 	onHold?(held: boolean): void;
 	/** Suppress the markdown-shorthand input rules. */
 	noInputRules?: boolean;
-	/** `# ` typed at the head of a paragraph: true where the caller starts a card there, and the
-	 *  leaf then edits nothing. Absent or false leaves the shorthand a heading (`sections.ts`). */
+	/** Enter in a `# ` heading just typed: true where the caller starts a card there, and the leaf
+	 *  then edits nothing. Absent or false leaves the key its own (`kinds.ts`). */
 	onSection?(cut: SectionCut): boolean;
 	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
 	 *  mounts the menu (`kinds.ts`). */
@@ -944,7 +937,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		const kindHost = kinds && {
 			kinds,
 			start: (now: EditorState, kind: CardKind) =>
-				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
+				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false,
+			section: (now: EditorState) => opts.onSection?.(cutSection(now, readAnchors())) ?? false
 		};
 		const built = EditorState.create({
 			doc: pmDoc,
@@ -965,14 +959,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				cap: opts.cap,
 				afterHistory: [
 					...(kinds ? [literalHashPlugin()] : []),
-					...(block && opts.onSection
-						? [
-								sectionPlugin((now) => {
-									const cut = cutSection(now, readAnchors());
-									return !!cut && opts.onSection!(cut);
-								})
-							]
-						: []),
 					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), spentHashPlugin(kindHost!)] : []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]

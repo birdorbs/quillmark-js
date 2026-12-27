@@ -82,7 +82,7 @@
 		/** A commit landed on this leaf: the prose change lane. */
 		onChange?: (addr: Addr) => void;
 		onError?: EditorErrorHandler;
-		/** `# ` starts a card here (`createField`). */
+		/** Enter in a `# ` heading starts a card here (`createField`). */
 		onSection?: (cut: SectionCut) => boolean;
 		/** The kinds `#` offers, and what starts a card of one (`createField`). */
 		cardKinds?: readonly CardKind[];

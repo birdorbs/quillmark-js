@@ -6,9 +6,9 @@
 
 ### New
 
-- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. In a quill whose one kind is a title and a body, `# ` starts it too; in any other, `# ` is still a heading.
+- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. A `# ` line is a heading as it is typed, and Enter makes it a card where it says a kind's name, `# Finding`, or where the quill's one kind is a title and a body.
 - **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to the card's text.
-- **Tab picks from the `#`, `/` and `@` menus**, as Enter does, and Enter at the end of a `# ` heading that says only a kind's name, `# Finding`, starts that card.
+- **Tab picks from the `#`, `/` and `@` menus**, as Enter does.
 - **⌘Z takes back a card's move and its adding**, as it does its deletion, and still does once what was typed since is undone.
 - **`strings.cardKindsLabel`** names the `#` menu to a screen reader, and `cardMoved` and `cardJoined` say what a move and a join did.
 

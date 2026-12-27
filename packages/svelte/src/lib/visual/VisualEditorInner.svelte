@@ -1456,12 +1456,16 @@
 		if (!(await span.resumes(tick()))) return;
 		proseOf(id, field)?.setCaret(pos);
 	}
-	/** Start a section at the paragraph `cut` names, holding the text under it. ⌘Z puts the text
-	 *  back with the `# ` literal, as a shorthand's undo does. */
+	/** Start a section at the heading `cut` names, holding the text under it, the caret going on to
+	 *  that text: Enter ended the title. A blank one takes the caret itself. */
 	function splitCard(id: CardId, cut: SectionCut): boolean {
 		const added = sections && startCard(id, sections, cut);
-		if (added) void caretIn(added, TITLE, 0);
+		if (added) void landSplit(added, cut);
 		return !!added;
+	}
+	async function landSplit(id: CardId, cut: KindCut): Promise<void> {
+		if (!cut.title?.text.trim()) return caretIn(id, TITLE, 0);
+		if (await span.resumes(tick())) proseOf(id)?.setCaretFirst();
 	}
 	/** Start a card of a kind picked off the `#` menu, the caret going on to its title. */
 	function startKind(id: CardId, kind: string, cut: KindCut): boolean {

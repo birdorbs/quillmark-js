@@ -73,6 +73,11 @@ async function hash(editor: InnerRef, body: HTMLElement, paragraph: string) {
 	await settle();
 	return took;
 }
+/** Enter in the leaf the caret is in. */
+const enter = async () => {
+	press(document.activeElement as HTMLElement, 'Enter');
+	await settle();
+};
 
 describe('a section', () => {
 	it('is a quill’s one kind, of a title and a body alone', () => {
@@ -85,22 +90,44 @@ describe('a section', () => {
 		expect(sectionKind(schemaOf(two))).toBeUndefined();
 	});
 
-	it('starts at `# ` with the text under it, and one undo takes it back', async () => {
+	it('starts at Enter past `# ` with the text under it, and one undo takes it back', async () => {
 		const doc = parse('# section :: One', '', 'First.', '', 'Two', '', '- item', '', 'Last $x$.');
 		const { target, editor } = mountInner(essay, doc);
-		expect(await hash(editor, leaves(target, '.qm-body-leaf')[0]!, 'Two')).toBe(true);
+		await hash(editor, leaves(target, '.qm-body-leaf')[0]!, 'Two');
+		expect(doc.cards).toHaveLength(1);
+		await enter();
 		expect(sectionsOf(doc)).toEqual([
 			['One', 'First.'],
 			['Two', '- item\n\nLast $x$.']
 		]);
-		expect(document.activeElement).toBe(leaves(target, '.qm-card-header')[1]);
+		expect(document.activeElement).toBe(leaves(target, '.qm-body-leaf')[1]);
 		undoKey();
 		await settle();
 		expect(doc.cards).toHaveLength(1);
-		expect(sectionsOf(doc)[0]![1]).toContain('# Two');
-		expect(viewOf(editor, leaves(target, '.qm-body-leaf')[0]!).state.doc.textContent).toContain(
-			'# Two'
-		);
+		expect(sectionsOf(doc)[0]![1]).toContain('## Two');
+	});
+
+	it('takes the line up to the caret, what is past it opening the text', async () => {
+		const doc = parse('# section :: One', '', 'Two three', '', 'Last.');
+		const { target, editor } = mountInner(essay, doc);
+		await hash(editor, leaves(target, '.qm-body-leaf')[0]!, 'Two three');
+		const v = activeView(editor);
+		const at = v.state.selection.head + 4;
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)));
+		await enter();
+		expect(sectionsOf(doc)).toEqual([
+			['One', ''],
+			['Two', 'three\n\nLast.']
+		]);
+	});
+
+	it('starts at no heading but the one just typed', async () => {
+		const doc = parse('# section :: One', '', '## Kept');
+		const { target, editor } = mountInner(essay, doc);
+		const v = viewOf(editor, leaves(target, '.qm-body-leaf')[0]!);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
+		await enter();
+		expect(doc.cards).toHaveLength(1);
 	});
 
 	it('joins the one before at Backspace, its title a paragraph and no island lost', async () => {
@@ -126,7 +153,8 @@ describe('a section', () => {
 		const doc = parse('Summary.', '', 'One', '', 'Text.');
 		const { target, editor } = mountInner(abstracted, doc);
 		const main = target.querySelector<HTMLElement>('.qm-main .qm-body-leaf .ProseMirror')!;
-		expect(await hash(editor, main, 'One')).toBe(true);
+		await hash(editor, main, 'One');
+		await enter();
 		const body = () => core.exportMarkdown(doc.main.body).toString().trim();
 		expect(body()).toBe('Summary.');
 		expect(sectionsOf(doc)).toEqual([['One', 'Text.']]);

@@ -1,10 +1,10 @@
-// A body cut where a card starts, and two bodies made one: what `# ` at the head of a paragraph and
+// A body cut where a card starts, and two bodies made one: what Enter in a `# ` heading and
 // Backspace at the head of a card's title come to, over a document whose cards are its sections.
 //
 // Both answer with content and edit nothing. The cards are the editor's, so it writes the document
 // and the leaves read it back, and one undo restores both cards.
 import { Fragment, type Node as PMNode } from 'prosemirror-model';
-import { Plugin, type EditorState } from 'prosemirror-state';
+import type { EditorState } from 'prosemirror-state';
 import type { Content } from '@quillmark/wasm';
 import { pmToContent } from './encode.js';
 import { isLineIsland, landIslands } from './islands.js';
@@ -14,14 +14,13 @@ import type { AnchorPos } from './marks.js';
 
 /** A body cut at the paragraph a card starts at. */
 export interface SectionCut {
-	/** The body up to the paragraph. */
+	/** The body up to the line. */
 	before: Content;
-	/** The paragraph, past the `#`. */
+	/** The line. */
 	title: Content;
 	/** The body past it. */
 	after: Content;
-	/** The body uncut and the caret in it, what an undo restores: with the `# ` its text, as a
-	 *  shorthand's undo leaves it, and without the run a menu took. */
+	/** The body uncut and the caret in it, what an undo restores: without the run a menu took. */
 	literal: Content;
 	caret: number;
 }
@@ -39,37 +38,34 @@ const within = (anchors: readonly AnchorPos[], from: number, to: number): Anchor
 		.filter((a) => a.start >= from && a.end <= to)
 		.map((a) => ({ ...a, start: a.start - from, end: a.end - from }));
 
-/** The cut a space typed at the caret makes: past a `#` alone at the head of a paragraph in no list
- *  or quote. `anchors` are the leaf's, as content offsets. */
-export function cutSection(
-	state: EditorState,
-	anchors: readonly AnchorPos[]
-): SectionCut | undefined {
-	const { $from, empty } = state.selection;
+/** The cut Enter makes in the heading the caret is in: the line up to the caret is the title, whole
+ *  with the caret at its head, and what is past it opens the body. `anchors` are the leaf's, as
+ *  content offsets. */
+export function cutSection(state: EditorState, anchors: readonly AnchorPos[]): SectionCut {
+	const { $from } = state.selection;
 	const { doc, schema } = state;
 	const line = $from.parent;
-	if (!empty || $from.depth !== 1 || line.type !== schema.nodes.paragraph) return undefined;
-	if ($from.parentOffset !== 1 || line.textBetween(0, 1) !== '#') return undefined;
 	const at = $from.index(0);
 	const blocks = Array.from({ length: doc.childCount }, (_, i) => doc.child(i));
 	const index = buildLineIndex(doc);
-	const head = pmToOffset(index, $from.pos);
+	const head = pmToOffset(index, $from.start());
+	const caret = pmToOffset(index, $from.pos);
 	const end = pmToOffset(index, $from.end());
 	const size = pmToContent(doc).text.length;
-	const typed = state.tr.insertText(' ').doc;
+	const { paragraph } = schema.nodes;
+	const split = $from.parentOffset || line.content.size;
+	const said = line.textBetween(0, split, null, '\uFFFC');
+	const past = line.textBetween(split, line.content.size, null, '\uFFFC');
+	const lead = past.length - past.trimStart().length;
+	const rest = line.cut(split + lead).content;
+	const title = paragraph!.create(null, line.cut(0, said.trimEnd().length).content);
+	const under = [...(rest.size ? [paragraph!.create(null, rest)] : []), ...blocks.slice(at + 1)];
 	return {
-		before: pmToContent(part(doc, blocks.slice(0, at)), within(anchors, 0, Math.max(0, head - 2))),
-		title: pmToContent(part(doc, [line.cut(1)]), within(anchors, head, end)),
-		after: pmToContent(part(doc, blocks.slice(at + 1)), within(anchors, end + 1, size)),
-		literal: pmToContent(
-			typed,
-			anchors.map((a) => ({
-				...a,
-				start: a.start >= head ? a.start + 1 : a.start,
-				end: a.end >= head ? a.end + 1 : a.end
-			}))
-		),
-		caret: head + 1
+		before: pmToContent(part(doc, blocks.slice(0, at)), within(anchors, 0, Math.max(0, head - 1))),
+		title: pmToContent(part(doc, [title]), within(anchors, head, rest.size ? caret : end)),
+		after: pmToContent(part(doc, under), within(anchors, rest.size ? caret + lead : end + 1, size)),
+		literal: pmToContent(doc, [...anchors]),
+		caret
 	};
 }
 
@@ -125,16 +121,6 @@ export function cutKind(
 		]),
 		caret: line
 	};
-}
-
-/** `# ` at the head of a paragraph, handed to `cut` before the heading shorthand reads it. */
-export function sectionPlugin(cut: (state: EditorState) => boolean): Plugin {
-	return new Plugin({
-		props: {
-			handleTextInput: (view, _from, _to, text) =>
-				text === ' ' && !view.composing && cut(view.state)
-		}
-	});
 }
 
 const blank = (doc: PMNode): boolean =>
