@@ -1,7 +1,7 @@
 // The `#` menu, where a document has several kinds of card: `#` at the head of a paragraph lists
 // them, and a pick starts a card there. Spaces after the `#` leave the list up, and words that name
 // no kind take it down, the line then `hash.ts`'s. Escape makes the line a heading.
-import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
+import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';
 import { consuming, toHeading } from './blocks.js';
@@ -66,9 +66,15 @@ const trigger: Trigger<CardKind> = {
 		hostOf(state).start(state, kind);
 	},
 	escape(view, run) {
-		const words = view.state.selection.head - run.query.length;
-		const done = consuming(view.state, run.from, words, toHeading(1));
-		view.dispatch(closeHistory(ending(trigger, done ? done.tr : view.state.tr)));
+		const { state } = view;
+		const words = state.selection.head - run.query.length;
+		// `toHeading` answers with the caret at the head of the line alone.
+		const atWords = state.apply(state.tr.setSelection(TextSelection.create(state.doc, words)));
+		const done = consuming(atWords, run.from, words, toHeading(1));
+		if (!done) return view.dispatch(ending(trigger, state.tr));
+		const caret = run.from + run.query.length;
+		const tr = done.tr.setSelection(TextSelection.create(done.tr.doc, caret));
+		view.dispatch(closeHistory(ending(trigger, tr)));
 	}
 };
 

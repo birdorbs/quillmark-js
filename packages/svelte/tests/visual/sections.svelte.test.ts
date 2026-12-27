@@ -246,6 +246,18 @@ describe('the `#` menu', () => {
 		}
 	});
 
+	it('makes a heading at Escape of a line typed as far as a kind, the caret past it', async () => {
+		const doc = parse('One');
+		const { target, editor } = mountInner(varied, doc);
+		const v = await typed(editor, main(target), 'One', '# finding');
+		press(main(target), 'Escape');
+		for (const char of ' :: ') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		expect(body(doc)).toBe('# finding \\:: One');
+		await enter();
+		expect(doc.cards).toHaveLength(0);
+	});
+
 	it('starts a card at Enter past a `# ` line that is its kind’s name', async () => {
 		const doc = parse('One');
 		const { target, editor } = mountInner(varied, doc);
