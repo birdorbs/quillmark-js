@@ -46,4 +46,4 @@ export const VERB_HABIT: Record<string, string> = {
 };
 
 /** Verbs that print one JSON object under `--json`; the servers print addresses and run on. */
-export const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build', 'pack']);
+export const JSON_VERBS = new Set(['init', 'adopt', 'check', 'render', 'build', 'pack', 'schema']);

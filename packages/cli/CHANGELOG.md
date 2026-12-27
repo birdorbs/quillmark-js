@@ -9,6 +9,10 @@
 - **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.
 - **A warning repeated across fields names each of them**, up to ten, where it named the first and said how many times it came.
 
+### New
+
+- **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
+
 ## v0.213.0 - 2026-12-27
 
 ### Breaking
