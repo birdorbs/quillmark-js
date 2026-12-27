@@ -31,8 +31,9 @@
 	} from './structure.js';
 
 	interface Props {
-		/** The stored container, or undefined while the field is unset. */
-		value: Record<string, unknown> | undefined;
+		/** The stored container, the member alone where the document writes it plainly, or
+		 *  undefined while the field is unset. */
+		value: Record<string, unknown> | string | undefined;
 		schema: QuillFieldSchema;
 		/** The resolved `default:`'s member: what an unset field renders as. */
 		ghostMember: string | undefined;
@@ -62,7 +63,7 @@
 		review?: readonly DeepReview[];
 	}
 	let {
-		value,
+		value: held,
 		schema,
 		ghostMember,
 		blank = false,
@@ -77,6 +78,8 @@
 		diagnostics,
 		review
 	}: Props = $props();
+
+	const value = $derived(typeof held === 'string' ? { [VARIANT_DISCRIMINANT]: held } : held);
 
 	const reviewing = reviewState();
 	const reviewed = $derived(splitReview(review));
