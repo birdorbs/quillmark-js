@@ -225,6 +225,7 @@
 				onCaretMove,
 				onChange,
 				onError,
+				history: false,
 				onSection: onSection && ((cut) => onSection(cut)),
 				sectionKind: () => sectionKind,
 				cardKinds: () => cardKinds ?? [],

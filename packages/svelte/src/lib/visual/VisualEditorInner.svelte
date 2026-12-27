@@ -22,8 +22,13 @@
  run's commits past its first rebuild the one card from the one field's value
  (`patched`), and the derive lands once the run rests.
 -->
+<script module lang="ts">
+	/** The history of the editor last worked in, which a key pressed outside any is for. */
+	let lastEditor: object | undefined;
+</script>
+
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { DropdownMenu } from 'bits-ui';
@@ -41,7 +46,7 @@
 		type Landing
 	} from '../core/address.js';
 	import { errorMessage, reportError } from '../core/errors.js';
-	import { bloom } from '../core/bloom.js';
+	import { bloom, bloomText } from '../core/bloom.js';
 	import { frame, framedTop, scrollWatch, type Band } from '../core/frame.js';
 	import { createLifespan } from '../core/teardown.js';
 	import { spacePx } from '../core/rungs.js';
@@ -61,10 +66,21 @@
 	import type { VisualEditorProps } from './props.js';
 	import type { Delta } from '../core/codec/positions.js';
 	import { diagnosticText, mergeStrings, setWording } from './strings.js';
-	import { createStructuralUndo, setStructuralUndo } from './undo.svelte.js';
-	import { reviewKeysHeard, type ReviewKeyName } from './hears.js';
-	import { undoChord } from './listhistory.js';
-	import { removedCards, type RemovedCard } from './removed.js';
+	import { createRemovalNotice, setRemovalNotice, undoChord } from './undo.svelte.js';
+	import {
+		BODY,
+		cardShot,
+		changedNames,
+		changedSpan,
+		createTimeline,
+		sameToReader,
+		shotWith,
+		type Shot,
+		type Spot,
+		type Step
+	} from './timeline.js';
+	import { joinsStep } from '../core/codec/undo.js';
+	import { reviewKeysHeard, textBox, type ReviewKeyName } from './hears.js';
 	import { createReview, setReview, type CardAdd } from './review.svelte.js';
 	import {
 		byBlocks,
@@ -155,6 +171,7 @@
 		onFocusLeave,
 		onCaretMove,
 		onChange,
+		onHistory,
 		onError,
 		onFieldErrors,
 		diagnostics,
@@ -216,12 +233,6 @@
 	/** The card keys as they stood when the host set its review list: an item names its card by
 	 *  index into these, so it stays on that card through every card op since. */
 	let listed: { list: VisualEditorProps['review']; cards: readonly string[] } | undefined;
-	/** A card the list named, taken out and put back under a new key, is still the card it
-	 *  named. */
-	function relist(was: string, now: string): void {
-		const held = cardsListed();
-		listed = { list: review, cards: held.map((key) => (key === was ? now : key)) };
-	}
 	function cardsListed(): readonly string[] {
 		const held = listed;
 		if (held && held.list === review) return held.cards;
@@ -296,10 +307,51 @@
 		);
 	});
 
-	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
-	// offers on the same toast a card's does.
-	const undo = createStructuralUndo(() => doc.toMarkdown());
-	setStructuralUndo(undo);
+	// The document's history (`timeline.ts`). Every edit reports through `report` or
+	// `proseChanged`, whichever control made it, and is recorded there.
+	const notice = createRemovalNotice(() => !onHistory);
+	setRemovalNotice(notice);
+	const timeline = createTimeline(untrack(readShot), {
+		joining: joinsStep,
+		changed: () => {
+			claim();
+			notice.clear();
+			onHistory?.({ canUndo: timeline.canUndo, canRedo: timeline.canRedo });
+		}
+	});
+	function readShot(prev?: Shot): Shot {
+		const cards = new Map([
+			['document', cardShot(doc.documentCard, prev?.cards.get('document'))],
+			...cardIds.map((id, i) => [id, cardShot(doc.card(i), prev?.cards.get(id))] as const)
+		]);
+		return { order: cardIds.slice(), cards };
+	}
+	const cardOf = (id: CardId) => (id === 'document' ? doc.documentCard : doc.card(cardIndexOf(id)));
+	function landed(id: CardId, name: string, typing: boolean): void {
+		const at: Spot = { card: id, name };
+		timeline.record(shotWith(timeline.shot, id, cardOf(id)), {
+			typed: typing && !reviewing.answering ? at : undefined,
+			answer: reviewing.answering,
+			from: spot && spot.card === id && spot.name === name ? spot : at
+		});
+		refused = undefined;
+		settledBox();
+	}
+	/** Where the caret or the focus is. */
+	let spot: Spot | undefined;
+	/** Read the caret of a row of text, which reports no move of its own, ahead of what may edit
+	 *  it, and hold it as where the step before came to rest. */
+	function noteSpot(): void {
+		const at = document.activeElement;
+		if (!spot || !at || !rootEl?.contains(at)) return;
+		const selection = document.getSelection();
+		if (spot.steps?.length && at.matches('.ProseMirror') && selection?.rangeCount) {
+			const range = selection.getRangeAt(0).cloneRange();
+			range.setStart(at, 0);
+			spot = { ...spot, pos: range.toString().length };
+		}
+		timeline.rest(spot);
+	}
 
 	/**
 	 * Re-derive the card tree and report the edit. Called for the two lanes that go
@@ -318,8 +370,10 @@
 	function report(source: ChangeSource, cardId?: CardId, at?: Addr | number, op?: CardOp): void {
 		const path =
 			at == null ? undefined : typeof at === 'number' ? cardPath(at, liveKinds()) : pathFor(at);
+		if (source === 'structure') timeline.record(readShot(timeline.shot), { from: spot });
+		else if (cardId !== undefined && at != null && typeof at !== 'number')
+			landed(cardId, at.field ?? BODY, !!document.activeElement && textBox(document.activeElement));
 		if (source !== 'structure' && cardId !== undefined) reviewing.edited(cardId);
-		reviewing.settled();
 		onChange?.({ source, cardId, path, ...(op ? { op } : {}) });
 	}
 	function rederive(): void {
@@ -395,7 +449,7 @@
 	const span = createLifespan();
 	onDestroy(() => span.end());
 	span.onEnd(() => clearTimeout(rest));
-	span.onEnd(undo.dispose);
+	span.onEnd(notice.clear);
 
 	// ── Leaf registry (landing target lookup + the active-leaf seam) ────────────
 	// Every mounted field is in it, prose leaf and form control alike (`leaves.ts`):
@@ -407,23 +461,251 @@
 	// is Svelte's business and not something to depend on.
 	span.onEnd(() => leaves.clear());
 
-	/** ⌘Z/Ctrl+Z takes the step back where the undo accepts it (`undo.accepts`).
-	 *  On the document, since a removal under the pointer leaves the focus on the body, and
-	 *  captured, so a leaf the removal handed the focus to hears the key after the offer. */
+	// ── Undo and redo ───────────────────────────────────────────────────────────
+	/** The editor the page's keys are for: the one last worked in. */
+	const claim = (): void => {
+		lastEditor = timeline;
+	};
+	/** The field whose last entry its writer refused, which the document never held: the first
+	 *  undo takes the entry back. */
+	let refused: HTMLElement | undefined;
+	/** The text box typed in since its field last landed, and what it held then: what is in it and
+	 *  not yet committed is the browser's to take back. */
+	let box: { el: HTMLInputElement | HTMLTextAreaElement; text: string } | undefined;
+	function enterBox(target: EventTarget | null): void {
+		if (box?.el === target) return;
+		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+			box = { el: target, text: target.value };
+	}
+	function settledBox(): void {
+		box = undefined;
+	}
+	const drafting = (target: EventTarget | null): boolean =>
+		!!box && box.el === target && box.el.value !== box.text;
+
 	function onUndoKey(e: KeyboardEvent): void {
+		noteSpot();
 		const chord = undoChord(e);
-		if (chord === 'redo' && undo.redo(e.target, rootEl)) {
-			e.preventDefault();
-			e.stopPropagation();
-		}
-		if (chord !== 'undo') return;
-		if (!undo.retrace(e.target, rootEl)) {
-			if (!undo.accepts(e.target, rootEl)) return;
-			undo.take();
-		}
+		if (!chord || !(e.target instanceof Element)) return;
+		if (!rootEl?.contains(e.target)) {
+			if (lastEditor !== timeline || !reviewKeysHeard(e.target, rootEl, 'undo')) return;
+		} else if (drafting(e.target) && !refused) return;
+		// The key is the document's with nothing left to take back too: a text box's own history
+		// would take back what the document has since moved past.
 		e.preventDefault();
 		e.stopPropagation();
+		travel(chord === 'redo', true);
 	}
+	/** The browser's own undo, which a phone's keyboard, a shake and the Edit menu ask for. */
+	function onNativeUndo(e: InputEvent): void {
+		noteSpot();
+		const redo = e.inputType === 'historyRedo';
+		if (!redo && e.inputType !== 'historyUndo') return enterBox(e.target);
+		if (drafting(e.target) && !refused) return;
+		e.preventDefault();
+		e.stopPropagation();
+		travel(redo, true);
+	}
+
+	/** Take the latest step back, or make the last one taken back again. */
+	export function undo(): void {
+		travel(false, false);
+	}
+	export function redo(): void {
+		travel(true, false);
+	}
+
+	function travel(redo: boolean, keyed: boolean): void {
+		if (!span.alive) return;
+		if (!redo && refused) {
+			const at = refused;
+			refused = undefined;
+			const entry = at.isConnected && at.querySelector<HTMLElement>('input');
+			if (entry) {
+				entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+				settledBox();
+				return;
+			}
+		}
+		const writing = !!document.activeElement?.closest('.qm-editor .ProseMirror');
+		const step = timeline.travel(redo, applyStep, () => readShot(timeline.shot));
+		if (step) void showStep(step, redo, writing || keyed);
+		settledBox();
+	}
+
+	/** Write what `to` holds and `from` does not, wherever the document still reads as `from`. */
+	function applyStep(_: Step, from: Shot, to: Shot): boolean {
+		let moved = false;
+		const tell = (op: CardOp, id: CardId, at?: number): void => {
+			moved = true;
+			bump('structure', id, at, op);
+		};
+		for (const id of from.order) {
+			const at = cardIndexOf(id);
+			if (to.cards.has(id) || at < 0) continue;
+			if (changedNames(cardShot(doc.card(at)), from.cards.get(id)!).length) continue;
+			doc.removeCard(at);
+			arm.arm();
+			setCards(cardIds.filter((x) => x !== id));
+			forget(id);
+			tell({ op: 'remove', at }, id);
+		}
+		for (const [k, id] of to.order.entries()) {
+			if (from.cards.has(id) || cardIndexOf(id) >= 0) continue;
+			const at = placeIn(to.order, k);
+			const { card, values } = to.cards.get(id)!;
+			if (!placeCard({ ...card, body: values[BODY] as Content }, at)) continue;
+			arm.arm();
+			setCards([...cardIds.slice(0, at), id, ...cardIds.slice(at)]);
+			tell({ op: 'insert', at }, id, at);
+		}
+		const kept = (order: readonly string[]) =>
+			order.filter((id) => from.cards.has(id) && to.cards.has(id));
+		if (kept(from.order).join() !== kept(to.order).join())
+			for (const [k, id] of to.order.entries()) {
+				const was = cardIndexOf(id);
+				if (was < 0) continue;
+				const rest = cardIds.filter((x) => x !== id);
+				const at = placeIn(to.order, k, rest);
+				if (at === was) continue;
+				arm.arm();
+				doc.moveCard(was, at);
+				setCards([...rest.slice(0, at), id, ...rest.slice(at)]);
+				tell({ op: 'move', from: was, to: at }, id, at);
+			}
+		for (const [id, want] of to.cards) {
+			const left = from.cards.get(id);
+			if (!left || left === want || (id !== 'document' && cardIndexOf(id) < 0)) continue;
+			if (left.card.kind !== want.card.kind) {
+				if (cardOf(id).kind !== left.card.kind) continue;
+				moved = retype(id, want.card.kind) || moved;
+			}
+			for (const name of changedNames(left, want))
+				moved = putBack(id, name, left.values[name], want.values[name]) || moved;
+		}
+		return moved;
+	}
+	/** Where the card at `k` of `order` goes among `ids`: under the nearest card above it that
+	 *  stands there. */
+	function placeIn(order: readonly string[], k: number, ids: readonly string[] = cardIds): number {
+		for (let i = k - 1; i >= 0; i--) {
+			const at = ids.indexOf(order[i]!);
+			if (at >= 0) return at + 1;
+		}
+		return 0;
+	}
+	function putBack(id: CardId, name: string, from: unknown, to: unknown): boolean {
+		const at = id === 'document' ? undefined : cardIndexOf(id);
+		const field = name === BODY ? undefined : name;
+		const held = cardShot(cardOf(id)).values[name];
+		if (!sameToReader(held, from) || sameToReader(held, to)) return false;
+		try {
+			if (field === undefined)
+				doc.replace(at === undefined ? {} : { card: doc.cardId(at) }, to as Content);
+			else if (to === undefined) doc.removeField({ card: at, field });
+			else doc.unchecked.storeField({ card: at, field }, to);
+		} catch (e) {
+			reportError(onError, {
+				code: 'commit-refused',
+				severity: 'error',
+				message: `taking a step back on ${field ?? 'the body'} was refused: ${errorMessage(e)}`,
+				cause: e
+			});
+			return false;
+		}
+		dropRefused(id, (n) => n === field);
+		proseOf(id, field)?.applyExternal();
+		rederive();
+		report('field', id, { card: at, field });
+		return true;
+	}
+
+	/** Bring what a step changed to the writer. A text takes the caret back where the writer was
+	 *  in one or pressed a key; anything else, and any undo from a button outside a text, is shown
+	 *  without the focus, which on a phone would raise the keyboard. */
+	async function showStep(step: Step, redo: boolean, takesCaret: boolean): Promise<void> {
+		const [from, to] = redo ? [step.before, step.after] : [step.after, step.before];
+		const back = to.order.find((id) => !from.cards.has(id));
+		const where = redo ? step.to : step.from;
+		if (back) {
+			if (await scrollCardIntoView(back, 'nearest')) {
+				const at = cardIndexOf(back);
+				const el = slotEls[at]?.querySelector<HTMLElement>('.qm-wash');
+				if (el) bloom(el);
+				if (!takesCaret) return;
+				if (redo && headed.has(doc.card(at).kind))
+					proseOf(back, TITLE)?.selectAll({ scroll: false });
+				else cardRefs[at]?.focusHeader();
+			}
+			return;
+		}
+		const changes = [...to.cards].flatMap(([card, want]) => {
+			const left = from.cards.get(card);
+			return left && left !== want ? changedNames(left, want).map((name) => ({ card, name })) : [];
+		});
+		const at = changes.find((c) => c.card === where?.card && c.name === where.name) ?? changes[0];
+		if (!at) {
+			const moved = to.order.find((id, i) => from.order[i] !== id);
+			if (moved && from.order.length === to.order.length) void scrollCardIntoView(moved, 'nearest');
+			return;
+		}
+		const card = at.card === 'document' ? undefined : cardIndexOf(at.card);
+		if (card !== undefined && card < 0) return;
+		const path = pathFor({ card, field: at.name === BODY ? undefined : at.name });
+		const found = path && (await revealLeaf(path));
+		if (!found) return;
+		const [was, now] = [from, to].map((s) => s.cards.get(at.card)!.values[at.name]);
+		const prose = leaves.prose(found.key);
+		if (prose) {
+			const span = changedSpan(textIn(was), textIn(now));
+			if (takesCaret) {
+				const scrolled = scrollWatch(prose.el);
+				const arrives = !prose.el.contains(document.activeElement);
+				prose.setCaret(where?.name === at.name && where.pos !== undefined ? where.pos : span.end);
+				const block = arrives || scrolled() ? prose.blockAt(span.end) : undefined;
+				frame(prose.el, { block: scrolled() ? 'center' : 'recenter', extent: caretBand() });
+				if (block) bloomText(block);
+				return;
+			}
+			const block = prose.blockAt(span.end);
+			frame(block ?? prose.el, { block: 'recenter' });
+			if (block) bloomText(block);
+			else bloom(prose.el);
+			return;
+		}
+		const place = placeChanged(was, now);
+		const moves = (step: PathStep): boolean =>
+			!valueEqual(valueIn(was, [step]), valueIn(now, [step]));
+		const steps = where?.name === at.name && where.steps?.length ? where.steps : [];
+		const down = place !== undefined && !(steps.length && moves(steps[0]!)) ? [place] : steps;
+		if (takesCaret && down.length && found.control.focusPath) {
+			await found.control.focusPath(down, down === steps ? where?.pos : undefined);
+			if (document.activeElement instanceof HTMLElement)
+				frame(document.activeElement, { block: 'recenter' });
+			return;
+		}
+		const row =
+			typeof place === 'number'
+				? found.control.el.querySelector<HTMLElement>(`[data-qm-index="${place}"]`)
+				: undefined;
+		if (takesCaret && !found.control.focusPath) found.control.focus();
+		frame(row ?? found.control.el, { block: 'recenter' });
+		bloom(found.control.el);
+	}
+	const textIn = (v: unknown): string =>
+		typeof v === 'string' ? v : ((v as Content | undefined)?.text ?? '');
+	/** The first row of a list, or member of a record, that `now` holds and `was` does not. */
+	function placeChanged(was: unknown, now: unknown): PathStep | undefined {
+		if (Array.isArray(now)) {
+			const old = Array.isArray(was) ? was : [];
+			const k = now.findIndex((v, i) => !valueEqual(v, old[i]));
+			return k < 0 ? undefined : k;
+		}
+		if (!now || typeof now !== 'object' || 'blocks' in now) return undefined;
+		const old = (was ?? {}) as Record<string, unknown>;
+		return Object.entries(now).find(([key, v]) => !valueEqual(v, old[key]))?.[0];
+	}
+
 	// ── Review (`review.svelte.ts`): the host's list, published to the tree ─────
 	// A field item's path resolves here, against the live card keys, as a diagnostic's does:
 	// the nearest field holding it.
@@ -440,8 +722,7 @@
 	}
 	/** Take a field's or a card's answer back: what it wrote taken back, if anything, and the
 	 *  item reopened and brought into view, where no leaf's own undo scrolls to it. */
-	const giveBack = (id: string, leaf: string, back?: () => void): void => {
-		back?.();
+	const giveBack = (id: string, leaf: string): void => {
 		reviewing.heard(id, 'reopen', leaf);
 		void reveal(id, false, true);
 	};
@@ -507,32 +788,32 @@
 		listedCards: () => cardsListed(),
 		liveCards: () => cardIds,
 		cardFor: cardKeyFor,
-		undo,
+		tie: (back, again) => timeline.tie(back, again),
+		told: (id, action) => onReview?.({ id, action }),
+		group: (run) => timeline.group(run),
 		answered: (id, order) => advanceFrom(id, order ?? drewOrder),
 		answerProse: (key, id, action) => !!leaves.prose(key)?.answerReview(id, action),
 		answer(id, item, action, key, write) {
-			let back: (() => void) | undefined;
 			if (write && item && onField(item)) {
-				back = takeField(item, write);
-				if (!back) return false;
+				if (!takeField(item, write)) return false;
 				const card = reviewed(item.field)?.card;
 				if (typeof card === 'string') reviewing.edited(card);
 			} else if (action === 'accept' && item && (onField(item) || byCard(item))) {
-				back = onField(item) ? takeField(item) : takeCard(item);
-				if (!back) return false;
+				if (!(onField(item) ? takeField(item) : takeCard(item))) return false;
 			}
 			onReview?.({ id, action });
 			if (action !== 'accept' && action !== 'dismiss') return true;
-			if (item && byCard(item)) return () => giveBack(id, '', back);
+			if (item && byCard(item))
+				return () => {
+					if ('add' in item) reviewing.wrote(id, undefined);
+					giveBack(id, '');
+				};
 			const field = item && onField(item) ? reviewed(item.field) : undefined;
 			const leaf = key ?? (field && fieldKeyToString(field));
 			if (leaf === undefined) return true;
-			const prose = key !== undefined && !field;
-			return prose
-				? action === 'accept'
-					? () => void leaves.prose(leaf)?.undoReview()
-					: () => void leaves.prose(leaf)?.reopenReview(id)
-				: () => giveBack(id, leaf, back);
+			return key !== undefined && !field
+				? () => void leaves.prose(leaf)?.reopenReview(id)
+				: () => giveBack(id, leaf);
 		}
 	});
 
@@ -546,9 +827,9 @@
 	 * `undefined` where the writer refused the value, which the field then says as it says any
 	 * refused commit.
 	 */
-	function takeField(item: FieldProposal, edit?: { value: unknown }): (() => void) | undefined {
+	function takeField(item: FieldProposal, edit?: { value: unknown }): boolean {
 		const key = reviewed(item.field);
-		if (!key?.field || typeof key.card === 'number') return undefined;
+		if (!key?.field || typeof key.card === 'number') return false;
 		const isDocument = key.card === undefined;
 		const id = key.card ?? model.document.id;
 		const name = key.field;
@@ -561,24 +842,17 @@
 		};
 		reviewing.writing(true);
 		try {
-			const before = doc.getStored(addr);
 			const to = (place: unknown): unknown => (edit ? edit.value : reviewing.writes(item, place));
 			let after: unknown;
 			if (!addrForFieldPath(item.field)) {
 				const steps = reviewing.at(leaf).nested?.find((e) => e.item.id === item.id)?.steps;
-				if (!steps) return undefined;
+				if (!steps) return false;
 				const value = fieldValue(id, isDocument, name);
 				after = putsIn(item, steps)
 					? valueInserting(value, steps, membersOf(item))
 					: valueWith(value, steps, to(valueIn(value, steps)));
 			} else after = to(fieldValue(id, isDocument, name));
-			if (!write(after)) return undefined;
-			const left = doc.getStored(addr);
-			// The journal hears no write a host makes, so the step answers for what it left.
-			return () => {
-				if (!isDocument && cardIndexOf(id) < 0) return;
-				if (valueEqual(doc.getStored(addr), left)) write(before);
-			};
+			return write(after);
 		} finally {
 			reviewing.writing(false);
 		}
@@ -590,49 +864,30 @@
 	 * journal runs before any older answer's: a removal puts the card back where it stood, and
 	 * the list still names it. `undefined` where there is nothing to write.
 	 */
-	function takeCard(item: CardProposal): (() => void) | undefined {
+	function takeCard(item: CardProposal): boolean {
 		if ('remove' in item) {
 			const key = item.card === undefined ? cardsListed()[item.remove] : cardKeyFor(item.card);
 			const at = key === undefined ? -1 : cardIndexOf(key);
-			if (key === undefined || at < 0) return undefined;
-			const card = doc.card(at);
+			if (key === undefined || at < 0) return false;
 			doc.removeCard(at);
-			undo.withdraw();
 			arm.arm();
 			setCards(cardIds.filter((_, k) => k !== at));
 			forget(key);
 			bump('structure', key, undefined, { op: 'remove', at });
-			return () => {
-				const i = Math.min(at, cardIds.length);
-				if (!placeCard(card, i)) return;
-				const back = seq.next();
-				relist(key, back);
-				arm.arm();
-				setCards([...cardIds.slice(0, i), back, ...cardIds.slice(i)]);
-				bump('structure', back, i, { op: 'insert', at: i });
-			};
+			return true;
 		}
 		const lead = [...reviewing.cards.adds].find(([, list]) =>
 			list.some((a) => a.id === item.id)
 		)?.[0];
-		if (lead === undefined) return undefined;
+		if (lead === undefined) return false;
 		const at = lead === 'head' ? 0 : lead === 'end' ? cardIds.length : cardIndexOf(lead) + 1;
-		if (at < 0 || !placeCard(item.add, at)) return undefined;
+		if (at < 0 || !placeCard(item.add, at)) return false;
 		const key = seq.next();
 		arm.arm();
 		setCards([...cardIds.slice(0, at), key, ...cardIds.slice(at)]);
 		reviewing.wrote(item.id, key);
 		bump('structure', key, at, { op: 'insert', at });
-		return () => {
-			const i = cardIndexOf(key);
-			reviewing.wrote(item.id, undefined);
-			if (i < 0) return;
-			doc.removeCard(i);
-			arm.arm();
-			setCards(cardIds.filter((_, k) => k !== i));
-			forget(key);
-			bump('structure', key, undefined, { op: 'remove', at: i });
-		};
+		return true;
 	}
 	/** Write `card` into the document at `at`, with its `$id` where no card holds that one. */
 	function placeCard(card: CardAdd['add'], at: number): boolean {
@@ -1058,6 +1313,8 @@
 		// to at the offset it still names has to report again.
 		lastCaretField = undefined;
 		lastCaretPos = undefined;
+		if (activeCardId != null) spot = { card: activeCardId, name: plain.field ?? BODY, steps };
+		claim();
 		const field = pathFor(plain, steps);
 		// Both halves or neither: a stale addr names no path and no live card.
 		if (field != null && activeCardId != null)
@@ -1097,8 +1354,11 @@
 	let lastCaretField: DocPath | undefined;
 	let lastCaretPos: number | undefined;
 	function handleCaret(addr: Addr, pos: number): void {
-		const field = pathFor(normalize(addr));
+		const plain = normalize(addr);
+		const field = pathFor(plain);
 		if (field == null) return;
+		const card = cardIdOf(plain);
+		if (card !== undefined) timeline.rest((spot = { card, name: plain.field ?? BODY, pos }));
 		if (field === lastCaretField && pos === lastCaretPos) return;
 		lastCaretField = field;
 		lastCaretPos = pos;
@@ -1111,8 +1371,8 @@
 		const cardId = cardIdOf(plain);
 		if (cardId == null) return;
 		refreshTitle(plain, cardId);
+		landed(cardId, plain.field ?? BODY, true);
 		reviewing.edited(cardId);
-		reviewing.settled();
 		onChange?.({ source: 'prose', cardId, path: pathFor(plain) });
 	}
 
@@ -1187,6 +1447,7 @@
 				diagnostics: cells.length ? cells : [{ ...refusal, ...(args && { args }) }],
 				over: storedValue(id, isDocument, name)
 			});
+			refused = leaves.control(keyStr)?.el;
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
 			reportError(onError, {
@@ -1276,7 +1537,6 @@
 			if (!card) return undefined;
 			const from = document.activeElement;
 			doc.unchecked.insertCard(card, atIndex);
-			undo.withdraw();
 			const id = seq.next();
 			arm.arm();
 			setCards([...cardIds.slice(0, atIndex), id, ...cardIds.slice(atIndex)]);
@@ -1284,21 +1544,7 @@
 			// Centred: the new card is the subject, and the neighbours it landed between
 			// are what say where it went.
 			const scrolled = scrollCardIntoView(id, 'center');
-			if (land) {
-				void landInCard(id, scrolled, from);
-				undo.record(
-					() => {
-						doc.removeCard(atIndex);
-						const gone = cardIds[atIndex]!;
-						arm.arm();
-						setCards(cardIds.filter((_, k) => k !== atIndex));
-						forget(gone);
-						bump('structure', gone, undefined, { op: 'remove', at: atIndex });
-						void focusAfterRemove(atIndex);
-					},
-					() => void addCard(atIndex, kind, true)
-				);
-			}
+			if (land) void landInCard(id, scrolled, from);
 			return id;
 		} catch (e) {
 			reportError(onError, {
@@ -1400,12 +1646,7 @@
 	function moveCardById(id: string, dir: -1 | 1): void {
 		const from = cardIndexOf(id);
 		if (from < 0) return;
-		const to = from + dir;
-		if (!shiftCard(from, to)) return;
-		undo.record(
-			() => void shiftCard(to, from),
-			() => moveCardById(cardIds[from]!, dir)
-		);
+		shiftCard(from, from + dir);
 	}
 	function shiftCard(from: number, to: number): boolean {
 		if (to < 0 || to >= doc.cardCount) return false;
@@ -1414,7 +1655,6 @@
 		const held = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
 		arm.arm();
 		doc.moveCard(from, to);
-		undo.withdraw();
 		const w = cardIds.slice();
 		const [x] = w.splice(from, 1);
 		w.splice(to, 0, x);
@@ -1445,10 +1685,9 @@
 		// pressed button, and the hand-on is the keyboard's.
 		const focused = document.activeElement;
 		const held = !!focused && !!slotEls[i]?.contains(focused) && focused.matches(':focus-visible');
-		const card = doc.card(i);
+		const { kind } = doc.card(i);
 		const shown = model.cards[i];
-		const name = shown ? nameOf(shown) : kindTitle(schemaOf(quill)[card.kind], card.kind);
-		const gone = removed.remove(id, card, cardIds, i);
+		const name = shown ? nameOf(shown) : kindTitle(schemaOf(quill)[kind], kind);
 		doc.removeCard(i);
 		arm.arm();
 		setCards(cardIds.filter((_, k) => k !== i));
@@ -1456,10 +1695,7 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), {
-			card: true,
-			again: () => removeCardById(cardIds[i]!)
-		});
+		notice.say(merged.undoDeleted(name));
 		if (held) void focusAfterRemove(i);
 	}
 	/** The leaf of card `id`'s field or body, `document`'s under its own id. */
@@ -1509,6 +1745,9 @@
 		return true;
 	}
 	function startCard(id: CardId, kind: string, cut: KindCut): CardId | undefined {
+		return timeline.group(() => cardStarted(id, kind, cut));
+	}
+	function cardStarted(id: CardId, kind: string, cut: KindCut): CardId | undefined {
 		const at = cardIndexOf(id);
 		if (at < 0 && id !== 'document') return undefined;
 		const seeded = quill.seedCard(kind, doc.seedOverlay(kind));
@@ -1533,33 +1772,15 @@
 		setCards([...cardIds.slice(0, at + 1), added, ...cardIds.slice(at + 1)]);
 		bump('structure', added, at + 1, { op: 'insert', at: at + 1 });
 		bodyChanged(at);
-		undo.offer(
-			'',
-			() => {
-				const gone = cardIds[at + 1];
-				if (gone === undefined) return;
-				doc.removeCard(at + 1);
-				setCards(cardIds.filter((x) => x !== gone));
-				forget(gone);
-				writeBody(at, cut.literal);
-				bump('structure', gone, undefined, { op: 'remove', at: at + 1 });
-				bodyChanged(at);
-				void caretIn(cardIds[at] ?? 'document', undefined, cut.caret);
-			},
-			{
-				standing: true,
-				quiet: true,
-				again: () => {
-					startKind(cardIds[at] ?? 'document', kind, cut);
-				}
-			}
-		);
 		return added;
 	}
 	/** What a move or a join did, for a screen reader: neither moves the focus somewhere that says. */
 	let told = $state('');
 	/** Take card `id` into the one before it, its title a paragraph. */
 	function joinCard(id: CardId): boolean {
+		return timeline.group(() => cardJoined(id));
+	}
+	function cardJoined(id: CardId): boolean {
 		const at = cardIndexOf(id);
 		if (at < 0 || Object.keys(model.cards[at]?.values ?? {}).some((name) => name !== TITLE))
 			return false;
@@ -1580,54 +1801,7 @@
 		bodyChanged(at - 1);
 		void caretIn(prev, undefined, caret);
 		told = merged.cardJoined;
-		undo.offer(
-			'',
-			() => {
-				const i = at - 1;
-				writeBody(i, before);
-				placeCardInto(doc, card, i + 1);
-				const back = seq.next();
-				setCards([...cardIds.slice(0, i + 1), back, ...cardIds.slice(i + 1)]);
-				bump('structure', back, i + 1, { op: 'insert', at: i + 1 });
-				bodyChanged(i);
-				void caretIn(back, TITLE, 0);
-			},
-			{ standing: true, quiet: true, again: () => void joinCard(cardIds[at]!) }
-		);
 		return true;
-	}
-	/** The removals not yet restored, each the place its step puts it back (`removed.ts`). */
-	const removed = removedCards<ReturnType<typeof doc.card>>();
-	/** The removal's undo: the card back beside the neighbours it left, under a fresh session
-	 *  key (ids are never reused), with the focus on its title. A removal that named the
-	 *  gone card as its neighbour names the restored one. The document mints a card's `$id`
-	 *  from the ids it holds, so a card added since may hold the one this card left with,
-	 *  and the card then goes back without it and is minted another. */
-	function restoreCard(gone: RemovedCard<ReturnType<typeof doc.card>>): void {
-		if (!span.alive) return;
-		const { card } = gone;
-		const i = removed.place(gone, cardIds);
-		try {
-			placeCardInto(doc, card, i);
-		} catch (e) {
-			reportError(onError, {
-				code: 'card-op-failed',
-				severity: 'error',
-				message: `restoring the ${card.kind} card failed: ${errorMessage(e)}`,
-				cause: e
-			});
-			return;
-		}
-		const id = seq.next();
-		removed.restored(gone, id);
-		relist(gone.id, id);
-		arm.arm();
-		setCards([...cardIds.slice(0, i), id, ...cardIds.slice(i)]);
-		bump('structure', id, i, { op: 'insert', at: i });
-		void (async () => {
-			if (!(await scrollCardIntoView(id, 'nearest'))) return;
-			cardRefs[cardIndexOf(id)]?.focusHeader();
-		})();
 	}
 	/** Drop what the surface holds for a removed card. Ids are never reused, so an entry
 	 *  keyed to the gone card is unreachable rather than mis-attributed to whichever card
@@ -1653,18 +1827,19 @@
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
 		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
-		undo.hand(document.activeElement);
 	}
 	function retypeCardById(id: string, kind: string): void {
+		retype(id, kind);
+	}
+	function retype(id: string, kind: string): boolean {
 		const i = cardIndexOf(id);
-		if (i < 0) return;
+		if (i < 0) return false;
 		try {
 			// The retyped card keeps the original's `$id`, which two cards cannot hold at
 			// once, so the original goes first and comes back where `insertCard` refuses:
 			// it validates the whole card before it mutates, so the document is as it was.
 			const card = doc.card(i);
 			doc.removeCard(i);
-			undo.withdraw();
 			try {
 				doc.unchecked.insertCard({ ...card, kind }, i);
 			} catch (e) {
@@ -1674,6 +1849,7 @@
 			const [was, now] = [card.kind, kind].map((k) => schemaOf(quill)[k]?.fields ?? {});
 			dropRefused(id, (name) => JSON.stringify(was[name]) !== JSON.stringify(now[name]));
 			bump('structure', id, i);
+			return true;
 		} catch (e) {
 			reportError(onError, {
 				code: 'card-op-failed',
@@ -1681,6 +1857,7 @@
 				message: `retyping the card to ${kind} failed: ${errorMessage(e)}`,
 				cause: e
 			});
+			return false;
 		}
 	}
 	/** The only write tips make. `undefined` drops the key while any sibling rides through;
@@ -2158,16 +2335,18 @@
 		const target = leafTargetFor(field);
 		if (target && !target.steps) leaves.prose(target.key)?.applyExternal(delta);
 		rederive();
+		timeline.follow(readShot(timeline.shot));
 	}
 	/** Re-read the cards' kinds, titles and form fields from the document. */
 	export function refresh(): void {
-		if (span.alive) rederive();
+		if (!span.alive) return;
+		rederive();
+		timeline.follow(readShot(timeline.shot));
 	}
 	/** Move the card keys in step with card-list changes the document already holds, in the
 	 *  order it applied them, so every card that stays keeps its leaves. */
 	export function applyCardOps(ops: readonly CardOp[]): void {
 		if (!span.alive) return;
-		undo.withdraw();
 		const ids = cardIds.slice();
 		for (const op of ops) {
 			if (op.op === 'insert') ids.splice(op.at, 0, seq.next());
@@ -2176,6 +2355,7 @@
 		}
 		setCards(ids);
 		rederive();
+		timeline.follow(readShot(timeline.shot));
 	}
 
 	// ── Review ──────────────────────────────────────────────────────────────────
@@ -2624,6 +2804,8 @@
 	{@attach tooltips}
 	{@attach focusModality}
 	onkeydowncapture={onTyped}
+	onbeforeinputcapture={onNativeUndo}
+	onpastecapture={noteSpot}
 	onpointerdowncapture={onPick}
 	onmousedowncapture={onSecondPress}
 	onfocusin={onArrive}
@@ -2732,22 +2914,22 @@
 	<!-- The removal's undo. The region stands empty between offers so the notice it takes is
 	 announced: a live region inserted along with its text is one a reader may not hear. -->
 	<div class="qm-toast-slot" role="status">
-		{#if undo.current}
+		{#if notice.current}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<!-- The handlers hold the lapse while the toast is in use and add no interaction. -->
 			<div
 				class="qm-toast"
-				onpointerenter={() => undo.pause()}
-				onpointerleave={() => undo.resume()}
-				onfocusin={() => undo.pause()}
-				onfocusout={() => undo.resume()}
+				onpointerenter={() => notice.pause()}
+				onpointerleave={() => notice.resume()}
+				onfocusin={() => notice.pause()}
+				onfocusout={() => notice.resume()}
 			>
-				<span class="qm-toast-notice">{undo.current.notice}</span>
+				<span class="qm-toast-notice">{notice.current}</span>
 				<button
 					type="button"
 					class="qm-toast-action qm-chip qm-focus-ring"
 					aria-keyshortcuts="Meta+Z Control+Z"
-					onclick={() => undo.take()}>{merged.undoAction}</button
+					onclick={undo}>{merged.undoAction}</button
 				>
 			</div>
 		{/if}

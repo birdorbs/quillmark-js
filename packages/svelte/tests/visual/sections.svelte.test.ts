@@ -431,6 +431,8 @@ describe('the `#` menu', () => {
 		undoKey();
 		await settle();
 		expect(doc.cards).toHaveLength(0);
+		undoKey();
+		await settle();
 		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
 	});
 

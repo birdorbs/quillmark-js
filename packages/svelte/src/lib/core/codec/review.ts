@@ -927,7 +927,7 @@ export interface ReviewLayer {
 	/** Answer item `id`, moving neither the caret nor the focus. False where the leaf does not
 	 *  draw it or cannot write it. */
 	answer(id: string, action: 'accept' | 'dismiss'): boolean;
-	/** Open a dismissal of item `id` again and say so, the dismissal still held here or
+	/** Open item `id` again and say so, its answer still held here or
 	 *  already pruned by the host taking the item off its list. */
 	reopen(view: EditorView, id: string): void;
 	/** Undo the leaf's newest history step: an accept's, which reopens its item. */
@@ -1084,7 +1084,7 @@ export function reviewLayer(channel: ReviewChannel): ReviewLayer {
 		},
 		answer: act,
 		reopen(view, id) {
-			if (reviewKey.getState(view.state)?.answered.get(id) === 'dismiss')
+			if (reviewKey.getState(view.state)?.answered.has(id))
 				view.dispatch(
 					view.state.tr
 						.setMeta(reviewKey, { answer: { id, to: undefined } } satisfies ReviewMeta)

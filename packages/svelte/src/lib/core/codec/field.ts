@@ -289,6 +289,8 @@ export interface CreateFieldOpts {
 	 * it.
 	 */
 	onChange?(addr: Addr): void;
+	/** Off where the surface keeps the history (`visual/timeline.ts`). */
+	history?: boolean;
 	/** Recovered failures on the commit path ({@link EditorErrorHandler}). */
 	onError?: EditorErrorHandler;
 }
@@ -318,6 +320,8 @@ export interface FieldController {
 	/** Focus the leaf with all its text selected, so what is typed replaces it. `scroll: false` leaves
 	 *  the page where it is, for a caller moving it. */
 	selectAll(how?: { scroll?: boolean }): void;
+	/** The element of the block the UTF-16 offset `pos` is in. */
+	blockAt(pos: number): HTMLElement | undefined;
 	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
 	 *  over a table, a picture or a display equation the leaf begins with. */
 	setCaretFirst(): void;
@@ -1027,6 +1031,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
+				history: opts.history,
 				onHash,
 				hashMakes,
 				// Always installed, so a leaf that mounts without a ghost can still be
@@ -1328,6 +1333,11 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
 		},
+		blockAt(pos: number): HTMLElement | undefined {
+			let at: Node | null = view.domAtPos(offsetToPM(index, pos)).node;
+			while (at && at.parentNode !== view.dom && at !== view.dom) at = at.parentNode;
+			return at instanceof HTMLElement && at !== view.dom ? at : undefined;
+		},
 		selectAll({ scroll = true } = {}): void {
 			const { doc } = view.state;
 			view.focus();
@@ -1582,6 +1592,8 @@ export function proseLeafPlugins(
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
+		/** Off where the surface keeps the history (`visual/timeline.ts`). */
+		history?: boolean;
 		/** `hashPlugin`'s `start`. */
 		onHash?: (state: EditorState) => boolean;
 		/** What Enter makes of a `# ` line, by name (`hashPlugin`). */
@@ -1599,8 +1611,7 @@ export function proseLeafPlugins(
 	}
 ): Plugin[] {
 	const list: Plugin[] = [
-		history(),
-		undoStepPlugin(),
+		...(opts.history === false ? [] : [history(), undoStepPlugin()]),
 		...(opts.cap ? [capPlugin(opts.cap)] : []),
 		...(opts.afterHistory ?? []),
 		linebreakPlugin()

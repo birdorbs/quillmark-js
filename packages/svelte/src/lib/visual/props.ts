@@ -59,6 +59,10 @@ export interface VisualEditorProps {
 	 * already sits reports nothing, and a place left and returned to reports twice.
 	 */
 	onCaretMove?: (at: Place) => void;
+	/** Whether there is an edit to undo and one to redo, after each change: what a host's own
+	 *  buttons draw by, over the verbs `undo` and `redo`. With it set, a removal raises no message
+	 *  of its own. */
+	onHistory?: (can: { canUndo: boolean; canRedo: boolean }) => void;
 	/**
 	 * Every edit that lands on the document: a prose commit, a scalar/array/object
 	 * write, a card operation. The signal a host recompiles off; `source` is what
@@ -219,6 +223,10 @@ export interface VisualEditorVerbs {
 	moveCard(cardId: CardId, dir: -1 | 1): void;
 	/** Make a card one of `kind` where it stands, keeping its fields, its body and its `$id`. */
 	setKind(cardId: CardId, kind: string): void;
+	/** Take the last edit back, wherever in the document it was, and show it. */
+	undo(): void;
+	/** Make the last edit taken back again. */
+	redo(): void;
 	/** Re-read the rich text at `field` after the host changed it in the document, as one step
 	 *  outside the reader's undo. `delta`, what the change did to the text, carries the caret. */
 	applyExternal(field: DocPath, delta?: Delta): void;

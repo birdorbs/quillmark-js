@@ -16,7 +16,7 @@ import type { EditorState, NodeSelection, Transaction } from 'prosemirror-state'
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { isHistoryTransaction, redo, undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
-import { joinStep } from './undo.js';
+import { joinStep, pairStep } from './undo.js';
 
 /** The history owner of a view that keeps none, named by the view's own plugin. */
 const owners = new WeakMap<EditorView, () => EditorView>();
@@ -149,7 +149,7 @@ export function dragMovePlugin(owner?: () => EditorView): Plugin {
 					const b = owner?.() ?? view;
 					// One history holds both halves: the delete joins the drop's step.
 					if (a === b) joinStep(() => from.dispatch(tr));
-					else from.dispatch(tr);
+					else pairStep(() => from.dispatch(tr));
 					pair =
 						a === b ? undefined : { a, aDoc: a.state.doc, b, bDoc: b.state.doc, undone: false };
 				});

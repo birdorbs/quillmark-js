@@ -5,7 +5,6 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { Card } from '@quillmark/wasm';
 import { locate, type FieldProposal } from '$lib/visual/review';
 import { createReview } from '$lib/visual/review.svelte';
-import { createStructuralUndo } from '$lib/visual/undo.svelte';
 import type { ReviewAction } from '$lib/core/codec';
 import type { ReviewItem } from '$lib/visual';
 
@@ -28,7 +27,7 @@ function store(
 	const answers: [string, ReviewAction][] = [];
 	const answered: [string, (readonly string[])?][] = [];
 	const undone: string[] = [];
-	const undo = createStructuralUndo();
+	const steps: { back(): void; again(): void }[] = [];
 	const review = createReview({
 		items: () => items,
 		keyFor: (path) => path,
@@ -42,7 +41,9 @@ function store(
 		listedCards: () => cards.listed,
 		liveCards: () => live,
 		cardFor: () => undefined,
-		undo,
+		tie: (back, again) => steps.push({ back, again }),
+		told: (id, action) => answers.push([id, action]),
+		group: (run) => run(),
 		answer(id, item, action) {
 			answers.push([id, action]);
 			if (refuse) return false;
@@ -64,7 +65,7 @@ function store(
 		answers,
 		answered,
 		undone,
-		undo,
+		steps,
 		list: (next: ReviewItem[]) => (items = next),
 		cards: (next: string[]) => (live = next)
 	};
@@ -149,42 +150,20 @@ describe('the report', () => {
 	});
 });
 
-describe('the answer journal', () => {
-	it('ends at an edit that is no answer’s, and not at an answer’s own write', () => {
-		const { review, undone, undo } = store();
-		review.act('title', 'accept');
-		review.writing(true);
-		review.settled();
-		review.writing(false);
-		review.act('first', 'dismiss');
-		review.settled();
-		expect(undo.take()).toBe(false);
-		expect(undone).toEqual([]);
-	});
-
-	it('starts over once another step has taken the key', () => {
-		const { review, undone, undo } = store();
-		review.act('title', 'accept');
-		undo.offer('', () => undefined);
-		review.act('first', 'dismiss');
-		expect(undo.take()).toBe(true);
-		expect(undo.take()).toBe(false);
-		expect(undone).toEqual(['first']);
-	});
-});
-
 describe('a batch of answers', () => {
 	it('answers in the page’s order, and is taken back whole, last answer first', () => {
-		const { review, answers, undone, undo } = store();
+		const { review, answers, undone, steps } = store();
 		expect(review.answer(['proposal', 'title'], 'dismiss')).toEqual(['title', 'proposal']);
 		expect(answers).toEqual([
 			['title', 'dismiss'],
 			['proposal', 'dismiss']
 		]);
-		expect(undo.take()).toBe(true);
+		expect(steps).toHaveLength(1);
+		steps[0].back();
 		expect(undone).toEqual(['proposal', 'title']);
 		expect(review.items).toEqual(ITEMS);
-		expect(undo.take()).toBe(false);
+		steps[0].again();
+		expect(review.items.map((item) => item.id)).toEqual(['first']);
 	});
 
 	it('leaves the outdated items open when every item is accepted, and takes them when dismissed', () => {
