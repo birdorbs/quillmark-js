@@ -37,6 +37,15 @@ function scrollport(from: Element, axis: 'x' | 'y'): Element {
 	return page();
 }
 
+/** What shows of the window along an axis: an on-screen keyboard covers the window's foot
+ *  and shortens the visual viewport alone. */
+function inView(vertical: boolean): [number, number] {
+	const view = window.visualViewport;
+	if (!view) return [0, vertical ? innerHeight : innerWidth];
+	const start = vertical ? view.offsetTop : view.offsetLeft;
+	return [start, start + (vertical ? view.height : view.width)];
+}
+
 /** Follow an engaged drag until the returned stop is called. */
 export function followDrag(o: DragFollowOptions): () => void {
 	const port = scrollport(o.grip, o.axis);
@@ -57,9 +66,9 @@ export function followDrag(o: DragFollowOptions): () => void {
 		}
 		const vertical = o.axis === 'y';
 		const box = port === page() ? undefined : port.getBoundingClientRect();
-		const view = vertical ? innerHeight : innerWidth;
-		const near = Math.max((vertical ? box?.top : box?.left) ?? 0, 0);
-		const far = Math.min((vertical ? box?.bottom : box?.right) ?? view, view);
+		const [start, end] = inView(vertical);
+		const near = Math.max((vertical ? box?.top : box?.left) ?? start, start);
+		const far = Math.min((vertical ? box?.bottom : box?.right) ?? end, end);
 		const at = o.at();
 		const into = Math.min(at - near - EDGE, 0) + Math.max(at - far + EDGE, 0);
 		if (!into) armed = true;

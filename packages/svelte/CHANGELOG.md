@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Changed
+
+- **Boxes that share a row are as tall as the tallest**, where one whose value wrapped left its neighbour short. While a message stands under a box, the boxes of its group keep their own heights.
+
+### Fixed
+
+- **A list's rows can be put in order with a finger.** Each row shows its handle at its start on a touch screen, with the text moved over to clear it, where it was 12px wide, drawn only on the row being typed in, and a drag on it scrolled the page. The row follows the finger, and letting go no longer opens the keyboard.
+
 ## v0.60.0 - 2026-12-26
 
 For Quillmark 0.155, where every card has a title of its own.
