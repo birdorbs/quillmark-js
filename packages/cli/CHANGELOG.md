@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.
+
 ## v0.213.0 - 2026-12-27
 
 ### Breaking

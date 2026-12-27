@@ -259,9 +259,10 @@ const UNKNOWN_FAMILY = 'unknown font family: ';
 
 /**
  * `diagnostics` with a hint naming what fixes a package or font the quill directory at `quill`
- * lacks: `adopt` adds a `@preview` package and a family `@quillmark/fonts` lays, and any other
- * family's files go in `assets/fonts/`. The verb that reports it fetches nothing. A `.quill`
- * file is no directory adopt tops up, and its diagnostics keep the engine's hints.
+ * lacks: `adopt` adds a `@preview` package and a family `@quillmark/fonts` lays. Any other family
+ * keeps the engine's hint, the families the quill can name, since its file may be there under
+ * another name. The verb that reports it fetches nothing. A `.quill` file is no directory adopt
+ * tops up, and its diagnostics keep the engine's hints.
  */
 export async function withAdoptHints(
 	diagnostics: Diagnostic[],
@@ -271,7 +272,6 @@ export async function withAdoptHints(
 	if (!existsSync(quill) || !(await stat(quill)).isDirectory()) return diagnostics;
 	const path = relative(cwd, quill).split(sep).join('/');
 	const adopt = `\`${['npx quillmark adopt', ...(path === '' ? [] : [shellWord(path)])].join(' ')}\` adds it`;
-	const fonts = `${path === '' ? '' : `${path}/`}assets/fonts/`;
 	let carried: Set<string> | undefined;
 	const carries = async (family: string): Promise<boolean> => {
 		carried ??= new Set(
@@ -288,10 +288,7 @@ export async function withAdoptHints(
 				return { ...d, hint: adopt };
 			if (d.message.startsWith(UNKNOWN_FAMILY)) {
 				const family = d.message.slice(UNKNOWN_FAMILY.length);
-				return {
-					...d,
-					hint: (await carries(family)) ? adopt : `put the font's files in ${fonts}`
-				};
+				if (await carries(family)) return { ...d, hint: adopt };
 			}
 			return d;
 		})
