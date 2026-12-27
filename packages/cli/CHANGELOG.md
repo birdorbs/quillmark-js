@@ -16,6 +16,7 @@
 ### Changed
 
 - **A blank title shows "Title" in gray, and prints nothing.** It showed the kind and a number, "Finding 2", or a heading the page printed. Documents saved before 0.155 keep the headings they printed.
+- **The form opens before the preview is ready.** You can type while the renderer and its fonts download, and a spinner stands where the page will be.
 - **The guides a coding agent follows, `README` and `make-quill`, are shorter.**
 
 ## v0.212.0 - 2026-12-27
