@@ -13,6 +13,7 @@
 ### New
 
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
+- **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
 
 ## v0.213.0 - 2026-12-27
 
