@@ -93,11 +93,11 @@ describe('Fill over a form', () => {
 
 	it('a click on a checkbox is the edit, and the page it compiles says so', () => {
 		mount();
-		const box = stop('main.agree');
+		const box = stop('document.agree');
 		expect(box.getAttribute('aria-checked')).toBe('false');
 		box.click();
 		expect(value('agree')).toBe(true);
-		expect(written).toEqual(['main.agree']);
+		expect(written).toEqual(['document.agree']);
 		expect(box.getAttribute('aria-checked')).toBe('true');
 		box.click();
 		expect(value('agree')).toBe(false);
@@ -105,15 +105,15 @@ describe('Fill over a form', () => {
 
 	it('types in the box, writing each input and clearing on empty', async () => {
 		mount();
-		const box = stop('main.full_name');
+		const box = stop('document.full_name');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control');
 		expect(control?.isContentEditable || control?.contentEditable).toBeTruthy();
 		type(control!, 'Pam');
-		expect(written.at(-1)).toBe('main.full_name');
+		expect(written.at(-1)).toBe('document.full_name');
 		await fill!.close();
 		expect(box.querySelector('.qm-fill-control')).toBeNull();
-		const drawn = session.widgets().findIndex((w) => w.field === 'main.full_name');
+		const drawn = session.widgets().findIndex((w) => w.field === 'document.full_name');
 		expect(session.fit(drawn, 'Pam')?.lines).toEqual(['Pam']);
 		expect(box.hasAttribute('data-unanswered')).toBe(false);
 
@@ -128,7 +128,7 @@ describe('Fill over a form', () => {
 	it('takes what is typed over a session the engine has lost, says so, and goes quietly', () => {
 		const errors: EditorError[] = [];
 		mount({ onError: (err) => errors.push(err) });
-		const box = stop('main.full_name');
+		const box = stop('document.full_name');
 		box.focus();
 		const lost = vi.spyOn(session, 'fit').mockImplementation(() => {
 			throw new Error('trapped');
@@ -150,7 +150,7 @@ describe('Fill over a form', () => {
 				refresh: () => compiles++
 			}
 		});
-		const box = stop('main.full_name');
+		const box = stop('document.full_name');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
 		type(control, 'A');
@@ -163,7 +163,7 @@ describe('Fill over a form', () => {
 
 	it('types a list one item a line', async () => {
 		mount();
-		const box = stop('main.comments');
+		const box = stop('document.comments');
 		box.focus();
 		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'one\ntwo');
 		await fill!.close();
@@ -171,13 +171,13 @@ describe('Fill over a form', () => {
 			quill
 				.reader(doc)
 				.resolve()
-				.main.fields.find((f) => f.name === 'comments')?.value
+				.document.fields.find((f) => f.name === 'comments')?.value
 		).toHaveLength(2);
 	});
 
 	it('picks from a choice in the box', async () => {
 		mount();
-		const box = stop('main.favorite_color');
+		const box = stop('document.favorite_color');
 		box.focus();
 		const select = box.querySelector<HTMLSelectElement>('select.qm-fill-control')!;
 		const last = select.options[select.options.length - 1].value;
@@ -193,25 +193,25 @@ describe('Fill over a form', () => {
 			return { field, page, rect, kind: 'checkbox', checked: false };
 		};
 		const widgets = session.widgets();
-		const at = widgets.findIndex((w) => w.field === 'main.headline');
+		const at = widgets.findIndex((w) => w.field === 'document.headline');
 		widgets[at] = asCheckbox(widgets[at]);
 		const drawn = vi.spyOn(session, 'widgets').mockReturnValue(widgets);
 		mount();
-		stop('main.headline').click();
-		expect(picked).toEqual(['main.headline']);
+		stop('document.headline').click();
+		expect(picked).toEqual(['document.headline']);
 		expect(written).toEqual([]);
 		fill?.destroy();
 		layer.remove();
 		mount({ onPick: undefined });
-		expect((stop('main.headline') as HTMLButtonElement).disabled).toBe(true);
-		expect(stop('main.headline').hasAttribute('data-unanswered')).toBe(false);
+		expect((stop('document.headline') as HTMLButtonElement).disabled).toBe(true);
+		expect(stop('document.headline').hasAttribute('data-unanswered')).toBe(false);
 		drawn.mockRestore();
 	});
 
 	it('waits on a host that compiles before it lifts the cover', async () => {
 		let settle = (): void => {};
 		mount({ settle: () => new Promise<void>((done) => (settle = done)) });
-		const box = stop('main.full_name');
+		const box = stop('document.full_name');
 		box.focus();
 		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Jim');
 		const closing = fill!.close();
@@ -225,7 +225,7 @@ describe('Fill over a form', () => {
 		const can: boolean[] = [];
 		mount({ onHistory: ({ undo }) => can.push(undo) });
 		const laid = layer.childElementCount;
-		stop('main.agree').click();
+		stop('document.agree').click();
 		const ticked = value('agree');
 		fill!.setReadOnly(true);
 		expect(layer.childElementCount).toBe(0);
@@ -244,7 +244,7 @@ describe('Fill over a form', () => {
 		const next = quill.seedDocument();
 		const over = await new Engine().open(quill, next);
 		try {
-			const box = stop('main.full_name');
+			const box = stop('document.full_name');
 			box.focus();
 			type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'Pam');
 			fill!.setSession(over, { quill, doc: next });
@@ -253,7 +253,7 @@ describe('Fill over a form', () => {
 			expect(value('full_name')).toBe('Pam');
 			expect(fill!.undo()).toBe(false);
 			const before = value('agree');
-			stop('main.agree').click();
+			stop('document.agree').click();
 			expect(quill.reader(next).get('agree')).toBe(true);
 			expect(value('agree')).toBe(before);
 		} finally {
@@ -269,7 +269,7 @@ describe('Fill over a form', () => {
 		document.body.addEventListener('click', landed);
 		const click = (): boolean =>
 			document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-		const box = stop('main.full_name');
+		const box = stop('document.full_name');
 		box.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
 		box.focus();
 		click();
@@ -316,7 +316,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		const errors: unknown[] = [];
 		mount({ onError: (err) => errors.push(err) });
 		const before = value('age');
-		const box = stop('main.age');
+		const box = stop('document.age');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
 		type(control, '7');
@@ -331,7 +331,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 
 	it('drops refused text on Escape, and once the field is written elsewhere', async () => {
 		mount();
-		const box = stop('main.age');
+		const box = stop('document.age');
 		const control = (): HTMLElement => box.querySelector<HTMLElement>('.qm-fill-control')!;
 		const before = value('age');
 		box.focus();
@@ -352,7 +352,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 
 	it('empties a box whose field has a default, where removing it would print the default', async () => {
 		mount();
-		const box = stop('main.office');
+		const box = stop('document.office');
 		box.focus();
 		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
 		await fill!.close();
@@ -360,36 +360,36 @@ describe('Fill over radio buttons, numbers and dates', () => {
 			quill
 				.reader(doc)
 				.resolve()
-				.main.fields.find((f) => f.name === 'office')?.source
+				.document.fields.find((f) => f.name === 'office')?.source
 		).toBe('authored');
 	});
 
 	it('ticks a matrix member by its checkbox, and unticks it out of the document', () => {
 		mount();
-		const box = stop('main.quals.alpha');
+		const box = stop('document.quals.alpha');
 		expect(box.getAttribute('role')).toBe('checkbox');
 		box.click();
 		expect(box.getAttribute('aria-checked')).toBe('true');
 		expect(value('quals')).toHaveProperty('alpha');
-		stop('main.quals.alpha').click();
+		stop('document.quals.alpha').click();
 		expect(value('quals')).toBeUndefined();
 	});
 
 	it("types a matrix member's column in its box, which holds the member", async () => {
 		mount();
-		const box = stop('main.quals.bravo.detail');
+		const box = stop('document.quals.bravo.detail');
 		box.focus();
 		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '2024');
 		await fill!.close();
 		expect(value('quals')).toEqual({ bravo: { detail: '2024' } });
-		expect(stop('main.quals.bravo').getAttribute('aria-checked')).toBe('true');
+		expect(stop('document.quals.bravo').getAttribute('aria-checked')).toBe('true');
 		expect(fill!.undo()).toBe(true);
 		expect(value('quals')).toBeUndefined();
 	});
 
 	it('types a date in its box as the document writes one, and flags what is none', () => {
 		mount();
-		const box = stop('main.when');
+		const box = stop('document.when');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
 		type(control, 'tomorrow-ish');
@@ -404,7 +404,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		const can: { undo: boolean; redo: boolean }[] = [];
 		mount({ onHistory: (now) => can.push(now) });
 		const was = { color: value('color'), remarks: value('remarks') };
-		const box = stop('main.remarks');
+		const box = stop('document.remarks');
 		box.focus();
 		const control = box.querySelector<HTMLElement>('.qm-fill-control')!;
 		type(control, 'a');
@@ -419,8 +419,8 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		expect(value('remarks')).toBe('ab');
 		expect(fill!.undo()).toBe(true);
 		expect(value('remarks')).toBe(was.remarks);
-		expect(document.activeElement).toBe(stop('main.remarks'));
-		expect(stop('main.remarks').querySelector('.qm-fill-control')).toBeNull();
+		expect(document.activeElement).toBe(stop('document.remarks'));
+		expect(stop('document.remarks').querySelector('.qm-fill-control')).toBeNull();
 		expect(fill!.undo()).toBe(false);
 		expect(can.at(-1)).toEqual({ undo: false, redo: true });
 
@@ -433,7 +433,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 
 	it('drops a step whose field another writer has changed since', () => {
 		mount();
-		stop('main.quals.alpha').click();
+		stop('document.quals.alpha').click();
 		quill.writer(doc).set('quals', { alpha: true, bravo: true });
 		expect(fill!.undo()).toBe(false);
 		expect(value('quals')).toEqual({ alpha: true, bravo: true });

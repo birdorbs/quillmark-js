@@ -55,7 +55,7 @@ describe('quillmark check', () => {
 			['good.md', true],
 			['bad.md', false]
 		]);
-		expect(report.diagnostics.map((d) => d.path)).toContain('main.nonesuch');
+		expect(report.diagnostics.map((d) => d.path)).toContain('document.nonesuch');
 	});
 
 	it('names where a quill short of its version directory belongs', async () => {

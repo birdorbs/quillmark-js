@@ -70,7 +70,7 @@ describe('<Fill>', () => {
 		flushSync();
 		expect(stops()).toBe(laid);
 		expect(fill.zoom()).toBe(2);
-		target.querySelector<HTMLElement>('[data-field="main.agree"]')!.click();
+		target.querySelector<HTMLElement>('[data-field="document.agree"]')!.click();
 		expect(quill.reader(b.doc).get('agree')).toBe(true);
 		expect(quill.reader(a.doc).get('agree')).toBe(was);
 	});

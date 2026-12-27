@@ -31,11 +31,11 @@ describe('a landing at depth', () => {
 		const doc = example(q);
 		const tree = appendixTree(q, doc);
 		const mounted = mountEditor(q, doc);
-		const outer = openField(mounted.target, q.schema.main, 'appendices');
+		const outer = openField(mounted.target, q.schema.document, 'appendices');
 		expect(outer.querySelector('.qm-element.open')).toBeNull();
 
 		await mounted.editor.setCaret({
-			field: 'main.appendices[0].entries[1].label',
+			field: 'document.appendices[0].entries[1].label',
 			pos: 3,
 			granularity: 'cluster'
 		});
@@ -59,10 +59,10 @@ describe('a landing at depth', () => {
 	it('lands a live variant cell on its control, and a dormant one on the discriminant', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
-		const dist = openField(mounted.target, q.schema.main, 'distribution');
+		const dist = openField(mounted.target, q.schema.document, 'distribution');
 		pick(dist, 'public');
 
-		await mounted.editor.focusField('main.distribution.license');
+		await mounted.editor.focusField('document.distribution.license');
 		await settle();
 		// The licence cell's trigger, which its own `<label for>` names.
 		const license = dist.querySelector<HTMLElement>('[data-qm-prop="license"] .qm-select')!;
@@ -70,7 +70,7 @@ describe('a landing at depth', () => {
 		expect(dist.querySelector(`label[for="${license.id}"]`)).not.toBeNull();
 
 		// `lift_on` is the embargoed world's: not drawn, so the trigger takes the landing.
-		await mounted.editor.focusField('main.distribution.lift_on');
+		await mounted.editor.focusField('document.distribution.lift_on');
 		await settle();
 		expect(document.activeElement).toBe(dist.querySelector('.qm-select'));
 		expect(mounted.errors).toHaveLength(0);
@@ -78,9 +78,9 @@ describe('a landing at depth', () => {
 
 	it('refuses a step the schema does not declare, through either verb', async () => {
 		const mounted = mountEditor(q, example(q));
-		await mounted.editor.focusField('main.appendices[0].nothing');
-		await mounted.editor.setCaret({ field: 'main.contact.email.deeper', pos: 0 });
-		await mounted.editor.focusField('main.contact[0]');
+		await mounted.editor.focusField('document.appendices[0].nothing');
+		await mounted.editor.setCaret({ field: 'document.contact.email.deeper', pos: 0 });
+		await mounted.editor.focusField('document.contact[0]');
 		flushSync();
 		expect(mounted.errors.map((e) => e.code)).toEqual(Array(3).fill('target-unknown'));
 	});
@@ -88,15 +88,19 @@ describe('a landing at depth', () => {
 
 describe('a diagnostic anchored at a nested leaf', () => {
 	const diagnostics = [
-		{ severity: 'error' as const, message: 'bad page', path: 'main.appendices[0].entries[1].page' },
-		{ severity: 'error' as const, message: 'bad email', path: 'main.contact.email' }
+		{
+			severity: 'error' as const,
+			message: 'bad page',
+			path: 'document.appendices[0].entries[1].page'
+		},
+		{ severity: 'error' as const, message: 'bad email', path: 'document.contact.email' }
 	];
 	const lines = (scope: HTMLElement) =>
 		[...scope.querySelectorAll<HTMLElement>('.qm-diag-line')].map((l) => l.textContent);
 
 	it('draws under the nearest cell the tree holds, following the rows as they open', () => {
 		const mounted = mountEditor(q, example(q), { diagnostics });
-		const outer = openField(mounted.target, q.schema.main, 'appendices');
+		const outer = openField(mounted.target, q.schema.document, 'appendices');
 
 		// Collapsed all the way down: the appendix row's head carries it, where the user
 		// can see a row, and the field's foot holds nothing.

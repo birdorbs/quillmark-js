@@ -36,7 +36,7 @@ const q = cut([
 
 afterEach(unmountAll);
 
-const main = q.schema.main;
+const documentCard = q.schema.document;
 
 function review(items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void) {
 	const doc = example(q);
@@ -63,12 +63,12 @@ describe('a line of words under a proposal', () => {
 	it('leaves the reader’s typing beside it unstruck, and Accept keeps both', async () => {
 		const r = review(subtitle);
 		await settle();
-		await r.editor.focusField('main.subtitle');
+		await r.editor.focusField('document.subtitle');
 		const view = activeView(r.editor);
 		view.dispatch(view.state.tr.insertText(', in print', view.state.doc.content.size - 1));
 		flushSync();
 		await settle();
-		const field = openField(r.target, main, 'subtitle');
+		const field = openField(r.target, documentCard, 'subtitle');
 		expect(drawnOf(field, 'sub')).toEqual(['', 'all ']);
 		expect(r.drawn.at(-1)?.outdated).toEqual([]);
 		r.editor.answerReview(['sub'], 'accept');
@@ -88,7 +88,7 @@ describe('a line of words under a proposal', () => {
 			}
 		]);
 		await settle();
-		await r.editor.focusField('main.subtitle');
+		await r.editor.focusField('document.subtitle');
 		const view = activeView(r.editor);
 		view.dispatch(view.state.tr.insertText('ref', 3, 12));
 		flushSync();
@@ -108,7 +108,7 @@ describe('a control that shows one value', () => {
 	it('answers a switch’s proposal with a press: the other state written and the proposal dismissed, ⌘Z bringing both back', async () => {
 		const r = review(watermark);
 		await settle();
-		const field = openField(r.target, main, 'draft_watermark');
+		const field = openField(r.target, documentCard, 'draft_watermark');
 		const sw = () => field.querySelector<HTMLElement>('[role="switch"]')!;
 		expect(sw().getAttribute('aria-checked')).toBe('true');
 		sw().click();
@@ -154,7 +154,7 @@ describe('an answer’s list over a choice with variants and a checklist', () =>
 		await settle();
 		expect(r.drawn.at(-1)?.undrawn).toEqual([]);
 		expect(r.drawn.at(-1)?.open).toHaveLength(2);
-		const field = openField(r.target, main, 'distribution');
+		const field = openField(r.target, documentCard, 'distribution');
 		expect(trigger(field).textContent?.trim()).toBe(humanize('embargoed'));
 		expect(drawnOf(field, 'p1')).toEqual(['', 'June']);
 		r.editor.answerReview('all', 'accept');

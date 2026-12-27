@@ -55,7 +55,7 @@ describe('geometry: against a real compiled session (showcase)', () => {
 	it('every fieldBoxes rect round-trips through positionAt back to its own field, somewhere in the box', () => {
 		// Not the box's geometric center: fieldBoxes unions same-page segments into
 		// one rect, so a field whose content is two non-adjacent lines
-		// (e.g. main.body: two disjoint line segments with a real vertical gap between
+		// (e.g. document.body: two disjoint line segments with a real vertical gap between
 		// them) has a bounding box whose center falls in that gap, off any ink.
 		const fieldNames = new Set(showcase.regions().map((r) => r.field));
 		expect(fieldNames.size).toBeGreaterThan(0);
@@ -94,9 +94,9 @@ describe('boxesForField', () => {
 	it("takes an address's own rects together with the ones under it", () => {
 		// A container is placed at both: the array's own region is the ink the plate
 		// composed around its elements, and an element's is what it carries itself.
-		const regions = [region('main.authors', 0), region('main.authors[0]', 200)];
-		expect(boxesForField('main.authors', [], () => regions)).toEqual(regions);
-		expect(boxesForField('main.authors[0]', [], () => regions)).toEqual([regions[1]]);
+		const regions = [region('document.authors', 0), region('document.authors[0]', 200)];
+		expect(boxesForField('document.authors', [], () => regions)).toEqual(regions);
+		expect(boxesForField('document.authors[0]', [], () => regions)).toEqual([regions[1]]);
 	});
 
 	it('reads both boundary characters, and neither as a bare prefix', () => {
@@ -104,12 +104,12 @@ describe('boxesForField', () => {
 		// (`contact`, a declared object), so the descendant rung needs both openers.
 		// A name that merely starts with one is not under it.
 		const regions = [
-			region('main.keywords[0]', 0),
-			region('main.keywords_note', 100),
-			region('main.contact.city', 200),
-			region('main.contact_note', 300)
+			region('document.keywords[0]', 0),
+			region('document.keywords_note', 100),
+			region('document.contact.city', 200),
+			region('document.contact_note', 300)
 		];
-		expect(boxesForField('main.keywords', [], () => regions)).toEqual([regions[0]]);
-		expect(boxesForField('main.contact', [], () => regions)).toEqual([regions[2]]);
+		expect(boxesForField('document.keywords', [], () => regions)).toEqual([regions[0]]);
+		expect(boxesForField('document.contact', [], () => regions)).toEqual([regions[2]]);
 	});
 });

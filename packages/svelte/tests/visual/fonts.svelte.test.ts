@@ -22,7 +22,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       intro:
         type: richtext
@@ -58,7 +58,7 @@ function at(block: Element, offset: number): [Node, number] {
 
 /** Land in `intro` and select `[from, to)` of its first line, as a pointer does. */
 async function select(editor: InnerRef, from: number, to: number): Promise<void> {
-	await editor.setCaret({ field: 'main.intro', pos: 0 });
+	await editor.setCaret({ field: 'document.intro', pos: 0 });
 	await settle();
 	const leaf = document.activeElement as HTMLElement;
 	leaf.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));

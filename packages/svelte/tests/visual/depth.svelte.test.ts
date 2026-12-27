@@ -30,7 +30,7 @@ const appendixTree = (q: Quill, doc: Document) => read(q, doc, 'appendices') as 
 /** A record row's accessible name: its place, then the words it shows. */
 const rowName = (list: string, n: number, shown?: string) =>
 	[S.elementUntitled(list, n), shown].filter(Boolean).join(', ');
-const appendices = (target: HTMLElement) => openField(target, q.schema.main, 'appendices');
+const appendices = (target: HTMLElement) => openField(target, q.schema.document, 'appendices');
 
 describe('a nested array property', () => {
 	it('opens one entry at a time, two rungs in, and commits the whole tree by value', () => {
@@ -57,7 +57,7 @@ describe('a nested array property', () => {
 		// appendix, and `reader.get` reads the committed tree back.
 		tree[0].entries[1].page = was + 1;
 		expect(appendixTree(q, doc)).toEqual(tree);
-		expect(mounted.changes.at(-1)?.path).toBe('main.appendices');
+		expect(mounted.changes.at(-1)?.path).toBe('document.appendices');
 	});
 });
 
@@ -65,12 +65,12 @@ describe('a container inside a variant cell', () => {
 	it('draws the record list under the discriminant and commits it into the container', () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
-		const dist = openField(mounted.target, q.schema.main, 'distribution');
+		const dist = openField(mounted.target, q.schema.document, 'distribution');
 
 		pick(dist, 'embargoed');
 		const notices = repeater(dist);
 		expect(notices.querySelector('.qm-field-label span')?.textContent).toBe(
-			fieldTitle('notices', q.schema.main.fields.distribution.variants!.embargoed.notices)
+			fieldTitle('notices', q.schema.document.fields.distribution.variants!.embargoed.notices)
 		);
 		expect(summaryTexts(notices)).toEqual([]);
 

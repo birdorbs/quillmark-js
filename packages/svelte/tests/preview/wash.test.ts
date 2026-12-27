@@ -40,14 +40,14 @@ describe('the page wash', () => {
 	it('lays a plane over each box the compile places, on its own page', () => {
 		const session = {
 			fieldBoxes: () => [
-				{ field: 'main.body', page: 0, rect: [60, 600, 360, 700] },
-				{ field: 'main.body', page: 1, rect: [0, 0, 600, 800] }
+				{ field: 'document.body', page: 0, rect: [60, 600, 360, 700] },
+				{ field: 'document.body', page: 1, rect: [0, 0, 600, 800] }
 			],
 			regions: () => []
 		} as unknown as LiveSession;
 		const slots = mockSlots(2);
 
-		expect(washField(session, slots, 'main.body')).toBe(true);
+		expect(washField(session, slots, 'document.body')).toBe(true);
 
 		const [plane] = planes(slots[0]);
 		expect(plane.style.left).toBe('10%');
@@ -60,19 +60,19 @@ describe('the page wash', () => {
 		const session = { fieldBoxes: () => [], regions: () => [] } as unknown as LiveSession;
 		const slots = mockSlots(1);
 
-		expect(washField(session, slots, 'main.subject')).toBe(false);
+		expect(washField(session, slots, 'document.subject')).toBe(false);
 		expect(planes(slots[0])).toHaveLength(0);
 	});
 
 	it('removes the plane when its run ends, and cuts one still playing on the address', () => {
 		const session = {
-			fieldBoxes: () => [{ field: 'main.subject', page: 0, rect: [0, 0, 10, 10] }],
+			fieldBoxes: () => [{ field: 'document.subject', page: 0, rect: [0, 0, 10, 10] }],
 			regions: () => []
 		} as unknown as LiveSession;
 		const slots = mockSlots(1);
 
-		washField(session, slots, 'main.subject');
-		washField(session, slots, 'main.subject');
+		washField(session, slots, 'document.subject');
+		washField(session, slots, 'document.subject');
 		expect(planes(slots[0])).toHaveLength(1);
 
 		runs.at(-1)!.onfinish!({} as AnimationPlaybackEvent);

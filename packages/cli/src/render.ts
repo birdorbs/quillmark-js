@@ -63,8 +63,10 @@ export class RenderFailed extends Error {
 /** Whether the quill declares nothing a document fills, so its empty document and its
  *  blank form are one page: the plate as it stands, as every adopted project starts. */
 export function fieldless(quill: Quill): boolean {
-	const { main, ...kinds } = quill.schema;
-	return Object.keys(kinds).length === 0 && Object.keys(main.fields).length === 0 && !main.body;
+	const { document, ...kinds } = quill.schema;
+	return (
+		Object.keys(kinds).length === 0 && Object.keys(document.fields).length === 0 && !document.body
+	);
 }
 
 /** The plate file of the quill at `at`, a path from `cwd` for a directory, else the `.quill`

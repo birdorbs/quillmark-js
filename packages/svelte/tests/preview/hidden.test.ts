@@ -96,15 +96,15 @@ describe('a preview hidden by the narrow shell', () => {
 		FakeIO.last!.report(true);
 
 		setBox(container, 0, 0);
-		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.focusPosition({ field: 'document.body', pos: 12 });
 		await frame();
-		expect(located).toEqual([['main.body', 12]]);
+		expect(located).toEqual([['document.body', 12]]);
 		expect(container.scrollTop).toBe(0);
 
 		setBox(container, 600, 800);
 		expect(located).toEqual([
-			['main.body', 12],
-			['main.body', 12]
+			['document.body', 12],
+			['document.body', 12]
 		]);
 		expect(container.scrollTop).toBeGreaterThan(0);
 
@@ -129,7 +129,7 @@ describe('a preview hidden by the narrow shell', () => {
 		const session = {
 			...mockSession(1),
 			regions: (): FieldRegion[] => [
-				{ field: 'main.date', page: 0, rect: [10, 10, 110, 30] } as FieldRegion
+				{ field: 'document.date', page: 0, rect: [10, 10, 110, 30] } as FieldRegion
 			]
 		} as unknown as LiveSession;
 		stubMarker();
@@ -138,7 +138,7 @@ describe('a preview hidden by the narrow shell', () => {
 		FakeIO.last!.report(true);
 
 		setBox(container, 0, 0);
-		expect(preview.scrollToField('main.date')).toBe(true);
+		expect(preview.scrollToField('document.date')).toBe(true);
 		expect(container.scrollTop).toBe(0);
 
 		preview.refresh(change(2));

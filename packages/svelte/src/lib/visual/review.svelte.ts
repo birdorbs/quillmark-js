@@ -167,7 +167,7 @@ export interface ReviewSource {
 	answerProse(key: string, id: string, action: 'accept' | 'dismiss'): boolean;
 	/** The editor's undo, which holds the newest journal entry for the key. */
 	undo: StructuralUndo;
-	/** The main card, then each card of the stack, each with its leaves as it draws them. */
+	/** The document card, then each card of the stack, each with its leaves as it draws them. */
 	layout(): readonly CardLayout[];
 	/** The session keys of the cards as they stood when the list was set, by index. */
 	listedCards(): readonly string[];

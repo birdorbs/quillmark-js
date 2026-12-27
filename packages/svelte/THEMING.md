@@ -182,7 +182,7 @@ Set the `--qm-*` properties on the `.qm-embed` or above it. The panes are as tal
 
 - the `--qm-*` dials
 - the root classes `.qm-editor`, `.qm-preview`, `.qm-fill` and `.qm-pane`
-- `data-qm-card="<kind>"`, on every card in the editor, `main` for the main card
+- `data-qm-card="<kind>"`, on every card in the editor, `document` for the document card
 - the preset's classes, on your own elements
 
 ```css

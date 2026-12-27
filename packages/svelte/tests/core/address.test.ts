@@ -10,9 +10,9 @@ import {
 } from '$lib/core/address.js';
 
 describe('fieldPathForAddr', () => {
-	it('maps the main body and main fields', () => {
-		expect(fieldPathForAddr({}, [])).toBe('main.body');
-		expect(fieldPathForAddr({ field: 'subject' }, [])).toBe('main.subject');
+	it('maps the body and fields of the document card', () => {
+		expect(fieldPathForAddr({}, [])).toBe('document.body');
+		expect(fieldPathForAddr({ field: 'subject' }, [])).toBe('document.subject');
 	});
 
 	it('addresses by absolute index across interleaved kinds — no per-kind counting', () => {
@@ -26,8 +26,8 @@ describe('fieldPathForAddr', () => {
 	});
 
 	it('descends from the field by steps, in the region and diagnostic spelling', () => {
-		expect(fieldPathForAddr({ field: 'contact' }, [], ['email'])).toBe('main.contact.email');
-		expect(fieldPathForAddr({ field: 'keywords' }, [], [0])).toBe('main.keywords[0]');
+		expect(fieldPathForAddr({ field: 'contact' }, [], ['email'])).toBe('document.contact.email');
+		expect(fieldPathForAddr({ field: 'keywords' }, [], [0])).toBe('document.keywords[0]');
 		expect(fieldPathForAddr({ card: 0, field: 'refs' }, ['note'], [2, 'org'])).toBe(
 			'cards.note[0].refs[2].org'
 		);
@@ -45,7 +45,7 @@ describe('cardPath', () => {
 describe('addrForFieldPath', () => {
 	it('rejects a path that names no single commit address', () => {
 		// A nested / array-element path, a field-rooted one, and a malformed one.
-		expect(addrForFieldPath('main.keywords.0')).toBeUndefined();
+		expect(addrForFieldPath('document.keywords.0')).toBeUndefined();
 		expect(addrForFieldPath('recipients[0].name')).toBeUndefined();
 		expect(addrForFieldPath('')).toBeUndefined();
 		expect(addrForFieldPath('cards.indorsement[x].from')).toBeUndefined();
@@ -68,11 +68,11 @@ describe('nestedAddrForFieldPath', () => {
 	it('reads a property path as a string step, and a mixed path rung by rung', () => {
 		// The `PathStep[]` grammar `reader.getContentAt` walks: an index a number, a key a
 		// string, in the order the address spells them.
-		expect(nestedAddrForFieldPath('main.contact.email')).toEqual({
+		expect(nestedAddrForFieldPath('document.contact.email')).toEqual({
 			field: { field: 'contact' },
 			steps: ['email']
 		});
-		expect(nestedAddrForFieldPath('main.vectors[0].tours[2].title')).toEqual({
+		expect(nestedAddrForFieldPath('document.vectors[0].tours[2].title')).toEqual({
 			field: { field: 'vectors' },
 			steps: [0, 'tours', 2, 'title']
 		});
@@ -80,7 +80,7 @@ describe('nestedAddrForFieldPath', () => {
 			field: { card: 1, field: 'signature_block' },
 			steps: [2]
 		});
-		expect(nestedAddrForFieldPath('main.checks.fonts.note')).toEqual({
+		expect(nestedAddrForFieldPath('document.checks.fonts.note')).toEqual({
 			field: { field: 'checks' },
 			steps: ['fonts', 'note']
 		});
@@ -89,7 +89,7 @@ describe('nestedAddrForFieldPath', () => {
 	it('reads a dotted trailing digit as a key, never as an index', () => {
 		// The grammar spells an index bracketed; a dotted digit is a property name the
 		// schema check downstream will refuse.
-		expect(nestedAddrForFieldPath('main.keywords.0')).toEqual({
+		expect(nestedAddrForFieldPath('document.keywords.0')).toEqual({
 			field: { field: 'keywords' },
 			steps: ['0']
 		});
@@ -99,8 +99,8 @@ describe('nestedAddrForFieldPath', () => {
 describe('nearestAddrForFieldPath', () => {
 	it('is `addrForFieldPath` wherever the path names a commit address', () => {
 		for (const path of [
-			'main.body',
-			'main.subject',
+			'document.body',
+			'document.subject',
 			'cards.indorsement[1].from',
 			'cards.indorsement[1].body',
 			'cards.indorsement[1]',
@@ -114,13 +114,13 @@ describe('nearestAddrForFieldPath', () => {
 	});
 
 	it('truncates an object property and an array element to their field', () => {
-		expect(nearestAddrForFieldPath('main.contact.email')).toEqual({ field: 'contact' });
+		expect(nearestAddrForFieldPath('document.contact.email')).toEqual({ field: 'contact' });
 		// A variant cell reads the same way: the container commits whole, so the field
 		// that draws the cell is the address a click or a diagnostic on it lands.
-		expect(nearestAddrForFieldPath('main.handling.controlled_by')).toEqual({
+		expect(nearestAddrForFieldPath('document.handling.controlled_by')).toEqual({
 			field: 'handling'
 		});
-		expect(nearestAddrForFieldPath('main.keywords[0]')).toEqual({ field: 'keywords' });
+		expect(nearestAddrForFieldPath('document.keywords[0]')).toEqual({ field: 'keywords' });
 		expect(nearestAddrForFieldPath('cards.indorsement[1].contact.email')).toEqual({
 			card: 1,
 			field: 'contact'

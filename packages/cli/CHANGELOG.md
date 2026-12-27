@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- **On Quillmark 0.156, a `Quill.yaml` declares `document:` where it said `main:`**, and an address starts at `document`, as `document.subject`. A quill that says `main:` is refused with the edit to make. [Move your quills](https://quillmark.dev/migrations/0.155-to-0.156/) before you upgrade; saved documents open as they are.
+
 ## v0.212.0 - 2026-12-27
 
 ### New

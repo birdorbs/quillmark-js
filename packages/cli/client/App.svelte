@@ -174,11 +174,12 @@
 		const errors = (live?.refused ?? []).filter((d) => d.severity === 'error');
 		return errors.every(({ path }) => {
 			const [head, field] = path ? core!.parseDocPath(path) : [];
-			const kind = head?.seg === 'main' ? 'main' : head?.seg === 'card' ? head.kind : undefined;
+			const kind =
+				head?.seg === 'document' ? 'document' : head?.seg === 'card' ? head.kind : undefined;
 			const card = kind && schema[kind];
 			if (!card) return false;
 			// The editor draws a title on every card, and on the document where the quill declares one.
-			if (field?.seg === 'title') return kind !== 'main' || !!(card.title ?? card.fields.title);
+			if (field?.seg === 'title') return kind !== 'document' || !!(card.title ?? card.fields.title);
 			return field?.seg === 'field' && card.fields[field.name] !== undefined;
 		});
 	});
@@ -231,7 +232,7 @@
 		return true;
 	}
 
-	/** Whether the form has nothing to draw: a main kind with no field and no body, no card
+	/** Whether the form has nothing to draw: a document card with no field and no body, no card
 	 *  kind to add and no card in the document, which is how `adopt` leaves a quill. */
 	const formless = $derived.by(() => {
 		if (!open) return false;
@@ -239,8 +240,8 @@
 		const kinds = Object.keys(schema);
 		return (
 			kinds.length === 1 &&
-			Object.keys(schema.main.fields).length === 0 &&
-			schema.main.body == null &&
+			Object.keys(schema.document.fields).length === 0 &&
+			schema.document.body == null &&
 			open.doc.cardCount === 0
 		);
 	});
@@ -1672,7 +1673,7 @@
 								</p>
 								{#if author}
 									<p>
-										Add fields under <code>schema.main.fields</code> in <code>Quill.yaml</code>;
+										Add fields under <code>schema.document.fields</code> in <code>Quill.yaml</code>;
 										<code>quillmark serve --watch</code>
 										repacks on save.
 										<a

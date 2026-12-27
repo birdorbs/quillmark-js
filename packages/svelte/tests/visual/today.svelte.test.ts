@@ -17,7 +17,7 @@ const QUILL_YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       dated:
         type: date
@@ -43,7 +43,7 @@ const row = (name: string): ResolvedField =>
 	q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === name)!;
+		.document.fields.find((r: ResolvedField) => r.name === name)!;
 const stored = (name: string): unknown => q.reader(doc).get(name);
 const renderDate = (): string => row('stamped').value as string;
 

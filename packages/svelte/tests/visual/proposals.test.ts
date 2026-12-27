@@ -26,14 +26,14 @@ describe('a body', () => {
 		expect(items).toEqual([
 			{
 				id: 'p0',
-				field: 'main.body',
+				field: 'document.body',
 				replace: [first.id],
 				before: first.markdown,
 				after: 'Rewritten.'
 			},
 			{
 				id: 'p1',
-				field: 'main.body',
+				field: 'document.body',
 				replace: [second.id],
 				before: second.markdown,
 				after: ''
@@ -49,7 +49,9 @@ describe('a body', () => {
 				{ op: 'insertAfter', id: blocks[0].id, markdown: 'Two.' }
 			]);
 		});
-		expect(items).toMatchObject([{ field: 'main.body', insert: { after: base.blocks({})[0].id } }]);
+		expect(items).toMatchObject([
+			{ field: 'document.body', insert: { after: base.blocks({})[0].id } }
+		]);
 		expect((items[0] as { after: string }).after.split('\n\n').sort()).toEqual(['One.', 'Two.']);
 	});
 });
@@ -64,11 +66,11 @@ describe('a field', () => {
 		);
 		expect(items).toMatchObject([
 			{
-				field: 'main.authors[1]',
+				field: 'document.authors[1]',
 				before: { text: 'Jim Helvetica' },
 				after: { text: 'Mark Downscott' }
 			},
-			{ field: 'main.authors[2]', after: { text: 'Kerning Malone' } }
+			{ field: 'document.authors[2]', after: { text: 'Kerning Malone' } }
 		]);
 
 		const added = between(
@@ -76,14 +78,16 @@ describe('a field', () => {
 				void quill().writer(answer).set('authors', ['Dwight Space', 'Jim Helvetica', 'One', 'Two'])
 		).items;
 		expect(added.map((item) => 'field' in item && item.field)).toEqual([
-			'main.authors[2]',
-			'main.authors[3]'
+			'document.authors[2]',
+			'document.authors[3]'
 		]);
 
 		const removed = between(
 			(answer) => void quill().writer(answer).set('authors', ['Jim Helvetica'])
 		).items;
-		expect(removed).toMatchObject([{ field: 'main.authors[0]', before: { text: 'Dwight Space' } }]);
+		expect(removed).toMatchObject([
+			{ field: 'document.authors[0]', before: { text: 'Dwight Space' } }
+		]);
 		expect(removed[0]).not.toHaveProperty('after');
 	});
 
@@ -96,7 +100,7 @@ describe('a field', () => {
 		);
 		expect(items).toMatchObject([
 			{
-				field: 'main.authors[0]',
+				field: 'document.authors[0]',
 				ahead: { text: 'Dwight Space' },
 				after: [{ text: 'Mark Downscott' }]
 			}
@@ -114,7 +118,7 @@ describe('a field', () => {
 		expect(items).toEqual([
 			{
 				id: 'p0',
-				field: 'main.contributors[1].role',
+				field: 'document.contributors[1].role',
 				before: 'reviewer',
 				after: 'editor'
 			}

@@ -135,7 +135,7 @@ function quillYaml(
 		`  plate_file: ${yaml(plate)}`,
 		'',
 		'schema:',
-		'  main:',
+		'  document:',
 		'    description: The plate renders the project as it is; no field fills it yet.',
 		''
 	].join('\n');

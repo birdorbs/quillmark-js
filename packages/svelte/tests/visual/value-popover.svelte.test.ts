@@ -22,7 +22,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     body:
     fields:
       notes:
@@ -161,10 +161,10 @@ const SIX = [
 
 describe('the formatting popover over a by-value prose leaf', () => {
 	const SITES = [
-		['an array element', 'main.notes[0]', 'notes', [0], 'First note'],
-		['an open row cell', 'main.jobs[0].summary', 'jobs', [0, 'summary'], 'Old summary'],
-		['a subform cell', 'main.contact.note', 'contact', ['note'], 'Contact note'],
-		['a table cell', 'main.crew[0].note', 'crew', [0, 'note'], 'Crew note']
+		['an array element', 'document.notes[0]', 'notes', [0], 'First note'],
+		['an open row cell', 'document.jobs[0].summary', 'jobs', [0, 'summary'], 'Old summary'],
+		['a subform cell', 'document.contact.note', 'contact', ['note'], 'Contact note'],
+		['a table cell', 'document.crew[0].note', 'crew', [0, 'note'], 'Crew note']
 	] as const;
 
 	for (const [site, path, name, at, text] of SITES) {
@@ -189,7 +189,7 @@ describe('the formatting popover over a by-value prose leaf', () => {
 			flushSync();
 			expect(read([...at])?.marks).toEqual(STRONG);
 			expect(read([...at])?.text).toBe(text);
-			expect(mounted.changes.at(-1)?.path).toBe(`main.${name}`);
+			expect(mounted.changes.at(-1)?.path).toBe(`document.${name}`);
 		});
 	}
 
@@ -197,7 +197,7 @@ describe('the formatting popover over a by-value prose leaf', () => {
 		const q = probe();
 		const doc = load();
 		const { editor } = mountInner(q, doc);
-		select(await land(editor, 'main.notes[0]'), 0, 3);
+		select(await land(editor, 'document.notes[0]'), 0, 3);
 
 		const popover = await surface();
 		expect(popover).not.toBeNull();
@@ -218,7 +218,7 @@ describe('the formatting popover over a by-value prose leaf', () => {
 		const q = probe();
 		const doc = load();
 		const { editor } = mountInner(q, doc);
-		const leaf = await land(editor, 'main.notes[0]');
+		const leaf = await land(editor, 'document.notes[0]');
 		select(leaf, 0, 3);
 		(await surface())!
 			.querySelector<HTMLButtonElement>(`[aria-label="${DEFAULT_VISUAL_STRINGS.formatLink}"]`)!
@@ -242,7 +242,7 @@ describe('the formatting popover over a field’s own leaf', () => {
 		const q = probe();
 		const doc = load();
 		const { editor } = mountInner(q, doc);
-		const intro = await land(editor, 'main.intro');
+		const intro = await land(editor, 'document.intro');
 		select(intro, 0, 3);
 		(await surface())!
 			.querySelector<HTMLButtonElement>(
@@ -259,7 +259,7 @@ describe('the formatting popover over a field’s own leaf', () => {
 		const q = probe();
 		const doc = load();
 		const { editor } = mountInner(q, doc);
-		const intro = await land(editor, 'main.intro');
+		const intro = await land(editor, 'document.intro');
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		try {
 			modA(intro);
@@ -306,7 +306,7 @@ describe('Mod-K raises the link prompt', () => {
 		const q = probe();
 		const doc = load();
 		const { editor } = mountInner(q, doc);
-		const intro = await land(editor, 'main.intro');
+		const intro = await land(editor, 'document.intro');
 		select(intro, 0, 5, false);
 
 		const e = modK(intro);
@@ -347,7 +347,7 @@ describe('Mod-K raises the link prompt', () => {
 			].join('\n')
 		);
 		const mounted = mountInner(q, doc);
-		await land(mounted.editor, 'main.body');
+		await land(mounted.editor, 'document.body');
 		const cell = mounted.target.querySelector<HTMLElement>('.qm-table-cell-host .ProseMirror')!;
 		cell.focus();
 		flushSync();
@@ -357,7 +357,7 @@ describe('Mod-K raises the link prompt', () => {
 		expect(modK(cell).defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(prompt());
 		submit('example.com');
-		const island = doc.main.body.islands![0];
+		const island = doc.documentCard.body.islands![0];
 		const props = island.props as TableProps;
 		const head = island.slots![props.rows[0]!.cells[props.columns[0]!]!]!;
 		expect(head.marks?.map((m) => [m.type, m.start, m.end])).toEqual([['link', 0, 2]]);

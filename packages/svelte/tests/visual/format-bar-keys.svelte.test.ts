@@ -18,7 +18,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       intro:
         type: richtext
@@ -33,7 +33,7 @@ async function open() {
 	const doc = core.Document.parse(['~~~', '$quill: bar_probe@1.0.0', '~~~', ''].join('\n'));
 	doc.unchecked.storeField('intro', 'Set in face');
 	const { editor, errors } = mountInner(q, doc, { fonts: LIBRARY });
-	await editor.setCaret({ field: 'main.intro', pos: 0 });
+	await editor.setCaret({ field: 'document.intro', pos: 0 });
 	await settle();
 	return {
 		errors,

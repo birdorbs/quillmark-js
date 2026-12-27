@@ -9,7 +9,7 @@ import type { Document, CardAddr } from '@quillmark/wasm';
 
 /**
  * Merge `patch` into `$ext.editor` on the card `addr` targets (absent `card` =
- * main). A key whose patch value is `undefined` is dropped; every other key in the
+ * the document card). A key whose patch value is `undefined` is dropped; every other key in the
  * namespace is carried through untouched.
  *
  * **The whole map is the write unit.** `storeExt` replaces `$ext` entire, so a writer

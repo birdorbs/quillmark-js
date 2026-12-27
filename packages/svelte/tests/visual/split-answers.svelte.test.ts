@@ -26,7 +26,7 @@ const q = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       distribution:
         type: richtext
@@ -131,7 +131,7 @@ const mounted = async (answer: Header) => {
 	const { items } = proposalsBetween(q, doc, memo(answer), () => `p${n++}`);
 	const r = mountInner(q, doc, { review: items });
 	await settle();
-	openField(r.target, q.schema.main, 'header');
+	openField(r.target, q.schema.document, 'header');
 	await settle();
 	return { doc, items, r };
 };

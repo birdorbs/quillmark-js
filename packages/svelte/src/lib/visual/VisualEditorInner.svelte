@@ -11,10 +11,10 @@
 
  Reactivity across the WASM handle. The `Document` is opaque to Svelte, so a
  `revision` counter is bumped after a scalar/structure mutation and the card
- tree is `$derived` by re-reading `doc.main`/`doc.cards`/`quill.schema`. Prose
+ tree is `$derived` by re-reading `doc.documentCard`/`doc.cards`/`quill.schema`. Prose
  leaves are mounted once per stable leaf key (keyed `<Card>`/`<ProseField>`);
  they commit to the doc directly and do not bump `revision`, so a re-derive never
- remounts them or drops a caret. `doc.main`/`doc.cards` allocate per read: read
+ remounts them or drops a caret. `doc.documentCard`/`doc.cards` allocate per read: read
  once per derive.
 
  A run of commits to one field is typing in a by-value cell, and a derive per
@@ -27,7 +27,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { DropdownMenu } from 'bits-ui';
-	import { isQuillmarkError, MAIN_CARD_ADDR } from '@quillmark/wasm';
+	import { isQuillmarkError, DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
 	import {
 		addrForFieldPath,
 		cardMoved,
@@ -204,7 +204,7 @@
 	let revision = $state(0);
 	// This editor's own id, prefixed onto every field's DOM ids (`domid.ts`). The
 	// leaf-key space is unique per editor, not per page: two editors mounted
-	// side-by-side both hold `main:subject`, and a duplicate `id` makes `for` resolve
+	// side-by-side both hold `document:subject`, and a duplicate `id` makes `for` resolve
 	// to whichever mounted first. `$props.id()` is stable across SSR and hydration,
 	// which a module counter is not.
 	const uid = $props.id();
@@ -266,18 +266,18 @@
 		return values === card.values ? card : { ...card, values };
 	}
 	/** The field's value as the document holds it, read anew. */
-	function storedValue(id: CardId, isMain: boolean, name: string): unknown {
-		const at = isMain ? 0 : cardIndexOf(id);
-		return at < 0 ? undefined : fieldValues(isMain ? doc.main : doc.card(at))[name];
+	function storedValue(id: CardId, isDocument: boolean, name: string): unknown {
+		const at = isDocument ? 0 : cardIndexOf(id);
+		return at < 0 ? undefined : fieldValues(isDocument ? doc.documentCard : doc.card(at))[name];
 	}
 	/** The field's value as its control is handed it, read anew. */
-	function fieldValue(id: CardId, isMain: boolean, name: string): unknown {
-		const stored = storedValue(id, isMain, name);
-		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
+	function fieldValue(id: CardId, isDocument: boolean, name: string): unknown {
+		const stored = storedValue(id, isDocument, name);
+		const key = fieldKeyToString({ card: isDocument ? undefined : id, field: name });
 		return draftOf(key, stored) ?? stored;
 	}
 
-	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'main'));
+	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'document'));
 	const sections = $derived(sectionKind(schemaOf(quill)));
 	const offered = $derived<CardKind[]>(
 		kinds.map((k) => {
@@ -347,16 +347,16 @@
 	 * of before or after. A commit that sets or unsets the field moves a row, so it
 	 * derives at once.
 	 */
-	function fieldCommitted(id: CardId, isMain: boolean, name: string, value: unknown): void {
-		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
+	function fieldCommitted(id: CardId, isDocument: boolean, name: string, value: unknown): void {
+		const key = fieldKeyToString({ card: isDocument ? undefined : id, field: name });
 		const now = performance.now();
 		const running = run?.key === key && now - run.at < RUN_MS;
 		run = { key, at: now };
 		const at = cardIndexOf(id);
-		const shown = isMain ? standing.main : standing.cards[at];
+		const shown = isDocument ? standing.document : standing.cards[at];
 		if (!running || value === undefined || !shown || !Object.hasOwn(shown.values, name))
 			return rederive();
-		const fresh = fieldValues(isMain ? doc.main : doc.card(at));
+		const fresh = fieldValues(isDocument ? doc.documentCard : doc.card(at));
 		patched = {
 			...patched,
 			[id]: {
@@ -381,7 +381,7 @@
 	 * key is a host's only handle on a card, so a stale one is dropped rather than
 	 * reported. */
 	function cardIdOf(addr: Addr): CardId | undefined {
-		if (addr.card == null) return 'main';
+		if (addr.card == null) return 'document';
 		return typeof addr.card === 'number' ? cardIds[addr.card] : undefined;
 	}
 
@@ -491,18 +491,18 @@
 			const field = reviewed(path);
 			if (!target?.steps || !field?.field) return undefined;
 			const card =
-				field.card === undefined ? model.main : model.cards[cardIndexOf(field.card as CardId)];
+				field.card === undefined ? model.document : model.cards[cardIndexOf(field.card as CardId)];
 			return { key: target.key, steps: target.steps, value: card?.values[field.field] };
 		},
 		valueAt(path) {
 			const key = reviewed(path);
 			if (!key?.field) return undefined;
 			const card =
-				key.card === undefined ? model.main : model.cards[cardIndexOf(key.card as CardId)];
+				key.card === undefined ? model.document : model.cards[cardIndexOf(key.card as CardId)];
 			return card?.values[key.field];
 		},
 		leafFor: proseKeyFor,
-		layout: () => [cardLayout(model.main), ...model.cards.map(cardLayout)],
+		layout: () => [cardLayout(model.document), ...model.cards.map(cardLayout)],
 		listedCards: () => cardsListed(),
 		liveCards: () => cardIds,
 		cardFor: cardKeyFor,
@@ -548,13 +548,13 @@
 	function takeField(item: FieldProposal, edit?: { value: unknown }): (() => void) | undefined {
 		const key = reviewed(item.field);
 		if (!key?.field || typeof key.card === 'number') return undefined;
-		const isMain = key.card === undefined;
-		const id = key.card ?? model.main.id;
+		const isDocument = key.card === undefined;
+		const id = key.card ?? model.document.id;
 		const name = key.field;
 		const leaf = fieldKeyToString(key);
-		const addr = makeAddr(id, isMain, name);
+		const addr = makeAddr(id, isDocument, name);
 		const write = (value: unknown): boolean => {
-			if (!commitScalar(id, isMain, name, value)) return false;
+			if (!commitScalar(id, isDocument, name, value)) return false;
 			leaves.prose(leaf)?.applyExternal();
 			return true;
 		};
@@ -566,16 +566,16 @@
 			if (!addrForFieldPath(item.field)) {
 				const steps = reviewing.at(leaf).nested?.find((e) => e.item.id === item.id)?.steps;
 				if (!steps) return undefined;
-				const value = fieldValue(id, isMain, name);
+				const value = fieldValue(id, isDocument, name);
 				after = putsIn(item, steps)
 					? valueInserting(value, steps, membersOf(item))
 					: valueWith(value, steps, to(valueIn(value, steps)));
-			} else after = to(fieldValue(id, isMain, name));
+			} else after = to(fieldValue(id, isDocument, name));
 			if (!write(after)) return undefined;
 			const left = doc.getStored(addr);
 			// The journal hears no write a host makes, so the step answers for what it left.
 			return () => {
-				if (!isMain && cardIndexOf(id) < 0) return;
+				if (!isDocument && cardIndexOf(id) < 0) return;
 				if (valueEqual(doc.getStored(addr), left)) write(before);
 			};
 		} finally {
@@ -1004,9 +1004,9 @@
 		if (addrForFieldPath(item.field)?.field == null && byBlocks(item)) return merged.bodyLabel;
 		const key = reviewed(item.field);
 		if (!key?.field) return '';
-		const isMain = key.card === undefined;
-		const card = isMain ? model.main : model.cards[cardIndexOf(key.card as CardId)];
-		const schema = schemaOf(quill)[isMain ? 'main' : (card?.kind ?? '')];
+		const isDocument = key.card === undefined;
+		const card = isDocument ? model.document : model.cards[cardIndexOf(key.card as CardId)];
+		const schema = schemaOf(quill)[isDocument ? 'document' : (card?.kind ?? '')];
 		const sub = schema?.fields[key.field];
 		return sub ? fieldTitle(key.field, sub) : humanize(key.field);
 	}
@@ -1024,7 +1024,7 @@
 		scrollIntoViewCard(block: ScrollLogicalPosition): void;
 		focusHeader(how?: FocusOptions): void;
 	};
-	let mainCard = $state<CardHandle | undefined>(undefined);
+	let documentCard = $state<CardHandle | undefined>(undefined);
 	let cardRefs = $state<(CardHandle | undefined)[]>([]);
 	/** The slot each card sits in: what a reorder animates, and so what the post-mutation
 	 *  scroll waits on before it measures anything. */
@@ -1059,7 +1059,7 @@
 		if (field != null && activeCardId != null)
 			onActiveLeafChange?.({ field, cardId: activeCardId });
 	}
-	/** No card kinds are read for a main address; the shared empty stands in so the
+	/** No card kinds are read for a document-card address; the shared empty stands in so the
 	 *  common case allocates nothing. */
 	const NO_KINDS: readonly string[] = [];
 	/**
@@ -1081,7 +1081,7 @@
 	// one caret signal per transaction, and a transaction need not have moved the
 	// caret to exist: a mark toggle over the same range, an anchor op, a plugin's own
 	// bookkeeping. The memo is the editor's rather than each leaf's, because a place
-	// spans leaves: a caret that leaves `main.body` at 5 for a card leaf and comes
+	// spans leaves: a caret that leaves `document.body` at 5 for a card leaf and comes
 	// back to 5 made two moves, and a per-leaf memo would swallow the second. An edit
 	// that reflows the page under a caret holding its offset is the case this drops,
 	// and a preview does not need the signal to answer it: the place is unchanged, so
@@ -1150,13 +1150,13 @@
 	//
 	// A bad value makes `writer.set` throw a `QuillmarkError` whose `diagnostics[0]`
 	// carries a `code` and a canonical `path` (`edit::field_coercion_failed` at
-	// `main.font_size`, `edit::unknown_field`). That diagnostic is surfaced verbatim,
+	// `document.font_size`, `edit::unknown_field`). That diagnostic is surfaced verbatim,
 	// under a key minted from the address being committed rather than parsed from the
 	// positional path, so it survives a later card reorder. Nothing gates: the document
 	// is unchanged on throw, per the boundary's transactional contract, and editing
 	// continues.
-	function commitScalar(id: string, isMain: boolean, name: string, value: unknown): boolean {
-		const key: FieldKey = { card: isMain ? undefined : id, field: name };
+	function commitScalar(id: string, isDocument: boolean, name: string, value: unknown): boolean {
+		const key: FieldKey = { card: isDocument ? undefined : id, field: name };
 		const keyStr = fieldKeyToString(key);
 		try {
 			if (value === undefined) {
@@ -1166,7 +1166,7 @@
 				// (quillmark/INVARIANTS §"The commitment ladder": Quillmark never writes a
 				// default; the editor writes one only as the edit that takes it). Removal writes no value, so there is
 				// nothing for a schema to conform and the lane is the quill-free one.
-				if (isMain) {
+				if (isDocument) {
 					doc.removeField(name);
 				} else {
 					const i = cardIndexOf(id);
@@ -1175,7 +1175,7 @@
 				}
 			} else {
 				const w = quill.writer(doc);
-				if (isMain) {
+				if (isDocument) {
 					w.set(name, value);
 				} else {
 					const i = cardIndexOf(id);
@@ -1185,20 +1185,20 @@
 			}
 			commitErrors.delete(keyStr);
 			drafts.delete(keyStr);
-			fieldCommitted(id, isMain, name, value);
-			report('field', id, makeAddr(id, isMain, name));
+			fieldCommitted(id, isDocument, name, value);
+			report('field', id, makeAddr(id, isDocument, name));
 			return true;
 		} catch (e) {
 			const refusal: Diagnostic = (isQuillmarkError(e) ? e.diagnostics[0] : undefined) ?? {
 				severity: 'error',
 				message: errorMessage(e)
 			};
-			const cells = refusedCells(makeAddr(id, isMain, name), value);
+			const cells = refusedCells(makeAddr(id, isDocument, name), value);
 			const args = typeof value === 'string' ? { ...refusal.args, value } : refusal.args;
 			commitErrors.set(keyStr, {
 				key,
 				diagnostics: cells.length ? cells : [{ ...refusal, ...(args && { args }) }],
-				over: storedValue(id, isMain, name)
+				over: storedValue(id, isDocument, name)
 			});
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
@@ -1207,7 +1207,7 @@
 				severity: 'error',
 				message: `write to ${name} refused: ${errorMessage(e)}`,
 				cause: e,
-				path: pathFor(makeAddr(id, isMain, name))
+				path: pathFor(makeAddr(id, isDocument, name))
 			});
 			return false;
 		}
@@ -1235,12 +1235,12 @@
 		}
 	}
 	/** A control's commit: a container the writer refuses stands as the field's draft. */
-	function commitControl(id: string, isMain: boolean, name: string, value: unknown): void {
-		if (commitScalar(id, isMain, name, value)) return;
+	function commitControl(id: string, isDocument: boolean, name: string, value: unknown): void {
+		if (commitScalar(id, isDocument, name, value)) return;
 		if (typeof value !== 'object' || value === null) return;
-		if (!isMain && cardIndexOf(id) < 0) return;
-		const over = storedValue(id, isMain, name);
-		const key = fieldKeyToString({ card: isMain ? undefined : id, field: name });
+		if (!isDocument && cardIndexOf(id) < 0) return;
+		const over = storedValue(id, isDocument, name);
+		const key = fieldKeyToString({ card: isDocument ? undefined : id, field: name });
 		drafts.set(key, { card: id, name, value, over });
 	}
 
@@ -1366,7 +1366,7 @@
 		if (!arrow || e.defaultPrevented || e.isComposing) return;
 		if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
 		const at = (e.target as Element).closest('.ProseMirror');
-		const texts = (['main', ...cardIds] as CardId[])
+		const texts = (['document', ...cardIds] as CardId[])
 			.flatMap((id) => [proseOf(id, TITLE), proseOf(id)])
 			.filter((leaf) => leaf !== undefined);
 		const i = texts.findIndex((leaf) => at?.parentElement === leaf.el);
@@ -1466,15 +1466,15 @@
 		});
 		if (held) void focusAfterRemove(i);
 	}
-	/** The leaf of card `id`'s field or body, `main`'s under its own id. */
+	/** The leaf of card `id`'s field or body, `document`'s under its own id. */
 	const proseOf = (id: CardId, field?: string) =>
-		leaves.prose(fieldKeyToString({ card: id === 'main' ? undefined : id, field }));
-	/** Card `at`, or `main` before the first. */
-	const cardAt = (at: number) => (at < 0 ? doc.main : doc.card(at));
+		leaves.prose(fieldKeyToString({ card: id === 'document' ? undefined : id, field }));
+	/** Card `at`, or `document` before the first. */
+	const cardAt = (at: number) => (at < 0 ? doc.documentCard : doc.card(at));
 	/** Write card `at`'s body whole, its leaf reading it back outside its own history. */
 	function writeBody(at: number, content: Content): void {
 		doc.replace(at < 0 ? {} : { card: doc.cardId(at) }, content);
-		proseOf(cardIds[at] ?? 'main')?.applyExternal();
+		proseOf(cardIds[at] ?? 'document')?.applyExternal();
 	}
 	const bodyChanged = (at: number): void => proseChanged(at < 0 ? {} : { card: at });
 	/** Put the caret at `pos` in a prose leaf of card `id` once the tree has drawn it. */
@@ -1507,7 +1507,7 @@
 	}
 	function startCard(id: CardId, kind: string, cut: KindCut): CardId | undefined {
 		const at = cardIndexOf(id);
-		if (at < 0 && id !== 'main') return undefined;
+		if (at < 0 && id !== 'document') return undefined;
 		const seeded = quill.seedCard(kind, doc.seedOverlay(kind));
 		if (!seeded) return undefined;
 		const before = cardAt(at).body;
@@ -1540,13 +1540,13 @@
 				writeBody(at, cut.literal);
 				bump('structure', gone, undefined, { op: 'remove', at: at + 1 });
 				bodyChanged(at);
-				void caretIn(cardIds[at] ?? 'main', undefined, cut.caret);
+				void caretIn(cardIds[at] ?? 'document', undefined, cut.caret);
 			},
 			{
 				standing: true,
 				quiet: true,
 				again: () => {
-					const back = startCard(cardIds[at] ?? 'main', kind, cut);
+					const back = startCard(cardIds[at] ?? 'document', kind, cut);
 					if (back) void caretIn(back, TITLE, 0);
 				}
 			}
@@ -1560,7 +1560,7 @@
 		const at = cardIndexOf(id);
 		if (at < 0 || Object.keys(model.cards[at]?.values ?? {}).some((name) => name !== TITLE))
 			return false;
-		const prev = cardIds[at - 1] ?? 'main';
+		const prev = cardIds[at - 1] ?? 'document';
 		const leaf = proseOf(prev);
 		if (!leaf) return false;
 		const card = doc.card(at);
@@ -1683,10 +1683,10 @@
 	/** The only write tips make. `undefined` drops the key while any sibling rides through;
 	 *  `ext.ts` holds why that matters. */
 	function dismissTips(): void {
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
 		// Document-level chrome, not a leaf's: no addr, as for a card removal, and no
-		// card either. Tips ride `main`'s `$ext` because that is where a document-scoped
-		// `$ext` lives, which is not a claim that the main card changed.
+		// card either. Tips ride `document`'s `$ext` because that is where a document-scoped
+		// `$ext` lives, which is not a claim that the document card changed.
 		bump('structure');
 	}
 
@@ -1706,8 +1706,8 @@
 					}
 				} as Addr);
 	}
-	function makeAddr(id: string, isMain: boolean, field?: string): Addr {
-		if (isMain) return field != null ? { field } : {};
+	function makeAddr(id: string, isDocument: boolean, field?: string): Addr {
+		if (isDocument) return field != null ? { field } : {};
 		return cardAddr(id, field);
 	}
 
@@ -1738,23 +1738,26 @@
 		const refused = [...commitErrors.values()]
 			.filter(({ key, over }) => {
 				const card =
-					key.card === undefined ? standing.main : standing.cards[cardIndexOf(key.card as CardId)];
+					key.card === undefined
+						? standing.document
+						: standing.cards[cardIndexOf(key.card as CardId)];
 				return !!key.field && valueEqual(card?.values[key.field], over);
 			})
 			.flatMap(({ key, diagnostics }) => diagnostics.map((diagnostic) => ({ key, diagnostic })));
 		return mergeDiagnostics(fromValidate, fromExternal, refused);
 	});
-	function opsFor(id: string, isMain: boolean) {
+	function opsFor(id: string, isDocument: boolean) {
 		// One identity per field: the leaf registry, the DOM's three names, and the
 		// diagnostics map all key off this string, so a leaf, its label and its
 		// diagnostics can only ever resolve together.
-		const leafKey = (field?: string) => fieldKeyToString({ card: isMain ? undefined : id, field });
+		const leafKey = (field?: string) =>
+			fieldKeyToString({ card: isDocument ? undefined : id, field });
 		return {
-			makeAddr: (field?: string) => makeAddr(id, isMain, field),
+			makeAddr: (field?: string) => makeAddr(id, isDocument, field),
 			leafKey,
 			domIds: (field?: string) => fieldDomIds(uid, leafKey(field)),
-			panelId: (group: string) => groupPanelId(uid, isMain ? undefined : id, group),
-			commit: (name: string, value: unknown) => commitControl(id, isMain, name, value),
+			panelId: (group: string) => groupPanelId(uid, isDocument ? undefined : id, group),
+			commit: (name: string, value: unknown) => commitControl(id, isDocument, name, value),
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
@@ -1777,14 +1780,14 @@
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
 			enumAllowed: (field: string, value: string, steps?: readonly PathStep[]) =>
-				enumOptionAllowed?.(makeAddr(id, isMain, field), value, steps) ?? true
+				enumOptionAllowed?.(makeAddr(id, isDocument, field), value, steps) ?? true
 		};
 	}
 
 	// ── The derived card tree (schema × payload join) ───────────────────────────
 	function buildCard(
 		id: string,
-		isMain: boolean,
+		isDocument: boolean,
 		kind: string,
 		card: Pick<CardData, 'title' | 'payloadItems'>,
 		cardSchema: Parameters<typeof cardSections>[0] | undefined,
@@ -1796,12 +1799,12 @@
 		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
 			id,
-			isMain,
+			isDocument,
 			kind,
-			// `main` always resolves `schema.main`, so it is never unschemable.
-			unschemable: !isMain && !cardSchema,
+			// `document` always resolves `schema.document`, so it is never unschemable.
+			unschemable: !isDocument && !cardSchema,
 			title: titleText(card.title),
-			standIn: printed ?? kindTitle(cardSchema, isMain ? (quill.metadata.name ?? kind) : kind),
+			standIn: printed ?? kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
 			standInPrints: printed !== undefined,
 			values: fieldValues(card),
 			provenance: provenanceMap(rows),
@@ -1815,7 +1818,7 @@
 			bodyGhost: hasBody
 				? resolveBodyGhost(
 						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ??
+						merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
 							bodyInvitation(cardSchema?.body?.description),
 						merged.bodyGhost
 					)
@@ -1827,7 +1830,7 @@
 	const tree = $derived.by(() => {
 		revision; // re-derive on every mutation
 		const schema = schemaOf(quill);
-		const main = doc.main;
+		const documentCard = doc.documentCard;
 		const cards = doc.cards;
 		// The provenance channel (FIELD_PROVENANCE): one whole-doc resolve per
 		// derive, feeding the ghosted `default:` only. Guarded: provenance is
@@ -1845,15 +1848,15 @@
 		}
 		const byCard = resolvedByCardIndex(resolved);
 		return {
-			// Tips are document-level, not a property of the main card: they hang off
-			// `main`'s `$ext` because that is where a document-scoped `$ext` lives, and
+			// Tips are document-level, not a property of the document card: they hang off
+			// `document`'s `$ext` because that is where a document-scoped `$ext` lives, and
 			// the model says so at the root rather than making every card carry a field
 			// one card renders.
-			tips: tipsChannel((main.ext?.editor as { tips?: unknown } | undefined)?.tips),
-			main: buildCard('main', true, 'main', main, schema.main, {
-				fields: resolved?.main.fields ?? [],
-				title: resolved?.main.title ?? null,
-				body: resolved?.main.body ?? null
+			tips: tipsChannel((documentCard.ext?.editor as { tips?: unknown } | undefined)?.tips),
+			document: buildCard('document', true, 'document', documentCard, schema.document, {
+				fields: resolved?.document.fields ?? [],
+				title: resolved?.document.title ?? null,
+				body: resolved?.document.body ?? null
 			}),
 			cards: cards.map((c, i) =>
 				buildCard(
@@ -1871,23 +1874,23 @@
 	/** The tree as the document holds it. */
 	const standing = $derived({
 		tips: tree.tips,
-		main: patched.main ?? tree.main,
+		document: patched.document ?? tree.document,
 		cards: tree.cards.map((c) => patched[c.id] ?? c)
 	});
 	/** The tree as it draws, each refused draft in its field's place. */
 	const model = $derived(
 		drafts.size
-			? { ...standing, main: drafted(standing.main), cards: standing.cards.map(drafted) }
+			? { ...standing, document: drafted(standing.document), cards: standing.cards.map(drafted) }
 			: standing
 	);
 
 	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
 	const bibField = $derived(
-		Object.entries(schemaOf(quill).main?.fields ?? {}).find(([, schema]) => takesLines(schema))
+		Object.entries(schemaOf(quill).document?.fields ?? {}).find(([, schema]) => takesLines(schema))
 	);
 	const bibSource = $derived.by(() => {
 		if (!bibField) return '';
-		const { values, provenance } = model.main;
+		const { values, provenance } = model.document;
 		const held = values[bibField[0]] ?? ghostDefault(provenance[bibField[0]]);
 		return typeof held === 'string' ? held : '';
 	});
@@ -1913,7 +1916,7 @@
 	const SPOKEN_MS = 500;
 	/** Every error a leaf of the page draws, in the page's order, under its field's label. */
 	const issues = $derived(
-		[model.main, ...model.cards].flatMap((card) =>
+		[model.document, ...model.cards].flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name, schema }) => {
 				const field = name !== undefined && schema ? fieldTitle(name, schema) : merged.bodyLabel;
 				return (diagByKey.get(key) ?? []).map((d) => ({
@@ -1924,10 +1927,10 @@
 		)
 	);
 	const errorFields = $derived(
-		[model.main, ...model.cards].flatMap((card) =>
+		[model.document, ...model.cards].flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name: field }) => {
 				if (!diagByKey.get(key)?.some((d) => d.severity === 'error')) return [];
-				return pathFor(card.isMain ? { field } : { card: cardIndexOf(card.id), field }) ?? [];
+				return pathFor(card.isDocument ? { field } : { card: cardIndexOf(card.id), field }) ?? [];
 			})
 		)
 	);
@@ -2014,7 +2017,7 @@
 		const target = leafTargetFor(field);
 		const control = target && leaves.control(target.key);
 		if (!target || !control) return undefined;
-		mainCard?.revealLeaf(target.key);
+		documentCard?.revealLeaf(target.key);
 		for (const card of cardRefs) card?.revealLeaf(target.key);
 		if (!(await span.resumes(tick()))) return undefined;
 		return { ...target, control };
@@ -2194,7 +2197,7 @@
 		const card = byCardId(id);
 		if (key === undefined && !card) return false;
 		if (key !== undefined) {
-			mainCard?.revealLeaf(key);
+			documentCard?.revealLeaf(key);
 			for (const ref of cardRefs) ref?.revealLeaf(key);
 		}
 		if (!(await span.resumes(tick()))) return false;
@@ -2365,7 +2368,7 @@
 		}
 
 		for (const [, field] of projectFields(order, byId)) {
-			const at = field.isMain ? undefined : cardIndexOf(field.cardId);
+			const at = field.isDocument ? undefined : cardIndexOf(field.cardId);
 			if (at !== undefined && at < 0) continue;
 			try {
 				if (field.value === undefined)
@@ -2449,10 +2452,13 @@
 	function projectFields(
 		order: readonly string[],
 		byId: ReadonlyMap<string, ReviewItem>
-	): Map<string, { cardId: string; isMain: boolean; name: string; value: unknown; ids: string[] }> {
+	): Map<
+		string,
+		{ cardId: string; isDocument: boolean; name: string; value: unknown; ids: string[] }
+	> {
 		const out = new Map<
 			string,
-			{ cardId: string; isMain: boolean; name: string; value: unknown; ids: string[] }
+			{ cardId: string; isDocument: boolean; name: string; value: unknown; ids: string[] }
 		>();
 		const fieldUndrawn = new Set(reviewing.fieldUndrawn.map((u) => u.id));
 		const nested = (item: ReviewItem): item is FieldProposal =>
@@ -2465,14 +2471,14 @@
 			const key = reviewed(item.field);
 			if (!key?.field || typeof key.card === 'number') continue;
 			const leaf = fieldKeyToString(key);
-			const isMain = key.card === undefined;
-			const cardId = key.card ?? model.main.id;
+			const isDocument = key.card === undefined;
+			const cardId = key.card ?? model.document.id;
 			let held = out.get(leaf);
 			if (!held) {
-				const at = isMain ? 0 : cardIndexOf(cardId);
+				const at = isDocument ? 0 : cardIndexOf(cardId);
 				if (at < 0) continue;
-				const value = fieldValue(cardId, isMain, key.field);
-				out.set(leaf, (held = { cardId, isMain, name: key.field, value, ids: [] }));
+				const value = fieldValue(cardId, isDocument, key.field);
+				out.set(leaf, (held = { cardId, isDocument, name: key.field, value, ids: [] }));
 			}
 			if (addrForFieldPath(item.field)) held.value = reviewing.writes(item, held.value);
 			else {
@@ -2553,8 +2559,8 @@
 	 * diagnostics take.
 	 *
 	 * Two rungs, because the boundary mints addresses at a finer granularity than
-	 * `Addr` can name: a `richtext[]` element surfaces as `main.keywords[0]`, a nested
-	 * row's cell as `main.vectors[0].tours[2].title`. The second rung reads the steps
+	 * `Addr` can name: a `richtext[]` element surfaces as `document.keywords[0]`, a nested
+	 * row's cell as `document.vectors[0].tours[2].title`. The second rung reads the steps
 	 * past the field against the schema, rung by rung — an index under a declared
 	 * array, a key under a declared object, variant or matrix — which is why the ladder
 	 * is the editor's: the preview carries no schema, and
@@ -2584,7 +2590,7 @@
 		if (addr.field == null) return undefined;
 		const kind = typeof addr.card === 'number' ? model.cards[addr.card]?.kind : undefined;
 		const schema = schemaOf(quill);
-		const card = addr.card == null ? schema.main : kind ? schema[kind] : undefined;
+		const card = addr.card == null ? schema.document : kind ? schema[kind] : undefined;
 		return card?.fields?.[addr.field];
 	}
 
@@ -2626,17 +2632,17 @@
 	ondragover={refuseFiles}
 	ondrop={refuseFiles}
 >
-	<!-- `main` and the document's tips, which are its margin note. -->
+	<!-- `document` and the document's tips, which are its margin note. -->
 	<div class="qm-primary">
 		<Card
-			bind:this={mainCard}
-			card={model.main}
+			bind:this={documentCard}
+			card={model.document}
 			{doc}
 			{quill}
 			isFirst={true}
 			isLast={true}
 			{kinds}
-			ops={opsFor('main', true)}
+			ops={opsFor('document', true)}
 			{enumDisallowed}
 			onFocus={handleFocus}
 			onCaretMove={handleCaret}
@@ -2645,7 +2651,7 @@
 			{leaves}
 		/>
 
-		<!-- A fixed slot after `main`, ahead of the cards, so document-level guidance
+		<!-- A fixed slot after `document`, ahead of the cards, so document-level guidance
 		 reads as document-level and never displaces a field. Dismissal empties the
 		 channel, so the card leaves for good. -->
 		{#if model.tips.length}
@@ -2795,7 +2801,7 @@
  trapped. -->
 {#snippet seam(atIndex: number)}
 	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.main}
+	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.document}
 	{@const bare = !!above?.hasBody}
 	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
 		{#if kinds.length === 1}
@@ -2852,7 +2858,7 @@
  for these rather than finds them by position. Each shows what starts one from the keyboard, where
  a document has a body to type it in. -->
 {#snippet adds()}
-	{@const typed = model.main.hasBody || offered.some((k) => k.body)}
+	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
 	<div class="qm-add-kinds">
 		{#each kinds as k (k)}
 			{@const kind = kindTitle(schemaOf(quill)[k], k)}

@@ -76,7 +76,7 @@ async function pictured(root: string): Promise<void> {
 	await mkdir(at, { recursive: true });
 	await writeFile(
 		join(at, 'Quill.yaml'),
-		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A body that holds images\ntypst:\n  plate_file: plate.typ\nschema:\n  main:\n    body:\n      description: Prose and pictures\n'
+		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A body that holds images\ntypst:\n  plate_file: plate.typ\nschema:\n  document:\n    body:\n      description: Prose and pictures\n'
 	);
 	await writeFile(
 		join(at, 'plate.typ'),

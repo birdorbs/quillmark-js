@@ -11,7 +11,7 @@ import type { Cell } from './model.js';
 export interface Bound extends Cell {
 	/** Whether the document holds an answer here, rather than a default or nothing. */
 	readonly answered: boolean;
-	/** The card kind the address is in, `main` for the main card. */
+	/** The card kind the address is in, `document` for the document card. */
 	readonly kind: string;
 	/** The last name on the path: the field, or the property inside it. */
 	readonly name: string;
@@ -59,7 +59,7 @@ function routeOf(path: DocPath): Route | undefined {
 		else if (seg.seg === 'index') steps.push(seg.index);
 		else return undefined;
 	}
-	if (head.seg === 'main') return { addr: { field: name }, kind: 'main', steps };
+	if (head.seg === 'document') return { addr: { field: name }, kind: 'document', steps };
 	if (head.seg === 'card' && head.kind)
 		return { addr: { card: head.index, field: name }, kind: head.kind, steps };
 	return undefined;
@@ -136,7 +136,7 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 		resolved ??= reader.resolve();
 		const card =
 			route.addr.card === undefined
-				? resolved.main
+				? resolved.document
 				: resolved.cards.find((card) => card.index === route.addr.card);
 		const held =
 			card?.fields.find((f) => f.name === route.addr.field) ??

@@ -4,13 +4,14 @@ quill:
   backend: typst
   description: A letter on cream paper under a letterhead in spaced capitals, with enclosures and numbered P.S. notes
   license: CC0-1.0
+  requires: ">=0.156"
 
 typst:
   plate_file: plate.typ
 
 schema:
-  main:
-    title: Letter
+  document:
+    label: Letter
     description: A letter from one person to another.
     body:
       example: |

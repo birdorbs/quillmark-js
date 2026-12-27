@@ -14,7 +14,7 @@ typst:
 # in yet, prints. Its `example:` fills the example document, which `serve`
 # opens on and `check` renders; it never prints anywhere else.
 schema:
-  main:
+  document:
     label: Letter
     description: A letter from one person to another.
     body:

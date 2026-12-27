@@ -7,11 +7,11 @@
 //
 // `uid` is the editor instance's own (`$props.id()`, stable across SSR and
 // hydration). The leaf-key space is unique per editor, not per document: two
-// `VisualEditor`s on a page both hold `main:subject`, and a duplicate `id` makes
+// `VisualEditor`s on a page both hold `document:subject`, and a duplicate `id` makes
 // `for` resolve to whichever mounted first.
 
 /**
- * `id` syntax admits far less than a leaf key spends (`main:subject`, `$body`).
+ * `id` syntax admits far less than a leaf key spends (`document:subject`, `$body`).
  * The escape is injective (`-` introduces it, so `-` escapes itself), which a
  * plain replace-with-dash is not: `a:b` and `a-b` would collapse onto one id.
  */
@@ -54,7 +54,7 @@ export function propertyDomIds(controlId: string, key: string): FieldDomIds {
 /**
  * A group panel's own id: what its header's `aria-controls` names, and the only
  * name in the DOM that is a card's rather than a field's. `card` follows the leaf
- * key's convention (`undefined` is the main card), so a panel and the fields
+ * key's convention (`undefined` is the document card), so a panel and the fields
  * inside it carry the same card token.
  *
  * The `-g-` infix cannot land on a field id: a field's is the escaped
@@ -62,5 +62,5 @@ export function propertyDomIds(controlId: string, key: string): FieldDomIds {
  * that position for every card token the id space mints.
  */
 export function groupPanelId(uid: string, card: string | undefined, group: string): string {
-	return `qm-${uid}-${escapeId(card ?? 'main')}-g-${escapeId(group)}`;
+	return `qm-${uid}-${escapeId(card ?? 'document')}-g-${escapeId(group)}`;
 }

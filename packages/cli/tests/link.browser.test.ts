@@ -29,7 +29,7 @@ it('opens with its picture and is the reader’s at once, and says so where it h
 	await writeFile(join(root, 'app.yaml'), 'api: { mcp: true }\n');
 	await writeFile(
 		join(quill, 'Quill.yaml'),
-		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A photo\ntypst:\n  plate_file: main.typ\nschema:\n  main:\n    fields:\n      photo:\n        type: image\n'
+		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A photo\ntypst:\n  plate_file: main.typ\nschema:\n  document:\n    fields:\n      photo:\n        type: image\n'
 	);
 	await writeFile(
 		join(quill, 'main.typ'),

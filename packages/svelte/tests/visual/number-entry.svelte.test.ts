@@ -170,7 +170,7 @@ it('draws the refusal of an entry outside the grammar on its field', () => {
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       pages:
         type: integer
@@ -183,7 +183,7 @@ schema:
 	const row = q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === 'pages')!;
+		.document.fields.find((r: ResolvedField) => r.name === 'pages')!;
 	expect(row.source).toBe('default');
 	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
 	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberComma('1000'));

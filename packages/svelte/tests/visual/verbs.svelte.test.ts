@@ -203,7 +203,7 @@ describe('a reorder through the card control', () => {
 });
 
 // A document's scalar fields are its front matter, and the preview reports a region for
-// them (`session.regions()` names `main.signature_block` beside `main.body`), so a
+// them (`session.regions()` names `document.signature_block` beside `document.body`), so a
 // landing that reached content leaves only covered the smaller half of the bridge.
 describe('the landing verbs over a form control', () => {
 	it('focuses a text field, revealing the collapsed group holding it', async () => {
@@ -216,7 +216,7 @@ describe('the landing verbs over a form control', () => {
 		);
 		expect(header?.getAttribute('aria-expanded')).toBe('false');
 
-		await editor.focusField('main.tracking_id');
+		await editor.focusField('document.tracking_id');
 		await tick();
 
 		expect(header?.getAttribute('aria-expanded')).toBe('true');
@@ -247,7 +247,7 @@ describe('the landing verbs over a form control', () => {
 		}) as typeof window.scrollBy);
 		const before = document.activeElement;
 
-		await editor.revealField('main.tracking_id');
+		await editor.revealField('document.tracking_id');
 		await tick();
 		rect.mockRestore();
 		scroll.mockRestore();
@@ -261,15 +261,15 @@ describe('the landing verbs over a form control', () => {
 	it('reports the focused control as the active leaf, as a prose leaf reports', async () => {
 		const { editor, active } = mountEditor(q, example(q));
 
-		await editor.focusField('main.tracking_id');
+		await editor.focusField('document.tracking_id');
 		await tick();
-		expect(active.at(-1)).toEqual({ field: 'main.tracking_id', cardId: 'main' });
+		expect(active.at(-1)).toEqual({ field: 'document.tracking_id', cardId: 'document' });
 
 		// An array of `richtext`: the element is a PM view with no controller of its own,
 		// and the report is the wrapper's bubbling `focusin` like every other control's.
-		await editor.focusField('main.keywords');
+		await editor.focusField('document.keywords');
 		await tick();
-		expect(active.at(-1)).toEqual({ field: 'main.keywords[0]', cardId: 'main' });
+		expect(active.at(-1)).toEqual({ field: 'document.keywords[0]', cardId: 'document' });
 	});
 
 	it('lands a preview hit on a control by focusing it, placing no caret', async () => {
@@ -277,7 +277,7 @@ describe('the landing verbs over a form control', () => {
 
 		// A `pos` a control has no coordinate to spend: the field is revealed and
 		// focused, which is the whole of what a click on plate-placed ink can mean.
-		await editor.setCaret({ field: 'main.font_size', pos: 3 });
+		await editor.setCaret({ field: 'document.font_size', pos: 3 });
 		await tick();
 
 		expect(document.activeElement?.tagName).toBe('INPUT');
@@ -285,14 +285,14 @@ describe('the landing verbs over a form control', () => {
 	});
 });
 
-// An array element address (`main.keywords[0]`) is a granularity `Addr` cannot name
+// An array element address (`document.keywords[0]`) is a granularity `Addr` cannot name
 // and the registry is not keyed at: the ladder reads the trailing index segment under
 // a field the schema declares an array, reveals the parent, and takes the row.
 describe('a landing on an array element', () => {
 	it('takes the row the address names rather than the first', async () => {
 		const { editor, errors } = mountEditor(q, example(q));
 
-		await editor.setCaret({ field: 'main.keywords[1]', pos: 4 });
+		await editor.setCaret({ field: 'document.keywords[1]', pos: 4 });
 		await tick();
 
 		// The element's own accessible name is `label` + its 1-based index, so this
@@ -307,7 +307,7 @@ describe('a landing on an array element', () => {
 		// `keywords[0]` is `*Paper* handling`: 14 USV of content, the markup stripped.
 		// USV 3 is inside the emphasized word, so a caret that landed on the row and
 		// guessed would sit at 0 in some other text node.
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.keywords[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 
 		expect(document.activeElement?.getAttribute('aria-label')).toBe('Keywords 1');
@@ -324,7 +324,7 @@ describe('a verb handed a target the surface does not hold', () => {
 		editor.moveCard('c99', 1);
 		const seeded = slots(target).length;
 		editor.setKind('c99', 'section');
-		await editor.focusField('main.no_such_field');
+		await editor.focusField('document.no_such_field');
 		flushSync();
 
 		// Nothing moved and nothing was reported as a change: the document is untouched.
@@ -332,7 +332,7 @@ describe('a verb handed a target the surface does not hold', () => {
 		expect(changes).toHaveLength(0);
 		expect(errors.map((e) => e.code)).toEqual(Array(4).fill('target-unknown'));
 		expect(errors.every((e) => e.severity === 'dev')).toBe(true);
-		expect(errors.at(-1)?.path).toBe('main.no_such_field');
+		expect(errors.at(-1)?.path).toBe('document.no_such_field');
 	});
 });
 const title = (slot: HTMLElement) => leaf(slot.querySelector<HTMLElement>('.qm-card-header')!);
@@ -385,11 +385,11 @@ describe('a card the add strip makes', () => {
 describe('washField', () => {
 	it('washes the field and leaves the caret where it was', async () => {
 		const { target, editor, errors } = mountEditor(q, example(q));
-		openField(target, q.schema.main, 'authors');
+		openField(target, q.schema.document, 'authors');
 		const body = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] [contenteditable]')!;
 		body.focus();
 
-		editor.washField('main.authors');
+		editor.washField('document.authors');
 		await tick();
 
 		expect(washHost(target)?.className).toContain('qm-array-rows');
@@ -400,7 +400,7 @@ describe('washField', () => {
 	it('reports a path naming no field', () => {
 		const { editor, errors } = mountEditor(q, example(q));
 
-		editor.washField('main.nope');
+		editor.washField('document.nope');
 
 		expect(errors.map((e) => e.code)).toEqual(['target-unknown']);
 	});

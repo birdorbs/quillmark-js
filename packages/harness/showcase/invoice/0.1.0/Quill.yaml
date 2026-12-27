@@ -5,12 +5,13 @@ quill:
   description: An invoice that computes its totals, due date and paid stamp from typed line items
   author: Quillmark
   license: Apache-2.0
+  requires: ">=0.156"
 
 typst:
   plate_file: plate.typ
 
 schema:
-  main:
+  document:
     title: Invoice
     description: One invoice. The plate computes each line's amount, the subtotal, tax, total and due date, so write only what was sold.
     body:

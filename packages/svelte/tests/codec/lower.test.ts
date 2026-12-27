@@ -72,7 +72,7 @@ function lowerEdit(
 ) {
 	const doc = freshDoc();
 	doc.replace({}, rt);
-	const oldRt = doc.main.body;
+	const oldRt = doc.documentCard.body;
 	const state = EditorState.create({ doc: decode(oldRt, blockSchema) });
 	const newDoc = mkTr(state).doc;
 	const projected = pmToContent(newDoc, anchors ?? oldRt.anchors ?? []);
@@ -87,7 +87,7 @@ function lowerApply(
 ) {
 	const { doc, projected, change, newDoc } = lowerEdit(rt, mkTr, anchors);
 	if (change) doc.apply({}, change);
-	const stored = doc.main.body;
+	const stored = doc.documentCard.body;
 	expect(contentEqual(stored, normalize(projected)), 'stored matches optimistic PM').toBe(true);
 	return { doc, stored, change, newDoc };
 }
@@ -203,19 +203,19 @@ describe('anchors land where the projection puts them', () => {
 			it(`a text insert lands the store where the projection put it (bias ${bias})`, () => {
 				const doc = freshDoc();
 				doc.replace({}, anchorRt);
-				const oldRt = doc.main.body;
+				const oldRt = doc.documentCard.body;
 				const state = EditorState.create({ doc: decode(oldRt, blockSchema) });
 				const tr = state.tr.insertText('X', offsetToPM(buildLineIndex(state.doc), 6));
 				const at = projected(state.doc, tr, 6, bias);
 				const change = lower(oldRt, pmToContent(tr.doc, [{ id: 'a1', start: at, end: at }]));
 				doc.apply({}, change!);
-				expect(anchorAt(doc.main.body, 'a1')).toBe(at);
+				expect(anchorAt(doc.documentCard.body, 'a1')).toBe(at);
 			});
 
 			it(`an island insert lands the store where the projection put it (bias ${bias})`, () => {
 				const doc = freshDoc();
 				doc.replace({}, anchorRt);
-				const oldRt = doc.main.body;
+				const oldRt = doc.documentCard.body;
 				const state = EditorState.create({ doc: decode(oldRt, blockSchema) });
 				const tr = state.tr.insert(
 					offsetToPM(buildLineIndex(state.doc), 6),
@@ -224,8 +224,8 @@ describe('anchors land where the projection puts them', () => {
 				const at = projected(state.doc, tr, 6, bias);
 				const change = lower(oldRt, pmToContent(tr.doc, [{ id: 'a1', start: at, end: at }]));
 				doc.apply({}, change!);
-				expect(doc.main.body.islands?.map((i) => i.id)).toEqual(['isl-9']);
-				expect(anchorAt(doc.main.body, 'a1')).toBe(at);
+				expect(doc.documentCard.body.islands?.map((i) => i.id)).toEqual(['isl-9']);
+				expect(anchorAt(doc.documentCard.body, 'a1')).toBe(at);
 			});
 		}
 	});

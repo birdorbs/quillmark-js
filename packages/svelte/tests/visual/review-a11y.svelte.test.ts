@@ -17,7 +17,7 @@ const q = cut(['subtitle', 'accent', 'issued', 'contributors']);
 
 afterEach(unmountAll);
 
-const main = q.schema.main;
+const documentCard = q.schema.document;
 
 /** What assistive tech reads after an element's name. */
 const description = (el: Element): string =>
@@ -35,12 +35,12 @@ describe('a control under a proposal', () => {
 			(doc) => q.writer(doc).set('accent', 'rust')
 		);
 		await settle();
-		const select = trigger(openField(r.target, main, 'accent'));
+		const select = trigger(openField(r.target, documentCard, 'accent'));
 		expect(select.textContent?.trim()).toBe(humanize('slate'));
 		expect(description(select)).toContain(words.reviewCurrently('rust'));
 		r.editor.answerReview(['accent'], 'dismiss');
 		await settle();
-		expect(description(trigger(openField(r.target, main, 'accent')))).not.toContain(
+		expect(description(trigger(openField(r.target, documentCard, 'accent')))).not.toContain(
 			words.reviewCurrently('rust')
 		);
 	});

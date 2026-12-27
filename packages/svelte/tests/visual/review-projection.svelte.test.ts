@@ -161,8 +161,8 @@ describe('the way between the document and the copy', () => {
 		await settle();
 		const body = r.doc.pathFor({});
 		const { copy, projection } = project(r);
-		const text = copy.main.body.text as string;
-		const live = r.doc.main.body.text as string;
+		const text = copy.documentCard.body.text as string;
+		const live = r.doc.documentCard.body.text as string;
 		const start = live.length - 12;
 		const moved = projection.toProjection({ field: body, pos: start })!;
 		expect(moved.pos).toBeGreaterThan(start);

@@ -266,7 +266,7 @@ async function converted(form: string, name: string) {
 	const directory = join(target, version);
 	const quill = parse(await readFile(join(directory, 'Quill.yaml'), 'utf8')) as {
 		quill: { name: string; version: string; backend: string };
-		schema: { main: { fields: Record<string, Record<string, unknown>> } };
+		schema: { document: { fields: Record<string, Record<string, unknown>> } };
 	};
 	const placed = parse(await readFile(join(directory, 'Form.yaml'), 'utf8')) as {
 		fields: {
@@ -363,7 +363,7 @@ describe('adopt <form.pdf>', () => {
 		const { root, version, quill, placed, form: read } = await converted(form, 'award');
 		expect(quill.quill).toMatchObject({ name: 'award', version, backend: 'acroform' });
 		expect(read).toMatchObject({ kind: 'xfa', pages: 1, boxes: placed.fields.length });
-		const { fields } = quill.schema.main;
+		const { fields } = quill.schema.document;
 		expect(fields.award).toMatchObject({
 			type: 'text',
 			max: 40,
@@ -396,7 +396,7 @@ describe('adopt <form.pdf>', () => {
 		const form = await fillableForm();
 		const { root, directory, quill, placed, form: read } = await converted(form, 'leave_request');
 		expect(read).toMatchObject({ kind: 'acroform', boxes: placed.fields.length });
-		const { fields } = quill.schema.main;
+		const { fields } = quill.schema.document;
 		expect(fields.name).toMatchObject({ type: 'text', max: 30 });
 		expect(fields.reason).toMatchObject({ type: 'text', shape: 'lines' });
 		expect(fields.paid).toMatchObject({ type: 'boolean' });
@@ -426,7 +426,7 @@ describe('adopt <form.pdf>', () => {
 		const at = (name: string) => placed.fields.find((each) => each.schema_field === name)!.rect;
 		expect(at('b').x).toBeGreaterThan(at('a').x);
 		expect(at('d').y).toBeGreaterThan(at('a').y);
-		const { fields } = quill.schema.main;
+		const { fields } = quill.schema.document;
 		expect(Object.keys(fields).filter((key) => key.startsWith('item'))).toHaveLength(3);
 		expect(Object.keys(fields).filter((key) => key.startsWith('answer'))).toHaveLength(3);
 	});
@@ -440,7 +440,7 @@ describe('adopt <form.pdf>', () => {
 	it('carries the values a form ships as defaults, and lists what it cannot carry', async () => {
 		const form = await shippedForm();
 		const { root, quill, placed, stdout } = await converted(form, 'shipped');
-		const { fields } = quill.schema.main;
+		const { fields } = quill.schema.document;
 		expect(fields.agency.default).toBe('Fish and Wildlife Service');
 		expect(fields.agree.default).toBe(true);
 		expect(fields.size.default).toBe('large');

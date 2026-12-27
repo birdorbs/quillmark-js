@@ -24,11 +24,11 @@ const q = cut(['checks']);
 afterEach(unmountAll);
 
 const stored = (doc: Document) => literal(doc.getStored('checks'));
-const checks = q.schema.main.fields.checks;
+const checks = q.schema.document.fields.checks;
 const titles = checks.members!;
 const roster = Object.values(titles);
 const held = (n: number, added = 0) => DEFAULT_VISUAL_STRINGS.matrixHeld(n, roster.length + added);
-const matrix = (target: HTMLElement) => openField(target, q.schema.main, 'checks');
+const matrix = (target: HTMLElement) => openField(target, q.schema.document, 'checks');
 /** A member's box, by its title. */
 function member(m: HTMLElement, title: string): HTMLElement {
 	const found = [...m.querySelectorAll<HTMLElement>('.qm-member')].find(
@@ -145,7 +145,7 @@ describe('a matrix field', () => {
 		const m = matrix(mounted.target);
 
 		await mounted.editor.setCaret({
-			field: 'main.checks.fonts.note',
+			field: 'document.checks.fonts.note',
 			pos: 2,
 			granularity: 'cluster'
 		});
@@ -155,13 +155,13 @@ describe('a matrix field', () => {
 		// The wash marks the member the address named.
 		expect(washHost(mounted.target)).toBe(member(m, titles.fonts));
 
-		await mounted.editor.focusField('main.checks.margins');
+		await mounted.editor.focusField('document.checks.margins');
 		await settle();
 		expect(document.activeElement).toBe(tick(m, titles.margins));
 
 		// A column of an unheld member is not drawn; the address lands on the tick that
 		// would open it, never ticking it.
-		await mounted.editor.focusField('main.checks.margins.note');
+		await mounted.editor.focusField('document.checks.margins.note');
 		await settle();
 		expect(document.activeElement).toBe(tick(m, titles.margins));
 		expect(stored(doc)).toEqual({ fonts: { note: 'kerning off' } });
@@ -172,8 +172,16 @@ describe('a matrix field', () => {
 		const doc = q.seedDocument();
 		doc.unchecked.storeField('checks', { fonts: { severity: 'major' } });
 		const diagnostics = [
-			{ severity: 'error' as const, message: 'not a severity', path: 'main.checks.fonts.severity' },
-			{ severity: 'error' as const, message: 'no such column', path: 'main.checks.margins.note' }
+			{
+				severity: 'error' as const,
+				message: 'not a severity',
+				path: 'document.checks.fonts.severity'
+			},
+			{
+				severity: 'error' as const,
+				message: 'no such column',
+				path: 'document.checks.margins.note'
+			}
 		];
 		const mounted = mountEditor(q, doc, { diagnostics });
 		const m = matrix(mounted.target);
@@ -309,7 +317,7 @@ const LISTS = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       tags:
         type: matrix

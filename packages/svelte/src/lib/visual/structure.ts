@@ -70,16 +70,16 @@ export interface GroupSection {
 
 /** One card instance projected for rendering. Identity is `id` (a session key), not array index. */
 export interface CardModel {
-	/** `'main'` for the main card. */
+	/** `'document'` for the document card. */
 	id: string;
-	isMain: boolean;
+	isDocument: boolean;
 	kind: string;
 	/**
 	 * The card's `kind` has no projectable schema: a foreign kind under
 	 * a schema that declares others, or a card under a schema declaring no card kind at
 	 * all. Such a card renders a recovery shell (humanized title + retype + delete)
 	 * instead of a field list, so its content is never dropped or trapped: retyping
-	 * to a declared kind re-projects it, delete removes it. Always `false` for `main`.
+	 * to a declared kind re-projects it, delete removes it. Always `false` for `document`.
 	 */
 	unschemable: boolean;
 	/** The card's title as words, empty where it has none. The leaf that edits it is the first of
@@ -172,15 +172,15 @@ export function stringifyGhost(ghost: unknown): string | undefined {
  *  shift its ghost. */
 export interface BodyPlaceholderContext {
 	/**
-	 * The card's session key (`CardId`), `'main'` for the main card. Follows its card
+	 * The card's session key (`CardId`), `'document'` for the document card. Follows its card
 	 * across a reorder and a retype, and is re-minted when the surface re-keys on a new
 	 * document handle. Opaque: wording keyed off it hashes it rather than reads it.
 	 */
 	cardId: string;
-	/** The card's kind; `'main'` for the main card. */
+	/** The card's kind; `'document'` for the document card. */
 	kind: string;
-	/** The main card: the one `schema.main` describes. */
-	isMain: boolean;
+	/** The document card: the one `schema.document` describes. */
+	isDocument: boolean;
 }
 
 /**
@@ -1121,7 +1121,7 @@ export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 /** The kind `# ` starts: a quill's only kind, where a card of it is what a heading is, a printed
  *  title and the text under it with no field between them. */
 export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): string | undefined {
-	const kinds = Object.keys(schema).filter((kind) => kind !== 'main');
+	const kinds = Object.keys(schema).filter((kind) => kind !== 'document');
 	const only = kinds.length === 1 ? schema[kinds[0]!] : undefined;
 	const fields = Object.keys(only?.fields ?? {});
 	return only?.title && only.body != null && fields.length === 1 ? kinds[0] : undefined;

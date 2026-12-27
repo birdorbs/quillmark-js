@@ -30,7 +30,7 @@ it('draws a chosen picture, keeps it across a reload, and refuses a file that is
 	const quill = await temp.dir();
 	await writeFile(
 		join(quill, 'Quill.yaml'),
-		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A photo\ntypst:\n  plate_file: main.typ\nschema:\n  main:\n    fields:\n      photo:\n        type: image\n'
+		'quill:\n  name: pictured\n  version: 0.1.0\n  backend: typst\n  description: A photo\ntypst:\n  plate_file: main.typ\nschema:\n  document:\n    fields:\n      photo:\n        type: image\n'
 	);
 	await writeFile(
 		join(quill, 'main.typ'),

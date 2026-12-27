@@ -16,7 +16,7 @@ const at = (page: number, target: PageLink['target']): PageLink => ({
 });
 const web = (url = 'https://example.com/'): PageLink => at(0, { kind: 'url', url });
 const jump = (page = 1): PageLink => at(0, { kind: 'place', page, x: 72, y: 700 });
-const typed = { positionAt: () => ({ field: 'main.$body', pos: 4 }) } as Partial<LiveSession>;
+const typed = { positionAt: () => ({ field: 'document.$body', pos: 4 }) } as Partial<LiveSession>;
 const unowned = { fieldAt: () => undefined } as Partial<LiveSession>;
 
 let container: HTMLDivElement;
@@ -76,7 +76,7 @@ describe('a click on a link out beside an editor', () => {
 		expect(onPick).not.toHaveBeenCalled();
 		expect(bubble()!.querySelector('a')!.href).toBe(anchors()[0]!.href);
 		press(bubble()!.querySelector('button'));
-		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'main.$body', pos: 4 });
+		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'document.$body', pos: 4 });
 		expect(bubble()).toBeNull();
 	});
 

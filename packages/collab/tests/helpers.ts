@@ -146,7 +146,7 @@ export function snapshot(doc: Document): string {
 		),
 		body: c.body
 	});
-	return canonical({ main: card(doc.main), cards: doc.cards.map(card) });
+	return canonical({ document: card(doc.documentCard), cards: doc.cards.map(card) });
 }
 
 export { canonical };

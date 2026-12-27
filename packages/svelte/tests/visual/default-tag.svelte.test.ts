@@ -28,7 +28,7 @@ const QUILL_YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       heading:
         type: text
@@ -72,7 +72,7 @@ const row = (name: string): ResolvedField =>
 	q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === name)!;
+		.document.fields.find((r: ResolvedField) => r.name === name)!;
 /** A document answering the given main-card lines. */
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: standing@1.0.0', ...lines, '~~~', ''].join('\n');

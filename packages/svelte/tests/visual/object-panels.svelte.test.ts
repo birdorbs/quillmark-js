@@ -9,7 +9,7 @@ const q = cut(['title', 'contact'], ['credits']);
 
 afterEach(unmountAll);
 
-// A seed carries one card of each declared kind, after `main`.
+// A seed carries one card of each declared kind, after `document`.
 function credits() {
 	const doc = q.seedDocument();
 	const at = doc.cards.findIndex((c) => c.kind === 'credits');

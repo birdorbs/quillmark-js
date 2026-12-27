@@ -37,29 +37,29 @@ describe('the click ladder', () => {
 
 	it('surfaces a content hit with its caret and granularity', () => {
 		const session = {
-			positionAt: () => ({ field: 'main.body', pos: 42, granularity: 'cluster' }),
-			fieldAt: () => 'main.body'
+			positionAt: () => ({ field: 'document.body', pos: 42, granularity: 'cluster' }),
+			fieldAt: () => 'document.body'
 		} as unknown as LiveSession;
 		const slots = mockSlots();
 		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
 
 		click(slots[0].el, 100, 100);
 
-		expect(picks).toEqual([{ field: 'main.body', pos: 42, granularity: 'cluster' }]);
+		expect(picks).toEqual([{ field: 'document.body', pos: 42, granularity: 'cluster' }]);
 		bridge.destroy();
 	});
 
 	it('surfaces a placement with no caret when only fieldAt answers', () => {
 		const session = {
 			positionAt: () => undefined,
-			fieldAt: () => 'main.signature_block'
+			fieldAt: () => 'document.signature_block'
 		} as unknown as LiveSession;
 		const slots = mockSlots();
 		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
 
 		click(slots[0].el, 100, 100);
 
-		expect(picks).toEqual([{ field: 'main.signature_block' }]);
+		expect(picks).toEqual([{ field: 'document.signature_block' }]);
 		expect(picks[0].pos).toBeUndefined();
 		bridge.destroy();
 	});
@@ -67,7 +67,7 @@ describe('the click ladder', () => {
 	it('leaves a click on what a host put in the lent plane to the host', () => {
 		const session = {
 			positionAt: () => undefined,
-			fieldAt: () => 'main.signature_block'
+			fieldAt: () => 'document.signature_block'
 		} as unknown as LiveSession;
 		const slots = mockSlots();
 		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
@@ -155,27 +155,27 @@ describe('the follow of an edit', () => {
 		tripTo({ top, height: 20, bottom: top + 20 }, { top: 0, height: PORT_H, bottom: PORT_H });
 
 	it('moves nothing while any of the boxes is in view, and else goes to the nearest', () => {
-		const { container, bridge } = following({ 'main.title': [100, 1500, 2900] });
+		const { container, bridge } = following({ 'document.title': [100, 1500, 2900] });
 		container.scrollTop = 50;
-		bridge.followEdit('main.title');
+		bridge.followEdit('document.title');
 		expect(container.scrollTop).toBe(50);
 		container.scrollTop = 600;
-		bridge.followEdit('main.title');
+		bridge.followEdit('document.title');
 		expect(container.scrollTop).toBeCloseTo(brought(1500));
 	});
 
 	it('goes to the row, then the card, of a field that prints nothing', () => {
 		const { container, bridge } = following({
-			'main.people[0].name': [100],
-			'main.people[1].name': [2000],
+			'document.people[0].name': [100],
+			'document.people[1].name': [2000],
 			'cards.note[0].label': [2500]
 		});
-		bridge.followEdit('main.people[1].lead');
+		bridge.followEdit('document.people[1].lead');
 		expect(container.scrollTop).toBeCloseTo(brought(2000));
 		container.scrollTop = 0;
 		bridge.followEdit('cards.note[0].tone');
 		expect(container.scrollTop).toBeCloseTo(brought(2500));
-		bridge.followEdit('main.setting');
+		bridge.followEdit('document.setting');
 		expect(container.scrollTop).toBeCloseTo(brought(2500));
 	});
 });

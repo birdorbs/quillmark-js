@@ -33,7 +33,7 @@ const QUILL_YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     body:
     fields:
       heading:
@@ -154,7 +154,7 @@ const row = (name: string): ResolvedField =>
 	q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === name)!;
+		.document.fields.find((r: ResolvedField) => r.name === name)!;
 
 /** A document answering the given main-card lines. */
 const answering = (...lines: string[]) =>
@@ -239,7 +239,7 @@ describe('a default that prints', () => {
 		const motto = field(target, 'Motto');
 		expect(editable(motto).hasAttribute('data-default')).toBe(true);
 
-		await editor.focusField('main.motto');
+		await editor.focusField('document.motto');
 		const view = activeView(editor);
 		view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1));
 		flushSync();
@@ -416,8 +416,10 @@ describe('the empty body', () => {
 		const target = open({ strings: { bodyPlaceholder } }, `${answering()}\n${entry}\n${entry}`);
 		// The hook carries each card and keeps nothing between asks, so two cards of one
 		// kind can read two ways.
-		expect(bodies(target)).toEqual(['Write main…', 'Write c0…', 'Write c1…']);
-		// Main is asked, naming itself.
-		expect(seen.some((s) => s.cardId === 'main' && s.kind === 'main' && s.isMain)).toBe(true);
+		expect(bodies(target)).toEqual(['Write document…', 'Write c0…', 'Write c1…']);
+		// The document card is asked, naming itself.
+		expect(seen.some((s) => s.cardId === 'document' && s.kind === 'document' && s.isDocument)).toBe(
+			true
+		);
 	});
 });

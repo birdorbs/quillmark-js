@@ -36,7 +36,7 @@ import {
 } from './trigger.js';
 import { joinStep } from './undo.js';
 
-/** The document's bibliography, as the main card declares it. */
+/** The document's bibliography, as the document card declares it. */
 export interface Bibliography {
 	/** The field's title. */
 	title: string;

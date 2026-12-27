@@ -3,8 +3,9 @@ quill:
   version: '1.0.0'
   backend: typst
   description: Render fixture (memo)
+  requires: ">=0.156"
 schema:
-  main:
+  document:
     fields:
       title:
         type: text

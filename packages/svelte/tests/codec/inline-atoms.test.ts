@@ -52,9 +52,9 @@ describe('an equation', () => {
 
 	it('writes its TeX back, keeping the rest of the island', () => {
 		const { doc, view, destroy } = selected('Lead\n\n$$\\frac{a}{b}$$');
-		const [before] = doc.main.body.islands!;
+		const [before] = doc.documentCard.body.islands!;
 		commit(view, '\\frac{c}{d}');
-		const [after] = doc.main.body.islands!;
+		const [after] = doc.documentCard.body.islands!;
 		expect(after).toEqual({ ...before, props: { ...before.props, tex: '\\frac{c}{d}' } });
 		expect(mark(view).getAttribute('aria-label')).toBe('\\frac{c}{d}');
 		destroy();
@@ -62,11 +62,11 @@ describe('an equation', () => {
 
 	it('an emptied input takes the equation with it, and one undo gives it back', () => {
 		const { doc, view, destroy } = selected('Inline $x^2$ here.');
-		const before = JSON.stringify(doc.main.body);
+		const before = JSON.stringify(doc.documentCard.body);
 		commit(view, '   ');
-		expect(doc.main.body.islands ?? []).toEqual([]);
+		expect(doc.documentCard.body.islands ?? []).toEqual([]);
 		undo(view.state, view.dispatch);
-		expect(JSON.stringify(doc.main.body)).toBe(before);
+		expect(JSON.stringify(doc.documentCard.body)).toBe(before);
 		destroy();
 	});
 });
@@ -90,7 +90,7 @@ describe('leaving the panel by an arrow key', () => {
 		const caret = edge === 'end' ? 2 : 0;
 		input(view).setSelectionRange(caret, caret);
 		key(view, name);
-		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		expect(doc.documentCard.body.islands![0]!.props).toEqual({ tex: 'xy' });
 		expect(view.state.selection.empty).toBe(true);
 		expect(view.state.selection.from).toBe(at + after);
 		expect(panel(view).hidden).toBe(true);
@@ -106,7 +106,7 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 		input(view).dispatchEvent(
 			new InputEvent('beforeinput', { inputType: 'insertLineBreak', cancelable: true })
 		);
-		expect(doc.main.body.islands![0]!.props).toEqual({ tex: 'xy' });
+		expect(doc.documentCard.body.islands![0]!.props).toEqual({ tex: 'xy' });
 		expect(panel(view).hidden).toBe(true);
 		destroy();
 	});
@@ -142,7 +142,7 @@ describe('TeX a save could not hold', () => {
 	])('`%s` is written as `%s`, which markdown reads back', (typed, tex) => {
 		const { doc, view, destroy } = selected('Inline $q$ here.');
 		commit(view, typed);
-		const [island] = doc.main.body.islands!;
+		const [island] = doc.documentCard.body.islands!;
 		expect(island!.props).toEqual({ tex });
 		expect(mathFromSource(`$${tex}$`)).toEqual({ tex });
 		expect(mathFromSource(`$$${tex}$$`)).toEqual({ display: true, tex });
@@ -173,9 +173,9 @@ describe('an arrow key against a display equation', () => {
 describe('a footnote', () => {
 	it('writes a plain note back, keeping its block', () => {
 		const { doc, view, destroy } = selected('Noted[^1] here.\n\n[^1]: The note.');
-		const [before] = doc.main.body.islands!;
+		const [before] = doc.documentCard.body.islands!;
 		commit(view, 'A new note.');
-		const [after] = doc.main.body.islands!;
+		const [after] = doc.documentCard.body.islands!;
 		expect(after.slots!.note.text).toBe('A new note.');
 		expect(after.slots!.note.blocks).toEqual(before.slots!.note.blocks);
 		expect(after.id).toBe(before.id);
@@ -184,12 +184,12 @@ describe('a footnote', () => {
 
 	it('shows a formatted note read-only, and writes nothing over it', () => {
 		const { doc, view, destroy } = selected('Noted[^1] here.\n\n[^1]: The **note**.');
-		const before = JSON.stringify(doc.main.body);
+		const before = JSON.stringify(doc.documentCard.body);
 		expect(input(view).readOnly).toBe(true);
 		expect(input(view).value).toBe('The note.');
 		expect(held(view).hidden).toBe(false);
 		commit(view, 'Overwritten');
-		expect(JSON.stringify(doc.main.body)).toBe(before);
+		expect(JSON.stringify(doc.documentCard.body)).toBe(before);
 		destroy();
 	});
 });
@@ -218,17 +218,17 @@ describe('an atom the insert menu places', () => {
 	it('an equation takes what is typed, and one undo takes it whole', () => {
 		const { doc, view, destroy } = placed('equation');
 		commit(view, 'a+b');
-		expect(doc.main.body.islands).toMatchObject([{ props: { display: true, tex: 'a+b' } }]);
+		expect(doc.documentCard.body.islands).toMatchObject([{ props: { display: true, tex: 'a+b' } }]);
 		undo(view.state, view.dispatch);
-		expect(doc.main.body.islands ?? []).toEqual([]);
+		expect(doc.documentCard.body.islands ?? []).toEqual([]);
 		destroy();
 	});
 
 	it.each(['equation', 'footnote'])('%s left empty is gone once the caret leaves it', (name) => {
 		const { doc, view, destroy } = placed(name);
-		expect(doc.main.body.islands).toHaveLength(1);
+		expect(doc.documentCard.body.islands).toHaveLength(1);
 		view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)));
-		expect(doc.main.body.islands ?? []).toEqual([]);
+		expect(doc.documentCard.body.islands ?? []).toEqual([]);
 		destroy();
 	});
 });

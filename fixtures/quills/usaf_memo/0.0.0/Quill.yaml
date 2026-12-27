@@ -3,12 +3,13 @@ quill:
   version: 0.0.0
   backend: typst
   description: U.S. Air Force and Space Force Official Memorandum. A copy of usaf_memo@0.3.0 (tonguetoquill/airmark-quiver), held here at 0.0.0 as the JS tier's conformance fixture.
+  requires: ">=0.156"
 
 typst:
   plate_file: plate.typ
 
 schema:
-  main:
+  document:
     description: "Write the body as plain paragraphs. They're numbered for you, and bullets become lettered subparagraphs. Use a block quote for lines that shouldn't be numbered, like a list of names."
     ui:
       groups: [addressing, letterhead, classification, additional]

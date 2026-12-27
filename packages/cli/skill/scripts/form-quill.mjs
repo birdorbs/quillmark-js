@@ -540,7 +540,7 @@ export async function formQuill(source, { name, version }) {
 			description: `${title}, filled in as its own PDF form`
 		},
 		schema: {
-			main: {
+			document: {
 				title,
 				fields
 			}

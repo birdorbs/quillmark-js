@@ -308,7 +308,7 @@ describe('a dismissal edits no text; a pick consumes exactly the run', () => {
 		view.dispatch(view.state.tr.split(view.state.selection.head));
 		type(view, '/table');
 		press(view, 'Enter');
-		const body = doc.main.body;
+		const body = doc.documentCard.body;
 		expect(body.islands?.map((i) => i.id)).toEqual(['isl-0']);
 		expect(body.islands![0].type).toBe('table');
 		const props = body.islands![0].props as TableProps;

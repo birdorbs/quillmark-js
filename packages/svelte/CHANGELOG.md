@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+For Quillmark 0.156, where the main card is the document card.
+
+### Breaking
+
+- **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are.
+- **`main` is `document` in what the editor hands a host**: the document card's `cardId`, its `kind`, and `data-qm-card="document"`, the hook a stylesheet selects it by. `isMain` in a `bodyPlaceholder` call is `isDocument`.
+
 ### New
 
 - **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open. Deleting a word that matched no kind brings it back.
@@ -15,7 +22,7 @@
 
 ### Changed
 
-- **`# ` and the `/` menu's Heading write a heading of level 1**, and Subheading one of level 2, where they wrote 2 and 3. Headings already in a document keep their level. Quillmark 0.155 warns `parse::stray_heading` on a level 1 heading it reads from a Markdown file, and prints it all the same.
+- **`# ` and the `/` menu's Heading write a heading of level 1**, and Subheading one of level 2, where they wrote 2 and 3. Headings already in a document keep their level.
 - **Escape over the `#` list makes the line a heading**, where it left the `#` as text.
 - **A `# ` line shows a pale `section ::` ahead of its title** in a quill whose one kind is a title and a body, in place of `↵ Section` at its end. A line that Enter makes a heading shows nothing.
 - **The `/` menu no longer starts cards.** `#` and the buttons at the end do.

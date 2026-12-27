@@ -187,7 +187,7 @@ describe('groupOrder', () => {
 
 describe('against the real showcase schema', () => {
 	it('sections every field into the declared group order, losing none', () => {
-		const schema = quill().schema.main;
+		const schema = quill().schema.document;
 		const models = fieldModels(schema);
 		const sections = groupSections(models, groupOrder(schema), (g) => groupLabel(schema, g));
 		// Grouped sections follow the registry; an ungrouped one may trail them.
@@ -482,10 +482,10 @@ describe('fieldDomIds', () => {
 		// separator against a literal dash, the body sentinel against a field of that
 		// name), plus the shapes the real key space actually mints.
 		const keys = [
-			'main:subject',
+			'document:subject',
 			'main-subject',
-			'main:$body',
-			'main:_body',
+			'document:$body',
+			'document:_body',
 			'a:b-c',
 			'a-b:c',
 			'card1:x',

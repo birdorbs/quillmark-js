@@ -24,7 +24,7 @@ const q = cut(['subtitle', 'columns', 'draft_watermark'], ['note']);
 
 afterEach(unmountAll);
 
-const main = q.schema.main;
+const documentCard = q.schema.document;
 /** One of the answer card's two buttons. */
 const answer = (target: HTMLElement, action: 'accept' | 'dismiss') =>
 	target.querySelector<HTMLButtonElement>(`.qm-review-card .qm-review-card-${action}`)!;
@@ -42,7 +42,7 @@ describe('a proposed field value', () => {
 
 	it('strikes the number its control holds and tints the one that would come, writing nothing', async () => {
 		const r = review(proposed(2));
-		const columns = openField(r.target, main, 'columns');
+		const columns = openField(r.target, documentCard, 'columns');
 		const input = columns.querySelector<HTMLInputElement>('.qm-field-control input')!;
 		const held = input.value;
 		const drawn = columns.querySelector('.qm-number-review')!;
@@ -90,7 +90,7 @@ describe('a proposed field value', () => {
 			}
 		]);
 		const before = stored(r.doc, 'subtitle') as string;
-		const subtitle = openField(r.target, main, 'subtitle');
+		const subtitle = openField(r.target, documentCard, 'subtitle');
 		await settle();
 		expect(leaf(subtitle).querySelector('.qm-review-del')).toBeNull();
 		expect(leaf(subtitle).querySelector('.qm-review-ins')?.textContent).toBe(', revised');
@@ -126,7 +126,7 @@ describe('an item in the body', () => {
 	const first = (doc: Document): ReviewItem[] => [
 		{
 			id: 'r1',
-			field: 'main.body',
+			field: 'document.body',
 			replace: [doc.blocks({})[0].id],
 			after: 'A proposed line.'
 		}
@@ -137,7 +137,7 @@ describe('an item in the body', () => {
 		await settle();
 		answer(r.target, 'accept').click();
 		flushSync();
-		expect(r.doc.main.body.text.startsWith('A proposed line.')).toBe(true);
+		expect(r.doc.documentCard.body.text.startsWith('A proposed line.')).toBe(true);
 		expect(r.changes.map((c) => c.source)).toEqual(['prose']);
 		expect(r.events).toEqual([{ id: 'r1', action: 'accept' }]);
 	});

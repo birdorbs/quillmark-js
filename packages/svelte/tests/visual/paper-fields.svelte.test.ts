@@ -21,7 +21,7 @@ const probe = () =>
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       terms:
         type: array
@@ -218,7 +218,7 @@ describe('a bibliography', () => {
 					severity: 'warning',
 					code: 'bibliography::invalid',
 					message: 'Dropped one entry',
-					path: 'main.sources'
+					path: 'document.sources'
 				}
 			]
 		});

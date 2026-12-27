@@ -10,7 +10,7 @@ quill:
   backend: typst
   description: fields for Fill's binding
 schema:
-  main:
+  document:
     fields:
       name:
         type: text
@@ -54,9 +54,13 @@ afterEach(() => {
 describe("Fill's binding", () => {
 	it('reads a text field as the string it spells, and writes one back', () => {
 		const binding = bound();
-		binding.write('main.name', 'Pam');
-		expect(binding.at('main.name')).toMatchObject({ value: 'Pam', answered: true, name: 'name' });
-		expect(binding.at('main.name')?.schema.type).toBe('text');
+		binding.write('document.name', 'Pam');
+		expect(binding.at('document.name')).toMatchObject({
+			value: 'Pam',
+			answered: true,
+			name: 'name'
+		});
+		expect(binding.at('document.name')?.schema.type).toBe('text');
 	});
 
 	it('reads and writes a card title at the path its page region names', () => {
@@ -76,33 +80,33 @@ describe("Fill's binding", () => {
 
 	it('tells a default from an answer', () => {
 		const binding = bound();
-		expect(binding.at('main.greeting')?.answered).toBe(false);
-		binding.write('main.greeting', 'Hi');
-		expect(binding.at('main.greeting')).toMatchObject({ value: 'Hi', answered: true });
+		expect(binding.at('document.greeting')?.answered).toBe(false);
+		binding.write('document.greeting', 'Hi');
+		expect(binding.at('document.greeting')).toMatchObject({ value: 'Hi', answered: true });
 	});
 
 	it('clears to nothing held, and to empty where a default would print again', () => {
 		const binding = bound();
-		const resting = binding.at('main.name');
-		binding.write('main.name', 'Pam');
-		binding.write('main.name', undefined);
-		expect(binding.at('main.name')).toEqual(resting);
-		binding.write('main.greeting', undefined);
-		expect(binding.at('main.greeting')).toMatchObject({ value: '', answered: true });
-		binding.write('main.due', undefined);
-		expect(binding.at('main.due')).toMatchObject({ value: '', answered: true });
+		const resting = binding.at('document.name');
+		binding.write('document.name', 'Pam');
+		binding.write('document.name', undefined);
+		expect(binding.at('document.name')).toEqual(resting);
+		binding.write('document.greeting', undefined);
+		expect(binding.at('document.greeting')).toMatchObject({ value: '', answered: true });
+		binding.write('document.due', undefined);
+		expect(binding.at('document.due')).toMatchObject({ value: '', answered: true });
 	});
 
 	it('writes inside a field, leaving what is beside the leaf', () => {
 		const binding = bound();
-		binding.write('main.lines', ['one', 'two']);
-		binding.write('main.lines[1]', 'second');
-		binding.write('main.lines[3]', 'fourth');
-		expect(binding.at('main.lines')?.value).toEqual(['one', 'second', '', 'fourth']);
-		binding.write('main.lines[0]', undefined);
-		expect(binding.at('main.lines[0]')).toMatchObject({ value: '', answered: false });
-		binding.write('main.contact.email', 'a@example.com');
-		expect(binding.at('main.contact.email')).toMatchObject({
+		binding.write('document.lines', ['one', 'two']);
+		binding.write('document.lines[1]', 'second');
+		binding.write('document.lines[3]', 'fourth');
+		expect(binding.at('document.lines')?.value).toEqual(['one', 'second', '', 'fourth']);
+		binding.write('document.lines[0]', undefined);
+		expect(binding.at('document.lines[0]')).toMatchObject({ value: '', answered: false });
+		binding.write('document.contact.email', 'a@example.com');
+		expect(binding.at('document.contact.email')).toMatchObject({
 			value: 'a@example.com',
 			answered: true,
 			name: 'email'
@@ -119,8 +123,8 @@ describe("Fill's binding", () => {
 
 	it('throws what the writer refuses, and leaves the document as it was', () => {
 		const binding = bound();
-		binding.write('main.count', 3);
-		expect(() => binding.write('main.count', 'three')).toThrow();
-		expect(binding.at('main.count')?.value).toBe(3);
+		binding.write('document.count', 3);
+		expect(() => binding.write('document.count', 'three')).toThrow();
+		expect(binding.at('document.count')?.value).toBe(3);
 	});
 });

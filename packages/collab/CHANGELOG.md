@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+For Quillmark 0.156, which it now requires.
+
+**The document card's place in a `RemoteChange` is `'document'`**, where it was `'main'`. A room's log keeps its form, so clients of this version and the last share a room.
+
 ## v0.11.0 - 2026-12-26
 
 For Quillmark 0.155, which it now requires.

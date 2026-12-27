@@ -28,7 +28,7 @@ describe('strings on the mounted surface', () => {
 		const append = [...target.querySelectorAll('.qm-add-kind')];
 		expect(append.map((b) => b.textContent?.trim())).toEqual(
 			Object.keys(schemaOf(q))
-				.filter((k) => k !== 'main')
+				.filter((k) => k !== 'document')
 				.map((k) => `# ${kindTitle(schemaOf(q)[k], k)}`)
 		);
 		expect(append[0]?.getAttribute('aria-label')).toBe('Ajouter une carte');
@@ -95,8 +95,8 @@ describe('formatDiagnostic', () => {
 				{
 					severity: 'error',
 					code: 'validation::type_mismatch',
-					path: 'main.title',
-					message: `field \`main.title\` is \`richtext\` but the value is an array. ${hint}`,
+					path: 'document.title',
+					message: `field \`document.title\` is \`richtext\` but the value is an array. ${hint}`,
 					hint
 				}
 			],
@@ -113,19 +113,19 @@ describe('formatDiagnostic', () => {
 				{
 					severity: 'warning',
 					code: 'validation::unknown_field',
-					path: 'main.titel',
-					message: 'Field `main.titel` is not declared by the schema.'
+					path: 'document.titel',
+					message: 'Field `document.titel` is not declared by the schema.'
 				},
 				{
 					severity: 'error',
 					code: 'validation::type_mismatch',
-					path: 'main.title',
-					message: 'field `main.title` is `richtext` but the value is an array.'
+					path: 'document.title',
+					message: 'field `document.title` is `richtext` but the value is an array.'
 				}
 			]
 		});
 		const lines = [...target.querySelectorAll('.qm-diag-line')].map((n) => n.textContent);
 		expect(lines.some((t) => t?.includes('titel'))).toBe(false);
-		expect(lines).toContain('field `main.title` is `richtext` but the value is an array.');
+		expect(lines).toContain('field `document.title` is `richtext` but the value is an array.');
 	});
 });

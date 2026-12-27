@@ -16,13 +16,13 @@ describe('the shipped quill on the surface', () => {
 		const { target } = mountEditor(q, doc);
 
 		const schema = schemaOf(q);
-		// The seed lays the main card and one `indorsement`; both are declared kinds, so
+		// The seed lays the document card and one `indorsement`; both are declared kinds, so
 		// neither falls to the recovery shell.
 		expect(target.querySelectorAll('.qm-card').length).toBe(2);
 		expect(target.querySelector('.qm-card-recovery')).toBeNull();
 
 		const declared =
-			Object.keys(schema.main.fields).length + Object.keys(schema.indorsement.fields).length;
+			Object.keys(schema.document.fields).length + Object.keys(schema.indorsement.fields).length;
 		expect(target.querySelectorAll('.qm-field').length).toBe(declared);
 		// A control nothing names is a control nobody can reach: every field carries its
 		// label, closed sections included (a closed panel is inert, not unmounted).
@@ -40,7 +40,7 @@ describe('the card hook', () => {
 		const hooked = [...target.querySelectorAll<HTMLElement>('.qm-card')].map(
 			(el) => el.dataset.qmCard
 		);
-		expect(hooked).toEqual([doc.main.kind, ...doc.cards.map((card) => card.kind)]);
+		expect(hooked).toEqual([doc.documentCard.kind, ...doc.cards.map((card) => card.kind)]);
 		expect(target.querySelectorAll('[data-qm-card]').length).toBe(hooked.length);
 	});
 });

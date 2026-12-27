@@ -24,7 +24,7 @@ export interface PdfPoint {
  * `fieldBoxes` answers `[]` for a scalar reference
  * the plate places without tracking its content and for an array itself; the fallback
  * takes the address and its descendants, matched at a path boundary (`.` or `[`):
- * `main.keywords` matches `main.keywords[0]`, not `main.keywords_note`.
+ * `document.keywords` matches `document.keywords[0]`, not `document.keywords_note`.
  *
  * `regions` is a thunk because taking it marshals every placement across the WASM boundary.
  */

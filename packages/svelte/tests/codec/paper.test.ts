@@ -29,7 +29,7 @@ function body(markdown: string): Leaf {
 		doc,
 		view: viewOf(field),
 		cells: () => (field as FieldController & LeafViews).nestedViews(),
-		markdown: () => core.exportMarkdown(doc.main.body) as string,
+		markdown: () => core.exportMarkdown(doc.documentCard.body) as string,
 		destroy: () => field.destroy()
 	};
 }
@@ -108,7 +108,7 @@ describe('a caption', () => {
 		expect(lines(view)).toEqual(['paragraph:One', 'paragraph:Two', 'paragraph:Three']);
 		caretIn(view, 'One');
 		insert(view, '!');
-		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['para', 'para', 'para']);
+		expect(doc.documentCard.body.blocks.map((b) => b.kind)).toEqual(['para', 'para', 'para']);
 		field.destroy();
 	});
 
@@ -128,7 +128,7 @@ describe('a caption', () => {
 		caretIn(view, 'After');
 		insert(view, '!');
 		expect(lines(view)).toEqual(['>caption:Code.', '>code_block:x', 'paragraph:After!']);
-		expect(doc.main.body.blocks.map((b) => b.kind)).toEqual(['caption', 'code', 'para']);
+		expect(doc.documentCard.body.blocks.map((b) => b.kind)).toEqual(['caption', 'code', 'para']);
 		caretIn(view, 'x');
 		setBlockType(view.state.schema.nodes.paragraph!)(view.state, view.dispatch);
 		expect(lines(view)).toEqual(['paragraph:Code.', 'paragraph:x', 'paragraph:After!']);
@@ -225,7 +225,9 @@ describe('a figure holds one thing', () => {
 
 describe('a label', () => {
 	const headings = (doc: Document) =>
-		doc.main.body.blocks.map((b) => (b.kind === 'heading' ? (b.attrs.label ?? null) : b.kind));
+		doc.documentCard.body.blocks.map((b) =>
+			b.kind === 'heading' ? (b.attrs.label ?? null) : b.kind
+		);
 
 	it('stays with the first half of a split', () => {
 		const leaf = body('## Methods {#sec:m}');
@@ -253,7 +255,7 @@ describe('a label', () => {
 		view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
 		press(view, 'Enter');
 		view.pasteHTML(dom.innerHTML, new Event('paste') as ClipboardEvent);
-		const { containers, islands } = leaf.doc.main.body;
+		const { containers, islands } = leaf.doc.documentCard.body;
 		expect(containers!.map((c) => (c.kind === 'figure' ? c.attrs?.label : c.kind))).toEqual([
 			'fig:x',
 			undefined
@@ -339,7 +341,7 @@ describe('a one-line field', () => {
 
 describe('a table cell', () => {
 	const grid = (doc: Document): TableGrid => {
-		const [table] = doc.main.body.islands!;
+		const [table] = doc.documentCard.body.islands!;
 		return gridOf(table!.props as never, table!.slots as never);
 	};
 	it('keeps its equation under an edit to it and to the cell beside it', () => {

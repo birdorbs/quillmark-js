@@ -26,7 +26,7 @@ const hintOf = (row: Element): HTMLElement => row.querySelector<HTMLElement>('.q
 /** The `contact` subform's `note` cell, whose description stands behind a glyph, its
  *  group opened. */
 function contactNote(target: HTMLElement): { input: HTMLElement; hint: HTMLElement } {
-	const contact = openField(target, q.schema.main, 'contact');
+	const contact = openField(target, q.schema.document, 'contact');
 	const label = [...contact.querySelectorAll<HTMLLabelElement>('.qm-object .qm-field-label')].find(
 		(l) => l.querySelector('span')?.textContent === 'Note'
 	)!;

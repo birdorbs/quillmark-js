@@ -29,7 +29,7 @@ const Q = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       box:
         type: object
@@ -151,12 +151,12 @@ describe('a container holding a value its writer refuses', () => {
 		openRow(rows, 1);
 		type(count(rows, 0), 'x');
 		await settle();
-		await editor.focusField('main.rows');
+		await editor.focusField('document.rows');
 		await settle();
 		expect(document.activeElement).toBe(count(rows, 0));
 		type(count(rows, 0), '5');
 		await settle();
-		await editor.focusField('main.rows');
+		await editor.focusField('document.rows');
 		await settle();
 		expect(document.activeElement).not.toBe(count(rows, 0));
 	});
@@ -166,7 +166,7 @@ describe('a container holding a value its writer refuses', () => {
 		const box = field(target, 'Box');
 		typeLeaf(cell(box, 'title'), 'b');
 		Q.writer(doc).set('box', { title: 'theirs', count: 4 });
-		editor.applyExternal('main.box');
+		editor.applyExternal('document.box');
 		await settle();
 		expect(leafText(cell(box, 'title'))).toBe('theirs');
 		expect(box.querySelector('.qm-diag-list')).toBeNull();

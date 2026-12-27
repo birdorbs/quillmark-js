@@ -108,7 +108,7 @@
 </aside>
 
 <style>
-	/* The page's margin note, under the main card's fields and body: a hairline parts it from
+	/* The page's margin note, under the document card's fields and body: a hairline parts it from
 	 the text over it, short of a card's rule in both weight and length, and its ink, face and
 	 size are the label's where the body is written ink. It draws no box, being nothing to type
 	 in. */

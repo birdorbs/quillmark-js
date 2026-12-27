@@ -10,7 +10,7 @@ import { core } from './lifecycle.js';
 import { TITLE } from './schema.js';
 
 /**
- * A canonical field address: `main.<field>` / `main.body` / `cards.<kind>[<i>].<field>`, cards
+ * A canonical field address: `document.<field>` / `document.body` / `cards.<kind>[<i>].<field>`, cards
  * keyed by absolute document index. The grammar `parseDocPath` / `formatDocPath` speak, and the one
  * `Diagnostic.path`, `ContentHit.field`, `FieldRegion.field` and `session.regions()` keys use. An
  * alias over `string`: the boundary exports no nominal type.
@@ -53,13 +53,13 @@ export interface Landing {
  * A field's canonical `DocPath`, or `undefined` when `addr.card` is outside the live `kinds` array
  * (a stale address: drop it rather than mis-target). A field-less card addresses its body.
  *
- * - `{}` → `"main.body"`
- * - `{field}` → `"main.<field>"`
+ * - `{}` → `"document.body"`
+ * - `{field}` → `"document.<field>"`
  * - `{card: i}` → `"cards.<kind>[i].body"`
  * - `{card: i, field}` → `"cards.<kind>[i].<field>"`
  *
  * `steps` descend from the field to a leaf inside it, the inverse of {@link
- * nestedAddrForFieldPath}: `{field: 'keywords'}` with `[0]` is `"main.keywords[0]"`. A body holds
+ * nestedAddrForFieldPath}: `{field: 'keywords'}` with `[0]` is `"document.keywords[0]"`. A body holds
  * no cells, so a field-less address with steps is `undefined`. `cards[i]` stands in for an unknown
  * or blank kind; the index is the addr's own, `DocPath` addressing cards by document-array index.
  */
@@ -103,7 +103,7 @@ export function addrForFieldPath(path: DocPath): Addr | undefined {
 
 /**
  * The nearest ancestor a commit address can name: {@link addrForFieldPath} where the path has one,
- * else the root and its first field (`main.contact.email` and `main.keywords[0]` land on their
+ * else the root and its first field (`document.contact.email` and `document.keywords[0]` land on their
  * field). `undefined` for a field-rooted (config-space) or malformed path. An `Addr` reaches a root
  * and one field, so the truncation is a consumer's to make.
  */
@@ -114,8 +114,8 @@ export function nearestAddrForFieldPath(path: DocPath): Addr | undefined {
 
 /**
  * A nested address, split: the field's `Addr`, and the steps from it to the leaf (the `PathStep`
- * grammar `reader.getContentAt` walks). `main.keywords[0]` is `{field: keywords, steps: [0]}`,
- * `main.contact.email` is `['email']`, `main.vectors[0].tours[2].title` is `[0, 'tours', 2,
+ * grammar `reader.getContentAt` walks). `document.keywords[0]` is `{field: keywords, steps: [0]}`,
+ * `document.contact.email` is `['email']`, `document.vectors[0].tours[2].title` is `[0, 'tours', 2,
  * 'title']`. Anything {@link addrForFieldPath} can name has no steps and lands here as `undefined`,
  * as does a body with something after it. Whether the schema declares each step is the caller's to
  * check.
@@ -157,7 +157,7 @@ export function cardMoved(path: DocPath, was: readonly string[], now: readonly s
 
 /**
  * The place `path` sits directly inside: a row's list, a property's row or object, a card's field's
- * card. `undefined` for a field of the main card and for a card, which sit in the document alone.
+ * card. `undefined` for a field of the document card and for a card, which sit in the document alone.
  */
 export function enclosing(path: DocPath): DocPath | undefined {
 	const segs = segsOf(path);
@@ -198,7 +198,7 @@ function addrForSegs(segs: DocPathSeg[]): Addr | undefined {
 	const [head, ...rest] = segs;
 	if (!head) return undefined;
 	let addr: Addr;
-	if (head.seg === 'main') addr = {};
+	if (head.seg === 'document') addr = {};
 	else if (head.seg === 'card') addr = { card: head.index };
 	else return undefined;
 	if (rest.length === 0) return addr;
@@ -215,7 +215,7 @@ function addrForSegs(segs: DocPathSeg[]): Addr | undefined {
  * kind is the unknown-kind form `cards[i]`.
  */
 function cardHead(index: Addr['card'], kinds: readonly string[]): DocPathSeg | undefined {
-	if (index == null) return { seg: 'main' };
+	if (index == null) return { seg: 'document' };
 	if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= kinds.length)
 		return undefined;
 	return { seg: 'card', kind: kinds[index] || null, index };

@@ -3,7 +3,7 @@
 // press that lands on the dismiss the moment › turned into it is the one meant for ›.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { MAIN_CARD_ADDR } from '@quillmark/wasm';
+import { DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { renderTip, tipsChannel } from '$lib/visual/tips.js';
 import { patchEditorExt } from '$lib/visual/ext.js';
@@ -54,31 +54,31 @@ describe('patchEditorExt', () => {
 	it('preserves sibling namespaces', () => {
 		// Another consumer's `$ext` slot is not collateral.
 		const doc = quill.seedDocument();
-		doc.storeExt(MAIN_CARD_ADDR, { ...doc.getExt(MAIN_CARD_ADDR), other: { keep: 1 } });
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: ['x'] });
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
-		expect(doc.main.ext).toEqual({ other: { keep: 1 } });
+		doc.storeExt(DOCUMENT_CARD_ADDR, { ...doc.getExt(DOCUMENT_CARD_ADDR), other: { keep: 1 } });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: ['x'] });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
+		expect(doc.documentCard.ext).toEqual({ other: { keep: 1 } });
 	});
 
 	it('takes the namespace, and `$ext` with it, once the last key drops', () => {
 		const doc = quill.seedDocument();
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: ['x'] });
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
-		expect(doc.main.ext).toBeUndefined();
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: ['x'] });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
+		expect(doc.documentCard.ext).toBeUndefined();
 	});
 
 	it('writes nothing when the patch drops keys the namespace does not have', () => {
 		const doc = quill.seedDocument();
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
-		expect(doc.main.ext).toBeUndefined();
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
+		expect(doc.documentCard.ext).toBeUndefined();
 	});
 
 	it('leaves a document the parser accepts back', () => {
 		// A dismissed document parses back, which is what the removal in `ext.ts` is for.
 		// What the emit makes of a namespace is the boundary's, so nothing here reads text.
 		const doc = quill.seedDocument();
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: ['a tip'] });
-		patchEditorExt(doc, MAIN_CARD_ADDR, { tips: undefined });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: ['a tip'] });
+		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
 		expect(() => core.Document.parse(doc.toMarkdown())).not.toThrow();
 	});
 });
@@ -93,7 +93,7 @@ const TIPS = ['first', 'second', 'third'];
 function open(tips = TIPS) {
 	const q = cut(['columns']);
 	const doc = q.seedDocument();
-	patchEditorExt(doc, MAIN_CARD_ADDR, { tips });
+	patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips });
 	const mounted = mountEditor(q, doc);
 	const card = () => mounted.target.querySelector<HTMLElement>('.qm-tips');
 	const button = (name: string) =>
@@ -103,7 +103,7 @@ function open(tips = TIPS) {
 		flushSync();
 	};
 	const channel = () =>
-		tipsChannel((doc.getExt(MAIN_CARD_ADDR)?.editor as { tips?: unknown } | undefined)?.tips);
+		tipsChannel((doc.getExt(DOCUMENT_CARD_ADDR)?.editor as { tips?: unknown } | undefined)?.tips);
 	return { card, button, press, channel };
 }
 

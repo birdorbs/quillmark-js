@@ -22,7 +22,7 @@ const q = cut(['abstract', 'columns']);
 
 afterEach(unmountAll);
 
-const main = q.schema.main;
+const documentCard = q.schema.document;
 const mod = { ctrlKey: true };
 
 /** An editor over `items`; a `host` edits its list per answer, an answered item off it and a
@@ -63,10 +63,10 @@ const mixed = (doc: Document): ReviewItem[] => [
 describe('the answer journal', () => {
 	it('takes back answers across leaves and fields newest first, from inside the first leaf', async () => {
 		const r = journaled(mixed);
-		const body = r.doc.main.body.text;
+		const body = r.doc.documentCard.body.text;
 		const abstract = abstractText(r.doc);
-		openField(r.target, main, 'columns');
-		openField(r.target, main, 'abstract');
+		openField(r.target, documentCard, 'columns');
+		openField(r.target, documentCard, 'abstract');
 		accept(r.target, 'A');
 		accept(r.target, 'F');
 		accept(r.target, 'B');
@@ -82,29 +82,29 @@ describe('the answer journal', () => {
 		expect(r.doc.getStored('columns')).toBeUndefined();
 		press(bodyLeaf, 'z', mod);
 		expect(r.events.at(-1)).toEqual({ id: 'A', action: 'reopen' });
-		expect(r.doc.main.body.text).toBe(body);
+		expect(r.doc.documentCard.body.text).toBe(body);
 		await settle();
 	});
 
 	it('is emptied by the reader’s next edit, whose own undo is then the key’s', async () => {
 		const r = journaled(mixed);
-		openField(r.target, main, 'abstract');
+		openField(r.target, documentCard, 'abstract');
 		accept(r.target, 'A');
-		const accepted = r.doc.main.body.text;
-		const abstract = openField(r.target, main, 'abstract');
+		const accepted = r.doc.documentCard.body.text;
+		const abstract = openField(r.target, documentCard, 'abstract');
 		const before = abstractText(r.doc);
 		typeLeaf(abstract, 'Typed over.');
 		expect(abstractText(r.doc)).toBe('Typed over.');
 		press(leaf(abstract), 'z', mod);
 		await settle();
 		expect(abstractText(r.doc)).toBe(before);
-		expect(r.doc.main.body.text).toBe(accepted);
+		expect(r.doc.documentCard.body.text).toBe(accepted);
 		expect(r.events.filter((e) => e.action === 'reopen')).toEqual([]);
 	});
 
 	it('takes back a whole batch with one ⌘Z, raising no toast', async () => {
 		const r = journaled(mixed);
-		const body = r.doc.main.body.text;
+		const body = r.doc.documentCard.body.text;
 		await settle();
 		expect([...r.editor.answerReview('all', 'accept')].sort()).toEqual(['A', 'B', 'F']);
 		flushSync();
@@ -117,7 +117,7 @@ describe('the answer journal', () => {
 				.map((e) => e.id)
 				.sort()
 		).toEqual(['A', 'B', 'F']);
-		expect(r.doc.main.body.text).toBe(body);
+		expect(r.doc.documentCard.body.text).toBe(body);
 		expect(r.doc.getStored('columns')).toBeUndefined();
 	});
 

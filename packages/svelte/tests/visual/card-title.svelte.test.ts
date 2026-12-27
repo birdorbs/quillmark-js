@@ -17,7 +17,7 @@ const q = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     title:
       description: What the report is about.
     fields:
@@ -43,7 +43,7 @@ const untitledPage = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       site:
         type: text
@@ -53,7 +53,7 @@ schema:
 const parse = (...lines: string[]): Document =>
 	core.Document.parse(['~~~yaml', '$quill: field_report@1.0.0', '~~~', '', ...lines].join('\n'));
 const cards = (target: HTMLElement) => [
-	...target.querySelectorAll<HTMLElement>('.qm-card:not(.qm-main)')
+	...target.querySelectorAll<HTMLElement>('.qm-card:not(.qm-document)')
 ];
 const header = (card: HTMLElement) => card.querySelector<HTMLElement>('.qm-card-header')!;
 const standIn = (scope: HTMLElement) =>

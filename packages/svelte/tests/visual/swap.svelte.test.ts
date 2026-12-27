@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The document swap, driven through a main-card leaf: cards key on session id and remount on their
-// own, while the main card's prose leaves close over the `doc` they mounted with, so a swap the
+// own, while the document card's prose leaves close over the `doc` they mounted with, so a swap the
 // surface does not re-key on leaves them committing to the previous document. Asserted as the
 // remount: a new DOM node over the new content.
 import { describe, it, expect, afterEach } from 'vitest';
@@ -20,11 +20,11 @@ function docWith(q: Quill, text: string): Document {
 	return doc;
 }
 
-/** The main card's `title` leaf, by the key the registry stamps on it. */
+/** The document card's `title` leaf, by the key the registry stamps on it. */
 const titleLeaf = (target: HTMLElement) => target.querySelector('[data-leaf-key$="title"]');
 
 describe('swapping the doc prop', () => {
-	it('remounts the main card leaf onto the new handle', () => {
+	it('remounts the document card leaf onto the new handle', () => {
 		const a = docWith(q, 'FIRST SUBJECT');
 		const b = docWith(q, 'SECOND SUBJECT');
 		const { target, props, errors } = mountEditor(q, a);
