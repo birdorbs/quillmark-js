@@ -1,9 +1,9 @@
 import { quillOfDocument, resolveTarget, Usage } from '../quill/target.js';
 import { readNamedText } from '../quill/paths.js';
 import { EXIT } from '../report.js';
-import type { Args, Io, Outcome, Verb } from './grammar.js';
+import { JSON_OPTION, type Args, type Io, type Outcome, type Verb } from './grammar.js';
 
-/** A quill's authoring schema on stdout, and nothing else there: its reader is a program. */
+/** A quill's authoring schema on stdout, alone or as the report's `schema`. */
 async function schema(args: Args, io: Io): Promise<Outcome> {
 	const word = args.words[0];
 	const target = await resolveTarget(word, io.cwd);
@@ -16,8 +16,9 @@ async function schema(args: Args, io: Io): Promise<Outcome> {
 			? target.quill
 			: await quillOfDocument(target.path, await readNamedText(target.path, word!), io.cwd);
 	const quill = await at.load();
-	process.stdout.write(`${JSON.stringify(quill.authoringSchema, null, 2)}\n`);
-	return { code: EXIT.ok, report: { ok: true, files: [], diagnostics: [] } };
+	const schema = quill.authoringSchema;
+	io.out(JSON.stringify(schema, null, 2));
+	return { code: EXIT.ok, report: { ok: true, files: [], diagnostics: [], schema } };
 }
 
 export const schemaVerb: Verb = {
@@ -28,11 +29,14 @@ export const schemaVerb: Verb = {
 		"quillmark schema: print a quill's fields as a JSON Schema, for a program or a",
 		'language model that writes documents for it.',
 		'',
-		'Usage: quillmark schema [<quill>]',
+		'Usage: quillmark schema [<quill>] [options]',
 		'',
 		'  <quill>               A directory holding Quill.yaml, a .quill file, or a',
 		"                        quill's name in the quills/ folder. Default: the",
 		'                        quill you are in.',
+		'',
+		'Options:',
+		JSON_OPTION,
 		'',
 		'Examples:',
 		'  quillmark schema                    The quill you are in',

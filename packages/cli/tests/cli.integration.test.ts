@@ -325,6 +325,9 @@ describe('quillmark schema', () => {
 		const schema = JSON.parse(named!.stdout) as { properties: Record<string, unknown> };
 		expect(Object.keys(schema.properties)).toContain('fields');
 		expect(document!.stdout).toBe(named!.stdout);
+
+		const report = await quillmark(['schema', 'usaf_memo', '--json'], source);
+		expect(JSON.parse(report.stdout)).toEqual({ ok: true, files: [], diagnostics: [], schema });
 	});
 });
 

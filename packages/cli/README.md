@@ -83,7 +83,7 @@ npx quillmark check letter.md                 # a document, against its quill's 
 npx quillmark render letter.md -o letter.pdf  # .docx, .png and .svg work too
 ```
 
-A script reads the exit code: `0` is done, `1` means the quill or the document is wrong, `2` means the command is wrong. With `--json`, `init`, `adopt`, `check`, `render`, `pack` and `build` print one object: `ok`, `files`, `diagnostics` (each with its `severity`, `code`, `message`, and the `path` of the field or the `file` and `line` at fault) and, where there is one, the `next` command.
+A script reads the exit code: `0` is done, `1` means the quill or the document is wrong, `2` means the command is wrong. With `--json`, `init`, `adopt`, `check`, `render`, `pack`, `build` and `schema` print one object: `ok`, `files`, `diagnostics` (each with its `severity`, `code`, `message`, and the `path` of the field or the `file` and `line` at fault) and, where there is one, the `next` command.
 
 ## Pinning a release
 
