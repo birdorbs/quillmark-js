@@ -68,6 +68,20 @@ describe('quillmark check', () => {
 		);
 	});
 
+	it('passes over a quill with no Quill.yaml yet with a warning, which --strict fails on', async () => {
+		const source = await temp.collection();
+		await mkdir(join(source, 'quills', 'draft', '1.0.0'), { recursive: true });
+		const skipped = `warning: ${join('quills', 'draft', '1.0.0')}/ is skipped: it holds no Quill.yaml`;
+
+		const out = join(await temp.dir(), 'pack');
+		const packed = await quillmark(['pack', '-o', out, '--drafts'], source);
+		expect(packed.stderr).toContain(skipped);
+		expect(await readFile(join(out, 'quiver.json'), 'utf8')).not.toContain('draft');
+
+		expect((await quillmark(['check'], source)).stderr).toContain(skipped);
+		expect((await refused(['check', '--strict'], source)).message).toContain(skipped);
+	});
+
 	it('warns that a Quiver.yaml left beside quills/ is not read, in check and pack', async () => {
 		const source = await temp.collection();
 		await writeFile(join(source, 'Quiver.yaml'), 'name: old\n');

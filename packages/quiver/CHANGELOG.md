@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+**A version directory with no `Quill.yaml` is passed over**, where one unfinished quill refused the whole source quiver. A `Quill.yaml` that does not parse, or names another quill or version, is still refused.
+
 ## v0.45.0 - 2026-12-23
 
 **`buildQuill` names the line a `Quill.yaml` does not parse at**, as `Quill.yaml:38:4: …`, where it said the quill's name was undefined.

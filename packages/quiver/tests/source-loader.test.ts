@@ -37,13 +37,17 @@ describe('scanSourceQuiver', () => {
 		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
 	});
 
-	it('throws quiver_invalid when Quill.yaml is missing in a version dir', async () => {
+	it('passes over a version dir with no Quill.yaml', async () => {
 		const root = await temp.dir();
 		await buildMinimalQuiver(root, {
-			quills: [{ name: 'myquill', version: '1.0.0', hasQuillYaml: false }]
+			quills: [
+				{ name: 'draft', version: '1.0.0', hasQuillYaml: false },
+				{ name: 'memo', version: '1.1.0', hasQuillYaml: false },
+				{ name: 'memo', version: '1.0.0' }
+			]
 		});
 
-		await expect(scanSourceQuiver(root)).rejects.toThrow(coded('quiver_invalid'));
+		expect([...(await scanSourceQuiver(root))]).toEqual([['memo', ['1.0.0']]]);
 	});
 });
 

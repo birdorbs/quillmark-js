@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **An unfinished quill no longer stops the others.** A version directory in `quills/` with no `Quill.yaml` is skipped with a warning, where every command refused the whole folder. `check --strict` fails on the warning.
+
 ## v0.213.0 - 2026-12-27
 
 ### Breaking

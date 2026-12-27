@@ -16,7 +16,7 @@ import {
 	isDraft
 } from '@quillmark/quiver/node';
 import { CLIENT, inQuill, followed, within } from '../quill/paths.js';
-import { misplacedIn, noQuillIn } from '../quill/target.js';
+import { misplacedIn, noQuillIn, unfinishedIn } from '../quill/target.js';
 import type { ReportDiagnostic } from '../report.js';
 import { APP_CSS, type Link } from './config.js';
 import { MARK, assertClearable, mark } from './out.js';
@@ -81,18 +81,22 @@ export const draftsNote = (verb: string, refs: string[]): ReportDiagnostic => ({
 	hint: `Pass --drafts to ${verb} ${refs.length === 1 ? 'it' : 'them'}.`
 });
 
-/** The warnings about files at `root` no verb reads: a `Quill.yaml` in `quills/` short of its
- *  version directory, and a `Quiver.yaml` from an earlier release. */
+/** The warnings about what no verb reads at `root`: a `Quill.yaml` in `quills/` short of its
+ *  version directory, a version directory with none, and a `Quiver.yaml` from an earlier
+ *  release. */
 export function unreadNotes(verb: string, root: string, cwd: string): ReportDiagnostic[] {
-	const misplaced = misplacedIn(root, cwd).map(({ file, to }): ReportDiagnostic => ({
+	const skipped = [
+		...misplacedIn(root, cwd).map(({ file, to }) => `${file} is skipped: it belongs in ${to}`),
+		...unfinishedIn(root, cwd).map((at) => `${at} is skipped: it holds no Quill.yaml`)
+	].map((message): ReportDiagnostic => ({
 		severity: 'warning',
 		code: `${verb}::quill_skipped`,
-		message: `${file} is skipped: it belongs in ${to}`
+		message
 	}));
 	const file = join(root, 'Quiver.yaml');
-	if (!existsSync(file)) return misplaced;
+	if (!existsSync(file)) return skipped;
 	return [
-		...misplaced,
+		...skipped,
 		{
 			severity: 'warning',
 			code: `${verb}::quiver_yaml_unread`,

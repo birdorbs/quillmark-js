@@ -119,11 +119,12 @@ function refuseMisplacedQuill(raw: Uint8Array, name: string, version: string): v
  *
  * Throws:
  *   - `quiver_invalid` if any rung it opens or reads is a symlink, a quill dir holding
- *     versions is not a quill name, a version dir name is non-canonical, or a version dir
- *     is missing its Quill.yaml or holds one naming another quill or version.
+ *     versions is not a quill name, a version dir name is non-canonical, or a version dir's
+ *     Quill.yaml names another quill or version.
  *   - `transport_error` where `quills/` is missing, and for I/O failures (permissions, etc.).
  *
- * An empty `quills/` is not an error: the quiver is valid but empty.
+ * A version dir with no Quill.yaml is not a quill yet and is passed over. An empty `quills/`
+ * is not an error: the quiver is valid but empty.
  */
 export async function scanSourceQuiver(rootDir: string): Promise<Map<string, string[]>> {
 	const quillsDir = join(rootDir, 'quills');
@@ -136,8 +137,7 @@ export async function scanSourceQuiver(rootDir: string): Promise<Map<string, str
 		quillNames = await readdir(quillsDir);
 	} catch (err) {
 		if (err instanceof QuiverError) throw err;
-		// A missing `quills/` means the path does not point to a quiver: a missing-path
-		// condition, unlike a version dir missing its Quill.yaml, which is `quiver_invalid`.
+		// A missing `quills/` means the path does not point to a quiver.
 		const code = (err as NodeJS.ErrnoException).code;
 		throw new QuiverError(
 			'transport_error',
@@ -183,14 +183,7 @@ export async function scanSourceQuiver(rootDir: string): Promise<Map<string, str
 				quillYaml = await readFile(quillYamlPath);
 			} catch (err) {
 				if (err instanceof QuiverError) throw err;
-				const code = (err as NodeJS.ErrnoException).code;
-				if (code === 'ENOENT') {
-					throw new QuiverError(
-						'quiver_invalid',
-						`Quill "${quillName}@${versionDir}" is missing required "Quill.yaml"`,
-						{ version: versionDir }
-					);
-				}
+				if ((err as NodeJS.ErrnoException).code === 'ENOENT') continue;
 				throw new QuiverError(
 					'transport_error',
 					`Failed to read "Quill.yaml" at "${quillYamlPath}": ${(err as Error).message}`,

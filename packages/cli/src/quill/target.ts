@@ -4,7 +4,7 @@
  * or, with nothing named, the quill or `quills/` the working directory is in.
  */
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { Quill } from '@quillmark/wasm';
@@ -101,6 +101,19 @@ export function misplacedIn(dir: string, cwd: string): { file: string; to: strin
 		found.push({ file: relative(cwd, file), to: `${relative(cwd, to)}/` });
 	}
 	return found;
+}
+
+/** Each version directory in the `quills/` folder in `dir` with no `Quill.yaml` yet, which every
+ *  folder verb passes over, relative to `cwd`. */
+export function unfinishedIn(dir: string, cwd: string): string[] {
+	const folder = join(dir, QUILLS);
+	return entries(folder).flatMap((name) =>
+		entries(join(folder, name))
+			.filter((version) => VERSION.test(version))
+			.map((version) => join(folder, name, version))
+			.filter((at) => statSync(at).isDirectory() && !existsSync(join(at, QUILL_YAML)))
+			.map((at) => `${relative(cwd, at)}/`)
+	);
 }
 
 /** Why the `quills/` folder in `dir` holds no quill, as the clause a refusal ends with. */
