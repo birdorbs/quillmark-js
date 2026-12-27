@@ -483,7 +483,7 @@ describe('fieldDomIds', () => {
 		// name), plus the shapes the real key space actually mints.
 		const keys = [
 			'document:subject',
-			'main-subject',
+			'document-subject',
 			'document:$body',
 			'document:_body',
 			'a:b-c',

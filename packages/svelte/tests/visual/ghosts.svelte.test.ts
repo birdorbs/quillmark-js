@@ -149,14 +149,14 @@ function openInner() {
 	return mountInner(q, doc);
 }
 
-/** A main-card field's resolved row: its value and the rung that supplied it. */
+/** A document-card field's resolved row: its value and the rung that supplied it. */
 const row = (name: string): ResolvedField =>
 	q
 		.reader(doc)
 		.resolve()
 		.document.fields.find((r: ResolvedField) => r.name === name)!;
 
-/** A document answering the given main-card lines. */
+/** A document answering the given document-card lines. */
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: ghosts@1.0.0', ...lines, '~~~', ''].join('\n');
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The document swap, driven through a main-card leaf: cards key on session id and remount on their
+// The document swap, driven through a document-card leaf: cards key on session id and remount on their
 // own, while the document card's prose leaves close over the `doc` they mounted with, so a swap the
 // surface does not re-key on leaves them committing to the previous document. Asserted as the
 // remount: a new DOM node over the new content.

@@ -73,7 +73,7 @@ const row = (name: string): ResolvedField =>
 		.reader(doc)
 		.resolve()
 		.document.fields.find((r: ResolvedField) => r.name === name)!;
-/** A document answering the given main-card lines. */
+/** A document answering the given document-card lines. */
 const answering = (...lines: string[]) =>
 	['~~~', '$quill: standing@1.0.0', ...lines, '~~~', ''].join('\n');
 
