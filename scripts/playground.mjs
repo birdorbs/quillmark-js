@@ -22,34 +22,47 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLAYGROUND = join(ROOT, 'playground');
 const OUT = join(PLAYGROUND, 'dist');
 const SITE = 'https://play.quillmark.dev/';
-/** The quillmark commit the playground's quills come from. */
-const QUILLMARK = '7b3cce6be7999313b98ac986ee96622a603997b6';
-/** The playground's quills that are quillmark's fixtures: the name each is served under, and its fixture. */
-const FIXTURES = { invoice: 'invoice', paper: 'ieee_paper' };
+/** The quills fetched: each repository's at one commit, by the name each is served under and its folder. */
+const SOURCES = [
+	{
+		repo: 'birdorbs/quillmark',
+		commit: '7b3cce6be7999313b98ac986ee96622a603997b6',
+		dir: 'crates/fixtures/resources/quills',
+		quills: { invoice: 'invoice', paper: 'ieee_paper' }
+	},
+	{
+		repo: 'birdorbs/quillmark-gallery',
+		commit: '9a3057ffcd9406a3e4e62a52bb04142539f5225f',
+		dir: 'quills',
+		quills: { resume: 'classic_resume' }
+	}
+];
 
 const quillmark = (...args) =>
 	execFileSync(process.execPath, [join(ROOT, 'packages/cli/dist/bin/quillmark.js'), ...args], {
 		stdio: 'inherit'
 	});
 
-const repo = mkdtempSync(join(tmpdir(), 'playground-'));
-const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'inherit' });
-try {
-	git('init', '--quiet');
-	git('fetch', '--quiet', '--depth=1', 'https://github.com/birdorbs/quillmark.git', QUILLMARK);
-	git('checkout', '--quiet', 'FETCH_HEAD');
-	for (const [name, fixture] of Object.entries(FIXTURES)) {
-		const quill = join(PLAYGROUND, 'quills', name);
-		rmSync(quill, { recursive: true, force: true });
-		cpSync(join(repo, 'crates/fixtures/resources/quills', fixture), quill, { recursive: true });
-		for (const version of readdirSync(quill)) {
-			const at = join(quill, version, 'Quill.yaml');
-			const yaml = readFileSync(at, 'utf8');
-			writeFileSync(at, yaml.replace(`name: ${fixture}\n`, `name: ${name}\n`));
+for (const { repo, commit, dir, quills } of SOURCES) {
+	const clone = mkdtempSync(join(tmpdir(), 'playground-'));
+	const git = (...args) => execFileSync('git', ['-C', clone, ...args], { stdio: 'inherit' });
+	try {
+		git('init', '--quiet');
+		git('fetch', '--quiet', '--depth=1', `https://github.com/${repo}.git`, commit);
+		git('checkout', '--quiet', 'FETCH_HEAD');
+		for (const [name, folder] of Object.entries(quills)) {
+			const quill = join(PLAYGROUND, 'quills', name);
+			rmSync(quill, { recursive: true, force: true });
+			cpSync(join(clone, dir, folder), quill, { recursive: true });
+			for (const version of readdirSync(quill)) {
+				const at = join(quill, version, 'Quill.yaml');
+				const yaml = readFileSync(at, 'utf8');
+				writeFileSync(at, yaml.replace(`name: ${folder}\n`, `name: ${name}\n`));
+			}
 		}
+	} finally {
+		rmSync(clone, { recursive: true, force: true });
 	}
-} finally {
-	rmSync(repo, { recursive: true, force: true });
 }
 
 quillmark('check', PLAYGROUND);
