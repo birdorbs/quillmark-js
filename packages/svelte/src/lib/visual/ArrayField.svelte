@@ -1799,9 +1799,11 @@
 			opacity: 1;
 		}
 	}
-	.qm-remove:hover:not(:disabled) {
-		background: var(--_qm-surface-hover);
-		color: var(--_qm-danger);
+	@media (hover: hover) {
+		.qm-remove:hover:not(:disabled) {
+			background: var(--_qm-surface-hover);
+			color: var(--_qm-danger);
+		}
 	}
 	/* The handle is a table grip's twin (prose.css §"One grip per line"): a pill carrying
 	 the grip's marks, over the row's leading pad and a gap short of its text, which holds no text and so no caret to
@@ -2087,13 +2089,20 @@
 	 controls is the row that reads as active. The tone is the whole row's, from the
 	 handle's track to the remove's: the slabs the cells scroll under are planes of the
 	 row (`--_slab`), so they take it with the row rather than standing out of it. The
-	 last row closes the table with the rule every row opens with. */
+	 last row closes the table with the rule every row opens with. A touch screen matches
+	 `:hover` on the row a scroll starts on, so there the focus alone says it. */
 	.qm-array-row.qm-array-table-row {
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-array-row.qm-array-table-row:is(:hover, :focus-within) {
+	.qm-array-row.qm-array-table-row:focus-within {
 		--_slab: var(--_qm-surface-well);
 		background: var(--_qm-surface-well);
+	}
+	@media (hover: hover) {
+		.qm-array-row.qm-array-table-row:hover {
+			--_slab: var(--_qm-surface-well);
+			background: var(--_qm-surface-well);
+		}
 	}
 	.qm-array-table-row:last-child > :global(.qm-object-bare)::after {
 		content: '';

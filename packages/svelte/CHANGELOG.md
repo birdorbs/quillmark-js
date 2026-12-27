@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
 - **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
 
 ## v0.62.0 - 2026-12-27
