@@ -17,7 +17,7 @@ const q = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       header:
         type: object
@@ -58,7 +58,7 @@ const review = async (doc: Document, answer: Document) => {
 	const { items } = proposalsBetween(q, doc, answer, () => `p${n++}`);
 	const r = mountEditor(q, doc, { review: items });
 	await settle();
-	return { items, r, group: openField(r.target, q.schema.main, 'header') };
+	return { items, r, group: openField(r.target, q.schema.document, 'header') };
 };
 
 /** A list's rows as they stand on the page, each with whether a review adds it. */

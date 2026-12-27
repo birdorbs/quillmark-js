@@ -63,7 +63,7 @@ describe('an array<object> declaring ui.layout: table', () => {
 		typeLeaf(nameCell(t, 1), 'Jim B. Helvetica');
 		expect(rows(q, doc)[1]).toEqual({ name: 'Jim B. Helvetica', role: 'reviewer' });
 		expect(rows(q, doc)[0].name).toBe('Dwight Space');
-		expect(mounted.changes.at(-1)?.path).toBe('main.contributors');
+		expect(mounted.changes.at(-1)?.path).toBe('document.contributors');
 	});
 
 	it('inserts a row below on Enter, keeping the column, and removes an empty row on Backspace', async () => {
@@ -110,7 +110,7 @@ describe('an array<object> declaring ui.layout: table', () => {
 		);
 		await settle();
 		const after = rows(q, doc);
-		expect(after).toHaveLength(q.schema.main.fields.contributors.max!);
+		expect(after).toHaveLength(q.schema.document.fields.contributors.max!);
 		expect(after[0]).toEqual(before);
 		expect(after[1]).toMatchObject({ role: 'editor', since: '2026-01-05', lead: true });
 		expect(nameText(t, 1)).toBe('Kerning Malone');

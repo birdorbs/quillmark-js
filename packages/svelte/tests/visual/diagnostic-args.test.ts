@@ -47,7 +47,7 @@ describe('what a Diagnostic carries', () => {
 			.validate(doc)
 			.filter((d) => d.severity === 'error')
 			.map((d) => d.path);
-		expect(deep).toEqual(['main.contact.listed', 'main.revisions[0].pages']);
+		expect(deep).toEqual(['document.contact.listed', 'document.revisions[0].pages']);
 
 		// And they land, rather than dropping by shape: the property under its subform's
 		// field, the element's property under its repeater's.
@@ -111,7 +111,7 @@ it('words a number past a bound by the bounds its field declares', () => {
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       low: { type: number, min: 1, default: 2 }
       high: { type: integer, max: 9 }
@@ -142,7 +142,7 @@ it('words a list in a field of lines as a value it cannot hold, bold being one i
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       address: { type: richtext, shape: lines }
 `);
@@ -151,7 +151,7 @@ schema:
 		doc.unchecked.storeField('address', core.importMarkdown(value).content);
 		return q
 			.validate(doc)
-			.filter((d) => d.path === 'main.address' && d.severity === 'error')
+			.filter((d) => d.path === 'document.address' && d.severity === 'error')
 			.map((d) => [d.code, diagnosticText(d, undefined, DEFAULT_VISUAL_STRINGS)]);
 	};
 	expect(said('**1 Main St**')).toEqual([]);

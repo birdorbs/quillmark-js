@@ -19,8 +19,8 @@ export type ChangeSource =
 	| 'structure';
 
 /**
- * A card's session key: the editor's own identity for a card instance, `'main'` for
- * the main card and an opaque `IdSeq` id (`structure.ts`) for a composable one. It
+ * A card's session key: the editor's own identity for a card instance, `'document'` for
+ * the document card and an opaque `IdSeq` id (`structure.ts`) for a composable one. It
  * rides beside every address the surface emits, because no address survives a
  * reorder: `Addr` and `DocPath` are both positional, so a host holding
  * `cards.indorsement[2].from` names a different card after one `moveCard`, and

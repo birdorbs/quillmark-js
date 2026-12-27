@@ -4,12 +4,18 @@
 
 ## Unreleased
 
+### Breaking
+
+- **On Quillmark 0.156, a `Quill.yaml` declares `document:` where it said `main:`**, and an address starts at `document`, as `document.subject`. A quill that says `main:` is refused with the edit to make. [Move your quills](https://quillmark.dev/migrations/0.155-to-0.156/) before you upgrade; saved documents open as they are. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
+
 ### New
 
+- **A new card's title is filled in and selected**, so typing replaces it and one Backspace leaves it blank.
 - **`npx quillmark docs design-quill` designs a document nobody has an example of**: its fields, two or three directions to choose from, then the page. The Claude Code plugin runs it as `/quillmark:design-quill`.
 
 ### Changed
 
+- **A blank title shows "Title" in gray, and prints nothing.** It showed the kind and a number, "Finding 2", or a heading the page printed. Documents saved before 0.155 keep the headings they printed.
 - **The form opens before the preview is ready.** You can type while the renderer and its fonts download, and a spinner stands where the page will be.
 - **The guides a coding agent follows, `README` and `make-quill`, are shorter.**
 

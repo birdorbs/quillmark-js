@@ -144,7 +144,7 @@
 #columns(qm.data.at("columns", default: 1), qm.data.at("$body"))
 
 // ── Signature ───────────────────────────────────────────────────────────────
-// The widget gives `main.signature_block` its region.
+// The widget gives `document.signature_block` its region.
 #v(16pt)
 #align(right, {
   qm.signature-field("Signature", width: 200pt, height: 34pt, field: "signature_block")
@@ -241,7 +241,7 @@
 #pagebreak()
 #accent-rule(accent: accent)
 #v(4pt)
-// The second print makes `main.title`'s regions span pages.
+// The second print makes `document.title`'s regions span pages.
 #text(size: 12pt, weight: "bold", qm.data.title)
 #v(4pt)
 #text(font: mono-face, size: 8pt)[
@@ -251,7 +251,7 @@
   #linebreak()
   #handling-note
   #linebreak()
-  // `note` and `pages` are reached through `main.revisions`; the prose cells have regions
+  // `note` and `pages` are reached through `document.revisions`; the prose cells have regions
   // of their own.
   #for rev in qm.data.at("revisions", default: ()) [
     #rev.at("note", default: "revised") (#str(rev.at("pages", default: 0)) pp)#if rev.at("detail", default: "") != "" [ — #rev.detail]
@@ -287,7 +287,7 @@
 
 // ── Appendices ──────────────────────────────────────────────────────────────
 // After the colophon, so that keeps its page. An entry's `label` and `note` region at
-// `main.appendices[i].entries[j].<cell>`.
+// `document.appendices[i].entries[j].<cell>`.
 #let appendices = qm.data.at("appendices", default: ())
 #if appendices.len() > 0 {
   v(10pt)

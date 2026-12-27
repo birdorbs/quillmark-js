@@ -21,20 +21,23 @@ const warn = (message: string, path?: string): Diagnostic => ({
 describe('routeAndResolve', () => {
 	const cardIds = ['c0', 'c1'];
 
-	it('routes a mix of main and card paths to the live stable-id keying', () => {
+	it('routes a mix of document and card paths to the live stable-id keying', () => {
 		const out = routeAndResolve(
-			[err('e0', 'main.subject'), err('e1', 'cards.indorsement[1].from')],
+			[err('e0', 'document.subject'), err('e1', 'cards.indorsement[1].from')],
 			cardIds
 		);
 		expect(out).toEqual([
-			{ key: { field: 'subject' }, diagnostic: err('e0', 'main.subject') },
+			{ key: { field: 'subject' }, diagnostic: err('e0', 'document.subject') },
 			{ key: { card: 'c1', field: 'from' }, diagnostic: err('e1', 'cards.indorsement[1].from') }
 		]);
 	});
 
 	it('drops warnings, nested ones included: the severity gate precedes any truncation', () => {
 		expect(
-			routeAndResolve([warn('w1', 'main.subject'), warn('unfilled', 'main.contact.email')], cardIds)
+			routeAndResolve(
+				[warn('w1', 'document.subject'), warn('unfilled', 'document.contact.email')],
+				cardIds
+			)
 		).toEqual([]);
 	});
 
@@ -62,24 +65,24 @@ describe('mergeDiagnostics', () => {
 		const a = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
 		const b = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
 		const m = mergeDiagnostics(a, b);
-		expect(m.get('main:x')?.map((d) => d.message)).toEqual(['same']);
+		expect(m.get('document:x')?.map((d) => d.message)).toEqual(['same']);
 	});
 	it('keeps one message failing two cells of one container, the key being the field', () => {
-		// Both rows key `main:appendices`; only the path tells them apart, and the walk
+		// Both rows key `document:appendices`; only the path tells them apart, and the walk
 		// past the field is the path's. Deduping without it draws on the first row alone.
 		const m = mergeDiagnostics([
 			{
 				key: { field: 'appendices' } as FieldKey,
-				diagnostic: err('expected integer', 'main.appendices[0].entries[0].page')
+				diagnostic: err('expected integer', 'document.appendices[0].entries[0].page')
 			},
 			{
 				key: { field: 'appendices' } as FieldKey,
-				diagnostic: err('expected integer', 'main.appendices[1].entries[0].page')
+				diagnostic: err('expected integer', 'document.appendices[1].entries[0].page')
 			}
 		]);
-		expect(m.get('main:appendices')?.map((d) => d.path)).toEqual([
-			'main.appendices[0].entries[0].page',
-			'main.appendices[1].entries[0].page'
+		expect(m.get('document:appendices')?.map((d) => d.path)).toEqual([
+			'document.appendices[0].entries[0].page',
+			'document.appendices[1].entries[0].page'
 		]);
 	});
 });
@@ -114,10 +117,10 @@ describe('the walk inside a field', () => {
 describe('a paper’s warnings', () => {
 	it('a bibliography’s draws under its field, where every other warning stays with the host', () => {
 		const dropped: Diagnostic = {
-			...warn('dropped entry', 'main.sources'),
+			...warn('dropped entry', 'document.sources'),
 			code: 'bibliography::invalid_entry'
 		};
-		expect(routeAndResolve([dropped, warn('w', 'main.sources')], [])).toEqual([
+		expect(routeAndResolve([dropped, warn('w', 'document.sources')], [])).toEqual([
 			{ key: { field: 'sources' }, diagnostic: dropped }
 		]);
 	});
@@ -129,7 +132,7 @@ describe('a paper’s warnings', () => {
 			args: { key }
 		});
 		const keys = unresolvedRefs(
-			[lost('main.body', 'a'), lost('main.body', 'b'), lost('cards.note[0].body', 'c')],
+			[lost('document.body', 'a'), lost('document.body', 'b'), lost('cards.note[0].body', 'c')],
 			['c0']
 		);
 		expect(keys.get(fieldKeyToString({}))).toEqual(new Set(['a', 'b']));

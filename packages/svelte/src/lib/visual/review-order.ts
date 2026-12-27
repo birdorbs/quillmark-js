@@ -41,7 +41,7 @@ export function cardLayout(card: CardModel): CardLayout {
 }
 
 export interface Drawn {
-	/** The main card, then each card of the stack. */
+	/** The document card, then each card of the stack. */
 	layout: readonly CardLayout[];
 	/** The cards proposed new after each card, by its key, `head` and `end` at either end. */
 	adds: ReadonlyMap<string, readonly { id: string }[]>;

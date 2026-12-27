@@ -30,7 +30,7 @@ function open(errata: string[]) {
 describe('a list’s undo', () => {
 	it('takes a split back, the caret where it was, and redo splits again', async () => {
 		const { target, editor, stored } = open(['abcdef', 'ghi']);
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Enter', { cancelable: true });
 		await settle();
@@ -51,7 +51,7 @@ describe('a list’s undo', () => {
 
 	it('takes a paste over several rows back whole, in one step', async () => {
 		const { target, editor, stored } = open(['abcdef']);
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		paste(rows(target)[0], 'one\ntwo\nthree');
 		await settle();
@@ -82,7 +82,7 @@ describe('a list’s undo', () => {
 
 	it('takes an insert back, and the removal of an empty row', async () => {
 		const { target, editor, stored } = open(['abc']);
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Enter', { cancelable: true });
 		await settle();
@@ -101,7 +101,7 @@ describe('a list’s undo', () => {
 
 	it('leaves an edit typed since to the row, and takes the change once the row is back', async () => {
 		const { target, editor, stored } = open(['abcdef']);
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Enter', { cancelable: true });
 		await settle();
@@ -121,11 +121,11 @@ describe('a list’s undo', () => {
 
 	it('keeps the caret in its row through a row another writer adds above it', async () => {
 		const { target, editor, doc } = open(['abc', 'def']);
-		await editor.setCaret({ field: 'main.errata[1]', pos: 1, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[1]', pos: 1, granularity: 'cluster' });
 		await tick();
 		const held = rows(target)[1];
 		q.writer(doc).set('errata', ['new', 'abc', 'def']);
-		editor.applyExternal('main.errata');
+		editor.applyExternal('document.errata');
 		await settle();
 		expect(rows(target).map((r) => r.textContent)).toEqual(['new', 'abc', 'def']);
 		expect(rows(target)[2]).toBe(held);

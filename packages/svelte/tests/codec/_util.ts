@@ -127,9 +127,9 @@ export function withUnknownIsland(markdown: string): Content {
 export function titleContent(): Content {
 	return freshDoc().getStored('title') as Content;
 }
-/** The reference quill's seeded main body content. */
+/** The reference quill's seeded document body content. */
 export function bodyContent(): Content {
-	return freshDoc().main.body;
+	return freshDoc().documentCard.body;
 }
 
 /** The doc's textblocks in document order, with their content-start positions. */

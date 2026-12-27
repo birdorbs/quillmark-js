@@ -5,7 +5,7 @@
 // paragraphs and hard breaks, held over content upstream's `isPlain` refuses; one
 // line, one textblock. Either way it commits the literal string, the rest form a saved
 // document reads back unchanged. The reference quill declares no multiline `text` on
-// its main card beside a one-line one, so the schema is built here.
+// its document card beside a one-line one, so the schema is built here.
 import { describe, it, expect } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import { Slice } from 'prosemirror-model';
@@ -23,7 +23,7 @@ quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       address:
         type: text

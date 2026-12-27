@@ -5,7 +5,7 @@ import type { Content } from '@quillmark/wasm';
 import * as Y from 'yjs';
 import { joinSession, QuillMismatch, type Session } from '../src/session.js';
 import { localLog } from '../src/local.js';
-import { edit, quill, snapshot, type FixtureName } from './helpers.js';
+import { core, edit, quill, snapshot, type FixtureName } from './helpers.js';
 
 class Origin {
 	readonly data = new Map<string, string>();
@@ -346,5 +346,117 @@ describe('sessions', () => {
 		expect(entries.length).toBeLessThanOrEqual(5);
 		const b = await open(origin).join();
 		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
+	});
+});
+
+describe('a row whose title was never set', () => {
+	const bytes = (text: string) => new TextEncoder().encode(text);
+	const yaml = `quill:
+  name: old_titles
+  version: 1.0.0
+  backend: typst
+  description: A title that had a default.
+  requires: ">=0.156"
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields: {}
+  finding:
+    fields:
+      title: { type: text, default: Finding }
+    body: {}
+`;
+	const q = core.Quill.fromTree(
+		new Map([
+			['Quill.yaml', bytes(yaml)],
+			['plate.typ', bytes('')]
+		])
+	);
+	const body = { blocks: [{ id: 'b0', kind: 'para' }], text: '' };
+	const card = (id: string, ...title: unknown[]) => ({
+		payload: {
+			items: [{ type: 'kind', value: 'finding' }, { type: 'id', value: id }, ...title],
+			nested_comments: []
+		},
+		body
+	});
+	const row = JSON.stringify({
+		schema: 'quillmark/document@0.154.0',
+		main: {
+			payload: {
+				items: [
+					{ type: 'quill', value: 'old_titles@1.0' },
+					{ type: 'kind', value: 'main' }
+				],
+				nested_comments: []
+			},
+			body
+		},
+		cards: [card('c00001'), card('c00002', { type: 'field', key: 'title', value: '' })]
+	});
+
+	for (const [from, saved] of [
+		['the log', true],
+		['the host', false]
+	] as const)
+		it(`takes its quill’s default as a room opens it from ${from}, and a blank one stays blank`, async () => {
+			const log = localLog({ room: 'old', ...new Origin().tab() });
+			if (saved)
+				await log.save!({ epoch: '', stored: row, version: Y.encodeSnapshot(Y.emptySnapshot) });
+			const session = await joinSession({
+				log,
+				quill: q,
+				initial: () => core.Document.fromStored(row)
+			});
+			expect(session.doc.cards.map((c) => c.title?.text)).toEqual(['Finding', undefined]);
+			await session.leave();
+			const kept = core.Document.fromStored((await log.load())!.stored);
+			expect(kept.cards.map((c) => c.title?.text)).toEqual(['Finding', undefined]);
+		});
+
+	it('is blank for every client once one has cleared it, whatever the save still leaves unset', async () => {
+		const origin = new Origin();
+		const join = () =>
+			joinSession({
+				log: localLog({ room: 'old', ...origin.tab() }),
+				quill: q,
+				initial: () => core.Document.fromStored(row),
+				saveDelay: 60_000
+			});
+		await localLog({ room: 'old', ...origin.tab() }).save!({
+			epoch: '',
+			stored: row,
+			version: Y.encodeSnapshot(Y.emptySnapshot)
+		});
+		const a = await join();
+		a.doc.removeField({ card: 0, field: 'title' });
+		a.push();
+		await settle();
+		const b = await join();
+		for (const { doc } of [a, b]) {
+			q.conform(doc);
+			expect(q.reader(doc).resolve().cards[0]!.title?.source).not.toBe('authored');
+			expect(doc.card(0).title).toBeUndefined();
+		}
+	});
+
+	it('opens under another version of its quill, and refuses another quill by name', async () => {
+		const later = core.Quill.fromTree(
+			new Map([
+				['Quill.yaml', bytes(yaml.replace('version: 1.0.0', 'version: 2.0.0'))],
+				['plate.typ', bytes('')]
+			])
+		);
+		const join = (quill: typeof q) =>
+			joinSession({
+				log: localLog({ room: 'v', ...new Origin().tab() }),
+				quill,
+				initial: () => core.Document.fromStored(row)
+			});
+		const session = await join(later);
+		expect(session.doc.quillRef).toBe('old_titles@1.0');
+		expect(session.doc.card(0).title?.text).toBe('Finding');
+		await expect(join(quill())).rejects.toBeInstanceOf(QuillMismatch);
 	});
 });

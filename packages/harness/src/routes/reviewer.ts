@@ -33,7 +33,7 @@ function label(item: ReviewItem): ReviewLabel {
 /** The writer's answer, written into its copy. */
 function write(answer: Document, quill: Quill): void {
 	const writer = quill.writer(answer);
-	const fields = quill.schema.main.fields ?? {};
+	const fields = quill.schema.document.fields ?? {};
 	const body: Addr = {};
 
 	/** The first block at `addr` holding `find`, rewritten by `edit`. */

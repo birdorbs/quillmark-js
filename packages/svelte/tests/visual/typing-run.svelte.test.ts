@@ -16,7 +16,7 @@ const QUILL_YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       count:
         type: integer

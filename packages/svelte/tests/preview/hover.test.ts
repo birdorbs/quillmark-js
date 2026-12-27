@@ -7,7 +7,7 @@ import type { FieldRegion, LiveSession } from '@quillmark/wasm';
 import type { PageSlot } from '$lib/preview/paint';
 
 const PAGE = { widthPt: 612, heightPt: 792 };
-const BOX: FieldRegion = { field: 'main.title', page: 0, rect: [100, 600, 300, 620] };
+const BOX: FieldRegion = { field: 'document.title', page: 0, rect: [100, 600, 300, 620] };
 
 function slot(): PageSlot {
 	const el = document.createElement('div');
@@ -18,7 +18,7 @@ function slot(): PageSlot {
 	return { page: 0, size: PAGE, el, layer };
 }
 
-/** A session that places `main.title` at {@link BOX} and answers a pointer inside it. */
+/** A session that places `document.title` at {@link BOX} and answers a pointer inside it. */
 function session(): LiveSession {
 	return {
 		positionAt: () => undefined,

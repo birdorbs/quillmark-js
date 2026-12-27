@@ -66,7 +66,7 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 		slash: () => slash,
 		run: (name) => (field as FieldController & LeafViews).slashPick(name),
 		names: () => menu?.items.map((row) => row.name) ?? [],
-		markdown: () => (core.exportMarkdown(doc.main.body) as string).trim(),
+		markdown: () => (core.exportMarkdown(doc.documentCard.body) as string).trim(),
 		focused: () => focused,
 		rescope: (next) => {
 			scope = next;
@@ -147,8 +147,8 @@ describe('what `@` lists', () => {
 		type(leaf.view, ' @nobody');
 		expect(leaf.names()).toEqual([]);
 		press(leaf.view, 'Enter');
-		expect(leaf.doc.main.body.text).toBe('See x @nobody\n');
-		expect(leaf.doc.main.body.islands ?? []).toEqual([]);
+		expect(leaf.doc.documentCard.body.text).toBe('See x @nobody\n');
+		expect(leaf.doc.documentCard.body.islands ?? []).toEqual([]);
 		leaf.destroy();
 	});
 });
@@ -166,12 +166,12 @@ describe('a pick', () => {
 	it('names a target that had no name, and both go in one undo', () => {
 		const leaf = body(PAPER);
 		type(leaf.view, ' @sun');
-		const before = JSON.stringify(leaf.doc.main.body);
+		const before = JSON.stringify(leaf.doc.documentCard.body);
 		press(leaf.view, 'Enter');
 		expect(leaf.markdown()).toContain(': The Sun, drawn. {#fig:the-sun-drawn}');
 		expect(leaf.markdown()).toMatch(/@fig:the-sun-drawn$/);
 		undo(leaf.view.state, leaf.view.dispatch);
-		expect(JSON.stringify(leaf.doc.main.body)).toBe(before);
+		expect(JSON.stringify(leaf.doc.documentCard.body)).toBe(before);
 		leaf.destroy();
 	});
 
@@ -195,12 +195,12 @@ describe('a pick', () => {
 		cell.dispatch(cell.state.tr.setSelection(Selection.atEnd(cell.state.doc)));
 		type(cell, ' @wor');
 		expect(leaf.names()).toEqual(['Work']);
-		const before = JSON.stringify(leaf.doc.main.body);
+		const before = JSON.stringify(leaf.doc.documentCard.body);
 		press(cell, 'Enter');
 		expect(leaf.markdown()).toContain('{#sec:work}');
 		expect(leaf.markdown()).toContain('x @sec:work |');
 		undo(leaf.view.state, leaf.view.dispatch);
-		expect(JSON.stringify(leaf.doc.main.body)).toBe(before);
+		expect(JSON.stringify(leaf.doc.documentCard.body)).toBe(before);
 		leaf.destroy();
 	});
 });
@@ -220,7 +220,7 @@ describe('the insert menu’s reference', () => {
 		leaf.run('reference');
 		expect(leaf.names()).toEqual(typed);
 		press(leaf.view, 'Escape');
-		expect(leaf.doc.main.body.text).toBe('Work\nSee x @ ');
+		expect(leaf.doc.documentCard.body.text).toBe('Work\nSee x @ ');
 		leaf.destroy();
 	});
 });
@@ -364,7 +364,7 @@ describe('a reference typed out', () => {
 	])('`%s` is one', (typed, markdown) => {
 		const leaf = body('See x');
 		type(leaf.view, ` ${typed}`);
-		expect(leaf.doc.main.body.islands).toHaveLength(1);
+		expect(leaf.doc.documentCard.body.islands).toHaveLength(1);
 		expect(leaf.markdown()).toBe(spelled(markdown));
 		leaf.destroy();
 	});
@@ -377,7 +377,7 @@ describe('a reference typed out', () => {
 	])('`%s` stays text', (typed, source) => {
 		const leaf = body('See x', source);
 		type(leaf.view, ` ${typed}`);
-		expect(leaf.doc.main.body.text).toBe(`See x ${typed}`);
+		expect(leaf.doc.documentCard.body.text).toBe(`See x ${typed}`);
 		leaf.destroy();
 	});
 });

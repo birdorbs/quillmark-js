@@ -26,7 +26,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       notes:
         type: array
@@ -156,7 +156,7 @@ describe('a by-value prose leaf over an external write', () => {
 		const leaf = noteLeaf(mounted);
 
 		paste(leaf, 'Z');
-		expect(mounted.changes.at(-1)?.path).toBe('main.notes');
+		expect(mounted.changes.at(-1)?.path).toBe('document.notes');
 		expect(q.reader(doc).getContentAt({ field: 'notes' }, [0])?.text).toBe('ZFirst note');
 
 		// A replaced state carries no history, so the undo would find nothing to revert.

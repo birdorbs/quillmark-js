@@ -537,10 +537,11 @@ export async function formQuill(source, { name, version }) {
 			name,
 			version,
 			backend: 'acroform',
-			description: `${title}, filled in as its own PDF form`
+			description: `${title}, filled in as its own PDF form`,
+			requires: '>=0.156'
 		},
 		schema: {
-			main: {
+			document: {
 				title,
 				fields
 			}

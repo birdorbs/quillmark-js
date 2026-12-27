@@ -99,7 +99,7 @@ const grouped = () =>
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       classification:
         type: object

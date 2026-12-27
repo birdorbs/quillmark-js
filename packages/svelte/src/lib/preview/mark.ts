@@ -10,8 +10,8 @@ import type { PageSlot } from './paint.js';
 
 const MARK_CLASS = 'qm-preview-mark';
 
-/** `main.body` or a card's: the grammar's own terminal, which no field's name can spell. */
-const BODY = /^(?:main|cards(?:\.[^.[]+)?\[\d+\])\.body$/;
+/** `document.body` or a card's: the grammar's own terminal, which no field's name can spell. */
+const BODY = /^(?:document|cards(?:\.[^.[]+)?\[\d+\])\.body$/;
 
 export function cutMarks(slots: readonly PageSlot[]): void {
 	for (const { el } of slots) {

@@ -369,7 +369,7 @@ async function listed(engine: Engine, catalog: Catalog): Promise<Answer> {
 			.filter((v) => catalog.quills.has(`${name}@${v}`));
 		const newest = catalog.quills.get(`${name}@${versions[0]}`);
 		if (newest === undefined) continue;
-		const title = newest.schema.main.label;
+		const title = newest.schema.document.label;
 		quills.push({
 			name,
 			...(title ? { title } : {}),
@@ -423,7 +423,7 @@ async function described(engine: Engine, catalog: Catalog, asked: string): Promi
 		body: {
 			ok: true,
 			ref,
-			...(quill.schema.main.label ? { title: quill.schema.main.label } : {}),
+			...(quill.schema.document.label ? { title: quill.schema.document.label } : {}),
 			description: quill.metadata.description,
 			backend: quill.backendId,
 			formats: await engine.supportedFormats(quill),

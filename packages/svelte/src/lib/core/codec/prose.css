@@ -710,7 +710,7 @@ li.ProseMirror-selectednode::after {
 }
 
 /* Under a card's title, which is smaller than the document's. */
-.qm-card:not(.qm-main) .ProseMirror h1 {
+.qm-card:not(.qm-document) .ProseMirror h1 {
 	font-size: 1.1875em;
 }
 

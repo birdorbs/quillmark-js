@@ -4,7 +4,7 @@
 // the block schema would offer structure the write refuses (`validation::not_lines`).
 // The leaf runs paragraphs and hard breaks with the full mark set, held over content
 // upstream's `isLines` refuses, and commits content as every `richtext` leaf does. The
-// reference quill declares no such field on its main card, so the schema is built here.
+// reference quill declares no such field on its document card, so the schema is built here.
 import { describe, it, expect } from 'vitest';
 import type { Document } from '@quillmark/wasm';
 import type { EditorView } from 'prosemirror-view';
@@ -21,7 +21,7 @@ quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       memo_for:
         type: richtext

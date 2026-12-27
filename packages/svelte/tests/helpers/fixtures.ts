@@ -55,7 +55,7 @@ export function quill(name: FixtureName = 'showcase'): Quill {
 }
 
 /**
- * The reference quill cut to `fields` of its main card and to `kinds` beside it, over a one-line
+ * The reference quill cut to `fields` of its document card and to `kinds` beside it, over a one-line
  * plate: a mount costs what it draws, so a suite mounts the shapes it is about.
  */
 export function cut(fields: string[], kinds: string[] = []): Quill {
@@ -71,11 +71,11 @@ export function cut(fields: string[], kinds: string[] = []): Quill {
 		if (indent?.length === 2) {
 			kind = key;
 			inFields = false;
-			kept = kind === 'main' || kinds.includes(kind);
-		} else if (kind === 'main' && indent?.length === 4) {
+			kept = kind === 'document' || kinds.includes(kind);
+		} else if (kind === 'document' && indent?.length === 4) {
 			inFields = key === 'fields';
 			kept = true;
-		} else if (kind === 'main' && inFields && indent?.length === 6) kept = fields.includes(key);
+		} else if (kind === 'document' && inFields && indent?.length === 6) kept = fields.includes(key);
 		return kept;
 	});
 	return quillFromYaml(lines.join('\n'));

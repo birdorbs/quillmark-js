@@ -30,7 +30,7 @@ const QUILL_YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     body: {}
     fields:
       photo:
@@ -105,7 +105,7 @@ const stored = (name: string): unknown =>
 	q
 		.reader(doc)
 		.resolve()
-		.main.fields.find((r: ResolvedField) => r.name === name)!.value;
+		.documentCard.fields.find((r: ResolvedField) => r.name === name)!.value;
 const photo = (): unknown => stored('photo');
 
 function choose(scope: HTMLElement, file: File): void {
@@ -236,7 +236,7 @@ describe('a pasted image', () => {
 		doc = q.parse(answering() + '\n![](img-1.png)\n');
 		await store.store(png());
 		const { target, editor } = mountInner(q, doc, { attachments: store });
-		await editor.focusField('main.body');
+		await editor.focusField('document.body');
 		const view = activeView(editor);
 		let at = -1;
 		view.state.doc.descendants((node, pos) => {
@@ -264,7 +264,7 @@ describe('a pasted image', () => {
 		q = quillFromYaml(QUILL_YAML);
 		doc = q.parse(answering() + '\nOne.\n');
 		const { editor } = mountInner(q, doc, { attachments: slow });
-		await editor.focusField('main.body');
+		await editor.focusField('document.body');
 		const view = activeView(editor);
 		const end = view.state.doc.firstChild!.nodeSize - 1;
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));

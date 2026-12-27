@@ -268,7 +268,7 @@ export function proposalsBetween(
 		}
 	};
 
-	diffCard(schemas.main, undefined, base.main, answer.main, undefined);
+	diffCard(schemas.document, undefined, base.documentCard, answer.documentCard, undefined);
 	/** The base's index of each card the answer keeps as it was, by its answer index. */
 	const kept = new Map<number, number>();
 	const removed: number[] = [];

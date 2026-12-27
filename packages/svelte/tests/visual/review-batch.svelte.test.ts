@@ -71,7 +71,7 @@ describe('the drawn report', () => {
 					field: `${doc.pathFor('contact')}.no_such_cell`,
 					after: 'a@b.c'
 				},
-				{ id: 'unknown', field: 'main.no_such_field', after: 1 },
+				{ id: 'unknown', field: 'document.no_such_field', after: 1 },
 				{ id: 'first', field: doc.pathFor('columns'), after: 2 },
 				{ id: 'second', field: doc.pathFor('columns'), after: 3 },
 				over(doc, 'same', first)
@@ -106,8 +106,8 @@ describe('answering by the host', () => {
 		flushSync();
 		expect([...answered].sort()).toEqual(['cols', 'p1', 'p2']);
 		expect(r.events.map((e) => e.action)).toEqual(['accept', 'accept', 'accept']);
-		expect(r.doc.main.body.text).toContain('The first, proposed.');
-		expect(r.doc.main.body.text).toContain('The second, proposed.');
+		expect(r.doc.documentCard.body.text).toContain('The first, proposed.');
+		expect(r.doc.documentCard.body.text).toContain('The second, proposed.');
 		expect(r.doc.getStored('columns')).toBe(2);
 		expect(document.activeElement).toBe(beside);
 		beside.remove();

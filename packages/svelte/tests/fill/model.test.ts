@@ -17,20 +17,20 @@ const cell = (schema: QuillFieldSchema, value?: unknown): Cell => ({ schema, val
 
 describe('the door a box opens by', () => {
 	it('types in place where the typed string is the value', () => {
-		expect(doorOf(text('main.a'), cell({ type: 'text' }))).toEqual({
+		expect(doorOf(text('document.a'), cell({ type: 'text' }))).toEqual({
 			door: 'in-place',
 			typed: 'text'
 		});
-		expect(doorOf(text('main.a'), cell({ type: 'integer?' }))).toEqual({
+		expect(doorOf(text('document.a'), cell({ type: 'integer?' }))).toEqual({
 			door: 'in-place',
 			typed: 'number'
 		});
-		expect(doorOf(text('main.a'), cell({ type: 'date' }))).toEqual({
+		expect(doorOf(text('document.a'), cell({ type: 'date' }))).toEqual({
 			door: 'in-place',
 			typed: 'date'
 		});
 		expect(
-			doorOf(text('main.a'), cell({ type: 'array', items: { type: 'text' } }, ['one', 'two']))
+			doorOf(text('document.a'), cell({ type: 'array', items: { type: 'text' } }, ['one', 'two']))
 		).toEqual({ door: 'in-place', typed: 'lines' });
 	});
 
@@ -40,13 +40,13 @@ describe('the door a box opens by', () => {
 			{ type: 'datetime' },
 			{ type: 'array', items: { type: 'number' } }
 		] as QuillFieldSchema[])
-			expect(doorOf(text('main.a'), cell(schema)).door).toBe('pop-out');
+			expect(doorOf(text('document.a'), cell(schema)).door).toBe('pop-out');
 		const broken = cell({ type: 'array', items: { type: 'text' } }, ['two\nlines']);
-		expect(doorOf(text('main.a'), broken).door).toBe('pop-out');
+		expect(doorOf(text('document.a'), broken).door).toBe('pop-out');
 	});
 
 	it('toggles a checkbox over a boolean, and every radio button', () => {
-		const box: Widget = { field: 'main.a', ...at(0, 700), kind: 'checkbox', checked: false };
+		const box: Widget = { field: 'document.a', ...at(0, 700), kind: 'checkbox', checked: false };
 		expect(doorOf(box, cell({ type: 'boolean' })).door).toBe('toggle');
 		expect(doorOf(box, cell({ type: 'object' })).door).toBe('pop-out');
 		const radio: Widget = { ...box, kind: 'radio', option: 'x' };
@@ -57,7 +57,7 @@ describe('the door a box opens by', () => {
 		expect(doorOf(text(undefined), undefined)).toEqual({ door: 'closed', closed: 'signer' });
 		const vacant = { ...text(undefined), vacant: { card: 'row', ordinal: 0, field: 'name' } };
 		expect(doorOf(vacant, undefined)).toEqual({ door: 'closed', closed: 'vacant' });
-		const signature: Widget = { field: 'main.a', ...at(0, 700), kind: 'signature' };
+		const signature: Widget = { field: 'document.a', ...at(0, 700), kind: 'signature' };
 		expect(doorOf(signature, cell({ type: 'text' }))).toEqual({
 			door: 'closed',
 			closed: 'signature'

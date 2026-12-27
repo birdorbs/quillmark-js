@@ -4,9 +4,9 @@
  two documents gets a surface that names the live handle.
 
  It is a `{#key}`, not a reseed. The state a swap invalidates is not one field:
- composable cards key on session id, the main card is keyed on nothing, and each
+ composable cards key on session id, the document card is keyed on nothing, and each
  prose leaf mounts once per stable leaf key with `createField` closing over the
- `doc` it mounted against — so after an in-place swap the main card's leaves
+ `doc` it mounted against — so after an in-place swap the document card's leaves
  commit to the previous handle. Reseeding by hand means threading a generation
  token through every leaf key and resetting the id state, the commit-error map,
  the active address, the leaf registry, the card refs and any pending scroll,

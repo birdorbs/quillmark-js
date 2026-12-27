@@ -108,14 +108,14 @@ describe('the hold on a body over what no node holds', () => {
 	const held = (value: Content): void => {
 		const doc = example();
 		doc.replace({}, value);
-		const before = JSON.stringify(doc.main.body);
+		const before = JSON.stringify(doc.documentCard.body);
 		const holds: boolean[] = [];
 		const field = body(doc, holds);
 		const view = viewOf(field);
 		expect(holds).toEqual([true]);
 		expect(view.editable).toBe(false);
 		view.dispatch(view.state.tr.insertText('Z', Selection.atStart(view.state.doc).from));
-		expect(JSON.stringify(doc.main.body)).toBe(before);
+		expect(JSON.stringify(doc.documentCard.body)).toBe(before);
 		field.destroy();
 	};
 
@@ -126,16 +126,16 @@ describe('the hold on a body over what no node holds', () => {
 		]) {
 			const doc = example();
 			doc.replace({}, md(markdown));
-			const families = JSON.stringify(doc.main.body.islands);
+			const families = JSON.stringify(doc.documentCard.body.islands);
 			const holds: boolean[] = [];
 			const field = body(doc, holds);
 			const view = viewOf(field);
 			expect(holds, markdown).toEqual([]);
 			expect(view.editable).toBe(true);
 			view.dispatch(view.state.tr.insertText('Z', 1));
-			expect(doc.main.body.text).toBe(md(`Z${markdown}`).text);
-			expect(doc.main.body.marks).toEqual(md(`Z${markdown}`).marks);
-			expect(JSON.stringify(doc.main.body.islands)).toBe(families);
+			expect(doc.documentCard.body.text).toBe(md(`Z${markdown}`).text);
+			expect(doc.documentCard.body.marks).toEqual(md(`Z${markdown}`).marks);
+			expect(JSON.stringify(doc.documentCard.body.islands)).toBe(families);
 			field.destroy();
 		}
 	});
@@ -314,7 +314,7 @@ describe('a default the leaf holds', () => {
 describe('anchor insertion', () => {
 	/** The `anchor` identity marks of the stored body content, `id` lifted out of `attrs`. */
 	function bodyAnchors(doc: Document): { id: string; start: number; end: number }[] {
-		return doc.main.body.anchors ?? [];
+		return doc.documentCard.body.anchors ?? [];
 	}
 
 	it('a duplicate id is a no-op; removeAnchor drops the anchor', () => {
@@ -332,7 +332,7 @@ describe('anchor insertion', () => {
 		const doc = example();
 		const field = createField({ doc, quill: quill(), addr: {}, container: mount() });
 		const view = viewOf(field);
-		const text = doc.main.body.text;
+		const text = doc.documentCard.body.text;
 		field.insertAnchor('a1', 2, 5);
 		view.dispatch(view.state.tr.delete(2, 8));
 		view.dispatch(view.state.tr.insertText('X', 1));
@@ -340,7 +340,7 @@ describe('anchor insertion', () => {
 		undo(view.state, view.dispatch);
 		expect(bodyAnchors(doc)).toEqual([]);
 		undo(view.state, view.dispatch);
-		expect(doc.main.body.text).toBe(text);
+		expect(doc.documentCard.body.text).toBe(text);
 		expect(bodyAnchors(doc)).toEqual([{ id: 'a1', start: 2, end: 5 }]);
 		field.destroy();
 	});
@@ -378,7 +378,7 @@ describe('the empty-leaf ghost', () => {
 	const ghostOf = (f: FieldController): string | null =>
 		viewOf(f).dom.querySelector('.qm-prose-placeholder')?.getAttribute('data-placeholder') ?? null;
 
-	/** A freshly added card's body: empty, which the seeded main body is not.
+	/** A freshly added card's body: empty, which the seeded document body is not.
 	 *  This is the very leaf the fallback exists for. */
 	function emptyBodyDoc(): Document {
 		const q = quill();
@@ -435,12 +435,12 @@ describe('an island edit on the op path', () => {
 		const view = viewOf(field);
 		field.insertAnchor('a1', 2);
 		view.dispatch(view.state.tr.delete(islandPos(view), islandPos(view) + 1));
-		expect(doc.main.body.islands ?? []).toHaveLength(0);
+		expect(doc.documentCard.body.islands ?? []).toHaveLength(0);
 		undo(view.state, view.dispatch);
 		// The island comes back with its id, and the field's anchor is still there.
-		expect(doc.main.body.text).toBe(md(TABLE_MD).text);
-		expect(doc.main.body.islands?.map((i) => i.id)).toEqual(['isl-0']);
-		expect(doc.main.body.anchors?.map((a) => a.id)).toEqual(['a1']);
+		expect(doc.documentCard.body.text).toBe(md(TABLE_MD).text);
+		expect(doc.documentCard.body.islands?.map((i) => i.id)).toEqual(['isl-0']);
+		expect(doc.documentCard.body.anchors?.map((a) => a.id)).toEqual(['a1']);
 		field.destroy();
 	});
 });

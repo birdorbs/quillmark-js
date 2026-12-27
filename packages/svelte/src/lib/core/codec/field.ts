@@ -315,6 +315,9 @@ export interface FieldController {
 	/** Place the caret at the text nearest a viewport point, the point first brought inside
 	 *  the editable: a press in the margin around it lands where a press on its edge would. */
 	setCaretAt(x: number, y: number): void;
+	/** Focus the leaf with all its text selected, so what is typed replaces it. `scroll: false` leaves
+	 *  the page where it is, for a caller moving it. */
+	selectAll(how?: { scroll?: boolean }): void;
 	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
 	 *  over a table, a picture or a display equation the leaf begins with. */
 	setCaretFirst(): void;
@@ -403,6 +406,18 @@ export interface FieldController {
 	selectionRange(): { from: number; to: number };
 	destroy(): void;
 }
+
+/** Two presses this close are one double press. */
+export const DOUBLE_TAP_MS = 500;
+
+/** When each selection the editor made was made. */
+const offered = new WeakMap<Selection, number>();
+/** Whether the editor made `selection` to be typed over ({@link FieldController.selectAll}), and the
+ *  writer has not touched it. */
+export const isOffered = (selection: Selection): boolean => offered.has(selection);
+/** Whether a press now is the second of the double press that made `selection`. */
+export const justOffered = (selection: Selection): boolean =>
+	performance.now() - (offered.get(selection) ?? -Infinity) < DOUBLE_TAP_MS;
 
 /**
  * The ProseMirror handles a chrome surface reaches a mounted leaf through; not part of {@link
@@ -1312,6 +1327,14 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			// `preventScroll` and an unflagged landing leaves the caret off screen.
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+		},
+		selectAll({ scroll = true } = {}): void {
+			const { doc } = view.state;
+			view.focus();
+			const all = TextSelection.between(Selection.atStart(doc).$from, Selection.atEnd(doc).$to);
+			offered.set(all, performance.now());
+			const tr = view.state.tr.setSelection(all);
+			view.dispatch(scroll ? tr.scrollIntoView() : tr);
 		},
 		setCaretFirst(): void {
 			const { doc, schema: s } = view.state;

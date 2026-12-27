@@ -1,4 +1,4 @@
-# A Typesetting System to Untangle the Scientific Writing Process
+# document :: A Typesetting System to Untangle the Scientific Writing Process
 
 ~~~yaml
 $quill: paper@0.2

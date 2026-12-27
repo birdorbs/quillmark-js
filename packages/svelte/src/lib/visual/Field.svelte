@@ -21,9 +21,9 @@
 	export interface FieldHeading {
 		/** Its accessible name. */
 		label: string;
-		/** What a blank one draws in its place. */
+		/** What a blank one draws in its place. Nothing of it prints. */
 		standIn: string;
-		/** The stand-in is what the page prints there. */
+		/** The page prints the title. */
 		prints: boolean;
 		/** The kind of card it titles, drawn over it. */
 		kind?: string;
@@ -707,7 +707,7 @@
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 	}
-	/* A name that never prints is lighter than one that does. */
+	/* The kind's name on a card whose title the page does not print. */
 	.qm-field-unprinted :global(.qm-prose-placeholder::after) {
 		font-weight: normal;
 	}

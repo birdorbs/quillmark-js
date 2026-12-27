@@ -29,7 +29,7 @@ import {
 	COMPANIONS,
 	ID,
 	KIND,
-	MAIN,
+	DOCUMENT_ROOT,
 	SESSION,
 	TITLE,
 	canonical,
@@ -50,8 +50,10 @@ export type CardOp =
 	| { op: 'remove'; at: number }
 	| { op: 'move'; from: number; to: number };
 
-/** A card by its place in the Document: the main card, or a composable card's index. */
-export type CardRef = 'main' | number;
+/** A card by its place in the Document: the document card, or a composable card's index. */
+export type CardRef = 'document' | number;
+
+const DOCUMENT = 'document';
 
 /** What a remote transaction moved in the Document, already applied there. */
 export interface RemoteChange {
@@ -132,20 +134,20 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 
 	const report = (error: unknown) => opts.onError?.(error);
 	let leader = opts.leader;
-	const nameOf = (c: CardRef): string => (c === MAIN ? MAIN : ids[c]);
+	const nameOf = (c: CardRef): string => (c === DOCUMENT ? DOCUMENT_ROOT : ids[c]);
 	const addrOf = (c: CardRef, field?: string): Addr => ({
-		...(c === MAIN ? {} : { card: c }),
+		...(c === DOCUMENT ? {} : { card: c }),
 		...(field === undefined ? {} : { field })
 	});
-	const cardOf = (c: CardRef): Card => (c === MAIN ? doc.main : doc.card(c));
+	const cardOf = (c: CardRef): Card => (c === DOCUMENT ? doc.documentCard : doc.card(c));
 	/** `addr` naming its card by `$id`, as a content write takes it. */
 	const writeAddr = (addr: Addr): Addr =>
 		typeof addr.card === 'number' ? { ...addr, card: doc.cardId(addr.card) } : addr;
 	const schemaOf = (c: CardRef, kind?: string): QuillCardSchema | undefined =>
-		c === MAIN ? schemas.main : kindSchema(kind ?? doc.card(c).kind);
+		c === DOCUMENT ? schemas.document : kindSchema(kind ?? doc.card(c).kind);
 	const kindSchema = (kind: string): QuillCardSchema | undefined =>
 		Object.hasOwn(schemas, kind) ? schemas[kind] : undefined;
-	const refs = (): CardRef[] => [MAIN, ...ids.map((_, i) => i)];
+	const refs = (): CardRef[] => [DOCUMENT, ...ids.map((_, i) => i)];
 
 	/** The form `schema` declares for field `name`; a title is content on every kind, and an
 	 *  undeclared field is a value. */
@@ -223,9 +225,9 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	/**
 	 * Write `content`, the projection of `root`, over the field at `addr`. `replace` keeps the
 	 * codec and each block id no edit can give, so a value that lands otherwise is stored whole as
-	 * the projection with the landed value's anchors. A main body cannot be: one that still differs
-	 * is named in `reminted`, to be written back to Y. Returns the change the write made to the
-	 * field's text, none for one stored whole.
+	 * the projection with the landed value's anchors. The document card's body cannot be: one that
+	 * still differs is named in `reminted`, to be written back to Y. Returns the change the write
+	 * made to the field's text, none for one stored whole.
 	 */
 	function land(
 		root: string,
@@ -245,7 +247,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		return applied && deltaOf(applied);
 	}
 
-	/** Store `content` whole at `addr`; `false` for the main body, which only `replace` writes. */
+	/** Store `content` whole at `addr`; `false` for the document card's body, which only
+	 *  `replace` writes. */
 	function storeWhole(addr: Addr, content: Content): boolean {
 		if (addr.field !== undefined) {
 			doc.unchecked.storeField(addr, content);
@@ -327,8 +330,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		if (held.has(name)) return;
 		const card = cardOf(c);
 		const map = ydoc.getMap<unknown>(name);
-		if (c !== MAIN && map.get(KIND) !== card.kind) map.set(KIND, card.kind);
-		if (c !== MAIN && map.get(ID) !== card.id) map.set(ID, card.id);
+		if (c !== DOCUMENT && map.get(KIND) !== card.kind) map.set(KIND, card.kind);
+		if (c !== DOCUMENT && map.get(ID) !== card.id) map.set(ID, card.id);
 		const schema = schemaOf(c, card.kind);
 		pushContent(contentRoot(name), addrOf(c), card.body, renames);
 
@@ -425,7 +428,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			(id): id is string =>
 				typeof id === 'string' &&
 				CARD_NAME.test(id) &&
-				id !== MAIN &&
+				id !== DOCUMENT_ROOT &&
 				typeof ydoc.getMap(id).get(KIND) === 'string'
 		);
 	}
@@ -556,7 +559,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		const map = ydoc.getMap<unknown>(name);
 		let moved = false;
 		const kind = map.get(KIND);
-		if (c !== MAIN && typeof kind === 'string' && kind !== doc.card(c).kind) {
+		if (c !== DOCUMENT && typeof kind === 'string' && kind !== doc.card(c).kind) {
 			const was = doc.card(c);
 			try {
 				doc.removeCard(c);
@@ -700,7 +703,11 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		}
 	};
 
-	if (ydoc.getMap(SESSION).has('quill') || order.length > 0 || ydoc.getMap(MAIN).size > 0) {
+	if (
+		ydoc.getMap(SESSION).has('quill') ||
+		order.length > 0 ||
+		ydoc.getMap(DOCUMENT_ROOT).size > 0
+	) {
 		// Adopt the Y ids by position where the kinds line up, so the cards keep what has no Y
 		// form (comments, other `$ext` namespaces, anchors), and project the rest in.
 		// Cards that do not line up are the Document's own and leave, so the list is Y's alone.

@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import type { Addr, Change, Content, Document, Quill } from '@quillmark/wasm';
 import type { CardOp } from '../src/document.js';
 import { project } from '../src/project.js';
-import { CARDS, MAIN, contentRoot, contentTypes, readField } from '../src/shape.js';
+import { CARDS, DOCUMENT_ROOT, contentRoot, contentTypes, readField } from '../src/shape.js';
 import { withoutAnchors } from '../src/write.js';
 import {
 	core,
@@ -186,7 +186,7 @@ function contentEdit(r: Rng, rt: Content): Change | Write | undefined {
 /** The content fields `p`'s cards declare, where a random edit lands. */
 function contentAddrs(q: Quill, p: Peer): Addr[] {
 	const out: Addr[] = [{}];
-	for (const [name, f] of Object.entries(q.schema.main.fields))
+	for (const [name, f] of Object.entries(q.schema.document.fields))
 		if (f.type === 'richtext') out.push({ field: name });
 	p.doc.cards.forEach((c, i) => {
 		out.push({ card: i });
@@ -199,7 +199,7 @@ function contentAddrs(q: Quill, p: Peer): Addr[] {
 /** Every content root Y holds for `p`: each card's body, and each field its map marks `@f`
  *  as content, whatever the card's kind declares. */
 function contentRoots(p: Peer): { addr: Addr; card: string; root: string }[] {
-	const names = ['main', ...p.binding.ids];
+	const names = [DOCUMENT_ROOT, ...p.binding.ids];
 	return names.flatMap((card, k) => {
 		const at: Addr = k ? { card: k - 1 } : {};
 		const out = [{ addr: at, card, root: contentRoot(card) }];
@@ -217,7 +217,7 @@ function contentRoots(p: Peer): { addr: Addr; card: string; root: string }[] {
 /** One random local edit on `p`, pushed; whether anything landed. */
 function edit(r: Rng, q: Quill, p: Peer): boolean {
 	const doc = p.doc;
-	const kinds = Object.keys(q.schema).filter((k) => k !== 'main');
+	const kinds = Object.keys(q.schema).filter((k) => k !== 'document');
 	let op: CardOp | undefined;
 	try {
 		switch (
@@ -340,16 +340,16 @@ const MALFORMED = ['path', 'kind', 'meta', 'id', 'island', 'slot', 'container', 
  *  shared type or a value JSON has no form of inside a record, and a name that is another root's. */
 const SHAPELESS = ['embed', 'foreign', 'type', 'cards', 'key', 'value'] as const;
 /** Entries of `$cards` that name no card, two of them roots of another shape. */
-const BAD_CARD = [7, null, { a: 1 }, '', CARDS, MAIN, `${MAIN}/$body`, 'nobody'];
+const BAD_CARD = [7, null, { a: 1 }, '', CARDS, DOCUMENT_ROOT, `${DOCUMENT_ROOT}/$body`, 'nobody'];
 /** Keys of a card's map that name no field, though each is a content root's name. */
 const BAD_KEY = ['@$body', '@$body#block0', '@$body#containers', '@', '@@x', '/'];
 type Hostile = (typeof MISPLACED)[number] | (typeof MALFORMED)[number] | (typeof SHAPELESS)[number];
 
-/** The main card and each composable card `ydoc` lists. */
+/** The document card and each composable card `ydoc` lists. */
 function cardsOf(ydoc: Y.Doc): string[] {
 	const listed = ydoc.getArray<unknown>(CARDS).toArray();
 	return [
-		MAIN,
+		DOCUMENT_ROOT,
 		...listed.filter(
 			(c): c is string => typeof c === 'string' && !BAD_CARD.includes(c) && ydoc.getMap(c).size > 0
 		)

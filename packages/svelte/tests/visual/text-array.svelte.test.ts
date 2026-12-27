@@ -93,7 +93,7 @@ describe('an array of `text`', () => {
 		q.writer(doc).set('errata', ['abcdef', 'ghi']);
 		const { target, editor } = mountEditor(q, doc);
 
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Enter', { cancelable: true });
 		await settle();
@@ -110,7 +110,7 @@ describe('an array of `text`', () => {
 		q.writer(doc).set('errata', ['abc', 'def', 'ghi']);
 		const { target, editor } = mountEditor(q, doc);
 
-		await editor.setCaret({ field: 'main.errata[1]', pos: 0, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[1]', pos: 0, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[1], 'Backspace', { cancelable: true });
 		await settle();
@@ -121,7 +121,7 @@ describe('an array of `text`', () => {
 		expect(sel?.anchorNode?.textContent).toBe('abcdef');
 		expect(sel?.anchorOffset).toBe(3);
 		// The first line has nothing above it to join.
-		await editor.setCaret({ field: 'main.errata[0]', pos: 0, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 0, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Backspace', { cancelable: true });
 		await settle();
@@ -133,7 +133,7 @@ describe('an array of `text`', () => {
 		q.writer(doc).set('errata', ['abc', 'def']);
 		const { target, editor } = mountEditor(q, doc);
 
-		await editor.setCaret({ field: 'main.errata[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.errata[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target)[0], 'Delete', { cancelable: true });
 		await settle();
@@ -191,7 +191,7 @@ Body.
 		const { target, editor } = mountEditor(q, doc);
 		const keywords = () => leaves(target, 'Keywords');
 
-		await editor.setCaret({ field: 'main.keywords[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.keywords[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(keywords()[0], 'Enter', { cancelable: true });
 		await settle();

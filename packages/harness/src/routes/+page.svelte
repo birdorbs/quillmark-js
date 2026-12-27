@@ -296,8 +296,8 @@
 				doc.unchecked.insertCard({ kind: 'legacy_kind', body: 'Trapped legacy body.' });
 			}
 			if (params.has('tips')) {
-				const { MAIN_CARD_ADDR } = await import('@quillmark/wasm');
-				patchEditorExt(doc, MAIN_CARD_ADDR, {
+				const { DOCUMENT_CARD_ADDR } = await import('@quillmark/wasm');
+				patchEditorExt(doc, DOCUMENT_CARD_ADDR, {
 					tips: [
 						'Press **Tab** to move on.',
 						'Run `npm run dev` for the harness.',
@@ -530,7 +530,7 @@
 	}
 
 	// A toggle, not a trip: the stand-in is merged at every compile, so a one-way press
-	// would pin it to `main.title` for the life of the open.
+	// would pin it to `document.title` for the life of the open.
 	function toggleDiagnostics(): void {
 		injected = injected.length
 			? []
@@ -538,7 +538,7 @@
 					{
 						severity: 'error',
 						message: 'External test error on title',
-						path: 'main.title'
+						path: 'document.title'
 					}
 				];
 		ws?.wrote(true);

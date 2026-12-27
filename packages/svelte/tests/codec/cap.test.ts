@@ -18,7 +18,7 @@ quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       code:
         type: text
@@ -74,7 +74,8 @@ function leaf(doc: Document, name: Leaf): FieldController {
 function overLength(doc: Document, name: Leaf): unknown {
 	return q
 		.validate(doc)
-		.find((d) => d.code === 'validation::over_length' && d.path === `main.${name}`)?.args?.actual;
+		.find((d) => d.code === 'validation::over_length' && d.path === `document.${name}`)?.args
+		?.actual;
 }
 
 describe('typing', () => {

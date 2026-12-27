@@ -119,14 +119,14 @@ describe('a block leaf reads markdown text', () => {
 	it('a paste as plain text keeps the markdown as text', () => {
 		const { doc, field, view } = body();
 		view.pasteText('- Purpose\n- Action', pasteEvent());
-		expect(doc.main.body.text).toBe('para\n- Purpose\n- Action');
-		expect(depthsOf(doc.main.body).every((d) => d === 0)).toBe(true);
+		expect(doc.documentCard.body.text).toBe('para\n- Purpose\n- Action');
+		expect(depthsOf(doc.documentCard.body).every((d) => d === 0)).toBe(true);
 		field.destroy();
 	});
 });
 
 // The reference quill declares no block `richtext` field beside a `shape: lines`
-// `text` on the main card, so the four leaves are built here.
+// `text` on the document card, so the four leaves are built here.
 describe('only a block leaf reads it', () => {
 	const q = quillFromYaml(`
 quill:
@@ -137,7 +137,7 @@ quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       notes:
         type: richtext

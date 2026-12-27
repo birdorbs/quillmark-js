@@ -30,7 +30,7 @@ function threeRows(): Document {
 const order = (q: Quill, doc: Document) =>
 	(q.reader(doc).get('revisions') as Array<{ note: string }>).map((r) => r.note);
 
-const revisions = (target: HTMLElement) => openField(target, q.schema.main, 'revisions');
+const revisions = (target: HTMLElement) => openField(target, q.schema.document, 'revisions');
 const rows = (arr: HTMLElement) => [...arr.querySelectorAll<HTMLElement>('.qm-element')];
 const handle = (arr: HTMLElement, k: number) =>
 	rows(arr)[k].querySelector<HTMLElement>('.qm-row-handle')!;
@@ -73,7 +73,7 @@ describe('reorder on an object row', () => {
 
 		dragHandle(grip, [20, 70, 120]);
 		expect(order(q, doc)).toEqual(['B', 'C', 'A']);
-		expect(mounted.changes.at(-1)).toMatchObject({ source: 'field', path: 'main.revisions' });
+		expect(mounted.changes.at(-1)).toMatchObject({ source: 'field', path: 'document.revisions' });
 		// Just past either end lands at that end.
 		layOut(arr);
 		dragHandle(handle(arr, 2), [120, -10]);
@@ -188,7 +188,7 @@ describe('reorder on an object row', () => {
 		const mounted = mountEditor(q, doc);
 		// `contributors` is a table, `authors` is `text[]` and `keywords` `richtext[]`.
 		for (const name of ['contributors', 'authors', 'keywords']) {
-			const f = openField(mounted.target, q.schema.main, name);
+			const f = openField(mounted.target, q.schema.document, name);
 			const lines = [
 				...f.querySelectorAll<HTMLElement>(
 					'.qm-array-rows > .qm-array-row, .qm-array-table-scroller > .qm-array-row'
@@ -204,7 +204,7 @@ describe('reorder on an object row', () => {
 			expect(grip.getAttribute('aria-hidden')).toBe('true');
 			dragHandle(grip, [20, 50 * (lines.length - 1) + 20]);
 			expect(q.reader(doc).get(name)).toEqual([...before.slice(1), before[0]]);
-			expect(mounted.changes.at(-1)).toMatchObject({ path: `main.${name}` });
+			expect(mounted.changes.at(-1)).toMatchObject({ path: `document.${name}` });
 		}
 	});
 });

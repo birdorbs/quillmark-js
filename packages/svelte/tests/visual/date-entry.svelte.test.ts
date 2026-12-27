@@ -19,7 +19,7 @@ const Q = quillFromYaml(`quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       due: { type: date }
       box:
@@ -82,10 +82,10 @@ describe('a day its month lacks', () => {
 		const { dated } = open('due: 2025-12-25', { onFieldErrors: (fields) => reports.push(fields) });
 		typeDate(dated, '02312026');
 		leave();
-		expect(reports).toEqual([['main.due']]);
+		expect(reports).toEqual([['document.due']]);
 		typeDate(dated, '03');
 		leave();
-		expect(reports).toEqual([['main.due'], []]);
+		expect(reports).toEqual([['document.due'], []]);
 	});
 
 	it('is mended by its month, its day or its year', () => {

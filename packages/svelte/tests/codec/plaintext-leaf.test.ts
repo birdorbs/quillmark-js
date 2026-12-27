@@ -24,7 +24,7 @@ quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       note:
         type: text

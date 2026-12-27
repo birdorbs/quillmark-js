@@ -178,7 +178,7 @@ describe('a mark over an inline island', () => {
 	])('%s survives an edit elsewhere in the field', (_name, start, end) => {
 		const at = leaf(over(start, end));
 		at.view.dispatch(at.view.state.tr.insertText('.', at.view.state.doc.content.size - 1));
-		const { marks } = at.doc.main.body;
+		const { marks } = at.doc.documentCard.body;
 		expect(marks).toEqual(over(start, end).marks);
 		at.field.destroy();
 	});
@@ -186,13 +186,13 @@ describe('a mark over an inline island', () => {
 
 /** The body's anchors as the text each stands on, `''` for a point. */
 const comments = (doc: Document): Record<string, string> => {
-	const { text, anchors = [] } = doc.main.body;
+	const { text, anchors = [] } = doc.documentCard.body;
 	return Object.fromEntries(anchors.map((a) => [a.id, text.slice(a.start, a.end)]));
 };
 
 /** Comment on `text` in the leaf's body. */
 function comment(at: { doc: Document; field: FieldController }, id: string, text: string): void {
-	const start = at.doc.main.body.text.indexOf(text);
+	const start = at.doc.documentCard.body.text.indexOf(text);
 	at.field.insertAnchor(id, start, start + text.length);
 }
 
@@ -222,14 +222,14 @@ describe('a comment goes with the block a key moves', () => {
 		comment(l, 'c2', 'two');
 		if (markdown.includes('three')) comment(l, 'c3', 'three');
 		const before = comments(l.doc);
-		const was = l.doc.main.body.text;
+		const was = l.doc.documentCard.body.text;
 		const shape = l.view.state.doc.toString();
 		caret(l, at, edge);
 		press(l.view, key, init);
 		expect(l.view.state.doc.toString()).not.toBe(shape);
 		expect(comments(l.doc)).toEqual(before);
 		press(l.view, 'z', { ctrlKey: true });
-		expect(l.doc.main.body.text).toBe(was);
+		expect(l.doc.documentCard.body.text).toBe(was);
 		expect(comments(l.doc)).toEqual(before);
 		press(l.view, 'y', { ctrlKey: true });
 		expect(comments(l.doc)).toEqual(before);
@@ -245,7 +245,7 @@ describe('a comment id stands once', () => {
 		at.view.dispatch(at.view.state.tr.delete(1, 7));
 		comment(at, 'c1', 'beta');
 		press(at.view, 'z', { ctrlKey: true });
-		expect(at.doc.main.body.text).toBe('alpha beta');
+		expect(at.doc.documentCard.body.text).toBe('alpha beta');
 		expect(comments(at.doc)).toEqual({ c1: 'beta' });
 		typed(at);
 	});
@@ -275,11 +275,11 @@ describe('a comment id stands once', () => {
 		at.view.someProp('transformPasted', (f) => void (landed = f(landed, at.view, false)));
 		at.view.dispatch(state.tr.insert(state.doc.content.size, landed.content));
 		expect(at.lost).toEqual([]);
-		expect(at.doc.main.body.islands).toMatchObject([
+		expect(at.doc.documentCard.body.islands).toMatchObject([
 			{ id: 'isl-0', slots: { s0: { anchors: [{ id: 'c1' }] } } },
 			{ slots: { s0: { text: 'head' } } }
 		]);
-		expect(at.doc.main.body.islands![1]!.slots!.s0).not.toHaveProperty('anchors');
+		expect(at.doc.documentCard.body.islands![1]!.slots!.s0).not.toHaveProperty('anchors');
 		at.field.destroy();
 	});
 });

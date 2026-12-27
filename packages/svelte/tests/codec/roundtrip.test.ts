@@ -261,7 +261,7 @@ describe('generative keymap → lower → apply', () => {
 			const source = genMarkdown(r);
 			const doc = freshDoc();
 			doc.replace({}, md(source));
-			let stored = doc.main.body;
+			let stored = doc.documentCard.body;
 			let state = EditorState.create({
 				doc: decode(stored, blockSchema),
 				plugins: [linebreakPlugin(), figurePlugin()]
@@ -274,7 +274,7 @@ describe('generative keymap → lower → apply', () => {
 				const optimistic = normalize(projected);
 				const change = lower(stored, projected);
 				if (change) doc.apply({}, change);
-				stored = doc.main.body;
+				stored = doc.documentCard.body;
 				// (2) the store is what the writer is looking at, up to the ids `diff`
 				// gives what it opens.
 				expect(contentEqual(unnamed(stored), unnamed(optimistic)), where).toBe(true);

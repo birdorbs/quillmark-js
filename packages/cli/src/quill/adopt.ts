@@ -127,6 +127,7 @@ function quillYaml(
 		const home = [listed.homepage, listed.repository].find((url) => /^https?:\/\//.test(url ?? ''));
 		quill.push(`homepage: ${yaml(home ?? `https://typst.app/universe/package/${listed.name}`)}`);
 	}
+	quill.push('requires: ">=0.156"');
 	return [
 		'quill:',
 		...quill.map((line) => `  ${line}`),
@@ -135,7 +136,7 @@ function quillYaml(
 		`  plate_file: ${yaml(plate)}`,
 		'',
 		'schema:',
-		'  main:',
+		'  document:',
 		'    description: The plate renders the project as it is; no field fills it yet.',
 		''
 	].join('\n');

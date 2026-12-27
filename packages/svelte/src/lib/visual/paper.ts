@@ -6,7 +6,7 @@ import type { Bibliography } from '../core/codec/index.js';
 const KEY = Symbol('qm-paper');
 
 export interface Paper {
-	/** The main card's bibliography; absent where the quill declares none. */
+	/** The document card's bibliography; absent where the quill declares none. */
 	readonly bibliography: Bibliography | undefined;
 	/** The keys the engine reported as naming nothing, of the references in the leaf `key`. */
 	unresolved(key: string): ReadonlySet<string> | undefined;

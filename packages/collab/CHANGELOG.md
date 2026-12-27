@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+For Quillmark 0.156, which it now requires.
+
+**The document card's place in a `RemoteChange` is `'document'`**, where it was `'main'`. A room's log keeps its form, so an open room carries over. Everyone in a room needs the quill under one name and version, so keep a quill's version when you rename its `main:`.
+
+A room opened from a document last saved by Quillmark 0.154 or earlier writes in the titles it left to its quill's default.
+
 ## v0.11.0 - 2026-12-26
 
 For Quillmark 0.155, which it now requires.

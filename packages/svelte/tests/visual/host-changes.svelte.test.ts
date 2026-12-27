@@ -48,7 +48,7 @@ describe('changes the host made', () => {
 		doc.apply({}, { steps: [{ splice: { at: 0, insert: 'Remote ' } }] });
 		editor.applyExternal(doc.pathFor({}), delta);
 		flushSync();
-		expect(leaf(target, 'main:$body').textContent?.startsWith('Remote ')).toBe(true);
+		expect(leaf(target, 'document:$body').textContent?.startsWith('Remote ')).toBe(true);
 		expect(changes).toEqual([]);
 	});
 

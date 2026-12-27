@@ -6,6 +6,7 @@ quill:
   backend: typst
   description: A one-page letter to make your own
   license: CC0-1.0
+  requires: ">=0.156"
 
 typst:
   plate_file: plate.typ
@@ -14,7 +15,7 @@ typst:
 # in yet, prints. Its `example:` fills the example document, which `serve`
 # opens on and `check` renders; it never prints anywhere else.
 schema:
-  main:
+  document:
     label: Letter
     description: A letter from one person to another.
     body:

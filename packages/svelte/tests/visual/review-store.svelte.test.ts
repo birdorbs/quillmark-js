@@ -14,9 +14,9 @@ afterEach(() => void vi.useRealTimers());
 
 // Two proposals in the body's leaf, and one under the title's control.
 const ITEMS: ReviewItem[] = [
-	{ id: 'first', field: 'main.body', replace: ['b0'], after: 'Now.' },
-	{ id: 'title', field: 'main.title', before: 'Old', after: 'New' },
-	{ id: 'proposal', field: 'main.body', insert: 'end', after: 'New.' }
+	{ id: 'first', field: 'document.body', replace: ['b0'], after: 'Now.' },
+	{ id: 'title', field: 'document.title', before: 'Old', after: 'New' },
+	{ id: 'proposal', field: 'document.body', insert: 'end', after: 'New.' }
 ];
 
 function store(
@@ -36,7 +36,9 @@ function store(
 		leafFor: (path) => path,
 		valueAt: () => undefined,
 		nested: () => undefined,
-		layout: () => [{ key: 'main', leaves: [{ key: 'main.title' }, { key: 'main.body' }] }],
+		layout: () => [
+			{ key: 'document', leaves: [{ key: 'document.title' }, { key: 'document.body' }] }
+		],
 		listedCards: () => cards.listed,
 		liveCards: () => live,
 		cardFor: () => undefined,
@@ -56,7 +58,7 @@ function store(
 		},
 		answered: (id, order) => answered.push(order ? [id, order] : [id])
 	});
-	review.drew('main.body', { ids: ['first', 'proposal'], outdated: [], undrawn: [] });
+	review.drew('document.body', { ids: ['first', 'proposal'], outdated: [], undrawn: [] });
 	return {
 		review,
 		answers,
@@ -126,15 +128,15 @@ describe('an answer', () => {
 			['proposal', 'dismiss'],
 			['title', 'accept']
 		]);
-		expect(review.textAt('main.body').map((item) => item.id)).toEqual(['first']);
-		expect(review.at('main.title')).toEqual({});
+		expect(review.textAt('document.body').map((item) => item.id)).toEqual(['first']);
+		expect(review.at('document.title')).toEqual({});
 
 		list([...ITEMS]);
-		expect(review.textAt('main.body').map((item) => item.id)).toEqual(['first']);
+		expect(review.textAt('document.body').map((item) => item.id)).toEqual(['first']);
 		list(ITEMS.slice(0, 2));
-		expect(review.textAt('main.body').map((item) => item.id)).toEqual(['first']);
+		expect(review.textAt('document.body').map((item) => item.id)).toEqual(['first']);
 		list(ITEMS);
-		expect(review.textAt('main.body').map((item) => item.id)).toEqual(['first', 'proposal']);
+		expect(review.textAt('document.body').map((item) => item.id)).toEqual(['first', 'proposal']);
 	});
 });
 
@@ -199,8 +201,8 @@ describe('a batch of answers', () => {
 
 const proposal = (before?: unknown): FieldProposal =>
 	before === undefined
-		? { id: 'p', field: 'main.list[0]' }
-		: { id: 'p', field: 'main.list[0]', before };
+		? { id: 'p', field: 'document.list[0]' }
+		: { id: 'p', field: 'document.list[0]', before };
 
 describe('a member a proposal read', () => {
 	it('is found at its index, else at the nearest index holding it', () => {

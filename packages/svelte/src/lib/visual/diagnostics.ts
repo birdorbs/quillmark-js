@@ -19,7 +19,7 @@
 //      routed by `.path` like #1.
 //
 // Field-key space. Two addressing schemes meet here: producers #1/#3 speak the
-// canonical `DocPath` string (`main.<field>` / `main.body` /
+// canonical `DocPath` string (`document.<field>` / `document.body` /
 // `cards.<kind>[<i>].<field>`, `<i>` the absolute document-array index:
 // `Diagnostic.path`, `ContentHit.field`, and `FieldRegion.field` all share this
 // one grammar). Routing runs on the boundary's own `parseDocPath`, not a
@@ -34,7 +34,7 @@ import { nearestAddrForFieldPath, nestedAddrForFieldPath } from '../core/address
 
 /** A field's routing address, and `core/`'s `Addr` structurally: an `Addr` is a
  * positional `FieldKey`, so `nearestAddrForFieldPath` is the path→key walk and
- * routing carries no second copy of the grammar. `card` is `undefined` for the main
+ * routing carries no second copy of the grammar. `card` is `undefined` for the document
  * card; a composable card slot is a stable session id (the editor's own bookkeeping)
  * once resolved, or an absolute document-array index straight off a parsed `DocPath`
  * (resolve via {@link resolveCardKey} before merging with id-keyed sources). `field`
@@ -46,7 +46,7 @@ export interface FieldKey {
 
 /** Canonical string key for a `FieldKey`: the routing `Map`'s key space. */
 export function fieldKeyToString(k: FieldKey): string {
-	return `${k.card ?? 'main'}:${k.field ?? '$body'}`;
+	return `${k.card ?? 'document'}:${k.field ?? '$body'}`;
 }
 
 /**
@@ -54,7 +54,7 @@ export function fieldKeyToString(k: FieldKey): string {
  * `addrForFieldPath`) to the editor's stable-id keying using the live `cardIds`
  * array: re-resolved fresh on every call (never cached), the same "resolve only
  * at the point of use" discipline `cardIndexOf` applies to writes (INVARIANTS
- * §"The address is the spine"). A key already id-keyed (`card` a string) or main
+ * §"The address is the spine"). A key already id-keyed (`card` a string) or the document
  * (`card` undefined) passes through unchanged. `undefined` when the index is out
  * of the current card array: the diagnostic is dropped rather than mis-routed.
  */
@@ -76,7 +76,7 @@ export interface RoutedDiagnostic {
  * `nearestAddrForFieldPath` and `resolveCardKey` in a single pass. A warning does not
  * draw, being no value the field cannot hold, but for a bibliography's (INVARIANTS §"A
  * warning draws only for a bibliography"). An anchor deeper than a commit address
- * (`main.contact.email`, `main.keywords[0]`) draws at the nearest field holding it,
+ * (`document.contact.email`, `document.keywords[0]`) draws at the nearest field holding it,
  * whose subform or repeater draws that leaf. An entry drops rather than mis-routes
  * when it carries no `path`, when no prefix of the path is addressable, or when its
  * absolute card index is out of the live `cardIds`.
@@ -124,8 +124,8 @@ export function unresolvedRefs(
 // an `Addr` reaches a root and one field and no deeper). What the field then does
 // with it is a second walk, down the steps the path carries past the field: a
 // container hands each diagnostic to the cell its next step names, and draws at its
-// own foot the ones naming a step it does not hold. So `main.contact.email` draws under
-// the email cell, `main.revisions[0].pages` under the pages cell of an open row and
+// own foot the ones naming a step it does not hold. So `document.contact.email` draws under
+// the email cell, `document.revisions[0].pages` under the pages cell of an open row and
 // under the row's head while it is collapsed, and nothing is lost on the way down.
 
 /** A diagnostic with the steps still to walk from the control holding it. */

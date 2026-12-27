@@ -1,6 +1,6 @@
 # Fill a PDF form
 
-<!-- birdorbs/quillmark 7b3cce6be7999313b98ac986ee96622a603997b6, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 0f5de9e29ba41320b92d106ff7fa0f33e1f853ac, docs/quills/acroform-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Fill a PDF form you already have: ship the form's pages and a Form.yaml that places each field, and Quillmark fills them from the document.
 
@@ -32,7 +32,7 @@ If you prepare `form.pdf` with another tool and Quillmark refuses its cross-refe
 
 ## `Quill.yaml`
 
-The quill declares `backend: acroform`. A PDF form is filled a box at a time, so the quill declares only what a box can hold: its fields sit under `main`, with no card kinds, no `title:` and no `body:`, and none is `richtext`, `datetime` or an array of anything but one-line `text`. Fields are otherwise declared as for any quill ([Quill.yaml reference](quill-yaml-reference.md)):
+The quill declares `backend: acroform`. A PDF form is filled a box at a time, so the quill declares only what a box can hold: its fields sit under `document`, with no card kinds, no `title:` and no `body:`, and none is `richtext`, `datetime` or an array of anything but one-line `text`. Fields are otherwise declared as for any quill ([Quill.yaml reference](quill-yaml-reference.md)):
 
 ```yaml
 quill:
@@ -42,7 +42,7 @@ quill:
   description: "A new hire form."
 
 schema:
-  main:
+  document:
     fields:
       full_name:
         type: text

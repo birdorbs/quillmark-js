@@ -18,7 +18,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       subject:
         type: text
@@ -29,11 +29,11 @@ schema:
 
 const error = (name: string, message: string): Diagnostic => ({
 	severity: 'error',
-	path: `main.${name}`,
+	path: `document.${name}`,
 	message
 });
 const issue = (q: Quill, name: string, message: string) => ({
-	field: fieldTitle(name, q.schema.main.fields[name]),
+	field: fieldTitle(name, q.schema.document.fields[name]),
 	message
 });
 
@@ -67,9 +67,10 @@ describe('the editor’s diagnostics region', () => {
 	it('says an error once it has held still, and never from the list it draws', () => {
 		const e = open();
 		e.flag([error('pages', 'too many')]);
-		const list = field(e.target, fieldTitle('pages', e.q.schema.main.fields.pages)).querySelector(
-			'.qm-diag-list'
-		)!;
+		const list = field(
+			e.target,
+			fieldTitle('pages', e.q.schema.document.fields.pages)
+		).querySelector('.qm-diag-list')!;
 		expect(list.textContent).toContain('too many');
 		expect(list.closest('[role="status"], [aria-live]')).toBeNull();
 		expect(e.heard()).toBe('');

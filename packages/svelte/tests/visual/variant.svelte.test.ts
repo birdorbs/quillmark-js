@@ -175,7 +175,7 @@ describe('a variant under an object property', () => {
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       header:
         type: object

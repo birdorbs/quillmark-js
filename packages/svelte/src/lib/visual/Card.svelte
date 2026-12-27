@@ -1,6 +1,6 @@
 <!--
  One card, a stretch of the page: its title, its top-level objects (or legacy `ui.group`s)
- as an accordion, its fields packed by `ui.compact`, and its body. `main` takes no controls,
+ as an accordion, its fields packed by `ui.compact`, and its body. `document` takes no controls,
  and a title only where its quill declares one. Every prose leaf takes a parent-built live address, so a card
  reorder re-targets its commits without a remount.
 -->
@@ -106,18 +106,16 @@
 	const reviewing = review();
 
 	/** What names the card to assistive tech, on its section and its controls. */
-	const named = $derived(
-		card.unschemable ? humanize(card.kind) : card.title.trim() || card.standIn
-	);
+	const named = $derived(card.unschemable ? humanize(card.kind) : card.title.trim() || card.name);
 
 	/** Whether the header names the card's kind over its title: where the quill has others to tell
-	 *  it from, once the title says something else. A stand-in made of the kind's name says it
-	 *  already. */
+	 *  it from, unless the title says it. A blank title the page does not print stands as the
+	 *  kind's name. */
 	const kindName = $derived(kindTitle(schemaOf(quill)[card.kind], card.kind));
 	const kindApart = $derived.by(() => {
-		if (card.isMain || kinds.length < 2) return false;
-		const says = card.title.trim() || (card.standInPrints ? card.standIn : '');
-		return says !== '' && says.toLowerCase() !== kindName.toLowerCase();
+		if (card.isDocument || kinds.length < 2) return false;
+		const says = card.title.trim() || (card.printsTitle ? '' : kindName);
+		return says.toLowerCase() !== kindName.toLowerCase();
 	});
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
@@ -249,37 +247,37 @@
 	}
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
-	export function focusHeader(how?: FocusOptions): void {
+	export function focusHeader(): void {
 		const controls = el?.querySelectorAll<HTMLElement>(
 			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus(how);
+		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
 	}
 </script>
 
 <!-- `data-qm-card` names the island for a floating surface that has to stay inside one
  ({@link FieldHint}): a surface portals to `[data-qm-root]`, so the card is not its
  ancestor and nothing else marks the box its guidance belongs in. Its value is the card's
- kind, `main` for the main card, which is the one schema-named hook a host's stylesheet
+ kind, `document` for the document card, which is the one schema-named hook a host's stylesheet
  is promised (THEMING §"What a stylesheet may aim at"). Named, the section is a region,
- so a reader moving by landmark hears each card by the title its header shows; `main`
+ so a reader moving by landmark hears each card by the title its header shows; `document`
  shows none and stays the unnamed form the regions follow. -->
 <section
 	bind:this={el}
 	class={[
 		'qm-card',
 		{
-			'qm-main': card.isMain,
+			'qm-document': card.isDocument,
 			'qm-unschemable': card.unschemable
 		}
 	]}
 	data-qm-card={card.kind}
-	aria-label={card.isMain ? undefined : named}
+	aria-label={card.isDocument ? undefined : named}
 >
 	{#if card.unschemable}
 		{@render recoveryShell()}
 	{:else}
-		{#if !card.isMain}
+		{#if !card.isDocument}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<header
 				class={['qm-card-header', { 'qm-card-header-kind': kindShown }]}
@@ -457,9 +455,9 @@
 {#snippet titleLeaf(f: FieldModel)}
 	{#key mountKey(f.name, f.schema)}
 		{@render leaf(f, 'full', undefined, false, {
-			label: card.isMain ? t.strings.documentTitle : t.strings.cardTitle,
-			standIn: card.standIn,
-			prints: card.standInPrints,
+			label: card.isDocument ? t.strings.documentTitle : t.strings.cardTitle,
+			standIn: card.printsTitle ? t.strings.cardTitle : card.name,
+			prints: card.printsTitle,
 			kind: kindShown ? kindName : undefined
 		})}
 	{/key}

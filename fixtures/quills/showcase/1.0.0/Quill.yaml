@@ -3,12 +3,13 @@ quill:
   version: 1.0.0
   backend: typst
   description: Every schema shape the JS tier draws a control for.
+  requires: ">=0.156"
 
 typst:
   plate_file: plate.typ
 
 schema:
-  main:
+  document:
     title: Showcase
     ui:
       # Map form, so a group can override its label; `content` and `layout` take

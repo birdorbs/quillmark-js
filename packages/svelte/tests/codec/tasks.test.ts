@@ -82,11 +82,11 @@ describe('a body holding task items', () => {
 		const { doc, field, view } = body(`lead\n\n${TASKS}`, holds);
 		expect(holds).toEqual([]);
 		expect(view.editable).toBe(true);
-		const before = checks(doc.main.body);
+		const before = checks(doc.documentCard.body);
 		view.dispatch(view.state.tr.insertText('Z', Selection.atStart(view.state.doc).from));
-		expect(doc.main.body.text.startsWith('Zlead')).toBe(true);
-		expect(checks(doc.main.body)).toEqual(before);
-		expect(checks(doc.main.body)).toEqual(['none', true, false, 'none']);
+		expect(doc.documentCard.body.text.startsWith('Zlead')).toBe(true);
+		expect(checks(doc.documentCard.body)).toEqual(before);
+		expect(checks(doc.documentCard.body)).toEqual(['none', true, false, 'none']);
 		field.destroy();
 	});
 
@@ -94,12 +94,12 @@ describe('a body holding task items', () => {
 		const { doc, field, view } = body(TASKS);
 		view.dispatch(view.state.tr.insertText('Z', Selection.atEnd(view.state.doc).from));
 		boxes(view)[1].click();
-		expect(checks(doc.main.body)).toEqual([true, true, 'none']);
+		expect(checks(doc.documentCard.body)).toEqual([true, true, 'none']);
 		expect(boxes(view)[1].checked).toBe(true);
 		undo(view.state, view.dispatch);
-		expect(checks(doc.main.body)).toEqual([true, false, 'none']);
+		expect(checks(doc.documentCard.body)).toEqual([true, false, 'none']);
 		expect(boxes(view)[1].checked).toBe(false);
-		expect(doc.main.body.text).toBe('done\nopen\nplainZ');
+		expect(doc.documentCard.body.text).toBe('done\nopen\nplainZ');
 		field.destroy();
 	});
 });
@@ -143,10 +143,10 @@ describe('the task key in a body', () => {
 				cancelable: true
 			})
 		);
-		expect(checks(doc.main.body)).toEqual([true, true, 'none']);
+		expect(checks(doc.documentCard.body)).toEqual([true, true, 'none']);
 		expect(boxes(view)[1].checked).toBe(true);
 		undo(view.state, view.dispatch);
-		expect(checks(doc.main.body)).toEqual([true, false, 'none']);
+		expect(checks(doc.documentCard.body)).toEqual([true, false, 'none']);
 		field.destroy();
 	});
 });
@@ -156,7 +156,7 @@ describe('a markdown task list pasted as text', () => {
 		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
 		splitBlock(view.state, view.dispatch);
 		view.dom.dispatchEvent(pasteEvent({ 'text/plain': text }));
-		return doc.main.body;
+		return doc.documentCard.body;
 	}
 
 	it('on a fresh line lands as task items the body edits', () => {
@@ -167,7 +167,7 @@ describe('a markdown task list pasted as text', () => {
 		expect(holds).toEqual([]);
 		expect(view.editable).toBe(true);
 		boxes(view)[0].click();
-		expect(checks(doc.main.body)).toEqual(['none', false, false]);
+		expect(checks(doc.documentCard.body)).toEqual(['none', false, false]);
 		field.destroy();
 	});
 });

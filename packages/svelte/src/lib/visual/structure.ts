@@ -70,26 +70,25 @@ export interface GroupSection {
 
 /** One card instance projected for rendering. Identity is `id` (a session key), not array index. */
 export interface CardModel {
-	/** `'main'` for the main card. */
+	/** `'document'` for the document card. */
 	id: string;
-	isMain: boolean;
+	isDocument: boolean;
 	kind: string;
 	/**
 	 * The card's `kind` has no projectable schema: a foreign kind under
 	 * a schema that declares others, or a card under a schema declaring no card kind at
 	 * all. Such a card renders a recovery shell (humanized title + retype + delete)
 	 * instead of a field list, so its content is never dropped or trapped: retyping
-	 * to a declared kind re-projects it, delete removes it. Always `false` for `main`.
+	 * to a declared kind re-projects it, delete removes it. Always `false` for `document`.
 	 */
 	unschemable: boolean;
 	/** The card's title as words, empty where it has none. The leaf that edits it is the first of
 	 *  {@link CardModel.sections} ({@link titleOf}). */
 	title: string;
-	/** What a blank title draws in its place: the `default:` that prints, else a name for the card
-	 *  that never does. */
-	standIn: string;
-	/** The stand-in is the title's `default:`, and so does not name the card's kind. */
-	standInPrints: boolean;
+	/** What the card is called while its title is blank: its kind, or the document's quill. */
+	name: string;
+	/** The page prints the card's title. */
+	printsTitle: boolean;
 	values: Record<string, unknown>;
 	/**
 	 * Field name → its resolved provenance row (`{ value, source }`), parallel to
@@ -172,15 +171,15 @@ export function stringifyGhost(ghost: unknown): string | undefined {
  *  shift its ghost. */
 export interface BodyPlaceholderContext {
 	/**
-	 * The card's session key (`CardId`), `'main'` for the main card. Follows its card
+	 * The card's session key (`CardId`), `'document'` for the document card. Follows its card
 	 * across a reorder and a retype, and is re-minted when the surface re-keys on a new
 	 * document handle. Opaque: wording keyed off it hashes it rather than reads it.
 	 */
 	cardId: string;
-	/** The card's kind; `'main'` for the main card. */
+	/** The card's kind; `'document'` for the document card. */
 	kind: string;
-	/** The main card: the one `schema.main` describes. */
-	isMain: boolean;
+	/** The document card: the one `schema.document` describes. */
+	isDocument: boolean;
 }
 
 /**
@@ -1091,15 +1090,6 @@ export function titleOf(sections: readonly GroupSection[]): FieldModel | undefin
 	return first?.name === TITLE && first.control === 'prose' ? first : undefined;
 }
 
-/** What a title's `default:` prints, `undefined` where the kind declares none or a blank one. */
-export function titleDefault(cardSchema: QuillCardSchema | undefined): string | undefined {
-	const title = cardSchema?.fields[TITLE];
-	const held = title?.default;
-	const content =
-		typeof held === 'string' ? declaredContent(held, baseType(title!) === 'richtext') : held;
-	return titleText(content).trim() || undefined;
-}
-
 /** `sections` opening on the title alone, ahead of the ungrouped fields, so the order a card is
  *  read, landed in and reviewed in is the order it is drawn in. A title is one line whatever
  *  shape a field of its name declares. */
@@ -1121,7 +1111,7 @@ export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 /** The kind `# ` starts: a quill's only kind, where a card of it is what a heading is, a printed
  *  title and the text under it with no field between them. */
 export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): string | undefined {
-	const kinds = Object.keys(schema).filter((kind) => kind !== 'main');
+	const kinds = Object.keys(schema).filter((kind) => kind !== 'document');
 	const only = kinds.length === 1 ? schema[kinds[0]!] : undefined;
 	const fields = Object.keys(only?.fields ?? {});
 	return only?.title && only.body != null && fields.length === 1 ? kinds[0] : undefined;

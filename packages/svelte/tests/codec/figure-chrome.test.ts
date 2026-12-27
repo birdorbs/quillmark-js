@@ -30,7 +30,7 @@ function body(markdown: string): Leaf {
 		doc,
 		view: viewOf(field),
 		cells: () => (field as FieldController & LeafViews).nestedViews(),
-		markdown: () => (core.exportMarkdown(doc.main.body) as string).trim(),
+		markdown: () => (core.exportMarkdown(doc.documentCard.body) as string).trim(),
 		destroy: () => field.destroy()
 	};
 }

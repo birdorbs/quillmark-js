@@ -29,7 +29,7 @@ async function project(): Promise<string> {
 	await mkdir(join(cwd, 'docs'));
 	await writeFile(
 		join(cwd, 'src/Quill.yaml'),
-		'quill:\n  name: pictured\n  version: 0.0.1\n  backend: typst\n  description: d\ntypst:\n  plate_file: main.typ\nschema:\n  main:\n    fields:\n      photo:\n        type: image\n'
+		'quill:\n  name: pictured\n  version: 0.0.1\n  backend: typst\n  description: d\ntypst:\n  plate_file: main.typ\nschema:\n  document:\n    fields:\n      photo:\n        type: image\n'
 	);
 	await writeFile(
 		join(cwd, 'src/main.typ'),

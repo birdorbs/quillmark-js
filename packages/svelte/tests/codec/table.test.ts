@@ -113,7 +113,7 @@ function withTable(grid: TableGrid): Content {
 function stored(rt: Content): Content {
 	const doc = quill().seedDocument();
 	doc.replace({}, rt);
-	return doc.main.body;
+	return doc.documentCard.body;
 }
 
 /** The table `text` grid, the shape assertions read against. */
@@ -432,12 +432,12 @@ function leafProps(field: FieldController): TableGrid {
 describe('the table NodeView', () => {
 	it('a cell keystroke reaches the store through the island channel', () => {
 		const { doc, field } = tableLeaf(LETTERED);
-		const before = doc.main.body.text;
+		const before = doc.documentCard.body.text;
 		const cellView = cellViews(field)[0];
 		cellView.dispatch(cellView.state.tr.insertText('!', 1));
 		expect(leafProps(field).header[0].text).toBe('!h1');
 		// The field's own text never saw it: cell text lives in the entry.
-		expect(doc.main.body.text).toBe(before);
+		expect(doc.documentCard.body.text).toBe(before);
 		field.destroy();
 	});
 
@@ -927,11 +927,11 @@ describe('a grip holds a line and a sweep holds cells', () => {
 		press(caret(field), 'Backspace');
 		// Every rank going at once leaves no table for a rank deletion to have produced,
 		// so what the selection names is the table.
-		expect(doc.main.body.islands ?? []).toHaveLength(0);
-		expect(doc.main.body.text).toBe('para\ntail');
+		expect(doc.documentCard.body.islands ?? []).toHaveLength(0);
+		expect(doc.documentCard.body.text).toBe('para\ntail');
 		// An ordinary transaction on the leaf's own view, so one undo brings it back whole.
 		press(outerView(field), 'z', { ctrlKey: true });
-		expect(doc.main.body.islands).toHaveLength(1);
+		expect(doc.documentCard.body.islands).toHaveLength(1);
 		expect(grid(leafProps(field))).toEqual(grid(LETTERED));
 		field.destroy();
 	});
@@ -1261,8 +1261,8 @@ describe('a selection is the subject of the next command', () => {
 		expect(at).toBeGreaterThan(-1);
 		outer.dispatch(outer.state.tr.setSelection(NodeSelection.create(outer.state.doc, at)));
 		expect(type(outer, 'x')).toBe(true);
-		expect(doc.main.body.islands).toHaveLength(1); // the image stands
-		expect(doc.main.body.text).toBe('a ￼x b');
+		expect(doc.documentCard.body.islands).toHaveLength(1); // the image stands
+		expect(doc.documentCard.body.text).toBe('a ￼x b');
 		field.destroy();
 	});
 });
@@ -1473,7 +1473,7 @@ describe('a table pasted into a cell fills the grid from that cell', () => {
 		const view = cellViews(field)[3]!; // row 1, column 1
 		view.focus();
 		view.dom.dispatchEvent(clipboard('paste', EXCEL).event);
-		expect(doc.main.body.islands).toHaveLength(1);
+		expect(doc.documentCard.body.islands).toHaveLength(1);
 		expect(grid(leafProps(field))).toEqual([
 			['h1', 'h2', ''],
 			['a1', 'Grade', 'Count'],

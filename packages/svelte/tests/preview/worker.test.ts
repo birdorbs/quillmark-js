@@ -70,7 +70,7 @@ describe('a page a Worker paints', () => {
 });
 
 describe('a pick a Worker resolves', () => {
-	const hit = { positionAt: () => ({ field: 'main.$body', pos: 4 }) } as Partial<LiveSession>;
+	const hit = { positionAt: () => ({ field: 'document.$body', pos: 4 }) } as Partial<LiveSession>;
 
 	it('lands though a compile rebuilt the pages under it', async () => {
 		const onPick = vi.fn();
@@ -78,16 +78,16 @@ describe('a pick a Worker resolves', () => {
 		click();
 		preview.refresh(change(3));
 		await turn();
-		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'main.$body', pos: 4 });
+		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'document.$body', pos: 4 });
 	});
 
 	it('takes the field alone where no content stands, and is dropped with its session', async () => {
 		const onPick = vi.fn();
-		const { turn, preview } = mount({ fieldAt: () => 'main.title' }, { onPick });
+		const { turn, preview } = mount({ fieldAt: () => 'document.title' }, { onPick });
 		click();
 		await turn();
 		await turn();
-		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'main.title' });
+		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'document.title' });
 		click();
 		preview.setSession(mockSession(2));
 		await turn();
@@ -97,13 +97,13 @@ describe('a pick a Worker resolves', () => {
 });
 
 describe('the caret a preview follows over a Worker', () => {
-	const region: FieldRegion = { field: 'main.$body', page: 0, rect: [0, 0, 10, 10] };
+	const region: FieldRegion = { field: 'document.$body', page: 0, rect: [0, 0, 10, 10] };
 
 	it('asks for one place at a time, the latest behind it', async () => {
 		const locate = vi.fn((_field: string, _pos: number) => region);
 		const { turn, waiting, preview } = mount({ locate });
 		for (const pos of [1, 2, 3]) {
-			preview.focusPosition({ field: 'main.$body', pos });
+			preview.focusPosition({ field: 'document.$body', pos });
 			frame?.(0);
 		}
 		expect(waiting()).toEqual(['locate']);
@@ -116,7 +116,7 @@ describe('the caret a preview follows over a Worker', () => {
 	it('moves nothing once the follow has ended', async () => {
 		const { turn, waiting, preview } = mount({ locate: () => region });
 		const measured = vi.spyOn(container, 'getBoundingClientRect');
-		preview.focusPosition({ field: 'main.$body', pos: 1 });
+		preview.focusPosition({ field: 'document.$body', pos: 1 });
 		frame?.(0);
 		expect(waiting()).toEqual(['locate']);
 		preview.endFollow();

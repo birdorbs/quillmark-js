@@ -25,7 +25,7 @@ const YAML = `quill:
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       jobs:
         type: array
@@ -105,7 +105,7 @@ describe('a block richtext cell on a record row', () => {
 		]);
 
 		press(leaf, 'Enter');
-		expect(mounted.changes.at(-1)?.path).toBe('main.jobs');
+		expect(mounted.changes.at(-1)?.path).toBe('document.jobs');
 		const details = (doc.getStored('jobs') as Array<{ details: Content }>)[0].details;
 		expect(listItems(details)).toEqual(['', 'Analyzed patterns', 'Building pipelines']);
 	});
@@ -130,7 +130,7 @@ describe('a multiline text cell on a record row', () => {
 		);
 
 		paste(leaf, 'Apt 4, ');
-		expect(mounted.changes.at(-1)?.path).toBe('main.jobs');
+		expect(mounted.changes.at(-1)?.path).toBe('document.jobs');
 		const address = literal((doc.getStored('jobs') as Array<{ address: unknown }>)[0].address);
 		expect(address).toBe('Apt 4, 12 Main St\nSpringfield\n');
 	});

@@ -60,7 +60,7 @@ export interface VisualStrings
 	cardMoveUp: string;
 	cardMoveDown: string;
 	cardDelete: string;
-	/** A card's title, to a screen reader. */
+	/** A card's title, to a screen reader, and what a blank one draws. */
 	cardTitle: string;
 	/** The document's own title, to a screen reader. */
 	documentTitle: string;
@@ -70,8 +70,6 @@ export interface VisualStrings
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
-	/** What names a kind's second card and on while it has no title: `Indorsement 2`. Parametric, so word order stays the translator's. */
-	cardNumbered: (title: string, n: number) => string;
 
 	/** A closed panel's header, spoken after its name (`Layout, has an issue`) when a field
 	 *  inside holds a diagnostic: the leading separator is part of the wording. */
@@ -459,7 +457,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardTitle: 'Title',
 	documentTitle: 'Document title',
 	cardAction: (action, card) => `${action}, ${card}`,
-	cardNumbered: (title, n) => `${title} ${n}`,
 	groupFlagged: ', has an issue',
 	groupReviewed: ', has changes to review',
 	reviewAccept: 'Accept',

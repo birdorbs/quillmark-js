@@ -132,39 +132,39 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.refresh(change(1));
 		expect(located).toEqual([]);
 
-		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.focusPosition({ field: 'document.body', pos: 12 });
 		expect(located).toEqual([]);
 		runFrame();
-		expect(located).toEqual([['main.body', 12]]);
+		expect(located).toEqual([['document.body', 12]]);
 
 		preview.refresh(change(1));
 		expect(located).toEqual([
-			['main.body', 12],
-			['main.body', 12]
+			['document.body', 12],
+			['document.body', 12]
 		]);
 		preview.destroy();
 	});
 
 	it('locates the moves of one frame once, at the latest place', () => {
 		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
-		preview.focusPosition({ field: 'main.body', pos: 13 });
-		preview.focusPosition({ field: 'main.body', pos: 14 });
+		preview.focusPosition({ field: 'document.body', pos: 12 });
+		preview.focusPosition({ field: 'document.body', pos: 13 });
+		preview.focusPosition({ field: 'document.body', pos: 14 });
 		runFrame();
-		expect(located).toEqual([['main.body', 14]]);
+		expect(located).toEqual([['document.body', 14]]);
 
-		preview.focusPosition({ field: 'main.body', pos: 15 });
+		preview.focusPosition({ field: 'document.body', pos: 15 });
 		runFrame();
 		expect(located).toEqual([
-			['main.body', 14],
-			['main.body', 15]
+			['document.body', 14],
+			['document.body', 15]
 		]);
 		preview.destroy();
 	});
 
 	it('the reader scrolling the pane ends it, and zooming does not', () => {
 		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 3 });
+		preview.focusPosition({ field: 'document.body', pos: 3 });
 		runFrame();
 		container.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true }));
 		preview.refresh(change(1));
@@ -177,7 +177,7 @@ describe('a recompile re-locates the followed caret', () => {
 
 	it('a destroyed preview locates nothing it was asked for', () => {
 		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'main.body', pos: 12 });
+		preview.focusPosition({ field: 'document.body', pos: 12 });
 		preview.destroy();
 		runFrame();
 		expect(located).toEqual([]);
@@ -185,11 +185,11 @@ describe('a recompile re-locates the followed caret', () => {
 
 	it('an edit is located at its recompile and not before', () => {
 		const preview = createPreview(trackingSession(), { container });
-		preview.followEdit({ field: 'main.body', pos: 5 });
+		preview.followEdit({ field: 'document.body', pos: 5 });
 		runFrame();
 		expect(located).toEqual([]);
 		preview.refresh(change(1));
-		expect(located).toEqual([['main.body', 5]]);
+		expect(located).toEqual([['document.body', 5]]);
 		preview.destroy();
 	});
 });
@@ -197,7 +197,7 @@ describe('a recompile re-locates the followed caret', () => {
 // A host reopening its document in another quill hands the preview the new session; the pane
 // is the same pane, so what the reader set on it stands.
 describe('the active field’s mark', () => {
-	const box: FieldRegion = { field: 'main.title', page: 0, rect: [100, 600, 300, 620] };
+	const box: FieldRegion = { field: 'document.title', page: 0, rect: [100, 600, 300, 620] };
 	const placing = (boxes: FieldRegion[]): LiveSession =>
 		({
 			...mockSession(1),
@@ -207,7 +207,7 @@ describe('the active field’s mark', () => {
 
 	it('stands across a recompile until it is cleared', () => {
 		const preview = createPreview(placing([box]), { container });
-		expect(preview.markField('main.title')).toBe(true);
+		expect(preview.markField('document.title')).toBe(true);
 		expect(marks()).toBe(1);
 		preview.refresh(change(1));
 		expect(marks()).toBe(1);
@@ -217,10 +217,10 @@ describe('the active field’s mark', () => {
 	});
 
 	it('leaves a body unmarked, and takes the last field’s mark off', () => {
-		const body: FieldRegion = { ...box, field: 'main.body' };
+		const body: FieldRegion = { ...box, field: 'document.body' };
 		const preview = createPreview(placing([box, body]), { container });
-		preview.markField('main.title');
-		expect(preview.markField('main.body')).toBe(false);
+		preview.markField('document.title');
+		expect(preview.markField('document.body')).toBe(false);
 		expect(marks()).toBe(0);
 		preview.destroy();
 	});
@@ -316,10 +316,10 @@ describe('a read of the session that throws', () => {
 	it('reports from a caret, a hop, a wash and a click, and throws from none', () => {
 		const onError = vi.fn();
 		const preview = createPreview(trapped(), { container, onError, onPick: vi.fn() });
-		preview.focusPosition({ field: 'main.body', pos: 0 });
+		preview.focusPosition({ field: 'document.body', pos: 0 });
 		expect(runFrame).not.toThrow();
-		expect(preview.scrollToField('main.body')).toBe(false);
-		expect(preview.washField('main.body')).toBe(false);
+		expect(preview.scrollToField('document.body')).toBe(false);
+		expect(preview.washField('document.body')).toBe(false);
 		const slot = container.querySelector<HTMLElement>('.qm-page-slot')!;
 		expect(() => slot.dispatchEvent(new MouseEvent('click', { bubbles: true }))).not.toThrow();
 		expect(onError).toHaveBeenCalledTimes(4);

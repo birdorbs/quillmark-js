@@ -28,7 +28,7 @@ const quill = core.Quill.fromTree(
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       photo:
         type: image

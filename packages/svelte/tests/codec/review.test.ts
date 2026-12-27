@@ -60,7 +60,7 @@ function leafOver(markdown: string): Leaf {
 
 /** The offset of the first `text` in the body. */
 function offsetOf(leaf: Leaf, text: string): number {
-	const at = leaf.doc.main.body.text.indexOf(text);
+	const at = leaf.doc.documentCard.body.text.indexOf(text);
 	if (at < 0) throw new Error(`no ${text} in the body`);
 	return at;
 }
@@ -88,7 +88,7 @@ function beside(leaf: Leaf, text: string): { insert: BlockPlace } {
 /** Put the caret a character into the first `text` of the body, in a focused leaf. */
 function caretIn(leaf: Leaf, text: string): void {
 	const view = viewOf(leaf.field);
-	const at = 2 + leaf.doc.main.body.text.indexOf(text);
+	const at = 2 + leaf.doc.documentCard.body.text.indexOf(text);
 	view.focus();
 	view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
 }
@@ -157,7 +157,7 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 		const leaf = leafOver('The quick brown fox.');
 		leaf.field.setReview([{ id: 'r1', ...over(leaf, 'quick'), after: 'The quick red fox.' }]);
 		const view = viewOf(leaf.field);
-		const pos = 1 + leaf.doc.main.body.text.indexOf(at);
+		const pos = 1 + leaf.doc.documentCard.body.text.indexOf(at);
 		view.dispatch(view.state.tr.insertText(text, pos + from, pos + to));
 		return leaf;
 	}
@@ -169,7 +169,7 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 		const drawn = proposedText(leaf.el);
 		answerFirst(leaf, 'accept');
 		expect(shownText(leaf.el)).toBe(drawn);
-		return leaf.doc.main.body.text;
+		return leaf.doc.documentCard.body.text;
 	};
 
 	it.each([
@@ -188,7 +188,7 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 			{ id: 'r1', ...over(leaf, 'Keep'), after: 'Keep this. Second, rewritten.' }
 		]);
 		const view = viewOf(leaf.field);
-		const at = 1 + leaf.doc.main.body.text.indexOf('Second');
+		const at = 1 + leaf.doc.documentCard.body.text.indexOf('Second');
 		view.dispatch(
 			view.state.tr.insertText('My own sentence.', at, at + 'Second is proposed.'.length)
 		);
@@ -213,7 +213,7 @@ describe('a proposal by blocks', () => {
 		const drawn = proposedText(leaf.el);
 		answerFirst(leaf, 'accept');
 		expect(shownText(leaf.el)).toBe(drawn);
-		return leaf.doc.main.body.text;
+		return leaf.doc.documentCard.body.text;
 	};
 	it('adds blocks that leave every block of the leaf its id', () => {
 		const leaf = leafOver('One.\n\nTwo.');
@@ -225,7 +225,7 @@ describe('a proposal by blocks', () => {
 		expect(leaf.field.answerReview('add', 'accept')).toBe(true);
 		expect(ids(leaf)).toContain(two);
 		expect(leaf.field.answerReview('drop', 'accept')).toBe(true);
-		expect(leaf.doc.main.body.text).toBe('One.\nAdded.\nAdded too.');
+		expect(leaf.doc.documentCard.body.text).toBe('One.\nAdded.\nAdded too.');
 	});
 
 	it('rewrites a body whole to one text, whatever order its items are taken in', () => {
@@ -248,7 +248,7 @@ describe('a proposal by blocks', () => {
 			const leaf = leafOver(body);
 			leaf.field.setReview(items(leaf));
 			for (const id of order) expect(leaf.field.answerReview(id, 'accept'), id).toBe(true);
-			expect(leaf.doc.main.body.text, order.join(' ')).toBe('One.\nTwo.\nThree.');
+			expect(leaf.doc.documentCard.body.text, order.join(' ')).toBe('One.\nTwo.\nThree.');
 			open.splice(open.indexOf(leaf.field), 1)[0].destroy();
 		}
 	});
@@ -288,7 +288,7 @@ describe('a proposal by blocks', () => {
 			);
 			accept(leaf);
 			expect(leaf.field.undoReview()).toBe(true);
-			expect(leaf.doc.main.body.text).toBe('The quick brown fox, mine.');
+			expect(leaf.doc.documentCard.body.text).toBe('The quick brown fox, mine.');
 		});
 
 		it.each([
@@ -478,7 +478,7 @@ describe('taking a proposal', () => {
 		]
 	])('writes %s as it was drawn', (_name, markdown, after, from, to, written) => {
 		const leaf = take(markdown, after, from, to);
-		expect(core.exportMarkdown(leaf.doc.main.body)).toBe(core.exportMarkdown(md(written)));
+		expect(core.exportMarkdown(leaf.doc.documentCard.body)).toBe(core.exportMarkdown(md(written)));
 	});
 
 	it('is drawn again by the undo that takes it back, and no more by the redo', () => {
@@ -488,7 +488,7 @@ describe('taking a proposal', () => {
 		expect(texts(leaf.el, 'del.qm-review-del')).toEqual(['brown']);
 		expect(leaf.drawn.at(-1)).toEqual(['r1']);
 		redo(view.state, view.dispatch);
-		expect(leaf.doc.main.body.text).toBe('The quick red fox.');
+		expect(leaf.doc.documentCard.body.text).toBe('The quick red fox.');
 		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 		expect(leaf.acts).toEqual([
 			['r1', 'accept'],
@@ -501,9 +501,9 @@ describe('taking a proposal', () => {
 		const leaf = take('The quick brown fox.', 'The quick red fox.', 'quick');
 		const view = viewOf(leaf.field);
 		view.dispatch(view.state.tr.insertText('dish', 1 + 'The quick red'.length));
-		expect(leaf.doc.main.body.text).toBe('The quick reddish fox.');
+		expect(leaf.doc.documentCard.body.text).toBe('The quick reddish fox.');
 		undo(view.state, view.dispatch);
-		expect(leaf.doc.main.body.text).toBe('The quick brown fox.');
+		expect(leaf.doc.documentCard.body.text).toBe('The quick brown fox.');
 		expect(texts(leaf.el, 'ins.qm-review-ins')).toEqual(['red']);
 	});
 
@@ -522,7 +522,7 @@ describe('taking a proposal', () => {
 			change
 		]);
 		answerFirst(leaf, 'accept');
-		expect(leaf.doc.main.body.text).toBe('The quick red cat.');
+		expect(leaf.doc.documentCard.body.text).toBe('The quick red cat.');
 		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 	});
 

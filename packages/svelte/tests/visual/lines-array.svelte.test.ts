@@ -18,7 +18,7 @@ const probe = () =>
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       addresses:
         type: array
@@ -68,7 +68,7 @@ describe('an array of multiline elements', () => {
 		const { target, editor } = mountEditor(q, doc);
 		const reader = () => new DocumentReader(q, doc);
 
-		await editor.setCaret({ field: 'main.addresses[0]', pos: 3, granularity: 'cluster' });
+		await editor.setCaret({ field: 'document.addresses[0]', pos: 3, granularity: 'cluster' });
 		await tick();
 		press(rows(target, 'Addresses')[0], 'Enter', { cancelable: true });
 		await settle();

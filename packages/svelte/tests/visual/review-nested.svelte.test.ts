@@ -32,7 +32,7 @@ const q = cut([
 
 afterEach(unmountAll);
 
-const main = q.schema.main;
+const documentCard = q.schema.document;
 
 const nested = (items: (doc: Document) => ReviewItem[], seed?: (doc: Document) => void) =>
 	reviewExample(q, items, seed);
@@ -197,7 +197,7 @@ describe('a record in a table', () => {
 			(doc) => void q.writer(doc).set('contributors', [{ name: 'Pam', role: 'author' }])
 		);
 		await settle();
-		const added = markOf(openField(r.target, main, 'contributors'), 'add')!;
+		const added = markOf(openField(r.target, documentCard, 'contributors'), 'add')!;
 		expect(added.classList.contains('qm-array-table-row')).toBe(true);
 		const box = added.querySelector('.qm-review-added-box')!;
 		expect(box.hasAttribute('inert')).toBe(true);
@@ -223,7 +223,7 @@ describe('a record’s text cell, whatever its kind', () => {
 typst:
   plate_file: plate.typ
 schema:
-  main:
+  document:
     fields:
       header:
         type: object
@@ -254,7 +254,7 @@ schema:
 			const { items } = proposalsBetween(q, doc, answer, () => 'recipient');
 			const r = mountReview(q, doc, items);
 			await settle();
-			const cell = openField(r.target, q.schema.main, 'header').querySelector(
+			const cell = openField(r.target, q.schema.document, 'header').querySelector(
 				'[data-qm-prop="recipient"]'
 			)!;
 			expect(drawnOf(cell, 'recipient')).toEqual(['MXG', 'OG']);
@@ -270,7 +270,7 @@ describe('a place inside a closed group', () => {
 		const r = nested((doc) => [
 			{ id: 'name', field: `${doc.pathFor('contact')}.name`, after: 'Jim' }
 		]);
-		const title = groupLabel(main, main.fields.contact.ui!.group!);
+		const title = groupLabel(documentCard, documentCard.fields.contact.ui!.group!);
 		const header = [...r.target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
 			h.textContent?.includes(title)
 		)!;
@@ -314,7 +314,7 @@ describe('a place inside a collapsed row', () => {
 			];
 		}, seed);
 		await settle();
-		const field = openField(r.target, main, 'appendices');
+		const field = openField(r.target, documentCard, 'appendices');
 		expect(opened(field)).toEqual(['true', 'false']);
 		press(r, 'first', 'accept');
 		await settle();
@@ -332,7 +332,7 @@ describe('a cell of an unticked matrix member', () => {
 		const r = nested(severity);
 		await settle();
 		expect(r.drawn.at(-1)?.open).toEqual(['severity']);
-		const field = openField(r.target, main, 'checks');
+		const field = openField(r.target, documentCard, 'checks');
 		const member = field.querySelector<HTMLElement>('[data-qm-prop="figures"]')!;
 		expect(member.querySelector<HTMLInputElement>('.qm-tick-input')!.checked).toBe(true);
 		const mark = markOf(member, 'severity');

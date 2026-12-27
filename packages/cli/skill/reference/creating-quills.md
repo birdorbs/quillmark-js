@@ -1,6 +1,6 @@
 # Create a quill
 
-<!-- birdorbs/quillmark 7b3cce6be7999313b98ac986ee96622a603997b6, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 0f5de9e29ba41320b92d106ff7fa0f33e1f853ac, docs/quills/creating-quills.md, copied by scripts/references.mjs: change it there -->
 
 > Build a quill, a document template, step by step: take the starter letter and add a field, a choice, a list and a card beside the live page.
 
@@ -19,13 +19,14 @@ quill:
   backend: typst
   description: A one-page letter to make your own
   license: CC0-1.0
+  requires: ">=0.156"
 ```
 
-The `schema:` block declares what a document holds. `main` is the document itself:
+The `schema:` block declares what a document holds. `document` is the document card, the document itself:
 
 ```yaml
 schema:
-  main:
+  document:
     label: Letter
     description: A letter from one person to another.
     body:
@@ -83,7 +84,7 @@ A field nobody filled in arrives as its **blank**: `""` for text. The plate chec
 
 ## 2. Add a field
 
-Print a title under the signature. In `Quill.yaml`, under `schema.main.fields`:
+Print a title under the signature. In `Quill.yaml`, under `schema.document.fields`:
 
 ```yaml
       signer_title:
@@ -152,7 +153,7 @@ An `array` is an ordered list of one `items:` type, and `max` is how many the pa
 
 ## 5. Add a card
 
-A **card** is a part of a document a writer can repeat, such as a P.S. Declare each kind of card under `schema:`, beside `main`:
+A **card** is a part of a document a writer can repeat, such as a P.S. Declare each kind of card under `schema:`, beside `document`:
 
 ```yaml
   postscript:
@@ -212,4 +213,4 @@ Send that `.quill` to whoever runs the app, or [run the app](app.md) over it you
 
 ## A larger plate
 
-`status_report` puts the same ideas in a longer plate: card kinds with fields of their own, a date on each card, and an enum mapped to a banner. Read its [`Quill.yaml`](https://github.com/birdorbs/quillmark/blob/main/crates/fixtures/resources/quills/status_report/0.2.0/Quill.yaml) beside its [`plate.typ`](https://github.com/birdorbs/quillmark/blob/main/crates/fixtures/resources/quills/status_report/0.2.0/plate.typ).
+`status_report` puts the same ideas in a longer plate: a card kind with fields of its own, its cards gathered into one table, and an enum mapped to words and a color. Read its [`Quill.yaml`](https://github.com/birdorbs/quillmark/blob/main/crates/fixtures/resources/quills/status_report/0.2.0/Quill.yaml) beside its [`plate.typ`](https://github.com/birdorbs/quillmark/blob/main/crates/fixtures/resources/quills/status_report/0.2.0/plate.typ).

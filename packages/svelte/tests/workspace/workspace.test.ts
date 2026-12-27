@@ -213,7 +213,11 @@ describe('the recompile', () => {
 });
 
 describe('the diagnostics', () => {
-	const note: Diagnostic = { severity: 'warning', message: 'the host says so', path: 'main.pages' };
+	const note: Diagnostic = {
+		severity: 'warning',
+		message: 'the host says so',
+		path: 'document.pages'
+	};
 
 	it("merges the host's own once each, re-read at every compile", async () => {
 		let extra: Diagnostic[] = [note, { ...note }];
@@ -231,7 +235,7 @@ describe('the caret bridge', () => {
 	it('lands a pick in the editor', async () => {
 		const { ws, settled, editor } = open();
 		await settled();
-		const at = { field: 'main.pages' };
+		const at = { field: 'document.pages' };
 		ws.preview.onPick(at);
 		expect(editor.setCaret).toHaveBeenCalledWith(at);
 	});
@@ -239,24 +243,24 @@ describe('the caret bridge', () => {
 	it('moves the page for no focus and no caret, and for each edit', async () => {
 		const { ws, settled, preview } = open();
 		await settled();
-		const cardId = 'main';
+		const cardId = 'document';
 		const last = (at: object): void => expect(preview.followEdit).toHaveBeenLastCalledWith(at);
-		ws.editor.onActiveLeafChange({ field: 'main.people[1]', cardId });
-		ws.editor.onCaretMove({ field: 'main.body', pos: 4 });
+		ws.editor.onActiveLeafChange({ field: 'document.people[1]', cardId });
+		ws.editor.onCaretMove({ field: 'document.body', pos: 4 });
 		expect(preview.followEdit).not.toHaveBeenCalled();
 
-		ws.editor.onChange({ source: 'field', cardId, path: 'main.people' });
-		last({ field: 'main.people[1]' });
-		ws.editor.onChange({ source: 'field', cardId, path: 'main.pages' });
-		last({ field: 'main.pages' });
-		ws.editor.onChange({ source: 'prose', cardId, path: 'main.body' });
-		last({ field: 'main.body', pos: 4 });
-		ws.editor.onCaretMove({ field: 'main.body', pos: 5 });
-		last({ field: 'main.body', pos: 5 });
+		ws.editor.onChange({ source: 'field', cardId, path: 'document.people' });
+		last({ field: 'document.people[1]' });
+		ws.editor.onChange({ source: 'field', cardId, path: 'document.pages' });
+		last({ field: 'document.pages' });
+		ws.editor.onChange({ source: 'prose', cardId, path: 'document.body' });
+		last({ field: 'document.body', pos: 4 });
+		ws.editor.onCaretMove({ field: 'document.body', pos: 5 });
+		last({ field: 'document.body', pos: 5 });
 
 		await Promise.resolve();
-		ws.editor.onCaretMove({ field: 'main.body', pos: 9 });
-		last({ field: 'main.body', pos: 5 });
+		ws.editor.onCaretMove({ field: 'document.body', pos: 9 });
+		last({ field: 'document.body', pos: 5 });
 	});
 
 	it('follows a moved card, and no removed one', async () => {
@@ -331,8 +335,8 @@ describe('the teardown', () => {
 		await ws.dispose();
 		const seen = states.length;
 		ws.editor.onChange(structure);
-		ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
-		ws.preview.onPick({ field: 'main.pages' });
+		ws.editor.onCaretMove({ field: 'document.pages', pos: 0 });
+		ws.preview.onPick({ field: 'document.pages' });
 		ws.preview.onError({ code: 'paint-failed', severity: 'error', message: 'no page' });
 		ws.wrote(true);
 		await ws.flush();
@@ -404,16 +408,16 @@ describe('the review projection', () => {
 		await settled();
 		ws.editor.onReviewDrawn(drawn('proposal'));
 
-		ws.editor.onChange({ source: 'prose', cardId: 'main', path: 'main.pages' });
-		ws.editor.onCaretMove({ field: 'main.pages', pos: 0 });
-		expect(preview.followEdit).toHaveBeenLastCalledWith({ field: 'main.pages', pos: 1 });
+		ws.editor.onChange({ source: 'prose', cardId: 'document', path: 'document.pages' });
+		ws.editor.onCaretMove({ field: 'document.pages', pos: 0 });
+		expect(preview.followEdit).toHaveBeenLastCalledWith({ field: 'document.pages', pos: 1 });
 
 		ws.preview.onPick(added);
 		expect(editor.revealReview).toHaveBeenCalledWith('proposal');
 		expect(editor.setCaret).not.toHaveBeenCalled();
 
-		ws.preview.onPick({ field: 'main.pages', pos: 2 });
-		expect(editor.setCaret).toHaveBeenCalledWith({ field: 'main.pages', pos: 2 });
+		ws.preview.onPick({ field: 'document.pages', pos: 2 });
+		expect(editor.setCaret).toHaveBeenCalledWith({ field: 'document.pages', pos: 2 });
 	});
 });
 
