@@ -4,6 +4,17 @@
 
 ## Unreleased
 
+### New
+
+- **A card is started by typing.** `#` or `/` at the start of a paragraph lists the quill's cards, and `# Finding` and Enter starts one. A button for each kind of card stands at the end of the document.
+- **Backspace at the start of a card's title joins it to the text before it**, and the arrow keys go on from a title to its text and from card to card.
+- **Undo and redo cover a card's adding, move and join**, as they do its deletion.
+- **A list's rows can be put in order with a finger.**
+
+### Changed
+
+- **A document's cards read as one text.** A title is smaller and closer to what it titles, and the buttons to move or delete a card show with the pointer or the focus on it, and always on a touch screen.
+
 ## v0.211.0 - 2026-12-26
 
 ### Breaking
