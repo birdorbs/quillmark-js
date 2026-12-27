@@ -6,7 +6,7 @@
 
 For Quillmark 0.156, which it now requires.
 
-**The document card's place in a `RemoteChange` is `'document'`**, where it was `'main'`. A room's log keeps its form, so clients of this version and the last share a room.
+**The document card's place in a `RemoteChange` is `'document'`**, where it was `'main'`. A room's log keeps its form, so an open room carries over. Everyone in a room still needs the quill under one name and version, so when the edited quill ships as a new version, let its open rooms end first.
 
 ## v0.11.0 - 2026-12-26
 

@@ -8,7 +8,8 @@ For Quillmark 0.156, where the main card is the document card.
 
 ### Breaking
 
-- **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are.
+- **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
+- **An address that starts at `main` reaches nothing.** Rewrite one you build or have stored, as in a review item, to start at `document`.
 - **`main` is `document` in what the editor hands a host**: the document card's `cardId`, its `kind`, and `data-qm-card="document"`, the hook a stylesheet selects it by. `isMain` in a `bodyPlaceholder` call is `isDocument`.
 
 ### New

@@ -1,6 +1,6 @@
 # playground
 
-The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quillmark App over three everyday quills, a static site that renders in the visitor's browser. `.github/workflows/deploy-playground.yml` deploys it on every push to `document`, built from this repository's own packages, so it runs the engine the workspace pins.
+The public playground at [play.quillmark.dev](https://play.quillmark.dev/): Quillmark App over three everyday quills, a static site that renders in the visitor's browser. `.github/workflows/deploy-playground.yml` deploys it on every push to `main`, built from this repository's own packages, so it runs the engine the workspace pins.
 
 `npm run playground`, after `npm run build`, fetches quillmark's quills, gates all three with `quillmark check` and builds the site into `playground/dist/`. `scripts/playground.mjs` adds what the app does not write: Quillmark's logo as the favicon, the link-preview tags and the files in `static/`.
 

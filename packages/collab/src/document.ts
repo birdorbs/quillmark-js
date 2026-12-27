@@ -225,9 +225,9 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	/**
 	 * Write `content`, the projection of `root`, over the field at `addr`. `replace` keeps the
 	 * codec and each block id no edit can give, so a value that lands otherwise is stored whole as
-	 * the projection with the landed value's anchors. The document card's body cannot be: one that still differs
-	 * is named in `reminted`, to be written back to Y. Returns the change the write made to the
-	 * field's text, none for one stored whole.
+	 * the projection with the landed value's anchors. The document card's body cannot be: one that
+	 * still differs is named in `reminted`, to be written back to Y. Returns the change the write
+	 * made to the field's text, none for one stored whole.
 	 */
 	function land(
 		root: string,
@@ -247,7 +247,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		return applied && deltaOf(applied);
 	}
 
-	/** Store `content` whole at `addr`; `false` for the document card's body, which only `replace` writes. */
+	/** Store `content` whole at `addr`; `false` for the document card's body, which only
+	 *  `replace` writes. */
 	function storeWhole(addr: Addr, content: Content): boolean {
 		if (addr.field !== undefined) {
 			doc.unchecked.storeField(addr, content);
