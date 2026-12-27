@@ -115,7 +115,7 @@
 	}
 
 	// Held, not tracked: nothing in the markup reads them.
-	let engine: Engine | WorkerEngine | undefined;
+	let engine: Promise<Engine | WorkerEngine> | undefined;
 	let quiver: Quiver | undefined;
 	let core: CoreSurface | undefined;
 
@@ -274,14 +274,28 @@
 	}
 
 	// ── Opening ─────────────────────────────────────────────────────────────────
-	/** Whether an open is in flight: the picker is inert while one is. */
+	/** Whether an open is in flight, which ends as the form stands: the picker is inert while one is. */
 	const busy = $derived(phase.kind === 'booting' || phase.kind === 'opening');
 
 	/** The open in progress; the loser of two overlapping opens drops what it built. */
 	let turn = 0;
 
-	function loadFaces(from: Engine | WorkerEngine, quill: Quill, mine: number): void {
-		void facesFor(from, quill).then((faces) => {
+	/**
+	 * The engine, asked for only once a form is in hand, so its fonts take none of the
+	 * connection from what the form waits on. A suite that does not load is dropped, so the
+	 * next open asks again.
+	 */
+	function renderer(): Promise<Engine | WorkerEngine> {
+		if (engine) return engine;
+		const built = (engine = engineOverSuite());
+		built.catch(() => {
+			if (engine === built) engine = undefined;
+		});
+		return built;
+	}
+
+	function loadFaces(quill: Quill, mine: number): void {
+		void facesFor(renderer(), quill).then((faces) => {
 			if (mine === turn) fonts = faces;
 		});
 	}
@@ -295,7 +309,7 @@
 		words = state.formats.includes('docx');
 		if (state.session && !had) {
 			phase = { kind: 'ready' };
-			loadFaces(engine!, at.quill, mine);
+			loadFaces(at.quill, mine);
 		} else if (state.status === 'trapped') {
 			// The strip over the paint says why; the picker stands free, since the next open
 			// starts another Worker. In the single file it ends the same way.
@@ -312,8 +326,7 @@
 	 * surfaces go before the old workspace frees its session, and the old document after.
 	 */
 	async function mount(ref: string, carry?: string | Document): Promise<void> {
-		if (!engine || !quiver) return;
-		const from = engine;
+		if (!quiver) return;
 		const mine = ++turn;
 		// A boot and a repack answer no press, so neither moves the focus.
 		const pressed = phase.kind !== 'booting' && !repacked;
@@ -334,7 +347,7 @@
 			thrown = [];
 			carried = next.carry.stranded;
 			const ws = createWorkspace<PreviewSession>({
-				engine: from,
+				engine: renderer(),
 				quill: next.quill,
 				doc: next.doc,
 				editor: () => editorRef,
@@ -347,6 +360,7 @@
 			});
 			open = { ...next, ws };
 			live = ws.state;
+			phase = { kind: 'ready' };
 			// A repack carries only what the reader edited.
 			edited = repacked && carry !== undefined;
 			marked = [];
@@ -424,10 +438,10 @@
 
 	// ── The file ────────────────────────────────────────────────────────────────
 	/** Whether the quill on screen writes a document as one file, which `pdf` is and the
-	 *  raster formats are not. Latched from the open so the control holds its place. */
-	let writes = $state.raw(false);
+	 *  raster formats are not. Taken to until the engine says, so the control holds its place. */
+	let writes = $state.raw(true);
 	/** Whether it writes Word, which a Typst quill does and an acroform one does not. */
-	let words = $state.raw(false);
+	let words = $state.raw(true);
 	/** Whether the document leaves as a file to reopen, which it does where the page keeps
 	 *  documents. */
 	const keeps = stores;
@@ -1253,10 +1267,6 @@
 	onMount(() => {
 		let cancelled = false;
 		(async () => {
-			// The suite downloads beside the core and the quiver, and the engine is built over
-			// it before the first open.
-			const built = engineOverSuite();
-			built.catch(() => {});
 			try {
 				// `init` instantiates the core and latches the surface the editor's codec
 				// reads synchronously. The quiver needs no core to open, and awaits the
@@ -1267,9 +1277,6 @@
 				const at = firstOpen(quiver, next);
 				if (!at) throw new Error('there are no quills to open');
 				if (cancelled) return;
-				const ready = await built;
-				if (cancelled) return;
-				engine = ready;
 				if (await bootKept()) return;
 				await pick(at.name, at.version);
 			} catch (err) {
@@ -1729,6 +1736,13 @@
 								onPick={handlePick}
 								onError={handlePreviewError}
 							/>
+						{:else if live?.status === 'opening'}
+							<div
+								class="loading"
+								role="progressbar"
+								aria-label="Loading the preview"
+								data-testid="loading"
+							></div>
 						{/if}
 					</div>
 				</section>
@@ -2170,6 +2184,44 @@
 	   where a gap and a frame apiece would draw two cards on a page. */
 	.panes {
 		flex: 1 1 0;
+	}
+
+	/* The preview's wait, held back so an open that is quick shows none. */
+	.loading {
+		display: grid;
+		place-items: center;
+		background: var(--qmh-page);
+	}
+
+	.loading::after {
+		content: '';
+		inline-size: calc(var(--qmh-space) * 6);
+		block-size: calc(var(--qmh-space) * 6);
+		box-sizing: border-box;
+		border: 2px solid var(--qmh-border);
+		border-block-start-color: var(--qmh-ink-meta);
+		border-radius: 50%;
+		animation:
+			loading-in var(--qmh-duration) 300ms backwards,
+			loading-turn 900ms linear infinite;
+	}
+
+	@keyframes loading-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes loading-turn {
+		to {
+			rotate: 1turn;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.loading::after {
+			animation-duration: var(--qmh-duration), 4s;
+		}
 	}
 
 	/* Inside its edge, which is the split's to clip at, and over the editor that fills it. */
