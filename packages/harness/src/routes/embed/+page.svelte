@@ -114,10 +114,11 @@
 		}
 	}
 
+	/** On the page and not the screen, so the menu scrolls with its caret. */
 	function place(event: ToggleEvent): void {
 		const at = formats?.previousElementSibling?.getBoundingClientRect();
 		if (event.newState !== 'open' || !formats || !at) return;
-		formats.style.insetBlockStart = `${at.bottom}px`;
+		formats.style.insetBlockStart = `${at.bottom + window.scrollY}px`;
 		formats.style.insetInlineEnd = `${document.documentElement.clientWidth - at.right}px`;
 	}
 </script>
@@ -200,7 +201,7 @@
 							id="formats"
 							popover="auto"
 							bind:this={formats}
-							ontoggle={place}
+							onbeforetoggle={place}
 						>
 							<button class="qm-control" type="button" onclick={() => download('docx')}
 								>Download Word</button
@@ -275,6 +276,10 @@
 
 	.page :global(.away) {
 		display: none;
+	}
+
+	.qm-dropdown {
+		position: absolute;
 	}
 
 	.page {
