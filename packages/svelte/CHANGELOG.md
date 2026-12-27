@@ -6,7 +6,7 @@
 
 ### New
 
-- **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open.
+- **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open. Deleting a word that matched no kind brings it back.
 - **A card can be typed as the file writes it.** `# finding :: Loose railing` and Enter starts the card with its title, and the caret goes to its text.
 
 ### Fixed

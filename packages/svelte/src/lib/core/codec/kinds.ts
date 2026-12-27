@@ -1,6 +1,6 @@
 // The `#` menu, where a document has several kinds of card: `#` at the head of a paragraph lists
 // them, and a pick starts a card there. Spaces after the `#` leave the list up, and words that name
-// no kind take it down, the line then `hash.ts`'s. Escape makes the line a heading.
+// no kind hide it, the line then `hash.ts`'s, until they are deleted. Escape makes the line a heading.
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
 import { closeHistory } from 'prosemirror-history';

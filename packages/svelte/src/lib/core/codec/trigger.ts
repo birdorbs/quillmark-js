@@ -55,7 +55,9 @@ type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number } | { op: 'o
 export interface Trigger<T> {
 	key: PluginKey<TriggerRun | null>;
 	char: string;
-	/** Whether spaces may stand between the character and the query. */
+	/** Whether the run goes on through spaces, for a trigger whose line is text of its own: they are
+	 *  skipped ahead of the query and part of it after, so words that match nothing hide the menu and
+	 *  deleting them brings it back. */
 	spaced?: boolean;
 	/** Whether the character just typed at `pos` opens a run. */
 	opensAt(state: EditorState, pos: number): boolean;
@@ -68,8 +70,8 @@ export interface Trigger<T> {
 }
 
 /** The trigger run's text: everything between its character and the caret, `null` once the run is
- *  over. A space ends it, since a menu that survives one is a menu that eats a sentence; a `spaced`
- *  trigger allows those ahead of its query, where no sentence has begun. */
+ *  over. A space ends it, but for a `spaced` trigger's: a menu that survives one is a menu that eats a
+ *  sentence. */
 function runQuery<T>(
 	{ char, spaced }: Trigger<T>,
 	state: EditorState,
@@ -79,8 +81,8 @@ function runQuery<T>(
 	if (!empty || head <= from) return null;
 	if (state.doc.textBetween(from, from + 1, ISLAND_SLOT, ISLAND_SLOT) !== char) return null;
 	const typed = state.doc.textBetween(from + 1, head, ISLAND_SLOT, ISLAND_SLOT);
-	const text = spaced ? typed.trimStart() : typed;
-	return /[\s￼]/.test(text) ? null : text;
+	if (spaced) return typed.includes(ISLAND_SLOT) ? null : typed.trimStart();
+	return /[\s￼]/.test(typed) ? null : typed;
 }
 
 /** Mark `tr` as ending the run. */
@@ -155,7 +157,7 @@ export function triggerPlugin<T>(
 		key,
 		state: {
 			init: () => null,
-			apply: (tr, prev, _old, next) => {
+			apply: (tr, prev, old, next) => {
 				const meta = tr.getMeta(key) as TriggerMeta | undefined;
 				if (meta?.op === 'dismiss') return null;
 				if (meta?.op === 'open')
@@ -165,6 +167,9 @@ export function triggerPlugin<T>(
 					const from = tr.mapping.map(prev.from, -1);
 					const query = runQuery(trigger, next, from);
 					if (query === null) return null;
+					// A caret walked back through words written past the menu is not a query retyped.
+					const walked = !tr.docChanged && !next.selection.eq(old.selection);
+					if (trigger.spaced && walked && !trigger.offers(old, prev).length) return null;
 					// A query nothing matches keeps the run and loses the menu (§`MenuState`);
 					// ending the run would leave only the bare character as the way back.
 					return { ...prev, from, query, index: query === prev.query ? prev.index : 0 };

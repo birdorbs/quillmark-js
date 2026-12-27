@@ -371,6 +371,38 @@ describe('the `#` menu', () => {
 		}
 	});
 
+	it('comes back once what matched nothing is deleted, and not for a caret walked back', async () => {
+		const doc = parse('One');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, main(target));
+		const type = async (text: string) => {
+			for (const char of text) v.dispatch(v.state.tr.insertText(char));
+			await settle();
+		};
+		const erase = async (n: number) => {
+			for (; n; n--)
+				v.dispatch(v.state.tr.delete(v.state.selection.from - 1, v.state.selection.from));
+			await settle();
+		};
+		const rest = () => target.querySelector('.qm-hash-rest')?.getAttribute('data-rest');
+		v.dispatch(v.state.tr.delete(1, 4));
+		await type('# finx');
+		expect(names(document.body)).toEqual([]);
+		await erase(1);
+		expect(names(document.body)).toEqual(['Finding']);
+		expect(rest()).toBe('ding ::');
+		await type('ish :: it');
+		expect(names(document.body)).toEqual([]);
+		await erase(9);
+		expect(names(document.body)).toEqual(['Finding']);
+		await type('ish market');
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 6)));
+		await settle();
+		expect(names(document.body)).toEqual([]);
+		await enter();
+		expect(doc.cards).toHaveLength(0);
+	});
+
 	it('is made again by redo once undone', async () => {
 		const doc = parse('One', '', 'Two');
 		const { target, editor } = mountInner(varied, doc);
