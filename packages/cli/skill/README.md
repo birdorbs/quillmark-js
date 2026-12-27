@@ -1,15 +1,16 @@
 # Building a quill
 
-Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that changes a finished quill follows §"Changing a finished quill"; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
+Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one designed from an idea follows [design-quill.md](design-quill.md) (`npx quillmark docs design-quill`); one that changes a finished quill follows §"Changing a finished quill"; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
 
 ## Layout
 
-| Path                      | Holds                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `quills/<name>/0.1.0/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
-| `design/<name>/source/`   | the example documents                                                                |
-| `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
-| `design/<name>/compare/`  | renders                                                                              |
+| Path                        | Holds                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `quills/<name>/0.1.0/`      | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
+| `design/<name>/source/`     | the example documents                                                                |
+| `design/<name>/fixtures/`   | stress documents: minimal, maximal, each further example                             |
+| `design/<name>/directions/` | rough designs to choose from                                                         |
+| `design/<name>/compare/`    | renders                                                                              |
 
 A new quill starts at `0.1.0`, as `init` and `adopt` write it, and every verb serves, builds and deploys it. Edit it in place until it is deployed; after that, a schema change is a new version directory.
 
