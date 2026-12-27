@@ -1374,9 +1374,11 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* What Enter makes of a `# ` line (`hash.ts`), after its words. */
+/* What Enter makes of a `# ` line (`hash.ts`), after its words. A box of its own: WebKit draws
+   the caret at a line's end past the margin of an inline that follows it. */
 .qm-hash-hint::after {
 	content: '↵ ' attr(data-makes);
+	display: inline-block;
 	margin-inline-start: 1em;
 	color: var(--_qm-ink-label);
 	font-family: var(--_qm-font);
