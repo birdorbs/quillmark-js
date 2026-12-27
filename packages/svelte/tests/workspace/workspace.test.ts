@@ -157,10 +157,19 @@ describe('the open', () => {
 		expect(ws.state.refused).toEqual([]);
 	});
 
-	it('frees what an open lands after a dispose', async () => {
-		const watched = watchedEngine();
-		const { ws } = open({ engine: watched.engine });
+	it('opens nothing once disposed, its engine still loading', async () => {
+		const read = vi.fn();
+		const late = Promise.withResolvers<Engine>();
+		const { ws } = open({ engine: late.promise });
 		await ws.dispose();
+		late.resolve(watchedEngine(read).engine);
+		await ws.flush();
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it('frees what an open lands after a dispose', async () => {
+		const watched = watchedEngine(() => void ws.dispose());
+		const { ws } = open({ engine: watched.engine });
 		await vi.waitFor(() => expect(watched.opened).toHaveLength(1));
 		expect(watched.opened[0]!.free).toHaveBeenCalledOnce();
 		expect(ws.state.session).toBeUndefined();

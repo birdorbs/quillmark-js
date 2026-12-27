@@ -399,8 +399,10 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 			try {
 				const engine = await opts.engine;
 				formats = await engine.supportedFormats(quill);
-				if (trapped) return;
-				const opened = await engine.open(quill, doc, undefined, await unheld());
+				if (disposed || trapped) return;
+				const bytes = await unheld();
+				if (disposed || trapped) return;
+				const opened = await engine.open(quill, doc, undefined, bytes);
 				if (disposed || trapped) return freeQuietly(opened);
 				session = opened;
 				refused = [];
