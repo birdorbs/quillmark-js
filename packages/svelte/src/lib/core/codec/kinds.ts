@@ -1,8 +1,9 @@
 // The `#` menu, where a document has several kinds of card: `#` at the head of a paragraph lists
-// them, and a pick starts a card there. `# ` stays the heading shorthand (`inputrules.ts`), a space
-// ending the run.
+// them, and a pick starts a card there. A space ends the run, and the
+// line is then `hash.ts`'s.
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { HASH } from './hash.js';
 import {
 	ending,
 	highlight,
@@ -27,8 +28,6 @@ export interface KindHost {
 	kinds: () => readonly CardKind[];
 	/** Start a card of `kind` at the run the caret ends; false edits nothing. */
 	start: (state: EditorState, kind: CardKind) => boolean;
-	/** Start a section at the heading the caret is in; false edits nothing. */
-	section: (state: EditorState) => boolean;
 }
 
 const key = new PluginKey<TriggerRun | null>('quill-kinds');
@@ -69,73 +68,36 @@ export function kindPlugin(
 	return plugin;
 }
 
-/** What became of a run since it ended: `literal`, a `#` whose menu was closed over it, and
- *  `heading`, the one a space after it made, while the caret is in it. */
-interface Spent {
-	literal: number | null;
-	heading: number | null;
-}
+const keptKey = new PluginKey<number | null>('quill-kinds-kept');
 
-const spentKey = new PluginKey<Spent>('quill-kinds-spent');
-
-/** Mounted past {@link kindPlugin}, whose run it reads on both sides of a transaction. Enter in
- *  a `# ` heading just typed starts a card: of the kind it names, as the add buttons read, or else a
- *  section where the quill has one. */
-export function spentHashPlugin(host: KindHost): Plugin {
-	return new Plugin<Spent>({
-		key: spentKey,
+/** Remembers the `#` last left as text, its menu closed over it by a dismissal or a caret moved off.
+ *  Mounted past {@link kindPlugin}, whose run it reads on both sides of a transaction. */
+export function keptHashPlugin(): Plugin {
+	return new Plugin<number | null>({
+		key: keptKey,
 		state: {
-			init: () => ({ literal: null, heading: null }),
+			init: () => null,
 			apply: (tr, prev, old, next) => {
 				const run = key.getState(old);
-				const ended = run && !key.getState(next) ? run : undefined;
-				const { $from } = next.selection;
-				const heading = $from.parent.type === next.schema.nodes.heading ? $from.start() : null;
-				const kept = prev.heading === null ? null : tr.mapping.map(prev.heading, -1);
-				const at = prev.literal === null ? undefined : tr.mapping.mapResult(prev.literal);
-				return {
-					literal:
-						ended && !tr.docChanged && trigger.offers(old, ended).length
-							? ended.from
-							: at && !at.deletedAfter
-								? at.pos
-								: null,
-					heading:
-						heading !== null && ((ended && tr.docChanged) || heading === kept) ? heading : null
-				};
-			}
-		},
-		props: {
-			handleKeyDown: (view, e) => {
-				const { state } = view;
-				const { $from, empty } = state.selection;
-				if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
-				if (view.composing || !empty || spentKey.getState(state)?.heading !== $from.start())
-					return false;
-				if ($from.depth !== 1) return false;
-				const said = $from.parent.textContent.trim().toLowerCase();
-				const kind =
-					$from.parentOffset === $from.parent.content.size &&
-					host.kinds().find(({ name }) => name.toLowerCase() === said);
-				return kind ? host.start(state, kind) : host.section(state);
+				const closed = run && !tr.docChanged && !key.getState(next);
+				if (closed && trigger.offers(old, run).length) return run.from;
+				if (prev === null) return null;
+				const at = tr.mapping.mapResult(prev);
+				return at.deletedAfter ? null : at.pos;
 			}
 		}
 	});
 }
 
-/** Keeps a `#` whose menu was closed over it as text: a space after it is a space, where it would
- *  start a heading. Mounted ahead of that shorthand. */
-export function literalHashPlugin(): Plugin {
-	return new Plugin({
-		props: {
-			handleTextInput: (view, from, to, text) => {
-				const at = spentKey.getState(view.state)?.literal;
-				if (text !== ' ' || from !== to || at == null || from !== at + 1) return false;
-				view.dispatch(view.state.tr.insertText(' ', from));
-				return true;
-			}
-		}
-	});
+/** Whether the `#` at `at` was left as text. */
+export const hashKept = (state: EditorState, at: number): boolean => keptKey.getState(state) === at;
+
+/** The kind a `# ` line the caret ends names, and nothing else, as the add buttons read. */
+export function kindNamed(state: EditorState, kinds: readonly CardKind[]): CardKind | undefined {
+	const { $from } = state.selection;
+	if ($from.depth !== 1 || $from.parentOffset !== $from.parent.content.size) return undefined;
+	const said = $from.parent.textContent.slice(HASH.length).trim().toLowerCase();
+	return kinds.find(({ name }) => name.toLowerCase() === said);
 }
 
 /** Move the menu's cursor onto the kind `id`, or pick it: a pointer's half of the keys. */

@@ -1350,6 +1350,29 @@
 		if (body) body.setCaretFirst();
 		else void landPast(id);
 	}
+	const ARROWS: Record<string, { side: -1 | 1; vertical: boolean }> = {
+		ArrowUp: { side: -1, vertical: true },
+		ArrowDown: { side: 1, vertical: true },
+		ArrowLeft: { side: -1, vertical: false },
+		ArrowRight: { side: 1, vertical: false }
+	};
+	/** An arrow at the edge of a title or a body goes on to the one before or after it, past the
+	 *  fields between, as Enter in a title does. */
+	function onArrow(e: KeyboardEvent): void {
+		const arrow = ARROWS[e.key];
+		if (!arrow || e.defaultPrevented || e.isComposing) return;
+		if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+		const at = (e.target as Element).closest('.ProseMirror');
+		const texts = (['main', ...cardIds] as CardId[])
+			.flatMap((id) => [proseOf(id, TITLE), proseOf(id)])
+			.filter((leaf) => leaf !== undefined);
+		const i = texts.findIndex((leaf) => at?.parentElement === leaf.el);
+		const next = i < 0 ? undefined : texts[i + arrow.side];
+		const x = next && texts[i]!.atEdge(arrow.side, arrow.vertical);
+		if (x === undefined) return;
+		e.preventDefault();
+		next!.arrive(arrow.side, arrow.vertical ? x : undefined);
+	}
 	/** Focus what card `id` holds past its title. */
 	async function landPast(id: CardId): Promise<void> {
 		const at = cardIndexOf(id);
@@ -1456,7 +1479,7 @@
 		if (!(await span.resumes(tick()))) return;
 		proseOf(id, field)?.setCaret(pos);
 	}
-	/** Start a section at the heading `cut` names, holding the text under it, the caret going on to
+	/** Start a section at the line `cut` names, holding the text under it, the caret going on to
 	 *  that text: Enter ended the title. A blank one takes the caret itself. */
 	function splitCard(id: CardId, cut: SectionCut): boolean {
 		const added = sections && startCard(id, sections, cut);
@@ -2588,7 +2611,10 @@
 	onpointerdowncapture={onPick}
 	onfocusin={onArrive}
 	onfocusout={onLeave}
-	onkeydown={raiseGuidance}
+	onkeydown={(e) => {
+		onArrow(e);
+		raiseGuidance(e);
+	}}
 	ondragover={refuseFiles}
 	ondrop={refuseFiles}
 >

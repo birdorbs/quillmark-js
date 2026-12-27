@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // `#` starts a card in a body, `# ` one that is a title and a text, and Backspace at the head of its
 // title takes it back into the text before.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { TextSelection } from 'prosemirror-state';
-import type { EditorView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	activeView,
@@ -17,7 +17,10 @@ import {
 import { sectionKind } from '../../src/lib/visual/structure.js';
 import { schemaOf } from '../../src/lib/core/schema.js';
 
-afterEach(unmountAll);
+afterEach(() => {
+	unmountAll();
+	vi.restoreAllMocks();
+});
 
 const quillOf = (cards: string, body = '') =>
 	quillFromYaml(`quill:
@@ -69,9 +72,8 @@ async function hash(editor: InnerRef, body: HTMLElement, paragraph: string) {
 		if (n.isTextblock && n.textContent === paragraph) at = pos + 1;
 	});
 	v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)).insertText('#'));
-	const took = v.someProp('handleTextInput', (f) => f(v, at + 1, at + 1, ' ', () => v.state.tr));
+	v.dispatch(v.state.tr.insertText(' '));
 	await settle();
-	return took;
 }
 /** Enter in the leaf the caret is in. */
 const enter = async () => {
@@ -104,7 +106,7 @@ describe('a section', () => {
 		undoKey();
 		await settle();
 		expect(doc.cards).toHaveLength(1);
-		expect(sectionsOf(doc)[0]![1]).toContain('## Two');
+		expect(sectionsOf(doc)[0]![1]).toContain('# Two');
 	});
 
 	it('takes the line up to the caret, what is past it opening the text', async () => {
@@ -121,7 +123,28 @@ describe('a section', () => {
 		]);
 	});
 
-	it('starts at no heading but the one just typed', async () => {
+	it('hands the caret on at an arrow past its title or its text', async () => {
+		const doc = parse('# section :: One', '', 'Text.', '', '# section :: Two', '', 'More.');
+		const { target, editor } = mountInner(essay, doc);
+		const [title] = leaves(target, '.qm-card-header');
+		const v = viewOf(editor, title!);
+		// jsdom lays nothing out.
+		vi.spyOn(EditorView.prototype, 'coordsAtPos').mockReturnValue({
+			left: 0,
+			right: 0,
+			top: 0,
+			bottom: 0
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
+		press(title!, 'ArrowRight');
+		await settle();
+		expect(document.activeElement).toBe(leaves(target, '.qm-body-leaf')[0]);
+		press(document.activeElement as HTMLElement, 'ArrowLeft');
+		await settle();
+		expect(document.activeElement).toBe(title);
+	});
+
+	it('starts at no heading a document holds', async () => {
 		const doc = parse('# section :: One', '', '## Kept');
 		const { target, editor } = mountInner(essay, doc);
 		const v = viewOf(editor, leaves(target, '.qm-body-leaf')[0]!);
@@ -195,13 +218,15 @@ describe('the `#` menu', () => {
 		return v;
 	}
 
-	it('lists the kinds, and `# ` is a heading still', async () => {
+	it('lists the kinds, and a `# ` line that names none is a heading at Enter', async () => {
 		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
 		await typed(editor, main(target), 'One', '#');
 		expect(names(document.body)).toEqual(['Finding', 'Stamp']);
 		press(main(target), 'Escape');
 		await settle();
-		expect(await hash(editor, main(target), 'Two')).toBeTruthy();
+		await hash(editor, main(target), 'Two');
+		expect(main(target).querySelector('h2')).toBeNull();
+		await enter();
 		expect(main(target).querySelector('h2')?.textContent).toBe('Two');
 	});
 
@@ -209,25 +234,17 @@ describe('the `#` menu', () => {
 		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
 		const v = await typed(editor, main(target), 'One', '#');
 		press(main(target), 'Escape');
-		const at = v.state.selection.head;
-		const took = v.someProp('handleTextInput', (f) => f(v, at, at, ' ', () => v.state.tr));
-		await settle();
-		expect(took).toBe(true);
-		expect(main(target).querySelector('p')?.textContent).toBe('# One');
+		v.dispatch(v.state.tr.insertText(' '));
+		await enter();
 		expect(main(target).querySelector('h2')).toBeNull();
 	});
 
-	it('starts a card at Enter past a `# ` heading that is its kind’s name', async () => {
-		const doc = parse('One', '', 'Two');
+	it('starts a card at Enter past a `# ` line that is its kind’s name', async () => {
+		const doc = parse('One');
 		const { target, editor } = mountInner(varied, doc);
-		await typed(editor, main(target), 'Two', '#');
-		const v = activeView(editor);
-		const at = v.state.selection.head;
-		expect(v.someProp('handleTextInput', (f) => f(v, at, at, ' ', () => v.state.tr))).toBe(true);
-		v.dispatch(v.state.tr.delete(v.state.selection.$from.start(), v.state.selection.$from.end()));
-		v.dispatch(v.state.tr.insertText('finding'));
-		press(main(target), 'Enter');
-		await settle();
+		const v = await typed(editor, main(target), 'One', '# finding');
+		v.dispatch(v.state.tr.delete(v.state.selection.from, v.state.selection.$from.end()));
+		await enter();
 		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
 	});
 

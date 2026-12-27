@@ -96,11 +96,13 @@ import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
 import { cutKind, cutSection, joinSection, type KindCut, type SectionCut } from './sections.js';
+import { hashPlugin } from './hash.js';
 import {
 	focusKind,
 	kindPlugin,
-	literalHashPlugin,
-	spentHashPlugin,
+	hashKept,
+	keptHashPlugin,
+	kindNamed,
 	pickKind,
 	type CardKind,
 	type KindMenuState
@@ -173,8 +175,8 @@ export interface CreateFieldOpts {
 	onHold?(held: boolean): void;
 	/** Suppress the markdown-shorthand input rules. */
 	noInputRules?: boolean;
-	/** Enter in a `# ` heading just typed: true where the caller starts a card there, and the leaf
-	 *  then edits nothing. Absent or false leaves the key its own (`kinds.ts`). */
+	/** Enter in a `# ` line just typed: true where the caller starts a card there, and the leaf
+	 *  then edits nothing. Absent or false leaves the line a heading (`hash.ts`). */
 	onSection?(cut: SectionCut): boolean;
 	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
 	 *  mounts the menu (`kinds.ts`). */
@@ -308,6 +310,12 @@ export interface FieldController {
 	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
 	 *  over a table, a picture or a display equation the leaf begins with. */
 	setCaretFirst(): void;
+	/** Where an arrow toward `side` runs out of leaf at the caret, the caret's viewport x;
+	 *  `undefined` where the leaf has more on that side. `vertical` is an up or a down. */
+	atEdge(side: -1 | 1, vertical: boolean): number | undefined;
+	/** Take the caret an arrow toward `side` brings from the leaf before or after: at the near end,
+	 *  or on its line under the viewport `x`. */
+	arrive(side: -1 | 1, x?: number): void;
 	/**
 	 * External content change → re-hydrate this leaf (gated by reconcile), and re-evaluate its
 	 * hold against the value now stored. Where the hold stands, the difference lands as one
@@ -937,8 +945,13 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		const kindHost = kinds && {
 			kinds,
 			start: (now: EditorState, kind: CardKind) =>
-				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false,
-			section: (now: EditorState) => opts.onSection?.(cutSection(now, readAnchors())) ?? false
+				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
+		};
+		const onHash = (now: EditorState): boolean => {
+			if (now.selection.$from.depth !== 1) return false;
+			const kind = kindHost && kindNamed(now, kinds!());
+			if (kind) return kindHost.start(now, kind);
+			return opts.onSection?.(cutSection(now, readAnchors())) ?? false;
 		};
 		const built = EditorState.create({
 			doc: pmDoc,
@@ -951,6 +964,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
+				onHash,
 				// Always installed, so a leaf that mounts without a ghost can still be
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
@@ -958,8 +972,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
-					...(kinds ? [literalHashPlugin()] : []),
-					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), spentHashPlugin(kindHost!)] : []),
+					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), keptHashPlugin()] : []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
@@ -1266,6 +1279,29 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			const tr = view.state.tr.insert(0, s.nodes.paragraph!.create());
 			view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)).scrollIntoView());
 		},
+		atEdge(side: -1 | 1, vertical: boolean): number | undefined {
+			const { selection: sel, doc } = view.state;
+			let edge = side > 0 ? sel.$to : sel.$from;
+			if (sel instanceof TextSelection) {
+				const way = vertical ? (side > 0 ? 'down' : 'up') : side > 0 ? 'right' : 'left';
+				if (!sel.empty || !view.endOfTextblock(way)) return undefined;
+				edge = doc.resolve(side > 0 ? edge.after() : edge.before());
+			}
+			if (Selection.findFrom(edge, side)) return undefined;
+			return view.coordsAtPos(sel.head).left;
+		},
+		arrive(side: -1 | 1, x?: number): void {
+			const { doc } = view.state;
+			let to = side > 0 ? Selection.atStart(doc) : Selection.atEnd(doc);
+			if (x !== undefined && to instanceof TextSelection) {
+				const { top, bottom } = view.coordsAtPos(to.head);
+				const hit = view.posAtCoords({ left: x, top: (top + bottom) / 2 });
+				const $hit = hit && doc.resolve(hit.pos);
+				if ($hit?.sameParent(to.$head)) to = TextSelection.create(doc, $hit.pos);
+			}
+			view.focus();
+			view.dispatch(view.state.tr.setSelection(to).scrollIntoView());
+		},
 		setCaretAt(x: number, y: number): void {
 			const box = view.dom.getBoundingClientRect();
 			const left = Math.min(Math.max(x, box.left + 1), box.right - 1);
@@ -1475,6 +1511,8 @@ export function proseLeafPlugins(
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
+		/** `hashPlugin`'s `start`. */
+		onHash?: (state: EditorState) => boolean;
 		/** Read live: the ghost can move after mount and a re-hydration rebuilds this stack. */
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
@@ -1502,7 +1540,10 @@ export function proseLeafPlugins(
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
-	if (!opts.noInputRules) list.push(inputRulesPlugin(schema), undoRuleKeymap());
+	if (!opts.noInputRules) {
+		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, hashKept));
+		list.push(inputRulesPlugin(schema), undoRuleKeymap());
+	}
 	if (holdsIslands(schema)) list.push(atomPlugin());
 	list.push(keymap(editorKeymap(schema, opts.inline)));
 	list.push(keymap(leafBaseKeymap));

@@ -1,4 +1,4 @@
-// A body cut where a card starts, and two bodies made one: what Enter in a `# ` heading and
+// A body cut where a card starts, and two bodies made one: what Enter in a `# ` line and
 // Backspace at the head of a card's title come to, over a document whose cards are its sections.
 //
 // Both answer with content and edit nothing. The cards are the editor's, so it writes the document
@@ -7,6 +7,7 @@ import { Fragment, type Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { Content } from '@quillmark/wasm';
 import { pmToContent } from './encode.js';
+import { HASH } from './hash.js';
 import { isLineIsland, landIslands } from './islands.js';
 import type { CardKind } from './kinds.js';
 import { buildLineIndex, pmToOffset } from './positions.js';
@@ -38,8 +39,8 @@ const within = (anchors: readonly AnchorPos[], from: number, to: number): Anchor
 		.filter((a) => a.start >= from && a.end <= to)
 		.map((a) => ({ ...a, start: a.start - from, end: a.end - from }));
 
-/** The cut Enter makes in the heading the caret is in: the line up to the caret is the title, whole
- *  with the caret at its head, and what is past it opens the body. `anchors` are the leaf's, as
+/** The cut Enter makes in the `# ` line the caret is in: its words up to the caret are the title, all
+ *  of them with the caret at their head, and what is past it opens the body. `anchors` are the leaf's, as
  *  content offsets. */
 export function cutSection(state: EditorState, anchors: readonly AnchorPos[]): SectionCut {
 	const { $from } = state.selection;
@@ -53,16 +54,22 @@ export function cutSection(state: EditorState, anchors: readonly AnchorPos[]): S
 	const end = pmToOffset(index, $from.end());
 	const size = pmToContent(doc).text.length;
 	const { paragraph } = schema.nodes;
-	const split = $from.parentOffset || line.content.size;
-	const said = line.textBetween(0, split, null, '\uFFFC');
+	const split = $from.parentOffset > HASH.length ? $from.parentOffset : line.content.size;
+	const said = line.textBetween(HASH.length, split, null, '\uFFFC');
 	const past = line.textBetween(split, line.content.size, null, '\uFFFC');
 	const lead = past.length - past.trimStart().length;
 	const rest = line.cut(split + lead).content;
-	const title = paragraph!.create(null, line.cut(0, said.trimEnd().length).content);
+	const title = paragraph!.create(
+		null,
+		line.cut(HASH.length, HASH.length + said.trimEnd().length).content
+	);
 	const under = [...(rest.size ? [paragraph!.create(null, rest)] : []), ...blocks.slice(at + 1)];
 	return {
 		before: pmToContent(part(doc, blocks.slice(0, at)), within(anchors, 0, Math.max(0, head - 1))),
-		title: pmToContent(part(doc, [title]), within(anchors, head, rest.size ? caret : end)),
+		title: pmToContent(
+			part(doc, [title]),
+			within(anchors, head + HASH.length, rest.size ? caret : end)
+		),
 		after: pmToContent(part(doc, under), within(anchors, rest.size ? caret + lead : end + 1, size)),
 		literal: pmToContent(doc, [...anchors]),
 		caret
