@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.62.0 - 2026-12-27
+
 For Quillmark 0.156, where the main card is the document card.
 
 ### Breaking
