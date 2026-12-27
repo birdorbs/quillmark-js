@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### Changed
+
+- **A table's drag handles take no width on a phone.** They stand in the first column's own margin, so the header and the cells start on the table's edge and more columns fit. A tap there still puts the caret in the cell.
+
+### Fixed
+
+- **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
+
 ## v0.62.0 - 2026-12-27
 
 For Quillmark 0.156, where the main card is the document card.

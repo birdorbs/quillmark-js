@@ -207,4 +207,26 @@ describe('reorder on an object row', () => {
 			expect(mounted.changes.at(-1)).toMatchObject({ path: `document.${name}` });
 		}
 	});
+
+	it('gives a press on a table handle to the cell under it, and a drag none', () => {
+		const doc = example(q);
+		const mounted = mountEditor(q, doc);
+		const f = openField(mounted.target, q.schema.document, 'contributors');
+		const [row] = f.querySelectorAll<HTMLElement>('.qm-array-table-row');
+		row.getBoundingClientRect = () => ({ top: 0, bottom: 40 }) as DOMRect;
+		const cell = row.querySelector<HTMLElement>('[data-qm-prop]')!;
+		const grip = row.querySelector<HTMLElement>(':scope > .qm-row-handle')!;
+		// jsdom lays nothing out, so it has no element at a point.
+		document.elementsFromPoint = () => [grip, cell];
+		try {
+			dragHandle(grip, [20, 35]);
+			grip.click();
+			expect(cell.contains(document.activeElement)).toBe(false);
+			dragHandle(grip, [20]);
+			grip.click();
+			expect(cell.contains(document.activeElement)).toBe(true);
+		} finally {
+			Reflect.deleteProperty(document, 'elementsFromPoint');
+		}
+	});
 });

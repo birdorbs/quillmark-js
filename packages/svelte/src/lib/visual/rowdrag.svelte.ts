@@ -12,6 +12,8 @@
 import { followDrag } from '../core/dragfollow.js';
 
 const DEAD_ZONE = 3;
+/** A finger rolls further than a mouse slips in a press that is a tap. */
+const DEAD_ZONE_TOUCH = 8;
 
 /** The list a drag reads and moves: its row count, row `i`'s box where it stands, and the
  *  splice a release makes. */
@@ -26,6 +28,8 @@ export interface DragRows {
 export interface RowDrag {
 	/** Whether a press on a handle is held, engaged or not. */
 	held(): boolean;
+	/** Whether the latest press on a handle became a drag, for the click that follows it. */
+	travelled(): boolean;
 	/** Whether row `k` is the one an engaged drag carries. */
 	lifted(k: number): boolean;
 	/** Whether row `k` is carried under a finger. */
@@ -50,6 +54,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 	};
 	let drag = $state<Held | undefined>();
 	let grip: HTMLElement | undefined;
+	let travelled = false;
 	/** How far the carried row stands off its place, and the pointer's depth in it. */
 	let by = 0;
 	let depth = 0;
@@ -119,6 +124,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 
 	return {
 		held: () => drag !== undefined,
+		travelled: () => travelled,
 		lifted: (k) => !!drag?.engaged && drag.k === k,
 		carried: (k) => !!drag?.engaged && drag.touch && drag.k === k,
 		dropSide(k) {
@@ -129,6 +135,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 			if (e.button !== 0) return;
 			e.preventDefault();
 			release();
+			travelled = false;
 			grip = e.currentTarget as HTMLElement;
 			grip.setPointerCapture?.(e.pointerId);
 			depth = e.clientY - (rows.box(k)?.top ?? e.clientY);
@@ -145,8 +152,9 @@ export function rowDrag(rows: DragRows): RowDrag {
 			if (!drag) return;
 			drag.y = e.clientY;
 			if (!drag.engaged) {
-				if (Math.abs(e.clientY - drag.origin) < DEAD_ZONE) return;
+				if (Math.abs(e.clientY - drag.origin) < (drag.touch ? DEAD_ZONE_TOUCH : DEAD_ZONE)) return;
 				drag.engaged = true;
+				travelled = true;
 				addEventListener('keydown', cancel, { capture: true });
 				if (grip)
 					unfollow = followDrag({
