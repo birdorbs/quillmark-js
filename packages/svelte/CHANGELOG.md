@@ -4,6 +4,22 @@
 
 ## Unreleased
 
+### New
+
+- **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open. Deleting a word that matched no kind brings it back.
+- **A card can be typed as the file writes it.** `# finding :: Loose railing` and Enter starts the card with its title, and the caret goes to its text.
+
+### Fixed
+
+- **What is typed after a `# ` line starts a card no longer runs into the text below it.** The card's text opens on a blank line.
+
+### Changed
+
+- **`# ` and the `/` menu's Heading write a heading of level 1**, and Subheading one of level 2, where they wrote 2 and 3. Headings already in a document keep their level. Quillmark 0.155 warns `parse::stray_heading` on a level 1 heading it reads from a Markdown file, and prints it all the same.
+- **Escape over the `#` list makes the line a heading**, where it left the `#` as text.
+- **A `# ` line shows a pale `section ::` ahead of its title** in a quill whose one kind is a title and a body, in place of `↵ Section` at its end. A line that Enter makes a heading shows nothing.
+- **The `/` menu no longer starts cards.** `#` and the buttons at the end do.
+
 ## v0.61.0 - 2026-12-27
 
 ### New

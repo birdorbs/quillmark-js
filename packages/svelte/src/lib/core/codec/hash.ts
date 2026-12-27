@@ -19,16 +19,34 @@ const opens = (line: PMNode, at = HASH.length): boolean =>
 /** The start of the `# ` line last typed. */
 const typedAt = (state: EditorState): number | null => key.getState(state) ?? null;
 
+/** `rest` drawn at the end of the line the caret is in. */
+export function restGhost(state: EditorState, rest: string): DecorationSet {
+	const { $from } = state.selection;
+	return DecorationSet.create(state.doc, [
+		Decoration.node($from.before(), $from.after(), { class: 'qm-hash-rest', 'data-rest': rest })
+	]);
+}
+
+/** `kind ::` drawn past the `# ` of the line the caret is in, ahead of its words. */
+export function kindAhead(state: EditorState, kind: string): DecorationSet {
+	const at = state.selection.$from.start();
+	return DecorationSet.create(state.doc, [
+		Decoration.inline(at, at + HASH.length, { class: 'qm-hash-kind', 'data-kind': kind })
+	]);
+}
+
+/** The rest of a card's line in the file, drawn while the caret is in this one: the `kind ::` ahead
+ *  of the title, or what is left of the `::` past a kind typed out. */
+export type HashGhost = { kind: string } | { rest: string };
+
 /**
  * Enter in the `# ` line last typed. `start` may start a card there and answer true, having edited
- * the document itself; `kept` says a `#` at a position was left as text, its menu closed over it,
- * and the line is then no heading.
+ * the document itself.
  */
 export function hashPlugin(
 	start?: (state: EditorState) => boolean,
-	kept?: (state: EditorState, at: number) => boolean,
-	/** What Enter makes of the line, by name, drawn at its end while the caret is in it. */
-	makes?: (state: EditorState) => string
+	/** What the file's line has that this one lacks, where Enter starts a card at it. */
+	makes?: (state: EditorState) => HashGhost | undefined
 ): Plugin {
 	return new Plugin<number | null>({
 		key,
@@ -44,8 +62,7 @@ export function hashPlugin(
 					$from.parentOffset === HASH.length &&
 					opens($from.parent) &&
 					was.parentOffset === 1 &&
-					opens(was.parent, 1) &&
-					!kept?.(old, was.start())
+					opens(was.parent, 1)
 				)
 					return $from.start();
 				if (prev === null) return null;
@@ -58,13 +75,9 @@ export function hashPlugin(
 			decorations: (state) => {
 				const { $from, empty } = state.selection;
 				if (!makes || !empty || typedAt(state) !== $from.start()) return null;
-				if ($from.parent.content.size <= HASH.length) return null;
-				return DecorationSet.create(state.doc, [
-					Decoration.node($from.before(), $from.after(), {
-						class: 'qm-hash-hint',
-						'data-makes': makes(state)
-					})
-				]);
+				const ghost = makes(state);
+				if (!ghost) return null;
+				return 'rest' in ghost ? restGhost(state, ghost.rest) : kindAhead(state, ghost.kind);
 			},
 			handleKeyDown: (view, e) => {
 				if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
@@ -77,7 +90,7 @@ export function hashPlugin(
 				const head = $from.start();
 				const words = TextSelection.create(state.doc, head + HASH.length);
 				const atWords = state.apply(state.tr.setSelection(words));
-				const done = consuming(atWords, head, head + HASH.length, toHeading(2));
+				const done = consuming(atWords, head, head + HASH.length, toHeading(1));
 				if (!done) return false;
 				const { tr } = done;
 				// With the caret at the head of the words the line is only made a heading: nothing stands

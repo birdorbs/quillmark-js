@@ -95,17 +95,22 @@ import { listPastePlugin } from './list-paste.js';
 import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
-import { cutKind, cutSection, joinSection, type KindCut, type SectionCut } from './sections.js';
-import { hashPlugin } from './hash.js';
+import {
+	cutKind,
+	cutSection,
+	joinSection,
+	withRoom,
+	type KindCut,
+	type SectionCut
+} from './sections.js';
+import { hashPlugin, type HashGhost } from './hash.js';
 import {
 	focusKind,
+	kindMenuUp,
 	kindPlugin,
-	hashKept,
-	keptHashPlugin,
-	kindNamed,
+	cardLine,
 	pickKind,
 	type CardKind,
-	type KindHost,
 	type KindMenuState
 } from './kinds.js';
 import { redoOnly, undoStepPlugin } from './undo.js';
@@ -179,8 +184,8 @@ export interface CreateFieldOpts {
 	/** Enter in a `# ` line just typed: true where the caller starts a card there, and the leaf
 	 *  then edits nothing. Absent or false leaves the line a heading (`hash.ts`). */
 	onSection?(cut: SectionCut): boolean;
-	/** The name of the kind {@link onSection} starts, where it starts one. */
-	sectionName?(): string | undefined;
+	/** The kind {@link onSection} starts, where it starts one. */
+	sectionKind?(): string | undefined;
 	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
 	 *  mounts the menu (`kinds.ts`). */
 	cardKinds?: () => readonly CardKind[];
@@ -954,25 +959,48 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		const seededAnchors = anchors.map((a) => toPM(seedIndex, a));
 		const kindHost = kinds && {
 			kinds,
-			start: (now: EditorState, kind: CardKind, was?: EditorState) =>
-				opts.onKind?.(kind.id, {
-					...cutKind(now, anchorsIn(now), kind),
-					...(was && {
-						literal: pmToContent(was.doc, anchorsIn(was)),
-						caret: pmToOffset(buildLineIndex(was.doc), was.selection.head)
-					})
-				}) ?? false
+			start: (now: EditorState, kind: CardKind) => {
+				const { $from } = now.selection;
+				const bare = now.apply(now.tr.delete($from.start(), $from.pos));
+				return (
+					opts.onKind?.(kind.id, {
+						...cutKind(now, anchorsIn(now), kind),
+						literal: pmToContent(bare.doc, anchorsIn(bare)),
+						caret: pmToOffset(buildLineIndex(bare.doc), $from.start()),
+						picked: true
+					}) ?? false
+				);
+			}
 		};
 		const onHash = (now: EditorState): boolean => {
 			if (now.selection.$from.depth !== 1) return false;
-			const kind = kindHost && kindNamed(now, kinds!());
-			if (kind) return kindHost.start(now, kind);
-			return opts.onSection?.(cutSection(now, readAnchors())) ?? false;
+			const literal = pmToContent(now.doc, anchorsIn(now));
+			const line = kinds && cardLine(now, kinds());
+			if (line) {
+				const { $from } = now.selection;
+				const roomy = line.kind.body ? withRoom(now) : now;
+				const { tr } = roomy;
+				const past = $from.parent.textBetween($from.parentOffset, $from.parent.content.size);
+				if ($from.parentOffset > line.title && past.trim()) {
+					tr.delete($from.pos, $from.pos + past.length - past.trimStart().length);
+					tr.split($from.pos);
+				}
+				tr.setSelection(TextSelection.create(tr.doc, $from.start() + line.title));
+				const parted = roomy.apply(tr);
+				const cut = cutKind(parted, anchorsIn(parted), { ...line.kind, title: true });
+				const caret = pmToOffset(buildLineIndex(now.doc), $from.pos);
+				return opts.onKind?.(line.kind.id, { ...cut, literal, caret }) ?? false;
+			}
+			const roomy = withRoom(now);
+			return opts.onSection?.({ ...cutSection(roomy, anchorsIn(roomy)), literal }) ?? false;
 		};
-		const hashMakes = (now: EditorState): string =>
-			(now.selection.$from.depth === 1 &&
-				((kindHost && kindNamed(now, kinds!())?.name) || opts.sectionName?.())) ||
-			(opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashName('heading');
+		const hashMakes = (now: EditorState): HashGhost | undefined => {
+			if (now.selection.$from.depth !== 1 || (kinds && kindMenuUp(now))) return undefined;
+			const line = kinds && cardLine(now, kinds());
+			if (line) return { rest: line.rest };
+			const kind = opts.sectionKind?.();
+			return kind ? { kind } : undefined;
+		};
 		const built = EditorState.create({
 			doc: pmDoc,
 			plugins: proseLeafPlugins(schema, {
@@ -986,7 +1014,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				noInputRules: opts.noInputRules,
 				onHash,
 				hashMakes,
-				cards: kindHost,
 				// Always installed, so a leaf that mounts without a ghost can still be
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
@@ -994,7 +1021,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
-					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), keptHashPlugin()] : []),
+					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!)] : []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
@@ -1535,9 +1562,7 @@ export function proseLeafPlugins(
 		/** `hashPlugin`'s `start`. */
 		onHash?: (state: EditorState) => boolean;
 		/** What Enter makes of a `# ` line, by name (`hashPlugin`). */
-		hashMakes?: (state: EditorState) => string;
-		/** The kinds of card the slash menu starts. */
-		cards?: KindHost;
+		hashMakes?: (state: EditorState) => HashGhost | undefined;
 		/** Read live: the ghost can move after mount and a re-hydration rebuilds this stack. */
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
@@ -1559,14 +1584,14 @@ export function proseLeafPlugins(
 	];
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings, opts.cards));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
 	if (!opts.noInputRules) {
-		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, hashKept, opts.hashMakes));
+		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, opts.hashMakes));
 		list.push(inputRulesPlugin(schema), undoRuleKeymap());
 	}
 	if (holdsIslands(schema)) list.push(atomPlugin());

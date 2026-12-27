@@ -49,7 +49,7 @@
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
 		split: (cut: SectionCut) => boolean;
-		sectionName: string | undefined;
+		sectionKind: string | undefined;
 		/** The kinds of card `#` offers in the body. */
 		offered: readonly CardKind[];
 		/** Start a card of `kind` where `cut` parts this one's body. */
@@ -391,7 +391,7 @@
 						{quill}
 						addr={ops.makeAddr(undefined)}
 						onSection={ops.split}
-						sectionName={ops.sectionName}
+						sectionKind={ops.sectionKind}
 						cardKinds={ops.offered}
 						onKind={ops.start}
 						unframed
