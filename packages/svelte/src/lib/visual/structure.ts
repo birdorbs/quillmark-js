@@ -85,11 +85,10 @@ export interface CardModel {
 	/** The card's title as words, empty where it has none. The leaf that edits it is the first of
 	 *  {@link CardModel.sections} ({@link titleOf}). */
 	title: string;
-	/** What a blank title draws in its place: the `default:` that prints, else a name for the card
-	 *  that never does. */
-	standIn: string;
-	/** The stand-in is the title's `default:`, and so does not name the card's kind. */
-	standInPrints: boolean;
+	/** What the card is called while its title is blank: its kind, or the document's quill. */
+	name: string;
+	/** The page prints the card's title. */
+	printsTitle: boolean;
 	values: Record<string, unknown>;
 	/**
 	 * Field name → its resolved provenance row (`{ value, source }`), parallel to
@@ -1089,15 +1088,6 @@ export function kindTitle(cardSchema: QuillCardSchema | undefined, kind: string)
 export function titleOf(sections: readonly GroupSection[]): FieldModel | undefined {
 	const first = sections[0]?.fields[0];
 	return first?.name === TITLE && first.control === 'prose' ? first : undefined;
-}
-
-/** What a title's `default:` prints, `undefined` where the kind declares none or a blank one. */
-export function titleDefault(cardSchema: QuillCardSchema | undefined): string | undefined {
-	const title = cardSchema?.fields[TITLE];
-	const held = title?.default;
-	const content =
-		typeof held === 'string' ? declaredContent(held, baseType(title!) === 'richtext') : held;
-	return titleText(content).trim() || undefined;
 }
 
 /** `sections` opening on the title alone, ahead of the ungrouped fields, so the order a card is

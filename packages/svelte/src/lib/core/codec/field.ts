@@ -315,6 +315,9 @@ export interface FieldController {
 	/** Place the caret at the text nearest a viewport point, the point first brought inside
 	 *  the editable: a press in the margin around it lands where a press on its edge would. */
 	setCaretAt(x: number, y: number): void;
+	/** Focus the leaf with all its text selected, so what is typed replaces it. `scroll: false` leaves
+	 *  the page where it is, for a caller moving it. */
+	selectAll(how?: { scroll?: boolean }): void;
 	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
 	 *  over a table, a picture or a display equation the leaf begins with. */
 	setCaretFirst(): void;
@@ -1312,6 +1315,14 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			// `preventScroll` and an unflagged landing leaves the caret off screen.
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+		},
+		selectAll({ scroll = true } = {}): void {
+			const { doc } = view.state;
+			view.focus();
+			const tr = view.state.tr.setSelection(
+				TextSelection.between(Selection.atStart(doc).$from, Selection.atEnd(doc).$to)
+			);
+			view.dispatch(scroll ? tr.scrollIntoView() : tr);
 		},
 		setCaretFirst(): void {
 			const { doc, schema: s } = view.state;

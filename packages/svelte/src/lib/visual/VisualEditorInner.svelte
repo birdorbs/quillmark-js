@@ -105,7 +105,6 @@
 		kindTitle,
 		fieldValues,
 		fieldTitle,
-		titleDefault,
 		titleOf,
 		titleFirst,
 		humanize,
@@ -1022,7 +1021,7 @@
 	type CardHandle = {
 		revealLeaf(key: string): void;
 		scrollIntoViewCard(block: ScrollLogicalPosition): void;
-		focusHeader(how?: FocusOptions): void;
+		focusHeader(): void;
 	};
 	let documentCard = $state<CardHandle | undefined>(undefined);
 	let cardRefs = $state<(CardHandle | undefined)[]>([]);
@@ -1119,29 +1118,12 @@
 		if (field !== TITLE || typeof at !== 'number') return;
 		liveTitles = { ...liveTitles, [cardId]: titleText(doc.card(at).title) };
 	}
-	/** Each card's place among those of its kind, from 1. */
-	const places = $derived.by(() => {
-		const seen = new Map<string, number>();
-		return new Map(
-			model.cards.map((c) => {
-				const n = (seen.get(c.kind) ?? 0) + 1;
-				seen.set(c.kind, n);
-				return [c.id, n];
-			})
-		);
-	});
-	/** `c` with the title as typed, and a stand-in that tells it from the others of its kind, from
-	 *  the second on. */
+	/** `c` with the title as typed. */
 	function titled(c: CardModel): CardModel {
 		const title = liveTitles[c.id] ?? c.title;
-		const n = places.get(c.id) ?? 1;
-		const standIn = c.standInPrints || n < 2 ? c.standIn : merged.cardNumbered(c.standIn, n);
-		return title === c.title && standIn === c.standIn ? c : { ...c, title, standIn };
+		return title === c.title ? c : { ...c, title };
 	}
-	function nameOf(c: CardModel): string {
-		const { title, standIn } = titled(c);
-		return title.trim() || standIn;
-	}
+	const nameOf = (c: CardModel): string => titled(c).title.trim() || c.name;
 
 	// ── Commit routing ──────────────────────────────────────────────────────────
 	// Scalars / arrays / objects → the typed writer (schema-checked); a cleared entry
@@ -1324,8 +1306,8 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its title where the page prints one, so what is typed
-	 * next names it, else its first field, else its body.
+	 * Focus the card the strip just added: its title where the page prints one, selected, so what is
+	 * typed next names it, else its first field, else its body.
 	 *
 	 * A title takes it as the centring scroll starts, without a scroll of its own, so nothing typed
 	 * in between is lost. A field takes it once that scroll has run: revealing one scrolls too, which
@@ -1344,7 +1326,8 @@
 		if (now !== from && now !== document.body) return;
 		const at = cardIndexOf(id);
 		if (at < 0) return;
-		if (titled) cardRefs[at]?.focusHeader({ preventScroll: true });
+		const title = titled ? proseOf(id, TITLE) : undefined;
+		if (title) title.selectAll({ scroll: false });
 		else await landPast(id);
 	}
 	/** Enter from a title: to the text the card holds, or its first field without one. */
@@ -1482,15 +1465,22 @@
 		if (!(await span.resumes(tick()))) return;
 		proseOf(id, field)?.setCaret(pos);
 	}
+	/** Go to the title of a card just started: selected where the card came with it, so typing
+	 *  replaces it, the caret at its head where `cut` holds the writer's own words. */
+	async function landTitle(id: CardId, cut: KindCut): Promise<void> {
+		if (typed(cut)) return caretIn(id, TITLE, 0);
+		if (await span.resumes(tick())) proseOf(id, TITLE)?.selectAll();
+	}
+	const typed = (cut: KindCut): boolean => !!cut.title?.text.trim();
 	/** Start a section at the line `cut` names, holding the text under it, the caret going on to
-	 *  that text: Enter ended the title. A blank one takes the caret itself. */
+	 *  that text: Enter ended the title. A line with no words goes to the title instead. */
 	function splitCard(id: CardId, cut: SectionCut): boolean {
 		const added = sections && startCard(id, sections, cut);
 		if (added) void landSplit(added, cut);
 		return !!added;
 	}
 	async function landSplit(id: CardId, cut: KindCut): Promise<void> {
-		if (!cut.title?.text.trim()) return caretIn(id, TITLE, 0);
+		if (!typed(cut)) return landTitle(id, cut);
 		if (await span.resumes(tick())) proseOf(id)?.setCaretFirst();
 	}
 	/** Start a card of a kind picked or written, the caret going on to its title, or to its text past a
@@ -1501,7 +1491,7 @@
 		if (!added) return false;
 		const scrolled = scrollCardIntoView(added, 'nearest');
 		if (!cut.picked && cut.title && bodyEnabled(schemaOf(quill)[kind])) void landSplit(added, cut);
-		else if (headed.has(kind)) void caretIn(added, TITLE, 0);
+		else if (headed.has(kind)) void landTitle(added, cut);
 		else void landInCard(added, scrolled, from);
 		return true;
 	}
@@ -1513,7 +1503,8 @@
 		const before = cardAt(at).body;
 		try {
 			writeBody(at, cut.before);
-			const { title = seeded.title, after = seeded.body } = cut;
+			const title = typed(cut) ? cut.title : seeded.title;
+			const { after = seeded.body } = cut;
 			doc.unchecked.insertCard({ ...seeded, title, body: after }, at + 1);
 		} catch (e) {
 			writeBody(at, before);
@@ -1547,7 +1538,7 @@
 				quiet: true,
 				again: () => {
 					const back = startCard(cardIds[at] ?? 'document', kind, cut);
-					if (back) void caretIn(back, TITLE, 0);
+					if (back) void landTitle(back, cut);
 				}
 			}
 		);
@@ -1794,7 +1785,6 @@
 		rows: ResolvedCardRows
 	): CardModel {
 		const sections = cardSchema ? titleFirst(cardSections(cardSchema)) : [];
-		const printed = titleDefault(cardSchema);
 		const hasBody = bodyEnabled(cardSchema);
 		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
@@ -1804,8 +1794,8 @@
 			// `document` always resolves `schema.document`, so it is never unschemable.
 			unschemable: !isDocument && !cardSchema,
 			title: titleText(card.title),
-			standIn: printed ?? kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
-			standInPrints: printed !== undefined,
+			name: kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
+			printsTitle: isDocument || headed.has(kind),
 			values: fieldValues(card),
 			provenance: provenanceMap(rows),
 			sections,

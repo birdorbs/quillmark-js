@@ -5,8 +5,6 @@ description: Turn one to three example documents, and an optional style guide, i
 
 # Make a quill
 
-A quill is a document template: a schema of fields, and a Typst plate that prints them. Build one from the person's examples, then keep adjusting it with them.
+A quill is a document template: a schema of fields, and a Typst plate that prints them. With Typst source, use `wrap-typst`.
 
-If the person has the document's Typst source, use `wrap-typst`.
-
-Run `npx quillmark@latest docs make-quill` and follow its steps and principles, with every command it and the pages it names spell run as `npx quillmark@latest`. The method ships with quillmark, so it matches the commands that run.
+Run `npx quillmark@latest docs make-quill` and follow it, running every `npx quillmark` command it and its pages give as `npx quillmark@latest`.

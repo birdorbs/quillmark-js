@@ -106,18 +106,16 @@
 	const reviewing = review();
 
 	/** What names the card to assistive tech, on its section and its controls. */
-	const named = $derived(
-		card.unschemable ? humanize(card.kind) : card.title.trim() || card.standIn
-	);
+	const named = $derived(card.unschemable ? humanize(card.kind) : card.title.trim() || card.name);
 
 	/** Whether the header names the card's kind over its title: where the quill has others to tell
-	 *  it from, once the title says something else. A stand-in made of the kind's name says it
-	 *  already. */
+	 *  it from, unless the title says it. A blank title the page does not print stands as the
+	 *  kind's name. */
 	const kindName = $derived(kindTitle(schemaOf(quill)[card.kind], card.kind));
 	const kindApart = $derived.by(() => {
 		if (card.isDocument || kinds.length < 2) return false;
-		const says = card.title.trim() || (card.standInPrints ? card.standIn : '');
-		return says !== '' && says.toLowerCase() !== kindName.toLowerCase();
+		const says = card.title.trim() || (card.printsTitle ? '' : kindName);
+		return says.toLowerCase() !== kindName.toLowerCase();
 	});
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
@@ -249,11 +247,11 @@
 	}
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
-	export function focusHeader(how?: FocusOptions): void {
+	export function focusHeader(): void {
 		const controls = el?.querySelectorAll<HTMLElement>(
 			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus(how);
+		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
 	}
 </script>
 
@@ -458,8 +456,8 @@
 	{#key mountKey(f.name, f.schema)}
 		{@render leaf(f, 'full', undefined, false, {
 			label: card.isDocument ? t.strings.documentTitle : t.strings.cardTitle,
-			standIn: card.standIn,
-			prints: card.standInPrints,
+			standIn: card.printsTitle ? t.strings.cardTitle : card.name,
+			prints: card.printsTitle,
 			kind: kindShown ? kindName : undefined
 		})}
 	{/key}

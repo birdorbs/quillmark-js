@@ -26,11 +26,10 @@ export function schemaOf(quill: Quill): QuillSchema {
 
 function titled(card: QuillCardSchema, isDocument: boolean): QuillCardSchema {
 	if (Object.hasOwn(card.fields, TITLE) || (isDocument && !card.title)) return card;
-	const { description, default: fallback, max } = card.title ?? {};
+	const { description, max } = card.title ?? {};
 	const title: QuillFieldSchema = {
 		type: 'richtext',
 		...(description !== undefined && { description }),
-		...(fallback !== undefined && { default: fallback }),
 		...(max !== undefined && { max })
 	};
 	return { ...card, fields: { [TITLE]: title, ...card.fields } };

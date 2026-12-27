@@ -11,11 +11,13 @@ For Quillmark 0.156, where the main card is the document card.
 - **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
 - **An address that starts at `main` reaches nothing.** Rewrite one you build or have stored, as in a review item, to start at `document`.
 - **`main` is `document` in what the editor hands a host**: the document card's `cardId`, its `kind`, and `data-qm-card="document"`, the hook a stylesheet selects it by. `isMain` in a `bodyPlaceholder` call is `isDocument`.
+- **The string `cardNumbered` is gone**, with the numbers it wrote.
 
 ### New
 
 - **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open. Deleting a word that matched no kind brings it back.
 - **A card can be typed as the file writes it.** `# finding :: Loose railing` and Enter starts the card with its title, and the caret goes to its text.
+- **A new card's title is filled in and selected.** It starts as the quill's `seed:` title, or the kind's name, however the card was added. Typing replaces it, and one Backspace leaves it blank.
 
 ### Fixed
 
@@ -24,6 +26,7 @@ For Quillmark 0.156, where the main card is the document card.
 ### Changed
 
 - **`# ` and the `/` menu's Heading write a heading of level 1**, and Subheading one of level 2, where they wrote 2 and 3. Headings already in a document keep their level.
+- **A blank title shows "Title" in gray, and prints nothing.** It showed the kind and a number, "Finding 2", or the default the page printed. A card whose title the page never prints still shows its kind there.
 - **Escape over the `#` list makes the line a heading**, where it left the `#` as text.
 - **A `# ` line shows a pale `section ::` ahead of its title** in a quill whose one kind is a title and a body, in place of `↵ Section` at its end. A line that Enter makes a heading shows nothing.
 - **The `/` menu no longer starts cards.** `#` and the buttons at the end do.

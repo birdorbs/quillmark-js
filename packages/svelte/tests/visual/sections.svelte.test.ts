@@ -483,3 +483,94 @@ describe('the `#` menu', () => {
 		expect(doc.cards).toHaveLength(1);
 	});
 });
+
+describe('a new card’s title', () => {
+	const seeded = quillOf(
+		'  finding:\n    title: {}\n    body: {}\n    fields: {}\n    seed: { $title: Open item }\n' +
+			'  stamp:\n    fields:\n      mark: { type: text, default: "" }\n',
+		'    body: {}\n'
+	);
+	const sole = quillOf(
+		'  section:\n    title: {}\n    body: {}\n    seed: { $title: Open item }\n',
+		'    body: {}\n'
+	);
+	const line = async (editor: InnerRef, target: HTMLElement, text: string) => {
+		const v = viewOf(
+			editor,
+			target.querySelector<HTMLElement>('.qm-document .qm-body-leaf .ProseMirror')!
+		);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
+		for (const char of text) v.dispatch(v.state.tr.insertText(char));
+		await settle();
+	};
+	const add = (target: HTMLElement) =>
+		[...target.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => b.textContent.trim() === '# Finding'
+		)!;
+
+	const ways: Record<
+		string,
+		[typeof seeded, (editor: InnerRef, target: HTMLElement) => Promise<void>]
+	> = {
+		'the `#` menu': [
+			seeded,
+			async (editor, target) => {
+				await line(editor, target, '#');
+				await enter();
+			}
+		],
+		'a `# finding ::` line': [
+			seeded,
+			async (editor, target) => {
+				await line(editor, target, '# finding ::');
+				await enter();
+			}
+		],
+		'a `# section ::` line in a quill of sections': [
+			sole,
+			async (editor, target) => {
+				await line(editor, target, '# section ::');
+				await enter();
+			}
+		],
+		'the button at the end': [
+			seeded,
+			async (_, target) => {
+				add(target).focus();
+				add(target).click();
+				await settle();
+			}
+		]
+	};
+	for (const [way, [quill, start]] of Object.entries(ways))
+		it(`is selected by ${way}, so typing replaces it and a delete leaves it blank`, async () => {
+			const doc = parse();
+			const { target, editor } = mountInner(quill, doc);
+			await start(editor, target);
+			expect(sectionsOf(doc)[0]![0]).toBe('Open item');
+			await vi.waitFor(() =>
+				expect(leaves(target, '.qm-card-header')).toContain(document.activeElement)
+			);
+			const v = activeView(editor);
+			const { from, to } = v.state.selection;
+			expect(v.state.doc.textBetween(from, to)).toBe('Open item');
+			v.dispatch(v.state.tr.insertText('Rust'));
+			expect(sectionsOf(doc)[0]![0]).toBe('Rust');
+			v.dispatch(v.state.tr.delete(0, v.state.doc.content.size));
+			expect(doc.card(0).title).toBeUndefined();
+		});
+
+	it('is the writer’s words where the line has them, and is not selected', async () => {
+		const doc = parse('Loose railing');
+		const { target, editor } = mountInner(seeded, doc);
+		const v = viewOf(
+			editor,
+			target.querySelector<HTMLElement>('.qm-document .qm-body-leaf .ProseMirror')!
+		);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atStart(v.state.doc)).insertText('#'));
+		await settle();
+		await enter();
+		expect(sectionsOf(doc)[0]![0]).toBe('Loose railing');
+		expect(activeView(editor).state.selection.empty).toBe(true);
+	});
+});

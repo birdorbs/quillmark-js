@@ -8,6 +8,14 @@
 
 - **On Quillmark 0.156, a `Quill.yaml` declares `document:` where it said `main:`**, and an address starts at `document`, as `document.subject`. A quill that says `main:` is refused with the edit to make. [Move your quills](https://quillmark.dev/migrations/0.155-to-0.156/) before you upgrade; saved documents open as they are. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
 
+### New
+
+- **`npx quillmark docs design-quill` designs a document nobody has an example of**: its fields, two or three directions to choose from, then the page. The Claude Code plugin runs it as `/quillmark:design-quill`.
+
+### Changed
+
+- **The guides a coding agent follows, `README` and `make-quill`, are shorter.**
+
 ## v0.212.0 - 2026-12-27
 
 ### New
