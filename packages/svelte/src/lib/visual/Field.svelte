@@ -45,7 +45,6 @@
 	import { seatValueLeaves, stepsTo, type LandingBox, type LeafRegistry } from './leaves.js';
 	import type { FieldModel, FieldSpan, RunTail } from './structure.js';
 	import {
-		VARIANT_DISCRIMINANT,
 		arrayLayout,
 		baseType,
 		blankValue,
@@ -219,11 +218,9 @@
 		onChange?.(at);
 	}
 	const ghosted = $derived(spare ? t.strings.optionalGhost : undefined);
-	// A variant resolves as one rung whose value is the whole container, so the
-	// discriminant's ghost is that container's own discriminant cell.
-	const ghostMember = $derived(
-		(ghost as Record<string, unknown> | undefined)?.[VARIANT_DISCRIMINANT] as string | undefined
-	);
+	// The discriminant's default is read off the schema: a container holding a cell and no
+	// member resolves as authored, and the page still prints the default member.
+	const ghostMember = $derived(field.schema.default as string | undefined);
 
 	// `for` reaches a labelable control and the browser does the rest. The other four
 	// are not labelable (the prose leaf's `contenteditable`, the date field's segment

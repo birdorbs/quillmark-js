@@ -128,6 +128,41 @@ describe('a variant enum field', () => {
 	});
 });
 
+it('shows the member the page prints where the document holds cells alone or a plain member', () => {
+	const greeting = quillFromYaml(`quill:
+  name: greeting
+  version: 1.0.0
+  backend: typst
+  description: A variant whose default member has a cell.
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields:
+      distribution:
+        type: enum
+        values: [dear, madam]
+        default: dear
+        variants:
+          dear:
+            greet:
+              type: text
+              example: Ms. Marchetti
+`);
+	const doc = greeting.exampleDocument()!;
+	expect(stored(doc)).toEqual({ greet: 'Ms. Marchetti' });
+
+	const { target } = mountEditor(greeting, doc);
+	expect(trigger(field(target, 'Distribution')).textContent?.trim()).toBe('Dear');
+	expect(cellLabels(target)).toEqual(['Greet']);
+	expect(cellLeaf(target, 'Greet').textContent).toBe('Ms. Marchetti');
+
+	const plain = core.Document.parse('~~~\n$quill: greeting@1.0.0\ndistribution: madam\n~~~\n');
+	const { target: other } = mountEditor(greeting, plain);
+	expect(trigger(field(other, 'Distribution')).textContent?.trim()).toBe('Madam');
+	expect(cellLabels(other)).toEqual([]);
+});
+
 // A variant whose `default:` is the blank, whose members are markings rather than ids, and whose
 // cells are prose.
 describe('a variant whose default is the blank', () => {
@@ -219,5 +254,14 @@ schema:
 
 		typeLeaf(cell(target)!, 'LEGAL');
 		expect(header(doc)).toEqual({ classification: { value: 'CUI', controlled_by: 'LEGAL' } });
+	});
+
+	it('shows a member written plainly', () => {
+		const doc = core.Document.parse(
+			'~~~\n$quill: nested_variant@1.0.0\nheader:\n  classification: CUI\n~~~\n'
+		);
+		const { target } = mountEditor(nested(), doc);
+		expect(trigger(field(target, 'Header')).textContent?.trim()).toBe('CUI');
+		expect(cellLabels(target, 'Header')).toEqual(['Classification', 'Controlled by']);
 	});
 });
