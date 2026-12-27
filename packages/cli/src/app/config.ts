@@ -129,15 +129,20 @@ function fits(kind: Kind, value: unknown): boolean {
 				value !== null &&
 				typeof value === 'object' &&
 				!Array.isArray(value) &&
-				Object.entries(value).every(([label, href]) => label !== '' && isHttps(href))
+				Object.entries(value).every(([label, href]) => label !== '' && isAddress(href))
 			);
 	}
 }
 
-function isHttps(href: unknown): boolean {
+/** An `https://` address, or one relative to the page, which opens with `/`, `./` or `../`: a
+ *  bare `example.org` is an address short of its scheme, not a path. */
+function isAddress(href: unknown): boolean {
 	if (typeof href !== 'string') return false;
+	const page = 'https://page.invalid/';
+	const relative = /^\.{0,2}\//.test(href);
 	try {
-		return new URL(href).protocol === 'https:';
+		const url = relative ? new URL(href, page) : new URL(href);
+		return url.protocol === 'https:' && (!relative || url.href.startsWith(page));
 	} catch {
 		return false;
 	}
@@ -149,7 +154,7 @@ const WANTS: Record<Kind, string> = {
 	port: 'a port number',
 	count: 'a whole number, 0 or more',
 	strings: 'a list of strings',
-	links: 'labels, each naming an https:// address'
+	links: 'labels, each naming an https:// address or a relative one, as ../'
 };
 
 /** The flat `section.key` values of a parsed file, each held to its kind. */

@@ -77,6 +77,22 @@ describe('app.yaml', () => {
 		});
 	});
 
+	it('takes a link on the site the app is laid in, and none that leaves it by another scheme', async () => {
+		const links = (href: string) =>
+			appWith(`web: { links: { Home: ${JSON.stringify(href)} } }`).then((dir) => readApp(dir));
+		for (const href of ['../', './about.html', '/', '../docs/?a=1#b'])
+			expect((await links(href)).web.links).toEqual([{ label: 'Home', href }]);
+		for (const href of [
+			'http://o.dev/',
+			'//o.dev/',
+			'/\\o.dev/',
+			'/\t/o.dev/',
+			'o.dev',
+			'mailto:a@o.dev'
+		])
+			await expect(links(href), href).rejects.toThrow(/web.links takes labels/);
+	});
+
 	it('refuses an unknown key and a value of the wrong kind', async () => {
 		for (const [yaml, said] of [
 			['nmae: forms', /no key nmae/],
