@@ -32,7 +32,7 @@ const SOURCES = [
 	},
 	{
 		repo: 'birdorbs/quillmark-gallery',
-		commit: '84a45db0df7872d80065606e4acc67beeb0fa656',
+		commit: '6451074b9a060407db9904667d5d9062eac7df08',
 		dir: 'quills',
 		quills: { resume: 'classic_resume' }
 	}
