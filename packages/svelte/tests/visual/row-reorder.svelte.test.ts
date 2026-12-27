@@ -105,6 +105,40 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes).toHaveLength(n);
 	});
 
+	it('carries the row under a finger, inside the list, and leaves the focus where it was', async () => {
+		const doc = threeRows();
+		const mounted = mountEditor(q, doc);
+		const arr = revisions(mounted.target);
+		const [row] = rows(arr);
+		// A box that moves with what the drag writes, as a laid-out row's does.
+		rows(arr).forEach((el, i) => {
+			el.getBoundingClientRect = () => {
+				const top = i * 50 + (parseFloat(el.style.translate.split(' ')[1]) || 0);
+				return { top, bottom: top + 40 } as DOMRect;
+			};
+		});
+		const focused = document.activeElement;
+		const grip = handle(arr, 0);
+		const at = (type: string, y: number) => {
+			grip.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, clientY: y, pointerType: 'touch' })
+			);
+			flushSync();
+		};
+		at('pointerdown', 20);
+		at('pointermove', 70);
+		expect(row.style.translate).toBe('0 50px');
+		expect(rows(arr)[1].dataset.drop).toBe('after');
+		at('pointermove', 150);
+		expect(row.style.translate).toBe('0 100px');
+		expect(rows(arr)[2].dataset.drop).toBe('after');
+		at('pointerup', 150);
+		await settle();
+		expect(order(q, doc)).toEqual(['B', 'C', 'A']);
+		expect(row.style.translate).toBe('');
+		expect(document.activeElement).toBe(focused);
+	});
+
 	it('moves nothing on a press that stays in the dead zone, or a drop on its own row', () => {
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);

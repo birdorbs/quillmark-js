@@ -23,6 +23,7 @@
 - **Redo with nothing left to redo no longer undoes**, on a keyboard that sends ⇧⌘Z in lower case.
 - **High contrast shows the highlighted row of a menu** and the ring round a focused body.
 - **A held card title covers the lines of the list under it**, and the menu on a line between cards scrolls where it is taller than the room it has.
+- **A list's rows can be put in order with a finger.** Each row shows its handle at its start on a touch screen, with the text moved over to clear it, where it was 12px wide, drawn only on the row being typed in, and a drag on it scrolled the page. The row follows the finger, and letting go no longer opens the keyboard.
 
 ### Changed
 
@@ -32,6 +33,7 @@
 - **A card's move and delete show with the pointer or the focus on it**, and always on a touch screen. A move with nowhere to go shows nothing.
 - **A title draws no tip**, and a name that never prints is lighter than one that does.
 - **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
+- **Boxes that share a row are as tall as the tallest**, where one whose value wrapped left its neighbour short. While a message stands under a box, the boxes of its group keep their own heights.
 
 ## v0.60.0 - 2026-12-26
 

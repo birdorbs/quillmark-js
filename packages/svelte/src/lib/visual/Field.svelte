@@ -721,8 +721,7 @@
 	/* A row-sharing field subgrids onto the section's row tracks instead of sizing its
 	 own: two tracks, the label and the control's stack, taken from the parent, so
 	 every control in a visual row starts at the same y however tall a neighbour's
-	 label wrapped. Source order is track order; `align-items: start` keeps a short
-	 control from stretching to a taller sibling's track. `row-gap` overrides the
+	 label wrapped. Source order is track order. `row-gap` overrides the
 	 section's inter-row gutter for the tracks this field spans: inside a field the
 	 rhythm is tighter than between rows.
 
@@ -757,6 +756,19 @@
 		flex-direction: column;
 		gap: var(--_qm-space);
 		min-width: 0;
+	}
+	/* Boxes sharing a row are as tall as the tallest, so a value that wraps leaves no ragged
+	 foot beside it, each value keeping the first line. A message under a box is in the
+	 row's height, so a grid drawing one leaves every box its own. */
+	:global(.qm-fields:not(:has(> .cell > .qm-field-stack > .qm-diag-list)))
+		> .qm-field.cell
+		> .qm-field-stack {
+		align-self: stretch;
+	}
+	.qm-field.cell > .qm-field-stack > .qm-field-control {
+		flex-grow: 1;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	/* The arrival wash's host (`.qm-wash`). The radius is the control's own, so the
 	   wash's corners are the box's rather than square over a rounded one; on an array or

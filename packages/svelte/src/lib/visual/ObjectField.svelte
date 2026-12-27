@@ -641,6 +641,20 @@
 		gap: var(--_qm-space);
 		min-width: 0;
 	}
+	/* Boxes sharing a row are one height, by `Field.svelte`'s rule for a row-sharing field. */
+	.qm-object:not(.qm-object-bare)
+		> .qm-object-grid:not(:has(> .qm-object-prop > .qm-prop-stack > :global(.qm-diag-list)))
+		> .qm-object-prop
+		> .qm-prop-stack {
+		align-self: stretch;
+	}
+	.qm-object:not(.qm-object-bare)
+		> .qm-object-grid
+		> .qm-object-prop
+		> .qm-prop-stack
+		> :global(:is(.qm-control-box, .qm-input, .qm-select-wrap, .qm-date-wrap)) {
+		flex-grow: 1;
+	}
 	/* A run's last cell where its capacity would leave it alone (`RunTail`). */
 	.qm-object-prop[data-tail='odd'] {
 		grid-column: var(--tail-odd);

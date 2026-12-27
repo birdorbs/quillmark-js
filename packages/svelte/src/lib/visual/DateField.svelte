@@ -626,7 +626,8 @@
 	/* The container is the field's own box: half a phone's line holds a date and the toggle's
 	   glyph, and not its word, which stays its name. */
 	.qm-date-wrap {
-		display: block;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		container-type: inline-size;
 	}
 	/* A table's column is as wide as the date in it, which a container's is not. */
@@ -660,7 +661,7 @@
 	   rungs, so the field and its neighbours agree without a second rule. */
 	.qm-date-wrap :global(.qm-date) {
 		display: flex;
-		align-items: center;
+		align-items: start;
 		width: 100%;
 		box-sizing: border-box;
 	}
@@ -728,7 +729,8 @@
 	.qm-date-today {
 		margin-inline-start: auto;
 		margin-inline-end: calc(-1 * var(--_qm-space-2));
-		padding-block: var(--_qm-space-half);
+		height: calc(var(--_qm-text-body) * var(--_qm-leading-body));
+		padding-block: 0;
 		line-height: 1;
 		border-radius: var(--_qm-radius-inner);
 	}
