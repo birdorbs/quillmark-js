@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.212.0 - 2026-12-27
+
 ### New
 
 - **A card is started by typing.** `#` or `/` at the start of a paragraph lists the quill's cards, and `# Finding` and Enter starts one. A button for each kind of card stands at the end of the document.
