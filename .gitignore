@@ -28,7 +28,7 @@ packages/cli/client/public/quiver/
 # The app laid out beside a built quiver, the way a deploy serves it (`npm run site`).
 /site/
 
-# The playground's quills that `npm run playground` fetches from quillmark.
+# The playground's quills that `npm run playground` fetches.
 /playground/quills/*
 !/playground/quills/letter/
 
