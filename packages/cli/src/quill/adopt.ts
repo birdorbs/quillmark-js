@@ -127,6 +127,7 @@ function quillYaml(
 		const home = [listed.homepage, listed.repository].find((url) => /^https?:\/\//.test(url ?? ''));
 		quill.push(`homepage: ${yaml(home ?? `https://typst.app/universe/package/${listed.name}`)}`);
 	}
+	quill.push('requires: ">=0.156"');
 	return [
 		'quill:',
 		...quill.map((line) => `  ${line}`),

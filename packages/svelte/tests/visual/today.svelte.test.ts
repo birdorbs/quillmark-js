@@ -43,7 +43,7 @@ const row = (name: string): ResolvedField =>
 	q
 		.reader(doc)
 		.resolve()
-		.document.fields.find((r: ResolvedField) => r.name === name)!;
+		.documentCard.fields.find((r: ResolvedField) => r.name === name)!;
 const stored = (name: string): unknown => q.reader(doc).get(name);
 const renderDate = (): string => row('stamped').value as string;
 

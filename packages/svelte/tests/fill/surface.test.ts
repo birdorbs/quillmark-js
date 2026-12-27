@@ -171,7 +171,7 @@ describe('Fill over a form', () => {
 			quill
 				.reader(doc)
 				.resolve()
-				.document.fields.find((f) => f.name === 'comments')?.value
+				.documentCard.fields.find((f) => f.name === 'comments')?.value
 		).toHaveLength(2);
 	});
 
@@ -360,7 +360,7 @@ describe('Fill over radio buttons, numbers and dates', () => {
 			quill
 				.reader(doc)
 				.resolve()
-				.document.fields.find((f) => f.name === 'office')?.source
+				.documentCard.fields.find((f) => f.name === 'office')?.source
 		).toBe('authored');
 	});
 

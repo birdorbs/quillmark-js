@@ -125,7 +125,7 @@ describe('a document title', () => {
 		const title = target.querySelector<HTMLElement>('.qm-page-title')!;
 		expect(standIn(title)).toBe('Field report');
 		typeLeaf(title, 'Serifton stairwell');
-		expect(doc.toMarkdown()).toMatch(/^# Serifton stairwell\n/);
+		expect(doc.toMarkdown()).toMatch(/^# document :: Serifton stairwell\n/);
 	});
 
 	it('is not drawn where the page prints none', () => {

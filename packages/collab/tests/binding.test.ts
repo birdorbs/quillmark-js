@@ -135,7 +135,7 @@ describe('content', () => {
 
 	it('the leader writes a repair that inserts back, and every client then reads none', () => {
 		const inserting = (p: Peer) =>
-			project(readField(contentTypes(p.ydoc, contentRoot('document')))).repairs.filter(inserts);
+			project(readField(contentTypes(p.ydoc, contentRoot('main')))).repairs.filter(inserts);
 		for (const leader of [undefined, 2, 'elected later'] as const) {
 			const [a, b, c] = typedBesideATable(3, typeof leader === 'number' ? leader : undefined);
 			settle([a, b, c]);
@@ -301,14 +301,14 @@ describe('cards', () => {
 describe('a remote value the Document refuses', () => {
 	it('stays in Y as it is, and a local edit does not revert it', () => {
 		const [a, b] = peers(2, example);
-		b.ydoc.transact(() => b.ydoc.getMap('document').set('bad-name', 1));
+		b.ydoc.transact(() => b.ydoc.getMap('main').set('bad-name', 1));
 		settle([a, b]);
 		expect(a.errors).toHaveLength(1);
 		edit(a.doc, {}, [{ insert: 'a ' }]);
 		a.binding.push();
 		settle([a, b]);
-		expect(a.ydoc.getMap('document').get('bad-name')).toBe(1);
-		expect(b.ydoc.getMap('document').get('bad-name')).toBe(1);
+		expect(a.ydoc.getMap('main').get('bad-name')).toBe(1);
+		expect(b.ydoc.getMap('main').get('bad-name')).toBe(1);
 		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
 	});
 

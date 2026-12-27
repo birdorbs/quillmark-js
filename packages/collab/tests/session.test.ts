@@ -257,7 +257,7 @@ describe('sessions', () => {
 	it('saves nothing while it holds a remote value its Document refused', async () => {
 		const origin = new Origin();
 		const a = await open(origin).join();
-		a.ydoc.transact(() => a.ydoc.getMap('document').set('not a name', 1), 'net');
+		a.ydoc.transact(() => a.ydoc.getMap('main').set('not a name', 1), 'net');
 		expect(a.binding.holding).toBe(true);
 		type(a, 'held ');
 		await settle();

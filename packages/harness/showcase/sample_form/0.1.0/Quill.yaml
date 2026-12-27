@@ -3,7 +3,6 @@ quill:
   version: 0.1.0
   backend: acroform
   description: "A new hire form: a PDF filled by the Typst-free acroform backend, over every field type it binds."
-  requires: ">=0.156"
 
 schema:
   document:

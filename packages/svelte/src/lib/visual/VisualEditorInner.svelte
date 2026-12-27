@@ -1854,9 +1854,9 @@
 			// one card renders.
 			tips: tipsChannel((documentCard.ext?.editor as { tips?: unknown } | undefined)?.tips),
 			document: buildCard('document', true, 'document', documentCard, schema.document, {
-				fields: resolved?.document.fields ?? [],
-				title: resolved?.document.title ?? null,
-				body: resolved?.document.body ?? null
+				fields: resolved?.documentCard.fields ?? [],
+				title: resolved?.documentCard.title ?? null,
+				body: resolved?.documentCard.body ?? null
 			}),
 			cards: cards.map((c, i) =>
 				buildCard(

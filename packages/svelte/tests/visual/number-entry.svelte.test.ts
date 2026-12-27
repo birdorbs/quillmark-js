@@ -183,7 +183,7 @@ schema:
 	const row = q
 		.reader(doc)
 		.resolve()
-		.document.fields.find((r: ResolvedField) => r.name === 'pages')!;
+		.documentCard.fields.find((r: ResolvedField) => r.name === 'pages')!;
 	expect(row.source).toBe('default');
 	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
 	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberComma('1000'));

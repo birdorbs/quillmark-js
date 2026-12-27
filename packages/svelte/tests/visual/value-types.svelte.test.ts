@@ -58,7 +58,7 @@ describe('a boolean field', () => {
 				''
 			].join('\n')
 		);
-		const rows = new DocumentReader(q, doc).resolve().document.fields;
+		const rows = new DocumentReader(q, doc).resolve().documentCard.fields;
 		const rendered = (name: string) => rows.find((r) => r.name === name)?.value;
 		const contact = rendered('contact') as Record<string, unknown>;
 		const { target } = mountEditor(q, doc);
@@ -238,7 +238,7 @@ describe('an array holding a bare value', () => {
 	const loaded = (...fields: string[]): Document =>
 		core.Document.parse(['~~~', '$quill: showcase@1.0.0', ...fields, '~~~', ''].join('\n'));
 	const rendered = (q: Quill, doc: Document, name: string) =>
-		new DocumentReader(q, doc).resolve().document.fields.find((r) => r.name === name)?.value;
+		new DocumentReader(q, doc).resolve().documentCard.fields.find((r) => r.name === name)?.value;
 
 	it('draws a bare string as one row, and an edit writes the list', () => {
 		const doc = loaded('authors: Dwight Space');

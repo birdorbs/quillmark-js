@@ -136,7 +136,7 @@ export function createBinding(quill: Quill, doc: Document): Binding {
 		resolved ??= reader.resolve();
 		const card =
 			route.addr.card === undefined
-				? resolved.document
+				? resolved.documentCard
 				: resolved.cards.find((card) => card.index === route.addr.card);
 		const held =
 			card?.fields.find((f) => f.name === route.addr.field) ??

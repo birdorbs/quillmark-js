@@ -199,7 +199,7 @@ function contentAddrs(q: Quill, p: Peer): Addr[] {
 /** Every content root Y holds for `p`: each card's body, and each field its map marks `@f`
  *  as content, whatever the card's kind declares. */
 function contentRoots(p: Peer): { addr: Addr; card: string; root: string }[] {
-	const names = ['document', ...p.binding.ids];
+	const names = [DOCUMENT_ROOT, ...p.binding.ids];
 	return names.flatMap((card, k) => {
 		const at: Addr = k ? { card: k - 1 } : {};
 		const out = [{ addr: at, card, root: contentRoot(card) }];
