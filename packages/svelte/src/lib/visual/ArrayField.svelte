@@ -1856,35 +1856,53 @@
 	.qm-element.lifted > .qm-element-head > .qm-row-handle {
 		cursor: grabbing;
 	}
-	/* With no hover the handle rests drawn, its marks alone, a target wide beside the
-	 remove: a browser takes a drag for a scroll where the finger's contact reaches past a
-	 narrower one, and at this end the hand covers none of the text. Every row's text gives
-	 it the room. A table's keeps its own track (below). */
+	/* With no hover the handle rests drawn, its marks alone and never the pill, which there
+	 reads as a button to tap, in a lane at the row's start
+	 that its text clears: a browser takes a drag for a scroll where the finger's contact
+	 reaches past a narrower one. A lone row has no handle and no lane. A table's handle keeps
+	 its own track (below). */
 	@media (hover: none) {
+		.qm-array {
+			--lane: calc(0.75 * var(--_qm-tap-min));
+		}
 		.qm-row-handle:not(:empty) > .qm-row-handle-bar {
 			opacity: 1;
 		}
-		.qm-array-row:not(.lifted) .qm-row-handle-bar {
+		.qm-row-handle-bar {
 			background: transparent;
+		}
+		.qm-array-row.lifted > .qm-row-handle,
+		.qm-element.lifted > .qm-element-head > .qm-row-handle {
+			color: var(--_qm-ink);
 		}
 		.qm-array-row:not(.qm-array-table-row) > .qm-row-handle,
 		.qm-element-head > .qm-row-handle {
-			inset-inline: auto var(--_qm-tap-min);
-			width: var(--_qm-tap-min);
+			width: var(--lane);
 			align-items: center;
 		}
 		.qm-array-row:not(.qm-array-table-row) > .qm-row-handle > .qm-row-handle-bar {
 			margin-block-start: 0;
 		}
-		.qm-tile .qm-array-row > .qm-row-handle:not(:empty) ~ :global(.qm-input),
-		.qm-tile .qm-array-row > .qm-row-handle:not(:empty) ~ :global(.qm-control-box),
 		.qm-tile
-			.qm-array-row
+			> .qm-array-rows.joined
+			> .qm-array-row
 			> .qm-row-handle:not(:empty)
-			~ :global(.qm-select-wrap > .qm-control-box),
-		.qm-tile .qm-array-row > .qm-row-handle:not(:empty) ~ :global(.qm-date-wrap .qm-control-box),
-		.qm-row-handle:not(:empty) ~ .qm-element-summary {
-			padding-inline-end: calc(2 * var(--_qm-tap-min));
+			~ :global(:is(.qm-input, .qm-control-box)),
+		.qm-element-head > .qm-row-handle:not(:empty) ~ .qm-element-summary {
+			padding-inline-start: var(--lane);
+		}
+		.qm-tile
+			> .qm-array-rows:not(.joined, .qm-array-table)
+			> .qm-array-row:not(.qm-element):has(> .qm-row-handle:not(:empty)) {
+			padding-inline-start: var(--lane);
+		}
+		.qm-tile
+			> .qm-array-rows:has(
+				> .qm-array-row > .qm-row-handle:not(:empty),
+				> .qm-array-row > .qm-element-head > .qm-row-handle:not(:empty)
+			)
+			+ .qm-array-foot {
+			padding-inline-start: calc(var(--lane) - var(--_qm-space));
 		}
 	}
 	/* Under a finger the row itself comes along, a plane over the rows it passes, with the
