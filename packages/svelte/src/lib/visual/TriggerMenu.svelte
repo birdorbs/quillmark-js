@@ -1,5 +1,6 @@
 <!--
- The menu a trigger character opens: `/`, which inserts, and `@`, which refers. The leaf's own
+ The menu a trigger character opens: `/`, which inserts, `@`, which refers, and `#`, which starts a
+ card. The leaf's own
  surface, not the shell's: the trigger belongs to one caret in one leaf, so it is mounted by
  `ProseField` beside the view it reads from, unlike the one shell-owned format
  popover that follows whichever leaf is active.
@@ -35,6 +36,8 @@
 		detail?: string;
 		/** At the row's end, muted: what kind of thing it is. */
 		kind?: string;
+		/** At the row's end, muted: what types it. Seen and not spoken. */
+		shorthand?: string;
 		/** An equation's TeX, drawn in place of its name. */
 		tex?: string;
 	}
@@ -147,6 +150,9 @@
 								>
 								{#if row.detail}<span class="qm-trigger-detail">{row.detail}</span>{/if}
 								{#if row.kind}<span class="qm-trigger-end">{row.kind}</span>{/if}
+								{#if row.shorthand}<span class="qm-trigger-end" aria-hidden="true"
+										>{row.shorthand}</span
+									>{/if}
 							</button>
 						{/each}
 					</div>
@@ -179,7 +185,6 @@
 		width: 100%;
 		border: none;
 		font: inherit;
-		color: inherit;
 		text-align: left;
 		white-space: nowrap;
 	}

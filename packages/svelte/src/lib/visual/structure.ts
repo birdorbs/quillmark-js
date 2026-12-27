@@ -207,6 +207,12 @@ export function resolveBodyGhost(
 	return resolvedDefault || custom || builtIn;
 }
 
+/** A body description's first sentence: what the body is for. What follows it is the syntax a
+ *  document written by hand or by a model needs, and the editor's menus stand in for that. */
+export function bodyInvitation(description: string | undefined): string | undefined {
+	return description?.trim().match(/^[^]*?[.!?](?=\s+\p{Lu}|$)|^[^]+$/u)?.[0];
+}
+
 /** Whether a cell is optional: a `t?` type, which renders `none` unanswered and so
  *  never declares a `default:` (quillmark `docs/quills/quill-yaml-reference.md`
  *  §"Optional fields"). */
@@ -1110,6 +1116,15 @@ export function titleFirst(sections: GroupSection[]): GroupSection[] {
 
 export function bodyEnabled(cardSchema: QuillCardSchema | undefined): boolean {
 	return cardSchema === undefined || cardSchema.body != null;
+}
+
+/** The kind `# ` starts: a quill's only kind, where a card of it is what a heading is, a printed
+ *  title and the text under it with no field between them. */
+export function sectionKind(schema: Readonly<Record<string, QuillCardSchema>>): string | undefined {
+	const kinds = Object.keys(schema).filter((kind) => kind !== 'main');
+	const only = kinds.length === 1 ? schema[kinds[0]!] : undefined;
+	const fields = Object.keys(only?.fields ?? {});
+	return only?.title && only.body != null && fields.length === 1 ? kinds[0] : undefined;
 }
 
 // ── Session identity ─────────────

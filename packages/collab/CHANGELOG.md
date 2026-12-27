@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.11.0 - 2026-12-26
+
 For Quillmark 0.155, which it now requires.
 
 **A card's title syncs as text**, so two people typing in one title both keep their words, where the last to write replaced the other's. The name kept in `$ext.editor.title` no longer syncs.

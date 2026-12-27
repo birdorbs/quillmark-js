@@ -6,6 +6,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Diagnostic } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
+import { schemaOf } from '$lib/core/schema';
+import { kindTitle } from '$lib/visual/structure';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { cut } from '../helpers/fixtures.js';
 import { leaf, mountEditor, unmountAll } from '../helpers/surface.svelte.js';
@@ -22,14 +24,14 @@ describe('strings on the mounted surface', () => {
 			strings: { addCard: () => 'Ajouter une carte' }
 		});
 
-		// The one queried stands on the rule over the first card, which draws no words, so the
-		// wording lands on it as an `aria-label`.
-		const add = target.querySelector('.qm-add-btn');
-		expect(add?.getAttribute('aria-label')).toBe('Ajouter une carte');
-		expect(add?.textContent?.trim()).toBe('');
-		// The append point states the words themselves.
-		const append = [...target.querySelectorAll('.qm-add-btn')].at(-1);
-		expect(append?.textContent?.trim()).toBe('Ajouter une carte');
+		// Past the last card each add shows its kind, under the wording as a name.
+		const append = [...target.querySelectorAll('.qm-add-kind')];
+		expect(append.map((b) => b.textContent?.trim())).toEqual(
+			Object.keys(schemaOf(q))
+				.filter((k) => k !== 'main')
+				.map((k) => `# ${kindTitle(schemaOf(q)[k], k)}`)
+		);
+		expect(append[0]?.getAttribute('aria-label')).toBe('Ajouter une carte');
 
 		// An untouched key still reads the package's English on the same surface.
 		const tips = [...target.querySelectorAll('[data-qm-tip]')].map((el) =>
@@ -60,11 +62,11 @@ describe('strings on the mounted surface', () => {
 
 	it('re-renders when the wording changes under a live mount', () => {
 		const { target, props } = open({ strings: { addCard: () => 'FIRST' } });
-		expect(target.querySelector('.qm-add-btn')?.getAttribute('aria-label')).toBe('FIRST');
+		expect(target.querySelector('.qm-add-kind')?.getAttribute('aria-label')).toBe('FIRST');
 
 		props.strings = { addCard: () => 'SECOND' };
 		flushSync();
-		expect(target.querySelector('.qm-add-btn')?.getAttribute('aria-label')).toBe('SECOND');
+		expect(target.querySelector('.qm-add-kind')?.getAttribute('aria-label')).toBe('SECOND');
 	});
 });
 

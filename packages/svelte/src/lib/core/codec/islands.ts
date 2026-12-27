@@ -421,6 +421,12 @@ function remintIslands(
 	return changed ? Fragment.fromArray(out) : null;
 }
 
+/** `fragment` as it lands in `doc`, no island in it holding an id `doc` has. */
+export function landIslands(doc: PMNode, fragment: Fragment): Fragment {
+	const { held, mint } = islandState(doc);
+	return remintIslands(fragment, held, mint) ?? fragment;
+}
+
 /** `fragment` as it lands in `doc` from outside it: an island whose id the document holds, or
  *  that carries none, takes a fresh one. */
 export function arriving(doc: PMNode, fragment: Fragment): Fragment {

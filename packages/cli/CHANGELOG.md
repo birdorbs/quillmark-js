@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.211.0 - 2026-12-26
+
 ### Breaking
 
 - **On Quillmark 0.155, a Markdown document opens on its title**, `# Quarterly report`, with its fields in a `~~~yaml` block below, and each card on a line of its own, `# finding :: Loose railing`. A `$kind:` in a block no longer parses. [Convert your files](https://quillmark.dev/migrations/0.154-to-0.155/) before you upgrade; documents saved in the app or downloaded from it open as they are.

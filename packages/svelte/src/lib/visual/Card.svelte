@@ -33,6 +33,7 @@
 	import CardControls from './CardControls.svelte';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import { review } from './review.svelte.js';
+	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 
 	/** The per-card operation bundle the VisualEditor builds (all resolve id→index lazily). */
 	interface CardOps {
@@ -44,7 +45,20 @@
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
 		move: (dir: -1 | 1) => void;
-		remove: () => void;
+		remove: (pressed: boolean) => void;
+		/** Start a card at the paragraph `cut` names; false where the document's cards are no
+		 *  sections. */
+		split: (cut: SectionCut) => boolean;
+		sectionName: string | undefined;
+		/** The kinds of card `#` offers in the body. */
+		offered: readonly CardKind[];
+		/** Start a card of `kind` where `cut` parts this one's body. */
+		start: (kind: string, cut: KindCut) => boolean;
+		/** Go from the title to the card's text, or its first field without one. */
+		past: () => void;
+		/** Take this card into the one before it; false where that has no body, or this one holds a
+		 *  field the text could not keep. */
+		join: () => boolean;
 		retype: (kind: string) => void;
 		diagFor: (field?: string) => Diagnostic[] | undefined;
 		/** Consumer enum-option policy for a field, or for an enum `steps` down inside it;
@@ -96,9 +110,15 @@
 		card.unschemable ? humanize(card.kind) : card.title.trim() || card.standIn
 	);
 
-	/** Whether the header names the card's kind over its title: once the title says something
-	 *  else. A stand-in made of the kind's name says it already. */
-	const kindApart = $derived(!card.isMain && (card.standInPrints || card.title.trim() !== ''));
+	/** Whether the header names the card's kind over its title: where the quill has others to tell
+	 *  it from, once the title says something else. A stand-in made of the kind's name says it
+	 *  already. */
+	const kindName = $derived(kindTitle(schemaOf(quill)[card.kind], card.kind));
+	const kindApart = $derived.by(() => {
+		if (card.isMain || kinds.length < 2) return false;
+		const says = card.title.trim() || (card.standInPrints ? card.standIn : '');
+		return says !== '' && says.toLowerCase() !== kindName.toLowerCase();
+	});
 	/** The same as the caret entered the title, held until it leaves, so the line stands still
 	 *  under what is typed. */
 	let entered = $state<boolean>();
@@ -112,6 +132,20 @@
 		if (e.button !== 0 || (e.target as HTMLElement).closest('.ProseMirror, button')) return;
 		e.preventDefault();
 		e.currentTarget.querySelector<HTMLElement>("[contenteditable='true']")?.focus();
+	}
+	function onHeaderKeydown(e: KeyboardEvent): void {
+		if (!title || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+		if (!(e.target as HTMLElement).closest('.ProseMirror')) return;
+		if (e.key === 'Enter') {
+			e.preventDefault();
+			e.stopPropagation();
+			ops.past();
+		} else if (e.key === 'Backspace') {
+			const at = leaves?.prose(ops.leafKey(title.name))?.selectionRange();
+			if (!at || at.from !== 0 || at.to !== 0 || !ops.join()) return;
+			e.preventDefault();
+			e.stopPropagation();
+		}
 	}
 	let bodyField = $state<ProseField | undefined>(undefined);
 	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
@@ -215,11 +249,11 @@
 	}
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
-	export function focusHeader(): void {
+	export function focusHeader(how?: FocusOptions): void {
 		const controls = el?.querySelectorAll<HTMLElement>(
 			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
+		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus(how);
 	}
 </script>
 
@@ -232,7 +266,13 @@
  shows none and stays the unnamed form the regions follow. -->
 <section
 	bind:this={el}
-	class={['qm-card', { 'qm-main': card.isMain, 'qm-unschemable': card.unschemable }]}
+	class={[
+		'qm-card',
+		{
+			'qm-main': card.isMain,
+			'qm-unschemable': card.unschemable
+		}
+	]}
 	data-qm-card={card.kind}
 	aria-label={card.isMain ? undefined : named}
 >
@@ -246,6 +286,7 @@
 				onfocusin={() => (entered ??= kindApart)}
 				onfocusout={onHeaderFocusout}
 				onmousedown={onHeaderMousedown}
+				onkeydowncapture={onHeaderKeydown}
 				{@attach stuckHeader}
 			>
 				{#if title}{@render titleLeaf(title)}{/if}
@@ -349,6 +390,10 @@
 						{doc}
 						{quill}
 						addr={ops.makeAddr(undefined)}
+						onSection={ops.split}
+						sectionName={ops.sectionName}
+						cardKinds={ops.offered}
+						onKind={ops.start}
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}
@@ -414,7 +459,8 @@
 		{@render leaf(f, 'full', undefined, false, {
 			label: card.isMain ? t.strings.documentTitle : t.strings.cardTitle,
 			standIn: card.standIn,
-			kind: kindShown ? kindTitle(schemaOf(quill)[card.kind], card.kind) : undefined
+			prints: card.standInPrints,
+			kind: kindShown ? kindName : undefined
 		})}
 	{/key}
 {/snippet}
@@ -428,7 +474,7 @@
 			{name}
 			onMoveUp={() => ops.move(-1)}
 			onMoveDown={() => ops.move(1)}
-			onDelete={() => ops.remove()}
+			onDelete={(pressed) => ops.remove(pressed)}
 		/>
 	</div>
 {/snippet}
@@ -478,7 +524,7 @@
 	.qm-card {
 		display: flex;
 		flex-direction: column;
-		gap: var(--_qm-space-3);
+		gap: var(--_qm-space);
 		background: inherit;
 	}
 	.qm-page-title {
@@ -496,7 +542,8 @@
 	.qm-card-header {
 		position: var(--title-hold, relative);
 		top: 0;
-		z-index: 2;
+		/* Over a list's own lines, which are raised off its rows. */
+		z-index: 3;
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
@@ -505,6 +552,20 @@
 		margin-block: calc(-1 * var(--_qm-space));
 		background: inherit;
 		container-type: inline-size;
+	}
+	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
+	 tap target is taller than the title's line overhangs both. */
+	.qm-card-header:not(.qm-card-header-kind) {
+		margin-block: calc(
+			-1 * var(--_qm-space) -
+				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
+		);
+	}
+	.qm-card-header + .qm-card-body > .qm-card-meta {
+		margin-block-start: var(--_qm-space);
+	}
+	.qm-card-header + .qm-card-body > .qm-body-leaf:first-child {
+		padding-block-start: var(--_qm-space);
 	}
 	/* The title's first line and a control's floor are centred on each other, and whichever is
 	 the shorter takes the difference: the title as its block pad, the controls as their drop. */
@@ -750,13 +811,15 @@
 	.qm-group-panel-inner > .qm-fields {
 		padding-block: var(--_qm-space-half) var(--_qm-space-3);
 	}
-	/* The body: the page's own text, on the page's own column. */
+	/* The body: the page's own text, on the page's own column. Its foot pad is room for the ring,
+	 handed back so the text ends where a field would. */
 	.qm-body-leaf {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space);
 		padding-block: var(--_qm-space-2);
+		margin-block-end: calc(-1 * var(--_qm-space-2));
 	}
 	/* A reading measure, held by the end padding so the strip past it still lands a
 	 caret. A box runs the column's width because its box says where it ends; a line of
@@ -806,7 +869,7 @@
 	}
 	@media (forced-colors: active) {
 		.qm-body-leaf::before {
-			box-shadow: inset 0 0 0 var(--_qm-ring-width) Highlight;
+			border: var(--_qm-ring-width) solid Highlight;
 		}
 		.qm-body-leaf:has(> :global(.qm-prose > .ProseMirror:focus))::before {
 			opacity: 1;

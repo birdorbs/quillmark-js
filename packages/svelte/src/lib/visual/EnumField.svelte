@@ -230,10 +230,15 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	.qm-select-wrap {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
 	/* A value longer than its box wraps, so it is read whole where a cut one reads as another
 	   choice's start. `min-width` lets the text shrink to where it wraps, and the glyph beside
 	   it keeps its rung. */
 	.qm-select-shown {
+		align-self: start;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}

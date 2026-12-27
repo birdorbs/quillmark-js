@@ -23,6 +23,8 @@
 		label: string;
 		/** What a blank one draws in its place. */
 		standIn: string;
+		/** The stand-in is what the page prints there. */
+		prints: boolean;
 		/** The kind of card it titles, drawn over it. */
 		kind?: string;
 	}
@@ -434,7 +436,14 @@
 <!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
  ahead of the control's own history, which never held it. -->
 <div
-	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': !!heading }]}
+	class={[
+		'qm-field',
+		{
+			cell: span === 'cell',
+			'qm-field-heading': !!heading,
+			'qm-field-unprinted': !!heading && !heading.prints
+		}
+	]}
 	data-tail={tail}
 	oninput={() => (dropped = undefined)}
 	onfocusout={(e) => {
@@ -474,8 +483,6 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="qm-field-control qm-wash"
-			data-qm-tip={heading ? field.description : undefined}
-			data-qm-tip-align={heading ? 'start' : undefined}
 			{@attach registerControl}
 			onfocusin={(e) => {
 				reportFocus?.(e);
@@ -700,17 +707,21 @@
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 	}
+	/* A name that never prints is lighter than one that does. */
+	.qm-field-unprinted :global(.qm-prose-placeholder::after) {
+		font-weight: normal;
+	}
 	.qm-field-heading :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-tight));
 	}
 	:global(.qm-card-header) .qm-field-heading :global(.qm-control-box) {
 		font-size: var(--_qm-text-title);
+		outline-offset: var(--_qm-space-half);
 	}
 	/* A row-sharing field subgrids onto the section's row tracks instead of sizing its
 	 own: two tracks, the label and the control's stack, taken from the parent, so
 	 every control in a visual row starts at the same y however tall a neighbour's
-	 label wrapped. Source order is track order; `align-items: start` keeps a short
-	 control from stretching to a taller sibling's track. `row-gap` overrides the
+	 label wrapped. Source order is track order. `row-gap` overrides the
 	 section's inter-row gutter for the tracks this field spans: inside a field the
 	 rhythm is tighter than between rows.
 
@@ -745,6 +756,19 @@
 		flex-direction: column;
 		gap: var(--_qm-space);
 		min-width: 0;
+	}
+	/* Boxes sharing a row are as tall as the tallest, so a value that wraps leaves no ragged
+	 foot beside it, each value keeping the first line. A message under a box is in the
+	 row's height, so a grid drawing one leaves every box its own. */
+	:global(.qm-fields:not(:has(> .cell > .qm-field-stack > .qm-diag-list)))
+		> .qm-field.cell
+		> .qm-field-stack {
+		align-self: stretch;
+	}
+	.qm-field.cell > .qm-field-stack > .qm-field-control {
+		flex-grow: 1;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	/* The arrival wash's host (`.qm-wash`). The radius is the control's own, so the
 	   wash's corners are the box's rather than square over a rounded one; on an array or

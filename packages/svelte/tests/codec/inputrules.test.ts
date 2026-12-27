@@ -84,16 +84,15 @@ describe('a typed URL links on the space after it', () => {
 // A heading holds no `hard_break` (`schema.ts`), and `setBlockType` clears what a new
 // type cannot hold by deleting it — which joins the text either side with nothing. The
 // retype spaces the break first, which is what the break becomes at every other door.
-describe('`# ` over a paragraph carrying a break', () => {
+describe('`## ` over a paragraph carrying a break', () => {
 	it('spaces the break rather than running the words together', () => {
 		const view = mountView();
 		type(view, 'line one');
 		view.dispatch(view.state.tr.replaceSelectionWith(blockSchema.nodes.hard_break.create()));
 		type(view, 'line two');
 		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)));
-		type(view, '# ');
+		type(view, '## ');
 		expect(view.state.doc.toString()).toBe('doc(heading("line one line two"))');
-		// The first level is the title's.
 		expect(view.state.doc.firstChild?.attrs.level).toBe(2);
 		expect(representable(view.state)).toBe(true);
 		view.destroy();
@@ -237,6 +236,41 @@ describe('the `---` divider shorthand', () => {
 // The press right after a rule fired is where a writer says the shorthand guessed wrong,
 // so Backspace there leaves the text it consumed. Driven through a leaf's whole stack,
 // where the body's own Backspace chain would otherwise answer first.
+describe('a `# ` line', () => {
+	const line = (typed: string) => {
+		const state = EditorState.create({
+			doc: blockSchema.nodes.doc.create(null, blockSchema.nodes.paragraph.create()),
+			plugins: proseLeafPlugins(blockSchema, { inline: false })
+		});
+		const view = new EditorView(document.createElement('div'), { state });
+		type(view, typed);
+		return view;
+	};
+
+	it('is text until Enter makes it a heading and goes on under it', () => {
+		const view = line('# Results');
+		expect(view.state.doc.toString()).toBe('doc(paragraph("# Results"))');
+		press(view, 'Enter');
+		expect(view.state.doc.toString()).toBe('doc(heading("Results"), paragraph)');
+		// The first level is the title's.
+		expect(view.state.doc.firstChild?.attrs.level).toBe(2);
+		expect(view.state.selection.$from.parent.type.name).toBe('paragraph');
+		view.destroy();
+	});
+
+	it('parts at the caret, and says nothing with nothing on it', () => {
+		const view = line('# Two three');
+		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)));
+		press(view, 'Enter');
+		expect(view.state.doc.toString()).toBe('doc(heading("Two"), paragraph(" three"))');
+		view.destroy();
+		const bare = line('# ');
+		press(bare, 'Enter');
+		expect(bare.state.doc.toString()).not.toContain('heading');
+		bare.destroy();
+	});
+});
+
 describe('Backspace right after a shorthand takes it back', () => {
 	function leafView(schema = blockSchema, inline = false): EditorView {
 		const state = EditorState.create({
@@ -246,7 +280,7 @@ describe('Backspace right after a shorthand takes it back', () => {
 		return new EditorView(document.createElement('div'), { state });
 	}
 
-	it.each(['# ', '- ', '1. ', '> ', '---', 'a **b**', 'a ~~b~~'])('%s', (typed) => {
+	it.each(['## ', '- ', '1. ', '> ', '---', 'a **b**', 'a ~~b~~'])('%s', (typed) => {
 		const view = leafView();
 		type(view, typed);
 		expect(view.state.doc.toString()).not.toBe(`doc(paragraph("${typed}"))`);
@@ -257,11 +291,11 @@ describe('Backspace right after a shorthand takes it back', () => {
 
 	it('only on that press: a keystroke between keeps the shorthand', () => {
 		const view = leafView();
-		type(view, '# x');
+		type(view, '## x');
 		// The browser's own deletion of the `x`, which no keymap claims.
 		view.dispatch(view.state.tr.delete(1, 2));
 		press(view, 'Backspace');
-		// The heading's own Backspace answers instead: its shape goes, and the `# ` the
+		// The heading's own Backspace answers instead: its shape goes, and the `## ` the
 		// shorthand consumed stays consumed.
 		expect(view.state.doc.toString()).toBe('doc(paragraph)');
 		view.destroy();

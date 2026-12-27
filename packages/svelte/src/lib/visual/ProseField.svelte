@@ -7,10 +7,15 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import {
+		CARD_ITEM,
 		createField,
 		type FieldController,
 		type RefMenuState,
 		type RefScope,
+		type CardKind,
+		type KindCut,
+		type KindMenuState,
+		type SectionCut,
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
@@ -78,6 +83,12 @@
 		/** A commit landed on this leaf: the prose change lane. */
 		onChange?: (addr: Addr) => void;
 		onError?: EditorErrorHandler;
+		/** Enter in a `# ` line starts a card here (`createField`). */
+		onSection?: (cut: SectionCut) => boolean;
+		sectionName?: string;
+		/** The kinds `#` offers, and what starts a card of one (`createField`). */
+		cardKinds?: readonly CardKind[];
+		onKind?: (kind: string, cut: KindCut) => boolean;
 		/** The editor's leaf registry (`leaves.ts`). Registering the controller is what
 		 *  makes this leaf a caret target and not merely a focus one. */
 		leaves?: LeafRegistry;
@@ -110,6 +121,10 @@
 		onCaretMove,
 		onChange,
 		onError,
+		onSection,
+		sectionName,
+		cardKinds,
+		onKind,
 		leaves,
 		diagnostics
 	}: Props = $props();
@@ -130,10 +145,15 @@
 	/** Pushed by the leaf's trigger plugin: the menu is the leaf's surface rather than
 	 * the shell's. A constrained leaf never receives one, the
 	 * trigger mounting on the block schema alone. */
+	/** What types a row of the `/` menu, where a card, a heading and the one under it are told apart by
+	 *  it. */
+	const SHORTHAND: Record<string, string> = { heading: '##', subheading: '###' };
 	let slash: SlashState | undefined = $state();
 
 	/** The `@` menu's, pushed the same way. */
 	let refs: RefMenuState | undefined = $state.raw();
+	/** And the `#` menu's. */
+	let kinds: KindMenuState | undefined = $state.raw();
 
 	/** What this leaf's references can name past its own words, and which name nothing. */
 	const papers = paper();
@@ -207,6 +227,13 @@
 				onCaretMove,
 				onChange,
 				onError,
+				onSection: onSection && ((cut) => onSection(cut)),
+				sectionName: () => sectionName,
+				cardKinds: () => cardKinds ?? [],
+				onKinds: (next) => {
+					kinds = next;
+				},
+				onKind: (kind, cut) => onKind?.(kind, cut) ?? false,
 				heldNoteId: heldId,
 				onHold: (next) => {
 					held = next;
@@ -273,7 +300,11 @@
 <TriggerMenu
 	menu={slash && {
 		...slash,
-		rows: slash.items.map((id) => ({ id, name: t.strings.slashName(id) }))
+		rows: slash.items.map((id) => ({
+			id,
+			name: cardKinds?.find((k) => CARD_ITEM + k.id === id)?.name ?? t.strings.slashName(id),
+			shorthand: SHORTHAND[id] ?? (id.startsWith(CARD_ITEM) ? '#' : undefined)
+		}))
 	}}
 	leaf={() => controller?.el}
 	label={t.strings.slashLabel}
@@ -288,6 +319,14 @@
 	position={t.strings.slashPosition}
 	onPick={(id) => controller?.refPick(id)}
 	onPoint={(id) => controller?.refFocus(id)}
+/>
+<TriggerMenu
+	menu={kinds && { ...kinds, rows: kinds.items.map(({ id, name }) => ({ id, name })) }}
+	leaf={() => controller?.el}
+	label={t.strings.cardKindsLabel}
+	position={t.strings.slashPosition}
+	onPick={(id) => controller?.kindPick(id)}
+	onPoint={(id) => controller?.kindFocus(id)}
 />
 
 <style>

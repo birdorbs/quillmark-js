@@ -5,6 +5,8 @@
 // A pointer more than a row's height past either end of the list is out of it: the drop
 // rule goes, and a release there moves nothing.
 // Nothing reflows until the release (the lift is a tone and the drop rule is out of flow),
+// and a row a finger drags is carried under it, within the list, since the finger hides
+// what a mouse leaves in sight;
 // and the release is the one splice `move` makes. Escape, a handle that loses the pointer,
 // or one that leaves the DOM ends the drag with no move.
 import { followDrag } from '../core/dragfollow.js';
@@ -16,7 +18,9 @@ const DEAD_ZONE = 3;
 export interface DragRows {
 	count(): number;
 	box(i: number): DOMRect | undefined;
-	move(k: number, to: number): void;
+	/** Stand row `k` `by` pixels off its place, or back in it at 0. */
+	carry(k: number, by: number): void;
+	move(k: number, to: number, touch: boolean): void;
 }
 
 export interface RowDrag {
@@ -24,6 +28,8 @@ export interface RowDrag {
 	held(): boolean;
 	/** Whether row `k` is the one an engaged drag carries. */
 	lifted(k: number): boolean;
+	/** Whether row `k` is carried under a finger. */
+	carried(k: number): boolean;
 	/** Where the drop rule draws on row `k`, while a drag would land the row there. */
 	dropSide(k: number): 'before' | 'after' | undefined;
 	down(e: PointerEvent, k: number): void;
@@ -34,11 +40,41 @@ export interface RowDrag {
 }
 
 export function rowDrag(rows: DragRows): RowDrag {
-	type Held = { k: number; origin: number; y: number; engaged: boolean; drop: number };
+	type Held = {
+		k: number;
+		origin: number;
+		y: number;
+		engaged: boolean;
+		drop: number;
+		touch: boolean;
+	};
 	let drag = $state<Held | undefined>();
 	let grip: HTMLElement | undefined;
+	/** How far the carried row stands off its place, and the pointer's depth in it. */
+	let by = 0;
+	let depth = 0;
 	let unfollow: (() => void) | undefined;
 
+	/** Row `i`'s top and bottom in its place, the carry taken off. */
+	function place(i: number): { top: number; bottom: number } | undefined {
+		const box = rows.box(i);
+		const off = drag?.k === i ? by : 0;
+		return box && { top: box.top - off, bottom: box.bottom - off };
+	}
+	/** The list's top and bottom. */
+	function extent(): { start: number; end: number } | undefined {
+		const first = place(0);
+		const last = place(rows.count() - 1);
+		return first && last ? { start: first.top, end: last.bottom } : undefined;
+	}
+	function carry(k: number, y: number): void {
+		const own = place(k);
+		const list = extent();
+		if (!own || !list) return;
+		const top = Math.min(y - depth, list.end - (own.bottom - own.top));
+		by = Math.max(top, list.start) - own.top;
+		rows.carry(k, by);
+	}
 	/** The row the pointer is over, or the nearest one within its own height past either
 	 *  end; `k`, the drag's own row and so no move, further out than that. */
 	function dropIndex(k: number, y: number): number {
@@ -46,7 +82,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 		let nearest = Infinity;
 		let reach = 0;
 		for (let i = 0; i < rows.count(); i++) {
-			const box = rows.box(i);
+			const box = place(i);
 			if (!box) continue;
 			const gap = y < box.top ? box.top - y : y > box.bottom ? y - box.bottom : 0;
 			if (gap < nearest) {
@@ -58,9 +94,13 @@ export function rowDrag(rows: DragRows): RowDrag {
 		return nearest > reach ? k : best;
 	}
 	function repick(): void {
-		if (drag?.engaged) drag.drop = dropIndex(drag.k, drag.y);
+		if (!drag?.engaged) return;
+		if (drag.touch) carry(drag.k, drag.y);
+		drag.drop = dropIndex(drag.k, drag.y);
 	}
 	function end(): void {
+		if (drag && by) rows.carry(drag.k, 0);
+		by = 0;
 		drag = undefined;
 		release();
 	}
@@ -80,6 +120,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 	return {
 		held: () => drag !== undefined,
 		lifted: (k) => !!drag?.engaged && drag.k === k,
+		carried: (k) => !!drag?.engaged && drag.touch && drag.k === k,
 		dropSide(k) {
 			if (!drag?.engaged || drag.drop !== k || drag.drop === drag.k) return undefined;
 			return drag.drop > drag.k ? 'after' : 'before';
@@ -90,7 +131,15 @@ export function rowDrag(rows: DragRows): RowDrag {
 			release();
 			grip = e.currentTarget as HTMLElement;
 			grip.setPointerCapture?.(e.pointerId);
-			drag = { k, origin: e.clientY, y: e.clientY, engaged: false, drop: k };
+			depth = e.clientY - (rows.box(k)?.top ?? e.clientY);
+			drag = {
+				k,
+				origin: e.clientY,
+				y: e.clientY,
+				engaged: false,
+				drop: k,
+				touch: e.pointerType === 'touch'
+			};
 		},
 		move(e) {
 			if (!drag) return;
@@ -104,11 +153,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 						grip,
 						axis: 'y',
 						at: () => drag?.y ?? 0,
-						extent() {
-							const first = rows.box(0);
-							const last = rows.box(rows.count() - 1);
-							return first && last ? { start: first.top, end: last.bottom } : undefined;
-						},
+						extent,
 						moved: repick,
 						lost: end
 					});
@@ -119,7 +164,7 @@ export function rowDrag(rows: DragRows): RowDrag {
 			const done = drag;
 			end();
 			if (!done?.engaged || e.type !== 'pointerup') return;
-			rows.move(done.k, done.drop);
+			rows.move(done.k, done.drop, done.touch);
 		},
 		release
 	};

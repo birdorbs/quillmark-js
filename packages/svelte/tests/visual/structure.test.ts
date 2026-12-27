@@ -26,6 +26,7 @@ import {
 	baseType,
 	declaredContent,
 	printedText,
+	bodyInvitation,
 	resolveBodyGhost,
 	addedItems,
 	addedId,
@@ -207,6 +208,15 @@ describe('resolveBodyGhost', () => {
 		// The default is the only ghost that describes the render, so wording never
 		// displaces it; a consumer cannot hide what prints when nothing is written.
 		expect(resolveBodyGhost('THE DEFAULT', 'witty', BUILT_IN)).toBe('THE DEFAULT');
+	});
+});
+
+describe('bodyInvitation', () => {
+	it('is the first sentence, a stop inside a word or before a small letter ending none', () => {
+		expect(bodyInvitation('The text. Start a part with ##.')).toBe('The text.');
+		expect(bodyInvitation('Notes, e.g. a v1.2 remark. More.')).toBe('Notes, e.g. a v1.2 remark.');
+		expect(bodyInvitation('No stop at all')).toBe('No stop at all');
+		expect(bodyInvitation(undefined)).toBeUndefined();
 	});
 });
 

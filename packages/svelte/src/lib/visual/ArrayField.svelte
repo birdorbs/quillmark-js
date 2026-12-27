@@ -739,12 +739,12 @@
 	 * The control that held the focus rides with the row, so it is focused again once the
 	 * flush has moved it: a node moved in the DOM is a node the browser blurred.
 	 */
-	function move(k: number, to: number): void {
+	function move(k: number, to: number, trip = true): void {
 		if (to === k || to < 0 || to >= ids.length) return;
 		const before = snapshot();
 		const pressed = document.activeElement;
 		undo.withdraw();
-		arm.arm();
+		if (trip) arm.arm();
 		const nextIds = ids.slice();
 		const [id] = nextIds.splice(k, 1);
 		nextIds.splice(to, 0, id);
@@ -1091,9 +1091,16 @@
 	const drag = rowDrag({
 		count: () => ids.length,
 		box: (i) => rowEls[ids[i]]?.getBoundingClientRect(),
-		move: (k, to) => {
+		carry(k, by) {
+			const row = rowEls[ids[k]];
+			if (row) row.style.translate = by ? `0 ${by}px` : '';
+		},
+		move: (k, to, touch) => {
 			const id = ids[k];
-			move(k, to);
+			// A finger has carried the row there, so it makes no trip of its own; and a focus
+			// would raise the keyboard over the list just put in order.
+			move(k, to, !touch);
+			if (touch) return;
 			// The row takes the focus, its summary or else its first control, so the keys
 			// that move it or take the move back act on the row the pointer just moved.
 			void (async () => {
@@ -1205,7 +1212,10 @@
 							)}{/each}
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<div
-							class={['qm-array-row qm-array-table-row qm-wash', { lifted: drag.lifted(k) }]}
+							class={[
+								'qm-array-row qm-array-table-row qm-wash',
+								{ lifted: drag.lifted(k), carried: drag.carried(k) }
+							]}
 							data-drop={drag.dropSide(k)}
 							data-qm-index={k}
 							bind:this={rowEls[id]}
@@ -1253,7 +1263,7 @@
 					<div
 						class={[
 							'qm-array-row qm-element qm-wash',
-							{ open: open.has(id), lifted: drag.lifted(k) }
+							{ open: open.has(id), lifted: drag.lifted(k), carried: drag.carried(k) }
 						]}
 						style:order={2 * k + 1}
 						data-drop={drag.dropSide(k)}
@@ -1349,7 +1359,7 @@
 					<div
 						class={[
 							'qm-array-row qm-wash',
-							{ standing: id === standingId, lifted: drag.lifted(k) }
+							{ standing: id === standingId, lifted: drag.lifted(k), carried: drag.carried(k) }
 						]}
 						data-drop={drag.dropSide(k)}
 						data-qm-index={k}
@@ -1638,7 +1648,7 @@
 	}
 	@media (hover: none) {
 		.qm-tile > .qm-array-table + .qm-array-foot {
-			padding-inline-start: calc(var(--_qm-space-3) - 2 * var(--_qm-space) + var(--_qm-nest));
+			padding-inline-start: calc(var(--_qm-space-3) - var(--_qm-space) + var(--_qm-tap-min) / 2);
 		}
 	}
 	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
@@ -1789,8 +1799,7 @@
 	/* The handle is a table grip's twin (prose.css §"One grip per line"): a pill carrying
 	 the grip's marks, over the row's leading pad and a gap short of its text, which holds no text and so no caret to
 	 place. The pill rests at nothing, as the remove does, and comes up with the row the
-	 pointer is on or the focus is in, staying up through the drag it carries; with no hover,
-	 the row the focus is in alone. The pointer owns the gesture, not the page's
+	 pointer is on or the focus is in, staying up through the drag it carries. The pointer owns the gesture, not the page's
 	 scroll. A record's pill centres on its summary; a line's and a table row's stand on
 	 the first line, which a wrapping cell grows away from. */
 	.qm-row-handle {
@@ -1805,6 +1814,9 @@
 		color: var(--_qm-ink-label);
 		cursor: grab;
 		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
 	}
 	.qm-row-handle:empty {
 		cursor: auto;
@@ -1844,11 +1856,70 @@
 	.qm-element.lifted > .qm-element-head > .qm-row-handle {
 		cursor: grabbing;
 	}
-	/* The lifted row is a tone, and the drop is one rule on the edge it would land
+	/* With no hover the handle rests drawn, its marks alone and never the pill, which there
+	 reads as a button to tap, in a lane at the row's start
+	 that its text clears: a browser takes a drag for a scroll where the finger's contact
+	 reaches past a narrower one. A lone row has no handle and no lane. A table's handle keeps
+	 its own track (below). */
+	@media (hover: none) {
+		.qm-array {
+			--lane: calc(0.75 * var(--_qm-tap-min));
+		}
+		.qm-row-handle:not(:empty) > .qm-row-handle-bar {
+			opacity: 1;
+		}
+		.qm-row-handle-bar {
+			background: transparent;
+		}
+		.qm-array-row.lifted > .qm-row-handle,
+		.qm-element.lifted > .qm-element-head > .qm-row-handle {
+			color: var(--_qm-ink);
+		}
+		.qm-array-row:not(.qm-array-table-row) > .qm-row-handle,
+		.qm-element-head > .qm-row-handle {
+			width: var(--lane);
+			align-items: center;
+		}
+		.qm-array-row:not(.qm-array-table-row) > .qm-row-handle > .qm-row-handle-bar {
+			margin-block-start: 0;
+		}
+		.qm-tile
+			> .qm-array-rows.joined
+			> .qm-array-row
+			> .qm-row-handle:not(:empty)
+			~ :global(:is(.qm-input, .qm-control-box)),
+		.qm-element-head > .qm-row-handle:not(:empty) ~ .qm-element-summary {
+			padding-inline-start: var(--lane);
+		}
+		.qm-tile
+			> .qm-array-rows:not(.joined, .qm-array-table)
+			> .qm-array-row:not(.qm-element):has(> .qm-row-handle:not(:empty)) {
+			padding-inline-start: var(--lane);
+		}
+		.qm-tile
+			> .qm-array-rows:has(
+				> .qm-array-row > .qm-row-handle:not(:empty),
+				> .qm-array-row > .qm-element-head > .qm-row-handle:not(:empty)
+			)
+			+ .qm-array-foot {
+			padding-inline-start: calc(var(--lane) - var(--_qm-space));
+		}
+	}
+	/* Under a finger the row itself comes along, a plane over the rows it passes, with the
+	 drop rule over it. */
+	.qm-array-row.carried {
+		--_slab: var(--_qm-surface-raised);
+		z-index: 3;
+		background: var(--_qm-surface-raised);
+		box-shadow:
+			inset 0 0 0 var(--_qm-border-width) var(--_qm-well-edge),
+			var(--_qm-rise);
+	}
+	/* A lifted row left in its place is a tone, and the drop is one rule on the edge it would land
 	 against, drawn out of flow so nothing reflows under the drag: the table island's
 	 own pair. */
-	.qm-element.lifted > .qm-element-head > .qm-element-summary,
-	.qm-array-row.lifted:not(.qm-element) > :global(:not(.qm-row-handle, .qm-remove)) {
+	.qm-element.lifted:not(.carried) > .qm-element-head > .qm-element-summary,
+	.qm-array-row.lifted:not(.qm-element, .carried) > :global(:not(.qm-row-handle, .qm-remove)) {
 		opacity: var(--_qm-opacity-muted);
 	}
 	.qm-array-row[data-drop]::before {
@@ -1859,6 +1930,7 @@
 		background: var(--_qm-accent);
 		border-radius: var(--_qm-radius-pill);
 		pointer-events: none;
+		z-index: 4;
 	}
 	.qm-array-row[data-drop='before']::before {
 		top: calc(-0.5 * var(--_qm-ring-width));
@@ -1996,7 +2068,7 @@
 	}
 	@media (hover: none) {
 		.qm-array-table-scroller {
-			--_grip-track: calc(var(--_qm-nest) - var(--_qm-space));
+			--_grip-track: calc(var(--_qm-tap-min) / 2);
 		}
 	}
 	.qm-array-table-head,
@@ -2145,6 +2217,11 @@
 	.qm-array-table-row > .qm-row-handle > .qm-row-handle-bar {
 		flex: none;
 		width: calc(var(--_qm-nest) - var(--_qm-space));
+	}
+	@media (hover: none) {
+		.qm-array-table-row > .qm-row-handle > .qm-row-handle-bar {
+			width: 100%;
+		}
 	}
 	/* While cells stand past an edge, the slab beside it fades them in over a step rather
 	 than cutting them at its edge: the column the cut hides is still there. */

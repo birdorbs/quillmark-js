@@ -33,7 +33,7 @@ import { atomPlugin, type AtomStrings } from './inline-atoms.js';
 import { refMarksPlugin, refMenuPlugin, type RefHost, type RefMenuState } from './refs.js';
 import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
-import { TYPING } from './undo.js';
+import { redoOnly, TYPING } from './undo.js';
 import { tableOfNode } from './table.js';
 import { islandPastePlugin, sliceText, type IslandNodeAttrs } from './islands.js';
 import { tableElement, tableText } from './table-copy.js';
@@ -1992,9 +1992,9 @@ class TableIslandView implements NodeView {
 	 * Shift-Enter is the body's line break (`breaks.ts`).
 	 */
 	private cellKeys(r: number, c: number): Record<string, Command> {
-		// The arrows walk the grid, each leaving a cell only from the text's edge on its side. Up
-		// and down clamp at the top and bottom; left and right follow reading order and stop at the
-		// first and last cells. No arrow grows the table.
+		// The arrows walk the grid, each leaving a cell only from the text's edge on its side. Left
+		// and right follow reading order. Past the first and last the caret goes on to the text beside
+		// the table, and no arrow grows it.
 		const caretAtEdge = (view: EditorView | undefined, dir: 'up' | 'down' | 'left' | 'right') => {
 			const { selection } = view?.state ?? {};
 			return (
@@ -2004,7 +2004,9 @@ class TableIslandView implements NodeView {
 		const walk = (dir: 'up' | 'down'): Command => {
 			return (_state, _dispatch, view) => {
 				if (!caretAtEdge(view, dir)) return false;
-				this.focusCell(dir === 'up' ? r - 1 : r + this.spanAt(r, c).rowspan, c);
+				const to = dir === 'up' ? r - 1 : r + this.spanAt(r, c).rowspan;
+				if (to < 0 || to >= rowCount(this.props())) return this.leave(dir === 'up' ? -1 : 1);
+				this.focusCell(to, c);
 				return true;
 			};
 		};
@@ -2012,7 +2014,7 @@ class TableIslandView implements NodeView {
 			return (_state, _dispatch, view) => {
 				if (!caretAtEdge(view, dir < 0 ? 'left' : 'right')) return false;
 				const to = this.reading(r, c, dir);
-				if (to.r < 0 || to.r >= rowCount(this.props())) return false;
+				if (to.r < 0 || to.r >= rowCount(this.props())) return this.leave(dir);
 				this.focusCell(to.r, to.c, dir < 0 ? 'end' : 'start');
 				return true;
 			};
@@ -2097,8 +2099,8 @@ class TableIslandView implements NodeView {
 			...breakKeymap(cellSchema),
 			// One undo stack per leaf: Mod-z unwinds a cell keystroke and a row op in order.
 			[FIELD_KEYS.undo]: () => undo(this.outer.state, this.outer.dispatch),
-			[FIELD_KEYS.redoAlt]: () => redo(this.outer.state, this.outer.dispatch),
-			[FIELD_KEYS.redo]: () => redo(this.outer.state, this.outer.dispatch),
+			[FIELD_KEYS.redoAlt]: redoOnly(() => redo(this.outer.state, this.outer.dispatch)),
+			[FIELD_KEYS.redo]: redoOnly(() => redo(this.outer.state, this.outer.dispatch)),
 			[T.erase]: erase,
 			[T.eraseAlt]: erase,
 			ArrowUp: chainCommands(line('row', -1, false), walk('up')),

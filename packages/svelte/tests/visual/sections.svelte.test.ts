@@ -1,0 +1,402 @@
+// @vitest-environment jsdom
+// `#` starts a card in a body, `# ` one that is a title and a text, and Backspace at the head of its
+// title takes it back into the text before.
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { flushSync, tick } from 'svelte';
+import type { Document } from '@quillmark/wasm';
+import { TextSelection } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
+import { core, quillFromYaml } from '../helpers/fixtures.js';
+import {
+	activeView,
+	mountInner,
+	unmountAll,
+	press,
+	type InnerRef
+} from '../helpers/surface.svelte.js';
+import { sectionKind } from '../../src/lib/visual/structure.js';
+import { schemaOf } from '../../src/lib/core/schema.js';
+
+afterEach(() => {
+	unmountAll();
+	vi.restoreAllMocks();
+});
+
+const quillOf = (cards: string, body = '') =>
+	quillFromYaml(`quill:
+  name: essay
+  version: 1.0.0
+  backend: typst
+  description: Sections.
+typst:
+  plate_file: plate.typ
+schema:
+  main:
+    title: {}
+    fields: {}
+${body}${cards}`);
+const essay = quillOf('  section:\n    title: {}\n    body: {}\n');
+const abstracted = quillOf('  section:\n    title: {}\n    body: {}\n', '    body: {}\n');
+const parse = (...lines: string[]): Document =>
+	core.Document.parse(['~~~yaml', '$quill: essay@1.0.0', '~~~', '', ...lines].join('\n'));
+const sectionsOf = (doc: Document) =>
+	doc.cards.map((c) => [
+		core
+			.exportMarkdown(c.title ?? { text: '', blocks: [{ id: 'b0', kind: 'para' }] })
+			.toString()
+			.trim(),
+		core.exportMarkdown(c.body).toString().trim()
+	]);
+const viewOf = (editor: InnerRef, el: HTMLElement): EditorView => {
+	el.focus();
+	flushSync();
+	return activeView(editor);
+};
+const leaves = (target: HTMLElement, sel: string) => [
+	...target.querySelectorAll<HTMLElement>(`.qm-card:not(.qm-main) ${sel} .ProseMirror`)
+];
+const settle = async () => {
+	flushSync();
+	await tick();
+	await tick();
+};
+const undoKey = () =>
+	document.activeElement!.dispatchEvent(
+		new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })
+	);
+
+async function hash(editor: InnerRef, body: HTMLElement, paragraph: string) {
+	const v = viewOf(editor, body);
+	let at = -1;
+	v.state.doc.descendants((n, pos) => {
+		if (n.isTextblock && n.textContent === paragraph) at = pos + 1;
+	});
+	v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)).insertText('#'));
+	v.dispatch(v.state.tr.insertText(' '));
+	await settle();
+}
+/** Enter in the leaf the caret is in. */
+const enter = async () => {
+	press(document.activeElement as HTMLElement, 'Enter');
+	await settle();
+};
+
+describe('a section', () => {
+	it('is a quill’s one kind, of a title and a body alone', () => {
+		expect(sectionKind(schemaOf(essay))).toBe('section');
+		const fields = quillOf(
+			'  finding:\n    title: {}\n    body: {}\n    fields:\n      risk: { type: text, default: "" }\n'
+		);
+		expect(sectionKind(schemaOf(fields))).toBeUndefined();
+		const two = quillOf('  a:\n    title: {}\n    body: {}\n  b:\n    title: {}\n    body: {}\n');
+		expect(sectionKind(schemaOf(two))).toBeUndefined();
+	});
+
+	it('starts at Enter past `# ` with the text under it, and one undo takes it back', async () => {
+		const doc = parse('# section :: One', '', 'First.', '', 'Two', '', '- item', '', 'Last $x$.');
+		const { target, editor } = mountInner(essay, doc);
+		await hash(editor, leaves(target, '.qm-body-leaf')[0]!, 'Two');
+		expect(doc.cards).toHaveLength(1);
+		await enter();
+		expect(sectionsOf(doc)).toEqual([
+			['One', 'First.'],
+			['Two', '- item\n\nLast $x$.']
+		]);
+		expect(document.activeElement).toBe(leaves(target, '.qm-body-leaf')[1]);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(1);
+		expect(sectionsOf(doc)[0]![1]).toContain('# Two');
+	});
+
+	it('takes the line up to the caret, what is past it opening the text', async () => {
+		const doc = parse('# section :: One', '', 'Two three', '', 'Last.');
+		const { target, editor } = mountInner(essay, doc);
+		await hash(editor, leaves(target, '.qm-body-leaf')[0]!, 'Two three');
+		const v = activeView(editor);
+		const at = v.state.selection.head + 4;
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)));
+		await enter();
+		expect(sectionsOf(doc)).toEqual([
+			['One', ''],
+			['Two', 'three\n\nLast.']
+		]);
+	});
+
+	it('hands the caret on at an arrow past its title or its text', async () => {
+		const doc = parse('# section :: One', '', 'Text.', '', '# section :: Two', '', 'More.');
+		const { target, editor } = mountInner(essay, doc);
+		const [title] = leaves(target, '.qm-card-header');
+		const v = viewOf(editor, title!);
+		// jsdom lays nothing out.
+		vi.spyOn(EditorView.prototype, 'coordsAtPos').mockReturnValue({
+			left: 0,
+			right: 0,
+			top: 0,
+			bottom: 0
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
+		press(title!, 'ArrowRight');
+		await settle();
+		expect(document.activeElement).toBe(leaves(target, '.qm-body-leaf')[0]);
+		press(document.activeElement as HTMLElement, 'ArrowLeft');
+		await settle();
+		expect(document.activeElement).toBe(title);
+	});
+
+	it('starts at no heading a document holds', async () => {
+		const doc = parse('# section :: One', '', '## Kept');
+		const { target, editor } = mountInner(essay, doc);
+		const v = viewOf(editor, leaves(target, '.qm-body-leaf')[0]!);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
+		await enter();
+		expect(doc.cards).toHaveLength(1);
+	});
+
+	it('joins the one before at Backspace, its title a paragraph and no island lost', async () => {
+		const doc = parse('# section :: One', '', 'A $a$.', '', '# section :: Two', '', 'B $b$.');
+		const { target, editor } = mountInner(essay, doc);
+		const title = leaves(target, '.qm-card-header')[1]!;
+		const v = viewOf(editor, title);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atStart(v.state.doc)));
+		title.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })
+		);
+		await settle();
+		expect(sectionsOf(doc)).toEqual([['One', 'A $a$.\n\nTwo\n\nB $b$.']]);
+		undoKey();
+		await settle();
+		expect(sectionsOf(doc)).toEqual([
+			['One', 'A $a$.'],
+			['Two', 'B $b$.']
+		]);
+	});
+
+	it('starts in the document’s own body, and joins back into it', async () => {
+		const doc = parse('Summary.', '', 'One', '', 'Text.');
+		const { target, editor } = mountInner(abstracted, doc);
+		const main = target.querySelector<HTMLElement>('.qm-main .qm-body-leaf .ProseMirror')!;
+		await hash(editor, main, 'One');
+		await enter();
+		const body = () => core.exportMarkdown(doc.main.body).toString().trim();
+		expect(body()).toBe('Summary.');
+		expect(sectionsOf(doc)).toEqual([['One', 'Text.']]);
+		const title = leaves(target, '.qm-card-header')[0]!;
+		const v = viewOf(editor, title);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atStart(v.state.doc)));
+		press(title, 'Backspace');
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		expect(body()).toBe('Summary.\n\nOne\n\nText.');
+		undoKey();
+		await settle();
+		expect(body()).toBe('Summary.');
+		expect(sectionsOf(doc)).toEqual([['One', 'Text.']]);
+	});
+});
+
+describe('the `#` menu', () => {
+	const varied = quillOf(
+		'  finding:\n    title: {}\n    body: {}\n    fields:\n      risk: { type: text, default: "" }\n' +
+			'  stamp:\n    fields:\n      mark: { type: text, default: "" }\n',
+		'    body: {}\n'
+	);
+	const names = (target: HTMLElement) =>
+		[...target.querySelectorAll('.qm-trigger-item')].map((el) => el.textContent.trim());
+	const main = (target: HTMLElement) =>
+		target.querySelector<HTMLElement>('.qm-main .qm-body-leaf .ProseMirror')!;
+	const body = (doc: Document) => core.exportMarkdown(doc.main.body).toString().trim();
+	async function typed(editor: InnerRef, el: HTMLElement, paragraph: string, text: string) {
+		const v = viewOf(editor, el);
+		let at = -1;
+		v.state.doc.descendants((n, pos) => {
+			if (n.isTextblock && n.textContent === paragraph) at = pos + 1;
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, at)));
+		for (const char of text) v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		return v;
+	}
+
+	it('lists the kinds, and a `# ` line that names none is a heading at Enter', async () => {
+		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
+		await typed(editor, main(target), 'One', '#');
+		expect(names(document.body)).toEqual(['Finding', 'Stamp']);
+		press(main(target), 'Escape');
+		await settle();
+		await hash(editor, main(target), 'Two');
+		expect(main(target).querySelector('h2')).toBeNull();
+		await enter();
+		expect(main(target).querySelector('h2')?.textContent).toBe('Two');
+	});
+
+	it('leaves a `#` as text once its menu is closed over it', async () => {
+		const { target, editor } = mountInner(varied, parse('One', '', 'Two'));
+		const v = await typed(editor, main(target), 'One', '#');
+		press(main(target), 'Escape');
+		v.dispatch(v.state.tr.insertText(' '));
+		await enter();
+		expect(main(target).querySelector('h2')).toBeNull();
+	});
+
+	it('starts a card at Enter past a `# ` line that is its kind’s name', async () => {
+		const doc = parse('One');
+		const { target, editor } = mountInner(varied, doc);
+		const v = await typed(editor, main(target), 'One', '# finding');
+		v.dispatch(v.state.tr.delete(v.state.selection.from, v.state.selection.$from.end()));
+		await enter();
+		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
+	});
+
+	it('says at the end of a `# ` line what Enter makes of it', async () => {
+		const makes = (target: HTMLElement) =>
+			target.querySelector('.qm-hash-hint')?.getAttribute('data-makes');
+		const several = mountInner(varied, parse('One', '', 'Two'));
+		await typed(several.editor, main(several.target), 'One', '# ');
+		expect(makes(several.target)).toBe('Heading');
+		press(main(several.target), 'Enter');
+		await settle();
+		expect(makes(several.target)).toBeUndefined();
+		unmountAll();
+		const { target, editor } = mountInner(abstracted, parse('One'));
+		await hash(editor, main(target), 'One');
+		expect(makes(target)).toBe('Section');
+	});
+
+	it('has its kinds in the `/` menu, which makes a card of a heading and one undo a heading', async () => {
+		const doc = parse('One', '', '## Two', '', 'Three');
+		const { target, editor } = mountInner(varied, doc);
+		const before = body(doc);
+		const v = viewOf(editor, main(target));
+		let end = -1;
+		v.state.doc.descendants((n, pos) => {
+			if (n.textContent === 'Two' && n.isTextblock) end = pos + n.nodeSize - 1;
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, end)));
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('One');
+		expect(sectionsOf(doc)).toEqual([['Two', 'Three']]);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		expect(body(doc)).toBe(before);
+	});
+
+	it('starts a card from `/` under the paragraph the caret ends, and none amid one', async () => {
+		const doc = parse('One', '', 'Two');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, main(target));
+		const at = (pos: number) =>
+			v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, pos)));
+		at(2);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		expect(names(document.body)).toEqual([]);
+		v.dispatch(v.state.tr.delete(2, 8));
+		at(4);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('One');
+		expect(sectionsOf(doc)).toEqual([['', 'Two']]);
+	});
+
+	it('leaves a heading a reference names where it is', async () => {
+		const doc = parse('## One {#one}', '', 'Two [@one].');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, main(target));
+		v.dispatch(
+			v.state.tr.setSelection(TextSelection.create(v.state.doc, v.state.doc.child(0).nodeSize - 1))
+		);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toContain('## One');
+		expect(sectionsOf(doc).map(([title]) => title)).toEqual(['']);
+	});
+
+	it('is made again by redo once undone', async () => {
+		const doc = parse('One', '', 'Two');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Two', '#');
+		press(main(target), 'Enter');
+		await settle();
+		const cut = sectionsOf(doc);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, shiftKey: true });
+		await settle();
+		expect(sectionsOf(doc)).toEqual(cut);
+	});
+
+	it('gives the text to a kind with a body', async () => {
+		const doc = parse('Above.', '', 'Crack', '', 'Below.');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('Above.');
+		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
+		expect(sectionsOf(doc)).toEqual([['Crack', 'Below.']]);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
+	});
+
+	it('takes the card back once what was typed since is undone', async () => {
+		const doc = parse('Above.', '', 'Crack');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		const v = activeView(editor);
+		v.dispatch(v.state.tr.insertText('Old '));
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Old Crack');
+		undoKey();
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Crack');
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+	});
+
+	it('puts a line no title holds in the body', async () => {
+		const doc = parse('Above.', '', 'Crack[^1]', '', '[^1]: Seen twice.');
+		const { target, editor } = mountInner(varied, doc);
+		const line = viewOf(editor, main(target)).state.doc.child(1).textContent;
+		await typed(editor, main(target), line, '#fin');
+		press(main(target), 'Enter');
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('');
+		expect(sectionsOf(doc)[0]![1]).toContain('Seen twice.');
+	});
+
+	it('leaves in place what the kind has no room for', async () => {
+		const doc = parse('Above.', '', 'Crack', '', 'Below.');
+		const { target, editor } = mountInner(varied, doc);
+		await typed(editor, main(target), 'Crack', '#sta');
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
+		expect(doc.cards.map((c) => c.kind)).toEqual(['stamp']);
+	});
+
+	it('joins no card holding a field the text could not keep', async () => {
+		const doc = parse('One', '', '# finding :: Two', '', '~~~yaml', 'risk: high', '~~~');
+		const { target, editor } = mountInner(varied, doc);
+		const title = leaves(target, '.qm-card-header')[0]!;
+		const v = viewOf(editor, title);
+		v.dispatch(v.state.tr.setSelection(TextSelection.atStart(v.state.doc)));
+		press(title, 'Backspace');
+		await settle();
+		expect(doc.cards).toHaveLength(1);
+	});
+});
