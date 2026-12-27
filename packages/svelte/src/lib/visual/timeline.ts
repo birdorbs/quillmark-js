@@ -5,7 +5,7 @@
 // cards, and each card's values by name. An untouched value is the same object on both sides,
 // so a step costs what it changed. Taking a step back writes only what the two sides differ in,
 // and keeps what another writer has changed since (`merge.ts`). A step that meets their change
-// is passed over whole for the one before it.
+// is passed over whole for the one before it, and on the way forward ends the redo.
 //
 // No leaf and no list keeps a history of its own, since a control that unmounts would take its
 // steps with it. A card keeps its session key when an undo puts it back, so the steps made in
@@ -191,6 +191,11 @@ export function createTimeline(
 					else done = done.slice(0, -1);
 					const [from, to] = redo ? [step.before, step.after] : [step.after, step.before];
 					const moved = apply(step, from, to);
+					// The steps after one that cannot be made again were made over it.
+					if (redo && moved === undefined) {
+						undone = [];
+						break;
+					}
 					const ties = redo ? step.redone : step.undone;
 					if (moved === undefined || (!moved && !ties.length)) continue;
 					for (const tie of ties) tie();
@@ -212,6 +217,7 @@ export function createTimeline(
 				const step = steps[i]!;
 				const [from, to] = redo ? [step.before, step.after] : [step.after, step.before];
 				if (from === shot || stands(step, from, to)) return true;
+				if (redo) return false;
 			}
 			return false;
 		}

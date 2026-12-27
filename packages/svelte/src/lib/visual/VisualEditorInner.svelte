@@ -530,7 +530,8 @@
 	const drafting = (target: EventTarget | null): boolean =>
 		!!box && box.el === target && box.el.value !== box.text;
 	/** The entry an undo took out of a text box before it was written, which a redo types again. */
-	let dropped: { el: HTMLInputElement | HTMLTextAreaElement; text: string } | undefined;
+	let dropped:
+		{ el: HTMLInputElement | HTMLTextAreaElement; text: string; latest: boolean } | undefined;
 	function retext(el: HTMLInputElement | HTMLTextAreaElement, text: string, redo: boolean): void {
 		el.value = text;
 		const inputType = redo ? 'historyRedo' : 'historyUndo';
@@ -593,17 +594,20 @@
 		const active = document.activeElement;
 		if (!redo && rootEl?.contains(active)) {
 			if (drafting(active)) {
-				dropped = { el: box!.el, text: box!.el.value };
+				dropped = { el: box!.el, text: box!.el.value, latest: true };
 				return retext(box!.el, box!.text, false);
 			}
 			if (askDraft(active, true)) return tellHistory();
 		}
 		const writing = !!active?.closest('.qm-editor .ProseMirror');
+		const retype = redo && dropped?.latest && dropped.el.isConnected;
 		const step = restoring(() => {
+			if (retype) return undefined;
 			const taken = timeline.travel(redo, applyStep, () => readShot(timeline.shot));
 			if (taken) flushSync();
 			return taken;
 		});
+		if (step && dropped) dropped.latest = false;
 		if (step) void showStep(step, redo, writing || keyed);
 		else if (redo && dropped?.el.isConnected) {
 			const { el, text } = dropped;
@@ -730,6 +734,7 @@
 					: (to.order[gone] ?? to.order.at(-1));
 			if (!near) return;
 			if (gone < 0) await scrollCardIntoView(near, 'nearest');
+			else await tick();
 			const { activeElement } = document;
 			if (takesCaret && (!activeElement || activeElement === document.body))
 				cardRefs[cardIndexOf(near)]?.focusHeader();

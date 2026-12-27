@@ -206,6 +206,25 @@ describe('the document’s history', () => {
 		expect(doc.toMarkdown()).toBe(was);
 	});
 
+	it('ends the redo at a step that cannot be made again', async () => {
+		const { target, doc, editor, can } = open();
+		const columns = field(target, 'Columns').querySelector('input')!;
+		type(columns, '2');
+		typeLeaf(field(target, 'Title'), 'After');
+		editor.undo();
+		editor.undo();
+		await settle();
+		q.writer(doc).set('columns', 7);
+		editor.refresh();
+		await settle();
+		const was = doc.toMarkdown();
+		expect(can.at(-1)!.canRedo).toBe(false);
+		editor.redo();
+		editor.redo();
+		await settle();
+		expect(doc.toMarkdown()).toBe(was);
+	});
+
 	it('keeps another writer’s words in the body it takes a step back in', async () => {
 		const doc = example(q);
 		doc.revise({}, 'One.\n\nTwo.');
