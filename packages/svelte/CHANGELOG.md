@@ -6,7 +6,7 @@
 
 ### Changed
 
-- **A table's drag handles take no width on a phone.** They stand in the first column's own margin, so the header and the cells start on the table's edge and more columns fit. A tap there still puts the caret in the cell.
+- **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 
 ### Fixed
 

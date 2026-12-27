@@ -208,7 +208,7 @@ describe('reorder on an object row', () => {
 		}
 	});
 
-	it('gives a press on a table handle to the cell under it, and a drag none', () => {
+	it('gives a press on a handle to what it stands over, and a drag none', () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const f = openField(mounted.target, q.schema.document, 'contributors');
@@ -225,6 +225,15 @@ describe('reorder on an object row', () => {
 			dragHandle(grip, [20]);
 			grip.click();
 			expect(cell.contains(document.activeElement)).toBe(true);
+
+			const arr = revisions(mounted.target);
+			const summary = summaries(arr)[0];
+			const was = summary.getAttribute('aria-expanded');
+			document.elementsFromPoint = () => [handle(arr, 0), summary];
+			dragHandle(handle(arr, 0), [20]);
+			handle(arr, 0).click();
+			flushSync();
+			expect(summary.getAttribute('aria-expanded')).not.toBe(was);
 		} finally {
 			Reflect.deleteProperty(document, 'elementsFromPoint');
 		}
