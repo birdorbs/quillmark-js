@@ -8,7 +8,7 @@ For Quillmark 0.156, where the main card is the document card.
 
 ### Breaking
 
-- **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
+- **Requires `@quillmark/wasm` 0.156.** Follow its [migration guide](https://quillmark.dev/migrations/0.155-to-0.156/): a `Quill.yaml` declares `document:` where it said `main:`, and an address starts at `document`, as `document.subject`. Stored documents open as they are, and a host calls `quill.conform(doc)` before it saves one again: a title saved by 0.154 or earlier and never set is written in there, or lost. A document's title is written `# document :: Title` in Markdown, which earlier versions do not read; `# Title` still reads. A card kind of your own named `document` needs another name: call it `document_`, which is how saved documents that hold one open.
 - **An address that starts at `main` reaches nothing.** Rewrite one you build or have stored, as in a review item, to start at `document`.
 - **`main` is `document` in what the editor hands a host**: the document card's `cardId`, its `kind`, and `data-qm-card="document"`, the hook a stylesheet selects it by. `isMain` in a `bodyPlaceholder` call is `isDocument`.
 - **The string `cardNumbered` is gone**, with the numbers it wrote.
@@ -17,7 +17,7 @@ For Quillmark 0.156, where the main card is the document card.
 
 - **The `#` list shows the line it writes.** Past the `#`, the rest of `# finding ::` shows pale for the kind the list is on. Typing narrows the list and fills the line in, and a space after the `#` leaves the list open. Deleting a word that matched no kind brings it back.
 - **A card can be typed as the file writes it.** `# finding :: Loose railing` and Enter starts the card with its title, and the caret goes to its text.
-- **A new card's title is filled in and selected.** It starts as the quill's `seed:` title, or the kind's name, however the card was added. Typing replaces it, and one Backspace leaves it blank.
+- **A new card's title is filled in and selected**, in a kind that prints titles. It starts as the quill's `seed:` title, or the kind's name. Typing replaces it, and one Backspace leaves it blank.
 
 ### Fixed
 

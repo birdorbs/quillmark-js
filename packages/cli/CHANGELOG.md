@@ -10,10 +10,12 @@
 
 ### New
 
+- **A new card's title is filled in and selected**, so typing replaces it and one Backspace leaves it blank.
 - **`npx quillmark docs design-quill` designs a document nobody has an example of**: its fields, two or three directions to choose from, then the page. The Claude Code plugin runs it as `/quillmark:design-quill`.
 
 ### Changed
 
+- **A blank title shows "Title" in gray, and prints nothing.** It showed the kind and a number, "Finding 2", or a heading the page printed. Documents saved before 0.155 keep the headings they printed.
 - **The guides a coding agent follows, `README` and `make-quill`, are shorter.**
 
 ## v0.212.0 - 2026-12-27

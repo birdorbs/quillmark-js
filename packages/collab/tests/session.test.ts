@@ -351,11 +351,7 @@ describe('sessions', () => {
 
 describe('a row whose title was never set', () => {
 	const bytes = (text: string) => new TextEncoder().encode(text);
-	const q = core.Quill.fromTree(
-		new Map([
-			[
-				'Quill.yaml',
-				bytes(`quill:
+	const yaml = `quill:
   name: old_titles
   version: 1.0.0
   backend: typst
@@ -370,8 +366,10 @@ schema:
     fields:
       title: { type: text, default: Finding }
     body: {}
-`)
-			],
+`;
+	const q = core.Quill.fromTree(
+		new Map([
+			['Quill.yaml', bytes(yaml)],
 			['plate.typ', bytes('')]
 		])
 	);
@@ -416,4 +414,49 @@ schema:
 			const kept = core.Document.fromStored((await log.load())!.stored);
 			expect(kept.cards.map((c) => c.title?.text)).toEqual(['Finding', undefined]);
 		});
+
+	it('is blank for every client once one has cleared it, whatever the save still leaves unset', async () => {
+		const origin = new Origin();
+		const join = () =>
+			joinSession({
+				log: localLog({ room: 'old', ...origin.tab() }),
+				quill: q,
+				initial: () => core.Document.fromStored(row),
+				saveDelay: 60_000
+			});
+		await localLog({ room: 'old', ...origin.tab() }).save!({
+			epoch: '',
+			stored: row,
+			version: Y.encodeSnapshot(Y.emptySnapshot)
+		});
+		const a = await join();
+		a.doc.removeField({ card: 0, field: 'title' });
+		a.push();
+		await settle();
+		const b = await join();
+		for (const { doc } of [a, b]) {
+			q.conform(doc);
+			expect(q.reader(doc).resolve().cards[0]!.title?.source).not.toBe('authored');
+			expect(doc.card(0).title).toBeUndefined();
+		}
+	});
+
+	it('opens under another version of its quill, and refuses another quill by name', async () => {
+		const later = core.Quill.fromTree(
+			new Map([
+				['Quill.yaml', bytes(yaml.replace('version: 1.0.0', 'version: 2.0.0'))],
+				['plate.typ', bytes('')]
+			])
+		);
+		const join = (quill: typeof q) =>
+			joinSession({
+				log: localLog({ room: 'v', ...new Origin().tab() }),
+				quill,
+				initial: () => core.Document.fromStored(row)
+			});
+		const session = await join(later);
+		expect(session.doc.quillRef).toBe('old_titles@1.0');
+		expect(session.doc.card(0).title?.text).toBe('Finding');
+		await expect(join(quill())).rejects.toBeInstanceOf(QuillMismatch);
+	});
 });

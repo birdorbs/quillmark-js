@@ -1018,7 +1018,7 @@
 		let stored: string;
 		let ref: string;
 		let at: { name: string; version: string } | undefined;
-		// The drawer holds a document under the ref it opened on, which is canonical.
+		// The drawer holds a document under the ref it opened on, conformed to that quill.
 		let landed: string;
 		try {
 			stored = await file.text();
@@ -1026,7 +1026,10 @@
 			try {
 				ref = probe.quillRef;
 				at = resolved(quiver, ref) ?? resolved(quiver, ref.split('@')[0]!);
-				if (at) probe.setQuillRef(`${at.name}@${at.version}`);
+				if (at) {
+					probe.setQuillRef(`${at.name}@${at.version}`);
+					(await quiver.getQuill(probe.quillRef)).conform(probe);
+				}
 				landed = probe.toStored();
 			} finally {
 				probe.free();

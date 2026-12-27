@@ -88,6 +88,8 @@
 	import { cardLayout, nextOpen, stepIn } from './review-order.js';
 	import type { CardId, CardOp, ChangeSource } from './signals.js';
 	import {
+		DOUBLE_TAP_MS,
+		justOffered,
 		REVIEW_KEYS,
 		valueEqual,
 		type FieldController,
@@ -647,24 +649,27 @@
 			return false;
 		}
 	}
-	/** What a new card's preview shows: the title its header would, and the start of its body,
-	 *  else its values as words. */
+	/** What a new card's preview shows: its title, or its kind in the ink of what never prints,
+	 *  and the start of its body, else its values as words. */
 	function previewOf(item: CardAdd): {
-		title: string;
+		/** Its title, else its kind. */
+		name: string;
+		titled: boolean;
 		fields: { label: string; value: string }[];
 		text: string;
 	} {
 		const { add } = item;
 		const schema = schemaOf(quill)[add.kind];
 		const { [TITLE]: named, ...values } = fieldValues(add);
-		const title = titleText(named).trim() || kindTitle(schema, add.kind);
+		const title = titleText(named).trim();
+		const name = title || kindTitle(schema, add.kind);
 		const words = { on: merged.reviewOn, off: merged.reviewOff };
 		const fields = Object.entries(values).flatMap(([key, v]) => {
 			const value = reviewText(v, words);
 			const field = schema?.fields[key];
 			return value ? [{ label: field ? fieldTitle(key, field) : humanize(key), value }] : [];
 		});
-		return { title, fields, text: add.body?.text?.trim() ?? '' };
+		return { name, titled: title !== '', fields, text: add.body?.text?.trim() ?? '' };
 	}
 	setReview(reviewing);
 	// The current change, to a host counting its place: each change, and not the nothing a
@@ -995,7 +1000,7 @@
 	function reviewName(id: string): string {
 		const item = reviewing.items.find((it) => it.id === id);
 		if (!item) return '';
-		if ('add' in item) return `${merged.reviewNewCard}, ${previewOf(item).title}`;
+		if ('add' in item) return `${merged.reviewNewCard}, ${previewOf(item).name}`;
 		if ('remove' in item) {
 			const c = model.cards.find((c) => reviewing.cards.removes.get(c.id)?.id === id);
 			return c ? `${merged.reviewRemoveCard}, ${nameOf(c)}` : '';
@@ -1330,6 +1335,15 @@
 		if (title) title.selectAll({ scroll: false });
 		else await landPast(id);
 	}
+	/** The second press of a double press on an add button falls on the title the first one brought
+	 *  under it, and would take the place of its selection. */
+	function onSecondPress(e: MouseEvent): void {
+		const selection = getActiveLeaf()?.views.view.state.selection;
+		if (!selection || !justOffered(selection)) return;
+		if (!(e.target as Element).closest('.ProseMirror')) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
 	/** Enter from a title: to the text the card holds, or its first field without one. */
 	function enterFromTitle(id: CardId): void {
 		const body = proseOf(id);
@@ -1423,7 +1437,6 @@
 	}
 	/** A deleted card's place is taken by the next, its delete under the same finger, so a press
 	 *  this soon after a delete is the second half of a double tap. */
-	const DOUBLE_TAP_MS = 500;
 	let deletedAt = -Infinity;
 	function removeCardById(id: string): void {
 		const i = cardIndexOf(id);
@@ -1537,8 +1550,7 @@
 				standing: true,
 				quiet: true,
 				again: () => {
-					const back = startCard(cardIds[at] ?? 'document', kind, cut);
-					if (back) void landTitle(back, cut);
+					startKind(cardIds[at] ?? 'document', kind, cut);
 				}
 			}
 		);
@@ -2613,6 +2625,7 @@
 	{@attach focusModality}
 	onkeydowncapture={onTyped}
 	onpointerdowncapture={onPick}
+	onmousedowncapture={onSecondPress}
 	onfocusin={onArrive}
 	onfocusout={onLeave}
 	onkeydown={(e) => {
@@ -2760,10 +2773,12 @@
 					data-qm-review={item.id}
 					tabindex="-1"
 					role="group"
-					aria-label={`${merged.reviewNewCard}, ${preview.title}`}
+					aria-label={`${merged.reviewNewCard}, ${preview.name}`}
 				>
 					<div class="qm-review-card-add-head">
-						<span class="qm-review-card-add-title">{preview.title}</span>
+						<span class={['qm-review-card-add-title', { untitled: !preview.titled }]}
+							>{preview.name}</span
+						>
 						<span class="qm-review-card-tag">{merged.reviewNewCard}</span>
 					</div>
 					{#if preview.fields.length}
@@ -3144,6 +3159,10 @@
 	.qm-review-card-add-title {
 		font-size: var(--_qm-text-title);
 		font-weight: var(--_qm-weight-mid);
+		&.untitled {
+			font-weight: normal;
+			color: var(--_qm-ink-label);
+		}
 	}
 	.qm-review-card-tag {
 		font-size: var(--_qm-text-label);

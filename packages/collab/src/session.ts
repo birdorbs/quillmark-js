@@ -209,6 +209,15 @@ function snapshotOf(updates: Uint8Array[]): Uint8Array {
 }
 
 const sameQuill = (ref: string, quill: Quill) => ref.split('@')[0] === quill.metadata.name;
+/** Bring `doc` up to `quill`, its own `$quill` standing. A title an old row leaves to its quill's
+ *  default is written here, or lost as the row is stored again. */
+function conform(doc: Document, quill: Quill): void {
+	const ref = doc.quillRef;
+	if (!sameQuill(ref, quill)) return;
+	doc.setQuillRef(quillOf(quill));
+	quill.conform(doc);
+	doc.setQuillRef(ref);
+}
 const quillOf = (quill: Quill) => `${quill.metadata.name}@${quill.metadata.version}`;
 
 export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
@@ -219,7 +228,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	let saved = await log.load();
 	if (!saved) {
 		const initial = opts.initial();
-		quill.conform(initial);
+		conform(initial, quill);
 		const first: Saved = {
 			epoch: '',
 			stored: initial.toStored(),
@@ -244,8 +253,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	}
 	try {
 		if (!opened) {
-			// A title an old row leaves to its quill's default is written here or lost at the first save.
-			quill.conform(probe);
+			conform(probe, quill);
 			opened = await log.open(seedDocument(probe, quill), quillOf(quill));
 		}
 	} finally {
@@ -260,6 +268,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	follow(ydoc, [opened.seed, ...read.updates], (e) => opts.onError?.(e));
 	let cursor = read.cursor;
 	const doc = Document.fromStored(saved.stored);
+	conform(doc, quill);
 
 	let ended = false;
 	let lost = false;

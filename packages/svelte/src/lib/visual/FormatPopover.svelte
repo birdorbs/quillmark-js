@@ -96,7 +96,8 @@
 		rangeAnchor,
 		toggleList,
 		type RangeAnchor,
-		isOffered
+		isOffered,
+		justOffered
 	} from '../core/codec/index.js';
 	import { across } from '../core/codec/anchor.js';
 	import type { ActiveProse } from './leaves.js';
@@ -182,8 +183,8 @@
 	let pointing = false;
 	/** The press is on text, so its release settles a selection. */
 	let onText = false;
-	/** The selection that press fell on, which is the writer's from then on. */
-	let pressedOver: Selection | undefined;
+	/** The selection a press fell on or a key raised the bar over, the writer's from then on. */
+	let taken: Selection | undefined;
 	/** The surface is being worked from the keyboard: entered by its key, until the focus
 	 *  goes back to the text or anywhere else. */
 	let keyed = false;
@@ -250,7 +251,7 @@
 		}
 		// Selected to be typed over, not to be formatted: the bar would cover the page as a card is
 		// added. Its key and a press on the text still raise it.
-		if (wait && selection !== pressedOver && isOffered(selection)) {
+		if (wait && selection !== taken && isOffered(selection)) {
 			open = false;
 			return;
 		}
@@ -323,8 +324,12 @@
 		// take the button out from under the pointer before its click.
 		if (contentEl?.contains(e.target as Node)) return;
 		pointing = true;
-		onText = e.target instanceof Element && !!e.target.closest('.ProseMirror');
-		if (onText) pressedOver = activeLeafView()?.state.selection;
+		const held = activeLeafView()?.state.selection;
+		onText =
+			e.target instanceof Element &&
+			!!e.target.closest('.ProseMirror') &&
+			!(held && justOffered(held));
+		if (onText) taken = held;
 		open = false;
 	}
 	function onPointerUp(): void {
@@ -373,6 +378,7 @@
 	 *  keyboard selection otherwise gets, and enter it. */
 	function enterBar(view: EditorView): boolean {
 		if (!view.hasFocus()) return false;
+		taken = view.state.selection;
 		sync();
 		if (!open) return false;
 		keyed = true;
@@ -498,6 +504,7 @@
 		const inside = !!contentEl?.contains(document.activeElement);
 		if (inside && linkPromptOpen) return true;
 		if (!inside && !view.hasFocus()) return false;
+		taken = view.state.selection;
 		sync();
 		if (!open) return false;
 		const reraised = linkPromptOpen;

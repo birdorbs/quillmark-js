@@ -24,7 +24,9 @@ export {
 	isEmptyContent,
 	proseAttributes,
 	proseLeafPlugins,
-	isOffered
+	isOffered,
+	justOffered,
+	DOUBLE_TAP_MS
 } from './field.js';
 export type { CreateFieldOpts, FieldController, LeafProjection, LeafViews } from './field.js';
 // A caret's reveal, for the leaf that mounts its own view (`visual/ProseValue.svelte`).

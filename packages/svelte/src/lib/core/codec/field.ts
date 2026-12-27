@@ -407,10 +407,17 @@ export interface FieldController {
 	destroy(): void;
 }
 
-const offered = new WeakSet<Selection>();
+/** Two presses this close are one double press. */
+export const DOUBLE_TAP_MS = 500;
+
+/** When each selection the editor made was made. */
+const offered = new WeakMap<Selection, number>();
 /** Whether the editor made `selection` to be typed over ({@link FieldController.selectAll}), and the
  *  writer has not touched it. */
 export const isOffered = (selection: Selection): boolean => offered.has(selection);
+/** Whether a press now is the second of the double press that made `selection`. */
+export const justOffered = (selection: Selection): boolean =>
+	performance.now() - (offered.get(selection) ?? -Infinity) < DOUBLE_TAP_MS;
 
 /**
  * The ProseMirror handles a chrome surface reaches a mounted leaf through; not part of {@link
@@ -1325,7 +1332,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			const { doc } = view.state;
 			view.focus();
 			const all = TextSelection.between(Selection.atStart(doc).$from, Selection.atEnd(doc).$to);
-			offered.add(all);
+			offered.set(all, performance.now());
 			const tr = view.state.tr.setSelection(all);
 			view.dispatch(scroll ? tr.scrollIntoView() : tr);
 		},

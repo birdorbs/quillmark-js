@@ -26,7 +26,7 @@ const SITE = 'https://play.quillmark.dev/';
 const SOURCES = [
 	{
 		repo: 'birdorbs/quillmark',
-		commit: '83bc74d9a5c39cf1578b74f9a19b5a20899cd68e',
+		commit: 'ea01393648c4de6396a8e11b83084ed5bbfc1c3c',
 		dir: 'crates/fixtures/resources/quills',
 		quills: { invoice: 'invoice', paper: 'ieee_paper' }
 	},

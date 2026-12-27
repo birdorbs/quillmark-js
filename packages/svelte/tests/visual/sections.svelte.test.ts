@@ -575,4 +575,30 @@ describe('a new card’s title', () => {
 		expect(sectionsOf(doc)[0]![0]).toBe('Loose railing');
 		expect(activeView(editor).state.selection.empty).toBe(true);
 	});
+
+	it('is landed on again by redo as the start landed', async () => {
+		const doc = parse();
+		const { target, editor } = mountInner(seeded, doc);
+		await line(editor, target, '#');
+		await enter();
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, shiftKey: true });
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Open item');
+		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
+	});
+
+	it('keeps its selection through the second press of a double click on the button', async () => {
+		const doc = parse();
+		const { target, editor } = mountInner(seeded, doc);
+		add(target).click();
+		await settle();
+		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
+		const second = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+		activeView(editor).dom.dispatchEvent(second);
+		expect(second.defaultPrevented).toBe(true);
+		expect(isOffered(activeView(editor).state.selection)).toBe(true);
+	});
 });
