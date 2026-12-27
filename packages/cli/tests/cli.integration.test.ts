@@ -129,6 +129,8 @@ describe('quillmark check, on what a quill says', () => {
 			/pass {2}letter@0\.1\.0 \(empty, blank, example\)\n {2}.*nonesuch sans/i
 		);
 		expect(stdout).toMatch(/plate\.typ:2:\d+/);
+		// The file may be in the quill already, under the family Typst files it as.
+		expect(stdout).toMatch(/hint: .*`roboto`/);
 		// Every document compiles one plate: its warning prints once.
 		expect(stdout.match(/nonesuch sans/gi)).toHaveLength(1);
 
