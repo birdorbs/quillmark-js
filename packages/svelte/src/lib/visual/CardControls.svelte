@@ -78,6 +78,20 @@
 		height: var(--_qm-tap-min);
 		padding: 0;
 	}
+	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
+	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
+	 has to reach. A move with nowhere to go draws none. */
+	.qm-card-controls :global(svg) {
+		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	@media (hover: hover) {
+		:global(.qm-card:not(:hover, :focus-within)) .qm-card-controls :global(svg) {
+			opacity: 0;
+		}
+	}
+	.qm-card-controls button[aria-disabled]:not(:focus-visible) :global(svg) {
+		opacity: 0;
+	}
 	/* The delete rests at the chip's label ink, as an array row's and a matrix member's
 	 remove do, and under the pointer or the focus takes their danger ink over
 	 the chip's hover fill. */

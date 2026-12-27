@@ -29,6 +29,8 @@
 - **A new card takes the focus at its title** where the page prints one.
 - **A card is added at the end from a button for each kind**, such as "# Finding" and "# Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
 - **`strings.cardDelete` is "Delete" and `cardTitle` is "Title"**, and a card whose title is its kind's name says it once.
+- **A card's move and delete show with the pointer or the focus on it**, and always on a touch screen. A move with nowhere to go shows nothing.
+- **A title draws no tip**, and a name that never prints is lighter than one that does.
 - **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
 
 ## v0.60.0 - 2026-12-26

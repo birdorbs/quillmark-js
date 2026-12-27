@@ -23,6 +23,8 @@
 		label: string;
 		/** What a blank one draws in its place. */
 		standIn: string;
+		/** The stand-in is what the page prints there. */
+		prints: boolean;
 		/** The kind of card it titles, drawn over it. */
 		kind?: string;
 	}
@@ -434,7 +436,14 @@
 <!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
  ahead of the control's own history, which never held it. -->
 <div
-	class={['qm-field', { cell: span === 'cell', 'qm-field-heading': !!heading }]}
+	class={[
+		'qm-field',
+		{
+			cell: span === 'cell',
+			'qm-field-heading': !!heading,
+			'qm-field-unprinted': !!heading && !heading.prints
+		}
+	]}
 	data-tail={tail}
 	oninput={() => (dropped = undefined)}
 	onfocusout={(e) => {
@@ -474,8 +483,6 @@
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
 			class="qm-field-control qm-wash"
-			data-qm-tip={heading ? field.description : undefined}
-			data-qm-tip-align={heading ? 'start' : undefined}
 			{@attach registerControl}
 			onfocusin={(e) => {
 				reportFocus?.(e);
@@ -699,6 +706,10 @@
 		font-size: var(--_qm-text-heading);
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
+	}
+	/* A name that never prints is lighter than one that does. */
+	.qm-field-unprinted :global(.qm-prose-placeholder::after) {
+		font-weight: normal;
 	}
 	.qm-field-heading :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-tight));

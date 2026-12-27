@@ -457,6 +457,7 @@
 		{@render leaf(f, 'full', undefined, false, {
 			label: card.isMain ? t.strings.documentTitle : t.strings.cardTitle,
 			standIn: card.standIn,
+			prints: card.standInPrints,
 			kind: kindShown ? kindName : undefined
 		})}
 	{/key}
