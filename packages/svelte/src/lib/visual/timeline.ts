@@ -4,9 +4,8 @@
 // A step is the document before the edit and after it, as the editor keys it: the order of the
 // cards, and each card's values by name. An untouched value is the same object on both sides,
 // so a step costs what it changed. Taking a step back writes only what the two sides differ in,
-// and only where the document still holds what the step left: a place another writer has since
-// changed is theirs, and a step with nothing left to take back is passed over for the one
-// before it.
+// and keeps what another writer has changed since (`merge.ts`). A step that meets their change
+// is passed over whole for the one before it.
 //
 // No leaf and no list keeps a history of its own, since a control that unmounts would take its
 // steps with it. A card keeps its session key when an undo puts it back, so the steps made in
@@ -81,13 +80,16 @@ export interface Timeline {
 	tie(undone: () => void, redone: () => void): void;
 	/** The caret came to rest at `spot`, after the edit just recorded where there was one. */
 	rest(spot: Spot): void;
-	/** Take the latest step `apply` answers true for back, or forward with `redo`. `read` is the
-	 *  document afterwards. */
+	/** Take the latest step that `apply` moves back, or forward with `redo`. `apply` answers whether
+	 *  it moved the document, and `undefined` where the step no longer stands. `read` is the document
+	 *  afterwards. */
 	travel(
 		redo: boolean,
-		apply: (step: Step, from: Shot, to: Shot) => boolean,
+		apply: (step: Step, from: Shot, to: Shot) => boolean | undefined,
 		read: () => Shot
 	): Step | undefined;
+	/** Whether a step back, or forward with `redo`, has anything `stands` answers true for. */
+	can(redo: boolean, stands: (step: Step, from: Shot, to: Shot) => boolean): boolean;
 }
 
 export function createTimeline(
@@ -190,7 +192,7 @@ export function createTimeline(
 					const [from, to] = redo ? [step.before, step.after] : [step.after, step.before];
 					const moved = apply(step, from, to);
 					const ties = redo ? step.redone : step.undone;
-					if (!moved && !ties.length) continue;
+					if (moved === undefined || (!moved && !ties.length)) continue;
 					for (const tie of ties) tie();
 					if (redo) done = [...done, step];
 					else undone = [...undone, step];
@@ -203,6 +205,15 @@ export function createTimeline(
 			}
 			changed();
 			return taken;
+		},
+		can(redo, stands) {
+			const steps = redo ? undone : done;
+			for (let i = steps.length - 1; i >= 0; i--) {
+				const step = steps[i]!;
+				const [from, to] = redo ? [step.before, step.after] : [step.after, step.before];
+				if (from === shot || stands(step, from, to)) return true;
+			}
+			return false;
 		}
 	};
 	return self;
@@ -245,7 +256,7 @@ function same(a: Shot, b: Shot): boolean {
 
 const valueAt = (shot: Shot, { card, name }: Spot): unknown => shot.cards.get(card)?.values[name];
 
-const isContent = (v: unknown): v is Content =>
+export const isContent = (v: unknown): v is Content =>
 	!!v && typeof v === 'object' && Array.isArray((v as Content).blocks);
 
 /** Whether two values are one to who reads them: a block's id is the store's name for it, which
@@ -286,6 +297,12 @@ function textEdit(was: unknown, now: unknown, way = ''): TextEdit | undefined {
 	if (isContent(now) || isContent(was)) {
 		const [a, b] = [was, now].map((v) => (isContent(v) ? v : undefined));
 		if ((a?.blocks.length ?? 1) !== (b?.blocks.length ?? 1)) return undefined;
+		// The words stand: typing in a table's cell, or a mark or a block's kind, which no typing
+		// makes.
+		if (a && b && a.text === b.text)
+			return valueEqual({ ...a, islands: [] }, { ...b, islands: [] })
+				? textEdit(a.islands, b.islands, `${way}/islands`)
+				: undefined;
 		return { way, ...changedSpan(a?.text ?? '', b?.text ?? '') };
 	}
 	if (!was || !now || typeof was !== 'object' || typeof now !== 'object') return undefined;

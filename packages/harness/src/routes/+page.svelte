@@ -1063,13 +1063,13 @@
 		white-space: nowrap;
 	}
 
-	/* Narrow, as the preset's threshold is: the mark, the quill as the title, the switch and
-	   the ⋮ on one row, and the phase on a line of its own under it, which is rare and says
+	/* Narrow, as the preset's threshold is: the mark, the quill as the title, the arrows, the
+	   switch and the ⋮ on one row, and the phase on a line of its own under it, which is rare and says
 	   news. The links are rows of the menu under the verbs. */
 	@media (width < 50rem), (height < 30rem) {
 		.head {
 			display: grid;
-			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
 		}
 
 		.head > :global(.home) {

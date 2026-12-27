@@ -28,7 +28,7 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { flushSync, onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { DropdownMenu } from 'bits-ui';
@@ -66,7 +66,14 @@
 	import type { VisualEditorProps } from './props.js';
 	import type { Delta } from '../core/codec/positions.js';
 	import { diagnosticText, mergeStrings, setWording } from './strings.js';
-	import { createRemovalNotice, setRemovalNotice, undoChord } from './undo.svelte.js';
+	import {
+		askDraft,
+		createRemovalNotice,
+		restoring,
+		setRemovalNotice,
+		undoChord
+	} from './undo.svelte.js';
+	import { planStep, type Edit } from './merge.js';
 	import {
 		BODY,
 		cardShot,
@@ -316,9 +323,48 @@
 		changed: () => {
 			claim();
 			notice.clear();
-			onHistory?.({ canUndo: timeline.canUndo, canRedo: timeline.canRedo });
+			tellHistory();
 		}
 	});
+	/** What the host was last told. */
+	let toldHost = '';
+	/** An entry the document does not hold is there to take back too. */
+	function tellHistory(): void {
+		if (!onHistory) return;
+		const at = document.activeElement;
+		const stands = (step: Step, from: Shot, to: Shot): boolean => {
+			const plan = plans(timeline.shot, step, from, to);
+			return !!plan && (plan.moves || step.undone.length > 0);
+		};
+		const can = {
+			canUndo: !!refused || drafting(at) || heldDraft(at) || timeline.can(false, stands),
+			canRedo: !!dropped || timeline.can(true, stands)
+		};
+		const now = JSON.stringify(can);
+		if (now === toldHost) return;
+		toldHost = now;
+		onHistory(can);
+	}
+	const heldDraft = (at: Element | null): boolean => !!rootEl?.contains(at) && askDraft(at, false);
+	const plans = (held: Shot, step: Step, from: Shot, to: Shot) => {
+		let scratch: Document | undefined;
+		const edit: Edit = (content, change) => {
+			try {
+				scratch ??= doc.clone();
+				scratch.replace({}, content);
+				scratch.apply({}, change);
+				return scratch.documentCard.body;
+			} catch {
+				return undefined;
+			}
+		};
+		try {
+			// Each answer of a review step stands alone, and opens again whatever became of its value.
+			return planStep(held, from, to, edit, !step.undone.length);
+		} finally {
+			scratch?.free();
+		}
+	};
 	function readShot(prev?: Shot): Shot {
 		const cards = new Map([
 			['document', cardShot(doc.documentCard, prev?.cards.get('document'))],
@@ -329,13 +375,14 @@
 	const cardOf = (id: CardId) => (id === 'document' ? doc.documentCard : doc.card(cardIndexOf(id)));
 	function landed(id: CardId, name: string, typing: boolean): void {
 		const at: Spot = { card: id, name };
+		refused = dropped = undefined;
+		settledBox();
 		timeline.record(shotWith(timeline.shot, id, cardOf(id)), {
 			typed: typing && !reviewing.answering ? at : undefined,
 			answer: reviewing.answering,
 			from: spot && spot.card === id && spot.name === name ? spot : at
 		});
-		refused = undefined;
-		settledBox();
+		tellHistory();
 	}
 	/** Where the caret or the focus is. */
 	let spot: Spot | undefined;
@@ -482,6 +529,20 @@
 	}
 	const drafting = (target: EventTarget | null): boolean =>
 		!!box && box.el === target && box.el.value !== box.text;
+	/** The entry an undo took out of a text box before it was written, which a redo types again. */
+	let dropped: { el: HTMLInputElement | HTMLTextAreaElement; text: string } | undefined;
+	function retext(el: HTMLInputElement | HTMLTextAreaElement, text: string, redo: boolean): void {
+		el.value = text;
+		const inputType = redo ? 'historyRedo' : 'historyUndo';
+		el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }));
+	}
+	function onEntry(e: Event): void {
+		if (!(e instanceof InputEvent && e.inputType.startsWith('history'))) dropped = undefined;
+		tellHistory();
+	}
+	/** A long text's own typing is taken back a run at a time, as the browser holds it. */
+	const browsers = (target: Element | EventTarget | null): boolean =>
+		target instanceof HTMLTextAreaElement && drafting(target) && !refused;
 
 	function onUndoKey(e: KeyboardEvent): void {
 		noteSpot();
@@ -489,7 +550,7 @@
 		if (!chord || !(e.target instanceof Element)) return;
 		if (!rootEl?.contains(e.target)) {
 			if (lastEditor !== timeline || !reviewKeysHeard(e.target, rootEl, 'undo')) return;
-		} else if (drafting(e.target) && !refused) return;
+		} else if (browsers(e.target)) return;
 		// The key is the document's with nothing left to take back too: a text box's own history
 		// would take back what the document has since moved past.
 		e.preventDefault();
@@ -501,7 +562,7 @@
 		noteSpot();
 		const redo = e.inputType === 'historyRedo';
 		if (!redo && e.inputType !== 'historyUndo') return enterBox(e.target);
-		if (drafting(e.target) && !refused) return;
+		if (browsers(e.target)) return;
 		e.preventDefault();
 		e.stopPropagation();
 		travel(redo, true);
@@ -522,19 +583,42 @@
 			refused = undefined;
 			const entry = at.isConnected && at.querySelector<HTMLElement>('input');
 			if (entry) {
-				entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+				if (!askDraft(entry, true))
+					entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 				settledBox();
+				tellHistory();
 				return;
 			}
 		}
-		const writing = !!document.activeElement?.closest('.qm-editor .ProseMirror');
-		const step = timeline.travel(redo, applyStep, () => readShot(timeline.shot));
+		const active = document.activeElement;
+		if (!redo && rootEl?.contains(active)) {
+			if (drafting(active)) {
+				dropped = { el: box!.el, text: box!.el.value };
+				return retext(box!.el, box!.text, false);
+			}
+			if (askDraft(active, true)) return tellHistory();
+		}
+		const writing = !!active?.closest('.qm-editor .ProseMirror');
+		const step = restoring(() => {
+			const taken = timeline.travel(redo, applyStep, () => readShot(timeline.shot));
+			if (taken) flushSync();
+			return taken;
+		});
 		if (step) void showStep(step, redo, writing || keyed);
+		else if (redo && dropped?.el.isConnected) {
+			const { el, text } = dropped;
+			dropped = undefined;
+			enterBox(el);
+			retext(el, text, true);
+			return;
+		}
 		settledBox();
 	}
 
-	/** Write what `to` holds and `from` does not, wherever the document still reads as `from`. */
-	function applyStep(_: Step, from: Shot, to: Shot): boolean {
+	/** Write what `to` holds and `from` does not, kept beside what another writer has changed since. */
+	function applyStep(step: Step, from: Shot, to: Shot): boolean | undefined {
+		const plan = plans(readShot(timeline.shot), step, from, to);
+		if (!plan) return undefined;
 		let moved = false;
 		const tell = (op: CardOp, id: CardId, at?: number): void => {
 			moved = true;
@@ -543,7 +627,6 @@
 		for (const id of from.order) {
 			const at = cardIndexOf(id);
 			if (to.cards.has(id) || at < 0) continue;
-			if (changedNames(cardShot(doc.card(at)), from.cards.get(id)!).length) continue;
 			doc.removeCard(at);
 			arm.arm();
 			setCards(cardIds.filter((x) => x !== id));
@@ -576,13 +659,9 @@
 		for (const [id, want] of to.cards) {
 			const left = from.cards.get(id);
 			if (!left || left === want || (id !== 'document' && cardIndexOf(id) < 0)) continue;
-			if (left.card.kind !== want.card.kind) {
-				if (cardOf(id).kind !== left.card.kind) continue;
-				moved = retype(id, want.card.kind) || moved;
-			}
-			for (const name of changedNames(left, want))
-				moved = putBack(id, name, left.values[name], want.values[name]) || moved;
+			if (left.card.kind !== want.card.kind) moved = retype(id, want.card.kind) || moved;
 		}
+		for (const { card, name, value } of plan.writes) moved = putBack(card, name, value) || moved;
 		return moved;
 	}
 	/** Where the card at `k` of `order` goes among `ids`: under the nearest card above it that
@@ -594,11 +673,10 @@
 		}
 		return 0;
 	}
-	function putBack(id: CardId, name: string, from: unknown, to: unknown): boolean {
+	function putBack(id: CardId, name: string, to: unknown): boolean {
 		const at = id === 'document' ? undefined : cardIndexOf(id);
 		const field = name === BODY ? undefined : name;
-		const held = cardShot(cardOf(id)).values[name];
-		if (!sameToReader(held, from) || sameToReader(held, to)) return false;
+		if (sameToReader(cardShot(cardOf(id)).values[name], to)) return false;
 		try {
 			if (field === undefined)
 				doc.replace(at === undefined ? {} : { card: doc.cardId(at) }, to as Content);
@@ -645,8 +723,16 @@
 		});
 		const at = changes.find((c) => c.card === where?.card && c.name === where.name) ?? changes[0];
 		if (!at) {
-			const moved = to.order.find((id, i) => from.order[i] !== id);
-			if (moved && from.order.length === to.order.length) void scrollCardIntoView(moved, 'nearest');
+			const gone = from.order.findIndex((id) => !to.cards.has(id));
+			const near =
+				gone < 0
+					? to.order.find((id, i) => from.order[i] !== id)
+					: (to.order[gone] ?? to.order.at(-1));
+			if (!near) return;
+			if (gone < 0) await scrollCardIntoView(near, 'nearest');
+			const { activeElement } = document;
+			if (takesCaret && (!activeElement || activeElement === document.body))
+				cardRefs[cardIndexOf(near)]?.focusHeader();
 			return;
 		}
 		const card = at.card === 'document' ? undefined : cardIndexOf(at.card);
@@ -658,6 +744,13 @@
 		const prose = leaves.prose(found.key);
 		if (prose) {
 			const span = changedSpan(textIn(was), textIn(now));
+			const cell = textIn(was) === textIn(now) ? cellChanged(prose.el, was, now) : undefined;
+			if (cell) {
+				if (takesCaret && !cell.contains(document.activeElement)) caretAtEnd(cell);
+				frame(cell, { block: 'recenter' });
+				if (!takesCaret) bloom(cell.closest<HTMLElement>('.qm-table-cell') ?? cell);
+				return;
+			}
 			if (takesCaret) {
 				const scrolled = scrollWatch(prose.el);
 				const arrives = !prose.el.contains(document.activeElement);
@@ -673,11 +766,11 @@
 			else bloom(prose.el);
 			return;
 		}
-		const place = placeChanged(was, now);
-		const moves = (step: PathStep): boolean =>
-			!valueEqual(valueIn(was, [step]), valueIn(now, [step]));
+		const way = wayChanged(was, now);
+		const place = way[0];
 		const steps = where?.name === at.name && where.steps?.length ? where.steps : [];
-		const down = place !== undefined && !(steps.length && moves(steps[0]!)) ? [place] : steps;
+		const down =
+			steps.length && !valueEqual(valueIn(was, steps), valueIn(now, steps)) ? steps : way;
 		if (takesCaret && down.length && found.control.focusPath) {
 			await found.control.focusPath(down, down === steps ? where?.pos : undefined);
 			if (document.activeElement instanceof HTMLElement)
@@ -688,22 +781,59 @@
 			typeof place === 'number'
 				? found.control.el.querySelector<HTMLElement>(`[data-qm-index="${place}"]`)
 				: undefined;
-		if (takesCaret && !found.control.focusPath) found.control.focus();
+		if (
+			takesCaret &&
+			!found.control.focusPath &&
+			!found.control.el.contains(document.activeElement)
+		)
+			found.control.focus();
 		frame(row ?? found.control.el, { block: 'recenter' });
 		bloom(found.control.el);
 	}
 	const textIn = (v: unknown): string =>
 		typeof v === 'string' ? v : ((v as Content | undefined)?.text ?? '');
-	/** The first row of a list, or member of a record, that `now` holds and `was` does not. */
-	function placeChanged(was: unknown, now: unknown): PathStep | undefined {
+	/** The way down from a list or a record to the one place in it that changed, as far as rows and
+	 *  members go: to the row where rows came or went. */
+	function wayChanged(was: unknown, now: unknown): PathStep[] {
 		if (Array.isArray(now)) {
 			const old = Array.isArray(was) ? was : [];
 			const k = now.findIndex((v, i) => !valueEqual(v, old[i]));
-			return k < 0 ? undefined : k;
+			if (k < 0) return [];
+			return old.length === now.length ? [k, ...wayChanged(old[k], now[k])] : [k];
 		}
-		if (!now || typeof now !== 'object' || 'blocks' in now) return undefined;
+		if (!now || typeof now !== 'object' || 'blocks' in now) return [];
 		const old = (was ?? {}) as Record<string, unknown>;
-		return Object.entries(now).find(([key, v]) => !valueEqual(v, old[key]))?.[0];
+		const key = Object.keys({ ...old, ...now }).find(
+			(k) => !valueEqual((now as Record<string, unknown>)[k], old[k])
+		);
+		return key === undefined ? [] : [key, ...wayChanged(old[key], (now as typeof old)[key])];
+	}
+	/** The editor of the one table cell that changed under `leaf`. */
+	function cellChanged(leaf: HTMLElement, was: unknown, now: unknown): HTMLElement | undefined {
+		const [old, next] = [was, now].map((v) => (v as Content | undefined)?.islands ?? []);
+		const island = next!.find((at, i) => !valueEqual(at, old![i]));
+		const before = island && old!.find(({ id }) => id === island.id);
+		if (island?.type !== 'table' || before?.type !== 'table') return undefined;
+		const { rows, columns } = island.props;
+		for (const [r, row] of rows.entries())
+			for (const [c, column] of columns.entries()) {
+				const slot = row.cells[column]!;
+				if (valueEqual(island.slots?.[slot], before.slots?.[slot])) continue;
+				return (
+					leaf
+						.querySelector(`[data-qm-island-id="${CSS.escape(island.id)}"]`)
+						?.querySelectorAll('.qm-table tr:not(.qm-table-rail)')
+						[r]?.querySelectorAll('.qm-table-cell')
+						[c]?.querySelector<HTMLElement>('.ProseMirror') ?? undefined
+				);
+			}
+		return undefined;
+	}
+	function caretAtEnd(el: HTMLElement): void {
+		el.focus({ preventScroll: true });
+		const selection = document.getSelection();
+		selection?.selectAllChildren(el);
+		selection?.collapseToEnd();
 	}
 
 	// ── Review (`review.svelte.ts`): the host's list, published to the tree ─────
@@ -1448,6 +1578,7 @@
 				over: storedValue(id, isDocument, name)
 			});
 			refused = leaves.control(keyStr)?.el;
+			tellHistory();
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).
 			reportError(onError, {
@@ -2336,12 +2467,14 @@
 		if (target && !target.steps) leaves.prose(target.key)?.applyExternal(delta);
 		rederive();
 		timeline.follow(readShot(timeline.shot));
+		tellHistory();
 	}
 	/** Re-read the cards' kinds, titles and form fields from the document. */
 	export function refresh(): void {
 		if (!span.alive) return;
 		rederive();
 		timeline.follow(readShot(timeline.shot));
+		tellHistory();
 	}
 	/** Move the card keys in step with card-list changes the document already holds, in the
 	 *  order it applied them, so every card that stays keeps its leaves. */
@@ -2356,6 +2489,7 @@
 		setCards(ids);
 		rederive();
 		timeline.follow(readShot(timeline.shot));
+		tellHistory();
 	}
 
 	// ── Review ──────────────────────────────────────────────────────────────────
@@ -2805,6 +2939,8 @@
 	{@attach focusModality}
 	onkeydowncapture={onTyped}
 	onbeforeinputcapture={onNativeUndo}
+	oninputcapture={onEntry}
+	onkeyup={tellHistory}
 	onpastecapture={noteSpot}
 	onpointerdowncapture={onPick}
 	onmousedowncapture={onSecondPress}

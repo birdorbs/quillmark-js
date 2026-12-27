@@ -65,3 +65,34 @@ export function undoChord(e: KeyboardEvent): 'undo' | 'redo' | undefined {
 	if ((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey && e.ctrlKey)) return 'redo';
 	return key === 'z' && !e.shiftKey ? 'undo' : undefined;
 }
+
+let travelling = false;
+/** Run `run` as the document's history putting a value back, for the controls that draw it. */
+export function restoring<T>(run: () => T): T {
+	travelling = true;
+	try {
+		return run();
+	} finally {
+		travelling = false;
+	}
+}
+/** Whether the value landing now is one the history put back, and no edit's. */
+export const isRestoring = (): boolean => travelling;
+
+const DRAFT = 'qmdraft';
+/** Whether the control at `el` holds an entry not yet written, taken back with `drop`. */
+export function askDraft(el: Element | null | undefined, drop: boolean): boolean {
+	const detail = { drop, held: false };
+	el?.dispatchEvent(new CustomEvent(DRAFT, { bubbles: true, detail }));
+	return detail.held;
+}
+/** Answer {@link askDraft} for the control at `el`, `drop` taking its entry back. */
+export function answerDraft(el: HTMLElement, held: () => boolean, drop: () => void): () => void {
+	const answer = (e: Event): void => {
+		const { detail } = e as CustomEvent<{ drop: boolean; held: boolean }>;
+		detail.held = held();
+		if (detail.held && detail.drop) drop();
+	};
+	el.addEventListener(DRAFT, answer);
+	return () => el.removeEventListener(DRAFT, answer);
+}

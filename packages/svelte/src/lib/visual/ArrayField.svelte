@@ -98,7 +98,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keycap, wording } from './strings.js';
-	import { saysRemoved } from './undo.svelte.js';
+	import { isRestoring, saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
@@ -435,7 +435,7 @@
 		drew = now;
 		const n = now.length;
 		const held = ids;
-		const known = now === was ? undefined : drewAs.get(JSON.stringify(now));
+		const known = now === was || !isRestoring() ? undefined : drewAs.get(JSON.stringify(now));
 		if (known && known.length === n) {
 			for (const id of held) if (!known.includes(id)) drop(id);
 			ids = known.slice();

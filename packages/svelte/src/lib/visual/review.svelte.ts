@@ -545,18 +545,21 @@ export function createReview(source: ReviewSource): Review {
 			batching = entry;
 			writing++;
 			source.group(() => {
-				for (const id of asked) {
-					const item = byId.get(id);
-					if (!item) continue;
-					const key = self.keyOf(id);
-					const made =
-						onField(item) || byCard(item)
-							? self.act(id, action)
-							: key !== undefined && source.answerProse(key, id, action);
-					if (made) out.push(id);
+				try {
+					for (const id of asked) {
+						const item = byId.get(id);
+						if (!item) continue;
+						const key = self.keyOf(id);
+						const made =
+							onField(item) || byCard(item)
+								? self.act(id, action)
+								: key !== undefined && source.answerProse(key, id, action);
+						if (made) out.push(id);
+					}
+				} finally {
+					writing--;
+					batching = undefined;
 				}
-				writing--;
-				batching = undefined;
 				if (entry.ids.length) record({ ids: entry.ids, inverses: entry.inverses }, action);
 			});
 			if (entry.moved !== undefined) source.answered?.(entry.moved, before);

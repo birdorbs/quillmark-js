@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
+import { merge, type Edit } from '$lib/visual/merge.js';
 import { cut, example } from '../helpers/fixtures.js';
 import {
 	field,
@@ -152,5 +153,108 @@ describe('the document’s history', () => {
 		editor.undo();
 		await settle();
 		expect(doc.toMarkdown()).toBe(first);
+	});
+
+	it('takes typing in two cells of a table back one at a time', async () => {
+		const doc = example(q);
+		doc.revise({}, '| a | b |\n|---|---|\n| 1 | 2 |');
+		const { target, editor } = open(doc);
+		const cell = (column: number) =>
+			target.querySelector<HTMLElement>(`[aria-label="Header row, Column ${column}"]`)!;
+		const states = [doc.toMarkdown()];
+		for (const column of [1, 2]) {
+			paste(leaf(cell(column)), 'x');
+			states.push(doc.toMarkdown());
+		}
+		expect(new Set(states).size).toBe(3);
+		for (const was of [states[1], states[0]]) {
+			editor.undo();
+			await settle();
+			expect(doc.toMarkdown()).toBe(was);
+		}
+	});
+
+	it('keeps a list’s row as what is typed in it comes to what a row before it held', async () => {
+		const { target } = open();
+		const errata = field(target, 'Errata');
+		const rows = () => [...errata.querySelectorAll<HTMLElement>('.ProseMirror')];
+		const was = leaf(rows()[1]!).textContent;
+		errata.querySelectorAll<HTMLElement>('.qm-remove')[1]!.click();
+		await settle();
+		errata.querySelector<HTMLElement>('.qm-add-el')!.click();
+		await settle();
+		const row = rows()[1]!;
+		paste(leaf(row), was);
+		await settle();
+		expect(rows()[1]).toBe(row);
+	});
+
+	it('takes an unwritten entry out of a text box, and types it again', async () => {
+		const { target, doc, editor, can } = open();
+		const was = doc.toMarkdown();
+		const input = field(target, 'Columns').querySelector('input')!;
+		const held = input.value;
+		input.focus();
+		input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText' }));
+		input.value = '7';
+		input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+		expect(can.at(-1)).toEqual({ canUndo: true, canRedo: false });
+		editor.undo();
+		expect(input.value).toBe(held);
+		editor.redo();
+		expect(input.value).toBe('7');
+		expect(doc.toMarkdown()).toBe(was);
+	});
+
+	it('keeps another writer’s words in the body it takes a step back in', async () => {
+		const doc = example(q);
+		doc.revise({}, 'One.\n\nTwo.');
+		const { target, editor } = open(doc);
+		const body = [...target.querySelectorAll<HTMLElement>('.qm-primary .ProseMirror')].at(-1)!;
+		paste(leaf(body), 'Mine ');
+		doc.revise({}, doc.toMarkdown({}).replace('Two', 'Two and theirs'));
+		editor.refresh();
+		await settle();
+		editor.undo();
+		await settle();
+		expect(doc.toMarkdown({}).trim()).toBe('One.\n\nTwo and theirs.');
+	});
+});
+
+describe('a step over another writer’s change', () => {
+	const content = (md: string) => {
+		const doc = example(q);
+		doc.revise({}, md);
+		return doc.documentCard.body;
+	};
+	const edit: Edit = (value, change) => {
+		const doc = example(q);
+		doc.replace({}, value);
+		doc.apply({}, change);
+		return doc.documentCard.body;
+	};
+	const joined = (held: unknown, from: unknown, to: unknown) => merge(held, from, to, edit)?.value;
+
+	it('keeps both where they stand apart', () => {
+		expect(joined(['A', 'B', 'c'], ['A', 'b', 'c'], ['a', 'b', 'c'])).toEqual(['a', 'B', 'c']);
+		expect(joined(['A', 'b', 'c', 'd'], ['A', 'b', 'c'], ['b', 'c'])).toEqual(['b', 'c', 'd']);
+		expect(joined({ x: 1, y: 2 }, { x: 1 }, {})).toEqual({ y: 2 });
+		const held = joined(
+			content('One X.\n\nTwo Y.'),
+			content('One X.\n\nTwo.'),
+			content('One.\n\nTwo.')
+		);
+		expect((held as { text: string }).text).toBe('One.\nTwo Y.');
+	});
+
+	it('leaves theirs where they meet', () => {
+		expect(joined('theirs', 'mine', 'was')).toBeUndefined();
+		expect(joined(content('One Z.'), content('One X.'), content('One.'))).toBeUndefined();
+	});
+
+	it('puts text back above what was begun in its place', () => {
+		expect(
+			(joined(content('Theirs.'), content(''), content('One.\n\nCut.')) as { text: string }).text
+		).toBe('One.\nCut.\nTheirs.');
 	});
 });
