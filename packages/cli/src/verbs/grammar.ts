@@ -173,11 +173,21 @@ export async function sourceOf(
 
 export const indent = (text: string): string => text.replace(/^/gm, '  ');
 
-/** `diagnostics` as text, one entry for each warning repeated (`collapsed`). */
+/** How many places a repeated warning names before the count stands for the rest. */
+const PLACES = 10;
+
+/** `diagnostics` as text, one entry for each warning repeated (`collapsed`), with an `at` line
+ *  for each place it names. */
 export const printed = (diagnostics: Diagnostic[], format: (d: Diagnostic) => string): string[] =>
-	collapsed(diagnostics).map(({ diagnostic, count }) =>
-		count === 1 ? format(diagnostic) : `${format(diagnostic)}\n  ${count} times; --json lists each`
-	);
+	collapsed(diagnostics).map(({ diagnostic, paths, count }) => {
+		const places = paths.slice(0, PLACES);
+		const text = format(
+			places.length > 0 ? { ...diagnostic, path: places.join('\n  at ') } : diagnostic
+		);
+		return count <= Math.max(places.length, 1)
+			? text
+			: `${text}\n  ${count} times; --json lists each`;
+	});
 
 export const JSON_OPTION =
 	'      --json            Print one JSON report on stdout and nothing else.';

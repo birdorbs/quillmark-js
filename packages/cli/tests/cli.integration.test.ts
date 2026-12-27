@@ -9,6 +9,8 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { formatter, said } from '../src/report.js';
+import { printed } from '../src/verbs/grammar.js';
 import { quillmark, refused, type Report } from './helpers/bin.js';
 import { scratch } from './helpers/collection.js';
 
@@ -136,6 +138,27 @@ describe('quillmark check, on what a quill says', () => {
 
 		const failure = await refused(['check', '--strict'], at);
 		expect(failure.message).toContain('FAIL  letter@0.1.0 — warnings under --strict');
+	});
+
+	it('names each field a repeated warning is about', async () => {
+		const at = await starter([
+			'#for field in ("sender", "recipient") { qm.warn(field, "Too odd.") }'
+		]);
+		const { stdout } = await quillmark(['check'], at);
+		expect(stdout.match(/Too odd/g)).toHaveLength(1);
+		expect(stdout).toMatch(/Too odd.*\n +at document\.sender\n +at document\.recipient\n/);
+	});
+
+	it('counts a repeated warning past the fields it names', async () => {
+		const rows = Array.from({ length: 40 }, (_, i) => ({
+			...said('warning', 'typst::plate_warning', 'Bad digit.'),
+			path: `document.rows[${i}]`
+		}));
+		const [text, ...rest] = printed(rows, await formatter());
+		expect(rest).toEqual([]);
+		expect(text).toContain('\n  at document.rows[1]\n');
+		expect(text).not.toContain(rows.at(-1)!.path);
+		expect(text).toMatch(/\n {2}40 times; --json lists each$/);
 	});
 });
 
