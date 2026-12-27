@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### Changed
+
+- **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
+
+### Fixed
+
+- **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
+- **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
+
 ## v0.62.0 - 2026-12-27
 
 For Quillmark 0.156, where the main card is the document card.
