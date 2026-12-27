@@ -26,8 +26,17 @@ export type KindMenuState = MenuState<CardKind>;
 
 export interface KindHost {
 	kinds: () => readonly CardKind[];
-	/** Start a card of `kind` at the run the caret ends; false edits nothing. */
-	start: (state: EditorState, kind: CardKind) => boolean;
+	/** Start a card of `kind` at the run the caret ends; false edits nothing. `was` is the document an
+	 *  undo restores, where the line was changed to be cut. */
+	start: (state: EditorState, kind: CardKind, was?: EditorState) => boolean;
+}
+
+/** The kinds a query names, by the start of any word of theirs. */
+export function kindsNamed(kinds: readonly CardKind[], query: string): CardKind[] {
+	const q = query.toLowerCase();
+	return kinds.filter(({ name }) =>
+		[name, ...name.split(/\s+/)].some((word) => word.toLowerCase().startsWith(q))
+	);
 }
 
 const key = new PluginKey<TriggerRun | null>('quill-kinds');
@@ -47,10 +56,7 @@ const trigger: Trigger<CardKind> = {
 		);
 	},
 	offers(state, run) {
-		const query = run.query.toLowerCase();
-		return (hostOf(state)?.kinds() ?? []).filter(({ name }) =>
-			[name, ...name.split(/\s+/)].some((word) => word.toLowerCase().startsWith(query))
-		);
+		return kindsNamed(hostOf(state)?.kinds() ?? [], run.query);
 	},
 	pick(view, _run, kind) {
 		const { state } = view;

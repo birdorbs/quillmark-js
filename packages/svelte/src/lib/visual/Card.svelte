@@ -49,6 +49,7 @@
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
 		split: (cut: SectionCut) => boolean;
+		sectionName: string | undefined;
 		/** The kinds of card `#` offers in the body. */
 		offered: readonly CardKind[];
 		/** Start a card of `kind` where `cut` parts this one's body. */
@@ -248,11 +249,11 @@
 	}
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
-	export function focusHeader(): void {
+	export function focusHeader(how?: FocusOptions): void {
 		const controls = el?.querySelectorAll<HTMLElement>(
 			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
+		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus(how);
 	}
 </script>
 
@@ -390,6 +391,7 @@
 						{quill}
 						addr={ops.makeAddr(undefined)}
 						onSection={ops.split}
+						sectionName={ops.sectionName}
 						cardKinds={ops.offered}
 						onKind={ops.start}
 						unframed

@@ -36,6 +36,8 @@
 		detail?: string;
 		/** At the row's end, muted: what kind of thing it is. */
 		kind?: string;
+		/** At the row's end, muted: what types it. Seen and not spoken. */
+		shorthand?: string;
 		/** An equation's TeX, drawn in place of its name. */
 		tex?: string;
 	}
@@ -148,6 +150,9 @@
 								>
 								{#if row.detail}<span class="qm-trigger-detail">{row.detail}</span>{/if}
 								{#if row.kind}<span class="qm-trigger-end">{row.kind}</span>{/if}
+								{#if row.shorthand}<span class="qm-trigger-end" aria-hidden="true"
+										>{row.shorthand}</span
+									>{/if}
 							</button>
 						{/each}
 					</div>

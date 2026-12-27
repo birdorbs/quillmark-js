@@ -1373,3 +1373,14 @@ li.ProseMirror-selectednode::after {
 		color: GrayText;
 	}
 }
+
+/* What Enter makes of a `# ` line (`hash.ts`), after its words. */
+.qm-hash-hint::after {
+	content: '↵ ' attr(data-makes);
+	margin-inline-start: 1em;
+	color: var(--_qm-ink-label);
+	font-family: var(--_qm-font);
+	font-size: var(--_qm-text-label);
+	white-space: nowrap;
+	pointer-events: none;
+}

@@ -1022,7 +1022,7 @@
 	type CardHandle = {
 		revealLeaf(key: string): void;
 		scrollIntoViewCard(block: ScrollLogicalPosition): void;
-		focusHeader(): void;
+		focusHeader(how?: FocusOptions): void;
 	};
 	let mainCard = $state<CardHandle | undefined>(undefined);
 	let cardRefs = $state<(CardHandle | undefined)[]>([]);
@@ -1327,21 +1327,24 @@
 	 * Focus the card the strip just added: its title where the page prints one, so what is typed
 	 * next names it, else its first field, else its body.
 	 *
-	 * After the centring scroll has run rather than beside it: a control's `focus()`
-	 * takes the browser's own scroll, which cuts a smooth one short wherever it had
-	 * reached. A focus that went elsewhere while the scroll ran was the user's, and stays.
+	 * A title takes it as the centring scroll starts, without a scroll of its own, so nothing typed
+	 * in between is lost. A field takes it once that scroll has run: revealing one scrolls too, which
+	 * cuts a smooth scroll short. A focus that went elsewhere meanwhile was the user's, and stays.
 	 */
 	async function landInCard(
 		id: CardId,
 		scrolled: Promise<boolean>,
 		from: Element | null
 	): Promise<void> {
-		if (!(await scrolled) || !(await span.resumes(scrollSettled()))) return;
+		if (!(await scrolled)) return;
+		if (cardIndexOf(id) < 0) return;
+		const titled = headed.has(doc.card(cardIndexOf(id)).kind);
+		if (!titled && !(await span.resumes(scrollSettled()))) return;
 		const now = document.activeElement;
 		if (now !== from && now !== document.body) return;
 		const at = cardIndexOf(id);
 		if (at < 0) return;
-		if (headed.has(doc.card(at).kind)) cardRefs[at]?.focusHeader();
+		if (titled) cardRefs[at]?.focusHeader({ preventScroll: true });
 		else await landPast(id);
 	}
 	/** Enter from a title: to the text the card holds, or its first field without one. */
@@ -1760,6 +1763,9 @@
 				removeCardById(id);
 			},
 			split: (cut: SectionCut) => splitCard(id, cut),
+			get sectionName() {
+				return sections && offered.find((k) => k.id === sections)?.name;
+			},
 			get offered() {
 				return offered;
 			},
@@ -2779,8 +2785,9 @@
 
 <!-- The rule a card starts under, and on it the button that starts another there.
 
- The button stands where `#` cannot start one, under a card with no body to type it in. It is
- gated on the schema declaring a card kind, there being nothing to seed
+ With a mouse the button comes up as the pointer reaches the rule. Under a finger it stands where
+ `/` and `#` cannot start one, below a card with no body to type them in, and only there is it a
+ stop for Tab. It is gated on the schema declaring a card kind, there being nothing to seed
  otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
@@ -2789,14 +2796,15 @@
 	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.main}
 	{@const bare = !!above?.hasBody}
 	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
-		{#if !bare && kinds.length === 1}
+		{#if kinds.length === 1}
 			<button
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
+				tabindex={bare ? -1 : undefined}
 				aria-label={merged.addCard(only)}
 				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
-		{:else if !bare && kinds.length}
+		{:else if kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
 			 disclosure: it floats out of the page, so raising it moves no card, and
 			 it dismisses on pick, on Escape and on a click outside, none of which a
@@ -2805,6 +2813,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
+					tabindex={bare ? -1 : undefined}
 					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
@@ -3193,8 +3202,7 @@
 		max-height: var(--bits-dropdown-menu-content-available-height);
 		overflow-y: auto;
 	}
-	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
-	 one thing that says a card can start here.
+	/* A round of the page set on the rule, edged as the rule is.
 
 	 `:global`, because the multi-kind trigger is bits-ui's own element and a `class`
 	 passed to a primitive is a plain string that never picks up the scoping hash:
@@ -3223,6 +3231,32 @@
 	.qm-add-card :global(.qm-add-btn[data-state='open']) {
 		border-color: var(--_qm-well-edge-active);
 		color: var(--_qm-ink);
+	}
+	@media (hover: hover) {
+		.qm-add-card::after {
+			content: '';
+			position: absolute;
+			inset-inline: 0;
+			inset-block: calc(50% - var(--_qm-space-3));
+		}
+		.qm-add-card :global(.qm-add-btn) {
+			z-index: 1;
+		}
+		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
+			border-color: transparent;
+			background: none;
+			color: transparent;
+		}
+		.qm-add-card-bare :global(.qm-add-btn) {
+			position: absolute;
+			inset-block-start: 50%;
+			translate: 0 -50%;
+		}
+	}
+	@media not (hover: hover) {
+		.qm-add-card-bare :global(.qm-add-btn) {
+			display: none;
+		}
 	}
 	/* No rule runs under these: a rule starts a card, and here there is none yet. */
 	/* The pills stand as tall under a finger as under a pointer, their targets overhanging, and

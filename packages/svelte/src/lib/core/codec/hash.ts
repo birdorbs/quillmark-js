@@ -3,6 +3,7 @@
 import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { closeHistory } from 'prosemirror-history';
+import { Decoration, DecorationSet } from 'prosemirror-view';
 import { consuming, toHeading } from './blocks.js';
 import { isRemote } from './remote.js';
 
@@ -25,7 +26,9 @@ const typedAt = (state: EditorState): number | null => key.getState(state) ?? nu
  */
 export function hashPlugin(
 	start?: (state: EditorState) => boolean,
-	kept?: (state: EditorState, at: number) => boolean
+	kept?: (state: EditorState, at: number) => boolean,
+	/** What Enter makes of the line, by name, drawn at its end while the caret is in it. */
+	makes?: (state: EditorState) => string
 ): Plugin {
 	return new Plugin<number | null>({
 		key,
@@ -52,6 +55,17 @@ export function hashPlugin(
 			}
 		},
 		props: {
+			decorations: (state) => {
+				const { $from, empty } = state.selection;
+				if (!makes || !empty || typedAt(state) !== $from.start()) return null;
+				if ($from.parent.content.size <= HASH.length) return null;
+				return DecorationSet.create(state.doc, [
+					Decoration.node($from.before(), $from.after(), {
+						class: 'qm-hash-hint',
+						'data-makes': makes(state)
+					})
+				]);
+			},
 			handleKeyDown: (view, e) => {
 				if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
 				const { state } = view;

@@ -6,7 +6,8 @@
 
 ### New
 
-- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. A `# ` line stays text until Enter, which makes it a card where it says a kind's name, `# Finding`, or where the quill's one kind is a title and a body, and a heading anywhere else. `## ` and `### ` are headings at their space, as before.
+- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. A `# ` line stays text until Enter, which makes it a card where it says a kind's name, `# Finding`, or where the quill's one kind is a title and a body, and a heading anywhere else. The end of the line says which, `↵ Section` or `↵ Heading`. `## ` and `### ` are headings at their space, as before.
+- **`/` starts a card too.** The menu lists the quill's kinds first, with the `#`, `##` and `###` that type a card, a heading and a subheading. Picked on a heading, a kind makes a card of it and of the text under it.
 - **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to the card's text.
 - **The arrow keys go on from a title to its text and from card to card**, and out of a table's last row or cell to the text beside it, where they stopped at each edge.
 - **Tab picks from the `#`, `/` and `@` menus**, as Enter does.
@@ -16,6 +17,7 @@
 ### Fixed
 
 - **An empty body invites with the first sentence of its kind's `body.description`**, not the whole of it.
+- **What is typed right after a card is added goes into its title**, where the first letters could be lost while the page scrolled to it.
 - **A `#` stays text once its menu is closed**, by Escape or a tap anywhere else, so a space after it starts no heading and no card.
 - **A double tap on a card's delete takes one card**, not the next as well.
 - **On a touch screen, the undo for a deleted card stays until the next edit**, where it went after six seconds.
@@ -29,7 +31,7 @@
 ### Changed
 
 - **A new card takes the focus at its title** where the page prints one.
-- **A card is added at the end from a button for each kind**, such as "# Finding" and "# Remark", in place of one button that opened a menu. The `+` on the line between two cards stands only under a card with no body, where `#` has nowhere to be typed.
+- **A card is added at the end from a button for each kind**, such as "# Finding" and "# Remark", in place of one button that opened a menu. The `+` on the line between two cards shows as the pointer reaches the line. On a touch screen it stands only under a card with no body, where `/` and `#` have nowhere to be typed.
 - **`strings.cardDelete` is "Delete" and `cardTitle` is "Title"**, and a card whose title is its kind's name says it once.
 - **A card's move and delete show with the pointer or the focus on it**, and always on a touch screen. A move with nowhere to go shows nothing.
 - **A title draws no tip**, and a name that never prints is lighter than one that does.

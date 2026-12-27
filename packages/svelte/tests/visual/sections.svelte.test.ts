@@ -248,6 +248,78 @@ describe('the `#` menu', () => {
 		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
 	});
 
+	it('says at the end of a `# ` line what Enter makes of it', async () => {
+		const makes = (target: HTMLElement) =>
+			target.querySelector('.qm-hash-hint')?.getAttribute('data-makes');
+		const several = mountInner(varied, parse('One', '', 'Two'));
+		await typed(several.editor, main(several.target), 'One', '# ');
+		expect(makes(several.target)).toBe('Heading');
+		press(main(several.target), 'Enter');
+		await settle();
+		expect(makes(several.target)).toBeUndefined();
+		unmountAll();
+		const { target, editor } = mountInner(abstracted, parse('One'));
+		await hash(editor, main(target), 'One');
+		expect(makes(target)).toBe('Section');
+	});
+
+	it('has its kinds in the `/` menu, which makes a card of a heading and one undo a heading', async () => {
+		const doc = parse('One', '', '## Two', '', 'Three');
+		const { target, editor } = mountInner(varied, doc);
+		const before = body(doc);
+		const v = viewOf(editor, main(target));
+		let end = -1;
+		v.state.doc.descendants((n, pos) => {
+			if (n.textContent === 'Two' && n.isTextblock) end = pos + n.nodeSize - 1;
+		});
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, end)));
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('One');
+		expect(sectionsOf(doc)).toEqual([['Two', 'Three']]);
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		expect(body(doc)).toBe(before);
+	});
+
+	it('starts a card from `/` under the paragraph the caret ends, and none amid one', async () => {
+		const doc = parse('One', '', 'Two');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, main(target));
+		const at = (pos: number) =>
+			v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, pos)));
+		at(2);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		expect(names(document.body)).toEqual([]);
+		v.dispatch(v.state.tr.delete(2, 8));
+		at(4);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toBe('One');
+		expect(sectionsOf(doc)).toEqual([['', 'Two']]);
+	});
+
+	it('leaves a heading a reference names where it is', async () => {
+		const doc = parse('## One {#one}', '', 'Two [@one].');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, main(target));
+		v.dispatch(
+			v.state.tr.setSelection(TextSelection.create(v.state.doc, v.state.doc.child(0).nodeSize - 1))
+		);
+		for (const char of ' /find') v.dispatch(v.state.tr.insertText(char));
+		await settle();
+		press(main(target), 'Enter');
+		await settle();
+		expect(body(doc)).toContain('## One');
+		expect(sectionsOf(doc).map(([title]) => title)).toEqual(['']);
+	});
+
 	it('is made again by redo once undone', async () => {
 		const doc = parse('One', '', 'Two');
 		const { target, editor } = mountInner(varied, doc);

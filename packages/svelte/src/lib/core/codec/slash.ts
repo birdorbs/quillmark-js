@@ -30,6 +30,7 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
+import { kindsNamed, type KindHost } from './kinds.js';
 import { refHost, refsKey, refTargets } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
@@ -148,17 +149,63 @@ const slash: Trigger<string> = {
 	offers(state, run) {
 		const consumed = state.apply(state.tr.delete(run.from, state.selection.head));
 		const { nameOf } = slash.key.get(state)!.spec as { nameOf?: SlashStrings['slashName'] };
-		return filterItems(slashItems(consumed), run.query, nameOf);
+		return [...cardItems(state, run), ...filterItems(slashItems(consumed), run.query, nameOf)];
 	},
 	pick: (view, _run, item) => runSlashItem(view, item)
 };
 
+/** Opens the token of a row that starts a card, its kind's id after it. */
+export const CARD_ITEM = 'card:';
+
+const cardHost = (state: EditorState): KindHost | undefined =>
+	slash.key.get(state)?.spec.cards as KindHost | undefined;
+
+/** `state` with the run out, and at a line's end the space before it. */
+function withoutRun(state: EditorState, run: TriggerRun): Transaction {
+	const { $head } = state.selection;
+	const before = state.doc.textBetween($head.start(), run.from, ISLAND_SLOT, ISLAND_SLOT);
+	const ends = $head.parentOffset === $head.parent.content.size;
+	const spaces = ends ? before.length - before.trimEnd().length : 0;
+	return state.tr.delete(run.from - spaces, $head.pos);
+}
+
+/** The step to a card's start, `undefined` where none would: the run out and the caret at the head of
+ *  the line the card starts from. A heading, and what follows a `/` at a line's head, is that line and becomes
+ *  the card's title; past a paragraph's end it is a new one. A heading a reference names keeps its
+ *  label by staying. */
+function cardLine(state: EditorState, run: TriggerRun): Transaction | undefined {
+	const { $head } = state.selection;
+	const line = $head.parent;
+	if ($head.depth !== 1) return undefined;
+	const { heading: headingType, paragraph } = state.schema.nodes;
+	if (line.type !== headingType && line.type !== paragraph) return undefined;
+	const heading = line.type === headingType && !line.attrs.label;
+	const atHead = run.from === $head.start() && line.type === paragraph;
+	const ends = $head.parentOffset === line.content.size;
+	if (!heading && !atHead && !ends) return undefined;
+	const tr = withoutRun(state, run);
+	const start = $head.start();
+	if (heading) tr.setNodeMarkup(start - 1, paragraph!);
+	if (heading || atHead) return tr.setSelection(TextSelection.create(tr.doc, start));
+	const after = tr.doc.resolve(start).after();
+	tr.insert(after, paragraph!.create());
+	return tr.setSelection(TextSelection.create(tr.doc, after + 1));
+}
+
+function cardItems(state: EditorState, run: TriggerRun): string[] {
+	const host = cardHost(state);
+	if (!host || !cardLine(state, run)) return [];
+	return kindsNamed(host.kinds(), run.query).map(({ id }) => CARD_ITEM + id);
+}
+
 /** The slash menu, and the empty line's hint of it. */
 export function slashPlugin(
 	onState: (state: SlashState | undefined) => void,
-	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS
+	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS,
+	cards?: KindHost
 ): Plugin {
 	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings().slashHint));
+	plugin.spec.cards = cards;
 	plugin.spec.nameOf = (command: string) => strings().slashName(command);
 	return plugin;
 }
@@ -200,6 +247,7 @@ const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, n
  */
 export function runSlashItem(view: EditorView, name: string): void {
 	const run = slash.key.getState(view.state);
+	if (run && name.startsWith(CARD_ITEM)) return startCard(view, run, name);
 	const command = SLASH_COMMANDS[name];
 	if (!run || !command) return;
 	const done = consuming(view.state, run.from, view.state.selection.head, command);
@@ -212,6 +260,17 @@ export function runSlashItem(view: EditorView, name: string): void {
 	if ('cell' in next) focusFreshTable(view, next.cell);
 	else if ('atom' in next) openAtom(view, next.atom);
 	else if ('picture' in next) choosePicture(view);
+}
+
+function startCard(view: EditorView, run: TriggerRun, item: string): void {
+	const { state } = view;
+	const host = cardHost(state);
+	const kind = host?.kinds().find(({ id }) => CARD_ITEM + id === item);
+	const line = cardLine(state, run);
+	if (!host || !kind || !line) return;
+	const was = state.apply(withoutRun(state, run));
+	view.dispatch(ending(slash, state.tr));
+	host.start(state.apply(line), kind, was);
 }
 
 /**

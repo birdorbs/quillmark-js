@@ -105,6 +105,7 @@ import {
 	kindNamed,
 	pickKind,
 	type CardKind,
+	type KindHost,
 	type KindMenuState
 } from './kinds.js';
 import { redoOnly, undoStepPlugin } from './undo.js';
@@ -178,6 +179,8 @@ export interface CreateFieldOpts {
 	/** Enter in a `# ` line just typed: true where the caller starts a card there, and the leaf
 	 *  then edits nothing. Absent or false leaves the line a heading (`hash.ts`). */
 	onSection?(cut: SectionCut): boolean;
+	/** The name of the kind {@link onSection} starts, where it starts one. */
+	sectionName?(): string | undefined;
 	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
 	 *  mounts the menu (`kinds.ts`). */
 	cardKinds?: () => readonly CardKind[];
@@ -711,6 +714,13 @@ export function heldAttributes(
 	};
 }
 
+const offsets = (anchors: readonly AnchorPos[], index: LineIndex): AnchorPos[] =>
+	anchors.map((a) => ({
+		id: a.id,
+		start: pmToOffset(index, a.start),
+		end: pmToOffset(index, a.end)
+	}));
+
 /** A plain leaf's value as the literal text its `text` field takes: a paragraph break a blank
  *  line and a hard break a lone `\n`, as the engine spells a `codec: "plain"` value. */
 function literalOf(rt: Content): string {
@@ -944,8 +954,14 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		const seededAnchors = anchors.map((a) => toPM(seedIndex, a));
 		const kindHost = kinds && {
 			kinds,
-			start: (now: EditorState, kind: CardKind) =>
-				opts.onKind?.(kind.id, cutKind(now, readAnchors(), kind)) ?? false
+			start: (now: EditorState, kind: CardKind, was?: EditorState) =>
+				opts.onKind?.(kind.id, {
+					...cutKind(now, anchorsIn(now), kind),
+					...(was && {
+						literal: pmToContent(was.doc, anchorsIn(was)),
+						caret: pmToOffset(buildLineIndex(was.doc), was.selection.head)
+					})
+				}) ?? false
 		};
 		const onHash = (now: EditorState): boolean => {
 			if (now.selection.$from.depth !== 1) return false;
@@ -953,6 +969,10 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			if (kind) return kindHost.start(now, kind);
 			return opts.onSection?.(cutSection(now, readAnchors())) ?? false;
 		};
+		const hashMakes = (now: EditorState): string =>
+			(now.selection.$from.depth === 1 &&
+				((kindHost && kindNamed(now, kinds!())?.name) || opts.sectionName?.())) ||
+			(opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashName('heading');
 		const built = EditorState.create({
 			doc: pmDoc,
 			plugins: proseLeafPlugins(schema, {
@@ -965,6 +985,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
 				onHash,
+				hashMakes,
+				cards: kindHost,
 				// Always installed, so a leaf that mounts without a ghost can still be
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
@@ -1245,12 +1267,11 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	/** The plugin's anchors as content offsets, against `index` — which `dispatchTransaction`
 	 *  rebuilt over the new document before the commit this reads for. */
 	function readAnchors(): AnchorPos[] {
-		return heldAnchors().map((a) => ({
-			id: a.id,
-			start: pmToOffset(index, a.start),
-			end: pmToOffset(index, a.end)
-		}));
+		return offsets(heldAnchors(), index);
 	}
+	/** The anchors of a state the view does not hold. */
+	const anchorsIn = (state: EditorState): AnchorPos[] =>
+		offsets(anchorKey.getState(state)?.anchors ?? [], buildLineIndex(state.doc));
 
 	const controller: FieldController = {
 		el: container,
@@ -1513,6 +1534,10 @@ export function proseLeafPlugins(
 		noInputRules?: boolean;
 		/** `hashPlugin`'s `start`. */
 		onHash?: (state: EditorState) => boolean;
+		/** What Enter makes of a `# ` line, by name (`hashPlugin`). */
+		hashMakes?: (state: EditorState) => string;
+		/** The kinds of card the slash menu starts. */
+		cards?: KindHost;
 		/** Read live: the ghost can move after mount and a re-hydration rebuilds this stack. */
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
@@ -1534,14 +1559,14 @@ export function proseLeafPlugins(
 	];
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings, opts.cards));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
 	if (!opts.noInputRules) {
-		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, hashKept));
+		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, hashKept, opts.hashMakes));
 		list.push(inputRulesPlugin(schema), undoRuleKeymap());
 	}
 	if (holdsIslands(schema)) list.push(atomPlugin());
