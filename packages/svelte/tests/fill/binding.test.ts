@@ -32,8 +32,7 @@ schema:
           email:
             type: text
   row:
-    title:
-      default: Untitled row
+    title: {}
     fields:
       label:
         type: text
@@ -65,10 +64,9 @@ describe("Fill's binding", () => {
 
 	it('reads and writes a card title at the path its page region names', () => {
 		const binding = bound();
-		doc.unchecked.insertCard({ kind: 'row' });
 		expect(binding.at('cards.row[0].title')).toMatchObject({
-			value: { text: 'Untitled row' },
-			answered: false
+			value: { text: 'Row' },
+			answered: true
 		});
 		binding.write('cards.row[0].title', 'Reams');
 		expect(doc.card(0).title?.text).toBe('Reams');

@@ -407,6 +407,11 @@ export interface FieldController {
 	destroy(): void;
 }
 
+const offered = new WeakSet<Selection>();
+/** Whether the editor made `selection` to be typed over ({@link FieldController.selectAll}), and the
+ *  writer has not touched it. */
+export const isOffered = (selection: Selection): boolean => offered.has(selection);
+
 /**
  * The ProseMirror handles a chrome surface reaches a mounted leaf through; not part of {@link
  * FieldController}. The format popover needs both: `view` names the leaf's own document,
@@ -1319,9 +1324,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		selectAll({ scroll = true } = {}): void {
 			const { doc } = view.state;
 			view.focus();
-			const tr = view.state.tr.setSelection(
-				TextSelection.between(Selection.atStart(doc).$from, Selection.atEnd(doc).$to)
-			);
+			const all = TextSelection.between(Selection.atStart(doc).$from, Selection.atEnd(doc).$to);
+			offered.add(all);
+			const tr = view.state.tr.setSelection(all);
 			view.dispatch(scroll ? tr.scrollIntoView() : tr);
 		},
 		setCaretFirst(): void {

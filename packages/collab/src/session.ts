@@ -219,6 +219,7 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 	let saved = await log.load();
 	if (!saved) {
 		const initial = opts.initial();
+		quill.conform(initial);
 		const first: Saved = {
 			epoch: '',
 			stored: initial.toStored(),
@@ -242,7 +243,11 @@ export async function joinSession(opts: JoinSessionOpts): Promise<Session> {
 		throw new QuillMismatch(ref);
 	}
 	try {
-		if (!opened) opened = await log.open(seedDocument(probe, quill), quillOf(quill));
+		if (!opened) {
+			// A title an old row leaves to its quill's default is written here or lost at the first save.
+			quill.conform(probe);
+			opened = await log.open(seedDocument(probe, quill), quillOf(quill));
+		}
 	} finally {
 		probe.free();
 	}

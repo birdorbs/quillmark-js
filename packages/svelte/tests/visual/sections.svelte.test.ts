@@ -14,6 +14,7 @@ import {
 	press,
 	type InnerRef
 } from '../helpers/surface.svelte.js';
+import { isOffered } from '../../src/lib/core/codec/index.js';
 import { sectionKind } from '../../src/lib/visual/structure.js';
 import { schemaOf } from '../../src/lib/core/schema.js';
 
@@ -271,7 +272,7 @@ describe('the `#` menu', () => {
 		for (const [line, kind, title] of [
 			['# finding :: Loose railing', 'finding', 'Loose railing'],
 			['# Stamp :: Paid', 'stamp', 'Paid'],
-			['# finding ::', 'finding', '']
+			['# finding ::', 'finding', 'Finding']
 		] as const) {
 			const doc = parse('One', '', 'Two', '', 'Three');
 			const { target, editor } = mountInner(varied, doc);
@@ -458,7 +459,7 @@ describe('the `#` menu', () => {
 		await typed(editor, docText(target), line, '#fin');
 		press(docText(target), 'Enter');
 		await settle();
-		expect(sectionsOf(doc)[0]![0]).toBe('');
+		expect(sectionsOf(doc)[0]![0]).toBe('Finding');
 		expect(sectionsOf(doc)[0]![1]).toContain('Seen twice.');
 	});
 
@@ -553,6 +554,7 @@ describe('a new card’s title', () => {
 			);
 			const v = activeView(editor);
 			const { from, to } = v.state.selection;
+			expect(isOffered(v.state.selection)).toBe(true);
 			expect(v.state.doc.textBetween(from, to)).toBe('Open item');
 			v.dispatch(v.state.tr.insertText('Rust'));
 			expect(sectionsOf(doc)[0]![0]).toBe('Rust');

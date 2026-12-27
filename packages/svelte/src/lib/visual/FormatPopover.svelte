@@ -80,7 +80,7 @@
 	// off-tree, so this component renders standalone too.
 	const t = wording();
 	import { keydownHandler } from 'prosemirror-keymap';
-	import { NodeSelection, type Command } from 'prosemirror-state';
+	import { NodeSelection, type Command, type Selection } from 'prosemirror-state';
 	import type { EditorView } from 'prosemirror-view';
 	import type { MarkType } from 'prosemirror-model';
 	import { Popover } from 'bits-ui';
@@ -95,7 +95,8 @@
 		markToggle,
 		rangeAnchor,
 		toggleList,
-		type RangeAnchor
+		type RangeAnchor,
+		isOffered
 	} from '../core/codec/index.js';
 	import { across } from '../core/codec/anchor.js';
 	import type { ActiveProse } from './leaves.js';
@@ -179,6 +180,10 @@
 	let surfaceView: EditorView | undefined;
 	/** A pointer is down outside this surface: the selection is still being made. */
 	let pointing = false;
+	/** The press is on text, so its release settles a selection. */
+	let onText = false;
+	/** The selection that press fell on, which is the writer's from then on. */
+	let pressedOver: Selection | undefined;
 	/** The surface is being worked from the keyboard: entered by its key, until the focus
 	 *  goes back to the text or anywhere else. */
 	let keyed = false;
@@ -241,6 +246,12 @@
 		) {
 			open = false;
 			linkPromptOpen = false;
+			return;
+		}
+		// Selected to be typed over, not to be formatted: the bar would cover the page as a card is
+		// added. Its key and a press on the text still raise it.
+		if (wait && selection !== pressedOver && isOffered(selection)) {
+			open = false;
 			return;
 		}
 		if (wait && !open) {
@@ -312,12 +323,14 @@
 		// take the button out from under the pointer before its click.
 		if (contentEl?.contains(e.target as Node)) return;
 		pointing = true;
+		onText = e.target instanceof Element && !!e.target.closest('.ProseMirror');
+		if (onText) pressedOver = activeLeafView()?.state.selection;
 		open = false;
 	}
 	function onPointerUp(): void {
 		if (!pointing) return;
 		pointing = false;
-		released = true;
+		released = onText;
 		deferredSync();
 	}
 

@@ -56,6 +56,7 @@ This component opens it, saves every edit in the browser and downloads the page 
 		const quill = Quill.fromBundle(new Uint8Array(await file.arrayBuffer()));
 		const stored = localStorage.getItem('letter');
 		const doc = stored ? Document.fromStored(stored) : quill.seedDocument();
+		quill.conform(doc);
 		ws = createWorkspace({
 			engine,
 			quill,
@@ -123,7 +124,7 @@ One workspace is one document. To open another, mount the component again with `
 
 ## What stays yours
 
-- **Storage.** `doc.toStored()` is what to save, and `Document.fromStored()` reads it back.
+- **Storage.** `doc.toStored()` is what to save, and `Document.fromStored()` reads it back. Call `quill.conform(doc)` before you save it again, which brings a document an older version saved up to its quill.
 - **Choosing the quill.** A stored document names its quill as `name@version` in `doc.quillRef`, and your code maps that to a `Quill`. [`@quillmark/quiver`](../quiver) does it for a collection of quills. A quill it hands you is shared, so never free it.
 - **Freeing what you made.** The workspace frees only its session. Free the document and the quill after `dispose` resolves.
 - **The page around it.** The components fill the box you put them in. [THEMING.md](THEMING.md) has the colours, the layout classes and an optional stylesheet.

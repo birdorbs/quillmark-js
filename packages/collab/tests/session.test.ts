@@ -5,7 +5,7 @@ import type { Content } from '@quillmark/wasm';
 import * as Y from 'yjs';
 import { joinSession, QuillMismatch, type Session } from '../src/session.js';
 import { localLog } from '../src/local.js';
-import { edit, quill, snapshot, type FixtureName } from './helpers.js';
+import { core, edit, quill, snapshot, type FixtureName } from './helpers.js';
 
 class Origin {
 	readonly data = new Map<string, string>();
@@ -347,4 +347,73 @@ describe('sessions', () => {
 		const b = await open(origin).join();
 		expect(snapshot(b.doc)).toBe(snapshot(a.doc));
 	});
+});
+
+describe('a row whose title was never set', () => {
+	const bytes = (text: string) => new TextEncoder().encode(text);
+	const q = core.Quill.fromTree(
+		new Map([
+			[
+				'Quill.yaml',
+				bytes(`quill:
+  name: old_titles
+  version: 1.0.0
+  backend: typst
+  description: A title that had a default.
+  requires: ">=0.156"
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields: {}
+  finding:
+    fields:
+      title: { type: text, default: Finding }
+    body: {}
+`)
+			],
+			['plate.typ', bytes('')]
+		])
+	);
+	const body = { blocks: [{ id: 'b0', kind: 'para' }], text: '' };
+	const card = (id: string, ...title: unknown[]) => ({
+		payload: {
+			items: [{ type: 'kind', value: 'finding' }, { type: 'id', value: id }, ...title],
+			nested_comments: []
+		},
+		body
+	});
+	const row = JSON.stringify({
+		schema: 'quillmark/document@0.154.0',
+		main: {
+			payload: {
+				items: [
+					{ type: 'quill', value: 'old_titles@1.0' },
+					{ type: 'kind', value: 'main' }
+				],
+				nested_comments: []
+			},
+			body
+		},
+		cards: [card('c00001'), card('c00002', { type: 'field', key: 'title', value: '' })]
+	});
+
+	for (const [from, saved] of [
+		['the log', true],
+		['the host', false]
+	] as const)
+		it(`takes its quill’s default as a room opens it from ${from}, and a blank one stays blank`, async () => {
+			const log = localLog({ room: 'old', ...new Origin().tab() });
+			if (saved)
+				await log.save!({ epoch: '', stored: row, version: Y.encodeSnapshot(Y.emptySnapshot) });
+			const session = await joinSession({
+				log,
+				quill: q,
+				initial: () => core.Document.fromStored(row)
+			});
+			expect(session.doc.cards.map((c) => c.title?.text)).toEqual(['Finding', undefined]);
+			await session.leave();
+			const kept = core.Document.fromStored((await log.load())!.stored);
+			expect(kept.cards.map((c) => c.title?.text)).toEqual(['Finding', undefined]);
+		});
 });
