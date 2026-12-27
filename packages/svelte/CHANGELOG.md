@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A list's rows can be put in order with a finger.** Each row shows its handle beside its remove on a touch screen, where it was 12px wide, drawn only on the row being typed in, and a drag on it scrolled the page. The row follows the finger, and letting go no longer opens the keyboard. A table's rows show theirs at the start.
+
 ## v0.60.0 - 2026-12-26
 
 For Quillmark 0.155, where every card has a title of its own.
