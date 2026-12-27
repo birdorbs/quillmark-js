@@ -709,6 +709,11 @@ li.ProseMirror-selectednode::after {
 	font-size: 1.125em;
 }
 
+/* Under a card's title, which is smaller than the document's. */
+.qm-card:not(.qm-main) .ProseMirror h1 {
+	font-size: 1.1875em;
+}
+
 /* The empty leaf's ghost (`field.ts`, `ghostPlugin`): a node decoration's data
    attribute, so the text stays out of the document. At the rung every control's
    placeholder takes, and upright as they are: italic is a mark the document may hold.
@@ -1374,15 +1379,18 @@ li.ProseMirror-selectednode::after {
 	}
 }
 
-/* What Enter makes of a `# ` line (`hash.ts`), after its words. A box of its own: WebKit draws
-   the caret at a line's end past the margin of an inline that follows it. */
-.qm-hash-hint::after {
-	content: '↵ ' attr(data-makes);
+/* What a card's line has in the file and a `# ` line that starts one lacks (`hash.ts`). A box of
+   its own: WebKit draws the caret at a line's end past the margin of an inline that follows it. */
+.qm-hash-kind::after,
+.qm-hash-rest::after {
 	display: inline-block;
-	margin-inline-start: 1em;
 	color: var(--_qm-ink-label);
-	font-family: var(--_qm-font);
-	font-size: var(--_qm-text-label);
-	white-space: nowrap;
+	white-space: pre;
 	pointer-events: none;
+}
+.qm-hash-kind::after {
+	content: attr(data-kind) ' :: ';
+}
+.qm-hash-rest::after {
+	content: attr(data-rest);
 }

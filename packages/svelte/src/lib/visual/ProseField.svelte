@@ -7,7 +7,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import {
-		CARD_ITEM,
 		createField,
 		type FieldController,
 		type RefMenuState,
@@ -85,7 +84,7 @@
 		onError?: EditorErrorHandler;
 		/** Enter in a `# ` line starts a card here (`createField`). */
 		onSection?: (cut: SectionCut) => boolean;
-		sectionName?: string;
+		sectionKind?: string;
 		/** The kinds `#` offers, and what starts a card of one (`createField`). */
 		cardKinds?: readonly CardKind[];
 		onKind?: (kind: string, cut: KindCut) => boolean;
@@ -122,7 +121,7 @@
 		onChange,
 		onError,
 		onSection,
-		sectionName,
+		sectionKind,
 		cardKinds,
 		onKind,
 		leaves,
@@ -145,9 +144,8 @@
 	/** Pushed by the leaf's trigger plugin: the menu is the leaf's surface rather than
 	 * the shell's. A constrained leaf never receives one, the
 	 * trigger mounting on the block schema alone. */
-	/** What types a row of the `/` menu, where a card, a heading and the one under it are told apart by
-	 *  it. */
-	const SHORTHAND: Record<string, string> = { heading: '##', subheading: '###' };
+	/** What types a row of the `/` menu, for the levels a writer picks by name. */
+	const SHORTHAND: Record<string, string> = { heading: '#', subheading: '##' };
 	let slash: SlashState | undefined = $state();
 
 	/** The `@` menu's, pushed the same way. */
@@ -228,7 +226,7 @@
 				onChange,
 				onError,
 				onSection: onSection && ((cut) => onSection(cut)),
-				sectionName: () => sectionName,
+				sectionKind: () => sectionKind,
 				cardKinds: () => cardKinds ?? [],
 				onKinds: (next) => {
 					kinds = next;
@@ -302,8 +300,8 @@
 		...slash,
 		rows: slash.items.map((id) => ({
 			id,
-			name: cardKinds?.find((k) => CARD_ITEM + k.id === id)?.name ?? t.strings.slashName(id),
-			shorthand: SHORTHAND[id] ?? (id.startsWith(CARD_ITEM) ? '#' : undefined)
+			name: t.strings.slashName(id),
+			shorthand: SHORTHAND[id]
 		}))
 	}}
 	leaf={() => controller?.el}

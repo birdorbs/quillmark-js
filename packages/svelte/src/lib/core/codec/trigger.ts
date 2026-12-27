@@ -55,21 +55,31 @@ type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number } | { op: 'o
 export interface Trigger<T> {
 	key: PluginKey<TriggerRun | null>;
 	char: string;
+	/** Whether spaces may stand between the character and the query. */
+	spaced?: boolean;
 	/** Whether the character just typed at `pos` opens a run. */
 	opensAt(state: EditorState, pos: number): boolean;
 	/** The offers a live run has. */
 	offers(state: EditorState, run: TriggerRun): T[];
 	/** Consume the run and do what `item` names. */
 	pick(view: EditorView, run: TriggerRun, item: T): void;
+	/** What Escape makes of the run, where it is more than text left as typed. */
+	escape?(view: EditorView, run: TriggerRun): void;
 }
 
 /** The trigger run's text: everything between its character and the caret, `null` once the run is
- *  over. A space ends it: a menu that survives one is a menu that eats a sentence. */
-function runQuery(state: EditorState, char: string, from: number): string | null {
+ *  over. A space ends it, since a menu that survives one is a menu that eats a sentence; a `spaced`
+ *  trigger allows those ahead of its query, where no sentence has begun. */
+function runQuery<T>(
+	{ char, spaced }: Trigger<T>,
+	state: EditorState,
+	from: number
+): string | null {
 	const { head, empty } = state.selection;
 	if (!empty || head <= from) return null;
 	if (state.doc.textBetween(from, from + 1, ISLAND_SLOT, ISLAND_SLOT) !== char) return null;
-	const text = state.doc.textBetween(from + 1, head, ISLAND_SLOT, ISLAND_SLOT);
+	const typed = state.doc.textBetween(from + 1, head, ISLAND_SLOT, ISLAND_SLOT);
+	const text = spaced ? typed.trimStart() : typed;
 	return /[\s￼]/.test(text) ? null : text;
 }
 
@@ -153,7 +163,7 @@ export function triggerPlugin<T>(
 				if (meta?.op === 'index' && prev) return { ...prev, index: meta.index };
 				if (prev) {
 					const from = tr.mapping.map(prev.from, -1);
-					const query = runQuery(next, trigger.char, from);
+					const query = runQuery(trigger, next, from);
 					if (query === null) return null;
 					// A query nothing matches keeps the run and loses the menu (§`MenuState`);
 					// ending the run would leave only the bare character as the way back.
@@ -178,7 +188,8 @@ export function triggerPlugin<T>(
 				Escape: (state, _dispatch, view) => {
 					const menu = live(state);
 					if (!menu || !view) return false;
-					dismiss(trigger, view, menu.run);
+					if (trigger.escape) trigger.escape(view, menu.run);
+					else dismiss(trigger, view, menu.run);
 					return true;
 				}
 			}),

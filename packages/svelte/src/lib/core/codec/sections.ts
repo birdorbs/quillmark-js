@@ -21,14 +21,17 @@ export interface SectionCut {
 	title: Content;
 	/** The body past it. */
 	after: Content;
-	/** The body uncut and the caret in it, what an undo restores: without the run a menu took. */
+	/** The body uncut and the caret in it, what an undo restores. */
 	literal: Content;
 	caret: number;
 }
 
-/** A body cut where a card of a kind picked starts. */
+/** A body cut where a card of a kind picked or written starts. */
 export type KindCut = Omit<SectionCut, 'title' | 'after'> &
-	Partial<Pick<SectionCut, 'title' | 'after'>>;
+	Partial<Pick<SectionCut, 'title' | 'after'>> & {
+		/** Off the menu, so the title is still to be written or looked over. */
+		picked?: boolean;
+	};
 
 const part = (doc: PMNode, blocks: PMNode[]): PMNode =>
 	doc.type.create(null, blocks.length ? blocks : doc.type.schema.nodes.paragraph!.create());
@@ -76,6 +79,16 @@ export function cutSection(state: EditorState, anchors: readonly AnchorPos[]): S
 	};
 }
 
+/** `state` with a blank paragraph under the line the caret ends, where text stands there: what is
+ *  typed on past the line is its own paragraph, as it is past any other Enter. */
+export function withRoom(state: EditorState): EditorState {
+	const { $from } = state.selection;
+	const next = state.doc.maybeChild($from.index(0) + 1);
+	const ends = $from.parentOffset === $from.parent.content.size;
+	if (!ends || !next || (next.isTextblock && !next.content.size)) return state;
+	return state.apply(state.tr.insert($from.after(), state.schema.nodes.paragraph!.create()));
+}
+
 const titles = (line: PMNode): boolean => {
 	let fits = true;
 	line.descendants((n) => {
@@ -84,15 +97,15 @@ const titles = (line: PMNode): boolean => {
 	return fits;
 };
 
-/** The cut a kind picked at the caret makes, its run standing from the head of the line to there. The
+/** The cut a card of `kind` makes, what names it standing from the head of the line to the caret. The
  *  rest of the line is the card's title and what is under it the card's body. A line no printed
- *  title can hold goes into the body, and what the kind has no place for stays. A part with nothing to say is absent, and the card keeps what it is seeded
- *  with. */
+ *  title can hold goes into the body, and what the kind has no place for stays. A part with nothing
+ *  to say is absent, and the card keeps what it is seeded with. */
 export function cutKind(
 	state: EditorState,
 	anchors: readonly AnchorPos[],
 	kind: CardKind
-): KindCut {
+): Pick<KindCut, 'before' | 'title' | 'after'> {
 	const { $from } = state.selection;
 	const { doc } = state;
 	const at = $from.index(0);
@@ -117,16 +130,7 @@ export function cutKind(
 					...moved.map((a) => ({ ...a, start: a.start + line, end: a.end + line }))
 				]),
 		...(named && { title: pmToContent(part(doc, [tail]), within(anchors, head, end)) }),
-		...(kind.body && under.length && { after: pmToContent(part(doc, under), moved) }),
-		literal: pmToContent(state.tr.delete($from.start(), $from.pos).doc, [
-			...within(anchors, 0, line),
-			...within(anchors, head, size).map((a) => ({
-				...a,
-				start: a.start + line,
-				end: a.end + line
-			}))
-		]),
-		caret: line
+		...(kind.body && under.length && { after: pmToContent(part(doc, under), moved) })
 	};
 }
 

@@ -1493,13 +1493,15 @@
 		if (!cut.title?.text.trim()) return caretIn(id, TITLE, 0);
 		if (await span.resumes(tick())) proseOf(id)?.setCaretFirst();
 	}
-	/** Start a card of a kind picked off the `#` menu, the caret going on to its title. */
+	/** Start a card of a kind picked or written, the caret going on to its title, or to its text past a
+	 *  title typed with it. */
 	function startKind(id: CardId, kind: string, cut: KindCut): boolean {
 		const from = document.activeElement;
 		const added = startCard(id, kind, cut);
 		if (!added) return false;
 		const scrolled = scrollCardIntoView(added, 'nearest');
-		if (headed.has(kind)) void caretIn(added, TITLE, 0);
+		if (!cut.picked && cut.title && bodyEnabled(schemaOf(quill)[kind])) void landSplit(added, cut);
+		else if (headed.has(kind)) void caretIn(added, TITLE, 0);
 		else void landInCard(added, scrolled, from);
 		return true;
 	}
@@ -1763,8 +1765,8 @@
 				removeCardById(id);
 			},
 			split: (cut: SectionCut) => splitCard(id, cut),
-			get sectionName() {
-				return sections && offered.find((k) => k.id === sections)?.name;
+			get sectionKind() {
+				return sections;
 			},
 			get offered() {
 				return offered;

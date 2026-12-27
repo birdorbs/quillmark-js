@@ -252,8 +252,7 @@ describe('a `# ` line', () => {
 		expect(view.state.doc.toString()).toBe('doc(paragraph("# Results"))');
 		press(view, 'Enter');
 		expect(view.state.doc.toString()).toBe('doc(heading("Results"), paragraph)');
-		// The first level is the title's.
-		expect(view.state.doc.firstChild?.attrs.level).toBe(2);
+		expect(view.state.doc.firstChild?.attrs.level).toBe(1);
 		expect(view.state.selection.$from.parent.type.name).toBe('paragraph');
 		view.destroy();
 	});
