@@ -443,6 +443,7 @@
 	padding: var(--_qm-space) var(--_qm-space-2);
 	border-radius: var(--_qm-radius-inner);
 	background: transparent;
+	color: inherit;
 	cursor: pointer;
 	user-select: none;
 	outline: none;
@@ -537,5 +538,15 @@
 	:where(.qm-add-affordance),
 	:where(.qm-chip) {
 		opacity: 1;
+	}
+	:where(.qm-icon-btn, .qm-chip, .qm-add-affordance):where(:disabled, [aria-disabled='true']) {
+		color: GrayText;
+	}
+	:where(.qm-menu-item[data-highlighted]) {
+		--_qm-ink: HighlightText;
+		--_qm-ink-default: HighlightText;
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
 	}
 }

@@ -51,6 +51,7 @@
 	import type {
 		Addr,
 		Card as CardData,
+		Content,
 		Diagnostic,
 		Document,
 		PathStep,
@@ -93,6 +94,7 @@
 		type LeafProjection,
 		type LeafViews
 	} from '../core/codec/index.js';
+	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
 		controlKind,
@@ -108,11 +110,13 @@
 		titleFirst,
 		humanize,
 		placeCardInto,
+		sectionKind,
 		bodyEnabled,
 		provenanceMap,
 		resolvedByCardIndex,
 		ghostDefault,
 		titleText,
+		bodyInvitation,
 		resolveBodyGhost,
 		NO_RESOLVED_ROWS,
 		type CardModel,
@@ -274,10 +278,26 @@
 	}
 
 	const kinds = $derived(Object.keys(schemaOf(quill)).filter((k) => k !== 'main'));
+	const sections = $derived(sectionKind(schemaOf(quill)));
+	const offered = $derived<CardKind[]>(
+		kinds.map((k) => {
+			const schema = schemaOf(quill)[k]!;
+			const title = !!schema.title;
+			return { id: k, name: kindTitle(schema, k), title, body: bodyEnabled(schema) };
+		})
+	);
+
+	/** The kinds whose heading the page prints: a declared title, or a field of that name. */
+	const headed = $derived.by(() => {
+		const { schema } = quill;
+		return new Set(
+			kinds.filter((k) => schema[k]?.title || Object.hasOwn(schema[k]!.fields, TITLE))
+		);
+	});
 
 	// The removal's step back (`undo.svelte.ts`), published so an array's row removal
 	// offers on the same toast a card's does.
-	const undo = createStructuralUndo();
+	const undo = createStructuralUndo(() => doc.toMarkdown());
 	setStructuralUndo(undo);
 
 	/**
@@ -390,10 +410,18 @@
 	 *  On the document, since a removal under the pointer leaves the focus on the body, and
 	 *  captured, so a leaf the removal handed the focus to hears the key after the offer. */
 	function onUndoKey(e: KeyboardEvent): void {
-		if (undoChord(e) !== 'undo' || !undo.accepts(e.target, rootEl)) return;
+		const chord = undoChord(e);
+		if (chord === 'redo' && undo.redo(e.target, rootEl)) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+		if (chord !== 'undo') return;
+		if (!undo.retrace(e.target, rootEl)) {
+			if (!undo.accepts(e.target, rootEl)) return;
+			undo.take();
+		}
 		e.preventDefault();
 		e.stopPropagation();
-		undo.take();
 	}
 	// ── Review (`review.svelte.ts`): the host's list, published to the tree ─────
 	// A field item's path resolves here, against the live card keys, as a diagnostic's does:
@@ -994,7 +1022,7 @@
 	type CardHandle = {
 		revealLeaf(key: string): void;
 		scrollIntoViewCard(block: ScrollLogicalPosition): void;
-		focusHeader(): void;
+		focusHeader(how?: FocusOptions): void;
 	};
 	let mainCard = $state<CardHandle | undefined>(undefined);
 	let cardRefs = $state<(CardHandle | undefined)[]>([]);
@@ -1269,7 +1297,21 @@
 			// Centred: the new card is the subject, and the neighbours it landed between
 			// are what say where it went.
 			const scrolled = scrollCardIntoView(id, 'center');
-			if (land) void landInCard(id, scrolled, from);
+			if (land) {
+				void landInCard(id, scrolled, from);
+				undo.record(
+					() => {
+						doc.removeCard(atIndex);
+						const gone = cardIds[atIndex]!;
+						arm.arm();
+						setCards(cardIds.filter((_, k) => k !== atIndex));
+						forget(gone);
+						bump('structure', gone, undefined, { op: 'remove', at: atIndex });
+						void focusAfterRemove(atIndex);
+					},
+					() => void addCard(atIndex, kind, true)
+				);
+			}
 			return id;
 		} catch (e) {
 			reportError(onError, {
@@ -1282,21 +1324,60 @@
 		}
 	}
 	/**
-	 * Focus the card the strip just added: its first field past the title, which a card can do
-	 * without, else its body, else its title.
+	 * Focus the card the strip just added: its title where the page prints one, so what is typed
+	 * next names it, else its first field, else its body.
 	 *
-	 * After the centring scroll has run rather than beside it: a control's `focus()`
-	 * takes the browser's own scroll, which cuts a smooth one short wherever it had
-	 * reached. A focus that went elsewhere while the scroll ran was the user's, and stays.
+	 * A title takes it as the centring scroll starts, without a scroll of its own, so nothing typed
+	 * in between is lost. A field takes it once that scroll has run: revealing one scrolls too, which
+	 * cuts a smooth scroll short. A focus that went elsewhere meanwhile was the user's, and stays.
 	 */
 	async function landInCard(
 		id: CardId,
 		scrolled: Promise<boolean>,
 		from: Element | null
 	): Promise<void> {
-		if (!(await scrolled) || !(await span.resumes(scrollSettled()))) return;
+		if (!(await scrolled)) return;
+		if (cardIndexOf(id) < 0) return;
+		const titled = headed.has(doc.card(cardIndexOf(id)).kind);
+		if (!titled && !(await span.resumes(scrollSettled()))) return;
 		const now = document.activeElement;
 		if (now !== from && now !== document.body) return;
+		const at = cardIndexOf(id);
+		if (at < 0) return;
+		if (titled) cardRefs[at]?.focusHeader({ preventScroll: true });
+		else await landPast(id);
+	}
+	/** Enter from a title: to the text the card holds, or its first field without one. */
+	function enterFromTitle(id: CardId): void {
+		const body = proseOf(id);
+		if (body) body.setCaretFirst();
+		else void landPast(id);
+	}
+	const ARROWS: Record<string, { side: -1 | 1; vertical: boolean }> = {
+		ArrowUp: { side: -1, vertical: true },
+		ArrowDown: { side: 1, vertical: true },
+		ArrowLeft: { side: -1, vertical: false },
+		ArrowRight: { side: 1, vertical: false }
+	};
+	/** An arrow at the edge of a title or a body goes on to the one before or after it, past the
+	 *  fields between, as Enter in a title does. */
+	function onArrow(e: KeyboardEvent): void {
+		const arrow = ARROWS[e.key];
+		if (!arrow || e.defaultPrevented || e.isComposing) return;
+		if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+		const at = (e.target as Element).closest('.ProseMirror');
+		const texts = (['main', ...cardIds] as CardId[])
+			.flatMap((id) => [proseOf(id, TITLE), proseOf(id)])
+			.filter((leaf) => leaf !== undefined);
+		const i = texts.findIndex((leaf) => at?.parentElement === leaf.el);
+		const next = i < 0 ? undefined : texts[i + arrow.side];
+		const x = next && texts[i]!.atEdge(arrow.side, arrow.vertical);
+		if (x === undefined) return;
+		e.preventDefault();
+		next!.arrive(arrow.side, arrow.vertical ? x : undefined);
+	}
+	/** Focus what card `id` holds past its title. */
+	async function landPast(id: CardId): Promise<void> {
 		const at = cardIndexOf(id);
 		const shown = model.cards[at];
 		if (!shown) return;
@@ -1323,7 +1404,15 @@
 		const from = cardIndexOf(id);
 		if (from < 0) return;
 		const to = from + dir;
-		if (to < 0 || to >= doc.cardCount) return;
+		if (!shiftCard(from, to)) return;
+		undo.record(
+			() => void shiftCard(to, from),
+			() => moveCardById(cardIds[from]!, dir)
+		);
+	}
+	function shiftCard(from: number, to: number): boolean {
+		if (to < 0 || to >= doc.cardCount) return false;
+		const id = cardIds[from]!;
 		const focused = document.activeElement;
 		const held = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
 		arm.arm();
@@ -1338,6 +1427,9 @@
 		// `nearest`: the card was already in view and only needs to stay there, so one
 		// that never left the viewport moves it not at all.
 		void scrollCardIntoView(id, 'nearest');
+		const shown = model.cards[to];
+		if (shown) told = merged.cardMoved(nameOf(shown), to + 1, cardIds.length);
+		return true;
 	}
 	/** Give the focus back to the control a move was made from. The reconcile reorders by
 	 *  re-inserting slots, and a re-inserted node loses the focus to the page's body with no
@@ -1346,6 +1438,10 @@
 		if (!(await span.resumes(tick()))) return;
 		if (el.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
 	}
+	/** A deleted card's place is taken by the next, its delete under the same finger, so a press
+	 *  this soon after a delete is the second half of a double tap. */
+	const DOUBLE_TAP_MS = 500;
+	let deletedAt = -Infinity;
 	function removeCardById(id: string): void {
 		const i = cardIndexOf(id);
 		if (i < 0) return;
@@ -1364,8 +1460,136 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), { card: true });
+		undo.offer(merged.undoDeleted(name), () => restoreCard(gone), {
+			card: true,
+			again: () => removeCardById(cardIds[i]!)
+		});
 		if (held) void focusAfterRemove(i);
+	}
+	/** The leaf of card `id`'s field or body, `main`'s under its own id. */
+	const proseOf = (id: CardId, field?: string) =>
+		leaves.prose(fieldKeyToString({ card: id === 'main' ? undefined : id, field }));
+	/** Card `at`, or `main` before the first. */
+	const cardAt = (at: number) => (at < 0 ? doc.main : doc.card(at));
+	/** Write card `at`'s body whole, its leaf reading it back outside its own history. */
+	function writeBody(at: number, content: Content): void {
+		doc.replace(at < 0 ? {} : { card: doc.cardId(at) }, content);
+		proseOf(cardIds[at] ?? 'main')?.applyExternal();
+	}
+	const bodyChanged = (at: number): void => proseChanged(at < 0 ? {} : { card: at });
+	/** Put the caret at `pos` in a prose leaf of card `id` once the tree has drawn it. */
+	async function caretIn(id: CardId, field: string | undefined, pos: number): Promise<void> {
+		if (!(await span.resumes(tick()))) return;
+		proseOf(id, field)?.setCaret(pos);
+	}
+	/** Start a section at the line `cut` names, holding the text under it, the caret going on to
+	 *  that text: Enter ended the title. A blank one takes the caret itself. */
+	function splitCard(id: CardId, cut: SectionCut): boolean {
+		const added = sections && startCard(id, sections, cut);
+		if (added) void landSplit(added, cut);
+		return !!added;
+	}
+	async function landSplit(id: CardId, cut: KindCut): Promise<void> {
+		if (!cut.title?.text.trim()) return caretIn(id, TITLE, 0);
+		if (await span.resumes(tick())) proseOf(id)?.setCaretFirst();
+	}
+	/** Start a card of a kind picked off the `#` menu, the caret going on to its title. */
+	function startKind(id: CardId, kind: string, cut: KindCut): boolean {
+		const from = document.activeElement;
+		const added = startCard(id, kind, cut);
+		if (!added) return false;
+		const scrolled = scrollCardIntoView(added, 'nearest');
+		if (headed.has(kind)) void caretIn(added, TITLE, 0);
+		else void landInCard(added, scrolled, from);
+		return true;
+	}
+	function startCard(id: CardId, kind: string, cut: KindCut): CardId | undefined {
+		const at = cardIndexOf(id);
+		if (at < 0 && id !== 'main') return undefined;
+		const seeded = quill.seedCard(kind, doc.seedOverlay(kind));
+		if (!seeded) return undefined;
+		const before = cardAt(at).body;
+		try {
+			writeBody(at, cut.before);
+			const { title = seeded.title, after = seeded.body } = cut;
+			doc.unchecked.insertCard({ ...seeded, title, body: after }, at + 1);
+		} catch (e) {
+			writeBody(at, before);
+			reportError(onError, {
+				code: 'card-op-failed',
+				severity: 'error',
+				message: `starting a ${kind} card failed: ${errorMessage(e)}`,
+				cause: e
+			});
+			return undefined;
+		}
+		const added = seq.next();
+		setCards([...cardIds.slice(0, at + 1), added, ...cardIds.slice(at + 1)]);
+		bump('structure', added, at + 1, { op: 'insert', at: at + 1 });
+		bodyChanged(at);
+		undo.offer(
+			'',
+			() => {
+				const gone = cardIds[at + 1];
+				if (gone === undefined) return;
+				doc.removeCard(at + 1);
+				setCards(cardIds.filter((x) => x !== gone));
+				forget(gone);
+				writeBody(at, cut.literal);
+				bump('structure', gone, undefined, { op: 'remove', at: at + 1 });
+				bodyChanged(at);
+				void caretIn(cardIds[at] ?? 'main', undefined, cut.caret);
+			},
+			{
+				standing: true,
+				quiet: true,
+				again: () => {
+					const back = startCard(cardIds[at] ?? 'main', kind, cut);
+					if (back) void caretIn(back, TITLE, 0);
+				}
+			}
+		);
+		return added;
+	}
+	/** What a move or a join did, for a screen reader: neither moves the focus somewhere that says. */
+	let told = $state('');
+	/** Take card `id` into the one before it, its title a paragraph. */
+	function joinCard(id: CardId): boolean {
+		const at = cardIndexOf(id);
+		if (at < 0 || Object.keys(model.cards[at]?.values ?? {}).some((name) => name !== TITLE))
+			return false;
+		const prev = cardIds[at - 1] ?? 'main';
+		const leaf = proseOf(prev);
+		if (!leaf) return false;
+		const card = doc.card(at);
+		const before = cardAt(at - 1).body;
+		const { content, caret } = leaf.joined(
+			card.title ?? { text: '', blocks: [{ id: 'b0', kind: 'para' }] },
+			card.body
+		);
+		doc.removeCard(at);
+		setCards(cardIds.filter((x) => x !== id));
+		forget(id);
+		writeBody(at - 1, content);
+		bump('structure', id, undefined, { op: 'remove', at });
+		bodyChanged(at - 1);
+		void caretIn(prev, undefined, caret);
+		told = merged.cardJoined;
+		undo.offer(
+			'',
+			() => {
+				const i = at - 1;
+				writeBody(i, before);
+				placeCardInto(doc, card, i + 1);
+				const back = seq.next();
+				setCards([...cardIds.slice(0, i + 1), back, ...cardIds.slice(i + 1)]);
+				bump('structure', back, i + 1, { op: 'insert', at: i + 1 });
+				bodyChanged(i);
+				void caretIn(back, TITLE, 0);
+			},
+			{ standing: true, quiet: true, again: () => void joinCard(cardIds[at]!) }
+		);
+		return true;
 	}
 	/** The removals not yet restored, each the place its step puts it back (`removed.ts`). */
 	const removed = removedCards<ReturnType<typeof doc.card>>();
@@ -1423,7 +1647,7 @@
 	async function focusAfterRemove(at: number): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
 		if (cardIds.length) cardRefs[Math.max(at - 1, 0)]?.focusHeader();
-		else rootEl?.querySelector<HTMLElement>('.qm-add-btn')?.focus();
+		else rootEl?.querySelector<HTMLElement>('.qm-add-kind')?.focus();
 		undo.hand(document.activeElement);
 	}
 	function retypeCardById(id: string, kind: string): void {
@@ -1532,7 +1756,22 @@
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
 			move: (dir: -1 | 1) => moveCardById(id, dir),
-			remove: () => removeCardById(id),
+			remove: (pressed: boolean) => {
+				const now = performance.now();
+				if (pressed && now - deletedAt < DOUBLE_TAP_MS) return;
+				deletedAt = now;
+				removeCardById(id);
+			},
+			split: (cut: SectionCut) => splitCard(id, cut),
+			get sectionName() {
+				return sections && offered.find((k) => k.id === sections)?.name;
+			},
+			get offered() {
+				return offered;
+			},
+			start: (kind: string, cut: KindCut) => startKind(id, kind, cut),
+			past: () => enterFromTitle(id),
+			join: () => joinCard(id),
 			retype: (kind: string) => retypeCardById(id, kind),
 			diagFor: (field?: string) => diagByKey.get(leafKey(field)),
 			enumAllowed: (field: string, value: string, steps?: readonly PathStep[]) =>
@@ -1574,7 +1813,8 @@
 			bodyGhost: hasBody
 				? resolveBodyGhost(
 						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ?? cardSchema?.body?.description,
+						merged.bodyPlaceholder?.({ cardId: id, kind, isMain }) ??
+							bodyInvitation(cardSchema?.body?.description),
 						merged.bodyGhost
 					)
 				: undefined,
@@ -2377,7 +2617,10 @@
 	onpointerdowncapture={onPick}
 	onfocusin={onArrive}
 	onfocusout={onLeave}
-	onkeydown={raiseGuidance}
+	onkeydown={(e) => {
+		onArrow(e);
+		raiseGuidance(e);
+	}}
 	ondragover={refuseFiles}
 	ondrop={refuseFiles}
 >
@@ -2453,7 +2696,10 @@
 		</div>
 	{/each}
 	{@render cardsAdded('end')}
-	{#if kinds.length}{@render seam(model.cards.length)}{/if}
+	{#if kinds.length}
+		<div class="qm-add-card qm-add-card-bare"></div>
+		{@render adds()}
+	{/if}
 	<ReviewCard
 		bind:this={answerCard}
 		id={reviewing.lit}
@@ -2468,6 +2714,7 @@
 		onAnswer={answerCurrent}
 	/>
 	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>
+	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->
 	<div class="qm-visually-hidden qm-diag-live" role="status">{spoken}</div>
@@ -2536,24 +2783,26 @@
 	{/if}
 {/snippet}
 
-<!-- The rule a card starts under, and on it the button that starts another there. The one past
- the last card is the append point, which a reader looks for rather than finds by position,
- so it alone says itself in words.
+<!-- The rule a card starts under, and on it the button that starts another there.
 
- The button is gated on the schema declaring a card kind, there being nothing to seed
+ With a mouse the button comes up as the pointer reaches the rule. Under a finger it stands where
+ `/` and `#` cannot start one, below a card with no body to type them in, and only there is it a
+ stop for Tab. It is gated on the schema declaring a card kind, there being nothing to seed
  otherwise. The rule is not, and nor is the card: a kind with no schema degrades to a
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
 {#snippet seam(atIndex: number)}
-	{@const marked = atIndex === model.cards.length}
 	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
-	<div class={['qm-add-card', { 'qm-add-card-marked': marked }]}>
+	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.main}
+	{@const bare = !!above?.hasBody}
+	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
 		{#if kinds.length === 1}
 			<button
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
+				tabindex={bare ? -1 : undefined}
 				aria-label={merged.addCard(only)}
-				onclick={() => addCard(atIndex, kinds[0], true)}>{@render addWords(marked, only)}</button
+				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
 		{:else if kinds.length}
 			<!-- Multi-kind add: pick the kind, then seed + insert. A menu rather than a
@@ -2564,10 +2813,12 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
-					aria-label={merged.addCard(only)}>{@render addWords(marked)}</DropdownMenu.Trigger
+					tabindex={bare ? -1 : undefined}
+					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
+						aria-label={merged.cardKindsLabel}
 						collisionBoundary={rootEl ?? []}
 						strategy="absolute"
 						sideOffset={spacePx(rootEl)}
@@ -2581,7 +2832,7 @@
 						     derivation, like FormatPopover and the enum listbox. The root is the
 						     flip's boundary for the reason it is theirs: it is the box that clips
 						     the surface where the consumer scrolls one. -->
-						<div class="qm-menu-surface" data-qm-root>
+						<div class="qm-menu-surface qm-kind-menu" data-qm-root>
 							{#each kinds as k (k)}
 								<DropdownMenu.Item class="qm-menu-item" onSelect={() => addPicked(atIndex, k)}
 									>{kindTitle(schemaOf(quill)[k], k)}</DropdownMenu.Item
@@ -2595,8 +2846,23 @@
 	</div>
 {/snippet}
 
-{#snippet addWords(marked: boolean, kind?: string)}
-	<Icon name="plus" />{#if marked}<span aria-hidden="true">{merged.addCard(kind)}</span>{/if}
+<!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
+ for these rather than finds them by position. Each shows what starts one from the keyboard, where
+ a document has a body to type it in. -->
+{#snippet adds()}
+	{@const typed = model.main.hasBody || offered.some((k) => k.body)}
+	<div class="qm-add-kinds">
+		{#each kinds as k (k)}
+			{@const kind = kindTitle(schemaOf(quill)[k], k)}
+			<button
+				type="button"
+				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
+				aria-label={merged.addCard(kind)}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '# ' : '+ '}{kind}</button
+			>
+		{/each}
+	</div>
 {/snippet}
 
 <style>
@@ -2608,7 +2874,7 @@
 	.qm-toast-slot {
 		position: sticky;
 		bottom: var(--_qm-space-3);
-		z-index: 2;
+		z-index: 3;
 		display: flex;
 		flex: var(--toast-room, 0 0 0);
 		justify-content: center;
@@ -2926,8 +3192,17 @@
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
-	/* A round of the page set on the rule, edged as the rule is. It rests in sight, being the
-	 one thing that says a card can start here.
+	.qm-add-card-bare {
+		min-height: 0;
+	}
+	.qm-card-slot > .qm-add-card-bare {
+		margin-block-end: var(--_qm-space);
+	}
+	.qm-kind-menu {
+		max-height: var(--bits-dropdown-menu-content-available-height);
+		overflow-y: auto;
+	}
+	/* A round of the page set on the rule, edged as the rule is.
 
 	 `:global`, because the multi-kind trigger is bits-ui's own element and a `class`
 	 passed to a primitive is a plain string that never picks up the scoping hash:
@@ -2952,17 +3227,63 @@
 		width: var(--_qm-glyph-control);
 		height: var(--_qm-glyph-control);
 	}
-	.qm-add-card-marked :global(.qm-add-btn) {
-		width: auto;
-		min-height: var(--_qm-tap-min);
-		padding-inline: var(--_qm-space-3);
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-	}
 	.qm-add-card :global(.qm-add-btn:hover),
 	.qm-add-card :global(.qm-add-btn[data-state='open']) {
 		border-color: var(--_qm-well-edge-active);
 		color: var(--_qm-ink);
+	}
+	@media (hover: hover) {
+		.qm-add-card::after {
+			content: '';
+			position: absolute;
+			inset-inline: 0;
+			inset-block: calc(50% - var(--_qm-space-3));
+		}
+		.qm-add-card :global(.qm-add-btn) {
+			z-index: 1;
+		}
+		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
+			border-color: transparent;
+			background: none;
+			color: transparent;
+		}
+		.qm-add-card-bare :global(.qm-add-btn) {
+			position: absolute;
+			inset-block-start: 50%;
+			translate: 0 -50%;
+		}
+	}
+	@media not (hover: hover) {
+		.qm-add-card-bare :global(.qm-add-btn) {
+			display: none;
+		}
+	}
+	/* No rule runs under these: a rule starts a card, and here there is none yet. */
+	/* The pills stand as tall under a finger as under a pointer, their targets overhanging, and
+	 the lines keep the targets apart. */
+	.qm-add-kinds {
+		--pill: calc(var(--_qm-space) * 7);
+		display: flex;
+		flex-wrap: wrap;
+		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-2);
+	}
+	.qm-add-kind {
+		display: inline-flex;
+		align-items: center;
+		max-width: 100%;
+		min-height: var(--pill);
+		padding: var(--_qm-space) var(--_qm-space-3);
+		border: var(--_qm-border-width) solid var(--_qm-divider);
+		font-size: var(--_qm-text-label);
+		font-weight: var(--_qm-weight-mid);
+		line-height: var(--_qm-leading-tight);
+		text-align: start;
+		overflow-wrap: anywhere;
+	}
+	@media (hover: hover) {
+		.qm-add-kind:hover {
+			border-color: var(--_qm-well-edge-active);
+		}
 	}
 	@media (forced-colors: active) {
 		.qm-add-card::before {

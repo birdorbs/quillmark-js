@@ -556,13 +556,13 @@ describe('the table NodeView', () => {
 		press(views[2], 'ArrowLeft');
 		expect(caret(field)).toBe(views[1]);
 		expect(views[1].state.selection.head).toBe(3);
-		// The table's ends stop it, and no arrow grows the table.
+		// Past the table's ends the caret is the text's, and no arrow grows the table.
 		at(views[0], 1);
 		press(views[0], 'ArrowLeft');
-		expect(caret(field)).toBe(views[0]);
+		expect(views).not.toContain(caret(field));
 		at(views[5], 3);
 		press(views[5], 'ArrowRight');
-		expect(caret(field)).toBe(views[5]);
+		expect(views).not.toContain(caret(field));
 		expect(leafProps(field).rows).toHaveLength(2);
 		field.destroy();
 	});

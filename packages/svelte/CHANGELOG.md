@@ -4,13 +4,39 @@
 
 ## Unreleased
 
-### Changed
+### New
 
-- **Boxes that share a row are as tall as the tallest**, where one whose value wrapped left its neighbour short. While a message stands under a box, the boxes of its group keep their own heights.
+- **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. A `# ` line stays text until Enter, which makes it a card where it says a kind's name, `# Finding`, or where the quill's one kind is a title and a body, and a heading anywhere else. The end of the line says which, `↵ Section` or `↵ Heading`. `## ` and `### ` are headings at their space, as before.
+- **`/` starts a card too.** The menu lists the quill's kinds first, with the `#`, `##` and `###` that type a card, a heading and a subheading. Picked on a heading, a kind makes a card of it and of the text under it.
+- **Backspace at the start of a card's title joins it to the text before**, where the card has no field filled in, and Enter in a title goes to the card's text.
+- **The arrow keys go on from a title to its text and from card to card**, and out of a table's last row or cell to the text beside it, where they stopped at each edge.
+- **Tab picks from the `#`, `/` and `@` menus**, as Enter does.
+- **⌘Z takes back a card's move and its adding**, as it does its deletion, and still does once what was typed since is undone.
+- **`strings.cardKindsLabel`** names the `#` menu to a screen reader, and `cardMoved` and `cardJoined` say what a move and a join did.
 
 ### Fixed
 
+- **An empty body invites with the first sentence of its kind's `body.description`**, not the whole of it.
+- **What is typed right after a card is added goes into its title**, where the first letters could be lost while the page scrolled to it.
+- **A `#` stays text once its menu is closed**, by Escape or a tap anywhere else, so a space after it starts no heading and no card.
+- **A double tap on a card's delete takes one card**, not the next as well.
+- **On a touch screen, the undo for a deleted card stays until the next edit**, where it went after six seconds.
+- **⇧⌘Z makes a card's add, move, cut, join or delete again** once ⌘Z took it back.
+- **A held title no longer flickers** as its card leaves the top of the pane, where it wraps or has its kind over it.
+- **Redo with nothing left to redo no longer undoes**, on a keyboard that sends ⇧⌘Z in lower case.
+- **High contrast shows the highlighted row of a menu** and the ring round a focused body.
+- **A held card title covers the lines of the list under it**, and the menu on a line between cards scrolls where it is taller than the room it has.
 - **A list's rows can be put in order with a finger.** Each row shows its handle at its start on a touch screen, with the text moved over to clear it, where it was 12px wide, drawn only on the row being typed in, and a drag on it scrolled the page. The row follows the finger, and letting go no longer opens the keyboard.
+
+### Changed
+
+- **A new card takes the focus at its title** where the page prints one.
+- **A card is added at the end from a button for each kind**, such as "# Finding" and "# Remark", in place of one button that opened a menu. The `+` on the line between two cards shows as the pointer reaches the line. On a touch screen it stands only under a card with no body, where `/` and `#` have nowhere to be typed.
+- **`strings.cardDelete` is "Delete" and `cardTitle` is "Title"**, and a card whose title is its kind's name says it once.
+- **A card's move and delete show with the pointer or the focus on it**, and always on a touch screen. A move with nowhere to go shows nothing.
+- **A title draws no tip**, and a name that never prints is lighter than one that does.
+- **Cards are lighter.** A title is a little smaller and closer to what it titles, and the kind over it shows only in a quill with more than one.
+- **Boxes that share a row are as tall as the tallest**, where one whose value wrapped left its neighbour short. While a message stands under a box, the boxes of its group keep their own heights.
 
 ## v0.60.0 - 2026-12-26
 

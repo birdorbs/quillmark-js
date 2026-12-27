@@ -20,12 +20,15 @@ export const stuckHeader: Attachment<HTMLElement> = (header) => {
 			'stuck' in header.dataset ? `${own + rest - header.offsetHeight}px` : '';
 	};
 	// A sticky box caught at the edge overlaps the line a pixel inside it, where one at rest
-	// under it never does; a box cut by the pane's foot is told apart by its top.
+	// under it never does; a box cut by the pane's foot is told apart by its top. Held, it is let
+	// go only by coming back down: the box it is held in is shorter, so its card leaves the edge
+	// with it sooner than at rest, and releasing it there would bring it back over the edge.
 	const observer = new IntersectionObserver(
 		([entry]) => {
 			const { rootBounds, boundingClientRect: at, isIntersecting } = entry;
-			const held = isIntersecting && !!rootBounds && at.top < rootBounds.top;
-			if (held === 'stuck' in header.dataset) return;
+			const was = 'stuck' in header.dataset;
+			const held = (isIntersecting || was) && !!rootBounds && at.top < rootBounds.top;
+			if (held === was) return;
 			if (held) {
 				rest = header.offsetHeight;
 				header.dataset.stuck = '';

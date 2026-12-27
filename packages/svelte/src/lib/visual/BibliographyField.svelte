@@ -547,6 +547,9 @@
 		min-height: var(--_qm-box-line);
 		margin-inline-start: calc(-1 * var(--_qm-space));
 	}
+	.qm-bib-foot > button {
+		font-weight: var(--_qm-weight-mid);
+	}
 	.qm-tile > .qm-bib-foot {
 		margin-inline-start: 0;
 		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));

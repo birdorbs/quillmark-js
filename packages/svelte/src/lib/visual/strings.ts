@@ -66,7 +66,7 @@ export interface VisualStrings
 	documentTitle: string;
 	/**
 	 * A card control's accessible name, the control's own word and the card it is on, by
-	 * the title the header shows: `Delete card, Findings`. An action alone stays the
+	 * the title the header shows: `Delete, Findings`. An action alone stays the
 	 * tooltip. Parametric, so word order stays the translator's.
 	 */
 	cardAction: (action: string, card: string) => string;
@@ -111,15 +111,20 @@ export interface VisualStrings
 	undoRemoved: (what: string) => string;
 	/** The same notice where a card went, the word its control's own: `Findings deleted`. */
 	undoDeleted: (what: string) => string;
+	/** Said to a screen reader once a card has moved, its place among the cards from 1. */
+	cardMoved: (card: string, place: number, count: number) => string;
+	/** Said to a screen reader once Backspace has taken a card into the text before it. */
+	cardJoined: string;
 	/** The toast's button, which puts it back. */
 	undoAction: string;
 
 	// ── The add affordance ────────────────────────────────────────────────────
-	/** The trailing strip's visible words and every strip's accessible name. Words alone,
-	 * as every add control's string is: the control draws its own `+`. `kind` is the title of
-	 * the one kind the schema declares; absent where there are several, whose names the menu
-	 * the control opens says. */
+	/** The accessible name of each control that adds a card. `kind` is the title of the kind it
+	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
+	 * menu of several. */
 	addCard: (kind: string | undefined) => string;
+	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
+	cardKindsLabel: string;
 
 	// ── Array control ─────────────────────────────────────────────────────────
 	/** A list's add chip: its words after the `+` the chip draws, and its accessible name. */
@@ -330,7 +335,7 @@ export interface VisualStrings
 	bodyGhost: string;
 	/**
 	 * Per-CARD wording, in place of {@link VisualStrings.bodyGhost}; `undefined`
-	 * takes the kind's `body.description`, the quill's own words for what the body
+	 * takes the first sentence of the kind's `body.description`, the quill's own words for what the body
 	 * holds, and then the flat ghost. A body `default:` outranks all three
 	 * (`resolveBodyGhost`). Pure and uncached ({@link BodyPlaceholder}).
 	 */
@@ -450,8 +455,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	...DEFAULT_LEAVE_STRINGS,
 	cardMoveUp: 'Move up',
 	cardMoveDown: 'Move down',
-	cardDelete: 'Delete card',
-	cardTitle: 'Card title',
+	cardDelete: 'Delete',
+	cardTitle: 'Title',
 	documentTitle: 'Document title',
 	cardAction: (action, card) => `${action}, ${card}`,
 	cardNumbered: (title, n) => `${title} ${n}`,
@@ -471,8 +476,11 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
 	undoDeleted: (what) => `${what} deleted`,
+	cardMoved: (card, place, count) => `${card} moved to ${place} of ${count}`,
+	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
 	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
+	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',

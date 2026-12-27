@@ -19,12 +19,21 @@
 // key is the only way back past the toast, and only until the next edit, so it never brings
 // back a card the user has since worked past.
 //
+// Where the pointer is a finger there may be no key, so a card's toast stands there until the
+// next edit and lapses from then.
+//
 // A standing step rides the same toast and the same key: the review answers since the
 // reader's last edit, which land outside every leaf's history. ⌘Z anywhere in the editor is
 // its, a text leaf's own included. Its restore is good against the document it was offered
 // over and no other, so the next edit drops it, toast and all. It is made by no edit, so it
 // holds a card's step it was offered over: taking the answer back leaves the card's the last
 // thing that happened again.
+//
+// Card steps are also kept in order, each with the document as it left it. Whenever the document
+// stands so again, the text written since undone in its own leaf, the step is the last thing that
+// happened and ⌘Z is its: a move, an add, a cut and a join come back one by one between the
+// leaves' own steps. A document changed any other way never stands so, and the step waits. ⇧⌘Z makes the
+// last one taken back again by the same measure.
 //
 // The key listens on the document, not on the surface: a removal by the pointer takes the
 // pressed button with it and leaves the focus on the page's body, which no keydown on the
@@ -43,6 +52,8 @@ export interface UndoOffer {
 	readonly notice: string;
 	/** Put back what the removal took. Runs at most once. */
 	readonly restore: () => void;
+	/** Make a card's step again once it is taken back, on the document as taking it back left it. */
+	readonly again?: () => void;
 }
 
 /** How a step is held past its toast. */
@@ -52,6 +63,7 @@ export interface Hold {
 	/** A card's step: the key's past its toast until the next edit, and no other card
 	 *  operation withdraws it. */
 	readonly card?: boolean;
+	readonly again?: () => void;
 	/** Held for the key alone, with no toast: a standing step whose way back is the key. */
 	readonly quiet?: boolean;
 	/** A review answer's step, standing: an answer is no edit, so it holds the card's step it
@@ -66,8 +78,18 @@ export interface StructuralUndo {
 	 *  a `hold`, the key stays the step's past its toast, until {@link settle}. Returns the
 	 *  offer, for {@link holds}. */
 	offer(notice: string, restore: () => void, hold?: Hold): UndoOffer;
+	/** Keep `restore` as the undo of the card step just made, for the key alone, leaving any offer
+	 *  as it is. It runs on the document as the step left it, so it may name places in it. */
+	record(restore: () => void, again?: () => void): void;
+	/** Run the latest card step where the document stands as that step left it and ⌘Z at `target`
+	 *  has no fresher step or text control of its own to answer. False when it did not. */
+	retrace(target: EventTarget | null, root: Element | undefined): boolean;
+	/** Make the card step last taken back again, where the document stands as taking it back left
+	 *  it. False when it did not. */
+	redo(target: EventTarget | null, root: Element | undefined): boolean;
 	/** An edit landed: a held step is no longer the last thing that happened. A standing one
-	 *  goes, toast and all; a card's keeps its toast until it lapses, but not the key past it. */
+	 *  goes, toast and all; a card's keeps its toast until it lapses, but not the key past it, and one waiting
+	 *  for an edit starts to lapse. */
 	settle(): void;
 	/** Name the control the removal handed the focus to. ⌘Z there is the offer's until the
 	 *  control takes an edit or the focus leaves it: the key that removed is the key that
@@ -77,7 +99,8 @@ export interface StructuralUndo {
 	 *  edit has landed since, and the target is the page's body, where a removal under the
 	 *  pointer leaves the focus, when this editor offered last on the page; the handed
 	 *  control; or a control under `root` that keeps no history of its own. A text control
-	 *  that is not the handed one keeps its key from a removal and gives it to a standing step.
+	 *  that is not the handed one keeps its key from a removal and gives it to a standing step;
+	 *  a card's removal it answers by {@link retrace}.
 	 *  The answers' step is the key's too at any target outside `root` but a text control, when
 	 *  this editor offered last. */
 	accepts(target: EventTarget | null, root: Element | undefined): boolean;
@@ -105,13 +128,21 @@ interface Held {
  *  editors with an offer standing, the key at the body is the one that offered last's. */
 let latest: object | undefined;
 
-export function createStructuralUndo(): StructuralUndo & { dispose(): void } {
+/** How many card steps are kept. */
+const KEPT = 50;
+
+/** `stands` reads the document whole, for telling whether it is as a step left it. */
+export function createStructuralUndo(
+	stands: () => string = () => ''
+): StructuralUndo & { dispose(): void } {
 	let current = $state.raw<UndoOffer | undefined>();
 	/** The held step no edit has landed since: the key's, on its toast or past it. */
 	let last: Held | undefined;
 	let handed: Element | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let paused = false;
+	/** The toast waits for the next edit before it starts to lapse. */
+	let waits = false;
 	const stop = (): void => {
 		if (timer !== undefined) clearTimeout(timer);
 		timer = undefined;
@@ -119,10 +150,12 @@ export function createStructuralUndo(): StructuralUndo & { dispose(): void } {
 	const lower = (): void => {
 		stop();
 		paused = false;
+		waits = false;
 		handed = undefined;
 		current = undefined;
 	};
 	const lapse = (): void => {
+		if (waits) return;
 		timer = setTimeout(lower, OFFER_MS);
 	};
 	const clear = (): void => {
@@ -133,25 +166,69 @@ export function createStructuralUndo(): StructuralUndo & { dispose(): void } {
 	const live = (): UndoOffer | undefined => current ?? last?.offer;
 	/** Whether `offer` is a card's step the key still holds. */
 	const cards = new WeakSet<UndoOffer>();
+	let steps: { offer: UndoOffer; left: string }[] = [];
+	const keep = (offer: UndoOffer): void => {
+		steps = [...steps.slice(1 - KEPT), { offer, left: stands() }];
+		undone = [];
+	};
+	/** The card steps taken back, each with the document as that left it. */
+	let undone: { offer: UndoOffer; left: string }[] = [];
+	const takeBack = (offer: UndoOffer): void => {
+		offer.restore();
+		if (offer.again) undone = [...undone, { offer, left: stands() }];
+	};
+	const hears = (target: EventTarget | null, root: Element | undefined): target is Element =>
+		target instanceof Element &&
+		!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+		(target === document.body ? latest === self : !!root?.contains(target));
 	const self: StructuralUndo & { dispose(): void } = {
 		get current() {
 			return current;
 		},
-		offer(notice, restore, { standing = false, card = false, quiet = false, answer = false } = {}) {
+		offer(
+			notice,
+			restore,
+			{ standing = false, card = false, quiet = false, answer = false, again } = {}
+		) {
 			const under = answer ? (last?.standing ? last.under : last) : undefined;
 			clear();
-			const offer = { notice, restore };
+			const offer = { notice, restore, again };
 			if (card) cards.add(offer);
+			if (card || (standing && !answer)) keep(offer);
 			if (standing || card) last = { offer, standing, answer, under };
 			latest = self;
 			if (quiet) return offer;
 			current = offer;
+			waits = card && !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 			lapse();
 			return offer;
+		},
+		record(restore, again) {
+			latest = self;
+			keep({ notice: '', restore, again });
+		},
+		retrace(target, root) {
+			const step = steps.at(-1);
+			if (!step || last?.answer || !hears(target, root) || stands() !== step.left) return false;
+			if (live() === step.offer) return self.take();
+			steps.pop();
+			takeBack(step.offer);
+			return true;
+		},
+		redo(target, root) {
+			const step = undone.at(-1);
+			if (!step || !hears(target, root) || stands() !== step.left) return false;
+			const rest = undone.slice(0, -1);
+			step.offer.again!();
+			undone = rest;
+			return true;
 		},
 		settle() {
 			if (last?.standing) clear();
 			else last = undefined;
+			if (!waits) return;
+			waits = false;
+			if (!paused) lapse();
 		},
 		hand(el) {
 			if (!current || !el) return;
@@ -193,7 +270,8 @@ export function createStructuralUndo(): StructuralUndo & { dispose(): void } {
 			const under = last?.standing && last.offer === offer ? last.under : undefined;
 			clear();
 			last = under;
-			offer.restore();
+			steps = steps.filter((s) => s.offer !== offer);
+			takeBack(offer);
 			return true;
 		},
 		withdraw() {
@@ -217,6 +295,9 @@ export function setStructuralUndo(undo: StructuralUndo): void {
 const NO_UNDO: StructuralUndo = {
 	current: undefined,
 	offer: (notice, restore) => ({ notice, restore }),
+	record() {},
+	retrace: () => false,
+	redo: () => false,
 	settle() {},
 	hand() {},
 	accepts: () => false,

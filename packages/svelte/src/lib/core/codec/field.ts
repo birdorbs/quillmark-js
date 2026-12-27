@@ -95,7 +95,20 @@ import { listPastePlugin } from './list-paste.js';
 import { markdownPastePlugin } from './markdown-paste.js';
 import { wordPastePlugin } from './word-paste.js';
 import { nestingPlugin } from './nesting.js';
-import { undoStepPlugin } from './undo.js';
+import { cutKind, cutSection, joinSection, type KindCut, type SectionCut } from './sections.js';
+import { hashPlugin } from './hash.js';
+import {
+	focusKind,
+	kindPlugin,
+	hashKept,
+	keptHashPlugin,
+	kindNamed,
+	pickKind,
+	type CardKind,
+	type KindHost,
+	type KindMenuState
+} from './kinds.js';
+import { redoOnly, undoStepPlugin } from './undo.js';
 import { tablePastePlugin } from './table-paste.js';
 import { tableCopyPlugin } from './table-copy.js';
 import { taskPlugin } from './tasks.js';
@@ -163,6 +176,18 @@ export interface CreateFieldOpts {
 	onHold?(held: boolean): void;
 	/** Suppress the markdown-shorthand input rules. */
 	noInputRules?: boolean;
+	/** Enter in a `# ` line just typed: true where the caller starts a card there, and the leaf
+	 *  then edits nothing. Absent or false leaves the line a heading (`hash.ts`). */
+	onSection?(cut: SectionCut): boolean;
+	/** The name of the kind {@link onSection} starts, where it starts one. */
+	sectionName?(): string | undefined;
+	/** The kinds of card `#` at the head of a paragraph offers, read live. Beside {@link onKinds} it
+	 *  mounts the menu (`kinds.ts`). */
+	cardKinds?: () => readonly CardKind[];
+	/** The `#` menu's live state, or `undefined` when it is closed. */
+	onKinds?(state: KindMenuState | undefined): void;
+	/** A kind picked off the menu: the caller starts a card of it, and the leaf edits nothing. */
+	onKind?(kind: string, cut: KindCut): boolean;
 	/**
 	 * The island chrome's wording, read live so a locale swap re-renders. Absent leaves the
 	 * package's English.
@@ -285,6 +310,15 @@ export interface FieldController {
 	/** Place the caret at the text nearest a viewport point, the point first brought inside
 	 *  the editable: a press in the margin around it lands where a press on its edge would. */
 	setCaretAt(x: number, y: number): void;
+	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
+	 *  over a table, a picture or a display equation the leaf begins with. */
+	setCaretFirst(): void;
+	/** Where an arrow toward `side` runs out of leaf at the caret, the caret's viewport x;
+	 *  `undefined` where the leaf has more on that side. `vertical` is an up or a down. */
+	atEdge(side: -1 | 1, vertical: boolean): number | undefined;
+	/** Take the caret an arrow toward `side` brings from the leaf before or after: at the near end,
+	 *  or on its line under the viewport `x`. */
+	arrive(side: -1 | 1, x?: number): void;
 	/**
 	 * External content change → re-hydrate this leaf (gated by reconcile), and re-evaluate its
 	 * hold against the value now stored. Where the hold stands, the difference lands as one
@@ -304,6 +338,9 @@ export interface FieldController {
 	focus(): void;
 	/** The current stored content for this addr (for tests / reconcile). */
 	getContent(): Content;
+	/** This body with a card's title and body after it, and the offset they start at; nothing is
+	 *  written (`sections.ts`). */
+	joined(title: Content, body: Content): { content: Content; caret: number };
 	/**
 	 * Insert an identity anchor `id` over content offsets `[pos, end)`, a point where `end` is
 	 * absent. It folds into the plugin's set and commits with the next change. The id is
@@ -352,6 +389,9 @@ export interface FieldController {
 	/** The same for the `@` menu's row `id`: the cursor onto it, and its pick. */
 	refFocus(id: string): void;
 	refPick(id: string): void;
+	/** The same for the `#` menu's kind `id`. */
+	kindFocus(id: string): void;
+	kindPick(id: string): void;
 	/** Redraw what the leaf's references say of themselves, their scope having moved. */
 	refreshRefs(): void;
 	/** The current PM selection as a content `{ from, to }` range (the boundary currency). */
@@ -674,6 +714,13 @@ export function heldAttributes(
 	};
 }
 
+const offsets = (anchors: readonly AnchorPos[], index: LineIndex): AnchorPos[] =>
+	anchors.map((a) => ({
+		id: a.id,
+		start: pmToOffset(index, a.start),
+		end: pmToOffset(index, a.end)
+	}));
+
 /** A plain leaf's value as the literal text its `text` field takes: a paragraph break a blank
  *  line and a hard break a lone `\n`, as the engine spells a `codec: "plain"` value. */
 function literalOf(rt: Content): string {
@@ -762,6 +809,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 
 	// The menu's report channel; the vocabulary is the codec's own constant (`slash.ts`).
 	const slash = block ? opts.onSlash : undefined;
+	const kinds = block && opts.onKinds ? opts.cardKinds : undefined;
 
 	const refs: Omit<RefHost, 'leaf'> | undefined =
 		holdsIslands(schema) && opts.refs
@@ -904,6 +952,27 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		// Seed anchor plugin positions in PM coords via a fresh index over pmDoc.
 		const seedIndex = buildLineIndex(pmDoc);
 		const seededAnchors = anchors.map((a) => toPM(seedIndex, a));
+		const kindHost = kinds && {
+			kinds,
+			start: (now: EditorState, kind: CardKind, was?: EditorState) =>
+				opts.onKind?.(kind.id, {
+					...cutKind(now, anchorsIn(now), kind),
+					...(was && {
+						literal: pmToContent(was.doc, anchorsIn(was)),
+						caret: pmToOffset(buildLineIndex(was.doc), was.selection.head)
+					})
+				}) ?? false
+		};
+		const onHash = (now: EditorState): boolean => {
+			if (now.selection.$from.depth !== 1) return false;
+			const kind = kindHost && kindNamed(now, kinds!());
+			if (kind) return kindHost.start(now, kind);
+			return opts.onSection?.(cutSection(now, readAnchors())) ?? false;
+		};
+		const hashMakes = (now: EditorState): string =>
+			(now.selection.$from.depth === 1 &&
+				((kindHost && kindNamed(now, kinds!())?.name) || opts.sectionName?.())) ||
+			(opts.slashStrings?.() ?? DEFAULT_SLASH_STRINGS).slashName('heading');
 		const built = EditorState.create({
 			doc: pmDoc,
 			plugins: proseLeafPlugins(schema, {
@@ -915,6 +984,9 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
+				onHash,
+				hashMakes,
+				cards: kindHost,
 				// Always installed, so a leaf that mounts without a ghost can still be
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
@@ -922,6 +994,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
+					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!), keptHashPlugin()] : []),
 					...(block && opts.attachments
 						? [imagePaste(opts.attachments, opts.onError), imageAltKeys(), imageLayout()]
 						: []),
@@ -1194,12 +1267,11 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	/** The plugin's anchors as content offsets, against `index` — which `dispatchTransaction`
 	 *  rebuilt over the new document before the commit this reads for. */
 	function readAnchors(): AnchorPos[] {
-		return heldAnchors().map((a) => ({
-			id: a.id,
-			start: pmToOffset(index, a.start),
-			end: pmToOffset(index, a.end)
-		}));
+		return offsets(heldAnchors(), index);
 	}
+	/** The anchors of a state the view does not hold. */
+	const anchorsIn = (state: EditorState): AnchorPos[] =>
+		offsets(anchorKey.getState(state)?.anchors ?? [], buildLineIndex(state.doc));
 
 	const controller: FieldController = {
 		el: container,
@@ -1213,6 +1285,43 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			// `preventScroll` and an unflagged landing leaves the caret off screen.
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
+		},
+		setCaretFirst(): void {
+			const { doc, schema: s } = view.state;
+			const start = Selection.atStart(doc);
+			const atom = start.$from.nodeAfter;
+			const block =
+				!(start instanceof TextSelection) ||
+				(start.$from.depth > 1 && start.$from.node(1).type === s.nodes.figure) ||
+				atom?.attrs.islandType === 'image' ||
+				(atom?.attrs.islandType === 'math' && atom.attrs.props?.display);
+			if (inline || held || !block) return controller.setCaret(0);
+			view.focus();
+			const tr = view.state.tr.insert(0, s.nodes.paragraph!.create());
+			view.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)).scrollIntoView());
+		},
+		atEdge(side: -1 | 1, vertical: boolean): number | undefined {
+			const { selection: sel, doc } = view.state;
+			let edge = side > 0 ? sel.$to : sel.$from;
+			if (sel instanceof TextSelection) {
+				const way = vertical ? (side > 0 ? 'down' : 'up') : side > 0 ? 'right' : 'left';
+				if (!sel.empty || !view.endOfTextblock(way)) return undefined;
+				edge = doc.resolve(side > 0 ? edge.after() : edge.before());
+			}
+			if (Selection.findFrom(edge, side)) return undefined;
+			return view.coordsAtPos(sel.head).left;
+		},
+		arrive(side: -1 | 1, x?: number): void {
+			const { doc } = view.state;
+			let to = side > 0 ? Selection.atStart(doc) : Selection.atEnd(doc);
+			if (x !== undefined && to instanceof TextSelection) {
+				const { top, bottom } = view.coordsAtPos(to.head);
+				const hit = view.posAtCoords({ left: x, top: (top + bottom) / 2 });
+				const $hit = hit && doc.resolve(hit.pos);
+				if ($hit?.sameParent(to.$head)) to = TextSelection.create(doc, $hit.pos);
+			}
+			view.focus();
+			view.dispatch(view.state.tr.setSelection(to).scrollIntoView());
 		},
 		setCaretAt(x: number, y: number): void {
 			const box = view.dom.getBoundingClientRect();
@@ -1250,6 +1359,15 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		},
 		getContent(): Content {
 			return readLeaf(reader, addr);
+		},
+		joined(title: Content, body: Content) {
+			return joinSection(
+				view.state.doc,
+				readAnchors(),
+				decode(title, schema),
+				decode(body, schema),
+				anchorsFromContent(body)
+			);
 		},
 		insertAnchor(id: string, pos: number, end: number = pos): void {
 			// A text field carries no anchors (§Inline mode), and a held one commits nothing.
@@ -1349,6 +1467,12 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		refPick(id: string): void {
 			if (referring) runRefRow(referring, id);
 		},
+		kindFocus(id: string): void {
+			if (kinds) focusKind(view, id);
+		},
+		kindPick(id: string): void {
+			if (kinds) pickKind(view, id);
+		},
 		refreshRefs(): void {
 			if (!refs) return;
 			for (const each of [view, ...nested]) each.setProps({});
@@ -1408,6 +1532,12 @@ export function proseLeafPlugins(
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
+		/** `hashPlugin`'s `start`. */
+		onHash?: (state: EditorState) => boolean;
+		/** What Enter makes of a `# ` line, by name (`hashPlugin`). */
+		hashMakes?: (state: EditorState) => string;
+		/** The kinds of card the slash menu starts. */
+		cards?: KindHost;
 		/** Read live: the ghost can move after mount and a re-hydration rebuilds this stack. */
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
@@ -1429,13 +1559,16 @@ export function proseLeafPlugins(
 	];
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings, opts.cards));
 	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))
 		list.push(leavePlugin(opts.leaveStrings ?? (() => DEFAULT_LEAVE_STRINGS)));
-	if (!opts.noInputRules) list.push(inputRulesPlugin(schema), undoRuleKeymap());
+	if (!opts.noInputRules) {
+		if (isBlockSchema(schema)) list.push(hashPlugin(opts.onHash, hashKept, opts.hashMakes));
+		list.push(inputRulesPlugin(schema), undoRuleKeymap());
+	}
 	if (holdsIslands(schema)) list.push(atomPlugin());
 	list.push(keymap(editorKeymap(schema, opts.inline)));
 	list.push(keymap(leafBaseKeymap));
@@ -1593,8 +1726,8 @@ function ghostPlugin(opts: {
 function editorKeymap(schema: Schema, inline: boolean): Record<string, Command> {
 	const map: Record<string, Command> = {
 		[FIELD_KEYS.undo]: undo,
-		[FIELD_KEYS.redo]: redo,
-		[FIELD_KEYS.redoAlt]: redo,
+		[FIELD_KEYS.redo]: redoOnly(redo),
+		[FIELD_KEYS.redoAlt]: redoOnly(redo),
 		...markKeymap(schema)
 	};
 	if (inline) {

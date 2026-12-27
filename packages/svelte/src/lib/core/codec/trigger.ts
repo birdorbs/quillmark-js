@@ -7,7 +7,13 @@
 // in the contenteditable, not a focus-taking listbox that would move the selection a pick is
 // measured against.
 import { keydownHandler } from 'prosemirror-keymap';
-import { Plugin, type EditorState, type PluginKey, type Transaction } from 'prosemirror-state';
+import {
+	Plugin,
+	type Command,
+	type EditorState,
+	type PluginKey,
+	type Transaction
+} from 'prosemirror-state';
 import type { EditorProps, EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { ISLAND_SLOT } from './islands.js';
@@ -128,6 +134,13 @@ export function triggerPlugin<T>(
 			dispatch?.(state.tr.setMeta(key, { op: 'index', index } satisfies TriggerMeta));
 			return true;
 		};
+	const take: Command = (state, _dispatch, view) => {
+		const menu = live(state);
+		if (!menu || !view) return false;
+		const { run, items } = menu;
+		trigger.pick(view, run, items[Math.min(run.index, items.length - 1)]!);
+		return true;
+	};
 	return new Plugin<TriggerRun | null>({
 		key,
 		state: {
@@ -160,13 +173,8 @@ export function triggerPlugin<T>(
 			handleKeyDown: keydownHandler({
 				ArrowDown: move(1),
 				ArrowUp: move(-1),
-				Enter: (state, _dispatch, view) => {
-					const menu = live(state);
-					if (!menu || !view) return false;
-					const { run, items } = menu;
-					trigger.pick(view, run, items[Math.min(run.index, items.length - 1)]!);
-					return true;
-				},
+				Enter: take,
+				Tab: take,
 				Escape: (state, _dispatch, view) => {
 					const menu = live(state);
 					if (!menu || !view) return false;
@@ -174,11 +182,18 @@ export function triggerPlugin<T>(
 					return true;
 				}
 			}),
+			// A press in the text closes the menu wherever it lands, the caret it is at included,
+			// where no selection change would end the run.
 			// A run belongs to a focused caret. A blur dispatches no transaction, so the run outlives
 			// it while the chrome's outside-press layer closes the menu; refocusing the same caret
 			// would leave the surface shut over keys it still claims. An item's own press never
 			// reaches here: the chrome swallows its `mousedown`.
 			handleDOMEvents: {
+				mousedown: (view) => {
+					const menu = live(view.state);
+					if (menu) dismiss(trigger, view, menu.run);
+					return false;
+				},
 				blur: (view) => {
 					const run = key.getState(view.state);
 					if (run) dismiss(trigger, view, run);
