@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v0.61.0 - 2026-12-27
+
 ### New
 
 - **`#` starts a card.** Typed at the start of a paragraph, it lists the kinds of card the quill declares, and picking one starts it there, with the rest of the line as its title and the text under it as its body. A `# ` line stays text until Enter, which makes it a card where it says a kind's name, `# Finding`, or where the quill's one kind is a title and a body, and a heading anywhere else. The end of the line says which, `↵ Section` or `↵ Heading`. `## ` and `### ` are headings at their space, as before.
