@@ -121,6 +121,7 @@
 	/* Under its label the switch tops out where a box would and is as tall as it is drawn.
 	 Centred in a box's height, it stood nearer the next field than its own label did. */
 	.qm-toggle-wrap.labelled {
+		align-self: start;
 		min-height: 0;
 	}
 	/* Under a finger the switch is the size a phone draws its own. */
