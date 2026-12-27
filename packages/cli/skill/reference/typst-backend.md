@@ -1,6 +1,6 @@
 # Write a plate
 
-<!-- birdorbs/quillmark 7b3cce6be7999313b98ac986ee96622a603997b6, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 0f5de9e29ba41320b92d106ff7fa0f33e1f853ac, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -323,7 +323,7 @@ Where a plate draws structure itself, such as its own list, it marks it with a h
 
 ## Document title
 
-A PDF's title is the render's `title` option, else the plate's `set document(title: ..)`, else the quill's `description`. To name each PDF by its document's title, where `main` declares `title:`:
+A PDF's title is the render's `title` option, else the plate's `set document(title: ..)`, else the quill's `description`. To name each PDF by its document's title, where `document` declares `title:`:
 
 ```typst
 #set document(title: qm.data.at("$title"))
@@ -333,4 +333,4 @@ A text field does as well: `qm.str(qm.data.subject)`. Print the title on the pag
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/7b3cce6be7999313b98ac986ee96622a603997b6/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/0f5de9e29ba41320b92d106ff7fa0f33e1f853ac/docs/migrations/index.md) names the new version.
