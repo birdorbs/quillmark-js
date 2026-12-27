@@ -61,7 +61,7 @@ npx quillmark render leave_request -o example.pdf
 
 ## Building a quill with Claude Code
 
-The `quillmark` plugin makes a quill from example documents or from a Typst template: [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/) installs it and says what to expect. Another agent can follow the same method, which `npx quillmark docs make-quill` prints.
+The `quillmark` plugin designs a quill for a new document, or makes one from example documents or a Typst template: [Build a quill with Claude Code](https://quillmark.dev/quills/claude-code/) installs it and says what to expect. Another agent can follow the same method, which `npx quillmark docs make-quill` and `npx quillmark docs design-quill` print.
 
 ## Running the app
 

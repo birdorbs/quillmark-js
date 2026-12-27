@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+### New
+
+- **`npx quillmark docs design-quill` designs a document nobody has an example of**: its fields, two or three directions to choose from, then the page. The Claude Code plugin runs it as `/quillmark:design-quill`.
+
+### Changed
+
+- **The guides a coding agent follows, `README` and `make-quill`, are shorter.**
+
 ## v0.212.0 - 2026-12-27
 
 ### New

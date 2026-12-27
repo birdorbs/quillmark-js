@@ -1,21 +1,27 @@
 # Building a quill
 
-Commands, the method, quillmark.dev's pages on quills and the app, and the PDF scripts, matched to the quillmark they ship in: `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one, with nothing installed. Run everything from the working directory, the one holding `quills/`; a new one needs nothing laid first. A quill built from example documents follows [make-quill.md](make-quill.md) (`npx quillmark docs make-quill`) with this page's commands; one that changes a finished quill follows §"Changing a finished quill"; one that wraps a Typst template follows [wrapping-typst-templates.md](reference/wrapping-typst-templates.md) (`npx quillmark docs wrapping-typst-templates`), with this page's layout, gate and `serve --watch`.
+Run everything from the directory holding `quills/`; a new one needs nothing laid first. `npx quillmark docs` lists the pages and `npx quillmark docs <page>` prints one.
+
+- From example documents: [make-quill](make-quill.md)
+- From an idea: [design-quill](design-quill.md)
+- From a Typst template: [wrapping-typst-templates](reference/wrapping-typst-templates.md)
+- A change to a finished quill: §"Changing a finished quill"
 
 ## Layout
 
-| Path                      | Holds                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `quills/<name>/0.1.0/`    | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
-| `design/<name>/source/`   | the example documents                                                                |
-| `design/<name>/fixtures/` | stress documents: minimal, maximal, each further example                             |
-| `design/<name>/compare/`  | renders                                                                              |
+| Path                        | Holds                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| `quills/<name>/0.1.0/`      | `Quill.yaml`, `plate.typ`, `assets/` (supplied art, and fonts under `assets/fonts/`) |
+| `design/<name>/source/`     | the example documents                                                                |
+| `design/<name>/fixtures/`   | stress documents: minimal, maximal, each further example                             |
+| `design/<name>/directions/` | rough designs to choose from                                                         |
+| `design/<name>/compare/`    | renders                                                                              |
 
-A new quill starts at `0.1.0`, as `init` and `adopt` write it, and every verb serves, builds and deploys it. Edit it in place until it is deployed; after that, a schema change is a new version directory.
+Edit `0.1.0` in place until it is deployed; after that, a schema change is a new version directory.
 
 ## Commands
 
-The scripts ship in this package's `skill/scripts/` and read and write PDFs with the pdf.js and pdf-lib quillmark carries, so they run from quillmark installed in the working directory. Install it once; a later `npm install` there removes it:
+The scripts run from quillmark installed in the working directory. A later `npm install` there removes it.
 
 ```sh
 npm install --no-save quillmark
@@ -47,25 +53,13 @@ npx quillmark serve --watch <name> --open  # the editor beside the page it print
 
 ## Changing a finished quill
 
-A copy from the gallery, or any quill that already renders, is edited where it stands.
-
-1. Render the example as it is, to compare with: `npx quillmark render <quill> -o before.png`.
-2. Find the part. A field is in `Quill.yaml` and is printed by `plate.typ`. A gallery quill's colors, type and layout are often in `packages/<kit>/lib.typ`, which `plate.typ` imports: edit the copy there.
-3. Render the example, the blank form, and a document for each state the example does not show, such as an invoice marked paid. Look at every page: `check` passes a page whose parts overlap.
+1. Render the example first, to compare with.
+2. A field is in `Quill.yaml` and is printed by `plate.typ`. A gallery quill's colors, type and layout are often in `packages/<kit>/lib.typ`: edit the copy there.
+3. Render the example, the blank form, and each state the example does not show, such as an invoice marked paid. Look at every page: `check` passes a page whose parts overlap.
 4. Run `npx quillmark check --strict`.
 
 ## Reading a comparison
 
-Offsets are render minus source: `+x` is too far right, `+y` too low.
-
-| Reported                                          | Fix                                                                  |
-| ------------------------------------------------- | -------------------------------------------------------------------- |
-| a shared offset                                   | the page margin, or where the first line starts                      |
-| `dy` growing down the page                        | the leading or the paragraph spacing                                 |
-| one line off and every later line off by the same | the space above that line                                            |
-| `dx` on some lines                                | that block's indent, alignment or width                              |
-| a line only in the source                         | the text width or the font wraps it elsewhere, or a field is missing |
-| fonts that differ                                 | carry the font, or report the stand-in; its lines will not pass      |
-| same start, different width                       | a typed run of spaces collapsed, or the tracking differs             |
+A shared offset is the margin, `dy` that grows down the page is the leading, and one step that later lines keep is the space above it. A line only in the source wraps elsewhere or is a missing field. Fonts that differ never pass: carry the font, or report the stand-in. A line that starts right but differs in width has a collapsed run of spaces or other tracking.
 
 A render warning that something `was ignored` means content was dropped from the page.
