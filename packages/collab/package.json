@@ -1,6 +1,6 @@
 {
 	"name": "@quillmark/collab",
-	"version": "0.11.0",
+	"version": "0.12.0",
 	"description": "Several people editing one Quillmark document at once, over Yjs.",
 	"type": "module",
 	"license": "Apache-2.0",
