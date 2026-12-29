@@ -281,6 +281,8 @@
 	   same reason — a crevice is darker than what surrounds it in a dark room too — so
 	   the cue means one thing whichever way the scale runs. Spent only on what floats. */
 	--_qm-lift: 0 0 12px color-mix(in oklab, #000 16%, transparent);
+	/* What a modal dialog lays over the page. Black in both schemes, as a shadow is. */
+	--_qm-scrim: rgb(0 0 0 / 0.4);
 	/* What a field casts on the page, the one other shadow: enough under the box to say
 	   it stands off a ground it is almost the tone of in light. Nothing inside a field
 	   casts it, so a list's rows read as one box. */

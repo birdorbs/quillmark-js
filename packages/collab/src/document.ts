@@ -24,6 +24,7 @@ import type {
 	QuillCardSchema
 } from '@quillmark/wasm';
 import {
+	BIBLIOGRAPHY,
 	BODY,
 	CARDS,
 	COMPANIONS,
@@ -41,7 +42,7 @@ import {
 } from './shape.js';
 import { inserts, project, type Projection } from './project.js';
 import { unrepaired } from './repaired.js';
-import { withoutAnchors, writeContent, type Mint } from './write.js';
+import { withoutAnchors, writeContent, writeText, type Mint } from './write.js';
 import { deltaOf, type Delta } from './delta.js';
 
 /** A change to the composable card list, by index, as the Document takes it. */
@@ -59,7 +60,8 @@ const DOCUMENT = 'document';
 export interface RemoteChange {
 	/** Card list operations, in the order they were applied. */
 	cards: CardOp[];
-	/** Cards, by their index after `cards`, whose kind, title or whole-value fields changed. */
+	/** Cards, by their index after `cards`, whose kind, title or whole-value fields changed. The
+	 *  document's bibliography counts as the document card's. */
 	fields: CardRef[];
 	/** Text and content fields that changed. A field revised in place carries the change its text
 	 *  took in the Document, which a host maps its selection through; one that landed whole
@@ -114,6 +116,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 	const reader = quill.reader(doc);
 	const schemas = quill.schema;
 	const order = ydoc.getArray<string>(CARDS);
+	const bibliography = ydoc.getText(BIBLIOGRAPHY);
 	let ids: string[] = [];
 	/** Each root's value as last synced, both sides agreeing: a push skips a field whose
 	 *  Document value still reads this. */
@@ -206,6 +209,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			for (const o of ops) applyOp(o);
 			if (!ops.length && doc.cardCount !== ids.length) realign();
 			for (const c of refs()) pushCard(c, renames);
+			if (!held.has(BIBLIOGRAPHY) && yBibliography() !== (doc.bibliography ?? ''))
+				writeText(bibliography, doc.bibliography ?? '');
 		}, origin);
 		const rewritten: Addr[] = [];
 		const reminted: { root: string; addr: Addr }[] = [];
@@ -412,6 +417,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 				if (arrived(map, field) === 'content' && hitRoot(contentRoot(name, field)))
 					pullField(c, field, change);
 		}
+		if (hit(BIBLIOGRAPHY)) pullBibliography(change);
 		writeBack(reminted, claims);
 		const session = ydoc.getMap<unknown>(SESSION).get('quill');
 		if (typeof session === 'string' && session !== doc.quillRef && !mismatchReported) {
@@ -419,6 +425,24 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			report(new Error(`the session is seeded under ${session}, the document is ${doc.quillRef}`));
 		}
 		return change;
+	}
+
+	/** The bibliography as Y holds it, blank text being none as the Document reads it. */
+	function yBibliography(): string {
+		const text = bibliography.toString();
+		return text.trim() ? text : '';
+	}
+	function pullBibliography(change: RemoteChange): void {
+		const text = yBibliography();
+		try {
+			const moved = text !== (doc.bibliography ?? '');
+			if (moved) doc.setBibliography(text || null);
+			held.delete(BIBLIOGRAPHY);
+			if (moved && !change.fields.includes(DOCUMENT)) change.fields.push(DOCUMENT);
+		} catch (e) {
+			held.add(BIBLIOGRAPHY);
+			report(e);
+		}
 	}
 
 	/** The Y ids of the cards `$cards` lists, each where it first stands. An entry that is no card

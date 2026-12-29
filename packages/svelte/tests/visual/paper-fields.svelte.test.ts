@@ -1,19 +1,17 @@
 // @vitest-environment jsdom
 // A paper's fields past its body: an array of `richtext` rows, each holding its equations and its
-// references through an edit, a split and a join, and a `bibliography`, whose lines a one-line
-// input would join.
+// references through an edit, a split and a join, and its bibliography, one line that opens a dialog.
 import { describe, it, expect, afterEach } from 'vitest';
 import { tick } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';
-import type { ReviewEvent } from '$lib/visual';
+import { proposalsBetween, type ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { field, mountEditor, press, settle, type, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
-const probe = () =>
-	quillFromYaml(`quill:
+const YAML = `quill:
   name: paper_fields
   version: 1.0.0
   backend: typst
@@ -22,13 +20,20 @@ typst:
   plate_file: plate.typ
 schema:
   document:
+    bibliography:
+      description: The works cited.
     fields:
       terms:
         type: array
         items:
           type: richtext
-      sources:
-        type: bibliography
+`;
+const probe = () => quillFromYaml(YAML);
+const cardsProbe = () =>
+	quillFromYaml(`${YAML}  section:
+    title:
+    body:
+    fields: {}
 `);
 
 function load(...terms: string[]): Document {
@@ -72,16 +77,19 @@ describe('a bibliography', () => {
 	const file = (name: string, text: string) =>
 		Object.assign(new File([text], name), { text: () => Promise.resolve(text) });
 
+	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-line')!;
+
 	function open(source?: string) {
 		const doc = load('One');
-		if (source !== undefined) doc.unchecked.storeField('sources', source);
+		if (source !== undefined) doc.setBibliography(source);
 		const { target } = mountEditor(probe(), doc);
-		const scope = field(target, 'Sources');
+		const scope = field(target, S.bibliographyLabel);
+		line(scope).click();
 		return {
 			scope,
-			stored: () => doc.getStored('sources'),
+			stored: () => doc.bibliography,
 			names: () =>
-				[...scope.querySelectorAll('.qm-bib-words')].map((n) =>
+				[...scope.querySelectorAll('.qm-bib-row .qm-bib-words')].map((n) =>
 					n.textContent!.replace(/\s+/g, ' ').trim()
 				),
 			button: (name: string) =>
@@ -100,7 +108,7 @@ describe('a bibliography', () => {
 	it('lists its works by name, and adds a pasted one after them', async () => {
 		const { scope, stored, names, button } = open(ROE);
 		expect(names()).toEqual(['Roe On Lines']);
-		button(S.arrayAddTo('Sources')).click();
+		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
 		paste(scope, DOE);
 		await settle();
@@ -115,7 +123,7 @@ describe('a bibliography', () => {
 		expect(stored()).toBe(added);
 		await choose(file('b.bib', DOE));
 		expect(stored()).toBe(added);
-		expect(scope.querySelector('[role="status"]')!.textContent).toBe(S.bibliographyHeld);
+		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyHeld);
 		press(scope.querySelector<HTMLElement>('.qm-bib-summary')!, 'z', { ctrlKey: true });
 		await tick();
 		expect(stored()).toBe(ROE);
@@ -147,7 +155,7 @@ describe('a bibliography', () => {
 
 	it('keeps what is typed in the box while the list changes around it', async () => {
 		const { scope, button, choose } = open(ROE);
-		button(S.arrayAddTo('Sources')).click();
+		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
 		type(box(scope), '@book{half');
 		rowAt(scope, 0).click();
@@ -196,17 +204,18 @@ describe('a bibliography', () => {
 
 	it('answers a proposal with a change to the list it shows', async () => {
 		const doc = load('One');
-		doc.unchecked.storeField('sources', ROE);
+		doc.setBibliography(ROE);
 		const events: ReviewEvent[] = [];
 		const { target } = mountEditor(probe(), doc, {
-			review: [{ id: 'p', field: doc.pathFor('sources'), before: ROE, after: `${ROE}\n\n${DOE}` }],
+			review: [{ id: 'p', field: 'document.bibliography', before: ROE, after: `${ROE}\n\n${DOE}` }],
 			onReview: (e) => events.push(e)
 		});
 		await settle();
-		const scope = field(target, 'Sources');
+		const scope = field(target, S.bibliographyLabel);
+		line(scope).click();
 		scope.querySelector<HTMLElement>('.qm-bib-remove')!.click();
 		await settle();
-		expect(doc.getStored('sources')).toBe(DOE);
+		expect(doc.bibliography).toBe(DOE);
 		expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
 		expect(events).toEqual([{ id: 'p', action: 'dismiss' }]);
 	});
@@ -218,16 +227,70 @@ describe('a bibliography', () => {
 					severity: 'warning',
 					code: 'bibliography::invalid',
 					message: 'Dropped one entry',
-					path: 'document.sources'
+					path: 'document.bibliography'
 				}
 			]
 		});
-		const scope = field(target, 'Sources');
+		const scope = field(target, S.bibliographyLabel);
 		const list = scope.querySelector('.qm-diag-list')!;
 		expect(list.textContent).toContain('Dropped one entry');
-		const box = scope.querySelector('textarea')!;
-		expect(box.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
-		expect(box.hasAttribute('aria-invalid')).toBe(false);
-		expect(box.hasAttribute('aria-errormessage')).toBe(false);
+		const at = line(scope);
+		expect(at.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
+		expect(at.hasAttribute('aria-invalid')).toBe(false);
+	});
+
+	it('names its works on one line, and opens on the box while it holds none', async () => {
+		const { scope, stored } = open();
+		expect(line(scope).textContent).toContain(S.bibliographyEmpty);
+		expect(document.activeElement).toBe(box(scope));
+		paste(scope, `${ROE}\n${DOE}`);
+		await settle();
+		expect(stored()).toBe(`${ROE}\n${DOE}\n`);
+		expect(line(scope).textContent).toMatch(/Roe; Two/);
+	});
+
+	it('adds a work typed in the box as it shuts, and keeps there what names none', async () => {
+		const { scope, stored, button } = open();
+		type(box(scope), 'refs.bib');
+		button(S.bibliographyDone).click();
+		await settle();
+		expect(scope.querySelector('dialog')!.open).toBe(false);
+		expect(stored()).toBeUndefined();
+		line(scope).click();
+		expect(box(scope).value).toBe('refs.bib');
+		type(box(scope), DOE);
+		button(S.bibliographyDone).click();
+		await settle();
+		expect(stored()).toBe(`${DOE}\n`);
+	});
+
+	it('leaves the cards behind the dialog to themselves on ⌘Z', async () => {
+		const q = cardsProbe();
+		const doc = load('One');
+		doc.setBibliography(ROE);
+		const { target, editor } = mountEditor(q, doc);
+		editor.insertCard('section');
+		await settle();
+		const scope = field(target, S.bibliographyLabel);
+		line(scope).click();
+		press(scope.querySelector<HTMLElement>('.qm-bib-summary')!, 'z', { ctrlKey: true });
+		await settle();
+		expect(doc.cardCount).toBe(1);
+	});
+
+	it('is the document’s own where an older field of its name is left', () => {
+		const doc = load('One');
+		doc.unchecked.storeField('bibliography', DOE);
+		const { target } = mountEditor(probe(), doc);
+		expect(line(field(target, S.bibliographyLabel)).textContent).toContain(S.bibliographyEmpty);
+	});
+
+	it('is proposed whole between two documents', () => {
+		const base = load('One');
+		const answer = base.clone();
+		answer.setBibliography(ROE);
+		expect(proposalsBetween(probe(), base, answer).items).toMatchObject([
+			{ field: 'document.bibliography', after: ROE }
+		]);
 	});
 });

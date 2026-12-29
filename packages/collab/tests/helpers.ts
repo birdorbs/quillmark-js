@@ -146,7 +146,11 @@ export function snapshot(doc: Document): string {
 		),
 		body: c.body
 	});
-	return canonical({ document: card(doc.documentCard), cards: doc.cards.map(card) });
+	return canonical({
+		document: card(doc.documentCard),
+		bibliography: doc.bibliography ?? null,
+		cards: doc.cards.map(card)
+	});
 }
 
 export { canonical };

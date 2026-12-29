@@ -3,7 +3,7 @@
 // schema refuses is refused here too and the document is left as it was.
 import type { Document, DocPathSeg, Quill, QuillFieldSchema, Resolved } from '@quillmark/wasm';
 import { core } from '../core/lifecycle.js';
-import { schemaOf, TITLE } from '../core/schema.js';
+import { BIBLIOGRAPHY, schemaOf, TITLE } from '../core/schema.js';
 import type { DocPath } from '../core/address.js';
 import type { Cell } from './model.js';
 
@@ -51,7 +51,14 @@ function routeOf(path: DocPath): Route | undefined {
 		return undefined;
 	}
 	const [head, field, ...rest] = segs;
-	const name = field?.seg === 'title' ? TITLE : field?.seg === 'field' ? field.name : undefined;
+	const name =
+		field?.seg === 'title'
+			? TITLE
+			: field?.seg === 'bibliography'
+				? BIBLIOGRAPHY
+				: field?.seg === 'field'
+					? field.name
+					: undefined;
 	if (!head || name === undefined) return undefined;
 	const steps: Step[] = [];
 	for (const seg of rest) {

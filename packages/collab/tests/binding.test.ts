@@ -298,6 +298,46 @@ describe('cards', () => {
 	});
 });
 
+describe('the bibliography', () => {
+	const ROE = '@book{roe, title = {On Lines}}';
+	const DOE = '@misc{doe, title = {Two}}';
+	const cited = () => {
+		const doc = example();
+		doc.setBibliography(`${ROE}\n`);
+		return doc;
+	};
+
+	it('keeps a work each of two clients added at once, and tells the host', () => {
+		const [a, b] = peers(2, cited);
+		a.doc.setBibliography(`${ROE}\n\n${DOE}\n`);
+		b.doc.setBibliography(`${ROE.replace('Lines', 'Edges 🎉')}\n`);
+		a.binding.push();
+		b.binding.push();
+		settle([a, b]);
+		for (const p of [a, b]) {
+			expect(p.doc.bibliography).toBe(`${ROE.replace('Lines', 'Edges 🎉')}\n\n${DOE}\n`);
+			expect(p.changes).toEqual([{ cards: [], fields: ['document'], content: [] }]);
+			expect(p.errors).toEqual([]);
+		}
+		a.doc.setBibliography(null);
+		a.binding.push();
+		settle([a, b]);
+		expect(b.doc.bibliography).toBeUndefined();
+	});
+
+	it('reaches a client that joins, and is read past an embed a peer put in it', () => {
+		const [a, b] = peers(2, cited);
+		b.ydoc.transact(() => b.ydoc.getText('$bibliography').insertEmbed(3, { x: 1 }));
+		settle([a, b]);
+		expect(a.doc.bibliography).toBe(`${ROE}\n`);
+		a.doc.setBibliography(DOE);
+		a.binding.push();
+		const late = quill().emptyDocument();
+		bindDocument({ doc: late, quill: quill(), ydoc: a.ydoc, leader: false });
+		expect(late.bibliography).toBe(DOE);
+	});
+});
+
 describe('a remote value the Document refuses', () => {
 	it('stays in Y as it is, and a local edit does not revert it', () => {
 		const [a, b] = peers(2, example);

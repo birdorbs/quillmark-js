@@ -36,14 +36,14 @@ import {
 } from './trigger.js';
 import { joinStep } from './undo.js';
 
-/** The document's bibliography, as the document card declares it. */
+/** The document's bibliography. */
 export interface Bibliography {
-	/** The field's title. */
+	/** What the editor calls it. */
 	title: string;
 	/** The BibTeX it holds, empty where it holds none. */
 	source: string;
-	/** Move the focus to the field. */
-	focus(): void;
+	/** Open it for a work to be added. */
+	open(): void;
 }
 
 /** What a leaf's references can name past its own content, and what the engine says of them. */
@@ -68,8 +68,8 @@ export interface RefStrings {
 	/** A bibliography entry's name, by its authors' family names and its year, either of which it
 	 *  may not give. */
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
-	/** The one row over an empty bibliography, by the field's title; a pick goes to the field. */
-	refNoEntries: (field: string) => string;
+	/** The one row over an empty bibliography, by its title; a pick opens it. */
+	refNoEntries: (title: string) => string;
 	/** What a reference to something of the document's own draws: its target's kind, and its caption,
 	 *  heading or TeX. */
 	refNamed: (kind: string, name: string) => string;
@@ -97,7 +97,7 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 		const who = more.length ? `${first} et al.` : second ? `${first} and ${second}` : first;
 		return [who, year].filter(Boolean).join(', ');
 	},
-	refNoEntries: (field) => `Paste BibTeX into ${field}`,
+	refNoEntries: (title) => `Paste BibTeX into ${title}`,
 	refNamed: (kind, name) => `${kind}: ${name}`,
 	refSentence: (who, within) => `${who} (${within})`,
 	refUnresolved: (key) => `Nothing in this document is named ${key}`
@@ -314,7 +314,7 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 		out.push({
 			id: 'none',
 			name: strings.refNoEntries(bibliography.title),
-			target: { focus: bibliography.focus }
+			target: { focus: bibliography.open }
 		});
 	// A name the query opens stands ahead of one it is only somewhere in, the order kept in each.
 	const q = folded(query);

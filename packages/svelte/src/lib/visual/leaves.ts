@@ -79,6 +79,8 @@ export interface FieldControl {
 	 * opened has drawn. Absent where {@link focusPath} is.
 	 */
 	openPath?(steps: readonly PathStep[]): Promise<void>;
+	/** Open the dialog the control edits its value in. Absent where the control has none. */
+	open?(): void;
 	readonly el: HTMLElement;
 }
 

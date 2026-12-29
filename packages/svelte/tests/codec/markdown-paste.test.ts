@@ -260,8 +260,7 @@ describe('equations, references and captions in a paste', () => {
 			quill: quill(),
 			addr: {},
 			container: mount(),
-			refs: () =>
-				bibliography ? { bibliography: { title: 'B', source: '', focus: () => {} } } : {}
+			refs: () => (bibliography ? { bibliography: { title: 'B', source: '', open: () => {} } } : {})
 		});
 		const view = viewOf(field);
 		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));

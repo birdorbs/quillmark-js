@@ -52,7 +52,6 @@
 		ghostDefault,
 		isContainer,
 		mayStayBlank,
-		takesLines,
 		optionalCell,
 		printedText,
 		renderedBoolean,
@@ -157,6 +156,9 @@
 	}: Props = $props();
 
 	const t = wording();
+	const label = $derived(
+		field.control === 'bibliography' ? t.strings.bibliographyLabel : field.label
+	);
 
 	// What an unset field shows of its `default:`: the resolved value (provenance,
 	// `source === 'default'`). `ghost` is the raw typed value (enum/number/boolean
@@ -299,13 +301,14 @@
 	let proseEl = $state<{ focus: () => void } | undefined>();
 	let dateEl = $state<{ focus: () => void } | undefined>();
 	let imageEl = $state<{ focus: () => void } | undefined>();
+	let bibliographyEl = $state<{ focus: () => void; open: () => void } | undefined>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
 	let variantEl = $state<Inside | undefined>();
 	let matrixEl = $state<Inside | undefined>();
 	const inside = (): Inside | undefined => arrayEl ?? objectEl ?? variantEl ?? matrixEl;
 	function focusControl(): void {
-		const owner = proseEl ?? dateEl ?? imageEl ?? inside();
+		const owner = proseEl ?? dateEl ?? imageEl ?? bibliographyEl ?? inside();
 		if (owner) return owner.focus();
 		document.getElementById(domIds.control)?.focus();
 	}
@@ -373,6 +376,7 @@
 			focus: focusControl,
 			focusPath: isContainer(field.control) ? focusPath : undefined,
 			openPath: isContainer(field.control) ? openPath : undefined,
+			open: field.control === 'bibliography' ? () => bibliographyEl?.open() : undefined,
 			get el() {
 				return inside()?.washBox?.() ?? wrapper;
 			}
@@ -456,7 +460,7 @@
 >
 	{#if !ownsLabel && !headed}
 		<FieldLabel
-			label={heading?.label ?? field.label}
+			label={heading?.label ?? label}
 			over={heading && { kind: heading.kind }}
 			controlId={labelable ? domIds.control : undefined}
 			id={domIds.label}
@@ -635,13 +639,15 @@
 					diagnostics={deep}
 					review={nestedReview}
 				/>
-			{:else if takesLines(field.schema)}
+			{:else if field.control === 'bibliography'}
 				<BibliographyField
+					bind:this={bibliographyEl}
 					value={display as string | undefined}
-					fallback={declared}
-					label={field.label}
+					{label}
 					id={domIds.control}
+					labelledBy={domIds.label}
 					{describedBy}
+					{diagnostics}
 					onCommit={answerOrCommit}
 				/>
 			{:else}

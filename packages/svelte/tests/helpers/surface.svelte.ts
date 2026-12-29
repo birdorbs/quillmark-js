@@ -24,7 +24,7 @@ import { example } from './fixtures.js';
 
 /**
  * What jsdom lacks and a mount reaches: scroll, animation (the arrival wash notes its host), caret
- * rects and pointer capture. Every mount calls it; `??=` keeps a file's own stub.
+ * rects, pointer capture and a dialog's opening. Every mount calls it; `??=` keeps a file's own stub.
  */
 export function stubLayout(): void {
 	Element.prototype.scrollIntoView ??= () => {};
@@ -35,6 +35,13 @@ export function stubLayout(): void {
 	};
 	Element.prototype.hasPointerCapture ??= () => false;
 	Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+		this.open = true;
+	};
+	HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+		this.open = false;
+		this.dispatchEvent(new Event('close'));
+	};
 	Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 }
 

@@ -31,7 +31,7 @@
 	}
 
 	const CONTROLS =
-		'[contenteditable="true"], input, textarea, button.qm-select, [role="switch"], [role="checkbox"], [role="spinbutton"]';
+		'[contenteditable="true"], input, textarea, button:is(.qm-select, .qm-bib-line), [role="switch"], [role="checkbox"], [role="spinbutton"]';
 
 	const listId = $props.id();
 
