@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- **On Quillmark 0.157, a document has one bibliography**, which a `Quill.yaml` declares as `bibliography:` under `document:` and a document holds as `$bibliography`. A quill with a field of `type: bibliography` is refused with the edit to make. [Move your quills and the documents that filled the field](https://quillmark.dev/migrations/0.156-to-0.157/) before you upgrade. Documents this version saves do not open in earlier ones.
+
 ### Fixed
 
 - **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.

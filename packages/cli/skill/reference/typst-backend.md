@@ -1,6 +1,6 @@
 # Write a plate
 
-<!-- birdorbs/quillmark 0f5de9e29ba41320b92d106ff7fa0f33e1f853ac, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 5ad790467f8b2fe33fa5fd44f5c5a32178ae1b7e, docs/quills/typst-backend.md, copied by scripts/references.mjs: change it there -->
 
 > Write a quill's Typst plate: read fields through the qm helper, print them so a click opens the field, and cover the blank form.
 
@@ -169,10 +169,12 @@ A body's figures, references, citations, footnotes, equations and tables are Typ
 #set math.equation(numbering: "(1)")
 
 #qm.data.at("$body", default: none)
-#if qm.data.references != none { bibliography(qm.data.references, style: "ieee") }
+#let works = qm.data.at("$bibliography")
+#if works != none { bibliography(works, style: "ieee") }
 ```
 
-- A [`bibliography` field](quill-yaml-reference.md#bibliography) arrives as `bytes`, or `none` where no entry reads. A citation whose bibliography the plate never draws prints as typed.
+- `$bibliography` is there where the quill declares [`bibliography:`](quill-yaml-reference.md#bibliography): `bytes`, or `none` where the document has none or no entry reads. A citation whose bibliography the plate never draws prints as typed.
+- A card's label, `# section :: Method {#sec:method}`, is on its title, so a [reference](markdown-syntax.md#references-and-citations) to the card finds the heading or figure the plate prints the title in and reads its number. Print the title once, from `card.at("$title")` or `qm.ink(card, "$title")`: words rebuilt from it, with `qm.str`, carry no label. A template's own `show ref` rule does not reach these references.
 - A figure holding a table is `kind: table`, a code block `kind: raw`, and an image `kind: image`. Restyle one with `#show figure.where(kind: raw): set figure(supplement: [Code])`.
 - Equations draw in the built-in Noto Sans Math. For another math font, bundle it and write `#show math.equation: set text(font: "Libertinus Math")`.
 
@@ -208,7 +210,7 @@ A footnote, float or `#place` is never claimed from outside. Put the `qm.region`
 
 ## Warn that a value does not fit
 
-A box of fixed size can shrink or cut off what it holds, and only the plate knows. `qm.warn(field, message)` says so: a render prints the message with the field it names, the app's editor shows it at the field, and the document still renders. `field` takes the addresses `qm.region` takes.
+A box of fixed size can shrink or cut off what it holds, and only the plate knows. `qm.warn(field, message)` says so: a render prints the message with the field it names, the app's editor shows it at the field, and the document still renders. `field` takes the addresses `qm.region` takes. The warning is content and fires only where it is placed, so a function joins it to the text it returns: `return qm.warn(..) + value`.
 
 ```typst
 #context {
@@ -269,7 +271,7 @@ An `image` field draws where the plate calls `qm.image`, with any named argument
 #figure(qm.image(qm.data, "photo", width: 100%), caption: [Site photo])
 ```
 
-`qm.image` gives `none` for an unanswered field or a missing attachment. An image whose field has no `alt` warns; `decorative: true` marks a logo or rule that needs none.
+`qm.image` gives `none` for an unanswered field or a missing attachment. An image with no `alt`, in its field or as an argument, warns; `decorative: true` marks a logo or rule that needs none.
 
 A markdown image in a `richtext` field names an attachment too. Alone in its paragraph it draws as a block, sized by the plate's `set image` rules. Beside text it is one em tall.
 
@@ -333,4 +335,4 @@ A text field does as well: `qm.str(qm.data.subject)`. Print the title on the pag
 
 ## Typst version
 
-Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/0f5de9e29ba41320b92d106ff7fa0f33e1f853ac/docs/migrations/index.md) names the new version.
+Plates compile against Typst 0.15, and a feature added after it fails to compile. A release that moves Typst to a new minor version is a breaking change, and its [migration guide](https://github.com/birdorbs/quillmark/blob/5ad790467f8b2fe33fa5fd44f5c5a32178ae1b7e/docs/migrations/index.md) names the new version.
