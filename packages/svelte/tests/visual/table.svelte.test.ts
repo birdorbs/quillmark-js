@@ -86,6 +86,80 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(rows(q, doc)[1].name).toBe('Jim Helvetica');
 	});
 
+	const removes = (t: HTMLElement) => [...t.querySelectorAll<HTMLElement>('.qm-remove')];
+	/** Three named rows, one more than the example. */
+	async function three(extra = {}) {
+		const doc = example(q);
+		const mounted = mountEditor(q, doc, extra);
+		const t = table(mounted.target);
+		press(nameCell(t, 1), 'Enter');
+		await settle();
+		typeLeaf(nameCell(t, 2), 'Kelly Kerning');
+		return { ...mounted, doc, t };
+	}
+	const pointer = (el: HTMLElement) => {
+		el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		el.click();
+	};
+	const undoKey = async (redo = false) => {
+		press(document.activeElement as HTMLElement, 'z', {
+			ctrlKey: true,
+			shiftKey: redo,
+			cancelable: true
+		});
+		await settle();
+	};
+
+	it('lands a remove on the remove of the row that took its place, and a redo of it there too', async () => {
+		const { t, doc } = await three();
+		removes(t)[1]!.click();
+		await settle();
+		expect(nameText(t, 1)).toBe('Kelly Kerning');
+		expect(document.activeElement).toBe(removes(t)[1]);
+
+		await undoKey();
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		// The caret's own moves leave the step's landing as it was.
+		nameCell(t, 0).focus();
+		await undoKey(true);
+		expect(rows(q, doc)).toHaveLength(2);
+		expect(document.activeElement).toBe(removes(t)[1]);
+
+		removes(t)[1]!.click();
+		await settle();
+		expect(document.activeElement).toBe(removes(t)[0]);
+		removes(t)[0]!.click();
+		await settle();
+		expect(document.activeElement).toBe(addChip(t));
+	});
+
+	it('goes back up the list on Backspace in an empty row, and on its redo', async () => {
+		const t = table(mountEditor(q, example(q)).target);
+		press(nameCell(t, 0), 'Enter');
+		await settle();
+		press(nameCell(t, 1), 'Backspace');
+		await settle();
+		expect(document.activeElement).toBe(nameCell(t, 0));
+		await undoKey();
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		await undoKey(true);
+		expect(document.activeElement).toBe(nameCell(t, 0));
+	});
+
+	it('names a row the focus landed in unmarked after a press, and marked after a key', async () => {
+		const { t, active } = await three();
+		pointer(removes(t)[0]!);
+		await settle();
+		expect(document.activeElement).toBe(removes(t)[0]);
+		expect(active.at(-1)).toMatchObject({ field: 'document.contributors[0]', unmarked: true });
+
+		// A key on the remove is the keyboard's: the row it moves is marked where it goes.
+		press(removes(t)[0]!, 'ArrowDown', { altKey: true });
+		await settle();
+		expect(active.at(-1)?.field).toBe('document.contributors[1]');
+		expect(active.at(-1)?.unmarked).toBeUndefined();
+	});
+
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);

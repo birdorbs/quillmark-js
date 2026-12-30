@@ -628,7 +628,10 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 			},
 			onActiveLeafChange(leaf) {
 				active = leaf?.field;
-				if (!disposed) opts.preview()?.markField?.(active && projection.toProjection(active));
+				if (!disposed) {
+					const marked = leaf?.unmarked ? undefined : active;
+					opts.preview()?.markField?.(marked && projection.toProjection(marked));
+				}
 			},
 			onFocusLeave() {
 				if (!disposed) opts.preview()?.markField?.(undefined);

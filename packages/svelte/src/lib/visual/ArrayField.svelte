@@ -139,6 +139,7 @@
 	import { splitDeep, unrouted, type DeepDiagnostic } from './diagnostics.js';
 	import { propertyDomIds } from './domid.js';
 	import { stepsTo, type LandingBox, type Subform } from './leaves.js';
+	import { landed } from '../core/landing.js';
 	import { reorder, reorderArm } from './motion.js';
 	import { rowDrag } from './rowdrag.svelte.js';
 	import Icon from './icons/Icon.svelte';
@@ -687,32 +688,39 @@
 		adding = true;
 		void focusAfterFlush(standingId);
 	}
-	/** Remove element `k`. Focus lands on the element before it, or on the one that
-	 *  slid into its place; on the add affordance once the list is empty, which is then
-	 *  the only thing left to hold it. Clicking the remove needs this as much as the key
-	 *  does: the button under the pointer is part of what it destroys. A table lands on
-	 *  the control the gesture came from: `column`, so Backspace keeps its column as
-	 *  Enter does, or the remove where `fromRemove` says one was pressed, which is
-	 *  pinned and so keeps the clip where the pointer left it, where the first cell
-	 *  would scroll the box back to its start on every press. A removal the user asked for
-	 *  by name, the remove's press or its key, is offered back on the editor's toast
-	 *  (`undo.svelte.ts`); Backspace on an empty element takes nothing worth offering.
-	 *  `land` off leaves the focus where it is. The standing row after a list of numbers
-	 *  is no element: its remove dismisses it and writes nothing. */
+	/** Remove element `k`. Focus lands on what took its place: the row below, the one above
+	 *  once the last has gone, and the add affordance once none is left. Clicking the remove
+	 *  needs this as much as the key does: the button under the pointer is part of what it
+	 *  destroys. `fromRemove`, a remove was pressed, lands on that row's remove, so the
+	 *  pointer, the focus and the next press name one row. `above` is Backspace on an empty
+	 *  element, which goes back up the list as joining two lines does, in a table keeping its
+	 *  `column`. A removal the user asked for by name, the remove's press or its key, is
+	 *  offered back on the editor's toast (`undo.svelte.ts`); Backspace on an empty element
+	 *  takes nothing worth offering. `land` off leaves the focus where it is. The standing row
+	 *  after a list of numbers is no element: its remove dismisses it and writes nothing. */
 	function remove(
 		k: number,
 		{
 			column,
 			fromRemove = false,
+			above = false,
 			offer = false,
 			land = true
-		}: { column?: string; fromRemove?: boolean; offer?: boolean; land?: boolean } = {}
+		}: {
+			column?: string;
+			fromRemove?: boolean;
+			above?: boolean;
+			offer?: boolean;
+			land?: boolean;
+		} = {}
 	): void {
 		if (k >= ids.length) {
 			adding = false;
 			void focusAfterFlush(undefined);
 			return;
 		}
+		// Safari focuses no button it clicks, and an undo puts the caret where the focus was.
+		if (fromRemove) focusRemove(ids[k]);
 		const [was, drewn] = [arr, ids.slice()];
 		const dropped = ids[k];
 		const name = rowName(k) ?? t.strings.elementItem(k + 1);
@@ -723,7 +731,12 @@
 		onCommit(values);
 		reshaped(was, drewn);
 		if (offer) removed(t.strings.undoRemoved(name));
-		if (land) void focusAfterFlush(next[Math.max(k - 1, 0)], column, fromRemove);
+		if (!land) return;
+		const to = next[above ? Math.max(k - 1, 0) : Math.min(k, next.length - 1)];
+		void (async () => {
+			await focusAfterFlush(to, column, fromRemove);
+			if (span.alive) landed(document.activeElement);
+		})();
 	}
 	/** A collapsed record's remove key, on its summary: the remove is out of the tab order,
 	 *  and the summary is a button, where the key edits nothing. */
@@ -754,8 +767,11 @@
 		reshaped(was, drewn);
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;
-			if (pressed instanceof HTMLElement && pressed.isConnected && rowEls[id]?.contains(pressed))
+			if (pressed instanceof HTMLElement && pressed.isConnected && rowEls[id]?.contains(pressed)) {
+				// A focus that never left reports nothing, and the row it names has moved.
+				if (pressed.matches('.qm-remove')) pressed.blur();
 				pressed.focus();
+			}
 		})();
 	}
 	/** Take the caret: the first element, or the add affordance when the list is empty;
@@ -842,6 +858,12 @@
 		if (!(await span.resumes(tick()))) return;
 		await objEls[id]?.openPath(rest);
 	}
+	/** Focus row `id`'s remove, without the focus scroll: a table's is pinned, so it is in view
+	 *  where it stands, and the scroll the browser would make is to its unpinned place at the
+	 *  row's end. */
+	function focusRemove(id: string): void {
+		rowEls[id]?.querySelector<HTMLElement>('.qm-remove')?.focus({ preventScroll: true });
+	}
 	/** Focus element `id` after the flush, never in the same tick: a mutation commits
 	 * the array by value, so the parent re-derives and the row does not exist until
 	 * then. `undefined` is the empty list: the add affordance. `column` is a table
@@ -857,12 +879,8 @@
 		if (!(await span.resumes(tick()))) return;
 		if (id === undefined) return focusEmpty();
 		// A pressed remove lands on a neighbour's rather than in its text, which would raise a
-		// phone's keyboard. Without the focus scroll: a table's is pinned, so it is in view where it
-		// stands, and the scroll the browser would make is to its unpinned place at the row's end.
-		if (fromRemove && (table || control !== 'object'))
-			return void rowEls[id]
-				?.querySelector<HTMLElement>('.qm-remove')
-				?.focus({ preventScroll: true });
+		// phone's keyboard.
+		if (fromRemove) return focusRemove(id);
 		if (table) {
 			const cells = cellEls[id];
 			if (column && cells) void cells.focusPath([column]);
@@ -934,7 +952,7 @@
 			// the emptiness test reads the state before this keystroke applies; so the
 			// press that empties an element never also removes it.
 			e.preventDefault();
-			remove(k, { column });
+			remove(k, { column, above: true });
 		}
 	}
 	/** The reorder's key, on the row so it answers from the summary, from any cell the
@@ -1730,11 +1748,15 @@
 		border-end-end-radius: var(--_qm-radius-inner);
 	}
 	/* Child combinators: a nested array shares this scope, and a row's hover is not its
-	 open subform's rows'. */
+	 open subform's rows'. A remove a press put the focus on brings nothing up, here and on
+	 the row's tone below (INVARIANTS §"A row is lit for what is true of it now"). */
 	.qm-array-row:hover > .qm-row-actions,
-	.qm-array-row:focus-within > .qm-row-actions,
+	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+		> .qm-row-actions,
 	.qm-array-row:hover > .qm-element-head > .qm-row-actions,
-	.qm-array-row:focus-within > .qm-element-head > .qm-row-actions {
+	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+		> .qm-element-head
+		> .qm-row-actions {
 		opacity: 1;
 	}
 	@media (hover: none) {
@@ -1746,6 +1768,11 @@
 		.qm-remove:hover:not(:disabled) {
 			background: var(--_qm-surface-hover);
 			color: var(--_qm-danger);
+		}
+	}
+	@media not (forced-colors: active) {
+		:global([data-qm-pointer]) .qm-remove:focus-visible {
+			outline: none;
 		}
 	}
 	/* The handle is a table grip's twin (prose.css §"One grip per line"): a pill carrying
@@ -1797,9 +1824,14 @@
 		height: var(--_qm-space-3);
 	}
 	.qm-array-row:hover > .qm-row-handle > .qm-row-handle-bar,
-	.qm-array-row:focus-within > .qm-row-handle > .qm-row-handle-bar,
+	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+		> .qm-row-handle
+		> .qm-row-handle-bar,
 	.qm-array-row:hover > .qm-element-head > .qm-row-handle > .qm-row-handle-bar,
-	.qm-array-row:focus-within > .qm-element-head > .qm-row-handle > .qm-row-handle-bar,
+	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+		> .qm-element-head
+		> .qm-row-handle
+		> .qm-row-handle-bar,
 	.qm-array-row.lifted > .qm-row-handle > .qm-row-handle-bar,
 	.qm-element.lifted > .qm-element-head > .qm-row-handle > .qm-row-handle-bar {
 		opacity: 1;
@@ -2011,9 +2043,15 @@
 	.qm-array-row.qm-array-table-row {
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-array-row.qm-array-table-row:focus-within {
+	.qm-array-row.qm-array-table-row:focus-within:not(
+			:global([data-qm-pointer] :has(.qm-remove:focus))
+		) {
 		--_slab: var(--_qm-surface-well);
 		background: var(--_qm-surface-well);
+	}
+	/* Over the slabs, which are planes of the row. */
+	.qm-array-row.qm-array-table-row::after {
+		z-index: 2;
 	}
 	@media (hover: hover) {
 		.qm-array-row.qm-array-table-row:hover {
@@ -2047,14 +2085,26 @@
 			opacity: 0;
 			transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 		}
-		.qm-array-table-row:is(:hover, :focus-within) > :global(.qm-object-bare .qm-select-chevron),
-		.qm-array-table-row:is(:hover, :focus-within)
+		.qm-array-table-row:is(
+				:hover,
+				:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+			)
+			> :global(.qm-object-bare .qm-select-chevron),
+		.qm-array-table-row:is(
+				:hover,
+				:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+			)
 			> :global(
 				.qm-object-bare
 					.qm-date:not(:has(.qm-date-segment:not([data-ghosted], [data-segment='literal'])))
 					.qm-date-segment
 			),
-		.qm-array-table-row:is(:hover, :focus-within) > .qm-remove > :global(svg) {
+		.qm-array-table-row:is(
+				:hover,
+				:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
+			)
+			> .qm-remove
+			> :global(svg) {
 			opacity: 1;
 		}
 	}

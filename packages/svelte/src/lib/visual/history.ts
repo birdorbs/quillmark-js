@@ -36,6 +36,14 @@ export interface Spot {
 	/** The way down to a row or a cell of the field. */
 	readonly steps?: readonly PathStep[];
 	readonly pos?: number;
+	/** The edit put the focus here itself, on what a redo of it lands on again. */
+	readonly landed?: Landed;
+}
+/** What holds the focus at a {@link Spot}: a control of the row `steps` names, by its selector, or
+ *  a cell of a table in the text. Neither is the place itself. */
+export interface Landed {
+	readonly control?: string;
+	readonly cell?: string;
 }
 
 /** One thing running a step does. */
@@ -146,7 +154,8 @@ export interface History {
 	/** Tie a side of the edit just made to its step, or to a step of its own where it changed
 	 *  nothing. */
 	tie(back: () => void, again: () => void): void;
-	/** The caret came to rest at `spot`, after the edit just made where there was one. */
+	/** The caret came to rest at `spot`, after the edit just made where there was one. Where the
+	 *  edit landed itself, that holds over wherever the caret goes next. */
 	rest(spot: Spot): void;
 	/** Take the latest step back, or forward with `redo`: with `within`, only one that is that
 	 *  field's alone. */
@@ -530,7 +539,7 @@ export function createHistory(
 		},
 		rest(spot) {
 			const top = done.at(-1);
-			if (top && latest) top.here = spot;
+			if (top && latest && (spot.landed || !top.here?.landed)) top.here = spot;
 		},
 		travel(redo, within) {
 			if (travelling) return undefined;
