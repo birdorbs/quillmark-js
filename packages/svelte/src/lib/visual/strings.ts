@@ -259,13 +259,12 @@ export interface VisualStrings
 	bibliographyForm: string;
 	/** The button that turns the form back into the box. */
 	bibliographyPaste: string;
-	/** The form's fields. */
+	/** The form's fields. `authors` shows how a name is written: one with no comma is an
+	 *  organization's. */
 	bibliographyFields: Record<keyof SourceFields, string>;
-	/** The ghost of the form's authors: how two people are written. */
-	bibliographyAuthorsGhost: string;
-	/** Under the form, where it gives no title. */
+	/** Under the form's title, where it gives none. */
 	bibliographyUntitled: string;
-	/** Under the form, where its year is none. */
+	/** Under the form's year, where it is none. */
 	bibliographyYear: string;
 	/** Under the box, where what was given is not BibTeX. */
 	bibliographyRefused: string;
@@ -561,12 +560,11 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	bibliographyPaste: 'Paste BibTeX',
 	bibliographyFields: {
 		title: 'Title',
-		authors: 'Authors',
+		authors: 'Authors (Roe, Ann; Doe, Ben)',
 		year: 'Year',
 		publisher: 'Publisher',
 		link: 'Link'
 	},
-	bibliographyAuthorsGhost: 'Roe, Ann; Doe, Ben',
 	bibliographyUntitled: 'Give the source a title.',
 	bibliographyYear: 'Give the year as four digits, or leave it blank.',
 	bibliographyRefused:

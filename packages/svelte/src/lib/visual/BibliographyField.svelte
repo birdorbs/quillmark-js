@@ -14,13 +14,15 @@
 <script lang="ts">
 	import './controls.css';
 	import { flushSync, tick, untrack } from 'svelte';
-	import type { Diagnostic } from '@quillmark/wasm';
+	import type { Diagnostic, QuillFieldSchema } from '@quillmark/wasm';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { bibParts, writeEntry, type BibPart, type SourceFields } from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
 	import { createLifespan } from '../core/teardown.js';
+	import type { DeepDiagnostic } from './diagnostics.js';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
+	import ObjectField from './ObjectField.svelte';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
@@ -148,16 +150,25 @@
 	let note = $state('');
 	/** The box is the form. */
 	let filling = $state(false);
-	const NO_FIELDS: SourceFields = { title: '', authors: '', year: '', publisher: '', link: '' };
-	const FIELDS = Object.keys(NO_FIELDS) as (keyof SourceFields)[];
-	let fields = $state({ ...NO_FIELDS });
-	let wrong = $state<keyof SourceFields>();
+	/** The form as an object's properties. The type is one no schema has, which draws the plain
+	 *  text input. */
+	const properties = $derived(
+		Object.fromEntries(
+			Object.entries(t.strings.bibliographyFields).map(([name, title]) => [
+				name,
+				{ type: 'line', title, ui: { compact: name !== 'title' && name !== 'authors' } }
+			])
+		) as unknown as Record<keyof SourceFields, QuillFieldSchema>
+	);
+	let fields = $state.raw<Partial<SourceFields>>({});
+	let wrong = $state.raw<DeepDiagnostic[]>([]);
 	const boxed = $derived(adding || !works.length);
 
 	let lineEl: HTMLButtonElement | undefined = $state();
 	let dialogEl: HTMLDialogElement | undefined = $state();
 	let root: HTMLElement | undefined = $state();
 	let boxEl: HTMLTextAreaElement | undefined = $state();
+	let formEl: ObjectField | undefined = $state();
 	let fileEl: HTMLInputElement | undefined = $state();
 	let addEl: HTMLButtonElement | undefined = $state();
 	let over = $state(false);
@@ -180,7 +191,7 @@
 		if (!dialogEl || shown) return;
 		flushSync(() => (shown = true));
 		dialogEl.showModal();
-		(boxEl ?? fieldEl('title') ?? rowButton(works[0]))?.focus();
+		(boxEl ?? formEl ?? rowButton(works[0]))?.focus();
 	}
 	/** Shut the dialog. A work typed in the box and not yet added is added; what names none waits
 	 *  in the box, as a form that is not done waits in its fields. */
@@ -192,7 +203,7 @@
 	function onShut(): void {
 		shown = false;
 		note = '';
-		wrong = undefined;
+		wrong = [];
 		unfolded.clear();
 		settle();
 	}
@@ -207,7 +218,7 @@
 		onCommit(blank(source) ? undefined : source);
 	}
 	/** Where the focus goes once what held it is gone. */
-	const rest = (): void => (addEl ?? boxEl ?? fieldEl('title') ?? lineEl)?.focus();
+	const rest = (): void => (addEl ?? boxEl ?? formEl ?? lineEl)?.focus();
 
 	// ── Adding ──────────────────────────────────────────────────────────────────
 	async function openBox(): Promise<void> {
@@ -219,33 +230,31 @@
 	async function closeBox(): Promise<void> {
 		adding = false;
 		filling = false;
-		fields = { ...NO_FIELDS };
-		wrong = undefined;
+		fields = {};
+		wrong = [];
 		typed = undefined;
 		note = '';
 		await tick();
 		if (shown) rest();
 	}
-	const fieldEl = (name: keyof SourceFields): HTMLElement | undefined | null =>
-		root?.querySelector<HTMLElement>(`[data-qm-source="${name}"]`);
 	/** Turn the box into the form, or back, what each holds kept. */
 	async function turn(): Promise<void> {
 		filling = !filling;
 		note = '';
-		wrong = undefined;
+		wrong = [];
 		await tick();
-		(fieldEl('title') ?? boxEl)?.focus();
+		(formEl ?? boxEl)?.focus();
 	}
 	/** Add the source the form holds. One it cannot write says what is missing. */
 	function addFields(): void {
-		const year = fields.year.trim();
-		wrong = blank(fields.title) ? 'title' : year && !/^\d{4}$/.test(year) ? 'year' : undefined;
-		if (wrong) {
-			note = wrong === 'title' ? t.strings.bibliographyUntitled : t.strings.bibliographyYear;
-			fieldEl(wrong)?.focus();
-			return;
-		}
-		commit([held.trimEnd(), writeEntry(fields, held)].filter(Boolean).join('\n\n') + '\n');
+		const source = { title: '', authors: '', year: '', publisher: '', link: '', ...fields };
+		const refuse = (name: keyof SourceFields, message: string): void => {
+			wrong = [{ steps: [name], diagnostic: { severity: 'error', message } }];
+			formEl?.focusPath([name]);
+		};
+		if (blank(source.title)) return refuse('title', t.strings.bibliographyUntitled);
+		if (!/^(\d{4})?$/.test(source.year.trim())) return refuse('year', t.strings.bibliographyYear);
+		commit([held.trimEnd(), writeEntry(source, held)].filter(Boolean).join('\n\n') + '\n');
 		void closeBox();
 		note = t.strings.bibliographyCite;
 	}
@@ -495,7 +504,21 @@
 		{/each}
 		{#if boxed}
 			<div class="qm-bib-box">
-				{#if filling}{@render form()}{:else}<textarea
+				{#if filling}<ObjectField
+						bind:this={formEl}
+						value={fields}
+						{properties}
+						flat
+						placed
+						idBase={`qm-${uid}-source`}
+						contentAt={() => undefined}
+						onCommit={(v) => {
+							fields = v;
+							wrong = [];
+						}}
+						onCellKey={onFieldKey}
+						diagnostics={wrong}
+					/>{:else}<textarea
 						bind:this={boxEl}
 						class="qm-input qm-focus-ring"
 						rows={works.length ? 4 : 10}
@@ -555,29 +578,6 @@
 			aria-label={t.strings.bibliographyFile}
 			onchange={chosen}
 		/>
-	</div>
-{/snippet}
-
-{#snippet form()}
-	<div class="qm-bib-form" role="group" aria-label={t.strings.bibliographyForm}>
-		{#each FIELDS as name (name)}
-			<label class={['qm-bib-field', { wide: name === 'title' || name === 'authors' }]}>
-				<span>{t.strings.bibliographyFields[name]}</span>
-				<input
-					class="qm-input qm-focus-ring"
-					type="text"
-					dir="auto"
-					autocomplete="off"
-					inputmode={name === 'year' ? 'numeric' : name === 'link' ? 'url' : undefined}
-					placeholder={name === 'authors' ? t.strings.bibliographyAuthorsGhost : undefined}
-					data-qm-source={name}
-					aria-invalid={wrong === name || undefined}
-					aria-describedby={wrong === name ? noteId : undefined}
-					bind:value={fields[name]}
-					onkeydown={onFieldKey}
-				/>
-			</label>
-		{/each}
 	</div>
 {/snippet}
 
@@ -744,33 +744,13 @@
 	}
 	/* Under 16px, iOS zooms the page to a box as it takes the caret. */
 	@media (pointer: coarse) {
-		.qm-bibliography :is(textarea, .qm-bib-field input) {
+		.qm-bibliography :is(textarea, .qm-bib-box :global(input)) {
 			font-size: var(--_qm-text-body);
 		}
 	}
 	.qm-tile > .qm-bib-box {
 		padding: var(--_qm-space-3);
 		padding-block-end: 0;
-	}
-	.qm-bib-form {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-		gap: var(--_qm-space-3);
-	}
-	.qm-bib-field {
-		display: flex;
-		flex-direction: column;
-		gap: var(--_qm-space);
-		min-width: 0;
-	}
-	.qm-bib-field.wide {
-		grid-column: 1 / -1;
-	}
-	.qm-bib-field > span {
-		font-size: var(--_qm-text-label);
-		font-weight: var(--_qm-weight-mid);
-		line-height: var(--_qm-leading-tight);
-		color: var(--_qm-ink-label);
 	}
 	/* A chip's words stand on the line the text over them starts on. */
 	.qm-bib-foot {

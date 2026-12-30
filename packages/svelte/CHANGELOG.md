@@ -7,7 +7,7 @@
 ### Breaking
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
-- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyFields`, `bibliographyAuthorsGhost`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
+- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 
 ### New

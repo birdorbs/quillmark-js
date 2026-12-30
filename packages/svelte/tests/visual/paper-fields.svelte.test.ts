@@ -268,7 +268,7 @@ describe('a bibliography', () => {
 	});
 
 	const fill = (scope: HTMLElement, name: string, text: string) =>
-		type(scope.querySelector<HTMLInputElement>(`[data-qm-source="${name}"]`)!, text);
+		type(scope.querySelector<HTMLInputElement>(`[data-qm-prop="${name}"] input`)!, text);
 
 	it('adds a source from the form after the works it holds, and says how to cite it', async () => {
 		const { scope, stored, names, button } = open(ROE);
@@ -278,11 +278,11 @@ describe('a bibliography', () => {
 		await settle();
 		fill(scope, 'title', 'Alone on the Rock');
 		fill(scope, 'authors', 'Petrel, Jo');
-		press(scope.querySelector<HTMLElement>('[data-qm-source="authors"]')!, 'Enter');
+		press(scope.querySelector<HTMLElement>('[data-qm-prop="authors"] input')!, 'Enter');
 		await settle();
 		expect(stored()!.startsWith(`${ROE}\n\n@`)).toBe(true);
 		expect(names()).toEqual(['Roe On Lines', 'Petrel Alone on the Rock']);
-		expect(scope.querySelector('.qm-bib-form')).toBeNull();
+		expect(scope.querySelector('.qm-object')).toBeNull();
 		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyCite);
 	});
 
@@ -293,17 +293,23 @@ describe('a bibliography', () => {
 		fill(scope, 'year', 'May 2023');
 		button(S.arrayAdd).click();
 		await settle();
-		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyUntitled);
+		expect(scope.querySelector('[data-qm-prop="title"] .qm-diag-line')!.textContent).toBe(
+			S.bibliographyUntitled
+		);
 		fill(scope, 'title', 'Survey');
+		await settle();
+		expect(scope.querySelector('.qm-diag-line')).toBeNull();
 		button(S.bibliographyDone).click();
 		await settle();
 		expect(stored()).toBeUndefined();
 		line(scope).click();
 		await settle();
-		expect(document.activeElement).toBe(scope.querySelector('[data-qm-source="title"]'));
+		expect(document.activeElement).toBe(scope.querySelector('[data-qm-prop="title"] input'));
 		button(S.arrayAdd).click();
 		await settle();
-		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyYear);
+		expect(scope.querySelector('[data-qm-prop="year"] .qm-diag-line')!.textContent).toBe(
+			S.bibliographyYear
+		);
 	});
 
 	it('leaves the cards behind the dialog to themselves on ⌘Z', async () => {
