@@ -15,13 +15,14 @@
 - **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own.
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
 
-- **A source with no BibTeX is added by a form.** **Fill in a form** in the References dialog takes a title, authors, a year, a publisher and a link, and writes the entry. Once a source is added, the dialog says how the text cites one.
+- **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
+- **A source with no BibTeX is added by a form.** **Fill in a form** in References takes a title, authors, a year, a publisher and a link, and writes the entry. Once a source is added, the list says how the text cites one.
 
 ### Changed
 
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
-- **The bibliography is one References line that opens its list in a dialog**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. Escape, **Done** or a press outside shuts the dialog, and the caret goes back to where it was.
+- **The bibliography is one References line that opens its list**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. The list opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
 - **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.

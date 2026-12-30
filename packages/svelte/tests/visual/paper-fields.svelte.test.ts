@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A paper's fields past its body: an array of `richtext` rows, each holding its equations and its
 // references through an edit, a split and a join, and its bibliography, one line that opens a dialog.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
 import type { Content, Document } from '@quillmark/wasm';
 import { proposalsBetween, type ReviewEvent } from '$lib/visual';
@@ -310,6 +310,93 @@ describe('a bibliography', () => {
 		expect(scope.querySelector('[data-qm-prop="year"] .qm-diag-line')!.textContent).toBe(
 			S.bibliographyYear
 		);
+	});
+
+	describe('beside the text', () => {
+		const dialog = HTMLDialogElement.prototype;
+		const own = {
+			show: dialog.show,
+			showPopover: dialog.showPopover,
+			hidePopover: dialog.hidePopover
+		};
+		beforeEach(() => {
+			Object.assign(dialog, {
+				show(this: HTMLDialogElement) {
+					this.open = true;
+				},
+				showPopover() {},
+				hidePopover() {}
+			});
+			vi.stubGlobal(
+				'ResizeObserver',
+				class {
+					observe() {}
+					disconnect() {}
+				}
+			);
+		});
+		afterEach(() => {
+			Object.assign(dialog, own);
+			vi.unstubAllGlobals();
+		});
+
+		async function openBeside(doc: Document, q = probe()) {
+			const box = document.createElement('div');
+			box.getBoundingClientRect = () => new DOMRect(700, 50, 300, 400);
+			Object.defineProperty(box, 'offsetWidth', { value: 300 });
+			document.body.append(box);
+			const mounted = mountEditor(q, doc, { beside: () => box });
+			const scope = field(mounted.target, S.bibliographyLabel);
+			const done = () =>
+				[...scope.querySelectorAll('button')].find(
+					(b) => b.textContent!.trim() === S.bibliographyDone
+				)!;
+			return { ...mounted, box, scope, done, pane: scope.querySelector('dialog')! };
+		}
+
+		it('stands over the host’s box, and gives the focus back to the text it was opened from', async () => {
+			const { target, box, scope, done, pane } = await openBeside(load('One'));
+			const text = rows(target)[0]!;
+			text.focus();
+			line(scope).click();
+			await settle();
+			expect(pane.open).toBe(true);
+			expect([pane.style.left, pane.style.top, pane.style.width, pane.style.height]).toEqual([
+				'700px',
+				'50px',
+				'300px',
+				'400px'
+			]);
+			expect(document.activeElement).toBe(scope.querySelector('textarea'));
+			done().click();
+			await settle();
+			expect(pane.open).toBe(false);
+			expect(document.activeElement).toBe(text);
+			box.remove();
+		});
+
+		it('takes the list’s steps alone on ⌘Z in it, and the document’s in the text', async () => {
+			const q = cardsProbe();
+			const doc = load('One');
+			doc.setBibliography(ROE);
+			const { target, editor, box, scope, pane } = await openBeside(doc, q);
+			editor.insertCard('section');
+			await settle();
+			line(scope).click();
+			await settle();
+			const row = scope.querySelector<HTMLElement>('.qm-bib-summary')!;
+			row.focus();
+			press(row, 'z', { ctrlKey: true });
+			await settle();
+			expect(doc.cardCount).toBe(1);
+			const text = rows(target)[0]!;
+			text.focus();
+			press(text, 'z', { ctrlKey: true });
+			await settle();
+			expect(doc.cardCount).toBe(0);
+			expect(pane.open).toBe(true);
+			box.remove();
+		});
 	});
 
 	it('leaves the cards behind the dialog to themselves on ⌘Z', async () => {

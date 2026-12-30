@@ -1,6 +1,6 @@
 <!--
  The document's bibliography: BibTeX source, drawn as one line that names the works in it and opens
- the list of them in a dialog. The list names each work as the `@` menu names it, and a row opens
+ the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list names each work as the `@` menu names it, and a row opens
  onto its entry's own text. A work comes in through a box under the list, which takes a paste, a
  file dropped on it or one chosen from the disk, and an empty list is that box alone. The box turns
  into a form for a source that has no BibTeX, which writes one new entry and edits none. The line
@@ -138,7 +138,9 @@
 			parts = cut(source, parts);
 			if (!shown || !isRestoring()) return;
 			void tick().then(() => {
-				if (shown && !dialogEl?.contains(document.activeElement)) rest();
+				const at = document.activeElement;
+				// Beside a pane the text may have the focus, and keeps it.
+				if (shown && !dialogEl?.contains(at) && (!pane || at === document.body)) rest();
 			});
 		});
 	});
@@ -192,7 +194,7 @@
 	export function open(): void {
 		if (!dialogEl) return;
 		if (!shown) {
-			const beside = papers?.beside();
+			const beside = 'showPopover' in dialogEl ? papers?.beside() : undefined;
 			flushSync(() => {
 				shown = true;
 				pane = !!beside;
