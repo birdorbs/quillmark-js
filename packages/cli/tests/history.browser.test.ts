@@ -66,26 +66,26 @@ const DRAWN = inPage(`
 
 const HELD = inPage(`
 	return {
-		open: by('history-menu-redo').checkVisibility(),
+		open: by('history-redo').checkVisibility(),
 		holds: holds(${JSON.stringify(TYPED)})
 	};
 `);
 
-it('redoes on a phone from the menu a hold on undo opens, the hold itself undoing nothing', async () => {
+it('redoes on a phone from the arrow a hold on undo drops, the hold itself undoing nothing', async () => {
 	await visit(await serveApp(await temp.collection()), PHONE, async (page) => {
 		await page.evaluate(AIM);
 		expect(await page.evaluate(DRAWN)).toEqual([true, false]);
 		await page.type(TYPED);
 		const undo = await page.evaluate<{ x: number; y: number }>(AT('history-undo'));
 		await page.click(undo, 700);
-		await page.evaluate(AT('history-menu-undo'));
 		expect(await page.evaluate(HELD), 'held').toEqual({ open: true, holds: true });
-		await page.click(await page.evaluate(AT('history-menu-undo')));
+		await page.click(undo);
 		await page.evaluate(AFTER(false));
 		expect(await page.evaluate(HELD), 'undone').toEqual({ open: false, holds: false });
 		await page.click(undo, 700);
-		await page.click(await page.evaluate(AT('history-menu-redo')));
+		await page.click(await page.evaluate(AT('history-redo')));
 		expect(await page.evaluate(AFTER(true)), 'redone').toMatchObject({ holds: true, caret: true });
+		expect(await page.evaluate(HELD), 'closed').toEqual({ open: false, holds: true });
 	});
 });
 

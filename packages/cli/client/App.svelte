@@ -270,15 +270,15 @@
 	let history = $state.raw({ canUndo: false, canRedo: false });
 	/** Undo or redo, on the form's pane, where the change is. */
 	function step(way: 'undo' | 'redo'): void {
-		if (turns?.matches(':popover-open')) turns.hidePopover();
+		if (redo?.matches(':popover-open')) redo.hidePopover();
 		shown = 1;
 		editorRef?.[way]();
 	}
 
-	/** Undo held opens both ways as a menu, which is a narrow head's only way to redo. */
-	let turns: HTMLElement | undefined = $state.raw();
+	/** Beside undo where the head is wide, and a popover a hold on undo drops where it is narrow. */
+	let redo: HTMLButtonElement | undefined = $state.raw();
 	let pressing: ReturnType<typeof setTimeout> | undefined;
-	/** Whether the press under way opened the menu, so its release is not also an undo. */
+	/** Whether the press under way dropped redo, so its release is not also an undo. */
 	let byPress = false;
 
 	function pressUndo(event: PointerEvent): void {
@@ -286,17 +286,17 @@
 		byPress = false;
 		clearTimeout(pressing);
 		pressing = setTimeout(() => {
+			if (!redo || redo.checkVisibility()) return;
 			byPress = true;
-			if (!turns?.matches(':popover-open')) turns?.showPopover();
+			redo.showPopover();
 		}, 450);
 	}
 
-	/** A finger that opened the menu can slide onto a row and lift there. */
+	/** A finger that dropped redo can slide onto it and lift there. */
 	function liftUndo(event: PointerEvent): void {
 		clearTimeout(pressing);
-		if (!byPress) return;
-		const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('button');
-		if (row && turns?.contains(row)) row.click();
+		if (byPress && redo?.contains(document.elementFromPoint(event.clientX, event.clientY)))
+			redo.click();
 	}
 
 	function tapUndo(event: MouseEvent): void {
@@ -304,13 +304,12 @@
 		if (!byPress && history.canUndo) step('undo');
 	}
 
-	function placeHistory(event: ToggleEvent): void {
+	function placeRedo(event: ToggleEvent): void {
 		byPress = event.newState === 'open';
-		if (!byPress || !turns) return;
-		const at = turns.previousElementSibling?.getBoundingClientRect();
-		if (!at) return;
-		turns.style.insetBlockStart = `${at.bottom}px`;
-		turns.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
+		const at = redo?.previousElementSibling?.getBoundingClientRect();
+		if (!byPress || !redo || !at) return;
+		redo.style.insetBlockStart = `${at.bottom}px`;
+		redo.style.insetInlineStart = `${at.left + (at.width - redo.offsetWidth) / 2}px`;
 	}
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
@@ -1374,19 +1373,6 @@
 />
 <svelte:document onvisibilitychange={hidden} />
 
-<!-- A press leaves the focus, and a phone's keyboard, where it was. -->
-{#snippet turnRow(way: 'undo' | 'redo', name: string, can: boolean)}
-	<button
-		class="qm-control"
-		type="button"
-		data-testid="history-menu-{way}"
-		disabled={!can}
-		onpointerdown={(e) => e.preventDefault()}
-		onmousedown={(e) => e.preventDefault()}
-		onclick={() => step(way)}>{name}</button
-	>
-{/snippet}
-
 {#snippet unopened(why: 'expired' | 'unopened')}
 	<span class="qm-status" data-testid="bad-link"
 		>{why === 'expired'
@@ -1520,7 +1506,8 @@
 		</span>
 		{#if open && !formless && touch.current}
 			<div class="history" role="group" aria-label="History">
-				<!-- Live while either way is, since a hold on it reaches both. -->
+				<!-- Live while either way is, since a hold on it reaches both. A press on
+				     either leaves the focus, and a phone's keyboard, where it was. -->
 				<button
 					class="qm-icon"
 					type="button"
@@ -1529,7 +1516,7 @@
 					aria-keyshortcuts="Meta+Z Control+Z"
 					aria-disabled={!history.canUndo}
 					data-testid="history-undo"
-					popovertarget="history-menu"
+					popovertarget="history-redo"
 					disabled={!history.canUndo && !history.canRedo}
 					onpointerdown={pressUndo}
 					onpointerup={liftUndo}
@@ -1542,16 +1529,6 @@
 						><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg
 					>
 				</button>
-				<div
-					class="qm-dropdown"
-					id="history-menu"
-					popover="auto"
-					bind:this={turns}
-					ontoggle={placeHistory}
-				>
-					{@render turnRow('undo', 'Undo', history.canUndo)}
-					{@render turnRow('redo', 'Redo', history.canRedo)}
-				</div>
 				<button
 					class="qm-icon"
 					type="button"
@@ -1559,6 +1536,10 @@
 					title="Redo"
 					aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
 					data-testid="history-redo"
+					id="history-redo"
+					popover="auto"
+					bind:this={redo}
+					ontoggle={placeRedo}
 					disabled={!history.canRedo}
 					onpointerdown={(e) => e.preventDefault()}
 					onmousedown={(e) => e.preventDefault()}
@@ -2078,7 +2059,7 @@
 		flex: none;
 	}
 
-	/* A hold on undo is the menu's, not the platform's selection, callout or scroll. */
+	/* A hold on undo is redo's, not the platform's selection, callout or scroll. */
 	.history > [data-testid='history-undo'] {
 		touch-action: none;
 		user-select: none;
@@ -2086,14 +2067,15 @@
 		-webkit-touch-callout: none;
 	}
 
-	.history .qm-dropdown .qm-control {
-		min-block-size: var(--qmh-tap);
-		padding-inline: var(--qmh-space-3);
+	.history > [aria-disabled='true']:not(:disabled) {
+		opacity: 0.3;
 	}
 
-	.history > [aria-disabled='true']:not(:disabled),
-	.history .qm-dropdown :disabled {
-		opacity: 0.3;
+	/* Every popover default taken back, so it stands in the row. */
+	.history > [popover] {
+		position: static;
+		inset: auto;
+		margin: 0;
 	}
 
 	.get {
@@ -2210,8 +2192,27 @@
 			display: none;
 		}
 
-		.history > [data-testid='history-redo'] {
+		.history > [popover] {
+			position: fixed;
+			margin-block-start: var(--qmh-space);
+			inline-size: var(--qmh-tap);
+			block-size: var(--qmh-tap);
+			border: var(--qmh-border-width) solid var(--qmh-border);
+			background: var(--qmh-surface);
+			box-shadow: var(--qmh-float);
+		}
+
+		.history > [popover]:not(:popover-open) {
 			display: none;
+		}
+
+		/* The arrow dims, not the plate it stands on. */
+		.history > [popover]:disabled {
+			opacity: 1;
+		}
+
+		.history > [popover]:disabled svg {
+			opacity: 0.3;
 		}
 
 		.get.shown {
