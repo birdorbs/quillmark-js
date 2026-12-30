@@ -43,9 +43,14 @@
 	cursor: pointer;
 }
 
-.qm-icon:hover,
+.qm-icon:hover:not(:disabled),
 .qm-icon[aria-expanded='true'] {
 	background: var(--qmh-surface-hover);
+}
+
+.qm-icon:disabled {
+	opacity: 0.3;
+	cursor: default;
 }
 
 /* The line icons every control here draws: a stroke in the control's ink. */

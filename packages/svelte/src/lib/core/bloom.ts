@@ -41,3 +41,20 @@ export function bloom(host: HTMLElement): Animation | undefined {
 	const duration = rungMs(rungStyle(host), '--_qm-bloom-dwell') ?? FALLBACK_MS;
 	return host.animate(reduced ? FRAMES_REDUCED : FRAMES, { duration, pseudoElement: WASH });
 }
+
+/** {@link bloom} over a block of a text, which has no box of its own to wash: its background,
+ *  animated without a write to the tree the text's view observes. */
+export function bloomText(block: HTMLElement): void {
+	if (typeof block.animate !== 'function') return;
+	const wash = 'var(--_qm-accent-wash)';
+	const duration = rungMs(rungStyle(block), '--_qm-bloom-dwell') ?? FALLBACK_MS;
+	block.animate(
+		[
+			{ backgroundColor: 'transparent', offset: 0, easing: 'ease-out' },
+			{ backgroundColor: wash, offset: 0.08 },
+			{ backgroundColor: wash, offset: 0.3, easing: 'ease-in' },
+			{ backgroundColor: 'transparent', offset: 1 }
+		],
+		{ duration }
+	);
+}

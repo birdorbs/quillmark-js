@@ -11,12 +11,14 @@ export interface Holding {
 	/** Its leaves in the order it draws them, a form control's with no view. */
 	leaves: readonly { key: string; view?: EditorView }[];
 	setLabel(label: string): boolean;
+	/** Run the write of a label to what a leaf holds. */
+	labels(write: () => boolean): boolean;
 }
 
 /** What `holdings` hold past the leaf `key`, in their order. */
 export function targetsAround(holdings: readonly Holding[], key: string): OutsideTarget[] {
 	const out: OutsideTarget[] = [];
-	for (const { card, kindName, leaves, setLabel } of holdings) {
+	for (const { card, kindName, leaves, setLabel, labels } of holdings) {
 		const at = leaves.findIndex((leaf) => leaf.key === key);
 		const own = (i: number) => (at < 0 ? undefined : i < at ? 'before' : 'after');
 		const title = card.title.trim();
@@ -43,7 +45,7 @@ export function targetsAround(holdings: readonly Holding[], key: string): Outsid
 					unnumbered,
 					own: own(i),
 					within: title || card.name,
-					...(view.editable && { setLabel: (to) => labelTarget(view, target, to) })
+					...(view.editable && { setLabel: (to) => labels(() => labelTarget(view, target, to)) })
 				});
 			}
 		});

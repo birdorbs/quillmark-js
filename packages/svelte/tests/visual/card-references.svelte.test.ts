@@ -4,7 +4,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { undo } from 'prosemirror-history';
 import { AllSelection, Selection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { DEFAULT_REF_STRINGS as S } from '$lib/core/codec';
@@ -87,6 +86,7 @@ async function open(markdown: string) {
 		viewOf(target.querySelectorAll<HTMLElement>('.qm-body-leaf .ProseMirror')[i + 1]!);
 	return {
 		doc,
+		editor,
 		target,
 		changes,
 		viewOf,
@@ -157,7 +157,7 @@ describe('a pick of another card’s', () => {
 		expect(drawn()).toEqual([S.refNamed(THEOREM, 'On Pythagoras')]);
 	});
 
-	it('labels what the card holds, past every label of the document, and an undo of either leaves the label', async () => {
+	it('labels what the card holds, past every label of the document', async () => {
 		const { at, doc, markdown, body } = await open(
 			PAPER.replace('Proof', 'Proof\n\n## Setup {#sec:setup}')
 		);
@@ -167,11 +167,46 @@ describe('a pick of another card’s', () => {
 		await settle();
 		expect(markdown(0)).toContain('## Setup {#sec:setup-2}');
 		expect(JSON.stringify(doc.card(1).body)).toContain('sec:setup-2');
-		undo(view.state, view.dispatch);
-		expect(JSON.stringify(doc.card(1).body)).not.toContain('sec:setup-2');
-		const other = body(0);
-		undo(other.state, other.dispatch);
-		expect(markdown(0)).toContain('{#sec:setup-2}');
+	});
+
+	it.each([
+		['a card', 0, 'pyth', 'theorem:pythagoras'],
+		['what a card holds', 2, 'setup', 'sec:setup']
+	])(
+		'is taken back with the label it gave %s, and made again with it',
+		async (_, from, query, label) => {
+			const { at, doc, editor } = await open(PAPER);
+			const view = await at(from, query);
+			const before = doc.toMarkdown();
+			press(view.dom, 'Enter');
+			await settle();
+			const after = doc.toMarkdown();
+			expect(after).toContain(`{#${label}}`);
+			expect(after).toContain(`@${label}`);
+			editor.undo();
+			await settle();
+			expect(doc.toMarkdown()).toBe(before);
+			expect(document.activeElement).toBe(view.dom);
+			editor.redo();
+			await settle();
+			expect(doc.toMarkdown()).toBe(after);
+			expect(document.activeElement).toBe(view.dom);
+		}
+	);
+
+	it('is undone leaving a heading its own steps to take back', async () => {
+		const { at, body, doc, editor } = await open(PAPER.replace('Nothing.', ''));
+		const start = doc.toMarkdown();
+		type(body(2), '## Aims');
+		await settle();
+		press((await at(0, 'aims')).dom, 'Enter');
+		await settle();
+		expect(doc.toMarkdown()).toContain('## Aims {#sec:aims}');
+		for (let i = 0; i < 8 && doc.toMarkdown() !== start; i++) {
+			editor.undo();
+			await settle();
+		}
+		expect(doc.toMarkdown()).toBe(start);
 	});
 });
 

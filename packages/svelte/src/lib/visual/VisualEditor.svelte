@@ -99,6 +99,14 @@
 	export function setKind(cardId: CardId, kind: string): void {
 		inner?.setKind(cardId, kind);
 	}
+	/** Take the last edit back, wherever in the document it was, and show it. */
+	export function undo(): void {
+		inner?.undo();
+	}
+	/** Make the last edit taken back again. */
+	export function redo(): void {
+		inner?.redo();
+	}
 	/** Re-read the prose leaf at `field` after the host changed it in the document, as one
 	 *  step outside its undo history; `delta` carries the caret. */
 	export function applyExternal(field: DocPath, delta?: Delta): void {

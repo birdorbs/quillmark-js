@@ -251,12 +251,25 @@
 
 	// Surface handles the workspace reaches the two surfaces through.
 	let editorRef:
-		| { setCaret(at: Landing): Promise<void>; focusField(field: DocPath): Promise<void> }
+		| {
+				setCaret(at: Landing): Promise<void>;
+				focusField(field: DocPath): Promise<void>;
+				undo(): void;
+				redo(): void;
+		  }
 		| undefined = $state.raw();
 	let previewRef: ReturnType<typeof Preview> | undefined = $state.raw();
 
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
+
+	/** What the head's arrows draw by. */
+	let history = $state.raw({ canUndo: false, canRedo: false });
+	/** Undo or redo, on the form's pane, where the change is. */
+	function step(way: 'undo' | 'redo'): void {
+		shown = 1;
+		editorRef?.[way]();
+	}
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
 	let menu: HTMLElement | undefined = $state.raw();
@@ -1319,6 +1332,24 @@
 />
 <svelte:document onvisibilitychange={hidden} />
 
+<!-- A press leaves the focus, and a phone's keyboard, where it was. -->
+{#snippet arrow(way: 'undo' | 'redo', name: string, can: boolean, d: string)}
+	<button
+		class="qm-icon"
+		type="button"
+		aria-label={name}
+		title={name}
+		aria-keyshortcuts={way === 'undo' ? 'Meta+Z Control+Z' : 'Meta+Shift+Z Control+Shift+Z'}
+		data-testid="history-{way}"
+		disabled={!can}
+		onpointerdown={(e) => e.preventDefault()}
+		onmousedown={(e) => e.preventDefault()}
+		onclick={() => step(way)}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path {d} /></svg>
+	</button>
+{/snippet}
+
 {#snippet unopened(why: 'expired' | 'unopened')}
 	<span class="qm-status" data-testid="bad-link"
 		>{why === 'expired'
@@ -1450,6 +1481,22 @@
 				>
 			{/if}
 		</span>
+		{#if open && !formless}
+			<div class="history" role="group" aria-label="History">
+				{@render arrow(
+					'undo',
+					'Undo',
+					history.canUndo,
+					'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'
+				)}
+				{@render arrow(
+					'redo',
+					'Redo',
+					history.canRedo,
+					'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'
+				)}
+			</div>
+		{/if}
 		{#if writes && open}
 			<!-- Narrow, the file the page is for stays one press away beside the finished page. -->
 			<button
@@ -1708,6 +1755,7 @@
 							onFocusLeave={() => open?.ws.editor.onFocusLeave()}
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
+							onHistory={(can) => (history = can)}
 							onError={handleSurfaceError}
 							onFieldErrors={(fields) => (marked = fields)}
 							{fonts}
@@ -1952,6 +2000,11 @@
 		background: var(--qmh-surface-hover);
 	}
 
+	.history {
+		display: flex;
+		flex: none;
+	}
+
 	.get {
 		display: none;
 	}
@@ -2013,6 +2066,10 @@
 			grid-template-columns: minmax(0, 1fr) auto auto;
 		}
 
+		.head:has(.history) {
+			grid-template-columns: minmax(0, 1fr) auto auto auto;
+		}
+
 		.site {
 			position: absolute;
 			inline-size: 1px;
@@ -2045,12 +2102,21 @@
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
 		}
 
+		.head:has(.docs):has(.history) {
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		}
+
 		.head:has(.get.shown) {
 			grid-template-columns: minmax(0, 1fr) auto auto auto;
 		}
 
 		.head:has(.docs):has(.get.shown) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+		}
+
+		/* The finished page takes the download in the arrows' place: there is nothing to undo on it. */
+		.head:has(.get.shown) > .history {
+			display: none;
 		}
 
 		.get.shown {

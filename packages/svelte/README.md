@@ -163,6 +163,12 @@ review = items;
 
 Accepting an item writes it to the document as if the writer had typed it, and undo takes it back. What the writer typed in the meantime is kept, and a proposal that meets it is marked as outdated. On a workspace, the preview shows the page with every open proposal applied, while saving and downloading read the document alone. Set the list when an answer arrives and clear it when the writer is done. To offer "undo everything", save `doc.toStored()` before you set it.
 
+## Undo
+
+⌘Z or Ctrl+Z anywhere in the editor takes back the writer's last edit, wherever in the document it was, and shows it. For a phone, draw two buttons: `editor.undo()` and `editor.redo()` do it, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own. A button that calls `preventDefault()` on `pointerdown` and `mousedown` leaves the caret, and the phone's keyboard, where they were.
+
+When several people edit, undo takes back only what this writer did. Report each change another writer makes with `applyExternal`, `applyCardOps` and `refresh`, as [`@quillmark/collab`](../collab) does. The history lasts as long as the component is mounted over one document.
+
 ## Papers
 
 A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert one and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
@@ -187,7 +193,7 @@ These have no setting:
 
 - The control drawn for each field type, the icons, and the DOM inside a component.
 - Keyboard shortcuts. `editorShortcuts()` lists them for a help screen.
-- Undo. It works per text field and per list, not across the whole document.
+- What one undo takes back, and how many are kept.
 
 [INVARIANTS](prose/INVARIANTS.md) records the reasons. If something you need is missing, [open an issue](https://github.com/birdorbs/quillmark/issues) that says what you are building.
 

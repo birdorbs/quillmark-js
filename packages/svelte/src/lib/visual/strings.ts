@@ -207,8 +207,7 @@ export interface VisualStrings
 	/** What a screen reader hears of a field whose `default:` is what prints. */
 	fieldDefault: string;
 	/** The button that unsets a field written over its `default:`; its accessible name
-	 *  is this word and then the field's label. Pressed, it reads {@link undoAction} until
-	 *  the field is edited or left. */
+	 *  is this word and then the field's label. */
 	fieldReset: string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────

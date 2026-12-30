@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, press, unmountAll } from '../helpers/surface.svelte.js';
+import { field, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import type { VisualEditorProps } from '$lib/visual/props';
 
@@ -147,5 +147,36 @@ describe('a day its month has', () => {
 		leave();
 		expect(doc.getStored('due')).toBe(saved);
 		expect(said(dated)).toBeUndefined();
+	});
+});
+
+describe('undo in a date', () => {
+	it.each(['', 'due: 2025-12-25'])(
+		'takes a written date off the screen too, over "%s"',
+		async (line) => {
+			const { target, dated, doc } = open(line);
+			const [was, stored] = [drawn(dated), doc.getStored('due')];
+			typeDate(dated, '02032026');
+			flushSync();
+			expect(doc.getStored('due')).toBe('2026-02-03');
+			for (let n = 0; n < 8 && doc.getStored('due') !== stored; n++) {
+				press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, cancelable: true });
+				await settle();
+			}
+			expect(doc.getStored('due')).toBe(stored);
+			expect(drawn(dated)).toBe(was);
+			expect(target.contains(document.activeElement)).toBe(true);
+		}
+	);
+
+	it('takes back a date half typed before anything written', async () => {
+		const { dated, doc } = open();
+		const was = drawn(dated);
+		typeDate(dated, '0203');
+		expect(drawn(dated)).not.toBe(was);
+		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, cancelable: true });
+		await settle();
+		expect(drawn(dated)).toBe(was);
+		expect(doc.getStored('due')).toBeUndefined();
 	});
 });

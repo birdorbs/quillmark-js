@@ -34,7 +34,7 @@ import {
 	type Trigger,
 	type TriggerRun
 } from './trigger.js';
-import { joinStep } from './undo.js';
+import { joinStep, pairStep } from './undo.js';
 
 /** The document's bibliography. */
 export interface Bibliography {
@@ -281,7 +281,7 @@ function setLabel(tr: Transaction, { pos }: Target, label: string): void {
 }
 
 /** Give `target` of `view` a label for a reference written elsewhere, and whether it took. No step
- *  of the view's history: undone there, it would leave that reference naming nothing. */
+ *  of the view's own history, where undone alone it would leave that reference naming nothing. */
 export function labelTarget(view: EditorView, target: Target, label: string): boolean {
 	const tr = view.state.tr;
 	setLabel(tr, target, label);
@@ -485,8 +485,17 @@ function trigger(host: RefHost): Trigger<RefRow> {
 			const key = at.label ?? labelFor(heldLabels(host, leaf.state.doc), at);
 			const props = { items: [{ key }] };
 			if (isOutside(at)) {
-				if (at.label === undefined && !at.setLabel?.(key)) return;
-				land(placeRef(view.state.tr, run.from, to, props));
+				// The label and the reference are one step of a history that spans the leaves.
+				const joined = at.label === undefined;
+				if (joined) {
+					let took = false;
+					const write = () => void (took = !!at.setLabel?.(key));
+					if (run.typed) write();
+					else joinStep(write);
+					if (!took) return;
+				}
+				const tr = placeRef(view.state.tr, run.from, to, props);
+				land(tr, () => (joined ? pairStep(() => view.dispatch(tr)) : view.dispatch(tr)));
 				return;
 			}
 			if (leaf === view) {

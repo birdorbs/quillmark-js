@@ -285,7 +285,6 @@ describe('an open matrix', () => {
 		await settle();
 		expect(stored(doc)).toEqual(before);
 		expect(addedTitles(m)).toEqual(['A', 'B']);
-		expect((document.activeElement as HTMLInputElement).value).toBe('A');
 		expect(mounted.errors).toHaveLength(0);
 	});
 

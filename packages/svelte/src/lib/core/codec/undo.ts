@@ -14,6 +14,21 @@ import { isRemote } from './remote.js';
 export const TYPING = 'qmTyping';
 
 let joining = false;
+let pairing = false;
+
+/** Run `dispatch` as the second half of a gesture the first half of which landed in another
+ *  leaf, for a history that spans them. */
+export function pairStep(dispatch: () => void): void {
+	pairing = true;
+	try {
+		dispatch();
+	} finally {
+		pairing = false;
+	}
+}
+
+/** Whether the transaction landing now belongs to the step before it. */
+export const joinsStep = (): boolean => joining || pairing;
 
 /** Run `dispatch` with every transaction it lands in a leaf joined to that leaf's last
  *  undo step, as one a plugin appended to it is: neither history's delay nor the distance

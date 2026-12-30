@@ -167,17 +167,20 @@ describe('a bibliography', () => {
 		expect(box(scope).value).toBe('@book{half');
 	});
 
-	it('puts a removed work back after another was edited', async () => {
+	it('puts a removed work back once a later edit is taken back', async () => {
 		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}`);
 		button(S.arrayRowAction(S.arrayRemove, 'Roe')).click();
 		await settle();
 		rowAt(scope, 0).click();
 		await tick();
 		type(source(scope), DOE.replace('Two', 'Three'));
-		document.querySelector<HTMLButtonElement>('.qm-toast-action')!.click();
+		press(source(scope), 'z', { ctrlKey: true });
 		await settle();
-		expect(names()).toEqual(['Roe On Lines', 'Three']);
-		expect(stored()).toBe(`${ROE}\n\n${DOE.replace('Two', 'Three')}`);
+		expect(stored()).toBe(DOE);
+		press(document.body, 'z', { ctrlKey: true });
+		await settle();
+		expect(names()).toEqual(['Roe On Lines', 'Two']);
+		expect(stored()).toBe(`${ROE}\n\n${DOE}`);
 	});
 
 	it('keeps the row of a work whose text is broken or cleared', async () => {
