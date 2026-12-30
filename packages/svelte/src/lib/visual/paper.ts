@@ -8,6 +8,8 @@ const KEY = Symbol('qm-paper');
 export interface Paper {
 	/** The document card's bibliography; absent where the quill declares none. */
 	readonly bibliography: Bibliography | undefined;
+	/** The box the references open over, where the host gives one. */
+	beside(): HTMLElement | undefined;
 	/** The keys the engine reported as naming nothing, of the references in the leaf `key`. */
 	unresolved(key: string): ReadonlySet<string> | undefined;
 	/** The document past the leaf `key`. */

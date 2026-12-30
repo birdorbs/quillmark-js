@@ -23,6 +23,7 @@
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
 	import ObjectField from './ObjectField.svelte';
+	import { paper } from './paper.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
@@ -50,6 +51,7 @@
 
 	const t = wording();
 	const notice = removalNotice();
+	const papers = paper();
 	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
@@ -188,9 +190,16 @@
 	/** Open the list, on the box where it holds no work. The browser gives the focus back to
 	 *  whatever had it once the dialog shuts, a caret in the text included. */
 	export function open(): void {
-		if (!dialogEl || shown) return;
-		flushSync(() => (shown = true));
-		dialogEl.showModal();
+		if (!dialogEl) return;
+		if (!shown) {
+			const beside = papers?.beside();
+			flushSync(() => {
+				shown = true;
+				pane = !!beside;
+			});
+			if (beside) standOver(beside);
+			else dialogEl.showModal();
+		} else if (!pane) return;
 		(boxEl ?? formEl ?? rowButton(works[0]))?.focus();
 	}
 	/** Shut the dialog. A work typed in the box and not yet added is added; what names none waits
@@ -198,10 +207,51 @@
 	function shut(): void {
 		if (filling) addFields();
 		else if (boxed && typed !== undefined && !blank(typed)) take(typed, true);
-		dialogEl?.close();
+		if (!pane) return dialogEl?.close();
+		const held = dialogEl!.contains(document.activeElement);
+		dialogEl!.hidePopover();
+		dialogEl!.close();
+		if (held) back?.focus();
+	}
+	/** The dialog is a pane over the host's box, the text beside it live. */
+	let pane = $state(false);
+	/** What had the focus as the pane opened, which it goes back to if the pane still has it. */
+	let back: HTMLElement | undefined;
+	let unpin: (() => void) | undefined;
+	/** Draw the dialog over `beside`, or over what holds it while it is not drawn itself. A popover,
+	 *  so it stands in the top layer with nothing behind it made inert. */
+	function standOver(beside: HTMLElement): void {
+		const dialog = dialogEl!;
+		const place = (): void => {
+			const box = (beside.offsetWidth ? beside : beside.parentElement!).getBoundingClientRect();
+			for (const side of ['left', 'top', 'width', 'height'] as const)
+				dialog.style[side] = `${box[side]}px`;
+		};
+		const sizes = new ResizeObserver(place);
+		sizes.observe(beside);
+		sizes.observe(beside.parentElement!);
+		addEventListener('resize', place);
+		unpin = () => {
+			sizes.disconnect();
+			removeEventListener('resize', place);
+			dialog.removeAttribute('style');
+		};
+		back = document.activeElement as HTMLElement;
+		place();
+		dialog.show();
+		dialog.showPopover();
+	}
+	$effect(() => () => unpin?.());
+	function onPaneKey(e: KeyboardEvent): void {
+		if (!pane || e.key !== 'Escape' || e.defaultPrevented) return;
+		e.preventDefault();
+		shut();
 	}
 	function onShut(): void {
 		shown = false;
+		pane = false;
+		unpin?.();
+		unpin = undefined;
 		note = '';
 		wrong = [];
 		unfolded.clear();
@@ -425,7 +475,9 @@
 	 is the browser's, and arrives as `cancel`, which the file picker also raises. -->
 	<dialog
 		bind:this={dialogEl}
-		class="qm-bib-dialog"
+		class={['qm-bib-dialog', { pane }]}
+		popover={pane ? 'manual' : undefined}
+		onkeydown={onPaneKey}
 		aria-labelledby={titleId}
 		oncancel={(e) => {
 			if (e.target !== dialogEl) return;
@@ -435,7 +487,7 @@
 		onclose={onShut}
 		onpointerdown={(e) => (pressedOut = e.target === dialogEl)}
 		onclick={(e) => {
-			if (pressedOut && e.target === dialogEl) shut();
+			if (!pane && pressedOut && e.target === dialogEl) shut();
 		}}
 	>
 		{#if shown}
@@ -451,7 +503,7 @@
 					{@render list()}
 				</div>
 				<div class="qm-bib-toast" role="status">
-					{#if notice && offered && notice.current === offered}<UndoToast {notice} />{/if}
+					{#if !pane && notice && offered && notice.current === offered}<UndoToast {notice} />{/if}
 				</div>
 			</div>
 		{/if}
@@ -624,6 +676,18 @@
 	}
 	.qm-bib-dialog::backdrop {
 		background: var(--_qm-scrim);
+	}
+	/* Its box is the host's, set inline. It scrolls under its heading, and a hairline parts it. */
+	.qm-bib-dialog.pane {
+		inset: auto;
+		margin: 0;
+		max-height: none;
+		border-width: 0 0 0 var(--_qm-border-width);
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.qm-bib-dialog.pane::backdrop {
+		background: none;
 	}
 	.qm-bib-sheet {
 		position: relative;
