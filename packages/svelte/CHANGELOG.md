@@ -7,13 +7,15 @@
 ### Breaking
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
-- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit` and `bibliographyDone`.
+- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyFields`, `bibliographyAuthorsGhost`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 
 ### New
 
 - **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own.
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
+
+- **A source with no BibTeX is added by a form.** **Fill in a form** in the References dialog takes a title, authors, a year, a publisher and a link, and writes the entry. Once a source is added, the dialog says how the text cites one.
 
 ### Changed
 

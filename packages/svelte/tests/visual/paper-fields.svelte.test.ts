@@ -267,6 +267,45 @@ describe('a bibliography', () => {
 		expect(stored()).toBe(`${DOE}\n`);
 	});
 
+	const fill = (scope: HTMLElement, name: string, text: string) =>
+		type(scope.querySelector<HTMLInputElement>(`[data-qm-source="${name}"]`)!, text);
+
+	it('adds a source from the form after the works it holds, and says how to cite it', async () => {
+		const { scope, stored, names, button } = open(ROE);
+		button(S.arrayAddTo(S.bibliographyLabel)).click();
+		await settle();
+		button(S.bibliographyForm).click();
+		await settle();
+		fill(scope, 'title', 'Alone on the Rock');
+		fill(scope, 'authors', 'Petrel, Jo');
+		press(scope.querySelector<HTMLElement>('[data-qm-source="authors"]')!, 'Enter');
+		await settle();
+		expect(stored()!.startsWith(`${ROE}\n\n@`)).toBe(true);
+		expect(names()).toEqual(['Roe On Lines', 'Petrel Alone on the Rock']);
+		expect(scope.querySelector('.qm-bib-form')).toBeNull();
+		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyCite);
+	});
+
+	it('keeps a form that gives no title or no year, and says which', async () => {
+		const { scope, stored, button } = open();
+		button(S.bibliographyForm).click();
+		await settle();
+		fill(scope, 'year', 'May 2023');
+		button(S.arrayAdd).click();
+		await settle();
+		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyUntitled);
+		fill(scope, 'title', 'Survey');
+		button(S.bibliographyDone).click();
+		await settle();
+		expect(stored()).toBeUndefined();
+		line(scope).click();
+		await settle();
+		expect(document.activeElement).toBe(scope.querySelector('[data-qm-source="title"]'));
+		button(S.arrayAdd).click();
+		await settle();
+		expect(scope.querySelector('.qm-bib-note')!.textContent).toBe(S.bibliographyYear);
+	});
+
 	it('leaves the cards behind the dialog to themselves on ⌘Z', async () => {
 		const q = cardsProbe();
 		const doc = load('One');

@@ -1,6 +1,7 @@
 // The entries of a BibTeX source, for the list a citation is picked from. A small tolerant scan and
 // no judge: it never decides what a key resolves to, which is the engine's (`ref::unresolved`,
-// `bibliography::*`), and a source it cannot follow yields the entries it could.
+// `bibliography::*`), and a source it cannot follow yields the entries it could. Also the one entry
+// written here, from a source a writer fills in (`writeEntry`).
 
 /** One entry as a list draws it: each field plain text, `authors` the family names. */
 export interface BibEntry {
@@ -253,4 +254,72 @@ let held: { source: string; entries: BibEntry[] } | undefined;
 export function bibEntries(source: string): BibEntry[] {
 	if (held?.source !== source) held = { source, entries: entries(source) };
 	return held.entries;
+}
+
+/** A source as a writer fills it in, each field as typed. */
+export interface SourceFields {
+	title: string;
+	/** People as `Family, Given`, a semicolon between two; a name with no comma is an organization's. */
+	authors: string;
+	year: string;
+	publisher: string;
+	link: string;
+}
+
+const words = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+const escaped = (text: string): string =>
+	words(text).replace(/[\\{}$%#&_]/g, (c) => (c === '\\' ? '\\textbackslash{}' : `\\${c}`));
+
+/** `authors` one name each. An `and` parts two only where both sides hold a comma, so an
+ *  organization keeps its own, and a list as APA prints it, `Roe, A., Doe, B., & Poe, C.`, is
+ *  read in pairs. */
+function names(authors: string): string[] {
+	return authors.split(/[;\n]/).flatMap((given) => {
+		const split = given.split(/\s+(?:and|&)\s+/i);
+		const parts = split.length > 1 && split.every((p) => p.includes(',')) ? split : [given];
+		return parts.flatMap((part) => {
+			const pieces = part.split(',').map(words).filter(Boolean);
+			if (pieces.length < 4 || pieces.length % 2) return pieces.length ? [pieces.join(', ')] : [];
+			return pieces.flatMap((p, i) => (i % 2 ? [] : [`${p}, ${pieces[i + 1]}`]));
+		});
+	});
+}
+
+/** A key none of `source`'s entries has: the first author, or the title's first word, and the year. */
+function keyFor(source: string, name: string, year: string): string {
+	const stem =
+		(name + year)
+			.normalize('NFKD')
+			.toLowerCase()
+			.replace(/[^a-z0-9]/g, '') || 'source';
+	const held = new Set(bibEntries(source).map((entry) => entry.key));
+	let key = stem;
+	for (let n = 2; held.has(key); n++) key = `${stem}-${n}`;
+	return key;
+}
+
+/** The BibTeX of `fields`, under a key new to `source`. A linked source is a `@report`: styles print
+ *  an `@online` without its year or its publisher, and drop an address with no scheme. */
+export function writeEntry(fields: SourceFields, source: string): string {
+	const authors = names(fields.authors);
+	const year = words(fields.year);
+	const link = fields.link.trim().replace(/[\s{}\\]/g, encodeURIComponent);
+	const url = !link || /^[a-z][a-z\d+.-]*:/i.test(link) ? link : `https://${link}`;
+	const type = url ? 'report' : 'book';
+	const values: [string, string][] = [
+		['title', escaped(fields.title)],
+		[
+			'author',
+			authors.map((n) => (n.includes(',') ? escaped(n) : `{${escaped(n)}}`)).join(' and ')
+		],
+		['publisher', escaped(fields.publisher)],
+		['year', escaped(year)],
+		['url', url]
+	];
+	const name = authors[0]?.split(',', 1)[0] ?? words(fields.title).split(' ', 1)[0]!;
+	const lines = values
+		.filter(([, value]) => value)
+		.map(([name, value]) => `  ${name} = {${value}}`);
+	return `@${type}{${keyFor(source, name, year)},\n${lines.join(',\n')}\n}`;
 }
