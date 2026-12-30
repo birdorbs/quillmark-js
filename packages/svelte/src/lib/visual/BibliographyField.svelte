@@ -253,8 +253,12 @@
 	export function focus(): void {
 		lineEl?.focus();
 	}
-	/** Open the list on the form for a new work. */
-	export function open(): void {
+	/** What a work added now is wanted for: the text it was asked for from. */
+	let wanted: ((key: string) => void) | undefined;
+	/** Open the list on the form for a new work. The list shuts once one is added, and `added` is
+	 *  told its key. */
+	export function open(added: (key: string) => void): void {
+		wanted = added;
 		turned = undefined;
 		flushSync(() => (adding = true));
 		show();
@@ -280,6 +284,10 @@
 	function shut(): void {
 		if (boxed && !coding && !unfilled) addFields();
 		else if (boxed && coding && typed !== undefined && !blank(typed)) take(typed, true);
+		if (dialogEl?.open) hide();
+	}
+	function hide(): void {
+		wanted = undefined;
 		if (!pane) return dialogEl?.close();
 		const held = dialogEl!.contains(document.activeElement);
 		dialogEl!.hidePopover();
@@ -356,7 +364,16 @@
 		await tick();
 		(formEl ?? boxEl)?.focus();
 	}
+	/** Give the work just added to the text that asked for it, or say how a text cites one. */
+	function added(source: string, want: typeof wanted): void {
+		const works = bibParts(source).filter((p) => p.work);
+		const key = works.length === 1 ? works[0]!.entry?.key : undefined;
+		if (!want || !key) return void (note = t.strings.bibliographyCite);
+		hide();
+		want(key);
+	}
 	async function closeBox(): Promise<void> {
+		wanted = undefined;
 		adding = false;
 		turned = undefined;
 		fields = NO_SOURCE;
@@ -383,9 +400,11 @@
 		const source = { ...fields };
 		for (const name of Object.keys(source) as (keyof SourceFields)[])
 			if (!Object.hasOwn(drawn, name)) source[name] = '';
-		commit([held.trimEnd(), writeEntry(source, held)].filter(Boolean).join('\n\n') + '\n');
+		const entry = writeEntry(source, held);
+		const want = wanted;
+		commit([held.trimEnd(), entry].filter(Boolean).join('\n\n') + '\n');
 		void closeBox();
-		note = t.strings.bibliographyCite;
+		added(entry, want);
 	}
 	function onFieldKey(e: KeyboardEvent): void {
 		if (e.key !== 'Enter' || e.isComposing) return onBoxKey(e);
@@ -416,9 +435,10 @@
 		const mended = own && !works.length && (mends || typed === undefined);
 		const base = mended ? '' : held.trimEnd();
 		commit([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
+		const want = wanted;
 		if (own || (blank(typed ?? '') && unfilled)) void closeBox();
 		else adding = true;
-		note = t.strings.bibliographyCite;
+		added(joined(fresh), want);
 		return true;
 	}
 	function onBoxInput(e: Event & { currentTarget: HTMLTextAreaElement }): void {

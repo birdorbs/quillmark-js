@@ -7,7 +7,7 @@
 ### Breaking
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
-- **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `slashName('new-reference')`, `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyCode`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
+- **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `refNew`, `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyCode`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 
 ### New
@@ -17,7 +17,7 @@
 
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
 - **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. **Paste BibTeX** and **Edit as BibTeX** turn it over to the source, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
-- **`/` offers New reference**, which opens References on an empty form. **Reference** is offered where there is something to name.
+- **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
 
 ### Changed
 

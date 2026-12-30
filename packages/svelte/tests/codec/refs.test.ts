@@ -13,8 +13,7 @@ import {
 	type FieldController,
 	type LeafViews,
 	type RefMenuState,
-	type RefScope,
-	type SlashState
+	type RefScope
 } from '$lib/core/codec';
 import { core, example, md, mount, press, quill, viewOf, type, spelled } from './_util.js';
 
@@ -27,12 +26,10 @@ interface Leaf {
 	view: EditorView;
 	cells(): EditorView[];
 	menu(): RefMenuState | undefined;
-	slash(): SlashState | undefined;
-	/** Run the insert menu's item `name`. */
-	run(name: string): void;
 	names(): string[];
 	markdown(): string;
-	focused(): number;
+	/** What the bibliography was opened with, once it was. */
+	add(): ((key: string) => void) | undefined;
 	rescope(scope: RefScope): void;
 	destroy(): void;
 }
@@ -41,18 +38,16 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 	const doc = example();
 	doc.replace({}, md(markdown));
 	let menu: RefMenuState | undefined;
-	let slash: SlashState | undefined;
-	let focused = 0;
+	let add: ((key: string) => void) | undefined;
 	let scope: RefScope =
-		source === null ? {} : { bibliography: { source, open: () => void focused++ } };
+		source === null ? {} : { bibliography: { source, open: (added) => void (add = added) } };
 	const field = createField({
 		doc,
 		quill: quill(),
 		addr: {},
 		container: mount(),
 		refs: () => scope,
-		onRefs: (next) => (menu = next),
-		onSlash: (next) => (slash = next)
+		onRefs: (next) => (menu = next)
 	});
 	const view = viewOf(field);
 	view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
@@ -61,11 +56,9 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 		view,
 		cells: () => (field as FieldController & LeafViews).nestedViews(),
 		menu: () => menu,
-		slash: () => slash,
-		run: (name) => (field as FieldController & LeafViews).slashPick(name),
 		names: () => menu?.items.map((row) => row.name) ?? [],
 		markdown: () => (core.exportMarkdown(doc.documentCard.body) as string).trim(),
-		focused: () => focused,
+		add: () => add,
 		rescope: (next) => {
 			scope = next;
 			(field as FieldController & LeafViews).refreshRefs();
@@ -102,7 +95,8 @@ describe('what `@` lists', () => {
 			['Prior Work', S.refRowKind('section')],
 			['The Sun, drawn.', S.refRowKind('figure')],
 			['Totals by year.', S.refRowKind('table')],
-			['a+b', S.refRowKind('equation')]
+			['a+b', S.refRowKind('equation')],
+			[S.refNew, undefined]
 		]);
 		leaf.destroy();
 	});
@@ -203,35 +197,40 @@ describe('a pick', () => {
 	});
 });
 
-describe('the insert menu’s reference', () => {
-	const offered = (leaf: Leaf): string[] => {
-		type(leaf.view, ' /');
-		return leaf.slash()!.items;
-	};
+describe('the way to a new work', () => {
+	it('is the last row of a bare `@`, with works or without, and none where no document has them', () => {
+		for (const [source, last] of [
+			[BIB, S.refNew],
+			['', S.refNew],
+			[null, undefined]
+		] as const) {
+			const leaf = body('See x', source);
+			type(leaf.view, ' @');
+			expect(leaf.names().at(-1)).toBe(last);
+			leaf.destroy();
+		}
+	});
 
-	it('opens what `@` opens, and takes its own `@` back on Escape', () => {
-		const leaf = body('## Work\n\nSee x');
+	it('takes the `@` back, and the reference stands there once a work is added', () => {
+		const leaf = body('See x', '');
 		type(leaf.view, ' @');
-		const typed = leaf.names();
-		press(leaf.view, 'Escape');
-		offered(leaf);
-		leaf.run('reference');
-		expect(leaf.names()).toEqual(typed);
-		press(leaf.view, 'Escape');
-		expect(leaf.doc.documentCard.body.text).toBe('Work\nSee x @ ');
+		press(leaf.view, 'Enter');
+		expect(leaf.doc.documentCard.body.text).toBe('See x ');
+		leaf.view.dispatch(leaf.view.state.tr.insertText('Now see', 1, 4));
+		leaf.view.dispatch(leaf.view.state.tr.setSelection(Selection.atStart(leaf.view.state.doc)));
+		leaf.add()!('roe');
+		type(leaf.view, '.');
+		expect(leaf.markdown()).toBe(spelled('Now see x [@roe].'));
 		leaf.destroy();
 	});
 
-	it('is not offered with nothing to name, where a new work is', () => {
-		const leaf = body('See x', '');
-		expect(offered(leaf)).not.toContain('reference');
-		leaf.run('new-reference');
-		expect(leaf.focused()).toBe(1);
-		expect(leaf.doc.documentCard.body.text).toBe('See x ');
+	it('is not under a handle, whose Enter breaks the line', () => {
+		const leaf = body('See x');
+		type(leaf.view, ' @jo');
+		expect(leaf.names()).toEqual([]);
+		press(leaf.view, 'Enter');
+		expect(leaf.add()).toBeUndefined();
 		leaf.destroy();
-		const none = body('See x', null);
-		expect(offered(none)).not.toContain('new-reference');
-		none.destroy();
 	});
 });
 

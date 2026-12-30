@@ -300,7 +300,9 @@
 	let proseEl = $state<{ focus: () => void } | undefined>();
 	let dateEl = $state<{ focus: () => void } | undefined>();
 	let imageEl = $state<{ focus: () => void } | undefined>();
-	let bibliographyEl = $state<{ focus: () => void; open: () => void } | undefined>();
+	let bibliographyEl = $state<
+		{ focus: () => void; open: (added: (key: string) => void) => void } | undefined
+	>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
 	let variantEl = $state<Inside | undefined>();
@@ -357,7 +359,7 @@
 			focus: focusControl,
 			focusPath: isContainer(field.control) ? focusPath : undefined,
 			openPath: isContainer(field.control) ? openPath : undefined,
-			open: field.control === 'bibliography' ? () => bibliographyEl?.open() : undefined,
+			open: field.control === 'bibliography' ? (added) => bibliographyEl?.open(added) : undefined,
 			get el() {
 				return inside()?.washBox?.() ?? wrapper;
 			}

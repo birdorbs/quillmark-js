@@ -40,8 +40,8 @@ import { joinStep, pairStep } from './undo.js';
 export interface Bibliography {
 	/** The BibTeX it holds, empty where it holds none. */
 	source: string;
-	/** Open it on a new work. */
-	open(): void;
+	/** Open it on a new work, `added` told its key where one is added. */
+	open(added: (key: string) => void): void;
 }
 
 /** What a leaf's references can name past its own content, and what the engine says of them. */
@@ -79,6 +79,8 @@ export interface RefStrings {
 	/** A bibliography entry's name, by its authors' family names and its year, either of which it
 	 *  may not give. */
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
+	/** The row that opens the bibliography on a new work. */
+	refNew: string;
 	/** What a reference to something of the document's own draws: its target's kind, and its caption,
 	 *  heading or TeX. */
 	refNamed: (kind: string, name: string) => string;
@@ -106,6 +108,7 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 		const who = more.length ? `${first} et al.` : second ? `${first} and ${second}` : first;
 		return [who, year].filter(Boolean).join(', ');
 	},
+	refNew: 'New reference',
 	refNamed: (kind, name) => `${kind}: ${name}`,
 	refSentence: (who, within) => `${who} (${within})`,
 	refUnresolved: (key) => `Nothing in this document is named ${key}`
@@ -132,7 +135,9 @@ export interface RefRow {
 	kind?: string;
 	/** The TeX of a row that is an equation, which draws in place of its name. */
 	tex?: string;
-	target: { key: string } | { at: Target | OutsideTarget };
+	/** It stays in sight under the rows that scroll. */
+	foot?: boolean;
+	target: { key: string } | { at: Target | OutsideTarget } | { open: Bibliography['open'] };
 }
 
 // ── What a leaf holds ───────────────────────────────────────────────────────
@@ -336,10 +341,6 @@ function targetsFor(host: RefHost, state: EditorState): (Target | OutsideTarget)
 	);
 }
 
-/** Whether a menu over `state` would offer anything. */
-export const hasTargets = (host: RefHost, state: EditorState): boolean =>
-	entriesOf(host).length > 0 || targetsFor(host, state).length > 0;
-
 /** Whether `key` is exactly an entry of the bibliography or a label the document holds. */
 export function namesSomething(host: RefHost, state: EditorState, key: string): boolean {
 	return (
@@ -404,7 +405,11 @@ function offers(host: RefHost, state: EditorState, { query }: TriggerRun): RefRo
 	// A name the query opens stands ahead of one it is only somewhere in, the order kept in each.
 	const q = folded(query);
 	const opens = (row: RefRow): boolean => folded(row.name).startsWith(q);
-	return [...out.filter(opens), ...out.filter((row) => !opens(row))].slice(0, ROWS);
+	const rows = [...out.filter(opens), ...out.filter((row) => !opens(row))].slice(0, ROWS);
+	const bibliography = host.scope().bibliography;
+	if (bibliography && matches(query, [strings.refNew]))
+		rows.push({ id: 'new', name: strings.refNew, foot: true, target: { open: bibliography.open } });
+	return rows;
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────
@@ -440,6 +445,18 @@ export function placeRef(tr: Transaction, from: number, to: number, props: unkno
 	return tr.setSelection(TextSelection.create(tr.doc, from + 1));
 }
 
+/** Where the run stood that a new work was asked for from, for the reference it will take: the
+ *  writer may edit the text or move the caret before the work is added. */
+const placeKey = new PluginKey<number | null>('quill-ref-place');
+const placePlugin = (): Plugin =>
+	new Plugin<number | null>({
+		key: placeKey,
+		state: {
+			init: () => null,
+			apply: (tr, at) => tr.getMeta(placeKey) ?? (at === null ? null : tr.mapping.map(at))
+		}
+	});
+
 /** Every label a new one stands beside. */
 const heldLabels = (host: RefHost, doc: PMNode): ReadonlySet<string> =>
 	new Set([...labels(doc), ...(host.scope().around?.labels() ?? [])]);
@@ -454,10 +471,20 @@ function trigger(host: RefHost): Trigger<RefRow> {
 			const to = view.state.selection.head;
 			const land = (tr: Transaction, then: () => void = () => view.dispatch(tr)) => {
 				ending(self, tr.scrollIntoView());
-				// The character a command typed is no step of its own.
-				if (run.typed) then();
-				else joinStep(then);
+				then();
 			};
+			if ('open' in target) {
+				const tr = view.state.tr.delete(run.from, to);
+				land(tr.setMeta(placeKey, run.from));
+				target.open((key) => {
+					const at = placeKey.getState(view.state);
+					if (view.isDestroyed || at == null || !view.state.doc.resolve(at).parent.inlineContent)
+						return;
+					view.dispatch(placeRef(view.state.tr, at, at, { items: [{ key }] }).scrollIntoView());
+					view.focus();
+				});
+				return;
+			}
 			if ('key' in target) {
 				land(placeRef(view.state.tr, run.from, to, { items: [{ key: target.key }] }));
 				return;
@@ -470,11 +497,7 @@ function trigger(host: RefHost): Trigger<RefRow> {
 				// The label and the reference are one step of a history that spans the leaves.
 				const joined = at.label === undefined;
 				if (joined) {
-					let took = false;
-					const write = () => void (took = !!at.setLabel?.(key));
-					if (run.typed) write();
-					else joinStep(write);
-					if (!took) return;
+					if (!at.setLabel?.(key)) return;
 				}
 				const tr = placeRef(view.state.tr, run.from, to, props);
 				land(tr, () => (joined ? pairStep(() => view.dispatch(tr)) : view.dispatch(tr)));
@@ -507,13 +530,13 @@ export function refHost(state: EditorState): RefHost | undefined {
 }
 
 /** The `@` menu of a leaf or a table cell. */
-export function refMenuPlugin(
+export function refMenuPlugins(
 	host: RefHost,
 	onState: (state: RefMenuState | undefined, view: EditorView) => void
-): Plugin {
+): Plugin[] {
 	const plugin = triggerPlugin(trigger(host), onState);
 	plugin.spec.host = host;
-	return plugin;
+	return [plugin, placePlugin()];
 }
 
 /** Move the menu's cursor onto the row `id`, or run it: a pointer's half of the keys. */
@@ -530,7 +553,7 @@ export function runRefRow(view: EditorView, id: string): void {
 	const row = self.offers(view.state, run).find((r) => r.id === id);
 	if (!row) return;
 	self.pick(view, run, row);
-	view.focus();
+	if (!('open' in row.target)) view.focus();
 }
 
 // ── What a reference says of itself ─────────────────────────────────────────

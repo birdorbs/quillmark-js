@@ -8,7 +8,8 @@ import type { Content, Document } from '@quillmark/wasm';
 import { proposalsBetween, type ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
-import { runSlashItem } from '$lib/core/codec/slash';
+import { bibEntries } from '$lib/core/codec/bibtex';
+import { runRefRow } from '$lib/core/codec/refs';
 import { type as typeText } from '../codec/_util.js';
 import {
 	field,
@@ -465,10 +466,10 @@ describe('a bibliography', () => {
 			box.remove();
 		});
 
-		it('opens from the text on a form for a new work under those it holds', async () => {
+		it('opens from the text on a form for a new work, and cites there the one added', async () => {
 			const doc = load('One');
 			doc.setBibliography(ROE);
-			const { editor, target, box, scope, done } = await openBeside(doc, cardsProbe());
+			const { editor, target, box, scope, done, pane } = await openBeside(doc, cardsProbe());
 			editor.insertCard('section');
 			await settle();
 			const text = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] .ProseMirror')!;
@@ -476,15 +477,27 @@ describe('a bibliography', () => {
 			await settle();
 			const { view } = editor.getActiveLeaf()!.views;
 			view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
-			typeText(view, ' /');
-			runSlashItem(view, 'new-reference');
-			await settle();
+			const ask = async () => {
+				typeText(view, ' @');
+				runRefRow(view, 'new');
+				await settle();
+			};
+			await ask();
 			expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
 			expect(document.activeElement).toBe(cell(scope, 'title'));
 			done().click();
 			await settle();
 			expect(document.activeElement).toBe(text);
 			expect(doc.bibliography).toBe(ROE);
+			await ask();
+			fill(scope, 'title', 'Alone on the Rock');
+			press(cell(scope, 'title'), 'Enter');
+			await settle();
+			expect(pane.open).toBe(false);
+			expect(document.activeElement).toBe(text);
+			expect(core.exportMarkdown(doc.card(0).body)).toContain(
+				`[@${bibEntries(doc.bibliography!)[1]!.key}]`
+			);
 			box.remove();
 		});
 
