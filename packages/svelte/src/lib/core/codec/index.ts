@@ -138,3 +138,4 @@ export { listKeymap } from './lists.js';
 // buttons run (`visual/FormatPopover.svelte`).
 export { listsAll, toggleList } from './list-toggle.js';
 export { carriesMark, markToggle } from './mark-toggle.js';
+export { formatsNatively } from './native-format.js';

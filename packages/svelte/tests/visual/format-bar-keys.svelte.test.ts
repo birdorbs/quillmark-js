@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 // The format bar’s keyboard route: its key enters the surface, which keeps the focus through an
 // action until Escape hands it back to the selection.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { FontFace as LibraryFace } from '@quillmark/wasm';
 import { FIELD_KEYS } from '$lib/core/codec/index.js';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { mountInner, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
-afterEach(unmountAll);
+afterEach(() => {
+	unmountAll();
+	vi.restoreAllMocks();
+});
 
 const YAML = `quill:
   name: bar_probe
@@ -138,5 +141,46 @@ describe('the format bar’s key', () => {
 		await settle();
 		expect(document.activeElement).toBe(leaf);
 		expect(surface()).not.toBeNull();
+	});
+});
+
+describe('a system that formats a selection itself', () => {
+	/** Past the wait a keyboard's selection raises the bar after. */
+	const rested = () => new Promise((wake) => setTimeout(wake, 700));
+	/** A press of the system's own control. Answers whether the browser's edit was stopped. */
+	function system(leaf: HTMLElement, inputType: string): boolean {
+		const e = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+		leaf.dispatchEvent(e);
+		flushSync();
+		return e.defaultPrevented;
+	}
+
+	it('keeps the bar down over a selection there alone, and the key still raises it', async () => {
+		const desktop = await open();
+		selectWord(desktop.leaf);
+		await rested();
+		expect(surface()).not.toBeNull();
+		unmountAll();
+
+		vi.spyOn(navigator, 'platform', 'get').mockReturnValue('iPhone');
+		const { leaf } = await open();
+		selectWord(leaf);
+		await rested();
+		expect(surface()).toBeNull();
+		barKey(leaf);
+		await settle();
+		expect(surface()).not.toBeNull();
+	});
+
+	it('sets and clears the mark its control names, and drops a format no mark holds', async () => {
+		const { leaf, marks, errors } = await open();
+		selectWord(leaf);
+		expect(system(leaf, 'formatBold')).toBe(true);
+		expect(marks()).toMatchObject([{ start: 0, end: 3 }]);
+		expect(system(leaf, 'formatBold')).toBe(true);
+		expect(marks()).toEqual([]);
+		expect(system(leaf, 'formatJustifyCenter')).toBe(true);
+		expect(marks()).toEqual([]);
+		expect(errors).toEqual([]);
 	});
 });

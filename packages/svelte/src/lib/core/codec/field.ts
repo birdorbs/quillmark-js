@@ -69,6 +69,7 @@ import { holdRule, inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linebreakPlugin } from './breaks.js';
 import { bodyKeymap, holdsTab } from './keymap.js';
 import { DEFAULT_LEAVE_STRINGS, leavePlugin, type LeaveStrings } from './leave.js';
+import { nativeFormatPlugin } from './native-format.js';
 import { FIELD_KEYS, leafBaseKeymap, markKeymap } from './shortcuts.js';
 import { remoteKey } from './remote.js';
 import {
@@ -1650,7 +1651,7 @@ export function proseLeafPlugins(
 		list.push(inputRulesPlugin(schema), undoRuleKeymap());
 	}
 	if (holdsIslands(schema)) list.push(atomPlugin());
-	list.push(keymap(editorKeymap(schema, opts.inline)));
+	list.push(keymap(editorKeymap(schema, opts.inline)), nativeFormatPlugin());
 	list.push(keymap(leafBaseKeymap));
 	if (schema.marks.link) list.push(linkPastePlugin(schema.marks.link));
 	list.push(dragMovePlugin());

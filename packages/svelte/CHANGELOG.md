@@ -17,6 +17,7 @@
 
 ### Changed
 
+- **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
 - **The bibliography is one References line that opens its list in a dialog**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. Escape, **Done** or a press outside shuts the dialog, and the caret goes back to where it was.
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
@@ -25,6 +26,7 @@
 
 ### Fixed
 
+- **The system's own Bold, Italic, Underline and Strikethrough**, in an iPhone's Format menu or on an iPad's keyboard, set the same formatting the format bar does, as one step to undo.
 - **Undo reaches a choice, a date, a number and a switch**, and the edits made in a card before it was deleted.
 - **Undo leaves what other people wrote**, in the same paragraph included.
 - **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
