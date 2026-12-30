@@ -97,78 +97,86 @@ export function glide(root: HTMLElement | undefined, change: () => void): void {
 	/** The sections shutting, and how far each stands in from the row's edge. */
 	const shutting = new Map<HTMLElement, number>();
 
-	for (const [panel, now] of rest.panels) {
-		const was = before.panels.get(panel);
-		const group = panel.parentElement;
-		if (!was || !group || Math.abs(was.h - now.h) < 1) continue;
-		if (group.classList.contains('qm-open')) {
-			moves.push(panel.animate({ height: [px(was.h), px(now.h)] }, timing));
-			continue;
+	// An engine that refuses a frame leaves the sections as they end, which is where they are.
+	try {
+		for (const [panel, now] of rest.panels) {
+			const was = before.panels.get(panel);
+			const group = panel.parentElement;
+			if (!was || !group || Math.abs(was.h - now.h) < 1) continue;
+			if (group.classList.contains('qm-open')) {
+				moves.push(panel.animate({ height: [px(was.h), px(now.h)] }, timing));
+				continue;
+			}
+			const at = rest.groups.get(group);
+			if (!at) continue;
+			const lead = rtl ? rest.width - at.x - group.getBoundingClientRect().width : at.x;
+			shutting.set(group, rtl ? lead : -lead);
+			// A header that stood under these fields and lands over them crosses their foot on its way
+			// up: the foot is drawn back by as much, so the header rides its edge.
+			let cover = 0;
+			for (const [head, lands] of rest.heads) {
+				const stood = before.heads.get(head);
+				if (stood && stood.y >= was.y + was.h - 1 && lands.y < now.y - 0.5)
+					cover = Math.max(cover, now.y - lands.y);
+			}
+			const hang = {
+				gridTemplateRows: '1fr',
+				width: px(rest.width),
+				[rtl ? 'marginRight' : 'marginLeft']: px(-lead),
+				[rtl ? 'marginLeft' : 'marginRight']: px(-rest.width)
+			};
+			const frames: Keyframe[] = [
+				{ ...hang, height: px(was.h) },
+				{ ...hang, height: '0px' }
+			];
+			// Drawn back and not made shorter: what stands under the fields follows their height,
+			// and would close on the header riding the edge.
+			if (cover > 0) {
+				frames[0].clipPath = 'inset(-100vmax -100vmax 0px)';
+				frames[1].clipPath = `inset(-100vmax -100vmax ${px(cover)})`;
+			}
+			moves.push(panel.animate(frames, timing));
 		}
-		const at = rest.groups.get(group);
-		if (!at) continue;
-		const lead = rtl ? rest.width - at.x - group.getBoundingClientRect().width : at.x;
-		shutting.set(group, rtl ? lead : -lead);
-		// A header that stood under these fields and lands over them crosses their foot on its way
-		// up: the foot is drawn back by as much, so the header rides its edge.
-		let cover = 0;
-		for (const [head, lands] of rest.heads) {
-			const stood = before.heads.get(head);
-			if (stood && stood.y >= was.y + was.h - 1 && lands.y < now.y - 0.5)
-				cover = Math.max(cover, now.y - lands.y);
-		}
-		const hang = {
-			gridTemplateRows: '1fr',
-			width: px(rest.width),
-			[rtl ? 'marginRight' : 'marginLeft']: px(-lead),
-			[rtl ? 'marginLeft' : 'marginRight']: px(-rest.width)
-		};
-		const frames: Keyframe[] = [
-			{ ...hang, height: px(was.h) },
-			{ ...hang, height: '0px' }
-		];
-		// Drawn back and not made shorter: what stands under the fields follows their height,
-		// and would close on the header riding the edge.
-		if (cover > 0) {
-			frames[0].clipPath = 'inset(-100vmax -100vmax 0px)';
-			frames[1].clipPath = `inset(-100vmax -100vmax ${px(cover)})`;
-		}
-		moves.push(panel.animate(frames, timing));
-	}
 
-	// With the heights back where they were drawn, what is left between the two layouts is the
-	// reflow: which row a header stands in, and where along it.
-	const first = read(root);
-	const slide = (el: HTMLElement, x: number, y: number, pseudo?: string, fade = false): void => {
-		if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && !fade) return;
-		const frames: Keyframe[] = [{ transform: shift(x, y) }, { transform: shift(0, 0) }];
-		if (fade) {
-			frames[0].opacity = 1;
-			frames[1].opacity = 0;
-			frames[1].transform = shift(x, 0);
+		// With the heights back where they were drawn, what is left between the two layouts is the
+		// reflow: which row a header stands in, and where along it.
+		const first = read(root);
+		const slide = (el: HTMLElement, x: number, y: number, pseudo?: string, fade = false): void => {
+			if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5 && !fade) return;
+			const frames: Keyframe[] = [{ transform: shift(x, y) }, { transform: shift(0, 0) }];
+			if (fade) {
+				frames[0].opacity = 1;
+				frames[1].opacity = 0;
+				frames[1].transform = shift(x, 0);
+			}
+			moves.push(el.animate(frames, pseudo ? { ...timing, pseudoElement: pseudo } : timing));
+		};
+		for (const [head, to] of first.heads) {
+			const from = before.heads.get(head);
+			if (from) slide(head, from.x - to.x, from.y - to.y);
 		}
-		moves.push(el.animate(frames, pseudo ? { ...timing, pseudoElement: pseudo } : timing));
-	};
-	for (const [head, to] of first.heads) {
-		const from = before.heads.get(head);
-		if (from) slide(head, from.x - to.x, from.y - to.y);
+		for (const [panel, to] of first.panels) {
+			const from = before.panels.get(panel);
+			const group = panel.parentElement;
+			if (!from || !group) continue;
+			const lead = shutting.get(group);
+			const open = group.classList.contains('qm-open');
+			if (!open && lead === undefined) continue;
+			const rise = from.y - to.y;
+			slide(panel, 0, rise);
+			// The line stands by the fields: with them as they rise, and out with them as they shut.
+			if (open) slide(group, 0, rise, '::before');
+			else slide(group, lead ?? 0, rise, '::before', true);
+		}
+		const foot = before.foot - first.foot;
+		if (Math.abs(foot) >= 0.5)
+			moves.push(
+				root.animate({ marginBottom: [px(foot), '0px'] }, { ...timing, composite: 'add' })
+			);
+	} catch {
+		for (const move of moves) move.cancel();
+		return;
 	}
-	for (const [panel, to] of first.panels) {
-		const from = before.panels.get(panel);
-		const group = panel.parentElement;
-		if (!from || !group) continue;
-		const lead = shutting.get(group);
-		const open = group.classList.contains('qm-open');
-		if (!open && lead === undefined) continue;
-		const rise = from.y - to.y;
-		slide(panel, 0, rise);
-		// The line stands by the fields: with them as they rise, and out with them as they shut.
-		if (open) slide(group, 0, rise, '::before');
-		else slide(group, lead ?? 0, rise, '::before', true);
-	}
-	const foot = before.foot - first.foot;
-	if (Math.abs(foot) >= 0.5)
-		moves.push(root.animate({ marginBottom: [px(foot), '0px'] }, { ...timing, composite: 'add' }));
 
 	if (!moves.length) return;
 	let watch: ResizeObserver | undefined;
