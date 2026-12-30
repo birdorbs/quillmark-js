@@ -106,30 +106,6 @@ export function toHeading(level: number): Command {
 	};
 }
 
-/** The caret's block as plain text (0) or a heading `level` deep, from anywhere in its line. */
-export function toStyle(level: number): Command {
-	return (state, dispatch) => {
-		const { heading, paragraph } = state.schema.nodes;
-		const { $from } = state.selection;
-		const type = level ? heading : paragraph;
-		const from = $from.parent.type;
-		if (!type || (from !== heading && from !== paragraph) || !fits($from, type)) return false;
-		const { label, numbered } = $from.parent.attrs;
-		const kept = from === heading ? { label, numbered } : null;
-		const tr = state.tr;
-		spaceBreaks(tr, $from, type);
-		dispatch?.(tr.setBlockType($from.pos, $from.pos, type, level ? { ...kept, level } : null));
-		return true;
-	};
-}
-
-/** The level `toStyle` would set to leave the caret's block as it is; `null` for neither kind. */
-export function styleAt(state: EditorState): number | null {
-	const { type, attrs } = state.selection.$from.parent;
-	if (type.name === 'heading') return attrs.level as number;
-	return type.name === 'paragraph' ? 0 : null;
-}
-
 /**
  * A fence, carrying `attrs` (its `lang`). The exit paragraph after it exists because a gap cursor
  * will not sit beside a code block, so a fence at the end of a body would leave the caret nowhere

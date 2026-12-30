@@ -11,12 +11,6 @@
 export type IconNode = readonly (readonly [string, Record<string, string>])[];
 
 export const ICONS = {
-	table: [
-		['path', { d: 'M12 3v18' }],
-		['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2' }],
-		['path', { d: 'M3 9h18' }],
-		['path', { d: 'M3 15h18' }]
-	],
 	'chevron-right': [['path', { d: 'm9 18 6-6-6-6' }]],
 	'chevron-left': [['path', { d: 'm15 18-6-6 6-6' }]],
 	'arrow-right': [

@@ -242,31 +242,6 @@ const insertTable: Command = (state, dispatch) => {
 	return true;
 };
 
-/** The table button's press: the `/` menu's table, with no menu. False where none fits. */
-export function pressTable(view: EditorView, dry = false): boolean {
-	if (!view.state.schema.nodes.island_block) return false;
-	if (dry) return insertTable(view.state);
-	return insertTable(view.state, (tr) => {
-		const next = tr.getMeta(thenKey) as { cell: number };
-		view.dispatch(tr.scrollIntoView());
-		view.focus();
-		focusFreshTable(view, next.cell);
-	});
-}
-
-/** The plus button's press: the `/` menu, opened at the caret, inside a word too, the `/`
- *  going with it where nothing is picked. */
-export function pressSlash(view: EditorView, dry = false): boolean {
-	const { state } = view;
-	const { $from, empty } = state.selection;
-	if (!slash.key.get(state) || !empty || !$from.parent.isTextblock) return false;
-	if ($from.parent.type.spec.code || inCaption($from)) return false;
-	if (dry || slash.key.getState(state)) return true;
-	view.dispatch(opening(slash.key, state.tr.insertText('/')).scrollIntoView());
-	view.focus();
-	return true;
-}
-
 /** A display equation with no TeX yet, in a paragraph of its own. */
 export const insertEquation: Command = (state, dispatch) => {
 	const { $from } = state.selection;

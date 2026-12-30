@@ -63,12 +63,6 @@
  button before `click` fires, blurring the editor and collapsing the
  selection the command is supposed to act on.
 
- Under a finger the bar docks above the on-screen keyboard instead (`docked`), up as long
- as the caret is in a leaf it can do something to: the marks over a selection, and at a
- bare caret in a body the text styles, the lists, a table and the `/` menu. It is drawn in
- the top layer, which no pane clips, and placed against the visual viewport, which the
- keyboard shortens and the layout viewport does not.
-
  The keyboard's way in. Alt-F10 over a selection raises the surface at once and puts
  the focus on its first control, which is the only route to the font picker a keyboard
  has and one more to the buttons its chords already reach. Worked from there, the
@@ -79,7 +73,7 @@
  text, as before.
 -->
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { keycap, keyshortcut, wording } from './strings.js';
 
 	// The surface's words, ambient from the editor root; the package's English
@@ -98,10 +92,6 @@
 		carriesMark,
 		hasMarks,
 		listsAll,
-		pressSlash,
-		pressTable,
-		styleAt,
-		toStyle,
 		markToggle,
 		rangeAnchor,
 		toggleList,
@@ -163,21 +153,6 @@
 			label: t.strings.formatNumberedList,
 			keys: LIST_KEYS.numbered
 		}
-	]);
-
-	/** Whether the bar docks above the on-screen keyboard: a finger, and no pointer that rests. */
-	const docked = globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false;
-	/** Docked: whether text is selected, or the caret stands bare. */
-	let selecting = $state(false);
-	let stylesOpen = $state(false);
-	/** The caret's block, as `styleAt` reads it. */
-	let style = $state<number | null>(null);
-	let canTable = $state(false);
-	let canInsert = $state(false);
-	const STYLES: { level: number; label: string }[] = $derived([
-		{ level: 0, label: t.strings.formatPlain },
-		{ level: 1, label: t.strings.slashName('heading') },
-		{ level: 2, label: t.strings.slashName('subheading') }
 	]);
 
 	let open = $state(false);
@@ -258,10 +233,7 @@
 		// a rule), which has nothing to format and is exactly where Escape out of a table
 		// cell lands.
 		const selection = view?.state.selection;
-		// Docked, a bare caret in a body is one the bar has something for too.
-		const bare = docked && !!selection?.empty && !!view?.state.schema.nodes.list_item;
-		const formattable =
-			!!selection && (bare || !selection.empty) && !(selection instanceof NodeSelection);
+		const formattable = !!selection && !selection.empty && !(selection instanceof NodeSelection);
 		// …in a leaf that has formatting at all. A `text` leaf declares no mark types
 		// (`plaintextSchema`, `plainSchema`), so this surface withholds itself over one
 		// entirely, the way it never rises over a form control: the value is literal
@@ -271,15 +243,10 @@
 			!view.hasFocus() ||
 			!formattable ||
 			!hasMarks(view.state.schema) ||
-			!(docked || hasText(view))
+			!hasText(view)
 		) {
 			open = false;
 			linkPromptOpen = false;
-			stylesOpen = false;
-			return;
-		}
-		if (docked) {
-			dock(view, !bare);
 			return;
 		}
 		// Selected to be typed over, not to be formatted: the bar would cover the page as a card is
@@ -303,118 +270,6 @@
 		anchor = row ? across(rangeAnchor(view, from, to), [row, cell!]) : rangeAnchor(view, from, to);
 		side = row ? 'bottom' : 'top';
 		open = true;
-	}
-
-	/** Raise or refresh the docked bar over `view`. */
-	function dock(view: EditorView, selected: boolean): void {
-		listable = !!view.state.schema.nodes.list_item;
-		markable = !!view.state.schema.marks.font_family;
-		selecting = selected;
-		if (selected) stylesOpen = false;
-		readState(view);
-		style = styleAt(view.state);
-		canTable = pressTable(view, true);
-		canInsert = pressSlash(view, true);
-		surfaceView = view;
-		open = true;
-		void tick().then(() => {
-			place();
-			clearCaret(view);
-		});
-	}
-
-	const DOCK_GAP_PX = 8;
-	/** The page is in a frame that is never told of the keyboard, so the bar goes to the head of
-	 *  the pane, where the keyboard cannot cover it. */
-	let blind = false;
-	let watching: ReturnType<typeof setTimeout> | undefined;
-
-	function place(): void {
-		if (!contentEl || !docked) return;
-		const seen = window.visualViewport;
-		if (!seen) return;
-		if (window.innerHeight - seen.height > 80) blind = false;
-		const pane = surfaceView && scroller(surfaceView.dom);
-		const top = blind
-			? Math.max(pane?.getBoundingClientRect().top ?? 0, seen.offsetTop) + DOCK_GAP_PX
-			: seen.offsetTop + seen.height - contentEl.offsetHeight - DOCK_GAP_PX;
-		contentEl.style.top = `${top}px`;
-		contentEl.style.left = `${seen.offsetLeft + DOCK_GAP_PX}px`;
-		contentEl.style.width = `${seen.width - 2 * DOCK_GAP_PX}px`;
-	}
-
-	function scroller(from: Element): HTMLElement | undefined {
-		for (let el = from.parentElement; el; el = el.parentElement)
-			if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
-		return undefined;
-	}
-
-	/** Room under the pane's last line for the keyboard and the bar, so a caret there can rise
-	 *  past them. */
-	function makeRoom(pane: HTMLElement | undefined): void {
-		const seen = window.visualViewport;
-		if (!pane || !seen || !contentEl) return;
-		const covered = pane.getBoundingClientRect().bottom - (seen.offsetTop + seen.height);
-		pane.style.paddingBottom = `${Math.max(covered, 0) + contentEl.offsetHeight + 3 * DOCK_GAP_PX}px`;
-	}
-
-	/** Keep the caret's line above the bar, which the browser's own reveal knows nothing of. */
-	function clearCaret(view: EditorView): void {
-		if (!contentEl || blind || view.isDestroyed) return;
-		const under =
-			view.coordsAtPos(view.state.selection.head).bottom +
-			DOCK_GAP_PX -
-			contentEl.getBoundingClientRect().top;
-		if (under <= 0) return;
-		const pane = scroller(view.dom);
-		const from = pane?.scrollTop ?? 0;
-		pane?.scrollBy(0, under);
-		const left = under - ((pane?.scrollTop ?? 0) - from);
-		if (left > 0) window.scrollBy(0, left);
-	}
-
-	/** The docked bar in the top layer, following the keyboard for as long as it is up. */
-	function follow(el: HTMLElement): () => void {
-		el.showPopover?.();
-		const seen = window.visualViewport;
-		const height = seen?.height ?? 0;
-		const pane = surfaceView && scroller(surfaceView.dom);
-		const resized = () => {
-			place();
-			makeRoom(pane);
-			if (surfaceView) clearCaret(surfaceView);
-		};
-		seen?.addEventListener('resize', resized);
-		seen?.addEventListener('scroll', place);
-		window.addEventListener('scroll', place, { passive: true });
-		clearTimeout(watching);
-		if (window !== window.top && window.innerHeight - height <= 80)
-			watching = setTimeout(() => {
-				blind = Math.abs((seen?.height ?? 0) - height) < 80;
-				place();
-			}, 900);
-		place();
-		makeRoom(pane);
-		return () => {
-			clearTimeout(watching);
-			if (pane) pane.style.paddingBottom = '';
-			seen?.removeEventListener('resize', resized);
-			seen?.removeEventListener('scroll', place);
-			window.removeEventListener('scroll', place);
-		};
-	}
-
-	function pickStyle(level: number): void {
-		const view = actedOn();
-		if (!view) return;
-		toStyle(level)(view.state, view.dispatch);
-		stylesOpen = false;
-		settle(view);
-	}
-	function press(act: (view: EditorView) => boolean): void {
-		const view = actedOn();
-		if (view) act(view);
-		deferredSync();
 	}
 
 	/** What the selection carries, for the controls to state. Apart from `sync`, which
@@ -467,7 +322,7 @@
 	function onPointerDown(e: PointerEvent): void {
 		// A press on the surface is not a selection gesture, and lowering it here would
 		// take the button out from under the pointer before its click.
-		if (docked || contentEl?.contains(e.target as Node)) return;
+		if (contentEl?.contains(e.target as Node)) return;
 		pointing = true;
 		const held = activeLeafView()?.state.selection;
 		onText =
@@ -690,215 +545,37 @@
 	onpointercancelcapture={onPointerUp}
 />
 
-{#snippet surface()}
-	{#if linkPromptOpen}
-		<form
-			class="qm-link-prompt"
-			onsubmit={(e) => {
-				e.preventDefault();
-				submitLink();
-			}}
-		>
-			<input
-				{@attach focusPrompt}
-				bind:this={promptInput}
-				class="qm-link-input qm-focus-ring"
-				type="text"
-				placeholder={t.strings.linkPlaceholder}
-				aria-label={t.strings.linkAddress}
-				bind:value={linkValue}
-			/>
-			<button type="submit" class="qm-icon-btn qm-mark-btn qm-focus-ring"
-				>{t.strings.linkApply}</button
-			>
-			<!-- Only where there is a link to remove: an arm that does nothing is
-			     an arm to read past on every other visit to the prompt. -->
-			{#if linkPresent}
-				<button
-					type="button"
-					class="qm-icon-btn qm-mark-btn qm-focus-ring"
-					onmousedown={keepFocus}
-					onclick={removeLink}>{t.strings.linkRemove}</button
-				>
-			{/if}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring"
-				onmousedown={keepFocus}
-				onclick={cancelLink}>{t.strings.linkCancel}</button
-			>
-		</form>
-	{:else}
-		<!-- `role="group"`, not `toolbar`: every control here is a tab stop of its
-		     own and the picker keeps its arrows, so the ARIA toolbar contract of one
-		     stop and roving arrows would be a lie; a labelled group is the honest
-		     description. -->
-		<div
-			class="qm-format-buttons"
-			role="group"
-			aria-label={t.strings.formatGroup}
-			aria-keyshortcuts={keyshortcut(FIELD_KEYS.formatBar)}
-		>
-			{#if docked && !selecting}
-				{@render caretControls()}
-			{:else}
-				{#each MARKS as m (m.name)}
-					<button
-						type="button"
-						class="qm-icon-btn qm-mark-btn qm-focus-ring"
-						data-qm-tip={m.label}
-						data-qm-tip-keys={keycap(m.keys)}
-						aria-label={m.label}
-						aria-keyshortcuts={keyshortcut(m.keys)}
-						aria-pressed={pressed.includes(m.icon)}
-						onmousedown={keepFocus}
-						onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
-					>
-				{/each}
-				{#if listable}
-					<span class="qm-format-divider" aria-hidden="true"></span>
-					{#each LISTS as l (l.icon)}
-						<button
-							type="button"
-							class="qm-icon-btn qm-mark-btn qm-focus-ring"
-							data-qm-tip={l.label}
-							data-qm-tip-keys={keycap(l.keys)}
-							aria-label={l.label}
-							aria-keyshortcuts={keyshortcut(l.keys)}
-							aria-pressed={pressed.includes(l.icon)}
-							onmousedown={keepFocus}
-							onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
-						>
-					{/each}
-				{/if}
-				{#if fontable}
-					<span class="qm-format-divider" aria-hidden="true"></span>
-					<select
-						class="qm-font-select qm-focus-ring"
-						aria-label={t.strings.formatFont}
-						value={family ?? MIXED}
-						onchange={(e) => pickFamily(e.currentTarget.value)}
-					>
-						{#if family === null}
-							<option value={MIXED} disabled hidden>{t.strings.fontMixed}</option>
-						{/if}
-						<option value="">{t.strings.fontDefault}</option>
-						{#each familyOptions as name (name)}
-							<option value={name}>{fontLabels[name] ?? name}</option>
-						{/each}
-					</select>
-				{/if}
-			{/if}
-		</div>
-	{/if}
-{/snippet}
-
-{#snippet caretControls()}
-	{#if stylesOpen}
-		{#each STYLES as s (s.level)}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring qm-style-{s.level}"
-				aria-pressed={style === s.level}
-				onmousedown={keepFocus}
-				onclick={() => pickStyle(s.level)}>{s.label}</button
-			>
-		{/each}
-		<button
-			type="button"
-			class="qm-icon-btn qm-mark-btn qm-focus-ring"
-			aria-label={t.strings.linkCancel}
-			onmousedown={keepFocus}
-			onclick={() => (stylesOpen = false)}><Icon name="x" /></button
-		>
-	{:else}
-		{#if style !== null}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring qm-style-btn"
-				aria-label={t.strings.formatStyle}
-				aria-expanded="false"
-				onmousedown={keepFocus}
-				onclick={() => (stylesOpen = true)}>Aa</button
-			>
-		{/if}
-		{#each LISTS as l (l.icon)}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring"
-				aria-label={l.label}
-				aria-pressed={pressed.includes(l.icon)}
-				onmousedown={keepFocus}
-				onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
-			>
-		{/each}
-		{#if canTable}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring"
-				aria-label={t.strings.slashName('table')}
-				onmousedown={keepFocus}
-				onclick={() => press(pressTable)}><Icon name="table" /></button
-			>
-		{/if}
-		{#if canInsert}
-			<button
-				type="button"
-				class="qm-icon-btn qm-mark-btn qm-focus-ring"
-				aria-label={t.strings.slashLabel}
-				onmousedown={keepFocus}
-				onclick={() => press(pressSlash)}><Icon name="plus" /></button
-			>
-		{/if}
-	{/if}
-{/snippet}
-
-{#if docked}
-	{#if open}
-		<div
-			bind:this={contentEl}
-			{@attach follow}
-			popover="manual"
-			class="qm-format-popover qm-format-dock qm-popover-surface"
-			data-qm-root
-			role="presentation"
-			onfocusout={onBarFocusOut}
-		>
-			{@render surface()}
-		</div>
-	{/if}
-{:else}
-	<Popover.Root bind:open>
-		<Popover.Portal to={portalTarget}>
-			<!-- A flip is measured against the root the surface portals into, which is the box
+<Popover.Root bind:open>
+	<Popover.Portal to={portalTarget}>
+		<!-- A flip is measured against the root the surface portals into, which is the box
 		 that clips it where the consumer scrolls one (`.qm-pane`). The default boundary is
 		 the viewport, which knows nothing of that: a selection on the pane's first visible
 		 line raises the surface into the room above, where the pane's `overflow` cuts
 		 it. -->
-			<Popover.Content
-				customAnchor={anchor ?? null}
-				collisionBoundary={portalTarget ?? []}
-				strategy="absolute"
-				{side}
-				align="center"
-				trapFocus={false}
-				sideOffset={spacePx(portalTarget, 2)}
-				onOpenAutoFocus={(e: Event) => e.preventDefault()}
-				onCloseAutoFocus={(e: Event) => e.preventDefault()}
-				onEscapeKeydown={(e: KeyboardEvent) => {
-					// Escape in the prompt or in a bar worked from the keyboard is the way back
-					// to the text, not a dismissal that would leave the focus on a control
-					// going away.
-					if (linkPromptOpen) {
-						e.preventDefault();
-						cancelLink();
-					} else if (keyed) {
-						e.preventDefault();
-						leaveBar();
-					}
-				}}
-			>
-				<!-- The `child` snippet, so the surface is the primitive's content node
+		<Popover.Content
+			customAnchor={anchor ?? null}
+			collisionBoundary={portalTarget ?? []}
+			strategy="absolute"
+			{side}
+			align="center"
+			trapFocus={false}
+			sideOffset={spacePx(portalTarget, 2)}
+			onOpenAutoFocus={(e: Event) => e.preventDefault()}
+			onCloseAutoFocus={(e: Event) => e.preventDefault()}
+			onEscapeKeydown={(e: KeyboardEvent) => {
+				// Escape in the prompt or in a bar worked from the keyboard is the way back
+				// to the text, not a dismissal that would leave the focus on a control
+				// going away.
+				if (linkPromptOpen) {
+					e.preventDefault();
+					cancelLink();
+				} else if (keyed) {
+					e.preventDefault();
+					leaveBar();
+				}
+			}}
+		>
+			<!-- The `child` snippet, so the surface is the primitive's content node
 			 rather than a pill inside it: the dismissal is a CSS animation and the
 			 primitive unmounts on the content node's own animations finishing. It
 			 also keeps the recipe reachable from this
@@ -910,26 +587,120 @@
 			 to click, tab into, or read. `data-qm-tip-side` is the side the surface
 			 landed on, so a button's tip (`core/tooltip.ts`) clears the whole surface
 			 on the side away from the selection. -->
-				{#snippet child({ props, wrapperProps, open: raised })}
-					<div {...wrapperProps}>
-						<div
-							bind:this={contentEl}
-							{...props}
-							class="qm-format-popover qm-popover-surface"
-							data-qm-root
-							data-qm-tip-side={props['data-side']}
-							inert={!raised}
-							onkeydown={onBarKeyDown}
-							onfocusout={onBarFocusOut}
-						>
-							{@render surface()}
-						</div>
+			{#snippet child({ props, wrapperProps, open: raised })}
+				<div {...wrapperProps}>
+					<div
+						bind:this={contentEl}
+						{...props}
+						class="qm-format-popover qm-popover-surface"
+						data-qm-root
+						data-qm-tip-side={props['data-side']}
+						inert={!raised}
+						onkeydown={onBarKeyDown}
+						onfocusout={onBarFocusOut}
+					>
+						{#if linkPromptOpen}
+							<form
+								class="qm-link-prompt"
+								onsubmit={(e) => {
+									e.preventDefault();
+									submitLink();
+								}}
+							>
+								<input
+									{@attach focusPrompt}
+									bind:this={promptInput}
+									class="qm-link-input qm-focus-ring"
+									type="text"
+									placeholder={t.strings.linkPlaceholder}
+									aria-label={t.strings.linkAddress}
+									bind:value={linkValue}
+								/>
+								<button type="submit" class="qm-icon-btn qm-mark-btn qm-focus-ring"
+									>{t.strings.linkApply}</button
+								>
+								<!-- Only where there is a link to remove: an arm that does nothing is
+								     an arm to read past on every other visit to the prompt. -->
+								{#if linkPresent}
+									<button
+										type="button"
+										class="qm-icon-btn qm-mark-btn qm-focus-ring"
+										onmousedown={keepFocus}
+										onclick={removeLink}>{t.strings.linkRemove}</button
+									>
+								{/if}
+								<button
+									type="button"
+									class="qm-icon-btn qm-mark-btn qm-focus-ring"
+									onmousedown={keepFocus}
+									onclick={cancelLink}>{t.strings.linkCancel}</button
+								>
+							</form>
+						{:else}
+							<!-- `role="group"`, not `toolbar`: every control here is a tab stop of its
+							     own and the picker keeps its arrows, so the ARIA toolbar contract of one
+							     stop and roving arrows would be a lie; a labelled group is the honest
+							     description. -->
+							<div
+								class="qm-format-buttons"
+								role="group"
+								aria-label={t.strings.formatGroup}
+								aria-keyshortcuts={keyshortcut(FIELD_KEYS.formatBar)}
+							>
+								{#each MARKS as m (m.name)}
+									<button
+										type="button"
+										class="qm-icon-btn qm-mark-btn qm-focus-ring"
+										data-qm-tip={m.label}
+										data-qm-tip-keys={keycap(m.keys)}
+										aria-label={m.label}
+										aria-keyshortcuts={keyshortcut(m.keys)}
+										aria-pressed={pressed.includes(m.icon)}
+										onmousedown={keepFocus}
+										onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
+									>
+								{/each}
+								{#if listable}
+									<span class="qm-format-divider" aria-hidden="true"></span>
+									{#each LISTS as l (l.icon)}
+										<button
+											type="button"
+											class="qm-icon-btn qm-mark-btn qm-focus-ring"
+											data-qm-tip={l.label}
+											data-qm-tip-keys={keycap(l.keys)}
+											aria-label={l.label}
+											aria-keyshortcuts={keyshortcut(l.keys)}
+											aria-pressed={pressed.includes(l.icon)}
+											onmousedown={keepFocus}
+											onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
+										>
+									{/each}
+								{/if}
+								{#if fontable}
+									<span class="qm-format-divider" aria-hidden="true"></span>
+									<select
+										class="qm-font-select qm-focus-ring"
+										aria-label={t.strings.formatFont}
+										value={family ?? MIXED}
+										onchange={(e) => pickFamily(e.currentTarget.value)}
+									>
+										{#if family === null}
+											<option value={MIXED} disabled hidden>{t.strings.fontMixed}</option>
+										{/if}
+										<option value="">{t.strings.fontDefault}</option>
+										{#each familyOptions as name (name)}
+											<option value={name}>{fontLabels[name] ?? name}</option>
+										{/each}
+									</select>
+								{/if}
+							</div>
+						{/if}
 					</div>
-				{/snippet}
-			</Popover.Content>
-		</Popover.Portal>
-	</Popover.Root>
-{/if}
+				</div>
+			{/snippet}
+		</Popover.Content>
+	</Popover.Portal>
+</Popover.Root>
 
 <style>
 	/* This surface portals out of the leaf's DOM but into the nearest `[data-qm-root]`
@@ -955,39 +726,6 @@
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scrollbar-width: none;
-	}
-	.qm-format-dock {
-		position: fixed;
-		inset: auto;
-		margin: 0;
-		max-width: none;
-		border-radius: 999px;
-		padding: var(--_qm-space-half) var(--_qm-space-2);
-		animation: none;
-		background: var(--_qm-surface-raised, Canvas);
-	}
-	.qm-format-dock .qm-format-buttons {
-		flex: 1;
-		justify-content: space-between;
-	}
-	.qm-format-dock .qm-link-prompt {
-		flex: 1;
-	}
-	/* Under 16px iOS zooms the page to the input. */
-	.qm-format-dock .qm-link-input,
-	.qm-format-dock .qm-font-select {
-		font-size: 16px;
-	}
-	.qm-style-btn {
-		font-size: 1.25em;
-		font-weight: 500;
-	}
-	.qm-style-1 {
-		font-size: 1.2em;
-		font-weight: 700;
-	}
-	.qm-style-2 {
-		font-weight: 600;
 	}
 	.qm-format-buttons > :global(*) {
 		flex-shrink: 0;
