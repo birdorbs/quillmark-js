@@ -550,3 +550,17 @@
 		color: HighlightText;
 	}
 }
+
+/* The danger ink at the size a glyph's stroke reads at beside a word: a mark, not a
+ badge, so it says something under here is wrong and leaves the saying to the fields. */
+:where(.qm-flag) {
+	flex-shrink: 0;
+	width: calc(2 * var(--_qm-space));
+	height: calc(2 * var(--_qm-space));
+	border-radius: var(--_qm-radius-pill);
+	background: var(--_qm-danger);
+}
+/* The same mark in the review hue: something under here is someone else's to look at. */
+:where(.qm-flag-reviewed) {
+	background: var(--_qm-review);
+}

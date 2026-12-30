@@ -1,11 +1,11 @@
 <!--
- The document's bibliography: BibTeX source, drawn as one line that names the works in it and opens
+ The document's bibliography: BibTeX source, drawn as a pill that counts the works in it and opens
  the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list
  names each work as the `@` menu names it. One form both adds a work and edits one: under the list
- for a new one, which an empty list is alone, and in a row for the work it opens. The form turns
- over to BibTeX, which for a new work takes a paste or a file and for a row is its entry's own text.
- An entry the form cannot say (`readSource`) opens on that side. BibTeX pasted or dropped anywhere
- is taken without turning to it.
+ for a new one, which an empty list is alone, and in a row for the work it opens. A switch over it
+ shows the same work as BibTeX, which for a new one also takes a paste or a file. An entry the form
+ cannot say (`readSource`) stands on that side, and the switch says why. BibTeX pasted or dropped
+ anywhere is taken without turning to it.
 
  The value stays the one source. A row is a stretch of it (`bibParts`), so an edit or a
  removal writes that stretch and leaves the rest as it was: the strings, the comments and the
@@ -22,6 +22,8 @@
 		bibParts,
 		bibStrings,
 		editEntry,
+		hasStray,
+		isWhole,
 		NO_SOURCE,
 		readSource,
 		writeEntry,
@@ -46,17 +48,16 @@
 		value: string | undefined;
 		/** What it is called: the dialog's heading, and the name of the list in it. */
 		label: string;
-		/** The line's DOM id. */
+		/** The pill's DOM id. */
 		id?: string;
-		/** The element naming the line, ahead of the works it names itself. */
-		labelledBy?: string;
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
-		/** What the engine says of the source, repeated in the dialog, where it can be mended. */
+		/** What the engine says of the source, marked on the pill and said in the dialog, where it can
+		 *  be mended. */
 		diagnostics?: Diagnostic[];
 		onCommit: (v: string | undefined) => void;
 	}
-	let { value, label, id, labelledBy, describedBy, diagnostics, onCommit }: Props = $props();
+	let { value, label, id, describedBy, diagnostics, onCommit }: Props = $props();
 
 	type Part = BibPart & { id: string };
 
@@ -66,7 +67,6 @@
 	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
-	const namesId = `qm-${uid}-names`;
 	const titleId = `qm-${uid}-title`;
 	const held = $derived(value ?? '');
 
@@ -167,15 +167,20 @@
 	const unfolded = new SvelteSet<string>();
 
 	let adding = $state(false);
-	/** What the box shows until it is typed in: text in the field that names no work, where it
-	 *  can be read and mended. */
-	const draft = $derived(typed ?? (works.length ? '' : held));
+	/** Text in the field that names no work and defines nothing for one. The box shows it until it
+	 *  is typed in, where it can be read and mended. */
+	const stray = $derived(!works.length && hasStray(held) ? held : '');
+	const draft = $derived(typed ?? stray);
 	let note = $state('');
 	/** The side of the box that was turned to. Text in the field that names no work is on the
 	 *  BibTeX side, where it can be mended. */
 	let turned = $state<'form' | 'code'>();
-	const coding = $derived((turned ?? (works.length || blank(held) ? 'form' : 'code')) === 'code');
+	const coding = $derived((turned ?? (stray ? 'code' : 'form')) === 'code');
 	let fields = $state.raw<SourceFields>(NO_SOURCE);
+	/** The BibTeX the form was read from, and what it read as. */
+	let from = $state.raw<{ text: string; was: SourceFields }>();
+	/** The BibTeX the form was last shown as. */
+	let shownAs: string | undefined;
 	let wrong = $state.raw<DeepDiagnostic[]>([]);
 	const unfilled = $derived(Object.values(fields).every(blank));
 
@@ -232,7 +237,10 @@
 	}
 	const boxed = $derived(adding || !works.length);
 
-	let lineEl: HTMLButtonElement | undefined = $state();
+	/** The form can show what the box holds. */
+	const formable = $derived(blank(draft) || !!readSource(draft, strings));
+
+	let pillEl: HTMLButtonElement | undefined = $state();
 	let dialogEl: HTMLDialogElement | undefined = $state();
 	let root: HTMLElement | undefined = $state();
 	let boxEl: HTMLTextAreaElement | undefined = $state();
@@ -249,9 +257,9 @@
 	// ── The dialog ──────────────────────────────────────────────────────────────
 	/** The dialog's contents are drawn: while it is open. */
 	let shown = $state(false);
-	/** Take the focus on the line, the dialog staying shut. */
+	/** Take the focus on the pill, the dialog staying shut. */
 	export function focus(): void {
-		lineEl?.focus();
+		pillEl?.focus();
 	}
 	/** What a work added now is wanted for: the text it was asked for from. */
 	let wanted: ((key: string) => void) | undefined;
@@ -355,7 +363,7 @@
 		onCommit(blank(source) ? undefined : source);
 	}
 	/** Where the focus goes once what held it is gone. */
-	const rest = (): void => (addEl ?? formEl ?? boxEl ?? lineEl)?.focus();
+	const rest = (): void => (addEl ?? formEl ?? boxEl ?? pillEl)?.focus();
 
 	// ── Adding ──────────────────────────────────────────────────────────────────
 	async function openBox(): Promise<void> {
@@ -377,34 +385,53 @@
 		adding = false;
 		turned = undefined;
 		fields = NO_SOURCE;
+		from = undefined;
+		shownAs = undefined;
 		wrong = [];
 		typed = undefined;
+		mends = false;
 		note = '';
 		await tick();
 		if (shown) rest();
 	}
-	/** Turn the form over to BibTeX, or back, what each holds kept. */
-	async function turn(): Promise<void> {
-		turned = coding ? 'form' : 'code';
-		note = '';
-		wrong = [];
-		await tick();
-		(formEl ?? boxEl)?.focus();
-	}
-	/** Add the source the form holds. One it cannot write says what is missing. */
-	function addFields(): void {
-		wrong = faultsOf(fields).slice(0, 1);
-		if (wrong[0]) return void formEl?.focusPath(wrong[0].steps);
+	/** The form as BibTeX: over the text it was read from, or a new entry. */
+	function written(): string {
+		if (from) return editEntry(from.text, from.was, fields, strings);
+		if (unfilled) return '';
 		// A field no longer drawn is not written.
 		const drawn = propertiesOf(fields);
 		const source = { ...fields };
 		for (const name of Object.keys(source) as (keyof SourceFields)[])
 			if (!Object.hasOwn(drawn, name)) source[name] = '';
-		const entry = writeEntry(source, held);
-		const want = wanted;
-		commit([held.trimEnd(), entry].filter(Boolean).join('\n\n') + '\n');
-		void closeBox();
-		added(entry, want);
+		return writeEntry(source, held);
+	}
+	/** Show the new work as BibTeX, or back as the form. */
+	function turn(code: boolean): void {
+		if (code === coding) return;
+		note = '';
+		wrong = [];
+		if (code) {
+			shownAs = written();
+			mends &&= !!from;
+			typed = shownAs || undefined;
+		} else {
+			// Text left as the form wrote it is the form as it stood, a year half typed included.
+			if (blank(draft)) {
+				fields = NO_SOURCE;
+				from = undefined;
+			} else if (draft !== shownAs) {
+				fields = readSource(draft, strings)!;
+				from = { text: draft, was: fields };
+			}
+			typed = undefined;
+		}
+		turned = code ? 'code' : 'form';
+	}
+	/** Add the source the form holds. One it cannot write says what is missing. */
+	function addFields(): void {
+		wrong = faultsOf(fields, from?.was).slice(0, 1);
+		if (wrong[0]) return void formEl?.focusPath(wrong[0].steps);
+		take(written(), true);
 	}
 	function onFieldKey(e: KeyboardEvent): void {
 		if (e.key !== 'Enter' || e.isComposing) return onBoxKey(e);
@@ -432,7 +459,7 @@
 			return false;
 		}
 		// The box's text stands in for the text it was typed over.
-		const mended = own && !works.length && (mends || typed === undefined);
+		const mended = own && stray && (mends || typed === undefined);
 		const base = mended ? '' : held.trimEnd();
 		commit([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
 		const want = wanted;
@@ -442,12 +469,14 @@
 		return true;
 	}
 	function onBoxInput(e: Event & { currentTarget: HTMLTextAreaElement }): void {
-		if (typed === undefined) mends = !works.length && !blank(held);
+		if (typed === undefined) mends = !!stray;
+		// A paste into an entry edits it.
+		const editing = isWork(draft);
 		typed = e.currentTarget.value;
 		note = '';
 		const how = (e as unknown as InputEvent).inputType;
-		if (how === 'insertFromPaste' || how === 'insertFromDrop') take(typed, true);
-		else if (mends && !works.length && held && blank(typed)) commit('');
+		if (!editing && (how === 'insertFromPaste' || how === 'insertFromDrop')) take(typed, true);
+		else if (mends && stray && blank(typed)) commit('');
 	}
 	function onBoxKey(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || !works.length) return;
@@ -492,11 +521,10 @@
 		editings.delete(part.id);
 		settle();
 	}
-	/** Turn a row's form over to its entry's own text, or back. */
-	async function turnRow({ id }: Part): Promise<void> {
-		if (!coded.delete(id)) coded.add(id);
-		await tick();
-		root?.querySelector<HTMLElement>(`[data-qm-part="${id}"] :is(textarea, input)`)?.focus();
+	/** Show a row's work as its entry's own text, or back as the form. */
+	function turnRow({ id }: Part, code: boolean): void {
+		if (code) coded.add(id);
+		else coded.delete(id);
 	}
 	/** Write what a row's form holds over its entry, less what it cannot be written with. */
 	function fill(part: Part, { base, was }: Editing, given: Partial<SourceFields>): void {
@@ -582,20 +610,20 @@
 	onpaste={pasted}
 >
 	<button
-		bind:this={lineEl}
+		bind:this={pillEl}
 		type="button"
-		class="qm-control-box qm-focus-ring qm-bib-line"
+		class="qm-focus-ring qm-bib-pill"
 		{id}
 		aria-haspopup="dialog"
-		aria-labelledby={[labelledBy, namesId].filter(Boolean).join(' ')}
 		aria-describedby={describedBy}
 		onclick={show}
 	>
-		<span id={namesId} class={['qm-bib-words', { empty: !works.length }]}>
-			{works.map(nameOf).join('; ') || t.strings.bibliographyEmpty}
-		</span>
-		{#if works.length}
-			<span class="qm-bib-edit" aria-hidden="true">{t.strings.bibliographyEdit}</span>
+		<Icon name="library" />
+		<span>{label}</span>
+		{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
+		{#if diagnostics?.length}
+			<span class="qm-flag" aria-hidden="true"></span>
+			<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
 		{/if}
 	</button>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
@@ -638,6 +666,38 @@
 	</dialog>
 </div>
 
+{#snippet sides(
+	id: string,
+	words: string,
+	code: boolean,
+	text: string | undefined,
+	onTurn: (code: boolean) => void
+)}
+	{@const form = text === undefined}
+	<div class="qm-bib-over">
+		<span class="qm-bib-why" {id}>
+			{form
+				? words
+				: isWhole(text!)
+					? t.strings.bibliographyFormless
+					: t.strings.bibliographyUnfinished}
+		</span>
+		<div class="qm-bib-sides">
+			<button
+				type="button"
+				class="qm-focus-ring"
+				aria-pressed={!code}
+				aria-disabled={!form}
+				aria-describedby={form ? undefined : id}
+				onclick={() => form && onTurn(false)}><span>{t.strings.bibliographyForm}</span></button
+			>
+			<button type="button" class="qm-focus-ring" aria-pressed={code} onclick={() => onTurn(true)}
+				><span>{t.strings.bibliographyCode}</span></button
+			>
+		</div>
+	</div>
+{/snippet}
+
 {#snippet list()}
 	<div class={['qm-bib-list', { 'qm-tile': works.length }]} role="group" aria-label={label}>
 		{#each works as part (part.id)}
@@ -671,8 +731,16 @@
 				</div>
 				{#if unfold}
 					{@const editing = editingOf(part)}
+					{@const code = !editing || coded.has(part.id)}
 					<div class="qm-bib-entry">
-						{#if editing && !coded.has(part.id)}
+						{@render sides(
+							`qm-${uid}-${part.id}-why`,
+							'',
+							code,
+							editing ? undefined : part.text,
+							(code) => turnRow(part, code)
+						)}
+						{#if editing && !code}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div
 								onfocusout={() => {
@@ -708,27 +776,23 @@
 								}}
 								onblur={settle}></textarea>
 						{/if}
-						{#if editing}
-							<div class="qm-bib-foot">
-								<button
-									type="button"
-									class="qm-chip qm-focus-ring qm-bib-turn"
-									onclick={() => turnRow(part)}
-								>
-									{coded.has(part.id) ? t.strings.bibliographyForm : t.strings.bibliographyCode}
-								</button>
-							</div>
-						{/if}
 					</div>
 				{/if}
 			</div>
 		{/each}
 		{#if boxed}
 			<div class="qm-bib-box">
+				{@render sides(
+					`qm-${uid}-why`,
+					t.strings.refNew,
+					coding,
+					!coding || formable ? undefined : draft,
+					turn
+				)}
 				{#if !coding}<ObjectField
 						bind:this={formEl}
 						value={{ ...fields }}
-						properties={propertiesOf(fields)}
+						properties={propertiesOf(fields, from?.was)}
 						flat
 						placed
 						idBase={`qm-${uid}-source`}
@@ -772,9 +836,6 @@
 							{t.strings.bibliographyCancel}
 						</button>
 					{/if}
-					<button type="button" class="qm-chip qm-focus-ring qm-bib-turn" onclick={turn}>
-						{coding ? t.strings.bibliographyForm : t.strings.bibliographyPaste}
-					</button>
 				</div>
 			</div>
 		{:else}
@@ -803,28 +864,124 @@
 {/snippet}
 
 <style>
-	.qm-bibliography.over > .qm-bib-line,
+	.qm-bibliography.over > .qm-bib-pill,
 	.qm-bibliography.over > .qm-bib-dialog {
 		outline: var(--_qm-ring);
 	}
-	/* One line however many works it names, the word that opens it held at its end. */
-	.qm-bib-line {
+	/* As tall as a shut section's pill (`Card`), and filled where that is outlined: what it opens
+	 stands elsewhere, and it is the tone a reference has in the text. */
+	.qm-bib-pill {
 		display: flex;
-		align-items: baseline;
-		gap: var(--_qm-space-3);
-		width: 100%;
-		box-sizing: border-box;
-		text-align: start;
+		align-items: center;
+		gap: var(--_qm-space-2);
+		max-width: 100%;
+		border: none;
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-surface-pill);
+		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
+		font: inherit;
+		font-size: var(--_qm-text-body);
+		font-weight: var(--_qm-weight-mid);
+		line-height: var(--_qm-leading-tight);
+		color: var(--_qm-ink-default);
 		cursor: pointer;
+		transition: color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-bib-words.empty,
-	.qm-bib-edit {
+	@media (hover: hover) {
+		.qm-bib-pill:hover {
+			color: var(--_qm-ink);
+		}
+	}
+	/* The press takes the row's height, which is a finger's. */
+	.qm-bibliography {
+		position: relative;
+		display: flex;
+		align-items: center;
+		min-height: max(
+			var(--_qm-tap-min),
+			calc(var(--_qm-text-body) * var(--_qm-leading-tight) + 5 * var(--_qm-space))
+		);
+	}
+	.qm-bib-pill::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.qm-bib-count {
+		font-variant-numeric: tabular-nums;
 		color: var(--_qm-ink-label);
 	}
-	.qm-bib-edit {
-		flex-shrink: 0;
+	/* The switch stands over what it turns, so it holds still as the height under it changes. */
+	.qm-bib-over {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--_qm-space-3);
+	}
+	.qm-bib-why {
+		min-width: 0;
 		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-tight);
+		color: var(--_qm-ink-label);
+	}
+	.qm-bib-box .qm-bib-why {
 		font-weight: var(--_qm-weight-mid);
+	}
+	.qm-bib-sides {
+		position: relative;
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		min-height: var(--_qm-tap-min);
+	}
+	/* The track, drawn short of the finger's height the two halves keep. */
+	.qm-bib-sides::before {
+		content: '';
+		position: absolute;
+		inset-inline: 0;
+		height: calc(7 * var(--_qm-space));
+		border-radius: var(--_qm-radius-pill);
+		background: var(--_qm-surface-pill);
+	}
+	.qm-bib-sides > button {
+		position: relative;
+		display: flex;
+		align-items: center;
+		align-self: stretch;
+		border: none;
+		border-radius: var(--_qm-radius-pill);
+		background: none;
+		padding: 0 var(--_qm-space-half);
+		font: inherit;
+		font-size: var(--_qm-text-label);
+		color: var(--_qm-ink-label);
+		cursor: pointer;
+	}
+	.qm-bib-sides > button > span {
+		display: flex;
+		align-items: center;
+		height: calc(6 * var(--_qm-space));
+		padding-inline: var(--_qm-space-2);
+		border-radius: var(--_qm-radius-pill);
+	}
+	.qm-bib-sides > button[aria-pressed='true'] {
+		color: var(--_qm-ink);
+	}
+	.qm-bib-sides > button[aria-pressed='true'] > span {
+		background: var(--_qm-bg);
+		box-shadow: 0 0 0 var(--_qm-border-width) var(--_qm-well-edge);
+	}
+	.qm-bib-sides > button[aria-disabled='true'] {
+		opacity: var(--_qm-opacity-idle);
+		cursor: default;
+	}
+	@media (forced-colors: active) {
+		.qm-bib-pill {
+			border: var(--_qm-border-width) solid;
+		}
+		.qm-bib-sides > button[aria-pressed='true'] > span {
+			outline: var(--_qm-border-width) solid Highlight;
+		}
 	}
 	/* Over the page in the browser's top layer, so no pane clips it, and still the root's child, so
 	   it draws by the root's dials. The dialog scrolls inside, under its heading. */
@@ -970,7 +1127,7 @@
 	}
 	.qm-bib-entry {
 		padding-inline: var(--_qm-nest) var(--_qm-space-3);
-		padding-block-start: var(--_qm-space);
+		padding-block-end: var(--_qm-space-3);
 	}
 	.qm-bib-source {
 		width: 100%;
@@ -987,6 +1144,10 @@
 		padding: var(--_qm-space-3);
 		padding-block-end: 0;
 	}
+	/* As a section's fields stand (`Card`). */
+	.qm-bib-list {
+		--row-gap: var(--_qm-space-3);
+	}
 	/* A chip's words stand on the line the text over them starts on. */
 	.qm-bib-foot {
 		display: flex;
@@ -997,12 +1158,6 @@
 	}
 	.qm-bib-foot > button {
 		font-weight: var(--_qm-weight-mid);
-	}
-	/* The way to BibTeX, at the far end from what most came for. */
-	.qm-bib-foot > .qm-bib-turn {
-		margin-inline-start: auto;
-		font-weight: inherit;
-		color: var(--_qm-ink-label);
 	}
 	.qm-tile > .qm-bib-foot {
 		margin-inline-start: 0;

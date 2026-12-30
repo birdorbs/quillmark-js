@@ -323,6 +323,20 @@ export function bibParts(source: string): BibPart[] {
 	return out;
 }
 
+/** Whether `source` holds text that is neither a work nor what stands beside works: an `@string`, a
+ *  comment. */
+export function hasStray(source: string): boolean {
+	let rest = source.replace(/^[ \t]*%.*$/gm, '');
+	for (let i; (i = rest.indexOf('@')) >= 0;) {
+		OPENING.lastIndex = i;
+		const open = OPENING.exec(rest);
+		const end = open && closing(rest, OPENING.lastIndex - 1);
+		if (!open || !end || !ASIDE.has(open[1]!.toLowerCase())) return true;
+		rest = rest.slice(0, i) + rest.slice(end);
+	}
+	return !!rest.trim();
+}
+
 /** The first entry of each key, in the source's order. */
 function entries(source: string): BibEntry[] {
 	const out = new Map<string, BibEntry>();
@@ -538,6 +552,9 @@ const yearText = (tex: string): string => {
 	const text = plain(tex);
 	return /^\d{4}(?=[-/])/.exec(text)?.[0] ?? text;
 };
+
+/** Whether `text` is one entry read to its end. */
+export const isWhole = (text: string): boolean => !!readBlock(text)?.whole;
 
 /** The entry `text` as the form's fields, or `undefined` where they would not say what it does: it
  *  is not read to its end, or one of them holds mathematics or a command. */

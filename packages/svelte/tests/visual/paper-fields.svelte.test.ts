@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A paper's fields past its body: an array of `richtext` rows, each holding its equations and its
-// references through an edit, a split and a join, and its bibliography, one line that opens a dialog.
+// references through an edit, a split and a join, and its bibliography, a pill that opens a dialog.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
 import { Selection } from 'prosemirror-state';
@@ -89,7 +89,7 @@ describe('a bibliography', () => {
 	const file = (name: string, text: string) =>
 		Object.assign(new File([text], name), { text: () => Promise.resolve(text) });
 
-	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-line')!;
+	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-pill')!;
 
 	function open(source?: string) {
 		const doc = load('One');
@@ -117,9 +117,13 @@ describe('a bibliography', () => {
 		};
 	}
 
-	/** Turn a form over to its BibTeX. */
-	async function turn(scope: HTMLElement): Promise<void> {
-		scope.querySelector<HTMLElement>('.qm-bib-turn')!.click();
+	const side = (scope: HTMLElement, name: string) =>
+		[...scope.querySelectorAll<HTMLButtonElement>('[aria-pressed]')].find(
+			(b) => b.textContent!.trim() === name
+		)!;
+	/** Show a source as its BibTeX, or as the form. */
+	async function turn(scope: HTMLElement, name = S.bibliographyCode): Promise<void> {
+		side(scope, name).click();
 		await settle();
 	}
 
@@ -250,7 +254,7 @@ describe('a bibliography', () => {
 		expect(events).toEqual([{ id: 'p', action: 'dismiss' }]);
 	});
 
-	it('draws the engine’s warning about its text under itself', () => {
+	it('marks what the engine says of its text, and says it in the list', async () => {
 		const { target } = mountEditor(probe(), load('One'), {
 			diagnostics: [
 				{
@@ -262,22 +266,21 @@ describe('a bibliography', () => {
 			]
 		});
 		const scope = field(target, S.bibliographyLabel);
-		const list = scope.querySelector('.qm-diag-list')!;
-		expect(list.textContent).toContain('Dropped one entry');
-		const at = line(scope);
-		expect(at.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
-		expect(at.hasAttribute('aria-invalid')).toBe(false);
+		expect(line(scope).textContent).toContain(S.groupFlagged);
+		line(scope).click();
+		await settle();
+		expect(scope.querySelector('.qm-diag-list')!.textContent).toContain('Dropped one entry');
 	});
 
-	it('names its works on one line, and opens on the form while it holds none', async () => {
+	it('counts its works, and opens on the form while it holds none', async () => {
 		const { scope, stored } = open();
-		expect(line(scope).textContent).toContain(S.bibliographyEmpty);
+		expect(line(scope).textContent!.trim()).toBe(S.bibliographyLabel);
 		expect(document.activeElement).toBe(cell(scope, 'title'));
 		await turn(scope);
 		paste(scope, `${ROE}\n${DOE}`);
 		await settle();
 		expect(stored()).toBe(`${ROE}\n${DOE}\n`);
-		expect(line(scope).textContent).toMatch(/Roe; Two/);
+		expect(line(scope).textContent).toContain('2');
 	});
 
 	it('adds a work typed in the box as it shuts, and keeps there what names none', async () => {
@@ -384,12 +387,54 @@ describe('a bibliography', () => {
 		expect(cell(scope, 'title').value).toBe('On Lines');
 	});
 
-	it('opens a work the form cannot say on its BibTeX, and offers no form', async () => {
+	it('holds a work the form cannot say on its BibTeX, and says why', async () => {
 		const { scope } = open('@book{k, title = {On $\\alpha$}}');
 		rowAt(scope, 0).click();
 		await tick();
 		expect(source(scope)).not.toBeNull();
-		expect(scope.querySelector('.qm-bib-turn')).toBeNull();
+		expect(scope.textContent).toContain(S.bibliographyFormless);
+		await turn(scope, S.bibliographyForm);
+		expect(source(scope)).not.toBeNull();
+	});
+
+	it('opens on the form over what the works left behind, and keeps it', async () => {
+		const { scope, stored, button } = open(NOTES);
+		fill(scope, 'title', 'Two');
+		button(S.arrayAdd).click();
+		await settle();
+		expect(stored()!.startsWith(`${NOTES}\n@`)).toBe(true);
+	});
+
+	it('mends text that names no work, by way of the form', async () => {
+		const { scope, stored, button } = open('roe');
+		type(box(scope), DOE);
+		await turn(scope, S.bibliographyForm);
+		fill(scope, 'title', 'Three');
+		await turn(scope);
+		button(S.arrayAdd).click();
+		await settle();
+		expect(stored()).toBe('@misc{doe, title = {Three}}\n');
+	});
+
+	it('shows a new source either way, and loses nothing between the two', async () => {
+		const { scope, stored, button } = open();
+		fill(scope, 'title', 'Alone on the Rock');
+		fill(scope, 'year', '201');
+		await turn(scope);
+		expect(box(scope).value).toContain('Alone on the Rock');
+		await turn(scope, S.bibliographyForm);
+		expect(cell(scope, 'year').value).toBe('201');
+		await turn(scope);
+		type(box(scope), DOE.replace('}}', '}, note = {n}}'));
+		await turn(scope, S.bibliographyForm);
+		expect(cell(scope, 'title').value).toBe('Two');
+		fill(scope, 'title', 'Three');
+		await turn(scope);
+		expect(box(scope).value).toBe('@misc{doe, title = {Three}, note = {n}}');
+		await turn(scope, S.bibliographyForm);
+		button(S.arrayAdd).click();
+		await settle();
+		expect(stored()).toBe('@misc{doe, title = {Three}, note = {n}}\n');
 	});
 
 	it('takes BibTeX pasted in a field of the form for a new work', async () => {
@@ -543,7 +588,7 @@ describe('a bibliography', () => {
 		const doc = load('One');
 		doc.unchecked.storeField('bibliography', DOE);
 		const { target } = mountEditor(probe(), doc);
-		expect(line(field(target, S.bibliographyLabel)).textContent).toContain(S.bibliographyEmpty);
+		expect(line(field(target, S.bibliographyLabel)).textContent!.trim()).toBe(S.bibliographyLabel);
 	});
 
 	it('is proposed whole between two documents', () => {

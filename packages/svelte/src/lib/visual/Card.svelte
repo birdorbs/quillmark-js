@@ -157,12 +157,21 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	const ungrouped = $derived(card.sections.filter((s) => s.group == null && s.fields[0] !== title));
+	/** The bibliography, a pill among the sections' own (`BibliographyField`). */
+	const works = $derived(
+		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
+	);
+	const ungrouped = $derived(
+		card.sections
+			.filter((s) => s.group == null && s.fields[0] !== title)
+			.map((s) => ({ ...s, fields: s.fields.filter((f) => f !== works) }))
+			.filter((s) => s.fields.length)
+	);
 	const grouped = $derived(card.sections.filter((s) => s.group != null));
 
 	// A schema that declares no fields still gets a body, and an empty payload block would
 	// stand the card's gap twice.
-	const hasMeta = $derived(ungrouped.length > 0 || grouped.length > 0);
+	const hasMeta = $derived(ungrouped.length > 0 || grouped.length > 0 || !!works);
 
 	// The open section, one to a card, seeded once at the mount (`initialExpandedGroup`).
 	// Card is keyed by stable id, so it survives the VisualEditor re-derive that reassigns
@@ -304,10 +313,14 @@
 						</div>
 					{/each}
 
-					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
+					<!-- One open at a time. Rendered only when a card has a pill, so an empty stack does
 				     not stand a gap under the ungrouped fields. -->
-					{#if grouped.length}
+					{#if grouped.length || works}
 						<div class={['qm-groups', { 'qm-instant': !animate }]}>
+							<!-- Ahead of the sections, so it holds its place as one opens. -->
+							{#if works}
+								{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
+							{/if}
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
 								{@const isOpen = open === group}
@@ -337,11 +350,11 @@
 											{#if flagged}
 												<!-- A closed panel draws none of its fields, so what they would say is
 												     marked on the header that opens them. -->
-												<span class="qm-group-flag" aria-hidden="true"></span>
+												<span class="qm-flag" aria-hidden="true"></span>
 												<span class="qm-visually-hidden">{t.strings.groupFlagged}</span>
 											{/if}
 											{#if reviewed}
-												<span class="qm-group-flag qm-group-reviewed" aria-hidden="true"></span>
+												<span class="qm-flag qm-flag-reviewed" aria-hidden="true"></span>
 												<span class="qm-visually-hidden">{t.strings.groupReviewed}</span>
 											{/if}
 										</button>
@@ -663,18 +676,9 @@
 		flex-wrap: wrap;
 		column-gap: calc(var(--_qm-space) + var(--_qm-space-half));
 	}
-	/* The danger ink at the size a glyph's stroke reads at beside a word: a mark, not a
-	 badge, so it says something under here is wrong and leaves the saying to the fields. */
-	.qm-group-flag {
-		flex-shrink: 0;
-		width: calc(2 * var(--_qm-space));
-		height: calc(2 * var(--_qm-space));
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-danger);
-	}
-	/* The same mark in the review hue: something under here is someone else's to look at. */
-	.qm-group-reviewed {
-		background: var(--_qm-review);
+	/* A proposal on the bibliography stands under its pill at a field's width. */
+	.qm-groups > :global(.qm-field:has(> .qm-field-stack > :not(.qm-field-control))) {
+		flex: 0 0 100%;
 	}
 	/* Two query containers, one per kind of section, so capacity follows the width the
 	 fields actually get. */
