@@ -722,11 +722,13 @@
 		gap: var(--_qm-space-2);
 		min-width: 0;
 		overflow-wrap: anywhere;
-		border: none;
+		/* The open section's line, drawn round the name. */
+		border: var(--line);
 		/* A pill on one line, and the same corner once a long name wraps. */
 		border-radius: calc((var(--name-line) + var(--_qm-space-3)) / 2);
 		background: transparent;
-		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
+		padding: calc(var(--_qm-space) + var(--_qm-space-half) - 2 * var(--_qm-border-width))
+			calc(var(--_qm-nest) - 2 * var(--_qm-border-width));
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		font-weight: var(--_qm-weight-mid);
@@ -737,12 +739,7 @@
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* The open section's line, drawn round the name and inside the pill's size, so the
-	 name stands where it does open. */
 	.qm-group:not(.qm-open) .qm-group-header {
-		border: var(--line);
-		padding: calc(var(--_qm-space) + var(--_qm-space-half) - 2 * var(--_qm-border-width))
-			calc(var(--_qm-nest) - 2 * var(--_qm-border-width));
 		color: var(--_qm-ink-default);
 	}
 	@media (hover: hover) {
@@ -770,8 +767,15 @@
 		position: absolute;
 		inset: 0;
 	}
+	/* The pill fades as the fields open, over the same time, and keeps its width so the name
+	 holds still. The opening alone is eased, as the panel's is. */
 	.qm-group.qm-open .qm-group-header {
+		border-color: transparent;
 		color: var(--_qm-ink);
+		transition:
+			border-color var(--_qm-duration-slow) var(--_qm-ease-reverse),
+			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
+			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-group-panel {
 		display: grid;
@@ -867,6 +871,10 @@
 		color: var(--_qm-ink-label);
 	}
 	@media (forced-colors: active) {
+		/* Forced colours paint a transparent border. */
+		.qm-group.qm-open .qm-group-header {
+			border-color: Canvas;
+		}
 		.qm-body-leaf::before {
 			border: var(--_qm-ring-width) solid Highlight;
 		}
