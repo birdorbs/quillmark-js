@@ -25,6 +25,7 @@
 		titleOf
 	} from './structure.js';
 	import { holdStill } from './hold.js';
+	import { glide as glideParts, motionMs, still } from './glide.js';
 	import { stuckHeader } from './stuck.svelte.js';
 	import type { FieldDomIds } from './domid.js';
 	import Field, { type FieldHeading } from './Field.svelte';
@@ -207,7 +208,60 @@
 	function toggleGroup(group: string, e: MouseEvent): void {
 		if (strayed(group, e)) return;
 		animate = true;
-		holdStill(headers[group], () => openOnly(open === group ? null : group));
+		const next = open === group ? null : group;
+		const was = open;
+		glide(groupsEl, () =>
+			holdStill(headers[group], () => {
+				openOnly(next);
+				if (was !== null && was !== next) shut(was);
+				if (next !== null) settled(next);
+				unfold(next);
+			})
+		);
+	}
+
+	let groupsEl = $state<HTMLElement | undefined>(undefined);
+	function glide(root: HTMLElement | undefined, change: () => void): void {
+		glideParts(root, change, hang);
+	}
+	let groupEls = $state<Record<string, HTMLElement | undefined>>({});
+	/** The sections whose fields are still drawing shut. */
+	let closing = $state<Record<string, true>>({});
+	const closers = new Map<string, ReturnType<typeof setTimeout>>();
+	function settled(group: string): void {
+		clearTimeout(closers.get(group));
+		closers.delete(group);
+		delete closing[group];
+	}
+	/** The section whose fields are still drawing open. */
+	let opening = $state<string | null>(null);
+	let opener: ReturnType<typeof setTimeout> | undefined;
+	function unfold(group: string | null): void {
+		clearTimeout(opener);
+		opening = group !== null && groupsEl && motionMs(groupsEl) ? group : null;
+		if (opening !== null) opener = setTimeout(() => (opening = null), motionMs(groupsEl!));
+	}
+	function shut(group: string): void {
+		const ms = groupsEl && motionMs(groupsEl);
+		if (!ms) return;
+		closing[group] = true;
+		clearTimeout(closers.get(group));
+		closers.set(
+			group,
+			setTimeout(() => settled(group), ms)
+		);
+	}
+	/** Give each closing section's fields the row's width from the row's edge, which its group,
+	 *  a pill again, no longer has. */
+	function hang(): void {
+		if (!groupsEl) return;
+		const row = groupsEl.getBoundingClientRect();
+		for (const group of Object.keys(closing)) {
+			const el = groupEls[group];
+			if (!el) continue;
+			el.style.setProperty('--pull', `${el.getBoundingClientRect().left - row.left}px`);
+			el.style.setProperty('--wide', `${row.width}px`);
+		}
 	}
 
 	/**
@@ -229,6 +283,9 @@
 		const section = grouped.find((s) => s.fields.some((f) => ops.leafKey(f.name) === key));
 		if (!section?.group) return;
 		animate = false;
+		for (const group of Object.keys(closing)) settled(group);
+		unfold(null);
+		if (groupsEl) still(groupsEl);
 		openOnly(section.group);
 	}
 
@@ -307,7 +364,7 @@
 					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
 				     not stand a gap under the ungrouped fields. -->
 					{#if grouped.length}
-						<div class={['qm-groups', { 'qm-instant': !animate }]}>
+						<div class={['qm-groups', { 'qm-instant': !animate }]} bind:this={groupsEl}>
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
 								{@const isOpen = open === group}
@@ -318,7 +375,17 @@
 								{@const panelId = ops.panelId(group)}
 								{@const headIds = section.head ? ops.domIds(section.head.name) : undefined}
 								{@const headHint = section.head?.description}
-								<div class={['qm-group', { 'qm-open': isOpen }]}>
+								<div
+									class={[
+										'qm-group',
+										{
+											'qm-open': isOpen,
+											'qm-closing': closing[group],
+											'qm-opening': opening === group
+										}
+									]}
+									bind:this={groupEls[group]}
+								>
 									<!-- A panel's object, or an object alone in its section, is named by the
 								     header, which takes its label id and parks its description: the field
 								     draws no label of its own to say the section's name twice. -->
@@ -787,8 +854,38 @@
 	/* A reveal's landing measures its target one flush after asking, where a track mid-flight
 	 still reads its start value, so nothing about the panels animates for it
 	 (`revealLeaf`). */
-	.qm-groups.qm-instant .qm-group.qm-open .qm-group-panel {
+	.qm-groups.qm-instant .qm-group .qm-group-panel {
 		transition: none;
+	}
+	/* A closing section is a pill in its row from the first frame, and its fields hang under
+	 that row at the width they had, so they draw shut as they stood. */
+	.qm-group.qm-closing .qm-group-panel {
+		position: relative;
+		width: var(--wide, 100%);
+		margin-inline: calc(-1 * var(--pull, 0px)) calc(-1 * var(--wide, 0px));
+		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
+		/* Cut at the panel's foot, which falls with the track; the track's own box falls
+		 with its square. */
+	}
+	.qm-group:is(.qm-closing, .qm-opening) .qm-group-panel {
+		clip-path: inset(-100vmax -100vmax 0);
+	}
+	.qm-group:is(.qm-closing, .qm-opening) .qm-group-panel-inner {
+		overflow: visible;
+	}
+	.qm-group.qm-closing .qm-group-panel::before {
+		content: '';
+		position: absolute;
+		inset-block: calc(-1 * (var(--head) + var(--name-line)) / 2) var(--_qm-space-3);
+		inset-inline-start: 0;
+		border-inline-start: var(--line);
+		pointer-events: none;
+		animation: qm-line-out var(--_qm-duration-slow) var(--_qm-ease-reverse) forwards;
+	}
+	@keyframes qm-line-out {
+		to {
+			opacity: 0;
+		}
 	}
 	/* Two boxes because the track is the only thing that animates: a field sits at its open
 	 position from the first frame of the reveal. The block inset goes on the content, where
