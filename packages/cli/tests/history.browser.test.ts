@@ -1,6 +1,7 @@
 /**
  * The top bar's undo and redo: they answer for the document as it opened, and a press keeps the
- * caret in the field it is in, so a phone's keyboard stays up.
+ * caret in the field it is in, so a phone's keyboard stays up. A narrow bar draws redo only once
+ * there is something to redo.
  */
 
 import { expect, it } from 'vitest';
@@ -53,5 +54,24 @@ it('takes typing back and puts it forward from the arrows, the caret staying in 
 			holds: true,
 			caret: true
 		});
+	});
+});
+
+/** Whether redo is drawn, and where undo stands. */
+const DRAWN = inPage(`return {
+	redo: by('history-redo').checkVisibility({ visibilityProperty: true }),
+	undo: by('history-undo').getBoundingClientRect().x
+};`);
+
+it('draws redo on a phone only while there is something to redo, undo staying where it is', async () => {
+	const phone = { width: 390, height: 844 };
+	await visit(await serveApp(await temp.collection()), phone, async (page) => {
+		await page.evaluate(AIM);
+		const before = await page.evaluate<{ redo: boolean; undo: number }>(DRAWN);
+		expect(before.redo).toBe(false);
+		await page.type(TYPED);
+		await page.click(await page.evaluate(AT('history-undo')));
+		await page.evaluate(AFTER(false));
+		expect(await page.evaluate(DRAWN)).toEqual({ redo: true, undo: before.undo });
 	});
 });

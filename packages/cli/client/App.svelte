@@ -2119,6 +2119,11 @@
 			display: none;
 		}
 
+		/* Its room stays, so the undo beside it is where the thumb left it. */
+		.history > [data-testid='history-redo']:disabled {
+			visibility: hidden;
+		}
+
 		.get.shown {
 			display: grid;
 		}
