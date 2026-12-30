@@ -385,7 +385,11 @@
 		toldHost = now;
 		onHistory(can);
 	}
-	$effect(() => untrack(tellHistory));
+	$effect(() => {
+		if (!onHistory) return;
+		toldHost = '';
+		untrack(tellHistory);
+	});
 	const heldDraft = (at: Element | null): boolean => !!rootEl?.contains(at) && askDraft(at, false);
 	/** How an edit to a field that just landed joins the history. */
 	function howOf(id: CardId, name: string, typing: boolean, read?: Content): How {

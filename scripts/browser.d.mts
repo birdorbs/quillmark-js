@@ -3,6 +3,8 @@
 export interface Viewport {
 	width: number;
 	height: number;
+	/** A touch screen, where the page is otherwise under a mouse. */
+	touch?: boolean;
 }
 
 export function load<T>(url: string, expression: string, viewport: Viewport): Promise<T>;

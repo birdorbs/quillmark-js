@@ -157,6 +157,12 @@ export async function visit(url, viewport, drive) {
 		const fired = (method) => new Promise((ok) => events.set(method, ok));
 
 		await call('Page.enable');
+		if (viewport.touch) {
+			const { width, height } = viewport;
+			const screen = { width, height, deviceScaleFactor: 1, mobile: true };
+			await call('Emulation.setDeviceMetricsOverride', screen);
+			await call('Emulation.setTouchEmulationEnabled', { enabled: true });
+		}
 		// Armed before the navigation, the event being the answer to it.
 		const arrive = async (method, params) => {
 			const loaded = fired('Page.loadEventFired');

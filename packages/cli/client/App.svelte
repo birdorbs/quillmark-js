@@ -32,6 +32,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type {
 		CoreSurface,
 		Diagnostic,
@@ -263,6 +264,8 @@
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
 
+	/** The head draws the arrows for a hand with no undo key. */
+	const touch = new MediaQuery('(pointer: coarse)');
 	/** What the head's arrows draw by. */
 	let history = $state.raw({ canUndo: false, canRedo: false });
 	/** Undo or redo, on the form's pane, where the change is. */
@@ -1481,7 +1484,7 @@
 				>
 			{/if}
 		</span>
-		{#if open && !formless}
+		{#if open && !formless && touch.current}
 			<div class="history" role="group" aria-label="History">
 				{@render arrow(
 					'undo',
@@ -1755,7 +1758,7 @@
 							onFocusLeave={() => open?.ws.editor.onFocusLeave()}
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
-							onHistory={(can) => (history = can)}
+							onHistory={touch.current ? (can) => (history = can) : undefined}
 							onError={handleSurfaceError}
 							onFieldErrors={(fields) => (marked = fields)}
 							{fonts}
@@ -2119,9 +2122,8 @@
 			display: none;
 		}
 
-		/* Its room stays, so the undo beside it is where the thumb left it. */
 		.history > [data-testid='history-redo']:disabled {
-			visibility: hidden;
+			display: none;
 		}
 
 		.get.shown {

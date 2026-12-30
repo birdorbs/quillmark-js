@@ -1,12 +1,15 @@
 /**
  * The top bar's undo and redo: they answer for the document as it opened, and a press keeps the
- * caret in the field it is in, so a phone's keyboard stays up. A narrow bar draws redo only once
- * there is something to redo.
+ * caret in the field it is in, so a phone's keyboard stays up. Only a touch screen has them, and a
+ * phone draws redo only once there is something to redo.
  */
 
 import { expect, it } from 'vitest';
 import { visit } from '../../../scripts/browser.mjs';
 import { AIM, WINDOW, inPage, serveApp, temp } from './helpers/app.js';
+
+const TABLET = { ...WINDOW, touch: true };
+const PHONE = { width: 390, height: 844, touch: true };
 
 const TYPED = ' taken-back';
 
@@ -32,7 +35,7 @@ const AFTER = (holds: boolean): string =>
 	inPage(`await until(() => holds(${JSON.stringify(TYPED)}) === ${holds}); return ${SEEN};`);
 
 it('takes typing back and puts it forward from the arrows, the caret staying in the text', async () => {
-	await visit(await serveApp(await temp.collection()), WINDOW, async (page) => {
+	await visit(await serveApp(await temp.collection()), TABLET, async (page) => {
 		await page.evaluate(AIM);
 		expect(await page.evaluate(REST), 'nothing to take back as it opens').toEqual({
 			undo: false,
@@ -57,21 +60,24 @@ it('takes typing back and puts it forward from the arrows, the caret staying in 
 	});
 });
 
-/** Whether redo is drawn, and where undo stands. */
-const DRAWN = inPage(`return {
-	redo: by('history-redo').checkVisibility({ visibilityProperty: true }),
-	undo: by('history-undo').getBoundingClientRect().x
-};`);
+const DRAWN = inPage(`
+	return ['history-undo', 'history-redo'].map((id) => by(id)?.checkVisibility() ?? false);
+`);
 
-it('draws redo on a phone only while there is something to redo, undo staying where it is', async () => {
-	const phone = { width: 390, height: 844 };
-	await visit(await serveApp(await temp.collection()), phone, async (page) => {
+it('draws redo on a phone only while there is something to redo', async () => {
+	await visit(await serveApp(await temp.collection()), PHONE, async (page) => {
 		await page.evaluate(AIM);
-		const before = await page.evaluate<{ redo: boolean; undo: number }>(DRAWN);
-		expect(before.redo).toBe(false);
+		expect(await page.evaluate(DRAWN)).toEqual([true, false]);
 		await page.type(TYPED);
 		await page.click(await page.evaluate(AT('history-undo')));
 		await page.evaluate(AFTER(false));
-		expect(await page.evaluate(DRAWN)).toEqual({ redo: true, undo: before.undo });
+		expect(await page.evaluate(DRAWN)).toEqual([true, true]);
+	});
+});
+
+it('draws no arrows under a mouse', async () => {
+	await visit(await serveApp(await temp.collection()), WINDOW, async (page) => {
+		await page.evaluate(AIM);
+		expect(await page.evaluate(DRAWN)).toEqual([false, false]);
 	});
 });
