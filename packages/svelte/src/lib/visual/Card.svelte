@@ -25,7 +25,7 @@
 		titleOf
 	} from './structure.js';
 	import { holdStill } from './hold.js';
-	import { glide as glideParts, motionMs, still } from './glide.js';
+	import { glide, still } from './glide.js';
 	import { stuckHeader } from './stuck.svelte.js';
 	import type { FieldDomIds } from './domid.js';
 	import Field, { type FieldHeading } from './Field.svelte';
@@ -172,10 +172,11 @@
 	let open = $state(initialExpandedGroup(card.sections, card.hasBody, card.values));
 	let headers = $state<Record<string, HTMLButtonElement | undefined>>({});
 	let panels = $state<Record<string, HTMLElement | undefined>>({});
-	/** Whether the panels animate the move about to happen. False for a reveal
-	 *  ({@link revealLeaf}), restored by the header gesture the motion is there for, so its
-	 *  return needs no timer. */
-	let animate = $state(true);
+	let groupsEl = $state<HTMLElement | undefined>(undefined);
+	$effect(() => {
+		const root = groupsEl;
+		return () => root && still(root);
+	});
 	/**
 	 * Open `group` in place of the open one, or none. A closing panel goes `inert` with
 	 * whatever it held still focused, and `inert` does not say where focus should go (the
@@ -204,64 +205,12 @@
 		);
 	}
 	/** A header press opens its section alone or closes it. The header is the anchor: a section
-	 *  closing above it would otherwise carry it out from under the pointer (`hold.ts`). */
+	 *  closing above it would otherwise carry it out from under the pointer (`hold.ts`). The
+	 *  sections are laid out as they end at once, and drawn there from where they stood
+	 *  (`glide.ts`); the hold is outside, so what it first measures is the header as drawn. */
 	function toggleGroup(group: string, e: MouseEvent): void {
 		if (strayed(group, e)) return;
-		animate = true;
-		const next = open === group ? null : group;
-		const was = open;
-		glide(groupsEl, () =>
-			holdStill(headers[group], () => {
-				openOnly(next);
-				if (was !== null && was !== next) shut(was);
-				if (next !== null) settled(next);
-				unfold(next);
-			})
-		);
-	}
-
-	let groupsEl = $state<HTMLElement | undefined>(undefined);
-	function glide(root: HTMLElement | undefined, change: () => void): void {
-		glideParts(root, change, hang);
-	}
-	let groupEls = $state<Record<string, HTMLElement | undefined>>({});
-	/** The sections whose fields are still drawing shut. */
-	let closing = $state<Record<string, true>>({});
-	const closers = new Map<string, ReturnType<typeof setTimeout>>();
-	function settled(group: string): void {
-		clearTimeout(closers.get(group));
-		closers.delete(group);
-		delete closing[group];
-	}
-	/** The section whose fields are still drawing open. */
-	let opening = $state<string | null>(null);
-	let opener: ReturnType<typeof setTimeout> | undefined;
-	function unfold(group: string | null): void {
-		clearTimeout(opener);
-		opening = group !== null && groupsEl && motionMs(groupsEl) ? group : null;
-		if (opening !== null) opener = setTimeout(() => (opening = null), motionMs(groupsEl!));
-	}
-	function shut(group: string): void {
-		const ms = groupsEl && motionMs(groupsEl);
-		if (!ms) return;
-		closing[group] = true;
-		clearTimeout(closers.get(group));
-		closers.set(
-			group,
-			setTimeout(() => settled(group), ms)
-		);
-	}
-	/** Give each closing section's fields the row's width from the row's edge, which its group,
-	 *  a pill again, no longer has. */
-	function hang(): void {
-		if (!groupsEl) return;
-		const row = groupsEl.getBoundingClientRect();
-		for (const group of Object.keys(closing)) {
-			const el = groupEls[group];
-			if (!el) continue;
-			el.style.setProperty('--pull', `${el.getBoundingClientRect().left - row.left}px`);
-			el.style.setProperty('--wide', `${row.width}px`);
-		}
+		holdStill(headers[group], () => glide(groupsEl, () => openOnly(open === group ? null : group)));
 	}
 
 	/**
@@ -270,10 +219,10 @@
 	 * flush before landing, since `inert` clears when the panel renders open, not when
 	 * the state is written.
 	 *
-	 * The move is instant, because that same flush is when the landing measures its target:
-	 * an animating track still reads its start value there, and the trip would be computed
-	 * against a panel that has not moved yet. The motion explains a header click, and a
-	 * click in the preview is not one.
+	 * The move is instant, and ends one still under way, because that same flush is when the
+	 * landing measures its target: a section mid-flight is not yet where it ends, and the trip
+	 * would be computed against it. The motion explains a header click, and a click in the
+	 * preview is not one.
 	 *
 	 * A call, not a prop: a reveal is an event, and modelling it as state needs a
 	 * fresh-identity wrapper to re-fire and an `untrack` to keep the per-keystroke
@@ -282,9 +231,6 @@
 	export function revealLeaf(key: string): void {
 		const section = grouped.find((s) => s.fields.some((f) => ops.leafKey(f.name) === key));
 		if (!section?.group) return;
-		animate = false;
-		for (const group of Object.keys(closing)) settled(group);
-		unfold(null);
 		if (groupsEl) still(groupsEl);
 		openOnly(section.group);
 	}
@@ -364,7 +310,7 @@
 					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
 				     not stand a gap under the ungrouped fields. -->
 					{#if grouped.length}
-						<div class={['qm-groups', { 'qm-instant': !animate }]} bind:this={groupsEl}>
+						<div class="qm-groups" bind:this={groupsEl}>
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
 								{@const isOpen = open === group}
@@ -375,17 +321,7 @@
 								{@const panelId = ops.panelId(group)}
 								{@const headIds = section.head ? ops.domIds(section.head.name) : undefined}
 								{@const headHint = section.head?.description}
-								<div
-									class={[
-										'qm-group',
-										{
-											'qm-open': isOpen,
-											'qm-closing': closing[group],
-											'qm-opening': opening === group
-										}
-									]}
-									bind:this={groupEls[group]}
-								>
+								<div class={['qm-group', { 'qm-open': isOpen }]}>
 									<!-- A panel's object, or an object alone in its section, is named by the
 								     header, which takes its label id and parks its description: the field
 								     draws no label of its own to say the section's name twice. -->
@@ -771,15 +707,20 @@
 		flex: 0 0 100%;
 	}
 	/* The open section's line, from its name to its last field's foot. On the group, whose
-	 height the panel's track animates, so it draws out with the fields; a border, which
-	 forced colours keep. */
-	.qm-group.qm-open::before {
+	 height its panel gives, so it draws out and back with the fields; a border, which forced
+	 colours keep. A shut section holds it undrawn, for the glide to draw as the section
+	 shuts. */
+	.qm-group::before {
 		content: '';
 		position: absolute;
 		inset-block: calc((var(--head) - var(--name-line)) / 2) var(--_qm-space-3);
 		inset-inline-start: 0;
 		border-inline-start: var(--line);
 		pointer-events: none;
+		opacity: 0;
+	}
+	.qm-group.qm-open::before {
+		opacity: 1;
 	}
 	/* A pill while shut and a plain name while open. Both set the name in by one step, so it
 	 stands on the edge its fields keep. */
@@ -803,7 +744,6 @@
 		cursor: pointer;
 		text-align: start;
 		transition:
-			border-color calc(1.2 * var(--_qm-duration-slow)) var(--_qm-ease-reverse),
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
@@ -835,8 +775,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	/* The pill fades out and back, a little behind the fields, and keeps its width so the name
-	 holds still. */
+	/* The outline goes and comes at once, and keeps its width so the name holds still. */
 	.qm-group.qm-open .qm-group-header {
 		border-color: transparent;
 		color: var(--_qm-ink);
@@ -845,52 +784,15 @@
 		display: grid;
 		grid-template-rows: 0fr;
 	}
-	/* The opening alone is eased: a shut section is a pill's width from its first frame, and
-	 its fields would fold to that width on the way out. */
+	/* No transition: the stylesheet states where a section ends, and the way there is drawn
+	 over it (`glide.ts`). */
 	.qm-group.qm-open .qm-group-panel {
 		grid-template-rows: 1fr;
-		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
 	}
-	/* A reveal's landing measures its target one flush after asking, where a track mid-flight
-	 still reads its start value, so nothing about the panels animates for it
-	 (`revealLeaf`). */
-	.qm-groups.qm-instant .qm-group .qm-group-panel {
-		transition: none;
-	}
-	/* A closing section is a pill in its row from the first frame, and its fields hang under
-	 that row at the width they had, so they draw shut as they stood. */
-	.qm-group.qm-closing .qm-group-panel {
-		position: relative;
-		width: var(--wide, 100%);
-		margin-inline: calc(-1 * var(--pull, 0px)) calc(-1 * var(--wide, 0px));
-		transition: grid-template-rows var(--_qm-duration-slow) var(--_qm-ease-reverse);
-		/* Cut at the panel's foot, which falls with the track; the track's own box falls
-		 with its square. */
-	}
-	.qm-group:is(.qm-closing, .qm-opening) .qm-group-panel {
-		clip-path: inset(-100vmax -100vmax 0);
-	}
-	.qm-group:is(.qm-closing, .qm-opening) .qm-group-panel-inner {
-		overflow: visible;
-	}
-	.qm-group.qm-closing .qm-group-panel::before {
-		content: '';
-		position: absolute;
-		inset-block: calc(-1 * (var(--head) + var(--name-line)) / 2) var(--_qm-space-3);
-		inset-inline-start: 0;
-		border-inline-start: var(--line);
-		pointer-events: none;
-		animation: qm-line-out var(--_qm-duration-slow) var(--_qm-ease-reverse) forwards;
-	}
-	@keyframes qm-line-out {
-		to {
-			opacity: 0;
-		}
-	}
-	/* Two boxes because the track is the only thing that animates: a field sits at its open
-	 position from the first frame of the reveal. The block inset goes on the content, where
-	 a `0fr` track clips it: declared one box out it would stand under a shut header as dead
-	 space.
+	/* Two boxes because the panel's height is the only thing about the fields that moves: a
+	 field sits at its open position from the first frame of the reveal. The block inset goes on
+	 the content, where a `0fr` track clips it: declared one box out it would stand under a shut
+	 header as dead space.
 
 	 Cut at the edge and never a scroller: `hidden` scrolls to a focused control that stands
 	 past it, and nothing slides it back. Open, the cut keeps the reach a ring and a field's
