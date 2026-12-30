@@ -447,8 +447,6 @@ describe('the table NodeView', () => {
 		press(caret(field), 'Backspace');
 		expect(grid(leafProps(field))).toEqual([['h1'], ['a1'], ['b1']]);
 		expect(leafProps(field).aligns).toEqual(['left']);
-		// The LAST rank of an axis hands the selection back, there being nothing after it.
-		expect(washed(field)).toEqual(['0,0', '1,0', '2,0']);
 		field.destroy();
 	});
 
@@ -690,24 +688,57 @@ describe('the table NodeView', () => {
 		view.destroy();
 	});
 
-	it('a dropped rank hands the selection to whatever took its place, on either axis', () => {
-		// One rule for both, or the next Alt+arrow acts on a line the writer did not aim
-		// at — and which line that is would depend on which axis they were on.
+	/** The caret's cell, and its offset in the cell's document. */
+	const seat = (field: FieldController) => {
+		const view = caret(field);
+		const { r, c } = view.dom.closest<HTMLElement>('.qm-table-cell')!.dataset;
+		return `${r},${c}@${view.state.selection.head}`;
+	};
+
+	it('a dropped line ends the selection, the caret at the start of what took its place', () => {
 		const wide = tableLeaf(insertColumn(LETTERED, 1));
 		grips(wide.field, 'column')[1].click();
 		press(caret(wide.field), 'Backspace');
-		expect(washed(wide.field)).toEqual(['0,1', '1,1', '2,1']);
+		expect(washed(wide.field)).toEqual([]);
+		expect(seat(wide.field)).toBe('0,1@1');
 		wide.field.destroy();
 
 		const tall = tableLeaf(LETTERED);
+		cellViews(tall.field)[1]!.focus();
 		grips(tall.field, 'row')[1].click();
+		press(caret(tall.field), 'Backspace');
+		// A held key takes no second row.
 		press(caret(tall.field), 'Backspace');
 		expect(grid(leafProps(tall.field))).toEqual([
 			['h1', 'h2'],
 			['b1', 'b2']
 		]);
-		expect(washed(tall.field)).toEqual(['1,0', '1,1']);
+		expect(washed(tall.field)).toEqual([]);
+		expect(seat(tall.field)).toBe('1,1@1');
+
+		// Its redo ends there too, wherever the caret has been since.
+		press(caret(tall.field), 'z', { ctrlKey: true });
+		cellViews(tall.field)[0]!.focus();
+		press(caret(tall.field), 'z', { ctrlKey: true, shiftKey: true });
+		expect(leafProps(tall.field).rows).toHaveLength(1);
+		expect(seat(tall.field)).toBe('1,1@1');
+
+		// The last line gone, the caret is in the one before it.
+		grips(tall.field, 'row')[1].click();
+		press(caret(tall.field), 'Backspace');
+		expect(seat(tall.field)).toBe('0,1@1');
 		tall.field.destroy();
+	});
+
+	it('a selection ends as the focus leaves the table, and not as it moves within it', async () => {
+		const { field } = tableLeaf(LETTERED);
+		grips(field, 'row')[1].click();
+		await Promise.resolve();
+		expect(washed(field)).toEqual(['1,0', '1,1']);
+		outerView(field).focus();
+		await Promise.resolve();
+		expect(washed(field)).toEqual([]);
+		field.destroy();
 	});
 });
 

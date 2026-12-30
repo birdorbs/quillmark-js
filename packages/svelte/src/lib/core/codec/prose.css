@@ -969,8 +969,9 @@ li.ProseMirror-selectednode::after {
 
    One attribute for both gestures, because there is one selection: a grip draws the
    rectangle covering its line and a sweep draws the block the pointer crossed, and the
-   wash cannot tell them apart because nothing downstream needs to. */
-.qm-table-cell[data-selected] {
+   wash cannot tell them apart because nothing downstream needs to. It is drawn while the
+   table holds the focus, as a node selection is while its leaf does. */
+.qm-table-island:focus-within .qm-table-cell[data-selected] {
 	background: var(--_qm-accent-tint);
 }
 
@@ -1063,7 +1064,7 @@ li.ProseMirror-selectednode::after {
 }
 /* A selected grip takes the line's own tint and the accent for its marks, so the bar
    and the wash say the same thing at both ends of the gesture. */
-.qm-table-grip[aria-pressed='true'] .qm-table-grip-bar {
+.qm-table-island:focus-within .qm-table-grip[aria-pressed='true'] .qm-table-grip-bar {
 	background: var(--_qm-accent-tint);
 	color: var(--_qm-accent);
 }

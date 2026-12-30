@@ -47,11 +47,12 @@
 	} from '../core/address.js';
 	import { errorMessage, reportError } from '../core/errors.js';
 	import { bloom, bloomText } from '../core/bloom.js';
+	import { hearLanded } from '../core/landing.js';
 	import { frame, framedTop, scrollWatch, type Band } from '../core/frame.js';
 	import { createLifespan } from '../core/teardown.js';
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
-	import { focusModality } from '../core/modality.js';
+	import { byPointer, focusModality } from '../core/modality.js';
 	import {
 		BIBLIOGRAPHY,
 		hasBibliography,
@@ -153,7 +154,7 @@
 		type FieldKey
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
-	import { createLeafRegistry, type ActiveProse, type FieldControl } from './leaves.js';
+	import { createLeafRegistry, stepsTo, type ActiveProse, type FieldControl } from './leaves.js';
 	import { reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
 	import { tipsChannel } from './tips.js';
 	import { patchEditorExt } from './ext.js';
@@ -427,6 +428,44 @@
 			spot = { ...spot, pos: range.toString().length };
 		}
 		history.rest(spot);
+	}
+
+	/** The controls of a row a removal lands on, where it lands in no cell. */
+	const ROW_CONTROLS = ['.qm-remove', '.qm-element-summary'];
+	/** Hold where a removal put the focus as where a redo of it ends. */
+	function onLanded(at: Element): void {
+		if (!spot) return;
+		const cell = at.closest('.qm-table-cell');
+		const island = cell?.closest<HTMLElement>('[data-qm-island-id]')?.dataset.qmIslandId;
+		history.rest({
+			...spot,
+			landed: {
+				control: ROW_CONTROLS.find((control) => at.matches(control)),
+				cell:
+					cell && island !== undefined
+						? `[data-qm-island-id="${CSS.escape(island)}"] .qm-table-cell[data-r="${cell.getAttribute('data-r')}"][data-c="${cell.getAttribute('data-c')}"] .ProseMirror`
+						: undefined
+			}
+		});
+	}
+	/** Put the focus where the removal just made again had put it. Whether it is there. */
+	async function landAgain(control: FieldControl, { steps = [], landed }: Spot): Promise<boolean> {
+		if (landed?.cell) {
+			const cell = control.el.querySelector<HTMLElement>(landed.cell);
+			if (!cell) return false;
+			caretAt(cell, 0);
+		} else if (landed?.control) {
+			await control.openPath?.(steps);
+			const on = [...control.el.querySelectorAll<HTMLElement>(landed.control)].find((el) =>
+				valueEqual(stepsTo(el, control.el), steps)
+			);
+			if (!on) return false;
+			on.focus({ preventScroll: true });
+		} else if (control.focusPath) await control.focusPath(steps);
+		else return false;
+		if (document.activeElement instanceof HTMLElement)
+			frame(document.activeElement, { block: 'recenter' });
+		return true;
 	}
 
 	/**
@@ -721,6 +760,8 @@
 		if (!found) return;
 		const { was, now } = at;
 		const prose = leaves.prose(found.key);
+		const again = redo && where?.landed && where.card === at.card && where.name === at.name;
+		if (again && (prose ? takesCaret : keyed) && (await landAgain(found.control, where))) return;
 		if (prose) {
 			const span = changedSpan(textIn(was), textIn(now));
 			const cell = textIn(was) === textIn(now) ? cellChanged(prose.el, was, now) : undefined;
@@ -769,7 +810,7 @@
 			found.control.focus();
 		frame(row ?? found.control.el, { block: 'recenter' });
 		if (row && (now as unknown[]).length >= ((was as unknown[] | undefined) ?? []).length)
-			bloomText(row);
+			bloom(row);
 		else bloom(found.control.el);
 	}
 	const textIn = (v: unknown): string =>
@@ -1441,7 +1482,13 @@
 		const field = pathFor(plain, steps);
 		// Both halves or neither: a stale addr names no path and no live card.
 		if (field != null && activeCardId != null)
-			onActiveLeafChange?.({ field, cardId: activeCardId });
+			onActiveLeafChange?.({
+				field,
+				cardId: activeCardId,
+				...(byPointer(rootEl) && document.activeElement?.matches('.qm-remove')
+					? { unmarked: true }
+					: {})
+			});
 	}
 	/** No card kinds are read for a document-card address; the shared empty stands in so the
 	 *  common case allocates nothing. */
@@ -2970,6 +3017,7 @@
 	bind:this={rootEl}
 	{@attach tooltips}
 	{@attach focusModality}
+	{@attach (root) => hearLanded(root, onLanded)}
 	onkeydowncapture={onTyped}
 	onbeforeinputcapture={onNativeUndo}
 	oninputcapture={onEntry}

@@ -41,6 +41,7 @@ import { breakKeymap, linebreakPlugin } from './breaks.js';
 import { cellSchema } from './schema.js';
 import { revealProps } from './reveal.js';
 import { followDrag } from '../dragfollow.js';
+import { landed } from '../landing.js';
 import {
 	ALIGNS,
 	canMerge,
@@ -446,9 +447,9 @@ interface Seat {
 }
 
 /**
- * Where the caret stood as each table value was written over, keyed by that value's `slots`, which
- * every write replaces: an undo hands back the object the edit replaced, so the seat held against
- * it is where the edit was made from.
+ * Where the caret stood as each table value was written over, or as a deleted line left it, keyed by
+ * that value's `slots`, which every write replaces: an undo hands back the object the edit replaced,
+ * so the seat held against it is where the edit was made from.
  */
 const departures = new WeakMap<object, Seat>();
 
@@ -524,6 +525,7 @@ class TableIslandView implements NodeView {
 	update(node: PMNode): boolean {
 		if (node.type !== this.node.type) return false;
 		const before = this.rendered;
+		const moved = valueKey(node) !== valueKey(this.node);
 		this.node = node;
 		const props = tableOfNode(node);
 		if (!props || !before || !shapeEqual(before, props)) {
@@ -536,7 +538,7 @@ class TableIslandView implements NodeView {
 		// every keystroke and projecting costs a `mapMarks` across WASM per anchored cell.
 		this.rendered = props;
 		const key = valueKey(node);
-		const departure = key && departures.get(key);
+		const departure = moved && key ? departures.get(key) : undefined;
 		for (const mounted of this.cells) {
 			const stored = cellAt(props, mounted.r, mounted.c);
 			if (cellEqual(stored, mounted.shown)) continue;
@@ -1116,25 +1118,37 @@ class TableIslandView implements NodeView {
 
 	/**
 	 * Drop the rows the selection covers, high index first so the rest keep their indices, and
-	 * select whatever took the first one's place. One `write`, so one undo step.
+	 * stand the caret in what took the first one's place. One `write`, so one undo step.
 	 */
 	private dropRows(held: Cells): void {
 		let props = this.props();
 		for (let r = held.r1; r >= held.r0; r--) props = deleteRow(props, r);
-		this.write(props);
-		this.selectLine({ axis: 'row', index: Math.min(held.r0, rowCount(this.props()) - 1) });
+		this.drop(props, held.r0, this.focusedSeat()?.c ?? 0);
 	}
 
 	/**
-	 * Drop the columns the selection covers, and select what took the first one's place. Neither
-	 * this nor {@link TableIslandView.dropRows} can empty the table: a rectangle covering every
-	 * rank of its axis spans the other too, which is the island arm above.
+	 * Drop the columns the selection covers, and stand the caret in what took the first one's
+	 * place. Neither this nor {@link TableIslandView.dropRows} can empty the table: a rectangle
+	 * covering every rank of its axis spans the other too, which is the island arm above.
 	 */
 	private dropColumns(held: Cells): void {
 		let props = this.props();
 		for (let c = held.c1; c >= held.c0; c--) props = deleteColumn(props, c);
-		this.write(props);
-		this.selectLine({ axis: 'column', index: Math.min(held.c0, columnCount(this.props()) - 1) });
+		this.drop(props, this.focusedSeat()?.r ?? 0, held.c0);
+	}
+
+	/**
+	 * Write `next`, the table less the lines held, and land at the start of its cell at `(r, c)`
+	 * with nothing held: Backspace there does nothing, so a held key takes no second line.
+	 */
+	private drop(next: TableGrid, r: number, c: number): void {
+		this.selected = undefined;
+		this.write(next);
+		this.focusCell(r, c, 'start');
+		const key = valueKey(this.node);
+		const seat = this.focusedSeat();
+		if (key && seat) departures.set(key, seat);
+		landed(this.cells.find((m) => m.view.hasFocus())?.view.dom);
 	}
 
 	/**
@@ -1859,6 +1873,8 @@ class TableIslandView implements NodeView {
 					queueMicrotask(() => {
 						this.paintCellCluster();
 						this.markCaret();
+						// What the next key acts on is elsewhere, so nothing here is held.
+						if (!this.dom.contains(this.dom.ownerDocument.activeElement)) this.clearSelection();
 					});
 					return false;
 				}

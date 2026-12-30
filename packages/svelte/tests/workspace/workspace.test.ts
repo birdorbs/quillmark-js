@@ -240,6 +240,16 @@ describe('the caret bridge', () => {
 		expect(editor.setCaret).toHaveBeenCalledWith(at);
 	});
 
+	it('marks the active leaf, and nothing where it is unmarked', async () => {
+		const { ws, settled, preview } = open();
+		await settled();
+		const leaf = { field: 'document.people[1]', cardId: 'document' };
+		ws.editor.onActiveLeafChange(leaf);
+		expect(preview.markField).toHaveBeenLastCalledWith(leaf.field);
+		ws.editor.onActiveLeafChange({ ...leaf, unmarked: true });
+		expect(preview.markField).toHaveBeenLastCalledWith(undefined);
+	});
+
 	it('moves the page for no focus and no caret, and for each edit', async () => {
 		const { ws, settled, preview } = open();
 		await settled();

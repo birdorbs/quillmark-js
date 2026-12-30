@@ -20,6 +20,8 @@
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
 - **The bibliography is one References line that opens its list in a dialog**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. Escape, **Done** or a press outside shuts the dialog, and the caret goes back to where it was.
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
+- **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
+- **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
 
 ### Fixed
 
@@ -28,6 +30,9 @@
 - **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
 - **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
 - **A choice left at its default shows that default where the document answers one of its fields.** The picker stood blank, and the fields of the choice the page printed were not drawn.
+- **Holding Backspace over a selected table row deletes that row and no more.** Each delete selected the next row, so a held key took the whole table. The caret now goes to the row or column that took its place.
+- **A table's selection ends when you leave the table.** The row stayed tinted while you typed elsewhere.
+- **Redo of a removed row, or of a table's row or column, ends where the removal did.**
 
 ## v0.62.0 - 2026-12-27
 
