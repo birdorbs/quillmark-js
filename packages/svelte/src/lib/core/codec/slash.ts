@@ -74,7 +74,8 @@ const SLASH_NAMES: Record<string, string> = {
 	equation: 'Equation',
 	'inline-equation': 'Inline equation',
 	footnote: 'Footnote',
-	reference: 'Reference'
+	reference: 'Reference',
+	'new-reference': 'New reference'
 };
 
 /** The package's English, beside the surface that draws it; the visual `strings` set extends it. */
@@ -103,7 +104,8 @@ const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
 	equation: ['math'],
 	'inline-equation': ['math'],
-	reference: ['citation', 'cite', 'cross-reference']
+	reference: ['citation', 'cite', 'cross-reference'],
+	'new-reference': ['citation', 'cite', 'source', 'bibliography']
 };
 
 /**
@@ -187,8 +189,9 @@ export function focusSlashItem(view: EditorView, name: string): void {
 }
 
 /** What a pick does once its edit has landed: a table's first cell takes the caret, an equation's
- *  or a footnote's panel the focus, the `@` menu opens, or the file picker does. */
-type Then = { cell: number } | { atom: number } | { refer: true } | { picture: true };
+ *  or a footnote's panel the focus, the `@` menu opens, or the file picker or the bibliography does. */
+type Then =
+	{ cell: number } | { atom: number } | { refer: true } | { picture: true } | { source: true };
 
 const thenKey = new PluginKey('quill-slash-then');
 const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, next);
@@ -212,6 +215,7 @@ export function runSlashItem(view: EditorView, name: string): void {
 	if ('cell' in next) focusFreshTable(view, next.cell);
 	else if ('atom' in next) openAtom(view, next.atom);
 	else if ('picture' in next) choosePicture(view);
+	else if ('source' in next) refHost(view.state)?.scope().bibliography?.open();
 }
 
 /**
@@ -307,8 +311,15 @@ const insertImage: Command = (state, dispatch) => {
 /** The `@` menu, where it would have anything to offer. */
 const refer: Command = (state, dispatch) => {
 	const host = refHost(state);
-	if (!host || !(host.scope().bibliography || hasTargets(host, state))) return false;
+	if (!host || !hasTargets(host, state)) return false;
 	dispatch?.(then(state.tr.insertText('@'), { refer: true }));
+	return true;
+};
+
+/** The bibliography on a new work, where the document has one. This edits nothing. */
+const newReference: Command = (state, dispatch) => {
+	if (!refHost(state)?.scope().bibliography) return false;
+	dispatch?.(then(state.tr, { source: true }));
 	return true;
 };
 
@@ -333,5 +344,6 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	equation: insertEquation,
 	'inline-equation': insertInlineEquation,
 	footnote: insertFootnote,
-	reference: refer
+	reference: refer,
+	'new-reference': newReference
 };

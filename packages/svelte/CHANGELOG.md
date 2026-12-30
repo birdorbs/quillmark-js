@@ -7,7 +7,7 @@
 ### Breaking
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
-- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
+- **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `slashName('new-reference')`, `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyCode`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 
 ### New
@@ -16,7 +16,8 @@
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
 
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
-- **A source with no BibTeX is added by a form.** **Fill in a form** in References takes a title, authors, a year, a publisher and a link, and writes the entry. Once a source is added, the list says how the text cites one.
+- **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. **Paste BibTeX** and **Edit as BibTeX** turn it over to the source, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
+- **`/` offers New reference**, which opens References on an empty form. **Reference** is offered where there is something to name.
 
 ### Changed
 

@@ -255,11 +255,13 @@ export interface VisualStrings
 	bibliographyGhost: string;
 	/** The button that adds the sources of a `.bib` file. */
 	bibliographyFile: string;
-	/** The button that turns the box into a form, for a source with no BibTeX. */
-	bibliographyForm: string;
-	/** The button that turns the form back into the box. */
+	/** The button that turns the form for a new source over to that box. */
 	bibliographyPaste: string;
-	/** The form's fields. `authors` shows how a name is written: one with no comma is an
+	/** The button that turns a source's form over to its BibTeX. */
+	bibliographyCode: string;
+	/** The button that turns either back to the form. */
+	bibliographyForm: string;
+	/** The form's fields, in its order. `authors` shows how a name is written: one with no comma is an
 	 *  organization's. */
 	bibliographyFields: Record<keyof SourceFields, string>;
 	/** Under the form's title, where it gives none. */
@@ -556,19 +558,25 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	dateToday: 'Today',
 	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
 	bibliographyFile: 'Choose file',
-	bibliographyForm: 'Fill in a form',
 	bibliographyPaste: 'Paste BibTeX',
+	bibliographyCode: 'Edit as BibTeX',
+	bibliographyForm: 'Use the form',
 	bibliographyFields: {
 		title: 'Title',
 		authors: 'Authors (Roe, Ann; Doe, Ben)',
+		journal: 'Journal or conference',
 		year: 'Year',
+		volume: 'Volume',
+		issue: 'Issue',
+		pages: 'Pages',
 		publisher: 'Publisher',
-		link: 'Link'
+		link: 'Link or DOI',
+		doi: 'DOI'
 	},
 	bibliographyUntitled: 'Give the source a title.',
 	bibliographyYear: 'Give the year as four digits, or leave it blank.',
 	bibliographyRefused:
-		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, fill in the form.",
+		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, use the form.",
 	bibliographyHeld: 'Already in the list.',
 	bibliographyCite: 'To cite a source, type @ in the text.',
 	bibliographyCancel: 'Cancel',

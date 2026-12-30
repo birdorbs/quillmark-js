@@ -38,11 +38,9 @@ import { joinStep, pairStep } from './undo.js';
 
 /** The document's bibliography. */
 export interface Bibliography {
-	/** What the editor calls it. */
-	title: string;
 	/** The BibTeX it holds, empty where it holds none. */
 	source: string;
-	/** Open it for a work to be added. */
+	/** Open it on a new work. */
 	open(): void;
 }
 
@@ -81,8 +79,6 @@ export interface RefStrings {
 	/** A bibliography entry's name, by its authors' family names and its year, either of which it
 	 *  may not give. */
 	refCitation: (authors: readonly string[], year: string | undefined) => string;
-	/** The one row over an empty bibliography, by its title; a pick opens it. */
-	refNoEntries: (title: string) => string;
 	/** What a reference to something of the document's own draws: its target's kind, and its caption,
 	 *  heading or TeX. */
 	refNamed: (kind: string, name: string) => string;
@@ -110,7 +106,6 @@ export const DEFAULT_REF_STRINGS: RefStrings = {
 		const who = more.length ? `${first} et al.` : second ? `${first} and ${second}` : first;
 		return [who, year].filter(Boolean).join(', ');
 	},
-	refNoEntries: (title) => `Paste BibTeX into ${title}`,
 	refNamed: (kind, name) => `${kind}: ${name}`,
 	refSentence: (who, within) => `${who} (${within})`,
 	refUnresolved: (key) => `Nothing in this document is named ${key}`
@@ -137,7 +132,7 @@ export interface RefRow {
 	kind?: string;
 	/** The TeX of a row that is an equation, which draws in place of its name. */
 	tex?: string;
-	target: { key: string } | { at: Target | OutsideTarget } | { focus: () => void };
+	target: { key: string } | { at: Target | OutsideTarget };
 }
 
 // ── What a leaf holds ───────────────────────────────────────────────────────
@@ -341,9 +336,9 @@ function targetsFor(host: RefHost, state: EditorState): (Target | OutsideTarget)
 	);
 }
 
-/** Whether a menu over `state` would offer anything of the document's own. */
+/** Whether a menu over `state` would offer anything. */
 export const hasTargets = (host: RefHost, state: EditorState): boolean =>
-	targetsFor(host, state).length > 0;
+	entriesOf(host).length > 0 || targetsFor(host, state).length > 0;
 
 /** Whether `key` is exactly an entry of the bibliography or a label the document holds. */
 export function namesSomething(host: RefHost, state: EditorState, key: string): boolean {
@@ -377,12 +372,10 @@ export function entryName(entry: BibEntry, strings: RefStrings): string {
 		: (entry.title ?? entry.key);
 }
 
-function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun): RefRow[] {
+function offers(host: RefHost, state: EditorState, { query }: TriggerRun): RefRow[] {
 	const strings = host.strings();
 	const out: RefRow[] = [];
-	const bibliography = host.scope().bibliography;
-	const entries = entriesOf(host);
-	for (const entry of entries) {
+	for (const entry of entriesOf(host)) {
 		const { key, title } = entry;
 		const name = entryName(entry, strings);
 		if (!matches(query, [name, ...entry.authors, title, key])) continue;
@@ -408,12 +401,6 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 			target: { at }
 		});
 	}
-	if (!typed && !query && bibliography && !entries.length)
-		out.push({
-			id: 'none',
-			name: strings.refNoEntries(bibliography.title),
-			target: { focus: bibliography.open }
-		});
 	// A name the query opens stands ahead of one it is only somewhere in, the order kept in each.
 	const q = folded(query);
 	const opens = (row: RefRow): boolean => folded(row.name).startsWith(q);
@@ -471,11 +458,6 @@ function trigger(host: RefHost): Trigger<RefRow> {
 				if (run.typed) then();
 				else joinStep(then);
 			};
-			if ('focus' in target) {
-				land(view.state.tr.delete(run.from, to));
-				target.focus();
-				return;
-			}
 			if ('key' in target) {
 				land(placeRef(view.state.tr, run.from, to, { items: [{ key: target.key }] }));
 				return;
@@ -548,7 +530,7 @@ export function runRefRow(view: EditorView, id: string): void {
 	const row = self.offers(view.state, run).find((r) => r.id === id);
 	if (!row) return;
 	self.pick(view, run, row);
-	if (!('focus' in row.target)) view.focus();
+	view.focus();
 }
 
 // ── What a reference says of itself ─────────────────────────────────────────

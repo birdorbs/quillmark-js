@@ -44,9 +44,7 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 	let slash: SlashState | undefined;
 	let focused = 0;
 	let scope: RefScope =
-		source === null
-			? {}
-			: { bibliography: { title: 'Bibliography', source, open: () => void focused++ } };
+		source === null ? {} : { bibliography: { source, open: () => void focused++ } };
 	const field = createField({
 		doc,
 		quill: quill(),
@@ -223,6 +221,18 @@ describe('the insert menu’s reference', () => {
 		expect(leaf.doc.documentCard.body.text).toBe('Work\nSee x @ ');
 		leaf.destroy();
 	});
+
+	it('is not offered with nothing to name, where a new work is', () => {
+		const leaf = body('See x', '');
+		expect(offered(leaf)).not.toContain('reference');
+		leaf.run('new-reference');
+		expect(leaf.focused()).toBe(1);
+		expect(leaf.doc.documentCard.body.text).toBe('See x ');
+		leaf.destroy();
+		const none = body('See x', null);
+		expect(offered(none)).not.toContain('new-reference');
+		none.destroy();
+	});
 });
 
 describe('a reference says', () => {
@@ -284,7 +294,7 @@ describe('a reference draws', () => {
 		]);
 		leaf.view.dispatch(leaf.view.state.tr.insertText('ing', 5));
 		leaf.rescope({
-			bibliography: { title: '', source: BIB.replace('2017', '2018'), open: () => {} }
+			bibliography: { source: BIB.replace('2017', '2018'), open: () => {} }
 		});
 		const now = [
 			'Section: Working',

@@ -3,11 +3,22 @@
 // references through an edit, a split and a join, and its bibliography, one line that opens a dialog.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
+import { Selection } from 'prosemirror-state';
 import type { Content, Document } from '@quillmark/wasm';
 import { proposalsBetween, type ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
-import { field, mountEditor, press, settle, type, unmountAll } from '../helpers/surface.svelte.js';
+import { runSlashItem } from '$lib/core/codec/slash';
+import { type as typeText } from '../codec/_util.js';
+import {
+	field,
+	mountEditor,
+	mountInner,
+	press,
+	settle,
+	type,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -105,11 +116,18 @@ describe('a bibliography', () => {
 		};
 	}
 
+	/** Turn a form over to its BibTeX. */
+	async function turn(scope: HTMLElement): Promise<void> {
+		scope.querySelector<HTMLElement>('.qm-bib-turn')!.click();
+		await settle();
+	}
+
 	it('lists its works by name, and adds a pasted one after them', async () => {
 		const { scope, stored, names, button } = open(ROE);
 		expect(names()).toEqual(['Roe On Lines']);
 		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
+		await turn(scope);
 		paste(scope, DOE);
 		await settle();
 		expect(stored()).toBe(`${ROE}\n\n${DOE}\n`);
@@ -133,6 +151,7 @@ describe('a bibliography', () => {
 		const { scope, stored, names, button } = open(`${NOTES}${ROE}\n\n${DOE}`);
 		scope.querySelectorAll<HTMLElement>('.qm-bib-summary')[0]!.click();
 		await tick();
+		await turn(scope);
 		const text = scope.querySelector<HTMLTextAreaElement>('.qm-bib-source')!;
 		type(text as unknown as HTMLInputElement, ROE.slice(0, -1));
 		await tick();
@@ -153,10 +172,15 @@ describe('a bibliography', () => {
 	const box = (scope: HTMLElement) =>
 		scope.querySelector<HTMLTextAreaElement>('.qm-bib-box textarea') as unknown as HTMLInputElement;
 
+	const cell = (scope: HTMLElement, name: string) =>
+		scope.querySelector<HTMLInputElement>(`[data-qm-prop="${name}"] input`)!;
+	const fill = (scope: HTMLElement, name: string, text: string) => type(cell(scope, name), text);
+
 	it('keeps what is typed in the box while the list changes around it', async () => {
 		const { scope, button, choose } = open(ROE);
 		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
+		await turn(scope);
 		type(box(scope), '@book{half');
 		rowAt(scope, 0).click();
 		await tick();
@@ -173,6 +197,7 @@ describe('a bibliography', () => {
 		await settle();
 		rowAt(scope, 0).click();
 		await tick();
+		await turn(scope);
 		type(source(scope), DOE.replace('Two', 'Three'));
 		press(source(scope), 'z', { ctrlKey: true });
 		await settle();
@@ -187,6 +212,7 @@ describe('a bibliography', () => {
 		const { scope, stored, names, button } = open(`${ROE}\n\n${DOE}\n`);
 		rowAt(scope, 0).click();
 		await tick();
+		await turn(scope);
 		type(source(scope), ROE.slice(0, -1));
 		(source(scope) as unknown as HTMLElement).dispatchEvent(new Event('blur'));
 		await tick();
@@ -242,10 +268,11 @@ describe('a bibliography', () => {
 		expect(at.hasAttribute('aria-invalid')).toBe(false);
 	});
 
-	it('names its works on one line, and opens on the box while it holds none', async () => {
+	it('names its works on one line, and opens on the form while it holds none', async () => {
 		const { scope, stored } = open();
 		expect(line(scope).textContent).toContain(S.bibliographyEmpty);
-		expect(document.activeElement).toBe(box(scope));
+		expect(document.activeElement).toBe(cell(scope, 'title'));
+		await turn(scope);
 		paste(scope, `${ROE}\n${DOE}`);
 		await settle();
 		expect(stored()).toBe(`${ROE}\n${DOE}\n`);
@@ -254,6 +281,7 @@ describe('a bibliography', () => {
 
 	it('adds a work typed in the box as it shuts, and keeps there what names none', async () => {
 		const { scope, stored, button } = open();
+		await turn(scope);
 		type(box(scope), 'refs.bib');
 		button(S.bibliographyDone).click();
 		await settle();
@@ -267,18 +295,13 @@ describe('a bibliography', () => {
 		expect(stored()).toBe(`${DOE}\n`);
 	});
 
-	const fill = (scope: HTMLElement, name: string, text: string) =>
-		type(scope.querySelector<HTMLInputElement>(`[data-qm-prop="${name}"] input`)!, text);
-
 	it('adds a source from the form after the works it holds, and says how to cite it', async () => {
 		const { scope, stored, names, button } = open(ROE);
 		button(S.arrayAddTo(S.bibliographyLabel)).click();
 		await settle();
-		button(S.bibliographyForm).click();
-		await settle();
 		fill(scope, 'title', 'Alone on the Rock');
 		fill(scope, 'authors', 'Petrel, Jo');
-		press(scope.querySelector<HTMLElement>('[data-qm-prop="authors"] input')!, 'Enter');
+		press(cell(scope, 'authors'), 'Enter');
 		await settle();
 		expect(stored()!.startsWith(`${ROE}\n\n@`)).toBe(true);
 		expect(names()).toEqual(['Roe On Lines', 'Petrel Alone on the Rock']);
@@ -288,8 +311,6 @@ describe('a bibliography', () => {
 
 	it('keeps a form that gives no title or no year, and says which', async () => {
 		const { scope, stored, button } = open();
-		button(S.bibliographyForm).click();
-		await settle();
 		fill(scope, 'year', 'May 2023');
 		button(S.arrayAdd).click();
 		await settle();
@@ -304,12 +325,81 @@ describe('a bibliography', () => {
 		expect(stored()).toBeUndefined();
 		line(scope).click();
 		await settle();
-		expect(document.activeElement).toBe(scope.querySelector('[data-qm-prop="title"] input'));
+		expect(document.activeElement).toBe(cell(scope, 'title'));
 		button(S.arrayAdd).click();
 		await settle();
 		expect(scope.querySelector('[data-qm-prop="year"] .qm-diag-line')!.textContent).toBe(
 			S.bibliographyYear
 		);
+	});
+
+	it('edits a work in the form, and leaves what the form does not show', async () => {
+		const FULL =
+			'@article{gull,\n  title = {On {DNA}},\n  journal = pub,\n  note = {n},\n  year = 2020\n}';
+		const { scope, stored } = open(`${NOTES}${FULL}\n\n${DOE}`);
+		rowAt(scope, 0).click();
+		await tick();
+		expect(cell(scope, 'journal').value).toBe('Press');
+		fill(scope, 'title', 'On DNA and gulls ');
+		await tick();
+		expect(cell(scope, 'title').value).toBe('On DNA and gulls ');
+		fill(scope, 'pages', '7');
+		await tick();
+		expect(stored()).toBe(
+			`${NOTES}${FULL.replace('{DNA}', '{DNA} and gulls').replace('2020', '2020,\n  pages = {7}')}\n\n${DOE}`
+		);
+		press(cell(scope, 'pages'), 'Enter');
+		await tick();
+		expect(scope.querySelector('.qm-object')).toBeNull();
+		expect(document.activeElement).toBe(rowAt(scope, 0));
+	});
+
+	it('writes no year that is none, and says so once the field is left', async () => {
+		const { scope, stored } = open(ROE);
+		rowAt(scope, 0).click();
+		await tick();
+		fill(scope, 'year', '20');
+		await tick();
+		expect(stored()).toBe(ROE);
+		expect(scope.querySelector('.qm-diag-line')).toBeNull();
+		cell(scope, 'year').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+		await tick();
+		expect(scope.querySelector('.qm-diag-line')!.textContent).toBe(S.bibliographyYear);
+		fill(scope, 'year', '2020');
+		await tick();
+		expect(scope.querySelector('.qm-diag-line')).toBeNull();
+		expect(stored()).toContain('year = {2020}');
+	});
+
+	it('reads the form again after an undo', async () => {
+		const { scope, stored } = open(ROE);
+		rowAt(scope, 0).click();
+		await tick();
+		fill(scope, 'title', 'On Edges');
+		await tick();
+		press(cell(scope, 'title'), 'z', { ctrlKey: true });
+		await settle();
+		expect(stored()).toBe(ROE);
+		expect(cell(scope, 'title').value).toBe('On Lines');
+	});
+
+	it('opens a work the form cannot say on its BibTeX, and offers no form', async () => {
+		const { scope } = open('@book{k, title = {On $\\alpha$}}');
+		rowAt(scope, 0).click();
+		await tick();
+		expect(source(scope)).not.toBeNull();
+		expect(scope.querySelector('.qm-bib-turn')).toBeNull();
+	});
+
+	it('takes BibTeX pasted in a field of the form for a new work', async () => {
+		const { scope, stored } = open();
+		const e = new Event('paste', { bubbles: true, cancelable: true });
+		Object.assign(e, { clipboardData: { getData: () => DOE } });
+		cell(scope, 'title').dispatchEvent(e);
+		await settle();
+		expect(e.defaultPrevented).toBe(true);
+		expect(stored()).toBe(`${DOE}\n`);
+		expect(scope.querySelector('.qm-object')).toBeNull();
 	});
 
 	describe('beside the text', () => {
@@ -345,7 +435,7 @@ describe('a bibliography', () => {
 			box.getBoundingClientRect = () => new DOMRect(700, 50, 300, 400);
 			Object.defineProperty(box, 'offsetWidth', { value: 300 });
 			document.body.append(box);
-			const mounted = mountEditor(q, doc, { beside: () => box });
+			const mounted = mountInner(q, doc, { beside: () => box });
 			const scope = field(mounted.target, S.bibliographyLabel);
 			const done = () =>
 				[...scope.querySelectorAll('button')].find(
@@ -367,11 +457,34 @@ describe('a bibliography', () => {
 				'300px',
 				'400px'
 			]);
-			expect(document.activeElement).toBe(scope.querySelector('textarea'));
+			expect(document.activeElement).toBe(cell(scope, 'title'));
 			done().click();
 			await settle();
 			expect(pane.open).toBe(false);
 			expect(document.activeElement).toBe(text);
+			box.remove();
+		});
+
+		it('opens from the text on a form for a new work under those it holds', async () => {
+			const doc = load('One');
+			doc.setBibliography(ROE);
+			const { editor, target, box, scope, done } = await openBeside(doc, cardsProbe());
+			editor.insertCard('section');
+			await settle();
+			const text = target.querySelector<HTMLElement>('[data-leaf-key$="$body"] .ProseMirror')!;
+			text.focus();
+			await settle();
+			const { view } = editor.getActiveLeaf()!.views;
+			view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+			typeText(view, ' /');
+			runSlashItem(view, 'new-reference');
+			await settle();
+			expect(scope.querySelectorAll('.qm-bib-row')).toHaveLength(1);
+			expect(document.activeElement).toBe(cell(scope, 'title'));
+			done().click();
+			await settle();
+			expect(document.activeElement).toBe(text);
+			expect(doc.bibliography).toBe(ROE);
 			box.remove();
 		});
 

@@ -174,7 +174,7 @@ When several people edit, undo takes back only what this writer did. Report each
 
 A body holds what an academic paper is made of: figures with captions, equations, footnotes, citations and cross-references. The writer types `/` to insert one and `@` to point at a work in the bibliography or at a figure, table, equation or heading in any card, or at a card that prints its title, and never types a label.
 
-Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, which the editor draws as one **References** line that opens the list, and `/` offers an image when you pass `attachments`.
+Whether a reference names anything is the engine's answer, so the editor needs each compile's `diagnostics`. A workspace passes them. The `@` menu offers works when the quill declares `document.bibliography`, which the editor draws as one **References** line that opens the list, `/` offers **New reference** there, and `/` offers an image when you pass `attachments`.
 
 ## Customizing
 

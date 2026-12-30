@@ -2238,7 +2238,6 @@
 	const bibliography = $derived(
 		hasBibliography(quill)
 			? {
-					title: merged.bibliographyLabel,
 					source: bibSource,
 					open: () => leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }))?.open?.()
 				}
