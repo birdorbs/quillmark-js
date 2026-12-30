@@ -23,7 +23,7 @@
  (`patched`), and the derive lands once the run rests.
 -->
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { DropdownMenu } from 'bits-ui';
@@ -148,6 +148,7 @@
 	import { familiesOf, registerFaces } from './fonts.js';
 	import { setAttachments } from './attachments.js';
 	import { setPaper } from './paper.js';
+	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
 	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
@@ -415,7 +416,7 @@
 	// Every mounted field is in it, prose leaf and form control alike (`leaves.ts`):
 	// a landing needs a focus and a box to bloom, which every control has, and the
 	// codec lane is asked for only where there is an offset to place.
-	const leaves = createLeafRegistry();
+	const leaves = createLeafRegistry(() => recount());
 	// Each leaf unregisters itself on its own teardown; this covers the surface
 	// going away as a whole, where a leaf's cleanup order relative to the parent's
 	// is Svelte's business and not something to depend on.
@@ -1127,6 +1128,7 @@
 		const cardId = cardIdOf(plain);
 		if (cardId == null) return;
 		refreshTitle(plain, cardId);
+		recount();
 		reviewing.edited(cardId);
 		reviewing.settled();
 		onChange?.({ source: 'prose', cardId, path: pathFor(plain) });
@@ -1792,7 +1794,7 @@
 		id: string,
 		isDocument: boolean,
 		kind: string,
-		card: Pick<CardData, 'title' | 'payloadItems'>,
+		card: Pick<CardData, 'title' | 'label' | 'payloadItems'>,
 		cardSchema: Parameters<typeof cardSections>[0] | undefined,
 		rows: ResolvedCardRows
 	): CardModel {
@@ -1806,6 +1808,7 @@
 			// `document` always resolves `schema.document`, so it is never unschemable.
 			unschemable: !isDocument && !cardSchema,
 			title: titleText(card.title),
+			label: card.label,
 			name: kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
 			printsTitle: isDocument || headed.has(kind),
 			values: isDocument ? documentValues(quill, doc, card) : fieldValues(card),
@@ -1905,8 +1908,63 @@
 		get bibliography() {
 			return bibliography;
 		},
-		unresolved: (key) => lostRefs.get(key)
+		unresolved: (key) => lostRefs.get(key),
+		around: (key) => ({
+			targets: () => untrack(() => targetsAround(holdings(), key)),
+			words: labelled,
+			labels: () => new Set(Array.from(doc.toMarkdown().matchAll(/\{#([^\s}]+)/g), ([, l]) => l!))
+		})
 	});
+	/** Each card with the prose leaves it draws, in the document's order. */
+	function holdings(): Holding[] {
+		return [model.document, ...model.cards].map((c) => {
+			const card = titled(c);
+			return {
+				card,
+				kindName: kindTitle(schemaOf(quill)[c.kind], c.kind),
+				leaves: cardLayout(card).leaves.map(({ key }) => ({
+					key,
+					view: (leaves.prose(key) as (FieldController & LeafViews) | undefined)?.view
+				})),
+				setLabel: (label) => labelCard(c.id, label)
+			};
+		});
+	}
+	/** Every word of the document's that a reference draws: counted after the edits of a turn, so no
+	 *  leaf is drawn again inside another's transaction. */
+	let labelled = $state('');
+	let counting = false;
+	function recount(): void {
+		if (counting) return;
+		counting = true;
+		queueMicrotask(() => {
+			counting = false;
+			if (span.alive) labelled = labelledIn(holdings());
+		});
+	}
+	$effect(() => {
+		void model;
+		recount();
+	});
+	/** The label a reference's pick gives a card. Not offered back: undone, it would leave the
+	 *  reference naming nothing. */
+	function labelCard(id: CardId, label: string): boolean {
+		const at = cardIndexOf(id);
+		if (at < 0) return false;
+		try {
+			doc.setCardLabel(at, label);
+		} catch (e) {
+			reportError(onError, {
+				code: 'card-op-failed',
+				severity: 'error',
+				message: `labelling a card failed: ${errorMessage(e)}`,
+				cause: e
+			});
+			return false;
+		}
+		bump('structure', id, at);
+		return true;
+	}
 
 	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and

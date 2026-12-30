@@ -8,7 +8,9 @@ For Quillmark 0.157, which it now requires.
 
 **The document's bibliography syncs as text**, so two people adding works at once both keep theirs. A change to it reaches `RemoteChange` as the document card's.
 
-**Every client in a room upgrades together.** A client of an earlier version does not show or keep the bibliography a newer one writes.
+**A card's label syncs**, the last of two written at once standing. A change to it reaches `RemoteChange` as its card's, under `fields`.
+
+**Every client in a room upgrades together.** A client of an earlier version does not show or keep the bibliography or the card labels a newer one writes.
 
 ## v0.12.0 - 2026-12-27
 

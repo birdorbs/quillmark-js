@@ -87,6 +87,8 @@ export interface CardModel {
 	/** The card's title as words, empty where it has none. The leaf that edits it is the first of
 	 *  {@link CardModel.sections} ({@link titleOf}). */
 	title: string;
+	/** What a reference names the card by. */
+	label?: string;
 	/** What the card is called while its title is blank: its kind, or the document's quill. */
 	name: string;
 	/** The page prints the card's title. */

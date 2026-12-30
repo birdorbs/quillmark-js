@@ -388,6 +388,9 @@
 	// this field's key: the registry and the active address name the field, never the
 	// element or cell.
 	seatValueLeaves({
+		get key() {
+			return leafKey;
+		},
 		focus: (leaf) => leaves?.focusValue(leafKey, leaf),
 		release: (leaf) => leaves?.releaseValue(leafKey, leaf)
 	});

@@ -55,8 +55,17 @@ export type { CardKind, KindMenuState } from './kinds.js';
 
 // References: the `@` menu's model and picks, and what a leaf's references can name past its own
 // content.
-export { DEFAULT_REF_STRINGS } from './refs.js';
-export type { Bibliography, RefKind, RefMenuState, RefRow, RefScope, RefStrings } from './refs.js';
+export { DEFAULT_REF_STRINGS, labelledWords, labelTarget, targetsIn } from './refs.js';
+export type {
+	Around,
+	Bibliography,
+	OutsideTarget,
+	RefKind,
+	RefMenuState,
+	RefRow,
+	RefScope,
+	RefStrings
+} from './refs.js';
 export { DEFAULT_FIGURE_STRINGS } from './figure-chrome.js';
 export type { FigurePlacement, FigureStrings } from './figure-chrome.js';
 

@@ -78,6 +78,7 @@
 		reviewCaretPlugin,
 		type ValueProposal,
 		type LeafViews,
+		type RefScope,
 		type TextCap
 	} from '../core/codec/index.js';
 	import { valueLeafSeat } from './leaves.js';
@@ -185,14 +186,19 @@
 	dropPlansOnLeave(reviewing, () => proposed);
 
 	const t = wording();
-	/** What a reference in the leaf is drawn by: the bibliography, by the document's own reading. */
+	const seat = valueLeafSeat();
+	/** What a reference in the leaf is drawn by: the bibliography, by the document's own reading, and
+	 *  what the document holds. */
 	const papers = paper();
-	let refScope = untrack(() => ({ bibliography: papers?.bibliography }));
+	const scopeNow = (): RefScope => ({
+		bibliography: papers?.bibliography,
+		around: seat && papers?.around(seat.key)
+	});
+	let refScope = untrack(scopeNow);
 	$effect(() => {
-		refScope = { bibliography: papers?.bibliography };
+		refScope = scopeNow();
 		redraw?.();
 	});
-	const seat = valueLeafSeat();
 	const uid = $props.id();
 	const heldId = `${uid}-held`;
 	let held = $state(false);

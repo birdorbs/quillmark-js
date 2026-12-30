@@ -63,7 +63,8 @@ let minted = 0;
  * keeps, so cards it adds in a run stand in list order; one it takes out is a `remove` item.
  * Paths and card indexes are `base`'s, and an item on a card, after one or taking one out names
  * it by its `$id` too where it has one. A card the answer retypes is listed as taken out and
- * added; one it moves is not listed.
+ * added; one it moves is not listed, nor is a label it gives a card `base` holds, which a host that
+ * takes the answer writes with `setCardLabel`.
  *
  * `mint`, or `opts.mint`, names each item, and by default names it uniquely for the page.
  * `opts.label` is handed each item once the list is made and returns its `note` and `group`,
