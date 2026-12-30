@@ -157,7 +157,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	/** The bibliography, a pill among the sections' own (`BibliographyField`). */
+	/** The bibliography, a pill on a row of its own (`BibliographyField`). */
 	const works = $derived(
 		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
 	);
@@ -313,14 +313,16 @@
 						</div>
 					{/each}
 
-					<!-- One open at a time. Rendered only when a card has a pill, so an empty stack does
+					{#if works}
+						<div class="qm-section">
+							{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
+						</div>
+					{/if}
+
+					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
 				     not stand a gap under the ungrouped fields. -->
-					{#if grouped.length || works}
+					{#if grouped.length}
 						<div class={['qm-groups', { 'qm-instant': !animate }]}>
-							<!-- Ahead of the sections, so it holds its place as one opens. -->
-							{#if works}
-								{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
-							{/if}
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
 								{@const isOpen = open === group}
@@ -675,10 +677,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		column-gap: calc(var(--_qm-space) + var(--_qm-space-half));
-	}
-	/* A proposal on the bibliography stands under its pill at a field's width. */
-	.qm-groups > :global(.qm-field:has(> .qm-field-stack > :not(.qm-field-control))) {
-		flex: 0 0 100%;
 	}
 	/* Two query containers, one per kind of section, so capacity follows the width the
 	 fields actually get. */

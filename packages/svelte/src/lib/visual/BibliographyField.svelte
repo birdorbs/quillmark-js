@@ -618,7 +618,6 @@
 		aria-describedby={describedBy}
 		onclick={show}
 	>
-		<Icon name="library" />
 		<span>{label}</span>
 		{#if works.length}<span class="qm-bib-count">{works.length}</span>{/if}
 		{#if diagnostics?.length}
@@ -897,6 +896,8 @@
 		position: relative;
 		display: flex;
 		align-items: center;
+		width: fit-content;
+		max-width: 100%;
 		min-height: max(
 			var(--_qm-tap-min),
 			calc(var(--_qm-text-body) * var(--_qm-leading-tight) + 5 * var(--_qm-space))
