@@ -1,6 +1,6 @@
 # Wrap a Typst template
 
-<!-- birdorbs/quillmark 0f5de9e29ba41320b92d106ff7fa0f33e1f853ac, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
+<!-- birdorbs/quillmark 5ad790467f8b2fe33fa5fd44f5c5a32178ae1b7e, docs/quills/wrapping-typst-templates.md, copied by scripts/references.mjs: change it there -->
 
 > Turn a Typst template you already have into a Quillmark quill without rewriting it: adopt the template, declare its arguments as fields, and pass them in from the plate.
 
@@ -169,7 +169,7 @@ The body's `example`, and any `richtext` field's, is Markdown:
 | `#lorem(n)` | the words it prints |
 | a labeled `#figure` | a [caption](markdown-syntax.md#figures) with `{#fig:x}` |
 | `@fig:x` | `@fig:x` |
-| `#cite(<key>)` | `[@key]`, with the `.bib` file in a [`bibliography` field](quill-yaml-reference.md#bibliography) |
+| `#cite(<key>)` | `[@key]`, with the `.bib` file under [`$bibliography`](quill-yaml-reference.md#bibliography) |
 
 Leave out the template's own functions where they are called inside a sentence.
 
