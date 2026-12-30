@@ -174,6 +174,25 @@ describe('the document’s history', () => {
 		}
 	});
 
+	it('lands the redo of a table row’s delete where the delete landed', async () => {
+		const doc = example(q);
+		doc.revise({}, 'Before\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |');
+		const { target } = open(doc);
+		const cell = (row: string) =>
+			leaf(target.querySelector<HTMLElement>(`[aria-label="${row}, Column 2"]`)!);
+		cell('Row 1').focus();
+		press(cell('Row 1'), 'Escape');
+		press(cell('Row 1'), 'Backspace');
+		await settle();
+		expect(cell('Row 1').textContent).toBe('4');
+		expect(document.activeElement).toBe(cell('Row 1'));
+		await key(document.activeElement as HTMLElement);
+		expect(cell('Row 1').textContent).toBe('2');
+		await key(document.activeElement as HTMLElement, true);
+		expect(cell('Row 1').textContent).toBe('4');
+		expect(document.activeElement).toBe(cell('Row 1'));
+	});
+
 	it('keeps a list’s row as what is typed in it comes to what a row before it held', async () => {
 		const { target } = open();
 		const errata = field(target, 'Errata');
