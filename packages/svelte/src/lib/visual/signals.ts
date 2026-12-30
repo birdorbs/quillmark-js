@@ -72,4 +72,7 @@ export interface ActiveLeaf {
 	 *  `Diagnostic` name a field with. */
 	field: DocPath;
 	cardId: CardId;
+	/** The focus is on a row's remove and a press put it there: the writer is in no row, so a
+	 *  host marks nothing on the page. */
+	unmarked?: true;
 }
