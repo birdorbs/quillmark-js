@@ -63,6 +63,9 @@
  button before `click` fires, blurring the editor and collapsing the
  selection the command is supposed to act on.
 
+ Where the system formats a selection itself (`formatsNatively`), its menu stands over the
+ selection and this surface rises for its keys alone.
+
  The keyboard's way in. Alt-F10 over a selection raises the surface at once and puts
  the focus on its first control, which is the only route to the font picker a keyboard
  has and one more to the buttons its chords already reach. Worked from there, the
@@ -90,6 +93,7 @@
 		FIELD_KEYS,
 		LIST_KEYS,
 		carriesMark,
+		formatsNatively,
 		hasMarks,
 		listsAll,
 		markToggle,
@@ -117,6 +121,7 @@
 	let { getActiveLeaf, families = [], fontLabels = {} }: Props = $props();
 
 	const SETTLE_MS = 450;
+	const native = formatsNatively();
 	/** The six content formatting marks. `anchor` is withheld: it draws nothing until
 	 *  comments do. A mark's string is its name, to assistive tech and in its tip
 	 *  (`core/tooltip.ts`); its shortcut is read off the binding, drawn in the tip and
@@ -315,6 +320,7 @@
 			pending = false;
 			const wait = !released;
 			released = false;
+			if (native && !open) return;
 			sync(wait);
 		});
 	}
@@ -488,7 +494,8 @@
 			cmd?.(view.state, view.dispatch);
 			view.focus();
 		}
-		sync();
+		if (native) open = false;
+		else sync();
 	}
 
 	/** Apply the typed value, normalized (`links.ts`). A blank value is nothing to
