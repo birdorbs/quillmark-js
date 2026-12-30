@@ -32,6 +32,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type {
 		CoreSurface,
 		Diagnostic,
@@ -263,12 +264,53 @@
 	/** Which of the split's two tracks is showing; read only under the preset's threshold. */
 	let shown = $state.raw<1 | 2>(1);
 
+	/** The head draws the arrows for a hand with no undo key. */
+	const touch = new MediaQuery('(pointer: coarse)');
 	/** What the head's arrows draw by. */
 	let history = $state.raw({ canUndo: false, canRedo: false });
 	/** Undo or redo, on the form's pane, where the change is. */
 	function step(way: 'undo' | 'redo'): void {
+		if (turns?.matches(':popover-open')) turns.hidePopover();
 		shown = 1;
 		editorRef?.[way]();
+	}
+
+	/** Undo held opens both ways as a menu, which is a narrow head's only way to redo. */
+	let turns: HTMLElement | undefined = $state.raw();
+	let pressing: ReturnType<typeof setTimeout> | undefined;
+	/** Whether the press under way opened the menu, so its release is not also an undo. */
+	let byPress = false;
+
+	function pressUndo(event: PointerEvent): void {
+		event.preventDefault();
+		byPress = false;
+		clearTimeout(pressing);
+		pressing = setTimeout(() => {
+			byPress = true;
+			if (!turns?.matches(':popover-open')) turns?.showPopover();
+		}, 450);
+	}
+
+	/** A finger that opened the menu can slide onto a row and lift there. */
+	function liftUndo(event: PointerEvent): void {
+		clearTimeout(pressing);
+		if (!byPress) return;
+		const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('button');
+		if (row && turns?.contains(row)) row.click();
+	}
+
+	function tapUndo(event: MouseEvent): void {
+		event.preventDefault();
+		if (!byPress && history.canUndo) step('undo');
+	}
+
+	function placeHistory(event: ToggleEvent): void {
+		byPress = event.newState === 'open';
+		if (!byPress || !turns) return;
+		const at = turns.previousElementSibling?.getBoundingClientRect();
+		if (!at) return;
+		turns.style.insetBlockStart = `${at.bottom}px`;
+		turns.style.insetInlineEnd = `${window.innerWidth - at.right}px`;
 	}
 
 	/** The verbs' list, a menu where the head is narrow and a row where it is not. */
@@ -1333,21 +1375,16 @@
 <svelte:document onvisibilitychange={hidden} />
 
 <!-- A press leaves the focus, and a phone's keyboard, where it was. -->
-{#snippet arrow(way: 'undo' | 'redo', name: string, can: boolean, d: string)}
+{#snippet turnRow(way: 'undo' | 'redo', name: string, can: boolean)}
 	<button
-		class="qm-icon"
+		class="qm-control"
 		type="button"
-		aria-label={name}
-		title={name}
-		aria-keyshortcuts={way === 'undo' ? 'Meta+Z Control+Z' : 'Meta+Shift+Z Control+Shift+Z'}
-		data-testid="history-{way}"
+		data-testid="history-menu-{way}"
 		disabled={!can}
 		onpointerdown={(e) => e.preventDefault()}
 		onmousedown={(e) => e.preventDefault()}
-		onclick={() => step(way)}
+		onclick={() => step(way)}>{name}</button
 	>
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path {d} /></svg>
-	</button>
 {/snippet}
 
 {#snippet unopened(why: 'expired' | 'unopened')}
@@ -1481,20 +1518,56 @@
 				>
 			{/if}
 		</span>
-		{#if open && !formless}
+		{#if open && !formless && touch.current}
 			<div class="history" role="group" aria-label="History">
-				{@render arrow(
-					'undo',
-					'Undo',
-					history.canUndo,
-					'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'
-				)}
-				{@render arrow(
-					'redo',
-					'Redo',
-					history.canRedo,
-					'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13'
-				)}
+				<!-- Live while either way is, since a hold on it reaches both. -->
+				<button
+					class="qm-icon"
+					type="button"
+					aria-label="Undo"
+					title="Undo"
+					aria-keyshortcuts="Meta+Z Control+Z"
+					aria-disabled={!history.canUndo}
+					data-testid="history-undo"
+					popovertarget="history-menu"
+					disabled={!history.canUndo && !history.canRedo}
+					onpointerdown={pressUndo}
+					onpointerup={liftUndo}
+					onpointercancel={() => clearTimeout(pressing)}
+					onmousedown={(e) => e.preventDefault()}
+					oncontextmenu={(e) => e.preventDefault()}
+					onclick={tapUndo}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg
+					>
+				</button>
+				<div
+					class="qm-dropdown"
+					id="history-menu"
+					popover="auto"
+					bind:this={turns}
+					ontoggle={placeHistory}
+				>
+					{@render turnRow('undo', 'Undo', history.canUndo)}
+					{@render turnRow('redo', 'Redo', history.canRedo)}
+				</div>
+				<button
+					class="qm-icon"
+					type="button"
+					aria-label="Redo"
+					title="Redo"
+					aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+					data-testid="history-redo"
+					disabled={!history.canRedo}
+					onpointerdown={(e) => e.preventDefault()}
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => step('redo')}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg
+					>
+				</button>
 			</div>
 		{/if}
 		{#if writes && open}
@@ -1755,7 +1828,7 @@
 							onFocusLeave={() => open?.ws.editor.onFocusLeave()}
 							onCaretMove={open.ws.editor.onCaretMove}
 							onChange={handleChange}
-							onHistory={(can) => (history = can)}
+							onHistory={touch.current ? (can) => (history = can) : undefined}
 							onError={handleSurfaceError}
 							onFieldErrors={(fields) => (marked = fields)}
 							{fonts}
@@ -2005,6 +2078,24 @@
 		flex: none;
 	}
 
+	/* A hold on undo is the menu's, not the platform's selection, callout or scroll. */
+	.history > [data-testid='history-undo'] {
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+
+	.history .qm-dropdown .qm-control {
+		min-block-size: var(--qmh-tap);
+		padding-inline: var(--qmh-space-3);
+	}
+
+	.history > [aria-disabled='true']:not(:disabled),
+	.history .qm-dropdown :disabled {
+		opacity: 0.3;
+	}
+
 	.get {
 		display: none;
 	}
@@ -2116,6 +2207,10 @@
 
 		/* The finished page takes the download in the arrows' place: there is nothing to undo on it. */
 		.head:has(.get.shown) > .history {
+			display: none;
+		}
+
+		.history > [data-testid='history-redo'] {
 			display: none;
 		}
 
