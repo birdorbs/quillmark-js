@@ -278,7 +278,7 @@ describe('a place inside a closed group', () => {
 		flushSync();
 		expect(header.getAttribute('aria-expanded')).toBe('false');
 		const marked = () =>
-			[...r.target.querySelectorAll('.qm-group-reviewed')].map((flag) =>
+			[...r.target.querySelectorAll('.qm-flag-reviewed')].map((flag) =>
 				flag.closest('.qm-group-header')!.getAttribute('aria-expanded')
 			);
 		expect(marked()).toEqual(['false']);

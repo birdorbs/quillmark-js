@@ -18,7 +18,6 @@ import type { EditorProps, EditorView } from 'prosemirror-view';
 import { rangeAnchor, type RangeAnchor } from './anchor.js';
 import { ISLAND_SLOT } from './islands.js';
 import { isRemote } from './remote.js';
-import { joinStep } from './undo.js';
 
 /**
  * A menu as the chrome sees it: the offers the query matched, the keyboard's cursor, and the
@@ -39,17 +38,15 @@ export interface MenuState<T> {
 
 /**
  * The live trigger: where its character sits, what has been typed after it, and which offer the
- * keyboard is on. `typed` is false for a run a command opened, whose character that command put
- * there.
+ * keyboard is on.
  */
 export interface TriggerRun {
 	from: number;
 	query: string;
 	index: number;
-	typed: boolean;
 }
 
-type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number } | { op: 'open' };
+type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number };
 
 /** What tells one trigger from another. */
 export interface Trigger<T> {
@@ -90,17 +87,9 @@ export function ending<T>(trigger: Trigger<T>, tr: Transaction): Transaction {
 	return tr.setMeta(trigger.key, { op: 'dismiss' } satisfies TriggerMeta);
 }
 
-/** Mark `tr`, which leaves the caret after the trigger's character, as opening a run. */
-export function opening(key: PluginKey<TriggerRun | null>, tr: Transaction): Transaction {
-	return tr.setMeta(key, { op: 'open' } satisfies TriggerMeta);
-}
-
-/** Close the menu. The text stays as typed, but for the character a command typed to open it. */
-function dismiss<T>(trigger: Trigger<T>, view: EditorView, run: TriggerRun): void {
-	const tr = ending(trigger, view.state.tr);
-	if (run.typed || run.query) view.dispatch(tr);
-	else joinStep(() => view.dispatch(tr.delete(run.from, run.from + 1)));
-}
+/** Close the menu. The text stays as typed. */
+const dismiss = <T>(trigger: Trigger<T>, view: EditorView): void =>
+	view.dispatch(ending(trigger, view.state.tr));
 
 /** Move the keyboard cursor onto the offer `named` picks out (a pointer entering an item): one
  *  highlight lane. */
@@ -160,8 +149,6 @@ export function triggerPlugin<T>(
 			apply: (tr, prev, old, next) => {
 				const meta = tr.getMeta(key) as TriggerMeta | undefined;
 				if (meta?.op === 'dismiss') return null;
-				if (meta?.op === 'open')
-					return { from: next.selection.head - 1, query: '', index: 0, typed: false };
 				if (meta?.op === 'index' && prev) return { ...prev, index: meta.index };
 				if (prev) {
 					const from = tr.mapping.map(prev.from, -1);
@@ -180,7 +167,7 @@ export function triggerPlugin<T>(
 				const typed = next.doc.textBetween(Math.max(0, head - 1), head, ISLAND_SLOT, ISLAND_SLOT);
 				if (typed !== trigger.char) return null;
 				if (!trigger.opensAt(next, head - 1)) return null;
-				return { from: head - 1, query: '', index: 0, typed: true };
+				return { from: head - 1, query: '', index: 0 };
 			}
 		},
 		props: {
@@ -194,7 +181,7 @@ export function triggerPlugin<T>(
 					const menu = live(state);
 					if (!menu || !view) return false;
 					if (trigger.escape) trigger.escape(view, menu.run);
-					else dismiss(trigger, view, menu.run);
+					else dismiss(trigger, view);
 					return true;
 				}
 			}),
@@ -206,13 +193,11 @@ export function triggerPlugin<T>(
 			// reaches here: the chrome swallows its `mousedown`.
 			handleDOMEvents: {
 				mousedown: (view) => {
-					const menu = live(view.state);
-					if (menu) dismiss(trigger, view, menu.run);
+					if (live(view.state)) dismiss(trigger, view);
 					return false;
 				},
 				blur: (view) => {
-					const run = key.getState(view.state);
-					if (run) dismiss(trigger, view, run);
+					if (key.getState(view.state)) dismiss(trigger, view);
 					return false;
 				}
 			}

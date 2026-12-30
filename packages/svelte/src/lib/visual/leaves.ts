@@ -79,8 +79,9 @@ export interface FieldControl {
 	 * opened has drawn. Absent where {@link focusPath} is.
 	 */
 	openPath?(steps: readonly PathStep[]): Promise<void>;
-	/** Open the dialog the control edits its value in. Absent where the control has none. */
-	open?(): void;
+	/** Open the bibliography on a new work, `added` told its key where one is added. Absent on every
+	 *  other control. */
+	open?(added: (key: string) => void): void;
 	readonly el: HTMLElement;
 }
 

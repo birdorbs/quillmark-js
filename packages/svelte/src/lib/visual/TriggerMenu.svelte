@@ -40,6 +40,8 @@
 		shorthand?: string;
 		/** An equation's TeX, drawn in place of its name. */
 		tex?: string;
+		/** It stays in sight under the rows that scroll. */
+		foot?: boolean;
 	}
 	interface Props {
 		/** The live menu, or `undefined` when closed: the codec's report channel. */
@@ -82,10 +84,14 @@
 		void menu?.index;
 		const row = surface.querySelector('[data-highlighted]');
 		if (!row) return;
+		const foot = surface.querySelector<HTMLElement>('.foot');
 		const port = surface.getBoundingClientRect();
 		const { top, bottom } = row.getBoundingClientRect();
 		if (top < port.top) surface.scrollTop -= port.top - top;
-		else if (bottom > port.bottom) surface.scrollTop += bottom - port.bottom;
+		else if (row !== foot) {
+			const end = port.bottom - (foot?.offsetHeight ?? 0);
+			if (bottom > end) surface.scrollTop += bottom - end;
+		}
 	}
 
 	const drawn = (tex: string) => (into: HTMLElement) => into.replaceChildren(inlineMath(tex));
@@ -139,7 +145,7 @@
 						{#each menu?.rows ?? [] as row, i (row.id)}
 							<button
 								type="button"
-								class="qm-menu-item qm-trigger-item"
+								class={['qm-menu-item qm-trigger-item', { foot: row.foot }]}
 								data-highlighted={i === menu?.index ? '' : undefined}
 								onmousedown={keepFocus}
 								onclick={() => onPick(row.id)}
@@ -187,6 +193,20 @@
 		font: inherit;
 		text-align: left;
 		white-space: nowrap;
+	}
+	/* Opaque over the rows that scroll under it, the inset below it too. */
+	.qm-trigger-item.foot {
+		position: sticky;
+		bottom: 0;
+		box-shadow: 0 var(--_qm-space) var(--_qm-surface-raised);
+	}
+	@media (forced-colors: none) {
+		.qm-trigger-item.foot {
+			background: var(--_qm-surface-raised);
+		}
+		.qm-trigger-item.foot[data-highlighted] {
+			background: linear-gradient(var(--_qm-accent-tint) 0 0), var(--_qm-surface-raised);
+		}
 	}
 	/* The name keeps its width and the detail beside it is what a narrow menu cuts; alone, the
 	   name is what is long. */

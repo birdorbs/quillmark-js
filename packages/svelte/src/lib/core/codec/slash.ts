@@ -30,13 +30,11 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
-import { hasTargets, refHost, refsKey } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
 	ending,
 	highlight,
-	opening,
 	triggerPlugin,
 	type MenuState,
 	type Trigger,
@@ -73,8 +71,7 @@ const SLASH_NAMES: Record<string, string> = {
 	image: 'Image',
 	equation: 'Equation',
 	'inline-equation': 'Inline equation',
-	footnote: 'Footnote',
-	reference: 'Reference'
+	footnote: 'Footnote'
 };
 
 /** The package's English, beside the surface that draws it; the visual `strings` set extends it. */
@@ -102,8 +99,7 @@ export function slashItems(state: EditorState): string[] {
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
 	equation: ['math'],
-	'inline-equation': ['math'],
-	reference: ['citation', 'cite', 'cross-reference']
+	'inline-equation': ['math']
 };
 
 /**
@@ -187,8 +183,8 @@ export function focusSlashItem(view: EditorView, name: string): void {
 }
 
 /** What a pick does once its edit has landed: a table's first cell takes the caret, an equation's
- *  or a footnote's panel the focus, the `@` menu opens, or the file picker does. */
-type Then = { cell: number } | { atom: number } | { refer: true } | { picture: true };
+ *  or a footnote's panel the focus, or the file picker opens. */
+type Then = { cell: number } | { atom: number } | { picture: true };
 
 const thenKey = new PluginKey('quill-slash-then');
 const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, next);
@@ -205,7 +201,6 @@ export function runSlashItem(view: EditorView, name: string): void {
 	const done = consuming(view.state, run.from, view.state.selection.head, command);
 	if (!done) return;
 	const next = done.produced.getMeta(thenKey) as Then | undefined;
-	if (next && 'refer' in next) opening(refsKey, done.tr);
 	view.dispatch(ending(slash, done.tr).scrollIntoView());
 	view.focus();
 	if (!next) return;
@@ -304,14 +299,6 @@ const insertImage: Command = (state, dispatch) => {
 	return true;
 };
 
-/** The `@` menu, where it would have anything to offer. */
-const refer: Command = (state, dispatch) => {
-	const host = refHost(state);
-	if (!host || !(host.scope().bibliography || hasTargets(host, state))) return false;
-	dispatch?.(then(state.tr.insertText('@'), { refer: true }));
-	return true;
-};
-
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
@@ -332,6 +319,5 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	image: insertImage,
 	equation: insertEquation,
 	'inline-equation': insertInlineEquation,
-	footnote: insertFootnote,
-	reference: refer
+	footnote: insertFootnote
 };

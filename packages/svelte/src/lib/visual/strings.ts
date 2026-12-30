@@ -255,11 +255,13 @@ export interface VisualStrings
 	bibliographyGhost: string;
 	/** The button that adds the sources of a `.bib` file. */
 	bibliographyFile: string;
-	/** The button that turns the box into a form, for a source with no BibTeX. */
+	/** The two sides of the switch over a source: the form, and the same source as BibTeX. */
 	bibliographyForm: string;
-	/** The button that turns the form back into the box. */
-	bibliographyPaste: string;
-	/** The form's fields. `authors` shows how a name is written: one with no comma is an
+	bibliographyCode: string;
+	/** Beside the switch, why the form cannot show the BibTeX: what it holds, or that it is cut short. */
+	bibliographyFormless: string;
+	bibliographyUnfinished: string;
+	/** The form's fields, in its order. `authors` shows how a name is written: one with no comma is an
 	 *  organization's. */
 	bibliographyFields: Record<keyof SourceFields, string>;
 	/** Under the form's title, where it gives none. */
@@ -274,12 +276,8 @@ export interface VisualStrings
 	bibliographyCite: string;
 	/** The button that closes the box. */
 	bibliographyCancel: string;
-	/** What the bibliography is called: its label, and the heading of the dialog it opens. */
+	/** What the bibliography is called: its pill, and the heading of the dialog it opens. */
 	bibliographyLabel: string;
-	/** What it says while it holds nothing. */
-	bibliographyEmpty: string;
-	/** The word at the end of its line, which opens it. */
-	bibliographyEdit: string;
 	/** The button that closes the dialog. */
 	bibliographyDone: string;
 
@@ -556,25 +554,30 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	dateToday: 'Today',
 	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
 	bibliographyFile: 'Choose file',
-	bibliographyForm: 'Fill in a form',
-	bibliographyPaste: 'Paste BibTeX',
+	bibliographyForm: 'Form',
+	bibliographyCode: 'BibTeX',
+	bibliographyFormless: "The form can't show maths or commands.",
+	bibliographyUnfinished: "This entry isn't finished.",
 	bibliographyFields: {
 		title: 'Title',
 		authors: 'Authors (Roe, Ann; Doe, Ben)',
+		journal: 'Journal or conference',
 		year: 'Year',
+		volume: 'Volume',
+		issue: 'Issue',
+		pages: 'Pages',
 		publisher: 'Publisher',
-		link: 'Link'
+		link: 'Link or DOI',
+		doi: 'DOI'
 	},
 	bibliographyUntitled: 'Give the source a title.',
 	bibliographyYear: 'Give the year as four digits, or leave it blank.',
 	bibliographyRefused:
-		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, fill in the form.",
+		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, use the form.",
 	bibliographyHeld: 'Already in the list.',
 	bibliographyCite: 'To cite a source, type @ in the text.',
 	bibliographyCancel: 'Cancel',
 	bibliographyLabel: 'References',
-	bibliographyEmpty: 'Add references',
-	bibliographyEdit: 'Edit',
 	bibliographyDone: 'Done',
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
