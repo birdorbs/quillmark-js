@@ -46,7 +46,8 @@ function open(body = 'One.\n\nTwo.', clock = { at: 0 }) {
 			const card = doc.card(at);
 			doc.removeCard(at);
 			doc.unchecked.insertCard({ ...card, kind }, at);
-		}
+		},
+		label: (key, label) => doc.setCardLabel(keys.indexOf(key), label ?? null)
 	};
 	const errors: unknown[] = [];
 	const history = createHistory(held, {

@@ -129,6 +129,7 @@ import {
 import {
 	DEFAULT_REF_STRINGS,
 	focusRefRow,
+	labelsPast,
 	refMarksPlugin,
 	refMenuPlugin,
 	runRefRow,
@@ -1658,7 +1659,7 @@ export function proseLeafPlugins(
 	if (isBlockSchema(schema))
 		list.push(
 			gapCursor(),
-			labelPlugin(),
+			labelPlugin(() => labelsPast(opts.refs)),
 			tablePastePlugin(),
 			tableCopyPlugin(),
 			markdownPastePlugin(),

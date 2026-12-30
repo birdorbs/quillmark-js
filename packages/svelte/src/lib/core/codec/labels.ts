@@ -1,8 +1,9 @@
 // A label names one thing in a document. A split and a paste each leave a second holder of the label
-// they carry, and a reference to it then names neither, so the copy lets go of it.
+// they carry, and a reference to it then names one of the two, so the copy lets go of it.
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import { isHistoryTransaction } from 'prosemirror-history';
+import { dropMoves } from './drag-move.js';
 import { isRemote } from './remote.js';
 
 /** The attribute a node keeps its label's record in, where it can have one: a figure's and an
@@ -35,21 +36,28 @@ export const labels = (doc: PMNode): Set<string> => new Set(holders(doc).keys())
  * Drops a label from the holders an edit added beside the ones it had: the holder that stood before
  * the edit keeps it, or the first where none did. Labels already held twice stay as they were
  * written, and neither a remote commit nor an undo is this leaf's to correct.
+ *
+ * `elsewhere` is what the rest of the document holds: a label from there that an edit adds is a
+ * copy's too, but for one a drag is moving here, which its own leaf gives up after the drop.
  */
-export function labelPlugin(): Plugin {
+export function labelPlugin(elsewhere: () => ReadonlySet<string>): Plugin {
 	return new Plugin({
 		appendTransaction(trs, before, { doc, tr }) {
 			if (!trs.some((t) => t.docChanged)) return null;
 			if (trs.some((t) => isRemote(t) || isHistoryTransaction(t))) return null;
-			const now = [...holders(doc)].filter(([, at]) => at.length > 1);
-			if (!now.length) return null;
 			const held = holders(before.doc);
+			const now = [...holders(doc)].filter(
+				([label, at]) => at.length > (held.get(label)?.length ?? 0)
+			);
+			if (!now.length) return null;
+			const past = dropMoves() ? undefined : elsewhere();
 			for (const [label, at] of now) {
 				const prior = held.get(label) ?? [];
-				if (at.length <= prior.length) continue;
+				const taken = !prior.length && past?.has(label);
+				if (at.length === 1 && !taken) continue;
 				const kept = new Set(prior.map((pos) => trs.reduce((p, t) => t.mapping.map(p, 1), pos)));
 				const keep = at.filter((pos) => kept.has(pos));
-				if (!keep.length) keep.push(at[0]);
+				if (!keep.length && !taken) keep.push(at[0]);
 				for (const pos of at)
 					if (!keep.includes(pos)) {
 						const node = doc.nodeAt(pos);

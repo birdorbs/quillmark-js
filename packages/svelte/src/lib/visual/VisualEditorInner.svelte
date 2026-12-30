@@ -161,6 +161,7 @@
 	import { familiesOf, registerFaces } from './fonts.js';
 	import { setAttachments } from './attachments.js';
 	import { setPaper } from './paper.js';
+	import { labelledIn, targetsAround, type Holding } from './targets.js';
 	import Card from './Card.svelte';
 	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
@@ -350,7 +351,8 @@
 			const rest = cardIds.filter((x) => x !== key);
 			setCards([...rest.slice(0, at), key, ...rest.slice(at)]);
 		},
-		retype: turnInto
+		retype: turnInto,
+		label: (key, label) => doc.setCardLabel(cardIndexOf(key), label ?? null)
 	};
 	const history = createHistory(written, {
 		joining: joinsStep,
@@ -392,9 +394,20 @@
 		return {
 			typing: typing && !reviewing.answering,
 			answer: reviewing.answering,
-			from: spot && spot.card === id && spot.name === name ? spot : { card: id, name },
+			from:
+				spot && (labelling || (spot.card === id && spot.name === name)) ? spot : { card: id, name },
 			read
 		};
+	}
+	/** The edit is a label a reference written elsewhere gives what it names: the writer is there. */
+	let labelling = false;
+	function labels(write: () => boolean): boolean {
+		labelling = true;
+		try {
+			return write();
+		} finally {
+			labelling = false;
+		}
 	}
 	/** Where the caret or the focus is. */
 	let spot: Spot | undefined;
@@ -511,7 +524,7 @@
 	// Every mounted field is in it, prose leaf and form control alike (`leaves.ts`):
 	// a landing needs a focus and a box to bloom, which every control has, and the
 	// codec lane is asked for only where there is an offset to place.
-	const leaves = createLeafRegistry();
+	const leaves = createLeafRegistry(() => recount());
 	// Each leaf unregisters itself on its own teardown; this covers the surface
 	// going away as a whole, where a leaf's cleanup order relative to the parent's
 	// is Svelte's business and not something to depend on.
@@ -1480,6 +1493,7 @@
 		const name = plain.field ?? BODY;
 		if (wrote && 'receipt' in wrote) history.wrote(cardId, name, wrote, howOf(cardId, name, true));
 		else if (wrote) history.set(cardId, name, wrote.was, howOf(cardId, name, true, wrote.before));
+		recount();
 		reviewing.edited(cardId);
 		onChange?.({ source: 'prose', cardId, path: pathFor(plain) });
 	}
@@ -2065,7 +2079,7 @@
 		id: string,
 		isDocument: boolean,
 		kind: string,
-		card: Pick<CardData, 'title' | 'payloadItems'>,
+		card: Pick<CardData, 'title' | 'label' | 'payloadItems'>,
 		cardSchema: Parameters<typeof cardSections>[0] | undefined,
 		rows: ResolvedCardRows
 	): CardModel {
@@ -2079,6 +2093,7 @@
 			// `document` always resolves `schema.document`, so it is never unschemable.
 			unschemable: !isDocument && !cardSchema,
 			title: titleText(card.title),
+			label: card.label,
 			name: kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
 			printsTitle: isDocument || headed.has(kind),
 			values: isDocument ? documentValues(quill, doc, card) : fieldValues(card),
@@ -2178,8 +2193,65 @@
 		get bibliography() {
 			return bibliography;
 		},
-		unresolved: (key) => lostRefs.get(key)
+		unresolved: (key) => lostRefs.get(key),
+		around: (key) => ({
+			targets: () => untrack(() => targetsAround(holdings(), key)),
+			words: labelled,
+			labels: () => new Set(Array.from(doc.toMarkdown().matchAll(/\{#([^\s}]+)/g), ([, l]) => l!))
+		})
 	});
+	/** Each card with the prose leaves it draws, in the document's order. */
+	function holdings(): Holding[] {
+		return [model.document, ...model.cards].map((c) => {
+			const card = titled(c);
+			return {
+				card,
+				kindName: kindTitle(schemaOf(quill)[c.kind], c.kind),
+				leaves: cardLayout(card).leaves.map(({ key }) => ({
+					key,
+					view: (leaves.prose(key) as (FieldController & LeafViews) | undefined)?.view
+				})),
+				setLabel: (label) => labelCard(c.id, label),
+				labels
+			};
+		});
+	}
+	/** Every word of the document's that a reference draws: counted after the edits of a turn, so no
+	 *  leaf is drawn again inside another's transaction. */
+	let labelled = $state('');
+	let counting = false;
+	function recount(): void {
+		if (counting) return;
+		counting = true;
+		queueMicrotask(() => {
+			counting = false;
+			if (span.alive) labelled = labelledIn(holdings());
+		});
+	}
+	$effect(() => {
+		void model;
+		recount();
+	});
+	/** The label a reference's pick gives a card. */
+	function labelCard(id: CardId, label: string): boolean {
+		const at = cardIndexOf(id);
+		if (at < 0) return false;
+		const was = doc.card(at).label;
+		try {
+			doc.setCardLabel(at, label);
+		} catch (e) {
+			reportError(onError, {
+				code: 'card-op-failed',
+				severity: 'error',
+				message: `labelling a card failed: ${errorMessage(e)}`,
+				cause: e
+			});
+			return false;
+		}
+		history.labelled(id, was, { from: spot });
+		bump('structure', id, at);
+		return true;
+	}
 
 	// ── What a screen reader hears of the diagnostics ──
 	/** How long the drawn errors hold before they are spoken, so an edit's validation and

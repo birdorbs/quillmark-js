@@ -30,6 +30,11 @@ let source: EditorView | undefined;
  *  document and the pairing lapses. */
 let pair: { a: EditorView; aDoc: Node; b: EditorView; bDoc: Node; undone: boolean } | undefined;
 
+/** A drop is landing whose text its own leaf gives up once it has. */
+let moving = false;
+
+export const dropMoves = (): boolean => moving;
+
 /** Whether the transaction that produced a state was a history step. */
 const stepped = new PluginKey<boolean>('qmDragMove');
 
@@ -133,8 +138,10 @@ export function dragMovePlugin(owner?: () => EditorView): Plugin {
 				if (moved || !from || from === view || !dragging || !from.editable || copies(event))
 					return false;
 				const before = view.state.doc;
+				moving = true;
 				// After the drop this handler is part of: the default inserts synchronously.
 				queueMicrotask(() => {
+					moving = false;
 					if (from.isDestroyed || view.isDestroyed || view.state.doc === before) return;
 					const tr = from.state.tr;
 					const { from: start, to: end } = from.state.selection;

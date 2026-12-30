@@ -218,16 +218,20 @@ const TYPED_KEY =
 	/(?:^|(?<!\[[^\]]*)[\s(\-\u2010-\u2015"'\u2018\u201C\uFFFC])(@([^\s@[\]{}\uFFFC]+?))([.,;:!?)\]'"\u2019\u201D]*)\s$/;
 
 /** The reference shorthands, in a leaf that writes references (`refs.ts` §`refHost`). A spelled one
- *  is a reference only where the quill has a bibliography, so a memo's `[TODO @bob]` stays text; a
- *  bare key only where it names something. */
+ *  is a reference where the quill has a bibliography, so a memo's `[TODO @bob]` stays text; without
+ *  one it is where each key names something, as a bare key is. */
 function refRules(): InputRule[] {
 	return [
 		new InputRule(
 			SPELLED_REF,
 			(state, [source], start, end) => {
-				if (!refHost(state)?.scope().bibliography) return null;
-				const props = refFromSource(source!);
-				return props ? placeRef(state.tr, start, end, props) : null;
+				const host = refHost(state);
+				const props = host && refFromSource(source!);
+				const reads =
+					props &&
+					(host.scope().bibliography ||
+						props.items.every(({ key }) => namesSomething(host, state, key)));
+				return reads ? placeRef(state.tr, start, end, props) : null;
 			},
 			{ inCodeMark: false }
 		),

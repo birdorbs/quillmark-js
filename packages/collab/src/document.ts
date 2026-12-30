@@ -30,6 +30,7 @@ import {
 	COMPANIONS,
 	ID,
 	KIND,
+	LABEL,
 	DOCUMENT_ROOT,
 	SESSION,
 	TITLE,
@@ -60,7 +61,7 @@ const DOCUMENT = 'document';
 export interface RemoteChange {
 	/** Card list operations, in the order they were applied. */
 	cards: CardOp[];
-	/** Cards, by their index after `cards`, whose kind, title or whole-value fields changed. The
+	/** Cards, by their index after `cards`, whose kind, title, label or whole-value fields changed. The
 	 *  document's bibliography counts as the document card's. */
 	fields: CardRef[];
 	/** Text and content fields that changed. A field revised in place carries the change its text
@@ -337,6 +338,10 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		const map = ydoc.getMap<unknown>(name);
 		if (c !== DOCUMENT && map.get(KIND) !== card.kind) map.set(KIND, card.kind);
 		if (c !== DOCUMENT && map.get(ID) !== card.id) map.set(ID, card.id);
+		if (c !== DOCUMENT && !held.has(contentRoot(name, LABEL)) && yLabel(map) !== card.label) {
+			if (card.label === undefined) map.delete(LABEL);
+			else map.set(LABEL, card.label);
+		}
 		const schema = schemaOf(c, card.kind);
 		pushContent(contentRoot(name), addrOf(c), card.body, renames);
 
@@ -445,6 +450,26 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		}
 	}
 
+	const yLabel = (map: Y.Map<unknown>): string | undefined => {
+		const label = map.get(LABEL);
+		return typeof label === 'string' ? label : undefined;
+	};
+	/** Give card `c` the label Y holds; whether it moved. */
+	function pullLabel(c: number): boolean {
+		const root = contentRoot(ids[c], LABEL);
+		const label = yLabel(ydoc.getMap(ids[c]));
+		try {
+			const moved = label !== doc.card(c).label;
+			if (moved) doc.setCardLabel(c, label ?? null);
+			held.delete(root);
+			return moved;
+		} catch (e) {
+			held.add(root);
+			report(e);
+			return false;
+		}
+	}
+
 	/** The Y ids of the cards `$cards` lists, each where it first stands. An entry that is no card
 	 *  name, which could name a root of another shape, or that names a map with no kind is none. */
 	function listed(): string[] {
@@ -495,6 +520,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 				change.cards.push({ op: 'insert', at: i });
 				if (was) continue;
 				inserted.add(target[i]);
+				pullLabel(i);
 				markSynced(i);
 			}
 		} catch (e) {
@@ -600,6 +626,7 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 			}
 		}
 		held.delete(name);
+		if (c !== DOCUMENT && pullLabel(c)) moved = true;
 		const card = cardOf(c);
 		const schema = schemaOf(c, card.kind);
 		const keys = new Set([...yFields(name), ...fieldItems(card).map((i) => i.key)]);
@@ -635,7 +662,8 @@ export function bindDocument(opts: BindDocumentOpts): DocumentBinding {
 		}
 		for (const root of held) {
 			const key = root.slice(name.length + 1);
-			if (root.startsWith(`${name}/`) && key !== BODY && !keys.has(key)) held.delete(root);
+			if (root.startsWith(`${name}/`) && key !== BODY && key !== LABEL && !keys.has(key))
+				held.delete(root);
 		}
 		if (moved && !change.fields.includes(c)) change.fields.push(c);
 	}

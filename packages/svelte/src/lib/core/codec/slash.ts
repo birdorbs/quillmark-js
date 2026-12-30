@@ -30,7 +30,7 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
-import { refHost, refsKey, refTargets } from './refs.js';
+import { hasTargets, refHost, refsKey } from './refs.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
@@ -307,7 +307,7 @@ const insertImage: Command = (state, dispatch) => {
 /** The `@` menu, where it would have anything to offer. */
 const refer: Command = (state, dispatch) => {
 	const host = refHost(state);
-	if (!host || !(host.scope().bibliography || refTargets(state.doc).length)) return false;
+	if (!host || !(host.scope().bibliography || hasTargets(host, state))) return false;
 	dispatch?.(then(state.tr.insertText('@'), { refer: true }));
 	return true;
 };

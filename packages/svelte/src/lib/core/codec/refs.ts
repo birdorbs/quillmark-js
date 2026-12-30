@@ -1,6 +1,6 @@
 // What a reference points at, and the `@` menu that picks it: the entries of the document's
-// bibliography, and what the leaf itself holds that has a name (its figures, tables, listings,
-// display equations and headings).
+// bibliography, what the leaf itself holds that has a name (its figures, tables, listings,
+// display equations and headings), and what the rest of the document does, its cards among it.
 //
 // A label is plumbing. A pick, or a typed key, names its target by the label it has, and a target
 // that has none is given one by the same pick (`labelFor`); no control shows or edits a label.
@@ -34,7 +34,7 @@ import {
 	type Trigger,
 	type TriggerRun
 } from './trigger.js';
-import { joinStep } from './undo.js';
+import { joinStep, pairStep } from './undo.js';
 
 /** The document's bibliography. */
 export interface Bibliography {
@@ -52,6 +52,18 @@ export interface RefScope {
 	bibliography?: Bibliography;
 	/** The keys the engine reported as naming nothing (`ref::unresolved`). */
 	unresolved?: ReadonlySet<string>;
+	/** Absent where the leaf stands alone. */
+	around?: Around;
+}
+
+/** The document past the leaf. */
+export interface Around {
+	/** What of it a reference can name, in its order. */
+	targets(): readonly OutsideTarget[];
+	/** What its labels stand for, as one string: the references are drawn again as it changes. */
+	words: string;
+	/** Every label the document holds, the leaf's own among them. */
+	labels(): ReadonlySet<string>;
 }
 
 /** A thing a leaf holds that a reference can name. */
@@ -60,7 +72,8 @@ export type RefKind = 'figure' | 'table' | 'listing' | 'equation' | 'section';
 export interface RefStrings {
 	/** The `@` menu's accessible name. */
 	refLabel: string;
-	/** What kind of thing a reference to one of the leaf's own names, drawn before its name. */
+	/** What kind of thing a reference to one of the document's own names, drawn before its name. A
+	 *  card is called by its own kind. */
 	refKind: (kind: RefKind) => string;
 	/** The same kind at the end of its row in the `@` menu, by the word the `/` menu makes it
 	 *  under. */
@@ -118,25 +131,42 @@ export interface RefHost {
 export interface RefRow {
 	id: string;
 	name: string;
-	/** Beside the name, muted: a work's title. */
+	/** Beside the name, muted: a work's title, or the card that holds what the row names. */
 	detail?: string;
 	/** At the row's end; absent on a work, whose title says it is one. */
 	kind?: string;
 	/** The TeX of a row that is an equation, which draws in place of its name. */
 	tex?: string;
-	target: { key: string } | { at: Target } | { focus: () => void };
+	target: { key: string } | { at: Target | OutsideTarget } | { focus: () => void };
 }
 
 // ── What a leaf holds ───────────────────────────────────────────────────────
 
-interface Target {
-	pos: number;
+interface Named {
 	kind: RefKind;
-	/** Its caption, heading or TeX. */
+	/** Its caption, heading or TeX, or the card's title. */
 	text: string;
 	label?: string;
 	/** It prints no number, so a reference already written names it and no menu offers it. */
 	unnumbered?: boolean;
+}
+
+export interface Target extends Named {
+	pos: number;
+}
+
+/** A thing the document holds past the leaf. */
+export interface OutsideTarget extends Named {
+	/** Its own among them, and the same each time it is listed. */
+	id: string;
+	/** The kind of card it is, by its key and by its name; absent on what a card holds. */
+	card?: { kind: string; name: string };
+	/** The leaf's own card holds it, ahead of the leaf or past it. */
+	own?: 'before' | 'after';
+	/** What the card holding it is called. */
+	within?: string;
+	/** Give it a label, and whether it took; absent where nothing can be written to it. */
+	setLabel?(label: string): boolean;
 }
 
 const PREFIX: Record<RefKind, string> = {
@@ -170,7 +200,7 @@ const targetsOf = new WeakMap<PMNode, Target[]>();
 
 /** What `doc` holds that a reference can name, in its order: a figure with a caption or a label, a
  *  display equation, and a heading. */
-function targetsIn(doc: PMNode): Target[] {
+export function targetsIn(doc: PMNode): Target[] {
 	const known = targetsOf.get(doc);
 	if (known) return known;
 	const out: Target[] = [];
@@ -197,15 +227,11 @@ function targetsIn(doc: PMNode): Target[] {
 	return out;
 }
 
-/** What of `doc` a menu offers. */
-export const refTargets = (doc: PMNode): Target[] =>
-	targetsIn(doc).filter((target) => !target.unnumbered);
-
 const namesOf = new WeakMap<PMNode, string>();
 
 /** What the labels of `doc` stand for, as one string: every word of the leaf's own that a reference
  *  draws, so an edit that leaves it alone redraws none. */
-function labelledWords(doc: PMNode): string {
+export function labelledWords(doc: PMNode): string {
 	let names = namesOf.get(doc);
 	if (names === undefined) {
 		const labelled = targetsIn(doc).filter((target) => target.label !== undefined);
@@ -222,11 +248,21 @@ const folded = (text: string): string =>
 /** How many words of a caption or a heading a label keeps. */
 const SLUG_WORDS = 4;
 
-/** A label for `target` that nothing in `doc` holds: its kind, then its first words in ASCII, or a
+/** What a label for `target` opens with. A card's is its kind's key, but for a kind named as a thing
+ *  of a leaf's is. */
+function prefixOf(target: Target | OutsideTarget): string {
+	const { kind } = target;
+	const card = isOutside(target) ? target.card : undefined;
+	if (!card) return PREFIX[kind];
+	return Object.hasOwn(PREFIX, card.kind)
+		? PREFIX[card.kind as RefKind]
+		: (folded(card.kind).match(/[a-z0-9]+/g) ?? [PREFIX[kind]]).join('-');
+}
+
+/** A label for `target` that is none of `held`: its kind, then its first words in ASCII, or a
  *  number where it has none and for an equation. */
-export function labelFor(doc: PMNode, target: Target): string {
-	const held = labels(doc);
-	const prefix = PREFIX[target.kind];
+function labelFor(held: ReadonlySet<string>, target: Target | OutsideTarget): string {
+	const prefix = prefixOf(target);
 	const words = target.kind === 'equation' ? [] : (folded(target.text).match(/[a-z0-9]+/g) ?? []);
 	const slug = words.slice(0, SLUG_WORDS).join('-');
 	const first = slug && `${prefix}:${slug}`;
@@ -244,6 +280,16 @@ function setLabel(tr: Transaction, { pos }: Target, label: string): void {
 	else tr.setNodeAttribute(pos, 'label', label);
 }
 
+/** Give `target` of `view` a label for a reference written elsewhere, and whether it took. No step
+ *  of the view's own history, where undone alone it would leave that reference naming nothing. */
+export function labelTarget(view: EditorView, target: Target, label: string): boolean {
+	const tr = view.state.tr;
+	setLabel(tr, target, label);
+	view.dispatch(tr.setMeta('addToHistory', false));
+	const node = view.state.doc.nodeAt(target.pos);
+	return !!node && labelOf(node) === label;
+}
+
 // ── What a host can name ────────────────────────────────────────────────────
 
 const leafDoc = (host: RefHost, state: EditorState): PMNode => host.leaf?.().state.doc ?? state.doc;
@@ -253,9 +299,59 @@ const entriesOf = (host: RefHost): BibEntry[] => {
 	return source ? bibEntries(source) : [];
 };
 
-/** Whether `key` is exactly an entry of the bibliography or a label the leaf holds. */
+const isOutside = (target: Target | OutsideTarget): target is OutsideTarget => !('pos' in target);
+
+/** What the document holds past the leaf, what the leaf's own card holds first. */
+function outside(host: RefHost): OutsideTarget[] {
+	const all = host.scope().around?.targets() ?? [];
+	const near = (target: OutsideTarget) => !!target.own && !target.card;
+	return [...all.filter(near), ...all.filter((target) => !near(target))];
+}
+
+/** The labels the document holds past the leaf. */
+export const labelsPast = (host: RefHost | undefined): ReadonlySet<string> =>
+	new Set((host ? outside(host) : []).flatMap(({ label }) => label ?? []));
+
+/** What each label means in a leaf: its first holder in the leaf's own card, else its first in the
+ *  document, as the engine reads it. */
+function meanings(
+	here: readonly Target[],
+	past: readonly OutsideTarget[]
+): Map<string, Target | OutsideTarget> {
+	const out = new Map<string, Target | OutsideTarget>();
+	const before = past.filter((target) => target.own === 'before');
+	const after = past.filter((target) => target.own !== 'before');
+	for (const target of [...before, ...here, ...after])
+		if (target.label !== undefined && !out.has(target.label)) out.set(target.label, target);
+	return out;
+}
+
+/** What a menu offers of the document's own: each thing a reference written here can name. One whose
+ *  label means another thing here is none. */
+function targetsFor(host: RefHost, state: EditorState): (Target | OutsideTarget)[] {
+	const here = targetsIn(leafDoc(host, state));
+	const past = outside(host);
+	const means = meanings(here, past);
+	return [...here, ...past].filter(
+		(target) =>
+			!target.unnumbered &&
+			(target.label === undefined
+				? !isOutside(target) || target.setLabel
+				: means.get(target.label) === target)
+	);
+}
+
+/** Whether a menu over `state` would offer anything of the document's own. */
+export const hasTargets = (host: RefHost, state: EditorState): boolean =>
+	targetsFor(host, state).length > 0;
+
+/** Whether `key` is exactly an entry of the bibliography or a label the document holds. */
 export function namesSomething(host: RefHost, state: EditorState, key: string): boolean {
-	return entriesOf(host).some((e) => e.key === key) || labels(leafDoc(host, state)).has(key);
+	return (
+		entriesOf(host).some((e) => e.key === key) ||
+		labels(leafDoc(host, state)).has(key) ||
+		outside(host).some((target) => target.label === key)
+	);
 }
 
 /** The most rows a menu draws. */
@@ -297,14 +393,16 @@ function offers(host: RefHost, state: EditorState, { query, typed }: TriggerRun)
 			target: { key }
 		});
 	}
-	for (const at of refTargets(leafDoc(host, state))) {
-		const kind = strings.refRowKind(at.kind);
-		if (!matches(query, [at.text, kind, strings.refKind(at.kind), at.label, PREFIX[at.kind]]))
-			continue;
+	for (const at of targetsFor(host, state)) {
+		const elsewhere = isOutside(at) ? at : undefined;
+		const kind = elsewhere?.card?.name ?? strings.refRowKind(at.kind);
+		if (!matches(query, [at.text, kind, kindOf(at, strings), at.label, prefixOf(at)])) continue;
 		const tex = at.kind === 'equation' && inLine(at.text) ? at.text : undefined;
+		const detail = elsewhere && !elsewhere.own ? elsewhere.within : undefined;
 		out.push({
-			id: String(at.pos),
+			id: isOutside(at) ? at.id : String(at.pos),
 			name: at.text || kind,
+			...(detail && { detail }),
 			kind,
 			...(tex && { tex }),
 			target: { at }
@@ -355,6 +453,10 @@ export function placeRef(tr: Transaction, from: number, to: number, props: unkno
 	return tr.setSelection(TextSelection.create(tr.doc, from + 1));
 }
 
+/** Every label a new one stands beside. */
+const heldLabels = (host: RefHost, doc: PMNode): ReadonlySet<string> =>
+	new Set([...labels(doc), ...(host.scope().around?.labels() ?? [])]);
+
 function trigger(host: RefHost): Trigger<RefRow> {
 	const self: Trigger<RefRow> = {
 		key: refsKey,
@@ -380,8 +482,22 @@ function trigger(host: RefHost): Trigger<RefRow> {
 			}
 			const { at } = target;
 			const leaf = host.leaf?.() ?? view;
-			const key = at.label ?? labelFor(leaf.state.doc, at);
+			const key = at.label ?? labelFor(heldLabels(host, leaf.state.doc), at);
 			const props = { items: [{ key }] };
+			if (isOutside(at)) {
+				// The label and the reference are one step of a history that spans the leaves.
+				const joined = at.label === undefined;
+				if (joined) {
+					let took = false;
+					const write = () => void (took = !!at.setLabel?.(key));
+					if (run.typed) write();
+					else joinStep(write);
+					if (!took) return;
+				}
+				const tr = placeRef(view.state.tr, run.from, to, props);
+				land(tr, () => (joined ? pairStep(() => view.dispatch(tr)) : view.dispatch(tr)));
+				return;
+			}
 			if (leaf === view) {
 				const tr = view.state.tr;
 				if (at.label === undefined) setLabel(tr, at, key);
@@ -450,7 +566,7 @@ function cut(name: string): string {
 		: name;
 }
 
-/** How many words of its caption or heading a reference to the leaf's own draws. The kind before
+/** How many words of its caption or heading a reference to the document's own draws. The kind before
  *  them says which thing it is, and a sentence of several references otherwise runs to twice the
  *  length it prints at. An equation of one row is drawn, and one of several keeps its TeX, which
  *  tells two apart at its end as often as at its start. */
@@ -464,20 +580,29 @@ function brief(text: string): string {
 	return words.length > WORDS ? `${words.slice(0, WORDS).join(' ')}…` : text;
 }
 
-/** What `key` names: something the leaf holds, or an entry of the bibliography. `undefined` where
- *  neither holds it, or the engine reported it. */
-function named(host: RefHost, doc: PMNode, key: string): Target | BibEntry | undefined {
-	if (host.scope().unresolved?.has(key)) return undefined;
-	return (
-		targetsIn(doc).find((target) => target.label === key) ??
-		entriesOf(host).find((entry) => entry.key === key)
-	);
+/** What a key names in a leaf. */
+type Found = Target | OutsideTarget | BibEntry;
+
+/** What each key names in the leaf of `doc`: something the document holds, or an entry of the
+ *  bibliography. `undefined` where neither holds it, or the engine reported it. */
+function naming(host: RefHost, doc: PMNode): (key: string) => Found | undefined {
+	const { unresolved } = host.scope();
+	const means = meanings(targetsIn(doc), outside(host));
+	const entries = entriesOf(host);
+	return (key) =>
+		unresolved?.has(key)
+			? undefined
+			: (means.get(key) ?? entries.find((entry) => entry.key === key));
 }
 
-const isEntry = (found: Target | BibEntry): found is BibEntry => 'key' in found;
+const isEntry = (found: Found): found is BibEntry => 'key' in found;
+
+/** What kind of thing `target` is, as a reference to it says. */
+const kindOf = (target: Target | OutsideTarget, strings: RefStrings): string =>
+	(isOutside(target) && target.card?.name) || strings.refKind(target.kind);
 
 /** The whole of what `found` is called, for a title. */
-function described(found: Target | BibEntry, strings: RefStrings): string {
+function described(found: Found, strings: RefStrings): string {
 	if (!isEntry(found)) return found.text;
 	const name = entryName(found, strings);
 	return found.title && found.title !== name ? `${found.title}. ${name}` : name;
@@ -493,11 +618,11 @@ export interface RefDrawing {
 }
 
 /** What a reference draws, in the form its markdown has: a citation in brackets, one in the sentence
- *  and a reference to the leaf's own without. A key that names nothing stands as it is written, and
+ *  and a reference to the document's own without. A key that names nothing stands as it is written, and
  *  a reference of none that does draws nothing of its own. */
 function drawing(
 	{ items, form }: RefProps,
-	found: readonly (Target | BibEntry | undefined)[],
+	found: readonly (Found | undefined)[],
 	strings: RefStrings
 ): RefDrawing {
 	const [first] = found;
@@ -511,8 +636,8 @@ function drawing(
 		return { names, drawn: within ? strings.refSentence(who, within) : who };
 	}
 	const tex: string[] = [];
-	const target = (it: Target) => {
-		const kind = strings.refKind(it.kind);
+	const target = (it: Target | OutsideTarget) => {
+		const kind = kindOf(it, strings);
 		// A caption's full stop would end the sentence that refers to it.
 		const text = it.text.replace(/\.$/, '');
 		if (it.kind === 'equation' && inLine(text)) {
@@ -546,17 +671,25 @@ export function refMarksPlugin(host: RefHost): Plugin {
 		}),
 		props: {
 			decorations(state) {
-				const { bibliography, unresolved } = host.scope();
+				const { bibliography, unresolved, around } = host.scope();
 				const doc = leafDoc(host, state);
 				const strings = host.strings();
-				const reads = [state.doc, labelledWords(doc), bibliography?.source, unresolved, strings];
+				const reads = [
+					state.doc,
+					labelledWords(doc),
+					bibliography?.source,
+					unresolved,
+					around?.words,
+					strings
+				];
 				if (held && reads.every((read, i) => read === held!.reads[i])) return held.set;
 				const marks: Decoration[] = [];
+				const names = naming(host, doc);
 				state.doc.descendants((node, pos) => {
 					const { islandType, props } = node.attrs as Partial<IslandNodeAttrs>;
 					if (node.type.name !== 'island_inline' || islandType !== 'ref') return true;
 					const ref = props as RefProps;
-					const found = ref.items.map(({ key }) => named(host, doc, key));
+					const found = ref.items.map(({ key }) => names(key));
 					const lost = ref.items.find(({ key }) => unresolved?.has(key));
 					const title = lost
 						? strings.refUnresolved(lost.key)

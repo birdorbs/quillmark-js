@@ -63,7 +63,13 @@ type Part =
 			readonly from: readonly string[];
 			readonly to: readonly string[];
 	  }
-	| { readonly kind: 'retype'; readonly card: string; readonly from: string; readonly to: string };
+	| { readonly kind: 'retype'; readonly card: string; readonly from: string; readonly to: string }
+	| {
+			readonly kind: 'label';
+			readonly card: string;
+			readonly from: string | undefined;
+			readonly to: string | undefined;
+	  };
 
 interface Step {
 	/** In the order they run. */
@@ -86,6 +92,7 @@ export interface Held {
 	remove(key: string): void;
 	move(key: string, at: number): void;
 	retype(key: string, kind: string): void;
+	label(key: string, label: string | undefined): void;
 }
 
 /** What a step taken did to the document. */
@@ -130,6 +137,8 @@ export interface History {
 	removed(card: string, held: Card, order: readonly string[], how?: How): void;
 	moved(card: string, order: readonly string[], how?: How): void;
 	retyped(card: string, was: string, how?: How): void;
+	/** A card was given the label a reference names it by, or lost it. */
+	labelled(card: string, was: string | undefined, how?: How): void;
 	/** Another writer changed a text, by `delta` where it is known. */
 	heard(card: string, name: string, delta?: Delta): void;
 	/** Every edit `run` makes is one step. */
@@ -343,6 +352,8 @@ export function createHistory(
 			}
 			case 'retype':
 				return (indexOf(part.card) >= 0 && cardOf(part.card).kind === part.from) || undefined;
+			case 'label':
+				return (indexOf(part.card) >= 0 && cardOf(part.card).label === part.from) || undefined;
 		}
 	}
 	/** Where a card moved goes back to, `undefined` where another writer has moved it since. */
@@ -413,6 +424,9 @@ export function createHistory(
 			case 'retype':
 				held.retype(card, part.to);
 				taken.cards.push({ op: 'retype', key: card, at: indexOf(card) });
+				return { ...part, from: part.to, to: part.from };
+			case 'label':
+				held.label(card, part.to);
 				return { ...part, from: part.to, to: part.from };
 		}
 	}
@@ -491,6 +505,8 @@ export function createHistory(
 			make({ kind: 'move', card, from: held.order().slice(), to }, undefined, how),
 		retyped: (card, was, how) =>
 			make({ kind: 'retype', card, from: cardOf(card).kind, to: was }, undefined, how),
+		labelled: (card, was, how) =>
+			make({ kind: 'label', card, from: cardOf(card).label, to: was }, undefined, how),
 		heard(card, name, delta) {
 			if (!travelling) heard(card, name, delta);
 		},
@@ -635,6 +651,7 @@ function sameCard(a: Card, b: Card): boolean {
 	}));
 	return (
 		a.kind === b.kind &&
+		a.label === b.label &&
 		Object.keys({ ...x, ...y }).every((name) => sameToReader(x![name], y![name]))
 	);
 }

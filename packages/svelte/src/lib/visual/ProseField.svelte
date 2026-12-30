@@ -159,7 +159,8 @@
 	const lost = $derived(JSON.stringify([...(papers?.unresolved(leafKey) ?? [])]));
 	const scopeNow = (): RefScope => ({
 		bibliography: papers?.bibliography,
-		unresolved: new Set(JSON.parse(lost) as string[])
+		unresolved: new Set(JSON.parse(lost) as string[]),
+		around: papers?.around(leafKey)
 	});
 	/** As the last effect left it: a view reads it once more as it is destroyed, over handles the
 	 *  host has released by then. */
