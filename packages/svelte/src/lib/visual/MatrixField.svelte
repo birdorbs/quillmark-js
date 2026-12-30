@@ -32,12 +32,12 @@
 	import { onDestroy, tick as flush } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { wording } from './strings.js';
-	import { structuralUndo } from './undo.svelte.js';
+	import { saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
 	const t = wording();
-	const undo = structuralUndo();
+	const removed = saysRemoved();
 	let alive = true;
 	onDestroy(() => (alive = false));
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
@@ -261,33 +261,18 @@
 		onRoster(schema, id) || (map != null && Object.hasOwn(map, id));
 	async function removeItem(id: string, name: string): Promise<void> {
 		const at = added.findIndex((item) => item.id === id);
-		const item = own(map, id);
 		commit(commitMember(map, id, undefined));
-		undo.offer(t.strings.undoRemoved(name), () => restore(id, item));
+		removed(t.strings.undoRemoved(name));
 		await flush();
 		// The caret goes where the row was: the next added item, else the add box.
 		const next = added[at] ?? added[at - 1];
 		if (next) own(titleEls, next.id)?.focus();
 		else addEl?.focus();
-		undo.hand(document.activeElement);
 	}
-	/** A removal's undo: the item back as it was stored, under its own id unless the list
-	 *  has since taken it. A no-op once this field is gone. */
-	async function restore(id: string, item: unknown): Promise<void> {
-		if (!alive) return;
-		const back = taken(id)
-			? addedId(titleText((item as Record<string, unknown>)[MATRIX_TITLE]), taken)
-			: id;
-		commit(commitMember(map, back, item));
-		await flush();
-		own(titleEls, back)?.focus();
-	}
-
 	// ── The add box ────────────────────────────────────────────────────────────
 	/** Add an item titled `title`. `land` off leaves the focus where it is: the add a
 	 *  blur made, the focus having gone where the user sent it. */
 	async function add(title: string, land = true): Promise<void> {
-		undo.withdraw();
 		const id = addedId(title, taken);
 		commit(commitMember(map, id, memberWrite({}, title)));
 		expanded.add(id);

@@ -8,6 +8,11 @@
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
 - **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit` and `bibliographyDone`.
+- **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
+
+### New
+
+- **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own.
 
 ### Changed
 
@@ -16,6 +21,8 @@
 
 ### Fixed
 
+- **Undo reaches a choice, a date, a number and a switch**, and the edits made in a card before it was deleted.
+- **Undo leaves what other people wrote**, in the same paragraph included.
 - **Scrolling with a finger no longer lights up the table row it starts on.** A row lights once a cell in it has the caret.
 - **A table's drag handle shows whole under a mouse.** The table's edge cut it in half.
 - **A choice left at its default shows that default where the document answers one of its fields.** The picker stood blank, and the fields of the choice the page printed were not drawn.

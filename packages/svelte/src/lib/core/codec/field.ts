@@ -146,6 +146,16 @@ import {
 	type SlashStrings
 } from './slash.js';
 
+/** A text changed in place: the write's receipt, and the text either side of it. */
+export interface Changed {
+	receipt: Receipt;
+	before: Content;
+	value: Content;
+}
+/** What a leaf's commit wrote: a change to the text its field stores, or the field whole, over
+ *  what it stored (`was`), which read as `before`. */
+export type Wrote = Changed | { was: unknown; before: Content };
+
 /** Options for {@link createField}. */
 export interface CreateFieldOpts {
 	doc: Document;
@@ -288,7 +298,9 @@ export interface CreateFieldOpts {
 	 * mutation (which changes no text); a commit that failed outright (`commit-lost`) does not fire
 	 * it.
 	 */
-	onChange?(addr: Addr): void;
+	onChange?(addr: Addr, wrote: Wrote): void;
+	/** Off where the surface keeps the history (`visual/history.ts`). */
+	history?: boolean;
 	/** Recovered failures on the commit path ({@link EditorErrorHandler}). */
 	onError?: EditorErrorHandler;
 }
@@ -318,6 +330,8 @@ export interface FieldController {
 	/** Focus the leaf with all its text selected, so what is typed replaces it. `scroll: false` leaves
 	 *  the page where it is, for a caller moving it. */
 	selectAll(how?: { scroll?: boolean }): void;
+	/** The element of the block the UTF-16 offset `pos` is in. */
+	blockAt(pos: number): HTMLElement | undefined;
 	/** Put the caret where a line written first goes: at the head of the first line, or on one opened
 	 *  over a table, a picture or a display equation the leaf begins with. */
 	setCaretFirst(): void;
@@ -771,9 +785,12 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	// `known` is the codec's view of what the leaf holds: kept in sync after every
 	// own-edit so `reconcile` can tell an external change from the field's own.
 	const reconciler: Reconciler = createReconciler(shown());
-	/** The hash the leaf's own last write left on the field, while `reconciler.last` is that value:
-	 *  the base a splice commits against. */
-	let base: string | undefined;
+	/** The hash of the field's content as `reconciler.last` was read or written: the base a splice
+	 *  commits against. */
+	let base = readBase();
+	function readBase(): string | undefined {
+		return changeCommittable(doc, addr) ? doc.hash(addr) : undefined;
+	}
 
 	let index: LineIndex; // rebuilt on every structural change
 	let view: EditorView;
@@ -937,7 +954,8 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				const newRt = scan ? scanContent(scan, anchors) : pmToContent(next.doc, anchors);
 				// An undo back to the default the leaf held unwritten takes the write back too.
 				const unwrite = !!unwrittenDoc && isHistoryTransaction(tr) && next.doc.eq(unwrittenDoc);
-				if (unwrite ? commitUnset() : commitEdit(oldRt, newRt)) opts.onChange?.(addr);
+				const wrote = unwrite ? commitUnset() : commitEdit(oldRt, newRt);
+				if (wrote) opts.onChange?.(addr, wrote);
 				if (unwrite) {
 					defaulted = unwritten();
 					view.setProps({});
@@ -1027,6 +1045,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
 				leaveStrings: opts.leaveStrings,
 				noInputRules: opts.noInputRules,
+				history: opts.history,
 				onHash,
 				hashMakes,
 				// Always installed, so a leaf that mounts without a ghost can still be
@@ -1080,29 +1099,34 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	}
 
 	// (b)+(c): lower the edit to a change and commit, or `replace` a field not yet at content rest.
-	// Keeps the optimistic PM on throw. Returns whether anything landed, independent of which
-	// branch ran.
-	function commitEdit(oldRt: Content, newRt: Content): boolean {
+	// Keeps the optimistic PM on throw. Returns what landed, independent of which branch ran.
+	function commitEdit(oldRt: Content, newRt: Content): Wrote | undefined {
 		const at = writeAddr(doc, addr);
 		if (opts.emptyUnsets && heldAnchors().length === 0 && isEmptyContent(newRt))
 			return commitUnset();
 		if (plaintext) return commitPlain(literalOf(newRt));
-		if (commitSplice(at, oldRt, newRt)) return true;
+		const spliced = commitSplice(at, oldRt, newRt);
+		if (spliced) return { receipt: spliced, before: oldRt, value: reconciler.last };
 		base = undefined;
+		let was: { was: unknown } | undefined;
+		const wrote = (receipt: Receipt): Wrote => {
+			reconciler.commit(readLeaf(reader, addr));
+			return was ? { ...was, before: oldRt } : { receipt, before: oldRt, value: reconciler.last };
+		};
 		try {
+			if (!changeCommittable(doc, addr)) was = { was: doc.getStored(addr) };
 			// Only a field not yet at content rest replaces by choice: neither an absent declared
 			// field nor an authored string has anchors to lose (`changeCommittable`).
-			if (!changeCommittable(doc, addr)) base = doc.replace(at, newRt).hash;
-			else {
-				const change = lower(oldRt, newRt);
-				if (change) {
-					const asked = askCore(oldRt, change);
-					base = doc.apply(at, change).hash;
-					if (asked.size || change.steps.some((step) => 'setBlock' in step)) adopt();
-				}
+			const change = was ? undefined : lower(oldRt, newRt);
+			if (!was && !change) {
+				reconciler.commit(readLeaf(reader, addr));
+				return undefined;
 			}
-			reconciler.commit(readLeaf(reader, addr));
-			return true;
+			const asked = change && askCore(oldRt, change);
+			const receipt = change ? doc.apply(at, change) : doc.replace(at, newRt);
+			base = receipt.hash;
+			if (asked?.size || change?.steps.some((step) => 'setBlock' in step)) adopt();
+			return wrote(receipt);
 		} catch (e) {
 			// Bound the damage: after a change the store refused, the reconciler re-diffs from stale
 			// content and every later edit would re-throw. Replace with the full projection, which
@@ -1114,9 +1138,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				cause: e
 			});
 			try {
-				doc.replace(at, newRt);
-				reconciler.commit(readLeaf(reader, addr));
-				return true;
+				return wrote(doc.replace(at, newRt));
 			} catch (e2) {
 				// Optimistic PM stays; the store is stale for this field from here.
 				reportError(opts.onError, {
@@ -1125,7 +1147,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 					message: `replace fallback failed; the stored value is stale while the editor keeps the edit: ${errorMessage(e2)}`,
 					cause: e2
 				});
-				return false;
+				return undefined;
 			}
 		}
 	}
@@ -1133,21 +1155,21 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	/**
 	 * A text edit inside one block, committed as the one splice it is and against the hash of the
 	 * value the reconciler holds, so neither side is read or sent whole. A store written since that
-	 * hash refuses the base, and the commit takes the diff path. Whether it landed.
+	 * hash refuses the base, and the commit takes the diff path. The receipt where it landed.
 	 */
-	function commitSplice(at: Addr, oldRt: Content, newRt: Content): boolean {
-		if (base === undefined) return false;
+	function commitSplice(at: Addr, oldRt: Content, newRt: Content): Receipt | undefined {
+		if (base === undefined) return undefined;
 		const change = spliceOf(oldRt, newRt);
-		if (!change) return false;
+		if (!change) return undefined;
 		let receipt: Receipt;
 		try {
 			receipt = doc.apply(at, change, { base });
 		} catch {
-			return false;
+			return undefined;
 		}
 		base = receipt.hash;
 		reconciler.commit(landedAsSent(receipt.applied, change) ? newRt : readLeaf(reader, addr));
-		return true;
+		return receipt;
 	}
 
 	/**
@@ -1213,14 +1235,15 @@ export function createField(opts: CreateFieldOpts): FieldController {
 	 * (escaped `*`, backslash breaks) and read back changed. A refusal lands nothing and has no
 	 * fallback; the next edit writes the whole text again.
 	 */
-	function commitPlain(text: string): boolean {
+	function commitPlain(text: string): Wrote | undefined {
 		try {
+			const wrote = { was: doc.getStored(addr), before: reconciler.last };
 			const name = addr.field;
 			if (name === undefined) throw new Error('a text leaf names a field');
 			if (typeof addr.card === 'string') throw new Error('a text leaf names its card by index');
 			(addr.card === undefined ? writer : writer.card(addr.card)).set(name, text);
 			reconciler.commit(readLeaf(reader, addr));
-			return true;
+			return wrote;
 		} catch (e) {
 			reportError(opts.onError, {
 				code: 'commit-lost',
@@ -1228,16 +1251,17 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				message: `the typed writer refused the text; the stored value is stale while the editor keeps the edit: ${errorMessage(e)}`,
 				cause: e
 			});
-			return false;
+			return undefined;
 		}
 	}
 
 	/** An emptied optional leaf's commit: the field removed, back to unanswered. */
-	function commitUnset(): boolean {
+	function commitUnset(): Wrote | undefined {
 		try {
+			const wrote = { was: doc.getStored(addr), before: reconciler.last };
 			doc.removeField(addr);
 			reconciler.commit(readLeaf(reader, addr));
-			return true;
+			return wrote;
 		} catch (e) {
 			reportError(opts.onError, {
 				code: 'commit-lost',
@@ -1245,7 +1269,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				message: `the field could not be removed; the stored value is stale while the editor keeps the edit: ${errorMessage(e)}`,
 				cause: e
 			});
-			return false;
+			return undefined;
 		}
 	}
 
@@ -1328,6 +1352,11 @@ export function createField(opts: CreateFieldOpts): FieldController {
 			view.focus();
 			view.dispatch(view.state.tr.setSelection(sel).scrollIntoView());
 		},
+		blockAt(pos: number): HTMLElement | undefined {
+			let at: Node | null = view.domAtPos(offsetToPM(index, pos)).node;
+			while (at && at.parentNode !== view.dom && at !== view.dom) at = at.parentNode;
+			return at instanceof HTMLElement && at !== view.dom ? at : undefined;
+		},
 		selectAll({ scroll = true } = {}): void {
 			const { doc } = view.state;
 			view.focus();
@@ -1386,6 +1415,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 		},
 		applyExternal(delta?: Delta): void {
 			reread(delta);
+			base = readBase();
 			unwrittenDoc = defaulted ? view.state.doc : undefined;
 		},
 		setPlaceholder(text: string | undefined, invites = false): void {
@@ -1582,6 +1612,8 @@ export function proseLeafPlugins(
 		/** The way out's wording, read live (`leave.ts`); the package's English without it. */
 		leaveStrings?: () => LeaveStrings;
 		noInputRules?: boolean;
+		/** Off where the surface keeps the history (`visual/history.ts`). */
+		history?: boolean;
 		/** `hashPlugin`'s `start`. */
 		onHash?: (state: EditorState) => boolean;
 		/** What Enter makes of a `# ` line, by name (`hashPlugin`). */
@@ -1599,8 +1631,7 @@ export function proseLeafPlugins(
 	}
 ): Plugin[] {
 	const list: Plugin[] = [
-		history(),
-		undoStepPlugin(),
+		...(opts.history === false ? [] : [history(), undoStepPlugin()]),
 		...(opts.cap ? [capPlugin(opts.cap)] : []),
 		...(opts.afterHistory ?? []),
 		linebreakPlugin()

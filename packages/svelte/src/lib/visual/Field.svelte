@@ -40,6 +40,7 @@
 		PathStep,
 		ResolvedField
 	} from '@quillmark/wasm';
+	import type { Wrote } from '../core/codec/field.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { valueEqual } from '../core/codec/index.js';
 	import { seatValueLeaves, stepsTo, type LandingBox, type LeafRegistry } from './leaves.js';
@@ -62,7 +63,6 @@
 		titleText
 	} from './structure.js';
 	import { wording } from './strings.js';
-	import { undoChord } from './listhistory.js';
 	import { deepen } from './diagnostics.js';
 	import type { FieldDomIds } from './domid.js';
 	import ProseField from './ProseField.svelte';
@@ -117,7 +117,7 @@
 		 *  the focus ({@link stepsTo}), `[]` on the field's own control. */
 		onFocus?: (addr: Addr, steps?: readonly PathStep[]) => void;
 		onCaretMove?: (addr: Addr, pos: number) => void;
-		onChange?: (addr: Addr) => void;
+		onChange?: (addr: Addr, wrote: Wrote) => void;
 		onError?: EditorErrorHandler;
 		/** The editor's leaf registry (`leaves.ts`): a form control registers its
 		 *  landing handle here, a prose leaf its controller from inside `ProseField`. */
@@ -213,11 +213,10 @@
 			!proposed &&
 			(since && since.row === provenance ? since.blank : restsBlank(field.schema, value))
 	);
-	function proseCommitted(at: Addr): void {
+	function proseCommitted(at: Addr, wrote: Wrote): void {
 		const stored = doc.getStored(at);
 		since = { row: provenance, written: stored != null, blank: blankValue(stored) };
-		dropped = undefined;
-		onChange?.(at);
+		onChange?.(at, wrote);
 	}
 	const ghosted = $derived(spare ? t.strings.optionalGhost : undefined);
 	// The discriminant's default is read off the schema: a container holding a cell and no
@@ -327,29 +326,11 @@
 	/** Back to the default: the field unset, and the focus on its control, the button
 	 *  that held it leaving with the written value. */
 	function reset(): void {
-		const held = doc.getStored(addr);
 		since = undefined;
 		onCommitScalar(undefined);
-		dropped = { value: held };
 		focusControl();
 	}
-	/** The value the last Reset took, which Undo puts back from Reset's own place. It stands
-	 *  until the field is typed in or written again, or the focus leaves it, so it is never an offer to
-	 *  lose what was typed since. */
-	let dropped = $state.raw<{ value: unknown }>();
-	function undoReset(): void {
-		if (!dropped) return;
-		const { value: held } = dropped;
-		dropped = undefined;
-		since = undefined;
-		onCommitScalar(held);
-		focusControl();
-	}
-	/** A control's own commit, which ends the offer. */
-	function commit(v: unknown): void {
-		dropped = undefined;
-		onCommitScalar(v);
-	}
+	const commit = (v: unknown): void => onCommitScalar(v);
 
 	/**
 	 * This field's landing handle. The wrapper is the bloom host rather than the
@@ -434,8 +415,6 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- The handlers are Undo's, which stands while the focus is in the field: ⌘Z takes a Reset back
- ahead of the control's own history, which never held it. -->
 <div
 	class={[
 		'qm-field',
@@ -446,17 +425,6 @@
 		}
 	]}
 	data-tail={tail}
-	oninput={() => (dropped = undefined)}
-	onfocusout={(e) => {
-		const to = e.relatedTarget;
-		if (!(to instanceof Node && e.currentTarget.contains(to))) dropped = undefined;
-	}}
-	onkeydowncapture={(e) => {
-		if (!dropped || undoChord(e) !== 'undo') return;
-		e.preventDefault();
-		e.stopPropagation();
-		undoReset();
-	}}
 >
 	{#if !ownsLabel && !headed}
 		<FieldLabel
@@ -472,8 +440,7 @@
 			{countId}
 			{defaulted}
 			{defaultId}
-			onReset={resettable && !heading && !dropped ? reset : undefined}
-			onUndoReset={dropped ? undoReset : undefined}
+			onReset={resettable && !heading ? reset : undefined}
 		/>
 	{/if}
 	<!-- The control and what hangs under it, in one grid cell: the diagnostics stack

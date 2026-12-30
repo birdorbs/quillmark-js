@@ -312,6 +312,7 @@
 						? []
 						: proseLeafPlugins(schema, {
 								inline,
+								history: false,
 								placeholder: () => drawn.placeholder,
 								leaveStrings: () => t.strings,
 								refs: { scope: () => refScope, strings: () => t.strings },

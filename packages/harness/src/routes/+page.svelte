@@ -169,6 +169,8 @@
 	let editorRef:
 		| {
 				setCaret(at: Landing): Promise<void>;
+				undo(): void;
+				redo(): void;
 				applyExternal(field: DocPath, delta?: Delta): void;
 				refresh(): void;
 				applyCardOps(ops: readonly CardOp[]): void;
@@ -196,6 +198,8 @@
 	// attention.
 	let reviewItems = $state<ReviewItem[] | undefined>();
 	let reviewFocus = $state('none');
+	// What the head's two arrows draw by.
+	let history = $state({ canUndo: false, canRedo: false });
 	// What the editor draws of the list: the bar counts and walks this, not the list itself, so
 	// its count and the page agree.
 	let reviewDrawn = $state<ReviewDrawn | undefined>();
@@ -261,6 +265,7 @@
 		reviewItems = undefined;
 		reviewDrawn = undefined;
 		reviewFocus = 'none';
+		history = { canUndo: false, canRedo: false };
 		fonts = [];
 		editorRef = undefined;
 		previewRef = undefined;
@@ -458,6 +463,11 @@
 	}
 	function keepAll(): void {
 		reviewItems = [];
+	}
+	/** On a phone the change is in the editor's pane, so that is the one shown. */
+	function step(way: 'undo' | 'redo'): void {
+		shown = 1;
+		editorRef?.[way]();
 	}
 	function handleError(err: EditorError): void {
 		lastError = `${err.code}: ${err.message}`;
@@ -657,6 +667,41 @@
 		{/if}
 	</span>
 	{#if ws && now}
+		<!-- A press leaves the focus, and a phone's keyboard, where it was. -->
+		<div class="history" role="group" aria-label="History">
+			<button
+				class="qm-icon"
+				type="button"
+				aria-label="Undo"
+				title="Undo"
+				aria-keyshortcuts="Meta+Z Control+Z"
+				data-testid="undo"
+				disabled={!history.canUndo}
+				onpointerdown={(e) => e.preventDefault()}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={() => step('undo')}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg
+				>
+			</button>
+			<button
+				class="qm-icon"
+				type="button"
+				aria-label="Redo"
+				title="Redo"
+				aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+				data-testid="redo"
+				disabled={!history.canRedo}
+				onpointerdown={(e) => e.preventDefault()}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={() => step('redo')}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg
+				>
+			</button>
+		</div>
 		<!-- Drawn only under the preset's threshold, where the split shows one track. One
 		     switch rather than two segments: a tap anywhere flips the pane. -->
 		<div class="qm-switch">
@@ -916,6 +961,7 @@
 							onFocusLeave={ws.editor.onFocusLeave}
 							onCaretMove={handleCaretMove}
 							onChange={handleChange}
+							onHistory={(can) => (history = can)}
 							onError={handleError}
 							diagnostics={now.diagnostics}
 							review={reviewItems}
@@ -989,6 +1035,10 @@
 		text-overflow: ellipsis;
 	}
 
+	.history {
+		display: flex;
+		flex: none;
+	}
 	.download {
 		display: flex;
 	}
@@ -1013,13 +1063,13 @@
 		white-space: nowrap;
 	}
 
-	/* Narrow, as the preset's threshold is: the mark, the quill as the title, the switch and
-	   the ⋮ on one row, and the phase on a line of its own under it, which is rare and says
+	/* Narrow, as the preset's threshold is: the mark, the quill as the title, the arrows, the
+	   switch and the ⋮ on one row, and the phase on a line of its own under it, which is rare and says
 	   news. The links are rows of the menu under the verbs. */
 	@media (width < 50rem), (height < 30rem) {
 		.head {
 			display: grid;
-			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			grid-template-columns: auto minmax(0, 1fr) auto auto auto;
 		}
 
 		.head > :global(.home) {

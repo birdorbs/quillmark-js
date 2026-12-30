@@ -11,6 +11,7 @@
 	// component renders standalone too.
 	const t = wording();
 	import type { Document, Quill, Addr, Diagnostic, PathStep } from '@quillmark/wasm';
+	import type { Wrote } from '../core/codec/field.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 	import { schemaOf } from '../core/schema.js';
 	import type { LeafRegistry } from './leaves.js';
@@ -77,7 +78,7 @@
 		enumDisallowed?: 'hide' | 'disable';
 		onFocus?: (addr: Addr, steps?: readonly PathStep[]) => void;
 		onCaretMove?: (addr: Addr, pos: number) => void;
-		onChange?: (addr: Addr) => void;
+		onChange?: (addr: Addr, wrote: Wrote) => void;
 		onError?: EditorErrorHandler;
 		/** Every field in this card registers its landing handle here, which is what the
 		 *  editor's `focusField`/`setCaret` resolve a `DocPath` to. */

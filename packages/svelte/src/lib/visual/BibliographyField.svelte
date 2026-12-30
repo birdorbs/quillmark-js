@@ -20,10 +20,9 @@
 	import { createLifespan } from '../core/teardown.js';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
-	import { listHistory, sameValues, undoChord, type ListStep } from './listhistory.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
-	import { structuralUndo, type UndoOffer } from './undo.svelte.js';
+	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
 	import UndoToast from './UndoToast.svelte';
 
 	const CHEVRON = 16;
@@ -47,7 +46,7 @@
 	type Part = BibPart & { id: string };
 
 	const t = wording();
-	const undo = structuralUndo();
+	const notice = removalNotice();
 	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
@@ -132,6 +131,10 @@
 			if (drawn === source || (blank(drawn) && blank(source))) return;
 			if (mends && !blank(source)) typed = undefined;
 			parts = cut(source, parts);
+			if (!shown || !isRestoring()) return;
+			void tick().then(() => {
+				if (shown && !dialogEl?.contains(document.activeElement)) rest();
+			});
 		});
 	});
 	const works = $derived(parts.filter((p) => p.work));
@@ -189,38 +192,12 @@
 	const rowButton = (part: Part | undefined): HTMLElement | undefined | null =>
 		part && root?.querySelector<HTMLElement>(`[data-qm-part="${part.id}"] button`);
 
-	// ── The list's own undo ─────────────────────────────────────────────────────
-	const history = listHistory(sameValues);
+	// ── Writing the source ──────────────────────────────────────────────────────
 	function commit(source: string): void {
 		onCommit(blank(source) ? undefined : source);
 	}
 	/** Where the focus goes once what held it is gone. */
 	const rest = (): void => (addEl ?? boxEl ?? lineEl)?.focus();
-	/** Commit a change to the works as one step. */
-	function step(source: string): ListStep {
-		const before = { ids: [], values: [held] };
-		undo.withdraw();
-		commit(source);
-		const made = { before, after: { ids: [], values: [blank(source) ? '' : source] } };
-		history.record(made);
-		return made;
-	}
-	function takeStep(redo: boolean): boolean {
-		const to = history.take(redo, [held]);
-		if (!to) return false;
-		undo.withdraw();
-		commit(to.values[0] as string);
-		void tick().then(rest);
-		return true;
-	}
-	/** A box of text keeps the key for what was typed in it. */
-	function onChord(e: KeyboardEvent): void {
-		const chord = undoChord(e);
-		if (!chord || (e.target instanceof HTMLTextAreaElement && e.target.value)) return;
-		if (!takeStep(chord === 'redo')) return;
-		e.preventDefault();
-		e.stopPropagation();
-	}
 
 	// ── Adding ──────────────────────────────────────────────────────────────────
 	async function openBox(): Promise<void> {
@@ -258,7 +235,7 @@
 		// The box's text stands in for the text it was typed over.
 		const mended = own && !works.length && (mends || typed === undefined);
 		const base = mended ? '' : held.trimEnd();
-		step([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
+		commit([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
 		if (own || blank(typed ?? '')) void closeBox();
 		else {
 			adding = true;
@@ -325,8 +302,8 @@
 		);
 		commit(joined(parts));
 	}
-	/** The last removal's offer, which the dialog draws, the editor's own toast being behind it. */
-	let offered = $state.raw<UndoOffer>();
+	/** The last removal's notice, which the dialog draws, the editor's own toast being behind it. */
+	let offered = $state.raw<Removal>();
 	function remove(part: Part): void {
 		const at = works.findIndex((p) => p.id === part.id);
 		const next = works[at + 1] ?? works[at - 1];
@@ -336,25 +313,13 @@
 		const until = gap && !gap.work && blank(gap.text) ? from + 2 : from + 1;
 		const name = nameOf(part);
 		unfolded.delete(part.id);
-		const taken = joined(parts.slice(from, until));
-		const made = step(joined([...parts.slice(0, from), ...parts.slice(until)]));
-		offered = undo.offer(t.strings.undoRemoved(name), () => restore(taken, from, made));
+		commit(joined([...parts.slice(0, from), ...parts.slice(until)]));
+		offered = notice?.say(t.strings.undoRemoved(name));
 		void tick().then(() => {
 			const row = rowButton(next);
 			if (row) row.focus();
 			else rest();
-			undo.hand(document.activeElement);
 		});
-	}
-	/** A removal's undo: its step back, or where the source was edited since, `text` in again
-	 *  before the part that is `at` now. */
-	function restore(text: string, at: number, made: ListStep): void {
-		if (!span.alive || (history.latest() === made && takeStep(false))) return;
-		const ahead = joined(parts.slice(0, at));
-		const after = joined(parts.slice(at));
-		const gap = (a: string, b: string) => (blank(a) || blank(b) || a.endsWith('\n') ? '' : '\n\n');
-		step(ahead + gap(ahead, text) + text + gap(text, after) + after);
-		void tick().then(rest);
 	}
 	function onRowKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
@@ -387,7 +352,6 @@
 	ondragover={dragged}
 	ondragleave={() => (over = false)}
 	ondrop={dropped}
-	onkeydown={onChord}
 	onpaste={pasted}
 >
 	<button
@@ -438,7 +402,7 @@
 					{@render list()}
 				</div>
 				<div class="qm-bib-toast" role="status">
-					{#if offered && undo.current === offered}<UndoToast {undo} />{/if}
+					{#if notice && offered && notice.current === offered}<UndoToast {notice} />{/if}
 				</div>
 			</div>
 		{/if}

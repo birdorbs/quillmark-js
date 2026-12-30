@@ -67,10 +67,7 @@
  its own move, and `animate:reorder` holds the moving row as it holds a card.
 
  A change to the rows (an insert, a remove, a split, a join, a paste over rows, a move)
- is a step of the list's own, since no leaf's history holds it: ⌘/Ctrl+Z anywhere in the
- list takes the latest back and ⌘/Ctrl+Shift+Z puts it forward, the nearest list
- answering, while the rows stand as that step left them. An edit in a row since is the
- row's to undo first. A removal offered on the toast is the same step.
+ is one step of the document's history, a removal offered on the toast included.
 
  An empty list of lines (any element but an `object`) draws a standing row to type
  into, so a list's first line takes no press of the add chip first. The row is not an
@@ -99,12 +96,12 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keycap, wording } from './strings.js';
-	import { structuralUndo } from './undo.svelte.js';
+	import { isRestoring, saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
 	const t = wording();
-	const undo = structuralUndo();
+	const removed = saysRemoved();
 	import { onDestroy, tick, untrack } from 'svelte';
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
 	import { emptyContent } from '../core/codec/index.js';
@@ -144,14 +141,6 @@
 	import { stepsTo, type LandingBox, type Subform } from './leaves.js';
 	import { reorder, reorderArm } from './motion.js';
 	import { rowDrag } from './rowdrag.svelte.js';
-	import {
-		listHistory,
-		sameValues,
-		undoChord,
-		type ListFocus,
-		type ListRows,
-		type ListStep
-	} from './listhistory.js';
 	import Icon from './icons/Icon.svelte';
 	import TextField from './TextField.svelte';
 	import NumberField from './NumberField.svelte';
@@ -413,6 +402,25 @@
 	const scalar = $derived(
 		control === 'number' || control === 'enum' || control === 'boolean' || control === 'date'
 	);
+	// ── The rows an undo puts back ──────────────────────────────────────────────
+	// The document's history hands the list its values and no rows, so the list remembers the
+	// ids it drew each reshaped state under: a state that comes back takes its rows back too,
+	// and no row draws its neighbour.
+	const drewAs = new Map<string, string[]>();
+	const REMEMBERED = 100;
+	function remember(values: unknown[], rows: string[]): void {
+		drewAs.set(JSON.stringify(values), rows);
+		if (drewAs.size > REMEMBERED) drewAs.delete(drewAs.keys().next().value!);
+	}
+	/** Remember the rows either side of a reshape, the later as the store hands them back. */
+	function reshaped(values: unknown[], rows: string[]): void {
+		remember(values, rows);
+		const now = ids.slice();
+		void (async () => {
+			if (await span.resumes(tick())) if (ids.join() === now.join()) remember(arr, now);
+		})();
+	}
+
 	// Another writer's insert or removal, which moves the count and tells this list nothing: the
 	// rows alike at each end keep their ids, so the caret stays in the row it is in. Order is
 	// maintained by the mutators, not here. `pre`, so no row draws its neighbour's value first.
@@ -424,6 +432,12 @@
 		drew = now;
 		const n = now.length;
 		const held = ids;
+		const known = now === was || !isRestoring() ? undefined : drewAs.get(JSON.stringify(now));
+		if (known && known.length === n) {
+			for (const id of held) if (!known.includes(id)) drop(id);
+			ids = known.slice();
+			return;
+		}
 		if (held.length === n) return;
 		const alike = (i: number, j: number): boolean =>
 			i >= 0 && i < was.length && JSON.stringify(was[i]) === JSON.stringify(now[j]);
@@ -579,14 +593,13 @@
 	 *  the editor's standing undo offer: a restore reinserts at the index its removal left,
 	 *  which a reshape moves (`undo.svelte.ts`). */
 	function insertAt(at: number, value: unknown): string {
-		const before = snapshot();
-		undo.withdraw();
+		const [was, drewn] = [arr, ids.slice()];
 		const id = seq.next();
 		ids = [...ids.slice(0, at), id, ...ids.slice(at)];
 		const next = arr.slice();
 		next.splice(at, 0, value);
 		onCommit(next);
-		record(before, next, { id });
+		reshaped(was, drewn);
 		return id;
 	}
 
@@ -623,9 +636,8 @@
 	 *  a drop of several lines into a row, each line past the first a row as Enter would
 	 *  open it. The caret ends where the lines do, at `caret` in the last. */
 	function spill(k: number, row: Content, below: Content[], caret: number): void {
-		const before = snapshot();
+		const [was, drewn] = [arr, ids.slice()];
 		if (onStanding) claimStanding();
-		undo.withdraw();
 		const at = k + 1;
 		const fresh = seq.take(below.length);
 		ids = [...ids.slice(0, at), ...fresh, ...ids.slice(at)];
@@ -633,7 +645,7 @@
 		next[k] = row;
 		next.splice(at, 0, ...below);
 		onCommit(next);
-		record(before, next, { id: fresh.at(-1)!, caret });
+		reshaped(was, drewn);
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;
 			els[fresh.at(-1)!]?.setCaret?.(caret);
@@ -648,15 +660,14 @@
 		const tail = els[ids[upper + 1]]?.current?.();
 		const joined = tail && els[ids[upper]]?.appended?.(tail);
 		if (!joined) return false;
-		const before = snapshot();
-		undo.withdraw();
+		const [was, drewn] = [arr, ids.slice()];
 		const [kept, gone] = [ids[upper], ids[upper + 1]];
 		ids = ids.filter((_, i) => i !== upper + 1);
 		drop(gone);
 		const next = arr.slice();
 		next.splice(upper, 2, joined.content);
 		onCommit(next);
-		record(before, next, { id: kept, caret: joined.caret });
+		reshaped(was, drewn);
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;
 			els[kept]?.setCaret?.(joined.caret);
@@ -702,29 +713,17 @@
 			void focusAfterFlush(undefined);
 			return;
 		}
-		const before = snapshot();
+		const [was, drewn] = [arr, ids.slice()];
 		const dropped = ids[k];
-		const value = arr[k];
 		const name = rowName(k) ?? t.strings.elementItem(k + 1);
 		const next = ids.filter((_, i) => i !== k);
 		ids = next;
 		drop(dropped);
 		const values = arr.filter((_, i) => i !== k);
 		onCommit(values);
-		const step = record(before, values, next.length ? { id: next[Math.max(k - 1, 0)] } : undefined);
-		if (offer) undo.offer(t.strings.undoRemoved(name), () => restore(k, value, step));
-		else undo.withdraw();
-		if (!land) return;
-		void focusAfterFlush(next[Math.max(k - 1, 0)], column, fromRemove).then(() => {
-			if (offer) undo.hand(document.activeElement);
-		});
-	}
-	/** A removal's undo: `value` back at `k`, under a fresh id, focused where a landing on
-	 *  it would focus. A no-op once this field is gone, the row with it. */
-	function restore(k: number, value: unknown, step: ListStep): void {
-		if (!span.alive) return;
-		if (history.latest() === step && takeStep(false)) return;
-		void focusAfterFlush(insertAt(Math.min(k, ids.length), value));
+		reshaped(was, drewn);
+		if (offer) removed(t.strings.undoRemoved(name));
+		if (land) void focusAfterFlush(next[Math.max(k - 1, 0)], column, fromRemove);
 	}
 	/** A collapsed record's remove key, on its summary: the remove is out of the tab order,
 	 *  and the summary is a button, where the key edits nothing. */
@@ -741,9 +740,8 @@
 	 */
 	function move(k: number, to: number, trip = true): void {
 		if (to === k || to < 0 || to >= ids.length) return;
-		const before = snapshot();
+		const [was, drewn] = [arr, ids.slice()];
 		const pressed = document.activeElement;
-		undo.withdraw();
 		if (trip) arm.arm();
 		const nextIds = ids.slice();
 		const [id] = nextIds.splice(k, 1);
@@ -753,79 +751,13 @@
 		const [v] = next.splice(k, 1);
 		next.splice(to, 0, v);
 		onCommit(next);
-		record(before, next, before.focus?.id === id ? before.focus : { id });
+		reshaped(was, drewn);
 		void (async () => {
 			if (!(await span.resumes(tick()))) return;
 			if (pressed instanceof HTMLElement && pressed.isConnected && rowEls[id]?.contains(pressed))
 				pressed.focus();
 		})();
 	}
-	// ── The list's own undo (`listhistory.ts`) ───────────────────────────────────
-	const history = listHistory((a, b) =>
-		sameValues(a, b, (row) =>
-			control === 'object' && row !== null && typeof row === 'object'
-				? Object.fromEntries(Object.entries(row).filter(([, cell]) => !cellBlank(cell)))
-				: row
-		)
-	);
-	/** Where the focus is in the list: the row holding it, and a prose row's caret. */
-	function focusNow(): ListFocus | undefined {
-		const at = document.activeElement;
-		const id = ids.find((i) => rowEls[i]?.contains(at));
-		return id === undefined ? undefined : { id, caret: els[id]?.caret?.() };
-	}
-	function snapshot(): ListRows {
-		return { ids: ids.slice(), values: arr, unset: value == null, focus: focusNow() };
-	}
-	/** Record the step from `before` to the rows just committed. Its `after` takes the
-	 *  rows as the store hands them back once the commit lands, which is what a later
-	 *  read compares against. */
-	function record(before: ListRows, values: unknown[], focus?: ListFocus): ListStep {
-		const step: ListStep = { before, after: { ids: ids.slice(), values, focus } };
-		history.record(step);
-		void (async () => {
-			if (!(await span.resumes(tick()))) return;
-			step.after = { ...step.after, values: arr };
-		})();
-		return step;
-	}
-	/** Take the latest step back (`redo` false) or forward again, and put the rows and the
-	 *  focus where it leaves them. Whether it did. */
-	function takeStep(redo: boolean): boolean {
-		const to = history.take(redo, arr);
-		if (!to) return false;
-		undo.withdraw();
-		for (const id of ids) if (!to.ids.includes(id)) drop(id);
-		ids = to.ids.slice();
-		onCommit(to.unset ? undefined : to.values);
-		const focus = to.focus && ids.includes(to.focus.id) ? to.focus : undefined;
-		void (async () => {
-			if (!(await span.resumes(tick()))) return;
-			const caret = focus?.caret;
-			const row = focus && els[focus.id];
-			if (caret !== undefined && row?.setCaret) row.setCaret(caret);
-			else void focusAfterFlush(focus?.id);
-		})();
-		return true;
-	}
-	/** The list's chords anywhere in it, ahead of the control's own: the nearest list
-	 *  answers, never the one around a nested list. */
-	function onUndoChord(e: KeyboardEvent): void {
-		const chord = undoChord(e);
-		if (!chord) return;
-		if (!(e.target instanceof Element) || e.target.closest('.qm-array') !== e.currentTarget) return;
-		if (drag.held()) return;
-		if (!takeStep(chord === 'redo')) {
-			const settled = history.left(snapshot());
-			void (async () => {
-				if (await span.resumes(tick())) settled(arr);
-			})();
-			return;
-		}
-		e.preventDefault();
-		e.stopPropagation();
-	}
-
 	/** Take the caret: the first element, or the add affordance when the list is empty;
 	 * which is then the only thing there is to land on, and the next thing the user
 	 * wants anyway. Reached by a label click and by the editor's landing verbs, which
@@ -1066,8 +998,7 @@
 		if (!grid || !column || from < 0 || k >= ids.length) return;
 		e.preventDefault();
 		e.stopPropagation();
-		const before = snapshot();
-		undo.withdraw();
+		const [was, drewn] = [arr, ids.slice()];
 		const next = arr.slice();
 		const room = max == null ? grid.length : Math.min(grid.length, max - k);
 		for (let r = 0; r < room; r++) {
@@ -1084,7 +1015,7 @@
 		}
 		if (next.length > ids.length) ids = [...ids, ...seq.take(next.length - ids.length)];
 		onCommit(next);
-		record(before, next, { id: ids[k] });
+		reshaped(was, drewn);
 		void focusAfterFlush(ids[k], column);
 	}
 
@@ -1161,7 +1092,6 @@
 <div
 	class={['qm-array', { empty: ids.length === 0 }]}
 	role="group"
-	onkeydowncapture={onUndoChord}
 	aria-labelledby={label != null ? labelId : undefined}
 	aria-describedby={description ? descriptionId : undefined}
 >

@@ -84,7 +84,7 @@
  Today toggle and back, so the toggle is out of the tab order and still under the keys.
 -->
 <script lang="ts">
-	import { flushSync, untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
 	import { DateField as BitsDateField } from 'bits-ui';
 	import {
 		getLocalTimeZone,
@@ -96,6 +96,7 @@
 	} from '@internationalized/date';
 	import Icon from './icons/Icon.svelte';
 	import { wording } from './strings.js';
+	import { answerDraft, isRestoring } from './undo.svelte.js';
 	import './controls.css';
 
 	const t = wording();
@@ -390,8 +391,39 @@
 			seen = next;
 			const own = refused ? next === refused.text || next === refused.over : next === committed;
 			if (!own) yieldTo(next);
+			if (isRestoring()) redraw();
 		});
 	});
+	/** The primitive is on its way out, and reports the value it held as its segment loses the
+	 *  focus. */
+	let redrawing = false;
+	/** Draw the stored value afresh, the focus staying on the segment it was on. */
+	function redraw(): void {
+		redrawing = true;
+		const part = wrapEl?.contains(document.activeElement) ? stop : undefined;
+		putBack();
+		void tick().then(() => {
+			redrawing = false;
+			if (part === undefined) return;
+			const at = segmentEls().find((el) => el.dataset.segment === part);
+			(part === TODAY ? todayEl : at)?.focus();
+		});
+	}
+	/** An entry stands in the segments that the document does not hold. */
+	const drafting = (): boolean =>
+		!!refused ||
+		partial ||
+		(typedDay !== undefined && !typedDate()) ||
+		(held && value != null) ||
+		(value == null && !seat && filled());
+	$effect(
+		() =>
+			wrapEl &&
+			answerDraft(wrapEl, drafting, () => {
+				if (refused) commit(refused.over);
+				redraw();
+			})
+	);
 
 	/** Focus moving between segments is neither an entry nor a leaving. */
 	const within = (e: FocusEvent): boolean => !!wrapEl?.contains(e.relatedTarget as Node | null);
@@ -517,6 +549,7 @@
 			{placeholder}
 			granularity={datetime ? 'minute' : 'day'}
 			onValueChange={(d) => {
+				if (redrawing) return;
 				// A cleared or half-typed field yields undefined, held until the focus
 				// leaves. The primitive reports its own value again as a segment loses
 				// focus, which is no edit, and over a seated default or `today` would

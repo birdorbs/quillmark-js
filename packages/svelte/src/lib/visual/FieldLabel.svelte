@@ -68,8 +68,6 @@
 		defaultId?: string;
 		/** Unset the field, where it is written over a `default:` that prints. */
 		onReset?: () => void;
-		/** Put back the value a Reset just took, in the Reset's place. */
-		onUndoReset?: () => void;
 	}
 	let {
 		label,
@@ -84,8 +82,7 @@
 		countId,
 		defaulted = false,
 		defaultId,
-		onReset,
-		onUndoReset
+		onReset
 	}: Props = $props();
 
 	const resetId = $props.id();
@@ -128,18 +125,14 @@
 		{#if !over}<FieldHint {description} {label} describedBy={descriptionId} />{/if}
 		<span class="qm-visually-hidden" id={descriptionId}>{guidanceText(description)}</span>
 	{/if}
-	{#if onUndoReset || (!defaulted && onReset)}
-		<!-- Named by its own word and then the field's: `Reset Font size`. One button that
-		 changes its word, so the way back stands where the press was. -->
+	{#if !defaulted && onReset}
+		<!-- Named by its own word and then the field's: `Reset Font size`. -->
 		<button
 			type="button"
-			class={['qm-field-reset qm-tap-floor qm-focus-ring', { undo: !!onUndoReset }]}
+			class="qm-field-reset qm-tap-floor qm-focus-ring"
 			id={resetId}
 			aria-labelledby={id ? `${resetId} ${id}` : undefined}
-			onclick={onUndoReset ?? onReset}
-			><span class="qm-field-reset-word"
-				>{onUndoReset ? t.strings.undoAction : t.strings.fieldReset}</span
-			></button
+			onclick={onReset}><span class="qm-field-reset-word">{t.strings.fieldReset}</span></button
 		>
 	{/if}
 	{#if counted && count != null && max != null}
@@ -234,15 +227,11 @@
 		opacity: 0;
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-field-reset:is(:focus-visible, .undo) {
+	.qm-field-reset:focus-visible {
 		pointer-events: auto;
 	}
-	.qm-field-reset:is(:focus-visible, .undo) > .qm-field-reset-word {
+	.qm-field-reset:focus-visible > .qm-field-reset-word {
 		opacity: 1;
-	}
-	.qm-field-reset.undo {
-		color: var(--_qm-ink);
-		font-weight: var(--_qm-weight-mid);
 	}
 	.qm-field-reset:hover {
 		color: var(--_qm-ink);

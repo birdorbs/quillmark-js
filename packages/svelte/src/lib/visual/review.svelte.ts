@@ -37,7 +37,6 @@ import {
 	type ReviewUndrawn
 } from './review.js';
 import { orderOf, type CardLayout } from './review-order.js';
-import type { StructuralUndo, UndoOffer } from './undo.svelte.js';
 
 /** A card proposed new, drawn after the card it follows. */
 export type CardAdd = Extract<CardProposal, { add: unknown }>;
@@ -101,8 +100,8 @@ export interface Review {
 	 *  planned against the document the one before it left, and one that cannot be answered
 	 *  stands. ⌘Z takes the call back whole. Returns the ids answered. */
 	answer(ids: readonly string[] | 'all', action: 'accept' | 'dismiss'): string[];
-	/** An edit landed that is no answer's: the answers before it can no longer be taken back. */
-	settled(): void;
+	/** Whether the edit landing now is an answer's. */
+	readonly answering: boolean;
 	/** The reader wrote in a field or the body of the card at session key `card`: a removal
 	 *  standing on it is outdated, an answer's own write excepted. */
 	edited(card: string): void;
@@ -165,8 +164,13 @@ export interface ReviewSource {
 	/** Answer the item the prose leaf at `key` draws, as its answer card would. False where the
 	 *  leaf could not. */
 	answerProse(key: string, id: string, action: 'accept' | 'dismiss'): boolean;
-	/** The editor's undo, which holds the newest journal entry for the key. */
-	undo: StructuralUndo;
+	/** Tie an answer to the step the editor's history holds for what it wrote: `back` opens its
+	 *  items again once an undo has taken that back, `again` answers them again on a redo. */
+	tie(back: () => void, again: () => void): void;
+	/** Tell the host of an answer a redo made again. */
+	told(id: string, action: ReviewAction): void;
+	/** Every edit `run` lands is one step of that history. */
+	group<T>(run: () => T): T;
 	/** The document card, then each card of the stack, each with its leaves as it draws them. */
 	layout(): readonly CardLayout[];
 	/** The session keys of the cards as they stood when the list was set, by index. */
@@ -422,41 +426,32 @@ export function createReview(source: ReviewSource): Review {
 		ids: string[];
 		inverses: (() => void)[];
 	}
-	let journal: Answered[] = [];
+	const record = (entry: Answered, action: ReviewAction): void => {
+		const wrote = new Map(entry.ids.map((id) => [id, written.get(id)]));
+		source.tie(
+			() => {
+				for (const inverse of [...entry.inverses].reverse()) inverse();
+			},
+			() => {
+				for (const id of entry.ids) {
+					const key = wrote.get(id);
+					if (key !== undefined) written.set(id, key);
+					source.told(id, action);
+					answered.add(id);
+				}
+				answers++;
+			}
+		);
+	};
 	/** The entry a batch of answers records into, and the current item it answered. */
 	let batching: (Answered & { moved?: string }) | undefined;
-	let offer: UndoOffer | undefined;
 	let writing = 0;
-	const offerJournal = (): void => {
-		offer = journal.length
-			? source.undo.offer('', unanswer, { standing: true, quiet: true, answer: true })
-			: undefined;
-	};
-	const unanswer = (): void => {
-		const top = journal.pop();
-		if (!top) return;
-		writing++;
-		try {
-			for (const inverse of [...top.inverses].reverse()) inverse();
-		} finally {
-			writing--;
-		}
-		offerJournal();
-	};
-	const record = (entry: Answered): void => {
-		// Another step took the key since: the answers before it are no longer the last thing
-		// that happened.
-		if (!offer || !source.undo.holds(offer)) journal = [];
-		journal.push(entry);
-		offerJournal();
-	};
-
 	const answering = (id: string, action: ReviewAction, made: true | (() => void)): void => {
-		if (made !== true) {
+		if (made !== true && action !== 'reopen') {
 			if (batching) {
 				batching.ids.push(id);
 				batching.inverses.push(made);
-			} else record({ ids: [id], inverses: [made] });
+			} else record({ ids: [id], inverses: [made] }, action);
 		}
 		const was = current === id;
 		if (action === 'reopen') answered.delete(id);
@@ -530,11 +525,13 @@ export function createReview(source: ReviewSource): Review {
 			return landed;
 		},
 		act(id, action) {
-			const item = byId.get(id);
-			const made = item && source.answer(id, item, action);
-			if (!made) return false;
-			answering(id, action, made);
-			return true;
+			return source.group(() => {
+				const item = byId.get(id);
+				const made = item && source.answer(id, item, action);
+				if (!made) return false;
+				answering(id, action, made);
+				return true;
+			});
 		},
 		answer(ids, action) {
 			const before = order;
@@ -547,30 +544,26 @@ export function createReview(source: ReviewSource): Review {
 			const entry: Answered & { moved?: string } = { ids: [], inverses: [] };
 			batching = entry;
 			writing++;
-			try {
-				for (const id of asked) {
-					const item = byId.get(id);
-					if (!item) continue;
-					const key = self.keyOf(id);
-					const made =
-						onField(item) || byCard(item)
-							? self.act(id, action)
-							: key !== undefined && source.answerProse(key, id, action);
-					if (made) out.push(id);
+			source.group(() => {
+				try {
+					for (const id of asked) {
+						const item = byId.get(id);
+						if (!item) continue;
+						const key = self.keyOf(id);
+						const made =
+							onField(item) || byCard(item)
+								? self.act(id, action)
+								: key !== undefined && source.answerProse(key, id, action);
+						if (made) out.push(id);
+					}
+				} finally {
+					writing--;
+					batching = undefined;
 				}
-			} finally {
-				writing--;
-				batching = undefined;
-			}
-			if (entry.ids.length) record({ ids: entry.ids, inverses: entry.inverses });
+				if (entry.ids.length) record({ ids: entry.ids, inverses: entry.inverses }, action);
+			});
 			if (entry.moved !== undefined) source.answered?.(entry.moved, before);
 			return out;
-		},
-		settled() {
-			if (writing) return;
-			journal = [];
-			offer = undefined;
-			source.undo.settle();
 		},
 		edited(card) {
 			if (writing) return;
@@ -582,14 +575,19 @@ export function createReview(source: ReviewSource): Review {
 			if (!item || !onField(item)) return false;
 			const action = writesProposed(value, item.after) ? 'accept' : 'dismiss';
 			const write = action === 'dismiss' ? { value } : undefined;
-			const made = source.answer(id, item, action, undefined, write);
-			if (!made) return false;
-			answering(id, action, made);
-			return true;
+			return source.group(() => {
+				const made = source.answer(id, item, action, undefined, write);
+				if (!made) return false;
+				answering(id, action, made);
+				return true;
+			});
 		},
 		planned(id, state) {
 			if (state === undefined) carried.delete(id);
 			else if (carried.get(id) !== state) carried.set(id, state);
+		},
+		get answering() {
+			return writing > 0;
 		},
 		writes(item, value) {
 			const text = carried.has(item.id) ? textProposal(item) : undefined;
@@ -603,8 +601,10 @@ export function createReview(source: ReviewSource): Review {
 			writing += on ? 1 : -1;
 		},
 		heard(id, action, key) {
-			const made = source.answer(id, byId.get(id), action, key);
-			if (made) answering(id, action, made);
+			source.group(() => {
+				const made = source.answer(id, byId.get(id), action, key);
+				if (made) answering(id, action, made);
+			});
 		},
 		reveal: name
 	};
@@ -640,13 +640,13 @@ const NO_REVIEW: Review = {
 	landed: 0,
 	act: () => false,
 	answer: () => [],
-	settled() {},
 	edited() {},
 	answerWith: () => false,
 	planned() {},
 	current: () => undefined,
 	writes: (item) => item.after,
 	heard() {},
+	answering: false,
 	writing() {},
 	reveal() {}
 };

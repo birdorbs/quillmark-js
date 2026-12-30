@@ -1,0 +1,57 @@
+/**
+ * The top bar's undo and redo: they answer for the document as it opened, and a press keeps the
+ * caret in the field it is in, so a phone's keyboard stays up.
+ */
+
+import { expect, it } from 'vitest';
+import { visit } from '../../../scripts/browser.mjs';
+import { AIM, WINDOW, inPage, serveApp, temp } from './helpers/app.js';
+
+const TYPED = ' taken-back';
+
+/** What the arrows offer, and whether the document holds what was typed. */
+const SEEN = `{
+	undo: !by('history-undo').disabled,
+	redo: !by('history-redo').disabled,
+	holds: holds(${JSON.stringify(TYPED)}),
+	caret: document.activeElement?.closest('[contenteditable="true"]') !== null
+}`;
+
+const REST = inPage(`return ${SEEN};`);
+
+/** Where a real press on the arrow lands, once it has something to do. */
+const AT = (id: string): string =>
+	inPage(`
+	const at = await until(() => !by('${id}').disabled && by('${id}'));
+	const { x, y, width, height } = at.getBoundingClientRect();
+	return { x: x + width / 2, y: y + height / 2 };
+`);
+
+const AFTER = (holds: boolean): string =>
+	inPage(`await until(() => holds(${JSON.stringify(TYPED)}) === ${holds}); return ${SEEN};`);
+
+it('takes typing back and puts it forward from the arrows, the caret staying in the text', async () => {
+	await visit(await serveApp(await temp.collection()), WINDOW, async (page) => {
+		await page.evaluate(AIM);
+		expect(await page.evaluate(REST), 'nothing to take back as it opens').toEqual({
+			undo: false,
+			redo: false,
+			holds: false,
+			caret: true
+		});
+		await page.type(TYPED);
+		await page.click(await page.evaluate(AT('history-undo')));
+		expect(await page.evaluate(AFTER(false)), 'undo').toMatchObject({
+			redo: true,
+			holds: false,
+			caret: true
+		});
+		await page.click(await page.evaluate(AT('history-redo')));
+		expect(await page.evaluate(AFTER(true)), 'redo').toMatchObject({
+			undo: true,
+			redo: false,
+			holds: true,
+			caret: true
+		});
+	});
+});

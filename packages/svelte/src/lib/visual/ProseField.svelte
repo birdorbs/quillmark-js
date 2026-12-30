@@ -27,6 +27,7 @@
 	import type { TextProposal } from './review.js';
 	import './controls.css';
 	import type { Document, Quill, Addr, Content, Diagnostic } from '@quillmark/wasm';
+	import type { Wrote } from '../core/codec/field.js';
 	import type { EditorErrorHandler } from '../core/errors.js';
 
 	interface Props {
@@ -80,7 +81,7 @@
 		onFocus?: (addr: Addr) => void;
 		onCaretMove?: (addr: Addr, pos: number) => void;
 		/** A commit landed on this leaf: the prose change lane. */
-		onChange?: (addr: Addr) => void;
+		onChange?: (addr: Addr, wrote: Wrote) => void;
 		onError?: EditorErrorHandler;
 		/** Enter in a `# ` line starts a card here (`createField`). */
 		onSection?: (cut: SectionCut) => boolean;
@@ -225,6 +226,7 @@
 				onCaretMove,
 				onChange,
 				onError,
+				history: false,
 				onSection: onSection && ((cut) => onSection(cut)),
 				sectionKind: () => sectionKind,
 				cardKinds: () => cardKinds ?? [],
