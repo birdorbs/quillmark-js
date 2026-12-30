@@ -24,6 +24,7 @@ import {
 import { EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import type { GridCell, TableGrid } from './table.js';
 import { decode } from './decode.js';
+import { nativeFormatPlugin } from './native-format.js';
 import { FIELD_KEYS, leafBaseKeymap, markKeymap, TABLE_KEYS as T } from './shortcuts.js';
 import { inputRulesPlugin, undoRuleKeymap } from './inputrules.js';
 import { linkPastePlugin } from './link-paste.js';
@@ -270,6 +271,7 @@ function cellPlugins(
 		new Plugin({ props: { clipboardTextSerializer: sliceText } }),
 		dragMovePlugin(outer),
 		keymap(keys),
+		nativeFormatPlugin(),
 		keymap(atomKeymap(cellSchema)),
 		keymap(leafBaseKeymap)
 	];
