@@ -1,7 +1,7 @@
 // The bibliography scanner: what it lists out of BibTeX as people keep it, and that it answers
 // for anything at all.
 import { describe, it, expect } from 'vitest';
-import { bibEntries, bibParts } from '$lib/core/codec/bibtex.js';
+import { bibEntries, bibParts, writeEntry } from '$lib/core/codec/bibtex.js';
 
 describe('an entry', () => {
 	it('gives its key, its family names, its title and its year', () => {
@@ -57,4 +57,36 @@ it.each([
 	expect(parts.filter((p) => p.entry).map((p) => p.entry!.key)).toEqual(
 		bibEntries(source).map((e) => e.key)
 	);
+});
+
+describe('an entry written from a form', () => {
+	const none = { title: '', authors: '', year: '', publisher: '', link: '' };
+	const read = (fields: Partial<typeof none>, source = '') =>
+		bibEntries(writeEntry({ ...none, ...fields }, source))[0]!;
+
+	it.each([
+		['Petrel, Jo', ['Petrel']],
+		['Plover, Dana; Wigeon, Kim', ['Plover', 'Wigeon']],
+		['Sandling, C., & Ruff, T.', ['Sandling', 'Ruff']],
+		['Avocet, L., Curlew, S., & Dunlin, P.', ['Avocet', 'Curlew', 'Dunlin']],
+		['Centers for Disease Control and Prevention', ['Centers for Disease Control and Prevention']]
+	])('reads the authors of %j', (authors, families) => {
+		expect(read({ title: 'T', authors }).authors).toEqual(families);
+	});
+
+	it('is one work whatever its fields hold', () => {
+		const text = writeEntry({ ...none, title: 'A } {b \\ 50% @c{', link: 'https://a.org/}' }, '');
+		expect(bibParts(text)).toHaveLength(1);
+	});
+
+	it('gives a link the scheme it lacks', () => {
+		expect(writeEntry({ ...none, title: 'T', link: 'a.org/b' }, '')).toContain('{https://a.org/b}');
+	});
+
+	it('takes a key the source does not hold', () => {
+		const first = writeEntry({ ...none, title: 'T', authors: 'Åström, Bo', year: '1994' }, '');
+		const { key } = bibEntries(first)[0]!;
+		expect(key).toMatch(/^[a-z0-9]+$/);
+		expect(read({ title: 'T', authors: 'Åström, Bo', year: '1994' }, first).key).not.toBe(key);
+	});
 });

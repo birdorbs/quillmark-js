@@ -37,6 +37,7 @@ import {
 	type SlashStrings,
 	type TableChromeStrings
 } from '../core/codec/index.js';
+import type { SourceFields } from '../core/codec/bibtex.js';
 import { humanize, type BodyPlaceholder } from './structure.js';
 
 /**
@@ -254,10 +255,23 @@ export interface VisualStrings
 	bibliographyGhost: string;
 	/** The button that adds the sources of a `.bib` file. */
 	bibliographyFile: string;
-	/** Under the box, where what was given holds no source. */
+	/** The button that turns the box into a form, for a source with no BibTeX. */
+	bibliographyForm: string;
+	/** The button that turns the form back into the box. */
+	bibliographyPaste: string;
+	/** The form's fields. `authors` shows how a name is written: one with no comma is an
+	 *  organization's. */
+	bibliographyFields: Record<keyof SourceFields, string>;
+	/** Under the form's title, where it gives none. */
+	bibliographyUntitled: string;
+	/** Under the form's year, where it is none. */
+	bibliographyYear: string;
+	/** Under the box, where what was given is not BibTeX. */
 	bibliographyRefused: string;
 	/** Under the box, where the list holds every source that was given. */
 	bibliographyHeld: string;
+	/** Under the list, once a source is added: how the text cites one. */
+	bibliographyCite: string;
 	/** The button that closes the box. */
 	bibliographyCancel: string;
 	/** What the bibliography is called: its label, and the heading of the dialog it opens. */
@@ -542,8 +556,21 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	dateToday: 'Today',
 	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
 	bibliographyFile: 'Choose file',
-	bibliographyRefused: 'No source found. In Google Scholar, choose Cite, then BibTeX.',
+	bibliographyForm: 'Fill in a form',
+	bibliographyPaste: 'Paste BibTeX',
+	bibliographyFields: {
+		title: 'Title',
+		authors: 'Authors (Roe, Ann; Doe, Ben)',
+		year: 'Year',
+		publisher: 'Publisher',
+		link: 'Link'
+	},
+	bibliographyUntitled: 'Give the source a title.',
+	bibliographyYear: 'Give the year as four digits, or leave it blank.',
+	bibliographyRefused:
+		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, fill in the form.",
 	bibliographyHeld: 'Already in the list.',
+	bibliographyCite: 'To cite a source, type @ in the text.',
 	bibliographyCancel: 'Cancel',
 	bibliographyLabel: 'References',
 	bibliographyEmpty: 'Add references',
