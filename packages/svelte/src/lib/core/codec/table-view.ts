@@ -31,7 +31,7 @@ import { linkPastePlugin } from './link-paste.js';
 import { atomKeymap } from './atoms.js';
 import { inlineIslandView } from './images.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
-import { refMarksPlugin, refMenuPlugin, type RefHost, type RefMenuState } from './refs.js';
+import { refMarksPlugin, refMenuPlugins, type RefHost, type RefMenuState } from './refs.js';
 import { cellTablePastePlugin } from './table-paste.js';
 import { dragMovePlugin } from './drag-move.js';
 import { redoOnly, TYPING } from './undo.js';
@@ -261,7 +261,7 @@ function cellPlugins(
 	return [
 		linebreakPlugin(),
 		islandPastePlugin(),
-		...(host && onRefs ? [refMenuPlugin(host, onRefs)] : []),
+		...(host && onRefs ? refMenuPlugins(host, onRefs) : []),
 		...(host ? [refMarksPlugin(host)] : []),
 		atomPlugin(),
 		inputRulesPlugin(cellSchema),

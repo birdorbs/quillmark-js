@@ -132,7 +132,7 @@ import {
 	focusRefRow,
 	labelsPast,
 	refMarksPlugin,
-	refMenuPlugin,
+	refMenuPlugins,
 	runRefRow,
 	type RefHost,
 	type RefMenuState,
@@ -1641,7 +1641,7 @@ export function proseLeafPlugins(
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
 	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
-	if (opts.refs && opts.onRefs) list.push(refMenuPlugin(opts.refs, opts.onRefs));
+	if (opts.refs && opts.onRefs) list.push(...refMenuPlugins(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));
 	if (!opts.inline && holdsTab(schema))

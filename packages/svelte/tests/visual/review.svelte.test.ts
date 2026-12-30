@@ -107,7 +107,7 @@ describe('an item in a closed group', () => {
 		{ id: 'r1', field: doc.pathFor('columns'), after: 2 }
 	];
 	const marked = (r: Reviewed) =>
-		[...r.target.querySelectorAll('.qm-group-reviewed')].map((flag) =>
+		[...r.target.querySelectorAll('.qm-flag-reviewed')].map((flag) =>
 			flag.closest('.qm-group-header')!.getAttribute('aria-expanded')
 		);
 

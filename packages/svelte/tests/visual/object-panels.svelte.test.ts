@@ -55,12 +55,12 @@ describe('a card grouped by top-level objects', () => {
 		});
 		const card = target.querySelectorAll<HTMLElement>('.qm-card')[at + 1];
 		const rights = panel(card, 'Rights');
-		expect(rights.querySelector('.qm-group-flag')).not.toBeNull();
-		expect(panel(card, 'Publisher').querySelector('.qm-group-flag')).toBeNull();
+		expect(rights.querySelector('.qm-flag')).not.toBeNull();
+		expect(panel(card, 'Publisher').querySelector('.qm-flag')).toBeNull();
 
 		rights.querySelector<HTMLButtonElement>('.qm-group-header')!.click();
 		flushSync();
-		expect(rights.querySelector('.qm-group-flag')).toBeNull();
+		expect(rights.querySelector('.qm-flag')).toBeNull();
 		const list = rights.querySelector<HTMLElement>('.qm-diag-list')!;
 		const control = list.parentElement!.querySelector<HTMLElement>('[aria-invalid="true"]')!;
 		expect(control.getAttribute('aria-errormessage')).toBe(list.id);

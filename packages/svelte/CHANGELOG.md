@@ -7,7 +7,7 @@
 ### Breaking
 
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
-- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit`, `bibliographyDone`, `bibliographyForm`, `bibliographyPaste`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
+- **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `refNew`, `bibliographyLabel`, `bibliographyDone`, `bibliographyForm`, `bibliographyCode`, `bibliographyFormless`, `bibliographyUnfinished`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 
 ### New
@@ -16,13 +16,14 @@
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
 
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
-- **A source with no BibTeX is added by a form.** **Fill in a form** in References takes a title, authors, a year, a publisher and a link, and writes the entry. Once a source is added, the list says how the text cites one.
+- **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. A **Form / BibTeX** switch shows the same source either way, with nothing lost between the two, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
+- **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
 
 ### Changed
 
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
-- **The bibliography is one References line that opens its list**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. The list opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
+- **The bibliography is a References pill that opens its list**, where the list stood among the fields. It stands on a row of its own under the sections' pills, counts the works, marks an issue with them, and takes a paste or a dropped `.bib` file. The list opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
 - **A section shuts as it opens, drawn and not cut.** Its fields draw shut at the width they had while its pill and the others glide to their places in the row, where the fields went at once and the pills jumped. An opening section's name glides to the start of its row the same way, and a press part-way through carries on from where the sections are.
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.

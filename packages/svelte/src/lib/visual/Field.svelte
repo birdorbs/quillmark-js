@@ -189,6 +189,8 @@
 	// the field says the value it would hold, so the default goes unsaid meanwhile. A container's
 	// source is its cells' composed, so only a control holding one value says either.
 	const scalar = $derived(!isContainer(field.control));
+	/** Its control is a pill, which says its name and marks what is wrong in what it opens. */
+	const pill = $derived(field.control === 'bibliography');
 	// A prose leaf commits past the derive (`VisualEditorInner` `proseChanged`), so its
 	// row stands as the last derive left it. The leaf's commit says whether the field is
 	// written since, and holds until the next derive hands a row that answers.
@@ -300,7 +302,9 @@
 	let proseEl = $state<{ focus: () => void } | undefined>();
 	let dateEl = $state<{ focus: () => void } | undefined>();
 	let imageEl = $state<{ focus: () => void } | undefined>();
-	let bibliographyEl = $state<{ focus: () => void; open: () => void } | undefined>();
+	let bibliographyEl = $state<
+		{ focus: () => void; open: (added: (key: string) => void) => void } | undefined
+	>();
 	let arrayEl = $state<Inside | undefined>();
 	let objectEl = $state<Inside | undefined>();
 	let variantEl = $state<Inside | undefined>();
@@ -357,7 +361,7 @@
 			focus: focusControl,
 			focusPath: isContainer(field.control) ? focusPath : undefined,
 			openPath: isContainer(field.control) ? openPath : undefined,
-			open: field.control === 'bibliography' ? () => bibliographyEl?.open() : undefined,
+			open: field.control === 'bibliography' ? (added) => bibliographyEl?.open(added) : undefined,
 			get el() {
 				return inside()?.washBox?.() ?? wrapper;
 			}
@@ -432,7 +436,7 @@
 	{#if !ownsLabel && !headed}
 		<FieldLabel
 			label={heading?.label ?? label}
-			over={heading && { kind: heading.kind }}
+			over={heading ? { kind: heading.kind } : pill ? {} : undefined}
 			controlId={labelable ? domIds.control : undefined}
 			id={domIds.label}
 			descriptionId={domIds.description}
@@ -615,7 +619,6 @@
 					value={display as string | undefined}
 					{label}
 					id={domIds.control}
-					labelledBy={domIds.label}
 					{describedBy}
 					{diagnostics}
 					onCommit={answerOrCommit}
@@ -641,7 +644,7 @@
 				current={value ?? ghost ?? (field.control === 'boolean' ? false : undefined)}
 			/>
 		{/if}
-		{#if scalar}
+		{#if scalar && !pill}
 			<DiagnosticList {diagnostics} />
 		{/if}
 	</div>
