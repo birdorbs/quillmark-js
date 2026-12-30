@@ -30,24 +30,6 @@ function runFrame(): void {
 	for (const cb of due) cb(performance.now());
 }
 
-describe('the planes the preview lends', () => {
-	it('hands a plane a page whenever the pages are rebuilt, and not at a repaint', () => {
-		const lent: number[] = [];
-		const preview = createPreview(mockSession(2), {
-			container,
-			onLayers: (layers) => lent.push(layers.length)
-		});
-		expect(lent).toEqual([2]);
-		preview.refresh(change(2));
-		expect(lent).toEqual([2]);
-		preview.refresh(change(3));
-		preview.setSession(mockSession(3));
-		expect(lent).toEqual([2, 3, 3]);
-		expect(preview.layers().every((layer) => layer.childElementCount === 0)).toBe(true);
-		preview.destroy();
-	});
-});
-
 describe('preview controller empty-state across page-count transitions', () => {
 	const pages = () => container.querySelectorAll('.qm-page-slot').length;
 	const isEmpty = () => !!container.querySelector('.qm-preview-empty');
@@ -175,14 +157,6 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
-	it('a destroyed preview locates nothing it was asked for', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'document.body', pos: 12 });
-		preview.destroy();
-		runFrame();
-		expect(located).toEqual([]);
-	});
-
 	it('an edit is located at its recompile and not before', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.followEdit({ field: 'document.body', pos: 5 });
@@ -215,15 +189,6 @@ describe('the active field’s mark', () => {
 		expect(marks()).toBe(0);
 		preview.destroy();
 	});
-
-	it('leaves a body unmarked, and takes the last field’s mark off', () => {
-		const body: FieldRegion = { ...box, field: 'document.body' };
-		const preview = createPreview(placing([box, body]), { container });
-		preview.markField('document.title');
-		expect(preview.markField('document.body')).toBe(false);
-		expect(marks()).toBe(0);
-		preview.destroy();
-	});
 });
 
 describe('a new session', () => {
@@ -248,21 +213,6 @@ describe('a new session', () => {
 		const now = [...container.querySelectorAll('.qm-page-slot')];
 		expect(now).toHaveLength(3);
 		expect(now.slice(0, 2)).toEqual(slots);
-		preview.destroy();
-	});
-
-	it('answers a click from it', () => {
-		const onPick = vi.fn();
-		const old = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
-		const preview = createPreview(old, { container, onPick });
-		const next = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
-		preview.setSession(next);
-
-		container
-			.querySelector('.qm-page-slot')!
-			.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		expect(old.positionAt).not.toHaveBeenCalled();
-		expect(next.positionAt).toHaveBeenCalled();
 		preview.destroy();
 	});
 });

@@ -10,7 +10,7 @@
 // Cleanup is command-local, never a global pass: a command joins the boundary it opens, and two
 // lists of a kind a command leaves touching join (`touching.ts`). A whole-doc normalizer would fuse
 // every adjacent same-type pair, but that boundary is load-bearing: `Container.instance` is how
-// `Content` marks one (`tests/codec/list-shapes.test.ts`), and fusing renumbers an imported `1, 2,
+// `Content` marks one (`tests/codec/decode.test.ts`), and fusing renumbers an imported `1, 2,
 // 1` in a region no edit touched.
 import { NodeRange } from 'prosemirror-model';
 import type { Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';

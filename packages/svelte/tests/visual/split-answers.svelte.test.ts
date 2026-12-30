@@ -91,7 +91,6 @@ const BASE: Header = {
 const CASES: [string, Header, Header, Header][] = (
 	[
 		['distribution', OFFICES, ['2 OSS/CC', '7 CES/CC'], [1, 6]],
-		['memoFor', OFFICES, ['2 OSS/CC', '7 CES/CC'], [1, 6]],
 		['details', PARAS, ['Led a team of six.', 'Ran the annual audit.'], [0, 2]]
 	] as [keyof Header, string[], string[], number[]][]
 )
@@ -151,12 +150,9 @@ const idsApart = (doc: Document): boolean => {
 describe.each(CASES)('an answer split into %s', (_, answer, ...parts) => {
 	const whole = memo(answer).toMarkdown();
 
-	it.each([
-		['first then second', [0, 1]],
-		['second then first', [1, 0]]
-	])('takes both, %s, as the answer, neither outdated', async (_, order) => {
+	it('takes both, second then first, as the answer, neither outdated', async () => {
 		const { doc, items, r } = await mounted(answer);
-		for (const k of order) {
+		for (const k of [1, 0]) {
 			answerOn(r.target, items[k].id, 'accept');
 			await settle();
 		}

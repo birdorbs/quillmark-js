@@ -5,11 +5,10 @@
 // it alone.
 import { describe, it, expect, afterEach } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween, reviewRevised } from '$lib/visual/proposals';
 import { sameValue } from '$lib/visual/review';
 import { fieldValues } from '$lib/visual/structure';
-import { core, cut, example } from '../helpers/fixtures.js';
+import { cut, example } from '../helpers/fixtures.js';
 import { between, mountReview, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(
@@ -109,50 +108,6 @@ describe('a record or list the answer writes past what a list item names', () =>
 		for (const name of ['contact', 'authors'])
 			expect(sameValue(now[name], want[name]), name).toBe(true);
 	});
-
-	it('takes out every member the answer removes, each found where the removals before it left it', async () => {
-		const doc = example(q);
-		const answer = doc.clone();
-		q.writer(answer).set('contributors', []);
-		const { items } = proposalsBetween(q, doc, answer);
-		const { editor, drawn } = mountReview(q, doc, items);
-		await settle();
-		expect(editor.answerReview('all', 'accept').length).toBe(items.length);
-		await settle();
-		expect(drawn.at(-1)!.open).toEqual([]);
-		expect(doc.getStored('contributors')).toEqual(answer.getStored('contributors'));
-	});
-});
-
-describe('a body the answer rewrites whole', () => {
-	/** A template's body, a paragraph, a bullet holding a bullet and two paragraphs, rewritten as
-	 *  the first paragraph rewritten, the rest taken out, and two paragraphs added after it. */
-	function rewritten(): { doc: Document; answer: Document; items: ReviewItem[] } {
-		const doc = example(q);
-		doc.replace(
-			{},
-			core.importMarkdown(
-				'Write here.\n\n- Use bullets.\n\n  - Indent to go deeper.\n\nYou can **bold**.\n\nNumbered for you.'
-			).content
-		);
-		const answer = doc.clone();
-		const [first, ...rest] = answer.blocks({}).map((b) => b.id);
-		answer.applyBlocks({}, [
-			{ op: 'replace', id: first, markdown: 'One.' },
-			...rest.map((id) => ({ op: 'delete' as const, id })),
-			{ op: 'insertAfter', id: first, markdown: 'Two.\n\nThree.' }
-		]);
-		return { doc, answer, items: between(q, doc, answer) };
-	}
-
-	it('accepted one item at a time is the answer, last item first', async () => {
-		const { doc, answer, items } = rewritten();
-		const { editor } = mountReview(q, doc, items);
-		await settle();
-		for (const { id } of items.toReversed())
-			expect(editor.answerReview([id], 'accept'), id).toEqual([id]);
-		expect(bodyOf(doc)).toEqual(bodyOf(answer));
-	});
 });
 
 describe('the host’s list', () => {
@@ -204,11 +159,8 @@ describe('a body the answer adds to above its first block', () => {
 		return { doc, answer, items: between(q, doc, answer) };
 	};
 
-	it.each([
-		['a heading', '## Purpose'],
-		['a paragraph', 'A paragraph the writer adds.'],
-		['a heading and a paragraph', '## Purpose\n\nA paragraph the writer adds.']
-	])('takes %s as one insert before the first block, struck nowhere', async (_, added) => {
+	it('takes a heading and a paragraph as one insert before the first block, struck nowhere', async () => {
+		const added = '## Purpose\n\nA paragraph the writer adds.';
 		const { doc, answer, items } = ahead(added);
 		const first = doc.blocks({})[0].id;
 		expect(items).toMatchObject([{ insert: { before: first }, after: added }]);

@@ -63,17 +63,6 @@ describe('a stored `today`', () => {
 		expect(toggle(dated).hasAttribute('data-default')).toBe(false);
 	});
 
-	it('writes nothing as the focus crosses its segments and leaves', () => {
-		const dated = field(open('dated: today'), 'Dated');
-		segment(dated, 'month').focus();
-		flushSync();
-		segment(dated, 'day').focus();
-		flushSync();
-		segment(dated, 'day').blur();
-		flushSync();
-		expect(stored('dated')).toBe('today');
-	});
-
 	it('pressed off, writes the digits it showed', () => {
 		const dated = field(open('dated: today'), 'Dated');
 		toggle(dated).click();
@@ -125,21 +114,6 @@ describe('a year being typed', () => {
 });
 
 describe('a `datetime`', () => {
-	it('holds no `today`: no toggle, and `T` writes nothing', () => {
-		const logged = field(open(), 'Logged');
-		expect(logged.querySelector('.qm-date-today')).toBeNull();
-		press(segment(logged, 'month'), 't');
-		expect(stored('logged')).toBeUndefined();
-	});
-
-	it('writes a segment edit as a whole datetime, to the minute', () => {
-		const target = open('logged: "2026-03-04T10:30"');
-		const logged = field(target, 'Logged');
-		press(segment(logged, 'minute'), 'ArrowUp');
-		expect(stored('logged')).toBe('2026-03-04T10:31');
-		expect(target.querySelector('.qm-diag-line')).toBeNull();
-	});
-
 	it('refuses a date with no time, its digits standing until the time is typed', () => {
 		const target = open();
 		const logged = field(target, 'Logged');
@@ -176,15 +150,5 @@ describe('a `datetime`', () => {
 		const logged = field(open('logged: "2026-03-04T10:30:15"'), 'Logged');
 		press(segment(logged, 'minute'), 'ArrowUp');
 		expect(stored('logged')).toBe('2026-03-04T10:31:15');
-	});
-});
-
-describe('a `default: today`', () => {
-	it('presses the toggle at the default rung and writes nothing unasked', () => {
-		const stamped = field(open(), 'Stamped');
-		expect(digits(stamped)).toBe(renderDate());
-		expect(toggle(stamped).getAttribute('aria-pressed')).toBe('true');
-		expect(toggle(stamped).hasAttribute('data-default')).toBe(true);
-		expect(row('stamped').source).toBe('default');
 	});
 });

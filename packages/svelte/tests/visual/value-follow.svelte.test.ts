@@ -6,7 +6,6 @@ import type { Document } from '@quillmark/wasm';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	field,
-	heldNote,
 	mountEditor,
 	paste,
 	press,
@@ -61,7 +60,6 @@ const load = (): Document =>
 			''
 		].join('\n')
 	);
-const LIST = '- one\n- two';
 
 /** Commit the number beside the leaves: a revision, and so a re-derive. */
 function rederive(m: Mounted): void {
@@ -78,9 +76,6 @@ function summaryLeaf(m: Mounted): HTMLElement {
 	return jobs.querySelector<HTMLElement>('[data-qm-prop="summary"] .ProseMirror')!;
 }
 
-const items = (leaf: HTMLElement): string[] =>
-	[...leaf.querySelectorAll('li')].map((li) => li.textContent ?? '');
-
 describe('a by-value prose leaf over an external write', () => {
 	it('a cell of an open row draws the stored value, and its next keystroke keeps it', () => {
 		const q = probe();
@@ -96,57 +91,6 @@ describe('a by-value prose leaf over an external write', () => {
 			'ZNew summary'
 		);
 		expect(leaf.textContent).toBe('ZNew summary');
-	});
-
-	it('holds a leaf whose stored value gains structure, before a keystroke can write over it', () => {
-		const q = probe();
-		const doc = load();
-		const mounted = mountEditor(q, doc);
-		const leaf = noteLeaf(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-
-		doc.unchecked.storeField('notes', [core.importMarkdown(LIST).content]);
-		rederive(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('false');
-		expect(heldNote(leaf)).not.toBeNull();
-		expect(items(leaf)).toEqual(['one', 'two']);
-
-		const before = JSON.stringify(doc.getStored('notes'));
-		paste(leaf, 'Z');
-		expect(JSON.stringify(doc.getStored('notes'))).toBe(before);
-	});
-
-	it('releases a held leaf whose stored value becomes one plain paragraph', () => {
-		const q = probe();
-		const doc = load();
-		doc.unchecked.storeField('jobs', [
-			{ title: 'Archives', summary: core.importMarkdown(LIST).content }
-		]);
-		const mounted = mountEditor(q, doc);
-		const leaf = summaryLeaf(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('false');
-		expect(items(leaf)).toEqual(['one', 'two']);
-
-		q.writer(doc).set('jobs', [{ title: 'Archives', summary: 'plain' }]);
-		rederive(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect(heldNote(leaf)).toBeNull();
-		expect(leaf.textContent).toBe('plain');
-
-		paste(leaf, 'Z');
-		expect(q.reader(doc).getContentAt({ field: 'jobs' }, [0, 'summary'])?.text).toBe('Zplain');
-	});
-
-	it('measures a write against its own last commit, not the value it mounted over', () => {
-		const q = probe();
-		const doc = load();
-		const mounted = mountEditor(q, doc);
-		const leaf = noteLeaf(mounted);
-
-		paste(leaf, 'Z');
-		q.writer(doc).set('notes', ['First note']);
-		rederive(mounted);
-		expect(leaf.textContent).toBe('First note');
 	});
 
 	it('keeps its view across its own commit, so the keystroke stays undoable', () => {

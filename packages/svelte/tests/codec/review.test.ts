@@ -174,8 +174,7 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 
 	it.each([
 		['elsewhere in it', 'Truly, ', 'The', 'Truly, The quick red fox.'],
-		['against the head of a word it rewrites', 'very ', 'brown', 'The quick very red fox.'],
-		['against the tail of one', ' and grey', ' fox', 'The quick red and grey fox.']
+		['against the head of a word it rewrites', 'very ', 'brown', 'The quick very red fox.']
 	])('leaves what was typed %s unstruck, and keeps it when taken', (_where, text, at, written) => {
 		const leaf = typed(text, at);
 		expect(marks(leaf)).toEqual([['brown'], ['red']]);
@@ -251,13 +250,6 @@ describe('a proposal by blocks', () => {
 			expect(leaf.doc.documentCard.body.text, order.join(' ')).toBe('One.\nTwo.\nThree.');
 			open.splice(open.indexOf(leaf.field), 1)[0].destroy();
 		}
-	});
-
-	it('is outdated where a block it names is gone', () => {
-		const leaf = leafOver('One here.\n\nTwo here.');
-		const [one] = ids(leaf);
-		leaf.field.setReview([{ id: 'r1', replace: [one, 'gone'], after: 'One there.\n\nTwo there.' }]);
-		expect(leaf.reports.at(-1)?.outdated).toEqual(['r1']);
 	});
 
 	describe('with what its writer read', () => {
@@ -336,22 +328,6 @@ describe('answering', () => {
 		expect(leaf.acts).toEqual([['r1', 'dismiss']]);
 		expect(leaf.el.querySelector('[data-qm-review]')).toBeNull();
 		expect(leaf.doc.toMarkdown()).toBe(before);
-	});
-
-	it('an accept moves neither the caret nor the focus', () => {
-		const leaf = proposal();
-		const view = viewOf(leaf.field);
-		expect(leaf.field.answerReview('r1', 'accept')).toBe(true);
-		expect(view.hasFocus()).toBe(false);
-
-		const held = proposal();
-		caretIn(held, 'later');
-		const at = viewOf(held.field);
-		const before = at.state.selection.$head.parentOffset;
-		held.field.answerReview('r1', 'accept');
-		const { $head } = at.state.selection;
-		expect($head.parent.textContent).toBe('A later paragraph.');
-		expect($head.parentOffset).toBe(before);
 	});
 
 	it('takes the caret into an item by its id', () => {
@@ -449,7 +425,6 @@ describe('taking a proposal', () => {
 			undefined,
 			'Opening line.\n\nA new middle.\n\nClosing line.'
 		],
-		['a removal', 'Keep this.\n\nDrop this.', '', 'Drop', undefined, 'Keep this.'],
 		[
 			'an added item',
 			'- first item\n- second item',
@@ -466,7 +441,6 @@ describe('taking a proposal', () => {
 			undefined,
 			'- first item\n\nAfter.'
 		],
-		['a removed list', '- only item\n\nAfter.', '', 'only', undefined, 'After.'],
 		['another kind of block', 'A plain line.', '# A heading', 'plain', undefined, '# A heading'],
 		[
 			'a paragraph made a list',

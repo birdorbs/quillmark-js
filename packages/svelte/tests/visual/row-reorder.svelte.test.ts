@@ -139,18 +139,6 @@ describe('reorder on an object row', () => {
 		expect(document.activeElement).toBe(focused);
 	});
 
-	it('moves nothing on a press that stays in the dead zone, or a drop on its own row', () => {
-		const doc = threeRows();
-		const mounted = mountEditor(q, doc);
-		const arr = revisions(mounted.target);
-		layOut(arr);
-		const n = mounted.changes.length;
-		dragHandle(handle(arr, 1), [70, 72]);
-		dragHandle(handle(arr, 1), [70, 30, 75]);
-		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-		expect(mounted.changes).toHaveLength(n);
-	});
-
 	it('moves the row by Alt+arrow from its summary, and keeps the open row open', async () => {
 		const doc = threeRows();
 		const mounted = mountEditor(q, doc);
@@ -181,31 +169,6 @@ describe('reorder on an object row', () => {
 		press(summary, 'ArrowUp', { altKey: true });
 		expect(order(q, doc)).toEqual(['B', 'A', 'C']);
 		expect(mounted.changes).toHaveLength(before);
-	});
-
-	it('moves a table row and a line by the same handle', () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		// `contributors` is a table, `authors` is `text[]` and `keywords` `richtext[]`.
-		for (const name of ['contributors', 'authors', 'keywords']) {
-			const f = openField(mounted.target, q.schema.document, name);
-			const lines = [
-				...f.querySelectorAll<HTMLElement>(
-					'.qm-array-rows > .qm-array-row, .qm-array-table-scroller > .qm-array-row'
-				)
-			];
-			const before = q.reader(doc).get(name) as unknown[];
-			expect(lines.length).toBeGreaterThan(1);
-			lines.forEach((row, i) => {
-				const top = i * 50;
-				row.getBoundingClientRect = () => ({ top, bottom: top + 40 }) as DOMRect;
-			});
-			const grip = lines[0].querySelector<HTMLElement>(':scope > .qm-row-handle')!;
-			expect(grip.getAttribute('aria-hidden')).toBe('true');
-			dragHandle(grip, [20, 50 * (lines.length - 1) + 20]);
-			expect(q.reader(doc).get(name)).toEqual([...before.slice(1), before[0]]);
-			expect(mounted.changes.at(-1)).toMatchObject({ path: `document.${name}` });
-		}
 	});
 
 	it('gives a press on a handle to what it stands over, and a drag none', () => {

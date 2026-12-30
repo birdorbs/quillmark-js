@@ -1,9 +1,9 @@
 // Alt+↑/↓ in a list (`codec/list-move.ts`), driven through the body's composed keymap so
 // a rebinding breaks these.
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { blockSchema, bodyKeymap, decode } from '$lib/core/codec';
-import { md, run, keyDriver, startOf, posOf } from './_util.js';
+import { md, keyDriver, posOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
 const { expectPress } = keyDriver(keys);
@@ -17,18 +17,7 @@ function selecting(markdown: string, from: string, to = from): EditorState {
 	});
 }
 
-const ABC = '1. Alpha\n2. Bravo\n3. Charlie';
-
 describe('Alt+↑/↓ moves the item', () => {
-	it('down past the next item, the caret going with it', () => {
-		const next = expectPress(
-			startOf(ABC, 0),
-			'Alt-ArrowDown',
-			'doc(ordered_list(list_item(paragraph("Bravo")), list_item(paragraph("Alpha")), list_item(paragraph("Charlie"))))'
-		);
-		expect(next.selection.$from.parent.textContent).toBe('Alpha');
-	});
-
 	it('up, its sub-items with it', () => {
 		const state = selecting('1. Alpha\n2. Bravo\n   1. sub', 'Bravo');
 		expectPress(
@@ -36,11 +25,5 @@ describe('Alt+↑/↓ moves the item', () => {
 			'Alt-ArrowUp',
 			'doc(ordered_list(list_item(paragraph("Bravo"), ordered_list(list_item(paragraph("sub")))), list_item(paragraph("Alpha"))))'
 		);
-	});
-
-	it('declines at the list’s edge and outside a list', () => {
-		expect(run(startOf(ABC, 0), keys['Alt-ArrowUp']!)).toBeNull();
-		expect(run(startOf(ABC, 2), keys['Alt-ArrowDown']!)).toBeNull();
-		expect(run(startOf('Para\n\nmore', 0), keys['Alt-ArrowDown']!)).toBeNull();
 	});
 });

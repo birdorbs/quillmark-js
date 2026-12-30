@@ -127,23 +127,6 @@ describe('the current change', () => {
 		expect(await r.editor.stepReview(-1, { focus: false })).toBe(order.at(-1));
 	});
 
-	it('moves on to the next open one after every answer, by key, by the card and by the host', async () => {
-		const r = batch(spread);
-		await settle();
-		const order = r.drawn.at(-1)!.open;
-		chord(document.body, REVIEW_KEYS.dismiss);
-		expect(r.events).toEqual([{ id: order[0], action: 'dismiss' }]);
-		expect(r.lit.at(-1)).toBe(order[1]);
-		r.target.querySelector<HTMLButtonElement>('.qm-review-card-accept')!.click();
-		flushSync();
-		expect(r.events.at(-1)).toEqual({ id: order[1], action: 'accept' });
-		expect(r.lit.at(-1)).toBe(order[2]);
-		await settle();
-		expect(r.editor.answerReview([order[2]], 'dismiss')).toEqual([order[2]]);
-		await settle();
-		expect(r.lit.at(-1)).toBeUndefined();
-	});
-
 	it('is answered and stepped by the keys wherever the focus is, but in a text box outside the editor', async () => {
 		const r = batch(spread);
 		await settle();

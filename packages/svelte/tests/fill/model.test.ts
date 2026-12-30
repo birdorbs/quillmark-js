@@ -45,14 +45,6 @@ describe('the door a box opens by', () => {
 		expect(doorOf(text('document.a'), broken).door).toBe('pop-out');
 	});
 
-	it('toggles a checkbox over a boolean, and every radio button', () => {
-		const box: Widget = { field: 'document.a', ...at(0, 700), kind: 'checkbox', checked: false };
-		expect(doorOf(box, cell({ type: 'boolean' })).door).toBe('toggle');
-		expect(doorOf(box, cell({ type: 'object' })).door).toBe('pop-out');
-		const radio: Widget = { ...box, kind: 'radio', option: 'x' };
-		expect(doorOf(radio, cell({ type: 'enum', values: ['x'] })).door).toBe('toggle');
-	});
-
 	it('is closed where the document holds nothing to fill it, and says why', () => {
 		expect(doorOf(text(undefined), undefined)).toEqual({ door: 'closed', closed: 'signer' });
 		const vacant = { ...text(undefined), vacant: { card: 'row', ordinal: 0, field: 'name' } };

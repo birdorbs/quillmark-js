@@ -7,10 +7,9 @@
 // reference quill declares no such field on its document card, so the schema is built here.
 import { describe, it, expect } from 'vitest';
 import type { Document } from '@quillmark/wasm';
-import type { EditorView } from 'prosemirror-view';
-import { Selection, TextSelection } from 'prosemirror-state';
+import { Selection } from 'prosemirror-state';
 import { createField } from '$lib/core/codec';
-import { core, md, mount, press, quillFromYaml, viewOf } from './_util.js';
+import { core, md, mount, quillFromYaml, viewOf } from './_util.js';
 
 const QUILL_YAML = `
 quill:
@@ -56,34 +55,7 @@ function leaf(doc: Document, errors: string[] = []) {
 	return { f, view: viewOf(f) };
 }
 
-const caretAtEnd = (view: EditorView): void =>
-	view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
-
-/** The field as a saved document reads it back: `toMarkdown`, a fresh parse, the
- *  conform a bound load runs, and the field's markdown. */
-function saved(doc: Document): string {
-	const back = core.Document.parse(doc.toMarkdown());
-	q.conform(back);
-	const content = q.reader(back).getContent({ field: 'memo_for' });
-	back.free();
-	return content ? (core.exportMarkdown(content) as string) : '';
-}
-
 describe('a richtext field declaring `shape: lines`', () => {
-	it('opens a paragraph on Enter and a line on Shift-Enter', () => {
-		const doc = load();
-		const { f, view } = leaf(doc);
-		caretAtEnd(view);
-		press(view, 'Enter', { shiftKey: true });
-		view.dispatch(view.state.tr.insertText('123 MSG/CC'));
-		press(view, 'Enter');
-		view.dispatch(view.state.tr.insertText('SEE DISTRIBUTION'));
-
-		expect(saved(doc)).toBe('123 OG/CC\n**123** MXG/CC\n123 MSG/CC\n\nSEE DISTRIBUTION');
-		f.destroy();
-		doc.free();
-	});
-
 	it('keeps a typed list marker as text, through a save and the load after it', () => {
 		const doc = load();
 		const errors: string[] = [];

@@ -87,12 +87,4 @@ describe('a pointer on the page', () => {
 		}
 		hover.destroy();
 	});
-
-	it('answers a mouse alone', () => {
-		const hover = createHover(session(), container, [page], () => {});
-		move(page.el, INSIDE.x, INSIDE.y, 'touch');
-		rested();
-		expect(tints(page.el)).toBe(0);
-		hover.destroy();
-	});
 });

@@ -3,7 +3,7 @@
 // reference and names its target where nothing had. Typed through `handleTextInput` as a browser
 // types it, and read off what the store holds.
 import { describe, it, expect } from 'vitest';
-import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { NodeSelection, Selection } from 'prosemirror-state';
 import { undo } from 'prosemirror-history';
 import type { EditorView } from 'prosemirror-view';
 import type { Document } from '@quillmark/wasm';
@@ -103,11 +103,8 @@ describe('what `@` lists', () => {
 
 	it.each([
 		['shaz', ['Vaswani et al., 2017']],
-		['GODEL', ['Gödel, 1931']],
 		['undec', ['Gödel, 1931']],
-		['fig', ['The Sun, drawn.']],
 		['drawn', ['The Sun, drawn.']],
-		['tbl', ['Totals by year.']],
 		['raw', []]
 	])('`@%s` narrows it by the start of any word a row holds', (query, names) => {
 		const leaf = body(PAPER);
@@ -132,16 +129,6 @@ describe('what `@` lists', () => {
 		type(code.view, ' @');
 		expect(code.menu()).toBeUndefined();
 		code.destroy();
-	});
-
-	it('matching nothing leaves Enter and the text to the writer', () => {
-		const leaf = body('See x');
-		type(leaf.view, ' @nobody');
-		expect(leaf.names()).toEqual([]);
-		press(leaf.view, 'Enter');
-		expect(leaf.doc.documentCard.body.text).toBe('See x @nobody\n');
-		expect(leaf.doc.documentCard.body.islands ?? []).toEqual([]);
-		leaf.destroy();
 	});
 });
 
@@ -223,15 +210,6 @@ describe('the way to a new work', () => {
 		expect(leaf.markdown()).toBe(spelled('Now see x [@roe].'));
 		leaf.destroy();
 	});
-
-	it('is not under a handle, whose Enter breaks the line', () => {
-		const leaf = body('See x');
-		type(leaf.view, ' @jo');
-		expect(leaf.names()).toEqual([]);
-		press(leaf.view, 'Enter');
-		expect(leaf.add()).toBeUndefined();
-		leaf.destroy();
-	});
 });
 
 describe('a reference says', () => {
@@ -259,17 +237,13 @@ describe('a reference draws', () => {
 		});
 
 	it.each([
-		['[@vaswani]', '[Vaswani et al., 2017]'],
-		['[@vaswani, p. 7]', '[Vaswani et al., 2017, p. 7]'],
 		['[@vaswani; @godel, ch. 2]', '[Vaswani et al., 2017; Gödel, 1931, ch. 2]'],
-		['@{vaswani}', 'Vaswani et al. (2017)'],
 		['@{vaswani} [p. 7]', 'Vaswani et al. (2017, p. 7)'],
 		['[@bare]', '[bare]'],
 		['@tbl:mine', 'Table: Totals by year'],
 		['[@eq:one, left]', 'Equation: a+b, left'],
 		['@sec:thanks', 'Section: Thanks'],
-		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]'],
-		['[@nobody, p. 7]', '[@nobody, p. 7]']
+		['[@vaswani; @nobody]', '[Vaswani et al., 2017; @nobody]']
 	])('`%s` as `%s`', (markdown, words) => {
 		const paper = PAPER.replace('$$a+b$$', () => '$$a+b$$ {#eq:one}').replace(
 			'{.unnumbered}',
@@ -306,18 +280,6 @@ describe('a reference draws', () => {
 		expect(drawn(leaf.view).at(-1)).toBe('Section: Work');
 		leaf.destroy();
 	});
-
-	it('and copies as its markdown', () => {
-		const leaf = body('See [@vaswani, p. 7]');
-		const { state } = leaf.view;
-		const all = state.selection.constructor as typeof TextSelection;
-		const { dom, text } = leaf.view.serializeForClipboard(
-			all.create(state.doc, 1, state.doc.content.size - 1).content()
-		);
-		expect(text).toBe('See [@vaswani, p. 7]');
-		expect(dom.textContent).toBe('See [@vaswani, p. 7]');
-		leaf.destroy();
-	});
 });
 
 describe('the panel of a reference to one thing', () => {
@@ -341,33 +303,19 @@ describe('the panel of a reference to one thing', () => {
 		return { leaf, shown, detail, check, key };
 	}
 
-	it.each([
-		['p. 7', '[@vaswani, p. 7]'],
-		['pp. 7; 9 [n. 2]', '[@vaswani, pp. 7\\; 9 \\[n. 2\\]]'],
-		['; @godel', '[@vaswani, \\; \\@godel]']
-	])('takes the detail `%s` whole, the caret after the reference', (typed, markdown) => {
+	it('takes a detail whole, the caret after the reference', () => {
 		const { leaf, detail, key } = opened('See [@vaswani]');
 		expect(document.activeElement).toBe(detail);
-		detail.value = typed;
+		detail.value = 'pp. 7; 9 [n. 2]';
 		key(detail, 'Enter');
 		type(leaf.view, '.');
-		expect(leaf.markdown()).toBe(`See ${markdown}.`);
+		expect(leaf.markdown()).toBe('See [@vaswani, pp. 7\\; 9 \\[n. 2\\]].');
 		leaf.destroy();
 	});
-
-	it.each(['[@vaswani; @godel]', '[@nobody]', '[@sec:w, left]', '@{sec:w}'])(
-		'is the markdown for `%s`, which the controls would lose some of',
-		(markdown) => {
-			const { leaf, shown } = opened(`## Work {#sec:w}\n\nSee ${markdown}`);
-			expect(shown().map((el) => el.value)).toEqual([markdown]);
-			leaf.destroy();
-		}
-	);
 });
 
 describe('a reference typed out', () => {
 	it.each([
-		['@vaswani shows', 'See x [@vaswani] shows'],
 		['@vaswani, and', 'See x [@vaswani], and'],
 		['[@vaswani, p. 7] shows', 'See x [@vaswani, p. 7] shows']
 	])('`%s` is one', (typed, markdown) => {

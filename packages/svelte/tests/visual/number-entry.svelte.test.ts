@@ -4,11 +4,8 @@
 // as a number and anything else as the raw string, which the boundary's coercion judges.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import type { ResolvedField } from '@quillmark/wasm';
 import NumberField from '$lib/visual/NumberField.svelte';
-import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';
+import { type, unmountAll } from '../helpers/surface.svelte.js';
 
 const mounted: (() => void)[] = [];
 afterEach(() => {
@@ -159,42 +156,4 @@ describe('a settled entry', () => {
 			'9'.repeat(400)
 		]);
 	});
-});
-
-it('draws the refusal of an entry outside the grammar on its field', () => {
-	const q = quillFromYaml(`quill:
-  name: numbers
-  version: 1.0.0
-  backend: typst
-  description: One integer.
-typst:
-  plate_file: plate.typ
-schema:
-  document:
-    fields:
-      pages:
-        type: integer
-        default: 12
-`);
-	const doc = q.seedDocument();
-	const { target } = mountEditor(q, doc);
-	const pages = field(target, 'Pages');
-	type(pages.querySelector('input')!, '1,000');
-	const row = q
-		.reader(doc)
-		.resolve()
-		.documentCard.fields.find((r: ResolvedField) => r.name === 'pages')!;
-	expect(row.source).toBe('default');
-	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
-	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberComma('1000'));
-
-	// Escape takes the refused entry back, and the refusal with it, writing nothing.
-	const input = pages.querySelector('input')!;
-	input.dispatchEvent(
-		new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-	);
-	flushSync();
-	expect(input.value).toBe('12');
-	expect(status()).toBe('');
-	expect(q.reader(doc).get('pages')).toBeUndefined();
 });

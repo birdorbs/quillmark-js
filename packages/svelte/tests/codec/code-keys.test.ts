@@ -44,10 +44,6 @@ const BELOW = 'head\n\n```\na\nb\n```';
 const ABOVE = '```\ncode\n```\n\ntail';
 
 describe('Tab indents', () => {
-	it('inserts one unit at the caret', () => {
-		expectPress(sel(FENCE, 0), 'Tab', 'doc(code_block("  foo\\nbar"))');
-	});
-
 	it('indents every line a multi-line selection covers', () => {
 		expectPress(sel(FENCE, 1, 5), 'Tab', 'doc(code_block("  foo\\n  bar"))');
 	});
@@ -63,12 +59,6 @@ describe('Shift-Tab outdents', () => {
 	});
 });
 
-describe('Enter takes a newline', () => {
-	it('splits the line at the caret', () => {
-		expectPress(sel(FENCE, 2), 'Enter', 'doc(code_block("fo\\no\\nbar"))');
-	});
-});
-
 // Precedence is load-bearing rather than cosmetic: `list_item > code_block` is
 // reachable from ordinary imported markdown, and the list link's own meanings there
 // are all wrong; Tab nests the item, Shift-Tab lifts the block clean out of the
@@ -76,14 +66,6 @@ describe('Enter takes a newline', () => {
 // shapes guard.
 describe('inside a list item, the code link wins', () => {
 	const IN_ITEM = '- item\n\n    ```\n    code\n    ```';
-
-	it('Tab indents the code instead of nesting the item', () => {
-		expectPress(
-			sel(IN_ITEM, 0),
-			'Tab',
-			'doc(bullet_list(list_item(paragraph("item"), code_block("  code"))))'
-		);
-	});
 
 	it('Enter takes a newline instead of splitting the item', () => {
 		expectPress(

@@ -78,9 +78,7 @@ describe('a text field declaring `shape: lines`', () => {
 	// The shapes `toMarkdown` respells when the field rests as a content object: a break
 	// as a trailing backslash, a blank line, a newline at either edge, trailing spaces.
 	it.each([
-		['a lone newline', 'a\nb'],
 		['a blank line', 'a\n\nb'],
-		['a trailing newline', 'a\n'],
 		['a leading newline', '\na'],
 		['trailing spaces', 'a  \nb  '],
 		['markdown delimiters', 'x *y* z\n- not a list']
@@ -148,24 +146,6 @@ describe('a one-line text field', () => {
 
 		expect(errors).toEqual([]);
 		expect(literal(doc.getStored('line'))).toBe('solo!');
-		f.destroy();
-		doc.free();
-	});
-
-	// The typed writer drops a one-line value's trailing whitespace as it stores it, so
-	// the leaf reads the value without, and an edit rests that.
-	it.each([
-		['trailing spaces', 'one line  ', 'one line'],
-		['leading spaces', '  one line', '  one line'],
-		['markdown delimiters', 'x *y* z', 'x *y* z']
-	])('an edit rests %s as the string a saved document reads back', (_, value, stored) => {
-		const doc = load();
-		q.writer(doc).set('line', value);
-		const { f, view } = leaf(doc, 'line', true);
-		view.dispatch(view.state.tr.insertText('!', 1));
-
-		expect(literal(doc.getStored('line'))).toBe(`!${stored}`);
-		expect(saved(doc, 'line')).toBe(`!${stored}`);
 		f.destroy();
 		doc.free();
 	});

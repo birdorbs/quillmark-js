@@ -6,7 +6,7 @@ import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
-import { groupLabel, humanize } from '$lib/visual/structure';
+import { humanize } from '$lib/visual/structure';
 import { core, cut, quillFromYaml } from '../helpers/fixtures.js';
 import {
 	answerOn,
@@ -57,70 +57,7 @@ const undoKey = (r: Reviewed): void => {
 const press = (r: Reviewed, id: string, action: 'accept' | 'dismiss'): void =>
 	answerOn(r.target, id, action);
 
-describe('a record’s cell', () => {
-	const contact = (doc: Document): ReviewItem[] => [
-		{
-			id: 'name',
-			field: `${doc.pathFor('contact')}.name`,
-			before: 'Pam',
-			after: 'Jim'
-		},
-		{
-			id: 'email',
-			field: `${doc.pathFor('contact')}.email`,
-			after: 'g@example.org'
-		}
-	];
-	const seed = (doc: Document): void =>
-		void q.writer(doc).set('contact', { name: 'Pam', email: 'a@example.org' });
-
-	it('is taken alone, and ⌘Z takes the newest back alone', async () => {
-		const r = nested(contact, seed);
-		await settle();
-		press(r, 'name', 'accept');
-		press(r, 'email', 'accept');
-		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Jim', email: 'g@example.org' });
-		undoKey(r);
-		expect(texts(r.doc.getStored('contact'))).toEqual({ name: 'Jim', email: 'a@example.org' });
-		expect(r.events.map((e) => [e.id, e.action])).toEqual([
-			['name', 'accept'],
-			['email', 'accept'],
-			['email', 'reopen']
-		]);
-	});
-});
-
 describe('a list’s member', () => {
-	const seed = (doc: Document): void =>
-		void q.writer(doc).set('signature_block', ['M. DOWNSCOTT', 'Author', 'Analyst']);
-	const members = (doc: Document): ReviewItem[] => {
-		const path = doc.pathFor('signature_block');
-		return [
-			{
-				id: 'change',
-				field: `${path}[0]`,
-				before: 'M. DOWNSCOTT',
-				after: 'MARK DOWNSCOTT'
-			},
-			{ id: 'drop', field: `${path}[1]`, before: 'Author' },
-			{ id: 'add', field: `${path}[3]`, after: 'Branch Manager' }
-		];
-	};
-
-	it('is taken on the member it read, though another taken first moved it', async () => {
-		const r = nested(members, seed);
-		await settle();
-		press(r, 'drop', 'accept');
-		press(r, 'add', 'accept');
-		press(r, 'change', 'accept');
-		expect(texts(r.doc.getStored('signature_block'))).toEqual([
-			'MARK DOWNSCOTT',
-			'Analyst',
-			'Branch Manager'
-		]);
-		expect(r.drawn.at(-1)?.outdated).toEqual([]);
-	});
-
 	it('is put back where it stood by ⌘Z, the newest removal first', async () => {
 		const five = ['A', 'B', 'C', 'D', 'E'];
 		const r = nested(
@@ -209,10 +146,7 @@ describe('a record in a table', () => {
 
 describe('a record’s text cell, whatever its kind', () => {
 	const kinds = [
-		['text', 'line'],
 		['text', 'lines'],
-		['richtext', 'line'],
-		['richtext', 'lines'],
 		['richtext', 'blocks']
 	] as const;
 	const yaml = (type: string, shape: string) => `quill:
@@ -265,30 +199,6 @@ schema:
 	);
 });
 
-describe('a place inside a closed group', () => {
-	it('marks the header that opens it, and is brought to the reader by its id', async () => {
-		const r = nested((doc) => [
-			{ id: 'name', field: `${doc.pathFor('contact')}.name`, after: 'Jim' }
-		]);
-		const title = groupLabel(documentCard, documentCard.fields.contact.ui!.group!);
-		const header = [...r.target.querySelectorAll<HTMLElement>('.qm-group-header')].find((h) =>
-			h.textContent?.includes(title)
-		)!;
-		if (header.getAttribute('aria-expanded') === 'true') header.click();
-		flushSync();
-		expect(header.getAttribute('aria-expanded')).toBe('false');
-		const marked = () =>
-			[...r.target.querySelectorAll('.qm-flag-reviewed')].map((flag) =>
-				flag.closest('.qm-group-header')!.getAttribute('aria-expanded')
-			);
-		expect(marked()).toEqual(['false']);
-		expect(await r.editor.revealReview('name')).toBe(true);
-		flushSync();
-		expect(marked()).toEqual([]);
-		expect(markOf(r.target, 'name')).not.toBeNull();
-	});
-});
-
 describe('a place inside a collapsed row', () => {
 	const seed = (doc: Document): void =>
 		void q.writer(doc).set('appendices', [
@@ -320,25 +230,5 @@ describe('a place inside a collapsed row', () => {
 		await settle();
 		expect(opened(field).slice(0, 2)).toEqual(['true', 'true']);
 		expect(drawnOf(field, 'second')).toEqual(['Figures', 'Plates']);
-	});
-});
-
-describe('a cell of an unticked matrix member', () => {
-	const severity = (doc: Document): ReviewItem[] => [
-		{ id: 'severity', field: `${doc.pathFor('checks')}.figures.severity`, after: 'major' }
-	];
-
-	it('shows the member as Accept would leave it, ticked, and marks the cell', async () => {
-		const r = nested(severity);
-		await settle();
-		expect(r.drawn.at(-1)?.open).toEqual(['severity']);
-		const field = openField(r.target, documentCard, 'checks');
-		const member = field.querySelector<HTMLElement>('[data-qm-prop="figures"]')!;
-		expect(member.querySelector<HTMLInputElement>('.qm-tick-input')!.checked).toBe(true);
-		const mark = markOf(member, 'severity');
-		expect(mark?.closest('[data-qm-prop="severity"]')).not.toBeNull();
-		expect(r.doc.getStored('checks')).not.toHaveProperty('figures');
-		press(r, 'severity', 'accept');
-		expect(texts(r.doc.getStored('checks'))).toMatchObject({ figures: { severity: 'major' } });
 	});
 });

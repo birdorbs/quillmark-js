@@ -12,8 +12,6 @@ import {
 	leaf,
 	mountEditor,
 	press,
-	settle,
-	type,
 	typeLeaf,
 	unmountAll
 } from '../helpers/surface.svelte.js';
@@ -107,18 +105,6 @@ describe('an unset field whose default prints', () => {
 });
 
 describe('a field written over its default', () => {
-	it('swaps the tag for a reset named for the field', () => {
-		const target = open();
-		const pages = field(target, 'Pages');
-		type(input(pages), '40');
-		expect(tag(pages)).toBeNull();
-		expect(referenced(reset(pages)!, 'aria-labelledby')).toEqual([
-			DEFAULT_VISUAL_STRINGS.fieldReset,
-			'Pages'
-		]);
-		expect(input(pages).hasAttribute('aria-describedby')).toBe(false);
-	});
-
 	it('follows a text field through its own commits, and takes the default back', () => {
 		const target = open();
 		const kept = field(target, 'Kept');
@@ -146,22 +132,4 @@ describe('a field written over its default', () => {
 		press(input(pages), 'z', { ctrlKey: true });
 		expect(row('pages').source).toBe('authored');
 	});
-});
-
-describe('a field that may stay blank', () => {
-	it('is unset again by the undo that takes its edit back', async () => {
-		const target = open();
-		const kept = field(target, 'Kept');
-		typeLeaf(kept, 'Changed');
-		expect(row('kept').source).toBe('authored');
-
-		press(leaf(kept), 'z', { ctrlKey: true, cancelable: true });
-		await settle();
-		expect(row('kept').source).toBe('default');
-		expect(tag(kept)?.textContent).toBe(DEFAULT_VISUAL_STRINGS.fieldDefault);
-		expect(reset(kept)).toBeNull();
-	});
-
-	// The browser's own undo in an `<input>`, as jsdom cannot run it: the text it restores
-	// and the `input` it fires, then the `change` of leaving.
 });

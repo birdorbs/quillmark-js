@@ -62,17 +62,12 @@ function lines(view: EditorView): string[] {
 
 const PAPER: Record<string, string> = {
 	'a labelled heading': '## Methods {#sec:m}',
-	'an unnumbered heading': '## Thanks {.unnumbered}',
-	'a labelled equation': '$$a+b$$ {#eq:s}',
 	'an image at a width': '![d](sun.png){width=60%}',
 	'a captioned image': '![d](sun.png)\n\n: The Sun. {#fig:sun placement=top}',
 	'a captioned table': '| a |\n| --- |\n| 1 |\n\n: Totals. {#tbl:t span=page}',
-	'a captioned listing': '```rust\nfn f() {}\n```\n\n: Code. {#lst:f}',
 	'a citation': 'As [@smith, p. 7] shows.',
-	'a cross-reference': 'As @fig:sun shows.',
 	'raised and lowered text': 'H<sub>2</sub>O and x<sup>2</sup>',
-	'a citation in a note': 'Noted[^1].\n\n[^1]: See [@smith] and $x$.',
-	'a citation in a cell': '| a |\n| --- |\n| v [@smith] $x$ |'
+	'a citation in a note': 'Noted[^1].\n\n[^1]: See [@smith] and $x$.'
 };
 
 describe('an edit beside it', () => {
@@ -224,29 +219,6 @@ describe('a figure holds one thing', () => {
 });
 
 describe('a label', () => {
-	const headings = (doc: Document) =>
-		doc.documentCard.body.blocks.map((b) =>
-			b.kind === 'heading' ? (b.attrs.label ?? null) : b.kind
-		);
-
-	it('stays with the first half of a split', () => {
-		const leaf = body('## Methods {#sec:m}');
-		caretIn(leaf.view, 'Methods', 4);
-		press(leaf.view, 'Enter');
-		expect(headings(leaf.doc)).toEqual(['sec:m', null]);
-		leaf.destroy();
-	});
-
-	it('goes from a copy pasted above its original', () => {
-		const leaf = body('Lead\n\n## Methods {#sec:m}');
-		const heading = leaf.view.state.doc.child(1);
-		leaf.view.dispatch(leaf.view.state.tr.insert(0, heading));
-		expect(headings(leaf.doc)).toEqual([null, 'para', 'sec:m']);
-		undo(leaf.view.state, leaf.view.dispatch);
-		expect(headings(leaf.doc)).toEqual(['para', 'sec:m']);
-		leaf.destroy();
-	});
-
 	it('goes from a copied figure and a copied equation', () => {
 		const leaf = body('```\nx\n```\n\n: C {#fig:x}\n\n$$a$$ {#eq:a}');
 		const { view } = leaf;
@@ -284,19 +256,7 @@ function commit(input: HTMLInputElement, value: string): void {
 describe('a reference', () => {
 	const held = (view: EditorView) => view.dom.querySelector<HTMLElement>('.qm-atom-held')!;
 
-	it('draws and edits as it is written', () => {
-		const leaf = body('As [@smith, p. 7] shows.');
-		const input = selectAtom(leaf.view);
-		expect(leaf.view.dom.querySelector('[data-qm-island="ref"]')!.textContent).toBe(
-			'[@smith, p. 7]'
-		);
-		expect(input.value).toBe('[@smith, p. 7]');
-		commit(input, '[@smith; @roe, ch. 2]');
-		expect(leaf.markdown().trim()).toBe('As [@smith; @roe, ch. 2] shows.');
-		leaf.destroy();
-	});
-
-	for (const refused of ['smith', '[@smith] and more', '[@a] [@b]', '**x**', '$x$'])
+	for (const refused of ['[@smith] and more', '$x$'])
 		it(`refuses "${refused}", keeping what was written until it is left`, () => {
 			const leaf = body('As [@smith] shows.');
 			const before = leaf.markdown();

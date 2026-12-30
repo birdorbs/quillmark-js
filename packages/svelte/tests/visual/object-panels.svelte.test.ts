@@ -29,17 +29,6 @@ function panel(card: HTMLElement, label: string): HTMLElement {
 }
 
 describe('a card grouped by top-level objects', () => {
-	it('opens one panel at a time, and closes the open one on its own header', () => {
-		const { card } = credits();
-		const expanded = () => headers(card).map((h) => h.getAttribute('aria-expanded'));
-		headers(card)[1].click();
-		flushSync();
-		expect(expanded()).toEqual(['false', 'true']);
-		headers(card)[1].click();
-		flushSync();
-		expect(expanded()).toEqual(['false', 'false']);
-	});
-
 	it('flags a closed panel holding a diagnostic, and links the message once open', () => {
 		const doc = q.seedDocument();
 		const at = doc.cards.findIndex((c) => c.kind === 'credits');

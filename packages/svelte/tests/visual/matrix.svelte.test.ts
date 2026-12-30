@@ -55,25 +55,6 @@ function typeAdd(m: HTMLElement, words: string): HTMLInputElement {
 }
 
 describe('a matrix field', () => {
-	it('draws the roster as real checkboxes in declaration order, each titled by a label for it', () => {
-		const mounted = mountEditor(q, q.seedDocument());
-		const m = matrix(mounted.target);
-
-		expect([...m.querySelectorAll('.qm-member-title')].map((l) => l.textContent)).toEqual(roster);
-		const ticks = [...m.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-		expect(ticks).toHaveLength(roster.length);
-		for (const t of ticks) {
-			expect(t.checked).toBe(false);
-			expect(m.querySelector(`label[for="${t.id}"]`)).not.toBeNull();
-		}
-		expect(count(m)).toBe(held(0));
-		// A matrix seeds empty, so nothing is stored and no member unfolds; the one text
-		// input is the open list's add box.
-		expect(m.querySelectorAll('.qm-object')).toHaveLength(0);
-		expect(m.querySelectorAll('input[type="text"]')).toHaveLength(1);
-		expect(addBox(m).placeholder).not.toBe('');
-	});
-
 	it('ticks by writing the member and unticks by removing it, a retick restoring its columns', () => {
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);

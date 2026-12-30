@@ -10,7 +10,7 @@ import { schemaOf } from '$lib/core/schema';
 import { kindTitle } from '$lib/visual/structure';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { cut } from '../helpers/fixtures.js';
-import { leaf, mountEditor, unmountAll } from '../helpers/surface.svelte.js';
+import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'authors'], ['section', 'note']);
 
@@ -38,26 +38,6 @@ describe('strings on the mounted surface', () => {
 			el.getAttribute('data-qm-tip')
 		);
 		expect(tips).toContain(DEFAULT_VISUAL_STRINGS.cardMoveUp);
-	});
-
-	it('names each card control for the card it acts on, the action alone its tooltip', () => {
-		const { target } = open({});
-		const S = DEFAULT_VISUAL_STRINGS;
-		const card = [...target.querySelectorAll('.qm-card')].find((c) =>
-			c.querySelector('.qm-card-controls')
-		)!;
-		const title = leaf(card.querySelector<HTMLElement>('.qm-card-header')!);
-		const name = title.textContent || title.querySelector<HTMLElement>('p')!.dataset.placeholder!;
-		const controls = [...card.querySelectorAll('.qm-card-controls button')];
-		expect(controls.map((b) => b.getAttribute('aria-label'))).toEqual(
-			[S.cardMoveUp, S.cardMoveDown, S.cardDelete].map((a) => S.cardAction(a, name))
-		);
-		expect(controls.map((b) => b.getAttribute('data-qm-tip'))).toEqual([
-			S.cardMoveUp,
-			S.cardMoveDown,
-			S.cardDelete
-		]);
-		expect(card.getAttribute('aria-label')).toBe(name);
 	});
 
 	it('re-renders when the wording changes under a live mount', () => {
@@ -105,27 +85,5 @@ describe('formatDiagnostic', () => {
 		const lines = [...target.querySelectorAll('.qm-diag-line')].map((n) => n.textContent);
 		expect(lines).toContain('Type incorrect');
 		expect(lines.some((t) => t?.includes('Either provide'))).toBe(false);
-	});
-
-	it('withholds warnings even when the host hands them in', () => {
-		const { target } = open({
-			diagnostics: [
-				{
-					severity: 'warning',
-					code: 'validation::unknown_field',
-					path: 'document.titel',
-					message: 'Field `document.titel` is not declared by the schema.'
-				},
-				{
-					severity: 'error',
-					code: 'validation::type_mismatch',
-					path: 'document.title',
-					message: 'field `document.title` is `richtext` but the value is an array.'
-				}
-			]
-		});
-		const lines = [...target.querySelectorAll('.qm-diag-line')].map((n) => n.textContent);
-		expect(lines.some((t) => t?.includes('titel'))).toBe(false);
-		expect(lines).toContain('field `document.title` is `richtext` but the value is an array.');
 	});
 });

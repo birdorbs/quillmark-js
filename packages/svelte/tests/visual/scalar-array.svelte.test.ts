@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
 import { quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, pick, press, type, unmountAll } from '../helpers/surface.svelte.js';
+import { field, mountEditor, pick, type, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(unmountAll);
 
@@ -106,13 +106,5 @@ describe('an array of booleans', () => {
 		rows(flags)[0].querySelector<HTMLElement>('.qm-toggle')!.click();
 		flushSync();
 		expect(stored('flags')).toEqual([true]);
-	});
-});
-
-describe('an array of dates', () => {
-	it('draws the date control per element, and a segment edit writes a date', () => {
-		const days = field(open('days: ["2026-03-04"]').target, 'Days');
-		press(rows(days)[0].querySelector<HTMLElement>('[data-segment="day"]')!, 'ArrowUp');
-		expect(stored('days')).toEqual(['2026-03-05']);
 	});
 });

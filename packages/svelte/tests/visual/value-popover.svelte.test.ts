@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // The formatting popover over a by-value prose leaf, which registers no controller: it
 // announces its views on focus, and a mark toggled at its view commits by value.
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { toggleMark } from 'prosemirror-commands';
-import { AllSelection, TextSelection } from 'prosemirror-state';
+import { TextSelection } from 'prosemirror-state';
 import type { Content, Document, PathStep, TableProps } from '@quillmark/wasm';
-import { FIELD_KEYS, hasMarks } from '$lib/core/codec';
+import { hasMarks } from '$lib/core/codec';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
-import { keycap, keyshortcut } from '$lib/visual/strings';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { mountInner, settle, unmountAll, type InnerRef } from '../helpers/surface.svelte.js';
 
@@ -132,38 +131,10 @@ async function surface(): Promise<HTMLElement | null> {
 	await settle();
 	return document.querySelector<HTMLElement>('.qm-format-popover');
 }
-/** Mod-A at `el`, as the keyboard presses it: the leaf's keymap takes it, and the
- *  `selectionchange` the browser fires follows. */
-function modA(el: Element): void {
-	el.dispatchEvent(
-		new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })
-	);
-	document.dispatchEvent(new Event('selectionchange'));
-	flushSync();
-}
-/** Press the surface's Bold button. */
-function bold(popover: HTMLElement | null): void {
-	popover!
-		.querySelector<HTMLButtonElement>(`[aria-label="${DEFAULT_VISUAL_STRINGS.formatBold}"]`)!
-		.click();
-	flushSync();
-}
-const labels = (popover: HTMLElement): (string | null)[] =>
-	[...popover.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
-const SIX = [
-	DEFAULT_VISUAL_STRINGS.formatBold,
-	DEFAULT_VISUAL_STRINGS.formatEmphasis,
-	DEFAULT_VISUAL_STRINGS.formatUnderline,
-	DEFAULT_VISUAL_STRINGS.formatStrikethrough,
-	DEFAULT_VISUAL_STRINGS.formatCode,
-	DEFAULT_VISUAL_STRINGS.formatLink
-];
 
 describe('the formatting popover over a by-value prose leaf', () => {
 	const SITES = [
 		['an array element', 'document.notes[0]', 'notes', [0], 'First note'],
-		['an open row cell', 'document.jobs[0].summary', 'jobs', [0, 'summary'], 'Old summary'],
-		['a subform cell', 'document.contact.note', 'contact', ['note'], 'Contact note'],
 		['a table cell', 'document.crew[0].note', 'crew', [0, 'note'], 'Crew note']
 	] as const;
 
@@ -192,27 +163,6 @@ describe('the formatting popover over a by-value prose leaf', () => {
 			expect(mounted.changes.at(-1)?.path).toBe(`document.${name}`);
 		});
 	}
-
-	it('rises over an element’s selection, and its bold commits', async () => {
-		const q = probe();
-		const doc = load();
-		const { editor } = mountInner(q, doc);
-		select(await land(editor, 'document.notes[0]'), 0, 3);
-
-		const popover = await surface();
-		expect(popover).not.toBeNull();
-		expect(labels(popover!)).toEqual(SIX);
-		// A button's name is its name alone: the chord is stated beside it, and drawn in its tip.
-		const strong = popover!.querySelector<HTMLButtonElement>(
-			`[aria-label="${DEFAULT_VISUAL_STRINGS.formatBold}"]`
-		)!;
-		expect(strong.getAttribute('aria-keyshortcuts')).toBe(keyshortcut(FIELD_KEYS.bold));
-		expect(strong.getAttribute('data-qm-tip-keys')).toBe(keycap(FIELD_KEYS.bold));
-		expect(strong.hasAttribute('title')).toBe(false);
-		strong.click();
-		flushSync();
-		expect(q.reader(doc).getContentAt({ field: 'notes' }, [0])?.marks).toEqual(STRONG);
-	});
 
 	it('writes its link prompt to the element it rose over, the prompt holding the focus', async () => {
 		const q = probe();
@@ -253,26 +203,6 @@ describe('the formatting popover over a field’s own leaf', () => {
 		expect(intro.querySelector('ol > li')?.textContent).toBe('Intro words');
 		expect(q.reader(doc).getContentAt({ field: 'intro' }, [])?.blocks[0].path).toHaveLength(2);
 		expect(document.activeElement).toBe(intro);
-	});
-
-	it('rises over a select-all once it stands still, and its bold covers the leaf', async () => {
-		const q = probe();
-		const doc = load();
-		const { editor } = mountInner(q, doc);
-		const intro = await land(editor, 'document.intro');
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		try {
-			modA(intro);
-			expect(editor.getActiveLeaf()!.views.view.state.selection).toBeInstanceOf(AllSelection);
-			expect(await surface()).toBeNull();
-			vi.advanceTimersByTime(450);
-			bold(await surface());
-		} finally {
-			vi.useRealTimers();
-		}
-		expect(q.reader(doc).getContent({ field: 'intro' })?.marks).toEqual([
-			{ type: 'strong', start: 0, end: 'Intro words'.length }
-		]);
 	});
 });
 

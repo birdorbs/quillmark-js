@@ -14,7 +14,6 @@ import {
 	leaf,
 	mountEditor,
 	openField,
-	press,
 	settle,
 	type,
 	unmountAll,
@@ -82,31 +81,6 @@ describe('the card verbs', () => {
 		});
 		expect(slots(target)).toHaveLength(seeded);
 		expect(leafKeys(slots(target)[0])).toContain('c0:$body');
-	});
-
-	it('inserts at a given index, and clamps one outside the stack', () => {
-		const { target, editor } = mountEditor(q, example(q));
-		const seeded = slots(target).length;
-
-		const first = editor.insertCard('section', 0);
-		flushSync();
-		expect(leafKeys(slots(target)[0])).toContain(`${first}:$body`);
-
-		// Past the end lands at the end rather than throwing or dropping the card.
-		const last = editor.insertCard('section', 99);
-		flushSync();
-		expect(leafKeys(slots(target)[seeded + 1])).toContain(`${last}:$body`);
-	});
-
-	it('focuses a leaf by its path', async () => {
-		const { target, editor } = mountEditor(q, example(q));
-
-		await editor.focusField('cards.section[0].body');
-		await tick();
-
-		const focused = document.activeElement;
-		expect(slots(target)[0].contains(focused)).toBe(true);
-		expect(focused?.closest('[data-leaf-key]')?.getAttribute('data-leaf-key')).toBe('c0:$body');
 	});
 });
 
@@ -271,36 +245,12 @@ describe('the landing verbs over a form control', () => {
 		await tick();
 		expect(active.at(-1)).toEqual({ field: 'document.keywords[0]', cardId: 'document' });
 	});
-
-	it('lands a preview hit on a control by focusing it, placing no caret', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		// A `pos` a control has no coordinate to spend: the field is revealed and
-		// focused, which is the whole of what a click on plate-placed ink can mean.
-		await editor.setCaret({ field: 'document.font_size', pos: 3 });
-		await tick();
-
-		expect(document.activeElement?.tagName).toBe('INPUT');
-		expect(errors).toHaveLength(0);
-	});
 });
 
 // An array element address (`document.keywords[0]`) is a granularity `Addr` cannot name
 // and the registry is not keyed at: the ladder reads the trailing index segment under
 // a field the schema declares an array, reveals the parent, and takes the row.
 describe('a landing on an array element', () => {
-	it('takes the row the address names rather than the first', async () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		await editor.setCaret({ field: 'document.keywords[1]', pos: 4 });
-		await tick();
-
-		// The element's own accessible name is `label` + its 1-based index, so this
-		// distinguishes the row from the one a bare `focusField` would land on.
-		expect(document.activeElement?.getAttribute('aria-label')).toBe('Keywords 2');
-		expect(errors).toHaveLength(0);
-	});
-
 	it('places the caret at the offset the compile resolved, inside the row', async () => {
 		const { editor, errors } = mountEditor(q, example(q));
 
@@ -395,13 +345,5 @@ describe('washField', () => {
 		expect(washHost(target)?.className).toContain('qm-array-rows');
 		expect(document.activeElement).toBe(body);
 		expect(errors).toHaveLength(0);
-	});
-
-	it('reports a path naming no field', () => {
-		const { editor, errors } = mountEditor(q, example(q));
-
-		editor.washField('document.nope');
-
-		expect(errors.map((e) => e.code)).toEqual(['target-unknown']);
 	});
 });

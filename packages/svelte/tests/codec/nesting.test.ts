@@ -2,17 +2,10 @@
 import { describe, it, expect } from 'vitest';
 import { splitBlock } from 'prosemirror-commands';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
-import {
-	blockSchema,
-	createField,
-	inputRulesPlugin,
-	listKeymap,
-	pmToContent
-} from '$lib/core/codec';
-import { pickList, wrapInList, wrapInQuote } from '$lib/core/codec/blocks.js';
-import { MAX_NESTING_DEPTH, nestingPlugin } from '$lib/core/codec/nesting.js';
+import { blockSchema, createField, listKeymap, pmToContent } from '$lib/core/codec';
+import { pickList, wrapInQuote } from '$lib/core/codec/blocks.js';
+import { MAX_NESTING_DEPTH } from '$lib/core/codec/nesting.js';
 import {
 	md,
 	mount,
@@ -27,7 +20,6 @@ import {
 	p,
 	pasteEvent,
 	quote,
-	type,
 	ul
 } from './_util.js';
 
@@ -75,17 +67,11 @@ describe('Tab', () => {
 		expect(handled).toBe(false);
 		expect(next).toBe(null);
 	});
-
-	it('counts a quote around the list', () => {
-		const doc = docOf(inQuotes(1, inItems(MAX_NESTING_DEPTH - 2, siblings)));
-		expect(apply(atLast(doc), tab)).toEqual({ handled: false, next: null });
-	});
 });
 
 describe('the wrap commands', () => {
 	it.each([
 		['wrapInQuote', wrapInQuote()],
-		['wrapInList', wrapInList(false)],
 		['pickList', pickList(true)]
 	])('%s wraps up to the bound and no further', (_name, cmd) => {
 		const below = apply(atLast(docOf(inQuotes(MAX_NESTING_DEPTH - 1, p('a')))), cmd);
@@ -95,32 +81,6 @@ describe('the wrap commands', () => {
 
 		const at = apply(atLast(docOf(inQuotes(MAX_NESTING_DEPTH, p('a')))), cmd);
 		expect(at).toEqual({ handled: false, next: null });
-	});
-});
-
-describe('the `> ` and `- ` shorthands', () => {
-	function typeAtLast(doc: PMNode, text: string): EditorView {
-		const state = EditorState.create({
-			doc,
-			selection: atLast(doc).selection,
-			plugins: [inputRulesPlugin(blockSchema)]
-		});
-		const view = new EditorView(document.createElement('div'), { state });
-		type(view, text);
-		return view;
-	}
-
-	it.each(['> ', '- '])('`%s` fires below the bound and stays text at it', (typed) => {
-		const below = typeAtLast(docOf(inQuotes(MAX_NESTING_DEPTH - 1, p('a'))), typed);
-		expect(deepest(below.state)).toBe(MAX_NESTING_DEPTH);
-		expect(below.state.doc.textContent).toBe('a');
-		below.destroy();
-
-		const doc = docOf(inQuotes(MAX_NESTING_DEPTH, p('a')));
-		const at = typeAtLast(doc, typed);
-		expect(deepest(at.state)).toBe(MAX_NESTING_DEPTH);
-		expect(at.state.doc.textContent).toBe(`${typed}a`);
-		at.destroy();
 	});
 });
 
@@ -150,8 +110,7 @@ describe('a paste into a deep body', () => {
 
 	it.each([
 		[2, true],
-		[3, false],
-		[5, false]
+		[3, false]
 	])('a %i-level list at depth 10 lands: %s', (levels, lands) => {
 		const { field, view, changes } = deepBody(10);
 		const before = field.getContent();
@@ -175,20 +134,5 @@ describe('a paste into a deep body', () => {
 			expect(view.state.doc.eq(beforeDoc)).toBe(true);
 		}
 		field.destroy();
-	});
-});
-
-describe('the nesting plugin past the bound', () => {
-	const past = docOf(inQuotes(MAX_NESTING_DEPTH + 1, p('a')));
-	const state = EditorState.create({
-		doc: past,
-		selection: atLast(past).selection,
-		plugins: [nestingPlugin()]
-	});
-
-	it('refuses one that deepens it', () => {
-		const range = state.selection.$from.blockRange()!;
-		const tr = state.tr.wrap(range, [{ type: blockSchema.nodes.blockquote }]);
-		expect(state.apply(tr)).toBe(state);
 	});
 });

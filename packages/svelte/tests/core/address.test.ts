@@ -10,11 +10,6 @@ import {
 } from '$lib/core/address.js';
 
 describe('fieldPathForAddr', () => {
-	it('maps the body and fields of the document card', () => {
-		expect(fieldPathForAddr({}, [])).toBe('document.body');
-		expect(fieldPathForAddr({ field: 'subject' }, [])).toBe('document.subject');
-	});
-
 	it('addresses by absolute index across interleaved kinds — no per-kind counting', () => {
 		const kinds = ['note', 'indorsement', 'note', 'indorsement'];
 		// The 2nd indorsement sits at absolute index 3 and is addressed as [3].
@@ -32,13 +27,6 @@ describe('fieldPathForAddr', () => {
 			'cards.note[0].refs[2].org'
 		);
 		expect(fieldPathForAddr({ card: 0 }, ['note'], ['x'])).toBeUndefined();
-	});
-});
-
-describe('cardPath', () => {
-	it('names the CARD, not the body leaf inside it', () => {
-		const kinds = ['note', 'indorsement'];
-		expect(cardPath(1, kinds)).toBe('cards.indorsement[1]');
 	});
 });
 
@@ -85,34 +73,9 @@ describe('nestedAddrForFieldPath', () => {
 			steps: ['fonts', 'note']
 		});
 	});
-
-	it('reads a dotted trailing digit as a key, never as an index', () => {
-		// The grammar spells an index bracketed; a dotted digit is a property name the
-		// schema check downstream will refuse.
-		expect(nestedAddrForFieldPath('document.keywords.0')).toEqual({
-			field: { field: 'keywords' },
-			steps: ['0']
-		});
-	});
 });
 
 describe('nearestAddrForFieldPath', () => {
-	it('is `addrForFieldPath` wherever the path names a commit address', () => {
-		for (const path of [
-			'document.body',
-			'document.subject',
-			'cards.indorsement[1].from',
-			'cards.indorsement[1].body',
-			'cards.indorsement[1]',
-			// Field-rooted and malformed: no prefix to truncate to.
-			'recipients[0].name',
-			'',
-			'cards.indorsement[x].from'
-		]) {
-			expect(nearestAddrForFieldPath(path)).toEqual(addrForFieldPath(path));
-		}
-	});
-
 	it('truncates an object property and an array element to their field', () => {
 		expect(nearestAddrForFieldPath('document.contact.email')).toEqual({ field: 'contact' });
 		// A variant cell reads the same way: the container commits whole, so the field

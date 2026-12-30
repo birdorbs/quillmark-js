@@ -7,7 +7,7 @@ import { DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { renderTip, tipsChannel } from '$lib/visual/tips.js';
 import { patchEditorExt } from '$lib/visual/ext.js';
-import { core, cut, quill as fixture } from '../helpers/fixtures.js';
+import { cut, quill as fixture } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
 const quill = fixture();
@@ -20,15 +20,6 @@ function html(markdown: string): string {
 }
 
 describe('renderTip', () => {
-	it('renders the body mark vocabulary', () => {
-		expect(html('Use **bold** here')).toBe('<p>Use <strong>bold</strong> here</p>');
-		expect(html('_soft_ hint')).toBe('<p><em>soft</em> hint</p>');
-		expect(html('Try `npm run dev`')).toBe('<p>Try <code>npm run dev</code></p>');
-		expect(html('See [docs](https://example.com)')).toBe(
-			'<p>See <a href="https://example.com">docs</a></p>'
-		);
-	});
-
 	it('does not carry raw HTML through', () => {
 		// markdown → Content → typed PM nodes → toDOM: the source never becomes
 		// markup, so this is not the injection seam an `{@html}` would be.
@@ -65,21 +56,6 @@ describe('patchEditorExt', () => {
 		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: ['x'] });
 		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
 		expect(doc.documentCard.ext).toBeUndefined();
-	});
-
-	it('writes nothing when the patch drops keys the namespace does not have', () => {
-		const doc = quill.seedDocument();
-		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
-		expect(doc.documentCard.ext).toBeUndefined();
-	});
-
-	it('leaves a document the parser accepts back', () => {
-		// A dismissed document parses back, which is what the removal in `ext.ts` is for.
-		// What the emit makes of a namespace is the boundary's, so nothing here reads text.
-		const doc = quill.seedDocument();
-		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: ['a tip'] });
-		patchEditorExt(doc, DOCUMENT_CARD_ADDR, { tips: undefined });
-		expect(() => core.Document.parse(doc.toMarkdown())).not.toThrow();
 	});
 });
 

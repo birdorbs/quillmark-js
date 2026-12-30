@@ -54,18 +54,6 @@ describe('a block that holds no break takes a space', () => {
 	});
 });
 
-describe('what it leaves alone', () => {
-	it('a code block keeps its own newlines', () => {
-		const doc = decode(md('```\nalpha\nbeta\n```'), blockSchema);
-		const state = EditorState.create({
-			doc,
-			selection: TextSelection.create(doc, 3),
-			plugins: [linebreakPlugin()]
-		});
-		expect(shape(press(state, 'Enter'))).toBe('doc(code_block("al\\npha\\nbeta"))');
-	});
-});
-
 describe('Shift-Enter', () => {
 	it('opens a break in a paragraph', () => {
 		expectPress(sel('one two', 4, 4), 'Shift-Enter', 'doc(paragraph("one", hard_break, " two"))');

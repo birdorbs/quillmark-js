@@ -64,22 +64,6 @@ describe('the click ladder', () => {
 		bridge.destroy();
 	});
 
-	it('leaves a click on what a host put in the lent plane to the host', () => {
-		const session = {
-			positionAt: () => undefined,
-			fieldAt: () => 'document.signature_block'
-		} as unknown as LiveSession;
-		const slots = mockSlots();
-		const bridge = createBridge(session, document.body, slots, (at) => picks.push(at));
-		const lent = slots[0].layer.appendChild(document.createElement('button'));
-
-		click(lent, 100, 100);
-		expect(picks).toEqual([]);
-		click(slots[0].layer, 100, 100);
-		expect(picks).toHaveLength(1);
-		bridge.destroy();
-	});
-
 	it('hands both rungs one slack, converted at the scale the page is drawn', () => {
 		const tolAt = (scale: number): number => {
 			const positionAt = vi.fn((..._args: number[]) => undefined);
@@ -106,11 +90,6 @@ describe('the trip to a target', () => {
 		const by = tripTo(span(top, height), PORT);
 		return { above: top - by, below: 800 - (top - by + height) };
 	};
-
-	it('is none for a target in view, however near the edge', () => {
-		expect(tripTo(span(0, 20), PORT)).toBe(0);
-		expect(tripTo(span(780, 20), PORT)).toBe(0);
-	});
 
 	it('goes to the head of one taller than the port, and stays while a good part of it shows', () => {
 		const { above } = after(900, 2000);

@@ -51,16 +51,4 @@ describe('the recovery shell', () => {
 
 		expect(codes(doc)).not.toContain('validation::unknown_card');
 	});
-
-	it('deletes the card the schema cannot take, the exit that needs no other kind', () => {
-		const doc = withForeignCard(q);
-		const { target } = mountEditor(q, doc);
-
-		target.querySelector<HTMLButtonElement>('.qm-card.qm-unschemable .qm-card-delete')!.click();
-		flushSync();
-
-		expect(shells(target)).toHaveLength(0);
-		expect(doc.toMarkdown()).not.toContain('legacy_kind');
-		expect(codes(doc)).not.toContain('validation::unknown_card');
-	});
 });

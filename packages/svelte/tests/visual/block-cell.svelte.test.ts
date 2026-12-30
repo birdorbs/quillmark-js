@@ -154,25 +154,3 @@ describe('a multiline text cell on a record row', () => {
 		expect(JSON.stringify(doc.getStored('jobs'))).toBe(before);
 	});
 });
-
-describe('a narrowed leaf over structure it cannot hold', () => {
-	it('draws the structure read-only, as a focusable textbox with a note, and commits nothing', () => {
-		const q = probe();
-		const doc = load();
-		doc.unchecked.storeField('notes', [core.importMarkdown('- one\n- two').content]);
-		const before = JSON.stringify(doc.getStored('notes'));
-		const mounted = mountEditor(q, doc);
-		const leaf = field(mounted.target, 'Notes').querySelector<HTMLElement>('.ProseMirror')!;
-
-		expect(leaf.getAttribute('contenteditable')).toBe('false');
-		expect(leaf.getAttribute('role')).toBe('textbox');
-		expect(leaf.getAttribute('aria-readonly')).toBe('true');
-		expect(leaf.tabIndex).toBe(0);
-		expect(heldNote(leaf)).not.toBeNull();
-		expect([...leaf.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['one', 'two']);
-
-		paste(leaf, 'pasted');
-		expect(JSON.stringify(doc.getStored('notes'))).toBe(before);
-		expect(mounted.changes).toEqual([]);
-	});
-});

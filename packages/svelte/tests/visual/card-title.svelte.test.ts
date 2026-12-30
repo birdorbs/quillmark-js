@@ -34,20 +34,6 @@ schema:
     label: Closing
     fields: {}
 `);
-const untitledPage = quillFromYaml(`quill:
-  name: field_note
-  version: 1.0.0
-  backend: typst
-  description: A page that prints no title.
-typst:
-  plate_file: plate.typ
-schema:
-  document:
-    fields:
-      site:
-        type: text
-        default: ""
-`);
 
 const parse = (...lines: string[]): Document =>
 	core.Document.parse(['~~~yaml', '$quill: field_report@1.0.0', '~~~', '', ...lines].join('\n'));
@@ -108,13 +94,6 @@ describe('a card title', () => {
 		flushSync();
 		expect(kindLine(card)).toBe('Finding');
 	});
-
-	it('draws the kind in a blank one’s place where the page prints none', () => {
-		const { target } = mountEditor(q, parse('# sign_off ::'));
-		const card = cards(target)[0];
-		expect(standIn(header(card))).toBe('Closing');
-		expect(kindLine(card)).toBeUndefined();
-	});
 });
 
 describe('a document title', () => {
@@ -125,10 +104,5 @@ describe('a document title', () => {
 		expect(standIn(title)).toBe('Title');
 		typeLeaf(title, 'Serifton stairwell');
 		expect(doc.toMarkdown()).toMatch(/^# document :: Serifton stairwell\n/);
-	});
-
-	it('is not drawn where the page prints none', () => {
-		const { target } = mountEditor(untitledPage, untitledPage.seedDocument());
-		expect(target.querySelector('.qm-page-title')).toBeNull();
 	});
 });

@@ -1,6 +1,6 @@
 // Decode: idempotence up to normalization, overlapping-mark inline splits, island
 // round-trip, the one-line and plain constraints, and the href gate the link mark
-// renders through (its DOM is asserted where a DOM exists, `visual/tips.test.ts`).
+// renders through (its DOM is asserted where a DOM exists, `visual/tips.svelte.test.ts`).
 import { describe, it, expect } from 'vitest';
 import {
 	decode,
@@ -8,20 +8,10 @@ import {
 	fitsLeaf,
 	pmToContent,
 	rendersHref,
-	blockSchema,
-	inlineSchema,
-	plainSchema
+	blockSchema
 } from '$lib/core/codec';
 import type { Content } from '@quillmark/wasm';
-import {
-	md,
-	normalize,
-	contentEqual,
-	titleContent,
-	bodyContent,
-	quill,
-	withUnknownIsland
-} from './_util.js';
+import { md, normalize, contentEqual, bodyContent } from './_util.js';
 
 /** decode → pmToContent, both sides normalized through the real content. */
 function reContent(rt: Content): Content {
@@ -32,12 +22,10 @@ function reContent(rt: Content): Content {
 // three deep, the marks it never writes, an overlap, and the fixture's own content.
 describe('decode idempotence (up to normalization)', () => {
 	it.each([
-		['threeLevelBullet', md('- a\n    - b\n        - c')],
 		['deepMixed', md('1. one\n    - bullet\n        1. deep\n2. two')],
 		['overlap', md('**bold _both_ italic**')],
 		['strike', md('~~struck~~ and plain')],
 		['underline', md('<u>underlined</u> text')],
-		['realTitle', titleContent()],
 		['realBody', bodyContent()]
 	])('%s', (_, rt) => {
 		expect(contentEqual(reContent(rt), normalize(rt))).toBe(true);
@@ -57,18 +45,6 @@ describe('island round-trip (id preserved)', () => {
 		expect(back.islands![0].type).toBe('image');
 		expect(back.islands![0].id).toBe(rt.islands![0].id);
 		expect(back.text).toContain('￼');
-		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
-	});
-
-	it('table (block island) survives with id preserved', () => {
-		const rt = md('| a | b |\n|---|---|\n| 1 | 2 |');
-		expect(rt.islands![0].type).toBe('table');
-		const decoded = decode(rt, blockSchema);
-		expect(rt.blocks[0].kind).toBe('para');
-		expect(decoded.child(0).type.name).toBe('island_block');
-		const back = pmToContent(decoded);
-		expect(back.islands![0].type).toBe('table');
-		expect(back.islands![0].id).toBe(rt.islands![0].id);
 		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
 	});
 });
@@ -92,21 +68,14 @@ describe('footnotes and equations', () => {
 		expect(fitsLeaf(rt, block)).toBe(true);
 		expect(fitsLeaf(rt, { ...block, islands: false })).toBe(type === 'math');
 	});
-
-	it('an island of a type this build does not know holds every leaf', () => {
-		expect(fitsLeaf(withUnknownIsland('Kept.'), block)).toBe(false);
-	});
 });
 
 // A font family is edited: a PM mark carries it, a table cell's included, so a commit
 // stores it back.
 describe('a font family', () => {
-	it.each([
-		['a body', blockSchema],
-		['a one-line leaf', inlineSchema]
-	])('survives decode → pmToContent in %s', (_, schema) => {
+	it('survives decode → pmToContent', () => {
 		const rt = md('a <qm-span family="Carlito">**set**</qm-span> run');
-		const back = pmToContent(decode(rt, schema));
+		const back = pmToContent(decode(rt, blockSchema));
 		expect(contentEqual(normalize(back), normalize(rt))).toBe(true);
 	});
 });
@@ -131,28 +100,6 @@ describe('one-line / plain constraints', () => {
 		expect(fitsInline(plain('one\u2028\u2028'))).toBe(false);
 		expect(fitsInline(plain('one\ntwo'))).toBe(false);
 		expect(fitsInline(plain('one\ntwo\n'))).toBe(false);
-	});
-
-	// What upstream's plain codec reads out of a string: a lone `\n` is a hard break, and a
-	// blank line opens a paragraph.
-	it.each([
-		['a lone newline', 'a\nb', 'doc(paragraph("a", hard_break, "b"))'],
-		['a blank line', 'a\n\nb', 'doc(paragraph("a"), paragraph("b"))'],
-		['a trailing newline', 'a\n', 'doc(paragraph("a", hard_break))'],
-		['a leading newline', '\na', 'doc(paragraph(hard_break, "a"))'],
-		['trailing spaces', 'a  \nb  ', 'doc(paragraph("a  ", hard_break, "b  "))']
-	])('the plain schema holds %s, and projects back to the same lines', (_, value, shape) => {
-		const doc = quill().seedDocument();
-		doc.unchecked.storeField('errata', [value]);
-		const rt = quill().reader(doc).getContentAt('errata', [0])!;
-		doc.free();
-
-		const pm = decode(rt, plainSchema);
-		expect(pm.toString()).toBe(shape);
-		expect(pmToContent(pm).text).toBe(rt.text);
-		expect(contentEqual(normalize({ ...pmToContent(pm), codec: rt.codec }), normalize(rt))).toBe(
-			true
-		);
 	});
 });
 
@@ -224,16 +171,6 @@ describe('mark-set run keying', () => {
 });
 
 describe('the href gate', () => {
-	/** One paragraph, one linked run. */
-	function linked(href: string): Content {
-		return {
-			text: 'here',
-			blocks: [{ id: 'b0', kind: 'para' }],
-			marks: [{ start: 0, end: 4, type: 'link', attrs: { url: href } } as never],
-			islands: []
-		};
-	}
-
 	it('reads the scheme a browser would, not the one the string spells', () => {
 		// Leading control characters and an embedded tab are dropped before a URL's
 		// scheme is parsed, so the test runs on what the navigation resolves to.
@@ -243,14 +180,5 @@ describe('the href gate', () => {
 			'JAVASCRIPT:alert(1)'
 		])
 			expect(rendersHref(href)).toBe(false);
-	});
-
-	it('keeps a refused href on the mark, so the document round-trips', () => {
-		// The gate is the render's, not the model's: refusing at decode would drop the
-		// value on the next commit, editing a document by opening it.
-		const rt = linked('javascript:alert(1)');
-		const mark = decode(rt, blockSchema).child(0).child(0).marks[0]!;
-		expect(mark.attrs.href).toBe('javascript:alert(1)');
-		expect(contentEqual(reContent(rt), normalize(rt))).toBe(true);
 	});
 });

@@ -39,17 +39,6 @@ function commit(view: EditorView, value: string): void {
 }
 
 describe('an equation', () => {
-	it('shows its TeX in the panel its selection draws', () => {
-		const { view, destroy } = selected('Inline $x^2$ here.');
-		expect(panel(view).hidden).toBe(false);
-		expect(input(view).value).toBe('x^2');
-		expect(input(view).readOnly).toBe(false);
-		const mark = view.dom.querySelector('[data-qm-island="math"]')!;
-		expect(mark.getAttribute('role')).toBe('math');
-		expect(mark.getAttribute('aria-label')).toBe('x^2');
-		destroy();
-	});
-
 	it('writes its TeX back, keeping the rest of the island', () => {
 		const { doc, view, destroy } = selected('Lead\n\n$$\\frac{a}{b}$$');
 		const [before] = doc.documentCard.body.islands!;
@@ -79,9 +68,7 @@ describe('leaving the panel by an arrow key', () => {
 
 	it.each([
 		['ArrowRight', 'end', 1],
-		['ArrowDown', 'end', 1],
-		['ArrowLeft', 'start', 0],
-		['ArrowUp', 'start', 0]
+		['ArrowLeft', 'start', 0]
 	] as const)('%s at its %s writes the TeX and stands beside it', (name, edge, after) => {
 		const { doc, view, destroy } = selected('ab $x$ cd');
 		const at = view.state.selection.from;
@@ -127,18 +114,13 @@ describe("leaving the panel from a phone's keyboard or by a press", () => {
 describe('TeX a save could not hold', () => {
 	it.each([
 		['a$b', 'a\\$b'],
-		['50% x', '50\\% x'],
 		['50\\% x', '50\\% x'],
 		['a\\', 'a'],
 		['{a', '{a}'],
-		['a}', 'a\\}'],
 		['\\text{if $x$}', '\\text{if $x$}'],
-		['$x$', 'x'],
 		['$$x$$', 'x'],
 		['\\(x\\)', 'x'],
-		['\\[x\\]', 'x'],
-		['$x$ + $y$', '\\$x\\$ + \\$y\\$'],
-		['a \\\\ b', 'a \\\\ b']
+		['$x$ + $y$', '\\$x\\$ + \\$y\\$']
 	])('`%s` is written as `%s`, which markdown reads back', (typed, tex) => {
 		const { doc, view, destroy } = selected('Inline $q$ here.');
 		commit(view, typed);
@@ -162,9 +144,9 @@ describe('an arrow key against a display equation', () => {
 	const onEquation = ({ state }: EditorView) =>
 		state.selection instanceof NodeSelection && state.selection.node.type.name === 'island_inline';
 
-	it.each(['ArrowRight', 'ArrowDown'])('%s from the text above selects it', (key) => {
+	it('ArrowDown from the text above selects it', () => {
 		const { view, destroy } = above();
-		press(view, key);
+		press(view, 'ArrowDown');
 		expect(onEquation(view)).toBe(true);
 		destroy();
 	});

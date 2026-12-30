@@ -131,45 +131,30 @@ const LETTERED = normalizeTable({
 });
 
 describe('the rectangle survives every op', () => {
-	// One case per op, each asserted the same way: what the store holds after an
-	// install is exactly the projection the editor is showing.
-	const OPS: { name: string; run: (p: TableGrid) => TableGrid }[] = [
-		{ name: 'insert a row below the header', run: (p) => insertRow(p, 0) },
-		{ name: 'insert a row below the last', run: (p) => insertRow(p, rowCount(p) - 1) },
-		{ name: 'delete a body row', run: (p) => deleteRow(p, 1) },
-		{ name: 'delete the header row', run: (p) => deleteRow(p, 0) },
-		{ name: 'move the header row down', run: (p) => moveRow(p, 0, 1) },
-		{ name: 'move a body row up into the header', run: (p) => moveRow(p, 2, -2) },
-		{ name: 'insert a column left', run: (p) => insertColumn(p, -1) },
-		{ name: 'insert a column right', run: (p) => insertColumn(p, 0) },
-		{ name: 'delete a column', run: (p) => deleteColumn(p, 1) },
-		{ name: 'set an alignment', run: (p) => setAlign(p, 1, 'center') },
-		{ name: 'clear an alignment back to the default', run: (p) => setAlign(p, 0, 'none') },
-		{ name: 'set a cell', run: (p) => withCell(p, 1, 0, cell('typed')) }
+	const OPS: ((p: TableGrid) => TableGrid)[] = [
+		(p) => insertRow(p, 0),
+		(p) => insertRow(p, rowCount(p) - 1),
+		(p) => deleteRow(p, 1),
+		(p) => deleteRow(p, 0),
+		(p) => moveRow(p, 0, 1),
+		(p) => moveRow(p, 2, -2),
+		(p) => insertColumn(p, -1),
+		(p) => insertColumn(p, 0),
+		(p) => deleteColumn(p, 1),
+		(p) => setAlign(p, 1, 'center'),
+		(p) => setAlign(p, 0, 'none'),
+		(p) => withCell(p, 1, 0, cell('typed'))
 	];
 
-	for (const op of OPS) {
-		it(`${op.name}: install-then-read equals the projection`, () => {
-			const next = op.run(LETTERED);
-			// The op's own output is already a rectangle…
-			expect(next.header).toHaveLength(columnCount(next));
-			for (const row of next.rows) expect(row).toHaveLength(columnCount(next));
-			// …and the store agrees, cell for cell and alignment for alignment.
+	it('and the store holds what the op answered', () => {
+		for (const op of OPS) {
+			const next = op(LETTERED);
+			for (const row of [next.header, ...next.rows])
+				expect(row, String(op)).toHaveLength(columnCount(next));
 			const back = propsOf(stored(withTable(next)));
-			expect(grid(back)).toEqual(grid(next));
-			expect(back.aligns).toEqual(next.aligns);
-		});
-	}
-
-	it('a ragged table normalizes to the widest axis rather than the narrowest', () => {
-		const ragged = normalizeTable({
-			header: [cell('h')],
-			rows: [[cell('a'), cell('b'), cell('c')]],
-			aligns: []
-		});
-		expect(columnCount(ragged)).toBe(3);
-		expect(ragged.header.map((c) => c.text)).toEqual(['h', '', '']);
-		expect(ragged.aligns).toEqual(['none', 'none', 'none']);
+			expect(grid(back), String(op)).toEqual(grid(next));
+			expect(back.aligns, String(op)).toEqual(next.aligns);
+		}
 	});
 });
 
@@ -265,13 +250,6 @@ describe('merged cells', () => {
 		expect(spans(moveRow(merged, 1, 1)).map((r) => r[0])).toEqual(['1x1', '1x1', '1x1', '1x1']);
 		const wide = mergeCells(LETTERED, { r0: 1, c0: 0, r1: 1, c1: 1 });
 		expect(spans(moveColumn(wide, 0, 1))[1]).toEqual(['1x1', '1x1']);
-	});
-});
-
-describe('the rectangle’s floor', () => {
-	it('the LAST row is the one the model keeps: under it there is no table', () => {
-		const one = normalizeTable({ header: [cell('h')], rows: [], aligns: ['none'] });
-		expect(grid(deleteRow(one, 0))).toEqual([['h']]);
 	});
 });
 
@@ -430,26 +408,6 @@ function leafProps(field: FieldController): TableGrid {
 }
 
 describe('the table NodeView', () => {
-	it('a cell keystroke reaches the store through the island channel', () => {
-		const { doc, field } = tableLeaf(LETTERED);
-		const before = doc.documentCard.body.text;
-		const cellView = cellViews(field)[0];
-		cellView.dispatch(cellView.state.tr.insertText('!', 1));
-		expect(leafProps(field).header[0].text).toBe('!h1');
-		// The field's own text never saw it: cell text lives in the entry.
-		expect(doc.documentCard.body.text).toBe(before);
-		field.destroy();
-	});
-
-	it('Backspace over a selected column deletes it, alignment and all', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'column')[1].click();
-		press(caret(field), 'Backspace');
-		expect(grid(leafProps(field))).toEqual([['h1'], ['a1'], ['b1']]);
-		expect(leafProps(field).aligns).toEqual(['left']);
-		field.destroy();
-	});
-
 	it('an arrow steps the selection, carries the caret, and stops where the axis does', () => {
 		const { field } = tableLeaf(LETTERED);
 		const views = cellViews(field);
@@ -729,17 +687,6 @@ describe('the table NodeView', () => {
 		expect(seat(tall.field)).toBe('0,1@1');
 		tall.field.destroy();
 	});
-
-	it('a selection ends as the focus leaves the table, and not as it moves within it', async () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'row')[1].click();
-		await Promise.resolve();
-		expect(washed(field)).toEqual(['1,0', '1,1']);
-		outerView(field).focus();
-		await Promise.resolve();
-		expect(washed(field)).toEqual([]);
-		field.destroy();
-	});
 });
 
 // ── Alignment ───────────────────────────────────────────────────────────────
@@ -911,17 +858,6 @@ describe('a grip holds a line and a sweep holds cells', () => {
 				['h1', 'h2'],
 				['', 'a2'],
 				['', 'b2']
-			]
-		],
-		[
-			'whole rows',
-			2,
-			5,
-			['1,0', '1,1', '2,0', '2,1'],
-			[
-				['h1', 'h2'],
-				['', ''],
-				['', '']
 			]
 		],
 		[

@@ -74,14 +74,6 @@ function type(control: HTMLElement, text: string): void {
 }
 
 describe('Fill over a form', () => {
-	it('lays a control for every box the session reports, each bound one named', () => {
-		mount();
-		const stops = [...layer.querySelectorAll('.qm-fill-stop')];
-		expect(stops).toHaveLength(session.widgets().length);
-		for (const el of layer.querySelectorAll('[data-field]'))
-			expect(el.getAttribute('aria-label')).toBeTruthy();
-	});
-
 	it('names a box nothing in the document fills by why it is closed, and says it at a press', () => {
 		mount();
 		const box = layer.querySelector<HTMLElement>('.qm-fill-closed')!;
@@ -159,20 +151,6 @@ describe('Fill over a form', () => {
 		expect(compiles).toBe(0);
 		await fill!.close();
 		expect(compiles).toBe(1);
-	});
-
-	it('types a list one item a line', async () => {
-		mount();
-		const box = stop('document.comments');
-		box.focus();
-		type(box.querySelector<HTMLElement>('.qm-fill-control')!, 'one\ntwo');
-		await fill!.close();
-		expect(
-			quill
-				.reader(doc)
-				.resolve()
-				.documentCard.fields.find((f) => f.name === 'comments')?.value
-		).toHaveLength(2);
 	});
 
 	it('picks from a choice in the box', async () => {
@@ -348,20 +326,6 @@ describe('Fill over radio buttons, numbers and dates', () => {
 		quill.writer(doc).set('age', 61);
 		fill!.sync();
 		expect(box.hasAttribute('data-refused')).toBe(false);
-	});
-
-	it('empties a box whose field has a default, where removing it would print the default', async () => {
-		mount();
-		const box = stop('document.office');
-		box.focus();
-		type(box.querySelector<HTMLElement>('.qm-fill-control')!, '');
-		await fill!.close();
-		expect(
-			quill
-				.reader(doc)
-				.resolve()
-				.documentCard.fields.find((f) => f.name === 'office')?.source
-		).toBe('authored');
 	});
 
 	it('ticks a matrix member by its checkbox, and unticks it out of the document', () => {

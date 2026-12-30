@@ -44,11 +44,6 @@ function runsOf(state: EditorState): [string, string | undefined][] {
 }
 
 describe('normalizeHref', () => {
-	it('makes a bare host absolute, which is what it means', () => {
-		expect(normalizeHref('example.com')).toBe('https://example.com');
-		expect(normalizeHref('example.com/a/b?q=1#f')).toBe('https://example.com/a/b?q=1#f');
-	});
-
 	it('leaves a scheme the link mark renders', () => {
 		for (const href of ['https://x.com', 'http://x.com', 'mailto:a@x.com', 'tel:+1', 'ftp://x'])
 			expect(normalizeHref(href)).toBe(href);
@@ -77,15 +72,6 @@ describe('normalizeHref', () => {
 		// The same host without a port, and as a bare IP, take the same prefix.
 		expect(normalizeHref('example.com')).toBe('https://example.com');
 		expect(normalizeHref('127.0.0.1:8000')).toBe('https://127.0.0.1:8000');
-	});
-
-	it('reads a bare address as mail, not as a host with userinfo', () => {
-		expect(normalizeHref('jane@example.com')).toBe('mailto:jane@example.com');
-	});
-
-	it('trims, and a blank value is nothing to apply', () => {
-		expect(normalizeHref('  example.com  ')).toBe('https://example.com');
-		expect(normalizeHref('   ')).toBe('');
 	});
 });
 

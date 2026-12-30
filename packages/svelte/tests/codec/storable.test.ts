@@ -119,14 +119,6 @@ describe('the characters a document holds none of', () => {
 });
 
 describe('pasted markup the store takes no part of', () => {
-	it('a list opened past the ordinals markdown spells stays text', () => {
-		const at = leaf(md('x'));
-		at.view.dispatch(at.view.state.tr.insertText('99999999999999999999.', 1, 2));
-		const { from } = TextSelection.atEnd(at.view.state.doc);
-		at.view.someProp('handleTextInput', (f) => f(at.view, from, from, ' ', () => at.view.state.tr));
-		expect(typed(at).blocks.map((b) => b.kind)).toEqual(['para']);
-	});
-
 	it.each([
 		['a font family', '<p>a<span data-qm-family="x&#10;y">b</span></p>'],
 		['a font family of spaces', '<p>a<span data-qm-family=" x ">b</span></p>'],

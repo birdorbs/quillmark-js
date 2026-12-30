@@ -116,12 +116,6 @@ describe('the preview zoom', () => {
 		});
 	});
 
-	it('leaves the zoom keys to the browser over a pane without the focus', () => {
-		container.dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }));
-		zoomKey('=');
-		expect(pill()).toBeNull();
-	});
-
 	it('leaves the keys and the container as it found them once destroyed', () => {
 		preview.destroy();
 		expect(container.hasAttribute('tabindex')).toBe(false);

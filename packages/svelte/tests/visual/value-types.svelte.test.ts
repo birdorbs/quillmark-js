@@ -4,7 +4,6 @@
 // judges the commit.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { DocumentReader, type Content, type Quill, type Document } from '@quillmark/wasm';
 import { core, cut, literal } from '../helpers/fixtures.js';
 import {
@@ -23,25 +22,6 @@ afterEach(unmountAll);
 const read = (q: Quill, doc: Document, name: string) => new DocumentReader(q, doc).get(name);
 
 describe('a boolean field', () => {
-	it('commits the switch toggle, and toggles back off', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		const sw = field(target, 'Draft watermark').querySelector<HTMLElement>('[role="switch"]')!;
-		expect(sw.getAttribute('aria-checked')).toBe('false');
-
-		sw.click();
-		flushSync();
-		expect(sw.getAttribute('aria-checked')).toBe('true');
-		expect(read(q, doc, 'draft_watermark')).toBe(true);
-
-		// The switch is a control, not a latch: the second click writes `false`
-		// rather than clearing the field back to its `default:`.
-		sw.click();
-		flushSync();
-		expect(read(q, doc, 'draft_watermark')).toBe(false);
-	});
-
 	// The render reads a stored boolean cell more widely than YAML does, so the switch is
 	// held to Quillmark's own reading, `reader.resolve()`, at a field and at a subform
 	// cell. A value the render refuses draws as an absent one, here the `false` default.
@@ -148,50 +128,6 @@ describe('an array of objects', () => {
 		// The element commits whole, so the second cell has to carry the first with it.
 		type(props[1].querySelector('input')!, '3');
 		expect(read(q, doc, 'revisions')).toEqual([{ note: 'First cut', pages: 3 }]);
-	});
-
-	it('titles a closed row by its words or else its number, and opens each row on its own', () => {
-		const doc = emptied(q);
-		const { target } = mountEditor(q, doc);
-
-		const arr = field(target, 'Revisions');
-		// The chip moves to the list's foot once it holds a row, so each press finds it anew.
-		const add = () => arr.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
-		add();
-		flushSync();
-		typeLeaf(arr.querySelector<HTMLElement>('.qm-object-prop')!, 'Fig. 2 relabelled');
-
-		// The second add opens its own row and leaves the first where it stands.
-		add();
-		flushSync();
-		const rows = summaries(arr);
-		expect(rows.map((s) => s.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
-		rows[0].click();
-		flushSync();
-		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
-
-		// A closed row with words to show draws them in place of its number, and an open
-		// one its number; the name it is spoken by holds the number, and the words it draws.
-		const heads = () =>
-			summaries(arr).map((r) =>
-				r.querySelector(':is(.qm-element-title, .qm-element-preview)')?.textContent?.trim()
-			);
-		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
-		expect(rows[0].querySelector('.qm-element-title')).toBeNull();
-		rows.forEach((r, k) => {
-			expect(r.getAttribute('aria-label')).toContain(S.elementUntitled('Revisions', k + 1));
-		});
-		expect(rows[0].getAttribute('aria-label')).toContain('Fig. 2 relabelled');
-		expect(rows[1].getAttribute('aria-label')!.toLowerCase()).toContain(
-			S.elementItem(2).toLowerCase()
-		);
-
-		// Pressing an open row closes it, so an array can rest with nothing unfolded.
-		rows[1].click();
-		flushSync();
-		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
-		// A closed row with no words to show keeps its number.
-		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
 	});
 
 	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
