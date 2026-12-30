@@ -188,6 +188,7 @@
 		fonts,
 		fontLabels,
 		attachments: attachmentStore,
+		beside,
 		strings,
 		formatDiagnostic,
 		review,
@@ -644,8 +645,12 @@
 
 	/** The field a dialog of the editor's own is open over, whose steps alone the key then takes: the
 	 *  page behind it does not move. */
-	const dialogField = () =>
-		rootEl?.querySelector('dialog[open]') ? { card: 'document', name: BIBLIOGRAPHY } : undefined;
+	const dialogField = () => {
+		const dialog = rootEl?.querySelector('dialog[open]');
+		return dialog && (!dialog.matches('[popover]') || dialog.contains(document.activeElement))
+			? { card: 'document', name: BIBLIOGRAPHY }
+			: undefined;
+	};
 
 	function travel(redo: boolean, keyed: boolean): void {
 		if (!span.alive) return;
@@ -2244,6 +2249,7 @@
 		get bibliography() {
 			return bibliography;
 		},
+		beside: () => beside?.(),
 		unresolved: (key) => lostRefs.get(key),
 		around: (key) => ({
 			targets: () => untrack(() => targetsAround(holdings(), key)),
@@ -3276,7 +3282,7 @@
 		margin-top: calc(-1 * var(--_qm-space-5));
 		pointer-events: none;
 	} /* An open dialog draws the offer itself. */
-	:has(:global(dialog[open])) > .qm-toast-slot {
+	:has(:global(dialog[open]:not([popover]))) > .qm-toast-slot {
 		visibility: hidden;
 	}
 

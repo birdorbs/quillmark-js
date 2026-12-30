@@ -133,6 +133,12 @@ export interface VisualEditorProps {
 	 */
 	attachments?: AttachmentStore;
 	/**
+	 * The box beside the editor that the references open over, such as the preview's pane. The
+	 * text stays live while they are open. A box that is not drawn, as where a phone shows one
+	 * pane at a time, gives its parent's instead. Absent, they open in a modal dialog.
+	 */
+	beside?: () => HTMLElement | undefined;
+	/**
 	 * The name the picker shows for a family, keyed by the family the mark saves. A
 	 * family missing here shows as itself.
 	 */

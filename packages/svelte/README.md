@@ -137,6 +137,7 @@ One workspace is one document. To open another, mount the component again with `
 | The page beside it                                        | `Preview`                                                                                                              |
 | A page to look at, with no editor                         | `Preview` from `@quillmark/svelte/preview`, which leaves the editor's code out of your bundle                          |
 | Images in documents                                       | `attachments`, a store you write, on both `createWorkspace` and `VisualEditor`. Without one, writers cannot add images |
+| References open beside the text, not in a dialog          | `beside` on `VisualEditor`, returning the preview's pane                                                               |
 | Typing that a long document does not slow down            | `WorkerEngine` from `@quillmark/wasm` in place of `Engine`, below                                                      |
 | A choice of fonts                                         | `fonts`, from `engine.fontFaces(quill)`                                                                                |
 | An assistant's edits, accepted or dismissed by the writer | `review`, below                                                                                                        |

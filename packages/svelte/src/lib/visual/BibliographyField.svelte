@@ -1,8 +1,9 @@
 <!--
  The document's bibliography: BibTeX source, drawn as one line that names the works in it and opens
- the list of them in a dialog. The list names each work as the `@` menu names it, and a row opens
+ the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list names each work as the `@` menu names it, and a row opens
  onto its entry's own text. A work comes in through a box under the list, which takes a paste, a
- file dropped on it or one chosen from the disk, and an empty list is that box alone. The line
+ file dropped on it or one chosen from the disk, and an empty list is that box alone. The box turns
+ into a form for a source that has no BibTeX, which writes one new entry and edits none. The line
  takes a paste and a file too.
 
  The value stays the one source. A row is a stretch of it (`bibParts`), so an edit or a
@@ -13,13 +14,16 @@
 <script lang="ts">
 	import './controls.css';
 	import { flushSync, tick, untrack } from 'svelte';
-	import type { Diagnostic } from '@quillmark/wasm';
+	import type { Diagnostic, QuillFieldSchema } from '@quillmark/wasm';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { bibParts, type BibPart } from '../core/codec/bibtex.js';
+	import { bibParts, writeEntry, type BibPart, type SourceFields } from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
 	import { createLifespan } from '../core/teardown.js';
+	import type { DeepDiagnostic } from './diagnostics.js';
 	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
+	import ObjectField from './ObjectField.svelte';
+	import { paper } from './paper.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
 	import { isRestoring, removalNotice, type Removal } from './undo.svelte.js';
@@ -47,6 +51,7 @@
 
 	const t = wording();
 	const notice = removalNotice();
+	const papers = paper();
 	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
@@ -133,7 +138,9 @@
 			parts = cut(source, parts);
 			if (!shown || !isRestoring()) return;
 			void tick().then(() => {
-				if (shown && !dialogEl?.contains(document.activeElement)) rest();
+				const at = document.activeElement;
+				// Beside a pane the text may have the focus, and keeps it.
+				if (shown && !dialogEl?.contains(at) && (!pane || at === document.body)) rest();
 			});
 		});
 	});
@@ -145,12 +152,27 @@
 	 *  can be read and mended. */
 	const draft = $derived(typed ?? (works.length ? '' : held));
 	let note = $state('');
+	/** The box is the form. */
+	let filling = $state(false);
+	/** The form as an object's properties. The type is one no schema has, which draws the plain
+	 *  text input. */
+	const properties = $derived(
+		Object.fromEntries(
+			Object.entries(t.strings.bibliographyFields).map(([name, title]) => [
+				name,
+				{ type: 'line', title, ui: { compact: name !== 'title' && name !== 'authors' } }
+			])
+		) as unknown as Record<keyof SourceFields, QuillFieldSchema>
+	);
+	let fields = $state.raw<Partial<SourceFields>>({});
+	let wrong = $state.raw<DeepDiagnostic[]>([]);
 	const boxed = $derived(adding || !works.length);
 
 	let lineEl: HTMLButtonElement | undefined = $state();
 	let dialogEl: HTMLDialogElement | undefined = $state();
 	let root: HTMLElement | undefined = $state();
 	let boxEl: HTMLTextAreaElement | undefined = $state();
+	let formEl: ObjectField | undefined = $state();
 	let fileEl: HTMLInputElement | undefined = $state();
 	let addEl: HTMLButtonElement | undefined = $state();
 	let over = $state(false);
@@ -170,19 +192,70 @@
 	/** Open the list, on the box where it holds no work. The browser gives the focus back to
 	 *  whatever had it once the dialog shuts, a caret in the text included. */
 	export function open(): void {
-		if (!dialogEl || shown) return;
-		flushSync(() => (shown = true));
-		dialogEl.showModal();
-		(boxEl ?? rowButton(works[0]))?.focus();
+		if (!dialogEl) return;
+		if (!shown) {
+			const beside = 'showPopover' in dialogEl ? papers?.beside() : undefined;
+			flushSync(() => {
+				shown = true;
+				pane = !!beside;
+			});
+			if (beside) standOver(beside);
+			else dialogEl.showModal();
+		} else if (!pane) return;
+		(boxEl ?? formEl ?? rowButton(works[0]))?.focus();
 	}
 	/** Shut the dialog. A work typed in the box and not yet added is added; what names none waits
-	 *  in the box. */
+	 *  in the box, as a form that is not done waits in its fields. */
 	function shut(): void {
-		if (boxed && typed !== undefined && !blank(typed)) take(typed, true);
-		dialogEl?.close();
+		if (filling) addFields();
+		else if (boxed && typed !== undefined && !blank(typed)) take(typed, true);
+		if (!pane) return dialogEl?.close();
+		const held = dialogEl!.contains(document.activeElement);
+		dialogEl!.hidePopover();
+		dialogEl!.close();
+		if (held) back?.focus();
+	}
+	/** The dialog is a pane over the host's box, the text beside it live. */
+	let pane = $state(false);
+	/** What had the focus as the pane opened, which it goes back to if the pane still has it. */
+	let back: HTMLElement | undefined;
+	let unpin: (() => void) | undefined;
+	/** Draw the dialog over `beside`, or over what holds it while it is not drawn itself. A popover,
+	 *  so it stands in the top layer with nothing behind it made inert. */
+	function standOver(beside: HTMLElement): void {
+		const dialog = dialogEl!;
+		const place = (): void => {
+			const box = (beside.offsetWidth ? beside : beside.parentElement!).getBoundingClientRect();
+			for (const side of ['left', 'top', 'width', 'height'] as const)
+				dialog.style[side] = `${box[side]}px`;
+		};
+		const sizes = new ResizeObserver(place);
+		sizes.observe(beside);
+		sizes.observe(beside.parentElement!);
+		addEventListener('resize', place);
+		unpin = () => {
+			sizes.disconnect();
+			removeEventListener('resize', place);
+			dialog.removeAttribute('style');
+		};
+		back = document.activeElement as HTMLElement;
+		place();
+		dialog.show();
+		dialog.showPopover();
+	}
+	$effect(() => () => unpin?.());
+	function onPaneKey(e: KeyboardEvent): void {
+		if (!pane || e.key !== 'Escape' || e.defaultPrevented) return;
+		e.preventDefault();
+		shut();
 	}
 	function onShut(): void {
 		shown = false;
+		pane = false;
+		unpin?.();
+		unpin = undefined;
+		note = '';
+		wrong = [];
 		unfolded.clear();
 		settle();
 	}
@@ -197,20 +270,50 @@
 		onCommit(blank(source) ? undefined : source);
 	}
 	/** Where the focus goes once what held it is gone. */
-	const rest = (): void => (addEl ?? boxEl ?? lineEl)?.focus();
+	const rest = (): void => (addEl ?? boxEl ?? formEl ?? lineEl)?.focus();
 
 	// ── Adding ──────────────────────────────────────────────────────────────────
 	async function openBox(): Promise<void> {
 		adding = true;
+		note = '';
 		await tick();
 		boxEl?.focus();
 	}
 	async function closeBox(): Promise<void> {
 		adding = false;
+		filling = false;
+		fields = {};
+		wrong = [];
 		typed = undefined;
 		note = '';
 		await tick();
 		if (shown) rest();
+	}
+	/** Turn the box into the form, or back, what each holds kept. */
+	async function turn(): Promise<void> {
+		filling = !filling;
+		note = '';
+		wrong = [];
+		await tick();
+		(formEl ?? boxEl)?.focus();
+	}
+	/** Add the source the form holds. One it cannot write says what is missing. */
+	function addFields(): void {
+		const source = { title: '', authors: '', year: '', publisher: '', link: '', ...fields };
+		const refuse = (name: keyof SourceFields, message: string): void => {
+			wrong = [{ steps: [name], diagnostic: { severity: 'error', message } }];
+			formEl?.focusPath([name]);
+		};
+		if (blank(source.title)) return refuse('title', t.strings.bibliographyUntitled);
+		if (!/^(\d{4})?$/.test(source.year.trim())) return refuse('year', t.strings.bibliographyYear);
+		commit([held.trimEnd(), writeEntry(source, held)].filter(Boolean).join('\n\n') + '\n');
+		void closeBox();
+		note = t.strings.bibliographyCite;
+	}
+	function onFieldKey(e: KeyboardEvent): void {
+		if (e.key !== 'Enter' || e.isComposing) return onBoxKey(e);
+		e.preventDefault();
+		addFields();
 	}
 	/** Add the works `text` holds after the list's own, less those the list holds word for word.
 	 *  `own` where it is the box's text, which goes with it. */
@@ -236,11 +339,9 @@
 		const mended = own && !works.length && (mends || typed === undefined);
 		const base = mended ? '' : held.trimEnd();
 		commit([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
-		if (own || blank(typed ?? '')) void closeBox();
-		else {
-			adding = true;
-			note = '';
-		}
+		if (own || (blank(typed ?? '') && !filling)) void closeBox();
+		else adding = true;
+		note = t.strings.bibliographyCite;
 		return true;
 	}
 	function onBoxInput(e: Event & { currentTarget: HTMLTextAreaElement }): void {
@@ -271,14 +372,14 @@
 		await add(files);
 	}
 
-	/** A paste anywhere but in a box of text is a work to add. */
+	/** A paste anywhere but in a box of text or a field is a work to add. */
 	function pasted(e: ClipboardEvent): void {
-		if (e.target instanceof HTMLTextAreaElement) return;
+		if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
 		const text = e.clipboardData?.getData('text/plain') ?? '';
 		if (blank(text)) return;
 		e.preventDefault();
 		open();
-		if (!blank(typed ?? '')) return void take(text, false);
+		if (filling || !blank(typed ?? '')) return void take(text, false);
 		adding = true;
 		typed = text;
 		take(text, true);
@@ -376,7 +477,9 @@
 	 is the browser's, and arrives as `cancel`, which the file picker also raises. -->
 	<dialog
 		bind:this={dialogEl}
-		class="qm-bib-dialog"
+		class={['qm-bib-dialog', { pane }]}
+		popover={pane ? 'manual' : undefined}
+		onkeydown={onPaneKey}
 		aria-labelledby={titleId}
 		oncancel={(e) => {
 			if (e.target !== dialogEl) return;
@@ -386,7 +489,7 @@
 		onclose={onShut}
 		onpointerdown={(e) => (pressedOut = e.target === dialogEl)}
 		onclick={(e) => {
-			if (pressedOut && e.target === dialogEl) shut();
+			if (!pane && pressedOut && e.target === dialogEl) shut();
 		}}
 	>
 		{#if shown}
@@ -402,7 +505,7 @@
 					{@render list()}
 				</div>
 				<div class="qm-bib-toast" role="status">
-					{#if notice && offered && notice.current === offered}<UndoToast {notice} />{/if}
+					{#if !pane && notice && offered && notice.current === offered}<UndoToast {notice} />{/if}
 				</div>
 			</div>
 		{/if}
@@ -455,27 +558,50 @@
 		{/each}
 		{#if boxed}
 			<div class="qm-bib-box">
-				<textarea
-					bind:this={boxEl}
-					class="qm-input qm-focus-ring"
-					rows={works.length ? 4 : 10}
-					spellcheck="false"
-					autocapitalize="off"
-					dir="auto"
-					placeholder={t.strings.bibliographyGhost}
-					aria-label={t.strings.bibliographyGhost}
-					aria-describedby={note ? noteId : undefined}
-					value={draft}
-					oninput={onBoxInput}
-					onkeydown={onBoxKey}></textarea>
+				{#if filling}<ObjectField
+						bind:this={formEl}
+						value={fields}
+						{properties}
+						flat
+						placed
+						idBase={`qm-${uid}-source`}
+						contentAt={() => undefined}
+						onCommit={(v) => {
+							fields = v;
+							wrong = [];
+						}}
+						onCellKey={onFieldKey}
+						diagnostics={wrong}
+					/>{:else}<textarea
+						bind:this={boxEl}
+						class="qm-input qm-focus-ring"
+						rows={works.length ? 4 : 10}
+						spellcheck="false"
+						autocapitalize="off"
+						dir="auto"
+						placeholder={t.strings.bibliographyGhost}
+						aria-label={t.strings.bibliographyGhost}
+						aria-describedby={note ? noteId : undefined}
+						value={draft}
+						oninput={onBoxInput}
+						onkeydown={onBoxKey}></textarea>{/if}
 				<div class="qm-bib-foot">
-					{#if !blank(draft)}
-						<button type="button" class="qm-chip qm-focus-ring" onclick={() => take(draft, true)}>
+					{#if filling || !blank(draft)}
+						<button
+							type="button"
+							class="qm-chip qm-focus-ring"
+							onclick={() => (filling ? addFields() : take(draft, true))}
+						>
 							{t.strings.arrayAdd}
 						</button>
 					{/if}
-					<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
-						{t.strings.bibliographyFile}
+					{#if !filling}
+						<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
+							{t.strings.bibliographyFile}
+						</button>
+					{/if}
+					<button type="button" class="qm-chip qm-focus-ring" onclick={turn}>
+						{filling ? t.strings.bibliographyPaste : t.strings.bibliographyForm}
 					</button>
 					{#if works.length}
 						<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
@@ -483,7 +609,6 @@
 						</button>
 					{/if}
 				</div>
-				<p id={noteId} class="qm-bib-note" role="status">{note}</p>
 			</div>
 		{:else}
 			<div class="qm-bib-foot">
@@ -496,6 +621,7 @@
 				>
 			</div>
 		{/if}
+		<p id={noteId} class="qm-bib-note" role="status">{note}</p>
 		<input
 			bind:this={fileEl}
 			class="qm-visually-hidden"
@@ -552,6 +678,18 @@
 	}
 	.qm-bib-dialog::backdrop {
 		background: var(--_qm-scrim);
+	}
+	/* Its box is the host's, set inline. It scrolls under its heading, and a hairline parts it. */
+	.qm-bib-dialog.pane {
+		inset: auto;
+		margin: 0;
+		max-height: none;
+		border-width: 0 0 0 var(--_qm-border-width);
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.qm-bib-dialog.pane::backdrop {
+		background: none;
 	}
 	.qm-bib-sheet {
 		position: relative;
@@ -672,7 +810,7 @@
 	}
 	/* Under 16px, iOS zooms the page to a box as it takes the caret. */
 	@media (pointer: coarse) {
-		.qm-bibliography textarea {
+		.qm-bibliography :is(textarea, .qm-bib-box :global(input)) {
 			font-size: var(--_qm-text-body);
 		}
 	}
@@ -702,5 +840,8 @@
 	}
 	.qm-bib-note:not(:empty) {
 		padding-block-end: var(--_qm-space-2);
+	}
+	.qm-tile > .qm-bib-note {
+		padding-inline: var(--_qm-space-3);
 	}
 </style>

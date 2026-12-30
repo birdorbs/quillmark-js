@@ -974,6 +974,7 @@
 
 	let docsToggle: HTMLButtonElement | undefined = $state.raw();
 	let editorPane: HTMLElement | undefined = $state.raw();
+	let previewPane: HTMLElement | undefined = $state.raw();
 
 	/** Take up a focus whose control the press removed, which else starts over at the top of the
 	 *  page. An inert editor, another tab holding the document, leaves it to the toggle. */
@@ -1815,10 +1816,11 @@
 							{fonts}
 							{fontLabels}
 							attachments={images}
+							beside={() => previewPane}
 						/>
 					{/if}
 				</section>
-				<section class="pane" aria-label="Preview">
+				<section class="pane" aria-label="Preview" bind:this={previewPane}>
 					<div class="qm-sheet">
 						<div role="status">
 							{#if halt}
