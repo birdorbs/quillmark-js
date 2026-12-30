@@ -48,7 +48,7 @@ export type { TableChromeStrings } from './table-view.js';
 
 // The slash menu: the codec owns the model and the picks, the chrome the words and
 // the pixels (`visual/TriggerMenu.svelte` is the only off-barrel caller).
-export { DEFAULT_SLASH_STRINGS } from './slash.js';
+export { DEFAULT_SLASH_STRINGS, pressSlash, pressTable } from './slash.js';
 export type { SlashState, SlashStrings } from './slash.js';
 export type { KindCut, SectionCut } from './sections.js';
 export type { CardKind, KindMenuState } from './kinds.js';
@@ -138,3 +138,5 @@ export { listKeymap } from './lists.js';
 // buttons run (`visual/FormatPopover.svelte`).
 export { listsAll, toggleList } from './list-toggle.js';
 export { carriesMark, markToggle } from './mark-toggle.js';
+// The text styles the docked bar sets.
+export { styleAt, toStyle } from './blocks.js';

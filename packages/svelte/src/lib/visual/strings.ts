@@ -283,6 +283,9 @@ export interface VisualStrings
 
 	// ── Formatting popover ────────────────────────────────────────────────────
 	formatGroup: string;
+	/** The docked bar's button that shows the text styles, and the style that is none. */
+	formatStyle: string;
+	formatPlain: string;
 	/** A mark or list button's name: its accessible name and its tooltip. The name alone:
 	 *  the button's shortcut is read off its binding, drawn beside the name in the tooltip
 	 *  and stated to assistive tech as `aria-keyshortcuts`. */
@@ -558,6 +561,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	proseHeld: "This formatting can't be edited here.",
 	fieldGuidance: (label) => `${label} guidance`,
 	formatGroup: 'Formatting',
+	formatStyle: 'Text style',
+	formatPlain: 'Text',
 	formatBold: 'Bold',
 	formatEmphasis: 'Italic',
 	formatUnderline: 'Underline',
