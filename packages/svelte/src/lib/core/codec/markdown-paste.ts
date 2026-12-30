@@ -22,7 +22,7 @@ import { decode, fitsLeaf } from './decode.js';
 import { isSum } from './inputrules.js';
 import { islandText, type RefProps } from './islands.js';
 import { labels } from './labels.js';
-import { refHost } from './refs.js';
+import { namesSomething, refHost } from './refs.js';
 import { blockSchema } from './schema.js';
 
 /** A line opening an item: its indent, then the marker as markdown spells one (`-`, `*`,
@@ -188,7 +188,7 @@ export function markdownPastePlugin(): Plugin {
 				const held = labels(doc);
 				const names = (keys: string[]) =>
 					!!host?.scope().bibliography ||
-					keys.every((key) => held.has(key) || labels(view.state.doc).has(key));
+					keys.every((key) => held.has(key) || (!!host && namesSomething(host, view.state, key)));
 				let drafted = blocks;
 				const content = literally(doc.content, names, (node) => {
 					drafted ||= node.attrs.islandType !== 'image';

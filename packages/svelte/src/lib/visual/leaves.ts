@@ -114,16 +114,19 @@ export interface LeafRegistry {
 	clear(): void;
 }
 
-export function createLeafRegistry(): LeafRegistry {
+/** `onProse` hears each prose leaf come and go. */
+export function createLeafRegistry(onProse?: () => void): LeafRegistry {
 	const controls = new Map<string, FieldControl>();
 	const proses = new Map<string, FieldController>();
 	const values = new Map<string, LeafViews>();
 	return {
 		registerProse(key, controller) {
 			proses.set(key, controller);
+			onProse?.();
 		},
 		unregisterProse(key) {
 			proses.delete(key);
+			onProse?.();
 		},
 		registerControl(key, control) {
 			controls.set(key, control);
@@ -188,6 +191,7 @@ export function stepsTo(target: EventTarget | null, root: Element): PathStep[] {
 /** The by-value lane with a field's key bound: what a leaf under that field announces
  *  itself through, knowing no key of its own. */
 export interface ValueLeafSeat {
+	readonly key: string;
 	focus(leaf: LeafViews): void;
 	release(leaf: LeafViews): void;
 }

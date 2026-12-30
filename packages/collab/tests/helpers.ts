@@ -141,6 +141,7 @@ export function snapshot(doc: Document): string {
 		id: c.id,
 		kind: c.kind,
 		title: c.title,
+		label: c.label,
 		fields: Object.fromEntries(
 			c.payloadItems.flatMap((i) => (i.type === 'field' ? [[i.key, i.value]] : []))
 		),

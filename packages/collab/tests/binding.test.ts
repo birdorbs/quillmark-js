@@ -338,6 +338,49 @@ describe('the bibliography', () => {
 	});
 });
 
+describe('a card’s label', () => {
+	it('reaches every client and one that joins, one of two written at once, and tells the host', () => {
+		const [a, b] = peers(2, example);
+		a.doc.setCardLabel(0, 'sec:one');
+		b.doc.setCardLabel(0, 'sec:two');
+		a.binding.push();
+		b.binding.push();
+		settle([a, b]);
+		expect(['sec:one', 'sec:two']).toContain(a.doc.card(0).label);
+		expect(snapshot(a.doc)).toBe(snapshot(b.doc));
+		expect([a, b].flatMap((p) => p.changes)).toEqual([{ cards: [], fields: [0], content: [] }]);
+		const late = quill().emptyDocument();
+		bindDocument({ doc: late, quill: quill(), ydoc: a.ydoc, leader: false });
+		expect(snapshot(late)).toBe(snapshot(a.doc));
+		a.doc.setCardLabel(0, null);
+		a.binding.push();
+		settle([a, b]);
+		expect(b.doc.card(0).label).toBeUndefined();
+	});
+
+	it('is held where it is none, on a card already there and on one that arrives', () => {
+		const [a, b] = peers(2, example);
+		b.ydoc.getMap(a.binding.ids[0]).set('$label', 'not one');
+		settle([a, b]);
+		expect([a.errors.length, a.binding.holding, a.doc.card(0).label]).toEqual([1, true, undefined]);
+		a.binding.push();
+		expect(a.ydoc.getMap(a.binding.ids[0]).get('$label')).toBe('not one');
+		const late = quill().emptyDocument();
+		const errors: unknown[] = [];
+		const joined = bindDocument({
+			doc: late,
+			quill: quill(),
+			ydoc: a.ydoc,
+			leader: false,
+			onError: (e) => errors.push(e)
+		});
+		expect([errors.length, joined.holding, late.cardCount]).toEqual([1, true, a.doc.cardCount]);
+		b.ydoc.getMap(a.binding.ids[0]).set('$label', 'sec:one');
+		settle([a, b]);
+		expect([a.binding.holding, a.doc.card(0).label]).toEqual([false, 'sec:one']);
+	});
+});
+
 describe('a remote value the Document refuses', () => {
 	it('stays in Y as it is, and a local edit does not revert it', () => {
 		const [a, b] = peers(2, example);

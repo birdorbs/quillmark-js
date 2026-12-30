@@ -1,7 +1,7 @@
 // The Y shape of a document: which root holds what, and the read that flattens a content field.
 //
 // A card is `main`, which is the document card, or its id. Its fields that are neither
-// `richtext` nor `text` are keys of the card's own `Y.Map`, beside `$kind`; each content field is
+// `richtext` nor `text` are keys of the card's own `Y.Map`, beside `$kind` and `$label`; each content field is
 // a root of its own, `<card>/<field>`,
 // as is the card's title, `<card>/title`, whether or not its kind declares one, and the body is
 // `<card>/$body`. A field name is `[A-Za-z_][A-Za-z0-9_]*`, so none of `/`, `$`, `@` or `#` can
@@ -20,6 +20,9 @@ export const KIND = '$kind';
 export const TITLE = 'title';
 /** A composable card's `$id`, as its Document holds it. */
 export const ID = '$id';
+/** What a reference names a composable card by, written whole: two merged by the character are
+ *  neither. */
+export const LABEL = '$label';
 export const BODY = '$body';
 
 /** The card-map key that says a content field is present: an empty `Y.Text` is otherwise

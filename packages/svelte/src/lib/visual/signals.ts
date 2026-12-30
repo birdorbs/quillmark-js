@@ -15,7 +15,7 @@ export type ChangeSource =
 	| 'prose'
 	/** A scalar/array/object write through the typed writer, or a field cleared. */
 	| 'field'
-	/** A card operation: add, move, remove, retype, rename, tips dismissal. */
+	/** A card operation: add, move, remove, retype, rename, label, tips dismissal. */
 	| 'structure';
 
 /**
