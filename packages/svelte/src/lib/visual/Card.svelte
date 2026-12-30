@@ -313,12 +313,6 @@
 						</div>
 					{/each}
 
-					{#if works}
-						<div class="qm-section">
-							{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
-						</div>
-					{/if}
-
 					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
 				     not stand a gap under the ungrouped fields. -->
 					{#if grouped.length}
@@ -389,6 +383,12 @@
 									</div>
 								</div>
 							{/each}
+						</div>
+					{/if}
+
+					{#if works}
+						<div class="qm-section">
+							{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
 						</div>
 					{/if}
 				</div>
