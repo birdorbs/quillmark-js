@@ -13,7 +13,7 @@ export interface Page {
 	evaluate<T>(expression: string): Promise<T>;
 	reload(): Promise<void>;
 	type(text: string): Promise<void>;
-	click(at: { x: number; y: number }): Promise<void>;
+	click(at: { x: number; y: number }, hold?: number): Promise<void>;
 }
 
 export function visit<T>(

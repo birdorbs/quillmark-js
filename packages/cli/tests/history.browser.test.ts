@@ -1,7 +1,7 @@
 /**
  * The top bar's undo and redo: they answer for the document as it opened, and a press keeps the
  * caret in the field it is in, so a phone's keyboard stays up. Only a touch screen has them, and a
- * phone draws redo only once there is something to redo.
+ * phone draws undo alone, which held offers redo.
  */
 
 import { expect, it } from 'vitest';
@@ -64,14 +64,28 @@ const DRAWN = inPage(`
 	return ['history-undo', 'history-redo'].map((id) => by(id)?.checkVisibility() ?? false);
 `);
 
-it('draws redo on a phone only while there is something to redo', async () => {
+const HELD = inPage(`
+	return {
+		open: by('history-menu-redo').checkVisibility(),
+		holds: holds(${JSON.stringify(TYPED)})
+	};
+`);
+
+it('redoes on a phone from the menu a hold on undo opens, the hold itself undoing nothing', async () => {
 	await visit(await serveApp(await temp.collection()), PHONE, async (page) => {
 		await page.evaluate(AIM);
 		expect(await page.evaluate(DRAWN)).toEqual([true, false]);
 		await page.type(TYPED);
-		await page.click(await page.evaluate(AT('history-undo')));
+		const undo = await page.evaluate<{ x: number; y: number }>(AT('history-undo'));
+		await page.click(undo, 700);
+		await page.evaluate(AT('history-menu-undo'));
+		expect(await page.evaluate(HELD), 'held').toEqual({ open: true, holds: true });
+		await page.click(await page.evaluate(AT('history-menu-undo')));
 		await page.evaluate(AFTER(false));
-		expect(await page.evaluate(DRAWN)).toEqual([true, true]);
+		expect(await page.evaluate(HELD), 'undone').toEqual({ open: false, holds: false });
+		await page.click(undo, 700);
+		await page.click(await page.evaluate(AT('history-menu-redo')));
+		expect(await page.evaluate(AFTER(true)), 'redone').toMatchObject({ holds: true, caret: true });
 	});
 });
 

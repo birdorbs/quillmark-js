@@ -16,7 +16,7 @@
 
 ### New
 
-- **Undo and redo cover the whole document in Quillmark App.** ⌘Z and Ctrl+Z take back the last edit wherever it was, typing, choices, rows and cards alike, and show what changed. A touch screen has arrows for them in the top bar, on a phone redo only once there is something to redo.
+- **Undo and redo cover the whole document in Quillmark App.** ⌘Z and Ctrl+Z take back the last edit wherever it was, typing, choices, rows and cards alike, and show what changed. A touch screen has arrows for them in the top bar; on a phone, undo stands alone and holding it offers redo.
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
 - **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
 

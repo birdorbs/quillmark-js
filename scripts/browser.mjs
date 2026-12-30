@@ -63,8 +63,8 @@ export function load(url, expression, viewport) {
  * One page across steps that a single evaluation cannot span, a reload destroying the
  * context it runs in. `drive` is handed the page, opened at `url`: `evaluate(expression)`
  * answers as `load` does, `reload()` resolves once the page has loaded again,
- * `type(text)` enters text where the page's focus is, as a keyboard does, and `click({ x, y })`
- * presses there, as a mouse does. The
+ * `type(text)` enters text where the page's focus is, as a keyboard does, and
+ * `click({ x, y }, hold)` presses there, as a mouse does, for `hold` milliseconds. The
  * profile lives as long as `drive` does, so what the page stored survives its reloads.
  */
 export async function visit(url, viewport, drive) {
@@ -184,9 +184,10 @@ export async function visit(url, viewport, drive) {
 			},
 			reload: () => arrive('Page.reload', {}),
 			type: (text) => call('Input.insertText', { text }).then(() => {}),
-			async click(at) {
+			async click(at, hold = 0) {
 				const press = { ...at, button: 'left', clickCount: 1 };
 				await call('Input.dispatchMouseEvent', { type: 'mousePressed', ...press });
+				await new Promise((done) => setTimeout(done, hold));
 				await call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...press });
 			}
 		});
