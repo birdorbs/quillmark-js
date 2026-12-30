@@ -736,6 +736,7 @@
 		cursor: pointer;
 		text-align: start;
 		transition:
+			border-color calc(1.2 * var(--_qm-duration-slow)) var(--_qm-ease-reverse),
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
@@ -767,15 +768,11 @@
 		position: absolute;
 		inset: 0;
 	}
-	/* The pill fades as the fields open, a little behind them, and keeps its width so the name
-	 holds still. The opening alone is eased, as the panel's is. */
+	/* The pill fades out and back, a little behind the fields, and keeps its width so the name
+	 holds still. */
 	.qm-group.qm-open .qm-group-header {
 		border-color: transparent;
 		color: var(--_qm-ink);
-		transition:
-			border-color calc(1.5 * var(--_qm-duration-slow)) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	.qm-group-panel {
 		display: grid;
