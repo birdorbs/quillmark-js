@@ -4,8 +4,14 @@
 
 ## Unreleased
 
+### Breaking
+
+- **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
+- **The string `bibliographyAll` is gone.** New to translate: `bibliographyLabel`, `bibliographyEmpty`, `bibliographyEdit` and `bibliographyDone`.
+
 ### Changed
 
+- **The bibliography is one References line that opens its list in a dialog**, where the list stood among the fields. The line names the works, and takes a paste or a dropped `.bib` file. Escape, **Done** or a press outside shuts the dialog, and the caret goes back to where it was.
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 
 ### Fixed

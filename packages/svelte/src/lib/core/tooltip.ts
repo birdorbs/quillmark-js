@@ -68,16 +68,24 @@ function install(root: HTMLElement): () => void {
 	 *  glyphs is reading them, not resting. */
 	let warm = 0;
 
+	/** What the tip is appended to and kept inside: the root, or the dialog open in it that
+	 *  `control` stands in, since nothing outside an open dialog is drawn over it. */
+	function hostOf(control: Element): HTMLElement {
+		const dialog = control.closest<HTMLElement>('dialog[open]');
+		return dialog && root.contains(dialog) ? dialog : root;
+	}
+
 	const wait = (): number => rungMs(rungStyle(root), '--_qm-hint-wait') ?? 0;
 
 	function place(control: Element): void {
 		const holder = control.closest(`[${SIDE}]`) ?? control;
 		const across = control.getBoundingClientRect();
 		const along = holder.getBoundingClientRect();
-		const frame = root.getBoundingClientRect();
+		const host = hostOf(control);
+		const frame = host.getBoundingClientRect();
 		// The root is positioned wherever the editor mounts it; a leaf mounted on its own may
 		// stand in one that is not, and the tip is then placed in whatever is.
-		const origin = tip.offsetParent ?? root;
+		const origin = tip.offsetParent ?? host;
 		const from = origin.getBoundingClientRect();
 		const view = doc.defaultView;
 		const top = Math.max(frame.top, 0);
@@ -118,7 +126,7 @@ function install(root: HTMLElement): () => void {
 			tip.appendChild(cap);
 		}
 		tip.toggleAttribute('data-arriving', arriving);
-		root.appendChild(tip);
+		hostOf(control).appendChild(tip);
 		place(control);
 	}
 

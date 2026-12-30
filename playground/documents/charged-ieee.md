@@ -14,7 +14,7 @@ authors:
     location: Berlin, Germany
     email: maedje@typst.app
 index_terms: [Scientific writing, Typesetting, Document creation, Syntax]
-bibliography: |-
+$bibliography: |-
   @article{netwok2020,
     title={At-scale impact of the {Net Wok}: A culinarically holistic investigation of distributed dumplings},
     author={Astley, Rick and Morris, Linda},

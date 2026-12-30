@@ -259,10 +259,16 @@ export interface VisualStrings
 	bibliographyRefused: string;
 	/** Under the box, where the list holds every source that was given. */
 	bibliographyHeld: string;
-	/** The button that draws the rest of a long list, by how many it holds. */
-	bibliographyAll: (count: number) => string;
 	/** The button that closes the box. */
 	bibliographyCancel: string;
+	/** What the bibliography is called: its label, and the heading of the dialog it opens. */
+	bibliographyLabel: string;
+	/** What it says while it holds nothing. */
+	bibliographyEmpty: string;
+	/** The word at the end of its line, which opens it. */
+	bibliographyEdit: string;
+	/** The button that closes the dialog. */
+	bibliographyDone: string;
 
 	// ── Field chrome ──────────────────────────────────────────────────────────
 	/** What an empty box says where its format lets it stay empty: an unset optional cell
@@ -539,8 +545,11 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	bibliographyFile: 'Choose file',
 	bibliographyRefused: 'No source found. In Google Scholar, choose Cite, then BibTeX.',
 	bibliographyHeld: 'Already in the list.',
-	bibliographyAll: (count) => `Show all ${count}`,
 	bibliographyCancel: 'Cancel',
+	bibliographyLabel: 'References',
+	bibliographyEmpty: 'Add references',
+	bibliographyEdit: 'Edit',
+	bibliographyDone: 'Done',
 	imageChoose: 'Choose image',
 	imageReplace: 'Replace image',
 	imageRemove: 'Remove image',

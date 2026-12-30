@@ -5,7 +5,8 @@
 // a root of its own, `<card>/<field>`,
 // as is the card's title, `<card>/title`, whether or not its kind declares one, and the body is
 // `<card>/$body`. A field name is `[A-Za-z_][A-Za-z0-9_]*`, so none of `/`, `$`, `@` or `#` can
-// collide with one. `$cards` orders the composable cards.
+// collide with one. `$cards` orders the composable cards, and `$bibliography` is the document's
+// BibTeX as plain text.
 import * as Y from 'yjs';
 import type { ContentBlock, ContentMark } from '@quillmark/wasm';
 
@@ -13,6 +14,7 @@ import type { ContentBlock, ContentMark } from '@quillmark/wasm';
 export const DOCUMENT_ROOT = 'main';
 export const CARDS = '$cards';
 export const SESSION = '$session';
+export const BIBLIOGRAPHY = '$bibliography';
 export const KIND = '$kind';
 /** The name a card's title goes by, in an address and in Y. */
 export const TITLE = 'title';

@@ -20,7 +20,13 @@ import {
 	type ReviewItem,
 	type ReviewLabel
 } from './review.js';
-import { VARIANT_DISCRIMINANT, baseType, fieldValues, textKind } from './structure.js';
+import {
+	VARIANT_DISCRIMINANT,
+	baseType,
+	documentValues,
+	fieldValues,
+	textKind
+} from './structure.js';
 
 /** The review an answer makes: the items the editor draws, the cards it adds or takes out
  *  among them. */
@@ -99,8 +105,8 @@ export function proposalsBetween(
 		now: Card,
 		answerAt: number | undefined
 	): void => {
-		const before = fieldValues(was);
-		const after = fieldValues(now);
+		const before = at === undefined ? documentValues(quill, base, was) : fieldValues(was);
+		const after = at === undefined ? documentValues(quill, answer, now) : fieldValues(now);
 		const fields = schema?.fields ?? {};
 		for (const name of keysOf(fields, before, after)) {
 			const f = fields[name] as QuillFieldSchema | undefined;

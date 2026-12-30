@@ -46,7 +46,7 @@ function body(markdown: string, source: string | null = BIB): Leaf {
 	let scope: RefScope =
 		source === null
 			? {}
-			: { bibliography: { title: 'Bibliography', source, focus: () => void focused++ } };
+			: { bibliography: { title: 'Bibliography', source, open: () => void focused++ } };
 	const field = createField({
 		doc,
 		quill: quill(),
@@ -284,7 +284,7 @@ describe('a reference draws', () => {
 		]);
 		leaf.view.dispatch(leaf.view.state.tr.insertText('ing', 5));
 		leaf.rescope({
-			bibliography: { title: '', source: BIB.replace('2017', '2018'), focus: () => {} }
+			bibliography: { title: '', source: BIB.replace('2017', '2018'), open: () => {} }
 		});
 		const now = [
 			'Section: Working',

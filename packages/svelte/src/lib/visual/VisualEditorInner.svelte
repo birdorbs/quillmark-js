@@ -47,7 +47,15 @@
 	import { spacePx } from '../core/rungs.js';
 	import { tooltips } from '../core/tooltip.js';
 	import { focusModality } from '../core/modality.js';
-	import { schemaOf, TITLE } from '../core/schema.js';
+	import {
+		BIBLIOGRAPHY,
+		hasBibliography,
+		isBibliography,
+		schemaOf,
+		storedAt,
+		TITLE,
+		writeAt
+	} from '../core/schema.js';
 	import type {
 		Addr,
 		Card as CardData,
@@ -101,10 +109,10 @@
 		IdSeq,
 		controlKind,
 		isContainer,
-		takesLines,
 		schemaAt,
 		cardSections,
 		kindTitle,
+		documentValues,
 		fieldValues,
 		fieldTitle,
 		titleOf,
@@ -143,6 +151,7 @@
 	import Card from './Card.svelte';
 	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
+	import UndoToast from './UndoToast.svelte';
 	import FormatPopover from './FormatPopover.svelte';
 	// The add trigger and the kind menu draw shared recipes; a component carrying a
 	// shared class without also pulling its rule ships unstyled (controls.css).
@@ -266,10 +275,15 @@
 		}
 		return values === card.values ? card : { ...card, values };
 	}
+	const labelOf = (name: string, schema: QuillFieldSchema): string =>
+		isBibliography(schema) ? merged.bibliographyLabel : fieldTitle(name, schema);
+	/** A card's field values as the document holds them, read anew. */
+	const valuesOf = (isDocument: boolean, at: number): Record<string, unknown> =>
+		isDocument ? documentValues(quill, doc) : fieldValues(doc.card(at));
 	/** The field's value as the document holds it, read anew. */
 	function storedValue(id: CardId, isDocument: boolean, name: string): unknown {
 		const at = isDocument ? 0 : cardIndexOf(id);
-		return at < 0 ? undefined : fieldValues(isDocument ? doc.documentCard : doc.card(at))[name];
+		return at < 0 ? undefined : valuesOf(isDocument, at)[name];
 	}
 	/** The field's value as its control is handed it, read anew. */
 	function fieldValue(id: CardId, isDocument: boolean, name: string): unknown {
@@ -357,7 +371,7 @@
 		const shown = isDocument ? standing.document : standing.cards[at];
 		if (!running || value === undefined || !shown || !Object.hasOwn(shown.values, name))
 			return rederive();
-		const fresh = fieldValues(isDocument ? doc.documentCard : doc.card(at));
+		const fresh = valuesOf(isDocument, at);
 		patched = {
 			...patched,
 			[id]: {
@@ -411,6 +425,8 @@
 	 *  On the document, since a removal under the pointer leaves the focus on the body, and
 	 *  captured, so a leaf the removal handed the focus to hears the key after the offer. */
 	function onUndoKey(e: KeyboardEvent): void {
+		// A dialog of the editor's own keeps its keys: the page behind it does not move.
+		if (rootEl?.querySelector('dialog[open]')) return;
 		const chord = undoChord(e);
 		if (chord === 'redo' && undo.redo(e.target, rootEl)) {
 			e.preventDefault();
@@ -561,7 +577,7 @@
 		};
 		reviewing.writing(true);
 		try {
-			const before = doc.getStored(addr);
+			const before = storedAt(quill, doc, addr);
 			const to = (place: unknown): unknown => (edit ? edit.value : reviewing.writes(item, place));
 			let after: unknown;
 			if (!addrForFieldPath(item.field)) {
@@ -573,11 +589,11 @@
 					: valueWith(value, steps, to(valueIn(value, steps)));
 			} else after = to(fieldValue(id, isDocument, name));
 			if (!write(after)) return undefined;
-			const left = doc.getStored(addr);
+			const left = storedAt(quill, doc, addr);
 			// The journal hears no write a host makes, so the step answers for what it left.
 			return () => {
 				if (!isDocument && cardIndexOf(id) < 0) return;
-				if (valueEqual(doc.getStored(addr), left)) write(before);
+				if (valueEqual(storedAt(quill, doc, addr), left)) write(before);
 			};
 		} finally {
 			reviewing.writing(false);
@@ -1012,7 +1028,7 @@
 		const card = isDocument ? model.document : model.cards[cardIndexOf(key.card as CardId)];
 		const schema = schemaOf(quill)[isDocument ? 'document' : (card?.kind ?? '')];
 		const sub = schema?.fields[key.field];
-		return sub ? fieldTitle(key.field, sub) : humanize(key.field);
+		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
 	/** Where the current change stands and what it is to, for a screen reader to hear on each
 	 *  step. */
@@ -1146,30 +1162,14 @@
 		const key: FieldKey = { card: isDocument ? undefined : id, field: name };
 		const keyStr = fieldKeyToString(key);
 		try {
-			if (value === undefined) {
-				// The unset rung: removing the field
-				// leaves Quillmark's authored › `default:` › blank-fill resolve to render the
-				// default, where writing one bakes a snapshot the schema cannot track
-				// (quillmark/INVARIANTS §"The commitment ladder": Quillmark never writes a
-				// default; the editor writes one only as the edit that takes it). Removal writes no value, so there is
-				// nothing for a schema to conform and the lane is the quill-free one.
-				if (isDocument) {
-					doc.removeField(name);
-				} else {
-					const i = cardIndexOf(id);
-					if (i < 0) return false;
-					doc.removeField({ card: i, field: name });
-				}
-			} else {
-				const w = quill.writer(doc);
-				if (isDocument) {
-					w.set(name, value);
-				} else {
-					const i = cardIndexOf(id);
-					if (i < 0) return false;
-					w.card(i).set(name, value);
-				}
-			}
+			// `undefined` is the unset rung: removing the field leaves Quillmark's authored ›
+			// `default:` › blank-fill resolve to render the default, where writing one bakes a
+			// snapshot the schema cannot track (quillmark/INVARIANTS §"The commitment ladder":
+			// Quillmark never writes a default; the editor writes one only as the edit that
+			// takes it).
+			const card = isDocument ? undefined : cardIndexOf(id);
+			if (card !== undefined && card < 0) return false;
+			writeAt(quill, doc, { card, field: name }, value);
 			commitErrors.delete(keyStr);
 			drafts.delete(keyStr);
 			fieldCommitted(id, isDocument, name, value);
@@ -1808,7 +1808,7 @@
 			title: titleText(card.title),
 			name: kindTitle(cardSchema, isDocument ? (quill.metadata.name ?? kind) : kind),
 			printsTitle: isDocument || headed.has(kind),
-			values: fieldValues(card),
+			values: isDocument ? documentValues(quill, doc, card) : fieldValues(card),
 			provenance: provenanceMap(rows),
 			sections,
 			hasBody,
@@ -1887,21 +1887,18 @@
 	);
 
 	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
-	const bibField = $derived(
-		Object.entries(schemaOf(quill).document?.fields ?? {}).find(([, schema]) => takesLines(schema))
-	);
 	const bibSource = $derived.by(() => {
-		if (!bibField) return '';
-		const { values, provenance } = model.document;
-		const held = values[bibField[0]] ?? ghostDefault(provenance[bibField[0]]);
+		const held = hasBibliography(quill) ? model.document.values[BIBLIOGRAPHY] : undefined;
 		return typeof held === 'string' ? held : '';
 	});
 	const bibliography = $derived(
-		bibField && {
-			title: fieldTitle(...bibField),
-			source: bibSource,
-			focus: () => void focusField(fieldPathForAddr({ field: bibField[0] }, [])!)
-		}
+		hasBibliography(quill)
+			? {
+					title: merged.bibliographyLabel,
+					source: bibSource,
+					open: () => leaves.control(fieldKeyToString({ field: BIBLIOGRAPHY }))?.open?.()
+				}
+			: undefined
 	);
 	const lostRefs = $derived(unresolvedRefs(diagnostics, cardIds));
 	setPaper({
@@ -1920,7 +1917,7 @@
 	const issues = $derived(
 		[model.document, ...model.cards].flatMap((card) =>
 			cardLayout(card).leaves.flatMap(({ key, name, schema }) => {
-				const field = name !== undefined && schema ? fieldTitle(name, schema) : merged.bodyLabel;
+				const field = name !== undefined && schema ? labelOf(name, schema) : merged.bodyLabel;
 				return (diagByKey.get(key) ?? []).map((d) => ({
 					field,
 					message: diagnosticText(d, formatDiagnostic, merged)
@@ -2373,12 +2370,7 @@
 			const at = field.isDocument ? undefined : cardIndexOf(field.cardId);
 			if (at !== undefined && at < 0) continue;
 			try {
-				if (field.value === undefined)
-					target.removeField(at === undefined ? field.name : { card: at, field: field.name });
-				else {
-					const w = quill.writer(target);
-					(at === undefined ? w : w.card(at)).set(field.name, field.value);
-				}
+				writeAt(quill, target, { card: at, field: field.name }, field.value);
 				for (const id of field.ids) written.add(id);
 			} catch {
 				// A value the writer refuses is one its Accept could not write either.
@@ -2732,25 +2724,7 @@
 	<!-- The removal's undo. The region stands empty between offers so the notice it takes is
 	 announced: a live region inserted along with its text is one a reader may not hear. -->
 	<div class="qm-toast-slot" role="status">
-		{#if undo.current}
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<!-- The handlers hold the lapse while the toast is in use and add no interaction. -->
-			<div
-				class="qm-toast"
-				onpointerenter={() => undo.pause()}
-				onpointerleave={() => undo.resume()}
-				onfocusin={() => undo.pause()}
-				onfocusout={() => undo.resume()}
-			>
-				<span class="qm-toast-notice">{undo.current.notice}</span>
-				<button
-					type="button"
-					class="qm-toast-action qm-chip qm-focus-ring"
-					aria-keyshortcuts="Meta+Z Control+Z"
-					onclick={() => undo.take()}>{merged.undoAction}</button
-				>
-			</div>
-		{/if}
+		<UndoToast {undo} />
 	</div>
 </div>
 
@@ -2894,29 +2868,11 @@
 		align-items: flex-end;
 		margin-top: calc(-1 * var(--_qm-space-5));
 		pointer-events: none;
+	} /* An open dialog draws the offer itself. */
+	:has(:global(dialog[open])) > .qm-toast-slot {
+		visibility: hidden;
 	}
-	.qm-toast {
-		display: flex;
-		align-items: center;
-		gap: var(--_qm-space-3);
-		padding: var(--_qm-space) var(--_qm-space) var(--_qm-space) var(--_qm-space-3);
-		border: var(--_qm-border-width) solid var(--_qm-border);
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-surface-raised);
-		box-shadow: var(--_qm-lift);
-		font-size: var(--_qm-text-label);
-		color: var(--_qm-ink);
-		pointer-events: auto;
-	}
-	/* A chip (controls.css), in the toast's own corner. It stands at the ink and the chrome's
-	   weight where a chip rests at the label rung: it is the one action here, and the notice
-	   beside it is at the ink, so a rung under that would set the action quieter than the
-	   sentence it acts on. */
-	.qm-toast-action {
-		border-radius: var(--_qm-radius-pill);
-		font-weight: var(--_qm-weight-mid);
-		color: var(--_qm-ink);
-	}
+
 	/* A detached root, carrying `data-qm-root` for the derivation core/theme.css applies
 	   to one — the baseline font and colour included, so nothing here restates them.
 

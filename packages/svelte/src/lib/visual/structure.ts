@@ -6,6 +6,7 @@ import {
 	type Content,
 	type Document,
 	type PathStep,
+	type Quill,
 	type QuillCardSchema,
 	type QuillFieldSchema,
 	type QuillFieldType,
@@ -15,7 +16,7 @@ import {
 import type { TextCap } from '../core/codec/index.js';
 import { ISLAND_SLOT } from '../core/codec/islands.js';
 import { core } from '../core/lifecycle.js';
-import { TITLE } from '../core/schema.js';
+import { BIBLIOGRAPHY, hasBibliography, isBibliography, TITLE } from '../core/schema.js';
 
 /** The control a field type maps to. */
 export type ControlKind =
@@ -27,6 +28,7 @@ export type ControlKind =
 	| 'boolean'
 	| 'date'
 	| 'image'
+	| 'bibliography'
 	| 'array'
 	| 'object'
 	| 'matrix';
@@ -310,6 +312,7 @@ export function mountKey(name: string, f: QuillFieldSchema): string {
 
 /** An array's element control is this over `items`; an unknown type takes the text input. */
 export function controlKind(f: QuillFieldSchema): ControlKind {
+	if (isBibliography(f)) return 'bibliography';
 	switch (baseType(f)) {
 		case 'richtext':
 		case 'text':
@@ -337,11 +340,6 @@ export function controlKind(f: QuillFieldSchema): ControlKind {
 		default:
 			return 'text';
 	}
-}
-
-/** Whether a `text` control's value runs over lines: a `bibliography`, a `.bib` file's text. */
-export function takesLines(f: QuillFieldSchema | undefined): boolean {
-	return !!f && baseType(f) === 'bibliography';
 }
 
 /** The discriminant cell of a variant container, off the boundary's own constant: it
@@ -649,11 +647,7 @@ export function shortCell(sub: QuillFieldSchema): boolean {
 	const kind = controlKind(sub);
 	if (kind === 'prose') return textKind(sub)?.shape === 'line';
 	return (
-		(kind === 'text' && !takesLines(sub)) ||
-		kind === 'enum' ||
-		kind === 'number' ||
-		kind === 'boolean' ||
-		kind === 'date'
+		kind === 'text' || kind === 'enum' || kind === 'number' || kind === 'boolean' || kind === 'date'
 	);
 }
 
@@ -1011,7 +1005,7 @@ export interface PlacedField {
 function packable(f: FieldModel): boolean {
 	if (!f.compact) return false;
 	if (isContainer(f.control)) return false;
-	return f.control === 'prose' ? f.inline : !takesLines(f.schema);
+	return f.control === 'prose' ? f.inline : f.control !== 'bibliography';
 }
 
 /**
@@ -1055,6 +1049,21 @@ export function fieldValues({
 	const values: Record<string, unknown> = {};
 	if (title) values[TITLE] = title;
 	for (const p of payloadItems) if (p.type === 'field') values[p.key] = p.value;
+	return values;
+}
+
+/** The document card's field values by key, its bibliography among them where `quill` declares one.
+ *  A field left under that name by an older quill is not it. */
+export function documentValues(
+	quill: Quill,
+	doc: Document,
+	card: Pick<Card, 'title' | 'payloadItems'> = doc.documentCard
+): Record<string, unknown> {
+	const values = fieldValues(card);
+	if (!hasBibliography(quill)) return values;
+	delete values[BIBLIOGRAPHY];
+	const { bibliography } = doc;
+	if (bibliography !== undefined) values[BIBLIOGRAPHY] = bibliography;
 	return values;
 }
 

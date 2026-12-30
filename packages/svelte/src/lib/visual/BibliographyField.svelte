@@ -1,45 +1,48 @@
 <!--
- A `bibliography` field: BibTeX source, drawn as a list of the works in it, each named as the `@`
- menu names it. A row opens onto its entry's own text. A work comes in through a box under the
- list, which takes a paste, a file dropped on the field or one chosen from the disk, and an empty
- list is that box alone.
+ The document's bibliography: BibTeX source, drawn as one line that names the works in it and opens
+ the list of them in a dialog. The list names each work as the `@` menu names it, and a row opens
+ onto its entry's own text. A work comes in through a box under the list, which takes a paste, a
+ file dropped on it or one chosen from the disk, and an empty list is that box alone. The line
+ takes a paste and a file too.
 
- The field's value stays the one source. A row is a stretch of it (`bibParts`), so an edit or a
+ The value stays the one source. A row is a stretch of it (`bibParts`), so an edit or a
  removal writes that stretch and leaves the rest as it was: the strings, the comments and the
  order. While a row's text is edited the cut stands, since a brace taken out and not yet put back
  would otherwise run one work into the next.
 -->
 <script lang="ts">
 	import './controls.css';
-	import { tick, untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
+	import type { Diagnostic } from '@quillmark/wasm';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { bibParts, type BibPart } from '../core/codec/bibtex.js';
 	import { entryName } from '../core/codec/refs.js';
 	import { createLifespan } from '../core/teardown.js';
+	import DiagnosticList from './DiagnosticList.svelte';
 	import Icon from './icons/Icon.svelte';
 	import { listHistory, sameValues, undoChord, type ListStep } from './listhistory.js';
 	import { wording } from './strings.js';
 	import { IdSeq } from './structure.js';
-	import { structuralUndo } from './undo.svelte.js';
+	import { structuralUndo, type UndoOffer } from './undo.svelte.js';
+	import UndoToast from './UndoToast.svelte';
 
-	/** How many works a list draws before it asks to draw them all: the field stands over the
-	 *  body a writer is in. */
-	const SHOWN = 5;
 	const CHEVRON = 16;
 
 	interface Props {
 		value: string | undefined;
-		/** The resolved `default:` where it prints: the text an unset field holds. */
-		fallback?: string;
-		/** The field's name, for the list and the buttons under it. */
-		label?: string;
-		/** `<label for>` target: the box, or the button that opens it. */
+		/** What it is called: the dialog's heading, and the name of the list in it. */
+		label: string;
+		/** The line's DOM id. */
 		id?: string;
+		/** The element naming the line, ahead of the works it names itself. */
+		labelledBy?: string;
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
+		/** What the engine says of the source, repeated in the dialog, where it can be mended. */
+		diagnostics?: Diagnostic[];
 		onCommit: (v: string | undefined) => void;
 	}
-	let { value, fallback, label = '', id, describedBy, onCommit }: Props = $props();
+	let { value, label, id, labelledBy, describedBy, diagnostics, onCommit }: Props = $props();
 
 	type Part = BibPart & { id: string };
 
@@ -48,8 +51,9 @@
 	const span = createLifespan();
 	const uid = $props.id();
 	const noteId = `qm-${uid}-note`;
-	const held = $derived(value ?? fallback ?? '');
-	const defaulted = $derived(value == null && !!fallback);
+	const namesId = `qm-${uid}-names`;
+	const titleId = `qm-${uid}-title`;
+	const held = $derived(value ?? '');
 
 	const seq = new IdSeq();
 	const isWork = (text: string): boolean => bibParts(text).some((p) => p.work);
@@ -131,9 +135,7 @@
 		});
 	});
 	const works = $derived(parts.filter((p) => p.work));
-	const open = new SvelteSet<string>();
-	let all = $state(false);
-	const drawn = $derived(all || works.length <= SHOWN + 1 ? works : works.slice(0, SHOWN));
+	const unfolded = new SvelteSet<string>();
 
 	let adding = $state(false);
 	/** What the box shows until it is typed in: text in the field that names no work, where it
@@ -142,6 +144,8 @@
 	let note = $state('');
 	const boxed = $derived(adding || !works.length);
 
+	let lineEl: HTMLButtonElement | undefined = $state();
+	let dialogEl: HTMLDialogElement | undefined = $state();
 	let root: HTMLElement | undefined = $state();
 	let boxEl: HTMLTextAreaElement | undefined = $state();
 	let fileEl: HTMLInputElement | undefined = $state();
@@ -153,15 +157,48 @@
 	const titleOf = (part: BibPart): string | undefined =>
 		part.entry?.title === nameOf(part) ? undefined : part.entry?.title;
 
+	// ── The dialog ──────────────────────────────────────────────────────────────
+	/** The dialog's contents are drawn: while it is open. */
+	let shown = $state(false);
+	/** Take the focus on the line, the dialog staying shut. */
+	export function focus(): void {
+		lineEl?.focus();
+	}
+	/** Open the list, on the box where it holds no work. The browser gives the focus back to
+	 *  whatever had it once the dialog shuts, a caret in the text included. */
+	export function open(): void {
+		if (!dialogEl || shown) return;
+		flushSync(() => (shown = true));
+		dialogEl.showModal();
+		(boxEl ?? rowButton(works[0]))?.focus();
+	}
+	/** Shut the dialog. A work typed in the box and not yet added is added; what names none waits
+	 *  in the box. */
+	function shut(): void {
+		if (boxed && typed !== undefined && !blank(typed)) take(typed, true);
+		dialogEl?.close();
+	}
+	function onShut(): void {
+		shown = false;
+		unfolded.clear();
+		settle();
+	}
+	/** The press began on the ground around the dialog, so one that ends there shuts it: a
+	 *  selection dragged out of a box does not. */
+	let pressedOut = false;
+	const rowButton = (part: Part | undefined): HTMLElement | undefined | null =>
+		part && root?.querySelector<HTMLElement>(`[data-qm-part="${part.id}"] button`);
+
 	// ── The list's own undo ─────────────────────────────────────────────────────
 	const history = listHistory(sameValues);
-	/** An emptied field prints its default unless it is written empty. */
 	function commit(source: string): void {
-		onCommit(blank(source) ? (fallback ? '' : undefined) : source);
+		onCommit(blank(source) ? undefined : source);
 	}
+	/** Where the focus goes once what held it is gone. */
+	const rest = (): void => (addEl ?? boxEl ?? lineEl)?.focus();
 	/** Commit a change to the works as one step. */
 	function step(source: string): ListStep {
-		const before = { ids: [], values: [held], unset: value == null };
+		const before = { ids: [], values: [held] };
 		undo.withdraw();
 		commit(source);
 		const made = { before, after: { ids: [], values: [blank(source) ? '' : source] } };
@@ -172,9 +209,8 @@
 		const to = history.take(redo, [held]);
 		if (!to) return false;
 		undo.withdraw();
-		if (to.unset) onCommit(undefined);
-		else commit(to.values[0] as string);
-		void tick().then(() => (addEl ?? boxEl)?.focus());
+		commit(to.values[0] as string);
+		void tick().then(rest);
 		return true;
 	}
 	/** A box of text keeps the key for what was typed in it. */
@@ -197,7 +233,7 @@
 		typed = undefined;
 		note = '';
 		await tick();
-		(addEl ?? boxEl)?.focus();
+		if (shown) rest();
 	}
 	/** Add the works `text` holds after the list's own, less those the list holds word for word.
 	 *  `own` where it is the box's text, which goes with it. */
@@ -223,7 +259,6 @@
 		const mended = own && !works.length && (mends || typed === undefined);
 		const base = mended ? '' : held.trimEnd();
 		step([base, joined(fresh).trim()].filter(Boolean).join('\n\n') + '\n');
-		all = true;
 		if (own || blank(typed ?? '')) void closeBox();
 		else {
 			adding = true;
@@ -249,6 +284,7 @@
 		// A dropped folder is listed as a file and reads as none.
 		const texts = await Promise.all([...files].map((f) => f.text().catch(() => '')));
 		if (!texts.length || !span.alive) return;
+		open();
 		if (take(texts.filter((text) => !/\x00/.test(text)).join('\n\n'), false)) return;
 		adding = true;
 	}
@@ -258,10 +294,23 @@
 		await add(files);
 	}
 
+	/** A paste anywhere but in a box of text is a work to add. */
+	function pasted(e: ClipboardEvent): void {
+		if (e.target instanceof HTMLTextAreaElement) return;
+		const text = e.clipboardData?.getData('text/plain') ?? '';
+		if (blank(text)) return;
+		e.preventDefault();
+		open();
+		if (!blank(typed ?? '')) return void take(text, false);
+		adding = true;
+		typed = text;
+		take(text, true);
+	}
+
 	// ── A row ───────────────────────────────────────────────────────────────────
 	function toggle(part: Part): void {
-		if (open.delete(part.id)) settle();
-		else open.add(part.id);
+		if (unfolded.delete(part.id)) settle();
+		else unfolded.add(part.id);
 	}
 	/** Cut the source again once a row's edit is over. */
 	function settle(): void {
@@ -276,6 +325,8 @@
 		);
 		commit(joined(parts));
 	}
+	/** The last removal's offer, which the dialog draws, the editor's own toast being behind it. */
+	let offered = $state.raw<UndoOffer>();
 	function remove(part: Part): void {
 		const at = works.findIndex((p) => p.id === part.id);
 		const next = works[at + 1] ?? works[at - 1];
@@ -284,13 +335,14 @@
 		const gap = parts[from + 1];
 		const until = gap && !gap.work && blank(gap.text) ? from + 2 : from + 1;
 		const name = nameOf(part);
-		open.delete(part.id);
+		unfolded.delete(part.id);
 		const taken = joined(parts.slice(from, until));
 		const made = step(joined([...parts.slice(0, from), ...parts.slice(until)]));
-		undo.offer(t.strings.undoRemoved(name), () => restore(taken, from, made));
+		offered = undo.offer(t.strings.undoRemoved(name), () => restore(taken, from, made));
 		void tick().then(() => {
-			const row = next && root?.querySelector<HTMLElement>(`[data-qm-part="${next.id}"] button`);
-			(row || addEl || boxEl)?.focus();
+			const row = rowButton(next);
+			if (row) row.focus();
+			else rest();
 			undo.hand(document.activeElement);
 		});
 	}
@@ -302,7 +354,7 @@
 		const after = joined(parts.slice(at));
 		const gap = (a: string, b: string) => (blank(a) || blank(b) || a.endsWith('\n') ? '' : '\n\n');
 		step(ahead + gap(ahead, text) + text + gap(text, after) + after);
-		void tick().then(() => (addEl ?? boxEl)?.focus());
+		void tick().then(rest);
 	}
 	function onRowKey(e: KeyboardEvent, part: Part): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
@@ -328,131 +380,259 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	bind:this={root}
-	class={['qm-bibliography', { over, 'qm-tile': works.length }]}
-	role="group"
-	aria-label={label}
+	class={['qm-bibliography', { over }]}
 	ondragover={dragged}
 	ondragleave={() => (over = false)}
 	ondrop={dropped}
 	onkeydown={onChord}
+	onpaste={pasted}
 >
-	{#each drawn as part (part.id)}
-		{@const shown = open.has(part.id)}
-		{@const name = nameOf(part)}
-		{@const title = titleOf(part)}
-		<div class="qm-bib-row" data-qm-part={part.id}>
-			<div class="qm-bib-head">
-				<button
-					type="button"
-					class="qm-control-box qm-focus-ring qm-bib-summary"
-					data-default={defaulted ? '' : undefined}
-					aria-expanded={shown}
-					aria-keyshortcuts="Meta+Backspace Control+Backspace"
-					onclick={() => toggle(part)}
-					onkeydown={(e) => onRowKey(e, part)}
-				>
-					<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
-					<span class="qm-bib-words">
-						{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
-					</span>
-				</button>
-				<button
-					type="button"
-					class="qm-icon-btn qm-focus-ring qm-bib-remove"
-					data-qm-tip={t.strings.arrayRemove}
-					aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
-					tabindex="-1"
-					onclick={() => remove(part)}><Icon name="x" /></button
-				>
+	<button
+		bind:this={lineEl}
+		type="button"
+		class="qm-control-box qm-focus-ring qm-bib-line"
+		{id}
+		aria-haspopup="dialog"
+		aria-labelledby={[labelledBy, namesId].filter(Boolean).join(' ')}
+		aria-describedby={describedBy}
+		onclick={open}
+	>
+		<span id={namesId} class={['qm-bib-words', { empty: !works.length }]}>
+			{works.map(nameOf).join('; ') || t.strings.bibliographyEmpty}
+		</span>
+		{#if works.length}
+			<span class="qm-bib-edit" aria-hidden="true">{t.strings.bibliographyEdit}</span>
+		{/if}
+	</button>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
+	<!-- A press on the dialog itself is on the ground around it: its contents cover its box. Escape
+	 is the browser's, and arrives as `cancel`, which the file picker also raises. -->
+	<dialog
+		bind:this={dialogEl}
+		class="qm-bib-dialog"
+		aria-labelledby={titleId}
+		oncancel={(e) => {
+			if (e.target !== dialogEl) return;
+			e.preventDefault();
+			shut();
+		}}
+		onclose={onShut}
+		onpointerdown={(e) => (pressedOut = e.target === dialogEl)}
+		onclick={(e) => {
+			if (pressedOut && e.target === dialogEl) shut();
+		}}
+	>
+		{#if shown}
+			<div class="qm-bib-sheet">
+				<header class="qm-bib-bar">
+					<h2 id={titleId} class="qm-bib-heading">{label}</h2>
+					<button type="button" class="qm-chip qm-focus-ring qm-bib-done" onclick={shut}>
+						{t.strings.bibliographyDone}
+					</button>
+				</header>
+				<div class="qm-bib-scroll">
+					<DiagnosticList {diagnostics} />
+					{@render list()}
+				</div>
+				<div class="qm-bib-toast" role="status">
+					{#if offered && undo.current === offered}<UndoToast {undo} />{/if}
+				</div>
 			</div>
-			{#if shown}
+		{/if}
+	</dialog>
+</div>
+
+{#snippet list()}
+	<div class={['qm-bib-list', { 'qm-tile': works.length }]} role="group" aria-label={label}>
+		{#each works as part (part.id)}
+			{@const unfold = unfolded.has(part.id)}
+			{@const name = nameOf(part)}
+			{@const title = titleOf(part)}
+			<div class="qm-bib-row" data-qm-part={part.id}>
+				<div class="qm-bib-head">
+					<button
+						type="button"
+						class="qm-control-box qm-focus-ring qm-bib-summary"
+						aria-expanded={unfold}
+						aria-keyshortcuts="Meta+Backspace Control+Backspace"
+						onclick={() => toggle(part)}
+						onkeydown={(e) => onRowKey(e, part)}
+					>
+						<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
+						<span class="qm-bib-words">
+							{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
+						</span>
+					</button>
+					<button
+						type="button"
+						class="qm-icon-btn qm-focus-ring qm-bib-remove"
+						data-qm-tip={t.strings.arrayRemove}
+						aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
+						tabindex="-1"
+						onclick={() => remove(part)}><Icon name="x" /></button
+					>
+				</div>
+				{#if unfold}
+					<textarea
+						class="qm-input qm-focus-ring qm-bib-source"
+						rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
+						spellcheck="false"
+						autocapitalize="off"
+						dir="auto"
+						aria-label={name}
+						value={part.text}
+						oninput={(e) => edit(part, e.currentTarget.value)}
+						onblur={settle}></textarea>
+				{/if}
+			</div>
+		{/each}
+		{#if boxed}
+			<div class="qm-bib-box">
 				<textarea
-					class="qm-input qm-focus-ring qm-bib-source"
-					rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
+					bind:this={boxEl}
+					class="qm-input qm-focus-ring"
+					rows={works.length ? 4 : 10}
 					spellcheck="false"
 					autocapitalize="off"
 					dir="auto"
-					aria-label={name}
-					value={part.text}
-					oninput={(e) => edit(part, e.currentTarget.value)}
-					onblur={settle}></textarea>
-			{/if}
-		</div>
-	{/each}
-	{#if boxed}
-		<div class="qm-bib-box">
-			<textarea
-				bind:this={boxEl}
-				class="qm-input qm-focus-ring"
-				rows="2"
-				spellcheck="false"
-				autocapitalize="off"
-				dir="auto"
-				placeholder={t.strings.bibliographyGhost}
-				{id}
-				aria-describedby={[describedBy, note && noteId].filter(Boolean).join(' ') || undefined}
-				value={draft}
-				oninput={onBoxInput}
-				onkeydown={onBoxKey}></textarea>
-			<div class="qm-bib-foot">
-				{#if !blank(draft)}
-					<button type="button" class="qm-chip qm-focus-ring" onclick={() => take(draft, true)}>
-						{t.strings.arrayAdd}
+					placeholder={t.strings.bibliographyGhost}
+					aria-label={t.strings.bibliographyGhost}
+					aria-describedby={note ? noteId : undefined}
+					value={draft}
+					oninput={onBoxInput}
+					onkeydown={onBoxKey}></textarea>
+				<div class="qm-bib-foot">
+					{#if !blank(draft)}
+						<button type="button" class="qm-chip qm-focus-ring" onclick={() => take(draft, true)}>
+							{t.strings.arrayAdd}
+						</button>
+					{/if}
+					<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
+						{t.strings.bibliographyFile}
 					</button>
-				{/if}
-				<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
-					{t.strings.bibliographyFile}
-				</button>
-				{#if works.length}
-					<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
-						{t.strings.bibliographyCancel}
-					</button>
-				{/if}
+					{#if works.length}
+						<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
+							{t.strings.bibliographyCancel}
+						</button>
+					{/if}
+				</div>
+				<p id={noteId} class="qm-bib-note" role="status">{note}</p>
 			</div>
-			<p id={noteId} class="qm-bib-note" role="status">{note}</p>
-		</div>
-	{:else}
-		<div class="qm-bib-foot">
-			<button
-				bind:this={addEl}
-				type="button"
-				class="qm-chip qm-focus-ring"
-				{id}
-				aria-label={t.strings.arrayAddTo(label)}
-				aria-describedby={describedBy}
-				onclick={openBox}>+ {t.strings.arrayAdd}</button
-			>
-			{#if drawn.length < works.length}
-				<button type="button" class="qm-chip qm-focus-ring" onclick={() => (all = true)}>
-					{t.strings.bibliographyAll(works.length)}
-				</button>
-			{/if}
-		</div>
-	{/if}
-	<input
-		bind:this={fileEl}
-		class="qm-visually-hidden"
-		type="file"
-		tabindex="-1"
-		accept=".bib,.bibtex,.txt,text/plain"
-		multiple
-		aria-label={t.strings.bibliographyFile}
-		onchange={chosen}
-	/>
-</div>
+		{:else}
+			<div class="qm-bib-foot">
+				<button
+					bind:this={addEl}
+					type="button"
+					class="qm-chip qm-focus-ring"
+					aria-label={t.strings.arrayAddTo(label)}
+					onclick={openBox}>+ {t.strings.arrayAdd}</button
+				>
+			</div>
+		{/if}
+		<input
+			bind:this={fileEl}
+			class="qm-visually-hidden"
+			type="file"
+			tabindex="-1"
+			accept=".bib,.bibtex,.txt,text/plain"
+			multiple
+			aria-label={t.strings.bibliographyFile}
+			onchange={chosen}
+		/>
+	</div>
+{/snippet}
 
 <style>
-	.qm-bibliography {
+	.qm-bibliography.over > .qm-bib-line,
+	.qm-bibliography.over > .qm-bib-dialog {
+		outline: var(--_qm-ring);
+	}
+	/* One line however many works it names, the word that opens it held at its end. */
+	.qm-bib-line {
+		display: flex;
+		align-items: baseline;
+		gap: var(--_qm-space-3);
+		width: 100%;
+		box-sizing: border-box;
+		text-align: start;
+		cursor: pointer;
+	}
+	.qm-bib-words.empty,
+	.qm-bib-edit {
+		color: var(--_qm-ink-label);
+	}
+	.qm-bib-edit {
+		flex-shrink: 0;
+		font-size: var(--_qm-text-label);
+		font-weight: var(--_qm-weight-mid);
+	}
+	/* Over the page in the browser's top layer, so no pane clips it, and still the root's child, so
+	   it draws by the root's dials. The dialog scrolls inside, under its heading. */
+	.qm-bib-dialog {
+		box-sizing: border-box;
+		width: min(42rem, 100vw - 2 * var(--_qm-space-3));
+		max-width: none;
+		max-height: min(48rem, 100dvh - 2 * var(--_qm-space-5));
+		padding: 0;
+		border: var(--_qm-border-width) solid var(--_qm-border);
+		border-radius: var(--_qm-radius);
+		background: var(--_qm-page);
+		box-shadow: var(--_qm-lift);
+		color: var(--_qm-ink);
+	}
+	.qm-bib-dialog[open] {
+		display: flex;
+	}
+	.qm-bib-dialog::backdrop {
+		background: var(--_qm-scrim);
+	}
+	.qm-bib-sheet {
 		position: relative;
 		display: flex;
 		flex-direction: column;
+		flex: 1;
+		min-width: 0;
 	}
-	.qm-bibliography.over {
-		outline: var(--_qm-ring);
-		border-radius: var(--_qm-radius);
+	.qm-bib-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--_qm-space-3);
+		padding: var(--_qm-space-3) var(--_qm-space-4);
+	}
+	.qm-bib-heading {
+		margin: 0;
+		font-size: var(--_qm-text-title);
+		font-weight: var(--_qm-weight-strong);
+		line-height: var(--_qm-leading-tight);
+	}
+	.qm-bib-done {
+		font-weight: var(--_qm-weight-mid);
+		color: var(--_qm-ink);
+	}
+	.qm-bib-scroll {
+		display: flex;
+		flex-direction: column;
+		gap: var(--_qm-space-3);
+		overflow: hidden auto;
+		overscroll-behavior: contain;
+		padding: var(--_qm-space) var(--_qm-space-4) var(--_qm-space-4);
+	}
+	.qm-bib-list {
+		display: flex;
+		flex-direction: column;
+		flex-shrink: 0;
+	}
+	.qm-bib-toast {
+		position: absolute;
+		inset-inline: 0;
+		bottom: var(--_qm-space-3);
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
 	}
 	.qm-bib-row + .qm-bib-row,
 	.qm-bib-row + :is(.qm-bib-foot, .qm-bib-box) {
@@ -486,9 +666,6 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		color: var(--_qm-ink);
-	}
-	.qm-bib-summary[data-default] > .qm-bib-words {
-		color: var(--_qm-ink-default);
 	}
 	.qm-bib-title {
 		margin-inline-start: var(--_qm-space);

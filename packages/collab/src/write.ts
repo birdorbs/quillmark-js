@@ -350,3 +350,25 @@ function nulled(attrs: Attrs, keys: readonly string[]): Attrs {
 	for (const k of keys === LINE_KEYS ? MARK_KEYS : LINE_KEYS) out[k] = null;
 	return out;
 }
+
+/** Write `next` over plain `text` as one splice, or whole where `text` holds an embed, which its
+ *  string leaves out. */
+export function writeText(text: Y.Text, next: string): void {
+	const was = text.toString();
+	if (text.length !== was.length) {
+		text.delete(0, text.length);
+		text.insert(0, next);
+		return;
+	}
+	const [a, b] = [Array.from(was), Array.from(next)];
+	const most = Math.min(a.length, b.length);
+	let head = 0;
+	while (head < most && a[head] === b[head]) head++;
+	let tail = 0;
+	while (tail < most - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+	const at = a.slice(0, head).join('').length;
+	const gone = a.slice(head, a.length - tail).join('').length;
+	if (gone) text.delete(at, gone);
+	const put = b.slice(head, b.length - tail).join('');
+	if (put) text.insert(at, put);
+}
