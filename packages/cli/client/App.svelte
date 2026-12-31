@@ -130,6 +130,10 @@
 	const stores = keepsDocuments();
 	/** Where the page keeps no documents, each form's edited one as stored, for the tab alone. */
 	const aside = new Map<string, string>();
+	/** Where the page keeps no documents, the forms edited here since their last download. */
+	let loose = $state.raw<readonly string[]>([]);
+	/** The edits made so far, so a download knows of one made while it was written. */
+	let edits = 0;
 	/** Where the pictures a reader adds live: kept as the document is. */
 	const images = stores ? keptImages() : tabImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
@@ -548,8 +552,12 @@
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
 		if (unfit()) return;
+		const form = picked?.name;
+		const was = edits;
 		const file = await emit(format, 'Download');
-		if (file) save(file.bytes, file.name, file.type);
+		if (!file) return;
+		save(file.bytes, file.name, file.type);
+		if (was === edits) loose = loose.filter((name) => name !== form);
 	}
 
 	/** Whether a print is on its way, so a second press opens no second dialog. */
@@ -673,11 +681,11 @@
 		}
 	}
 
-	// An edited document is kept, so the browser asks before it unloads only where
-	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
+	// An edited document is kept, so the browser asks before it unloads only where a save
+	// failed, and where the page keeps nothing, where an edit has not been downloaded.
 	function beforeUnload(event: BeforeUnloadEvent): void {
 		saveNow();
-		if (stores && ((edited && !kept) || refused.length)) event.preventDefault();
+		if (stores ? (edited && !kept) || refused.length : loose.length) event.preventDefault();
 	}
 
 	/** Write what the focused control holds until it is left, a number or an equation half typed. */
@@ -1307,9 +1315,15 @@
 		surfaced = undefined;
 	}
 
-	/** Save the reader's write; the document's first one keeps it. */
+	/** Save the reader's write; the document's first one keeps it. A page that keeps nothing
+	 *  notes it as not downloaded. */
 	function saveEdit(): void {
-		if (!stores || readOnly) return;
+		if (!stores) {
+			edits++;
+			if (picked && !loose.includes(picked.name)) loose = [...loose, picked.name];
+			return;
+		}
+		if (readOnly) return;
 		if (kept || making) saveSoon();
 		else void keep();
 	}
@@ -1507,6 +1521,10 @@
 					>{author
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
+				>
+			{:else if picked && loose.includes(picked.name)}
+				<span class={['qm-status loose', { shown: shown === 2 }]} data-testid="loose"
+					>Not saved. Download to keep it.</span
 				>
 			{:else if repacked && open && open.carry.how !== 'seeded' && open.carry.how !== 'example'}
 				<!-- An open session says so by painting the page, so the only word here is
@@ -1985,6 +2003,17 @@
 		min-width: 0;
 	}
 
+	/* It stands while the reader works, so the site's name and then it give way before the
+	   title does. */
+	.titled:has(+ .state > .loose) {
+		flex-shrink: 0;
+		max-inline-size: 40%;
+	}
+
+	.loose {
+		text-wrap: balance;
+	}
+
 	.whose {
 		display: none;
 	}
@@ -2306,8 +2335,14 @@
 			font-size: var(--qmh-text-title);
 		}
 
+		/* It stands from the first edit on, so it stands under the head only over the page, beside
+		   the Download there: over the form it would push down the field being typed in. */
+		.loose:not(.shown) {
+			display: none;
+		}
+
 		/* Out of the grid, so it takes no row, and still a region a reader hears fill. */
-		.state:empty {
+		.state:is(:empty, :has(> .loose:not(.shown))) {
 			position: absolute;
 		}
 
