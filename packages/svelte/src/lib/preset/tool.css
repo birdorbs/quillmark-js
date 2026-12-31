@@ -278,6 +278,12 @@
 	background: var(--qmh-surface-hover);
 }
 
+/* One not ready yet dims as an icon does. */
+:is(.qm-menu, .qm-verbs) .qm-control:disabled:not(.qm-filled) {
+	color: var(--qmh-ink);
+	opacity: 0.3;
+}
+
 /* The one filled action, as a dialog's: the accent where the theme sets one, else the ink. Disabled, it is a plain control in the meta ink. */
 .qm-control.qm-filled {
 	background: var(--qmh-accent);
@@ -498,10 +504,6 @@
 
 	.qm-menu .qm-control:hover:not(:disabled) {
 		background: var(--qmh-surface-hover);
-	}
-
-	.qm-menu .qm-control:disabled {
-		color: var(--qmh-ink-meta);
 	}
 
 	/* The one the page is for keeps a weight where it loses its outline. */
