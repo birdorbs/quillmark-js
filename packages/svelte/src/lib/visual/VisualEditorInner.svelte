@@ -137,10 +137,8 @@
 		bodyEnabled,
 		provenanceMap,
 		resolvedByCardIndex,
-		ghostDefault,
 		titleText,
 		bodyInvitation,
-		resolveBodyGhost,
 		NO_RESOLVED_ROWS,
 		type CardModel,
 		type ResolvedCardRows
@@ -2141,7 +2139,6 @@
 	): CardModel {
 		const sections = cardSchema ? titleFirst(cardSections(cardSchema)) : [];
 		const hasBody = bodyEnabled(cardSchema);
-		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
 			id,
 			isDocument,
@@ -2156,20 +2153,15 @@
 			provenance: provenanceMap(rows),
 			sections,
 			hasBody,
-			// The body ghosts its resolved `default:` exactly as a scalar does, and falls
-			// back to an invitation where a scalar shows nothing: an empty body is a
-			// surface to write on where an empty control is a value not yet given. The
+			// A body has no `default:`, and invites where an empty control shows nothing: it is a
+			// surface to write on, where a control is a value not yet given. The
 			// hook is pure by contract, so its answer is kept nowhere — a ghost holds
 			// still across a re-derive because the function does.
 			bodyGhost: hasBody
-				? resolveBodyGhost(
-						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
-							bodyInvitation(cardSchema?.body?.description),
-						merged.bodyGhost
-					)
-				: undefined,
-			bodyGhostInvites: hasBody && !bodyDefault
+				? (merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
+						bodyInvitation(cardSchema?.body?.description)) ||
+					merged.bodyGhost
+				: undefined
 		};
 	}
 

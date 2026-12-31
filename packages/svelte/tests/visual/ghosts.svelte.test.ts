@@ -333,4 +333,14 @@ describe('the empty body', () => {
 			true
 		);
 	});
+
+	it('invites again once a written one is cleared', () => {
+		const target = open();
+		const before = bodies(target);
+		const body = target.querySelector<HTMLElement>('.qm-body-leaf')!;
+		typeLeaf(body, 'Dear Ms. Ligature,');
+		expect(bodies(target)).not.toEqual(before);
+		typeLeaf(body, '');
+		expect(bodies(target)).toEqual(before);
+	});
 });

@@ -62,13 +62,11 @@
 		 * until an edit takes it (`createField`). */
 		fallback?: Content;
 		/** Ghost shown on the empty leaf: the `none` an optional field prints unset, or
-		 * nothing, and a body's always text (`resolveBodyGhost`). */
+		 * nothing, and a body's always text (`CardModel.bodyGhost`). */
 		placeholder?: string;
 		/** The placeholder is an invitation, which the slash hint takes the place of on a
 		 *  focused empty line (`createField`). */
 		placeholderInvites?: boolean;
-		/** The placeholder goes at the leaf's first edit (`createField`). */
-		placeholderUntilEdit?: boolean;
 		/** An emptied leaf removes the field (`createField`). */
 		emptyUnsets?: boolean;
 		/** The declared `max:`, a character count no edit takes the leaf past. */
@@ -112,7 +110,6 @@
 		fallback,
 		placeholder,
 		placeholderInvites,
-		placeholderUntilEdit,
 		emptyUnsets,
 		cap,
 		leafKey,
@@ -200,7 +197,6 @@
 				fallback,
 				placeholder,
 				placeholderInvites,
-				placeholderUntilEdit,
 				emptyUnsets,
 				cap,
 				tableStrings: () => t.strings,

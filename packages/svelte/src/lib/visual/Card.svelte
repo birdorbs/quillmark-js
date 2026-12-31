@@ -414,8 +414,7 @@
 						unframed
 						label={t.strings.bodyLabel}
 						placeholder={card.bodyGhost}
-						placeholderInvites={card.bodyGhostInvites}
-						placeholderUntilEdit
+						placeholderInvites
 						leafKey={ops.leafKey(undefined)}
 						{onFocus}
 						{onCaretMove}
