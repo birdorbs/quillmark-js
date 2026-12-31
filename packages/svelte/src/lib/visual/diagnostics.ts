@@ -31,6 +31,7 @@
 // `Map`.
 import type { Diagnostic, PathStep } from '@quillmark/wasm';
 import { nearestAddrForFieldPath, nestedAddrForFieldPath } from '../core/address.js';
+import { valueEqual } from '../core/codec/reconcile.js';
 
 /** A field's routing address, and `core/`'s `Addr` structurally: an `Addr` is a
  * positional `FieldKey`, so `nearestAddrForFieldPath` is the path→key walk and
@@ -176,6 +177,22 @@ export function unrouted(split: DeepSplit, held: (step: PathStep) => boolean): D
 	for (const [step, list] of split.below)
 		if (!held(step)) for (const d of list) out.push(d.diagnostic);
 	return out;
+}
+
+/** `byKey` without the errors at the control `steps` down from the field at `key`, and `byKey`
+ *  itself where none stands there. */
+export function withoutErrorsAt(
+	byKey: Map<string, Diagnostic[]>,
+	key: string,
+	steps: readonly PathStep[]
+): Map<string, Diagnostic[]> {
+	const all = deepen(byKey.get(key));
+	const rest = all.filter((d) => d.diagnostic.severity !== 'error' || !valueEqual(d.steps, steps));
+	if (rest.length === all.length) return byKey;
+	return new Map(byKey).set(
+		key,
+		rest.map((d) => d.diagnostic)
+	);
 }
 
 /**

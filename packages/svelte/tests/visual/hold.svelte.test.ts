@@ -103,12 +103,4 @@ describe('a card moved by its arrow', () => {
 		press(arrow);
 		expect(seen).toEqual([100]);
 	});
-
-	it('moves on at a second press where the card it passed took its place', () => {
-		const target = three();
-		const [moved, passed, last] = slots(target);
-		press(down(moved!));
-		press(down(passed!));
-		expect(slots(target).slice(0, 3)).toEqual([passed, last, moved]);
-	});
 });

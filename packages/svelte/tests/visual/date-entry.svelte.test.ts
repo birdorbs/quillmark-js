@@ -23,6 +23,7 @@ schema:
   document:
     fields:
       due: { type: date }
+      starts: { type: datetime }
       box:
         type: object
         properties:
@@ -186,11 +187,43 @@ describe('a pasted date', () => {
 		expect(doc.getStored('due')).toBe('2028-04-09');
 	});
 
+	it('drops the time pasted with it', () => {
+		const { dated, doc } = open('due: 2025-12-25');
+		paste(segment(dated, 'day'), '4/9/2028 3:00 PM');
+		expect(doc.getStored('due')).toBe('2028-04-09');
+		expect(said(dated)).toBeUndefined();
+	});
+
+	it.each([
+		['', '4/9/2028 3:00 PM', '2028-04-09T15:00'],
+		['starts: 2025-12-25T08:30', '2028-04-09 15:00', '2028-04-09T15:00'],
+		['starts: 2025-12-25T08:30', '2028-04-09T15:00:20', '2028-04-09T15:00:20'],
+		['starts: 2025-12-25T08:30', '09.04.2028', '2025-12-25T08:30'],
+		['starts: 2025-12-25T08:30', '2028-04-09T15:00Z', '2025-12-25T08:30'],
+		['starts: 2025-12-25T08:30', '2/31/2028 3:00 PM', '2025-12-25T08:30'],
+		['', '4/9/2028', undefined]
+	])('in a `datetime` holding "%s", %s leaves %s', (line, text, stored) => {
+		const { target, doc } = open(line);
+		paste(segment(field(target, 'Starts'), 'day'), text);
+		expect(doc.getStored('starts')).toBe(stored);
+	});
+
 	const US = ['month', 'day', 'year'] as const;
+	const DAY_FIRST = ['day', 'month', 'year'] as const;
 	it.each([
 		['2028-04-09', US, '2028-04-09'],
 		['4/9/28', US, '2028-04-09'],
-		['4/9/2028', ['day', 'month', 'year'] as const, '2028-09-04'],
+		['4/9/2028', DAY_FIRST, '2028-09-04'],
+		['09.04.2028', US, undefined],
+		['09.04.2028', DAY_FIRST, undefined],
+		['2028.04.09', US, '2028-04-09'],
+		['April 9, 2028.', US, '2028-04-09'],
+		['4/9/2028 3:00 PM', US, '2028-04-09T15:00'],
+		['4/9/2028, 12:05:09\u202fam', US, '2028-04-09T00:05:09'],
+		['April 9, 2028 at 3 p.m.', US, '2028-04-09T15:00'],
+		['2028-04-09 15:00', US, '2028-04-09T15:00'],
+		['2028-04-09T15:00', US, '2028-04-09T15:00'],
+		['2028-04-09T15:00:00+02:00', US, '2028-04-09T15:00:00+02:00'],
 		['April 9, 2028', US, '2028-04-09'],
 		['Sun, Sept. 9th 2028', US, '2028-09-09'],
 		['9 Apr 2028', US, '2028-04-09'],
@@ -198,7 +231,15 @@ describe('a pasted date', () => {
 		['13/9/2028', US, undefined],
 		['4/9/028', US, undefined],
 		['April 2028', US, undefined],
-		['Room 9, 2028', US, undefined]
+		['Room 9, 2028', US, undefined],
+		['April 9, 2028..', US, undefined],
+		['4/9/2028 3', US, undefined],
+		['4/9/2028 25:00', US, undefined],
+		['4/9/2028 13:00 PM', US, undefined],
+		['4/9/2028 3:60 PM', US, undefined],
+		['4/9/2028 3:00 PM sharp', US, undefined],
+		['Room 9 3:00 PM', US, undefined],
+		['3:00 PM', US, undefined]
 	])('%s, with %j the order drawn, is %s', (text, order, read) => {
 		expect(readDate(text, order)).toBe(read);
 	});

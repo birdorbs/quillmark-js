@@ -156,11 +156,18 @@
 		resolveCardKey,
 		routeAndResolve,
 		mergeDiagnostics,
+		withoutErrorsAt,
 		unresolvedRefs,
 		type FieldKey
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
-	import { createLeafRegistry, stepsTo, type ActiveProse, type FieldControl } from './leaves.js';
+	import {
+		createLeafRegistry,
+		setMending,
+		stepsTo,
+		type ActiveProse,
+		type FieldControl
+	} from './leaves.js';
 	import { leadTrip, reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
 	import { tipsChannel } from './tips.js';
 	import { patchEditorExt } from './ext.js';
@@ -664,7 +671,12 @@
 		if (!redo && refused) {
 			const at = refused;
 			refused = undefined;
-			const entry = at.isConnected && at.querySelector<HTMLElement>('input');
+			const typed = document.activeElement;
+			const entry =
+				at.isConnected &&
+				(typed instanceof HTMLInputElement && at.contains(typed)
+					? typed
+					: at.querySelector<HTMLElement>('input'));
 			if (entry) {
 				if (!askDraft(entry, true))
 					entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -1468,13 +1480,11 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
-	/** What accepting the current change does to writing of the reader's that meets it, if any. */
-	const reviewMeets = $derived.by(() => {
+	/** Whether accepting the current change takes writing of the reader's: an addition that meets
+	 *  it goes in beside it. */
+	const reviewReplaces = $derived.by(() => {
 		const item = reviewing.items.find((it) => it.id === reviewing.lit);
-		if (!item || !drewOutdated.includes(item.id)) return undefined;
-		if ('insert' in item || 'ahead' in item) return 'keeps';
-		const writes = 'after' in item && item.after != null && item.after !== '';
-		return writes ? 'replaces' : 'removes';
+		return !!item && drewOutdated.includes(item.id) && !('insert' in item) && !('ahead' in item);
 	});
 	/** Which of the open changes, from 1, is the current one; 0 for none. */
 	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
@@ -1853,42 +1863,23 @@
 	const arm = reorderArm();
 	span.onEnd(arm.cancel);
 
-	/** How long after a move a press on the same spot is still meant for the card that left it. */
-	const MOVE_ON_MS = 2000;
-
 	function moveCardById(id: string, dir: -1 | 1, held = false): void {
 		const from = cardIndexOf(id);
 		if (from < 0) return;
 		shiftCard(from, from + dir, held);
 	}
-	/** The last pointer press on a move arrow, and the card it moved. */
-	let movePress: { id: string; dir: -1 | 1; x: number; y: number; at: number } | undefined;
 	/** A move by an arrow. A pointer's press holds the arrow where it was pressed (`hold.ts`), so
-	 *  the next one moves the card on. Where the page has no room to scroll, the card passed stands
-	 *  there instead, and its same arrow would only put the first one back: a press that follows on
-	 *  that spot is still the first card's. */
+	 *  the next one moves the card on where the page has room to scroll. */
 	function pressMove(id: string, dir: -1 | 1, e: MouseEvent): void {
 		// `detail` is 0 for a press no pointer made.
 		if (e.detail === 0) return moveCardById(id, dir);
-		const was = movePress;
-		const passed =
-			was !== undefined &&
-			was.id !== id &&
-			was.dir === dir &&
-			e.timeStamp - was.at < MOVE_ON_MS &&
-			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16;
-		const moved = passed ? was.id : id;
-		movePress = { id: moved, dir, x: e.clientX, y: e.clientY, at: e.timeStamp };
-		if (passed) moveCardById(moved, dir);
-		else {
-			holdStill(
-				e.currentTarget as HTMLElement,
-				() => moveCardById(id, dir, true),
-				() => tripsOf(id).length > 0
-			);
-			const slot = slotEls[cardIndexOf(id)];
-			if (slot) leadTrip(slot);
-		}
+		holdStill(
+			e.currentTarget as HTMLElement,
+			() => moveCardById(id, dir, true),
+			() => tripsOf(id).length > 0
+		);
+		const slot = slotEls[cardIndexOf(id)];
+		if (slot) leadTrip(slot);
 	}
 	/** `held`: the page scrolls with the card already. */
 	function shiftCard(from: number, to: number, held: boolean): boolean {
@@ -2156,7 +2147,7 @@
 	// stable-id keying; commit errors are id-keyed already. Nothing is dropped for
 	// being unwelcome — diagnostics never gate — but warnings do not draw: only
 	// errors reach a control (`routeAndResolve`).
-	const diagByKey = $derived.by(() => {
+	const standingErrors = $derived.by(() => {
 		const fromValidate = routeAndResolve(validation, cardIds);
 		const fromExternal = routeAndResolve(diagnostics, cardIds);
 		const refused = [...commitErrors.values()]
@@ -2169,6 +2160,22 @@
 			})
 			.flatMap(({ key, diagnostics }) => diagnostics.map((diagnostic) => ({ key, diagnostic })));
 		return mergeDiagnostics(fromValidate, fromExternal, refused);
+	});
+	/** The control whose entry is mended and not yet settled. */
+	let mended = $state.raw<{ key: string; steps: readonly PathStep[] }>();
+	const diagByKey = $derived(
+		mended ? withoutErrorsAt(standingErrors, mended.key, mended.steps) : standingErrors
+	);
+	setMending({
+		start(el) {
+			const key = leaves.keyOf(el);
+			if (key === undefined) return false;
+			const steps = stepsTo(el, leaves.control(key)!.el);
+			if (withoutErrorsAt(standingErrors, key, steps) === standingErrors) return false;
+			mended = { key, steps };
+			return true;
+		},
+		end: () => (mended = undefined)
 	});
 	function opsFor(id: string, isDocument: boolean) {
 		// One identity per field: the leaf registry, the DOM's three names, and the
@@ -3201,13 +3208,10 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		meets={reviewMeets}
+		replaces={reviewReplaces}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
-		count={reviewAt && drewOrder.length > 1
-			? merged.reviewCount(reviewAt, drewOrder.length)
-			: undefined}
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
