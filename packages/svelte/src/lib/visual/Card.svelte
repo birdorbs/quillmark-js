@@ -87,6 +87,8 @@
 		/** Words the header carries beside its controls, as a review's tag on a card it would
 		 *  take out. */
 		tag?: string;
+		/** The body is the last thing on the page, and the room under it is its to click into. */
+		last?: boolean;
 	}
 	let {
 		card,
@@ -102,7 +104,8 @@
 		onChange,
 		onError,
 		leaves,
-		tag
+		tag,
+		last = false
 	}: Props = $props();
 
 	const reviewing = review();
@@ -148,6 +151,11 @@
 		}
 	}
 	let bodyField = $state<ProseField | undefined>(undefined);
+	const intoEnd = (e: MouseEvent): void => {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		leaves?.prose(ops.leafKey(undefined))?.arrive(-1);
+	};
 	// A press in the body's margin, the region's own padding or the leaf's wrapper, lands a
 	// caret at the nearest text, so the whole region past the fields is the body's target.
 	function onBodyMousedown(e: MouseEvent): void {
@@ -281,7 +289,8 @@
 		'qm-card',
 		{
 			'qm-document': card.isDocument,
-			'qm-unschemable': card.unschemable
+			'qm-unschemable': card.unschemable,
+			'qm-last': last
 		}
 	]}
 	data-qm-card={card.kind}
@@ -424,6 +433,10 @@
 					/>
 					<DiagnosticList diagnostics={ops.diagFor(undefined)} />
 				</div>
+				{#if last}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<div class="qm-body-rest" onmousedown={intoEnd}></div>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -820,6 +833,16 @@
 		gap: var(--_qm-space);
 		padding-block: var(--_qm-space-2);
 		margin-block-end: calc(-1 * var(--_qm-space-2));
+	}
+	/* The page under the document's last body, down to the pane's foot. Its own box and not the
+	 leaf's, so the keyboard's ring stays round the text. */
+	.qm-last,
+	.qm-last > .qm-card-body {
+		flex: 1 0 auto;
+	}
+	.qm-body-rest {
+		flex: var(--tail-room, 0 0 0);
+		cursor: text;
 	}
 	/* A reading measure, held by the end padding so the strip past it still lands a
 	 caret. A box runs the column's width because its box says where it ends; a line of

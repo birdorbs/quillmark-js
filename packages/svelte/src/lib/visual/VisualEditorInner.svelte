@@ -2221,6 +2221,10 @@
 			? { ...standing, document: drafted(standing.document), cards: standing.cards.map(drafted) }
 			: standing
 	);
+	/** The document's body ends the page: a quill with no kinds stands no add under it. */
+	const bodyLast = $derived(
+		model.document.hasBody && !kinds.length && !model.cards.length && !model.tips.length
+	);
 
 	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
 	const bibSource = $derived.by(() => {
@@ -3033,7 +3037,7 @@
 	ondrop={refuseFiles}
 >
 	<!-- `document` and the document's tips, which are its margin note. -->
-	<div class="qm-primary">
+	<div class={['qm-primary', { 'qm-primary-last': bodyLast }]}>
 		<Card
 			bind:this={documentCard}
 			card={model.document}
@@ -3049,6 +3053,7 @@
 			onChange={proseChanged}
 			{onError}
 			{leaves}
+			last={bodyLast}
 		/>
 
 		<!-- A fixed slot after `document`, ahead of the cards, so document-level guidance
@@ -3268,7 +3273,7 @@
 		bottom: var(--_qm-space-3);
 		z-index: 3;
 		display: flex;
-		flex: var(--toast-room, 0 0 0);
+		flex: var(--tail-room, 0 0 0);
 		justify-content: center;
 		align-items: flex-end;
 		margin-top: calc(-1 * var(--_qm-space-5));
@@ -3351,7 +3356,7 @@
 		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
 		   padding, and a slot ending above the pane's foot would hold its toast there. */
 		padding-block-end: 0;
-		--toast-room: 1 0 var(--_qm-tail);
+		--tail-room: 1 0 var(--_qm-tail);
 		--title-hold: sticky;
 	}
 	/* The page's tone is handed down to a card's title, which rides over what scrolls under
@@ -3369,6 +3374,15 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--_qm-space-3);
+	}
+	/* The pane's tail is the body's to click into, so the toast's slot takes none of it. */
+	.qm-primary-last {
+		display: flex;
+		flex-direction: column;
+		flex: 1 0 auto;
+	}
+	.qm-primary-last ~ .qm-toast-slot {
+		flex: 0 0 0;
 	}
 	/* A card proposed new and a card proposed taken out, in the review's one hue: a preview
 	   where the new card would stand, the card's own ground under the tint, and a mark round
