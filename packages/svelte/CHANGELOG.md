@@ -24,8 +24,9 @@
 - **A held row or column of a table in a body has a bin.** It deletes the line as Backspace does, and the table where the line is all of it. A held row's controls stand under its first cell, beside the grip.
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
+- **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
@@ -45,6 +46,7 @@
 - **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
+- **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
 - **Tab in a form's table goes from cell to cell and row to row**, past the remove button. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row.
 - **A removed row is named by its own words**, `"Logo suite" removed`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
@@ -80,7 +82,9 @@
 - **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
 - **A table in a body is as wide as its words.** Its columns no longer shrink to their longest word. Past the text's width the cells wrap, and what still doesn't fit scrolls.
 - **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
-- **A refused cell's message no longer widens its column**, which pushed a row's other cells off a phone's screen.
+- **What is wrong with a table's cell is said under its whole row**, by the name of its column. In the cell it widened the column, which pushed a row's other cells off a phone's screen.
+- **Undo takes back a number a table's cell refused** once the caret is in another cell, where it did nothing.
+- **On a phone, the message of a section the template does not have shows whole.** The section's name covered half its first line.
 - **A refused paste of references draws as an error and gives one message**, and the Form switch works from there.
 - **In review, the answer card says what a changed date or choice was**, as in "Was 02/16/2026", where only a screen reader was told.
 - **In review, a change that would take the writer's own edit says so.** The card reads "Replaces your edit" and draws Accept as quietly as Dismiss.

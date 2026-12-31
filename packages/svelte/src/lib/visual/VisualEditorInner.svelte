@@ -593,8 +593,8 @@
 	const claim = (): void => {
 		lastEditor = history;
 	};
-	/** The field whose last entry its writer refused, which the document never held: the first
-	 *  undo takes the entry back. */
+	/** The text box whose last entry its writer refused, else the field of it, which the document
+	 *  never held: the first undo takes the entry back. */
 	let refused: HTMLElement | undefined;
 	/** The text box typed in since its field last landed, and what it held then: what is in it and
 	 *  not yet committed is the browser's to take back. */
@@ -668,15 +668,17 @@
 
 	function travel(redo: boolean, keyed: boolean): void {
 		if (!span.alive) return;
-		if (!redo && refused) {
+		const active = document.activeElement;
+		if (!redo && refused && (refused.contains(active) || !drafting(active))) {
 			const at = refused;
 			refused = undefined;
-			const typed = document.activeElement;
 			const entry =
 				at.isConnected &&
-				(typed instanceof HTMLInputElement && at.contains(typed)
-					? typed
-					: at.querySelector<HTMLElement>('input'));
+				(at instanceof HTMLInputElement
+					? at
+					: active instanceof HTMLInputElement && at.contains(active)
+						? active
+						: at.querySelector<HTMLElement>('input'));
 			if (entry) {
 				if (!askDraft(entry, true))
 					entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -685,7 +687,6 @@
 				return;
 			}
 		}
-		const active = document.activeElement;
 		if (!redo && rootEl?.contains(active)) {
 			if (drafting(active)) {
 				dropped = { el: box!.el, text: box!.el.value, latest: true };
@@ -1660,7 +1661,8 @@
 				diagnostics: cells.length ? cells : [{ ...refusal, ...(args && { args }) }],
 				over: storedValue(id, isDocument, name)
 			});
-			refused = leaves.control(keyStr)?.el;
+			const control = leaves.control(keyStr)?.el;
+			refused = box && control?.contains(box.el) ? box.el : control;
 			tellHistory();
 			// Both channels, deliberately: the diagnostic pins to the field on
 			// screen, the error reaches the app's sink (core/errors.ts).

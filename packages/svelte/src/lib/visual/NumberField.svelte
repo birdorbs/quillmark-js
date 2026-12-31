@@ -4,7 +4,7 @@
  (`-`, `1.`) is never a document state worth a boundary round-trip, and
  committing it live flashes a coercion diagnostic + `console.error` on every
  intermediate prefix. Where the parent moves on at Enter (`onEnter`), Enter commits at once and
- the move follows a number, never a blank or a refused entry. Escape takes a pending
+ the move never follows a refused entry. Escape takes a pending
  entry back to what the field holds, as it takes a card rename back, and the focus
  stays; with nothing pending the key is not claimed.
 
@@ -67,9 +67,9 @@
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
 		onCommit: (v: number | string | undefined) => void;
-		/** Enter settled the entry as a number: a list's row moves on from it. Enter
+		/** Enter settled the entry, as a number or `blank`: a row moves on from it. Enter
 		 *  claimed here commits at once rather than at the browser's own `change`. */
-		onEnter?: () => void;
+		onEnter?: (blank: boolean) => void;
 		/** A proposed value, drawn over the input at rest. */
 		proposed?: { id: string; after: string };
 	}
@@ -149,7 +149,7 @@
 		e.preventDefault();
 		if (mended || (el.value !== settled && el.value !== resting)) commit(el);
 		settled = el.value;
-		if (!offered && el.value.trim() !== '') onEnter();
+		if (!offered) onEnter(el.value.trim() === '');
 	}
 	function revert(e: KeyboardEvent): void {
 		if (e.isComposing) return;

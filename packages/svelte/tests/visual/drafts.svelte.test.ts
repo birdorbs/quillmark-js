@@ -196,6 +196,55 @@ describe('a container holding a value its writer refuses', () => {
 		expect(target.querySelector('.qm-diag-list')).toBeNull();
 	});
 
+	it('goes down a table’s number column on Enter, and stays on a refused entry', async () => {
+		const { target, doc } = open('sums: [{ count: 1 }, { count: 2 }]');
+		const sums = field(target, 'Sums');
+		type(count(sums), 'x');
+		count(sums).focus();
+		press(count(sums), 'Enter');
+		await settle();
+		expect(document.activeElement).toBe(count(sums));
+		for (const [at, text] of ['7', '8'].entries()) {
+			count(sums, at).value = text;
+			count(sums, at).dispatchEvent(new Event('input', { bubbles: true }));
+			press(count(sums, at), 'Enter');
+			await settle();
+			expect(document.activeElement).toBe(count(sums, at + 1));
+		}
+		expect(sums.querySelectorAll('.qm-array-table-row')).toHaveLength(3);
+		expect(stored(doc, 'sums')).toEqual([{ count: 7 }, { count: 8 }]);
+	});
+
+	it('says what is wrong with a table’s cell under its row, by its column', async () => {
+		const { target } = open('sums: [{ count: 1 }, { count: 2 }]');
+		const sums = field(target, 'Sums');
+		type(count(sums, 1), 'x');
+		await settle();
+		const line = sums.querySelector('.qm-diag-line')!;
+		const { diagInside, diagTypeMismatch } = DEFAULT_VISUAL_STRINGS;
+		expect(line.textContent).toBe(diagInside('Count', diagTypeMismatch('integer')));
+		expect(line.closest('[data-qm-prop]')).toBeNull();
+		expect(line.closest('.qm-array-table-row')).toBe(count(sums, 1).closest('.qm-array-table-row'));
+		expect(count(sums, 0).hasAttribute('aria-invalid')).toBe(false);
+		expect(document.getElementById(count(sums, 1).getAttribute('aria-errormessage')!)).toBe(
+			line.parentElement
+		);
+	});
+
+	it('takes back an entry a cell refused once the focus is in another', async () => {
+		const { target, editor } = open('sums: [{ count: 1 }, { count: 2 }]');
+		const sums = field(target, 'Sums');
+		count(sums, 1).dispatchEvent(
+			new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText' })
+		);
+		type(count(sums, 1), 'x');
+		count(sums, 0).focus();
+		editor.undo();
+		await settle();
+		expect(count(sums, 1).value).toBe('2');
+		expect(sums.querySelector('.qm-diag-line')).toBeNull();
+	});
+
 	it('takes the focus to the cell at fault, and to the first once none is', async () => {
 		const { target, editor } = open('rows: [{ title: a, count: 1 }, { title: b, count: 2 }]');
 		const rows = field(target, 'Rows');

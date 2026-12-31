@@ -152,14 +152,16 @@
  fill, so the field the message is about is the one that changed. The message stays
  beside it: colour is never the whole of the state. */
 :where(
-	:is(.qm-field-stack, .qm-prop-stack):has(> .qm-diag-list .error) :is(.qm-control-box, .qm-input)
+	:is(.qm-field-stack, .qm-prop-stack):is(:has(> .qm-diag-list .error), [data-refused])
+		:is(.qm-control-box, .qm-input)
 ) {
 	box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
 	background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
 }
 /* The keyboard's ring stands outside that edge, so the two marks each show whole. */
 :where(
-	:is(.qm-field-stack, .qm-prop-stack):has(> .qm-diag-list .error) :is(.qm-control-box, .qm-input)
+	:is(.qm-field-stack, .qm-prop-stack):is(:has(> .qm-diag-list .error), [data-refused])
+		:is(.qm-control-box, .qm-input)
 ):where(.qm-focus-ring, .qm-focus-ring-within) {
 	outline-offset: 0;
 }

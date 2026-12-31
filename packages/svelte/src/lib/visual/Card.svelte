@@ -604,6 +604,10 @@
 				max(0px, (var(--_qm-tap-min) - var(--_qm-text-title) * var(--_qm-leading-tight)) / 2)
 		);
 	}
+	/* What follows here is a sentence, which the header would cover. */
+	.qm-card-header:has(+ .qm-card-recovery) {
+		margin-block-end: calc(-1 * var(--_qm-space));
+	}
 	.qm-card-header + .qm-card-body > .qm-card-meta {
 		margin-block-start: var(--_qm-space);
 	}
@@ -890,6 +894,7 @@
 	}
 	/* One typographic role with a title. */
 	.qm-card-title-static {
+		padding-block: var(--title-pad);
 		font-size: var(--_qm-text-title);
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);

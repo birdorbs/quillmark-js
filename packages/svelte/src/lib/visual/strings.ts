@@ -363,6 +363,9 @@ export interface VisualStrings
 	linkApply: string;
 	/** Drawn only where the selection carries a link. */
 	linkRemove: string;
+	/** The two buttons beside the address of the link the caret is in. */
+	linkEdit: string;
+	linkUnlink: string;
 	linkCancel: string;
 	/** Under the prompt, over an address nothing can be reached at. */
 	linkRefused: string;
@@ -668,6 +671,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	linkPlaceholder: 'https://…',
 	linkApply: 'Apply',
 	linkRemove: 'Remove',
+	linkEdit: 'Edit link',
+	linkUnlink: 'Remove link',
 	linkCancel: 'Cancel',
 	linkRefused: 'Check the address.',
 	tipsLabel: 'Editor tips',

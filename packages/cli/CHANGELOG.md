@@ -29,6 +29,8 @@
 - **A downloaded file is named for its template**, `Invoice.pdf`, where it carried the quill's name and version. A document you named keeps its name.
 - **The count of fields to fix is underlined, and each press goes to the next one.** After a refused Download or Print it says so: "Fix 1 field to download".
 - **A file, a picture or a link the app refuses is said in red**, where it read as a hint, and what a visitor reads calls a quill a template.
+- **An app that does not load says so and offers Try again**: "The page didn't load. Check your connection.", with the connection named only where it is the cause. Where the form is up and only the preview failed, what was typed stays. The engine's own words show to authors alone, and a visitor's go to the browser's console.
+- **On a phone, the button that changes panes names where it goes**, "Preview" from the form and "Edit" from the page, where it was a switch between a pencil and an eye.
 - **The starter letter says what it adds.** Its empty body reads "Just your message, since the greeting and signature are added for you.", and the date's help says what the page prints.
 
 ## v0.213.0 - 2026-12-27

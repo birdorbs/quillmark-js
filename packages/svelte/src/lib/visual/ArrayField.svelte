@@ -53,7 +53,8 @@
  ever needs a scroll to reach. The standing row is no
  element and carries no handle.
 
- Keys carry the list without the mouse: Enter inserts a sibling below and takes the
+ Keys carry the list without the mouse. In a table Enter goes down the column, and from the
+ last row to a new one. In a list Enter inserts a sibling below and takes the
  caret there, and short of a prose line's end splits the line there, as a bulleted list
  does; a paste of several lines into a prose row opens a row per line; Backspace at a
  prose line's start joins it onto the line above and Delete at its end joins the next
@@ -721,6 +722,12 @@
 		focusRow(ids[k + 1]);
 		rowEls[ids[k + 1]]?.querySelector('input')?.select();
 	}
+	/** Enter in a table's cell goes down its column, and past the last row to a new one. */
+	function cellEntered(k: number, column: string): void {
+		if (k < rowIds.length - 1) return void cellEls[rowIds[k + 1]]?.focusPath([column]);
+		// Nothing follows a row that is not an element yet.
+		if (k < ids.length) insertAfter(k, column);
+	}
 	function add(): void {
 		insertAfter(ids.length - 1);
 	}
@@ -1005,12 +1012,12 @@
 	 * surface is a place a keymap of this component's could sit. A collapsed `object`
 	 * element wires neither: its row is a summary button, whose Enter is the
 	 * disclosure's. A table's cell wires both through the subform ({@link ObjectField}
-	 * `onCellKey`), Enter keeping the column it was pressed in.
+	 * `onCellKey`).
 	 *
 	 * Riding the control is what decides which cells answer: a text cell and a prose
 	 * cell leave both keys free, where a select opens its list on Enter, a switch
 	 * toggles on it and a date segment edits on Backspace. So a table's row keys answer
-	 * from its text and prose columns.
+	 * from its text and prose columns, and Enter from its numbers too (`onCellEnter`).
 	 */
 	function onElementKey(e: KeyboardEvent, k: number, column?: string): void {
 		if (e.isComposing) return;
@@ -1023,9 +1030,10 @@
 			if (e.ctrlKey || e.metaKey) return;
 			if (multiline && (!e.altKey || e.defaultPrevented)) return;
 			e.preventDefault();
+			if (column) return cellEntered(k, column);
 			// Nothing follows a line that is not an element yet.
 			if (k === ids.length) return;
-			insertAfter(k, column);
+			insertAfter(k);
 		} else if (e.key === 'Backspace' && !e.repeat && elementEmpty(k, e.target, column)) {
 			// Destructive with nothing to undo it, so it takes a deliberate press:
 			// `repeat` is a held key running on past the character it just cleared, and
@@ -1315,6 +1323,7 @@
 									if (rowIds.includes(id)) commitElement(k, obj);
 								}}
 								onCellKey={(e, column) => onElementKey(e, k, column)}
+								onCellEnter={(column) => cellEntered(k, column)}
 								diagnostics={routed.below.get(k)}
 								review={innerReview(k)}
 							/>
@@ -1484,7 +1493,7 @@
 								placeholder={id === standingId ? standingWords : undefined}
 								label={rowName(k)}
 								onCommit={(v) => commitElement(k, v)}
-								onEnter={() => numberEntered(k)}
+								onEnter={(blank) => !blank && numberEntered(k)}
 							/>
 						{:else if control === 'enum'}
 							<!-- The blank is an element's empty answer, drawn as an unanswered one. -->
