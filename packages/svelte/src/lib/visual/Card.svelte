@@ -261,10 +261,15 @@
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
 	export function focusHeader(): void {
-		const controls = el?.querySelectorAll<HTMLElement>(
-			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
+		const [title, control] = [
+			"[contenteditable='true']",
+			"button:not(.qm-field-hint, :disabled, [aria-disabled='true'])"
+		].map((live) =>
+			[...(el?.querySelectorAll<HTMLElement>(`.qm-card-header ${live}`) ?? [])].find(
+				(c) => c.checkVisibility?.() ?? true
+			)
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
+		(title ?? control)?.focus();
 	}
 </script>
 
@@ -300,8 +305,9 @@
 				onkeydowncapture={onHeaderKeydown}
 				{@attach stuckHeader}
 			>
-				{#if title}{@render titleLeaf(title)}{/if}
+				<!-- Before the title, so Tab from it goes on to what the card holds. -->
 				{@render controls(named)}
+				{#if title}{@render titleLeaf(title)}{/if}
 			</header>
 		{:else if title}
 			<div class="qm-page-title">{@render titleLeaf(title)}</div>
@@ -612,6 +618,9 @@
 	.qm-card-header-right {
 		display: flex;
 		flex: none;
+		order: 1;
+		/* Over the kind's line, which runs under them. */
+		z-index: 1;
 		align-items: center;
 		gap: var(--_qm-space-2);
 		margin-block-start: var(--controls-drop);
