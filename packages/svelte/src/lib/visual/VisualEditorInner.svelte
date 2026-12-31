@@ -181,6 +181,7 @@
 	import TipsCard from './TipsCard.svelte';
 	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
+	import ReviewBar from './ReviewBar.svelte';
 	import FormatPopover from './FormatPopover.svelte';
 	// The add trigger and the kind menu draw shared recipes; a component carrying a
 	// shared class without also pulling its rule ships unstyled (controls.css).
@@ -210,6 +211,7 @@
 		onReviewFocus,
 		onReviewDrawn,
 		reviewInset = 0,
+		reviewBar,
 		class: className,
 		style
 	}: VisualEditorProps = $props();
@@ -1486,6 +1488,11 @@
 	const reviewReplaces = $derived.by(() => {
 		const item = reviewing.items.find((it) => it.id === reviewing.lit);
 		return !!item && drewOutdated.includes(item.id) && !('insert' in item) && !('ahead' in item);
+	});
+	/** The host's box for the review bar, which is in the page only once the host has mounted. */
+	let barHost = $state.raw<HTMLElement | undefined>();
+	$effect(() => {
+		barHost = reviewBar?.();
 	});
 	/** Which of the open changes, from 1, is the current one; 0 for none. */
 	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
@@ -3217,6 +3224,16 @@
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
+	{#if barHost && drewOrder.length}
+		<ReviewBar
+			host={barHost}
+			at={reviewAt}
+			of={drewOrder.length}
+			idle={drewOrder.every((id) => drewOutdated.includes(id))}
+			onStep={(dir) => void step(dir, false)}
+			onAll={(action) => answerReview('all', action)}
+		/>
+	{/if}
 	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,

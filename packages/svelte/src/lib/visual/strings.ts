@@ -87,6 +87,15 @@ export interface VisualStrings
 	reviewDismiss: string;
 	/** The answer card's accessible name. */
 	reviewProposal: string;
+	/** The review bar (`reviewBar`): its accessible name, its two steps, the current change's
+	 *  place among the open ones, `at` being 0 where none is current, and its two answers to
+	 *  every open change. */
+	reviewBar: string;
+	reviewPrevious: string;
+	reviewNext: string;
+	reviewCount: (at: number, of: number) => string;
+	reviewRejectAll: string;
+	reviewAcceptAll: string;
 	/** The answer card's note on a change whose Accept writes over the reader's own writing or
 	 *  takes it out. */
 	reviewReplaces: string;
@@ -523,6 +532,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Reject',
 	reviewProposal: 'Proposed change',
+	reviewBar: 'Review',
+	reviewPrevious: 'Previous change',
+	reviewNext: 'Next change',
+	reviewCount: (at, of) => (at ? `${at} of ${of}` : of === 1 ? '1 change' : `${of} changes`),
+	reviewRejectAll: 'Reject all',
+	reviewAcceptAll: 'Accept all',
 	reviewReplaces: 'Replaces your edit',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
 	reviewNewCard: 'New card',
