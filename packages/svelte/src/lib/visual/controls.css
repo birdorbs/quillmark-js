@@ -338,6 +338,25 @@
 	transform: translate(-50%, -50%);
 }
 
+/* A list's add, below the box it adds to (INVARIANTS §"A box holds content, and the add
+ stands below it"): the chip at the label line's own type, its pad given back so the `+`
+ stands on the box's edge. The row is as tall as the chip's target, which so reaches over
+ no row of the box. It is words, so it rests at the label ink in full, where a glyph beside
+ a row rests at the rest rung: a text control's floor is WCAG 1.4.3's 4.5:1. */
+:where(.qm-add-below) {
+	display: flex;
+	align-items: center;
+	gap: var(--_qm-space-2);
+	min-height: var(--_qm-tap-min);
+	margin-inline-start: calc(-1 * var(--_qm-space));
+}
+:where(.qm-add-below > .qm-chip) {
+	padding: 0 var(--_qm-space);
+	font-weight: var(--_qm-weight-mid);
+	line-height: var(--_qm-leading-tight);
+	border-radius: var(--_qm-radius-inner);
+}
+
 /* What opens a row in place: a solid triangle, turned down while it is open, on a record
  and a ticked item alike. A stroked chevron is a picker's, whose list floats. */
 :where(.qm-disclosure) {

@@ -140,11 +140,11 @@ export interface VisualStrings
 	cardKindsLabel: string;
 
 	// ── Array control ─────────────────────────────────────────────────────────
-	/** A list's add chip: its words after the `+` the chip draws, and its accessible name. */
+	/** The add below a list, a table, a checklist or the references: its words after the `+`
+	 *  it draws. */
 	arrayAdd: string;
-	/** The add chip under a list's rows, naming the list it adds to: `Add to Enclosures`.
-	 *  Its words after the `+` the chip draws, and its accessible name. `list` is empty for
-	 *  a list mounted with no label. */
+	/** That add's accessible name, naming the list it adds to: `Add to Enclosures`. `list` is
+	 *  empty for a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
 	/** The tip on a row's drag handle, its keys after it. */
@@ -153,8 +153,8 @@ export interface VisualStrings
 	 *  far end back to its first column. */
 	tableMore: string;
 	tableBack: string;
-	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
-	 *  last: the words say what typing there does. */
+	/** What a line to type a new item into ghosts, an empty list's first and the one an add
+	 *  opens: the words say what typing there does. */
 	arrayStanding: string;
 	/**
 	 * A row control's accessible name, the action and the row it acts on: `Remove
@@ -255,11 +255,12 @@ export interface VisualStrings
 	// ── Matrix control ────────────────────────────────────────────────────────
 	/** The count in the matrix's label row: how many of its `total` items are ticked. */
 	matrixHeld: (held: number, total: number) => string;
-	/** An open matrix's add line's accessible name, naming the list it adds to: `Add to
+	/** The accessible name of an open matrix's add, naming the list it adds to: `Add to
 	 *  Staff`. `list` is empty for a matrix mounted with no label. */
 	matrixAdd: (list: string) => string;
-	/** An added item's title input, named for the list it stands in and its 1-based
-	 *  place among the added items; also what an untitled item is called. */
+	/** An added item's title input, and the line a new one is typed in, named for the list it
+	 *  stands in and its 1-based place among the added items; also what an untitled item is
+	 *  called. */
 	matrixItemTitle: (list: string, index: number) => string;
 	/** An added item's remove control, named for the item. */
 	matrixRemove: (title: string) => string;

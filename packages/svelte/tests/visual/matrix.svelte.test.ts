@@ -40,18 +40,22 @@ function member(m: HTMLElement, title: string): HTMLElement {
 const tick = (m: HTMLElement, title: string) =>
 	member(m, title).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 const count = (m: HTMLElement) => m.querySelector('.qm-matrix-count')?.textContent?.trim();
-const addBox = (m: HTMLElement) => m.querySelector<HTMLInputElement>('.qm-matrix-add input')!;
+const addButton = (m: HTMLElement) => m.querySelector<HTMLButtonElement>('.qm-add-below button')!;
+/** The line the add opens, while it is open. */
+const line = (m: HTMLElement) => m.querySelector<HTMLInputElement>('.qm-member.waiting input');
 /** The added items' titles, in the order they draw. */
 const addedTitles = (m: HTMLElement) =>
-	[...m.querySelectorAll<HTMLInputElement>('.qm-member.added .qm-member-title-input')].map(
-		(i) => i.value
-	);
-/** Focus the add box and type into it. */
-function typeAdd(m: HTMLElement, words: string): HTMLInputElement {
-	const box = addBox(m);
-	box.focus();
-	type(box, words);
-	return box;
+	[
+		...m.querySelectorAll<HTMLInputElement>('.qm-member.added:not(.waiting) .qm-member-title-input')
+	].map((i) => i.value);
+/** Press the add and type into the line it opens. */
+async function typeAdd(m: HTMLElement, words: string): Promise<HTMLInputElement> {
+	addButton(m).click();
+	await settle();
+	const input = line(m)!;
+	expect(document.activeElement).toBe(input);
+	type(input, words);
+	return input;
 }
 
 describe('a matrix field', () => {
@@ -184,8 +188,7 @@ describe('an open matrix', () => {
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
 
-		typeAdd(m, 'Kerning pairs');
-		press(addBox(m), 'Enter', { cancelable: true });
+		press(await typeAdd(m, 'Kerning pairs'), 'Enter', { cancelable: true });
 		await settle();
 
 		expect(stored(doc)).toEqual({ kerning_pairs: { title: 'Kerning pairs' } });
@@ -197,7 +200,7 @@ describe('an open matrix', () => {
 		// The caret lands in the item's first column, what the author came to fill.
 		expect(document.activeElement?.closest('.qm-member')).toBe(item);
 		expect(document.activeElement?.classList.contains('ProseMirror')).toBe(true);
-		expect(addBox(m).value).toBe('');
+		expect(line(m)).toBeNull();
 		expect(mounted.errors).toHaveLength(0);
 	});
 
@@ -222,7 +225,7 @@ describe('an open matrix', () => {
 		await settle();
 		expect(stored(doc)).toEqual({ spelling: true });
 		expect(item()).toBeNull();
-		expect(document.activeElement).toBe(addBox(m));
+		expect(document.activeElement).toBe(addButton(m));
 	});
 
 	it('adds a title the list already carries as a second item under its own id', async () => {
@@ -231,7 +234,7 @@ describe('an open matrix', () => {
 		const m = matrix(mounted.target);
 
 		for (const title of ['Kerning pairs', 'Kerning pairs', 'KERNING PAIRS']) {
-			press(typeAdd(m, title), 'Enter', { cancelable: true });
+			press(await typeAdd(m, title), 'Enter', { cancelable: true });
 			await settle();
 		}
 		expect(stored(doc)).toEqual({
@@ -243,7 +246,7 @@ describe('an open matrix', () => {
 		expect(count(m)).toBe(held(3, 3));
 
 		// An id a roster member already holds is passed over the same way.
-		press(typeAdd(m, 'Fonts!'), 'Enter', { cancelable: true });
+		press(await typeAdd(m, 'Fonts!'), 'Enter', { cancelable: true });
 		await settle();
 		expect(stored(doc)).toHaveProperty('fonts_2', { title: 'Fonts!' });
 		expect(mounted.errors).toHaveLength(0);
@@ -269,23 +272,61 @@ describe('an open matrix', () => {
 		expect(mounted.errors).toHaveLength(0);
 	});
 
-	it('adds what was typed when the focus leaves the box, and leaves the focus where it went', async () => {
+	it('adds what was typed when the focus leaves the line, and leaves the focus where it went', async () => {
 		const doc = q.seedDocument();
 		const mounted = mountEditor(q, doc);
 		const m = matrix(mounted.target);
-		typeAdd(m, 'Kerning pairs');
+		await typeAdd(m, 'Kerning pairs');
 		const elsewhere = tick(m, roster[0]);
 		elsewhere.focus();
 		await settle();
 		expect(stored(doc)).toEqual({ kerning_pairs: { title: 'Kerning pairs' } });
-		expect(addBox(m).value).toBe('');
+		expect(line(m)).toBeNull();
 		expect(document.activeElement).toBe(elsewhere);
+	});
 
-		// A box left empty, or holding only spaces, adds nothing.
-		typeAdd(m, '   ');
-		elsewhere.focus();
+	it('keeps its line while nothing is typed there, and takes the focus back to it', async () => {
+		const doc = q.seedDocument();
+		const m = matrix(mountEditor(q, doc).target);
+		const was = doc.toMarkdown();
+		const input = await typeAdd(m, '   ');
+		tick(m, roster[0]).focus();
+		await settle();
+		expect(line(m)).toBe(input);
+		expect(count(m)).toBe(held(0));
+		expect(doc.toMarkdown()).toBe(was);
+
+		addButton(m).click();
+		await settle();
+		expect(m.querySelectorAll('.qm-member.waiting')).toHaveLength(1);
+		expect(document.activeElement).toBe(input);
+	});
+
+	it('dismisses its line by its remove and by Backspace, writing nothing', async () => {
+		const doc = q.seedDocument();
+		const m = matrix(mountEditor(q, doc).target);
+		const was = doc.toMarkdown();
+		await typeAdd(m, 'Kerning');
+		m.querySelector<HTMLButtonElement>('.qm-member.waiting .qm-member-remove')!.click();
+		await settle();
+		expect(line(m)).toBeNull();
+		expect(document.activeElement).toBe(addButton(m));
+
+		press(await typeAdd(m, ''), 'Backspace', { cancelable: true });
+		await settle();
+		expect(line(m)).toBeNull();
+		expect(doc.toMarkdown()).toBe(was);
+	});
+
+	it('adds what its line holds on a press of the add, and opens the next', async () => {
+		const doc = q.seedDocument();
+		const m = matrix(mountEditor(q, doc).target);
+		await typeAdd(m, 'Kerning pairs');
+		addButton(m).click();
 		await settle();
 		expect(addedTitles(m)).toEqual(['Kerning pairs']);
+		expect(line(m)?.value).toBe('');
+		expect(document.activeElement).toBe(line(m));
 	});
 });
 
@@ -314,6 +355,21 @@ schema:
         default:
           a: true
 `;
+
+describe('an open checklist with no columns', () => {
+	it('hands the focus to the add once an item is added, and to the item over an emptied line', async () => {
+		const q = quillFromYaml(LISTS);
+		const tags = field(mountEditor(q, q.seedDocument()).target, 'Tags');
+		press(await typeAdd(tags, 'Final'), 'Enter', { cancelable: true });
+		await settle();
+		expect(line(tags)).toBeNull();
+		expect(document.activeElement).toBe(addButton(tags));
+
+		press(await typeAdd(tags, ''), 'Backspace', { cancelable: true });
+		await settle();
+		expect((document.activeElement as HTMLInputElement).value).toBe('Final');
+	});
+});
 
 describe('a matrix declaring a default', () => {
 	it('draws the default set at the default rung, and the first gesture writes it whole', () => {
