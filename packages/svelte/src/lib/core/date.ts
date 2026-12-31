@@ -49,10 +49,11 @@ function readTime(groups: Record<string, string | undefined>): string | undefine
 }
 
 /**
- * The date `text` spells, as `YYYY-MM-DD`: with its year first, all in numbers, or with its month
- * in English words. Numbers stand in `order`, and day first where dots part them, that being how a
- * dotted date is written. A time after the date follows it as `Thh:mm`, with the seconds and the
- * zone it was given. The day may be one its month lacks. `undefined` where it reads as none.
+ * The date `text` spells, as `YYYY-MM-DD`: with its year first, all in numbers in `order`, or with
+ * its month in English words. Numbers parted by dots are read only year first, since `09.04.2028`
+ * is written day first where `order` may say month first. A time after the date follows it as
+ * `Thh:mm`, with the seconds and the zone it was given. The day may be one its month lacks.
+ * `undefined` where it reads as none.
  */
 export function readDate(text: string, order: Order): string | undefined {
 	const whole = text.trim().replace(/\.$/, '');
@@ -64,8 +65,8 @@ export function readDate(text: string, order: Order): string | undefined {
 	let part: Partial<Record<Order[number], string>>;
 	if (numbers) {
 		const [, a, mark, b, c] = numbers;
-		const read: Order =
-			a.length > 2 ? ['year', 'month', 'day'] : mark === '.' ? ['day', 'month', 'year'] : order;
+		if (mark === '.' && a.length <= 2) return undefined;
+		const read: Order = a.length > 2 ? ['year', 'month', 'day'] : order;
 		part = Object.fromEntries([a, b, c].map((n, i) => [read[i], n]));
 		if (part.month!.length > 2 || part.day!.length > 2 || part.year!.length === 3) return undefined;
 	} else {
