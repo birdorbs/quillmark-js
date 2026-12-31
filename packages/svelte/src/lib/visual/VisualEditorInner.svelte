@@ -3601,12 +3601,13 @@
 		}
 	}
 	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. It stands in the middle of the button on it. */
+	 adds no width to scroll. A button on it that comes and goes with a pointer takes no room, so the
+	 card under stands as far from every rule; one drawn at rest under a finger keeps its target's
+	 height, the rule through its middle. */
 	.qm-add-card {
 		position: relative;
 		display: flex;
 		justify-content: center;
-		min-height: var(--_qm-tap-min);
 	}
 	.qm-add-card::before {
 		content: '';
@@ -3616,10 +3617,7 @@
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
-	.qm-add-card-bare {
-		min-height: 0;
-	}
-	.qm-card-slot > .qm-add-card-bare {
+	.qm-card-slot > .qm-add-card {
 		margin-block-end: var(--_qm-space);
 	}
 	.qm-kind-menu {
@@ -3665,19 +3663,21 @@
 		}
 		.qm-add-card :global(.qm-add-btn) {
 			z-index: 1;
+			position: absolute;
+			inset-block-start: 50%;
+			translate: 0 -50%;
 		}
 		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
 			border-color: transparent;
 			background: none;
 			color: transparent;
 		}
-		.qm-add-card-bare :global(.qm-add-btn) {
-			position: absolute;
-			inset-block-start: 50%;
-			translate: 0 -50%;
-		}
 	}
 	@media not (hover: hover) {
+		.qm-add-card:not(.qm-add-card-bare) {
+			min-height: var(--_qm-tap-min);
+			margin-block-end: 0;
+		}
 		.qm-add-card-bare :global(.qm-add-btn) {
 			display: none;
 		}
