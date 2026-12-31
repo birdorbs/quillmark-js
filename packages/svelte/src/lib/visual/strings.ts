@@ -38,6 +38,7 @@ import {
 	type TableChromeStrings
 } from '../core/codec/index.js';
 import type { SourceFields } from '../core/codec/bibtex.js';
+import { dayExists } from '../core/date.js';
 import { numberWithin } from '../core/number.js';
 import { humanize, type BodyPlaceholder } from './structure.js';
 
@@ -181,6 +182,10 @@ export interface VisualStrings
 	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
 	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
+	/** Either of those on a date spelled whole, of a day its month lacks. */
+	diagNoSuchDate: string;
+	/** Either of those on a date with no time, where the field takes both. */
+	diagNoTime: string;
 	/** `validation::out_of_range`: the number is past a bound the field declares (`args.min`,
 	 *  `args.max`), each absent where the field declares none on that side. */
 	diagOutOfRange: (min: number | undefined, max: number | undefined) => string;
@@ -528,6 +533,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 			: format === 'datetime'
 				? 'Enter a real date and time.'
 				: `Doesn't match the ${format} format.`,
+	diagNoSuchDate: "That date doesn't exist. Check the day and month.",
+	diagNoTime: 'Add a time.',
 	diagOutOfRange: (min, max) =>
 		min === undefined
 			? `Enter ${max} or less.`
@@ -686,6 +693,16 @@ function misTyped(expected: string, value: string | undefined, strings: VisualSt
 		: strings.diagNumberExtra(held.plain, held.extra);
 }
 
+/** A value that is not a date, by what is wrong with it where it spells one. */
+function misDated(format: string, value: string | undefined, strings: VisualStrings): string {
+	const [, date, time] = /^(\d{4}-\d\d-\d\d)(T.*)?$/.exec(value ?? '') ?? [];
+	if (date && format.startsWith('date')) {
+		if (format === 'datetime' && !time) return strings.diagNoTime;
+		if (!dayExists(date)) return strings.diagNoSuchDate;
+	}
+	return strings.diagFormatViolation(format);
+}
+
 function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 	const args = (d.args ?? {}) as Record<string, unknown>;
 	const str = (k: string): string | undefined =>
@@ -717,7 +734,7 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 		}
 		case 'validation::format_violation': {
 			const format = str('format');
-			return format ? strings.diagFormatViolation(format) : undefined;
+			return format ? misDated(format, str('value'), strings) : undefined;
 		}
 		case 'validation::out_of_range': {
 			const [min, max] = [num('min'), num('max')];
@@ -727,7 +744,7 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 			switch (args.target) {
 				case 'date':
 				case 'datetime':
-					return strings.diagFormatViolation(args.target);
+					return misDated(args.target, str('value'), strings);
 				case 'boolean':
 				case 'integer':
 				case 'number':

@@ -1642,7 +1642,11 @@
 					(d) =>
 						d.severity === 'error' &&
 						(d.path?.startsWith(`${path}.`) || d.path?.startsWith(`${path}[`))
-				);
+				)
+				.map((d) => {
+					const held = valueIn(value, nestedAddrForFieldPath(d.path!)?.steps ?? []);
+					return typeof held === 'string' ? { ...d, args: { value: held, ...d.args } } : d;
+				});
 		} catch {
 			return [];
 		} finally {

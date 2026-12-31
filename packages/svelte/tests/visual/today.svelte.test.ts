@@ -4,6 +4,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill, ResolvedField } from '@quillmark/wasm';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, press, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -132,7 +133,9 @@ describe('a `datetime`', () => {
 		leave();
 		expect(digits(logged)).toBe('2027-03-12');
 		expect(stored('logged')).toBeUndefined();
-		expect(target.querySelector('.qm-diag-line')).not.toBeNull();
+		expect(target.querySelector('.qm-diag-line')?.textContent).toBe(
+			DEFAULT_VISUAL_STRINGS.diagNoTime
+		);
 
 		segment(logged, 'month').focus();
 		flushSync();

@@ -56,3 +56,10 @@ export function readDate(text: string, order: Order): string | undefined {
 	const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 	return `${pad(wholeYear(part.year!), 4)}-${pad(month)}-${pad(day)}`;
 }
+
+/** Whether `date`, spelled `YYYY-MM-DD`, is a day its month has. */
+export function dayExists(date: string): boolean {
+	const [year, month, day] = date.split('-').map(Number);
+	const at = new Date(Date.UTC(year, month - 1, day));
+	return at.getUTCMonth() === month - 1 && at.getUTCDate() === day;
+}

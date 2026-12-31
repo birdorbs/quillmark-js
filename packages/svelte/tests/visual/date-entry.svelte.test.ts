@@ -62,7 +62,7 @@ function leave(): void {
 }
 const said = (scope: HTMLElement): string | undefined =>
 	scope.querySelector('.qm-diag-list')?.textContent?.trim();
-const REFUSED = DEFAULT_VISUAL_STRINGS.diagFormatViolation('date');
+const REFUSED = DEFAULT_VISUAL_STRINGS.diagNoSuchDate;
 
 describe('a day its month lacks', () => {
 	it.each([
@@ -75,6 +75,13 @@ describe('a day its month lacks', () => {
 		expect(drawn(dated)).toBe(shown);
 		expect(said(dated)).toBe(REFUSED);
 		expect(doc.getStored('due')).toBe('2025-12-25');
+	});
+
+	it('is worded in a record’s cell as in a field', () => {
+		const { dated } = open('box: { due: 2025-12-25 }');
+		typeDate(dated, '02312026');
+		leave();
+		expect(said(dated)).toBe(REFUSED);
 	});
 
 	it('is told to the host, whose page prints the date before it, until it is mended', () => {
