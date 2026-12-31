@@ -77,6 +77,9 @@
  digits stand to be mended (`refused`), at full ink over a default. A value another writer
  stores meanwhile drops the typed day and is the one put back.
 
+ A paste fills the whole field from a date in the forms `readDate` takes, and one it cannot read
+ leaves the field as it was.
+
  The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
  a `tabindex` outranks the primitive's own: the stop is the segment the focus is on, the
@@ -95,6 +98,7 @@
 		today,
 		type DateValue
 	} from '@internationalized/date';
+	import { readDate, wholeYear } from '../core/date.js';
 	import Icon from './icons/Icon.svelte';
 	import { wording } from './strings.js';
 	import { answerDraft, isRestoring } from './undo.svelte.js';
@@ -193,11 +197,6 @@
 	let partial = $state(false);
 	/** The first year four typed digits can spell. */
 	const WHOLE_YEAR = 1000;
-	/** A year as typed, one or two digits read in this century. */
-	const wholeYear = (typed: string): number => {
-		const year = Number(typed);
-		return year < 100 ? 2000 + year : year;
-	};
 	/** A day its month may lack, as typed (see the header). */
 	let typedDay = $state<string | undefined>(undefined);
 	/** The date the primitive last reported: the month and the year of a typed day. */
@@ -268,6 +267,23 @@
 		e.preventDefault();
 		e.stopPropagation();
 		write(TODAY);
+	}
+
+	/** A pasted date is the whole field's, wherever in it the focus is. A `datetime` keeps the time
+	 *  it stands at, and one standing at none takes only text that carries its own. */
+	function paste(e: ClipboardEvent): void {
+		e.preventDefault();
+		const text = e.clipboardData?.getData('text/plain').trim() ?? '';
+		const order = segmentEls()
+			.map((el) => el.dataset.segment)
+			.filter((part) => part === 'year' || part === 'month' || part === 'day');
+		const timed = /^(\d{4}-\d\d-\d\d)T/.exec(text);
+		const date = toDateValue(readDate(timed ? timed[1] : text, order) ?? '');
+		if (!date) return;
+		if (!datetime) return write(date.toString());
+		const { year, month, day } = date;
+		const whole = timed ? toDateValue(text) : parsed?.set({ year, month, day });
+		if (whole) write(spell(whole));
 	}
 
 	const DIGIT = /^\d$/;
@@ -562,6 +578,7 @@
 	bind:this={wrapEl}
 	onfocusin={enter}
 	onfocusout={leave}
+	onpaste={paste}
 	onkeydowncapture={(e) => {
 		shortcut(e);
 		onDayKey(e);
