@@ -603,9 +603,14 @@
 		inset-inline: 0;
 		inset-block-start: 100%;
 		height: var(--_qm-space-3);
-		background: linear-gradient(var(--_qm-page), transparent);
+		border-image: linear-gradient(var(--_qm-page), transparent) 0 fill / 0 / 0 100vw;
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* Held, its ground and the fade under it run to the pane's edges, as a wide table under them
+	 does, each drawn as an outset, which adds no width to scroll. */
+	.qm-card-header:global([data-stuck]) {
+		border-image: linear-gradient(var(--_qm-page), var(--_qm-page)) 0 fill / 0 / 0 100vw;
 	}
 	.qm-card-header:global([data-stuck])::after {
 		opacity: 1;
