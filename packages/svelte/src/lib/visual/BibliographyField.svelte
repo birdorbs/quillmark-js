@@ -1,5 +1,5 @@
 <!--
- The document's bibliography: BibTeX source, drawn as a pill that counts the works in it and opens
+ The document's bibliography: BibTeX source, drawn as a button that counts the works in it and opens
  the list of them in a dialog, or in a pane where the host gives it a box beside the text. The list
  names each work as the `@` menu names it. One form both adds a work and edits one: under the list
  for a new one, which an empty list is alone, and in a row for the work it opens. A switch over it
@@ -48,11 +48,11 @@
 		value: string | undefined;
 		/** What it is called: the dialog's heading, and the name of the list in it. */
 		label: string;
-		/** The pill's DOM id. */
+		/** The button's DOM id. */
 		id?: string;
 		/** The parked `description` (FieldLabel): announced after the name. */
 		describedBy?: string;
-		/** What the engine says of the source, marked on the pill and said in the dialog, where it can
+		/** What the engine says of the source, marked on the button and said in the dialog, where it can
 		 *  be mended. */
 		diagnostics?: Diagnostic[];
 		onCommit: (v: string | undefined) => void;
@@ -240,7 +240,7 @@
 	/** The form can show what the box holds. */
 	const formable = $derived(blank(draft) || !!readSource(draft, strings));
 
-	let pillEl: HTMLButtonElement | undefined = $state();
+	let buttonEl: HTMLButtonElement | undefined = $state();
 	let dialogEl: HTMLDialogElement | undefined = $state();
 	let root: HTMLElement | undefined = $state();
 	let boxEl: HTMLTextAreaElement | undefined = $state();
@@ -257,9 +257,9 @@
 	// ── The dialog ──────────────────────────────────────────────────────────────
 	/** The dialog's contents are drawn: while it is open. */
 	let shown = $state(false);
-	/** Take the focus on the pill, the dialog staying shut. */
+	/** Take the focus on the button, the dialog staying shut. */
 	export function focus(): void {
-		pillEl?.focus();
+		buttonEl?.focus();
 	}
 	/** What a work added now is wanted for: the text it was asked for from. */
 	let wanted: ((key: string) => void) | undefined;
@@ -363,7 +363,7 @@
 		onCommit(blank(source) ? undefined : source);
 	}
 	/** Where the focus goes once what held it is gone. */
-	const rest = (): void => (addEl ?? formEl ?? boxEl ?? pillEl)?.focus();
+	const rest = (): void => (addEl ?? formEl ?? boxEl ?? buttonEl)?.focus();
 
 	// ── Adding ──────────────────────────────────────────────────────────────────
 	async function openBox(): Promise<void> {
@@ -610,9 +610,9 @@
 	onpaste={pasted}
 >
 	<button
-		bind:this={pillEl}
+		bind:this={buttonEl}
 		type="button"
-		class="qm-focus-ring qm-bib-pill"
+		class="qm-focus-ring qm-bib-button"
 		{id}
 		aria-haspopup="dialog"
 		aria-describedby={describedBy}
@@ -863,20 +863,20 @@
 {/snippet}
 
 <style>
-	.qm-bibliography.over > .qm-bib-pill,
+	.qm-bibliography.over > .qm-bib-button,
 	.qm-bibliography.over > .qm-bib-dialog {
 		outline: var(--_qm-ring);
 	}
-	/* As tall as a shut section's pill (`Card`), and filled where that is outlined: what it opens
-	 stands elsewhere, and it is the tone a reference has in the text. */
-	.qm-bib-pill {
+	/* As tall as a shut section's pill (`Card`), and drawn as a reference is in the text
+	 (`core/codec/prose.css`): one opens a work and this opens them all. */
+	.qm-bib-button {
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space-2);
 		max-width: 100%;
 		border: none;
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-surface-pill);
+		border-radius: var(--_qm-radius-inner);
+		background: var(--_qm-surface-hover);
 		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
 		font: inherit;
 		font-size: var(--_qm-text-body);
@@ -887,7 +887,7 @@
 		transition: color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
 	@media (hover: hover) {
-		.qm-bib-pill:hover {
+		.qm-bib-button:hover {
 			color: var(--_qm-ink);
 		}
 	}
@@ -903,7 +903,7 @@
 			calc(var(--_qm-text-body) * var(--_qm-leading-tight) + 5 * var(--_qm-space))
 		);
 	}
-	.qm-bib-pill::after {
+	.qm-bib-button::after {
 		content: '';
 		position: absolute;
 		inset: 0;
@@ -977,7 +977,7 @@
 		cursor: default;
 	}
 	@media (forced-colors: active) {
-		.qm-bib-pill {
+		.qm-bib-button {
 			border: var(--_qm-border-width) solid;
 		}
 		.qm-bib-sides > button[aria-pressed='true'] > span {

@@ -158,7 +158,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	/** The bibliography, a pill on a row of its own (`BibliographyField`). */
+	/** The bibliography, a button after the sections (`BibliographyField`). */
 	const works = $derived(
 		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
 	);
@@ -316,9 +316,9 @@
 						</div>
 					{/each}
 
-					<!-- One open at a time. Rendered only when a card has groups, so an empty stack does
-				     not stand a gap under the ungrouped fields. -->
-					{#if grouped.length}
+					<!-- One open at a time. Rendered only when a card has groups or a bibliography, so an
+				     empty stack does not stand a gap under the ungrouped fields. -->
+					{#if grouped.length || works}
 						<div class="qm-groups" bind:this={groupsEl}>
 							{#each grouped as section (section.group)}
 								{@const group = section.group as string}
@@ -386,12 +386,11 @@
 									</div>
 								</div>
 							{/each}
-						</div>
-					{/if}
-
-					{#if works}
-						<div class="qm-section">
-							{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
+							{#if works}
+								<div class="qm-works">
+									{#key mountKey(works.name, works.schema)}{@render leaf(works, 'full')}{/key}
+								</div>
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -707,6 +706,9 @@
 	}
 	.qm-group.qm-open {
 		flex: 0 0 100%;
+	}
+	.qm-works {
+		max-width: 100%;
 	}
 	/* The open section's line, from its name to its last field's foot. On the group, whose
 	 height its panel gives, so it draws out and back with the fields; a border, which forced
