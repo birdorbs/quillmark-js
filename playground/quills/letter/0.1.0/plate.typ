@@ -73,7 +73,7 @@
 
 // The words are drawn here rather than by the field, so `qm.region` claims
 // them for it.
-#let closing-text = (sincerely: "Sincerely", regards: "Regards", thanks: "Thanks")
+#let closing-text = (sincerely: "Sincerely", regards: "Kind regards", thanks: "With thanks")
 #block(breakable: false, {
   if qm.data.closing != "" {
     qm.region("closing")[#closing-text.at(qm.data.closing),]
