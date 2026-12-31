@@ -27,14 +27,21 @@
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
 - **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.
+- **A link can be added with nothing selected.** The `/` menu has **Link**, and ⌘K does the same: each asks for an address and puts it in the text as a link.
+- **A held row or column of a table in a body has a +**, beside its bin, that adds an empty one after it.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
 - **The answer card docks in a narrow editor.** In an editor under 30rem wide it is a strip along the foot of the pane, where the change is scrolled clear above it and the reason is read whole. A press on an answer while the change is out of view brings the change back, and the next press answers.
 - **The answer card steps.** Two arrows go to the change before and the one after while more than one is open, and move neither the focus nor the caret, so a host's bar needs no Previous and Next.
 - **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas`, `reviewReplaces`, `reviewPrevious` and `reviewNext`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableAddRowBelow`, `tableAddColumnAfter`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas`, `reviewReplaces`, `reviewPrevious` and `reviewNext`. `addCard` is always given a kind.
 
 ### Changed
 
+- **A web address links on Enter and when it is pasted**, where only a space after it did.
+- **Undo after a typed marker made a list, a heading or a quote leaves the marker**, `- ` as typed, where it took the characters too.
+- **The bars that add a row or a column to a table in a body show a +**, where a phone drew them like scrollbars.
+- **Enter on a blank line of a list adds no other**, in the middle of the list as at its end.
+- **A choice whose list marks a default has no Reset row.** Picking the default is the way back to it.
 - **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
@@ -57,7 +64,7 @@
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
 - **A choice nobody has made reads "Choose…"**, where it showed a dash. A quill's `ui.blank_title` still takes its place.
 - **An empty date and time reads `mm / dd / yyyy hh : mm am/pm`**, and a refused date says what is wrong with it: that the date doesn't exist, or that it needs a time.
-- **Reset says what it gives back**, in a tip such as "Back to 30". A choice's Reset is in its list alone.
+- **Reset says what it gives back**, in a tip such as "Back to 30".
 - **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
 - **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
 - **A picture with no width set reads "Automatic".**
@@ -96,7 +103,7 @@
 - **In review, a proposed switch or tick no longer looks like an ordinary one**, and a row added to a table is tinted in every cell. The review's mark stands round the control, which keeps its own colours.
 - **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
 - **A footnote's or an equation's box is no longer cut off by the card below it.**
-- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card, and no `##` beside Subheading.
 - **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
 - **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
 - **On a phone, a wide table no longer shows beside the card title held over it.**

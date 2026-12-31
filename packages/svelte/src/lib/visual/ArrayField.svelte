@@ -56,7 +56,7 @@
  Keys carry the list without the mouse. In a table Enter goes down the column, and from the
  last row to a new one. In a list Enter inserts a sibling below and takes the
  caret there, and short of a prose line's end splits the line there, as a bulleted list
- does; a paste of several lines into a prose row opens a row per line; Backspace at a
+ does, and on a blank line does nothing; a paste of several lines into a prose row opens a row per line; Backspace at a
  prose line's start joins it onto the line above and Delete at its end joins the next
  onto it, each one commit. A prose element whose `items` declares a `shape` holds lines of its own, so Enter breaks a line inside it and Alt+Enter inserts the sibling, and a paste stays in the element. Backspace on an empty element removes it and hands focus back up the list, Alt+↑/↓
  anywhere in a row of the list moves it, the nearest row answering and never
@@ -1031,8 +1031,8 @@
 			if (multiline && (!e.altKey || e.defaultPrevented)) return;
 			e.preventDefault();
 			if (column) return cellEntered(k, column);
-			// Nothing follows a line that is not an element yet.
-			if (k === ids.length) return;
+			// Nothing follows a line that holds nothing: a second blank one prints as another gap.
+			if (k === ids.length || elementEmpty(k, e.target)) return;
 			insertAfter(k);
 		} else if (e.key === 'Backspace' && !e.repeat && elementEmpty(k, e.target, column)) {
 			// Destructive with nothing to undo it, so it takes a deliberate press:

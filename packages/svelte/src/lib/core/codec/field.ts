@@ -219,6 +219,9 @@ export interface CreateFieldOpts {
 	onSlash?(state: SlashState | undefined): void;
 	/** The slash surface's wording, read per decoration pass; read only beside {@link onSlash}. */
 	slashStrings?: () => SlashStrings;
+	/** The `/` menu's Link was picked in `view`: the caller asks for the address and writes the link
+	 *  at the caret. Absent, the menu has no Link. */
+	onLink?(view: EditorView): void;
 	/** Where the document's images live: with one, an image island draws its picture and a
 	 *  pasted PNG or JPEG lands as one (`images.ts`). */
 	attachments?: AttachmentStore;
@@ -1038,6 +1041,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				inline,
 				slash,
 				slashStrings: opts.slashStrings,
+				onLink: opts.onLink,
 				refs,
 				onRefs,
 				figureStrings: block ? (opts.figureStrings ?? (() => DEFAULT_FIGURE_STRINGS)) : undefined,
@@ -1600,6 +1604,7 @@ export function proseLeafPlugins(
 		slash?: (state: SlashState | undefined) => void;
 		/** The empty line's hint, read live; drawn only beside `slash`. */
 		slashStrings?: () => SlashStrings;
+		onLink?: (view: EditorView) => void;
 		/** What the leaf's references are drawn and written through, and the `@` menu's report channel,
 		 *  absent where the leaf writes none. */
 		refs?: RefHost;
@@ -1633,7 +1638,7 @@ export function proseLeafPlugins(
 	];
 	// Ahead of the menus and the rules: text it moves is offered to them where it lands.
 	if (isBlockSchema(schema)) list.push(figurePlugin());
-	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings));
+	if (opts.slash) list.push(slashPlugin(opts.slash, opts.slashStrings, opts.onLink));
 	if (opts.refs && opts.onRefs) list.push(...refMenuPlugins(opts.refs, opts.onRefs));
 	if (opts.refs && holdsIslands(schema)) list.push(refMarksPlugin(opts.refs));
 	if (opts.figureStrings) list.push(figureChromePlugin(opts.figureStrings));

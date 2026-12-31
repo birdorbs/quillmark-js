@@ -84,6 +84,7 @@
 -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { on } from 'svelte/events';
 	import { keycap, keyshortcut, wording } from './strings.js';
 
 	// The surface's words, ambient from the editor root; the package's English
@@ -111,11 +112,19 @@
 		type RangeAnchor,
 		isOffered,
 		justOffered,
-		rendersHref
+		rendersHref,
+		takesLink
 	} from '../core/codec/index.js';
 	import { across } from '../core/codec/anchor.js';
 	import type { ActiveProse } from './leaves.js';
-	import { clearLink, hrefInSelection, linkRange, normalizeHref, setLink } from './links.js';
+	import {
+		ASK_LINK,
+		clearLink,
+		hrefInSelection,
+		linkRange,
+		normalizeHref,
+		setLink
+	} from './links.js';
 	import { familyInSelection, setFamily } from './fonts.js';
 	import { spacePx } from '../core/rungs.js';
 	import './controls.css';
@@ -224,6 +233,8 @@
 	 *  buttons. */
 	let linked = $state<string | undefined>();
 	let linkPromptOpen = $state(false);
+	/** The prompt is up, or about to be, for a link at a caret that is in none. */
+	let placing = false;
 	/** Whether the selection carried a link when the prompt was raised. */
 	let linkPresent = $state(false);
 	let linkValue = $state('');
@@ -273,8 +284,11 @@
 		// cell lands.
 		const selection = view?.state.selection;
 		const link = view && selection?.empty ? linkRange(view.state) : undefined;
+		const placed = placing && !!view && takesLink(view.state);
 		const formattable =
-			!!link || (!!selection && !selection.empty && !(selection instanceof NodeSelection));
+			!!link ||
+			placed ||
+			(!!selection && !selection.empty && !(selection instanceof NodeSelection));
 		// …in a leaf that has formatting at all. A `text` leaf declares no mark types
 		// (`plaintextSchema`, `plainSchema`), so this surface withholds itself over one
 		// entirely, the way it never rises over a form control: the value is literal
@@ -284,7 +298,7 @@
 			!view.hasFocus() ||
 			!formattable ||
 			!hasMarks(view.state.schema) ||
-			!(link || hasText(view))
+			!(link || placed || hasText(view))
 		) {
 			open = false;
 			linkPromptOpen = false;
@@ -405,7 +419,7 @@
 	// next open.
 	$effect(() => {
 		if (!open) {
-			linkPromptOpen = false;
+			linkPromptOpen = placing = false;
 			linked = undefined;
 			more = false;
 			keyed = false;
@@ -551,6 +565,7 @@
 			cmd?.(view.state, view.dispatch);
 			view.focus();
 		}
+		placing = false;
 		if (native) open = false;
 		else sync();
 	}
@@ -563,7 +578,7 @@
 		if (!linkValue.trim()) return closePrompt();
 		const href = normalizeHref(linkValue);
 		linkRefused = !href;
-		if (href) closePrompt(setLink(href));
+		if (href) closePrompt(setLink(href, linkValue.trim()));
 		else if (promptInput) focusPrompt(promptInput);
 	}
 
@@ -587,15 +602,17 @@
 		};
 	});
 
-	/** Mod-K is a press of the Link button: claimed only where the surface would stand
-	 *  over the selection, and a second press while the prompt is up hands it the focus. */
+	/** Mod-K is a press of the Link button, and at a caret in no link asks for one to put there.
+	 *  Claimed only where the document takes a link, and a second press while the prompt is up hands
+	 *  it the focus. */
 	function raiseLink(view: EditorView): boolean {
 		const inside = !!contentEl?.contains(document.activeElement);
 		if (inside && linkPromptOpen) return true;
 		if (!inside && !view.hasFocus()) return false;
 		taken = view.state.selection;
+		placing = !linkRange(view.state) && takesLink(view.state);
 		sync();
-		if (!open) return false;
+		if (!open) return (placing = false);
 		const reraised = linkPromptOpen;
 		toggle('link');
 		if (reraised && promptInput) focusPrompt(promptInput);
@@ -611,6 +628,11 @@
 		if (e.defaultPrevented) return;
 		const view = activeLeafView();
 		if (view && surfaceKeys(view, e)) e.preventDefault();
+	}
+
+	function onAskLink(e: Event): void {
+		const view = activeLeafView();
+		if (view && e.target === view.dom) raiseLink(view);
 	}
 
 	function removeLink(): void {
@@ -630,6 +652,7 @@
      it does with the event. `pointercancel` is the release a gesture the browser takes
      over gets. -->
 <svelte:document
+	{@attach (root) => on(root, ASK_LINK, onAskLink)}
 	onkeydown={onKeyDown}
 	onselectionchange={deferredSync}
 	onfocusout={deferredSync}

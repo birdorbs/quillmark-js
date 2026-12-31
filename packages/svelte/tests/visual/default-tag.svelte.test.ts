@@ -11,6 +11,7 @@ import {
 	field,
 	leaf,
 	mountEditor,
+	openList,
 	pick,
 	press,
 	typeLeaf,
@@ -129,15 +130,18 @@ describe('a field written over its default', () => {
 		]);
 	});
 
-	it('offers the way back once, a choice in its list', () => {
+	it('offers the way back once, a choice as its own row of the list', () => {
 		const target = open(answering('pages: 40', 'terms: net_15'));
 		expect(reset(field(target, 'Pages'))!.dataset.qmTip).toBe(
 			DEFAULT_VISUAL_STRINGS.fieldResetTo('12')
 		);
 		const terms = field(target, 'Terms');
 		expect(reset(terms)).toBeNull();
-		pick(terms, null);
-		expect(row('terms').source).toBe('default');
+		openList(terms);
+		expect(terms.querySelector('.qm-select-unset')).toBeNull();
+		pick(terms, 'net_30');
+		expect(row('terms').value).toBe('net_30');
+		expect(row('terms').source).not.toBe('default');
 	});
 
 	it('takes a reset back on the undo chord', () => {

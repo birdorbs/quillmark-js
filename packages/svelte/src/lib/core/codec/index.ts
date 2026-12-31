@@ -113,6 +113,7 @@ export {
 // `storableUrl` the encode the store's own refusal requires of the value it takes
 // (`visual/links.ts`).
 export { rendersHref, storableUrl } from './urls.js';
+export { insertLink, takesLink } from './link-paste.js';
 
 // Decode / encode / positions (tests + VisualEditor).
 //

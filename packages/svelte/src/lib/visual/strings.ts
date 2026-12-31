@@ -247,7 +247,8 @@ export interface VisualStrings
 	enumChoose: string;
 	/** The tag on the `default:` member's row ({@link EnumField}). */
 	enumUnsetTag: string;
-	/** The row under a stored value that clears it back to the `default:`. */
+	/** The row under a stored value that clears it back to a `default:` the list does not let the
+	 *  writer pick. */
 	enumReset: string;
 	/** The same row where no `default:` prints: no `default:`, a blank one, or an `enum?`. */
 	enumClear: string;
