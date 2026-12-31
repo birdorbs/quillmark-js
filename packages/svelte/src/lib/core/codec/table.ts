@@ -422,7 +422,7 @@ export function withCell(props: TableGrid, r: number, c: number, cell: GridCell)
 
 /** A new empty body row below row `r` (row 0, the header, opens the first body row). */
 export function insertRow(props: TableGrid, r: number): TableGrid {
-	const at = Math.max(0, Math.min(r, props.rows.length));
+	const at = Math.max(-1, Math.min(r, props.rows.length));
 	const fresh = Array.from({ length: columnCount(props) }, emptyCell);
 	let rows = allRows(props);
 	for (const { r: y, c, span } of spanList(props))

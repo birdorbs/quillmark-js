@@ -149,6 +149,8 @@ export interface VisualStrings
 	arrayRemove: string;
 	/** The tip on a row's drag handle, its keys after it. */
 	arrayMove: string;
+	/** The handle of a table's row, before the row's name: it opens the row's menu. */
+	arrayRowMenu: string;
 	/** The button in the header of a table wider than its box, which scrolls it on, and at the
 	 *  far end back to its first column. */
 	tableMore: string;
@@ -550,6 +552,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
 	arrayMove: 'Drag to move',
+	arrayRowMenu: 'Actions for',
 	tableMore: 'More columns',
 	tableBack: 'Back to the first column',
 	arrayStanding: 'Add an item…',

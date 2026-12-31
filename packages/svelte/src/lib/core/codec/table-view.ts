@@ -7,8 +7,8 @@
 // The nested views carry no history (Mod-z routes to the field's), no anchor plugin (an anchor in a
 // cell is preserved, never minted), and no placeholder.
 //
-// Every control is absolutely positioned out of the grid; `codec/prose.css` draws the band, the
-// clusters and the selection wash.
+// Every control is absolutely positioned out of the grid; `codec/prose.css` draws them and
+// the selection wash.
 import { chainCommands, selectAll } from 'prosemirror-commands';
 import { redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -43,6 +43,7 @@ import { cellSchema } from './schema.js';
 import { revealProps } from './reveal.js';
 import { followDrag } from '../dragfollow.js';
 import { landed } from '../landing.js';
+import { openLineMenu, type LineMenu, type LineMenuItem } from '../linemenu.js';
 import {
 	ALIGNS,
 	canMerge,
@@ -98,18 +99,19 @@ export interface TableChromeStrings {
 	tableSelectHeaderRow: string;
 	tableSelectRow: (index: number) => string;
 	tableSelectColumn: (index: number) => string;
-	/** The two trailing bars, each of which grows the table along its own axis. */
-	tableAddRow: string;
-	tableAddColumn: string;
-	/** The held column's alignment cluster, a name per toggle. */
+	/** A handle's menu: a blank line put in on either side of its own. */
+	tableAddAbove: string;
+	tableAddBelow: string;
+	tableAddLeft: string;
+	tableAddRight: string;
+	/** The held column's alignments, a name per toggle. */
 	tableAlignLeft: string;
 	tableAlignCenter: string;
 	tableAlignRight: string;
-	/** The held first row's toggle, pressed while the row draws as the header. */
+	/** The first row's setting, on while the row draws as the header. */
 	tableHeaderToggle: string;
-	/** The bin a held line's cluster ends with, and what it says where the line is all there is. */
-	tableDeleteRow: string;
-	tableDeleteColumn: string;
+	/** What takes the line away, and what it says where the line is all there is. */
+	tableDeleteLine: string;
 	tableDelete: string;
 	/** The held cells' cluster: one cell from the block, and the merged cells in it back
 	 *  to the cells under them. */
@@ -130,14 +132,15 @@ export const DEFAULT_TABLE_STRINGS: TableChromeStrings = {
 	tableSelectHeaderRow: 'Select header row',
 	tableSelectRow: (index) => `Select row ${index}`,
 	tableSelectColumn: (index) => `Select column ${index}`,
-	tableAddRow: 'Add row',
-	tableAddColumn: 'Add column',
+	tableAddAbove: 'Add above',
+	tableAddBelow: 'Add below',
+	tableAddLeft: 'Add left',
+	tableAddRight: 'Add right',
 	tableAlignLeft: 'Align left',
 	tableAlignCenter: 'Align center',
 	tableAlignRight: 'Align right',
 	tableHeaderToggle: 'Header row',
-	tableDeleteRow: 'Delete row',
-	tableDeleteColumn: 'Delete column',
+	tableDeleteLine: 'Delete',
 	tableDelete: 'Delete table',
 	tableMergeCells: 'Merge cells',
 	tableSplitCell: 'Split cell'
@@ -177,33 +180,15 @@ const GRIP: Record<Axis, string[]> = {
 /** An alignment a press sets: every one but `none`, which is what a column arrives at. */
 type Aligned = Exclude<TableAlign, 'none'>;
 
-/** The alignments the cluster draws and Shift+arrow steps through, in that order. */
+/** The alignments the menu draws and Shift+arrow steps through, in that order. */
 const SETTABLE = ALIGNS.filter((a): a is Aligned => a !== 'none');
 
-/** The cluster's glyphs, off the same release as the grip's. */
+/** Their glyphs, off the same release as the grip's. */
 const ALIGN_GLYPH: Record<Aligned, string[]> = {
 	left: ['M21 6H3', 'M15 12H3', 'M17 18H3'],
 	center: ['M21 6H3', 'M17 12H7', 'M19 18H5'],
 	right: ['M21 6H3', 'M21 12H9', 'M21 18H7']
 };
-
-/** The header toggle's glyph, off the same release: a frame with its top band ruled off. */
-const HEADER_GLYPH = [
-	'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
-	'M3 9h18'
-];
-
-/** What adds a line, off the same release. */
-const PLUS_GLYPH = ['M5 12h14', 'M12 5v14'];
-
-/** The bin, off the same release. */
-const BIN_GLYPH = [
-	'M10 11v6',
-	'M14 11v6',
-	'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
-	'M3 6h18',
-	'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'
-];
 
 /** Draw a cell's alignment on its box: its own where it holds one, its column's
  *  otherwise, and the vertical one where it holds one. */
@@ -306,7 +291,7 @@ function cellPlugins(
  * and a cluster sit inside the cell they name, so the two selectors overlap on exactly the press
  * whose reading they disagree about.
  */
-const CONTROLS = '.qm-table-grip, .qm-table-add, .qm-table-align, .qm-table-resize';
+const CONTROLS = '.qm-table-grip, .qm-table-cells, .qm-table-resize';
 
 /** What the nested views and the band answer for themselves, which is what `stopEvent`
  *  keeps from PM. */
@@ -496,10 +481,8 @@ class TableIslandView implements NodeView {
 	private sweep: Sweep | undefined;
 	/** The grips, by the line each acts on: the typed twin of `cells`. */
 	private grips = new Map<string, { line: Line; grip: HTMLButtonElement }>();
-	/** The alignment clusters, by column. */
-	private clusters: HTMLElement[] = [];
-	/** The first row's header toggle, up while that row is held. */
-	private rowCluster: HTMLElement | undefined;
+	/** The menu the held line's grip opened, and the grip. */
+	private menu: { grip: HTMLElement; surface: LineMenu } | undefined;
 	/** The merge and split cluster, hung under the held block's first cell or the caret's
 	 *  merged cell while either is up. */
 	private cellCluster: HTMLElement | undefined;
@@ -522,8 +505,6 @@ class TableIslandView implements NodeView {
 	/** The seat the last cell edit was typed in, so the next keystroke there joins its undo
 	 *  step; any other write clears it. */
 	private typedIn: string | undefined;
-	/** The add bars, by the axis each appends to. */
-	private adds = new Map<Axis, HTMLButtonElement>();
 	/** The line chrome of the cell under the pointer, drawn up. */
 	private near: HTMLButtonElement[] = [];
 	/** The line chrome of the cell the caret is in, drawn up. */
@@ -617,6 +598,7 @@ class TableIslandView implements NodeView {
 		this.endDrag();
 		this.endSweep();
 		this.endResize();
+		this.menu?.surface.close();
 		this.teardownCells();
 	}
 
@@ -667,20 +649,15 @@ class TableIslandView implements NodeView {
 		} else this.caretBeside(point);
 	};
 
-	/**
-	 * A cell's line chrome: the grip of every row and column it covers, and the add bar past an
-	 * edge it meets. What the pointer and the caret each draw up.
-	 */
+	/** A cell's line chrome: the grip of every row and column it covers. What the pointer and the
+	 *  caret each draw up. */
 	private chromeOf(cell: MountedCell | undefined): HTMLButtonElement[] {
 		if (!cell) return [];
-		const props = this.props();
 		const lines: Line[] = [];
 		for (let r = cell.r; r < cell.r + cell.span.rowspan; r++) lines.push({ axis: 'row', index: r });
 		for (let c = cell.c; c < cell.c + cell.span.colspan; c++)
 			lines.push({ axis: 'column', index: c });
 		const chrome = lines.map((line) => this.grips.get(lineKey(line))?.grip);
-		if (cell.r + cell.span.rowspan === rowCount(props)) chrome.push(this.adds.get('row'));
-		if (cell.c + cell.span.colspan === columnCount(props)) chrome.push(this.adds.get('column'));
 		return chrome.filter((el): el is HTMLButtonElement => !!el);
 	}
 
@@ -1045,8 +1022,8 @@ class TableIslandView implements NodeView {
 	}
 
 	/**
-	 * Wash the selected cells, mark the grip of any line the selection exactly covers, and put up
-	 * the cluster of a column it covers. Imperative: a rebuild destroys the nested views and the
+	 * Wash the selected cells and mark the grip of any line the selection exactly covers, whose
+	 * menu goes with the hold. Imperative: a rebuild destroys the nested views and the
 	 * carets in them.
 	 */
 	private paintSelection(): void {
@@ -1055,38 +1032,11 @@ class TableIslandView implements NodeView {
 		for (const { line, grip } of this.grips.values()) {
 			const named = !!held && sameCells(held, this.lineCells(line, props));
 			grip.setAttribute('aria-pressed', String(named));
-			const cluster = line.axis === 'column' ? this.clusters[line.index] : undefined;
-			if (cluster) cluster.hidden = !named;
+			if (!named && this.menu?.grip === grip) this.menu.surface.close();
 		}
 		for (const cell of this.cells)
 			cell.box.toggleAttribute('data-selected', !!held && touches(cell, held));
-		this.paintRowCluster();
 		this.paintCellCluster();
-	}
-
-	/**
-	 * The held row's cluster, or the whole table's where every row is held, under its first cell: the
-	 * header toggle on the first row alone, then the bin. A table of one column answers to the
-	 * column's.
-	 */
-	private paintRowCluster(): void {
-		const cluster = this.rowCluster;
-		if (!cluster) return;
-		const held = this.selected;
-		const row = this.lineOn('row');
-		const all = !!held && !held.swept && this.coversTable(held);
-		const host =
-			held &&
-			(row !== undefined || all) &&
-			this.lineOn('column') === undefined &&
-			this.cells.find((m) => covers(m, held.r1, 0));
-		cluster.hidden = !host;
-		if (!host) return cluster.remove();
-		const [header, bin] = cluster.children as unknown as [HTMLElement, HTMLElement];
-		header.hidden = row !== 0;
-		const s = this.deps.strings();
-		nameButton(bin, all ? s.tableDelete : s.tableDeleteRow);
-		if (cluster.parentElement !== host.box) host.box.appendChild(cluster);
 	}
 
 	/**
@@ -1290,6 +1240,7 @@ class TableIslandView implements NodeView {
 	/** The drag becomes one: lift the line, measure the table, and follow what scrolls under it. */
 	private engage(drag: Drag): void {
 		drag.engaged = true;
+		this.menu?.surface.close();
 		addEventListener('keydown', this.onDragKey, true);
 		this.dom.classList.add('qm-table-dragging');
 		drag.grip.classList.add('qm-table-lifted');
@@ -1585,16 +1536,14 @@ class TableIslandView implements NodeView {
 
 	private render(): void {
 		const seat = this.focusedSeat();
+		this.menu?.surface.close();
 		this.endDrag();
 		this.endSweep();
 		this.endResize();
 		this.teardownCells();
 		this.grips.clear();
-		this.adds.clear();
 		this.near = [];
 		this.caret = [];
-		this.clusters = [];
-		this.rowCluster = undefined;
 		this.cellCluster = undefined;
 		this.rails = [];
 		this.dom.textContent = '';
@@ -1627,13 +1576,10 @@ class TableIslandView implements NodeView {
 		for (let r = 0; r < rowCount(props); r++)
 			(r < heads ? head : body).appendChild(this.row(props, grid, r, s));
 		table.append(colgroup, ...(heads ? [head] : []), body);
-		this.rowCluster = this.lineCluster(heads > 0, s);
 		this.cellCluster = this.mergeCluster(s);
 
-		// The frame is the grid's own box; the add bars hang off its trailing edges, since a table
-		// with no body rows has no last row to hang the row bar in.
 		const frame = el('div', 'qm-table-frame');
-		frame.append(table, this.addBar('column', s.tableAddColumn), this.addBar('row', s.tableAddRow));
+		frame.append(table);
 		this.frame = frame;
 		this.weigh(columnShares(props)?.map((share) => `${share * 100}%`));
 		const scroller = el('div', 'qm-table-scroller');
@@ -1735,11 +1681,6 @@ class TableIslandView implements NodeView {
 			layCell(box, props, r, c);
 			const host = el('div', 'qm-table-cell-host');
 			box.appendChild(host);
-			// The first row's cells hold the column clusters, each under the drawn cell over its
-			// column.
-			if (r === 0)
-				for (let x = c; x < c + span.colspan; x++)
-					box.appendChild(this.alignCluster(x, props.aligns[x] ?? 'none', s));
 			tr.appendChild(box);
 			this.mountCell(box, host, r, c, span, s);
 		});
@@ -1747,8 +1688,8 @@ class TableIslandView implements NodeView {
 	}
 
 	/**
-	 * A line's grip, the whole of that line's chrome: a press selects the line, a press that
-	 * travels drags it. Pointer chrome only: no key binds here, the line verbs binding in the cell
+	 * A line's grip, the whole of that line's chrome: a press selects the line and opens its menu,
+	 * a press that travels drags it. Pointer chrome only: no key binds here, the line verbs binding in the cell
 	 * the selection runs through (§{@link TableIslandView.cellKeys}). Out of the tab order at no
 	 * cost in reach: a forward Tab is the cell traversal's, and a backward one leaves the grid off
 	 * cell (0,0) without passing a grip (§{@link TableIslandView.step}).
@@ -1756,83 +1697,94 @@ class TableIslandView implements NodeView {
 	private grip(line: Line, label: string): HTMLButtonElement {
 		const btn = chromeButton('qm-table-grip', label, () => {
 			if (this.suppressClick) this.suppressClick = false;
-			else this.selectLine(line);
+			else if (this.menu?.grip === btn) this.menu.surface.close();
+			else {
+				this.selectLine(line);
+				this.openMenu(line, btn);
+			}
 		});
 		btn.tabIndex = -1;
+		btn.setAttribute('aria-haspopup', 'true');
 		btn.setAttribute('aria-pressed', 'false');
 		btn.setAttribute('data-axis', line.axis);
-		const bar = el('span', 'qm-table-grip-bar');
-		bar.appendChild(svg(GRIP[line.axis], 3));
-		btn.appendChild(bar);
+		btn.appendChild(svg(GRIP[line.axis], 3));
 		btn.addEventListener('pointerdown', (e) => this.onGripDown(line, btn, e));
 		this.grips.set(lineKey(line), { line, grip: btn });
 		return btn;
 	}
 
 	/**
-	 * A column's cluster: a toggle per alignment, pressed on the one the column holds, then a bin. Up
-	 * only while this column is the named line ({@link TableIslandView.paintSelection}), absent
-	 * rather than transparent, since it floats over the first row and would take that cell's
-	 * presses. Out of the tab order; Shift+Left, Shift+Right and Backspace are its keyboard twins
-	 * (§{@link TableIslandView.cellKeys}).
+	 * A line's menu: a blank line on either side, and the line's delete, which a line that is the
+	 * whole table takes the table with. A column's opens with its alignment, and the first row's
+	 * with whether it is the header, over which no row goes. What a drag does is not in it.
 	 */
-	private alignCluster(c: number, held: TableAlign, s: TableChromeStrings): HTMLElement {
-		const cluster = el('div', 'qm-table-align');
-		cluster.setAttribute('role', 'group');
-		cluster.setAttribute('aria-label', s.tableColumn(c + 1));
-		cluster.setAttribute('data-qm-tip-side', 'bottom');
-		cluster.hidden = true;
-		// The cluster's own edge is no button, and a press on it would otherwise take the
-		// focus off the caret the write lands back on.
-		cluster.addEventListener('mousedown', (e) => e.preventDefault());
+	private openMenu(line: Line, grip: HTMLButtonElement): void {
+		const s = this.deps.strings();
+		const props = this.props();
+		const { axis, index } = line;
+		const row = axis === 'row';
+		const heads = headRows(props) > 0;
+		const add = (label: string, after: number): LineMenuItem => ({
+			label,
+			run: () =>
+				this.write(
+					row ? insertRow(props, after) : insertColumn(props, after),
+					row ? { r: after + 1, c: 0 } : { r: 0, c: after + 1 }
+				)
+		});
+		const items: LineMenuItem[] = [
+			add(row ? s.tableAddBelow : s.tableAddRight, index),
+			{
+				label: (row ? rowCount(props) : columnCount(props)) > 1 ? s.tableDeleteLine : s.tableDelete,
+				run: () => this.deleteSelection()
+			}
+		];
+		if (!row || index > 0 || !heads)
+			items.unshift(add(row ? s.tableAddAbove : s.tableAddLeft, index - 1));
+		if (row && index === 0)
+			items.unshift({
+				label: s.tableHeaderToggle,
+				checked: heads,
+				run: () => {
+					this.write(setHead(props, heads ? 0 : 1));
+					this.selectLine(line);
+				}
+			});
 		const names: Record<Aligned, string> = {
 			left: s.tableAlignLeft,
 			center: s.tableAlignCenter,
 			right: s.tableAlignRight
 		};
-		for (const align of SETTABLE) {
-			const btn = chromeButton('qm-table-align-option', names[align], () => this.align(c, align));
-			btn.tabIndex = -1;
-			btn.setAttribute('aria-pressed', String(held === align));
-			btn.setAttribute('data-align', align);
-			btn.appendChild(svg(ALIGN_GLYPH[align], 2));
-			cluster.appendChild(btn);
-		}
-		cluster.append(this.bin(columnCount(this.props()) > 1 ? s.tableDeleteColumn : s.tableDelete));
-		this.clusters[c] = cluster;
-		return cluster;
-	}
-
-	/** Delete what is held, as Backspace does. */
-	private bin(label: string): HTMLButtonElement {
-		const btn = chromeButton('qm-table-align-option qm-table-bin', label, () =>
-			this.deleteSelection()
-		);
-		btn.tabIndex = -1;
-		btn.appendChild(svg(BIN_GLYPH, 2));
-		return btn;
-	}
-
-	/**
-	 * The row cluster, one for the grid, hung by {@link TableIslandView.paintRowCluster}: the header
-	 * toggle, a press of which draws the first row as the header or as a body row, writing `head` as
-	 * one `set`, the row staying held; and the bin.
-	 */
-	private lineCluster(header: boolean, s: TableChromeStrings): HTMLElement {
-		const cluster = el('div', 'qm-table-align');
-		cluster.setAttribute('data-row', '');
-		cluster.setAttribute('data-qm-tip-side', 'bottom');
-		cluster.hidden = true;
-		cluster.addEventListener('mousedown', (e) => e.preventDefault());
-		const btn = chromeButton('qm-table-align-option', s.tableHeaderToggle, () => {
-			this.write(setHead(this.props(), header ? 0 : 1));
-			this.selectLine({ axis: 'row', index: 0 });
+		const surface = openLineMenu({
+			trigger: grip,
+			label: row
+				? heads && index === 0
+					? s.tableHeaderRow
+					: s.tableRow(index + (heads ? 0 : 1))
+				: s.tableColumn(index + 1),
+			// A column's stands under its first cell, so what it is about stays in sight.
+			beside: () => {
+				const rail = grip.parentElement!.getBoundingClientRect();
+				const at = (row ? grip.closest('tr')! : this.cells[0]!.box).getBoundingClientRect();
+				return {
+					left: rail.left,
+					right: row ? at.right : rail.right,
+					top: at.top,
+					bottom: at.bottom
+				};
+			},
+			options: row
+				? undefined
+				: SETTABLE.map((align) => ({
+						label: names[align],
+						glyph: svg(ALIGN_GLYPH[align], 2),
+						pressed: props.aligns[index] === align,
+						run: () => this.align(index, align)
+					})),
+			items,
+			closed: () => (this.menu = undefined)
 		});
-		btn.tabIndex = -1;
-		btn.setAttribute('aria-pressed', String(header));
-		btn.appendChild(svg(HEADER_GLYPH, 2));
-		cluster.append(btn, this.bin(s.tableDeleteRow));
-		return cluster;
+		this.menu = { grip, surface };
 	}
 
 	/**
@@ -1840,7 +1792,7 @@ class TableIslandView implements NodeView {
 	 * TableIslandView.paintCellCluster} where it applies.
 	 */
 	private mergeCluster(s: TableChromeStrings): HTMLElement {
-		const cluster = el('div', 'qm-table-align');
+		const cluster = el('div', 'qm-table-cells');
 		cluster.setAttribute('data-cells', '');
 		cluster.setAttribute('role', 'group');
 		cluster.hidden = true;
@@ -1857,30 +1809,6 @@ class TableIslandView implements NodeView {
 			cluster.appendChild(btn);
 		}
 		return cluster;
-	}
-
-	/**
-	 * A trailing bar: the whole edge past the last line of its axis, the one way a pointer grows
-	 * the table past its end. Out of the tab order: the Tab
-	 * that declines off the last cell leaves the island rather than landing on controls drawn only
-	 * under the pointer. A row is the keyboard's by Enter at the last row and Tab past the last
-	 * cell; a column is the pointer's alone.
-	 */
-	private addBar(axis: Axis, label: string): HTMLButtonElement {
-		const btn = chromeButton('qm-table-add', label, () => {
-			const props = this.props();
-			if (axis === 'row')
-				this.write(insertRow(props, props.rows.length), { r: rowCount(props), c: 0 });
-			else this.write(insertColumn(props, columnCount(props) - 1), { r: 0, c: columnCount(props) });
-		});
-		btn.setAttribute('data-axis', axis);
-		if (axis === 'row') btn.setAttribute('data-qm-tip-side', 'bottom');
-		btn.tabIndex = -1;
-		const bar = el('span', 'qm-table-add-bar');
-		bar.appendChild(svg(PLUS_GLYPH, 2));
-		btn.appendChild(bar);
-		this.adds.set(axis, btn);
-		return btn;
 	}
 
 	private mountCell(
@@ -2142,7 +2070,7 @@ class TableIslandView implements NodeView {
 				return true;
 			};
 		};
-		// Shift steps a held column's alignment along the cluster's order, stopping at either end;
+		// Shift steps a held column's alignment along the menu's order, stopping at either end;
 		// over any other rectangle it keeps the key.
 		const slide = (by: -1 | 1): Command => {
 			return () => {
