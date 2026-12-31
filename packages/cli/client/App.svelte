@@ -514,8 +514,8 @@
 	const past = $derived(words || keeps);
 
 	/**
-	 * The document as the file a reader keeps, named by the reader's name for it, else by
-	 * its ref as the API names it, `invoice-0.1.0.pdf`.
+	 * The document as the file a reader keeps, named by the reader's name for it, else by its
+	 * form's label, never its version, since whoever they send it to reads the name.
 	 * It renders once the last edit is compiled, and nothing where that marks a field or the
 	 * engine refuses the document, which the strip over the pages says. A refusal of the file
 	 * lands in `unemitted`, its own lane beside the compile's.
@@ -524,7 +524,8 @@
 		const at = open;
 		if (!at || !live?.session) return undefined;
 		const was = unemitted;
-		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		const label = labelOf(quillOf(at.ref));
+		const stem = stemOf(kept?.name || sentName || '') || stemOf(label) || quillOf(at.ref);
 		let file: Emitted | undefined;
 		let failed: Diagnostic[] = [];
 		try {
@@ -752,6 +753,7 @@
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
 	let badImage = $state.raw<string | undefined>();
 
+	const quillOf = (ref: string): string => ref.split('@')[0]!;
 	const labelOf = (name: string): string => formLabel(catalog, name);
 	/** The forms New offers, each by its label with its description beside. */
 	const forms = $derived(
@@ -1161,7 +1163,7 @@
 		if (!at || !picked) return;
 		saveNow();
 		const name = kept ? nameOf(kept) : (sentName ?? labelOf(picked.name));
-		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
+		save(at.doc.toStored(), fileNameOf(name, quillOf(at.ref)), FILE_TYPE);
 	}
 
 	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
