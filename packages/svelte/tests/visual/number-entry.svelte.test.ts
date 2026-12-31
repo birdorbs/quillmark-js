@@ -52,6 +52,22 @@ function offer(
 	return true;
 }
 
+const NUMBERS = quillFromYaml(`quill:
+  name: numbers
+  version: 1.0.0
+  backend: typst
+  description: Numbers.
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields:
+      pages:
+        type: integer
+        default: 12
+      rate: { type: number }
+`);
+
 describe('Escape', () => {
 	const escape = (el: HTMLInputElement): boolean =>
 		el.dispatchEvent(
@@ -190,20 +206,7 @@ describe('an entry with more than its number in it', () => {
 });
 
 it('draws the refusal of an entry outside the grammar on its field', () => {
-	const q = quillFromYaml(`quill:
-  name: numbers
-  version: 1.0.0
-  backend: typst
-  description: One integer.
-typst:
-  plate_file: plate.typ
-schema:
-  document:
-    fields:
-      pages:
-        type: integer
-        default: 12
-`);
+	const q = NUMBERS;
 	const doc = q.seedDocument();
 	const { target } = mountEditor(q, doc);
 	const pages = field(target, 'Pages');
@@ -228,18 +231,7 @@ schema:
 });
 
 it('takes a refused entry as soon as it reads as a number, its text left as typed', () => {
-	const q = quillFromYaml(`quill:
-  name: mended
-  version: 1.0.0
-  backend: typst
-  description: One number.
-typst:
-  plate_file: plate.typ
-schema:
-  document:
-    fields:
-      rate: { type: number }
-`);
+	const q = NUMBERS;
 	const doc = q.seedDocument();
 	const { target } = mountEditor(q, doc);
 	const rate = field(target, 'Rate');
@@ -263,4 +255,18 @@ schema:
 	flushSync();
 	expect(rate.querySelector('.qm-diag-list')).not.toBeNull();
 	expect(input.value).toBe('8.50%');
+});
+
+it('draws a refusal that lands under a press once the press has clicked', async () => {
+	const { target } = mountEditor(NUMBERS, NUMBERS.seedDocument());
+	const pages = field(target, 'Pages');
+	const list = () => pages.querySelector<HTMLElement>('.qm-diag-list')!;
+	document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+	type(pages.querySelector('input')!, 'ten');
+	expect(list().querySelector('.error')).not.toBeNull();
+	expect(list().classList.contains('waiting')).toBe(true);
+	document.body.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+	await new Promise((done) => setTimeout(done));
+	flushSync();
+	expect(list().classList.contains('waiting')).toBe(false);
 });
