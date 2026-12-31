@@ -565,6 +565,12 @@
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
 	}
+	/** The records a review would add that stand open, by their items. */
+	const openAdded = new SvelteSet<string>();
+	function toggleAdded(id: string): void {
+		if (openAdded.has(id)) openAdded.delete(id);
+		else openAdded.add(id);
+	}
 	const rowName = (k: number): string | undefined =>
 		label != null ? `${label} ${k + 1}` : undefined;
 	/** What a removal calls the row it took: its own first words, cut to what a toast holds on
@@ -1573,17 +1579,21 @@
 </div>
 
 <!-- A member the review would add, drawn where it would stand as the row's own control holding
-     the value, tinted and inert: a table's as a row of its cells under the same headers, a record
-     list's collapsed to its summary. The row, not the control, hears the pointer and carries the
-     item, so a press on it names the item and the answer card stands on it. -->
+     the value, tinted and inert: a table's as a row of its cells under the same headers. A record
+     list's is its summary, which opens as any row's does onto the record it would add, read and
+     not written: what Accept takes is all there to read first. The row, not the control, hears
+     the pointer and carries the item, so a press on it names the item and the answer card
+     stands on it. -->
 {#snippet addedRow(item: FieldProposal, after: unknown, k: number, order?: number)}
+	{@const record = control === 'object' && !table}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
 		class={[
 			'qm-array-row qm-review-added qm-focus-ring',
 			{
 				'qm-array-table-row': table,
-				'qm-element': control === 'object' && !table,
+				'qm-element': record,
+				open: record && openAdded.has(item.id),
 				'qm-review-lit': reviewing.lit === item.id
 			}
 		]}
@@ -1593,8 +1603,39 @@
 		role="group"
 		aria-label={t.strings.reviewNewItem}
 	>
+		{#if record}
+			{@const shown = firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}
+			<div class="qm-review-added-box pressed">
+				<div class="qm-element-head">
+					<span class="qm-row-handle" aria-hidden="true"></span>
+					<button
+						type="button"
+						class="qm-control-box qm-focus-ring qm-element-summary"
+						aria-expanded={openAdded.has(item.id)}
+						onclick={() => toggleAdded(item.id)}
+					>
+						<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
+						{#if shown}
+							<span class="qm-element-preview">{shown}</span>
+						{:else}
+							<span class="qm-element-title">{t.strings.elementItem(k + 1)}</span>
+						{/if}
+					</button>
+				</div>
+			</div>
+		{/if}
 		<div class="qm-review-added-box" inert>
-			{#if table}
+			{#if record}
+				{#if openAdded.has(item.id)}
+					<ObjectField
+						value={(after ?? {}) as Record<string, unknown>}
+						properties={items?.properties}
+						label={rowName(k)}
+						contentAt={(path) => asContent(valueIn(after, path))}
+						onCommit={() => {}}
+					/>
+				{/if}
+			{:else if table}
 				<ObjectField
 					bare
 					value={(after ?? {}) as Record<string, unknown>}
@@ -1603,20 +1644,6 @@
 					contentAt={(path) => asContent(valueIn(after, path))}
 					onCommit={() => {}}
 				/>
-			{:else if control === 'object'}
-				<div class="qm-element-head">
-					<span class="qm-row-handle" aria-hidden="true"></span>
-					<span class="qm-control-box qm-element-summary">
-						<Icon name="chevron-right" class="qm-disclosure" size={CHEVRON} />
-						{#if firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}
-							<span class="qm-element-preview"
-								>{firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}</span
-							>
-						{:else}
-							<span class="qm-element-title">{t.strings.elementItem(k + 1)}</span>
-						{/if}
-					</span>
-				</div>
 			{:else if control === 'prose'}
 				<ProseValue
 					content={() => asContent(after)}
@@ -2172,6 +2199,50 @@
 		.qm-array-row.qm-array-table-row:hover {
 			--_slab: var(--_qm-surface-well);
 			background: var(--_qm-surface-well);
+		}
+	}
+	/* The summary of a record a proposal adds is the one part of it that takes a press. */
+	.qm-review-added-box.pressed {
+		pointer-events: auto;
+	}
+	/* A row a proposal adds is one band of the review tint from edge to edge, its cells the
+	 values alone: no box in a cell, and nothing in one the proposal leaves empty. */
+	.qm-array-row.qm-array-table-row.qm-review-added {
+		--_slab: transparent;
+		background: var(--_qm-review-tint);
+	}
+	.qm-array-row.qm-array-table-row.qm-review-added.qm-review-lit {
+		background: var(--_qm-review-lit);
+	}
+	.qm-array-table-row > .qm-review-added-box :global(:is(.qm-control-box, .qm-input)) {
+		background-image: none;
+		outline: none;
+	}
+	.qm-array-table-row > .qm-review-added-box :global(:is(.qm-toggle, .qm-tick))::after {
+		content: none;
+	}
+	.qm-array-table-row
+		> .qm-review-added-box
+		:global(
+			:is(
+				.qm-select-chevron,
+				.qm-date-today,
+				.qm-date:not(:has(.qm-date-segment:not([data-ghosted], [data-segment='literal'])))
+					.qm-date-segment
+			)
+		) {
+		visibility: hidden;
+	}
+	.qm-array-table-row > .qm-review-added-box :global(.qm-select[data-ghosted] .qm-select-shown) {
+		visibility: hidden;
+	}
+	.qm-array-table-row > .qm-review-added-box :global(.qm-input)::placeholder {
+		color: transparent;
+	}
+	@media (forced-colors: active) {
+		.qm-array-row.qm-array-table-row.qm-review-added {
+			outline: var(--_qm-border-width) solid Highlight;
+			outline-offset: calc(-1 * var(--_qm-border-width));
 		}
 	}
 	/* A cell's own chrome waits for its row (INVARIANTS §"A field's own chrome waits for

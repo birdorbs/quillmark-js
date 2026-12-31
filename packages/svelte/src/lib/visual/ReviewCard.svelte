@@ -3,7 +3,7 @@
  change is answered by pointer. A quiet Reject and a primary Accept with its key, a note where
  Accept would take the reader's own writing, which draws Accept as quiet as Reject, and above
  them what the place holds now, where its control shows the proposed value alone, and the line
- the proposal's writer gave for it, each cut to one line. The change itself is drawn where it
+ the proposal's writer gave for it, read whole where a finger has no hover to read the rest by. The change itself is drawn where it
  stands, so the card is the same two answers on every change.
 
  It sits under the block the change flows in, so it covers no line of its paragraph, or beside
@@ -29,11 +29,8 @@
  What it watches is the card holding the change, not the editor: a mutation there, a scroll
  anywhere, a resize of the editor.
 
- In an editor narrower than `DOCK_BELOW` the card has no room beside a change without covering
- the next one, so it docks: one strip along the foot of the pane, the editor's width, where
- the change is scrolled clear above it. The dock is in the flow, so the last line of the
- document scrolls clear of it too. Docked, it stands whether or not its change shows, so a
- press on an answer with the change out of view is the editor's to turn into a reveal.
+ It is one card at every width, so a narrow editor teaches what a wide one does: the card
+ stands by its change and is never wider than the editor.
 
  Two arrows step to the change before and the one after while more than one is open, and
  move neither the focus nor the caret.
@@ -82,9 +79,6 @@
 	let el = $state<HTMLElement | undefined>();
 	let top = $state(0);
 	let left = $state(0);
-	/** The editor's width, in rem, under which the card docks at the pane's foot. */
-	const DOCK_BELOW = 30;
-	let docked = $state(false);
 	/** Pinned at the pane's foot, where every scroll moves it, so it follows without a glide. */
 	let pinned = $state(false);
 	/** The whole card stands in the pane, clear of the host's chrome at its foot. */
@@ -134,7 +128,6 @@
 	}
 
 	function place(): void {
-		docked = !!root && root.clientWidth > 0 && root.clientWidth < DOCK_BELOW * remPx();
 		const els = parts();
 		const blocks = els.map(blockOf);
 		const rects = blocks.map((b) => b.getBoundingClientRect()).filter((r) => r.width || r.height);
@@ -146,17 +139,10 @@
 		const view = band();
 		const ceil = view.top + gap;
 		const h = el.offsetHeight;
-		const floor = view.bottom - inset - gap - (docked ? h + gap : 0);
+		const floor = view.bottom - inset - gap;
 		const upper = Math.min(...rects.map((r) => r.top));
 		const lower = Math.max(...rects.map((r) => r.bottom));
 		const shows = lower >= ceil && upper <= floor;
-		if (docked) {
-			reach = { top: upper, bottom: lower };
-			pinned = false;
-			stands = shows;
-			placed = true;
-			return;
-		}
 		const w = el.offsetWidth;
 		const column = (els[0].closest(
 			'.qm-fields, .qm-card, .qm-review-card-add, .qm-review-card-remove'
@@ -205,11 +191,6 @@
 		if (on.length < lines.length) return { top, right };
 		const bottom = Math.max(...on.map((r) => r.bottom));
 		return { top: (top + bottom - h) / 2, right };
-	}
-
-	function remPx(): number {
-		const n = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-		return Number.isFinite(n) ? n : 16;
 	}
 
 	function gapPx(): number {
@@ -272,11 +253,6 @@
 	export function standsInView(): boolean {
 		place();
 		return !placed || stands;
-	}
-
-	/** The room, in px, the docked card takes at the pane's foot over the host's own. */
-	export function foot(): number {
-		return docked && id !== undefined && el ? el.offsetHeight + gapPx() : 0;
 	}
 
 	/** What a reveal frames for the change: its blocks and the card under or beside them, as
@@ -358,14 +334,11 @@
 		'qm-review-card qm-popover-surface',
 		{
 			'qm-review-card-on': shown,
-			'qm-review-card-pinned': pinned,
-			'qm-review-card-docked': docked,
-			'qm-review-card-idle': id === undefined
+			'qm-review-card-pinned': pinned
 		}
 	]}
-	style:top={docked ? undefined : `${top}px`}
-	style:left={docked ? undefined : `${left}px`}
-	style:--review-inset="{inset}px"
+	style:top="{top}px"
+	style:left="{left}px"
 	role="group"
 	aria-label={t.strings.reviewProposal}
 	aria-describedby={[old && `${uid}-was`, note && uid, replaces && `${uid}-replaces`]
@@ -380,8 +353,8 @@
 		else if (!riding) from = undefined;
 	}}
 >
-	{#if old}<p id="{uid}-was" class="qm-review-card-was" title={old}>{old}</p>{/if}
-	{#if note}<p id={uid} class="qm-review-card-reason" title={note}>{note}</p>{/if}
+	{#if old}<p id="{uid}-was" class="qm-review-card-was">{old}</p>{/if}
+	{#if note}<p id={uid} class="qm-review-card-reason">{note}</p>{/if}
 	<div class="qm-review-card-answers">
 		{#if replaces}
 			<span id="{uid}-replaces" class="qm-review-card-note">{t.strings.reviewReplaces}</span>
@@ -441,7 +414,7 @@
 		position: absolute;
 		z-index: 2;
 		width: max-content;
-		max-width: calc(100vw - 2 * var(--_qm-space));
+		max-width: min(100% - 2 * var(--_qm-space), 100vw - 2 * var(--_qm-space));
 		box-sizing: border-box;
 		display: flex;
 		flex-direction: column;
@@ -465,23 +438,6 @@
 	.qm-review-card-on {
 		opacity: 1;
 		pointer-events: auto;
-	}
-	/* Docked: in the flow at the editor's foot, past the toast's slot, and held at the pane's
-	   foot by the scroller. The reason is read whole, a finger having no hover to read it by. */
-	.qm-review-card-docked {
-		position: sticky;
-		bottom: calc(var(--review-inset) + var(--_qm-space));
-		order: 1;
-		width: auto;
-		max-width: none;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-review-card-docked.qm-review-card-idle {
-		display: none;
-	}
-	.qm-review-card-docked :is(.qm-review-card-was, .qm-review-card-reason) {
-		max-width: none;
-		white-space: normal;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.qm-review-card {
@@ -559,12 +515,11 @@
 	}
 	.qm-review-card-was,
 	.qm-review-card-reason {
-		max-width: min(24rem, calc(100vw - 4 * var(--_qm-space-2)));
+		max-width: 18rem;
+		box-sizing: border-box;
 		margin: 0;
 		padding: var(--_qm-space-half) var(--_qm-space-2) 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 	}
 	.qm-review-card-reason {
 		color: var(--_qm-ink-label);
