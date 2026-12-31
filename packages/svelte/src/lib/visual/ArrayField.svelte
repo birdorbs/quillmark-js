@@ -77,11 +77,16 @@
  Its first non-empty edit or paste commits it as the list's first element, keeping its
  id, so the caret stays in the leaf it is typing into.
 
+ An add after the last element, by the chip or by Enter, opens the same standing row
+ there in a list of text or numbers and in a table, since a blank row prints: a line item
+ of zeroes, a numbered heading over nothing. It commits once it holds something, its
+ remove dismisses it, and it goes when the focus leaves the list. A row put in between two
+ others commits as it opens, its place being what was asked for, and so does a record.
+
  A scalar element's row is its type's control, and the row's keys are that control's:
  Enter and Backspace are a line's, so the remove is a tab stop here. A new row holds
  what the type holds empty: the blank for an enum or a date, `false` for a boolean. A
- number has no empty answer, so the add chip opens a standing row after the last
- element, which commits once it holds a number and which its remove dismisses, and a
+ number has no empty answer, so a
  number row emptied is a row removed, offered back on the toast. Enter in a number row
  holding a number moves on, as on a line: to the next row with its number selected, or
  from the last to the standing row.
@@ -96,7 +101,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keycap, wording } from './strings.js';
-	import { isRestoring, saysRemoved } from './undo.svelte.js';
+	import { answerDraft, isRestoring, saysRemoved } from './undo.svelte.js';
 
 	// The surface's words, ambient from the editor root; the package's English
 	// off-tree, so this component renders standalone too.
@@ -395,9 +400,12 @@
 	);
 	/** Whether the standing row is drawn: a gesture lands on it, which holds no element yet. */
 	const onStanding = $derived(standing && ids.length === 0 && !added.length);
-	/** The add chip's standing row after a list of numbers (see the header). */
+	/** The standing row an add opens after the last element (see the header). */
 	let adding = $state(false);
-	const pending = $derived(adding && control === 'number' && ids.length > 0 && !atCap);
+	/** Whether an element can be told from a blank one, so an add waits on the standing row: a
+	 *  record commits as it opens, and the pick of a choice is its own first press. */
+	const waits = $derived(table || joined || control === 'text');
+	const pending = $derived(adding && waits && !onStanding && !atCap);
 	const rowIds = $derived(onStanding ? [standingId] : pending ? [...ids, standingId] : ids);
 	/** Whether the rows draw nothing: no row, standing or held, and no member a review adds. */
 	const rowless = $derived(rowIds.length === 0 && !added.length);
@@ -490,6 +498,7 @@
 	/** Focus row `id`'s control: through its handle where it exports one, else the first
 	 *  control the row's markup holds, its remove aside. */
 	function focusRow(id: string): void {
+		if (table) return cellEls[id]?.focus();
 		const el = els[id];
 		if (el) return el.focus();
 		[...(rowEls[id]?.querySelectorAll<HTMLElement>('input, button') ?? [])]
@@ -608,7 +617,7 @@
 
 	function commitElement(k: number, next: unknown): void {
 		if (onStanding || (pending && k === ids.length)) {
-			if (next === undefined || cellBlank(next)) return;
+			if (table ? rowBlank(next as Record<string, unknown>) : cellBlank(next)) return;
 			claimStanding();
 		} else if (next === undefined && control === 'number') {
 			// The focus follows only where the row still held it: a change on leaving is
@@ -629,6 +638,7 @@
 	 *  no-op at the cap: no editor gesture commits an element past `max:`. */
 	function insertAfter(k: number, column?: string): void {
 		if (atCap) return;
+		if (waits && k === ids.length - 1) return stand(column);
 		const id = insertAt(k + 1, emptyElement());
 		// A row added is a row to fill in, so an object element arrives open: landing on
 		// a collapsed empty summary would make adding one a two-press gesture.
@@ -641,6 +651,7 @@
 	function spill(k: number, row: Content, below: Content[], caret: number): void {
 		const [was, drewn] = [arr, ids.slice()];
 		if (onStanding) claimStanding();
+		else if (k === ids.length) claimStanding();
 		const at = k + 1;
 		const fresh = seq.take(below.length);
 		ids = [...ids.slice(0, at), ...fresh, ...ids.slice(at)];
@@ -685,11 +696,55 @@
 		rowEls[ids[k + 1]]?.querySelector('input')?.select();
 	}
 	function add(): void {
-		if (control !== 'number') return insertAfter(ids.length - 1);
-		if (atCap) return;
-		adding = true;
-		void focusAfterFlush(standingId);
+		insertAfter(ids.length - 1);
 	}
+	/** Open the standing row after the last element and take the focus to it. */
+	function stand(column?: string): void {
+		adding = true;
+		void focusAfterFlush(standingId, column);
+	}
+	let listEl: HTMLElement | undefined = $state();
+	// The standing row an add opened goes once the focus has left the list, holding nothing. A
+	// press waits for its release, so what it lands on has not moved from under it, and a list
+	// opened off one of the row's cells holds the focus for the row. Undo takes the row back
+	// first, being the last thing asked for.
+	$effect(() => {
+		const row = pending ? rowEls[standingId] : undefined;
+		if (!row) return;
+		const doc = row.ownerDocument;
+		let pressed = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const look = (): void => {
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				if (pressed || listEl?.contains(doc.activeElement)) return;
+				if (!row.querySelector('[aria-expanded="true"]')) adding = false;
+			});
+		};
+		const press = (): void => void (pressed = true);
+		const release = (): void => {
+			pressed = false;
+			look();
+		};
+		const heard: [string, () => void][] = [
+			['focusin', look],
+			['focusout', look],
+			['pointerdown', press],
+			['pointerup', release],
+			['pointercancel', release]
+		];
+		for (const [type, hear] of heard) doc.addEventListener(type, hear, true);
+		const answered = answerDraft(
+			row,
+			() => true,
+			() => remove(ids.length)
+		);
+		return () => {
+			clearTimeout(timer);
+			for (const [type, hear] of heard) doc.removeEventListener(type, hear, true);
+			answered();
+		};
+	});
 	/** Remove element `k`. Focus lands on what took its place: the row below, the one above
 	 *  once the last has gone, and the add affordance once none is left. Clicking the remove
 	 *  needs this as much as the key does: the button under the pointer is part of what it
@@ -699,7 +754,7 @@
 	 *  `column`. A removal the user asked for by name, the remove's press or its key, is
 	 *  offered back on the editor's toast (`undo.svelte.ts`); Backspace on an empty element
 	 *  takes nothing worth offering. `land` off leaves the focus where it is. The standing row
-	 *  after a list of numbers is no element: its remove dismisses it and writes nothing. */
+	 *  after the last element is none: removing it dismisses it and writes nothing. */
 	function remove(
 		k: number,
 		{
@@ -718,7 +773,7 @@
 	): void {
 		if (k >= ids.length) {
 			adding = false;
-			void focusAfterFlush(undefined);
+			void focusAfterFlush(above ? ids.at(-1) : undefined, column);
 			return;
 		}
 		// Safari focuses no button it clicks, and an undo puts the caret where the focus was.
@@ -746,7 +801,7 @@
 	function onRemoveKey(e: KeyboardEvent, k: number, column?: string): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
 		if (e.repeat || e.defaultPrevented || e.isComposing) return;
-		if (table && !caretAtStart(e.target as HTMLElement)) return;
+		if (onStanding || (table && !caretAtStart(e.target as HTMLElement))) return;
 		e.preventDefault();
 		e.stopPropagation();
 		remove(k, { column, offer: true });
@@ -916,6 +971,13 @@
 		if (v === undefined || v === '') return true;
 		return typeof v === 'object' && v !== null && 'text' in v && (v as Content).text === '';
 	}
+	/** Whether a table's row holds no answer: every cell is at its blank, and none of those a
+	 *  blank written over a default, which is one. */
+	function rowBlank(row: Record<string, unknown> | undefined): boolean {
+		return Object.entries(row ?? {}).every(
+			([key, v]) => v === undefined || (cellBlank(v) && items?.properties?.[key]?.default == null)
+		);
+	}
 	/** Whether element `k` reads empty to the user. A text element's input is the truth,
 	 * being the control the keystroke lands in. A prose element commits every edit, so
 	 * the committed `Content` is; an authored string, the transport-door rest, is empty
@@ -965,6 +1027,8 @@
 			if (e.ctrlKey || e.metaKey) return;
 			if (multiline && (!e.altKey || e.defaultPrevented)) return;
 			e.preventDefault();
+			// Nothing follows a line that is not an element yet.
+			if (k === ids.length) return;
 			insertAfter(k, column);
 		} else if (e.key === 'Backspace' && !e.repeat && elementEmpty(k, e.target, column)) {
 			// Destructive with nothing to undo it, so it takes a deliberate press:
@@ -980,9 +1044,9 @@
 	 *  row answers, so a key in a nested list's row moves that row and never the record
 	 *  around it. A control that takes the chord keeps it: a listbox opens on it and a
 	 *  date segment steps, and their rows move from the remove. The standing row is no
-	 *  element and moves nowhere. A held drag owns the row until its release. */
+	 *  element and moves nowhere, though a table's plain ↑/↓ walks through it. A held drag owns the row until its release. */
 	function onRowKey(e: KeyboardEvent, k: number): void {
-		if (k >= ids.length) return;
+		if (onStanding) return;
 		if (e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || drag.held()) return;
 		if (!e.altKey && !table) return;
 		// A cell that took the key — a select opening, a date segment stepping, a prose
@@ -992,8 +1056,9 @@
 		const nearest = e.target instanceof Element ? e.target.closest('.qm-array-row') : null;
 		if (nearest !== e.currentTarget) return;
 		const dir = e.key === 'ArrowUp' ? -1 : 1;
-		if (k + dir < 0 || k + dir >= ids.length) return;
+		if (k + dir < 0 || k + dir >= rowIds.length) return;
 		if (e.altKey) {
+			if (Math.max(k, k + dir) >= ids.length) return;
 			e.preventDefault();
 			move(k, k + dir);
 			return;
@@ -1001,7 +1066,7 @@
 		const column = cellOf(e.target);
 		if (!column || !caretAtEdge(e.target as HTMLElement, dir)) return;
 		e.preventDefault();
-		void cellEls[ids[k + dir]]?.focusPath([column]);
+		void cellEls[rowIds[k + dir]]?.focusPath([column]);
 	}
 	/** The column a table row's event came from: the property its cell draws. */
 	const cellOf = (target: EventTarget | null): string | undefined =>
@@ -1033,10 +1098,11 @@
 		const column = cellOf(e.target);
 		const from = columns.findIndex(([key]) => key === column);
 		const grid = data && pastedGrid(data.getData('text/plain'), data.getData('text/html'));
-		if (!grid || !column || from < 0 || k >= ids.length) return;
+		if (!grid || !column || from < 0) return;
 		e.preventDefault();
 		e.stopPropagation();
 		const [was, drewn] = [arr, ids.slice()];
+		if (k === ids.length) claimStanding();
 		const next = arr.slice();
 		const room = max == null ? grid.length : Math.min(grid.length, max - k);
 		for (let r = 0; r < room; r++) {
@@ -1128,6 +1194,7 @@
 </script>
 
 <div
+	bind:this={listEl}
 	class={['qm-array', { empty: ids.length === 0 }]}
 	role="group"
 	aria-labelledby={label != null ? labelId : undefined}
@@ -1190,7 +1257,7 @@
 							><Icon name="arrow-right" class="qm-table-more" size={CHEVRON} /></span
 						>
 					</div>
-					{#each ids as id, k (id)}
+					{#each rowIds as id, k (id)}
 						{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
 								item,
 								after,
@@ -1200,7 +1267,7 @@
 						<div
 							class={[
 								'qm-array-row qm-array-table-row qm-wash',
-								{ lifted: drag.lifted(k), carried: drag.carried(k) }
+								{ standing: id === standingId, lifted: drag.lifted(k), carried: drag.carried(k) }
 							]}
 							data-drop={drag.dropSide(k)}
 							data-qm-index={k}
@@ -1221,7 +1288,7 @@
 								contentAt={(path) => readAt([k, ...path])}
 								onCommit={(obj) => {
 									// An entry not yet written settles as its removed row leaves the page.
-									if (ids.includes(id)) commitElement(k, obj);
+									if (rowIds.includes(id)) commitElement(k, obj);
 								}}
 								onCellKey={(e, column) => onElementKey(e, k, column)}
 								diagnostics={routed.below.get(k)}
@@ -1374,7 +1441,7 @@
 								lines={multiline
 									? undefined
 									: {
-											room: () => (max == null ? Infinity : max - Math.max(arr.length, 1)),
+											room: () => (max == null ? Infinity : max - Math.max(arr.length, k + 1)),
 											onLines: (rt, below, caret) => spill(k, rt, below, caret),
 											onJoin: (dir) => join(dir < 0 ? k - 1 : k)
 										}}
@@ -1586,7 +1653,7 @@
      in the row, which a record's summary announces, as a table's or a line's remove does for
      its own row. -->
 {#snippet handle(k: number)}
-	{#if ids.length < 2}
+	{#if ids.length < 2 || k >= ids.length}
 		<span class="qm-row-handle" aria-hidden="true"></span>
 	{:else}
 		<span
