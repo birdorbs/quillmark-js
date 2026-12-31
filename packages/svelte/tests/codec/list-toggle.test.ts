@@ -36,6 +36,13 @@ describe('the toggle makes every line of a selection the kind', () => {
 		);
 	});
 
+	it('joins the lists of its kind the new items touch, above and below', () => {
+		expectPress(
+			lines('1. Alpha\n\nBravo\n\nCharlie\n\n1. Delta', 1, 2),
+			NUMBER,
+			'doc(ordered_list(list_item(paragraph("Alpha")), list_item(paragraph("Bravo")), list_item(paragraph("Charlie")), list_item(paragraph("Delta"))))'
+		);
+	});
 	it('retypes a whole list of the other kind, and wraps the plain lines beside it', () => {
 		expectPress(
 			lines('Alpha\n\n- Bravo\n- Charlie', 0, 2),

@@ -23,6 +23,12 @@ describe('reportError', () => {
 		expect(seen[0]).toMatchObject({ code: 'paint-failed', page: 3, cause });
 	});
 
+	it('logs when nothing is listening, so an unwired consumer still sees it', () => {
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		reportError(undefined, err());
+		expect(spy).toHaveBeenCalledOnce();
+		expect(String(spy.mock.calls[0][0])).toContain('paint-failed');
+	});
 	it('swallows a handler that throws', () => {
 		// The consumer's bug must not become the package's: this runs inside a catch
 		// that has already recovered, and a second throw would undo the recovery.

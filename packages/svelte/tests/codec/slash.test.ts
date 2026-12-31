@@ -62,6 +62,13 @@ describe('the trigger is a word boundary', () => {
 		expect(field.getContent().text).toBe('and/or');
 		field.destroy();
 	});
+
+	it('stays shut inside a code block, which reinterprets nothing', () => {
+		const { field, view, state } = leaf('```\ncode\n```');
+		typeAt(field, view, field.getContent().text.length, ' /');
+		expect(state()).toBeUndefined();
+		field.destroy();
+	});
 });
 
 describe('the vocabulary is the block shapes a pick fills', () => {

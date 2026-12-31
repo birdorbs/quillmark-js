@@ -687,6 +687,17 @@ describe('the table NodeView', () => {
 		expect(seat(tall.field)).toBe('0,1@1');
 		tall.field.destroy();
 	});
+
+	it('a selection ends as the focus leaves the table, and not as it moves within it', async () => {
+		const { field } = tableLeaf(LETTERED);
+		grips(field, 'row')[1].click();
+		await Promise.resolve();
+		expect(washed(field)).toEqual(['1,0', '1,1']);
+		outerView(field).focus();
+		await Promise.resolve();
+		expect(washed(field)).toEqual([]);
+		field.destroy();
+	});
 });
 
 // ── Alignment ───────────────────────────────────────────────────────────────

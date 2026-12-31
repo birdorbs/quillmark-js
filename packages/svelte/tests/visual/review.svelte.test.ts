@@ -8,6 +8,7 @@ import type { Document } from '@quillmark/wasm';
 import type { ReviewItem } from '$lib/visual';
 import { cut } from '../helpers/fixtures.js';
 import {
+	openField,
 	press,
 	settle,
 	reviewExample,
@@ -22,12 +23,28 @@ afterEach(unmountAll);
 const answer = (target: HTMLElement, action: 'accept' | 'dismiss') =>
 	target.querySelector<HTMLButtonElement>(`.qm-review-card .qm-review-card-${action}`)!;
 const mod = { ctrlKey: true };
+const documentCard = q.schema.document;
 const review = (items: (doc: Document) => ReviewItem[]) => reviewExample(q, items);
 
 describe('a proposed field value', () => {
 	const proposed =
 		(after: unknown) =>
 		(doc: Document): ReviewItem[] => [{ id: 'r1', field: doc.pathFor('columns'), after }];
+
+	it('strikes the number its control holds and tints the one that would come, writing nothing', async () => {
+		const r = review(proposed(2));
+		const columns = openField(r.target, documentCard, 'columns');
+		const input = columns.querySelector<HTMLInputElement>('.qm-field-control input')!;
+		const held = input.value;
+		const drawn = columns.querySelector('.qm-number-review')!;
+		expect(drawn.querySelector('del')?.textContent).toBe(held);
+		expect(drawn.querySelector('ins')?.textContent).toBe('2');
+		expect(drawn.querySelector('ins')?.getAttribute('data-qm-review')).toBe('r1');
+		expect(columns.querySelector('[data-qm-proposed]')).toBeNull();
+		await settle();
+		expect(r.target.querySelector('.qm-review-card')?.textContent).not.toContain('2');
+		expect(r.doc.getStored('columns')).toBeUndefined();
+	});
 
 	it('is written down the field lane when taken, and ⌘Z writes back what it replaced', async () => {
 		const r = review(proposed(2));

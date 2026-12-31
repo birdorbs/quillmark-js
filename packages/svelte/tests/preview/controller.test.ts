@@ -30,6 +30,24 @@ function runFrame(): void {
 	for (const cb of due) cb(performance.now());
 }
 
+describe('the planes the preview lends', () => {
+	it('hands a plane a page whenever the pages are rebuilt, and not at a repaint', () => {
+		const lent: number[] = [];
+		const preview = createPreview(mockSession(2), {
+			container,
+			onLayers: (layers) => lent.push(layers.length)
+		});
+		expect(lent).toEqual([2]);
+		preview.refresh(change(2));
+		expect(lent).toEqual([2]);
+		preview.refresh(change(3));
+		preview.setSession(mockSession(3));
+		expect(lent).toEqual([2, 3, 3]);
+		expect(preview.layers().every((layer) => layer.childElementCount === 0)).toBe(true);
+		preview.destroy();
+	});
+});
+
 describe('preview controller empty-state across page-count transitions', () => {
 	const pages = () => container.querySelectorAll('.qm-page-slot').length;
 	const isEmpty = () => !!container.querySelector('.qm-preview-empty');
@@ -213,6 +231,21 @@ describe('a new session', () => {
 		const now = [...container.querySelectorAll('.qm-page-slot')];
 		expect(now).toHaveLength(3);
 		expect(now.slice(0, 2)).toEqual(slots);
+		preview.destroy();
+	});
+
+	it('answers a click from it', () => {
+		const onPick = vi.fn();
+		const old = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
+		const preview = createPreview(old, { container, onPick });
+		const next = { ...mockSession(1), positionAt: vi.fn() } as unknown as LiveSession;
+		preview.setSession(next);
+
+		container
+			.querySelector('.qm-page-slot')!
+			.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(old.positionAt).not.toHaveBeenCalled();
+		expect(next.positionAt).toHaveBeenCalled();
 		preview.destroy();
 	});
 });

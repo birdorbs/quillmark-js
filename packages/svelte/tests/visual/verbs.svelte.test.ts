@@ -245,6 +245,18 @@ describe('the landing verbs over a form control', () => {
 		await tick();
 		expect(active.at(-1)).toEqual({ field: 'document.keywords[0]', cardId: 'document' });
 	});
+
+	it('lands a preview hit on a control by focusing it, placing no caret', async () => {
+		const { editor, errors } = mountEditor(q, example(q));
+
+		// A `pos` a control has no coordinate to spend: the field is revealed and
+		// focused, which is the whole of what a click on plate-placed ink can mean.
+		await editor.setCaret({ field: 'document.font_size', pos: 3 });
+		await tick();
+
+		expect(document.activeElement?.tagName).toBe('INPUT');
+		expect(errors).toHaveLength(0);
+	});
 });
 
 // An array element address (`document.keywords[0]`) is a granularity `Addr` cannot name

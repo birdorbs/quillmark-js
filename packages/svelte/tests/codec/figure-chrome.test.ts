@@ -122,6 +122,19 @@ describe('Backspace in an empty caption', () => {
 		expect(leaf.markdown()).toBe(spelled(TABLE));
 		destroy();
 	});
+
+	it('leaves the settings of a figure that has some', () => {
+		const { view, destroy } = body(`${IMAGE}\n\n: S. {placement=top}`);
+		select(view, 'caption');
+		const { $from } = view.state.selection;
+		view.dispatch(view.state.tr.delete($from.start(), $from.end()));
+		press(view, 'Backspace');
+		const shapes: string[] = [];
+		view.state.doc.descendants((node) => void shapes.push(node.type.name));
+		expect(shapes).toContain('figure');
+		expect(shapes).not.toContain('caption');
+		destroy();
+	});
 });
 
 describe('the bar', () => {

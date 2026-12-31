@@ -174,7 +174,8 @@ describe('a proposal over a paragraph the reader goes on writing', () => {
 
 	it.each([
 		['elsewhere in it', 'Truly, ', 'The', 'Truly, The quick red fox.'],
-		['against the head of a word it rewrites', 'very ', 'brown', 'The quick very red fox.']
+		['against the head of a word it rewrites', 'very ', 'brown', 'The quick very red fox.'],
+		['against the tail of one', ' and grey', ' fox', 'The quick red and grey fox.']
 	])('leaves what was typed %s unstruck, and keeps it when taken', (_where, text, at, written) => {
 		const leaf = typed(text, at);
 		expect(marks(leaf)).toEqual([['brown'], ['red']]);

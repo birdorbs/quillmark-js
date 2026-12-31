@@ -44,6 +44,9 @@ const BELOW = 'head\n\n```\na\nb\n```';
 const ABOVE = '```\ncode\n```\n\ntail';
 
 describe('Tab indents', () => {
+	it('inserts one unit at the caret', () => {
+		expectPress(sel(FENCE, 0), 'Tab', 'doc(code_block("  foo\\nbar"))');
+	});
 	it('indents every line a multi-line selection covers', () => {
 		expectPress(sel(FENCE, 1, 5), 'Tab', 'doc(code_block("  foo\\n  bar"))');
 	});

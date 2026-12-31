@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // `#` starts a card in a body, `# ` one that is a title and a text, and Backspace at the head of its
 // title takes it back into the text before.
+import { sectionKind } from '../../src/lib/visual/structure.js';
+import { schemaOf } from '../../src/lib/core/schema.js';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document } from '@quillmark/wasm';
@@ -81,6 +83,15 @@ const enter = async () => {
 };
 
 describe('a section', () => {
+	it('is a quill’s one kind, of a title and a body alone', () => {
+		expect(sectionKind(schemaOf(essay))).toBe('section');
+		const fields = quillOf(
+			'  finding:\n    title: {}\n    body: {}\n    fields:\n      risk: { type: text, default: "" }\n'
+		);
+		expect(sectionKind(schemaOf(fields))).toBeUndefined();
+		const two = quillOf('  a:\n    title: {}\n    body: {}\n  b:\n    title: {}\n    body: {}\n');
+		expect(sectionKind(schemaOf(two))).toBeUndefined();
+	});
 	it('starts at Enter past `# ` with the text under it, and one undo takes it back', async () => {
 		const doc = parse('# section :: One', '', 'First.', '', 'Two', '', '- item', '', 'Last $x$.');
 		const { target, editor } = mountInner(essay, doc);
@@ -314,6 +325,38 @@ describe('the `#` menu', () => {
 		}
 	});
 
+	it('comes back once what matched nothing is deleted, and not for a caret walked back', async () => {
+		const doc = parse('One');
+		const { target, editor } = mountInner(varied, doc);
+		const v = viewOf(editor, docText(target));
+		const type = async (text: string) => {
+			for (const char of text) v.dispatch(v.state.tr.insertText(char));
+			await settle();
+		};
+		const erase = async (n: number) => {
+			for (; n; n--)
+				v.dispatch(v.state.tr.delete(v.state.selection.from - 1, v.state.selection.from));
+			await settle();
+		};
+		const rest = () => target.querySelector('.qm-hash-rest')?.getAttribute('data-rest');
+		v.dispatch(v.state.tr.delete(1, 4));
+		await type('# finx');
+		expect(names(document.body)).toEqual([]);
+		await erase(1);
+		expect(names(document.body)).toEqual(['Finding']);
+		expect(rest()).toBe('ding ::');
+		await type('ish :: it');
+		expect(names(document.body)).toEqual([]);
+		await erase(9);
+		expect(names(document.body)).toEqual(['Finding']);
+		await type('ish market');
+		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 6)));
+		await settle();
+		expect(names(document.body)).toEqual([]);
+		await enter();
+		expect(doc.cards).toHaveLength(0);
+	});
+
 	it('takes the card back once what was typed since is undone', async () => {
 		const doc = parse('Above.', '', 'Crack');
 		const { target, editor } = mountInner(varied, doc);
@@ -456,6 +499,19 @@ describe('a new card’s title', () => {
 		expect(activeView(editor).state.selection.empty).toBe(true);
 	});
 
+	it('is landed on again by redo as the start landed', async () => {
+		const doc = parse();
+		const { target, editor } = mountInner(seeded, doc);
+		await line(editor, target, '#');
+		await enter();
+		undoKey();
+		await settle();
+		expect(doc.cards).toHaveLength(0);
+		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, shiftKey: true });
+		await settle();
+		expect(sectionsOf(doc)[0]![0]).toBe('Open item');
+		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
+	});
 	it('keeps its selection through the second press of a double click on the button', async () => {
 		const doc = parse();
 		const { target, editor } = mountInner(seeded, doc);

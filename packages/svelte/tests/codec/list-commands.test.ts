@@ -201,6 +201,14 @@ describe('Backspace takes an item’s marker off', () => {
 			'doc(ordered_list(list_item(paragraph("a"), paragraph("b"), ordered_list(list_item(paragraph("x")))), list_item(paragraph("c"))))'
 		);
 	});
+
+	it('at a top-level continuation line, takes it out to full width', () => {
+		expectPress(
+			atBlock(docOf(ul(li(p('a'), p('b')))), 1),
+			'Backspace',
+			'doc(bullet_list(list_item(paragraph("a"))), paragraph("b"))'
+		);
+	});
 });
 
 describe('Delete joins the line below onto the caret’s', () => {
@@ -235,5 +243,16 @@ describe('Delete joins the line below onto the caret’s', () => {
 			'Delete',
 			'doc(bullet_list(list_item(paragraph("a"), code_block("code"))))'
 		);
+	});
+});
+
+describe('ordered lists carry their numbering through a mutation', () => {
+	it('a list that starts at 3 keeps its start when an item sinks', () => {
+		const next = expectPress(
+			startOf('3. a\n4. b', 1),
+			'Tab',
+			'doc(ordered_list(list_item(paragraph("a"), ordered_list(list_item(paragraph("b"))))))'
+		);
+		expect(next.doc.child(0).attrs.start).toBe(3);
 	});
 });

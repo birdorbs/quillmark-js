@@ -101,6 +101,18 @@ describe('a member put in before the end of a list', () => {
 });
 
 describe('members appended past the end of a list', () => {
+	it('stand in the answer’s order when taken in another', async () => {
+		const doc = memo(['123 OG/CC']);
+		const answer = memo(['123 OG/CC', 'AFI 1', 'AFI 2', 'AFI 3']);
+		const { items, r } = await review(doc, answer);
+		expect(items).toHaveLength(3);
+		for (const k of [1, 2, 0]) {
+			answerOn(r.target, items[k].id, 'accept');
+			await settle();
+		}
+		expect(doc.toMarkdown()).toBe(answer.toMarkdown());
+	});
+
 	it('reorders a list as answered, whatever the order', async () => {
 		const doc = memo(['AFI 1', 'AFI 2']);
 		const answer = memo(['AFI 2', 'AFI 1', 'AFI 3']);

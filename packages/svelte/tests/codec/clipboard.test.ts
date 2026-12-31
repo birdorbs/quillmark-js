@@ -194,6 +194,12 @@ describe('what the parse rules refuse', () => {
 	// refuses one at `MarkOp.add` AND at `overwrite`: a field whose two commit lanes
 	// both throw stops persisting for the session, since the PM doc still holds the
 	// mark on the next keystroke. The encode is the one `toMarkdown` writes.
+	// A `start` the store would normalize away is one the leaf would go on drawing: a
+	// leaf re-hydrates only on an external change.
+	it('an ol starting below zero starts at one', () => {
+		expect(parse('<ol start="-3"><li>a</li></ol>').child(0).attrs.start).toBe(1);
+	});
+
 	it('an href carrying a line ending arrives percent-encoded, and stores', () => {
 		const back = parse('<p><a href="http://a&#10;b/c">x</a></p>');
 		const projected = pmToContent(back);

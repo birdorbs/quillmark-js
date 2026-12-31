@@ -205,6 +205,12 @@ describe('a URL pasted over a selection links it', () => {
 		expect(rt.marks).toEqual([{ start: 4, end: 14, type: 'link', attrs: { url: URL } }]);
 	});
 
+	it('a selection inside a fence takes the default paste', () => {
+		const rt = pastedOver('```\nconst a = 1;\n```', 6, 7, text(URL));
+		expect(rt.marks ?? []).toEqual([]);
+		expect(rt.text).toBe(`const ${URL} = 1;`);
+	});
+
 	it("a table cell's own paste links its words too", () => {
 		const doc = quill().seedDocument();
 		doc.replace({}, md('| a | b |\n|---|---|\n| the roster | 2 |'));

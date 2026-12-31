@@ -2,6 +2,7 @@
 // The boolean switch, the object subform, and the array's `object` element, each driven as a
 // pointer drives it and read back through `DocumentReader`, so the writer's own conformance
 // judges the commit.
+import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { DocumentReader, type Content, type Quill, type Document } from '@quillmark/wasm';
@@ -130,6 +131,49 @@ describe('an array of objects', () => {
 		expect(read(q, doc, 'revisions')).toEqual([{ note: 'First cut', pages: 3 }]);
 	});
 
+	it('titles a closed row by its words or else its number, and opens each row on its own', () => {
+		const doc = emptied(q);
+		const { target } = mountEditor(q, doc);
+
+		const arr = field(target, 'Revisions');
+		// The chip moves to the list's foot once it holds a row, so each press finds it anew.
+		const add = () => arr.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
+		add();
+		flushSync();
+		typeLeaf(arr.querySelector<HTMLElement>('.qm-object-prop')!, 'Fig. 2 relabelled');
+
+		// The second add opens its own row and leaves the first where it stands.
+		add();
+		flushSync();
+		const rows = summaries(arr);
+		expect(rows.map((s) => s.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
+		rows[0].click();
+		flushSync();
+		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+
+		// A closed row with words to show draws them in place of its number, and an open
+		// one its number; the name it is spoken by holds the number, and the words it draws.
+		const heads = () =>
+			summaries(arr).map((r) =>
+				r.querySelector(':is(.qm-element-title, .qm-element-preview)')?.textContent?.trim()
+			);
+		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
+		expect(rows[0].querySelector('.qm-element-title')).toBeNull();
+		rows.forEach((r, k) => {
+			expect(r.getAttribute('aria-label')).toContain(S.elementUntitled('Revisions', k + 1));
+		});
+		expect(rows[0].getAttribute('aria-label')).toContain('Fig. 2 relabelled');
+		expect(rows[1].getAttribute('aria-label')!.toLowerCase()).toContain(
+			S.elementItem(2).toLowerCase()
+		);
+
+		// Pressing an open row closes it, so an array can rest with nothing unfolded.
+		rows[1].click();
+		flushSync();
+		expect(summaries(arr).map((s) => s.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+		// A closed row with no words to show keeps its number.
+		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
+	});
 	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);

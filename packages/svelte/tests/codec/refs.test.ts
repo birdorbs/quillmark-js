@@ -312,6 +312,15 @@ describe('the panel of a reference to one thing', () => {
 		expect(leaf.markdown()).toBe('See [@vaswani, pp. 7\\; 9 \\[n. 2\\]].');
 		leaf.destroy();
 	});
+
+	it.each(['[@sec:w, left]', '@{sec:w}'])(
+		'is the markdown for `%s`, which the controls would lose some of',
+		(markdown) => {
+			const { leaf, shown } = opened(`## Work {#sec:w}\n\nSee ${markdown}`);
+			expect(shown().map((el) => el.value)).toEqual([markdown]);
+			leaf.destroy();
+		}
+	);
 });
 
 describe('a reference typed out', () => {

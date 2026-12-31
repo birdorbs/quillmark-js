@@ -61,4 +61,20 @@ describe('a field declaring max:', () => {
 			'5 / 5'
 		);
 	});
+
+	it('marks the count at the cap, and past it on a value stored over', () => {
+		const doc = load();
+		const marks = () => {
+			const { target } = mountEditor(probe(), doc);
+			const { classList } = field(target, 'Code').querySelector('.qm-field-count')!;
+			unmountAll();
+			return [classList.contains('full'), classList.contains('over')];
+		};
+		doc.unchecked.storeField('code', 'abcd');
+		expect(marks()).toEqual([false, false]);
+		doc.unchecked.storeField('code', 'abcde');
+		expect(marks()).toEqual([true, false]);
+		doc.unchecked.storeField('code', 'abcdef');
+		expect(marks()).toEqual([false, true]);
+	});
 });

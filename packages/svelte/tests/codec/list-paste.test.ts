@@ -58,6 +58,13 @@ const lineAfter = (view: EditorView) => {
 /** A fresh line under a paragraph. */
 const lineUnder = (view: EditorView) => lineAfter(view);
 
+describe('a list on a line of its own', () => {
+	it('a whole list keeps the start it was copied with', () => {
+		const state = pasted('intro', lineUnder, copy('7. a\n8. b\n9. c', whole));
+		expect(state.doc.child(1).attrs.start).toBe(7);
+		expect(state.doc.child(1).childCount).toBe(3);
+	});
+});
 describe('a list pasted into a list joins its count', () => {
 	it('a whole list into an empty item: its items, not a list nested in the item', () => {
 		const state = pasted('1. x\n2. y', emptyItemAfter('y'), copy('7. a\n8. b', whole));

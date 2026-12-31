@@ -232,3 +232,23 @@ describe('a place inside a collapsed row', () => {
 		expect(drawnOf(field, 'second')).toEqual(['Figures', 'Plates']);
 	});
 });
+
+describe('a cell of an unticked matrix member', () => {
+	const severity = (doc: Document): ReviewItem[] => [
+		{ id: 'severity', field: `${doc.pathFor('checks')}.figures.severity`, after: 'major' }
+	];
+
+	it('shows the member as Accept would leave it, ticked, and marks the cell', async () => {
+		const r = nested(severity);
+		await settle();
+		expect(r.drawn.at(-1)?.open).toEqual(['severity']);
+		const field = openField(r.target, documentCard, 'checks');
+		const member = field.querySelector<HTMLElement>('[data-qm-prop="figures"]')!;
+		expect(member.querySelector<HTMLInputElement>('.qm-tick-input')!.checked).toBe(true);
+		const mark = markOf(member, 'severity');
+		expect(mark?.closest('[data-qm-prop="severity"]')).not.toBeNull();
+		expect(r.doc.getStored('checks')).not.toHaveProperty('figures');
+		press(r, 'severity', 'accept');
+		expect(texts(r.doc.getStored('checks'))).toMatchObject({ figures: { severity: 'major' } });
+	});
+});

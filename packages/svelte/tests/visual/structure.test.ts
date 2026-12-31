@@ -15,6 +15,7 @@ import {
 	own,
 	memberWrite,
 	commitMember,
+	addedItems,
 	declaredContent,
 	printedText,
 	bodyInvitation,
@@ -246,6 +247,26 @@ describe('the matrix helpers', () => {
 		expect(
 			matrixEmpty(f({ type: 'matrix?' as QuillFieldSchema['type'], members: { a: 'A' } }))
 		).toEqual({});
+	});
+
+	it("reads an open matrix's added items: id-spelled, titled, off the roster, in id order", () => {
+		const matrix = f({ type: 'matrix', members: { a: 'A' } });
+		const open = { ...matrix, open: true };
+		const map = {
+			a: true,
+			zeta: { title: 'Zeta' },
+			wing_ig: { title: 'Wing IG', note: 'x' },
+			untitled: { note: 'y' },
+			'Not An Id': { title: 'Nope' },
+			bare: true,
+			a_title: { title: null }
+		};
+		expect(addedItems(open, map)).toEqual([
+			{ id: 'wing_ig', title: 'Wing IG' },
+			{ id: 'zeta', title: 'Zeta' }
+		]);
+		expect(addedItems(matrix, map)).toEqual([]);
+		expect(addedItems(open, undefined)).toEqual([]);
 	});
 
 	it('mints an added id from the title, past every id taken', () => {

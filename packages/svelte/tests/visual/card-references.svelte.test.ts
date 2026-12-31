@@ -112,6 +112,19 @@ async function open(markdown: string) {
 }
 
 describe('`@` in a card', () => {
+	it('lists every card with a printed title and what each holds, by its card', async () => {
+		const { at, rows } = await open(PAPER.replaceAll(' {#eq:1}', ''));
+		await at(2);
+		expect(
+			rows().map(([name, ...rest]) => [rest[1] === S.refRowKind('equation') || name, ...rest])
+		).toEqual([
+			['The law', '', SECTION],
+			['Setup', 'The law', S.refRowKind('section')],
+			[true, 'The law', S.refRowKind('equation')],
+			['Pythagoras', '', THEOREM],
+			[true, 'Pythagoras', S.refRowKind('equation')]
+		]);
+	});
 	it('lists its own first, and nothing whose label means another thing here', async () => {
 		const { at, rows } = await open(PAPER);
 		await at(1);
@@ -206,6 +219,14 @@ See @sec:b and @sec:a
 				[SECTION, 'One']
 			].map(([kind, name]) => S.refNamed(kind!, name!))
 		);
+	});
+
+	it('typed out by a card’s label is one, with no bibliography', async () => {
+		const { body, markdown } = await open('# theorem :: P {#thm:p}\n\nx\n\n# section :: Q\n\nSee');
+		const view = body(1);
+		view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+		type(view, ' [@thm:q] [@thm:p]');
+		expect(markdown(1)).toBe('See \\[@thm:q\\] [@thm:p]');
 	});
 });
 
