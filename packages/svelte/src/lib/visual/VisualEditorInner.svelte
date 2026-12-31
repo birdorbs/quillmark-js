@@ -1853,42 +1853,23 @@
 	const arm = reorderArm();
 	span.onEnd(arm.cancel);
 
-	/** How long after a move a press on the same spot is still meant for the card that left it. */
-	const MOVE_ON_MS = 2000;
-
 	function moveCardById(id: string, dir: -1 | 1, held = false): void {
 		const from = cardIndexOf(id);
 		if (from < 0) return;
 		shiftCard(from, from + dir, held);
 	}
-	/** The last pointer press on a move arrow, and the card it moved. */
-	let movePress: { id: string; dir: -1 | 1; x: number; y: number; at: number } | undefined;
 	/** A move by an arrow. A pointer's press holds the arrow where it was pressed (`hold.ts`), so
-	 *  the next one moves the card on. Where the page has no room to scroll, the card passed stands
-	 *  there instead, and its same arrow would only put the first one back: a press that follows on
-	 *  that spot is still the first card's. */
+	 *  the next one moves the card on where the page has room to scroll. */
 	function pressMove(id: string, dir: -1 | 1, e: MouseEvent): void {
 		// `detail` is 0 for a press no pointer made.
 		if (e.detail === 0) return moveCardById(id, dir);
-		const was = movePress;
-		const passed =
-			was !== undefined &&
-			was.id !== id &&
-			was.dir === dir &&
-			e.timeStamp - was.at < MOVE_ON_MS &&
-			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16;
-		const moved = passed ? was.id : id;
-		movePress = { id: moved, dir, x: e.clientX, y: e.clientY, at: e.timeStamp };
-		if (passed) moveCardById(moved, dir);
-		else {
-			holdStill(
-				e.currentTarget as HTMLElement,
-				() => moveCardById(id, dir, true),
-				() => tripsOf(id).length > 0
-			);
-			const slot = slotEls[cardIndexOf(id)];
-			if (slot) leadTrip(slot);
-		}
+		holdStill(
+			e.currentTarget as HTMLElement,
+			() => moveCardById(id, dir, true),
+			() => tripsOf(id).length > 0
+		);
+		const slot = slotEls[cardIndexOf(id)];
+		if (slot) leadTrip(slot);
 	}
 	/** `held`: the page scrolls with the card already. */
 	function shiftCard(from: number, to: number, held: boolean): boolean {

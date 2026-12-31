@@ -67,7 +67,7 @@
 - **A table's selection ends when you leave the table.** The row stayed tinted while you typed elsewhere.
 - **Redo of a removed row, or of a table's row or column, ends where the removal did.**
 - **Tab from a card's title goes to what the card holds.** It went to the move buttons, so a sentence typed next moved the card at every space. Shift+Tab from the title reaches them.
-- **Pressing a card's arrow again moves the same card on.** The page slides past the card and the arrow stays under the pointer, where a second press put the card back.
+- **Pressing a card's arrow again moves the same card on where the page has room to scroll.** The page slides past the card and the arrow stays under the pointer, where a second press put the card back.
 - **A click just after a refused number or date reaches what it lands on.** The error's line came in under the press and moved the button away.
 - **An error clears as soon as the number is right**, where it stayed until you left the field.
 - **An emptied body shows its invitation again.** Once its text was deleted, nothing marked where to write.
