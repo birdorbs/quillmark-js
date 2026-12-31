@@ -102,6 +102,8 @@ export interface LeafRegistry {
 	unregisterControl(key: string): void;
 	/** The landing handle at `key`, whichever lane holds it. */
 	control(key: string): FieldControl | undefined;
+	/** The key of the form control holding `el`. */
+	keyOf(el: Element): string | undefined;
 	/** The codec seam at `key`, `undefined` for a form control. */
 	prose(key: string): FieldController | undefined;
 	/** A by-value prose leaf under the field at `key`, by its views, on its focus. */
@@ -140,6 +142,10 @@ export function createLeafRegistry(onProse?: () => void): LeafRegistry {
 		// retype resolves to the form control the tree is currently rendering.
 		control(key) {
 			return controls.get(key) ?? proses.get(key);
+		},
+		keyOf(el) {
+			for (const [key, control] of controls) if (control.el.contains(el)) return key;
+			return undefined;
 		},
 		prose(key) {
 			return proses.get(key);
@@ -207,4 +213,23 @@ export function seatValueLeaves(seat: ValueLeafSeat): void {
 /** The seat under a mounted field; `undefined` off-tree. */
 export function valueLeafSeat(): ValueLeafSeat | undefined {
 	return getContext<ValueLeafSeat | undefined>(SEAT);
+}
+
+/** How a box whose refused entry reads as a value again, and is not yet settled, takes its errors
+ *  off the page. */
+export interface Mending {
+	/** Draw no error at the control `el`. Whether one stood there. */
+	start(el: Element): boolean;
+	end(): void;
+}
+
+const MENDING = Symbol('qm-mending');
+
+export function setMending(mending: Mending): void {
+	setContext(MENDING, mending);
+}
+
+/** `undefined` off-tree. */
+export function mending(): Mending | undefined {
+	return getContext<Mending | undefined>(MENDING);
 }

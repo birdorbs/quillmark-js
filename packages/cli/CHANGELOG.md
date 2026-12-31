@@ -22,7 +22,7 @@
 - **References open over the preview in Quillmark App**, and over the editor on a phone, so a source is added and cited with the text in reach.
 - **`quillmark schema` takes `--json`**, which prints the usual report, with the schema under `schema`.
 - **`web.links` takes a relative address**, such as `../`, so an app laid in a folder of a site links back to it wherever the site is deployed.
-- **An app with `web.save` off says when work is not saved.** From the first edit the top bar reads "Not saved. Download to keep it.", and the browser asks before a reload or a close takes an edit that was not downloaded. On a phone the line stands over the page.
+- **An app with `web.save` off asks before it loses work.** The browser asks before a reload or a close takes an edit that was not downloaded.
 
 ### Changed
 

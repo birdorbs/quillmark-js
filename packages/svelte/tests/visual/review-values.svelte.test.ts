@@ -128,7 +128,7 @@ describe('a control that shows one value', () => {
 });
 
 describe('the answer card', () => {
-	it('says what a field holds, as its control shows it, where the control shows the new value alone', async () => {
+	it('says what a date or a choice holds, as its control shows it, and nothing of a switch', async () => {
 		const r = review(
 			(doc) => [
 				{ id: 'text', field: doc.pathFor('subtitle'), after: 'A revised document' },
@@ -149,12 +149,40 @@ describe('the answer card', () => {
 		};
 		expect(await said('text')).toBeUndefined();
 		expect(await said('choice')).toBe(words.reviewWas(humanize('rust')));
-		expect(await said('switch')).toBe(words.reviewWas(false));
+		expect(await said('switch')).toBeUndefined();
 		const date = await said('date');
 		r.editor.answerReview(['date'], 'dismiss');
 		await settle();
 		const segments = openField(r.target, documentCard, 'issued').querySelectorAll('[data-segment]');
 		expect(date).toBe(words.reviewWas([...segments].map((s) => s.textContent).join('')));
+	});
+
+	it('says a removal takes the reader’s edit, Accept quiet, and nothing where an addition meets one', async () => {
+		const r = review(
+			(doc) => [
+				{ id: 'cleared', field: doc.pathFor('issued'), before: '2026-02-01' },
+				{
+					id: 'added',
+					field: `${doc.pathFor('errata')}[0]`,
+					ahead: 'No longer there.',
+					after: ['Added.']
+				}
+			],
+			(doc) => void q.writer(doc).set('issued', '2026-11-05')
+		);
+		await settle();
+		expect(new Set(r.drawn.at(-1)?.outdated)).toEqual(new Set(['cleared', 'added']));
+		const card = r.target.querySelector('.qm-review-card')!;
+		const says = async (id: string) => {
+			await r.editor.revealReview(id);
+			await settle();
+			return [
+				card.querySelector('.qm-review-card-note')?.textContent,
+				card.querySelector('.qm-review-card-accept')!.matches('.quiet')
+			];
+		};
+		expect(await says('cleared')).toEqual([words.reviewReplaces, true]);
+		expect(await says('added')).toEqual([undefined, false]);
 	});
 });
 

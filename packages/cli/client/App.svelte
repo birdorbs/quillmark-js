@@ -540,9 +540,10 @@
 	/**
 	 * The document as the file a reader keeps, named by the reader's name for it, else by its
 	 * form's label, never its version, since whoever they send it to reads the name.
-	 * It renders once the last edit is compiled, and nothing where that marks a field or the
-	 * engine refuses the document, which the strip over the pages says. A refusal of the file
-	 * lands in `unemitted`, its own lane beside the compile's.
+	 * It renders once the last edit is compiled, and nothing where that marks a field. Where the
+	 * engine refuses the document, the file is the last good compile the preview still paints,
+	 * which the strip over the pages says. A refusal of the file lands in `unemitted`, its own
+	 * lane beside the compile's.
 	 */
 	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
@@ -556,8 +557,10 @@
 			await at.ws.flush();
 			await tick();
 			if (open !== at || mending(verb)) return undefined;
-			const artifact = await at.ws.render(format);
-			const session = at.ws.state.session;
+			const { session, refused } = at.ws.state;
+			const artifact = refused.length
+				? (await session?.render({ format }))?.artifacts[0]
+				: await at.ws.render(format);
 			if (artifact && session) {
 				const { bytes, mimeType: type } = artifact;
 				file = { bytes, name: `${stem}.${format}`, type, first: session.pageSize(0) };
@@ -1554,10 +1557,6 @@
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
 				>
-			{:else if picked && loose.includes(picked.name)}
-				<span class={['qm-status loose', { shown: shown === 2 }]} data-testid="loose"
-					>Not saved. Download to keep it.</span
-				>
 			{:else if repacked && open && open.carry.how !== 'seeded' && open.carry.how !== 'example'}
 				<!-- An open session says so by painting the page, so the only word here is
 				     what a repack did to the document that was already in hand. -->
@@ -2036,17 +2035,6 @@
 		min-width: 0;
 	}
 
-	/* It stands while the reader works, so the site's name and then it give way before the
-	   title does. */
-	.titled:has(+ .state > .loose) {
-		flex-shrink: 0;
-		max-inline-size: 40%;
-	}
-
-	.loose {
-		text-wrap: balance;
-	}
-
 	.whose {
 		display: none;
 	}
@@ -2349,14 +2337,8 @@
 			font-size: var(--qmh-text-title);
 		}
 
-		/* It stands from the first edit on, so it stands under the head only over the page, beside
-		   the Download there: over the form it would push down the field being typed in. */
-		.loose:not(.shown) {
-			display: none;
-		}
-
 		/* Out of the grid, so it takes no row, and still a region a reader hears fill. */
-		.state:is(:empty, :has(> .loose:not(.shown))) {
+		.state:empty {
 			position: absolute;
 		}
 

@@ -87,17 +87,13 @@ export interface VisualStrings
 	reviewDismiss: string;
 	/** The answer card's accessible name. */
 	reviewProposal: string;
-	/** The answer card's note on a change the reader's own writing meets, by what Accept does to
-	 *  that writing: it writes over it, takes it out, or adds beside it and leaves it. */
+	/** The answer card's note on a change whose Accept writes over the reader's own writing or
+	 *  takes it out. */
 	reviewReplaces: string;
-	reviewRemoves: string;
-	reviewOutdated: string;
 	/** Where the current change stands in the review and what it is to, for a screen reader:
 	 *  `Change 2 of 5, Subtitle`. `name` is the field's label, the body's, or the card's title
 	 *  after its tag, and empty where nothing names it. */
 	reviewPosition: (at: number, of: number, name: string) => string;
-	/** The same as the answer card draws it, while more than one change is open. */
-	reviewCount: (at: number, of: number) => string;
 	/** The tag on a card proposed new, and the mark on one proposed taken out. */
 	reviewNewCard: string;
 	reviewRemoveCard: string;
@@ -109,8 +105,8 @@ export interface VisualStrings
 	 *  shows is the proposed one, and `current` the value the field holds now. */
 	reviewCurrently: (current: string) => string;
 	/** The same on the answer card, of a control that shows the proposed value alone: `Was
-	 *  02/16/2026`. A switch or a tick is `true` or `false`, and `''` is nothing. */
-	reviewWas: (was: string | boolean) => string;
+	 *  02/16/2026`. `''` is nothing. */
+	reviewWas: (was: string) => string;
 	/** A switch's two values, as a row words them. */
 	reviewOn: string;
 	reviewOff: string;
@@ -192,7 +188,8 @@ export interface VisualStrings
 	/** `validation::type_mismatch` and `edit::field_coercion_failed`: the value is not the
 	 *  declared type (`args.expected`, `args.target`). */
 	diagTypeMismatch: (expected: string) => string;
-	/** Either of those on a number typed with commas that spells one without them, `plain`. */
+	/** Either of those on a number, `plain`, with a comma to leave out: one stored as text with its
+	 *  thousands grouped, or one typed with a comma after it. */
 	diagNumberComma: (plain: string) => string;
 	/** Either of those on a number typed with something else in it: `plain` is the number, and
 	 *  `extra` what to leave out, a space where spaces group its thousands, absent where more than
@@ -516,16 +513,13 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',
 	reviewReplaces: 'Replaces your edit',
-	reviewRemoves: 'Removes your edit',
-	reviewOutdated: 'Changed since proposed',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
-	reviewCount: (at, of) => `${at} of ${of}`,
 	reviewNewCard: 'New card',
 	reviewRemoveCard: 'Proposed removal',
 	reviewEmpty: 'Empty',
 	reviewNewItem: 'New item',
 	reviewCurrently: (current) => `Proposed change, currently ${current}`,
-	reviewWas: (was) => `Was ${was === '' ? 'empty' : was === true ? 'on' : was || 'off'}`,
+	reviewWas: (was) => `Was ${was || 'empty'}`,
 	reviewOn: 'On',
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
