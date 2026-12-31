@@ -1722,7 +1722,7 @@
 		<span
 			class="qm-row-handle"
 			aria-hidden="true"
-			data-qm-tip=""
+			data-qm-tip={t.strings.arrayMove}
 			data-qm-tip-keys={keycap('Alt-↑/↓')}
 			onpointerdown={(e) => drag.down(e, k)}
 			onpointermove={drag.move}

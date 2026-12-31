@@ -135,6 +135,8 @@ export interface VisualStrings
 	 *  a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
+	/** The tip on a row's drag handle, its keys after it. */
+	arrayMove: string;
 	/** The button in the header of a table wider than its box, which scrolls it on, and at the
 	 *  far end back to its first column. */
 	tableMore: string;
@@ -505,6 +507,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
+	arrayMove: 'Drag to move',
 	tableMore: 'More columns',
 	tableBack: 'Back to the first column',
 	arrayStanding: 'Add an item…',
