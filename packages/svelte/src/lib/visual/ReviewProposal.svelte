@@ -5,7 +5,8 @@
  one-line text leaf draws its proposal itself, as a word diff (`value-diff.ts`), and takes no
  mark.
 
- It draws nothing of its own. Its anchor holds what the mark says to assistive tech, the proposed
+ It draws nothing of its own. The answer card says the value the control no longer shows
+ (`Review.unshown`). Its anchor holds what the mark says to assistive tech, the proposed
  value being the one the control shows, and each focusable part of the control is described by it. Its anchor stands after the control it marks, and the control is
  the nearest element before it that is neither another anchor, a diagnostic list nor a row's
  actions; with none, its parent. The mark sits on that control's own box (`BOX`) where the
@@ -30,13 +31,13 @@
 	const reviewing = review();
 	const t = wording();
 	const describer = $props.id();
+	const was = $derived(removes ? undefined : reviewing.was(item, current));
 	const description = $derived.by(() => {
 		if (removes) return t.strings.reviewRemoveCard;
 		const words = { on: t.strings.reviewOn, off: t.strings.reviewOff };
-		const now = current ?? reviewing.current(item);
-		const shown = now == null && typeof item.after === 'boolean' ? false : now;
-		return t.strings.reviewCurrently(reviewText(shown, words) || t.strings.reviewEmpty);
+		return t.strings.reviewCurrently(reviewText(was, words) || t.strings.reviewEmpty);
 	});
+	$effect(() => (was === undefined ? undefined : reviewing.hides(item.id, was)));
 
 	/** What a reader lands on in the control: the control itself where it takes focus, else each
 	 *  part of it that does, a date's segments. */

@@ -96,6 +96,7 @@
 		membersOf,
 		onField,
 		reviewText,
+		shownAs,
 		valueIn,
 		valueInserting,
 		valueWith,
@@ -121,9 +122,15 @@
 	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
+		baseType,
 		controlKind,
 		isContainer,
+		matrixHeld,
+		matrixPrinted,
+		optionalCell,
+		own,
 		schemaAt,
+		VARIANT_DISCRIMINANT,
 		cardSections,
 		kindTitle,
 		documentValues,
@@ -951,6 +958,29 @@
 				key.card === undefined ? model.document : model.cards[cardIndexOf(key.card as CardId)];
 			return card?.values[key.field];
 		},
+		shown(path, steps, value, unset) {
+			const addr = nearestAddrForFieldPath(path);
+			const field = addr && declaredField(addr);
+			if (!field) return undefined;
+			const head = steps.slice(0, -1);
+			const over = schemaAt(field, head);
+			const holder = valueIn(value, head);
+			const last = steps.at(-1);
+			if (over && typeof last === 'string' && controlKind(over) === 'matrix')
+				return matrixHeld(own(matrixPrinted(holder, over), last));
+			const picks = last === VARIANT_DISCRIMINANT;
+			const at = picks ? over : schemaAt(field, steps);
+			const held =
+				(picks && typeof holder === 'string' ? holder : valueIn(value, steps)) ??
+				unset ??
+				at?.default ??
+				(at && baseType(at) === 'boolean' && !optionalCell(at) ? false : undefined);
+			return shownAs(at, held, {
+				on: merged.reviewOn,
+				off: merged.reviewOff,
+				today: merged.dateToday
+			});
+		},
 		leafFor: proseKeyFor,
 		layout: () => [cardLayout(model.document), ...model.cards.map(cardLayout)],
 		listedCards: () => cardsListed(),
@@ -1438,13 +1468,21 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
+	/** What accepting the current change does to writing of the reader's that meets it, if any. */
+	const reviewMeets = $derived.by(() => {
+		const item = reviewing.items.find((it) => it.id === reviewing.lit);
+		if (!item || !drewOutdated.includes(item.id)) return undefined;
+		if ('insert' in item || 'ahead' in item) return 'keeps';
+		const writes = 'after' in item && item.after != null && item.after !== '';
+		return writes ? 'replaces' : 'removes';
+	});
+	/** Which of the open changes, from 1, is the current one; 0 for none. */
+	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
 	/** Where the current change stands and what it is to, for a screen reader to hear on each
 	 *  step. */
-	const reviewPlace = $derived.by(() => {
-		const id = reviewing.lit;
-		const at = id === undefined ? -1 : drewOrder.indexOf(id);
-		return at < 0 ? '' : merged.reviewPosition(at + 1, drewOrder.length, reviewName(id!));
-	});
+	const reviewPlace = $derived(
+		reviewAt && merged.reviewPosition(reviewAt, drewOrder.length, reviewName(reviewing.lit!))
+	);
 	// Card handles, for `setCaret`'s reveal hop: the one thing a leaf's own controller
 	// cannot do, since which group is open is the card's state (Card §revealLeaf).
 	type CardHandle = {
@@ -3123,13 +3161,17 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		outdated={reviewing.lit !== undefined && drewOutdated.includes(reviewing.lit)}
+		meets={reviewMeets}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
+		count={reviewAt && drewOrder.length > 1
+			? merged.reviewCount(reviewAt, drewOrder.length)
+			: undefined}
+		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
-	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>
+	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->
@@ -3435,11 +3477,6 @@
 		pointer-events: none;
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* A switch's track keeps its own shape under the mark. */
-	:global(.qm-toggle[data-qm-proposed])::after,
-	:global(.qm-review-added-box .qm-toggle)::after {
-		border-radius: inherit;
-	}
 	/* The current one's edge is solid and a step heavier, as a removed card's ring is. */
 	:global([data-qm-proposed-lit])::after,
 	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
@@ -3448,14 +3485,31 @@
 		outline-width: var(--_qm-vertical-width);
 		outline-offset: calc(-1 * var(--_qm-vertical-width));
 	}
+	/* A switch and a tick say their state in a fill, which a tint over it blends with, so the
+	   mark is a tinted band round them and leaves the fill as it is. */
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed])::after,
+	:global(.qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		inset: calc(-1 * var(--_qm-space));
+		border: var(--_qm-space) solid var(--_qm-review-tint);
+		border-radius: calc(var(--_qm-radius-inner) + var(--_qm-space));
+		background: none;
+	}
+	:global(.qm-toggle[data-qm-proposed])::after,
+	:global(.qm-review-added-box .qm-toggle)::after {
+		border-radius: var(--_qm-radius-pill);
+	}
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed-lit])::after,
+	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		border-color: var(--_qm-review-lit);
+		background: none;
+	}
 	:global([data-qm-removes]) {
 		text-decoration: line-through;
 		text-decoration-color: var(--_qm-review-line);
 	}
 	/* A member a proposal would add, drawn as its own control holding the value: each box in it
-	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch's
-	   track and a tick's square paint their state over any image, so they take the overlay a
-	   proposed switch does. */
+	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch
+	   and a tick take the band a proposed one does. */
 	:global(.qm-review-added-box) {
 		display: contents;
 		pointer-events: none;
