@@ -575,6 +575,14 @@
 		margin-block: calc(-1 * var(--_qm-space));
 		background: inherit;
 		container-type: inline-size;
+		/* What the title gives up to the controls set over its row. */
+		--controls-room: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+	}
+	/* The step that parts the move pair from delete (`CardControls`). */
+	@media (pointer: coarse) {
+		.qm-card-header {
+			--controls-room: calc(3 * var(--_qm-tap-min) + 2 * var(--_qm-space-2));
+		}
 	}
 	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
 	 tap target is taller than the title's line overhangs both. */
@@ -652,7 +660,7 @@
 		);
 	}
 	.qm-card-header-kind > :global(.qm-field > .qm-field-label-row) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	/* Held at the top it is the title alone, one line of it beside the controls. */
 	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
@@ -660,7 +668,7 @@
 		padding-block: var(--title-pad);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
 		margin-block-start: var(--controls-drop);

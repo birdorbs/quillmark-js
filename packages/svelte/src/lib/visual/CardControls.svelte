@@ -78,6 +78,13 @@
 		height: var(--_qm-tap-min);
 		padding: 0;
 	}
+	/* Under a finger all three are drawn at rest, so a step parts the pair that moves from the
+	 press that deletes. */
+	@media (pointer: coarse) {
+		.qm-card-reorder {
+			margin-inline-end: var(--_qm-space-2);
+		}
+	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
 	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
 	 has to reach. A move with nowhere to go draws none. */
