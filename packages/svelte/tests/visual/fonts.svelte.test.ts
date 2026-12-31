@@ -78,6 +78,10 @@ async function picker(): Promise<HTMLSelectElement | null> {
 	flushSync();
 	await settle();
 	expect(document.querySelector('.qm-format-popover')).not.toBeNull();
+	document
+		.querySelector<HTMLElement>(`[aria-label="${DEFAULT_VISUAL_STRINGS.formatMore}"]`)!
+		.click();
+	flushSync();
 	return document.querySelector<HTMLSelectElement>(
 		`select[aria-label="${DEFAULT_VISUAL_STRINGS.formatFont}"]`
 	);

@@ -60,7 +60,7 @@ function retype(name: string, attrs?: Attrs): Command {
  * the same space). Break and space are both one position wide, so later replacements stay
  * addressed.
  */
-function spaceBreaks(tr: Transaction, $from: ResolvedPos, type: NodeType): void {
+export function spaceBreaks(tr: Transaction, $from: ResolvedPos, type: NodeType): void {
 	const br = tr.doc.type.schema.nodes.hard_break;
 	if (!br || takesLineBreak(type)) return;
 	let at = $from.start();

@@ -3,7 +3,8 @@
 //
 // A command is one lowercase kebab-case token, the same in every locale; the menu draws each row by
 // its name, which is wording (§`SlashStrings`), and the query matches either. The hint is the door's
-// one mark on screen: on the empty line a focused caret holds, it names the key (§`slashHint`).
+// one mark on screen and a door itself: on the empty line a focused caret holds, it names the key and
+// opens the menu when pressed (§`slashHint`).
 //
 // A block command is also a markdown shorthand, sharing one implementation (`blocks.ts`). The rest
 // insert a thing with controls of its own, which the pick opens (§`Then`).
@@ -35,6 +36,7 @@ import { islandOf, newTable } from './table.js';
 import {
 	ending,
 	highlight,
+	pressTrigger,
 	triggerPlugin,
 	type MenuState,
 	type Trigger,
@@ -50,8 +52,11 @@ export type SlashState = MenuState<string>;
  */
 export interface SlashStrings {
 	slashLabel: string;
-	/** Drawn on the empty line a focused caret holds, naming the key that opens the menu. */
+	/** Drawn on the empty line a focused caret holds, naming the key that opens the menu, and pressed
+	 *  to open it. Blank draws none on any screen. */
 	slashHint: string;
+	/** The same on a touch screen, where it is pressed and the key is a keyboard page away. */
+	slashHintTouch: string;
 	/** A command's row name, by its token: `numbered-list` → `Numbered list`. */
 	slashName: (command: string) => string;
 	/** What the menu announces as its highlight moves, the caret never leaving the text:
@@ -78,6 +83,7 @@ const SLASH_NAMES: Record<string, string> = {
 export const DEFAULT_SLASH_STRINGS: SlashStrings = {
 	slashLabel: 'Insert',
 	slashHint: 'Type / to insert',
+	slashHintTouch: '+ Insert',
 	slashName: (command) =>
 		SLASH_NAMES[command] ?? command.charAt(0).toUpperCase() + command.slice(1).replace(/-/g, ' '),
 	slashPosition: (name, index, count) => `${name}, ${index} of ${count}`
@@ -154,26 +160,57 @@ export function slashPlugin(
 	onState: (state: SlashState | undefined) => void,
 	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS
 ): Plugin {
-	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings().slashHint));
+	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings()));
 	plugin.spec.nameOf = (command: string) => strings().slashName(command);
 	return plugin;
 }
 
 /**
  * The hint on the empty line the caret holds, wherever a `/` there would open a menu with something
- * in it: a node decoration whose attribute `prose.css` draws, so the text stays out of the
- * document. It shows only while the leaf has focus, and yields to the empty leaf's ghost where both
- * stand (`field.ts` §`ghostPlugin`).
+ * in it: a button in a widget after the line, laid over it by `prose.css`. After and not in it, so
+ * the caret's own line holds nothing the browser can put the caret against. It shows only while the
+ * leaf has focus, and yields to the empty leaf's ghost where both stand (`field.ts` §`ghostPlugin`).
  */
-function slashHint(state: EditorState, text: string): DecorationSet | null {
+function slashHint(state: EditorState, strings: SlashStrings): DecorationSet | null {
 	const { $from, empty } = state.selection;
 	const line = $from.parent;
-	if (!text || !empty || !line.isTextblock || line.content.size || line.type.spec.code) return null;
+	const { slashHint: typed, slashHintTouch: touched } = strings;
+	if (!typed || !empty || !line.isTextblock || line.content.size || line.type.spec.code)
+		return null;
 	if (inCaption($from)) return null;
 	if (!slashItems(state).length) return null;
-	const at = $from.before();
+	const level = line.type.name === 'heading' ? (line.attrs.level as number) : 0;
+	const toDOM = (view: EditorView): HTMLElement => {
+		const row = document.createElement('div');
+		row.className = 'qm-slash-line';
+		if (level) row.dataset.level = String(level);
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.tabIndex = -1;
+		button.className = 'qm-slash-hint';
+		for (const [name, words] of [
+			['qm-slash-hint-key', typed],
+			['qm-slash-hint-touch', touched]
+		]) {
+			const span = document.createElement('span');
+			span.className = name!;
+			span.textContent = words!;
+			button.append(span);
+		}
+		// The caret stays where it is, and with it the line this stands on.
+		button.addEventListener('mousedown', (e) => e.preventDefault());
+		button.addEventListener('click', () => pressTrigger(slash, view));
+		row.append(button);
+		return row;
+	};
+	const at = $from.after();
 	return DecorationSet.create(state.doc, [
-		Decoration.node(at, at + line.nodeSize, { class: 'qm-slash-hint', 'data-slash-hint': text })
+		Decoration.widget(at, toDOM, {
+			side: -1,
+			key: `slash-hint:${at}:${level}:${typed}:${touched}`,
+			ignoreSelection: true,
+			stopEvent: () => true
+		})
 	]);
 }
 

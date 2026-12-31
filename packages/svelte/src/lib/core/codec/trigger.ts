@@ -44,9 +44,12 @@ export interface TriggerRun {
 	from: number;
 	query: string;
 	index: number;
+	/** The run was pressed open at an empty line, so no character starts it: `from` is where the query
+	 *  does, and a dismissal leaves nothing. */
+	pressed?: boolean;
 }
 
-type TriggerMeta = { op: 'dismiss' } | { op: 'index'; index: number };
+type TriggerMeta = { op: 'open' } | { op: 'dismiss' } | { op: 'index'; index: number };
 
 /** What tells one trigger from another. */
 export interface Trigger<T> {
@@ -72,9 +75,15 @@ export interface Trigger<T> {
 function runQuery<T>(
 	{ char, spaced }: Trigger<T>,
 	state: EditorState,
-	from: number
+	from: number,
+	pressed = false
 ): string | null {
-	const { head, empty } = state.selection;
+	const { $head, head, empty } = state.selection;
+	if (pressed) {
+		if (!empty || from !== $head.start()) return null;
+		const typed = state.doc.textBetween(from, head, ISLAND_SLOT, ISLAND_SLOT);
+		return /[\s￼]/.test(typed) ? null : typed;
+	}
 	if (!empty || head <= from) return null;
 	if (state.doc.textBetween(from, from + 1, ISLAND_SLOT, ISLAND_SLOT) !== char) return null;
 	const typed = state.doc.textBetween(from + 1, head, ISLAND_SLOT, ISLAND_SLOT);
@@ -85,6 +94,13 @@ function runQuery<T>(
 /** Mark `tr` as ending the run. */
 export function ending<T>(trigger: Trigger<T>, tr: Transaction): Transaction {
 	return tr.setMeta(trigger.key, { op: 'dismiss' } satisfies TriggerMeta);
+}
+
+/** Open the menu at the empty line the caret is on, or close the one open there: a press on what
+ *  names it. */
+export function pressTrigger<T>(trigger: Trigger<T>, view: EditorView): void {
+	const op = trigger.key.getState(view.state) ? 'dismiss' : 'open';
+	view.dispatch(view.state.tr.setMeta(trigger.key, { op } satisfies TriggerMeta));
 }
 
 /** Close the menu. The text stays as typed. */
@@ -149,11 +165,17 @@ export function triggerPlugin<T>(
 			apply: (tr, prev, old, next) => {
 				const meta = tr.getMeta(key) as TriggerMeta | undefined;
 				if (meta?.op === 'dismiss') return null;
+				if (meta?.op === 'open') {
+					const from = next.selection.head;
+					return { from, query: '', index: 0, pressed: true };
+				}
 				if (meta?.op === 'index' && prev) return { ...prev, index: meta.index };
 				if (prev) {
 					const from = tr.mapping.map(prev.from, -1);
-					const query = runQuery(trigger, next, from);
+					const query = runQuery(trigger, next, from, prev.pressed);
 					if (query === null) return null;
+					// A key that changed the line and typed nothing, as Backspace does, is done with the menu.
+					if (prev.pressed && tr.docChanged && !isRemote(tr) && !query && !prev.query) return null;
 					// A caret walked back through words written past the menu is not a query retyped.
 					const walked = !tr.docChanged && !next.selection.eq(old.selection);
 					if (trigger.spaced && walked && !trigger.offers(old, prev).length) return null;

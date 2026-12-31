@@ -5,6 +5,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { FontFace as LibraryFace } from '@quillmark/wasm';
 import { FIELD_KEYS } from '$lib/core/codec/index.js';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings.js';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { mountInner, press, settle, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -69,6 +70,7 @@ function barKey(leaf: HTMLElement): KeyboardEvent {
 	return e;
 }
 const surface = () => document.querySelector<HTMLElement>('.qm-format-popover');
+const named = (label: string) => surface()!.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 const controls = () => [...surface()!.querySelectorAll<HTMLElement>('button, select, input')];
 /** Enter the bar over a selected word, its surface mounted. */
 async function entered(): Promise<Awaited<ReturnType<typeof open>>> {
@@ -93,7 +95,9 @@ describe('the format bar’s key', () => {
 
 	it('keeps the focus through an action, so a second can follow', async () => {
 		const { marks, errors } = await entered();
-		const [first, second, third] = controls();
+		const [style, first, second, third] = controls();
+		press(style, 'ArrowRight');
+		expect(document.activeElement).toBe(first);
 		first.click();
 		flushSync();
 		expect(marks()).toHaveLength(1);
@@ -111,7 +115,7 @@ describe('the format bar’s key', () => {
 
 	it('states a mark the whole selection carries, and puts one it carries in part on the rest', async () => {
 		const { leaf, marks } = await entered();
-		const bold = () => controls()[0];
+		const bold = () => named(DEFAULT_VISUAL_STRINGS.formatBold)!;
 		expect(bold().getAttribute('aria-pressed')).toBe('false');
 		bold().click();
 		flushSync();
@@ -133,6 +137,37 @@ describe('the format bar’s key', () => {
 		expect(marks()).toHaveLength(1);
 		expect(marks()[0]).toMatchObject({ start: 0, end: p.textContent!.length });
 		expect(bold().getAttribute('aria-pressed')).toBe('true');
+	});
+
+	it('shows its second row on a press of its last button, and walks into it', async () => {
+		await entered();
+		const { formatMore, formatStrikethrough } = DEFAULT_VISUAL_STRINGS;
+		const more = named(formatMore)!;
+		expect(named(formatStrikethrough)).toBeNull();
+		more.click();
+		flushSync();
+		more.focus();
+		press(more, 'Tab');
+		expect(document.activeElement).toBe(named(formatStrikethrough));
+	});
+
+	it('says what the selected lines are, and sets them', async () => {
+		const { leaf, errors } = await entered();
+		const style = () => named(DEFAULT_VISUAL_STRINGS.formatStyle) as HTMLSelectElement;
+		const read = () => style().selectedOptions[0]!.textContent;
+		const set = (value: string) => {
+			style().value = value;
+			style().dispatchEvent(new Event('change', { bubbles: true }));
+			flushSync();
+		};
+		expect(read()).toBe(DEFAULT_VISUAL_STRINGS.formatText);
+		set('2');
+		expect(leaf.querySelector('h2')!.textContent).toBe('Set in face');
+		expect(read()).toBe(DEFAULT_VISUAL_STRINGS.slashName('subheading'));
+		expect(document.activeElement).toBe(style());
+		set('0');
+		expect(leaf.querySelector('h2')).toBeNull();
+		expect(errors).toEqual([]);
 	});
 
 	it('hands the focus back to the selection on Escape, the surface still up', async () => {
