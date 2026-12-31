@@ -9,6 +9,7 @@
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
 - **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `refNew`, `bibliographyLabel`, `bibliographyDone`, `bibliographyForm`, `bibliographyCode`, `bibliographyFormless`, `bibliographyUnfinished`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
+- **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
 
@@ -18,12 +19,11 @@
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
 - **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. A **Form / BibTeX** switch shows the same source either way, with nothing lost between the two, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
 - **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
-- **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. Text that is no date leaves it as it was.
+- **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. A period after the date is ignored, and a time after it, such as `3:00 PM` or `15:00`, is kept in a field that holds a time and dropped in one that does not. Text that is no date leaves the field as it was, as does a date with dots that is not year first, such as `09.04.2028`.
 - **An empty table shows its columns and a line to type in**, where it was a small "+ Add". Nothing is written until a cell of that line is changed.
 - **A held row or column of a table in a body has a bin.** It deletes the line as Backspace does, and the table where the line is all of it. A held row's controls stand under its first cell, beside the grip.
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
-- **In review, the answer card shows where its change stands**, "3 of 24", while more than one change is open, so a host's own bar need not count.
-- **Strings to translate:** `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas`, `reviewCount`, `reviewReplaces` and `reviewRemoves`. `addCard` is always given a kind, and `reviewOutdated` words only an addition that leaves the writer's edit alone.
+- **Strings to translate:** `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
@@ -36,7 +36,7 @@
 - **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
 - **The buttons that add a card read `+ Summary` in every quill**, where most read `# Summary`. A tip on each says that typing `#` in the text does the same.
 - **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
-- **A number takes a currency sign.** `$450` is saved as 450. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
+- **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
 - **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
 - **A row added at the end of a list or a table is in the document once it holds something.** Left untouched it goes when the focus leaves the list, so a stray press no longer prints an empty line. A record still opens as it is added.
 - **Tab in a form's table goes from cell to cell and row to row**, past the remove button. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row.
@@ -69,7 +69,7 @@
 - **Tab from a card's title goes to what the card holds.** It went to the move buttons, so a sentence typed next moved the card at every space. Shift+Tab from the title reaches them.
 - **Pressing a card's arrow again moves the same card on where the page has room to scroll.** The page slides past the card and the arrow stays under the pointer, where a second press put the card back.
 - **A click just after a refused number or date reaches what it lands on.** The error's line came in under the press and moved the button away.
-- **An error clears as soon as the number is right**, where it stayed until you left the field.
+- **An error clears as soon as the number is right**, where it stayed until you left the field. The number is saved when you leave the field, as any other is.
 - **An emptied body shows its invitation again.** Once its text was deleted, nothing marked where to write.
 - **A click on the blank page under a document's text puts the caret at its end**, where the quill has no cards to add.
 - **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
@@ -77,8 +77,8 @@
 - **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
 - **A refused cell's message no longer widens its column**, which pushed a row's other cells off a phone's screen.
 - **A refused paste of references draws as an error and gives one message**, and the Form switch works from there.
-- **In review, the answer card says what a changed date, choice or switch was**, as in "Was 02/16/2026" or "Was off", where only a screen reader was told.
-- **In review, a change that would take the writer's own edit says so.** The card reads "Replaces your edit" or "Removes your edit" and draws Accept as quietly as Dismiss.
+- **In review, the answer card says what a changed date or choice was**, as in "Was 02/16/2026", where only a screen reader was told.
+- **In review, a change that would take the writer's own edit says so.** The card reads "Replaces your edit" and draws Accept as quietly as Dismiss.
 - **In review, a proposed switch or tick no longer looks like an ordinary one**, and a row added to a table is tinted in every cell. The review's mark stands round the control, which keeps its own colours.
 - **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
 - **A footnote's or an equation's box is no longer cut off by the card below it.**
