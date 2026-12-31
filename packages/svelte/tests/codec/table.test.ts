@@ -1033,6 +1033,21 @@ describe('a grip drag moves its line', () => {
 		expect(washed(field)).toEqual(['2,0', '2,1']);
 		field.destroy();
 	});
+
+	it('the press after a finger’s drag, which sends no click, opens the menu', () => {
+		const { field } = tableLeaf(LETTERED);
+		layout(field);
+		dragGrip(grips(field, 'row')[1], [
+			[35, 55],
+			[35, 60],
+			[35, 80]
+		]);
+		const grip = grips(field, 'row')[2];
+		dragGrip(grip, [[35, 80]]);
+		grip.click();
+		expect(offered()).toContain(S.tableDeleteLine);
+		field.destroy();
+	});
 });
 
 describe('a column border sets the widths', () => {

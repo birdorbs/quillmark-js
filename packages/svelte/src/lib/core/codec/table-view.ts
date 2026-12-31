@@ -1708,7 +1708,11 @@ class TableIslandView implements NodeView {
 		btn.setAttribute('aria-pressed', 'false');
 		btn.setAttribute('data-axis', line.axis);
 		btn.appendChild(svg(GRIP[line.axis], 3));
-		btn.addEventListener('pointerdown', (e) => this.onGripDown(line, btn, e));
+		btn.addEventListener('pointerdown', (e) => {
+			// A finger's drag sends no click for the guard to spend, so the next press drops it.
+			this.suppressClick = false;
+			this.onGripDown(line, btn, e);
+		});
 		this.grips.set(lineKey(line), { line, grip: btn });
 		return btn;
 	}
