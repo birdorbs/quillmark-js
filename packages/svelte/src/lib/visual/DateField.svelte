@@ -547,7 +547,9 @@
 	): { text: string; ghosted: Rung } {
 		const filled = /\d/.test(part === 'dayPeriod' ? hour : text);
 		if (part === 'literal' || filled) return { text, ghosted: undefined };
-		if (!ghost) return { text, ghosted: 'hint' };
+		const { hour: hh, minute: mm, dayPeriod } = t.strings.dateTimeHint;
+		const hint = { hour: hh, minute: mm, dayPeriod }[part] ?? text;
+		if (!ghost) return { text: hint, ghosted: 'hint' };
 		const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 		const clock = 'hour' in ghost ? ghost : undefined;
 		switch (part) {
@@ -560,15 +562,17 @@
 			case 'hour':
 				return clock
 					? { text: pad(twelve ? ((clock.hour + 11) % 12) + 1 : clock.hour), ghosted: 'default' }
-					: { text, ghosted: 'hint' };
+					: { text: hint, ghosted: 'hint' };
 			case 'minute':
-				return clock ? { text: pad(clock.minute), ghosted: 'default' } : { text, ghosted: 'hint' };
+				return clock
+					? { text: pad(clock.minute), ghosted: 'default' }
+					: { text: hint, ghosted: 'hint' };
 			case 'dayPeriod':
 				return clock
 					? { text: clock.hour < 12 ? 'AM' : 'PM', ghosted: 'default' }
-					: { text, ghosted: 'hint' };
+					: { text: hint, ghosted: 'hint' };
 			default:
-				return { text, ghosted: 'hint' };
+				return { text: hint, ghosted: 'hint' };
 		}
 	}
 </script>
@@ -645,7 +649,9 @@
 					{@const twelve = segments.some((seg) => seg.part === 'dayPeriod')}
 					{@const first = segments.find((seg) => seg.part !== 'literal')?.part}
 					{@const split = segments.findIndex((seg) => seg.part === 'hour')}
-					{@const dated = split < 0 ? segments : segments.slice(0, split)}
+					<!-- The space before a time is its own, and the comma the locale joins the two with is
+					 not drawn. -->
+					{@const dated = split < 0 ? segments : segments.slice(0, split - 1)}
 					{#snippet segment(seg: (typeof segments)[number])}
 						{@const typed = seg.part === 'day' ? typedDay : undefined}
 						{@const year =
@@ -732,11 +738,15 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	/* The time wraps whole, never between its hour and its minutes. */
+	/* The time wraps whole, never between its hour and its minutes. Wrapped, it starts under the
+	   date, so the gap between the two is the date's. */
 	.qm-date-time {
 		display: inline-flex;
 		align-items: center;
 		margin-inline-start: calc(-1 * var(--_qm-space-half));
+	}
+	.qm-date-wrap :global(.qm-date-segment:has(+ .qm-date-time)) {
+		margin-inline-end: var(--_qm-space-3);
 	}
 	/* The box is `.qm-control-box` (controls.css), carried on the primitive's own
 	   element beside `.qm-focus-ring-within`; the segments inherit its size and ink

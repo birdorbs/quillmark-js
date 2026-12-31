@@ -222,6 +222,8 @@ export interface VisualStrings
 	fieldReset: string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────
+	/** What a choice nobody has made shows, where its quill names no blank. */
+	enumChoose: string;
 	/** The tag on the `default:` member's row ({@link EnumField}). */
 	enumUnsetTag: string;
 	/** The row under a stored value that clears it back to the `default:`. */
@@ -247,6 +249,8 @@ export interface VisualStrings
 	/** The date field's toggle, pressed while the field holds `today`: the render
 	 *  date rather than a written one. */
 	dateToday: string;
+	/** What an unfilled time's segments show. */
+	dateTimeHint: { hour: string; minute: string; dayPeriod: string };
 
 	// ── Image control ─────────────────────────────────────────────────────────
 	/** The button that takes a picture into an empty image field. */
@@ -559,6 +563,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	},
 	fieldDefault: '(default)',
 	fieldReset: 'Reset',
+	enumChoose: 'Choose…',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset',
 	enumClear: 'Clear',
@@ -568,6 +573,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	dateTimeHint: { hour: 'hh', minute: 'mm', dayPeriod: 'am/pm' },
 	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
 	bibliographyFile: 'Choose file',
 	bibliographyForm: 'Form',
