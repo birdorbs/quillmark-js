@@ -78,7 +78,8 @@
  stores meanwhile drops the typed day and is the one put back.
 
  A paste fills the whole field from a date in the forms `readDate` takes, and one it cannot read
- leaves the field as it was.
+ leaves the field as it was. A time pasted with the date is a `datetime`'s to keep and a `date`'s to
+ drop; one in a zone, which the stored value has no place for, a `datetime` does not take.
 
  The field is one Tab stop. The primitive
  makes every segment a stop, so each is drawn through its `child` snippet, which is where
@@ -269,20 +270,19 @@
 		write(TODAY);
 	}
 
-	/** A pasted date is the whole field's, wherever in it the focus is. A `datetime` keeps the time
-	 *  it stands at, and one standing at none takes only text that carries its own. */
+	/** A pasted date is the whole field's, wherever in it the focus is. A `datetime` pasted no time
+	 *  keeps the one it stands at, and standing at none takes only text that carries its own. */
 	function paste(e: ClipboardEvent): void {
 		e.preventDefault();
-		const text = e.clipboardData?.getData('text/plain').trim() ?? '';
+		const text = e.clipboardData?.getData('text/plain') ?? '';
 		const order = segmentEls()
 			.map((el) => el.dataset.segment)
 			.filter((part) => part === 'year' || part === 'month' || part === 'day');
-		const timed = /^(\d{4}-\d\d-\d\d)T/.exec(text);
-		const date = toDateValue(readDate(timed ? timed[1] : text, order) ?? '');
+		const read = readDate(text, order) ?? '';
+		const date = toDateValue(span(read)!);
 		if (!date) return;
-		if (!datetime) return write(date.toString());
 		const { year, month, day } = date;
-		const whole = timed ? toDateValue(text) : parsed?.set({ year, month, day });
+		const whole = datetime && !read.includes('T') ? parsed?.set({ year, month, day }) : date;
 		if (whole) write(spell(whole));
 	}
 
