@@ -236,7 +236,7 @@
 	/* Focus lands on the input, which is transparent and rings nothing. The label wears it,
 	   in the preset's ring. */
 	.file:focus-within {
-		outline: var(--qmh-ring-width) solid var(--qmh-ink);
-		outline-offset: var(--qmh-space-half);
+		outline: var(--qmh-ring);
+		outline-offset: var(--qmh-ring-offset);
 	}
 </style>

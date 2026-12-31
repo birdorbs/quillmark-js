@@ -952,16 +952,18 @@ li.ProseMirror-selectednode::after {
 .qm-table {
 	border-collapse: separate;
 	border-spacing: 0;
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-well-edge);
 	border-radius: var(--_qm-radius);
+	background: var(--_qm-surface);
+	box-shadow: var(--_qm-rise);
 }
-/* One rule at one strength, the frame's and every line between cells, so the grid
+/* The form table's box, its fill, its edge and its lines. One rule at one strength, the frame's and every line between cells, so the grid
    reads at the weight of the type it holds. `separate` with zero spacing rather than
    `collapse`: a collapsed border cannot be rounded. */
 .qm-table-cell {
 	position: relative;
-	border-right: var(--_qm-border-width) solid var(--_qm-border);
-	border-bottom: var(--_qm-border-width) solid var(--_qm-border);
+	border-right: var(--_qm-border-width) solid var(--_qm-well-edge);
+	border-bottom: var(--_qm-border-width) solid var(--_qm-well-edge);
 	padding: var(--_qm-space) var(--_qm-space-2);
 	vertical-align: top;
 	font-weight: inherit;
@@ -987,16 +989,12 @@ li.ProseMirror-selectednode::after {
 }
 /* The header row is the one weight distinction the island draws: `header` is a
    separate field in the model rather than a flag on a row, so the surface says so.
-   It takes a tone with it, the band rung, a step toward the ink at both poles. The
-   rest of a table's type is paper's. Its words hold the ink whatever the table inherits:
-   the band leaves the label rung under 4.5:1 at the dark pole, so a header in a table
-   that would go is struck and not stepped back. */
+   The page's own look for it is the plate's, so the weight marks the row and previews
+   nothing. */
 .qm-table-header-row .qm-table-cell {
 	font-weight: var(--_qm-weight-strong);
-	background: var(--_qm-surface-band);
-	color: var(--_qm-ink);
 }
-/* The corner cells take the frame's corner, inside its stroke, so a header's band or a
+/* The corner cells take the frame's corner, inside its stroke, so a
    selection's wash keeps to the rounded edge rather than painting a square one over
    it. A merged cell takes each corner its span reaches. */
 .qm-table-cell[data-corners~='start-start'] {
@@ -1035,8 +1033,7 @@ li.ProseMirror-selectednode::after {
    only thing on the island that says what the next command is about. The accent held,
    not the hover rung: a hover is what the pointer is passing over and a selection is
    what the next command will act on, and two states one tone apart on the same surface
-   ladder read as the same state at a glance. Translucent, so a selected header cell
-   keeps its raised tone under the tint instead of trading it away.
+   ladder read as the same state at a glance.
 
    One attribute for both gestures, because there is one selection: a grip draws the
    rectangle covering its line and a sweep draws the block the pointer crossed, and the
