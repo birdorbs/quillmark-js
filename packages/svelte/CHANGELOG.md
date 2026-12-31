@@ -12,12 +12,18 @@
 
 ### New
 
-- **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own.
+- **Undo and redo buttons.** The editor has `undo()` and `redo()`, and `onHistory` says when each has something to do. With `onHistory` set, removing a row shows no Undo message of its own.
 - **`@` reaches the whole document.** It lists the headings, figures, tables, equations and code of every card, each beside the title of the card it is in, and the cards themselves where the page prints their titles. A pick gives what it names a label where it had none, in the card that holds it, and a reference is drawn by what it names in any card.
 
 - **References open beside the text.** Pass `VisualEditor` a `beside` that returns the preview's pane, and the list covers it while the text stays live, so a source is cited with the list in view. Where one pane shows at a time, it takes that pane's room.
 - **A source is added and edited in a form.** It takes a title, authors, a journal or conference, a year, a publisher and a link or DOI, and an edit leaves the rest of the BibTeX as it was. A **Form / BibTeX** switch shows the same source either way, with nothing lost between the two, and BibTeX pasted into the form is taken as it is. Once a source is added, the list says how the text cites one.
 - **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
+- **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. Text that is no date leaves it as it was.
+- **An empty table shows its columns and a line to type in**, where it was a small "+ Add". Nothing is written until a cell of that line is changed.
+- **A held row or column of a table in a body has a bin.** It deletes the line as Backspace does, and the table where the line is all of it. A held row's controls stand under its first cell, beside the grip.
+- **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
+- **In review, the answer card shows where its change stands**, "3 of 24", while more than one change is open, so a host's own bar need not count.
+- **Strings to translate:** `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas`, `reviewCount`, `reviewReplaces` and `reviewRemoves`. `addCard` is always given a kind, and `reviewOutdated` words only an addition that leaves the writer's edit alone.
 
 ### Changed
 
@@ -28,6 +34,26 @@
 - **Drag handles take no width on a phone.** In every list, record and table they stand in the row's own margin, so its text starts where every other field's does and a table fits more columns. A tap there still lands in the row.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
 - **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
+- **The buttons that add a card read `+ Summary` in every quill**, where most read `# Summary`. A tip on each says that typing `#` in the text does the same.
+- **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
+- **A number takes a currency sign.** `$450` is saved as 450. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
+- **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
+- **A row added at the end of a list or a table is in the document once it holds something.** Left untouched it goes when the focus leaves the list, so a stray press no longer prints an empty line. A record still opens as it is added.
+- **Tab in a form's table goes from cell to cell and row to row**, past the remove button. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row.
+- **A removed row is named by its own words**, `"Logo suite" removed`, where the notice gave the list's name and a number.
+- **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
+- **A choice nobody has made reads "Choose…"**, where it showed a dash. A quill's `ui.blank_title` still takes its place.
+- **An empty date and time reads `mm / dd / yyyy hh : mm am/pm`**, and a refused date says what is wrong with it: that the date doesn't exist, or that it needs a time.
+- **Reset says what it gives back**, in a tip such as "Back to 30". A choice's Reset is in its list alone.
+- **The link prompt refuses what is no address.** A word or two, or an address with a space in its host, keeps the prompt open under "Check the address." The words being linked stay tinted while it is up.
+- **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
+- **A picture with no width set reads "Automatic".**
+- **A drag handle's tip says "Drag to move"** ahead of its keys, and the button on a rule between two cards is named "Add a section here".
+- **An added checklist item's remove button waits for the pointer or the focus**, as a list row's does. It stays drawn on a touch screen.
+- **Where a list holds lists, each add names its own**: "+ Add to Entries".
+- **The tips card closes from any tip.** Its close button stood only on the last.
+- **On a phone, a gap parts a card's move arrows from its delete.**
+- **In the preset's head, a disabled button dims as a disabled icon does**, and a button in a `.qm-strip` is underlined at rest and as tall as a fingertip on a touch screen.
 
 ### Fixed
 
@@ -40,6 +66,28 @@
 - **Holding Backspace over a selected table row deletes that row and no more.** Each delete selected the next row, so a held key took the whole table. The caret now goes to the row or column that took its place.
 - **A table's selection ends when you leave the table.** The row stayed tinted while you typed elsewhere.
 - **Redo of a removed row, or of a table's row or column, ends where the removal did.**
+- **Tab from a card's title goes to what the card holds.** It went to the move buttons, so a sentence typed next moved the card at every space. Shift+Tab from the title reaches them.
+- **Pressing a card's arrow again moves the same card on.** The page slides past the card and the arrow stays under the pointer, where a second press put the card back.
+- **A click just after a refused number or date reaches what it lands on.** The error's line came in under the press and moved the button away.
+- **An error clears as soon as the number is right**, where it stayed until you left the field.
+- **An emptied body shows its invitation again.** Once its text was deleted, nothing marked where to write.
+- **A click on the blank page under a document's text puts the caret at its end**, where the quill has no cards to add.
+- **Words typed into a title the page does not print stay gray.** They turned black and bold, as a printed title is.
+- **A table in a body is as wide as its words.** Its columns no longer shrink to their longest word. Past the text's width the cells wrap, and what still doesn't fit scrolls.
+- **On a phone, Today is a word and not a calendar icon**, and it is left out where a date has no room for it.
+- **A refused cell's message no longer widens its column**, which pushed a row's other cells off a phone's screen.
+- **A refused paste of references draws as an error and gives one message**, and the Form switch works from there.
+- **In review, the answer card says what a changed date, choice or switch was**, as in "Was 02/16/2026" or "Was off", where only a screen reader was told.
+- **In review, a change that would take the writer's own edit says so.** The card reads "Replaces your edit" or "Removes your edit" and draws Accept as quietly as Dismiss.
+- **In review, a proposed switch or tick no longer looks like an ordinary one**, and a row added to a table is tinted in every cell. The review's mark stands round the control, which keeps its own colours.
+- **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
+- **A footnote's or an equation's box is no longer cut off by the card below it.**
+- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
+- **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
+- **On a phone, a wide table no longer shows beside the card title held over it.**
+- **With a mouse, a card's title stands the same distance under its rule, whichever card is above**, and a card's arrow with nowhere to go shows no tip.
+- **The slow reveal follows `prefers-reduced-motion`.**
 
 ## v0.62.0 - 2026-12-27
 

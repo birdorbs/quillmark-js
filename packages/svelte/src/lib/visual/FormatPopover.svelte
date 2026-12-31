@@ -84,7 +84,7 @@
 	const t = wording();
 	import { keydownHandler } from 'prosemirror-keymap';
 	import { NodeSelection, type Command, type Selection } from 'prosemirror-state';
-	import type { EditorView } from 'prosemirror-view';
+	import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 	import type { MarkType } from 'prosemirror-model';
 	import { Popover } from 'bits-ui';
 	import Icon from './icons/Icon.svelte';
@@ -199,7 +199,11 @@
 	let linkValue = $state('');
 	/** The view the prompt was raised over. The prompt takes the focus, and a cell view
 	 *  without it is no longer the leaf's `focusedView`. */
-	let promptView: EditorView | undefined;
+	let promptView = $state.raw<EditorView>();
+	/** The typed address was refused, and has not been edited since. */
+	let linkRefused = $state(false);
+	const uid = $props.id();
+	const refusedId = `qm-${uid}-refused`;
 	let promptInput = $state<HTMLInputElement | undefined>(undefined);
 	let contentEl = $state<HTMLElement | undefined>(undefined);
 	/** The root to portal into: `document.body` escapes the editor's subtree and
@@ -461,6 +465,7 @@
 		if (name === 'link') {
 			linkValue = hrefInSelection(view.state);
 			linkPresent = linkValue.length > 0;
+			linkRefused = false;
 			promptView = view;
 			linkPromptOpen = true;
 			return;
@@ -500,10 +505,29 @@
 
 	/** Apply the typed value, normalized (`links.ts`). A blank value is nothing to
 	 *  apply and only closes the prompt: removal has its own arm, and a second door
-	 *  onto it would be a second thing to keep true. */
+	 *  onto it would be a second thing to keep true. One that is no address keeps the
+	 *  prompt up, as typed. */
 	function submitLink(): void {
-		closePrompt(setLink(normalizeHref(linkValue)));
+		if (!linkValue.trim()) return closePrompt();
+		const href = normalizeHref(linkValue);
+		linkRefused = !href;
+		if (href) closePrompt(setLink(href));
+		else if (promptInput) focusPrompt(promptInput);
 	}
+
+	// The browser drops the selection as the prompt takes the focus, so the words the link is for
+	// are tinted while it is up.
+	$effect(() => {
+		const view = promptView;
+		if (!linkPromptOpen || !view) return;
+		view.setProps({
+			decorations: ({ doc, selection: { from, to } }) =>
+				DecorationSet.create(doc, [Decoration.inline(from, to, { class: 'qm-held-selection' })])
+		});
+		return () => {
+			if (!view.isDestroyed) view.setProps({ decorations: undefined });
+		};
+	});
 
 	/** Mod-K is a press of the Link button: claimed only where the surface would stand
 	 *  over the selection, and a second press while the prompt is up hands it the focus. */
@@ -618,6 +642,9 @@
 									{@attach focusPrompt}
 									bind:this={promptInput}
 									class="qm-link-input qm-focus-ring"
+									aria-invalid={linkRefused || undefined}
+									aria-describedby={linkRefused ? refusedId : undefined}
+									oninput={() => (linkRefused = false)}
 									type="text"
 									placeholder={t.strings.linkPlaceholder}
 									aria-label={t.strings.linkAddress}
@@ -642,6 +669,11 @@
 									onmousedown={keepFocus}
 									onclick={cancelLink}>{t.strings.linkCancel}</button
 								>
+								{#if linkRefused}
+									<span id={refusedId} class="qm-link-refused" role="alert"
+										>{t.strings.linkRefused}</span
+									>
+								{/if}
 							</form>
 						{:else}
 							<!-- `role="group"`, not `toolbar`: every control here is a tab stop of its
@@ -769,6 +801,7 @@
 	   row height rather than a box between two shorter buttons. */
 	.qm-link-prompt {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--_qm-space);
 		align-items: stretch;
 		min-width: 0;
@@ -789,6 +822,16 @@
 	}
 	.qm-link-input:focus {
 		box-shadow: inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active);
+	}
+	.qm-link-input[aria-invalid] {
+		background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
+		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
+	}
+	.qm-link-refused {
+		flex: 1 0 100%;
+		padding-inline: var(--_qm-space);
+		font-size: var(--_qm-text-label);
+		color: var(--_qm-danger);
 	}
 	.qm-link-input::placeholder {
 		color: var(--_qm-ink-label);

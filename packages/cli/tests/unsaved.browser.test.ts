@@ -5,7 +5,7 @@
 
 import { expect, it } from 'vitest';
 import { visit } from '../../../scripts/browser.mjs';
-import { AIM, SAVED, WINDOW, inPage, serveApp, temp } from './helpers/app.js';
+import { AIM, AIM_AT_A_NUMBER, SAVED, WINDOW, inPage, serveApp, temp } from './helpers/app.js';
 
 const FIRST = ' first-edit';
 const TYPED = ' typed-then-reloaded';
@@ -15,22 +15,6 @@ const REFUSED = ' refused-then-left';
 /** Whether the page shows `text`, once it has had time to. */
 const shows = (text: string): string =>
 	inPage(`return (await until(() => holds(${JSON.stringify(text)}))) !== null;`);
-
-/** Open the form's sections until one holds a number, and select what it holds. */
-const AIM_AT_A_NUMBER = inPage(`
-	const number = () =>
-		[...document.querySelectorAll('.qm-pane input[inputmode]')].find((at) => !at.closest('[inert]'));
-	const shut = () => [...document.querySelectorAll('.qm-pane .qm-group-header[aria-expanded="false"]')];
-	await until(() => number() || shut().length);
-	for (const head of shut()) {
-		if (number()) break;
-		head.click();
-		await pause(100);
-	}
-	number()?.focus();
-	number()?.select();
-	return number() !== undefined && document.activeElement === number();
-`);
 
 /** Fail every save, as a full store does, until the page heals it. */
 const BREAK = inPage(`

@@ -1,8 +1,8 @@
 <!--
  The ephemeral tips card. Renders the
- `$ext.editor.tips` channel one tip at a time: ‹ and › step through the set, and on the
- last tip › becomes the dismiss. Dismissal clears the channel in the Document, so the
- card is gone and does not reappear. Escape inside the card dismisses from any tip.
+ `$ext.editor.tips` channel one tip at a time: ‹ and › step through the set, and × beside
+ them dismisses it from any tip, as Escape inside the card does. Dismissal clears the channel
+ in the Document, so the card is gone and does not reappear.
 
  The cursor is local state, not the channel. Stepping writes nothing: a per-tip
  write would round-trip the boundary, re-derive the card tree, and dirty the
@@ -31,17 +31,11 @@
 	}
 	let { tips, onDismiss, onError }: Props = $props();
 
-	/** How long the dismiss ignores a press after › turned into it. The two share one
-	 *  spot, so a reader paging quickly would otherwise land the press meant for › on
-	 *  a dismissal that cannot be taken back. */
-	const DISMISS_ARM_MS = 400;
-
 	let cursor = $state(0);
 	// Clamped: the channel is consumer-authored and can be re-seeded shorter while
 	// the card is open, which would otherwise index past the end.
 	const index = $derived(Math.min(cursor, tips.length - 1));
 	const isLast = $derived(index >= tips.length - 1);
-	let armedAt = 0;
 
 	// The tip string is derived before the attachment reads it, and that is
 	// load-bearing. Reading `tips[index]` inside the attachment makes the parent's
@@ -61,10 +55,7 @@
 		cursor = Math.max(index - 1, 0);
 	}
 	function forward(): void {
-		if (!isLast) {
-			cursor = index + 1;
-			if (cursor >= tips.length - 1) armedAt = performance.now();
-		} else if (performance.now() - armedAt >= DISMISS_ARM_MS) onDismiss();
+		if (!isLast) cursor = index + 1;
 	}
 	function onkeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -92,14 +83,22 @@
 				<span aria-hidden="true">{index + 1} / {tips.length}</span>
 				<span class="qm-visually-hidden">{t.strings.tipsPosition(index + 1, tips.length)}</span>
 			</span>
+			<!-- Inert and not `disabled` on the last tip, so the press that reaches it keeps the focus. -->
+			<button
+				type="button"
+				class="qm-icon-btn qm-tips-btn qm-focus-ring"
+				aria-label={t.strings.tipsNext}
+				data-qm-tip={t.strings.tipsNext}
+				aria-disabled={isLast || undefined}
+				onclick={forward}><Icon name="chevron-right" /></button
+			>
 		{/if}
-		<!-- One button that changes its name, so focus stays put as › becomes ×. -->
 		<button
 			type="button"
 			class="qm-icon-btn qm-tips-btn qm-focus-ring"
-			aria-label={isLast ? t.strings.tipsDismiss : t.strings.tipsNext}
-			data-qm-tip={isLast ? t.strings.tipsDismiss : t.strings.tipsNext}
-			onclick={forward}><Icon name={isLast ? 'x' : 'chevron-right'} /></button
+			aria-label={t.strings.tipsDismiss}
+			data-qm-tip={t.strings.tipsDismiss}
+			onclick={onDismiss}><Icon name="x" /></button
 		>
 	</div>
 	<!-- Paging swaps the text under a button that keeps focus, so the region announces
@@ -137,12 +136,12 @@
 		color: inherit;
 	}
 	@media (hover: hover) {
-		.qm-tips-btn:hover:not(:disabled) {
+		.qm-tips-btn:hover:not(:disabled, [aria-disabled='true']) {
 			color: var(--_qm-ink);
 		}
 	}
-	/* A finger's floor is near twice the glyph row, so at full width the three controls
-	 take a third of a phone's column and the tip wraps beside them. Each target keeps the
+	/* A finger's floor is near twice the glyph row, so at full width the controls
+	 take over a third of a phone's column and the tip wraps beside them. Each target keeps the
 	 floor, but its sides overhang the row by the difference from a line's height, over
 	 the gap and the counter, which take no press. The last box keeps its end on the
 	 column. */
@@ -186,7 +185,7 @@
 		text-decoration: underline;
 	}
 	@media (forced-colors: active) {
-		.qm-tips-btn:disabled {
+		.qm-tips-btn:is(:disabled, [aria-disabled='true']) {
 			color: GrayText;
 		}
 	}

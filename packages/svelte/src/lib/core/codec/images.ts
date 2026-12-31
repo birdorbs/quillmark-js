@@ -77,15 +77,15 @@ export interface ImageStrings {
 	imageAlt: string;
 	/** The width control's accessible name. */
 	imageWidth: string;
-	/** A width it offers, a percentage of the space the picture sits in, and `undefined` for the
-	 *  picture's own. */
+	/** A width it offers, a percentage of the space the picture sits in, and `undefined` for one
+	 *  left to the page. */
 	imageWidthOption: (percent: number | undefined) => string;
 }
 
 export const DEFAULT_IMAGE_STRINGS: ImageStrings = {
 	imageAlt: 'Describe the image',
 	imageWidth: 'Width',
-	imageWidthOption: (percent) => (percent === undefined ? 'Original size' : `${percent}%`)
+	imageWidthOption: (percent) => (percent === undefined ? 'Automatic' : `${percent}%`)
 };
 
 /** The widths a picture's control offers, beside the one it holds. */

@@ -6,6 +6,7 @@ import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import type { ReviewItem } from '$lib/visual';
 import { proposalsBetween } from '$lib/visual';
+import { DEFAULT_VISUAL_STRINGS as words } from '$lib/visual/strings';
 import { humanize } from '$lib/visual/structure';
 import { cut, example } from '../helpers/fixtures.js';
 import {
@@ -94,6 +95,7 @@ describe('a line of words under a proposal', () => {
 		flushSync();
 		await settle();
 		expect(r.drawn.at(-1)?.outdated).toEqual(['sub']);
+		expect(r.target.querySelector('.qm-review-card')?.textContent).toContain(words.reviewReplaces);
 		r.editor.answerReview(['sub'], 'accept');
 		flushSync();
 		expect(text(r.doc.getStored('subtitle'))).toBe('A revised document');
@@ -122,6 +124,37 @@ describe('a control that shows one value', () => {
 		expect(r.events.at(-1)).toEqual({ id: 'wm', action: 'reopen' });
 		expect(r.doc.getStored('draft_watermark')).toBeUndefined();
 		expect(sw().getAttribute('aria-checked')).toBe('true');
+	});
+});
+
+describe('the answer card', () => {
+	it('says what a field holds, as its control shows it, where the control shows the new value alone', async () => {
+		const r = review(
+			(doc) => [
+				{ id: 'text', field: doc.pathFor('subtitle'), after: 'A revised document' },
+				{ id: 'choice', field: doc.pathFor('accent'), after: 'slate' },
+				{ id: 'switch', field: doc.pathFor('draft_watermark'), after: true },
+				{ id: 'date', field: doc.pathFor('issued'), after: '2026-02-01' }
+			],
+			(doc) => {
+				q.writer(doc).set('accent', 'rust');
+				q.writer(doc).set('issued', '2026-11-05');
+				q.writer(doc).set('draft_watermark', false);
+			}
+		);
+		const said = async (id: string) => {
+			await r.editor.revealReview(id);
+			await settle();
+			return r.target.querySelector('.qm-review-card-was')?.textContent;
+		};
+		expect(await said('text')).toBeUndefined();
+		expect(await said('choice')).toBe(words.reviewWas(humanize('rust')));
+		expect(await said('switch')).toBe(words.reviewWas(false));
+		const date = await said('date');
+		r.editor.answerReview(['date'], 'dismiss');
+		await settle();
+		const segments = openField(r.target, documentCard, 'issued').querySelectorAll('[data-segment]');
+		expect(date).toBe(words.reviewWas([...segments].map((s) => s.textContent).join('')));
 	});
 });
 

@@ -172,6 +172,8 @@
 	const stray = $derived(!works.length && hasStray(held) ? held : '');
 	const draft = $derived(typed ?? stray);
 	let note = $state('');
+	/** What was given reads as no work, which the note says. */
+	const refused = $derived(note === t.strings.bibliographyRefused);
 	/** The side of the box that was turned to. Text in the field that names no work is on the
 	 *  BibTeX side, where it can be mended. */
 	let turned = $state<'form' | 'code'>();
@@ -413,17 +415,19 @@
 		if (code) {
 			shownAs = written();
 			mends &&= !!from;
-			typed = shownAs || undefined;
+			typed = shownAs || typed;
 		} else {
 			// Text left as the form wrote it is the form as it stood, a year half typed included.
-			if (blank(draft)) {
+			// What the form cannot show waits on its side.
+			const waits = formable ? undefined : draft;
+			if (blank(draft) || waits) {
 				fields = NO_SOURCE;
 				from = undefined;
 			} else if (draft !== shownAs) {
 				fields = readSource(draft, strings)!;
 				from = { text: draft, was: fields };
 			}
-			typed = undefined;
+			typed = waits;
 		}
 		turned = code ? 'code' : 'form';
 	}
@@ -670,9 +674,10 @@
 	words: string,
 	code: boolean,
 	text: string | undefined,
-	onTurn: (code: boolean) => void
+	onTurn: (code: boolean) => void,
+	refused = false
 )}
-	{@const form = text === undefined}
+	{@const form = text === undefined || refused}
 	<div class="qm-bib-over">
 		<span class="qm-bib-why" {id}>
 			{form
@@ -786,7 +791,8 @@
 					t.strings.refNew,
 					coding,
 					!coding || formable ? undefined : draft,
-					turn
+					turn,
+					refused
 				)}
 				{#if !coding}<ObjectField
 						bind:this={formEl}
@@ -812,6 +818,7 @@
 						placeholder={t.strings.bibliographyGhost}
 						aria-label={t.strings.bibliographyGhost}
 						aria-describedby={note ? noteId : undefined}
+						aria-invalid={refused || undefined}
 						value={draft}
 						oninput={onBoxInput}
 						onkeydown={onBoxKey}></textarea>{/if}
@@ -848,7 +855,7 @@
 				>
 			</div>
 		{/if}
-		<p id={noteId} class="qm-bib-note" role="status">{note}</p>
+		<p id={noteId} class={['qm-bib-note', { refused }]} role="status">{note}</p>
 		<input
 			bind:this={fileEl}
 			class="qm-visually-hidden"
@@ -1122,6 +1129,10 @@
 		background: var(--_qm-danger-tint);
 		color: var(--_qm-danger);
 	}
+	.qm-bibliography textarea[aria-invalid] {
+		box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
+		background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
+	}
 	.qm-bibliography textarea {
 		display: block;
 		resize: vertical;
@@ -1168,6 +1179,9 @@
 		margin: 0;
 		font-size: var(--_qm-text-label);
 		color: var(--_qm-ink-label);
+	}
+	.qm-bib-note.refused {
+		color: var(--_qm-danger);
 	}
 	.qm-bib-note:not(:empty) {
 		padding-block-end: var(--_qm-space-2);

@@ -40,12 +40,17 @@
 	background: var(--_qm-accent-tint);
 	pointer-events: none;
 }
+/* The words a prompt over the text is about, the focus being in the prompt. */
+.ProseMirror .qm-held-selection {
+	background: var(--_qm-accent-tint);
+}
 /* A rule is a hairline, with no ground of its own to tint. */
 .ProseMirror:focus-within hr.ProseMirror-selectednode {
 	box-shadow: 0 0 0 var(--_qm-space) var(--_qm-accent-tint);
 }
 @media (forced-colors: active) {
-	.ProseMirror-selectednode {
+	.ProseMirror-selectednode,
+	.ProseMirror .qm-held-selection {
 		outline: var(--_qm-border-width) solid Highlight;
 	}
 }
@@ -862,6 +867,14 @@ li.ProseMirror-selectednode::after {
 	padding-block-end: var(--_room);
 	margin-block-end: calc(var(--_qm-tap-min) - var(--_room));
 }
+/* And a held line's cluster, which under the last row hangs past the band. */
+.qm-table-scroller:has(.qm-table-align:not([hidden])) {
+	position: relative;
+	z-index: 2;
+	--_room: calc(var(--_qm-tap-min) + 4 * var(--_qm-space));
+	padding-block-end: var(--_room);
+	margin-block-end: calc(var(--_qm-tap-min) - var(--_room));
+}
 .qm-table-island:has(.qm-atom-panel:not([hidden])) {
 	pointer-events: none;
 }
@@ -875,7 +888,7 @@ li.ProseMirror-selectednode::after {
    box and travels with it. */
 .qm-table-frame {
 	position: relative;
-	width: max-content;
+	width: fit-content;
 }
 .qm-table {
 	border-collapse: separate;
@@ -906,7 +919,6 @@ li.ProseMirror-selectednode::after {
    column's cells, a merged cell there standing over several lines. */
 .qm-table-rail-cell {
 	position: relative;
-	width: 0;
 	height: 0;
 	padding: 0;
 	border: none;
@@ -1113,7 +1125,8 @@ li.ProseMirror-selectednode::after {
 
 /* A weighted table spans the leaf, laid out fixed, so the stored weights are the
    proportions its columns draw, as the page's fractional columns span the text block
-   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width. */
+   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width, up to
+   the leaf's: past it the cells wrap, and what no wrapping fits scrolls. */
 .qm-table-frame[data-weighted] {
 	width: 100%;
 }
@@ -1194,14 +1207,13 @@ li.ProseMirror-selectednode::after {
 .qm-table-align[hidden] {
 	display: none;
 }
-/* The header toggle hangs under the first row's last cell, flush with the grid's
-   trailing edge. */
-.qm-table-align[data-header] {
-	margin-inline: auto 0;
+/* Under the last column a cluster wider than it grows back over the table, not past its end. */
+.qm-table-cell[data-edge-end]:not([data-c='0']) > .qm-table-align:not([data-row], [data-cells]) {
+	inset-inline-start: auto;
 }
-/* The merge and split cluster hangs under the held block's first cell, flush with its
-   leading edge, its options worded. */
-.qm-table-align[data-cells] {
+/* The row cluster hangs under the held row's first cell, beside the grip that held it, and
+   the merge and split cluster under the held block's first, its options worded. */
+.qm-table-align:is([data-row], [data-cells]) {
 	margin-inline: 0 auto;
 }
 .qm-table-cells-option {
@@ -1242,6 +1254,15 @@ li.ProseMirror-selectednode::after {
 .qm-table-align-option[aria-pressed='true'] {
 	background: var(--_qm-accent-tint);
 	color: var(--_qm-accent);
+}
+.qm-table-align-option[hidden] {
+	display: none;
+}
+.qm-table-bin {
+	color: var(--_qm-ink-label);
+}
+.qm-table-bin:hover {
+	color: var(--_qm-danger);
 }
 .qm-table-align-option svg {
 	width: var(--_qm-glyph-control);

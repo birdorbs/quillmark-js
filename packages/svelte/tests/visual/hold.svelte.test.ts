@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Which control a disclosure offers as the anchor that keeps its line. jsdom lays nothing out,
-// so where the anchor stands is stubbed.
+// Which control a disclosure or a move offers as the anchor that keeps its line. jsdom lays nothing
+// out, so where the anchor stands is stubbed.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { quill } from '../helpers/fixtures.js';
+import { cut, example, quill } from '../helpers/fixtures.js';
 import { mountEditor, unmountAll } from '../helpers/surface.svelte.js';
 
 afterEach(() => {
@@ -71,5 +71,44 @@ describe('a second tap on the spot a section shut from', () => {
 		expect(tap(first, 20)).toBe(false);
 		expect(tap(second, 20)).toBe(false);
 		expect(tap(second, 120)).toBe(true);
+	});
+});
+
+describe('a card moved by its arrow', () => {
+	const slots = (target: HTMLElement) => [...target.querySelectorAll<HTMLElement>('.qm-card-slot')];
+	const down = (slot: HTMLElement) =>
+		slot.querySelectorAll<HTMLElement>('.qm-card-reorder button')[1]!;
+	const press = (el: HTMLElement, detail = 1) => {
+		el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+		flushSync();
+	};
+	function three() {
+		const q = cut(['authors'], ['section', 'note']);
+		const mounted = mountEditor(q, example(q));
+		while (slots(mounted.target).length < 3) {
+			mounted.editor.insertCard('note');
+			flushSync();
+		}
+		return mounted.target;
+	}
+
+	it('holds the arrow under the pointer, and not under a key', () => {
+		const target = three();
+		const seen = trips();
+		const arrow = down(slots(target)[0]!);
+		arrow.getBoundingClientRect = () =>
+			({ top: slots(target).findIndex((s) => s.contains(arrow)) * 100 }) as DOMRect;
+		press(arrow, 0);
+		expect(seen).toEqual([]);
+		press(arrow);
+		expect(seen).toEqual([100]);
+	});
+
+	it('moves on at a second press where the card it passed took its place', () => {
+		const target = three();
+		const [moved, passed, last] = slots(target);
+		press(down(moved!));
+		press(down(passed!));
+		expect(slots(target).slice(0, 3)).toEqual([passed, last, moved]);
 	});
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A removal is offered back on a toast: the card or row returns where it left, with what it
-// held, and the document reads as it did before the removal. The toast is for a host that draws
-// no undo of its own.
+// held, and the document reads as it did before the removal. A host that draws an undo of its own
+// gets a card's toast and no row's.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { core, cut, quillFromYaml, example } from '../helpers/fixtures.js';
@@ -93,6 +93,27 @@ describe('structural undo', () => {
 		expect(toast(target)).toBeNull();
 	});
 
+	it('says a card went where the host draws undo too, and leaves a row to it', () => {
+		vi.useFakeTimers();
+		vi.stubGlobal('matchMedia', () => ({ matches: true }));
+		const onHistory = () => {};
+		const cards = mountEditor(q, example(q), { onHistory }).target;
+		deleteButton(slots(cards)[0]).click();
+		flushSync();
+		expect(toast(cards)).not.toBeNull();
+		vi.advanceTimersByTime(NOTICE_MS + 1);
+		flushSync();
+		expect(toast(cards)).toBeNull();
+
+		const doc = core.Document.parse(
+			['~~~', '$quill: undo_list@1.0.0', 'lines:', '  - one', '~~~', ''].join('\n')
+		);
+		const list = mountEditor(quillFromYaml(LIST), doc, { onHistory }).target;
+		field(list, 'Lines').querySelector<HTMLButtonElement>('.qm-remove')!.click();
+		flushSync();
+		expect(toast(list)).toBeNull();
+	});
+
 	it('takes a double tap on delete as one', () => {
 		vi.useFakeTimers();
 		const doc = example(q);
@@ -125,7 +146,7 @@ describe('structural undo', () => {
 		removes()[0].click();
 		flushSync();
 		expect(doc.toMarkdown()).not.toContain('- one');
-		expect(toast(target)?.textContent).toContain('Lines 1 removed');
+		expect(toast(target)?.textContent).toContain('one');
 
 		undoButton(target).click();
 		flushSync();

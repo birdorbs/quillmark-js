@@ -1,8 +1,9 @@
-// What a removal says where the host draws no undo of its own: a toast naming what went, with
-// the way back on it. The way back is the document's (`history.ts`), so the toast stands for
-// the latest step alone and goes at the next one. Where the pointer is a finger there may be no
-// key, so it stands there until then; elsewhere it lapses, the while holding as long as it is
-// under the pointer or the focus.
+// What a removal says: a toast naming what went, with the way back on it. A card says it in every
+// host, since an undo button the host draws cannot say what went, and a row only where the host
+// draws none. The way back is the document's (`history.ts`), so the toast stands for the latest
+// step alone and goes at the next one. Where the pointer is a finger and the host draws no undo
+// there may be no other way back, so it stands there until then; elsewhere it lapses, the while
+// holding as long as it is under the pointer or the focus.
 import { getContext, setContext } from 'svelte';
 
 /** How long a notice stands, in ms. */
@@ -14,8 +15,8 @@ export interface Removal {
 }
 export interface RemovalNotice {
 	readonly current: Removal | undefined;
-	/** The removal just made, said once its edit has landed. */
-	say(text: string): Removal | undefined;
+	/** The removal just made, said once its edit has landed. `card`: it was a card. */
+	say(text: string, card?: boolean): Removal | undefined;
 	/** Take the removal back. */
 	undo(): void;
 	clear(): void;
@@ -23,7 +24,7 @@ export interface RemovalNotice {
 	resume(): void;
 }
 
-export function createRemovalNotice(wanted: () => boolean, undo: () => void): RemovalNotice {
+export function createRemovalNotice(hostDraws: () => boolean, undo: () => void): RemovalNotice {
 	let current = $state.raw<Removal | undefined>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const clear = (): void => {
@@ -32,14 +33,15 @@ export function createRemovalNotice(wanted: () => boolean, undo: () => void): Re
 	};
 	const lapse = (): void => {
 		clearTimeout(timer);
-		if (!globalThis.matchMedia?.('(pointer: coarse)').matches) timer = setTimeout(clear, NOTICE_MS);
+		if (hostDraws() || !globalThis.matchMedia?.('(pointer: coarse)').matches)
+			timer = setTimeout(clear, NOTICE_MS);
 	};
 	return {
 		get current() {
 			return current;
 		},
-		say(text) {
-			if (!wanted()) return undefined;
+		say(text, card = false) {
+			if (!card && hostDraws()) return undefined;
 			current = { text };
 			lapse();
 			return current;

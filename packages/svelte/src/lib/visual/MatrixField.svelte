@@ -685,7 +685,9 @@
 		box-shadow: none;
 	}
 	/* The remove is an array row's cross: offered by the row
-	 the pointer or the focus is in, and destructive under the pointer. */
+	 the pointer or the focus is in, and destructive under the pointer. Its glyph waits and the
+	 button stays (INVARIANTS §"A tap reaches what it lands on"), drawn at rest where nothing
+	 hovers. */
 	.qm-member-remove {
 		flex-shrink: 0;
 		color: var(--_qm-ink-label);
@@ -698,6 +700,18 @@
 	.qm-member.added:hover > .qm-member-head > .qm-member-remove,
 	.qm-member.added:focus-within > .qm-member-head > .qm-member-remove {
 		opacity: 1;
+	}
+	@media (hover: hover) {
+		.qm-member-remove > :global(svg) {
+			opacity: 0;
+			transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+		}
+		.qm-member.added:is(:hover, :focus-within)
+			> .qm-member-head
+			> .qm-member-remove
+			> :global(svg) {
+			opacity: 1;
+		}
 	}
 	.qm-member-remove:hover {
 		background: var(--_qm-surface-hover);

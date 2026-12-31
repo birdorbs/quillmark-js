@@ -248,7 +248,8 @@ describe('an array’s default', () => {
 		const lines = field(target, 'Lines');
 		lines.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
 		flushSync();
-		expect(q.reader(doc).get('lines')).toEqual(['First line', '']);
+		typeLeaf([...lines.querySelectorAll<HTMLElement>('.ProseMirror')].at(-1)!, 'Second line');
+		expect(q.reader(doc).get('lines')).toEqual(['First line', 'Second line']);
 
 		const tags = field(target, 'Tags');
 		for (const _ of [0, 1]) {
@@ -332,5 +333,15 @@ describe('the empty body', () => {
 		expect(seen.some((s) => s.cardId === 'document' && s.kind === 'document' && s.isDocument)).toBe(
 			true
 		);
+	});
+
+	it('invites again once a written one is cleared', () => {
+		const target = open();
+		const before = bodies(target);
+		const body = target.querySelector<HTMLElement>('.qm-body-leaf')!;
+		typeLeaf(body, 'Dear Ms. Ligature,');
+		expect(bodies(target)).not.toEqual(before);
+		typeLeaf(body, '');
+		expect(bodies(target)).toEqual(before);
 	});
 });

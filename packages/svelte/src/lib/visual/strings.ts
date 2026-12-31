@@ -38,6 +38,8 @@ import {
 	type TableChromeStrings
 } from '../core/codec/index.js';
 import type { SourceFields } from '../core/codec/bibtex.js';
+import { dayExists } from '../core/date.js';
+import { numberWithin } from '../core/number.js';
 import { humanize, type BodyPlaceholder } from './structure.js';
 
 /**
@@ -85,12 +87,17 @@ export interface VisualStrings
 	reviewDismiss: string;
 	/** The answer card's accessible name. */
 	reviewProposal: string;
-	/** The answer card's note on a change whose place no longer holds what its writer read. */
+	/** The answer card's note on a change the reader's own writing meets, by what Accept does to
+	 *  that writing: it writes over it, takes it out, or adds beside it and leaves it. */
+	reviewReplaces: string;
+	reviewRemoves: string;
 	reviewOutdated: string;
 	/** Where the current change stands in the review and what it is to, for a screen reader:
 	 *  `Change 2 of 5, Subtitle`. `name` is the field's label, the body's, or the card's title
 	 *  after its tag, and empty where nothing names it. */
 	reviewPosition: (at: number, of: number, name: string) => string;
+	/** The same as the answer card draws it, while more than one change is open. */
+	reviewCount: (at: number, of: number) => string;
 	/** The tag on a card proposed new, and the mark on one proposed taken out. */
 	reviewNewCard: string;
 	reviewRemoveCard: string;
@@ -101,13 +108,18 @@ export interface VisualStrings
 	/** A control under a proposal, described to assistive tech beside its name: the value it
 	 *  shows is the proposed one, and `current` the value the field holds now. */
 	reviewCurrently: (current: string) => string;
+	/** The same on the answer card, of a control that shows the proposed value alone: `Was
+	 *  02/16/2026`. A switch or a tick is `true` or `false`, and `''` is nothing. */
+	reviewWas: (was: string | boolean) => string;
 	/** A switch's two values, as a row words them. */
 	reviewOn: string;
 	reviewOff: string;
 
 	// ── Structural undo (the toast a removal raises) ─────────────────────────
-	/** The toast's notice, named for what went: `Authors 2 removed`. */
+	/** The toast's notice, named for what went: `"Logo suite" removed`, `Item 2 removed`. */
 	undoRemoved: (what: string) => string;
+	/** What a removed row is called where it held words: the first of them, in quotes. */
+	undoQuoted: (words: string) => string;
 	/** The same notice where a card went, the word its control's own: `Findings deleted`. */
 	undoDeleted: (what: string) => string;
 	/** Said to a screen reader once a card has moved, its place among the cards from 1. */
@@ -118,10 +130,13 @@ export interface VisualStrings
 	undoAction: string;
 
 	// ── The add affordance ────────────────────────────────────────────────────
-	/** The accessible name of each control that adds a card. `kind` is the title of the kind it
-	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
-	 * menu of several. */
-	addCard: (kind: string | undefined) => string;
+	/** The accessible name of each control that adds a card past the last. `kind` is the title of
+	 * the kind it adds, which is all the control shows. */
+	addCard: (kind: string) => string;
+	/** The accessible name and the tip of the control on the rule between two cards. */
+	addCardHere: string;
+	/** The tip on an add past the last card: how one starts from the keyboard. */
+	addCardTyped: string;
 	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
 	cardKindsLabel: string;
 
@@ -133,6 +148,12 @@ export interface VisualStrings
 	 *  a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
+	/** The tip on a row's drag handle, its keys after it. */
+	arrayMove: string;
+	/** The button in the header of a table wider than its box, which scrolls it on, and at the
+	 *  far end back to its first column. */
+	tableMore: string;
+	tableBack: string;
 	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
 	 *  last: the words say what typing there does. */
 	arrayStanding: string;
@@ -173,9 +194,17 @@ export interface VisualStrings
 	diagTypeMismatch: (expected: string) => string;
 	/** Either of those on a number typed with commas that spells one without them, `plain`. */
 	diagNumberComma: (plain: string) => string;
+	/** Either of those on a number typed with something else in it: `plain` is the number, and
+	 *  `extra` what to leave out, a space where spaces group its thousands, absent where more than
+	 *  one thing is. */
+	diagNumberExtra: (plain: string, extra: string | undefined) => string;
 	/** `validation::format_violation`, and a date `edit::field_coercion_failed` refuses: the
 	 *  value misses a string format (`args.format`, `args.target`). */
 	diagFormatViolation: (format: string) => string;
+	/** Either of those on a date spelled whole, of a day its month lacks. */
+	diagNoSuchDate: string;
+	/** Either of those on a date with no time, where the field takes both. */
+	diagNoTime: string;
 	/** `validation::out_of_range`: the number is past a bound the field declares (`args.min`,
 	 *  `args.max`), each absent where the field declares none on that side. */
 	diagOutOfRange: (min: number | undefined, max: number | undefined) => string;
@@ -210,8 +239,12 @@ export interface VisualStrings
 	/** The button that unsets a field written over its `default:`; its accessible name
 	 *  is this word and then the field's label. */
 	fieldReset: string;
+	/** The tip on that button: `value` is the default as the field would show it. */
+	fieldResetTo: (value: string) => string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────
+	/** What a choice nobody has made shows, where its quill names no blank. */
+	enumChoose: string;
 	/** The tag on the `default:` member's row ({@link EnumField}). */
 	enumUnsetTag: string;
 	/** The row under a stored value that clears it back to the `default:`. */
@@ -237,6 +270,8 @@ export interface VisualStrings
 	/** The date field's toggle, pressed while the field holds `today`: the render
 	 *  date rather than a written one. */
 	dateToday: string;
+	/** What an unfilled time's segments show. */
+	dateTimeHint: { hour: string; minute: string; dayPeriod: string };
 
 	// ── Image control ─────────────────────────────────────────────────────────
 	/** The button that takes a picture into an empty image field. */
@@ -322,12 +357,14 @@ export interface VisualStrings
 	/** Drawn only where the selection carries a link. */
 	linkRemove: string;
 	linkCancel: string;
+	/** Under the prompt, over an address nothing can be reached at. */
+	linkRefused: string;
 
 	// ── Tips card ─────────────────────────────────────────────────────────────
 	tipsLabel: string;
 	tipsPrevious: string;
 	tipsNext: string;
-	/** The last tip's forward control, which takes the card away for good. */
+	/** Takes the card away for good. */
 	tipsDismiss: string;
 	/** What the counter's `2 / 3` is heard as. Parametric, so word order stays the
 	 *  translator's. */
@@ -351,8 +388,7 @@ export interface VisualStrings
 	/**
 	 * Per-CARD wording, in place of {@link VisualStrings.bodyGhost}; `undefined`
 	 * takes the first sentence of the kind's `body.description`, the quill's own words for what the body
-	 * holds, and then the flat ghost. A body `default:` outranks all three
-	 * (`resolveBodyGhost`). Pure and uncached ({@link BodyPlaceholder}).
+	 * holds, and then the flat ghost. Pure and uncached ({@link BodyPlaceholder}).
 	 */
 	bodyPlaceholder: BodyPlaceholder;
 }
@@ -479,25 +515,35 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',
+	reviewReplaces: 'Replaces your edit',
+	reviewRemoves: 'Removes your edit',
 	reviewOutdated: 'Changed since proposed',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
+	reviewCount: (at, of) => `${at} of ${of}`,
 	reviewNewCard: 'New card',
 	reviewRemoveCard: 'Proposed removal',
 	reviewEmpty: 'Empty',
 	reviewNewItem: 'New item',
 	reviewCurrently: (current) => `Proposed change, currently ${current}`,
+	reviewWas: (was) => `Was ${was === '' ? 'empty' : was === true ? 'on' : was || 'off'}`,
 	reviewOn: 'On',
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
+	undoQuoted: (words) => `"${words}"`,
 	undoDeleted: (what) => `${what} deleted`,
 	cardMoved: (card, place, count) => `${card} moved to ${place} of ${count}`,
 	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
-	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
+	addCard: (kind) => `Add ${kind}`,
+	addCardHere: 'Add a section here',
+	addCardTyped: 'Or type # in the text',
 	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
+	arrayMove: 'Drag to move',
+	tableMore: 'More columns',
+	tableBack: 'Back to the first column',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
 	arrayCount: (_, max) => `Up to ${max}`,
@@ -513,12 +559,18 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 					? 'Enter a number.'
 					: "This field can't hold that.",
 	diagNumberComma: (plain) => `Leave out the comma: ${plain}.`,
+	diagNumberExtra: (plain, extra) =>
+		extra === undefined
+			? `Enter only the number: ${plain}.`
+			: `Leave out the ${extra.trim() || 'space'}: ${plain}.`,
 	diagFormatViolation: (format) =>
 		format === 'date'
 			? 'Enter a real date.'
 			: format === 'datetime'
 				? 'Enter a real date and time.'
 				: `Doesn't match the ${format} format.`,
+	diagNoSuchDate: "That date doesn't exist. Check the day and month.",
+	diagNoTime: 'Add a time.',
 	diagOutOfRange: (min, max) =>
 		min === undefined
 			? `Enter ${max} or less.`
@@ -530,7 +582,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	diagOneLine: 'Enter one line.',
 	diagFormatting: "This field can't have formatting.",
 	diagEntryLeftOut: (key, line) =>
-		`${key ? `Entry ${key} (line ${line})` : `The entry on line ${line}`} is left out. Check its braces and quotes.`,
+		`${key ? `Reference ${key} (line ${line})` : `The reference on line ${line}`} is left out. Check its braces and quotes.`,
 	diagRefused: "This field can't hold that.",
 	diagInside: (cell, message) => `${cell}: ${message}`,
 	diagAnnounced: (issues) => {
@@ -543,6 +595,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	},
 	fieldDefault: '(default)',
 	fieldReset: 'Reset',
+	fieldResetTo: (value) => `Back to ${value}`,
+	enumChoose: 'Choose…',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset',
 	enumClear: 'Clear',
@@ -552,12 +606,13 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	matrixRemove: (title) => `Remove ${title}`,
 	matrixDetails: (title) => `${title} details`,
 	dateToday: 'Today',
+	dateTimeHint: { hour: 'hh', minute: 'mm', dayPeriod: 'am/pm' },
 	bibliographyGhost: 'Paste BibTeX from Google Scholar, Zotero or a journal',
 	bibliographyFile: 'Choose file',
 	bibliographyForm: 'Form',
 	bibliographyCode: 'BibTeX',
 	bibliographyFormless: "The form can't show maths or commands.",
-	bibliographyUnfinished: "This entry isn't finished.",
+	bibliographyUnfinished: "This reference isn't finished.",
 	bibliographyFields: {
 		title: 'Title',
 		authors: 'Authors (Roe, Ann; Doe, Ben)',
@@ -570,12 +625,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		link: 'Link or DOI',
 		doi: 'DOI'
 	},
-	bibliographyUntitled: 'Give the source a title.',
+	bibliographyUntitled: 'Enter a title.',
 	bibliographyYear: 'Give the year as four digits, or leave it blank.',
 	bibliographyRefused:
-		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, use the form.",
+		"Couldn't read that. Fill in the form, or in Google Scholar choose Cite, then BibTeX.",
 	bibliographyHeld: 'Already in the list.',
-	bibliographyCite: 'To cite a source, type @ in the text.',
+	bibliographyCite: 'To cite a reference, type @ in the text.',
 	bibliographyCancel: 'Cancel',
 	bibliographyLabel: 'References',
 	bibliographyDone: 'Done',
@@ -605,14 +660,16 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	linkApply: 'Apply',
 	linkRemove: 'Remove',
 	linkCancel: 'Cancel',
+	linkRefused: 'Check the address.',
 	tipsLabel: 'Editor tips',
 	tipsPrevious: 'Previous tip',
 	tipsNext: 'Next tip',
 	tipsDismiss: 'Dismiss tips',
 	tipsPosition: (index, count) => `Tip ${index} of ${count}`,
-	unknownKind: () => "This format has no card like this. It won't print, but its text is kept.",
+	unknownKind: () =>
+		"This template doesn't have this section. It won't print, but nothing is lost.",
 	retypeLabel: 'Change to',
-	retypePlaceholder: 'Choose a type…',
+	retypePlaceholder: 'Choose a section…',
 	bodyLabel: 'Body',
 	bodyGhost: 'Write…',
 	bodyPlaceholder: () => undefined
@@ -666,14 +723,25 @@ export function diagnosticText(
 	return (format ? format(d) : undefined) ?? (strings && builtIn(d, strings)) ?? d.message;
 }
 
-/** A value that is not `expected`, by its commas where they separate thousands: without them
- *  `1,500` is the number meant, and `1,5` another one. */
+/** A value that is not `expected`, by the number it holds where it holds one, and what beside it
+ *  is to be left out. */
 function misTyped(expected: string, value: string | undefined, strings: VisualStrings): string {
-	const entry = value?.trim() ?? '';
-	const grouped = /^[+-]?\d{1,3}(?:,\d{3})+(\.\d+)?$/.exec(entry);
-	if (grouped && (expected === 'number' || (expected === 'integer' && !grouped[1])))
-		return strings.diagNumberComma(entry.replaceAll(',', ''));
-	return strings.diagTypeMismatch(expected);
+	const numeric = expected === 'number' || expected === 'integer';
+	const held = numeric ? numberWithin(value ?? '', expected === 'integer') : undefined;
+	if (!held) return strings.diagTypeMismatch(expected);
+	return held.extra === ','
+		? strings.diagNumberComma(held.plain)
+		: strings.diagNumberExtra(held.plain, held.extra);
+}
+
+/** A value that is not a date, by what is wrong with it where it spells one. */
+function misDated(format: string, value: string | undefined, strings: VisualStrings): string {
+	const [, date, time] = /^(\d{4}-\d\d-\d\d)(T.*)?$/.exec(value ?? '') ?? [];
+	if (date && format.startsWith('date')) {
+		if (format === 'datetime' && !time) return strings.diagNoTime;
+		if (!dayExists(date)) return strings.diagNoSuchDate;
+	}
+	return strings.diagFormatViolation(format);
 }
 
 function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
@@ -707,7 +775,7 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 		}
 		case 'validation::format_violation': {
 			const format = str('format');
-			return format ? strings.diagFormatViolation(format) : undefined;
+			return format ? misDated(format, str('value'), strings) : undefined;
 		}
 		case 'validation::out_of_range': {
 			const [min, max] = [num('min'), num('max')];
@@ -717,7 +785,7 @@ function builtIn(d: Diagnostic, strings: VisualStrings): string | undefined {
 			switch (args.target) {
 				case 'date':
 				case 'datetime':
-					return strings.diagFormatViolation(args.target);
+					return misDated(args.target, str('value'), strings);
 				case 'boolean':
 				case 'integer':
 				case 'number':

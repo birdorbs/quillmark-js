@@ -23,8 +23,8 @@
 		isLast: boolean;
 		/** The title the card's header shows, which the controls' names carry. */
 		name: string;
-		onMoveUp: () => void;
-		onMoveDown: () => void;
+		onMoveUp: (e: MouseEvent) => void;
+		onMoveDown: (e: MouseEvent) => void;
 		/** `pressed`: by a pointer, not a key. */
 		onDelete: (pressed: boolean) => void;
 	}
@@ -38,20 +38,20 @@
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
-				data-qm-tip={t.strings.cardMoveUp}
+				data-qm-tip={isFirst ? undefined : t.strings.cardMoveUp}
 				aria-label={t.strings.cardAction(t.strings.cardMoveUp, name)}
 				aria-disabled={isFirst || undefined}
 				tabindex={isFirst ? -1 : undefined}
-				onclick={() => isFirst || onMoveUp()}><Icon name="arrow-up" /></button
+				onclick={(e) => isFirst || onMoveUp(e)}><Icon name="arrow-up" /></button
 			>
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
-				data-qm-tip={t.strings.cardMoveDown}
+				data-qm-tip={isLast ? undefined : t.strings.cardMoveDown}
 				aria-label={t.strings.cardAction(t.strings.cardMoveDown, name)}
 				aria-disabled={isLast || undefined}
 				tabindex={isLast ? -1 : undefined}
-				onclick={() => isLast || onMoveDown()}><Icon name="arrow-down" /></button
+				onclick={(e) => isLast || onMoveDown(e)}><Icon name="arrow-down" /></button
 			>
 		</div>{/if}
 	<button
@@ -78,9 +78,17 @@
 		height: var(--_qm-tap-min);
 		padding: 0;
 	}
+	/* Under a finger all three are drawn at rest, so a step parts the pair that moves from the
+	 press that deletes. */
+	@media (pointer: coarse) {
+		.qm-card-reorder {
+			margin-inline-end: var(--_qm-space-2);
+		}
+	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
 	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
-	 has to reach. A move with nowhere to go draws none. */
+	 has to reach. A move with nowhere to go draws none, and
+	 raises no tip over the blank it leaves. */
 	.qm-card-controls :global(svg) {
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}

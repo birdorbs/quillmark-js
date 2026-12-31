@@ -738,7 +738,8 @@
 	   a spreadsheet would. The control stays its own size inside it, so its text stays on
 	   the row's first line. */
 	.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
-		background: transparent;
+		/* The colour alone: a proposed row's tint is the box's background image. */
+		background-color: transparent;
 		box-shadow: none;
 	}
 	.qm-object-bare .qm-object-prop:not(.stated) {
@@ -757,6 +758,21 @@
 		)
 		:global(:is(.qm-input, .qm-control-box)) {
 		box-shadow: none;
+	}
+	/* Under the keyboard the ring takes the same shape and stands in the edge's place, so a
+	   cell in a taller row is one box however the focus reached it. */
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *)):has(
+			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
+		) {
+		box-shadow: none;
+		outline: var(--_qm-ring);
+		outline-offset: calc(-1 * var(--_qm-ring-width));
+	}
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *))
+		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		outline: none;
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
@@ -789,6 +805,13 @@
 	}
 	.qm-object-bare .qm-object-prop.figure :global(.qm-number-review) {
 		justify-content: flex-end;
+	}
+	/* A refused cell's message wraps in its column and takes no part in the column's width, so
+	   the table stands as it did and the row's other cells stay in view. */
+	.qm-object-bare .qm-prop-stack > :global(.qm-diag-list) {
+		width: 0;
+		min-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	/* What the row could not hand down stands across it: a diagnostic in the first
 	   column alone would read as that column's. */

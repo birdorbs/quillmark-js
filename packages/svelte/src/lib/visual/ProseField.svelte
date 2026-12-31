@@ -62,13 +62,11 @@
 		 * until an edit takes it (`createField`). */
 		fallback?: Content;
 		/** Ghost shown on the empty leaf: the `none` an optional field prints unset, or
-		 * nothing, and a body's always text (`resolveBodyGhost`). */
+		 * nothing, and a body's always text (`CardModel.bodyGhost`). */
 		placeholder?: string;
 		/** The placeholder is an invitation, which the slash hint takes the place of on a
 		 *  focused empty line (`createField`). */
 		placeholderInvites?: boolean;
-		/** The placeholder goes at the leaf's first edit (`createField`). */
-		placeholderUntilEdit?: boolean;
 		/** An emptied leaf removes the field (`createField`). */
 		emptyUnsets?: boolean;
 		/** The declared `max:`, a character count no edit takes the leaf past. */
@@ -112,7 +110,6 @@
 		fallback,
 		placeholder,
 		placeholderInvites,
-		placeholderUntilEdit,
 		emptyUnsets,
 		cap,
 		leafKey,
@@ -145,8 +142,12 @@
 	/** Pushed by the leaf's trigger plugin: the menu is the leaf's surface rather than
 	 * the shell's. A constrained leaf never receives one, the
 	 * trigger mounting on the block schema alone. */
-	/** What types a row of the `/` menu, for the levels a writer picks by name. */
-	const SHORTHAND: Record<string, string> = { heading: '#', subheading: '##' };
+	/** What types a row of the `/` menu, for the levels a writer picks by name. A `#` is no
+	 *  heading's where it starts a card. */
+	const shorthand = $derived<Record<string, string | undefined>>({
+		heading: sectionKind || cardKinds?.length ? undefined : '#',
+		subheading: '##'
+	});
 	let slash: SlashState | undefined = $state();
 
 	/** The `@` menu's, pushed the same way. */
@@ -200,7 +201,6 @@
 				fallback,
 				placeholder,
 				placeholderInvites,
-				placeholderUntilEdit,
 				emptyUnsets,
 				cap,
 				tableStrings: () => t.strings,
@@ -304,7 +304,7 @@
 		rows: slash.items.map((id) => ({
 			id,
 			name: t.strings.slashName(id),
-			shorthand: SHORTHAND[id]
+			shorthand: shorthand[id]
 		}))
 	}}
 	leaf={() => controller?.el}
@@ -344,6 +344,11 @@
 	}
 	.qm-prose-block :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-body));
+	}
+	/* A box stands two lines tall from the start: one line's height says one line is what
+	 it takes, and Enter is never tried. A record's cell holds the same (`controls.css`). */
+	.qm-prose-block.qm-control-box > :global(.ProseMirror) {
+		min-height: calc(2em * var(--_qm-leading-body));
 	}
 	/* Paper, and the withheld box is what says so. Not `block` alone: `shape` is the
 	 quill's to declare, so a schema spelling it on a richtext field puts a block leaf in

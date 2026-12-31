@@ -120,13 +120,6 @@ describe('the document’s history', () => {
 		expect(doc.toMarkdown()).toBe(kept);
 	});
 
-	it('raises no message where the host draws undo', () => {
-		const { target, slots } = open();
-		slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
-		flushSync();
-		expect(target.querySelector('.qm-toast')).toBeNull();
-	});
-
 	it('takes typing in two cells of a table back one at a time', async () => {
 		const doc = example(q);
 		doc.revise({}, '| a | b |\n|---|---|\n| 1 | 2 |');

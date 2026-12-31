@@ -18,7 +18,8 @@
 
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
- digits. Its marks are read first (`plainMarks`), and `1,500` reads two ways and is refused.
+ digits. Its marks are read first (`readNumber`), a currency sign at either end goes, and `1,500`
+ reads two ways and is refused.
  Every character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
  as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid
@@ -30,6 +31,10 @@
  `QuillmarkError` the parent turns into a field diagnostic). `Number()` alone is no gate: it reads `0x1F` and `Infinity` as
  numbers, and `1.000` as a whole one.
 
+ An entry is judged late and forgiven early: while an error stands on the field, the first
+ keystroke that leaves a number in the box commits it, which clears the error and moves the page,
+ and the text stays as typed until the entry settles.
+
  A proposed value is drawn over the input, the text it holds struck where it stands and the
  proposed one tinted beside it, as a one-line text leaf draws its own. The input holds its own
  text throughout, so the caret moves through the struck text and an edit writes what the field
@@ -38,7 +43,7 @@
 -->
 <script lang="ts">
 	import './controls.css';
-	import { plainMarks } from '../core/number.js';
+	import { readNumber } from '../core/number.js';
 	import { review } from './review.svelte.js';
 
 	interface Props {
@@ -98,7 +103,10 @@
 	}
 
 	const resting = $derived(value != null ? String(value) : (fallback ?? ''));
-	let local = $derived(resting);
+	/** An entry committed while it is still typed: its text stands over the value it made. Not
+	 *  state: `local` reads it only as the value lands, and else holds what is typed. */
+	let early: { value: number; text: string } | undefined;
+	let local = $derived(early && early.value === value ? early.text : resting);
 	const defaulted = $derived(value == null && !!fallback && local === fallback);
 	const drawn = $derived(proposed && proposed.after !== resting ? proposed : undefined);
 
@@ -111,14 +119,6 @@
 		if (value == null) [unwrittenText, committed] = [fallback, undefined];
 		else if (value !== committed) unwrittenText = undefined;
 	});
-
-	const whole = $derived(integer ? /^[+-]?\d+$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/);
-
-	/** The number an entry spells, `NaN` where it spells none or could be read as two. */
-	function read(entry: string): number {
-		const plain = plainMarks(entry);
-		return whole.test(plain) ? Number(plain) : NaN;
-	}
 
 	// Where the reverted text differs from the last settled one, a browser fires `change`
 	// on leaving; that one commits nothing. An entry that settled outside the grammar was
@@ -145,6 +145,7 @@
 		if (el.value === resting && !offered) return;
 		e.preventDefault();
 		reverted = true;
+		early = undefined;
 		if (offered) {
 			offered = false;
 			local = el.value = held != null ? String(held) : (fallback ?? '');
@@ -163,6 +164,8 @@
 		}
 		const raw = el.value;
 		const entry = raw.trim();
+		const taken = early?.value;
+		early = undefined;
 		if (undone && unwrittenText != null && raw === unwrittenText) {
 			offered = false;
 			undone = false;
@@ -176,12 +179,21 @@
 			return;
 		}
 		// Finite as well: a digit run past `Number.MAX_VALUE` reads as `Infinity`.
-		const n = read(entry);
+		const n = readNumber(entry, integer);
 		const refused = !Number.isFinite(n);
 		if (refused && !offered) held = value;
 		offered = refused;
 		if (!offered) committed = n;
-		onCommit(offered ? raw : n);
+		if (n === value) local = resting;
+		if (offered || n !== taken) onCommit(offered ? raw : n);
+	}
+	function forgive(el: HTMLInputElement): void {
+		const n = readNumber(el.value, integer);
+		if (!Number.isFinite(n) || !(offered || el.getAttribute('aria-invalid') === 'true')) return;
+		offered = false;
+		committed = n;
+		early = { value: n, text: el.value };
+		onCommit(n);
 	}
 </script>
 
@@ -201,11 +213,16 @@
 		reverted = false;
 		settled = undefined;
 		undone = e instanceof InputEvent && e.inputType === 'historyUndo';
+		forgive(e.currentTarget);
 	}}
 	onkeydown={onKey}
 	onchange={(e) => {
 		const el = e.currentTarget as HTMLInputElement;
 		if (el.value !== settled) commit(el);
+	}}
+	onblur={(e) => {
+		// Typed back to the text the focus found, the entry fires no `change`.
+		if (early) commit(e.currentTarget);
 	}}
 />
 {#if drawn}

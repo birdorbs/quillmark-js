@@ -27,7 +27,6 @@ import {
 	putsIn,
 	sameValue,
 	textProposal,
-	valueIn,
 	writesProposed,
 	type CardProposal,
 	type DeepReview,
@@ -112,8 +111,14 @@ export interface Review {
 	/** A leaf of words drawing proposal `id` over what it holds: how it stands against it,
 	 *  `undefined` once it draws it no more. One the leaf already reads as is `applied`. */
 	planned(id: string, state: ValueState | undefined): void;
-	/** The value the place `item` names holds now, as its control is handed it. */
-	current(item: FieldProposal): unknown;
+	/** The value the place `item` names holds now, as its control shows it (`shownAs`), or
+	 *  `unset` in place of none. `undefined` for a member proposed new, which was nothing. */
+	was(item: FieldProposal, unset?: unknown): string | boolean | undefined;
+	/** The drawn proposals whose control shows the new value alone, each by its id with what the
+	 *  place holds now, for the answer card to say. */
+	readonly unshown: ReadonlyMap<string, string | boolean>;
+	/** Mark `id` as {@link unshown}. Returns the way back. */
+	hides(id: string, was: string | boolean): () => void;
 	/** What Accept of `item` writes at a place holding `value`: a proposal of words a leaf draws
 	 *  carried onto what the reader wrote since its writer read it, else its `after`. */
 	writes(item: FieldProposal, value: unknown): unknown;
@@ -147,6 +152,14 @@ export interface ReviewSource {
 	nested(path: DocPath): { key: string; steps: readonly PathStep[]; value: unknown } | undefined;
 	/** The value the field at `path` holds, as its control is handed it. */
 	valueAt(path: DocPath): unknown;
+	/** What the control at `steps` inside the field at `path` shows for `value`, the whole
+	 *  field's, or for `unset` where that holds nothing there. */
+	shown(
+		path: DocPath,
+		steps: readonly PathStep[],
+		value: unknown,
+		unset?: unknown
+	): string | boolean | undefined;
 	/** The key of the prose leaf a rich text field's or a body's path names, `undefined` for
 	 *  one the editor does not hold. */
 	leafFor(path: DocPath): string | undefined;
@@ -362,6 +375,9 @@ export function createReview(source: ReviewSource): Review {
 		return out;
 	});
 
+	const hidden = new SvelteMap<string, { was: string | boolean }>();
+	const unshown = $derived(new Map([...hidden].map(([id, { was }]) => [id, was])));
+
 	/** The field items no control draws, those a leaf already reads as proposed among them. */
 	const undrawnFields = $derived.by(() => {
 		const applied = [...carried].filter(([, state]) => state === 'applied');
@@ -493,10 +509,23 @@ export function createReview(source: ReviewSource): Review {
 			if (key === undefined) written.delete(id);
 			else written.set(id, key);
 		},
-		current(item) {
-			if (source.exact(item.field)) return source.valueAt(item.field);
+		was(item, unset) {
+			if (source.exact(item.field))
+				return source.shown(item.field, [], source.valueAt(item.field), unset);
 			const place = source.nested(item.field);
-			return place && valueIn(place.value, place.steps);
+			if (!place) return undefined;
+			const steps =
+				fields.get(place.key)?.nested?.find((e) => e.item.id === item.id)?.steps ?? place.steps;
+			if (putsIn(item, steps)) return undefined;
+			return source.shown(item.field, steps, place.value, unset);
+		},
+		get unshown() {
+			return unshown;
+		},
+		hides(id, was) {
+			const mine = { was };
+			hidden.set(id, mine);
+			return () => void (hidden.get(id) === mine && hidden.delete(id));
 		},
 		at: (key) => fields.get(key) ?? {},
 		later: (id) => later.get(id) ?? [],
@@ -643,7 +672,9 @@ const NO_REVIEW: Review = {
 	edited() {},
 	answerWith: () => false,
 	planned() {},
-	current: () => undefined,
+	was: () => undefined,
+	unshown: new Map(),
+	hides: () => () => {},
 	writes: (item) => item.after,
 	heard() {},
 	answering: false,

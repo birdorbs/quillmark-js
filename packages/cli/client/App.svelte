@@ -31,7 +31,7 @@
   rather than the link's (`examples.ts`).
 -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { flushSync, onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type {
 		CoreSurface,
@@ -99,12 +99,12 @@
 		ws: Workspace<PreviewSession>;
 	}
 
-	/** A failure as the strip says it: the place in the quill's source, or the field to fix. */
+	/** A failure as the strip says it: the place in the quill's source, or that it is a field's. */
 	interface Halt {
 		said: string;
 		message?: string;
 		at?: string;
-		field?: DocPath;
+		field?: boolean;
 	}
 
 	/** A file the engine wrote, and the size of its first page. */
@@ -130,6 +130,10 @@
 	const stores = keepsDocuments();
 	/** Where the page keeps no documents, each form's edited one as stored, for the tab alone. */
 	const aside = new Map<string, string>();
+	/** Where the page keeps no documents, the forms edited here since their last download. */
+	let loose = $state.raw<readonly string[]>([]);
+	/** The edits made so far, so a download knows of one made while it was written. */
+	let edits = 0;
 	/** Where the pictures a reader adds live: kept as the document is. */
 	const images = stores ? keptImages() : tabImages();
 	let picked = $state.raw<{ name: string; version: string } | undefined>();
@@ -163,6 +167,10 @@
 	/** What the last emit refused. Its own slot: a session that paints can still fail to
 	 *  write a file. */
 	let unemitted = $state.raw<Diagnostic[]>([]);
+	/** The field to fix the last press landed on, which the strip's next press goes past. */
+	let fixing: DocPath | undefined;
+	/** The verb a field to fix refused, which the strip answers until the next edit. */
+	let refusedVerb = $state.raw<typeof emitting | undefined>();
 	/** The verb that `unemitted` refused. */
 	let emitting = $state.raw<'Download' | 'Print'>('Download');
 
@@ -197,18 +205,24 @@
 		if (!open) return undefined;
 		if (live?.status === 'trapped')
 			return { said: 'The preview stopped', message: 'Reload the page to start it again.' };
-		if (toFix.length)
+		if (toFix.length) {
+			const one = toFix.length === 1;
+			const fields = one ? '1 field' : `${toFix.length} fields`;
 			return {
-				said: toFix.length === 1 ? '1 field needs fixing' : `${toFix.length} fields need fixing`,
-				field: toFix[0]
+				said: refusedVerb
+					? `Fix ${fields} to ${refusedVerb.toLowerCase()}`
+					: `${fields} ${one ? 'needs' : 'need'} fixing`,
+				field: true
 			};
+		}
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
-			return {
-				said:
-					surfaced.code === 'paint-failed' ? 'Couldn’t draw the page' : 'The last edit was lost',
-				message: surfaced.message
-			};
+			return surfaced.code === 'paint-failed'
+				? { said: 'Couldn’t draw the page', message: surfaced.message }
+				: {
+						said: 'Your last change wasn’t saved. Type it again.',
+						message: author ? surfaced.message : undefined
+					};
 		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
 		const note = set.find((d) => d.location) ?? set[0]!;
@@ -223,14 +237,32 @@
 		};
 	});
 
-	/** Go to the first field to fix, in place of a file that would carry the value
-	 *  before the one on the form. Answers whether there was one. */
-	function mending(): boolean {
-		const field = toFix[0];
-		if (!field) return false;
+	function fix(field: DocPath | undefined): void {
+		if (!field) return;
 		shown = 1;
+		fixing = field;
 		void editorRef?.focusField(field);
+	}
+
+	/** The strip's press: the next field to fix after the one the last press landed on, the
+	 *  first again past the end. */
+	function fixNext(): void {
+		fix(toFix[(toFix.findIndex((field) => field === fixing) + 1) % toFix.length]);
+	}
+
+	/** Go to the first field to fix, in place of a file from `verb` that would carry the value
+	 *  before the one on the form. Answers whether there was one. */
+	function mending(verb: typeof emitting): boolean {
+		if (!toFix.length) return false;
+		refusedVerb = verb;
+		fix(toFix[0]);
 		return true;
+	}
+
+	/** Commit what is still being typed, then `mending`: a refused entry is marked by the commit. */
+	function unfit(verb: typeof emitting): boolean {
+		flushSync(commitFocused);
+		return mending(verb);
 	}
 
 	/** Whether the form has nothing to draw: a document card with no field and no body, no card
@@ -419,6 +451,8 @@
 			// A repack carries only what the reader edited.
 			edited = repacked && carry !== undefined;
 			marked = [];
+			fixing = undefined;
+			refusedVerb = undefined;
 		} catch (err) {
 			if (mine !== turn) return;
 			// No quill to stand a surface on, so the panes go and the room they had says
@@ -504,30 +538,36 @@
 	const past = $derived(words || keeps);
 
 	/**
-	 * The document as the file a reader keeps, named by the reader's name for it, else by
-	 * its ref as the API names it, `invoice-0.1.0.pdf`.
-	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
-	 * refusal lands in `unemitted`, its own lane beside the compile's.
+	 * The document as the file a reader keeps, named by the reader's name for it, else by its
+	 * form's label, never its version, since whoever they send it to reads the name.
+	 * It renders once the last edit is compiled, and nothing where that marks a field or the
+	 * engine refuses the document, which the strip over the pages says. A refusal of the file
+	 * lands in `unemitted`, its own lane beside the compile's.
 	 */
 	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
-		const session = live?.session;
-		if (!at || !session) return undefined;
+		if (!at || !live?.session) return undefined;
 		const was = unemitted;
-		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
+		const label = labelOf(quillOf(at.ref));
+		const stem = stemOf(kept?.name || sentName || '') || stemOf(label) || quillOf(at.ref);
 		let file: Emitted | undefined;
 		let failed: Diagnostic[] = [];
 		try {
-			const first = session.pageSize(0);
-			const [artifact] = (await session.render({ format })).artifacts;
-			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			const { bytes, mimeType: type } = artifact;
-			file = { bytes, name: `${stem}.${format}`, type, first };
+			await at.ws.flush();
+			await tick();
+			if (open !== at || mending(verb)) return undefined;
+			const artifact = await at.ws.render(format);
+			const session = at.ws.state.session;
+			if (artifact && session) {
+				const { bytes, mimeType: type } = artifact;
+				file = { bytes, name: `${stem}.${format}`, type, first: session.pageSize(0) };
+			}
 		} catch (err) {
 			failed = diagnosticsOf(err);
 		}
 		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
 		if (open !== at) return file;
+		if (!file) shown = 2;
 		emitting = verb;
 		unemitted = failed;
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
@@ -536,16 +576,20 @@
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
-		if (mending()) return;
+		if (unfit('Download')) return;
+		const form = picked?.name;
+		const was = edits;
 		const file = await emit(format, 'Download');
-		if (file) save(file.bytes, file.name, file.type);
+		if (!file) return;
+		save(file.bytes, file.name, file.type);
+		if (was === edits) loose = loose.filter((name) => name !== form);
 	}
 
 	/** Whether a print is on its way, so a second press opens no second dialog. */
 	let printing = false;
 
 	async function printPdf(ready?: Emitted): Promise<void> {
-		if (printing || (!ready && mending())) return;
+		if (printing || (!ready && unfit('Print'))) return;
 		printing = true;
 		const way = wayToPaper();
 		try {
@@ -662,11 +706,11 @@
 		}
 	}
 
-	// An edited document is kept, so the browser asks before it unloads only where
-	// a save failed. Where the page keeps nothing, a reload is the way back to the example.
+	// An edited document is kept, so the browser asks before it unloads only where a save
+	// failed, and where the page keeps nothing, where an edit has not been downloaded.
 	function beforeUnload(event: BeforeUnloadEvent): void {
 		saveNow();
-		if (stores && ((edited && !kept) || refused.length)) event.preventDefault();
+		if (stores ? (edited && !kept) || refused.length : loose.length) event.preventDefault();
 	}
 
 	/** Write what the focused control holds until it is left, a number or an equation half typed. */
@@ -733,6 +777,7 @@
 	/** Why the picture the reader chose was not added, said until the next edit or open. */
 	let badImage = $state.raw<string | undefined>();
 
+	const quillOf = (ref: string): string => ref.split('@')[0]!;
 	const labelOf = (name: string): string => formLabel(catalog, name);
 	/** The forms New offers, each by its label with its description beside. */
 	const forms = $derived(
@@ -794,7 +839,12 @@
 		const at = landing(quiver!, parsed.quillRef);
 		if (at) return { parsed, at };
 		swapped = was;
-		thrown = [{ severity: 'error', message: `${parsed.quillRef.split('@')[0]} isn’t served here` }];
+		thrown = [
+			{
+				severity: 'error',
+				message: `The “${quillOf(parsed.quillRef)}” template isn’t available here.`
+			}
+		];
 		parsed.free();
 		return undefined;
 	}
@@ -1140,9 +1190,9 @@
 	function saveFile(): void {
 		const at = open;
 		if (!at || !picked) return;
-		flush();
+		saveNow();
 		const name = kept ? nameOf(kept) : (sentName ?? labelOf(picked.name));
-		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
+		save(at.doc.toStored(), fileNameOf(name, quillOf(at.ref)), FILE_TYPE);
 	}
 
 	/** A new document of `quill`, on its example: a form is chosen where a document starts. */
@@ -1294,11 +1344,18 @@
 		if (carried.length) carried = [];
 		if (unemitted.length) unemitted = [];
 		surfaced = undefined;
+		refusedVerb = undefined;
 	}
 
-	/** Save the reader's write; the document's first one keeps it. */
+	/** Save the reader's write; the document's first one keeps it. A page that keeps nothing
+	 *  notes it as not downloaded. */
 	function saveEdit(): void {
-		if (!stores || readOnly) return;
+		if (!stores) {
+			edits++;
+			if (picked && !loose.includes(picked.name)) loose = [...loose, picked.name];
+			return;
+		}
+		if (readOnly) return;
 		if (kept || making) saveSoon();
 		else void keep();
 	}
@@ -1334,7 +1391,7 @@
 				const next = catalogOf(quiver);
 				catalog = next;
 				const at = firstOpen(quiver, next);
-				if (!at) throw new Error('there are no quills to open');
+				if (!at) throw new Error('No templates here yet.');
 				if (cancelled) return;
 				if (await bootKept()) return;
 				await pick(at.name, at.version);
@@ -1375,7 +1432,7 @@
 <svelte:document onvisibilitychange={hidden} />
 
 {#snippet unopened(why: 'expired' | 'unopened')}
-	<span class="qm-status" data-testid="bad-link"
+	<span class="qm-status qm-status-error" data-testid="bad-link"
 		>{why === 'expired'
 			? 'That link has expired. Ask for a new one.'
 			: 'That link didn’t open.'}</span
@@ -1453,7 +1510,7 @@
 			{:else if phase.kind === 'failed' && !toFix.length}
 				<!-- The head says the state; what went wrong is a sentence, and it belongs
 				     where the panes were rather than on one line of chrome. -->
-				<span class="qm-status qm-status-error" data-testid="phase">Open failed</span>
+				<span class="qm-status qm-status-error" data-testid="phase">Couldn’t open this</span>
 				{#if held}
 					<!-- The document is not gone with the quill that would not open: it waits
 					     as text for the repack that fixes it. -->
@@ -1473,9 +1530,9 @@
 						: 'Open it and download an editable copy to keep it.'}</span
 				>
 			{:else if badImage}
-				<span class="qm-status" data-testid="bad-image">{badImage}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
-				<span class="qm-status" data-testid="bad-file">{badFile}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
 				<span class="qm-status">Your edited copy</span>
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
@@ -1496,6 +1553,10 @@
 					>{author
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
+				>
+			{:else if picked && loose.includes(picked.name)}
+				<span class={['qm-status loose', { shown: shown === 2 }]} data-testid="loose"
+					>Not saved. Download to keep it.</span
 				>
 			{:else if repacked && open && open.carry.how !== 'seeded' && open.carry.how !== 'example'}
 				<!-- An open session says so by painting the page, so the only word here is
@@ -1681,6 +1742,7 @@
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
+							title="More formats"
 							data-testid="formats"
 							disabled={!live?.session && !(keeps && open)}
 						>
@@ -1826,7 +1888,7 @@
 							{#if halt}
 								<div class="qm-strip" data-testid="stalled">
 									{#if halt.field}
-										<button type="button" data-testid="fix" onclick={mending}>{halt.said}</button>
+										<button type="button" data-testid="fix" onclick={fixNext}>{halt.said}</button>
 									{:else}
 										<span>{halt.said}</span>
 									{/if}
@@ -1972,6 +2034,17 @@
 		align-items: baseline;
 		gap: var(--qmh-space) var(--qmh-space-4);
 		min-width: 0;
+	}
+
+	/* It stands while the reader works, so the site's name and then it give way before the
+	   title does. */
+	.titled:has(+ .state > .loose) {
+		flex-shrink: 0;
+		max-inline-size: 40%;
+	}
+
+	.loose {
+		text-wrap: balance;
 	}
 
 	.whose {
@@ -2154,25 +2227,6 @@
 			white-space: nowrap;
 		}
 
-		/* A table of the card's own runs over the editor's gutter to the screen's edges, for its
-		   columns; one inside a section or another field stands in that field's column. */
-		.pane
-			:global(
-				.qm-section
-					> .qm-fields
-					> .qm-field
-					> *
-					> *
-					> .qm-array
-					> .qm-array-tile:has(> .qm-array-table:not(.empty))
-			) {
-			margin-inline: calc(-1 * var(--qmh-space-4));
-			box-shadow:
-				inset 0 var(--qmh-border-width) 0 var(--qmh-border),
-				inset 0 calc(-1 * var(--qmh-border-width)) 0 var(--qmh-border);
-			border-radius: 0;
-		}
-
 		.head:has(.docs) {
 			grid-template-columns: auto minmax(0, 1fr) auto auto;
 		}
@@ -2295,8 +2349,14 @@
 			font-size: var(--qmh-text-title);
 		}
 
+		/* It stands from the first edit on, so it stands under the head only over the page, beside
+		   the Download there: over the form it would push down the field being typed in. */
+		.loose:not(.shown) {
+			display: none;
+		}
+
 		/* Out of the grid, so it takes no row, and still a region a reader hears fill. */
-		.state:empty {
+		.state:is(:empty, :has(> .loose:not(.shown))) {
 			position: absolute;
 		}
 
@@ -2336,6 +2396,29 @@
 			font-size: var(--qmh-text-label);
 			line-height: var(--qmh-leading-tight);
 			color: var(--qmh-ink-meta);
+		}
+	}
+
+	@media (width < 45rem), ((width < 50rem) and (pointer: coarse)) {
+		/* A table of the card's own runs over the editor's gutter to the screen's edges, for its
+		   columns; one inside a section or another field stands in that field's column. The form
+		   fills the screen up to its measure and a gutter each side, and a finger's text is larger,
+		   so its measure is wider. */
+		.pane
+			:global(
+				.qm-section
+					> .qm-fields
+					> .qm-field
+					> *
+					> *
+					> .qm-array
+					> .qm-array-tile:has(> .qm-array-table:not(.empty))
+			) {
+			margin-inline: calc(-1 * var(--qmh-space-4));
+			box-shadow:
+				inset 0 var(--qmh-border-width) 0 var(--qmh-border),
+				inset 0 calc(-1 * var(--qmh-border-width)) 0 var(--qmh-border);
+			border-radius: 0;
 		}
 	}
 
