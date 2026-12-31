@@ -333,8 +333,8 @@ export interface VisualStrings
 	// ── Formatting popover ────────────────────────────────────────────────────
 	formatGroup: string;
 	/** The style menu's accessible name, its first choice, and what it reads over lines of more than
-	 *  one style. The headings in it take their names from the `/` menu's (`slashName`), but for a
-	 *  level that menu has none of, which reads here. */
+	 *  one style. Heading and Subheading in it are named by `slashName`, and a level below them
+	 *  reads here. */
 	formatStyle: string;
 	formatText: string;
 	formatStyleMixed: string;

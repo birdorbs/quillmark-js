@@ -102,7 +102,8 @@
 - **In review, a proposed switch or tick no longer looks like an ordinary one**, and a row added to a table is tinted in every cell. The review's mark stands round the control, which keeps its own colours.
 - **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
 - **A footnote's or an equation's box is no longer cut off by the card below it.**
-- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card, and no `##` beside Subheading.
+- **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **The `/` menu has no Subheading.** `## ` types one, and the format bar's style menu sets one. `slashName` still answers for `subheading`, which names it there.
 - **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
 - **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
 - **On a phone, a wide table no longer shows beside the card title held over it.**
