@@ -37,7 +37,11 @@
 		const words = { on: t.strings.reviewOn, off: t.strings.reviewOff };
 		return t.strings.reviewCurrently(reviewText(was, words) || t.strings.reviewEmpty);
 	});
-	$effect(() => (was === undefined ? undefined : reviewing.hides(item.id, was)));
+	$effect(() =>
+		typeof was === 'string' && typeof item.after !== 'boolean'
+			? reviewing.hides(item.id, was)
+			: undefined
+	);
 
 	/** What a reader lands on in the control: the control itself where it takes focus, else each
 	 *  part of it that does, a date's segments. */

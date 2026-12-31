@@ -115,10 +115,11 @@ export interface Review {
 	 *  `unset` in place of none. `undefined` for a member proposed new, which was nothing. */
 	was(item: FieldProposal, unset?: unknown): string | boolean | undefined;
 	/** The drawn proposals whose control shows the new value alone, each by its id with what the
-	 *  place holds now, for the answer card to say. */
-	readonly unshown: ReadonlyMap<string, string | boolean>;
+	 *  place holds now, for the answer card to say. A switch or a tick is not among them: its
+	 *  proposed state tells the other. */
+	readonly unshown: ReadonlyMap<string, string>;
 	/** Mark `id` as {@link unshown}. Returns the way back. */
-	hides(id: string, was: string | boolean): () => void;
+	hides(id: string, was: string): () => void;
 	/** What Accept of `item` writes at a place holding `value`: a proposal of words a leaf draws
 	 *  carried onto what the reader wrote since its writer read it, else its `after`. */
 	writes(item: FieldProposal, value: unknown): unknown;
@@ -375,7 +376,7 @@ export function createReview(source: ReviewSource): Review {
 		return out;
 	});
 
-	const hidden = new SvelteMap<string, { was: string | boolean }>();
+	const hidden = new SvelteMap<string, { was: string }>();
 	const unshown = $derived(new Map([...hidden].map(([id, { was }]) => [id, was])));
 
 	/** The field items no control draws, those a leaf already reads as proposed among them. */
