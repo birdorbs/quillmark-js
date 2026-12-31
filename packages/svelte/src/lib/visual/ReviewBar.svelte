@@ -1,6 +1,8 @@
 <!--
  The review bar: the two steps between open changes, the current one's place among them, and
- the two answers to the whole list. The editor draws it and runs it, in a box the host names
+ the two answers to the whole list. With one change open there is nowhere to step, so the
+ steps go. Where every open change meets the reader's own writing, Accept all would take none,
+ and the place gives way to the reason. The editor draws it and runs it, in a box the host names
  (`reviewBar`), so a host's chrome holds the bar and writes none of it. It stands only while a
  change is open, and carries `data-qm-root` so the theme reaches it outside the editor's own
  root.
@@ -10,7 +12,7 @@
 -->
 <script lang="ts">
 	import { REVIEW_KEYS } from '../core/codec/index.js';
-	import { keyshortcut, wording } from './strings.js';
+	import { keycap, keyshortcut, wording } from './strings.js';
 	import Icon from './icons/Icon.svelte';
 	import './controls.css';
 
@@ -23,10 +25,12 @@
 		of: number;
 		/** Accept all would take nothing: every open change meets the reader's own writing. */
 		idle: boolean;
+		/** The host's words after the count. */
+		note?: string;
 		onStep(dir: 1 | -1): void;
 		onAll(action: 'accept' | 'dismiss'): void;
 	}
-	let { host, at, of, idle, onStep, onAll }: Props = $props();
+	let { host, at, of, idle, note, onStep, onAll }: Props = $props();
 
 	const t = wording();
 
@@ -48,25 +52,28 @@
 		aria-label={t.strings.reviewBar}
 		onmousedown={(e) => e.preventDefault()}
 	>
-		<button
-			type="button"
-			class="qm-icon-btn qm-focus-ring"
-			aria-label={t.strings.reviewPrevious}
-			title={t.strings.reviewPrevious}
-			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
-			disabled={of < 2}
-			onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
+		{#if of > 1}
+			<button
+				type="button"
+				class="qm-icon-btn qm-focus-ring"
+				aria-label={t.strings.reviewPrevious}
+				title={t.strings.reviewPrevious}
+				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
+				onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
+			>
+			<button
+				type="button"
+				class="qm-icon-btn qm-focus-ring"
+				aria-label={t.strings.reviewNext}
+				title={t.strings.reviewNext}
+				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
+				onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
+			>
+		{/if}
+		<span class="qm-review-bar-count" role="status"
+			>{idle ? t.strings.reviewEdited(of) : t.strings.reviewCount(at, of)}{#if note}
+				· {note}{/if}</span
 		>
-		<button
-			type="button"
-			class="qm-icon-btn qm-focus-ring"
-			aria-label={t.strings.reviewNext}
-			title={t.strings.reviewNext}
-			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
-			disabled={of < 2}
-			onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
-		>
-		<span class="qm-review-bar-count">{t.strings.reviewCount(at, of)}</span>
 		<button type="button" class="qm-review-bar-all qm-focus-ring" onclick={() => onAll('dismiss')}
 			>{t.strings.reviewRejectAll}</button
 		>
@@ -74,6 +81,8 @@
 			type="button"
 			class="qm-review-bar-all qm-review-bar-accept qm-focus-ring"
 			disabled={idle}
+			title={keycap(REVIEW_KEYS.acceptAll)}
+			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.acceptAll)}
 			onclick={() => onAll('accept')}>{t.strings.reviewAcceptAll}</button
 		>
 	</div>
@@ -97,6 +106,12 @@
 		color: var(--_qm-ink-label);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
+	}
+	.qm-review-bar-count:first-child {
+		margin-inline-start: var(--_qm-space-2);
 	}
 	button {
 		display: inline-flex;

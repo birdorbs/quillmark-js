@@ -139,6 +139,25 @@ describe('the review bar', () => {
 		box.remove();
 		input.remove();
 	});
+
+	it("answers them all by its key, drops the steps for one change, and says the host's note", async () => {
+		const box = outside('div');
+		const doc = example(q);
+		const r = mountReview(q, doc, spread(doc), (quill, d, extra) =>
+			mountEditor(quill, d, { ...extra, reviewBar: () => box, reviewNote: 'Aviary Ledger' })
+		);
+		await settle();
+		const order = r.drawn.at(-1)!.open;
+		expect(box.textContent).toContain('Aviary Ledger');
+		r.editor.answerReview(order.slice(1), 'dismiss');
+		await settle();
+		expect(box.querySelectorAll('.qm-icon-btn')).toHaveLength(0);
+		chord(document.body, REVIEW_KEYS.acceptAll);
+		await settle();
+		expect(r.events.at(-1)).toEqual({ id: order[0], action: 'accept' });
+		expect(box.childElementCount).toBe(0);
+		box.remove();
+	});
 });
 
 describe('the current change', () => {

@@ -64,6 +64,7 @@ export const TABLE_KEYS = {
  *  one of them, `accept` included, so each answers alike in every field. */
 export const REVIEW_KEYS = {
 	accept: 'Mod-Enter',
+	acceptAll: 'Mod-Shift-Enter',
 	dismiss: 'Mod-Alt-Backspace',
 	next: 'Mod-Alt-ArrowDown',
 	previous: 'Mod-Alt-ArrowUp'
@@ -130,6 +131,7 @@ export interface ShortcutStrings {
 	shortcutAlignColumn: string;
 	shortcutDeleteCells: string;
 	shortcutReviewAccept: string;
+	shortcutReviewAcceptAll: string;
 	shortcutReviewDismiss: string;
 	shortcutReviewNext: string;
 	shortcutReviewPrevious: string;
@@ -163,6 +165,7 @@ export const DEFAULT_SHORTCUT_STRINGS: ShortcutStrings = {
 	shortcutAlignColumn: 'Align a selected column',
 	shortcutDeleteCells: 'Delete the selected cells, rows or columns',
 	shortcutReviewAccept: 'Accept the proposed change',
+	shortcutReviewAcceptAll: 'Accept every proposed change',
 	shortcutReviewDismiss: 'Reject the proposed change',
 	shortcutReviewNext: 'Go to the next proposed change',
 	shortcutReviewPrevious: 'Go to the previous proposed change'
@@ -209,6 +212,7 @@ const SHORTCUTS: readonly {
 	{ scope: 'table', label: 'shortcutAlignColumn', keys: [T.alignLeft, T.alignRight] },
 	{ scope: 'table', label: 'shortcutDeleteCells', keys: [T.erase, T.eraseAlt] },
 	{ scope: 'review', label: 'shortcutReviewAccept', keys: [REVIEW_KEYS.accept] },
+	{ scope: 'review', label: 'shortcutReviewAcceptAll', keys: [REVIEW_KEYS.acceptAll] },
 	{ scope: 'review', label: 'shortcutReviewDismiss', keys: [REVIEW_KEYS.dismiss] },
 	{ scope: 'review', label: 'shortcutReviewNext', keys: [REVIEW_KEYS.next] },
 	{ scope: 'review', label: 'shortcutReviewPrevious', keys: [REVIEW_KEYS.previous] }
