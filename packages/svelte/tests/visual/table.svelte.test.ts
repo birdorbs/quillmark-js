@@ -119,7 +119,35 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(removes(t)[0]);
 		removes(t)[0]!.click();
 		await settle();
-		expect(document.activeElement).toBe(addChip(t));
+		expect(rows(q, doc)).toEqual([]);
+		expect(document.activeElement).toBe(nameCell(t, 0));
+	});
+
+	it('writes an added row once a cell of it is changed, and drops one left untouched', async () => {
+		const doc = example(q);
+		const t = table(mountEditor(q, doc).target);
+		const drawn = () => t.querySelectorAll('.qm-array-table-row').length;
+		const left = () => new Promise((done) => setTimeout(done));
+		const was = doc.toMarkdown();
+
+		addChip(t).click();
+		await settle();
+		expect(document.activeElement).toBe(nameCell(t, 2));
+		addChip(t).focus();
+		await left();
+		expect(drawn()).toBe(3);
+		(document.activeElement as HTMLElement).blur();
+		await left();
+		await settle();
+		expect(drawn()).toBe(2);
+		expect(doc.toMarkdown()).toBe(was);
+
+		press(nameCell(t, 1), 'Enter');
+		await settle();
+		const leaf = nameCell(t, 2);
+		typeLeaf(leaf, 'Kelly Kerning');
+		expect(rows(q, doc)).toHaveLength(3);
+		expect(nameCell(t, 2)).toBe(leaf);
 	});
 
 	it('goes back up the list on Backspace in an empty row, and on its redo', async () => {
@@ -133,6 +161,24 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(nameCell(t, 1));
 		await undoKey(true);
 		expect(document.activeElement).toBe(nameCell(t, 0));
+	});
+
+	it('takes a row out from a cell by ⌘/Ctrl+Backspace, once the cell has no text before the caret', async () => {
+		const { t, doc, editor } = await three();
+		const chord = { ctrlKey: true, cancelable: true };
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 3 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(3);
+
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 0 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(2);
+		expect(nameText(t, 1)).toBe('Kelly Kerning');
+		expect(document.activeElement).toBe(nameCell(t, 1));
 	});
 
 	it('names a row the focus landed in unmarked after a press, and marked after a key', async () => {
@@ -198,6 +244,7 @@ describe('an array declaring max:', () => {
 
 		addChip(t).click();
 		flushSync();
+		typeLeaf(nameCell(t, 2), 'Kelly Kerning');
 		expect(rows(q, doc)).toHaveLength(3);
 		expect(count(t)).toBe(S.arrayCount(3, 3));
 		expect(addChip(t).disabled).toBe(true);

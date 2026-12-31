@@ -116,8 +116,10 @@ export interface VisualStrings
 	reviewOff: string;
 
 	// ── Structural undo (the toast a removal raises) ─────────────────────────
-	/** The toast's notice, named for what went: `Authors 2 removed`. */
+	/** The toast's notice, named for what went: `"Logo suite" removed`, `Item 2 removed`. */
 	undoRemoved: (what: string) => string;
+	/** What a removed row is called where it held words: the first of them, in quotes. */
+	undoQuoted: (words: string) => string;
 	/** The same notice where a card went, the word its control's own: `Findings deleted`. */
 	undoDeleted: (what: string) => string;
 	/** Said to a screen reader once a card has moved, its place among the cards from 1. */
@@ -143,6 +145,12 @@ export interface VisualStrings
 	 *  a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
+	/** The tip on a row's drag handle, its keys after it. */
+	arrayMove: string;
+	/** The button in the header of a table wider than its box, which scrolls it on, and at the
+	 *  far end back to its first column. */
+	tableMore: string;
+	tableBack: string;
 	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
 	 *  last: the words say what typing there does. */
 	arrayStanding: string;
@@ -518,6 +526,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewOn: 'On',
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,
+	undoQuoted: (words) => `"${words}"`,
 	undoDeleted: (what) => `${what} deleted`,
 	cardMoved: (card, place, count) => `${card} moved to ${place} of ${count}`,
 	cardJoined: 'Joined to the text before',
@@ -527,6 +536,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
+	arrayMove: 'Drag to move',
+	tableMore: 'More columns',
+	tableBack: 'Back to the first column',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
 	arrayCount: (_, max) => `Up to ${max}`,

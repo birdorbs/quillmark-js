@@ -248,7 +248,8 @@ describe('an array’s default', () => {
 		const lines = field(target, 'Lines');
 		lines.querySelector<HTMLButtonElement>('.qm-add-el')!.click();
 		flushSync();
-		expect(q.reader(doc).get('lines')).toEqual(['First line', '']);
+		typeLeaf([...lines.querySelectorAll<HTMLElement>('.ProseMirror')].at(-1)!, 'Second line');
+		expect(q.reader(doc).get('lines')).toEqual(['First line', 'Second line']);
 
 		const tags = field(target, 'Tags');
 		for (const _ of [0, 1]) {
