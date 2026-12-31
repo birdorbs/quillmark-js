@@ -83,7 +83,6 @@ describe('the vocabulary is the block shapes a pick fills', () => {
 			'code',
 			'table',
 			'equation',
-			'inline-equation',
 			'footnote'
 		]);
 		field.destroy();

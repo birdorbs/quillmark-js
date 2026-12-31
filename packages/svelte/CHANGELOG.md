@@ -106,6 +106,8 @@
 - **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
 - **A footnote's or an equation's box is no longer cut off by the card below it.**
 - **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **Where an equation stands says how it is set.** Alone in its paragraph it is centered, and with text beside it, or first in a list item, it is in the line; it follows as its paragraph is edited, and one undo takes back both. `/` has one **Equation** for the two, found by `inline` and `math` as well, and `slashName` is no longer asked for `inline-equation`. An equation in a document that is opened stays as it was written until its paragraph is edited, and one with a label or a numbering of its own stays centered.
+- **Text can be typed in front of a centered equation.** A press to its left or the left arrow puts the caret there, where both went to the text after it or above it.
 - **The `/` menu has no Subheading.** `## ` types one, and the format bar's style menu sets one. `slashName` still answers for `subheading`, which names it there.
 - **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
 - **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.
