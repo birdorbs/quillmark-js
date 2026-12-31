@@ -144,10 +144,8 @@
 		bodyEnabled,
 		provenanceMap,
 		resolvedByCardIndex,
-		ghostDefault,
 		titleText,
 		bodyInvitation,
-		resolveBodyGhost,
 		NO_RESOLVED_ROWS,
 		type CardModel,
 		type ResolvedCardRows
@@ -2179,7 +2177,6 @@
 	): CardModel {
 		const sections = cardSchema ? titleFirst(cardSections(cardSchema)) : [];
 		const hasBody = bodyEnabled(cardSchema);
-		const bodyDefault = titleText(ghostDefault(rows.body ?? undefined)) || undefined;
 		return {
 			id,
 			isDocument,
@@ -2194,20 +2191,15 @@
 			provenance: provenanceMap(rows),
 			sections,
 			hasBody,
-			// The body ghosts its resolved `default:` exactly as a scalar does, and falls
-			// back to an invitation where a scalar shows nothing: an empty body is a
-			// surface to write on where an empty control is a value not yet given. The
+			// A body has no `default:`, and invites where an empty control shows nothing: it is a
+			// surface to write on, where a control is a value not yet given. The
 			// hook is pure by contract, so its answer is kept nowhere — a ghost holds
 			// still across a re-derive because the function does.
 			bodyGhost: hasBody
-				? resolveBodyGhost(
-						bodyDefault,
-						merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
-							bodyInvitation(cardSchema?.body?.description),
-						merged.bodyGhost
-					)
-				: undefined,
-			bodyGhostInvites: hasBody && !bodyDefault
+				? (merged.bodyPlaceholder?.({ cardId: id, kind, isDocument }) ??
+						bodyInvitation(cardSchema?.body?.description)) ||
+					merged.bodyGhost
+				: undefined
 		};
 	}
 
@@ -2266,6 +2258,10 @@
 		drafts.size
 			? { ...standing, document: drafted(standing.document), cards: standing.cards.map(drafted) }
 			: standing
+	);
+	/** The document's body ends the page: a quill with no kinds stands no add under it. */
+	const bodyLast = $derived(
+		model.document.hasBody && !kinds.length && !model.cards.length && !model.tips.length
 	);
 
 	// ── What a reference can name, published to the prose leaves (`paper.ts`) ──
@@ -3079,7 +3075,7 @@
 	ondrop={refuseFiles}
 >
 	<!-- `document` and the document's tips, which are its margin note. -->
-	<div class="qm-primary">
+	<div class={['qm-primary', { 'qm-primary-last': bodyLast }]}>
 		<Card
 			bind:this={documentCard}
 			card={model.document}
@@ -3095,6 +3091,7 @@
 			onChange={proseChanged}
 			{onError}
 			{leaves}
+			last={bodyLast}
 		/>
 
 		<!-- A fixed slot after `document`, ahead of the cards, so document-level guidance
@@ -3318,7 +3315,7 @@
 		bottom: var(--_qm-space-3);
 		z-index: 3;
 		display: flex;
-		flex: var(--toast-room, 0 0 0);
+		flex: var(--tail-room, 0 0 0);
 		justify-content: center;
 		align-items: flex-end;
 		margin-top: calc(-1 * var(--_qm-space-5));
@@ -3401,7 +3398,7 @@
 		/* The tail is the toast's slot, not padding: a sticky box stops at its scroller's
 		   padding, and a slot ending above the pane's foot would hold its toast there. */
 		padding-block-end: 0;
-		--toast-room: 1 0 var(--_qm-tail);
+		--tail-room: 1 0 var(--_qm-tail);
 		--title-hold: sticky;
 	}
 	/* The page's tone is handed down to a card's title, which rides over what scrolls under
@@ -3412,8 +3409,22 @@
 		isolation: isolate;
 		background: inherit;
 	}
+	/* An open panel hangs over the card after its own, and under what the root floats. */
+	:is(.qm-primary, .qm-card-slot):has(:global(.qm-island-panel:not([hidden]))),
+	:global(:where(.qm-editor > [data-bits-floating-content-wrapper] > *)) {
+		z-index: 1;
+	}
 	.qm-primary {
 		padding-block-start: var(--_qm-space-5);
+	}
+	/* The pane's tail is the body's to click into, so the toast's slot takes none of it. */
+	.qm-primary-last {
+		display: flex;
+		flex-direction: column;
+		flex: 1 0 auto;
+	}
+	.qm-primary-last ~ .qm-toast-slot {
+		flex: 0 0 0;
 	}
 	.qm-card-slot {
 		display: flex;

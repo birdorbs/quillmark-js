@@ -270,10 +270,6 @@ export interface CreateFieldOpts {
 	/** The schema's `max:` on the field: a character count no edit takes the leaf past
 	 *  (`cap.ts`). */
 	cap?: TextCap;
-	/** The placeholder goes at the leaf's first edit: the edit answers the leaf, and
-	 * emptied it holds an empty answer, which prints empty. Absent, the placeholder
-	 * returns whenever the leaf is empty. */
-	placeholderUntilEdit?: boolean;
 	/** An edit leaving the leaf empty removes the field: an optional cell (`t?`), whose
 	 * unanswered `none` is what the empty leaf draws and an empty answer would hide. */
 	emptyUnsets?: boolean;
@@ -1054,7 +1050,6 @@ export function createField(opts: CreateFieldOpts): FieldController {
 				// given one later; the plugin draws nothing while the text is empty.
 				placeholder: () => placeholderText,
 				placeholderInvites: () => placeholderInvites,
-				placeholderUntilEdit: opts.placeholderUntilEdit,
 				cap: opts.cap,
 				afterHistory: [
 					...(kinds ? [kindPlugin(kindHost!, opts.onKinds!)] : []),
@@ -1624,8 +1619,6 @@ export function proseLeafPlugins(
 		placeholder?: () => string | undefined;
 		/** {@link CreateFieldOpts.placeholderInvites}, read live as the placeholder is. */
 		placeholderInvites?: () => boolean;
-		/** {@link CreateFieldOpts.placeholderUntilEdit}. */
-		placeholderUntilEdit?: boolean;
 		/** {@link CreateFieldOpts.cap}. Ahead of every other paste handler, which a paste
 		 *  it cuts never reaches. */
 		cap?: TextCap;
@@ -1752,33 +1745,27 @@ function pastAtomPlugin(): Plugin {
 /**
  * The empty leaf's ghost: a node decoration stamps the sole empty textblock with a class and the
  * ghost text, which `prose.css` draws from the attribute, so the text never enters the document or
- * a `pmToContent` export. Under `placeholderUntilEdit` it is stamped only until the state's first
- * edit. An inline leaf's ghost keeps to one line (`qm-prose-placeholder-line`), and an invitation is
- * marked as one (`qm-prose-placeholder-invite`), which the slash hint takes the place of. The text
- * is read per decoration pass, so moving the ghost is a re-render.
+ * a `pmToContent` export. An empty code block draws its own box and takes none. An inline leaf's
+ * ghost keeps to one line (`qm-prose-placeholder-line`), and an invitation is marked as one
+ * (`qm-prose-placeholder-invite`), which the slash hint takes the place of. The text is read per
+ * decoration pass, so moving the ghost is a re-render.
  */
 function ghostPlugin(opts: {
 	inline: boolean;
 	placeholder?: () => string | undefined;
 	placeholderInvites?: () => boolean;
-	placeholderUntilEdit?: boolean;
-}): Plugin<boolean> {
-	const key = new PluginKey<boolean>('qm-ghost');
-	return new Plugin<boolean>({
-		key,
-		state: {
-			init: () => false,
-			apply: (tr, edited) => edited || tr.docChanged
-		},
+}): Plugin {
+	return new Plugin({
 		props: {
-			decorations(state) {
-				const edited = key.getState(state);
-				const text = edited && opts.placeholderUntilEdit ? undefined : opts.placeholder?.();
+			decorations({ doc }) {
+				const text = opts.placeholder?.();
 				if (!text) return null;
-				const { doc } = state;
 				const first = doc.firstChild;
 				const empty =
-					doc.childCount === 1 && !!first && first.isTextblock && first.content.size === 0;
+					doc.childCount === 1 &&
+					!!first?.isTextblock &&
+					!first.type.spec.code &&
+					first.content.size === 0;
 				if (!empty) return null;
 				const attrs: Record<string, string> = {
 					class: [
