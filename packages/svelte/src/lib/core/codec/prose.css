@@ -702,20 +702,27 @@ li.ProseMirror-selectednode::after {
 	font-weight: var(--_qm-weight-strong);
 	line-height: var(--_qm-leading-tight);
 }
+/* The hint over an empty heading stands in that heading's line. */
+.ProseMirror .qm-slash-line[data-level] {
+	line-height: var(--_qm-leading-tight);
+}
 .ProseMirror > * + :is(h1, h2, h3, h4, h5, h6) {
 	margin-top: var(--_qm-space-5);
 }
-.ProseMirror h1 {
+.ProseMirror h1,
+.ProseMirror .qm-slash-line[data-level='1'] {
 	/* two steps of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: calc(1.125em * 1.125);
 }
-.ProseMirror h2 {
+.ProseMirror h2,
+.ProseMirror .qm-slash-line[data-level='2'] {
 	/* one step of the scale's ratio over the leaf's size, whichever rung the leaf reads */
 	font-size: 1.125em;
 }
 
 /* Under a card's title, which is smaller than the document's. */
-.qm-card:not(.qm-document) .ProseMirror h1 {
+.qm-card:not(.qm-document) .ProseMirror h1,
+.qm-card:not(.qm-document) .ProseMirror .qm-slash-line[data-level='1'] {
 	font-size: 1.1875em;
 }
 
@@ -745,36 +752,81 @@ li.ProseMirror-selectednode::after {
 	text-overflow: ellipsis;
 }
 
-/* The slash menu's hint (`slash.ts`, `slashHint`), drawn as the ghost is, on the one
-   empty line the caret holds. Only while the leaf has the focus: the decoration follows
-   the selection, which an unfocused leaf keeps. Upright, being chrome about the key
+/* The slash menu's hint (`slash.ts`, `slashHint`), on the one empty line the caret holds: a row
+   of no height after that line, pulled up over it. Only while the leaf has the focus: the widget
+   follows the selection, which an unfocused leaf keeps. Upright, being chrome about the key
    rather than an invitation in the document's voice, so in the chrome's face where a
    body takes a reading one. Never over a ghost that is what
    the field prints, the leaf's own word for the same empty line; an invitation it
    replaces, the caret on the line having taken the invitation up. It comes up once the
-   caret has rested there, a new empty line starting the wait over. */
-.ProseMirror-focused
-	.qm-slash-hint:is(
-		:not(.qm-prose-placeholder),
-		.qm-prose-placeholder-invite
-	)[data-slash-hint]::after {
-	content: attr(data-slash-hint);
-	animation: qm-slash-hint-in var(--_qm-reveal) both;
-	animation-delay: var(--_qm-hint-wait);
+   caret has rested there, a new empty line starting the wait over, and takes no press before.
+
+   The words alone take a press. The row lets one through to the line, and the words stand off the
+   caret, since a tap on the caret is how a phone is asked to paste. */
+.ProseMirror .qm-slash-line {
+	display: none;
+	block-size: 1lh;
+	margin: -1lh 0 0;
+	pointer-events: none;
+	user-select: none;
+}
+.ProseMirror-focused .qm-slash-line {
 	display: block;
-	margin-top: -1lh;
+}
+.ProseMirror .qm-prose-placeholder:not(.qm-prose-placeholder-invite) + .qm-slash-line {
+	display: none;
+}
+.ProseMirror-focused .qm-prose-placeholder-invite:has(+ .qm-slash-line)[data-placeholder]::after {
+	content: none;
+}
+.ProseMirror .qm-slash-hint {
+	display: block;
+	box-sizing: content-box;
+	max-inline-size: calc(100% - var(--_qm-space-2));
+	block-size: 1lh;
+	margin: 0;
+	margin-inline-start: var(--_qm-space-2);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--_qm-ink-label);
+	font: inherit;
+	font-family: var(--_qm-font);
+	font-style: normal;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	color: var(--_qm-ink-label);
-	font-family: var(--_qm-font);
-	font-style: normal;
-	pointer-events: none;
+	cursor: pointer;
+	pointer-events: auto;
+	animation: qm-slash-hint-in var(--_qm-reveal) both;
+	animation-delay: var(--_qm-hint-wait);
+}
+.qm-slash-hint-touch {
+	display: none;
+}
+@media (hover: hover) {
+	.ProseMirror .qm-slash-hint:hover {
+		color: var(--_qm-ink);
+	}
+}
+@media (pointer: coarse) {
+	.qm-slash-hint-key {
+		display: none;
+	}
+	.qm-slash-hint-touch {
+		display: inline;
+	}
+	/* Up to half the gap to the line either side, which is theirs. */
+	.ProseMirror .qm-slash-hint {
+		padding-block: calc(var(--_qm-space-3) / 2);
+		margin-block: calc(var(--_qm-space-3) / -2);
+	}
 }
 
 @keyframes qm-slash-hint-in {
 	from {
 		opacity: 0;
+		visibility: hidden;
 	}
 }
 

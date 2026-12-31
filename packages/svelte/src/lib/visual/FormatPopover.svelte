@@ -12,9 +12,12 @@
  `apply` (field.ts), a by-value leaf's hands the re-encoded value to its parent
  (`ProseValue`). This component never touches the content. The keymap mirror
  (Mod-b/i/u, Mod-Shift-x, Mod-e) lives in the codec's keymap (field.ts); this is
- the pointer affordance for all six marks. Mod-K is this surface's own key, the
+ the pointer affordance for all six marks. Four of them, a menu of the line's style and
+ a button for the rest are the bar; the rest is a second row that button shows, on the
+ side away from the selection, so the first row stays under the pointer. Mod-K is this surface's own key, the
  prompt it raises being this surface's: a document `keydown` the leaf's keymap left
- unclaimed. Over a leaf that holds lists, two more buttons number or bullet every
+ unclaimed. Over a leaf that holds headings, the style menu says what the selected lines
+ are and sets them (the codec's `lineStyle`). Over one that holds lists, two buttons number or bullet every
  selected line, or take the marker off where every one carries it: the codec's
  `toggleList`, whose keys (Mod-Shift-7/8) the leaf's keymap binds. Where the host
  handed the editor a font library, or the selection already sets a family, a picker
@@ -67,10 +70,10 @@
  selection and this surface rises for its keys alone.
 
  The keyboard's way in. Alt-F10 over a selection raises the surface at once and puts
- the focus on its first control, which is the only route to the font picker a keyboard
- has and one more to the buttons its chords already reach. Worked from there, the
- surface keeps the focus: Tab and Shift-Tab walk its controls and wrap, the arrows step
- between buttons, an action leaves the focus where it is so a second can follow, and
+ the focus on its first control, which is the only route to the style menu and the font
+ picker a keyboard has and one more to the buttons its chords already reach. Worked from there, the
+ surface keeps the focus: Tab and Shift-Tab walk its controls and wrap, the side arrows
+ step between them, an action leaves the focus where it is so a second can follow, and
  Escape hands the focus back to the selection with the surface still up. Entered by a
  press instead, the surface is a pointer's and every action returns the focus to the
  text, as before.
@@ -95,9 +98,11 @@
 		carriesMark,
 		formatsNatively,
 		hasMarks,
+		lineStyle,
 		listsAll,
 		markToggle,
 		rangeAnchor,
+		setLineStyle,
 		toggleList,
 		type RangeAnchor,
 		isOffered,
@@ -126,7 +131,13 @@
 	 *  comments do. A mark's string is its name, to assistive tech and in its tip
 	 *  (`core/tooltip.ts`); its shortcut is read off the binding, drawn in the tip and
 	 *  stated as `aria-keyshortcuts`, so the name is never the chord too. */
-	const MARKS: { name: string; icon: IconName; label: string; keys: string }[] = $derived([
+	interface Mark {
+		name: string;
+		icon: IconName;
+		label: string;
+		keys: string;
+	}
+	const MARKS: Mark[] = $derived([
 		{ name: 'strong', icon: 'bold', label: t.strings.formatBold, keys: FIELD_KEYS.bold },
 		{ name: 'em', icon: 'italic', label: t.strings.formatEmphasis, keys: FIELD_KEYS.italic },
 		{
@@ -135,14 +146,16 @@
 			label: t.strings.formatUnderline,
 			keys: FIELD_KEYS.underline
 		},
+		{ name: 'link', icon: 'link', label: t.strings.formatLink, keys: FIELD_KEYS.link }
+	]);
+	const MORE_MARKS: Mark[] = $derived([
 		{
 			name: 'strike',
 			icon: 'strikethrough',
 			label: t.strings.formatStrikethrough,
 			keys: FIELD_KEYS.strike
 		},
-		{ name: 'code', icon: 'code', label: t.strings.formatCode, keys: FIELD_KEYS.code },
-		{ name: 'link', icon: 'link', label: t.strings.formatLink, keys: FIELD_KEYS.link }
+		{ name: 'code', icon: 'code', label: t.strings.formatCode, keys: FIELD_KEYS.code }
 	]);
 
 	const LISTS: { ordered: boolean; icon: IconName; label: string; keys: string }[] = $derived([
@@ -164,6 +177,11 @@
 	/** The buttons whose formatting the whole selection carries, by their icon. One carried
 	 *  in part is not among them: a press puts it on the rest. */
 	let pressed = $state<readonly IconName[]>([]);
+	/** The rest of the bar is showing. */
+	let more = $state(false);
+	/** The level the selection's lines are at, `0` for text, `null` for several, and
+	 *  `undefined` where they take none. */
+	let style = $state<number | null | undefined>();
 	/** Whether the leaf under the selection holds lists: a body does, a one-line field
 	 *  and a table cell do not. */
 	let listable = $state(false);
@@ -179,8 +197,12 @@
 	const familyOptions = $derived(
 		family && !families.includes(family) ? [...families, family] : families
 	);
-	/** The picker's value over a selection setting several families: no family's. */
+	/** A picker's value over a selection of several: no choice's. */
 	const MIXED = '\u0000';
+	/** Something only the second row shows is on the selection, which the button for it says. */
+	const moreCarried = $derived(
+		family !== '' || [...MORE_MARKS, ...LISTS].some((b) => pressed.includes(b.icon))
+	);
 	/** The view the surface rose over. The picker takes the focus, and a cell view
 	 *  without it is no longer the leaf's `focusedView`. */
 	let surfaceView: EditorView | undefined;
@@ -286,10 +308,13 @@
 	function readState({ state }: EditorView): void {
 		const { marks } = state.schema;
 		pressed = [
-			...MARKS.filter((m) => marks[m.name] && carriesMark(state, marks[m.name])),
+			...[...MARKS, ...MORE_MARKS].filter(
+				(m) => marks[m.name] && carriesMark(state, marks[m.name])
+			),
 			...LISTS.filter((l) => listsAll(state, l.ordered))
 		].map((b) => b.icon);
 		family = familyInSelection(state);
+		style = lineStyle(state);
 	}
 
 	/** Whitespace alone is a selection the pointer makes by accident, at the end of a
@@ -363,6 +388,7 @@
 	$effect(() => {
 		if (!open) {
 			linkPromptOpen = false;
+			more = false;
 			keyed = false;
 			entering = false;
 		}
@@ -416,15 +442,15 @@
 		const all = stops();
 		const at = all.indexOf(e.target as HTMLElement);
 		if (at < 0) return;
-		const onButton = e.target instanceof HTMLButtonElement;
+		const typed = e.target instanceof HTMLInputElement;
 		const step =
 			e.key === 'Tab'
 				? e.shiftKey
 					? -1
 					: 1
-				: onButton && e.key === 'ArrowRight'
+				: !typed && e.key === 'ArrowRight'
 					? 1
-					: onButton && e.key === 'ArrowLeft'
+					: !typed && e.key === 'ArrowLeft'
 						? -1
 						: 0;
 		if (!step || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -478,6 +504,13 @@
 		const view = actedOn();
 		if (!view) return;
 		setFamily(name)(view.state, view.dispatch);
+		settle(view);
+	}
+
+	function pickStyle(level: number): void {
+		const view = actedOn();
+		if (!view) return;
+		setLineStyle(level)(view.state, view.dispatch);
 		settle(view);
 	}
 
@@ -575,6 +608,22 @@
 	onpointerupcapture={onPointerUp}
 	onpointercancelcapture={onPointerUp}
 />
+
+{#snippet markButtons(marks: Mark[])}
+	{#each marks as m (m.name)}
+		<button
+			type="button"
+			class="qm-icon-btn qm-mark-btn qm-focus-ring"
+			data-qm-tip={m.label}
+			data-qm-tip-keys={keycap(m.keys)}
+			aria-label={m.label}
+			aria-keyshortcuts={keyshortcut(m.keys)}
+			aria-pressed={pressed.includes(m.icon)}
+			onmousedown={keepFocus}
+			onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
+		>
+	{/each}
+{/snippet}
 
 <Popover.Root bind:open>
 	<Popover.Portal to={portalTarget}>
@@ -686,51 +735,76 @@
 								aria-label={t.strings.formatGroup}
 								aria-keyshortcuts={keyshortcut(FIELD_KEYS.formatBar)}
 							>
-								{#each MARKS as m (m.name)}
+								<div class="qm-format-row">
+									{#if style !== undefined}
+										<select
+											class="qm-format-select qm-focus-ring"
+											aria-label={t.strings.formatStyle}
+											value={style ?? MIXED}
+											onchange={(e) => pickStyle(Number(e.currentTarget.value))}
+										>
+											{#if style === null}
+												<option value={MIXED} disabled hidden>{t.strings.formatStyleMixed}</option>
+											{:else if style > 2}
+												<option value={style} disabled hidden
+													>{t.strings.formatHeadingLevel(style)}</option
+												>
+											{/if}
+											<option value={0}>{t.strings.formatText}</option>
+											<option value={1}>{t.strings.slashName('heading')}</option>
+											<option value={2}>{t.strings.slashName('subheading')}</option>
+										</select>
+										<span class="qm-format-divider" aria-hidden="true"></span>
+									{/if}
+									{@render markButtons(MARKS)}
+									<span class="qm-format-divider" aria-hidden="true"></span>
 									<button
 										type="button"
-										class="qm-icon-btn qm-mark-btn qm-focus-ring"
-										data-qm-tip={m.label}
-										data-qm-tip-keys={keycap(m.keys)}
-										aria-label={m.label}
-										aria-keyshortcuts={keyshortcut(m.keys)}
-										aria-pressed={pressed.includes(m.icon)}
+										class={['qm-icon-btn qm-mark-btn qm-focus-ring', { carried: moreCarried }]}
+										data-qm-tip={t.strings.formatMore}
+										aria-label={t.strings.formatMore}
+										aria-expanded={more}
 										onmousedown={keepFocus}
-										onclick={() => toggle(m.name)}><Icon name={m.icon} /></button
+										onclick={() => (more = !more)}><Icon name="ellipsis" /></button
 									>
-								{/each}
-								{#if listable}
-									<span class="qm-format-divider" aria-hidden="true"></span>
-									{#each LISTS as l (l.icon)}
-										<button
-											type="button"
-											class="qm-icon-btn qm-mark-btn qm-focus-ring"
-											data-qm-tip={l.label}
-											data-qm-tip-keys={keycap(l.keys)}
-											aria-label={l.label}
-											aria-keyshortcuts={keyshortcut(l.keys)}
-											aria-pressed={pressed.includes(l.icon)}
-											onmousedown={keepFocus}
-											onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
-										>
-									{/each}
-								{/if}
-								{#if fontable}
-									<span class="qm-format-divider" aria-hidden="true"></span>
-									<select
-										class="qm-font-select qm-focus-ring"
-										aria-label={t.strings.formatFont}
-										value={family ?? MIXED}
-										onchange={(e) => pickFamily(e.currentTarget.value)}
-									>
-										{#if family === null}
-											<option value={MIXED} disabled hidden>{t.strings.fontMixed}</option>
+								</div>
+								{#if more}
+									<div class="qm-format-row">
+										{@render markButtons(MORE_MARKS)}
+										{#if listable}
+											<span class="qm-format-divider" aria-hidden="true"></span>
+											{#each LISTS as l (l.icon)}
+												<button
+													type="button"
+													class="qm-icon-btn qm-mark-btn qm-focus-ring"
+													data-qm-tip={l.label}
+													data-qm-tip-keys={keycap(l.keys)}
+													aria-label={l.label}
+													aria-keyshortcuts={keyshortcut(l.keys)}
+													aria-pressed={pressed.includes(l.icon)}
+													onmousedown={keepFocus}
+													onclick={() => toggleLines(l.ordered)}><Icon name={l.icon} /></button
+												>
+											{/each}
 										{/if}
-										<option value="">{t.strings.fontDefault}</option>
-										{#each familyOptions as name (name)}
-											<option value={name}>{fontLabels[name] ?? name}</option>
-										{/each}
-									</select>
+										{#if fontable}
+											<span class="qm-format-divider" aria-hidden="true"></span>
+											<select
+												class="qm-format-select qm-font-select qm-focus-ring"
+												aria-label={t.strings.formatFont}
+												value={family ?? MIXED}
+												onchange={(e) => pickFamily(e.currentTarget.value)}
+											>
+												{#if family === null}
+													<option value={MIXED} disabled hidden>{t.strings.fontMixed}</option>
+												{/if}
+												<option value="">{t.strings.fontDefault}</option>
+												{#each familyOptions as name (name)}
+													<option value={name}>{fontLabels[name] ?? name}</option>
+												{/each}
+											</select>
+										{/if}
+									</div>
 								{/if}
 							</div>
 						{/if}
@@ -755,8 +829,19 @@
 		max-width: var(--bits-popover-content-available-width);
 		padding: var(--_qm-space);
 	}
-	/* Wider than the pane, the row scrolls under the finger, the font picker its last. */
+	/* As wide as its first row, and the second on the side away from the selection, so the first
+	   row stays where it was pressed. */
 	.qm-format-buttons {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: var(--_qm-space);
+		min-width: 0;
+	}
+	.qm-format-popover[data-side='bottom'] .qm-format-buttons {
+		flex-direction: column;
+	}
+	/* Wider than the pane, a row scrolls under the finger. */
+	.qm-format-row {
 		display: flex;
 		gap: var(--_qm-space-half);
 		min-width: 0;
@@ -766,7 +851,7 @@
 		overscroll-behavior-x: contain;
 		scrollbar-width: none;
 	}
-	.qm-format-buttons > :global(*) {
+	.qm-format-row > :global(*) {
 		flex-shrink: 0;
 	}
 	/* Chrome, type, target floor, hover fill and disabled recede come from
@@ -782,12 +867,15 @@
 		padding: var(--_qm-space) var(--_qm-space-2);
 		color: var(--_qm-ink);
 	}
-	.qm-mark-btn[aria-pressed='true'] {
+	.qm-mark-btn:is([aria-pressed='true'], .carried) {
 		background: var(--_qm-accent-tint);
 		color: var(--_qm-accent);
 	}
+	.qm-mark-btn[aria-expanded='true']:not(.carried) {
+		background: var(--_qm-surface-hover);
+	}
 	/* The link input's box, a pick rather than a typed value. */
-	.qm-font-select {
+	.qm-format-select {
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		padding: var(--_qm-inset-control);
@@ -796,6 +884,11 @@
 		background: var(--_qm-surface-well);
 		color: var(--_qm-ink);
 		max-width: 12rem;
+	}
+	/* The room the row has left, and a name's start at least. */
+	.qm-font-select {
+		flex: 1 1 0;
+		min-width: 8rem;
 	}
 	/* Stretched, so the prompt's buttons stand the input's box line and the face is one
 	   row height rather than a box between two shorter buttons. */
