@@ -50,8 +50,6 @@ describe('normalizeHref', () => {
 	});
 
 	it('refuses a scheme the mark would draw inert, which is nothing to apply', () => {
-		// `setLink` declines an empty href, so the refusal lands at the prompt's own
-		// exit rather than storing a link that renders as plain text.
 		for (const href of [
 			'javascript:alert(1)',
 			'JavaScript:alert(1)',
@@ -62,6 +60,19 @@ describe('normalizeHref', () => {
 			'blob:https://x.com/uuid'
 		])
 			expect(normalizeHref(href)).toBe('');
+	});
+
+	it('refuses what is no address', () => {
+		for (const typed of [
+			'birdorbs example',
+			'birdorbs',
+			'https://birdorbs example',
+			'see birdorbs.com'
+		])
+			expect(normalizeHref(typed)).toBe('');
+		for (const href of ['https://intranet/x', '/terms', '#notes'])
+			expect(normalizeHref(href)).toBe(href);
+		expect(normalizeHref('billing@birdorbs.example')).toBe('mailto:billing@birdorbs.example');
 	});
 
 	it('keeps a host that carries a port, which spells a scheme and is not one', () => {

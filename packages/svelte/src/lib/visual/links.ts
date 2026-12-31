@@ -21,6 +21,13 @@ const ADDRESS = /^[^\s/@]+@[^\s/@]+$/;
  *  follows the colon is digits, and no scheme the mark renders takes a port. */
 const HOST_PORT = /^[a-z0-9.-]+:\d+([/?#]|$)/i;
 
+/** Whether `href` reaches somewhere: one the browser can read, and a host with a dot in it where
+ *  the address was typed without its scheme, so a word or two is no address. */
+function plausible(href: string, bare: boolean): boolean {
+	const host = URL.canParse(href) ? new URL(href).hostname : undefined;
+	return host !== undefined && (!bare || host === 'localhost' || /[^.]\.[^.]/.test(host));
+}
+
 /**
  * The href a typed value stands for. A value with no scheme names a host, and
  * stored verbatim it is a relative href resolving against whatever page the editor
@@ -35,17 +42,18 @@ const HOST_PORT = /^[a-z0-9.-]+:\d+([/?#]|$)/i;
  * colon followed by a port is a host with a port, so it takes the host prefix rather
  * than the refusal a scheme nothing renders gets.
  *
- * `''` for a blank value and for a scheme the mark renders inert, both being nothing
- * to apply: `setLink` declines an empty href, so the refusal lands at the prompt's
- * own exit rather than storing a link that draws as plain text.
+ * `''` for a blank value, for a scheme the mark renders inert and for a value that is no
+ * address: nothing to apply, which the prompt refuses with what was typed still in it.
  */
 export function normalizeHref(raw: string): string {
 	const value = storableUrl(raw.trim());
 	if (!value) return '';
 	if (!rendersHref(value) && !HOST_PORT.test(value)) return '';
-	if (SCHEME.test(value) && rendersHref(value)) return value;
 	if (ROOTED.test(value)) return value;
-	return ADDRESS.test(value) ? `mailto:${value}` : `https://${value}`;
+	const schemed = SCHEME.test(value) && rendersHref(value);
+	if (!schemed && ADDRESS.test(value)) return `mailto:${value}`;
+	const href = schemed ? value : `https://${value}`;
+	return plausible(href, !schemed && !HOST_PORT.test(value)) ? href : '';
 }
 
 /**

@@ -322,6 +322,8 @@ export interface VisualStrings
 	/** Drawn only where the selection carries a link. */
 	linkRemove: string;
 	linkCancel: string;
+	/** Under the prompt, over an address nothing can be reached at. */
+	linkRefused: string;
 
 	// ── Tips card ─────────────────────────────────────────────────────────────
 	tipsLabel: string;
@@ -605,6 +607,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	linkApply: 'Apply',
 	linkRemove: 'Remove',
 	linkCancel: 'Cancel',
+	linkRefused: 'Check the address.',
 	tipsLabel: 'Editor tips',
 	tipsPrevious: 'Previous tip',
 	tipsNext: 'Next tip',

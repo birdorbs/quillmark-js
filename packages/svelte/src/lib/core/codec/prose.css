@@ -40,12 +40,17 @@
 	background: var(--_qm-accent-tint);
 	pointer-events: none;
 }
+/* The words a prompt over the text is about, the focus being in the prompt. */
+.ProseMirror .qm-held-selection {
+	background: var(--_qm-accent-tint);
+}
 /* A rule is a hairline, with no ground of its own to tint. */
 .ProseMirror:focus-within hr.ProseMirror-selectednode {
 	box-shadow: 0 0 0 var(--_qm-space) var(--_qm-accent-tint);
 }
 @media (forced-colors: active) {
-	.ProseMirror-selectednode {
+	.ProseMirror-selectednode,
+	.ProseMirror .qm-held-selection {
 		outline: var(--_qm-border-width) solid Highlight;
 	}
 }
