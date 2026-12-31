@@ -698,7 +698,7 @@
 							onclick={toggle}
 						>
 							<Icon name={follows ? 'calendar-check' : 'calendar'} /><span
-								class="qm-date-today-word">{t.strings.dateToday}</span
+								>{t.strings.dateToday}</span
 							>
 						</button>
 					{/if}
@@ -712,7 +712,7 @@
 	/* A primitive renders its own element, which a scoped selector cannot reach:
 	 styled through the wrapper with `:global`. */
 	/* The container is the field's own box: half a phone's line holds a date and the toggle's
-	   glyph, and not its word, which stays its name. */
+	   word, and not its glyph too. The word is what stays, a calendar alone being what opens one. */
 	.qm-date-wrap {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -723,20 +723,19 @@
 		container-type: normal;
 	}
 	@container (max-width: 13rem) {
-		.qm-date-today-word {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+		.qm-date-today > :global(svg) {
+			display: none;
 		}
 	}
-	:global(.qm-object-bare) .qm-date-today-word {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
+	/* Narrower still, as beside another field in a section on a phone, the word would touch the
+	   year. */
+	@container (max-width: 10.75rem) {
+		.qm-date-today {
+			display: none;
+		}
+	}
+	:global(.qm-object-bare) .qm-date-today > :global(svg) {
+		display: none;
 	}
 	/* The time wraps whole, never between its hour and its minutes. Wrapped, it starts under the
 	   date, so the gap between the two is the date's. */
