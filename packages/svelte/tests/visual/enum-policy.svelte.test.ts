@@ -6,7 +6,14 @@ import type { Addr, Document, Quill } from '@quillmark/wasm';
 import type { VisualEditorProps } from '$lib/visual/props';
 import { humanize } from '$lib/visual/structure';
 import { cut, quillFromYaml } from '../helpers/fixtures.js';
-import { field, mountEditor, openGroup, openList, unmountAll } from '../helpers/surface.svelte.js';
+import {
+	field,
+	mountEditor,
+	openGroup,
+	openList,
+	pick,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 
 const q = cut(['status'], ['section']);
 
@@ -22,16 +29,12 @@ function open(props: Partial<VisualEditorProps> = {}, seed?: (q: Quill, doc: Doc
 	return mountEditor(q, doc, props).target;
 }
 
-/** The members the open list draws, in order, each with whether it is offered.
- *  The unset sentinel is dropped: it is the clear-to-default affordance, exempt from
- *  policy. */
+/** The members the open list draws, in order, each with whether it is offered. */
 function options(target: HTMLElement): { text: string; disabled: boolean }[] {
-	return [...target.querySelectorAll<HTMLElement>('.qm-select-item')]
-		.filter((el) => !el.classList.contains('qm-select-unset'))
-		.map((el) => ({
-			text: el.dataset.value ?? '',
-			disabled: el.hasAttribute('data-disabled')
-		}));
+	return [...target.querySelectorAll<HTMLElement>('.qm-select-item')].map((el) => ({
+		text: el.dataset.value ?? '',
+		disabled: el.hasAttribute('data-disabled')
+	}));
 }
 
 const texts = (target: HTMLElement) => options(target).map((o) => o.text);
@@ -52,7 +55,7 @@ describe("enumDisallowed: 'disable'", () => {
 });
 
 describe("enumDisallowed: 'hide'", () => {
-	it('draws the authored value anyway, disabled, and no other out-of-policy row', () => {
+	it('draws the authored value anyway, to be unselected, and no other out-of-policy row', () => {
 		// Authored before the mount, the way a stored document arrives: the deployment
 		// stopped carrying the stage after this document was written.
 		const target = open({ enumOptionAllowed: allowedStages, enumDisallowed: 'hide' }, (q, doc) =>
@@ -61,13 +64,12 @@ describe("enumDisallowed: 'hide'", () => {
 		const trigger = openList(field(target, 'Status'));
 
 		expect(texts(target)).toEqual(['draft', 'in_review', 'final']);
-		expect(
-			options(target)
-				.filter((o) => o.disabled)
-				.map((o) => o.text)
-		).toEqual(['final']);
+		expect(options(target).filter((o) => o.disabled)).toEqual([]);
 		// The closed control says what the document says, under either policy.
 		expect(trigger.textContent).toContain(humanize('final'));
+		pick(field(target, 'Status'), null);
+		openList(field(target, 'Status'));
+		expect(texts(target)).toEqual(['draft', 'in_review']);
 	});
 });
 

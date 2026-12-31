@@ -19,8 +19,7 @@ const q = cut(['distribution', 'handling']);
 
 afterEach(unmountAll);
 
-/** Pick a world by its option text; `null` picks the unset sentinel, which stands where the list
- *  does not offer the default. */
+/** Pick a world by its option text; `null` presses the selected one, which unselects it. */
 const pickWorld = (target: HTMLElement, text: string | null, name = 'Distribution') =>
 	pick(field(target, name), text);
 
@@ -90,9 +89,7 @@ describe('a variant enum field', () => {
 
 	it('clears the discriminant alone, and the whole field when it held nothing else', () => {
 		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc, {
-			enumOptionAllowed: (_addr, value) => value !== 'internal'
-		});
+		const { target } = mountEditor(q, doc);
 
 		// Nothing beside the discriminant: clearing leaves an empty container, which is
 		// an unset field — removed, so the `default:` resolves at render rather than a

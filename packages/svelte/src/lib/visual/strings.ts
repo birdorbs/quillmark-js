@@ -247,11 +247,6 @@ export interface VisualStrings
 	enumChoose: string;
 	/** The tag on the `default:` member's row ({@link EnumField}). */
 	enumUnsetTag: string;
-	/** The row under a stored value that clears it back to a `default:` the list does not let the
-	 *  writer pick. */
-	enumReset: string;
-	/** The same row where no `default:` prints: no `default:`, a blank one, or an `enum?`. */
-	enumClear: string;
 
 	// ── Matrix control ────────────────────────────────────────────────────────
 	/** The count in the matrix's label row: how many of its `total` items are ticked. */
@@ -611,8 +606,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	fieldResetTo: (value) => `Back to ${value}`,
 	enumChoose: 'Choose…',
 	enumUnsetTag: 'Default',
-	enumReset: 'Reset',
-	enumClear: 'Clear',
 	matrixHeld: (held) => `${held} selected`,
 	matrixAdd: (list) => (list ? `Add to ${list}` : 'Add'),
 	matrixItemTitle: (list, index) => `${list ? `${list} item` : 'Item'} ${index}`,

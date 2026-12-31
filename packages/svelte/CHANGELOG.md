@@ -11,6 +11,7 @@
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
 - **A file rendered under an open review is the page the preview shows.** `Workspace.render` gives the page with every open proposal taken while `state.review` is `shown`, where it gave the document without them, so a download or a print matches the preview. The document still holds no proposal until it is accepted: save and share from the document.
 - **Dismiss reads "Reject"**, on the answer card and in the list of shortcuts. The action is still `dismiss` in `onReview`, `answerReview` and `REVIEW_KEYS`, and the string keys `reviewDismiss` and `shortcutReviewDismiss` keep their names. A bar of your own that says "Dismiss all" now parts from the card.
+- **The strings `enumReset` and `enumClear` are gone**, with the row they named. Delete them from your `strings`.
 - **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
@@ -40,7 +41,7 @@
 - **Undo after a typed marker made a list, a heading or a quote leaves the marker**, `- ` as typed, where it took the characters too.
 - **The bars that add a row or a column to a table in a body show a +**, where a phone drew them like scrollbars.
 - **Enter on a blank line of a list adds no other**, in the middle of the list as at its end.
-- **A choice whose list marks a default has no Reset row.** Picking the default is the way back to it.
+- **A press on a choice's selected option unselects it**, back to the default or to none, and the list has no Reset or Clear row. A selected option the host's policy refuses is no longer greyed, so it can be unselected.
 - **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.

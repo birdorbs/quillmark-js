@@ -749,8 +749,8 @@ export function variantCells(
 }
 
 /**
- * The container a discriminant pick commits, and the discriminant cell alone the unset
- * sentinel clears: sibling cells are **kept** either way, since the boundary carries an
+ * The container a discriminant pick commits, and the discriminant cell alone that
+ * unselecting it clears: sibling cells are **kept** either way, since the boundary carries an
  * answer its world does not select rather than dropping it (INVARIANTS
  * §Enums). A container left holding nothing is an unset field, which commits
  * `undefined`.

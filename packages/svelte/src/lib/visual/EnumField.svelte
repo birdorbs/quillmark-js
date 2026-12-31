@@ -3,9 +3,8 @@
  the members, one row each, the current one checked and the `default:`'s tagged.
  Unset, the trigger ghosts the default (muted, shown-never-written) and the default's
  row carries the check, since that is what prints; picking it writes it, so "commit
- the default" stays expressible as genuine intent, and is the way back to it. Where no
- row is, a written value has a last row under a divider, the unset sentinel: it commits
- nothing, clearing to nothing, or to a default the consumer's policy keeps from a pick.
+ the default" stays expressible as genuine intent. A press on the selected row unselects it,
+ which clears the field back to the default, or to nothing where none prints.
 
  A member draws humanized, as a field's key does (`net_30` → `Net 30`): the schema
  carries no title for one, and the stored value is a key rather than words. The value
@@ -50,7 +49,7 @@
 		describedBy?: string;
 		onCommit: (v: string | undefined) => void;
 		/** Consumer policy: `false` marks an option unavailable, so it can't be picked.
-		 * The unset sentinel is exempt: clear-to-default always works. */
+		 * The selected option is exempt, a press on it unselecting it alone. */
 		optionAllowed?: (value: string) => boolean;
 		/** How a refused option draws: greyed and unpickable, or left out of the list. */
 		enumDisallowed?: 'hide' | 'disable';
@@ -75,9 +74,8 @@
 		proposing = false
 	}: Props = $props();
 
-	// The sentinel's option value: a namespaced marker that no schema-authored
-	// enum member would ever be (`values` are classification markings, seal ids, and
-	// the like), so it never collides with a real option.
+	/** What the primitive holds while the field is unset: no option, and not the `''` a written
+	 *  blank holds. */
 	const UNSET = '__qm_unset__';
 	/** What the primitive holds while a proposal stands: no option, so every pick changes it. */
 	const PROPOSED = '__qm_proposed__';
@@ -94,12 +92,6 @@
 	 *  `none`: it draws at the default rung (theme.css). */
 	const ghostsMember = $derived(!optional && !!fallback);
 	const ghostText = $derived(optional ? t.strings.optionalGhost : named(fallback));
-	/** A row of the list gives the default back. */
-	const defaultOffered = $derived(
-		ghostsMember && values.includes(fallback!) && optionAllowed?.(fallback!) !== false
-	);
-	/** The sentinel's row says where it goes: back to the default, or to nothing. */
-	const reset = $derived(ghostsMember ? t.strings.enumReset : t.strings.enumClear);
 	/** The member the list checks: the pick, or the default that prints while unset. */
 	const checked = $derived(unset ? (ghostsMember ? fallback : undefined) : local);
 	/** A written blank with no name of its own draws words, and no value. */
@@ -119,23 +111,21 @@
 	const portalTarget = $derived(wrapEl?.closest<HTMLElement>('[data-qm-root]') ?? undefined);
 
 	const listId = $props.id();
+	let open = $state(false);
 </script>
 
 <span class="qm-select-wrap" bind:this={wrapEl}>
-	<!-- `allowDeselect={false}`: the unset sentinel is the clear-to-default
-	 affordance, so the primitive's own deselect must stay off. It reports a
-	 deselect as `''`, the boundary's blank: a written value, where the sentinel's
-	 clear is an absence. -->
 	<Select.Root
 		type="single"
-		allowDeselect={false}
+		allowDeselect
+		bind:open
 		value={proposing ? PROPOSED : local}
 		onValueChange={(v) => {
 			if (v == null || v === PROPOSED) return;
-			local = v;
-			// Sentinel → unset (parent `removeField`, default renders); any real pick
-			// (incl. the default value) → a genuine write.
-			onCommit(v === UNSET ? undefined : v);
+			// The primitive reports an unselecting as `''`, and leaves the list open on it.
+			local = v || UNSET;
+			open = false;
+			onCommit(v || undefined);
 		}}
 	>
 		<!-- `combobox`, where the primitive leaves a button: a button's name is its label alone, so
@@ -186,7 +176,7 @@
 									class="qm-menu-item qm-select-item"
 									value={v}
 									label={named(v)}
-									disabled={!allowed}
+									disabled={!allowed && (proposing || v !== local)}
 									data-checked={v === checked ? '' : undefined}
 								>
 									<span class="qm-select-check" aria-hidden="true">
@@ -199,18 +189,6 @@
 								</Select.Item>
 							{/if}
 						{/each}
-						<!-- Unset, the list's check already stands where the sentinel would land. -->
-						{#if !unset && !defaultOffered}
-							<div class="qm-select-divider" aria-hidden="true"></div>
-							<Select.Item
-								class="qm-menu-item qm-select-item qm-select-unset"
-								value={UNSET}
-								label={reset}
-							>
-								<span class="qm-select-check" aria-hidden="true"></span>
-								<span class="qm-select-ghost">{reset}</span>
-							</Select.Item>
-						{/if}
 					</Select.Viewport>
 				</div>
 			</Select.Content>
@@ -294,18 +272,10 @@
 		flex: 1;
 		min-width: 0;
 	}
-	.qm-select-divider {
-		height: var(--_qm-border-width);
-		margin: var(--_qm-space) var(--_qm-space-2);
-		background: var(--_qm-border);
-	}
 	/* Consumer policy, for a refused option the list still draws: offered, unpickable. */
 	.qm-select-content :global(.qm-select-item[data-disabled]) {
 		opacity: var(--_qm-opacity-muted);
 		cursor: default;
-	}
-	.qm-select-ghost {
-		color: var(--_qm-ink-label);
 	}
 	/* A step down the size ramp, which is what says this is chrome and the member beside
 	   it is the value. The ink is the label rung, there being none under it to take
