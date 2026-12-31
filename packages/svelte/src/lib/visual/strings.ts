@@ -532,7 +532,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	diagOneLine: 'Enter one line.',
 	diagFormatting: "This field can't have formatting.",
 	diagEntryLeftOut: (key, line) =>
-		`${key ? `Entry ${key} (line ${line})` : `The entry on line ${line}`} is left out. Check its braces and quotes.`,
+		`${key ? `Reference ${key} (line ${line})` : `The reference on line ${line}`} is left out. Check its braces and quotes.`,
 	diagRefused: "This field can't hold that.",
 	diagInside: (cell, message) => `${cell}: ${message}`,
 	diagAnnounced: (issues) => {
@@ -559,7 +559,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	bibliographyForm: 'Form',
 	bibliographyCode: 'BibTeX',
 	bibliographyFormless: "The form can't show maths or commands.",
-	bibliographyUnfinished: "This entry isn't finished.",
+	bibliographyUnfinished: "This reference isn't finished.",
 	bibliographyFields: {
 		title: 'Title',
 		authors: 'Authors (Roe, Ann; Doe, Ben)',
@@ -572,12 +572,12 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 		link: 'Link or DOI',
 		doi: 'DOI'
 	},
-	bibliographyUntitled: 'Give the source a title.',
+	bibliographyUntitled: 'Enter a title.',
 	bibliographyYear: 'Give the year as four digits, or leave it blank.',
 	bibliographyRefused:
-		"This isn't BibTeX. In Google Scholar, choose Cite, then BibTeX. For any other source, use the form.",
+		"Couldn't read that. Fill in the form, or in Google Scholar choose Cite, then BibTeX.",
 	bibliographyHeld: 'Already in the list.',
-	bibliographyCite: 'To cite a source, type @ in the text.',
+	bibliographyCite: 'To cite a reference, type @ in the text.',
 	bibliographyCancel: 'Cancel',
 	bibliographyLabel: 'References',
 	bibliographyDone: 'Done',
