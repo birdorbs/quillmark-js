@@ -30,11 +30,12 @@
 - **A link can be added with nothing selected.** The `/` menu has **Link**, and ⌘K does the same: each asks for an address and puts it in the text as a link.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
 - **The answer card shows a proposal's reason whole**, wrapped inside the card, where it was cut to one line and the rest read on hover. The card stands by its change in an editor of any width.
+- **The answer card's Accept is a tint of the accent** under the card's own ink, where it was the accent solid, which in a dark scheme was the brightest thing on the page. A host's bar steps between changes with `stepReview(dir, { focus: false })`, which moves neither the focus nor the caret.
+- **A floating surface casts a stronger shadow in a dark scheme**, where the one shadow for both schemes did not show.
 - **A proposal in a table is a flat tint.** A cell a proposal changes takes the tint over the whole cell and a row it adds is one band of it, where each cell held a tinted, dashed box of its own. A cell the proposal leaves empty in a row it adds shows nothing.
 - **A record a proposal adds to a list opens.** Its summary opens onto the record it would add, to read and not to write, where a press only selected it.
-- **The answer card steps.** Two arrows go to the change before and the one after while more than one is open, and move neither the focus nor the caret, so a host's bar needs no Previous and Next.
 - **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas`, `reviewReplaces`, `reviewPrevious` and `reviewNext`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
