@@ -3367,13 +3367,13 @@
 		isolation: isolate;
 		background: inherit;
 	}
+	/* An open panel hangs over the card after its own, and under what the root floats. */
+	:is(.qm-primary, .qm-card-slot):has(:global(.qm-island-panel:not([hidden]))),
+	:global(:where(.qm-editor > [data-bits-floating-content-wrapper] > *)) {
+		z-index: 1;
+	}
 	.qm-primary {
 		padding-block-start: var(--_qm-space-5);
-	}
-	.qm-card-slot {
-		display: flex;
-		flex-direction: column;
-		gap: var(--_qm-space-3);
 	}
 	/* The pane's tail is the body's to click into, so the toast's slot takes none of it. */
 	.qm-primary-last {
@@ -3383,6 +3383,11 @@
 	}
 	.qm-primary-last ~ .qm-toast-slot {
 		flex: 0 0 0;
+	}
+	.qm-card-slot {
+		display: flex;
+		flex-direction: column;
+		gap: var(--_qm-space-3);
 	}
 	/* A card proposed new and a card proposed taken out, in the review's one hue: a preview
 	   where the new card would stand, the card's own ground under the tint, and a mark round
