@@ -212,6 +212,7 @@
 		onReviewDrawn,
 		reviewInset = 0,
 		reviewBar,
+		reviewNote,
 		class: className,
 		style
 	}: VisualEditorProps = $props();
@@ -1275,6 +1276,11 @@
 	const reviewKeys = keydownHandler({
 		[REVIEW_KEYS.accept]: () => answerKey('accept'),
 		[REVIEW_KEYS.dismiss]: () => answerKey('dismiss'),
+		[REVIEW_KEYS.acceptAll]: () => {
+			if (repeat || !barHost) return false;
+			answered = reviewing.answer('all', 'accept').length > 0;
+			return answered;
+		},
 		[REVIEW_KEYS.next]: () => {
 			void step(1, inside);
 			return true;
@@ -1295,10 +1301,10 @@
 	let named: ReviewKeyName | undefined;
 	const reviewKeyName = keydownHandler(
 		Object.fromEntries(
-			(['accept', 'dismiss', 'next', 'previous'] as const).map((key) => [
+			(['accept', 'acceptAll', 'dismiss', 'next', 'previous'] as const).map((key) => [
 				REVIEW_KEYS[key],
 				() => {
-					named = key;
+					named = key === 'acceptAll' ? 'accept' : key;
 					return true;
 				}
 			])
@@ -3230,6 +3236,7 @@
 			at={reviewAt}
 			of={drewOrder.length}
 			idle={drewOrder.every((id) => drewOutdated.includes(id))}
+			note={reviewNote}
 			onStep={(dir) => void step(dir, false)}
 			onAll={(action) => answerReview('all', action)}
 		/>
