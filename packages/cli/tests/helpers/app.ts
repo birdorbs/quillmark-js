@@ -79,6 +79,22 @@ export const AIM = inPage(`
 	return document.activeElement === at;
 `);
 
+/** Open the form's sections until one holds a number, and select what it holds. */
+export const AIM_AT_A_NUMBER = inPage(`
+	const number = () =>
+		[...document.querySelectorAll('.qm-pane input[inputmode]')].find((at) => !at.closest('[inert]'));
+	const shut = () => [...document.querySelectorAll('.qm-pane .qm-group-header[aria-expanded="false"]')];
+	await until(() => number() || shut().length);
+	for (const head of shut()) {
+		if (number()) break;
+		head.click();
+		await pause(100);
+	}
+	number()?.focus();
+	number()?.select();
+	return number() !== undefined && document.activeElement === number();
+`);
+
 /** Whether the document's save has landed in the drawer with `text` in it. */
 export const SAVED = (text: string): string =>
 	inPage(`return (await until(() => saved(${JSON.stringify(text)}))) !== null;`);
