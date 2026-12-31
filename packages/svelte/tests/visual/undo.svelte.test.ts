@@ -125,7 +125,7 @@ describe('structural undo', () => {
 		removes()[0].click();
 		flushSync();
 		expect(doc.toMarkdown()).not.toContain('- one');
-		expect(toast(target)?.textContent).toContain('Lines 1 removed');
+		expect(toast(target)?.textContent).toContain('one');
 
 		undoButton(target).click();
 		flushSync();

@@ -165,6 +165,8 @@
 	/** The disclosure glyph, at the size a panel header's own takes: one
 	 *  disclosure figure per surface, so it is one glyph at one size. */
 	const CHEVRON = 16;
+	/** How many characters of a removed row's words name it. */
+	const NAMED = 30;
 	/** The keys that move a record or a table's row and remove it, as `aria-keyshortcuts`. */
 	const ROW_KEYS = 'Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace';
 
@@ -566,6 +568,27 @@
 	}
 	const rowName = (k: number): string | undefined =>
 		label != null ? `${label} ${k + 1}` : undefined;
+	/** What a removal calls the row it took: its own first words, cut to what a toast holds on
+	 *  a line, else its place. */
+	function removedName(k: number): string {
+		const words = [
+			...((control === 'object'
+				? preview(k)
+				: firstShortText({ row: items ?? { type: 'text' } }, { row: arr[k] })) ?? '')
+		];
+		if (!words.length) return t.strings.elementItem(k + 1);
+		const cut =
+			words.length > NAMED
+				? [
+						...words
+							.slice(0, NAMED - 1)
+							.join('')
+							.trimEnd(),
+						'…'
+					]
+				: words;
+		return t.strings.undoQuoted(cut.join(''));
+	}
 	/** A row control's name: its action, and the row, where the row has a name. */
 	const rowAction = (action: string, k: number): string => {
 		const row = rowName(k);
@@ -785,7 +808,7 @@
 		if (fromRemove) focusRemove(ids[k]);
 		const [was, drewn] = [arr, ids.slice()];
 		const dropped = ids[k];
-		const name = rowName(k) ?? t.strings.elementItem(k + 1);
+		const name = removedName(k);
 		const next = ids.filter((_, i) => i !== k);
 		ids = next;
 		drop(dropped);
