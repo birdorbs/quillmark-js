@@ -85,7 +85,10 @@ export interface VisualStrings
 	reviewDismiss: string;
 	/** The answer card's accessible name. */
 	reviewProposal: string;
-	/** The answer card's note on a change whose place no longer holds what its writer read. */
+	/** The answer card's note on a change the reader's own writing meets, by what Accept does to
+	 *  that writing: it writes over it, takes it out, or adds beside it and leaves it. */
+	reviewReplaces: string;
+	reviewRemoves: string;
 	reviewOutdated: string;
 	/** Where the current change stands in the review and what it is to, for a screen reader:
 	 *  `Change 2 of 5, Subtitle`. `name` is the field's label, the body's, or the card's title
@@ -484,6 +487,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
 	reviewProposal: 'Proposed change',
+	reviewReplaces: 'Replaces your edit',
+	reviewRemoves: 'Removes your edit',
 	reviewOutdated: 'Changed since proposed',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
 	reviewCount: (at, of) => `${at} of ${of}`,

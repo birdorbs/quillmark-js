@@ -1468,6 +1468,14 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
+	/** What accepting the current change does to writing of the reader's that meets it, if any. */
+	const reviewMeets = $derived.by(() => {
+		const item = reviewing.items.find((it) => it.id === reviewing.lit);
+		if (!item || !drewOutdated.includes(item.id)) return undefined;
+		if ('insert' in item || 'ahead' in item) return 'keeps';
+		const writes = 'after' in item && item.after != null && item.after !== '';
+		return writes ? 'replaces' : 'removes';
+	});
 	/** Which of the open changes, from 1, is the current one; 0 for none. */
 	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
 	/** Where the current change stands and what it is to, for a screen reader to hear on each
@@ -3153,7 +3161,7 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		outdated={reviewing.lit !== undefined && drewOutdated.includes(reviewing.lit)}
+		meets={reviewMeets}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}

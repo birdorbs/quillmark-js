@@ -95,6 +95,7 @@ describe('a line of words under a proposal', () => {
 		flushSync();
 		await settle();
 		expect(r.drawn.at(-1)?.outdated).toEqual(['sub']);
+		expect(r.target.querySelector('.qm-review-card')?.textContent).toContain(words.reviewReplaces);
 		r.editor.answerReview(['sub'], 'accept');
 		flushSync();
 		expect(text(r.doc.getStored('subtitle'))).toBe('A revised document');
