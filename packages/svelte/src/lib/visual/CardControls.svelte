@@ -23,8 +23,8 @@
 		isLast: boolean;
 		/** The title the card's header shows, which the controls' names carry. */
 		name: string;
-		onMoveUp: () => void;
-		onMoveDown: () => void;
+		onMoveUp: (e: MouseEvent) => void;
+		onMoveDown: (e: MouseEvent) => void;
 		/** `pressed`: by a pointer, not a key. */
 		onDelete: (pressed: boolean) => void;
 	}
@@ -42,7 +42,7 @@
 				aria-label={t.strings.cardAction(t.strings.cardMoveUp, name)}
 				aria-disabled={isFirst || undefined}
 				tabindex={isFirst ? -1 : undefined}
-				onclick={() => isFirst || onMoveUp()}><Icon name="arrow-up" /></button
+				onclick={(e) => isFirst || onMoveUp(e)}><Icon name="arrow-up" /></button
 			>
 			<button
 				type="button"
@@ -51,7 +51,7 @@
 				aria-label={t.strings.cardAction(t.strings.cardMoveDown, name)}
 				aria-disabled={isLast || undefined}
 				tabindex={isLast ? -1 : undefined}
-				onclick={() => isLast || onMoveDown()}><Icon name="arrow-down" /></button
+				onclick={(e) => isLast || onMoveDown(e)}><Icon name="arrow-down" /></button
 			>
 		</div>{/if}
 	<button

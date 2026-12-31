@@ -46,7 +46,7 @@
 		commit: (name: string, value: unknown) => void;
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
-		move: (dir: -1 | 1) => void;
+		move: (dir: -1 | 1, e: MouseEvent) => void;
 		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
@@ -495,8 +495,8 @@
 			{isFirst}
 			{isLast}
 			{name}
-			onMoveUp={() => ops.move(-1)}
-			onMoveDown={() => ops.move(1)}
+			onMoveUp={(e) => ops.move(-1, e)}
+			onMoveDown={(e) => ops.move(1, e)}
 			onDelete={(pressed) => ops.remove(pressed)}
 		/>
 	</div>
