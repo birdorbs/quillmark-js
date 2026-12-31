@@ -738,7 +738,8 @@
 	   a spreadsheet would. The control stays its own size inside it, so its text stays on
 	   the row's first line. */
 	.qm-object-bare .qm-object-prop:not(.stated) :global(:is(.qm-input, .qm-control-box)) {
-		background: transparent;
+		/* The colour alone: a proposed row's tint is the box's background image. */
+		background-color: transparent;
 		box-shadow: none;
 	}
 	.qm-object-bare .qm-object-prop:not(.stated) {
