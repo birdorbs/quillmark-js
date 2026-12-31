@@ -540,9 +540,10 @@
 	/**
 	 * The document as the file a reader keeps, named by the reader's name for it, else by its
 	 * form's label, never its version, since whoever they send it to reads the name.
-	 * It renders once the last edit is compiled, and nothing where that marks a field or the
-	 * engine refuses the document, which the strip over the pages says. A refusal of the file
-	 * lands in `unemitted`, its own lane beside the compile's.
+	 * It renders once the last edit is compiled, and nothing where that marks a field. Where the
+	 * engine refuses the document, the file is the last good compile the preview still paints,
+	 * which the strip over the pages says. A refusal of the file lands in `unemitted`, its own
+	 * lane beside the compile's.
 	 */
 	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
@@ -556,8 +557,10 @@
 			await at.ws.flush();
 			await tick();
 			if (open !== at || mending(verb)) return undefined;
-			const artifact = await at.ws.render(format);
-			const session = at.ws.state.session;
+			const { session, refused } = at.ws.state;
+			const artifact = refused.length
+				? (await session?.render({ format }))?.artifacts[0]
+				: await at.ws.render(format);
 			if (artifact && session) {
 				const { bytes, mimeType: type } = artifact;
 				file = { bytes, name: `${stem}.${format}`, type, first: session.pageSize(0) };
