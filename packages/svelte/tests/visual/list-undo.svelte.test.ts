@@ -27,6 +27,18 @@ function open(errata: string[]) {
 	return { ...mounted, doc, stored };
 }
 
+describe('Enter on a line that holds nothing', () => {
+	it('adds no line in the middle of the list', async () => {
+		const { target, editor, stored } = open(['abc', '', 'def']);
+		await editor.setCaret({ field: 'document.errata[1]', pos: 0, granularity: 'cluster' });
+		await tick();
+		press(rows(target)[1], 'Enter', { cancelable: true });
+		await settle();
+		expect(stored()).toEqual(['abc', '', 'def']);
+		expect(rows(target)).toHaveLength(3);
+	});
+});
+
 describe('a list’s undo', () => {
 	it('takes a split back, the caret where it was, and redo splits again', async () => {
 		const { target, editor, stored } = open(['abcdef', 'ghi']);

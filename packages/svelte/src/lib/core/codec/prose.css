@@ -1044,9 +1044,7 @@ li.ProseMirror-selectednode::after {
    `--_qm-tap-min` target whatever is drawn inside it, and no box of their own at rest.
    What differs is which edge each hangs off and what it draws. The grips take the
    leading edges, where a line begins; the add bars take the trailing ones, past where
-   the axis ends. Position is the whole of what says which is which: the grip's marks are
-   the only glyph in the band, and they say draggable rather than which control this
-   is. */
+   the axis ends. The grip's marks say draggable, and an add bar's `+` says what it does. */
 :is(.qm-table-grip, .qm-table-add) {
 	position: absolute;
 	display: flex;
@@ -1074,9 +1072,9 @@ li.ProseMirror-selectednode::after {
 		background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 		color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 }
-/* The glyph is square and the bar is not: the marks sit in the bar's thickness and the
+/* The glyph is square and the bar is not: it sits in the bar's thickness and the
    bar's length is its line's, so the frame is sized off the one axis both share. */
-.qm-table-grip-bar svg {
+:is(.qm-table-grip-bar, .qm-table-add-bar) svg {
 	width: var(--_qm-space-3);
 	height: var(--_qm-space-3);
 }
@@ -1137,9 +1135,10 @@ li.ProseMirror-selectednode::after {
    at the end of the band, because what it appends to is the axis and not a line — there
    is no line out past the last one to sit against, and the whole edge is the easiest
    target on the island to hit. They are the grips' mirror in every way but the edge and
-   the marks, which is what makes a bar out there read as one more of these rather than
-   as a control of its own: an empty bar past the last line is the table's own shape,
-   offered one line further on. */
+   the glyph: a bare bar there reads as a scrollbar on a phone, where it rests drawn. */
+.qm-table-add {
+	color: var(--_qm-ink-label);
+}
 .qm-table-add[data-axis='column'] {
 	inset-block: 0;
 	left: 100%;
@@ -1310,8 +1309,11 @@ li.ProseMirror-selectednode::after {
 .qm-table-align-option[hidden] {
 	display: none;
 }
-.qm-table-bin {
+:is(.qm-table-plus, .qm-table-bin) {
 	color: var(--_qm-ink-label);
+}
+.qm-table-plus:hover {
+	color: var(--_qm-ink);
 }
 .qm-table-bin:hover {
 	color: var(--_qm-danger);

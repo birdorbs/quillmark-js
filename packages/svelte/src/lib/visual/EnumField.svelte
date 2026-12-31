@@ -3,9 +3,9 @@
  the members, one row each, the current one checked and the `default:`'s tagged.
  Unset, the trigger ghosts the default (muted, shown-never-written) and the default's
  row carries the check, since that is what prints; picking it writes it, so "commit
- the default" stays expressible as genuine intent. Once a value is authored a reset
- row stands under a divider, the unset sentinel: it commits nothing, clearing back to
- the default (or to nothing, where none prints).
+ the default" stays expressible as genuine intent, and is the way back to it. Where no
+ row is, a written value has a last row under a divider, the unset sentinel: it commits
+ nothing, clearing to nothing, or to a default the consumer's policy keeps from a pick.
 
  A member draws humanized, as a field's key does (`net_30` → `Net 30`): the schema
  carries no title for one, and the stored value is a key rather than words. The value
@@ -94,7 +94,11 @@
 	 *  `none`: it draws at the default rung (theme.css). */
 	const ghostsMember = $derived(!optional && !!fallback);
 	const ghostText = $derived(optional ? t.strings.optionalGhost : named(fallback));
-	/** The reset row says where it goes: back to the default, or to nothing. */
+	/** A row of the list gives the default back. */
+	const defaultOffered = $derived(
+		ghostsMember && values.includes(fallback!) && optionAllowed?.(fallback!) !== false
+	);
+	/** The sentinel's row says where it goes: back to the default, or to nothing. */
 	const reset = $derived(ghostsMember ? t.strings.enumReset : t.strings.enumClear);
 	/** The member the list checks: the pick, or the default that prints while unset. */
 	const checked = $derived(unset ? (ghostsMember ? fallback : undefined) : local);
@@ -195,9 +199,8 @@
 								</Select.Item>
 							{/if}
 						{/each}
-						<!-- The reset is the sentinel, offered once there is something to reset:
-						     unset, the list's check already stands where a reset would land. -->
-						{#if !unset}
+						<!-- Unset, the list's check already stands where the sentinel would land. -->
+						{#if !unset && !defaultOffered}
 							<div class="qm-select-divider" aria-hidden="true"></div>
 							<Select.Item
 								class="qm-menu-item qm-select-item qm-select-unset"

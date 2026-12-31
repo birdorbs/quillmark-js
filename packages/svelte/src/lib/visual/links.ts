@@ -8,7 +8,8 @@
 // transaction so the mark diff lowers it as one link family exchanged for another
 // (`codec/marks.ts` keys a link on type+url).
 import type { Command, EditorState } from 'prosemirror-state';
-import { rendersHref, storableUrl } from '../core/codec/index.js';
+import type { EditorView } from 'prosemirror-view';
+import { insertLink, rendersHref, storableUrl, takesLink } from '../core/codec/index.js';
 
 /** A scheme: a letter, then letters, digits, `+`, `-` or `.`, then `:` (RFC 3986). */
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
@@ -101,12 +102,18 @@ export function hrefInSelection(state: EditorState): string {
 	return href;
 }
 
-/** Write `href` over the {@link linkRange}, replacing whatever link it already carries. */
-export function setLink(href: string): Command {
+/** Write `href` over the {@link linkRange}, replacing whatever link it already carries. With none,
+ *  `text` lands at the caret as the link's words. */
+export function setLink(href: string, text = href): Command {
 	return (state, dispatch) => {
 		const type = state.schema.marks.link;
 		const range = linkRange(state);
-		if (!range || !href) return false;
+		if (!href) return false;
+		if (!range) {
+			if (!takesLink(state)) return false;
+			dispatch?.(insertLink(state, href, text));
+			return true;
+		}
 		const { from, to } = range;
 		if (dispatch)
 			dispatch(state.tr.removeMark(from, to, type).addMark(from, to, type.create({ href })));
@@ -124,3 +131,10 @@ export const clearLink: Command = (state, dispatch) => {
 	if (dispatch) dispatch(state.tr.removeMark(from, to, type));
 	return true;
 };
+
+/** The event that asks for a link's address at the caret of the view it is sent from: the prompt is
+ *  the editor's one format bar, and the leaf holding the `/` menu does not hold it. */
+export const ASK_LINK = 'qmasklink';
+export function askLink(view: EditorView): void {
+	view.dom.dispatchEvent(new CustomEvent(ASK_LINK, { bubbles: true }));
+}

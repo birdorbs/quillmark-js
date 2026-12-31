@@ -28,6 +28,7 @@ import {
 	type EditorState,
 	type Transaction
 } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { rendersHref } from './urls.js';
 import { captionAbove } from './figure-chrome.js';
 import { openAtom } from './inline-atoms.js';
@@ -40,6 +41,7 @@ import {
 } from './islands.js';
 import { namesSomething, placeRef, refHost } from './refs.js';
 import { cellSchema } from './schema.js';
+import { typedHref } from './link-paste.js';
 import { insertEquation } from './slash.js';
 import {
 	cellFromDoc,
@@ -97,27 +99,48 @@ function markInputRule(regexp: RegExp, markType: MarkType, delimLen: number): In
 	);
 }
 
-/** A typed URL, closed by the space after it: a scheme `rendersHref` follows, or a bare
+/** A typed URL, closed by the space or the Enter after it: a scheme `rendersHref` follows, or a bare
  *  `www.`, less the punctuation around it. */
 const TYPED_URL = /(?:^|[\s(["'])((?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s.]\S*?)([.,;:!?)\]'"]*)\s$/i;
 
 /** The link a typed URL takes, as a paste over a selection does (`link-paste.ts`): the
  *  URL's own text, with a bare `www.` read as `https://`. The space that closed it is
- *  typed after the link. Declined over a span already linked or set as code. */
-function autolinkRule(link: MarkType, code: MarkType | undefined): InputRule {
+ *  typed after the link. */
+function autolinkRule(): InputRule {
 	return new InputRule(
 		TYPED_URL,
-		(state: EditorState, match: RegExpMatchArray, start: number, end: number) => {
-			const [whole, url, trail] = match as unknown as [string, string, string];
-			const from = start + whole.length - 1 - trail.length - url.length;
-			const to = from + url.length;
-			const href = /^www\./i.test(url) ? `https://${url}` : url;
-			if (!rendersHref(href) || state.doc.rangeHasMark(from, to, link)) return null;
-			if (code && state.doc.rangeHasMark(from, to, code)) return null;
-			return state.tr.addMark(from, to, link.create({ href })).insertText(whole.slice(-1), end);
-		}
+		(state: EditorState, match: RegExpMatchArray, start: number, end: number) =>
+			autolink(state, match, start)?.insertText(match[0].slice(-1), end) ?? null
 	);
 }
+
+/** The link over the URL `match` found from `start` on. Declined over a span already linked or set
+ *  as code. */
+function autolink(state: EditorState, match: RegExpMatchArray, start: number): Transaction | null {
+	const [whole, url, trail] = match as unknown as [string, string, string];
+	const { link, code } = state.schema.marks;
+	const from = start + whole.length - 1 - trail.length - url.length;
+	const to = from + url.length;
+	const href = typedHref(url);
+	if (!rendersHref(href) || state.doc.rangeHasMark(from, to, link!)) return null;
+	if (code && state.doc.rangeHasMark(from, to, code)) return null;
+	return state.tr.addMark(from, to, link!.create({ href }));
+}
+
+/** The URL the line ends on at the caret, linked as the Enter after it arrives. The Enter goes on
+ *  to split the line. */
+const autolinkOnEnter: Command = (state, _dispatch, view) => {
+	const { $from, empty } = state.selection;
+	if (!empty || !view || !state.schema.marks.link || $from.parent.type.spec.code) return false;
+	const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '\uFFFC');
+	const match = TYPED_URL.exec(`${text}\n`);
+	const tr = match && autolink(state, match, $from.start() + match.index);
+	if (tr) view.dispatch(tr);
+	return false;
+};
+
+/** The meta on a transaction a block shorthand made. */
+const SHORTHAND = 'qmShorthand';
 
 /** A block shorthand: the regexp that fires it, and the command it runs in the match's
  *  place. Every one is `^`-anchored, so the command's own head-of-a-textblock guard is
@@ -127,7 +150,8 @@ function blockRule(regexp: RegExp, command: (match: RegExpMatchArray) => Command
 	return new InputRule(
 		regexp,
 		(state: EditorState, match: RegExpMatchArray, start: number, end: number) =>
-			consuming(state, start, end, command(match))?.tr.scrollIntoView() ?? null
+			consuming(state, start, end, command(match))?.tr.scrollIntoView().setMeta(SHORTHAND, true) ??
+			null
 	);
 }
 
@@ -267,7 +291,7 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	if (m.em) rules.push(markInputRule(/(?:^|[^\w])_(?!\s)([^_]*[^_\s])_$/, m.em, 1));
 	if (m.strike) rules.push(markInputRule(/~~(?!\s)([^~]*[^~\s])~~$/, m.strike, 2));
 	if (m.code) rules.push(markInputRule(/`([^`]+)`$/, m.code, 1));
-	if (m.link) rules.push(autolinkRule(m.link, m.code));
+	if (m.link) rules.push(autolinkRule());
 
 	if (schema.nodes.island_inline) rules.push(...mathRules(schema), ...refRules());
 
@@ -286,9 +310,33 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	return rules;
 }
 
-/** The input-rules plugin the field mounts by default (opt-out via createField). */
+/**
+ * The input-rules plugin the field mounts by default (opt-out via createField). The key that closes
+ * a block shorthand is written ahead of the rule it fires, as an edit of its own, so an undo takes
+ * the list back and leaves `- ` as typed.
+ */
 export function inputRulesPlugin(schema: Schema): Plugin {
-	return inputRules({ rules: markdownInputRules(schema) });
+	const plugin = inputRules({ rules: markdownInputRules(schema) });
+	const fire = plugin.props.handleTextInput!;
+	plugin.props.handleTextInput = function (view, from, to, text, deflt) {
+		let tr: Transaction | undefined;
+		const asked = {
+			composing: view.composing,
+			state: view.state,
+			dispatch: (t: Transaction) => (tr = t)
+		};
+		if (!fire.call(this, asked as unknown as EditorView, from, to, text, deflt) || !tr)
+			return false;
+		if (!tr.getMeta(SHORTHAND)) {
+			view.dispatch(tr);
+			return true;
+		}
+		view.dispatch(view.state.tr.insertText(text, from, to));
+		const at = view.state.selection.from;
+		fire.call(this, view, at, at, '', deflt);
+		return true;
+	};
+	return plugin;
 }
 
 const rulesOf = (state: EditorState): Plugin | undefined =>
@@ -480,7 +528,13 @@ const tableOnEnter: Command = (state, dispatch, view) => {
 export function undoRuleKeymap(): Plugin {
 	return keymap({
 		Backspace: undoInputRule,
-		Enter: chainCommands(fenceOnEnter, tableOnEnter, emptyEquation, waitingEquation),
+		Enter: chainCommands(
+			fenceOnEnter,
+			tableOnEnter,
+			emptyEquation,
+			waitingEquation,
+			autolinkOnEnter
+		),
 		Space: emptyEquation
 	});
 }

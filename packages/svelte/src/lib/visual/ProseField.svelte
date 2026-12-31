@@ -18,6 +18,7 @@
 		type SlashState,
 		type TextCap
 	} from '../core/codec/index.js';
+	import { askLink } from './links.js';
 	import type { LeafRegistry } from './leaves.js';
 	import TriggerMenu from './TriggerMenu.svelte';
 	import { paper } from './paper.js';
@@ -142,11 +143,9 @@
 	/** Pushed by the leaf's trigger plugin: the menu is the leaf's surface rather than
 	 * the shell's. A constrained leaf never receives one, the
 	 * trigger mounting on the block schema alone. */
-	/** What types a row of the `/` menu, for the levels a writer picks by name. A `#` is no
-	 *  heading's where it starts a card. */
+	/** What types a row of the `/` menu. A `#` is no heading's where it starts a card. */
 	const shorthand = $derived<Record<string, string | undefined>>({
-		heading: sectionKind || cardKinds?.length ? undefined : '#',
-		subheading: '##'
+		heading: sectionKind || cardKinds?.length ? undefined : '#'
 	});
 	let slash: SlashState | undefined = $state();
 
@@ -212,6 +211,7 @@
 				onSlash: (next) => {
 					slash = next;
 				},
+				onLink: askLink,
 				figureStrings: () => t.strings,
 				refs: () => refScope,
 				refStrings: () => t.strings,

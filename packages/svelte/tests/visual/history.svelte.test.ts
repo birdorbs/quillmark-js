@@ -5,11 +5,13 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { merge, type Edit } from '$lib/visual/merge.js';
+import { type as typeKeys } from '../codec/_util.js';
 import { cut, example } from '../helpers/fixtures.js';
 import {
 	field,
 	leaf,
 	mountEditor,
+	mountInner,
 	paste,
 	press,
 	settle,
@@ -39,6 +41,24 @@ function open(doc: Document = example(q)) {
 }
 
 describe('the document’s history', () => {
+	it('takes back the list a typed marker made and leaves the marker', async () => {
+		const doc = example(q);
+		const { editor } = mountInner(q, doc);
+		await editor.insertCard('section', 0);
+		await settle();
+		await editor.setCaret({ field: 'cards.section[0].body', pos: 0 });
+		await settle();
+		const { view } = editor.getActiveLeaf()!.views;
+		typeKeys(view, '- ');
+		await settle();
+		expect(view.state.doc.firstChild!.type.name).toBe('bullet_list');
+		const list = doc.toMarkdown();
+		await key(view.dom);
+		expect(view.state.doc.textContent).toBe('- ');
+		await key(view.dom, true);
+		expect(doc.toMarkdown()).toBe(list);
+	});
+
 	it('takes edits of every kind back in the order they were made, and makes them again', async () => {
 		const { target, doc, editor, slots, can } = open();
 		const states = [doc.toMarkdown()];

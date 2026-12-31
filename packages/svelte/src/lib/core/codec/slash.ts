@@ -31,6 +31,7 @@ import {
 import { choosesPictures, choosePicture } from './images.js';
 import { openAtom } from './inline-atoms.js';
 import { ISLAND_SLOT, mintIslandId } from './islands.js';
+import { takesLink } from './link-paste.js';
 import { inCaption } from './schema.js';
 import { islandOf, newTable } from './table.js';
 import {
@@ -74,6 +75,7 @@ const SLASH_NAMES: Record<string, string> = {
 	code: 'Code block',
 	table: 'Table',
 	image: 'Image',
+	link: 'Link',
 	equation: 'Equation',
 	'inline-equation': 'Inline equation',
 	footnote: 'Footnote'
@@ -155,13 +157,16 @@ const slash: Trigger<string> = {
 	pick: (view, _run, item) => runSlashItem(view, item)
 };
 
-/** The slash menu, and the empty line's hint of it. */
+/** The slash menu, and the empty line's hint of it. `onLink` asks for a link's address at the
+ *  caret, and without it the menu has no Link. */
 export function slashPlugin(
 	onState: (state: SlashState | undefined) => void,
-	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS
+	strings: () => SlashStrings = () => DEFAULT_SLASH_STRINGS,
+	onLink?: (view: EditorView) => void
 ): Plugin {
 	const plugin = triggerPlugin(slash, onState, (state) => slashHint(state, strings()));
 	plugin.spec.nameOf = (command: string) => strings().slashName(command);
+	plugin.spec.onLink = onLink;
 	return plugin;
 }
 
@@ -220,8 +225,8 @@ export function focusSlashItem(view: EditorView, name: string): void {
 }
 
 /** What a pick does once its edit has landed: a table's first cell takes the caret, an equation's
- *  or a footnote's panel the focus, or the file picker opens. */
-type Then = { cell: number } | { atom: number } | { picture: true };
+ *  or a footnote's panel the focus, the file picker opens, or the chrome asks for an address. */
+type Then = { cell: number } | { atom: number } | { picture: true } | { link: true };
 
 const thenKey = new PluginKey('quill-slash-then');
 const then = (tr: Transaction, next: Then): Transaction => tr.setMeta(thenKey, next);
@@ -244,6 +249,7 @@ export function runSlashItem(view: EditorView, name: string): void {
 	if ('cell' in next) focusFreshTable(view, next.cell);
 	else if ('atom' in next) openAtom(view, next.atom);
 	else if ('picture' in next) choosePicture(view);
+	else linkAsker(view.state)?.(view);
 }
 
 /**
@@ -336,6 +342,16 @@ const insertImage: Command = (state, dispatch) => {
 	return true;
 };
 
+const linkAsker = (state: EditorState): ((view: EditorView) => void) | undefined =>
+	slash.key.get(state)?.spec.onLink;
+
+/** A link at the caret. The address is asked for first, so this edits nothing. */
+const addLink: Command = (state, dispatch) => {
+	if (!linkAsker(state) || !takesLink(state)) return false;
+	dispatch?.(then(state.tr, { link: true }));
+	return true;
+};
+
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
@@ -354,6 +370,7 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	// (`inputrules.ts`); this is the one that starts empty.
 	table: insertTable,
 	image: insertImage,
+	link: addLink,
 	equation: insertEquation,
 	'inline-equation': insertInlineEquation,
 	footnote: insertFootnote
