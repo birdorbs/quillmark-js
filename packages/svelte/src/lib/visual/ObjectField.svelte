@@ -758,6 +758,21 @@
 		:global(:is(.qm-input, .qm-control-box)) {
 		box-shadow: none;
 	}
+	/* Under the keyboard the ring takes the same shape and stands in the edge's place, so a
+	   cell in a taller row is one box however the focus reached it. */
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *)):has(
+			:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true']))
+		) {
+		box-shadow: none;
+		outline: var(--_qm-ring);
+		outline-offset: calc(-1 * var(--_qm-ring-width));
+	}
+	.qm-object-bare
+		.qm-object-prop:not(.stated, :global([data-qm-pointer] *))
+		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
+		outline: none;
+	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
 	.qm-object-bare .qm-object-prop.words,
