@@ -3469,11 +3469,6 @@
 		pointer-events: none;
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	/* A switch's track keeps its own shape under the mark. */
-	:global(.qm-toggle[data-qm-proposed])::after,
-	:global(.qm-review-added-box .qm-toggle)::after {
-		border-radius: inherit;
-	}
 	/* The current one's edge is solid and a step heavier, as a removed card's ring is. */
 	:global([data-qm-proposed-lit])::after,
 	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
@@ -3482,14 +3477,31 @@
 		outline-width: var(--_qm-vertical-width);
 		outline-offset: calc(-1 * var(--_qm-vertical-width));
 	}
+	/* A switch and a tick say their state in a fill, which a tint over it blends with, so the
+	   mark is a tinted band round them and leaves the fill as it is. */
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed])::after,
+	:global(.qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		inset: calc(-1 * var(--_qm-space));
+		border: var(--_qm-space) solid var(--_qm-review-tint);
+		border-radius: calc(var(--_qm-radius-inner) + var(--_qm-space));
+		background: none;
+	}
+	:global(.qm-toggle[data-qm-proposed])::after,
+	:global(.qm-review-added-box .qm-toggle)::after {
+		border-radius: var(--_qm-radius-pill);
+	}
+	:global(:is(.qm-toggle, .qm-tick)[data-qm-proposed-lit])::after,
+	:global(.qm-review-lit > .qm-review-added-box :is(.qm-toggle, .qm-tick))::after {
+		border-color: var(--_qm-review-lit);
+		background: none;
+	}
 	:global([data-qm-removes]) {
 		text-decoration: line-through;
 		text-decoration-color: var(--_qm-review-line);
 	}
 	/* A member a proposal would add, drawn as its own control holding the value: each box in it
-	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch's
-	   track and a tick's square paint their state over any image, so they take the overlay a
-	   proposed switch does. */
+	   under the tint, which a box's own fill keeps beneath, and the current one ringed. A switch
+	   and a tick take the band a proposed one does. */
 	:global(.qm-review-added-box) {
 		display: contents;
 		pointer-events: none;
