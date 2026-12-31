@@ -156,11 +156,18 @@
 		resolveCardKey,
 		routeAndResolve,
 		mergeDiagnostics,
+		withoutErrorsAt,
 		unresolvedRefs,
 		type FieldKey
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
-	import { createLeafRegistry, stepsTo, type ActiveProse, type FieldControl } from './leaves.js';
+	import {
+		createLeafRegistry,
+		setMending,
+		stepsTo,
+		type ActiveProse,
+		type FieldControl
+	} from './leaves.js';
 	import { leadTrip, reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
 	import { tipsChannel } from './tips.js';
 	import { patchEditorExt } from './ext.js';
@@ -664,7 +671,12 @@
 		if (!redo && refused) {
 			const at = refused;
 			refused = undefined;
-			const entry = at.isConnected && at.querySelector<HTMLElement>('input');
+			const typed = document.activeElement;
+			const entry =
+				at.isConnected &&
+				(typed instanceof HTMLInputElement && at.contains(typed)
+					? typed
+					: at.querySelector<HTMLElement>('input'));
 			if (entry) {
 				if (!askDraft(entry, true))
 					entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -2135,7 +2147,7 @@
 	// stable-id keying; commit errors are id-keyed already. Nothing is dropped for
 	// being unwelcome — diagnostics never gate — but warnings do not draw: only
 	// errors reach a control (`routeAndResolve`).
-	const diagByKey = $derived.by(() => {
+	const standingErrors = $derived.by(() => {
 		const fromValidate = routeAndResolve(validation, cardIds);
 		const fromExternal = routeAndResolve(diagnostics, cardIds);
 		const refused = [...commitErrors.values()]
@@ -2148,6 +2160,22 @@
 			})
 			.flatMap(({ key, diagnostics }) => diagnostics.map((diagnostic) => ({ key, diagnostic })));
 		return mergeDiagnostics(fromValidate, fromExternal, refused);
+	});
+	/** The control whose entry is mended and not yet settled. */
+	let mended = $state.raw<{ key: string; steps: readonly PathStep[] }>();
+	const diagByKey = $derived(
+		mended ? withoutErrorsAt(standingErrors, mended.key, mended.steps) : standingErrors
+	);
+	setMending({
+		start(el) {
+			const key = leaves.keyOf(el);
+			if (key === undefined) return false;
+			const steps = stepsTo(el, leaves.control(key)!.el);
+			if (withoutErrorsAt(standingErrors, key, steps) === standingErrors) return false;
+			mended = { key, steps };
+			return true;
+		},
+		end: () => (mended = undefined)
 	});
 	function opsFor(id: string, isDocument: boolean) {
 		// One identity per field: the leaf registry, the DOM's three names, and the
