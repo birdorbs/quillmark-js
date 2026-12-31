@@ -184,6 +184,13 @@ export interface VisualEditorProps {
 	 * host counts and steps its own list by.
 	 */
 	onReviewDrawn?: (drawn: ReviewDrawn) => void;
+	/**
+	 * The box the review bar stands in, read once the editor has mounted: two steps between the
+	 * open changes, the current one's place among them, Reject all and Accept all. The editor
+	 * draws the bar and runs it, and it stands only while a change is open. Absent, there is no
+	 * bar, and a host builds its own from `stepReview`, `answerReview` and `onReviewDrawn`.
+	 */
+	reviewBar?: () => HTMLElement | undefined;
 	/** The room, in px, the host's chrome takes at the foot of the pane the editor scrolls in,
 	 *  which the answer card keeps clear of. Default `0`. */
 	reviewInset?: number;
