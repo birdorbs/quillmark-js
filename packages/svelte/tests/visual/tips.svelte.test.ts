@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// The tips channel: the markdown the card paints, the write that clears it, and the card. A
-// press that lands on the dismiss the moment › turned into it is the one meant for ›.
+// The tips channel: the markdown the card paints, the write that clears it, and the card.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { DOCUMENT_CARD_ADDR } from '@quillmark/wasm';
@@ -95,17 +94,13 @@ describe('the tips card', () => {
 		expect(card()?.textContent).toContain('first');
 	});
 
-	it('ignores the press that lands on the dismiss as it appears, then takes one', () => {
-		let now = 1000;
-		vi.spyOn(performance, 'now').mockImplementation(() => now);
+	it('is dismissed from any tip, and pages no further than the last', () => {
 		const { card, press, channel } = open();
-		press(S.tipsNext);
-		press(S.tipsNext);
-		press(S.tipsDismiss);
-		expect(card()).not.toBeNull();
+		for (let i = 0; i < TIPS.length + 1; i++) press(S.tipsNext);
+		expect(card()?.textContent).toContain(TIPS.at(-1));
 		expect(channel()).toEqual(TIPS);
 
-		now += 10_000;
+		press(S.tipsPrevious);
 		press(S.tipsDismiss);
 		expect(card()).toBeNull();
 		expect(channel()).toEqual([]);

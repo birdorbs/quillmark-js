@@ -46,7 +46,7 @@
 		commit: (name: string, value: unknown) => void;
 		/** Whether `value`, the field's as it draws, is a draft the document does not hold. */
 		drafted: (name: string, value: unknown) => boolean;
-		move: (dir: -1 | 1) => void;
+		move: (dir: -1 | 1, e: MouseEvent) => void;
 		remove: (pressed: boolean) => void;
 		/** Start a card at the paragraph `cut` names; false where the document's cards are no
 		 *  sections. */
@@ -269,10 +269,15 @@
 	/** Focus the title, or the header's first live control on a recovery shell, which has no title
 	 *  to focus. */
 	export function focusHeader(): void {
-		const controls = el?.querySelectorAll<HTMLElement>(
-			".qm-card-header :is([contenteditable='true'], button:not(.qm-field-hint, :disabled, [aria-disabled='true']))"
+		const [title, control] = [
+			"[contenteditable='true']",
+			"button:not(.qm-field-hint, :disabled, [aria-disabled='true'])"
+		].map((live) =>
+			[...(el?.querySelectorAll<HTMLElement>(`.qm-card-header ${live}`) ?? [])].find(
+				(c) => c.checkVisibility?.() ?? true
+			)
 		);
-		[...(controls ?? [])].find((c) => c.checkVisibility?.() ?? true)?.focus();
+		(title ?? control)?.focus();
 	}
 </script>
 
@@ -309,8 +314,9 @@
 				onkeydowncapture={onHeaderKeydown}
 				{@attach stuckHeader}
 			>
-				{#if title}{@render titleLeaf(title)}{/if}
+				<!-- Before the title, so Tab from it goes on to what the card holds. -->
 				{@render controls(named)}
+				{#if title}{@render titleLeaf(title)}{/if}
 			</header>
 		{:else if title}
 			<div class="qm-page-title">{@render titleLeaf(title)}</div>
@@ -501,8 +507,8 @@
 			{isFirst}
 			{isLast}
 			{name}
-			onMoveUp={() => ops.move(-1)}
-			onMoveDown={() => ops.move(1)}
+			onMoveUp={(e) => ops.move(-1, e)}
+			onMoveDown={(e) => ops.move(1, e)}
 			onDelete={(pressed) => ops.remove(pressed)}
 		/>
 	</div>
@@ -581,6 +587,14 @@
 		margin-block: calc(-1 * var(--_qm-space));
 		background: inherit;
 		container-type: inline-size;
+		/* What the title gives up to the controls set over its row. */
+		--controls-room: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+	}
+	/* The step that parts the move pair from delete (`CardControls`). */
+	@media (pointer: coarse) {
+		.qm-card-header {
+			--controls-room: calc(3 * var(--_qm-tap-min) + 2 * var(--_qm-space-2));
+		}
 	}
 	/* The rule over a card says where it starts, so its title stands close to what it titles: what a
 	 tap target is taller than the title's line overhangs both. */
@@ -609,9 +623,14 @@
 		inset-inline: 0;
 		inset-block-start: 100%;
 		height: var(--_qm-space-3);
-		background: linear-gradient(var(--_qm-page), transparent);
+		border-image: linear-gradient(var(--_qm-page), transparent) 0 fill / 0 / 0 100vw;
 		opacity: 0;
 		pointer-events: none;
+	}
+	/* Held, its ground and the fade under it run to the pane's edges, as a wide table under them
+	 does, each drawn as an outset, which adds no width to scroll. */
+	.qm-card-header:global([data-stuck]) {
+		border-image: linear-gradient(var(--_qm-page), var(--_qm-page)) 0 fill / 0 / 0 100vw;
 	}
 	.qm-card-header:global([data-stuck])::after {
 		opacity: 1;
@@ -624,6 +643,9 @@
 	.qm-card-header-right {
 		display: flex;
 		flex: none;
+		order: 1;
+		/* Over the kind's line, which runs under them. */
+		z-index: 1;
 		align-items: center;
 		gap: var(--_qm-space-2);
 		margin-block-start: var(--controls-drop);
@@ -650,7 +672,7 @@
 		);
 	}
 	.qm-card-header-kind > :global(.qm-field > .qm-field-label-row) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	/* Held at the top it is the title alone, one line of it beside the controls. */
 	.qm-card-header:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
@@ -658,7 +680,7 @@
 		padding-block: var(--title-pad);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > :global(.qm-field) {
-		padding-inline-end: calc(3 * var(--_qm-tap-min) + var(--_qm-space-2));
+		padding-inline-end: var(--controls-room);
 	}
 	.qm-card-header-kind:global([data-stuck]):not(:focus-within) > .qm-card-header-right {
 		margin-block-start: var(--controls-drop);

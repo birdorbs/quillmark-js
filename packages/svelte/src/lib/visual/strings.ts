@@ -130,10 +130,13 @@ export interface VisualStrings
 	undoAction: string;
 
 	// ── The add affordance ────────────────────────────────────────────────────
-	/** The accessible name of each control that adds a card. `kind` is the title of the kind it
-	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
-	 * menu of several. */
-	addCard: (kind: string | undefined) => string;
+	/** The accessible name of each control that adds a card past the last. `kind` is the title of
+	 * the kind it adds, which is all the control shows. */
+	addCard: (kind: string) => string;
+	/** The accessible name and the tip of the control on the rule between two cards. */
+	addCardHere: string;
+	/** The tip on an add past the last card: how one starts from the keyboard. */
+	addCardTyped: string;
 	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
 	cardKindsLabel: string;
 
@@ -361,7 +364,7 @@ export interface VisualStrings
 	tipsLabel: string;
 	tipsPrevious: string;
 	tipsNext: string;
-	/** The last tip's forward control, which takes the card away for good. */
+	/** Takes the card away for good. */
 	tipsDismiss: string;
 	/** What the counter's `2 / 3` is heard as. Parametric, so word order stays the
 	 *  translator's. */
@@ -531,7 +534,9 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardMoved: (card, place, count) => `${card} moved to ${place} of ${count}`,
 	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
-	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
+	addCard: (kind) => `Add ${kind}`,
+	addCardHere: 'Add a section here',
+	addCardTyped: 'Or type # in the text',
 	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
@@ -661,9 +666,10 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	tipsNext: 'Next tip',
 	tipsDismiss: 'Dismiss tips',
 	tipsPosition: (index, count) => `Tip ${index} of ${count}`,
-	unknownKind: () => "This format has no card like this. It won't print, but its text is kept.",
+	unknownKind: () =>
+		"This template doesn't have this section. It won't print, but nothing is lost.",
 	retypeLabel: 'Change to',
-	retypePlaceholder: 'Choose a type…',
+	retypePlaceholder: 'Choose a section…',
 	bodyLabel: 'Body',
 	bodyGhost: 'Write…',
 	bodyPlaceholder: () => undefined

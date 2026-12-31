@@ -166,7 +166,7 @@ Accepting an item writes it to the document as if the writer had typed it, and u
 
 ## Undo
 
-⌘Z or Ctrl+Z anywhere in the editor takes back the writer's last edit, wherever in the document it was, and shows it. For a phone, draw two buttons: `editor.undo()` and `editor.redo()` do it, and `onHistory` says when each has something to do. With `onHistory` set, deleting a card or a row shows no Undo message of its own. A button that calls `preventDefault()` on `pointerdown` and `mousedown` leaves the caret, and the phone's keyboard, where they were.
+⌘Z or Ctrl+Z anywhere in the editor takes back the writer's last edit, wherever in the document it was, and shows it. For a phone, draw two buttons: `editor.undo()` and `editor.redo()` do it, and `onHistory` says when each has something to do. With `onHistory` set, removing a row shows no Undo message of its own, while deleting a card still shows one, which names what went. A button that calls `preventDefault()` on `pointerdown` and `mousedown` leaves the caret, and the phone's keyboard, where they were.
 
 When several people edit, undo takes back only what this writer did. Report each change another writer makes with `applyExternal`, `applyCardOps` and `refresh`, as [`@quillmark/collab`](../collab) does. The history lasts as long as the component is mounted over one document.
 

@@ -234,7 +234,7 @@
  `:hover` on the last element tapped, and the fill would stay on it until the next tap
  lands elsewhere. */
 @media (hover: hover) {
-	:where(.qm-icon-btn:hover:not(:disabled)),
+	:where(.qm-icon-btn:hover:not(:disabled, [aria-disabled='true'])),
 	:where(.qm-add-affordance:hover:not(:disabled)),
 	:where(.qm-chip:hover:not(:disabled, [aria-disabled='true'])) {
 		background: var(--_qm-surface-hover);
@@ -243,6 +243,7 @@
 :where(.qm-icon-btn:disabled),
 :where(.qm-add-affordance:disabled),
 :where(.qm-chip:disabled),
+:where(.qm-icon-btn[aria-disabled='true']),
 :where(.qm-chip[aria-disabled='true']) {
 	opacity: var(--_qm-opacity-idle);
 	cursor: default;

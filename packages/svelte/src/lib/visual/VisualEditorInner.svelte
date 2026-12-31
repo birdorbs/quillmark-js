@@ -161,7 +161,7 @@
 	} from './diagnostics.js';
 	import { fieldDomIds, groupPanelId } from './domid.js';
 	import { createLeafRegistry, stepsTo, type ActiveProse, type FieldControl } from './leaves.js';
-	import { reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
+	import { leadTrip, reorder, reorderArm, reorderTrips, scrollSettled, slot } from './motion.js';
 	import { tipsChannel } from './tips.js';
 	import { patchEditorExt } from './ext.js';
 	import { raiseGuidance } from './guidance.js';
@@ -172,6 +172,7 @@
 	import Card from './Card.svelte';
 	import Icon from './icons/Icon.svelte';
 	import TipsCard from './TipsCard.svelte';
+	import { holdStill } from './hold.js';
 	import UndoToast from './UndoToast.svelte';
 	import FormatPopover from './FormatPopover.svelte';
 	// The add trigger and the kind menu draw shared recipes; a component carrying a
@@ -329,7 +330,7 @@
 
 	// The document's history (`history.ts`). Every edit is recorded where it is made, and a step taken
 	// runs on the document through `written`.
-	const notice = createRemovalNotice(() => !onHistory, undo);
+	const notice = createRemovalNotice(() => !!onHistory, undo);
 	setRemovalNotice(notice);
 	const written: Held = {
 		doc: untrack(() => doc),
@@ -1700,6 +1701,10 @@
 	}
 
 	// ── Structure mutators (resolve id→index here, then reorder ids in lockstep) ──
+	const tripsOf = (id: string): Animation[] => {
+		const slot = slotEls[cardIndexOf(id)];
+		return slot ? reorderTrips(slot) : [];
+	};
 	/**
 	 * Scroll the card `id` into view once the mutation that placed it has rendered:
 	 * on a document of any length an insert lands off-screen, and a
@@ -1722,8 +1727,7 @@
 		// that moved in from off screen. The trip says the card moved; the scroll follows
 		// it to where it landed. `allSettled`, because a second reorder cancels the first
 		// and a cancelled run rejects.
-		const slot = slotEls[cardIndexOf(id)];
-		const trips = slot ? reorderTrips(slot) : [];
+		const trips = tripsOf(id);
 		if (trips.length) {
 			if (!(await span.resumes(Promise.allSettled(trips.map((trip) => trip.finished)))))
 				return false;
@@ -1849,24 +1853,57 @@
 	const arm = reorderArm();
 	span.onEnd(arm.cancel);
 
-	function moveCardById(id: string, dir: -1 | 1): void {
+	/** How long after a move a press on the same spot is still meant for the card that left it. */
+	const MOVE_ON_MS = 2000;
+
+	function moveCardById(id: string, dir: -1 | 1, held = false): void {
 		const from = cardIndexOf(id);
 		if (from < 0) return;
-		shiftCard(from, from + dir);
+		shiftCard(from, from + dir, held);
 	}
-	function shiftCard(from: number, to: number): boolean {
+	/** The last pointer press on a move arrow, and the card it moved. */
+	let movePress: { id: string; dir: -1 | 1; x: number; y: number; at: number } | undefined;
+	/** A move by an arrow. A pointer's press holds the arrow where it was pressed (`hold.ts`), so
+	 *  the next one moves the card on. Where the page has no room to scroll, the card passed stands
+	 *  there instead, and its same arrow would only put the first one back: a press that follows on
+	 *  that spot is still the first card's. */
+	function pressMove(id: string, dir: -1 | 1, e: MouseEvent): void {
+		// `detail` is 0 for a press no pointer made.
+		if (e.detail === 0) return moveCardById(id, dir);
+		const was = movePress;
+		const passed =
+			was !== undefined &&
+			was.id !== id &&
+			was.dir === dir &&
+			e.timeStamp - was.at < MOVE_ON_MS &&
+			Math.hypot(e.clientX - was.x, e.clientY - was.y) < 16;
+		const moved = passed ? was.id : id;
+		movePress = { id: moved, dir, x: e.clientX, y: e.clientY, at: e.timeStamp };
+		if (passed) moveCardById(moved, dir);
+		else {
+			holdStill(
+				e.currentTarget as HTMLElement,
+				() => moveCardById(id, dir, true),
+				() => tripsOf(id).length > 0
+			);
+			const slot = slotEls[cardIndexOf(id)];
+			if (slot) leadTrip(slot);
+		}
+	}
+	/** `held`: the page scrolls with the card already. */
+	function shiftCard(from: number, to: number, held: boolean): boolean {
 		if (to < 0 || to >= doc.cardCount) return false;
 		const id = cardIds[from]!;
 		const focused = document.activeElement;
-		const held = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
+		const within = focused instanceof HTMLElement && slotEls[from]?.contains(focused);
 		const order = cardIds;
 		written.move(id, to);
 		history.moved(id, order, { from: spot });
 		bump('structure', id, to, { op: 'move', from, to });
-		if (held) void keepFocus(focused);
+		if (within) void keepFocus(focused);
 		// `nearest`: the card was already in view and only needs to stay there, so one
 		// that never left the viewport moves it not at all.
-		void scrollCardIntoView(id, 'nearest');
+		if (!held) void scrollCardIntoView(id, 'nearest');
 		const shown = model.cards[to];
 		if (shown) told = merged.cardMoved(nameOf(shown), to + 1, cardIds.length);
 		return true;
@@ -1895,7 +1932,7 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		notice.say(merged.undoDeleted(name));
+		notice.say(merged.undoDeleted(name), true);
 		if (held) void focusAfterRemove(i);
 	}
 	/** The leaf of card `id`'s field or body, `document`'s under its own id. */
@@ -2147,7 +2184,7 @@
 			commit: (name: string, value: unknown) => commitControl(id, isDocument, name, value),
 			drafted: (name: string, value: unknown) =>
 				value != null && drafts.get(leafKey(name))?.value === value,
-			move: (dir: -1 | 1) => moveCardById(id, dir),
+			move: (dir: -1 | 1, e: MouseEvent) => pressMove(id, dir, e),
 			remove: (pressed: boolean) => {
 				const now = performance.now();
 				if (pressed && now - deletedAt < DOUBLE_TAP_MS) return;
@@ -3237,7 +3274,6 @@
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
 {#snippet seam(atIndex: number)}
-	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
 	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.document}
 	{@const bare = !!above?.hasBody}
 	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
@@ -3246,7 +3282,8 @@
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 				tabindex={bare ? -1 : undefined}
-				aria-label={merged.addCard(only)}
+				aria-label={merged.addCardHere}
+				data-qm-tip={merged.addCardHere}
 				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
 		{:else if kinds.length}
@@ -3259,7 +3296,8 @@
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 					tabindex={bare ? -1 : undefined}
-					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
+					aria-label={merged.addCardHere}
+					data-qm-tip={merged.addCardHere}><Icon name="plus" /></DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
@@ -3292,7 +3330,7 @@
 {/snippet}
 
 <!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. Each shows what starts one from the keyboard, where
+ for these rather than finds them by position. The tip says how one starts from the keyboard, where
  a document has a body to type it in. -->
 {#snippet adds()}
 	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
@@ -3303,8 +3341,9 @@
 				type="button"
 				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(kind)}
+				data-qm-tip={typed ? merged.addCardTyped : undefined}
 				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '# ' : '+ '}{kind}</button
+				onclick={() => addCard(model.cards.length, k, true)}>+ {kind}</button
 			>
 		{/each}
 	</div>
@@ -3634,12 +3673,13 @@
 		}
 	}
 	/* The rule runs to the page's edges, past the column, drawn as an outset of nothing so it
-	 adds no width to scroll. It stands in the middle of the button on it. */
+	 adds no width to scroll. A button on it that comes and goes with a pointer takes no room, so the
+	 card under stands as far from every rule; one drawn at rest under a finger keeps its target's
+	 height, the rule through its middle. */
 	.qm-add-card {
 		position: relative;
 		display: flex;
 		justify-content: center;
-		min-height: var(--_qm-tap-min);
 	}
 	.qm-add-card::before {
 		content: '';
@@ -3649,10 +3689,7 @@
 		height: var(--_qm-border-width);
 		border-image: linear-gradient(var(--_qm-divider), var(--_qm-divider)) 0 fill / 0 / 0 100vw;
 	}
-	.qm-add-card-bare {
-		min-height: 0;
-	}
-	.qm-card-slot > .qm-add-card-bare {
+	.qm-card-slot > .qm-add-card {
 		margin-block-end: var(--_qm-space);
 	}
 	.qm-kind-menu {
@@ -3698,19 +3735,21 @@
 		}
 		.qm-add-card :global(.qm-add-btn) {
 			z-index: 1;
+			position: absolute;
+			inset-block-start: 50%;
+			translate: 0 -50%;
 		}
 		.qm-add-card:not(:hover) :global(.qm-add-btn:not(:focus-visible, [data-state='open'])) {
 			border-color: transparent;
 			background: none;
 			color: transparent;
 		}
-		.qm-add-card-bare :global(.qm-add-btn) {
-			position: absolute;
-			inset-block-start: 50%;
-			translate: 0 -50%;
-		}
 	}
 	@media not (hover: hover) {
+		.qm-add-card:not(.qm-add-card-bare) {
+			min-height: var(--_qm-tap-min);
+			margin-block-end: 0;
+		}
 		.qm-add-card-bare :global(.qm-add-btn) {
 			display: none;
 		}

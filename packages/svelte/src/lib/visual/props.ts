@@ -61,8 +61,8 @@ export interface VisualEditorProps {
 	 */
 	onCaretMove?: (at: Place) => void;
 	/** Whether there is an edit to undo and one to redo, on mount and after each change: what a host's own
-	 *  buttons draw by, over the verbs `undo` and `redo`. With it set, a removal raises no message
-	 *  of its own. */
+	 *  buttons draw by, over the verbs `undo` and `redo`. With it set, a removed row raises no
+	 *  message of its own; a deleted card's names what went in either case. */
 	onHistory?: (can: { canUndo: boolean; canRedo: boolean }) => void;
 	/**
 	 * Every edit that lands on the document: a prose commit, a scalar/array/object
