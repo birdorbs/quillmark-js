@@ -32,9 +32,6 @@
  It is one card at every width, so a narrow editor teaches what a wide one does: the card
  stands by its change and is never wider than the editor.
 
- Two arrows step to the change before and the one after while more than one is open, and
- move neither the focus nor the caret.
-
  It never takes the focus. A press on it keeps the focus where it is, and the keyboard reaches
  it only by `enter`. There Enter presses a button as on any, and no other key answers or
  steps but the review's own. The focus rides the card from change to change, and Escape or the
@@ -44,7 +41,6 @@
 	import { tick } from 'svelte';
 	import { REVIEW_KEYS } from '../core/codec/index.js';
 	import { keycap, keyshortcut, wording } from './strings.js';
-	import Icon from './icons/Icon.svelte';
 	import './controls.css';
 
 	interface Props {
@@ -64,13 +60,9 @@
 		note?: string;
 		/** The answer key whose press only brought the card, whose hint says to press it again. */
 		asked?: 'accept' | 'dismiss';
-		/** More than one change is open, so there is one to step to. */
-		steps: boolean;
 		onAnswer(action: 'accept' | 'dismiss'): void;
-		onStep(dir: 1 | -1): void;
 	}
-	let { id, root, inset, hidden, replaces, was, note, asked, steps, onAnswer, onStep }: Props =
-		$props();
+	let { id, root, inset, hidden, replaces, was, note, asked, onAnswer }: Props = $props();
 	const uid = $props.id();
 
 	const t = wording();
@@ -359,26 +351,6 @@
 		{#if replaces}
 			<span id="{uid}-replaces" class="qm-review-card-note">{t.strings.reviewReplaces}</span>
 		{/if}
-		{#if steps}
-			<span class="qm-review-card-steps">
-				<button
-					type="button"
-					class="qm-icon-btn qm-focus-ring"
-					tabindex="-1"
-					aria-label={t.strings.reviewPrevious}
-					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
-					onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
-				>
-				<button
-					type="button"
-					class="qm-icon-btn qm-focus-ring"
-					tabindex="-1"
-					aria-label={t.strings.reviewNext}
-					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
-					onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
-				>
-			</span>
-		{/if}
 		<span class="qm-review-card-buttons">
 			<button
 				type="button"
@@ -467,10 +439,15 @@
 		background: var(--_qm-surface-hover);
 		color: var(--_qm-ink);
 	}
+	/* Accept is the one filled thing on the card, in the accent held as a tint under the
+	   card's own ink: a solid accent is a host's hue at full strength, which in a dark scheme
+	   is the brightest thing on the page. */
 	.qm-review-card-accept:not(.quiet) {
 		padding-inline: var(--_qm-space-3);
-		background: var(--_qm-accent);
-		color: var(--_qm-bg);
+		background: var(--_qm-accent-tint);
+	}
+	.qm-review-card-accept:not(.quiet):hover {
+		background: color-mix(in oklab, var(--_qm-accent) 30%, transparent);
 	}
 	kbd {
 		font: inherit;
@@ -493,21 +470,11 @@
 		}
 	}
 	.qm-review-card-answers,
-	.qm-review-card-buttons,
-	.qm-review-card-steps {
+	.qm-review-card-buttons {
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--_qm-space-half);
-	}
-	/* The steps stand at the card's other edge from the answers. */
-	.qm-review-card-steps {
-		margin-inline-end: auto;
-		color: var(--_qm-ink-label);
-	}
-	.qm-review-card-steps button {
-		padding: 0;
-		justify-content: center;
 	}
 	/* The two answers stay on one line, under the note where a phone has no room for both. */
 	.qm-review-card-answers {
