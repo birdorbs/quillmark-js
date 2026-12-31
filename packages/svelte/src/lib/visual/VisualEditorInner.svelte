@@ -1468,13 +1468,11 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
-	/** What accepting the current change does to writing of the reader's that meets it, if any. */
-	const reviewMeets = $derived.by(() => {
+	/** Whether accepting the current change takes writing of the reader's: an addition that meets
+	 *  it goes in beside it. */
+	const reviewReplaces = $derived.by(() => {
 		const item = reviewing.items.find((it) => it.id === reviewing.lit);
-		if (!item || !drewOutdated.includes(item.id)) return undefined;
-		if ('insert' in item || 'ahead' in item) return 'keeps';
-		const writes = 'after' in item && item.after != null && item.after !== '';
-		return writes ? 'replaces' : 'removes';
+		return !!item && drewOutdated.includes(item.id) && !('insert' in item) && !('ahead' in item);
 	});
 	/** Which of the open changes, from 1, is the current one; 0 for none. */
 	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
@@ -3182,13 +3180,10 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		meets={reviewMeets}
+		replaces={reviewReplaces}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
-		count={reviewAt && drewOrder.length > 1
-			? merged.reviewCount(reviewAt, drewOrder.length)
-			: undefined}
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
