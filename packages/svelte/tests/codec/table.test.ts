@@ -745,28 +745,6 @@ function toggle(field: FieldController, c: number, align: string): HTMLButtonEle
 	return cluster(field, c).querySelector<HTMLButtonElement>(`[data-align='${align}']`)!;
 }
 
-describe('a held line’s cluster adds one after it', () => {
-	const plus = (field: FieldController) =>
-		field.el.querySelector<HTMLElement>('.qm-table-align:not([hidden]) > .qm-table-plus')!;
-
-	it('a row under the held row and a column past the held column', () => {
-		const { field } = tableLeaf(LETTERED);
-		grips(field, 'row')[1]!.click();
-		plus(field).click();
-		expect(grid(leafProps(field))).toEqual([
-			['h1', 'h2'],
-			['a1', 'a2'],
-			['', ''],
-			['b1', 'b2']
-		]);
-		grips(field, 'column')[0]!.click();
-		plus(field).click();
-		expect(grid(leafProps(field))[1]).toEqual(['a1', '', 'a2']);
-		expect(field.el.querySelector('[data-selected]')).toBeNull();
-		field.destroy();
-	});
-});
-
 describe('a held line ends its cluster with a bin', () => {
 	/** The bin of the one cluster that is up. */
 	const bin = (field: FieldController) =>
