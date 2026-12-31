@@ -3284,7 +3284,7 @@
 {/snippet}
 
 <!-- Past the last card, one add for each kind the quill declares, named, since a reader looks
- for these rather than finds them by position. Each shows what starts one from the keyboard, where
+ for these rather than finds them by position. The tip says how one starts from the keyboard, where
  a document has a body to type it in. -->
 {#snippet adds()}
 	{@const typed = model.document.hasBody || offered.some((k) => k.body)}
@@ -3295,8 +3295,9 @@
 				type="button"
 				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
 				aria-label={merged.addCard(kind)}
+				data-qm-tip={typed ? merged.addCardTyped : undefined}
 				onmousedown={(e) => e.preventDefault()}
-				onclick={() => addCard(model.cards.length, k, true)}>{typed ? '# ' : '+ '}{kind}</button
+				onclick={() => addCard(model.cards.length, k, true)}>+ {kind}</button
 			>
 		{/each}
 	</div>

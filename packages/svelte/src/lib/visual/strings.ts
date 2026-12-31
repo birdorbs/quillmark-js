@@ -122,6 +122,8 @@ export interface VisualStrings
 	 * adds, which is all an add past the last card shows; absent on one between cards that opens a
 	 * menu of several. */
 	addCard: (kind: string | undefined) => string;
+	/** The tip on an add past the last card: how one starts from the keyboard. */
+	addCardTyped: string;
 	/** The accessible name of the menu `#` opens in a body, of the kinds of card. */
 	cardKindsLabel: string;
 
@@ -494,6 +496,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	cardJoined: 'Joined to the text before',
 	undoAction: 'Undo',
 	addCard: (kind) => (kind ? `Add ${kind}` : 'Add'),
+	addCardTyped: 'Or type # in the text',
 	cardKindsLabel: 'Add',
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
