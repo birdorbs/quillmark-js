@@ -1270,9 +1270,6 @@
 	const chordOf = (e: KeyboardEvent): string =>
 		`${e.key}:${+e.metaKey}${+e.ctrlKey}${+e.altKey}${+e.shiftKey}`;
 	let answerCard = $state<ReviewCard | undefined>();
-	/** The room at the pane's foot a change is kept clear of: the host's chrome, and the answer
-	 *  card where it docks there. */
-	const reviewFoot = (): number => reviewInset + (answerCard?.foot() ?? 0);
 	const reviewKeys = keydownHandler({
 		[REVIEW_KEYS.accept]: () => answerKey('accept'),
 		[REVIEW_KEYS.dismiss]: () => answerKey('dismiss'),
@@ -2725,7 +2722,7 @@
 		const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		frame(at, {
 			block: 'center',
-			foot: reviewFoot(),
+			foot: reviewInset,
 			behavior: reduce ? 'instant' : 'smooth',
 			extent
 		});
@@ -2739,7 +2736,7 @@
 	): { top: number; bottom: number } | undefined {
 		if (!whole) return undefined;
 		const { top, bottom } = pane();
-		const room = bottom - reviewFoot() - top - 2 * (spacePx(rootEl, 1) ?? 0);
+		const room = bottom - reviewInset - top - 2 * (spacePx(rootEl, 1) ?? 0);
 		return whole.bottom - whole.top <= room ? whole : undefined;
 	}
 	/** What a change that is a thing draws, which takes the focus as one stop: a row or a card
@@ -2797,7 +2794,7 @@
 		const rects = boxes(els);
 		if (!rects.length) return false;
 		const { top, bottom } = pane();
-		const band = { top, bottom: bottom - reviewFoot() - (spacePx(rootEl, 1) ?? 0) };
+		const band = { top, bottom: bottom - reviewInset - (spacePx(rootEl, 1) ?? 0) };
 		const lowest = Math.max(extent?.bottom ?? -Infinity, ...rects.map((r) => r.bottom));
 		return (framedTop(els, band) ?? top) >= top && lowest <= band.bottom;
 	}
@@ -2806,7 +2803,7 @@
 	function inView(id: string): boolean {
 		if (!rootEl || !boxes([rootEl]).length) return true;
 		const { top, bottom } = pane();
-		return boxes(reviewEls(id)).some((r) => r.bottom > top && r.top < bottom - reviewFoot());
+		return boxes(reviewEls(id)).some((r) => r.bottom > top && r.top < bottom - reviewInset);
 	}
 
 	/** Whether the item `id` is listed in `group`. */
@@ -3220,8 +3217,7 @@
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
-		onAnswer={(action) =>
-			reviewFoot() > reviewInset ? answerByKey(action) : answerCurrent(action)}
+		onAnswer={answerCurrent}
 	/>
 	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>
@@ -3581,6 +3577,10 @@
 	:global(.qm-review-added-box) {
 		display: contents;
 		pointer-events: none;
+	}
+	/* What a record would add is read and not written, so a list in it offers no row. */
+	:global(.qm-review-added-box .qm-add-below) {
+		display: none;
 	}
 	:global(.qm-review-added-box :is(.qm-control-box, .qm-input)) {
 		background-image: linear-gradient(var(--_qm-review-tint), var(--_qm-review-tint));

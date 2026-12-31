@@ -371,7 +371,7 @@
 						figure: bare && kind === 'number',
 						words: bare && kind === 'prose',
 						mark: bare && (kind === 'boolean' || kind === 'date'),
-						stated: !!own?.length || (!handsDown && !!reviewHere?.length),
+						stated: !!own?.length,
 						'qm-prop-full': isContainer(kind),
 						'qm-prop-wide': block || (!isContainer(kind) && placements?.get(key)?.span === 'full')
 					}
@@ -746,8 +746,7 @@
 	   well"), and the pointer leaves it so: the row's wash and controls already say which
 	   row is in use, and an edge drawn at a cell's own height falls short beside a
 	   wrapped neighbour. The focus draws its cell's edge and lifts it to the raised plane
-	   over the row's wash, and a cell with a state, a diagnostic
-	   or a review item, keeps the whole box at rest. A listbox open off a cell holds
+	   over the row's wash, and a cell with a diagnostic keeps the whole box at rest. A listbox open off a cell holds
 	   the focus itself, so the trigger says it by `aria-expanded`.
 
 	   The focus is the cell's, not its control's: the edge and the plane take the
@@ -791,6 +790,25 @@
 		.qm-object-prop:not(.stated, :global([data-qm-pointer] *))
 		:global(:is(.qm-input, .qm-control-box):is(:focus-within, [aria-expanded='true'])) {
 		outline: none;
+	}
+	/* A proposal on a cell tints the cell, its whole track at the row's height and no box in
+	   it, so a changed cell and a row a proposal adds (`ArrayField`) are one flat tint in the
+	   table's own lines. The mark a control takes outside a table is not drawn. */
+	.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed])) {
+		border-radius: 0;
+		background: var(--_qm-review-tint);
+	}
+	.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed-lit])) {
+		background: var(--_qm-review-lit);
+	}
+	.qm-object-bare .qm-object-prop :global([data-qm-proposed])::after {
+		content: none;
+	}
+	@media (forced-colors: active) {
+		.qm-object-bare .qm-object-prop:has(:global([data-qm-proposed])) {
+			outline: var(--_qm-border-width) solid Highlight;
+			outline-offset: calc(-1 * var(--_qm-border-width));
+		}
 	}
 	/* A cell of words is its column's floor at its longest word, so a narrow table
 	   scrolls before it breaks one. */
