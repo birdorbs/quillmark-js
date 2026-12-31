@@ -60,6 +60,7 @@ import {
 	type FigureStrings
 } from './figure-chrome.js';
 import { atomPlugin, type AtomStrings } from './inline-atoms.js';
+import { equationPlugin } from './equations.js';
 import { figurePlugin } from './figure.js';
 import { isImage } from './figure-shape.js';
 import { labelPlugin } from './labels.js';
@@ -1590,7 +1591,7 @@ export function createField(opts: CreateFieldOpts): FieldController {
  * the base keymap, the URL paste that links a selection (`link-paste.ts`), the drag that moves
  * between leaves (`drag-move.ts`), the island pair where the schema holds islands ({@link
  * pastAtomPlugin}, the island paste of `islands.ts`), and last the block leaf's own shapes: the gap
- * cursor, the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
+ * cursor, how an equation is set (`equations.ts`), the one-holder labels (`labels.ts`), table paste (`table-paste.ts`), markdown paste (`markdown-paste.ts`) and the task checkbox
  * (`tasks.ts`). A one-line leaf's paste joins its lines (`line-paste.ts`).
  *
  * Mark-shaped plugins read the schema rather than a flag: over a mark-free schema the shorthand
@@ -1658,6 +1659,7 @@ export function proseLeafPlugins(
 	if (isBlockSchema(schema))
 		list.push(
 			gapCursor(),
+			equationPlugin(),
 			labelPlugin(() => labelsPast(opts.refs)),
 			tablePastePlugin(),
 			tableCopyPlugin(),
