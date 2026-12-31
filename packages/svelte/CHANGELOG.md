@@ -83,6 +83,7 @@
 
 ### Fixed
 
+- **Menus and popovers stand out in dark mode.** Their edge is as strong as a field's, where it was nearly the colour of the menu, and the small print in them reads at 4.5:1. The format bar's two pickers are filled as buttons, where they were its darkest marks. In the preset, a menu under the head is on the same raised tone and casts a dark shadow, where it glowed white.
 - **The system's own Bold, Italic, Underline and Strikethrough**, in an iPhone's Format menu or on an iPad's keyboard, set the same formatting the format bar does, as one step to undo.
 - **Undo reaches a choice, a date, a number and a switch**, and the edits made in a card before it was deleted.
 - **Undo leaves what other people wrote**, in the same paragraph included.

@@ -167,7 +167,7 @@ li.ProseMirror-selectednode::after {
 .ProseMirror .qm-island-panel {
 	box-sizing: border-box;
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
@@ -204,6 +204,9 @@ li.ProseMirror-selectednode::after {
 	cursor: pointer;
 	field-sizing: content;
 }
+.ProseMirror :is(.qm-figure-bar, .qm-island-panel) .qm-picker {
+	color: var(--_qm-ink-label-raised);
+}
 .ProseMirror .qm-picker option {
 	background: var(--_qm-surface-raised);
 	color: var(--_qm-ink);
@@ -235,7 +238,7 @@ li.ProseMirror-selectednode::after {
 	display: flex;
 	gap: var(--_qm-space-half);
 	margin: 0;
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius-inner);
 	background: var(--_qm-surface-raised);
 }
@@ -1173,7 +1176,7 @@ li.ProseMirror-selectednode::after {
 	display: flex;
 	gap: var(--_qm-space-half);
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-popover);
 	backdrop-filter: blur(var(--_qm-blur));

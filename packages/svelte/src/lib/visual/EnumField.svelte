@@ -283,6 +283,6 @@
 	.qm-select-tag {
 		flex-shrink: 0;
 		font-size: var(--_qm-text-label);
-		color: var(--_qm-ink-label);
+		color: var(--_qm-ink-label-raised);
 	}
 </style>

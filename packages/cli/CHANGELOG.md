@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **The app's menus stand out in dark mode**, on a raised tone with a dark shadow, where they matched the bar behind them and glowed white.
 - **`check` and `render` answer an unknown font with the families the quill has.** Typst files "IBM Plex Sans Condensed" as a width of "IBM Plex Sans", and the hint said to add the file that was already there.
 
 - **A warning repeated across fields names each of them**, up to ten, where it named the first and said how many times it came.

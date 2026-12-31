@@ -329,7 +329,7 @@ A PDF form's page with a control over each of its boxes.
 		padding: var(--_qm-space-2) var(--_qm-space-2) var(--_qm-space-2) var(--_qm-space-3);
 		overflow: hidden;
 		border: 0;
-		border-top: var(--_qm-border-width) solid var(--_qm-border);
+		border-top: var(--_qm-border-width) solid var(--_qm-border-raised);
 		background: var(--_qm-surface-raised);
 		box-shadow: var(--_qm-lift);
 		color: var(--_qm-ink);

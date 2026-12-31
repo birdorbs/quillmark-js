@@ -945,7 +945,7 @@
 		align-self: stretch;
 		width: var(--_qm-border-width);
 		margin: var(--_qm-space-half) 0;
-		background: var(--_qm-border);
+		background: var(--_qm-border-raised);
 	}
 	.qm-mark-btn {
 		padding: var(--_qm-space) var(--_qm-space-2);
@@ -958,16 +958,21 @@
 	.qm-mark-btn[aria-expanded='true']:not(.carried) {
 		background: var(--_qm-surface-hover);
 	}
-	/* The link input's box, a pick rather than a typed value. */
+	/* The link input's box filled as a pressable, being picked from and not typed in: a well
+	   here is the darkest thing on a dark bar, over the marks beside it. */
 	.qm-format-select {
 		font: inherit;
 		font-size: var(--_qm-text-body);
 		padding: var(--_qm-inset-control);
 		border: none;
 		border-radius: var(--_qm-radius-inner);
-		background: var(--_qm-surface-well);
+		background: var(--_qm-surface-pill);
 		color: var(--_qm-ink);
 		max-width: 12rem;
+	}
+	/* The open list paints on the system's plane, so its rows need an opaque one. */
+	.qm-format-select :global(option) {
+		background: var(--_qm-surface-raised);
 	}
 	/* The room the row has left, and a name's start at least. */
 	.qm-font-select {
