@@ -324,7 +324,7 @@
 
 	// The document's history (`history.ts`). Every edit is recorded where it is made, and a step taken
 	// runs on the document through `written`.
-	const notice = createRemovalNotice(() => !onHistory, undo);
+	const notice = createRemovalNotice(() => !!onHistory, undo);
 	setRemovalNotice(notice);
 	const written: Held = {
 		doc: untrack(() => doc),
@@ -1891,7 +1891,7 @@
 		// No addr: the removed card has none left and every survivor's shifted. The
 		// stack changed, not a leaf, and the id is the only handle the removal leaves.
 		bump('structure', id, undefined, { op: 'remove', at: i });
-		notice.say(merged.undoDeleted(name));
+		notice.say(merged.undoDeleted(name), true);
 		if (held) void focusAfterRemove(i);
 	}
 	/** The leaf of card `id`'s field or body, `document`'s under its own id. */
