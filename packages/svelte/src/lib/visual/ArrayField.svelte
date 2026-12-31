@@ -101,6 +101,11 @@
  whole array with the change in it, and a take writes only what the author declared.
  Removing the last row commits `[]`, the empty answer.
 -->
+<script module lang="ts">
+	/** Said to what a list draws: it stands inside a list's row. */
+	const IN_ROW = Symbol('qm.in-row');
+</script>
+
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keycap, wording } from './strings.js';
@@ -110,7 +115,7 @@
 	// off-tree, so this component renders standalone too.
 	const t = wording();
 	const removed = saysRemoved();
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { getContext, onDestroy, setContext, tick, untrack } from 'svelte';
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
 	import { emptyContent } from '../core/codec/index.js';
 	import { createLifespan } from '../core/teardown.js';
@@ -246,6 +251,13 @@
 	const table = $derived(layout === 'table' && control === 'object');
 	/** A list of text or figures stands as one box, its rows parted by the edge they share. */
 	const joined = $derived(control === 'prose' || control === 'number');
+	const inRow = getContext<boolean>(IN_ROW) ?? false;
+	setContext(IN_ROW, true);
+	const holdsList = (sub: QuillFieldSchema | undefined): boolean =>
+		Object.values(sub?.properties ?? {}).some((p) => p.type === 'array' || holdsList(p));
+	/** Whether this list's add can stand over another's: in a list's row, or holding a list in
+	 *  its own. Each then draws the list it adds to. */
+	const nested = $derived(inRow || holdsList(items));
 	const columns = $derived(Object.entries(items?.properties ?? {}));
 	/** A column's track. A cell that fills its width takes a share of what the field has
 	 *  spare, a control of one width (an enum, a date, a number) rests at its content,
@@ -1574,7 +1586,10 @@
 			</div>
 		{/if}
 		<div class={['qm-array-foot', { asked: onStanding }]}>
-			{@render addSlot(t.strings.arrayAdd, t.strings.arrayAddTo(label ?? ''))}
+			{@render addSlot(
+				nested ? t.strings.arrayAddTo(label ?? '') : t.strings.arrayAdd,
+				t.strings.arrayAddTo(label ?? '')
+			)}
 		</div>
 	</div>
 	<DiagnosticList diagnostics={foot} />
