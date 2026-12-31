@@ -148,6 +148,23 @@ describe('a day its month has', () => {
 	});
 });
 
+describe('a year of two digits', () => {
+	it.each([
+		['', '030327', '2027-03-03', '03/03/2027'],
+		['due: 2025-12-25', '030327', '2027-03-03', '03/03/2027'],
+		['due: 2025-12-25', '022928', '2028-02-29', '02/29/2028'],
+		['', '030300', '2000-03-03', '03/03/2000']
+	])('over "%s", %s is saved as %s', (line, digits, saved, shown) => {
+		const { dated, doc } = open(line);
+		typeDate(dated, digits);
+		expect(doc.getStored('due') ?? '').not.toBe(saved);
+		leave();
+		expect(doc.getStored('due')).toBe(saved);
+		expect(drawn(dated)).toBe(shown);
+		expect(said(dated)).toBeUndefined();
+	});
+});
+
 describe('undo in a date', () => {
 	it.each(['', 'due: 2025-12-25'])(
 		'takes a written date off the screen too, over "%s"',

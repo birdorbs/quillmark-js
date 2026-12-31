@@ -65,8 +65,9 @@
 
  A year is typed a digit at a time, and the primitive reads each as a whole year: `1`,
  `19`, `199` on the way to `1999`. A year under four digits is held as an emptied value
- is, so the document never dates itself to year 1 between keystrokes, and leaving on one
- puts the stored date back.
+ is, so the document never dates itself to year 1 between keystrokes. One of one or two digits
+ is a year of this century once the focus is off its segment, and is drawn and written whole;
+ leaving on three puts the stored date back.
 
  A day is kept as typed. The primitive holds a day inside the month: a `3` typed in February
  moves on and the `1` of a `31` lands in the year, April's `31` is a `1`, and a month or a year typed after the day cuts the day to it. So a day past the month is the field's own (`typedDay`),
@@ -192,6 +193,11 @@
 	let partial = $state(false);
 	/** The first year four typed digits can spell. */
 	const WHOLE_YEAR = 1000;
+	/** A year as typed, one or two digits read in this century. */
+	const wholeYear = (typed: string): number => {
+		const year = Number(typed);
+		return year < 100 ? 2000 + year : year;
+	};
 	/** A day its month may lack, as typed (see the header). */
 	let typedDay = $state<string | undefined>(undefined);
 	/** The date the primitive last reported: the month and the year of a typed day. */
@@ -354,8 +360,9 @@
 				.filter((el) => !el.hasAttribute('data-ghosted'))
 				.map((el) => [el.dataset.segment, el.textContent ?? ''])
 		);
-		const { year, month, day, hour, minute } = typed;
-		if (!month || !day || Number(year ?? 0) < WHOLE_YEAR || (hour && minute)) return undefined;
+		const { month, day, hour, minute } = typed;
+		const year = typed.year ? wholeYear(typed.year) : 0;
+		if (!month || !day || year < WHOLE_YEAR || (hour && minute)) return undefined;
 		return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 	}
 	/** Hand `text` up to be refused, over the value the focus found, its digits left standing. */
@@ -451,6 +458,11 @@
 		[...(wrapEl?.querySelectorAll('[data-segment]') ?? [])].some(
 			(s) => s.getAttribute('data-segment') !== 'literal' && !s.hasAttribute('data-ghosted')
 		);
+	/** `d` in the year its segment draws. */
+	function inWholeYear(d: DateValue): DateValue {
+		const typed = segmentEls().find((el) => el.dataset.segment === 'year')?.textContent;
+		return d.year < 100 && typed ? d.set({ year: wholeYear(typed) }) : d;
+	}
 	/** Every segment empty: the blank, written at once. */
 	function clear(): void {
 		const blank = fallbackDate ? '' : undefined;
@@ -462,7 +474,19 @@
 		stop = undefined;
 		const dated = untimed();
 		if (dated) return refuse(dated);
-		if (typedDay !== undefined) return leaveTyped(typedDay);
+		if (reported && (partial || typedDay !== undefined)) reported = inWholeYear(reported);
+		if (typedDay !== undefined) {
+			weigh();
+			return leaveTyped(typedDay);
+		}
+		if (partial && reported && reported.year >= WHOLE_YEAR) {
+			const next = spell(reported);
+			const same = next === spell(parsed) && !refused;
+			putBack();
+			if (same) return;
+			local = next;
+			return commit(next);
+		}
 		const seated = seat;
 		seat = false;
 		const emptied = held;
@@ -554,6 +578,7 @@
 				// leaves. The primitive reports its own value again as a segment loses
 				// focus, which is no edit, and over a seated default or `today` would
 				// write it.
+				if (d && stop !== 'year') d = inWholeYear(d);
 				reported = d;
 				if (d) keepDay(d.day);
 				if (typedDay !== undefined) return weigh();
@@ -606,9 +631,16 @@
 					{@const dated = split < 0 ? segments : segments.slice(0, split)}
 					{#snippet segment(seg: (typeof segments)[number])}
 						{@const typed = seg.part === 'day' ? typedDay : undefined}
+						{@const year =
+							seg.part === 'year' && /^0*\d{1,2}$/.test(seg.value) ? seg.value : undefined}
 						{@const shown = typed
 							? { text: stop === 'day' ? typed : typed.padStart(2, '0'), ghosted: undefined }
-							: segmentText(seg.part, seg.value, hour, twelve)}
+							: year
+								? {
+										text: String(stop === 'year' ? Number(year) : wholeYear(year)),
+										ghosted: undefined
+									}
+								: segmentText(seg.part, seg.value, hour, twelve)}
 						<BitsDateField.Segment
 							class="qm-date-segment"
 							part={seg.part}
