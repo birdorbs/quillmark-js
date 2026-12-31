@@ -123,7 +123,7 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(nameCell(t, 0));
 	});
 
-	it('writes an added row once a cell of it is changed, and drops one left untouched', async () => {
+	it('keeps an added row once the focus leaves, unwritten until a cell of it is changed', async () => {
 		const doc = example(q);
 		const t = table(mountEditor(q, doc).target);
 		const drawn = () => t.querySelectorAll('.qm-array-table-row').length;
@@ -133,15 +133,28 @@ describe('an array<object> declaring ui.layout: table', () => {
 		addChip(t).click();
 		await settle();
 		expect(document.activeElement).toBe(nameCell(t, 2));
-		addChip(t).focus();
-		await left();
-		expect(drawn()).toBe(3);
 		(document.activeElement as HTMLElement).blur();
 		await left();
 		await settle();
-		expect(drawn()).toBe(2);
+		expect(drawn()).toBe(3);
 		expect(doc.toMarkdown()).toBe(was);
 
+		const leaf = nameCell(t, 2);
+		addChip(t).click();
+		await settle();
+		expect(drawn()).toBe(3);
+		expect(document.activeElement).toBe(leaf);
+
+		removes(t)[2]!.click();
+		await settle();
+		expect(drawn()).toBe(2);
+		expect(doc.toMarkdown()).toBe(was);
+		expect(document.activeElement).toBe(addChip(t));
+	});
+
+	it('writes an added row once a cell of it is changed, keeping its leaf', async () => {
+		const doc = example(q);
+		const t = table(mountEditor(q, doc).target);
 		press(nameCell(t, 1), 'Enter');
 		await settle();
 		const leaf = nameCell(t, 2);
