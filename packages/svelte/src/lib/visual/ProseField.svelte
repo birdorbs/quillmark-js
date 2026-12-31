@@ -145,8 +145,12 @@
 	/** Pushed by the leaf's trigger plugin: the menu is the leaf's surface rather than
 	 * the shell's. A constrained leaf never receives one, the
 	 * trigger mounting on the block schema alone. */
-	/** What types a row of the `/` menu, for the levels a writer picks by name. */
-	const SHORTHAND: Record<string, string> = { heading: '#', subheading: '##' };
+	/** What types a row of the `/` menu, for the levels a writer picks by name. A `#` is no
+	 *  heading's where it starts a card. */
+	const shorthand = $derived<Record<string, string | undefined>>({
+		heading: sectionKind || cardKinds?.length ? undefined : '#',
+		subheading: '##'
+	});
 	let slash: SlashState | undefined = $state();
 
 	/** The `@` menu's, pushed the same way. */
@@ -304,7 +308,7 @@
 		rows: slash.items.map((id) => ({
 			id,
 			name: t.strings.slashName(id),
-			shorthand: SHORTHAND[id]
+			shorthand: shorthand[id]
 		}))
 	}}
 	leaf={() => controller?.el}
