@@ -1,7 +1,7 @@
 <!--
  The answer card: one floating surface on the current change of a review, and the one place a
- change is answered by pointer. A quiet Dismiss and a primary Accept with its key, a note where
- Accept would take the reader's own writing, which draws Accept as quiet as Dismiss, and above
+ change is answered by pointer. A quiet Reject and a primary Accept with its key, a note where
+ Accept would take the reader's own writing, which draws Accept as quiet as Reject, and above
  them what the place holds now, where its control shows the proposed value alone, and the line
  the proposal's writer gave for it, each cut to one line. The change itself is drawn where it
  stands, so the card is the same two answers on every change.
@@ -29,6 +29,15 @@
  What it watches is the card holding the change, not the editor: a mutation there, a scroll
  anywhere, a resize of the editor.
 
+ In an editor narrower than `DOCK_BELOW` the card has no room beside a change without covering
+ the next one, so it docks: one strip along the foot of the pane, the editor's width, where
+ the change is scrolled clear above it. The dock is in the flow, so the last line of the
+ document scrolls clear of it too. Docked, it stands whether or not its change shows, so a
+ press on an answer with the change out of view is the editor's to turn into a reveal.
+
+ Two arrows step to the change before and the one after while more than one is open, and
+ move neither the focus nor the caret.
+
  It never takes the focus. A press on it keeps the focus where it is, and the keyboard reaches
  it only by `enter`. There Enter presses a button as on any, and no other key answers or
  steps but the review's own. The focus rides the card from change to change, and Escape or the
@@ -38,6 +47,7 @@
 	import { tick } from 'svelte';
 	import { REVIEW_KEYS } from '../core/codec/index.js';
 	import { keycap, keyshortcut, wording } from './strings.js';
+	import Icon from './icons/Icon.svelte';
 	import './controls.css';
 
 	interface Props {
@@ -57,9 +67,13 @@
 		note?: string;
 		/** The answer key whose press only brought the card, whose hint says to press it again. */
 		asked?: 'accept' | 'dismiss';
+		/** More than one change is open, so there is one to step to. */
+		steps: boolean;
 		onAnswer(action: 'accept' | 'dismiss'): void;
+		onStep(dir: 1 | -1): void;
 	}
-	let { id, root, inset, hidden, replaces, was, note, asked, onAnswer }: Props = $props();
+	let { id, root, inset, hidden, replaces, was, note, asked, steps, onAnswer, onStep }: Props =
+		$props();
 	const uid = $props.id();
 
 	const t = wording();
@@ -68,6 +82,9 @@
 	let el = $state<HTMLElement | undefined>();
 	let top = $state(0);
 	let left = $state(0);
+	/** The editor's width, in rem, under which the card docks at the pane's foot. */
+	const DOCK_BELOW = 30;
+	let docked = $state(false);
 	/** Pinned at the pane's foot, where every scroll moves it, so it follows without a glide. */
 	let pinned = $state(false);
 	/** The whole card stands in the pane, clear of the host's chrome at its foot. */
@@ -117,6 +134,7 @@
 	}
 
 	function place(): void {
+		docked = !!root && root.clientWidth > 0 && root.clientWidth < DOCK_BELOW * remPx();
 		const els = parts();
 		const blocks = els.map(blockOf);
 		const rects = blocks.map((b) => b.getBoundingClientRect()).filter((r) => r.width || r.height);
@@ -127,11 +145,18 @@
 		const gap = gapPx();
 		const view = band();
 		const ceil = view.top + gap;
-		const floor = view.bottom - inset - gap;
+		const h = el.offsetHeight;
+		const floor = view.bottom - inset - gap - (docked ? h + gap : 0);
 		const upper = Math.min(...rects.map((r) => r.top));
 		const lower = Math.max(...rects.map((r) => r.bottom));
 		const shows = lower >= ceil && upper <= floor;
-		const h = el.offsetHeight;
+		if (docked) {
+			reach = { top: upper, bottom: lower };
+			pinned = false;
+			stands = shows;
+			placed = true;
+			return;
+		}
 		const w = el.offsetWidth;
 		const column = (els[0].closest(
 			'.qm-fields, .qm-card, .qm-review-card-add, .qm-review-card-remove'
@@ -180,6 +205,11 @@
 		if (on.length < lines.length) return { top, right };
 		const bottom = Math.max(...on.map((r) => r.bottom));
 		return { top: (top + bottom - h) / 2, right };
+	}
+
+	function remPx(): number {
+		const n = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+		return Number.isFinite(n) ? n : 16;
 	}
 
 	function gapPx(): number {
@@ -242,6 +272,11 @@
 	export function standsInView(): boolean {
 		place();
 		return !placed || stands;
+	}
+
+	/** The room, in px, the docked card takes at the pane's foot over the host's own. */
+	export function foot(): number {
+		return docked && id !== undefined && el ? el.offsetHeight + gapPx() : 0;
 	}
 
 	/** What a reveal frames for the change: its blocks and the card under or beside them, as
@@ -321,10 +356,16 @@
 	bind:this={el}
 	class={[
 		'qm-review-card qm-popover-surface',
-		{ 'qm-review-card-on': shown, 'qm-review-card-pinned': pinned }
+		{
+			'qm-review-card-on': shown,
+			'qm-review-card-pinned': pinned,
+			'qm-review-card-docked': docked,
+			'qm-review-card-idle': id === undefined
+		}
 	]}
-	style:top="{top}px"
-	style:left="{left}px"
+	style:top={docked ? undefined : `${top}px`}
+	style:left={docked ? undefined : `${left}px`}
+	style:--review-inset="{inset}px"
 	role="group"
 	aria-label={t.strings.reviewProposal}
 	aria-describedby={[old && `${uid}-was`, note && uid, replaces && `${uid}-replaces`]
@@ -344,6 +385,26 @@
 	<div class="qm-review-card-answers">
 		{#if replaces}
 			<span id="{uid}-replaces" class="qm-review-card-note">{t.strings.reviewReplaces}</span>
+		{/if}
+		{#if steps}
+			<span class="qm-review-card-steps">
+				<button
+					type="button"
+					class="qm-icon-btn qm-focus-ring"
+					tabindex="-1"
+					aria-label={t.strings.reviewPrevious}
+					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
+					onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
+				>
+				<button
+					type="button"
+					class="qm-icon-btn qm-focus-ring"
+					tabindex="-1"
+					aria-label={t.strings.reviewNext}
+					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
+					onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
+				>
+			</span>
 		{/if}
 		<span class="qm-review-card-buttons">
 			<button
@@ -405,6 +466,23 @@
 		opacity: 1;
 		pointer-events: auto;
 	}
+	/* Docked: in the flow at the editor's foot, past the toast's slot, and held at the pane's
+	   foot by the scroller. The reason is read whole, a finger having no hover to read it by. */
+	.qm-review-card-docked {
+		position: sticky;
+		bottom: calc(var(--review-inset) + var(--_qm-space));
+		order: 1;
+		width: auto;
+		max-width: none;
+		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-review-card-docked.qm-review-card-idle {
+		display: none;
+	}
+	.qm-review-card-docked :is(.qm-review-card-was, .qm-review-card-reason) {
+		max-width: none;
+		white-space: normal;
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.qm-review-card {
 			transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
@@ -443,7 +521,7 @@
 		border-radius: var(--_qm-radius-inner);
 	}
 	/* The press that brought the card asks for another: Accept's key hint rings once, and
-	   Dismiss itself, which shows no key. */
+	   Reject itself, which shows no key. */
 	.qm-review-card-asked {
 		outline: var(--_qm-border-width) solid currentColor;
 		outline-offset: 2px;
@@ -459,11 +537,21 @@
 		}
 	}
 	.qm-review-card-answers,
-	.qm-review-card-buttons {
+	.qm-review-card-buttons,
+	.qm-review-card-steps {
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--_qm-space-half);
+	}
+	/* The steps stand at the card's other edge from the answers. */
+	.qm-review-card-steps {
+		margin-inline-end: auto;
+		color: var(--_qm-ink-label);
+	}
+	.qm-review-card-steps button {
+		padding: 0;
+		justify-content: center;
 	}
 	/* The two answers stay on one line, under the note where a phone has no room for both. */
 	.qm-review-card-answers {

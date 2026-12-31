@@ -133,10 +133,11 @@ export interface Workspace<S extends PreviewSession = LiveSession> {
 	 *  current, the open in flight included. */
 	flush(): Promise<void>;
 	/**
-	 * The document in hand as a file, never an unaccepted proposal, once the pending compile has
-	 * run and the open in flight landed. `undefined` where the document does not compile, which
-	 * `state` says why, or the workspace is disposed or trapped. A render the engine refuses
-	 * throws.
+	 * The page the preview shows as a file, once the pending compile has run and the open in
+	 * flight landed: the document, or under an open review its projection, every open proposal
+	 * taken, while `state.review` is `shown`. `undefined` where the document does not compile,
+	 * which `state` says why, or the workspace is disposed or trapped. A render the engine
+	 * refuses throws.
 	 */
 	render(format: OutputFormat): Promise<Artifact | undefined>;
 	/**
@@ -581,34 +582,6 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 		);
 	}
 
-	/** The session holds the projection: compile the document for the file, then the projection
-	 *  again for the preview. A document that does not compile leaves the projection painted. */
-	async function renderDocument(live: S, format: OutputFormat): Promise<Artifact | undefined> {
-		let run: Awaitable<Artifact | undefined>;
-		try {
-			run = take<ChangeSet, Artifact | undefined>(
-				() => live.update(doc),
-				() => {
-					again = true;
-					projection = SAME;
-					return renderOf(live, format);
-				},
-				(err) => {
-					if (isBackendTrap(err)) trap(err);
-					else if (live === session) {
-						refused = diagnosticsOf(err);
-						emit();
-					}
-					return undefined;
-				}
-			);
-			if (run instanceof Promise) void hold(run);
-		} finally {
-			if (again && !compiling) void compile();
-		}
-		return run;
-	}
-
 	void open();
 
 	return {
@@ -667,7 +640,6 @@ export function createWorkspace<S extends PreviewSession = LiveSession>(
 			if (disposed) return undefined;
 			await flush();
 			if (disposed || trapped || !session) return undefined;
-			if (review === 'shown') return renderDocument(session, format);
 			if (refused.length) return undefined;
 			return renderOf(session, format);
 		},

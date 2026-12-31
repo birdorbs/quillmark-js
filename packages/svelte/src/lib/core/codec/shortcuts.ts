@@ -163,7 +163,7 @@ export const DEFAULT_SHORTCUT_STRINGS: ShortcutStrings = {
 	shortcutAlignColumn: 'Align a selected column',
 	shortcutDeleteCells: 'Delete the selected cells, rows or columns',
 	shortcutReviewAccept: 'Accept the proposed change',
-	shortcutReviewDismiss: 'Dismiss the proposed change',
+	shortcutReviewDismiss: 'Reject the proposed change',
 	shortcutReviewNext: 'Go to the next proposed change',
 	shortcutReviewPrevious: 'Go to the previous proposed change'
 };

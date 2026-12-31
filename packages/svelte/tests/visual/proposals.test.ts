@@ -161,4 +161,10 @@ describe('a card', () => {
 		});
 		expect(items).toMatchObject([{ field: 'cards.section[0].body', after: 'New.' }]);
 	});
+
+	it('is reported moved, by where it stood and the card it now follows, and is no item', () => {
+		const { items, moved } = between((answer) => answer.moveCard(0, 2));
+		expect(items).toEqual([]);
+		expect(moved).toMatchObject([{ at: 0, after: 2 }]);
+	});
 });
