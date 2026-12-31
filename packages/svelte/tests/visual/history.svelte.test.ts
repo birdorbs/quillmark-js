@@ -14,6 +14,7 @@ import {
 	mountInner,
 	paste,
 	press,
+	removeRow,
 	settle,
 	type,
 	typeLeaf,
@@ -183,7 +184,7 @@ describe('the document’s history', () => {
 		const errata = field(target, 'Errata');
 		const rows = () => [...errata.querySelectorAll<HTMLElement>('.ProseMirror')];
 		const was = leaf(rows()[1]!).textContent;
-		errata.querySelectorAll<HTMLElement>('.qm-remove')[1]!.click();
+		removeRow(errata, 1);
 		await settle();
 		errata.querySelector<HTMLElement>('.qm-add-el')!.click();
 		await settle();

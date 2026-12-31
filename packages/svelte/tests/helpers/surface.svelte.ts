@@ -17,6 +17,7 @@ import type {
 import { proposalsBetween } from '$lib/visual';
 import type { ActiveProse } from '$lib/visual/leaves';
 import type { VisualEditorProps } from '$lib/visual/props';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { fieldTitle, groupLabel } from '$lib/visual/structure';
 import VisualEditor from '$lib/visual/VisualEditor.svelte';
 import VisualEditorInner from '$lib/visual/VisualEditorInner.svelte';
@@ -297,6 +298,35 @@ export function pick(scope: HTMLElement, text: string | null): void {
 	row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
 	flushSync();
 }
+
+/** The handle the list or table under `scope` draws, if a row of it has one. */
+export const lineHandle = (scope: HTMLElement): HTMLButtonElement | null =>
+	scope.querySelector<HTMLButtonElement>('.qm-line-handle');
+
+/** Row `k`'s handle, which the pointer over the row brings up. */
+export function rowHandle(scope: HTMLElement, k: number): HTMLButtonElement {
+	const row = scope.querySelectorAll<HTMLElement>('.qm-array-row')[k];
+	row.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+	flushSync();
+	return lineHandle(scope)!;
+}
+
+/** What row `k`'s menu offers, opened. */
+export function rowMenu(scope: HTMLElement, k: number): HTMLElement[] {
+	rowHandle(scope, k).click();
+	flushSync();
+	return [...document.querySelectorAll<HTMLElement>('.qm-line-menu-item')];
+}
+
+/** Take `label` from row `k`'s menu. */
+export const pickRow = (scope: HTMLElement, k: number, label: string): void =>
+	rowMenu(scope, k)
+		.find((el) => el.textContent === label)!
+		.click();
+
+/** Delete row `k` from its menu. */
+export const removeRow = (scope: HTMLElement, k: number): void =>
+	pickRow(scope, k, DEFAULT_VISUAL_STRINGS.tableDeleteLine);
 
 /** The collapsed rows' summary buttons, in DOM order, scoped to the first repeater
  *  under `scope` (or `scope` itself) and to its own rows: a nested list's are under an

@@ -13,7 +13,7 @@
 - **Dismiss reads "Reject"**, on the answer card and in the list of shortcuts. The action is still `dismiss` in `onReview`, `answerReview` and `REVIEW_KEYS`, and the string keys `reviewDismiss` and `shortcutReviewDismiss` keep their names. A bar of your own that says "Dismiss all" now parts from the card.
 - **The strings `enumReset` and `enumClear` are gone**, with the row they named. Delete them from your `strings`.
 - **The strings `tableAddRow` and `tableAddColumn` are gone**, with the bars they named. Delete them from your `strings`.
-- **A table's handles stand in the margin beside it**, 16px outside its left edge, in a body and on the form. An editor mounted with less room than that at its side cuts them off.
+- **The handles of a table and a list stand in the margin beside it**, 16px outside its left edge, in a body and on the form. An editor mounted with less room than that at its side cuts them off.
 - **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
@@ -26,7 +26,7 @@
 - **`@` ends with New reference**, which opens References on an empty form and cites the source where the `@` stood once it is added. `/` no longer lists **Reference**: `@` is the one way to one.
 - **A date can be pasted.** A paste anywhere in a date field fills the whole date, from `2028-04-09`, `4/9/2028`, `April 9, 2028` or `9 Apr 2028`. A period after the date is ignored, and a time after it, such as `3:00 PM` or `15:00`, is kept in a field that holds a time and dropped in one that does not. Text that is no date leaves the field as it was, as does a date with dots that is not year first, such as `09.04.2028`.
 - **An empty table shows its columns and a line to type in**, where it was a small "+ Add". Nothing is written until a cell of that line is changed.
-- **A table's row or column has a menu.** A press on its six dots opens it, in a body and on the form: Add above, Add below and Delete for a row; the alignment, Add left, Add right and Delete for a column of a table in a body. The first row's says whether it is the header. A drag on the dots still moves the line.
+- **A row of a table or a list has a menu, and so has a table's column.** A press on its six dots opens it, in a body and on the form: Add above, Add below and Delete for a row; the alignment, Add left, Add right and Delete for a column of a table in a body. The first row's says whether it is the header. A drag on the dots still moves the line.
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
 - **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.
@@ -45,8 +45,8 @@
 - **A web address links on Enter and when it is pasted**, where only a space after it did.
 - **Undo after a typed marker made a list, a heading or a quote leaves the marker**, `- ` as typed, where it took the characters too.
 - **A table in a body has no bars that add a row or a column**, and no icons under a held line: its menu has both. The table starts on the text's own edge, where it stood in from it.
-- **A row of a form's table has no remove button**, and its menu deletes it. The columns take the room.
-- **A table draws no handles at rest**, on a phone too. The dots come up beside the row, and over the column, that the pointer or the caret is in.
+- **A row of a list or a form's table has no remove button**, and its menu deletes it. What is written takes the room.
+- **Tables and lists draw no handles at rest**, on a phone too. The dots come up beside the row, and over the column, that the pointer or the caret is in.
 - **Enter on a blank line of a list adds no other**, in the middle of the list as at its end.
 - **A press on a choice's selected option unselects it**, back to the default or to none, and the list has no Reset or Clear row. A selected option the host's policy refuses is no longer greyed, so it can be unselected.
 - **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
@@ -54,9 +54,8 @@
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.
 - **The bibliography is a References pill that opens its list**, where the list stood among the fields. It stands on a row of its own under the sections' pills, counts the works, marks an issue with them, and takes a paste or a dropped `.bib` file. The list opens in a dialog, or beside the text where the host passes `beside`. Escape or **Done** shuts it, as a press outside does the dialog, and the caret goes back to where it was.
 - **A section shuts as it opens, drawn and not cut.** Its fields draw shut at the width they had while its pill and the others glide to their places in the row, where the fields went at once and the pills jumped. An opening section's name glides to the start of its row the same way, and a press part-way through carries on from where the sections are.
-- **Drag handles take no width on a phone.** In every list and record they stand in the row's own margin, so its text starts where every other field's does. A tap there still lands in the row.
 - **A removed row hands the focus to the row that took its place**, in every list, record and table, where it went to the row above. After a press that row is neither tinted nor marked on the page. Backspace in an empty row still goes to the row above.
-- **`onActiveLeafChange` carries `unmarked`** where a press left the focus on a row's remove, or on the row of a table. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
+- **`onActiveLeafChange` carries `unmarked`** where a press left the focus on the row of a list or a table. A host that calls `preview.markField` itself passes it `undefined` then; the workspace does.
 - **The buttons that add a card read `+ Summary` in every quill**, where most read `# Summary`. A tip on each says that typing `#` in the text does the same.
 - **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
 - **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
@@ -66,7 +65,7 @@
 - **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
 - **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
 - **Enter in a form's table goes down its column**, from a number's cell too, and adds a row only from the last one. It put an empty row in under the one it was pressed in.
-- **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row.
+- **Tab in a form's table goes from cell to cell and row to row**, and never to a button between them. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row, as it does in a list of numbers, dates or choices.
 - **A removed row is named by its own words**, `"Logo suite" removed`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
 - **A choice nobody has made reads "Choose…"**, where it showed a dash. A quill's `ui.blank_title` still takes its place.
@@ -76,7 +75,7 @@
 - **A cited work is a "reference" in every sentence of the References form**, and a card the quill does not have is called a section of the template, with a message that says nothing is lost.
 - **A picture with no width set reads "Automatic".**
 - **A drag handle's tip says "Drag to move"** ahead of its keys, and the button on a rule between two cards is named "Add a section here".
-- **An added checklist item's remove button waits for the pointer or the focus**, as a list row's does. It stays drawn on a touch screen.
+- **An added checklist item's remove button waits for the pointer or the focus**. It stays drawn on a touch screen.
 - **The tips card closes from any tip.** Its close button stood only on the last.
 - **On a phone, a gap parts a card's move arrows from its delete.**
 - **In the preset's head, a disabled button dims as a disabled icon does**, and a button in a `.qm-strip` is underlined at rest and as tall as a fingertip on a touch screen.

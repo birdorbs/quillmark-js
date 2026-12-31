@@ -13,7 +13,7 @@ const MODIFIERS = ['Alt', 'Control', 'Meta', 'Shift'];
 /** Whether a press, not a key, last moved the focus under `root`. */
 export const byPointer = (root: HTMLElement | undefined): boolean => !!root?.hasAttribute(POINTER);
 
-/** A key that works the button the focus is on, or the table's row it was left on, whose press is
+/** A key that works the button the focus is on, or the list's row it was left on, whose press is
  *  then the keyboard's. A switch or a
  *  picker is a box with a value, and keeps the mark a text box does. */
 const worksButton = (e: KeyboardEvent): boolean =>
@@ -21,7 +21,7 @@ const worksButton = (e: KeyboardEvent): boolean =>
 	!e.ctrlKey &&
 	!MODIFIERS.includes(e.key) &&
 	e.target instanceof Element &&
-	e.target.matches('button:not([role]), .qm-array-table-row');
+	e.target.matches('button:not([role]), .qm-array-row');
 
 /** Whether the focus went from one place in a text to another, as between a table's cells. */
 const withinText = ({ target, relatedTarget }: FocusEvent): boolean =>

@@ -5,7 +5,15 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { core, cut, quillFromYaml, example } from '../helpers/fixtures.js';
-import { field, leaf, mountEditor, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import {
+	field,
+	leaf,
+	mountEditor,
+	press,
+	removeRow,
+	settle,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 import { NOTICE_MS } from '$lib/visual/undo.svelte';
 
 const q = cut(['authors'], ['section', 'note']);
@@ -109,7 +117,7 @@ describe('structural undo', () => {
 			['~~~', '$quill: undo_list@1.0.0', 'lines:', '  - one', '~~~', ''].join('\n')
 		);
 		const list = mountEditor(quillFromYaml(LIST), doc, { onHistory }).target;
-		field(list, 'Lines').querySelector<HTMLButtonElement>('.qm-remove')!.click();
+		removeRow(field(list, 'Lines'), 0);
 		flushSync();
 		expect(toast(list)).toBeNull();
 	});
@@ -133,17 +141,14 @@ describe('structural undo', () => {
 		expect(slots(target)).toHaveLength(count - 2);
 	});
 
-	it("puts a removed row back, and takes the row's remove out of the tab order", () => {
+	it('puts a removed row back', () => {
 		const doc = core.Document.parse(
 			['~~~', '$quill: undo_list@1.0.0', 'lines:', '  - one', '  - two', '~~~', ''].join('\n')
 		);
 		const before = doc.toMarkdown();
 		const { target } = mountEditor(quillFromYaml(LIST), doc);
-		const lines = field(target, 'Lines');
-		const removes = () => [...lines.querySelectorAll<HTMLButtonElement>('.qm-remove')];
-		expect(removes().map((b) => b.tabIndex)).toEqual([-1, -1]);
 
-		removes()[0].click();
+		removeRow(field(target, 'Lines'), 0);
 		flushSync();
 		expect(doc.toMarkdown()).not.toContain('- one');
 		expect(toast(target)?.textContent).toContain('one');

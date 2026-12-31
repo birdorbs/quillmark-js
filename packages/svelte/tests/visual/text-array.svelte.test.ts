@@ -5,7 +5,15 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import { DocumentReader, type Quill, type Document } from '@quillmark/wasm';
 import { core, cut, example, literal } from '../helpers/fixtures.js';
-import { field, mountEditor, paste, press, settle, unmountAll } from '../helpers/surface.svelte.js';
+import {
+	field,
+	mountEditor,
+	paste,
+	press,
+	rowHandle,
+	settle,
+	unmountAll
+} from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'errata', 'keywords']);
 
@@ -165,6 +173,6 @@ describe('an empty list of lines', () => {
 		expect(literal(doc.getStored('errata'))).toEqual(['Page 3 transposes two figures.']);
 		expect(rows(target)).toEqual([leaf]);
 		expect(standingRows(target)).toHaveLength(0);
-		expect(errata(target).querySelectorAll('.qm-remove')).toHaveLength(1);
+		expect(rowHandle(errata(target), 0)).not.toBeNull();
 	});
 });

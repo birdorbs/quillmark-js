@@ -14,6 +14,7 @@ import {
 	leafText,
 	mountEditor,
 	press,
+	removeRow,
 	type,
 	typeLeaf,
 	unmountAll
@@ -253,7 +254,7 @@ describe('an array’s default', () => {
 
 		const tags = field(target, 'Tags');
 		for (const _ of [0, 1]) {
-			tags.querySelector<HTMLButtonElement>('.qm-remove')!.click();
+			removeRow(tags, 0);
 			flushSync();
 		}
 		expect(row('tags')).toMatchObject({ source: 'authored', value: [] });

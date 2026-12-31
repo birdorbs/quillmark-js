@@ -48,7 +48,7 @@
 	const FOCUSABLE =
 		'button, input, select, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
-	const SKIP = '.qm-review-anchor, .qm-diag-list, .qm-row-actions';
+	const SKIP = '.qm-review-anchor, .qm-diag-list, .qm-line-handle';
 
 	/** A control's own box: what the tint and the ring sit on, at any depth, where the control
 	 *  found is the cell or the row around it. */

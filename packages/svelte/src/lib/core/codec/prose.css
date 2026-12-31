@@ -867,7 +867,7 @@ li.ProseMirror-selectednode::after {
    a measured overlay: it is inside the cell it names.
 
    A line's chrome comes up with the line, the rule a form's table keeps for its rows
-   (`visual/ArrayField.svelte` §`.qm-table-handle`): the cell the pointer is on and the cell
+   (`visual/ArrayField.svelte` §`.qm-line-handle`): the cell the pointer is on and the cell
    the caret is in each draw the grip of every line they cover, a control under the pointer draws itself, and the line a gesture is about —
    a selected one, a lifted one — stays drawn through it. The target is there the whole
    time either way, an invisible button being hit-tested like any other, so what the

@@ -19,7 +19,7 @@
  one-line text cell, what tells one row from the next, open or closed, so opening a row
  leaves its name where it was; a record with none is titled `Item` and its 1-based number. The words are no part of the
  row's name, which keeps the number.
- Open, the summary keeps its triangle and its remove where they stood, and
+ Open, the summary keeps its triangle where it stood, and
  lets its box go: a line at the tap rung over the subform, so the one thing a press
  on it moves is the triangle. Each row opens and closes on its own: a
  press on a summary toggles that row, and opening one leaves every other where it
@@ -41,17 +41,12 @@
  position, so it recurses into nothing: `arrayLayout` declines it for a row holding a
  container or a block prose cell.
 
- The row's controls are inside the element: a slab over the end of the element's own
- box, taking its two end-side corners: the remove. Every element's drag handle hangs
- off its start edge instead, as a table grip does, once the list holds a second element
- to move it past; a lone element's handle is an empty track. So a row's box is the element's box, and an array's rows end where
- every other field's control does. On an object element that box is the summary rather
- than the open row: a destructive control belongs to the line it sits on, not to
- everything that line has unfolded. A table draws one handle, just outside its box beside the
- row the pointer or the focus is in: a drag moves the row and a press opens its menu
- (`core/linemenu.ts`), which adds a row on either side of it and removes it. So a table's rows
- draw no control of their own, and the handle stays put while the cells scroll. The line an
- empty table is typed in is no element and has none.
+ A row draws no control of the list's own. One handle stands just outside the box, beside
+ the row the pointer or the focus is in, on a record its summary: a drag moves the row and a
+ press opens its menu (`core/linemenu.ts`), which adds a row on either side of it and removes
+ it. In a table it stays put while the cells scroll. The line an empty list is typed in is no
+ element and has none. Where lists nest, the innermost row under the pointer or the focus has
+ the handle.
 
  Keys carry the list without the mouse. In a table Enter goes down the column, and from the
  last row to a new one. In a list Enter inserts a sibling below and takes the
@@ -70,7 +65,7 @@
 
  An empty list of lines and an empty table draw a standing row to type
  into, so a list's first line takes no press of the add chip first. The row is not an
- element and draws as one that is not there yet: a row's own box with no remove, holding
+ element and draws as one that is not there yet: a row's own box with no handle, holding
  the words `arrayStanding` where its control ghosts words and muted where it cannot. A
  table's stands under the header, so the box says what a row of it wants, and its cells
  hold their defaults as an added row's do. Nothing commits until it holds something, so the field
@@ -144,7 +139,7 @@
 	import ReviewRows from './ReviewRows.svelte';
 	import { splitDeep, unrouted, type DeepDiagnostic } from './diagnostics.js';
 	import { propertyDomIds } from './domid.js';
-	import { stepsTo, type LandingBox, type Subform } from './leaves.js';
+	import { type LandingBox, type Subform } from './leaves.js';
 	import { landed } from '../core/landing.js';
 	import { openLineMenu, type LineMenu } from '../core/linemenu.js';
 	import { byPointer } from '../core/modality.js';
@@ -168,8 +163,10 @@
 	const CHEVRON = 16;
 	/** How many characters of a removed row's words name it. */
 	const NAMED = 30;
-	/** The keys that move a record or a table's row and remove it, as `aria-keyshortcuts`. */
-	const ROW_KEYS = 'Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace';
+	/** The keys that move a row, and that remove one no key empties first, as
+	 *  `aria-keyshortcuts`. */
+	const MOVE_KEYS = 'Alt+ArrowUp Alt+ArrowDown';
+	const ROW_KEYS = `${MOVE_KEYS} Meta+Backspace Control+Backspace`;
 
 	interface Props {
 		value: unknown;
@@ -500,14 +497,12 @@
 		| undefined
 	> = $state({});
 	/** Focus row `id`'s control: through its handle where it exports one, else the first
-	 *  control the row's markup holds, its remove aside. */
+	 *  control the row's markup holds. */
 	function focusRow(id: string): void {
 		if (table) return cellEls[id]?.focus();
 		const el = els[id];
 		if (el) return el.focus();
-		[...(rowEls[id]?.querySelectorAll<HTMLElement>('input, button') ?? [])]
-			.find((n) => !n.classList.contains('qm-remove'))
-			?.focus();
+		rowEls[id]?.querySelector<HTMLElement>('input, button')?.focus();
 	}
 	// The rows' own boxes, on the same key and dropped on the same paths: what an
 	// element landing blooms in ({@link focusPath}), and what an object row's
@@ -630,9 +625,9 @@
 	/** An empty list's landing: the standing row where one is drawn, else the add chip. A finger
 	 *  that pressed the last row's remove lands on the row and in no text of it, which would
 	 *  raise the keyboard. */
-	function focusEmpty(fromRemove = false): void {
+	function focusEmpty(fromMenu = false): void {
 		if (!onStanding) addEl?.focus();
-		else if (fromRemove && globalThis.matchMedia?.('(pointer: coarse)').matches)
+		else if (fromMenu && globalThis.matchMedia?.('(pointer: coarse)').matches)
 			rowEls[standingId]?.focus({ preventScroll: true });
 		else focusRow(standingId);
 	}
@@ -758,11 +753,10 @@
 	});
 	/** Remove element `k`. Focus lands on what took its place: the row below, the one above
 	 *  once the last has gone, and the add affordance once none is left. Clicking the remove
-	 *  needs this as much as the key does: the button under the pointer is part of what it
-	 *  destroys. `fromRemove`, a remove was pressed, lands on that row's remove, or on a table's
-	 *  row itself, so the pointer, the focus and the next press name one row. `above` is Backspace on an empty
+	 *  needs this as much as the key does: the row holds the focus it destroys. `fromMenu`, the
+	 *  menu's Delete, lands on that row itself, which raises no phone's keyboard. `above` is Backspace on an empty
 	 *  element, which goes back up the list as joining two lines does, in a table keeping its
-	 *  `column`. A removal the user asked for by name, the remove's press, the menu's or its key, is
+	 *  `column`. A removal the user asked for by name, the menu's or its key, is
 	 *  offered back on the editor's toast (`undo.svelte.ts`); Backspace on an empty element
 	 *  takes nothing worth offering. `land` off leaves the focus where it is. The standing row
 	 *  after the last element is none: removing it dismisses it and writes nothing. */
@@ -770,13 +764,13 @@
 		k: number,
 		{
 			column,
-			fromRemove = false,
+			fromMenu = false,
 			above = false,
 			offer = false,
 			land = true
 		}: {
 			column?: string;
-			fromRemove?: boolean;
+			fromMenu?: boolean;
 			above?: boolean;
 			offer?: boolean;
 			land?: boolean;
@@ -788,7 +782,7 @@
 			return;
 		}
 		// Safari focuses no button it clicks, and an undo puts the caret where the focus was.
-		if (fromRemove) focusRemove(ids[k]);
+		if (fromMenu) focusRowBox(ids[k]);
 		const [was, drewn] = [arr, ids.slice()];
 		const dropped = ids[k];
 		const name = removedName(k);
@@ -802,17 +796,18 @@
 		if (!land) return;
 		const to = next[above ? Math.max(k - 1, 0) : Math.min(k, next.length - 1)];
 		void (async () => {
-			await focusAfterFlush(to, column, fromRemove);
+			await focusAfterFlush(to, column, fromMenu);
 			if (span.alive) landed(document.activeElement);
 		})();
 	}
-	/** The remove key of a row whose remove is out of the tab order: a record's, on its
-	 *  summary, and a table row's, in whichever cell the focus is, caught on the way down since
+	/** The remove key of a row that no Backspace empties first: a record's, on its summary, a
+	 *  scalar's, and a table row's, in whichever cell the focus is, caught on the way down since
 	 *  a cell's text claims the key at its start to do nothing with it. */
 	function onRemoveKey(e: KeyboardEvent, k: number, column?: string): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
 		if (e.repeat || e.defaultPrevented || e.isComposing) return;
-		if (onStanding || (table && !caretAtStart(e.target as HTMLElement))) return;
+		if (onStanding || (control !== 'object' && !scalar)) return;
+		if ((table || scalar) && !caretAtStart(e.target as HTMLElement)) return;
 		e.preventDefault();
 		e.stopPropagation();
 		remove(k, { column, offer: true });
@@ -855,7 +850,7 @@
 			if (!(await span.resumes(tick()))) return;
 			if (pressed instanceof HTMLElement && pressed.isConnected && rowEls[id]?.contains(pressed)) {
 				// A focus that never left reports nothing, and the row it names has moved.
-				if (pressed.matches('.qm-remove') || pressed === rowEls[id]) pressed.blur();
+				if (pressed === rowEls[id]) pressed.blur();
 				pressed.focus();
 			}
 		})();
@@ -944,30 +939,26 @@
 		if (!(await span.resumes(tick()))) return;
 		await objEls[id]?.openPath(rest);
 	}
-	/** Focus row `id`'s remove, or a table's row, whose menu removes it: neither raises a
-	 *  phone's keyboard. Without the focus scroll, which would take a wide table back to its
-	 *  start. */
-	function focusRemove(id: string): void {
-		const row = rowEls[id];
-		(table ? row : row?.querySelector<HTMLElement>('.qm-remove'))?.focus({ preventScroll: true });
+	/** Focus row `id` itself, which raises no phone's keyboard. Without the focus scroll, which
+	 *  would take a wide table back to its start. */
+	function focusRowBox(id: string): void {
+		rowEls[id]?.focus({ preventScroll: true });
 	}
 	/** Focus element `id` after the flush, never in the same tick: a mutation commits
 	 * the array by value, so the parent re-derives and the row does not exist until
 	 * then. `undefined` is the empty list: the add affordance. `column` is a table
-	 * cell to land in rather than the row's first, and `fromRemove` the row's remove.
+	 * cell to land in rather than the row's first, and `fromMenu` the row itself.
 	 *
 	 * The commit that schedules this can also remove the card holding the field, which
 	 * unmounts this component inside the window (core/teardown.ts). */
 	async function focusAfterFlush(
 		id: string | undefined,
 		column?: string,
-		fromRemove = false
+		fromMenu = false
 	): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
-		if (id === undefined) return focusEmpty(fromRemove);
-		// A pressed remove lands on a neighbour's rather than in its text, which would raise a
-		// phone's keyboard.
-		if (fromRemove) return focusRemove(id);
+		if (id === undefined) return focusEmpty(fromMenu);
+		if (fromMenu) return focusRowBox(id);
 		if (table) {
 			const cells = cellEls[id];
 			if (column && cells) void cells.focusPath([column]);
@@ -1053,10 +1044,10 @@
 		}
 	}
 	/** The reorder's key, on the row so it answers from the summary, from any cell the
-	 *  row holds and from its remove: Alt+↑/↓, the table island's own binding. The nearest
+	 *  row holds and from the row itself: Alt+↑/↓, the table island's own binding. The nearest
 	 *  row answers, so a key in a nested list's row moves that row and never the record
-	 *  around it. A control that takes the chord keeps it: a listbox opens on it and a
-	 *  date segment steps, and their rows move from the remove. The standing row is no
+	 *  around it. A table's cell that takes the chord keeps it, a listbox opening on it; a
+	 *  scalar's row hears it first (`onScalarKey`), having no other cell to move from. The standing row is no
 	 *  element and moves nowhere, though a table's plain ↑/↓ walks through it. A held drag owns the row until its release. */
 	function onRowKey(e: KeyboardEvent, k: number): void {
 		if (onStanding) return;
@@ -1080,6 +1071,14 @@
 		if (!column || !caretAtEdge(e.target as HTMLElement, dir)) return;
 		e.preventDefault();
 		void cellEls[rowIds[k + dir]]?.focusPath([column]);
+	}
+	/** A scalar row's keys, on the way down: its one control would keep them, and Enter and the
+	 *  bare arrows open it or step it as well. */
+	function onScalarKey(e: KeyboardEvent, k: number): void {
+		if (!scalar) return;
+		onRemoveKey(e, k);
+		onRowKey(e, k);
+		if (e.defaultPrevented) e.stopPropagation();
 	}
 	/** The column a table row's event came from: the property its cell draws. */
 	const cellOf = (target: EventTarget | null): string | undefined =>
@@ -1136,31 +1135,12 @@
 		void focusAfterFlush(ids[k], column);
 	}
 
-	/** Give a press on row `k`'s handle, one that dragged nothing, to what it stands over. */
-	function pressUnder(e: MouseEvent, k: number): void {
-		const row = rowEls[ids[k]];
-		if (drag.travelled() || !row) return;
-		const grip = e.currentTarget as HTMLElement;
-		const under = document
-			.elementsFromPoint(e.clientX, e.clientY)
-			.find((n) => n !== row && row.contains(n) && !grip.contains(n));
-		const button = under?.closest('button');
-		if (button) {
-			// A picker opens on a finger's `pointerup` and takes a click for the focus alone.
-			if (button.matches('.qm-select'))
-				button.dispatchEvent(
-					new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })
-				);
-			else button.click();
-		} else if (under) void focusPath([k, ...stepsTo(under, row)], 0);
-	}
 	const drag = rowDrag({
 		count: () => ids.length,
 		box: (i) => rowEls[ids[i]]?.getBoundingClientRect(),
 		carry(k, by) {
 			const row = rowEls[ids[k]];
-			for (const el of [row, table ? handleEl : undefined])
-				if (el) el.style.translate = by ? `0 ${by}px` : '';
+			for (const el of [row, handleEl]) if (el) el.style.translate = by ? `0 ${by}px` : '';
 		},
 		move: (k, to, touch) => {
 			const id = ids[k];
@@ -1183,32 +1163,40 @@
 	});
 	onDestroy(drag.release);
 
-	// ── A table's one handle ────────────────────────────────────────────────────
+	// ── The one handle ────────────────────────────────────────────────────
 	/** The row the pointer is on, the one the focus is in, and the one whose menu is up. */
-	let hovered = $state<string | undefined>();
-	let focused = $state<string | undefined>();
+	let hovered = $state<string | null | undefined>();
+	let focused = $state<string | null | undefined>();
 	let menuRow = $state<string | undefined>();
 	let menu: LineMenu | undefined;
 	let tileEl: HTMLElement | undefined = $state();
 	let handleEl: HTMLElement | undefined = $state();
 	let handleTop = $state(0);
+	/** The part of a row the handle stands beside and the menu under: a record's summary, a boxed
+	 *  control rather than the pad round it, and the whole of any other. */
+	const lineOf = (row: HTMLElement): HTMLElement =>
+		(table ? undefined : (row.firstElementChild as HTMLElement | null)) ?? row;
 	/** The row the handle stands beside: a drag's and a menu's over the pointer's, and that
 	 *  over the focus's. */
 	const handled = $derived.by(() => {
-		if (!table || onStanding) return -1;
+		if (onStanding) return -1;
 		const dragged = rowIds.findIndex((_, k) => drag.lifted(k));
 		if (dragged >= 0) return dragged;
-		return rowIds.indexOf(menuRow ?? hovered ?? focused ?? '');
+		return rowIds.indexOf(menuRow ?? (hovered === undefined ? focused : hovered) ?? '');
 	});
-	const rowOf = (e: Event): string | undefined => {
-		const row = e.target instanceof Element ? e.target.closest('.qm-array-row') : null;
-		return rowIds.find((id) => rowEls[id] === row);
-	};
-	function onTableOver(e: PointerEvent): void {
-		// A finger's tap leaves no pointer behind; the row it lands in takes the focus.
-		if (e.pointerType !== 'touch') hovered = rowOf(e) ?? hovered;
+	/** The row of this list an event is in, `null` in a list nested in it, and `was` where it is in
+	 *  no row or on a handle. */
+	function rowOf(e: Event, was?: string | null): string | null | undefined {
+		const at = e.target instanceof Element ? e.target : null;
+		const row = at?.closest('.qm-array-row');
+		if (!row || row.contains(tileEl ?? null) || at?.closest('.qm-line-handle')) return was;
+		return rowIds.find((id) => rowEls[id] === row) ?? null;
 	}
-	function onTableFocus(e: FocusEvent): void {
+	function onOver(e: PointerEvent): void {
+		// A finger's tap leaves no pointer behind; the row it lands in takes the focus.
+		if (e.pointerType !== 'touch') hovered = rowOf(e, hovered);
+	}
+	function onFocusIn(e: FocusEvent): void {
 		const id = rowOf(e);
 		// A row a press left the focus on brings nothing up (INVARIANTS §"A row is lit for what
 		// is true of it now").
@@ -1219,12 +1207,12 @@
 		focused = quiet ? undefined : id;
 	}
 	/** A switch or a picker takes no focus from a tap in Safari, so the tap names its row, until
-	 *  one lands outside the table. */
-	function onTableClick(e: MouseEvent): void {
-		focused = rowOf(e) ?? focused;
+	 *  one lands outside the list. */
+	function onTap(e: MouseEvent): void {
+		focused = rowOf(e, focused);
 	}
 	$effect(() => {
-		if (focused === undefined) return;
+		if (focused == null) return;
 		const leave = (e: PointerEvent) => {
 			if (e.target instanceof Node && tileEl?.contains(e.target)) return;
 			if (!menu && !tileEl?.contains(document.activeElement)) focused = undefined;
@@ -1236,10 +1224,18 @@
 		const row = handled < 0 ? undefined : rowEls[rowIds[handled]];
 		if (!row || !tileEl) return;
 		const tile = tileEl;
-		const place = () =>
-			(handleTop = row.getBoundingClientRect().top - tile.getBoundingClientRect().top);
-		// The carry is the row's own and the handle's, so the place is read without it.
-		if (!row.style.translate) place();
+		// By layout and not by the box on screen, which a move's animation and a finger's carry
+		// both stand off its place.
+		const place = () => {
+			let top = 0;
+			for (let el: HTMLElement | null = lineOf(row); el && el !== tile;) {
+				const parent = el.offsetParent as HTMLElement | null;
+				top += el.offsetTop + (parent && parent !== tile ? parent.clientTop : 0);
+				el = parent;
+			}
+			handleTop = top;
+		};
+		place();
 		const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place);
 		observer?.observe(tile);
 		return () => observer?.disconnect();
@@ -1257,7 +1253,7 @@
 			label: rowName(k) ?? '',
 			beside: () => {
 				const { left, right } = (rowsEl ?? row).getBoundingClientRect();
-				const { top, bottom } = row.getBoundingClientRect();
+				const { top, bottom } = lineOf(row).getBoundingClientRect();
 				return { left, right, top, bottom };
 			},
 			items: [
@@ -1269,7 +1265,7 @@
 					: []),
 				{
 					label: t.strings.tableDeleteLine,
-					run: () => remove(k, { fromRemove: k < ids.length, offer: true })
+					run: () => remove(k, { fromMenu: k < ids.length, offer: true })
 				}
 			],
 			closed: () => {
@@ -1343,11 +1339,11 @@
 	<div
 		class={['qm-array-tile', { 'qm-tile': !rowless && (table || !onStanding) }]}
 		bind:this={tileEl}
-		onpointerover={table ? onTableOver : undefined}
-		onpointerleave={table ? () => (hovered = undefined) : undefined}
-		onfocusin={table ? onTableFocus : undefined}
-		onclick={table ? onTableClick : undefined}
-		onfocusout={table ? () => (focused = undefined) : undefined}
+		onpointerover={onOver}
+		onpointerleave={() => (hovered = undefined)}
+		onfocusin={onFocusIn}
+		onclick={onTap}
+		onfocusout={() => (focused = undefined)}
 	>
 		<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
@@ -1464,32 +1460,6 @@
 						)}{/each}
 				</div>
 			</div>
-			{#if handled >= 0}
-				<!-- Out of the tab order: the row's keys move it and remove it from any cell. -->
-				<button
-					type="button"
-					class={['qm-table-handle', { lifted: drag.lifted(handled), open: menuRow !== undefined }]}
-					tabindex="-1"
-					aria-haspopup="true"
-					aria-label={rowAction(t.strings.arrayRowMenu, handled)}
-					data-qm-tip={ids.length > 1 && handled < ids.length ? t.strings.arrayMove : undefined}
-					data-qm-tip-keys={ids.length > 1 && handled < ids.length ? keycap('Alt-↑/↓') : undefined}
-					style:inset-block-start={`${handleTop}px`}
-					bind:this={handleEl}
-					onmousedown={(e) => e.preventDefault()}
-					onpointerdown={(e) => {
-						if (ids.length > 1 && handled < ids.length) drag.down(e, handled);
-					}}
-					onpointermove={(e) => {
-						drag.move(e);
-						if (drag.lifted(handled)) menu?.close();
-					}}
-					onpointerup={drag.up}
-					onpointercancel={drag.up}
-					onlostpointercapture={drag.up}
-					onclick={() => pressHandle(handled)}><Icon name="grip-vertical" /></button
-				>
-			{/if}
 		{:else if control === 'object'}
 			<div
 				class={['qm-array-rows qm-wash', { empty: rowless }]}
@@ -1506,9 +1476,15 @@
 					<div
 						class={[
 							'qm-array-row qm-element qm-wash',
-							{ open: open.has(id), lifted: drag.lifted(k), carried: drag.carried(k) }
+							{
+								open: open.has(id),
+								held: id === menuRow,
+								lifted: drag.lifted(k),
+								carried: drag.carried(k)
+							}
 						]}
 						style:order={2 * k + 1}
+						tabindex="-1"
 						data-drop={drag.dropSide(k)}
 						data-qm-index={k}
 						bind:this={rowEls[id]}
@@ -1521,7 +1497,6 @@
 					     end-side corners) needs corners to take. So a list of records measures
 					     like a list of inputs whatever the element type. -->
 						<div class="qm-element-head">
-							{@render handle(k)}
 							<button
 								type="button"
 								class="qm-control-box qm-focus-ring qm-element-summary"
@@ -1544,9 +1519,6 @@
 									<span class="qm-review-tag">{t.strings.reviewRemoveCard}</span>
 								{/if}
 							</button>
-							<div class="qm-row-actions">
-								{@render removeButton(k)}
-							</div>
 						</div>
 						{#if open.has(id)}
 							<ObjectField
@@ -1602,16 +1574,22 @@
 					<div
 						class={[
 							'qm-array-row qm-wash',
-							{ standing: id === standingId, lifted: drag.lifted(k), carried: drag.carried(k) }
+							{
+								standing: id === standingId,
+								held: id === menuRow,
+								lifted: drag.lifted(k),
+								carried: drag.carried(k)
+							}
 						]}
 						data-drop={drag.dropSide(k)}
-						tabindex={onStanding ? -1 : undefined}
+						tabindex="-1"
+						aria-keyshortcuts={onStanding ? undefined : scalar ? ROW_KEYS : MOVE_KEYS}
 						data-qm-index={k}
 						{...removedRow(k)}
 						bind:this={rowEls[id]}
+						onkeydowncapture={(e) => onScalarKey(e, k)}
 						onkeydown={(e) => onRowKey(e, k)}
 					>
-						{#if id !== standingId}{@render handle(k)}{/if}
 						{#if control === 'prose'}
 							<ProseValue
 								bind:this={els[id]}
@@ -1681,11 +1659,6 @@
 								onKey={(e) => onElementKey(e, k)}
 							/>
 						{/if}
-						{#if id !== standingId || pending}
-							<div class="qm-row-actions">
-								{@render removeButton(k, scalar)}
-							</div>
-						{/if}
 						<DiagnosticList diagnostics={routed.below.get(k)?.map((d) => d.diagnostic)} />
 						<ReviewRows entries={rowMarks(k)} member />
 					</div>
@@ -1696,6 +1669,32 @@
 						arr.length + n
 					)}{/each}
 			</div>
+		{/if}
+		{#if handled >= 0}
+			<!-- Out of the tab order: the row's keys move it and remove it from wherever the focus is in it. -->
+			<button
+				type="button"
+				class={['qm-line-handle', { lifted: drag.lifted(handled), open: menuRow !== undefined }]}
+				tabindex="-1"
+				aria-haspopup="true"
+				aria-label={rowAction(t.strings.arrayRowMenu, handled)}
+				data-qm-tip={ids.length > 1 && handled < ids.length ? t.strings.arrayMove : undefined}
+				data-qm-tip-keys={ids.length > 1 && handled < ids.length ? keycap('Alt-↑/↓') : undefined}
+				style:inset-block-start={`${handleTop}px`}
+				bind:this={handleEl}
+				onmousedown={(e) => e.preventDefault()}
+				onpointerdown={(e) => {
+					if (ids.length > 1 && handled < ids.length) drag.down(e, handled);
+				}}
+				onpointermove={(e) => {
+					drag.move(e);
+					if (drag.lifted(handled)) menu?.close();
+				}}
+				onpointerup={drag.up}
+				onpointercancel={drag.up}
+				onlostpointercapture={drag.up}
+				onclick={() => pressHandle(handled)}><Icon name="grip-vertical" /></button
+			>
 		{/if}
 	</div>
 	{#if !onStanding}
@@ -1750,7 +1749,6 @@
 			{@const shown = firstShortText(items?.properties, (after ?? {}) as Record<string, unknown>)}
 			<div class="qm-review-added-box pressed">
 				<div class="qm-element-head">
-					<span class="qm-row-handle" aria-hidden="true"></span>
 					<button
 						type="button"
 						class="qm-control-box qm-focus-ring qm-element-summary"
@@ -1828,48 +1826,6 @@
 	</div>
 {/snippet}
 
-<!-- The remove, one button wherever a row ends: a scalar row's slab, a record row's
-     slab after its reorder pair; a table's row is removed from its handle's menu. Out of the
-     tab order where the row has a key that removes it: Backspace on an emptied line and
-     ⌘/Ctrl+Backspace on a record's summary. A scalar element has none, so its remove stays a
-     stop. -->
-{#snippet removeButton(k: number, stop = false)}
-	<button
-		type="button"
-		class="qm-icon-btn qm-row-btn qm-remove qm-focus-ring"
-		data-qm-tip={t.strings.arrayRemove}
-		aria-label={rowAction(t.strings.arrayRemove, k)}
-		aria-keyshortcuts={control === 'object' ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
-		tabindex={stop ? undefined : -1}
-		onclick={() => remove(k, { fromRemove: true, offer: true })}><Icon name="x" /></button
-	>
-{/snippet}
-
-<!-- A line's or a record's drag handle, hung off the row's start edge.
-     Pointer-only and out of the accessibility tree: a press on it moves nothing, so a button
-     there would be one a screen reader activates to no effect. It stands over the row's own
-     start, so a press on it is a press on what is there. Its twin is Alt+↑/↓ from anywhere
-     in the row, which a record's summary announces, as a line's remove does for its own row. -->
-{#snippet handle(k: number)}
-	{#if ids.length < 2 || k >= ids.length}
-		<span class="qm-row-handle" aria-hidden="true"></span>
-	{:else}
-		<span
-			class="qm-row-handle"
-			aria-hidden="true"
-			data-qm-tip={t.strings.arrayMove}
-			data-qm-tip-keys={keycap('Alt-↑/↓')}
-			onpointerdown={(e) => drag.down(e, k)}
-			onpointermove={drag.move}
-			onpointerup={drag.up}
-			onpointercancel={drag.up}
-			onlostpointercapture={drag.up}
-			onclick={(e) => pressUnder(e, k)}
-			><span class="qm-row-handle-bar"><Icon name="grip-vertical" /></span></span
-		>
-	{/if}
-{/snippet}
-
 <style>
 	.qm-array {
 		display: flex;
@@ -1890,6 +1846,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.qm-array-tile {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 	}
@@ -1946,13 +1903,6 @@
 	/* A control that draws its own box stands in from the list's. */
 	.qm-tile > .qm-array-rows:not(.joined, .qm-array-table) > .qm-array-row:not(.qm-element) {
 		padding: var(--_qm-space);
-		padding-inline-start: var(--_qm-nest);
-	}
-	.qm-tile
-		> .qm-array-rows:not(.joined, .qm-array-table)
-		> .qm-array-row:not(.qm-element)
-		> .qm-row-handle {
-		inset-block-start: var(--_qm-space);
 	}
 	/* A grid rather than a block: an `<input>` is inline-level and would sit on a
 	 baseline, standing the row a descender taller than the box the slab measures itself
@@ -1967,172 +1917,62 @@
 		 radius it lends the wash is the one its element's box draws. */
 		border-radius: var(--_qm-radius-inner);
 	}
-	/* The end inset the slabs stand in, taken off whichever box the element drew:
-	 `.qm-input` is the text element, `.qm-control-box` the prose one — the row's own
-	 child, so a table's cells, which are boxes too, keep their inset — and an object
-	 row's summary, which stands one slab off its end. `:global`, because the box
-	 belongs to the child component's markup and the scope class stops at this
-	 component's. The longhand beats the family's `padding` shorthand without a
-	 specificity fight: `controls.css` ranks the family at zero inside `:where()`. */
-	.qm-tile .qm-array-row > :global(.qm-input),
-	.qm-tile .qm-array-row > :global(.qm-control-box),
-	.qm-tile .qm-array-row > :global(.qm-select-wrap > .qm-control-box),
-	.qm-tile .qm-array-row > :global(.qm-date-wrap .qm-control-box) {
-		padding-inline-end: var(--_qm-tap-min);
-	}
-	.qm-element-summary {
-		padding-inline-end: var(--_qm-tap-min);
-	}
-	/* The box's end wall, floor to ceiling: a height of its own would leave a sliver of
-	 well above or below, and the corners it takes are the box's — the end-side pair keeps
-	 `.qm-icon-btn`'s radius, which is the same rung the box draws; a slab standing before
-	 another gives up its corners on both sides.
-
-	 It waits for its row as the handle does (INVARIANTS §"A field's own chrome waits for
-	 the field"): a destructive control is offered by the row the pointer is on or the
-	 focus is in, not by every row at once, holding its box meanwhile and arriving by
-	 opacity, and resting drawn where nothing hovers. Hover is where the remove says
-	 destructive, by its ink alone: the danger fill says a value is refused. */
-	.qm-row-actions {
+	/* The handle: six dots just clear of the box, beside the first line of the row it is for, as
+	 a grip stands beside its line in a text's table (prose.css §"The grips"). An open section's
+	 line leaves it less room (`Card.svelte` §`.qm-group-panel-inner`). A finger's target reaches
+	 on over the row's own pad. */
+	.qm-line-handle {
 		position: absolute;
-		inset-block: 0;
-		inset-inline-end: 0;
-		display: flex;
-		color: var(--_qm-ink-label);
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-row-btn {
-		height: 100%;
-		width: var(--_qm-tap-min);
-		min-height: 0;
-		padding: 0;
-		border-radius: 0;
-		color: inherit;
-		transition:
-			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-row-btn:last-child {
-		border-start-end-radius: var(--_qm-radius-inner);
-		border-end-end-radius: var(--_qm-radius-inner);
-	}
-	/* Child combinators: a nested array shares this scope, and a row's hover is not its
-	 open subform's rows'. A remove a press put the focus on brings nothing up, here and on
-	 the row's tone below (INVARIANTS §"A row is lit for what is true of it now"). */
-	.qm-array-row:hover > .qm-row-actions,
-	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
-		> .qm-row-actions,
-	.qm-array-row:hover > .qm-element-head > .qm-row-actions,
-	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
-		> .qm-element-head
-		> .qm-row-actions {
-		opacity: 1;
-	}
-	@media (hover: none) {
-		.qm-row-actions {
-			opacity: 1;
-		}
-	}
-	@media (hover: hover) {
-		.qm-remove:hover:not(:disabled) {
-			background: var(--_qm-surface-hover);
-			color: var(--_qm-danger);
-		}
-	}
-	@media not (forced-colors: active) {
-		:global([data-qm-pointer]) .qm-remove:focus-visible {
-			outline: none;
-		}
-	}
-	/* A list's handle: a pill carrying a table grip's marks, over the row's leading pad and a gap short of its text, which holds no text and so no caret to
-	 place. The pill rests at nothing, as the remove does, and comes up with the row the
-	 pointer is on or the focus is in, staying up through the drag it carries. The pointer owns the gesture, not the page's
-	 scroll. A record's pill centres on its summary; a line's stands on
-	 the first line, which a wrapping cell grows away from. */
-	.qm-row-handle {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-start: 0;
-		z-index: 1;
-		width: var(--_qm-nest);
+		inset-inline-end: 100%;
+		z-index: 4;
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		width: var(--_handle-room, var(--_qm-space-4));
+		height: max(var(--_qm-box-line), var(--_qm-tap-min));
+		padding: 0;
+		border: none;
+		background: none;
 		color: var(--_qm-ink-label);
 		cursor: grab;
 		touch-action: none;
-		user-select: none;
-		-webkit-user-select: none;
 		-webkit-touch-callout: none;
 	}
-	.qm-row-handle:empty {
-		cursor: auto;
+	.qm-line-handle:is(.open, .lifted) {
+		color: var(--_qm-accent);
 	}
-	.qm-row-handle-bar {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: calc(100% - var(--_qm-space));
-		margin-inline-end: auto;
-		height: var(--_qm-tap-min);
-		border-radius: var(--_qm-radius-pill);
-		background: var(--_qm-surface-band);
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-array-row > .qm-row-handle {
-		align-items: start;
-	}
-	.qm-array-row > .qm-row-handle > .qm-row-handle-bar {
-		margin-block-start: calc((var(--_qm-box-line) - var(--_qm-tap-min)) / 2);
-	}
-	.qm-row-handle-bar :global(svg) {
-		flex: none;
-		width: var(--_qm-space-3);
-		height: var(--_qm-space-3);
-	}
-	.qm-array-row:hover > .qm-row-handle > .qm-row-handle-bar,
-	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
-		> .qm-row-handle
-		> .qm-row-handle-bar,
-	.qm-array-row:hover > .qm-element-head > .qm-row-handle > .qm-row-handle-bar,
-	.qm-array-row:focus-within:not(:global([data-qm-pointer] :has(.qm-remove:focus)))
-		> .qm-element-head
-		> .qm-row-handle
-		> .qm-row-handle-bar,
-	.qm-array-row.lifted > .qm-row-handle > .qm-row-handle-bar,
-	.qm-element.lifted > .qm-element-head > .qm-row-handle > .qm-row-handle-bar {
-		opacity: 1;
-	}
-	.qm-array-row.lifted > .qm-row-handle,
-	.qm-element.lifted > .qm-element-head > .qm-row-handle {
+	.qm-line-handle.lifted {
 		cursor: grabbing;
 	}
-	/* With no hover the handle rests drawn, its marks alone and never the pill, which there
-	 reads as a button to tap. The marks stay in the row's pad and the target reaches past
-	 them over what the row starts with: a drag from there moves the row, and a tap goes to
-	 what is under it (`pressUnder`). A browser takes a drag for a scroll where the finger's
-	 contact reaches past a narrower target. */
-	@media (hover: none) {
-		.qm-row-handle {
-			width: calc(var(--_qm-tap-min) / 2);
+	.qm-line-handle > :global(svg) {
+		flex: none;
+		width: var(--_qm-glyph-control);
+		height: var(--_qm-glyph-control);
+	}
+	@media (pointer: coarse) {
+		.qm-line-handle > :global(svg) {
+			width: var(--_qm-space-4);
+			height: var(--_qm-space-4);
 		}
-		.qm-row-handle:not(:empty) > .qm-row-handle-bar {
-			opacity: 1;
+		.qm-line-handle::before {
+			content: '';
+			position: absolute;
+			inset-block: 0;
+			inset-inline: calc(-1 * var(--_qm-space-2)) calc(-1 * var(--_qm-space-3));
 		}
-		.qm-row-handle-bar {
-			width: 100%;
-			justify-content: start;
-			background: transparent;
-		}
-		.qm-row-handle-bar > :global(svg) {
-			margin-inline-start: calc((var(--_qm-nest) - var(--_qm-space) - var(--_qm-space-3)) / 2);
-		}
-		.qm-array-row.lifted > .qm-row-handle,
-		.qm-element.lifted > .qm-element-head > .qm-row-handle {
-			color: var(--_qm-ink);
-		}
+	}
+	/* The row the menu is about takes the accent held, a record on its summary alone. */
+	.qm-array-row.held:not(.qm-element),
+	.qm-element.held > .qm-element-head {
+		--_slab: color-mix(in oklab, var(--_qm-accent) 12%, var(--_qm-surface));
+		background: var(--_slab);
+	}
+	/* A list's stops short of the box's edge, which is drawn under it, and takes its corners. */
+	.qm-array-row.held:not(.qm-element, .qm-array-table-row),
+	.qm-element.held > .qm-element-head {
+		border-radius: var(--_qm-radius);
+		background: linear-gradient(var(--_slab), var(--_slab)) center /
+			calc(100% - 2 * var(--_qm-border-width)) calc(100% - 2 * var(--_qm-border-width)) no-repeat;
 	}
 	/* Under a finger the row itself comes along, a plane over the rows it passes, with the
 	 drop rule over it. */
@@ -2148,7 +1988,7 @@
 	 against, drawn out of flow so nothing reflows under the drag: the table island's
 	 own pair. */
 	.qm-element.lifted:not(.carried) > .qm-element-head > .qm-element-summary,
-	.qm-array-row.lifted:not(.qm-element, .carried) > :global(:not(.qm-row-handle, .qm-remove)) {
+	.qm-array-row.lifted:not(.qm-element, .carried) > :global(*) {
 		opacity: var(--_qm-opacity-muted);
 	}
 	.qm-array-row[data-drop]::before {
@@ -2178,18 +2018,15 @@
 	.qm-element:not(.open) > :global(.qm-diag-list) {
 		padding-inline-start: calc(var(--_qm-nest) + var(--chevron) + var(--_qm-space));
 	}
-	/* The slabs measure the head, not the row: an open element is the head plus
-	 everything it unfolded, and the controls belong to the line they sit on rather than
-	 to all of that. Positioned, so `.qm-row-actions` anchors here. */
 	.qm-element-head {
-		position: relative;
+		border-radius: var(--_qm-radius-inner);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 	}
 	/* A record's summary is a heading's line, open or closed, at the tap rung: a record is
 	 a thing you open, where a box with an edge is a thing you type into. Only the triangle
 	 turns between the two states, so
-	 the words, the triangle and the slab stay where the pointer left them. It carries
+	 the words and the triangle stay where the pointer left them. It carries
 	 `.qm-control-box` for the recipe's type, and gives up the box's fill and edge, the
 	 list's own box being the one around it. */
 	.qm-element-summary {
@@ -2316,7 +2153,7 @@
 		box-shadow: 0 var(--_qm-ring-reach) 0 var(--_slab);
 	}
 	/* The row takes the focus itself where a removal left it, and shows nothing. */
-	.qm-array-row:is(.standing, .qm-array-table-row):focus {
+	.qm-array-row:focus {
 		outline: none;
 	}
 	/* The arrow's track, in a table wider than its box. */
@@ -2326,11 +2163,6 @@
 	/* Over the slabs, which are planes of the row. */
 	.qm-array-row.qm-array-table-row::after {
 		z-index: 2;
-	}
-	/* The row a menu is about takes the accent held, as a table's line in a text does. */
-	.qm-array-row.qm-array-table-row.held {
-		--_slab: color-mix(in oklab, var(--_qm-accent) 12%, var(--_qm-surface));
-		background: var(--_slab);
 	}
 	@media (hover: hover) {
 		.qm-array-row.qm-array-table-row:not(.held):hover {
@@ -2449,52 +2281,6 @@
 			(100cqi - var(--_qm-space)) / var(--table-cols) - var(--_qm-space),
 			var(--_qm-track-prose)
 		);
-	}
-	/* A table's handle: six dots just clear of the box, beside the first line of the row it
-	 is for, as a grip stands beside its line in a text (prose.css §"The grips"). A finger's
-	 target reaches on over the first cell's pad. */
-	.qm-array-tile:has(> .qm-table-handle) {
-		position: relative;
-	}
-	.qm-table-handle {
-		position: absolute;
-		inset-inline-end: 100%;
-		z-index: 4;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: var(--_qm-space-4);
-		height: var(--_qm-box-line);
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--_qm-ink-label);
-		cursor: grab;
-		touch-action: none;
-		-webkit-touch-callout: none;
-	}
-	.qm-table-handle:is(.open, .lifted) {
-		color: var(--_qm-accent);
-	}
-	.qm-table-handle.lifted {
-		cursor: grabbing;
-	}
-	.qm-table-handle > :global(svg) {
-		flex: none;
-		width: var(--_qm-glyph-control);
-		height: var(--_qm-glyph-control);
-	}
-	@media (pointer: coarse) {
-		.qm-table-handle > :global(svg) {
-			width: var(--_qm-space-4);
-			height: var(--_qm-space-4);
-		}
-		.qm-table-handle::before {
-			content: '';
-			position: absolute;
-			inset-block: 0;
-			inset-inline: calc(-1 * var(--_qm-space)) calc(-1 * var(--_qm-space-3));
-		}
 	}
 	/* The end slabs of a table wider than its box: each pinned to its edge of the box the table
 	 scrolls in, on the card's plane, so what passes under is hidden rather than overprinted,

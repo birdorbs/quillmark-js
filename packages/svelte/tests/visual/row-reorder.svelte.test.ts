@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-// Reorder by a drag handle at the row’s start, and by Alt+↑/↓ as its keyboard twin: the array
+// Reorder by the handle beside the row, and by Alt+↑/↓ as its keyboard twin: the array
 // commits whole and the element keeps everything mounted under it.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document, Quill } from '@quillmark/wasm';
 import { cut, example } from '../helpers/fixtures.js';
 import {
+	lineHandle,
 	mountEditor,
 	openField,
 	press,
+	removeRow,
+	rowHandle,
 	settle,
 	summaries,
 	unmountAll
@@ -32,8 +35,6 @@ const order = (q: Quill, doc: Document) =>
 
 const revisions = (target: HTMLElement) => openField(target, q.schema.document, 'revisions');
 const rows = (arr: HTMLElement) => [...arr.querySelectorAll<HTMLElement>('.qm-element')];
-const handle = (arr: HTMLElement, k: number) =>
-	rows(arr)[k].querySelector<HTMLElement>('.qm-row-handle')!;
 /** Stand the rows 40px tall at `tops`, which jsdom lays out as none. */
 function stand(arr: HTMLElement, tops: number[]): void {
 	rows(arr).forEach((row, i) => {
@@ -64,9 +65,9 @@ describe('reorder on an object row', () => {
 		const arr = revisions(mounted.target);
 		layOut(arr);
 		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
-		const grip = handle(arr, 0);
-		// Pointer-only: nothing a screen reader reaches, the summary declaring the keys.
-		expect(grip.getAttribute('aria-hidden')).toBe('true');
+		const grip = rowHandle(arr, 0);
+		// Off the Tab order, the summary declaring the keys.
+		expect(grip.tabIndex).toBe(-1);
 		expect(summaries(arr)[0].getAttribute('aria-keyshortcuts')).toMatch(
 			/^Alt\+ArrowUp Alt\+ArrowDown /
 		);
@@ -76,7 +77,7 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes.at(-1)).toMatchObject({ source: 'field', path: 'document.revisions' });
 		// Just past either end lands at that end.
 		layOut(arr);
-		dragHandle(handle(arr, 2), [120, -10]);
+		dragHandle(rowHandle(arr, 2), [120, -10]);
 		expect(order(q, doc)).toEqual(['A', 'B', 'C']);
 	});
 
@@ -85,7 +86,7 @@ describe('reorder on an object row', () => {
 		const mounted = mountEditor(q, doc);
 		const arr = revisions(mounted.target);
 		layOut(arr);
-		const grip = handle(arr, 0);
+		const grip = rowHandle(arr, 0);
 		const at = (type: string, y: number) =>
 			grip.dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: y }));
 		at('pointerdown', 20);
@@ -118,7 +119,7 @@ describe('reorder on an object row', () => {
 			};
 		});
 		const focused = document.activeElement;
-		const grip = handle(arr, 0);
+		const grip = rowHandle(arr, 0);
 		const at = (type: string, y: number) => {
 			grip.dispatchEvent(
 				new PointerEvent(type, { bubbles: true, clientY: y, pointerType: 'touch' })
@@ -171,25 +172,23 @@ describe('reorder on an object row', () => {
 		expect(mounted.changes).toHaveLength(before);
 	});
 
-	it('gives a press on a handle to what it stands over, and a drag none', () => {
+	it('gives the handle to the innermost list under the pointer, and deletes from there', () => {
 		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		try {
-			const arr = revisions(mounted.target);
-			const summary = summaries(arr)[0];
-			const was = summary.getAttribute('aria-expanded');
-			// jsdom lays nothing out, so it has no element at a point.
-			document.elementsFromPoint = () => [handle(arr, 0), summary];
-			dragHandle(handle(arr, 0), [20, 35]);
-			handle(arr, 0).click();
-			flushSync();
-			expect(summary.getAttribute('aria-expanded')).toBe(was);
-			dragHandle(handle(arr, 0), [20]);
-			handle(arr, 0).click();
-			flushSync();
-			expect(summary.getAttribute('aria-expanded')).not.toBe(was);
-		} finally {
-			Reflect.deleteProperty(document, 'elementsFromPoint');
-		}
+		doc.unchecked.storeField('appendices', [
+			{ title: 'A', entries: [{ label: 'one' }, { label: 'two' }] }
+		]);
+		const { target } = mountEditor(q, doc);
+		const arr = openField(target, q.schema.document, 'appendices');
+		summaries(arr)[0].click();
+		flushSync();
+		const inner = arr.querySelector<HTMLElement>('.qm-array')!;
+		rowHandle(arr, 0);
+		rowHandle(inner, 1);
+		expect([...arr.querySelectorAll('.qm-line-handle')]).toEqual([lineHandle(inner)]);
+		removeRow(inner, 1);
+		flushSync();
+		const [{ entries }] = q.reader(doc).get('appendices') as [{ entries: unknown[] }];
+		expect(entries).toHaveLength(1);
+		expect(summaries(inner)).toHaveLength(1);
 	});
 });

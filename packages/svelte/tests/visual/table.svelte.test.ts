@@ -7,9 +7,13 @@ import type { Document, Quill } from '@quillmark/wasm';
 import { cut, example } from '../helpers/fixtures.js';
 import {
 	field,
+	lineHandle,
 	mountEditor,
 	paste,
+	pickRow,
 	press,
+	removeRow,
+	rowMenu,
 	settle,
 	typeLeaf,
 	unmountAll
@@ -34,20 +38,6 @@ const count = (t: HTMLElement) => t.querySelector('.qm-array-count')?.textConten
 const addChip = (t: HTMLElement) => t.querySelector<HTMLButtonElement>('.qm-add-el')!;
 
 const tableRows = (t: HTMLElement) => [...t.querySelectorAll<HTMLElement>('.qm-array-table-row')];
-const handle = (t: HTMLElement) => t.querySelector<HTMLButtonElement>('.qm-table-handle');
-/** Row `k`'s menu, opened from the handle the pointer over the row brings up. */
-function menu(t: HTMLElement, k: number): HTMLElement[] {
-	tableRows(t)[k].dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
-	flushSync();
-	handle(t)!.click();
-	flushSync();
-	return [...document.querySelectorAll<HTMLElement>('.qm-line-menu-item')];
-}
-const pick = (t: HTMLElement, k: number, label: string) =>
-	menu(t, k)
-		.find((el) => el.textContent === label)!
-		.click();
-const removeRow = (t: HTMLElement, k: number) => pick(t, k, S.tableDeleteLine);
 
 describe('an array<object> declaring ui.layout: table', () => {
 	it('draws a header of column labels and a row of ordinary controls per element', () => {
@@ -229,13 +219,13 @@ describe('an array<object> declaring ui.layout: table', () => {
 	it('adds a row on either side of the one whose menu is open, and offers neither at the cap', async () => {
 		const doc = example(q);
 		const t = table(mountEditor(q, doc).target);
-		expect(handle(t)).toBeNull();
-		pick(t, 1, S.tableAddAbove);
+		expect(lineHandle(t)).toBeNull();
+		pickRow(t, 1, S.tableAddAbove);
 		await settle();
 		expect(nameText(t, 0)).toBe('Dwight Space');
 		expect(nameText(t, 2)).toBe('Jim Helvetica');
 		expect(document.activeElement).toBe(nameCell(t, 1));
-		expect(menu(t, 0).map((el) => el.textContent)).toEqual([S.tableDeleteLine]);
+		expect(rowMenu(t, 0).map((el) => el.textContent)).toEqual([S.tableDeleteLine]);
 	});
 
 	it('keeps a row whose other cells are filled, however empty the caret is', async () => {
