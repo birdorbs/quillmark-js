@@ -38,7 +38,7 @@
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
-				data-qm-tip={t.strings.cardMoveUp}
+				data-qm-tip={isFirst ? undefined : t.strings.cardMoveUp}
 				aria-label={t.strings.cardAction(t.strings.cardMoveUp, name)}
 				aria-disabled={isFirst || undefined}
 				tabindex={isFirst ? -1 : undefined}
@@ -47,7 +47,7 @@
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
-				data-qm-tip={t.strings.cardMoveDown}
+				data-qm-tip={isLast ? undefined : t.strings.cardMoveDown}
 				aria-label={t.strings.cardAction(t.strings.cardMoveDown, name)}
 				aria-disabled={isLast || undefined}
 				tabindex={isLast ? -1 : undefined}
@@ -87,7 +87,8 @@
 	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
 	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap
-	 has to reach. A move with nowhere to go draws none. */
+	 has to reach. A move with nowhere to go draws none, and
+	 raises no tip over the blank it leaves. */
 	.qm-card-controls :global(svg) {
 		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
