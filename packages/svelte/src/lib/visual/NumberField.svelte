@@ -32,8 +32,10 @@
  numbers, and `1.000` as a whole one.
 
  An entry is judged late and forgiven early: while an error stands on the field, the first
- keystroke that leaves a number in the box commits it, which clears the error and moves the page,
- and the text stays as typed until the entry settles.
+ keystroke that leaves a number in the box takes the error off the page (`Mending`) and writes
+ nothing. The entry commits as it settles, as any other does, and is judged again there. The refusal
+ stands under it until then, so Escape and an undo take the whole entry back to the value held
+ before it.
 
  A proposed value is drawn over the input, the text it holds struck where it stands and the
  proposed one tinted beside it, as a one-line text leaf draws its own. The input holds its own
@@ -44,6 +46,7 @@
 <script lang="ts">
 	import './controls.css';
 	import { readNumber } from '../core/number.js';
+	import { mending } from './leaves.js';
 	import { review } from './review.svelte.js';
 
 	interface Props {
@@ -84,6 +87,7 @@
 	}: Props = $props();
 
 	const reviewing = review();
+	const errors = mending();
 
 	/** The face stands over the input's own box, wherever the input stands in its parent. */
 	function over(face: HTMLElement) {
@@ -103,10 +107,7 @@
 	}
 
 	const resting = $derived(value != null ? String(value) : (fallback ?? ''));
-	/** An entry committed while it is still typed: its text stands over the value it made. Not
-	 *  state: `local` reads it only as the value lands, and else holds what is typed. */
-	let early: { value: number; text: string } | undefined;
-	let local = $derived(early && early.value === value ? early.text : resting);
+	let local = $derived(resting);
 	const defaulted = $derived(value == null && !!fallback && local === fallback);
 	const drawn = $derived(proposed && proposed.after !== resting ? proposed : undefined);
 
@@ -130,22 +131,33 @@
 	let held: number | undefined;
 	// The text Enter last settled, which the browser's `change` on leaving would settle again.
 	let settled: string | undefined;
+	/** The entry reads as a number over an error still to be answered. */
+	let mended = false;
+	function unmend(): void {
+		if (mended) errors?.end();
+		mended = false;
+	}
+	// A value from elsewhere takes the typed text out of the box, and the box can go with it.
+	$effect(() => {
+		void resting;
+		return unmend;
+	});
 	function onKey(e: KeyboardEvent): void {
 		if (e.key === 'Escape') return revert(e);
 		if (e.key !== 'Enter' || !onEnter || e.isComposing) return;
 		const el = e.currentTarget as HTMLInputElement;
 		e.preventDefault();
-		if (el.value !== settled && el.value !== resting) commit(el);
+		if (mended || (el.value !== settled && el.value !== resting)) commit(el);
 		settled = el.value;
 		if (!offered && el.value.trim() !== '') onEnter();
 	}
 	function revert(e: KeyboardEvent): void {
 		if (e.isComposing) return;
 		const el = e.currentTarget as HTMLInputElement;
-		if (el.value === resting && !offered) return;
+		if (el.value === resting && !offered && !mended) return;
 		e.preventDefault();
 		reverted = true;
-		early = undefined;
+		unmend();
 		if (offered) {
 			offered = false;
 			local = el.value = held != null ? String(held) : (fallback ?? '');
@@ -158,14 +170,13 @@
 	// projection having read the default throughout. Onto the element as well, since the
 	// attribute Svelte last wrote may already be the default, and it writes no repeat.
 	function commit(el: HTMLInputElement): void {
+		unmend();
 		if (reverted) {
 			reverted = false;
 			return;
 		}
 		const raw = el.value;
 		const entry = raw.trim();
-		const taken = early?.value;
-		early = undefined;
 		if (undone && unwrittenText != null && raw === unwrittenText) {
 			offered = false;
 			undone = false;
@@ -185,15 +196,12 @@
 		offered = refused;
 		if (!offered) committed = n;
 		if (n === value) local = resting;
-		if (offered || n !== taken) onCommit(offered ? raw : n);
+		onCommit(offered ? raw : n);
 	}
 	function forgive(el: HTMLInputElement): void {
-		const n = readNumber(el.value, integer);
-		if (!Number.isFinite(n) || !(offered || el.getAttribute('aria-invalid') === 'true')) return;
-		offered = false;
-		committed = n;
-		early = { value: n, text: el.value };
-		onCommit(n);
+		if (el.value === resting && !offered) return unmend();
+		if (mended || !Number.isFinite(readNumber(el.value, integer))) return;
+		mended = !!errors?.start(el) || offered;
 	}
 </script>
 
@@ -222,7 +230,7 @@
 	}}
 	onblur={(e) => {
 		// Typed back to the text the focus found, the entry fires no `change`.
-		if (early) commit(e.currentTarget);
+		if (mended) commit(e.currentTarget);
 	}}
 />
 {#if drawn}

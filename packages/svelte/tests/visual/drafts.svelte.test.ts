@@ -3,6 +3,7 @@
 // They stay on the field's draft: every cell's edit stands on the ones before it, and the commit
 // that mends the field stores them all.
 import { describe, it, expect, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { literal, quillFromYaml } from '../helpers/fixtures.js';
@@ -43,6 +44,16 @@ schema:
           properties:
             title: { type: text }
             count: { type: integer }
+      sums:
+        type: array
+        ui: { layout: table }
+        items:
+          type: object
+          properties:
+            count: { type: integer }
+      plain:
+        type: array
+        items: { type: integer }
   tally:
     fields:
       box:
@@ -98,6 +109,51 @@ describe('a container holding a value its writer refuses', () => {
 		await settle();
 		expect(count(box).value).toBe('3');
 		expect(stored(doc, 'box')).toEqual({ title: 'b', count: 3 });
+	});
+
+	it('clears a mended cell while it is typed in, and stores it as the cell is left', async () => {
+		const { target, doc, editor } = open(
+			'rows: [{ title: a, count: 1 }, { title: b, count: 2 }]\nsums: [{ count: 1 }, { count: 2 }]\nplain: [1, 2]'
+		);
+		const boxes = {
+			rows: () => count(field(target, 'Rows')),
+			sums: () => count(field(target, 'Sums'), 1),
+			plain: () => field(target, 'Plain').querySelectorAll('input')[1]!
+		};
+		openRow(field(target, 'Rows'), 1);
+		for (const [name, box] of Object.entries(boxes)) {
+			const before = doc.toMarkdown();
+			const typing = (text: string) => {
+				box().focus();
+				box().value = text;
+				box().dispatchEvent(new Event('input', { bubbles: true }));
+				flushSync();
+			};
+			type(box(), '7x');
+			await settle();
+			expect(target.querySelectorAll('.qm-diag-line')).toHaveLength(1);
+			typing('7');
+			await settle();
+			expect(target.querySelector('.qm-diag-line')).toBeNull();
+			expect(box().value).toBe('7');
+			expect(doc.toMarkdown()).toBe(before);
+
+			editor.undo();
+			await settle();
+			expect(box().value).toBe('2');
+			expect(target.querySelector('.qm-diag-line')).toBeNull();
+			expect(doc.toMarkdown()).toBe(before);
+
+			type(box(), '7x');
+			typing('75');
+			box().blur();
+			await settle();
+			expect(target.querySelector('.qm-diag-line')).toBeNull();
+			expect(JSON.stringify(stored(doc, name))).toContain('75');
+			editor.undo();
+			await settle();
+			expect(doc.toMarkdown()).toBe(before);
+		}
 	});
 
 	it('marks each cell at fault and no other, by its label once its row is shut', async () => {
