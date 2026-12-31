@@ -1468,13 +1468,13 @@
 		const sub = schema?.fields[key.field];
 		return sub ? labelOf(key.field, sub) : humanize(key.field);
 	}
+	/** Which of the open changes, from 1, is the current one; 0 for none. */
+	const reviewAt = $derived(reviewing.lit === undefined ? 0 : drewOrder.indexOf(reviewing.lit) + 1);
 	/** Where the current change stands and what it is to, for a screen reader to hear on each
 	 *  step. */
-	const reviewPlace = $derived.by(() => {
-		const id = reviewing.lit;
-		const at = id === undefined ? -1 : drewOrder.indexOf(id);
-		return at < 0 ? '' : merged.reviewPosition(at + 1, drewOrder.length, reviewName(id!));
-	});
+	const reviewPlace = $derived(
+		reviewAt && merged.reviewPosition(reviewAt, drewOrder.length, reviewName(reviewing.lit!))
+	);
 	// Card handles, for `setCaret`'s reveal hop: the one thing a leaf's own controller
 	// cannot do, since which group is open is the card's state (Card §revealLeaf).
 	type CardHandle = {
@@ -3157,10 +3157,13 @@
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
+		count={reviewAt && drewOrder.length > 1
+			? merged.reviewCount(reviewAt, drewOrder.length)
+			: undefined}
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
-	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>
+	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>
 	<!-- Beside the review's region rather than in it or in the toast's: a status is read whole,
 	 so a shared one would repeat what the other said. -->

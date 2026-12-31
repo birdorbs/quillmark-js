@@ -91,6 +91,8 @@ export interface VisualStrings
 	 *  `Change 2 of 5, Subtitle`. `name` is the field's label, the body's, or the card's title
 	 *  after its tag, and empty where nothing names it. */
 	reviewPosition: (at: number, of: number, name: string) => string;
+	/** The same as the answer card draws it, while more than one change is open. */
+	reviewCount: (at: number, of: number) => string;
 	/** The tag on a card proposed new, and the mark on one proposed taken out. */
 	reviewNewCard: string;
 	reviewRemoveCard: string;
@@ -484,6 +486,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewProposal: 'Proposed change',
 	reviewOutdated: 'Changed since proposed',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
+	reviewCount: (at, of) => `${at} of ${of}`,
 	reviewNewCard: 'New card',
 	reviewRemoveCard: 'Proposed removal',
 	reviewEmpty: 'Empty',

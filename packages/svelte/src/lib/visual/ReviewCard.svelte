@@ -4,8 +4,9 @@
  where the reader's own writing meets the change, and above them what the place holds now, where
  its control shows the proposed value alone, and the line the proposal's writer
  gave for it, each cut to one line. The change itself is drawn where it
- stands, so the card is the same two answers on every change. It carries no position: the count
- is the host's bar's.
+ stands, so the card is the same two answers on every change. It opens the answers' row with
+ where the change stands among the open ones, since a host may draw no count and steps go round
+ from the last change to the first.
 
  It sits under the block the change flows in, so it covers no line of its paragraph, or beside
  that block's last line where the line ends short of it, centred on a block of one line such as a
@@ -52,6 +53,8 @@
 		hidden: boolean;
 		/** The reader's own writing meets the change. */
 		outdated: boolean;
+		/** Where the change stands among the open ones, where there are others. */
+		count?: string;
 		/** What the place holds now, where the control over it shows the proposed value alone. */
 		was?: string | boolean;
 		/** Why, as the proposal's writer says it. */
@@ -60,7 +63,7 @@
 		asked?: 'accept' | 'dismiss';
 		onAnswer(action: 'accept' | 'dismiss'): void;
 	}
-	let { id, root, inset, hidden, outdated, was, note, asked, onAnswer }: Props = $props();
+	let { id, root, inset, hidden, outdated, count, was, note, asked, onAnswer }: Props = $props();
 	const uid = $props.id();
 
 	const t = wording();
@@ -341,6 +344,7 @@
 	{#if old}<p id="{uid}-was" class="qm-review-card-was" title={old}>{old}</p>{/if}
 	{#if note}<p id={uid} class="qm-review-card-reason" title={note}>{note}</p>{/if}
 	<div class="qm-review-card-answers">
+		{#if count}<span class="qm-review-card-count">{count}</span>{/if}
 		{#if outdated}<span class="qm-review-card-note">{t.strings.reviewOutdated}</span>{/if}
 		<button
 			type="button"
@@ -466,6 +470,13 @@
 		text-overflow: ellipsis;
 	}
 	.qm-review-card-reason {
+		color: var(--_qm-ink-label);
+	}
+	.qm-review-card-count {
+		margin-inline-end: auto;
+		padding-inline: var(--_qm-space-2);
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
 		color: var(--_qm-ink-label);
 	}
 	.qm-review-card-note {
