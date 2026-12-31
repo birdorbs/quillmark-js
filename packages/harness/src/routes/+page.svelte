@@ -59,8 +59,8 @@
   workspace paints their projection, and the document stays as it is.
 
     seed ─► answer on a copy ─► proposalsBetween(quill, doc, copy) ─► review = items
-    onReviewDrawn ─► the bar's count, and ws.editor.onReviewDrawn
-    bar ─► answerReview('all', …) ─► onReview per item, the list untouched
+    reviewBar ─► the editor's own bar, drawn in the strip's box
+    onReviewDrawn ─► ws.editor.onReviewDrawn
     ⌘Z ─► the newest answers taken back ─► onReview reopen
     the answer card, the review keys ─► the editor's own, on the current item
 -->
@@ -451,16 +451,8 @@
 		lastChangeSource = 'remote';
 		ws?.wrote();
 	}
-	// The review bar, built from the public verbs alone: the reference a host copies. It is the
-	// two steps between changes, the current one's place among the open ones, and the two
-	// answers to the whole list, and stands only while a change is open. A step moves neither
-	// the focus nor the caret, so a phone's keyboard stays where it was. The
-	// list stays set once every change is answered, so ⌘Z has an item to draw again. Accept all
-	// passes over a change that meets the reader's own writing, so with only those open it would
-	// do nothing. The buttons keep the focus where it was, so ⌘Z in the editor takes a batch back.
-	function answerAll(action: 'accept' | 'dismiss'): void {
-		editorRef?.answerReview('all', action);
-	}
+	// The review bar is the editor's own, drawn in the box the strip gives it (`reviewBar`).
+	let reviewBarEl = $state<HTMLElement | undefined>();
 	/** On a phone the change is in the editor's pane, so that is the one shown. */
 	function step(way: 'undo' | 'redo'): void {
 		shown = 1;
@@ -881,57 +873,8 @@
 				></span
 			>
 			<span class="strip-actions">
-				{#if reviewItems && !opening && reviewDrawn?.open.length}
-					{@const open = reviewDrawn.open}
-					{@const at = open.indexOf(reviewFocus) + 1}
-					<span class="review-bar" role="group" aria-label="Review">
-						<button
-							class="qm-icon"
-							type="button"
-							aria-label="Previous change"
-							title="Previous change"
-							data-testid="review-previous"
-							disabled={open.length < 2}
-							onpointerdown={(e) => e.preventDefault()}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => void editorRef?.stepReview(-1, { focus: false })}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
-						</button>
-						<button
-							class="qm-icon"
-							type="button"
-							aria-label="Next change"
-							title="Next change"
-							data-testid="review-next"
-							disabled={open.length < 2}
-							onpointerdown={(e) => e.preventDefault()}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => void editorRef?.stepReview(1, { focus: false })}
-						>
-							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-						</button>
-						<span class="review-count" data-testid="review-count"
-							>{at
-								? `${at} of ${open.length}`
-								: `${open.length} ${open.length === 1 ? 'change' : 'changes'}`}</span
-						>
-						<button
-							class="review-all"
-							type="button"
-							data-testid="review-reject-all"
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => answerAll('dismiss')}>Reject all</button
-						>
-						<button
-							class="review-all accept"
-							type="button"
-							data-testid="review-accept-all"
-							disabled={open.every((id) => reviewDrawn?.outdated.includes(id))}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => answerAll('accept')}>Accept all</button
-						>
-					</span>
+				{#if reviewItems}
+					<span class="review-bar" bind:this={reviewBarEl}></span>
 				{/if}
 				{#if diagnostics}
 					<button
@@ -966,6 +909,7 @@
 							onError={handleError}
 							diagnostics={now.diagnostics}
 							review={reviewItems}
+							reviewBar={() => reviewBarEl}
 							onReviewFocus={(id) => {
 								reviewFocus = id ?? 'none';
 							}}
@@ -1160,7 +1104,7 @@
 		display: none;
 	}
 
-	.strip:not([data-stats]):not(:has(.strip-actions > *)) {
+	.strip:not([data-stats]):not(:has(.strip-actions > :not(.review-bar:empty))) {
 		display: none;
 	}
 
@@ -1177,44 +1121,14 @@
 		}
 	}
 
-	/* The review bar is one line from edge to edge: the steps and the place at its start, the
-	   two answers to the whole list at its end, each a word with no box of its own. */
-	.strip-actions:has(> .review-bar),
-	.review-bar {
+	/* The review bar's box takes the strip's whole line, and is no part of it while the
+	   editor draws no bar in it. */
+	.strip-actions:has(> .review-bar:not(:empty)),
+	.review-bar:not(:empty) {
 		flex: 1 1 auto;
 	}
-	.review-bar {
-		display: flex;
-		align-items: center;
-		gap: var(--qmh-space);
-	}
-	.review-count {
-		margin-inline: var(--qmh-space) auto;
-		color: var(--qmh-ink-meta);
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-	.review-all {
-		min-block-size: var(--qmh-control);
-		padding: 0 var(--qmh-space-2);
-		border: 0;
-		border-radius: var(--qmh-radius);
-		background: none;
-		font: inherit;
-		font-weight: 500;
-		color: var(--qmh-ink-meta);
-		white-space: nowrap;
-		cursor: pointer;
-	}
-	.review-all.accept {
-		color: var(--qm-accent);
-	}
-	.review-all:hover:not(:disabled) {
-		background: var(--qmh-surface-hover);
-	}
-	.review-all:disabled {
-		opacity: 0.3;
-		cursor: default;
+	.review-bar:empty {
+		display: none;
 	}
 
 	/* The split's tracks, the seam they meet at and the width it shows one track at are the

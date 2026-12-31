@@ -1,0 +1,139 @@
+<!--
+ The review bar: the two steps between open changes, the current one's place among them, and
+ the two answers to the whole list. The editor draws it and runs it, in a box the host names
+ (`reviewBar`), so a host's chrome holds the bar and writes none of it. It stands only while a
+ change is open, and carries `data-qm-root` so the theme reaches it outside the editor's own
+ root.
+
+ A press on it keeps the focus where it is, as a press on the answer card does: a step moves
+ neither the focus nor the caret, and ⌘Z in the editor takes a batch back.
+-->
+<script lang="ts">
+	import { REVIEW_KEYS } from '../core/codec/index.js';
+	import { keyshortcut, wording } from './strings.js';
+	import Icon from './icons/Icon.svelte';
+	import './controls.css';
+
+	interface Props {
+		/** The box the bar stands in. */
+		host: HTMLElement;
+		/** Which of the open changes, from 1, is the current one; 0 for none. */
+		at: number;
+		/** How many changes are open. */
+		of: number;
+		/** Accept all would take nothing: every open change meets the reader's own writing. */
+		idle: boolean;
+		onStep(dir: 1 | -1): void;
+		onAll(action: 'accept' | 'dismiss'): void;
+	}
+	let { host, at, of, idle, onStep, onAll }: Props = $props();
+
+	const t = wording();
+
+	/** Move the bar from where the editor rendered it into the host's box. The holder stays, so
+	 *  what the editor takes away on unmount is a node still where it put it. */
+	function stand(holder: HTMLElement) {
+		const bar = holder.firstElementChild!;
+		host.append(bar);
+		return () => bar.remove();
+	}
+</script>
+
+<div hidden {@attach stand}>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<div
+		class="qm-review-bar"
+		data-qm-root
+		role="group"
+		aria-label={t.strings.reviewBar}
+		onmousedown={(e) => e.preventDefault()}
+	>
+		<button
+			type="button"
+			class="qm-icon-btn qm-focus-ring"
+			aria-label={t.strings.reviewPrevious}
+			title={t.strings.reviewPrevious}
+			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
+			disabled={of < 2}
+			onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
+		>
+		<button
+			type="button"
+			class="qm-icon-btn qm-focus-ring"
+			aria-label={t.strings.reviewNext}
+			title={t.strings.reviewNext}
+			aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
+			disabled={of < 2}
+			onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
+		>
+		<span class="qm-review-bar-count">{t.strings.reviewCount(at, of)}</span>
+		<button type="button" class="qm-review-bar-all qm-focus-ring" onclick={() => onAll('dismiss')}
+			>{t.strings.reviewRejectAll}</button
+		>
+		<button
+			type="button"
+			class="qm-review-bar-all qm-review-bar-accept qm-focus-ring"
+			disabled={idle}
+			onclick={() => onAll('accept')}>{t.strings.reviewAcceptAll}</button
+		>
+	</div>
+</div>
+
+<style>
+	/* One line from edge to edge of the box it is given: the steps and the place at its start,
+	   the two answers to the whole list at its end, each a word with no box of its own. */
+	.qm-review-bar {
+		display: flex;
+		align-items: center;
+		gap: var(--_qm-space-half);
+		min-width: 0;
+		font-family: var(--_qm-font);
+		font-size: var(--_qm-text-label);
+		line-height: var(--_qm-leading-tight);
+		color: var(--_qm-ink);
+	}
+	.qm-review-bar-count {
+		margin-inline: var(--_qm-space) auto;
+		color: var(--_qm-ink-label);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: var(--_qm-tap-min);
+		border: none;
+		border-radius: var(--_qm-radius-inner);
+		background: transparent;
+		font: inherit;
+		font-weight: var(--_qm-weight-mid);
+		color: var(--_qm-ink-label);
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	}
+	.qm-icon-btn {
+		min-width: var(--_qm-tap-min);
+		padding: 0;
+	}
+	.qm-review-bar-all {
+		padding: var(--_qm-space-half) var(--_qm-space-2);
+	}
+	.qm-review-bar-accept {
+		color: var(--_qm-ink);
+	}
+	button:hover:not(:disabled) {
+		background: var(--_qm-surface-hover);
+		color: var(--_qm-ink);
+	}
+	button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	@media (forced-colors: active) {
+		.qm-review-bar-all {
+			border: var(--_qm-border-width) solid ButtonText;
+		}
+	}
+</style>
