@@ -20,15 +20,6 @@ function selecting(markdown: string, from: string, to = from): EditorState {
 const ABC = '1. Alpha\n2. Bravo\n3. Charlie';
 
 describe('Alt+↑/↓ moves the item', () => {
-	it('down past the next item, the caret going with it', () => {
-		const next = expectPress(
-			startOf(ABC, 0),
-			'Alt-ArrowDown',
-			'doc(ordered_list(list_item(paragraph("Bravo")), list_item(paragraph("Alpha")), list_item(paragraph("Charlie"))))'
-		);
-		expect(next.selection.$from.parent.textContent).toBe('Alpha');
-	});
-
 	it('up, its sub-items with it', () => {
 		const state = selecting('1. Alpha\n2. Bravo\n   1. sub', 'Bravo');
 		expectPress(

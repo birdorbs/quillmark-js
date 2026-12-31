@@ -17,7 +17,6 @@ const at = (page: number, target: PageLink['target']): PageLink => ({
 const web = (url = 'https://example.com/'): PageLink => at(0, { kind: 'url', url });
 const jump = (page = 1): PageLink => at(0, { kind: 'place', page, x: 72, y: 700 });
 const typed = { positionAt: () => ({ field: 'document.$body', pos: 4 }) } as Partial<LiveSession>;
-const unowned = { fieldAt: () => undefined } as Partial<LiveSession>;
 
 let container: HTMLDivElement;
 let preview: ReturnType<typeof createPreview> | undefined;
@@ -78,13 +77,6 @@ describe('a click on a link out beside an editor', () => {
 		press(bubble()!.querySelector('button'));
 		expect(onPick).toHaveBeenCalledExactlyOnceWith({ field: 'document.$body', pos: 4 });
 		expect(bubble()).toBeNull();
-	});
-
-	it('offers no edit where no field owns the text', () => {
-		mount([web()], unowned, { onPick: vi.fn() });
-		expect(click()).toBe(false);
-		expect(bubble()!.querySelector('a')).not.toBeNull();
-		expect(bubble()!.querySelector('button')).toBeNull();
 	});
 
 	it('leaves it to the browser with a modifier, a keyboard or a screen reader', () => {

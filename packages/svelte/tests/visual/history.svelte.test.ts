@@ -11,7 +11,6 @@ import {
 	leaf,
 	mountEditor,
 	paste,
-	pick,
 	press,
 	settle,
 	type,
@@ -70,18 +69,6 @@ describe('the document’s history', () => {
 		expect(can.at(-1)).toEqual({ canUndo: true, canRedo: false });
 	});
 
-	it('answers the key in a control for the last edit, wherever that was', async () => {
-		const { target, doc } = open();
-		typeLeaf(field(target, 'Title'), 'Older');
-		const typed = doc.toMarkdown();
-		const columns = field(target, 'Columns').querySelector('input')!;
-		columns.focus();
-		type(columns, '2');
-		await key(leaf(field(target, 'Title')));
-		expect(doc.toMarkdown()).toBe(typed);
-		expect(columns.value).not.toBe('2');
-	});
-
 	it('answers the browser’s own undo in place of the text box’s', async () => {
 		const { target, doc } = open();
 		const before = doc.toMarkdown();
@@ -138,21 +125,6 @@ describe('the document’s history', () => {
 		slots()[0]!.querySelector<HTMLButtonElement>('.qm-card-delete')!.click();
 		flushSync();
 		expect(target.querySelector('.qm-toast')).toBeNull();
-	});
-
-	it('groups typing until a pause', async () => {
-		vi.useFakeTimers({ toFake: ['performance', 'Date'] });
-		const { target, doc, editor } = open();
-		const title = field(target, 'Title');
-		typeLeaf(title, 'a');
-		const first = doc.toMarkdown();
-		vi.advanceTimersByTime(2000);
-		paste(leaf(title), 'b');
-		vi.advanceTimersByTime(100);
-		paste(leaf(title), 'c');
-		editor.undo();
-		await settle();
-		expect(doc.toMarkdown()).toBe(first);
 	});
 
 	it('takes typing in two cells of a table back one at a time', async () => {

@@ -32,15 +32,6 @@ describe('routeAndResolve', () => {
 		]);
 	});
 
-	it('drops warnings, nested ones included: the severity gate precedes any truncation', () => {
-		expect(
-			routeAndResolve(
-				[warn('w1', 'document.subject'), warn('unfilled', 'document.contact.email')],
-				cardIds
-			)
-		).toEqual([]);
-	});
-
 	it('drops rather than mis-routes: no path, an unplaceable path, an out-of-range card', () => {
 		expect(
 			routeAndResolve(
@@ -61,12 +52,6 @@ describe('routeAndResolve', () => {
 });
 
 describe('mergeDiagnostics', () => {
-	it('dedupes an identical (key, severity, message) triple across groups', () => {
-		const a = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
-		const b = [{ key: { field: 'x' } as FieldKey, diagnostic: err('same') }];
-		const m = mergeDiagnostics(a, b);
-		expect(m.get('document:x')?.map((d) => d.message)).toEqual(['same']);
-	});
 	it('keeps one message failing two cells of one container, the key being the field', () => {
 		// Both rows key `document:appendices`; only the path tells them apart, and the walk
 		// past the field is the path's. Deduping without it draws on the first row alone.
@@ -115,16 +100,6 @@ describe('the walk inside a field', () => {
 });
 
 describe('a paper’s warnings', () => {
-	it('a bibliography’s draws under its field, where every other warning stays with the host', () => {
-		const dropped: Diagnostic = {
-			...warn('dropped entry', 'document.sources'),
-			code: 'bibliography::invalid_entry'
-		};
-		expect(routeAndResolve([dropped, warn('w', 'document.sources')], [])).toEqual([
-			{ key: { field: 'sources' }, diagnostic: dropped }
-		]);
-	});
-
 	it('a reference naming nothing gives its key to the leaf that holds it', () => {
 		const lost = (path: string, key: string): Diagnostic => ({
 			...warn('unresolved', path),

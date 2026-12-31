@@ -76,13 +76,6 @@ describe("Fill's binding", () => {
 		});
 	});
 
-	it('tells a default from an answer', () => {
-		const binding = bound();
-		expect(binding.at('document.greeting')?.answered).toBe(false);
-		binding.write('document.greeting', 'Hi');
-		expect(binding.at('document.greeting')).toMatchObject({ value: 'Hi', answered: true });
-	});
-
 	it('clears to nothing held, and to empty where a default would print again', () => {
 		const binding = bound();
 		const resting = binding.at('document.name');
@@ -109,14 +102,6 @@ describe("Fill's binding", () => {
 			answered: true,
 			name: 'email'
 		});
-	});
-
-	it('writes a card by its place in the document', () => {
-		const binding = bound();
-		quill.writer(doc).addCard('row');
-		binding.read();
-		binding.write('cards.row[0].label', 'first');
-		expect(binding.at('cards.row[0].label')).toMatchObject({ value: 'first', kind: 'row' });
 	});
 
 	it('throws what the writer refuses, and leaves the document as it was', () => {

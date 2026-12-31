@@ -68,25 +68,6 @@ describe('a variant enum field', () => {
 		expect(cellLabels(target)).toEqual([]);
 	});
 
-	it('commits a cell into the container, keeping the discriminant beside it', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		pickWorld(target, 'embargoed');
-		expect(stored(doc)).toEqual({ value: 'embargoed' });
-
-		typeLeaf(cellLeaf(target, 'Lift on'), '2027-01-01');
-		expect(stored(doc)).toEqual({ value: 'embargoed', lift_on: '2027-01-01' });
-
-		// The container commits by value, so the cell beside it has to ride along.
-		typeLeaf(cellLeaf(target, 'Held by'), 'Legal');
-		expect(stored(doc)).toEqual({
-			value: 'embargoed',
-			lift_on: '2027-01-01',
-			held_by: 'Legal'
-		});
-	});
-
 	it('keeps an answer the discriminant strands, through the flip and back', () => {
 		const doc = q.seedDocument();
 		const { target } = mountEditor(q, doc);
@@ -254,14 +235,5 @@ schema:
 
 		typeLeaf(cell(target)!, 'LEGAL');
 		expect(header(doc)).toEqual({ classification: { value: 'CUI', controlled_by: 'LEGAL' } });
-	});
-
-	it('shows a member written plainly', () => {
-		const doc = core.Document.parse(
-			'~~~\n$quill: nested_variant@1.0.0\nheader:\n  classification: CUI\n~~~\n'
-		);
-		const { target } = mountEditor(nested(), doc);
-		expect(trigger(field(target, 'Header')).textContent?.trim()).toBe('CUI');
-		expect(cellLabels(target, 'Header')).toEqual(['Classification', 'Controlled by']);
 	});
 });

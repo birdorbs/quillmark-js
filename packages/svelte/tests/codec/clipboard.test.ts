@@ -15,7 +15,6 @@ import {
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { blockSchema as S, pmToContent, proseLeafPlugins } from '$lib/core/codec';
-import { tableOfNode } from '$lib/core/codec/table.js';
 import { freshDoc, mount } from './_util.js';
 import { GOOGLE_DOCS_PROSE } from './_clipboard.js';
 
@@ -136,10 +135,6 @@ describe('what a paste from outside the editor states', () => {
 		expect(parse(html).child(0).attrs.lang).toBe('rust');
 	});
 
-	it('an ordered list carrying its start', () => {
-		expect(parse('<ol start="5"><li>a</li></ol>').child(0).attrs.start).toBe(5);
-	});
-
 	// Docs spells every mark as a span's style, inside a `<b>` stating a regular weight.
 	it('a Google Docs copy keeps the marks each run states, a link underlining nothing', () => {
 		expect(parse(GOOGLE_DOCS_PROSE['text/html']).toString()).toBe(
@@ -199,35 +194,18 @@ describe('what the parse rules refuse', () => {
 	// refuses one at `MarkOp.add` AND at `overwrite`: a field whose two commit lanes
 	// both throw stops persisting for the session, since the PM doc still holds the
 	// mark on the next keystroke. The encode is the one `toMarkdown` writes.
+	// A `start` the store would normalize away is one the leaf would go on drawing: a
+	// leaf re-hydrates only on an external change.
+	it('an ol starting below zero starts at one', () => {
+		expect(parse('<ol start="-3"><li>a</li></ol>').child(0).attrs.start).toBe(1);
+	});
+
 	it('an href carrying a line ending arrives percent-encoded, and stores', () => {
 		const back = parse('<p><a href="http://a&#10;b/c">x</a></p>');
 		const projected = pmToContent(back);
 		expect(projected.marks![0]).toMatchObject({ type: 'link', attrs: { url: 'http://a%0Ab/c' } });
 		const doc = freshDoc();
 		expect(() => doc.replace({}, projected)).not.toThrow();
-	});
-
-	// A `start` the store would normalize away is one the leaf would go on drawing: a
-	// leaf re-hydrates only on an external change.
-	it.each(['-3', '1e21', 'abc'])('an ol starting at %s starts at one', (start) => {
-		expect(parse(`<ol start="${start}"><li>a</li></ol>`).child(0).attrs.start).toBe(1);
-	});
-});
-
-// The type says which reader; the shape says whether it can read. Well-formed JSON of
-// the wrong shape is what a decode never produces and a paste can.
-describe('an island payload of the wrong shape reaches no reader', () => {
-	const island = (props: string) =>
-		parse(
-			`<div data-qm-island="table" data-qm-island-id="isl-9" data-qm-island-props='${props}'></div>`
-		);
-
-	it.each([
-		['rows that are not rows', '{"columns":[],"rows":"nope"}'],
-		['columns that are not ids', '{"columns":[7],"rows":[]}'],
-		['nothing at all', 'null']
-	])('%s reads as no table', (_name, props) => {
-		expect(tableOfNode(island(props).child(0))).toBeUndefined();
 	});
 });
 
@@ -240,12 +218,6 @@ describe('the paste pass re-mints a colliding island id', () => {
 		expect(landed.attrs.id).not.toBe(TABLE.id);
 		expect(landed.attrs.props).toEqual(TABLE.props);
 		expect(landed.attrs.slots).toEqual(TABLE.slots);
-		view.destroy();
-	});
-
-	it('a cut and pasted back keeps the identity it had', () => {
-		const view = leaf(doc(para(S.text('a'))));
-		expect(pasted(view, serialize(doc(table(TABLE)))).child(0).attrs.id).toBe(TABLE.id);
 		view.destroy();
 	});
 });

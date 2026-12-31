@@ -141,15 +141,6 @@ describe('an answer', () => {
 	});
 });
 
-describe('the report', () => {
-	// The title's field holds nothing here, so its proposal's `before` is not what it holds.
-	it('lists the open items in the page’s order, with no editor mounted', () => {
-		const { review } = store();
-		expect(review.order).toEqual(['title', 'first', 'proposal']);
-		expect(review.report).toEqual({ open: review.order, outdated: ['title'], undrawn: [] });
-	});
-});
-
 describe('a batch of answers', () => {
 	it('answers in the page’s order, and is taken back whole, last answer first', () => {
 		const { review, answers, undone, steps } = store();

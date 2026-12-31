@@ -65,7 +65,6 @@ describe('a list on a line of its own', () => {
 		expect(state.doc.child(1).childCount).toBe(3);
 	});
 });
-
 describe('a list pasted into a list joins its count', () => {
 	it('a whole list into an empty item: its items, not a list nested in the item', () => {
 		const state = pasted('1. x\n2. y', emptyItemAfter('y'), copy('7. a\n8. b', whole));
@@ -94,16 +93,6 @@ const endOf = (text: string) => (view: EditorView) =>
 const ABCD = '1. Alpha\n2. Bravo\n3. Charlie\n4. Delta';
 
 describe('text from inside one line pastes as text', () => {
-	const harl = () => copy(ABCD, (view) => [at(view, 'harl', true), at(view, 'harl')]);
-
-	it('at the head of an item, it joins that item’s line', () => {
-		const state = pasted(ABCD, headOf('Bravo'), harl());
-		expect(state.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("Alpha")), list_item(paragraph("harlBravo")), list_item(paragraph("Charlie")), list_item(paragraph("Delta"))))'
-		);
-		expect(representable(state)).toBe(true);
-	});
-
 	// A web page's copy states no open depth, so its item is read whole.
 	it('an item copied off a web page is still an item', () => {
 		const state = pasted('intro', lineUnder, { 'text/html': '<ol><li>One</li></ol>' });

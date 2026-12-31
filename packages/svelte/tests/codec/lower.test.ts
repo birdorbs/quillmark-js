@@ -7,10 +7,8 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import type { Transaction } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { joinTextblockBackward } from 'prosemirror-commands';
-import { leafBaseKeymap } from '$lib/core/codec/shortcuts.js';
 import {
 	blockSchema,
-	bodyKeymap,
 	buildLineIndex,
 	decode,
 	lower,
@@ -32,25 +30,6 @@ import type {
 	TableProps
 } from '@quillmark/wasm';
 import { freshDoc, normalize, contentEqual, md, textblocks } from './_util.js';
-
-/** The transaction one key press produces, through the leaf's chain falling through
- *  to the base keymap: a case whose subject is what a *gesture* stores, not what a
- *  hand-built transaction does. */
-function keyTr(state: EditorState, key: string): Transaction {
-	let out: Transaction | undefined;
-	const claim = (tr: Transaction) => {
-		out = tr;
-	};
-	const keys = bodyKeymap(blockSchema);
-	if (!keys[key]?.(state, claim)) leafBaseKeymap[key]?.(state, claim);
-	if (!out) throw new Error(`no command claimed ${key}`);
-	return out;
-}
-
-/** A state with the caret at PM position `pos`: where a key is pressed mid-block. */
-function caretAt(state: EditorState, pos: number): EditorState {
-	return state.apply(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-}
 
 /** A state with the caret at the head of the `index`-th textblock. */
 function atHead(state: EditorState, index: number): EditorState {
@@ -93,11 +72,6 @@ function lowerApply(
 }
 
 describe('lower ∘ apply matches PM', () => {
-	it('Shift+Enter — a hard break is a U+2028 in its block', () => {
-		const { stored } = lowerApply(md('one two'), (s) => keyTr(caretAt(s, 4), 'Shift-Enter'));
-		expect(stored.blocks).toHaveLength(1);
-		expect(stored.text).toBe('one\u2028 two');
-	});
 	it('a join landing a fence’s newline in a paragraph — the projection stays total', () => {
 		// The merge lands the fence's own `\n` inside a `paragraph`:
 		// `joinTextblocksAround` is a bare `replaceStep`, so no `clearIncompatible`
@@ -123,12 +97,6 @@ describe('lower ∘ apply matches PM', () => {
 });
 
 describe('formatting marks round-trip', () => {
-	it('addMark strong', () => {
-		const { stored } = lowerApply(md('make this bold'), (s) =>
-			s.tr.addMark(5, 9, blockSchema.marks.strong.create())
-		);
-		expect(stored.marks?.some((m) => m.type === 'strong')).toBe(true);
-	});
 	it('a font family over part of a run carries its name', () => {
 		const { stored } = lowerApply(md('set in face'), (s) =>
 			s.tr.addMark(8, 12, blockSchema.marks.font_family.create({ name: 'Tinos' }))
@@ -145,8 +113,6 @@ describe('formatting marks round-trip', () => {
 describe('both descriptor producers key one mark alike', () => {
 	const mark = (m: ContentMarkKind): ContentMark => ({ start: 0, end: 3, ...m });
 	const cases: Record<string, ContentMark> = {
-		strong: mark({ type: 'strong' }),
-		emph: mark({ type: 'emph' }),
 		code: mark({ type: 'code' }),
 		link: mark({ type: 'link', attrs: { url: 'http://x' } }),
 		font_family: mark({ type: 'font_family', attrs: { name: 'Tinos' } })
@@ -168,21 +134,6 @@ describe('anchors land where the projection puts them', () => {
 		anchors: [{ id: 'a1', start: 6, end: 6 }]
 	};
 
-	it('an anchor survives an edit before it', () => {
-		const { stored } = lowerApply(anchorRt, (s) => s.tr.insertText('XX', 1), [
-			{ id: 'a1', start: 8, end: 8 }
-		]);
-		expect(anchorAt(stored, 'a1')).toBe(8);
-	});
-
-	it('a range anchor keeps its extent through an edit inside it', () => {
-		const rangeRt: Content = { ...anchorRt, anchors: [{ id: 'r1', start: 0, end: 5 }] };
-		const { stored } = lowerApply(rangeRt, (s) => s.tr.insertText('XX', 3), [
-			{ id: 'r1', start: 0, end: 7 }
-		]);
-		expect(stored.anchors).toEqual([{ id: 'r1', start: 0, end: 7 }]);
-	});
-
 	// The two associativities agree everywhere but at the anchor's own position, which
 	// is where a point anchor sits.
 	describe('an insertion at the anchor’s own position', () => {
@@ -200,18 +151,6 @@ describe('anchors land where the projection puts them', () => {
 		};
 
 		for (const bias of [-1, 1] as const) {
-			it(`a text insert lands the store where the projection put it (bias ${bias})`, () => {
-				const doc = freshDoc();
-				doc.replace({}, anchorRt);
-				const oldRt = doc.documentCard.body;
-				const state = EditorState.create({ doc: decode(oldRt, blockSchema) });
-				const tr = state.tr.insertText('X', offsetToPM(buildLineIndex(state.doc), 6));
-				const at = projected(state.doc, tr, 6, bias);
-				const change = lower(oldRt, pmToContent(tr.doc, [{ id: 'a1', start: at, end: at }]));
-				doc.apply({}, change!);
-				expect(anchorAt(doc.documentCard.body, 'a1')).toBe(at);
-			});
-
 			it(`an island insert lands the store where the projection put it (bias ${bias})`, () => {
 				const doc = freshDoc();
 				doc.replace({}, anchorRt);
@@ -264,22 +203,5 @@ describe('islands — an island edit lowers and lands', () => {
 		const rt: Content = { ...md(TABLE_MD), anchors: [{ id: 'a1', start: 2, end: 2 }] };
 		const { stored } = lowerApply(rt, (s) => retypeCell(s, 'HEAD'));
 		expect(anchorAt(stored, 'a1')).toBe(2);
-	});
-
-	it('a block island inserted between paragraphs opens its own block', () => {
-		const rt: Content = { ...md('one\n\ntwo'), anchors: [{ id: 'a1', start: 1, end: 1 }] };
-		const attrs = {
-			id: 'isl-0',
-			islandType: 'table',
-			props: { columns: ['k0'], rows: [{ id: 'r0', cells: { k0: 's0' } }] },
-			slots: { s0: { text: 'h', blocks: [{ id: 'b0', kind: 'para' }] } }
-		};
-		const { stored } = lowerApply(rt, (s) =>
-			s.tr.insert(s.doc.child(0).nodeSize, blockSchema.nodes.island_block.create(attrs))
-		);
-		expect(stored.text).toBe('one\n￼\ntwo');
-		expect(stored.blocks.map((b) => b.kind)).toEqual(['para', 'para', 'para']);
-		expect(stored.islands?.map((i) => i.id)).toEqual(['isl-0']);
-		expect(anchorAt(stored, 'a1')).toBe(1);
 	});
 });

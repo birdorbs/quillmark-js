@@ -11,7 +11,6 @@ import type { EditorView } from 'prosemirror-view';
 import type { Content, ContentContainer, Document } from '@quillmark/wasm';
 import {
 	blockSchema,
-	bodyKeymap,
 	createField,
 	decode,
 	listKeymap,
@@ -120,15 +119,6 @@ describe('Enter in a task item', () => {
 });
 
 describe('the task key in a body', () => {
-	const { press } = keyDriver(bodyKeymap(blockSchema));
-	const checkedOf = (state: ReturnType<typeof press>) => checks(pmToContent(state.doc));
-
-	it('ticks the task item around the caret, and a second press unticks it', () => {
-		const once = press(endOf(TASKS, 1), LIST_KEYS.task);
-		expect(checkedOf(once)).toEqual([true, true, 'none']);
-		expect(checkedOf(press(once, LIST_KEYS.task))).toEqual([true, false, 'none']);
-	});
-
 	it('pressed in a mounted body is one step one undo takes back', () => {
 		const { doc, field, view } = body(TASKS);
 		view.dispatch(

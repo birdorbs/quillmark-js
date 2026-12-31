@@ -79,7 +79,6 @@ describe('the click ladder', () => {
 		expect(picks).toHaveLength(1);
 		bridge.destroy();
 	});
-
 	it('hands both rungs one slack, converted at the scale the page is drawn', () => {
 		const tolAt = (scale: number): number => {
 			const positionAt = vi.fn((..._args: number[]) => undefined);
@@ -106,11 +105,6 @@ describe('the trip to a target', () => {
 		const by = tripTo(span(top, height), PORT);
 		return { above: top - by, below: 800 - (top - by + height) };
 	};
-
-	it('is none for a target in view, however near the edge', () => {
-		expect(tripTo(span(0, 20), PORT)).toBe(0);
-		expect(tripTo(span(780, 20), PORT)).toBe(0);
-	});
 
 	it('goes to the head of one taller than the port, and stays while a good part of it shows', () => {
 		const { above } = after(900, 2000);

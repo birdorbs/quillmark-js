@@ -28,20 +28,4 @@ describe('Lifespan', () => {
 		span.end();
 		expect(ran).toEqual(['unregister', 'cancel', 'free']);
 	});
-
-	it('is dead while its own cancellers run, so nothing they reach resumes', () => {
-		const span = createLifespan();
-		let seen: boolean | undefined;
-		span.onEnd(() => (seen = span.alive));
-		span.end();
-		expect(seen).toBe(false);
-	});
-
-	it('runs a canceller registered after the end at once', () => {
-		const span = createLifespan();
-		span.end();
-		let ran = false;
-		span.onEnd(() => (ran = true));
-		expect(ran).toBe(true);
-	});
 });

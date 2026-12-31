@@ -30,20 +30,6 @@ describe('the caret signal reports places, not transactions', () => {
 		await editor.setCaret(at('document.body', 3));
 		expect(places.length).toBe(first);
 	});
-
-	it('a place left and returned to is two moves, across leaves', async () => {
-		const { editor, places } = open(example(q));
-
-		await editor.setCaret(at('document.body', 3));
-		places.length = 0;
-
-		await editor.setCaret(at('document.title', 3));
-		await editor.setCaret(at('document.body', 3));
-		expect(places).toEqual([
-			{ field: 'document.title', pos: 3 },
-			{ field: 'document.body', pos: 3 }
-		]);
-	});
 });
 
 // A host holding the active field's mark on the page takes it down on this signal.

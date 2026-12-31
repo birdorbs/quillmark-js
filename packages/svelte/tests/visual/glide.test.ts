@@ -45,29 +45,23 @@ function row(): { root: HTMLElement; groups: HTMLElement[]; runs: Animation[] } 
 }
 const isOpen = (root: HTMLElement): boolean =>
 	root.firstElementChild!.classList.contains('qm-open');
-const marks = (root: HTMLElement): string => root.outerHTML;
 
 describe('a glide', () => {
-	it('writes nothing to the sections, and ends when told to', () => {
+	it('writes nothing to the sections, and ends at the next one or when told to', () => {
 		const { root, groups, runs } = row();
 		let after = '';
 		glide(root, () => {
 			groups[0].classList.remove('qm-open');
-			after = marks(root);
+			after = root.outerHTML;
 		});
 		expect(runs.length).toBeGreaterThan(0);
-		expect(marks(root)).toBe(after);
+		expect(root.outerHTML).toBe(after);
 
-		still(root);
-		for (const run of runs) expect(run.cancel).toHaveBeenCalled();
-	});
-
-	it('ends the one before it', () => {
-		const { root, groups, runs } = row();
-		glide(root, () => groups[0].classList.remove('qm-open'));
 		const first = [...runs];
 		glide(root, () => groups[0].classList.add('qm-open'));
 		for (const run of first) expect(run.cancel).toHaveBeenCalled();
+		still(root);
+		for (const run of runs) expect(run.cancel).toHaveBeenCalled();
 	});
 
 	it('makes the change where nothing can move', () => {

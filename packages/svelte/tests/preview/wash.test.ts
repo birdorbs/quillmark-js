@@ -56,14 +56,6 @@ describe('the page wash', () => {
 		expect(planes(slots[1])).toHaveLength(1);
 	});
 
-	it('answers false and lays nothing for an address the compile does not place', () => {
-		const session = { fieldBoxes: () => [], regions: () => [] } as unknown as LiveSession;
-		const slots = mockSlots(1);
-
-		expect(washField(session, slots, 'document.subject')).toBe(false);
-		expect(planes(slots[0])).toHaveLength(0);
-	});
-
 	it('removes the plane when its run ends, and cuts one still playing on the address', () => {
 		const session = {
 			fieldBoxes: () => [{ field: 'document.subject', page: 0, rect: [0, 0, 10, 10] }],

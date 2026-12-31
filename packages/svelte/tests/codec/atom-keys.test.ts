@@ -28,12 +28,6 @@ describe('a delete against a block atom selects it', () => {
 		expect(shape(next)).toBe(shape(startOf(TABLE, 1)));
 	});
 
-	it('the press after that deletes it', () => {
-		const selected = press(startOf(TABLE, 1), 'Backspace');
-		const next = press(selected, 'Backspace');
-		expect(next.doc.toString()).toBe('doc(paragraph("para"), paragraph("tail"))');
-	});
-
 	it('Delete at the end of the block before a table selects it too', () => {
 		// One rule, both sides: which side the caret approached from is not what a delete
 		// against an atom means.

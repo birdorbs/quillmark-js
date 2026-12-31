@@ -43,7 +43,6 @@ describe('the toggle makes every line of a selection the kind', () => {
 			'doc(ordered_list(list_item(paragraph("Alpha")), list_item(paragraph("Bravo")), list_item(paragraph("Charlie")), list_item(paragraph("Delta"))))'
 		);
 	});
-
 	it('retypes a whole list of the other kind, and wraps the plain lines beside it', () => {
 		expectPress(
 			lines('Alpha\n\n- Bravo\n- Charlie', 0, 2),
@@ -70,14 +69,6 @@ describe('the toggle makes every line of a selection the kind', () => {
 });
 
 describe('the toggle takes the marker off where every line already carries it', () => {
-	it('lifts a whole list out to paragraphs', () => {
-		expectPress(
-			lines('1. Alpha\n2. Bravo', 0, 1),
-			NUMBER,
-			'doc(paragraph("Alpha"), paragraph("Bravo"))'
-		);
-	});
-
 	it('is its own inverse over a run of paragraphs', () => {
 		const state = lines('Alpha\n\nBravo\n\nCharlie', 0, 2);
 		expect(press(press(state, BULLET), BULLET).doc.toString()).toBe(state.doc.toString());

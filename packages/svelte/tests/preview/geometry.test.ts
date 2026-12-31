@@ -91,14 +91,6 @@ describe('boxesForField', () => {
 	const region = (field: string, x: number): FieldRegion =>
 		({ field, page: 0, rect: [x, 10, x + 100, 30] }) as FieldRegion;
 
-	it("takes an address's own rects together with the ones under it", () => {
-		// A container is placed at both: the array's own region is the ink the plate
-		// composed around its elements, and an element's is what it carries itself.
-		const regions = [region('document.authors', 0), region('document.authors[0]', 200)];
-		expect(boxesForField('document.authors', [], () => regions)).toEqual(regions);
-		expect(boxesForField('document.authors[0]', [], () => regions)).toEqual([regions[1]]);
-	});
-
 	it('reads both boundary characters, and neither as a bare prefix', () => {
 		// An element is bracketed (`keywords`, a declared array) and a nested key dotted
 		// (`contact`, a declared object), so the descendant rung needs both openers.

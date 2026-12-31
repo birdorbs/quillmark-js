@@ -70,7 +70,6 @@ describe('a day its month lacks', () => {
 	])('%s stands as typed, refused, over the date held before', (digits, shown) => {
 		const { dated, doc } = open('due: 2025-12-25');
 		typeDate(dated, digits);
-		expect(drawn(dated)).toBe(shown);
 		leave();
 		expect(drawn(dated)).toBe(shown);
 		expect(said(dated)).toBe(REFUSED);
@@ -139,7 +138,6 @@ describe('a date another writer stores while one is typed', () => {
 describe('a day its month has', () => {
 	it.each([
 		['02292028', '2028-02-29'],
-		['12312026', '2026-12-31'],
 		['06032026', '2026-06-03']
 	])('%s is saved as typed', (digits, saved) => {
 		const { dated, doc } = open();

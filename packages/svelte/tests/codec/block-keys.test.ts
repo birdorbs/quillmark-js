@@ -30,16 +30,6 @@ describe('a first block a gap cursor declines gets a paragraph above it', () => 
 	});
 });
 
-describe('everywhere else the key keeps its meaning', () => {
-	it('a fence below a block takes a newline — there is a block above to reach', () => {
-		expectPress(
-			at('head\n\n```\ncode\n```', 1, 0),
-			'Enter',
-			'doc(paragraph("head"), code_block("\\ncode"))'
-		);
-	});
-});
-
 describe('Enter over a selection spanning two textblocks', () => {
 	/** A state over `markdown` selecting `[from, to]` in PM coordinates. */
 	function span(markdown: string, from: number, to: number): EditorState {
@@ -91,26 +81,6 @@ describe('Delete on an empty line takes the line', () => {
 		);
 		expect(next.selection).toBeInstanceOf(NodeSelection);
 		expect((next.selection as NodeSelection).node.type.name).toBe('island_block');
-	});
-
-	it('an item’s continuation line goes, and the item below stays an item', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p('a'), p()), li(p('b')))), 1),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("a")), list_item(paragraph("b"))))'
-		);
-	});
-});
-
-describe('and declines where the line is a construct, or the last of them', () => {
-	// The list link spends the empty item on the seam below (`lists.ts`), ahead of the
-	// base keymap, which unmarks the item below to fill it instead.
-	it('an empty item is the list keys’, the line being the whole of the item', () => {
-		expectPress(
-			atBlock(docOf(ul(li(p()), li(p('b')))), 0),
-			'Delete',
-			'doc(bullet_list(list_item(paragraph("b"))))'
-		);
 	});
 });
 

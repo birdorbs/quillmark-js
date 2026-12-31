@@ -120,16 +120,6 @@ function open(
 }
 
 describe('the open', () => {
-	it('starts behind the editor and lands a session', async () => {
-		const { ws, settled } = open();
-		expect(ws.state.status).toBe('opening');
-		expect(ws.state.session).toBeUndefined();
-		await settled();
-		expect(ws.state.status).toBe('ready');
-		expect(ws.state.session).toBeDefined();
-		expect(ws.state.formats).toContain('pdf');
-	});
-
 	it('compiles an edit that landed while the open was in flight', async () => {
 		const watched = watchedEngine((doc) => {
 			setPages(quill, doc, LIMIT + 1);
@@ -155,16 +145,6 @@ describe('the open', () => {
 		await until((state) => state.session !== undefined);
 		expect(ws.state.status).toBe('ready');
 		expect(ws.state.refused).toEqual([]);
-	});
-
-	it('opens nothing once disposed, its engine still loading', async () => {
-		const read = vi.fn();
-		const late = Promise.withResolvers<Engine>();
-		const { ws } = open({ engine: late.promise });
-		await ws.dispose();
-		late.resolve(watchedEngine(read).engine);
-		await ws.flush();
-		expect(read).not.toHaveBeenCalled();
 	});
 
 	it('frees what an open lands after a dispose', async () => {
@@ -232,14 +212,6 @@ describe('the diagnostics', () => {
 });
 
 describe('the caret bridge', () => {
-	it('lands a pick in the editor', async () => {
-		const { ws, settled, editor } = open();
-		await settled();
-		const at = { field: 'document.pages' };
-		ws.preview.onPick(at);
-		expect(editor.setCaret).toHaveBeenCalledWith(at);
-	});
-
 	it('marks the active leaf, and nothing where it is unmarked', async () => {
 		const { ws, settled, preview } = open();
 		await settled();

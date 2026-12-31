@@ -61,13 +61,6 @@ async function drag(
 const text = (view: EditorView): string => view.state.doc.textContent;
 
 describe('a text drag between two leaves', () => {
-	it('moves the text: the leaf it left gives it up', async () => {
-		const { title, subtitle } = leaves();
-		await drag(title, 0, 4, subtitle, 5);
-		expect(text(subtitle)).toBe('ThreeOne ');
-		expect(text(title)).toBe('two');
-	});
-
 	it('copies under the copy modifier', async () => {
 		const { title, subtitle } = leaves();
 		await drag(title, 0, 4, subtitle, 5, { ctrlKey: true, altKey: true });

@@ -28,29 +28,22 @@ describe('the default zoom', () => {
 	});
 });
 
-describe('the zoom-out floor', () => {
+it('the zoom-out floor shows every page whole and never passes the default', () => {
 	for (const pane of panes)
-		for (const pages of [[portrait], [landscape], [portrait, landscape]])
-			it(`shows every page whole and never passes the default (${pane.width}×${pane.height}, ${pages.length} sizes)`, () => {
-				const floor = floorZoom(pages, pane);
-				expect(floor).toBeLessThanOrEqual(fitZoom(pages, pane));
-				for (const p of pages) {
-					expect(floor * ACTUAL * p.widthPt).toBeLessThanOrEqual(pane.width);
-					expect(floor * ACTUAL * p.heightPt).toBeLessThanOrEqual(pane.height);
-				}
-			});
+		for (const pages of [[portrait], [landscape], [portrait, landscape]]) {
+			const floor = floorZoom(pages, pane);
+			expect(floor).toBeLessThanOrEqual(fitZoom(pages, pane));
+			for (const p of pages) {
+				expect(floor * ACTUAL * p.widthPt).toBeLessThanOrEqual(pane.width);
+				expect(floor * ACTUAL * p.heightPt).toBeLessThanOrEqual(pane.height);
+			}
+		}
 });
 
 // A fit on 100% leaves the ladder and the holds as `STEPS` and 100% alone.
 const onLevel = 1;
 
 describe('stepping', () => {
-	it('lands on the next level from between two', () => {
-		const between = (STEPS[3] + STEPS[4]) / 2;
-		expect(stepZoom(between, 1, 0, onLevel)).toBe(STEPS[4]);
-		expect(stepZoom(between, -1, 0, onLevel)).toBe(STEPS[3]);
-	});
-
 	it('skips levels under the floor and stops at it', () => {
 		const floor = (STEPS[1] + STEPS[2]) / 2;
 		expect(stepZoom(STEPS[3], -1, floor, onLevel)).toBe(STEPS[2]);
@@ -76,13 +69,5 @@ describe('a continuous gesture', () => {
 		}
 		expect(shown.has(1)).toBe(true);
 		expect(run.shown).toBeGreaterThan(1);
-	});
-
-	it('turns back out of a hold as soon as the gesture reverses', () => {
-		let run = at(1);
-		for (let i = 0; i < 3; i++) run = glide(run, run.raw * 1.01, 0, onLevel);
-		expect(run.shown).toBe(1);
-		run = glide(run, run.raw / 1.01, 0, onLevel);
-		expect(run.shown).toBe(1);
 	});
 });

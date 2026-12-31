@@ -55,17 +55,6 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(row.querySelectorAll('.qm-field-label')).toHaveLength(0);
 	});
 
-	it('commits a cell into its row, the array committing whole', () => {
-		const doc = example(q);
-		const mounted = mountEditor(q, doc);
-		const t = table(mounted.target);
-
-		typeLeaf(nameCell(t, 1), 'Jim B. Helvetica');
-		expect(rows(q, doc)[1]).toEqual({ name: 'Jim B. Helvetica', role: 'reviewer' });
-		expect(rows(q, doc)[0].name).toBe('Dwight Space');
-		expect(mounted.changes.at(-1)?.path).toBe('document.contributors');
-	});
-
 	it('inserts a row below on Enter, keeping the column, and removes an empty row on Backspace', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);

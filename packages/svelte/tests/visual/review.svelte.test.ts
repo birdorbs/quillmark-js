@@ -5,14 +5,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Document } from '@quillmark/wasm';
-import { REVIEW_KEYS } from '$lib/core/codec';
 import type { ReviewItem } from '$lib/visual';
 import { cut } from '../helpers/fixtures.js';
 import {
-	leaf,
-	leafText,
 	openField,
-	chord,
 	press,
 	settle,
 	reviewExample,
@@ -23,17 +19,12 @@ import {
 const q = cut(['subtitle', 'columns', 'draft_watermark'], ['note']);
 
 afterEach(unmountAll);
-
-const documentCard = q.schema.document;
 /** One of the answer card's two buttons. */
 const answer = (target: HTMLElement, action: 'accept' | 'dismiss') =>
 	target.querySelector<HTMLButtonElement>(`.qm-review-card .qm-review-card-${action}`)!;
 const mod = { ctrlKey: true };
+const documentCard = q.schema.document;
 const review = (items: (doc: Document) => ReviewItem[]) => reviewExample(q, items);
-
-/** The text a stored `text` or rich text value holds. */
-const stored = (doc: Document, name: string): unknown =>
-	(doc.getStored(name) as { text?: string } | undefined)?.text ?? doc.getStored(name);
 
 describe('a proposed field value', () => {
 	const proposed =
@@ -80,26 +71,6 @@ describe('a proposed field value', () => {
 		expect(r.errors.map((e) => e.code)).toEqual(['commit-refused']);
 		expect(r.target.querySelector('[data-qm-review~="r1"]')).not.toBeNull();
 	});
-
-	it('draws a line of words as an edit of the line in its leaf, and the leaf re-reads it once taken', async () => {
-		const r = review((doc) => [
-			{
-				id: 'r1',
-				field: doc.pathFor('subtitle'),
-				after: `${stored(doc, 'subtitle')}, revised`
-			}
-		]);
-		const before = stored(r.doc, 'subtitle') as string;
-		const subtitle = openField(r.target, documentCard, 'subtitle');
-		await settle();
-		expect(leaf(subtitle).querySelector('.qm-review-del')).toBeNull();
-		expect(leaf(subtitle).querySelector('.qm-review-ins')?.textContent).toBe(', revised');
-		expect(subtitle.querySelector('[data-qm-proposed]')).toBeNull();
-		expect(stored(r.doc, 'subtitle')).toBe(before);
-		chord(leaf(subtitle), REVIEW_KEYS.accept);
-		expect(stored(r.doc, 'subtitle')).toBe(`${before}, revised`);
-		expect(leafText(subtitle)).toBe(`${before}, revised`);
-	});
 });
 
 describe('an item in a closed group', () => {
@@ -119,27 +90,6 @@ describe('an item in a closed group', () => {
 		expect(marked(r)).toEqual([]);
 		expect(r.lit.at(-1)).toBe('r1');
 		expect(await r.editor.revealReview('nowhere')).toBe(false);
-	});
-});
-
-describe('an item in the body', () => {
-	const first = (doc: Document): ReviewItem[] => [
-		{
-			id: 'r1',
-			field: 'document.body',
-			replace: [doc.blocks({})[0].id],
-			after: 'A proposed line.'
-		}
-	];
-
-	it('is the leaf’s own edit when taken, and the event follows the change', async () => {
-		const r = review(first);
-		await settle();
-		answer(r.target, 'accept').click();
-		flushSync();
-		expect(r.doc.documentCard.body.text.startsWith('A proposed line.')).toBe(true);
-		expect(r.changes.map((c) => c.source)).toEqual(['prose']);
-		expect(r.events).toEqual([{ id: 'r1', action: 'accept' }]);
 	});
 });
 

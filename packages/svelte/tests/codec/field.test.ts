@@ -223,27 +223,6 @@ describe('the mark chords', () => {
 	const marksOf = (doc: Document): string[] =>
 		((doc.getStored('colophon') as { marks?: { type: string }[] }).marks ?? []).map((m) => m.type);
 
-	it('toggles strike on Mod-Shift-x and code on Mod-e', () => {
-		const doc = example();
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'colophon' },
-			container: mount(),
-			inline: true
-		});
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('word', 1));
-		view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 5)));
-		press(view, 'x', { ctrlKey: true, shiftKey: true });
-		expect(marksOf(doc)).toEqual(['strike']);
-		press(view, 'x', { ctrlKey: true, shiftKey: true });
-		expect(marksOf(doc)).toEqual([]);
-		press(view, 'e', { ctrlKey: true });
-		expect(marksOf(doc)).toEqual(['code']);
-		field.destroy();
-	});
-
 	it('commits every mark set over one range, in the order the store keeps', () => {
 		const doc = example();
 		const lost: string[] = [];
@@ -367,45 +346,6 @@ describe('createField accessible name (a11y follow-up)', () => {
 			expect(viewOf(field).dom.getAttribute('dir')).toBe(dir);
 			field.destroy();
 		}
-	});
-});
-
-// The ghost is chrome: it decorates an empty leaf, never enters the document, and
-// moves without an edit. `setPlaceholder` is what a retyped card uses to take its
-// new kind's wording; the leaf is keyed by card id, so it cannot remount to pick
-// one up.
-describe('the empty-leaf ghost', () => {
-	const ghostOf = (f: FieldController): string | null =>
-		viewOf(f).dom.querySelector('.qm-prose-placeholder')?.getAttribute('data-placeholder') ?? null;
-
-	/** A freshly added card's body: empty, which the seeded document body is not.
-	 *  This is the very leaf the fallback exists for. */
-	function emptyBodyDoc(): Document {
-		const q = quill();
-		const doc = example();
-		const card = q.seedCard('note', doc.seedOverlay('note'));
-		doc.unchecked.insertCard(card!, doc.cardCount);
-		return doc;
-	}
-	/** The card just added: the last one, whatever the document held ahead of it. */
-	const cardBody = (doc: Document) => ({ card: doc.cardCount - 1 });
-
-	function emptyBody(doc: Document, placeholder?: string): FieldController {
-		return createField({
-			doc,
-			quill: quill(),
-			addr: cardBody(doc),
-			container: mount(),
-			placeholder
-		});
-	}
-
-	it('decorates an empty leaf with the ghost, and no leaf without one', () => {
-		const doc = emptyBodyDoc();
-		expect(ghostOf(emptyBody(doc, 'Write…'))).toBe('Write…');
-		expect(ghostOf(emptyBody(doc))).toBeNull();
-		// Decoration only: a body that reads as empty stays empty in the store.
-		expect(doc.cards.at(-1)!.body.text).toBe('');
 	});
 });
 

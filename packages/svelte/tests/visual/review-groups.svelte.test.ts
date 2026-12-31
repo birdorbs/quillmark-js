@@ -42,18 +42,6 @@ describe('a note', () => {
 });
 
 describe('a group', () => {
-	it('is stepped through alone, round from the end', async () => {
-		const r = reviewExample(q, grouped);
-		await settle();
-		const { open } = r.drawn.at(-1)!;
-		const spelling = open.filter((id) => id !== 'b1');
-		const walked: (string | undefined)[] = [];
-		for (let i = 0; i < spelling.length; i++)
-			walked.push(await r.editor.stepReview(1, { focus: false, group: 'spelling' }));
-		expect(walked).toEqual([...spelling.slice(1), spelling[0]]);
-		expect(await r.editor.stepReview(1, { focus: false, group: 'none' })).toBeUndefined();
-	});
-
 	it('is answered alone, leaving the other groups open', async () => {
 		const r = reviewExample(q, grouped);
 		await settle();

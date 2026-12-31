@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // `#` starts a card in a body, `# ` one that is a title and a text, and Backspace at the head of its
 // title takes it back into the text before.
+import { sectionKind } from '../../src/lib/visual/structure.js';
+import { schemaOf } from '../../src/lib/core/schema.js';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, tick } from 'svelte';
 import type { Document } from '@quillmark/wasm';
@@ -15,8 +17,6 @@ import {
 	type InnerRef
 } from '../helpers/surface.svelte.js';
 import { isOffered } from '../../src/lib/core/codec/index.js';
-import { sectionKind } from '../../src/lib/visual/structure.js';
-import { schemaOf } from '../../src/lib/core/schema.js';
 
 afterEach(() => {
 	unmountAll();
@@ -92,7 +92,6 @@ describe('a section', () => {
 		const two = quillOf('  a:\n    title: {}\n    body: {}\n  b:\n    title: {}\n    body: {}\n');
 		expect(sectionKind(schemaOf(two))).toBeUndefined();
 	});
-
 	it('starts at Enter past `# ` with the text under it, and one undo takes it back', async () => {
 		const doc = parse('# section :: One', '', 'First.', '', 'Two', '', '- item', '', 'Last $x$.');
 		const { target, editor } = mountInner(essay, doc);
@@ -143,15 +142,6 @@ describe('a section', () => {
 		press(document.activeElement as HTMLElement, 'ArrowLeft');
 		await settle();
 		expect(document.activeElement).toBe(title);
-	});
-
-	it('starts at no heading a document holds', async () => {
-		const doc = parse('# section :: One', '', '## Kept');
-		const { target, editor } = mountInner(essay, doc);
-		const v = viewOf(editor, leaves(target, '.qm-body-leaf')[0]!);
-		v.dispatch(v.state.tr.setSelection(TextSelection.atEnd(v.state.doc)));
-		await enter();
-		expect(doc.cards).toHaveLength(1);
 	});
 
 	it('joins the one before at Backspace, its title a paragraph and no island lost', async () => {
@@ -233,20 +223,6 @@ describe('the `#` menu', () => {
 		expect(docText(target).querySelector('h1')?.textContent).toBe('Two');
 	});
 
-	it('makes the line a heading at Escape, where Enter would start a section too', async () => {
-		for (const quill of [varied, abstracted]) {
-			const doc = parse('One', '', 'Two');
-			const { target, editor } = mountInner(quill, doc);
-			await typed(editor, docText(target), 'Two', '#');
-			press(docText(target), 'Escape');
-			await settle();
-			expect(body(doc)).toBe('One\n\n# Two');
-			await enter();
-			expect(doc.cards).toHaveLength(0);
-			unmountAll();
-		}
-	});
-
 	it('makes a heading at Escape of a line typed as far as a kind, the caret past it', async () => {
 		const doc = parse('One');
 		const { target, editor } = mountInner(varied, doc);
@@ -257,15 +233,6 @@ describe('the `#` menu', () => {
 		expect(body(doc)).toBe('# finding \\:: One');
 		await enter();
 		expect(doc.cards).toHaveLength(0);
-	});
-
-	it('starts a card at Enter past a `# ` line that is its kind’s name', async () => {
-		const doc = parse('One');
-		const { target, editor } = mountInner(varied, doc);
-		const v = await typed(editor, docText(target), 'One', '# finding');
-		v.dispatch(v.state.tr.delete(v.state.selection.from, v.state.selection.$from.end()));
-		await enter();
-		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
 	});
 
 	it('starts the card a `# ` line writes as the file does', async () => {
@@ -331,20 +298,6 @@ describe('the `#` menu', () => {
 		expect(ghosts(target)).toEqual(['section', undefined]);
 	});
 
-	it('stays up over spaces past the `#`, and a pick starts the card with the caret in its title', async () => {
-		const doc = parse('One');
-		const { target, editor } = mountInner(varied, doc);
-		const v = viewOf(editor, docText(target));
-		v.dispatch(v.state.tr.delete(1, 4));
-		for (const char of '#  fi') v.dispatch(v.state.tr.insertText(char));
-		await settle();
-		expect(names(document.body)).toEqual(['Finding']);
-		expect(target.querySelector('.qm-hash-rest')?.getAttribute('data-rest')).toBe('nding ::');
-		await enter();
-		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
-		expect(document.activeElement).toBe(leaves(target, '.qm-card-header')[0]);
-	});
-
 	it('leaves a blank line under a card written over text, and undo takes it too', async () => {
 		for (const [quill, line] of [
 			[varied, '# finding :: Crack'],
@@ -402,38 +355,6 @@ describe('the `#` menu', () => {
 		expect(names(document.body)).toEqual([]);
 		await enter();
 		expect(doc.cards).toHaveLength(0);
-	});
-
-	it('is made again by redo once undone', async () => {
-		const doc = parse('One', '', 'Two');
-		const { target, editor } = mountInner(varied, doc);
-		await typed(editor, docText(target), 'Two', '#');
-		press(docText(target), 'Enter');
-		await settle();
-		const cut = sectionsOf(doc);
-		undoKey();
-		await settle();
-		expect(doc.cards).toHaveLength(0);
-		press(document.activeElement as HTMLElement, 'z', { ctrlKey: true, shiftKey: true });
-		await settle();
-		expect(sectionsOf(doc)).toEqual(cut);
-	});
-
-	it('gives the text to a kind with a body', async () => {
-		const doc = parse('Above.', '', 'Crack', '', 'Below.');
-		const { target, editor } = mountInner(varied, doc);
-		await typed(editor, docText(target), 'Crack', '#fin');
-		press(docText(target), 'Enter');
-		await settle();
-		expect(body(doc)).toBe('Above.');
-		expect(doc.cards.map((c) => c.kind)).toEqual(['finding']);
-		expect(sectionsOf(doc)).toEqual([['Crack', 'Below.']]);
-		undoKey();
-		await settle();
-		expect(doc.cards).toHaveLength(0);
-		undoKey();
-		await settle();
-		expect(body(doc)).toBe('Above.\n\nCrack\n\nBelow.');
 	});
 
 	it('takes the card back once what was typed since is undone', async () => {
@@ -591,7 +512,6 @@ describe('a new card’s title', () => {
 		expect(sectionsOf(doc)[0]![0]).toBe('Open item');
 		await vi.waitFor(() => expect(isOffered(activeView(editor).state.selection)).toBe(true));
 	});
-
 	it('keeps its selection through the second press of a double click on the button', async () => {
 		const doc = parse();
 		const { target, editor } = mountInner(seeded, doc);

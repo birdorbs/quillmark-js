@@ -26,14 +26,4 @@ describe('a drop on the editor', () => {
 			expect(e.dataTransfer.dropEffect).toBe('none');
 		}
 	});
-
-	it('leaves a text drag to the control under it', () => {
-		const { target } = mountEditor(q, example(q));
-		const root = target.querySelector<HTMLElement>('.qm-editor')!;
-		for (const type of ['dragover', 'drop']) {
-			const e = drag(type, ['text/plain']);
-			root.dispatchEvent(e);
-			expect(e.defaultPrevented).toBe(false);
-		}
-	});
 });

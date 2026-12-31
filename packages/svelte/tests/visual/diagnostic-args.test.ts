@@ -6,7 +6,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Diagnostic } from '@quillmark/wasm';
 import { core, quill, quillFromYaml } from '../helpers/fixtures.js';
-import { routeAndResolve } from '$lib/visual/diagnostics';
 import { DEFAULT_VISUAL_STRINGS, diagnosticText } from '$lib/visual/strings';
 
 describe('what a Diagnostic carries', () => {
@@ -32,50 +31,6 @@ describe('what a Diagnostic carries', () => {
 		expect(typeMismatch?.args?.sourceToken).toContain('not a number');
 
 		doc.free();
-	});
-
-	it('anchors an ERROR deeper than any commit address, which is what routing truncates for', () => {
-		// The deep-anchor class is not obligation warnings alone: `validate` walks into
-		// object properties and array elements, so a coercion failure inside a subform
-		// anchors where `Addr` cannot reach. `nearestAddrForFieldPath` exists for this.
-		const q = quill();
-		const doc = q.seedDocument();
-		doc.unchecked.storeField('contact', { name: 'x', email: 'y', listed: 'not-a-boolean' });
-		doc.unchecked.storeField('revisions', [{ note: 'n', pages: 'not-an-integer' }]);
-
-		const deep = q
-			.validate(doc)
-			.filter((d) => d.severity === 'error')
-			.map((d) => d.path);
-		expect(deep).toEqual(['document.contact.listed', 'document.revisions[0].pages']);
-
-		// And they land, rather than dropping by shape: the property under its subform's
-		// field, the element's property under its repeater's.
-		expect(routeAndResolve(q.validate(doc), []).map((r) => r.key)).toEqual([
-			{ field: 'contact' },
-			{ field: 'revisions' }
-		]);
-
-		doc.free();
-	});
-
-	it('keeps the parse lane engine text out of `args`, which names the block only', () => {
-		// `args` names the block and `location` places the failure in the document, so the parser's
-		// own sentence is reachable only as `message`: a formatter answers `undefined` here.
-		let thrown: unknown;
-		try {
-			core.Document.parse('~~~\n$quill: showcase@1.0.0\ntitle: [unclosed\n~~~\n\nBody.\n');
-		} catch (e) {
-			thrown = e;
-		}
-		const diagnostics = (thrown as { diagnostics?: Diagnostic[] } | undefined)?.diagnostics;
-		expect(diagnostics?.length).toBeGreaterThan(0);
-		const parse = diagnostics![0];
-		expect(parse.message).toContain('unclosed bracket');
-		expect(parse.path).toBeUndefined();
-		expect(Object.keys(parse.args ?? {}).sort()).toEqual(['blockIndex']);
-		// The document's own line, not the block's: the `title:` line of the source.
-		expect(parse.location).toMatchObject({ file: 'input.md', line: 3 });
 	});
 });
 

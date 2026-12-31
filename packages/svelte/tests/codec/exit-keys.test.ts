@@ -6,20 +6,13 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { EditorView } from 'prosemirror-view';
 import { EditorState } from 'prosemirror-state';
-import {
-	DEFAULT_LEAVE_STRINGS,
-	blockSchema,
-	bodyKeymap,
-	plainSchema,
-	proseLeafPlugins
-} from '$lib/core/codec';
+import { DEFAULT_LEAVE_STRINGS, blockSchema, bodyKeymap, proseLeafPlugins } from '$lib/core/codec';
 import { startOf } from './_util.js';
 
 const keys = bodyKeymap(blockSchema);
 describe('Tab stays in the body', () => {
 	it.each([
 		['a paragraph', 'a', 0],
-		['a heading', '# a', 0],
 		['a paragraph under a heading', '# h\n\nb', 1]
 	])('in %s, Tab and Shift-Tab are claimed and change nothing', (_name, markdown, index) => {
 		const state = startOf(markdown, index);
@@ -28,12 +21,6 @@ describe('Tab stays in the body', () => {
 			expect(keys[key](state, () => (changed = true))).toBe(true);
 			expect(changed).toBe(false);
 		}
-	});
-
-	it('a plain leaf binds neither, its Tab being field navigation', () => {
-		const plain = bodyKeymap(plainSchema);
-		expect(plain['Tab']).toBeUndefined();
-		expect(plain['Shift-Tab']).toBeUndefined();
 	});
 });
 

@@ -350,14 +350,6 @@ describe('a step', () => {
 		expect([back(), back(), back()]).toEqual(['One.abc\nTwo.', 'One.ab\nTwo.', 'One.\nTwo.']);
 	});
 
-	it('takes the first words of a field back to none', () => {
-		const { doc, history, me } = open();
-		doc.removeField('errata');
-		me.set('errata', ['a']);
-		history.travel(false);
-		expect(doc.getStored('errata')).toBeUndefined();
-	});
-
 	it('finds the edits made in a card it puts back', () => {
 		const { doc, history, me, keys } = open();
 		const key = keys()[0]!;

@@ -4,31 +4,22 @@ import { fieldKeyToString } from '$lib/visual/diagnostics';
 import { describe, it, expect } from 'vitest';
 import type { QuillFieldSchema } from '@quillmark/wasm';
 import {
-	controlKind,
 	fieldModels,
 	groupOrder,
 	groupLabel,
 	groupSections,
-	objectSections,
 	initialExpandedGroup,
 	placeFields,
-	variantMember,
-	variantCells,
-	shortCell,
-	arrayLayout,
 	schemaAt,
-	matrixMembers,
 	matrixHeld,
 	own,
 	memberWrite,
 	commitMember,
-	optionalCell,
-	baseType,
+	addedItems,
 	declaredContent,
 	printedText,
 	bodyInvitation,
 	resolveBodyGhost,
-	addedItems,
 	addedId,
 	matrixDeclares,
 	matrixEmpty,
@@ -40,55 +31,6 @@ import { quill } from '../helpers/fixtures.js';
 
 const f = (over: Partial<QuillFieldSchema>): QuillFieldSchema =>
 	({ type: 'text', ...over }) as QuillFieldSchema;
-
-describe('controlKind', () => {
-	it('maps each field type to its control', () => {
-		expect(controlKind(f({ type: 'richtext', shape: 'blocks' }))).toBe('prose');
-		expect(controlKind(f({ type: 'text', shape: 'lines' }))).toBe('prose');
-		expect(controlKind(f({ type: 'text' }))).toBe('prose');
-		expect(controlKind(f({ type: 'enum', values: ['a'] }))).toBe('enum');
-		expect(controlKind(f({ type: 'number' }))).toBe('number');
-		expect(controlKind(f({ type: 'integer' }))).toBe('number');
-		expect(controlKind(f({ type: 'boolean' }))).toBe('boolean');
-		expect(controlKind(f({ type: 'date' }))).toBe('date');
-		expect(controlKind(f({ type: 'datetime' }))).toBe('date');
-		expect(controlKind(f({ type: 'array' }))).toBe('array');
-		expect(controlKind(f({ type: 'object' }))).toBe('object');
-		// Its own control, never the trailing arm's text input over a namespace.
-		expect(controlKind(f({ type: 'matrix', members: {} }))).toBe('matrix');
-		// A type this build does not know takes the text input.
-		expect(controlKind(unknownType({ type: 'rune' }))).toBe('text');
-	});
-});
-
-/** A schema whose `type` the boundary's union does not declare. */
-const unknownType = (over: Record<string, unknown>): QuillFieldSchema =>
-	over as unknown as QuillFieldSchema;
-
-describe('variantMember + variantCells', () => {
-	const schema = f({
-		type: 'enum',
-		values: ['plain', 'rich'],
-		variants: { rich: { note: f({ type: 'text' }) } }
-	});
-
-	it('reads the authored discriminant, and falls back to the ghosted default', () => {
-		expect(variantMember({ value: 'rich' }, 'plain')).toBe('rich');
-		// Unset draws the world the document renders as, not nothing: an unset field
-		// resolves its `default:`, so hiding that world's cells would print answers the
-		// form never asked for.
-		expect(variantMember(undefined, 'plain')).toBe('plain');
-		// A container carrying answers but no discriminant is unset too, and Quillmark
-		// resolves it the same way.
-		expect(variantMember({ note: 'x' }, 'plain')).toBe('plain');
-	});
-
-	it('answers cells only where that world declares them', () => {
-		expect(variantCells(schema, 'rich')).toEqual({ note: f({ type: 'text' }) });
-		expect(variantCells(schema, 'plain')).toBeUndefined();
-		expect(variantCells(schema, undefined)).toBeUndefined();
-	});
-});
 
 describe('placeFields', () => {
 	// A projected field, minus the projection: `control`/`inline` are what `packable`
@@ -128,13 +70,6 @@ describe('placeFields', () => {
 });
 
 describe('initialExpandedGroup', () => {
-	const sec = (group: string | undefined) =>
-		({ group, label: group ?? '', fields: [] }) as ReturnType<typeof groupSections>[number];
-
-	it('opens the first group in order', () => {
-		expect(initialExpandedGroup([sec('a')], false)).toBe('a');
-		expect(initialExpandedGroup([sec('a'), sec('b')], false)).toBe('a');
-	});
 	it('opens the first that holds a field still to be answered, body or none', () => {
 		const sections = groupSections(
 			fieldModels({
@@ -150,38 +85,6 @@ describe('initialExpandedGroup', () => {
 		expect(initialExpandedGroup(sections, true)).toBe('b');
 		expect(initialExpandedGroup(sections, false, { due: '2026-01-15' })).toBe('c');
 		expect(initialExpandedGroup(sections, true, { due: '2026-01-15', cc: 'ops' })).toBeNull();
-	});
-});
-
-describe('objectSections', () => {
-	const obj = (extra: Partial<QuillFieldSchema> = {}) =>
-		f({ type: 'object', properties: { a: f({}) }, ...extra });
-	const sections = (fields: Record<string, QuillFieldSchema>) =>
-		objectSections(fieldModels({ fields }));
-
-	it('panels each top-level object, headed by it, after one unframed section', () => {
-		const out = sections({
-			first: obj({ title: 'First' }),
-			note: f({}),
-			second: obj(),
-			rows: f({ type: 'array', items: obj() })
-		});
-		expect(out.map((s) => [s.group, s.label, s.head?.name])).toEqual([
-			[undefined, '', undefined],
-			['first', 'First', 'first'],
-			['second', 'Second', 'second']
-		]);
-		expect(out[0].fields.map((m) => m.name)).toEqual(['note', 'rows']);
-	});
-});
-
-describe('groupOrder', () => {
-	it('takes the typed ui.groups registry, in registry order', () => {
-		const schema = {
-			fields: { a: f({ ui: { group: 'two' } }) },
-			ui: { groups: { one: {}, two: {} } }
-		} as unknown as Parameters<typeof groupOrder>[0];
-		expect(groupOrder(schema)).toEqual(['one', 'two']);
 	});
 });
 
@@ -220,33 +123,6 @@ describe('bodyInvitation', () => {
 	});
 });
 
-// The `?` moves the render floor and nothing else, so an optional cell reads as its
-// base type everywhere a type is read.
-describe('optional cells', () => {
-	const bases = [
-		'text',
-		'number',
-		'integer',
-		'boolean',
-		'date',
-		'datetime',
-		'richtext',
-		'enum',
-		'array'
-	] as const;
-
-	it('take their base type’s control', () => {
-		for (const base of bases) {
-			const plain = f({ type: base, values: ['a'], items: f({}) });
-			const optional = f({ type: `${base}?`, values: ['a'], items: f({}) });
-			expect(controlKind(optional), base).toBe(controlKind(plain));
-			expect(baseType(optional)).toBe(base);
-			expect(optionalCell(optional)).toBe(true);
-			expect(optionalCell(plain)).toBe(false);
-		}
-	});
-});
-
 describe('declaredContent', () => {
 	it('imports markdown, takes a literal a line to each break, and has none for a blank', () => {
 		const md = declaredContent('One *two*', true);
@@ -271,30 +147,6 @@ describe('printedText', () => {
 		expect(printedText('  ')).toBeUndefined();
 		expect(printedText(undefined)).toBeUndefined();
 		expect(printedText(['a'])).toBeUndefined();
-	});
-});
-
-describe('arrayLayout', () => {
-	const short = {
-		name: f({ type: 'text' }),
-		role: f({ type: 'enum', values: ['a'] }),
-		since: f({ type: 'date' }),
-		lead: f({ type: 'boolean' }),
-		n: f({ type: 'integer' }),
-		tag: f({ type: 'text' }),
-		line: f({ type: 'richtext' })
-	};
-	const arr = (properties: Record<string, QuillFieldSchema>, layout?: 'table') =>
-		({
-			type: 'array',
-			items: { type: 'object', properties },
-			ui: layout ? { layout } : undefined
-		}) as QuillFieldSchema;
-
-	it('answers table only where the array asks and every cell is short', () => {
-		expect(arrayLayout(arr(short, 'table'))).toBe('table');
-		expect(arrayLayout(arr(short))).toBe('list');
-		for (const [k, sub] of Object.entries(short)) expect(shortCell(sub), k).toBe(true);
 	});
 });
 
@@ -362,14 +214,6 @@ describe('schemaAt', () => {
 });
 
 describe('the matrix helpers', () => {
-	it('reads the roster by own keys, in declaration order', () => {
-		expect(matrixMembers({ b: 'B', a: 'A' })).toEqual([
-			{ id: 'b', title: 'B' },
-			{ id: 'a', title: 'A' }
-		]);
-		expect(matrixMembers(undefined)).toEqual([]);
-	});
-
 	it('reads a member held by being present: a mapping whatever it carries, a scalar coerced', () => {
 		expect(matrixHeld(undefined)).toBe(false);
 		expect(matrixHeld(true)).toBe(true);

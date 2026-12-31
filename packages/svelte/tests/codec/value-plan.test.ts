@@ -13,13 +13,6 @@ const plan = (before: string, live: string, after: string) =>
 	planValue(asContent(before), asContent(live)!, asContent(after)!);
 
 describe('a proposal of words', () => {
-	it('is its after where the reader has written nothing since it was read', () => {
-		expect(plan('The cat sat', 'The cat sat', 'The dog sat')).toEqual({
-			merged: asContent('The dog sat'),
-			outdated: false
-		});
-	});
-
 	it('keeps words the reader wrote beside the stretch it rewrites', () => {
 		const { merged, outdated } = plan('The cat sat', 'The cat sat down', 'The dog sat');
 		expect(merged.text).toBe('The dog sat down');

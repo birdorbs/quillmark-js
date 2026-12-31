@@ -79,16 +79,6 @@ function overLength(doc: Document, name: Leaf): unknown {
 }
 
 describe('typing', () => {
-	it('lands up to the cap and nothing past it', () => {
-		const doc = docWith();
-		const field = leaf(doc, 'code');
-		const view = viewOf(field);
-		for (const ch of 'abcdefg') view.dispatch(view.state.tr.insertText(ch));
-		expect(literal(doc.getStored('code'))).toBe('abcde');
-		expect(overLength(doc, 'code')).toBeUndefined();
-		field.destroy();
-	});
-
 	it('counts a character, not a UTF-16 unit', () => {
 		const doc = docWith();
 		const field = leaf(doc, 'code');

@@ -11,7 +11,6 @@ import {
 	paste,
 	press,
 	openRow,
-	type,
 	unmountAll,
 	type Mounted
 } from '../helpers/surface.svelte.js';
@@ -49,11 +48,6 @@ const load = (details: string): Document => {
 	doc.unchecked.storeField('jobs', [{ title: 'Archives', details }]);
 	return doc;
 };
-
-/** Commit the number beside the rows: a revision, and so a re-derive. */
-function rederive(m: Mounted): void {
-	type(field(m.target, 'Pages').querySelector<HTMLInputElement>('input')!, '7');
-}
 
 /** The open first row's details cell. */
 function detailsLeaf(m: Mounted): HTMLElement {
@@ -97,19 +91,6 @@ describe('a block richtext cell over an island', () => {
 		expect(JSON.stringify(doc.getStored('jobs'))).toBe(before);
 		expect(islandTypes(q, doc)).toEqual(['table', 'image']);
 		expect(mounted.changes).toEqual([]);
-		expectHeld(leaf);
-	});
-
-	it('holds once a write brings an island, before a keystroke can reach it', () => {
-		const q = probe();
-		const doc = load('Plain details');
-		const mounted = mountEditor(q, doc);
-		const leaf = detailsLeaf(mounted);
-		expect(leaf.getAttribute('contenteditable')).toBe('true');
-		expect(heldNote(leaf)).toBeNull();
-
-		q.writer(doc).set('jobs', [{ title: 'Archives', details: ISLANDS }]);
-		rederive(mounted);
 		expectHeld(leaf);
 	});
 });

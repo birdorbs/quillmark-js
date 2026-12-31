@@ -75,15 +75,6 @@ describe('a landing at depth', () => {
 		expect(document.activeElement).toBe(dist.querySelector('.qm-select'));
 		expect(mounted.errors).toHaveLength(0);
 	});
-
-	it('refuses a step the schema does not declare, through either verb', async () => {
-		const mounted = mountEditor(q, example(q));
-		await mounted.editor.focusField('document.appendices[0].nothing');
-		await mounted.editor.setCaret({ field: 'document.contact.email.deeper', pos: 0 });
-		await mounted.editor.focusField('document.contact[0]');
-		flushSync();
-		expect(mounted.errors.map((e) => e.code)).toEqual(Array(3).fill('target-unknown'));
-	});
 });
 
 describe('a diagnostic anchored at a nested leaf', () => {

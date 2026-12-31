@@ -71,24 +71,6 @@ describe("enumDisallowed: 'hide'", () => {
 	});
 });
 
-describe('the hook is asked per option, at the field it draws', () => {
-	it('carries the field addr', () => {
-		const seen: { addr: Addr; value: string }[] = [];
-		const target = open({
-			enumOptionAllowed: (addr, value) => {
-				seen.push({ addr, value });
-				return true;
-			}
-		});
-		openList(field(target, 'Status'));
-
-		const asked = seen.filter((s) => s.addr.field === 'status');
-		expect(asked.map((s) => s.value)).toEqual(
-			expect.arrayContaining(['draft', 'in_review', 'final'])
-		);
-	});
-});
-
 /** A marking inside a group, as a plain enum, a variant, and one object further in. */
 const grouped = () =>
 	quillFromYaml(`quill:

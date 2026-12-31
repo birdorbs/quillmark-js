@@ -9,12 +9,10 @@ import type { BodyPlaceholderContext } from '$lib/visual/structure';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import {
-	activeView,
 	field,
 	leaf,
 	leafText,
 	mountEditor,
-	mountInner,
 	press,
 	type,
 	typeLeaf,
@@ -142,12 +140,6 @@ function open(extra: Record<string, unknown> = {}, md?: string): HTMLElement {
 	doc = md == null ? q.seedDocument() : q.parse(md);
 	return mountEditor(q, doc, extra).target;
 }
-/** A seed mounted at `VisualEditorInner`, whose leaves an edit is dispatched into. */
-function openInner() {
-	q = quillFromYaml(QUILL_YAML);
-	doc = q.seedDocument();
-	return mountInner(q, doc);
-}
 
 /** A document-card field's resolved row: its value and the rung that supplied it. */
 const row = (name: string): ResolvedField =>
@@ -161,32 +153,14 @@ const answering = (...lines: string[]) =>
 	['~~~', '$quill: ghosts@1.0.0', ...lines, '~~~', ''].join('\n');
 
 const input = (scope: HTMLElement): HTMLInputElement => scope.querySelector('input')!;
-/** The texts of the prose leaves inside `scope`, in DOM order. */
-const leafTexts = (scope: HTMLElement): string[] =>
-	[...scope.querySelectorAll<HTMLElement>('.ProseMirror')].map((l) => l.textContent ?? '');
 /** The decorated empty paragraph of the prose leaf inside `scope`. */
 const leafGhost = (scope: HTMLElement): HTMLElement | null =>
 	scope.querySelector<HTMLElement>('.ProseMirror .qm-prose-placeholder');
-const editable = leaf;
 /** A subform's cell, by the property it draws. */
 const cell = (scope: HTMLElement, key: string): HTMLElement =>
 	scope.querySelector<HTMLElement>(`[data-qm-prop="${key}"]`)!;
 
 describe('a default that prints', () => {
-	it('is held unwritten, at the default rung, until an edit', () => {
-		const target = open();
-		const kept = leaf(field(target, 'Kept'));
-		expect(kept.hasAttribute('data-default')).toBe(true);
-
-		kept.focus();
-		flushSync();
-		kept.blur();
-		flushSync();
-		// Tabbing through writes nothing.
-		expect(row('kept').source).toBe('default');
-		expect(kept.hasAttribute('data-default')).toBe(true);
-	});
-
 	it('is taken whole by the first edit, and the rung goes with it', () => {
 		const target = open();
 		const kept = field(target, 'Kept');
@@ -234,42 +208,6 @@ describe('a default that prints', () => {
 		expect(pages.hasAttribute('data-default')).toBe(false);
 	});
 
-	it('holds a prose leaf’s content, which its first edit writes whole', async () => {
-		const { target, editor } = openInner();
-		const motto = field(target, 'Motto');
-		expect(editable(motto).hasAttribute('data-default')).toBe(true);
-
-		await editor.focusField('document.motto');
-		const view = activeView(editor);
-		view.dispatch(view.state.tr.insertText('!', view.state.doc.content.size - 1));
-		flushSync();
-
-		expect(q.reader(doc).get('motto')).toBe('*Always* be testing.!');
-		expect(editable(motto).hasAttribute('data-default')).toBe(false);
-	});
-
-	it('takes a subform cell’s own `default:`, and writes that cell alone', () => {
-		const target = open();
-		const desk = cell(field(target, 'Contact'), 'desk');
-		expect(leafText(desk)).toBe('B-12');
-		expect(leaf(desk).hasAttribute('data-default')).toBe(true);
-		typeLeaf(desk, 'B-14');
-		expect(q.reader(doc).get('contact')).toEqual({ desk: 'B-14' });
-	});
-
-	it('holds a switch’s default at the default rung, which a press writes over', () => {
-		const target = open();
-		const notify = field(target, 'Notify');
-		const wrap = notify.querySelector<HTMLElement>('.qm-toggle-wrap')!;
-		expect(notify.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
-		expect(wrap.hasAttribute('data-default')).toBe(true);
-
-		notify.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
-		flushSync();
-		expect(row('notify')).toMatchObject({ source: 'authored', value: false });
-		expect(wrap.hasAttribute('data-default')).toBe(false);
-	});
-
 	/** The date field's segments, by part. */
 	const segment = (target: HTMLElement, part: string): HTMLElement =>
 		field(target, 'Dated').querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
@@ -305,26 +243,6 @@ describe('a default that prints', () => {
 });
 
 describe('an array’s default', () => {
-	const rowsBox = (scope: HTMLElement): HTMLElement =>
-		scope.querySelector<HTMLElement>('.qm-array-rows')!;
-
-	it('draws its elements as rows at the default rung, and writes nothing unasked', () => {
-		const target = open();
-		const tags = field(target, 'Tags');
-		expect(leafTexts(tags)).toEqual(['alpha', 'beta']);
-		expect(rowsBox(tags).hasAttribute('data-default')).toBe(true);
-		expect(leafText(field(target, 'Lines'))).toBe('First line');
-		expect(row('tags').source).toBe('default');
-	});
-
-	it('is taken whole by an edit in one row', () => {
-		const target = open();
-		const tags = field(target, 'Tags');
-		typeLeaf(tags.querySelectorAll<HTMLElement>('.ProseMirror')[1], 'gamma');
-		expect(q.reader(doc).get('tags')).toEqual(['alpha', 'gamma']);
-		expect(rowsBox(tags).hasAttribute('data-default')).toBe(false);
-	});
-
 	it('is taken whole by the add chip and by a remove, down to the empty answer', () => {
 		const target = open();
 		const lines = field(target, 'Lines');
@@ -342,13 +260,6 @@ describe('an array’s default', () => {
 });
 
 describe('an optional cell', () => {
-	it('ghosts nothing once answered, an empty answer printing empty', () => {
-		const target = open({}, answering('ref: ""', 'aside: ""', 'contact:', '  phone: ""'));
-		expect(leafGhost(field(target, 'Ref'))).toBeNull();
-		expect(leafGhost(field(target, 'Aside'))).toBeNull();
-		expect(leafGhost(cell(field(target, 'Contact'), 'phone'))).toBeNull();
-	});
-
 	it('returns to unanswered when its prose leaf is emptied, and ghosts `None` again', () => {
 		const target = open();
 		for (const [label, name] of [

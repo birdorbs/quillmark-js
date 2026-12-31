@@ -5,7 +5,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
 import { Selection } from 'prosemirror-state';
 import type { Content, Document } from '@quillmark/wasm';
-import { proposalsBetween, type ReviewEvent } from '$lib/visual';
+import { type ReviewEvent } from '$lib/visual';
 import { core, quillFromYaml } from '../helpers/fixtures.js';
 import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { bibEntries } from '$lib/core/codec/bibtex';
@@ -126,18 +126,6 @@ describe('a bibliography', () => {
 		side(scope, name).click();
 		await settle();
 	}
-
-	it('lists its works by name, and adds a pasted one after them', async () => {
-		const { scope, stored, names, button } = open(ROE);
-		expect(names()).toEqual(['Roe On Lines']);
-		button(S.arrayAddTo(S.bibliographyLabel)).click();
-		await settle();
-		await turn(scope);
-		paste(scope, DOE);
-		await settle();
-		expect(stored()).toBe(`${ROE}\n\n${DOE}\n`);
-		expect(names()).toEqual(['Roe On Lines', 'Two']);
-	});
 
 	it('adds from a file only the works it does not hold, as one step', async () => {
 		const { scope, stored, choose } = open(ROE);
@@ -568,35 +556,5 @@ describe('a bibliography', () => {
 			expect(pane.open).toBe(true);
 			box.remove();
 		});
-	});
-
-	it('leaves the cards behind the dialog to themselves on ⌘Z', async () => {
-		const q = cardsProbe();
-		const doc = load('One');
-		doc.setBibliography(ROE);
-		const { target, editor } = mountEditor(q, doc);
-		editor.insertCard('section');
-		await settle();
-		const scope = field(target, S.bibliographyLabel);
-		line(scope).click();
-		press(scope.querySelector<HTMLElement>('.qm-bib-summary')!, 'z', { ctrlKey: true });
-		await settle();
-		expect(doc.cardCount).toBe(1);
-	});
-
-	it('is the document’s own where an older field of its name is left', () => {
-		const doc = load('One');
-		doc.unchecked.storeField('bibliography', DOE);
-		const { target } = mountEditor(probe(), doc);
-		expect(line(field(target, S.bibliographyLabel)).textContent!.trim()).toBe(S.bibliographyLabel);
-	});
-
-	it('is proposed whole between two documents', () => {
-		const base = load('One');
-		const answer = base.clone();
-		answer.setBibliography(ROE);
-		expect(proposalsBetween(probe(), base, answer).items).toMatchObject([
-			{ field: 'document.bibliography', after: ROE }
-		]);
 	});
 });

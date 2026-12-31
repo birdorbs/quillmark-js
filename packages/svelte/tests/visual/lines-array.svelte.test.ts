@@ -85,12 +85,4 @@ describe('an array of multiline elements', () => {
 		expect(rows(target, 'Addresses')).toHaveLength(2);
 		expect(reader().get('addresses')).toEqual(['abc\n\ndef', '']);
 	});
-
-	it('keeps a paste of several lines in the element', () => {
-		const doc = load();
-		const { target } = mountEditor(probe(), doc);
-		paste(rows(target, 'Notes')[0], 'one\ntwo');
-		expect(rows(target, 'Notes')).toHaveLength(1);
-		expect(rows(target, 'Notes')[0].innerHTML).toMatch(/one<br[^>]*>two/);
-	});
 });

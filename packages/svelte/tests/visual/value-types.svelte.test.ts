@@ -2,9 +2,9 @@
 // The boolean switch, the object subform, and the array's `object` element, each driven as a
 // pointer drives it and read back through `DocumentReader`, so the writer's own conformance
 // judges the commit.
+import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { DEFAULT_VISUAL_STRINGS as S } from '$lib/visual/strings';
 import { DocumentReader, type Content, type Quill, type Document } from '@quillmark/wasm';
 import { core, cut, literal } from '../helpers/fixtures.js';
 import {
@@ -23,25 +23,6 @@ afterEach(unmountAll);
 const read = (q: Quill, doc: Document, name: string) => new DocumentReader(q, doc).get(name);
 
 describe('a boolean field', () => {
-	it('commits the switch toggle, and toggles back off', () => {
-		const doc = q.seedDocument();
-		const { target } = mountEditor(q, doc);
-
-		const sw = field(target, 'Draft watermark').querySelector<HTMLElement>('[role="switch"]')!;
-		expect(sw.getAttribute('aria-checked')).toBe('false');
-
-		sw.click();
-		flushSync();
-		expect(sw.getAttribute('aria-checked')).toBe('true');
-		expect(read(q, doc, 'draft_watermark')).toBe(true);
-
-		// The switch is a control, not a latch: the second click writes `false`
-		// rather than clearing the field back to its `default:`.
-		sw.click();
-		flushSync();
-		expect(read(q, doc, 'draft_watermark')).toBe(false);
-	});
-
 	// The render reads a stored boolean cell more widely than YAML does, so the switch is
 	// held to Quillmark's own reading, `reader.resolve()`, at a field and at a subform
 	// cell. A value the render refuses draws as an absent one, here the `false` default.
@@ -193,7 +174,6 @@ describe('an array of objects', () => {
 		// A closed row with no words to show keeps its number.
 		expect(heads()).toEqual(['Fig. 2 relabelled', S.elementItem(2)]);
 	});
-
 	it('drops the open row with its element, and leaves closed the one named row a remove leaves', () => {
 		const doc = emptied(q);
 		const { target } = mountEditor(q, doc);

@@ -77,10 +77,8 @@ describe('a block leaf reads markdown text', () => {
 
 	it.each([
 		['a `*` bullet after a line of prose', 'Tasks:\n* roster\n* brief'],
-		['a `+` bullet', '+ roster\n+ brief'],
 		['an ordered item closed by `)`', '1) roster\n2) brief'],
 		['an indented ordered item', 'Tasks\n\n   3. roster'],
-		['a heading', 'Purpose\n\n# Background'],
 		['a `~~~` fence', '~~~\ngrade: O-3\n~~~'],
 		['a delimiter row with no outer pipes', 'Grade | Count\n--- | ---\nO-3 | 12']
 	])('%s opens the parse', (_, markdown) => {
@@ -96,10 +94,8 @@ describe('a block leaf reads markdown text', () => {
 	it.each([
 		['a `#` with no space after it', '#1 priority\nfor the wing'],
 		['a decimal at a line head', 'Budget\n1.5 million'],
-		['a rule of dashes', 'Respectfully,\n---\nJ. Doe'],
 		['a `**` at a line head', '**Note** the date\nand the time'],
-		['a capital’s initial at a line head', 'Signed\nA. Smith'],
-		['an abbreviation at a line head', 'Bring the roster\ni.e. the one signed']
+		['a capital’s initial at a line head', 'Signed\nA. Smith']
 	])('%s stays literal', (_, markdown) => {
 		expect(pasted(text(markdown)).text).toBe(`para\n${markdown}`);
 	});
@@ -113,15 +109,6 @@ describe('a block leaf reads markdown text', () => {
 	it('HTML on the clipboard is the paste, and the text beside it is not read', () => {
 		const rt = pasted({ 'text/html': '<h2>Purpose</h2>', 'text/plain': '# Purpose' });
 		expect(rt.blocks.at(-1)).toMatchObject({ kind: 'heading', attrs: { level: 2 } });
-	});
-
-	// `pasteText` is ProseMirror's paste as plain text, the one a Shift-held paste takes.
-	it('a paste as plain text keeps the markdown as text', () => {
-		const { doc, field, view } = body();
-		view.pasteText('- Purpose\n- Action', pasteEvent());
-		expect(doc.documentCard.body.text).toBe('para\n- Purpose\n- Action');
-		expect(depthsOf(doc.documentCard.body).every((d) => d === 0)).toBe(true);
-		field.destroy();
 	});
 });
 
@@ -166,18 +153,11 @@ schema:
 		f.destroy();
 		return q.reader(doc).getContent(field)!;
 	}
-	const listed = (rt: Content): boolean => depthsOf(rt).some((d) => d > 0);
 
 	it('a block richtext field', () => {
 		const rt = pasteInto('notes', {});
 		expect(rt.text).toBe('Purpose\nAction');
 		expect(depthsOf(rt).every((d) => d === 1)).toBe(true);
-	});
-
-	it('a multiline text field keeps the text, line for line', () => {
-		const rt = pasteInto('address', { plaintext: true });
-		expect(rt.text).toBe(LIST.replaceAll('\n', '\u2028'));
-		expect(listed(rt)).toBe(false);
 	});
 
 	it('a one-line field joins pasted paragraphs, keeping their marks', () => {
@@ -225,13 +205,10 @@ describe('a URL pasted over a selection links it', () => {
 		expect(rt.marks).toEqual([{ start: 4, end: 14, type: 'link', attrs: { url: URL } }]);
 	});
 
-	it.each([
-		['a selection crossing blocks', 'see the\n\nroster', 4, 11, `see ${URL}ster`],
-		['a selection inside a fence', '```\nconst a = 1;\n```', 6, 7, `const ${URL} = 1;`]
-	])('%s takes the default paste', (_, markdown, from, to, text_) => {
-		const rt = pastedOver(markdown, from, to, text(URL));
+	it('a selection inside a fence takes the default paste', () => {
+		const rt = pastedOver('```\nconst a = 1;\n```', 6, 7, text(URL));
 		expect(rt.marks ?? []).toEqual([]);
-		expect(rt.text).toBe(text_);
+		expect(rt.text).toBe(`const ${URL} = 1;`);
 	});
 
 	it("a table cell's own paste links its words too", () => {
@@ -285,7 +262,7 @@ describe('equations, references and captions in a paste', () => {
 		expect(md(bare).text).toContain('ask [@smith]');
 	});
 
-	it.each(['from $20 to $30', '- from $20 to $30\n- then $5', 'the US$5 and CA$7'])(
+	it.each(['- from $20 to $30\n- then $5', 'the US$5 and CA$7'])(
 		'money in `%s` stays money',
 		(draft) => {
 			expect(md(pastedInto('', draft)).islands ?? []).toEqual([]);

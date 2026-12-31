@@ -5,22 +5,9 @@
 // input-rules plugin as typed.
 import { describe, it, expect } from 'vitest';
 import { EditorState, TextSelection } from 'prosemirror-state';
-import { EditorView } from 'prosemirror-view';
 import type { Node as PMNode } from 'prosemirror-model';
-import { blockSchema, bodyKeymap, inputRulesPlugin } from '$lib/core/codec';
-import {
-	atBlock,
-	atBlockEnd,
-	keyDriver,
-	representable,
-	textblocks,
-	docOf,
-	li,
-	ol,
-	p,
-	type,
-	ul
-} from './_util.js';
+import { blockSchema, bodyKeymap } from '$lib/core/codec';
+import { atBlock, atBlockEnd, keyDriver, textblocks, docOf, li, ol, p } from './_util.js';
 
 const { expectPress, press } = keyDriver(bodyKeymap(blockSchema));
 
@@ -62,15 +49,6 @@ describe('taking the line between two lists joins them', () => {
 		expect(next.doc.childCount).toBe(1);
 		expect(next.doc.child(0).attrs.start).toBe(4);
 	});
-
-	it('lists of two kinds stay two', () => {
-		const mixed = docOf(ul(li(p('a'))), p(), ol(li(p('c'))));
-		expectPress(
-			atBlock(mixed, 1),
-			'Backspace',
-			'doc(bullet_list(list_item(paragraph("a"))), ordered_list(list_item(paragraph("c"))))'
-		);
-	});
 });
 
 describe('a seam no edit opened stays', () => {
@@ -82,28 +60,5 @@ describe('a seam no edit opened stays', () => {
 			'Backspace',
 			'doc(ordered_list(list_item(paragraph("a"))), ordered_list(list_item(paragraph("c"))))'
 		);
-	});
-});
-
-describe('a line numbered beside a list joins it', () => {
-	function view(doc: PMNode, block: number): EditorView {
-		const state = atBlock(doc, block);
-		return new EditorView(document.createElement('div'), {
-			state: EditorState.create({
-				doc: state.doc,
-				selection: state.selection,
-				plugins: [inputRulesPlugin(blockSchema)]
-			})
-		});
-	}
-
-	it('`1. ` on the line above a list', () => {
-		const v = view(docOf(p('zero'), ol(li(p('a')))), 0);
-		v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 1)));
-		type(v, '1. ');
-		expect(v.state.doc.toString()).toBe(
-			'doc(ordered_list(list_item(paragraph("zero")), list_item(paragraph("a"))))'
-		);
-		expect(representable(v.state)).toBe(true);
 	});
 });

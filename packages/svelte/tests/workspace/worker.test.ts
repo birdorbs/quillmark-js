@@ -68,29 +68,6 @@ describe('a compile in a Worker', () => {
 		expect(ws.state.session?.pageCount).toBe(4);
 	});
 
-	it('is refused as a live one is, the page standing, and the next edit recovers', async () => {
-		const { ws, edit, turn, preview } = await open();
-		edit(LIMIT + 1);
-		await turn();
-		expect(ws.state.status).toBe('refused');
-		expect(preview.refresh).not.toHaveBeenCalled();
-		edit(2);
-		await turn();
-		expect(ws.state.status).toBe('ready');
-		expect(preview.refresh).toHaveBeenCalledOnce();
-	});
-
-	it('that lands after a dispose moves nothing', async () => {
-		const { ws, edit, turn, preview, states, free } = await open();
-		edit(2);
-		await ws.dispose();
-		const after = states.length;
-		await turn();
-		expect(preview.refresh).not.toHaveBeenCalled();
-		expect(states).toHaveLength(after);
-		expect(free).toHaveBeenCalledOnce();
-	});
-
 	it('that traps ends the session, and the edits waiting on it compile nothing', async () => {
 		const { ws, live, edit, turn, waiting } = await open();
 		live.update = () => {

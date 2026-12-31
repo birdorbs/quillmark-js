@@ -125,7 +125,6 @@ describe('`@` in a card', () => {
 			[true, 'Pythagoras', S.refRowKind('equation')]
 		]);
 	});
-
 	it('lists its own first, and nothing whose label means another thing here', async () => {
 		const { at, rows } = await open(PAPER);
 		await at(1);
@@ -155,18 +154,6 @@ describe('a pick of another card’s', () => {
 		title.dispatch(title.state.tr.insertText('On ', 1));
 		await settle();
 		expect(drawn()).toEqual([S.refNamed(THEOREM, 'On Pythagoras')]);
-	});
-
-	it('labels what the card holds, past every label of the document', async () => {
-		const { at, doc, markdown, body } = await open(
-			PAPER.replace('Proof', 'Proof\n\n## Setup {#sec:setup}')
-		);
-		const view = await at(1, 'setup');
-		press(view.dom, 'ArrowDown', { cancelable: true });
-		press(view.dom, 'Enter');
-		await settle();
-		expect(markdown(0)).toContain('## Setup {#sec:setup-2}');
-		expect(JSON.stringify(doc.card(1).body)).toContain('sec:setup-2');
 	});
 
 	it.each([

@@ -4,8 +4,8 @@
 // as a number and anything else as the raw string, which the boundary's coercion judges.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import type { ResolvedField } from '@quillmark/wasm';
 import NumberField from '$lib/visual/NumberField.svelte';
+import type { ResolvedField } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';

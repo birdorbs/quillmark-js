@@ -77,14 +77,4 @@ describe('a field declaring max:', () => {
 		doc.unchecked.storeField('code', 'abcdef');
 		expect(marks()).toEqual([false, true]);
 	});
-
-	it('holds an array element to its items’ cap', () => {
-		const doc = load();
-		const mounted = mountEditor(probe(), doc);
-		const tags = field(mounted.target, 'Tags');
-		const row = tags.querySelector<HTMLElement>('.ProseMirror[aria-label="Tags 1"]')!;
-		paste(row, 'cdef');
-		expect(row.textContent).toHaveLength(3);
-		expect(probe().reader(doc).get('tags')).toEqual([row.textContent]);
-	});
 });

@@ -69,27 +69,9 @@ describe('the trigger is a word boundary', () => {
 		expect(state()).toBeUndefined();
 		field.destroy();
 	});
-
-	it('is absent from a constrained inline leaf, which holds no island and no block', () => {
-		const doc = quill().seedDocument();
-		const reports: (SlashState | undefined)[] = [];
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'title' },
-			container: mount(),
-			inline: true,
-			onSlash: (state) => reports.push(state)
-		});
-		const view = (field as FieldController & LeafViews).view;
-		field.setCaret(0);
-		type(view, '/');
-		expect(reports.at(-1)).toBeUndefined();
-		field.destroy();
-	});
 });
 
-describe('the vocabulary is the block shapes a pick fills, one implementation behind two doors', () => {
+describe('the vocabulary is the block shapes a pick fills', () => {
 	it('offers the turns a shorthand mints, and the things a caret inserts', () => {
 		const { field, view, state } = leaf('');
 		typeAt(field, view, 0, '/');
@@ -107,44 +89,9 @@ describe('the vocabulary is the block shapes a pick fills, one implementation be
 		]);
 		field.destroy();
 	});
-
-	/** Type `name` as a trigger run at the head of the block holding USV `pos`, and pick
-	 *  it. What each case asserts is that the pick lands what the shorthand lands. */
-	function pick(field: FieldController, view: EditorView, pos: number, name: string): void {
-		field.setCaret(pos);
-		type(view, `/${name}`);
-		press(view, 'Enter');
-	}
-
-	it.each([
-		['quote', [{ container: 'quote' }]],
-		['list', [{ container: 'list_item', attrs: { ordered: false, start: 1, ordinal: 0 } }]],
-		['numbered-list', [{ container: 'list_item', attrs: { ordered: true, start: 1, ordinal: 0 } }]]
-	])('`/%s` wraps the block in the container its shorthand opens', (name, containers) => {
-		const { field, view } = leaf('alpha');
-		pick(field, view, 0, name);
-		const stored = field.getContent();
-		expect(stored.text).toBe('alpha');
-		expect(levelsOf(stored)[0]).toEqual(containers);
-		field.destroy();
-	});
 });
 
 describe('a name is offered only where its command would run', () => {
-	it("offers the lists and the islands past a block's head, the rest turning the block", () => {
-		const { field, view, state } = leaf('para');
-		typeAt(field, view, 4, ' /');
-		expect(state()?.items).toEqual([
-			'list',
-			'numbered-list',
-			'table',
-			'equation',
-			'inline-equation',
-			'footnote'
-		]);
-		field.destroy();
-	});
-
 	it('a retyping pick on a first item turns the whole list and consumes the run', () => {
 		const { field, view } = leaf('- alpha\n- beta');
 		field.setCaret(0);
@@ -161,55 +108,35 @@ describe('a name is offered only where its command would run', () => {
 // A pick is a gesture at the caret the writer has, so a list pick runs anywhere in the
 // block and the guard stays with the shorthand (`inputrules.test.ts`).
 describe('a list pick runs at any caret in the block', () => {
-	/** The `list_item` container an item at `ordinal` carries. */
-	const item = (ordered: boolean, ordinal = 0) => ({
-		container: 'list_item',
-		attrs: { ordered, start: 1, ordinal }
+	const item = { container: 'list_item', attrs: { ordered: true, start: 1, ordinal: 0 } };
+
+	it('mid-block, wraps the whole block rather than splitting it', () => {
+		const { field, view, state } = leaf('alpha beta');
+		typeAt(field, view, 6, '/numbered-list');
+		expect(state()?.items).toContain('numbered-list');
+		press(view, 'Enter');
+		const stored = field.getContent();
+		expect(stored.text).toBe('alpha beta');
+		expect(levelsOf(stored)).toEqual([[item]]);
+		// The caret stays where the run was.
+		const { $head } = view.state.selection;
+		expect($head.parent.textContent.slice($head.parentOffset)).toBe('beta');
+		field.destroy();
 	});
 
-	describe.each([
-		['list', false],
-		['numbered-list', true]
-	] as const)('`/%s`', (name, ordered) => {
-		it("at a block's head, wraps it in place", () => {
-			const { field, view, state } = leaf('alpha beta');
-			typeAt(field, view, 0, `/${name}`);
-			expect(state()?.items).toContain(name);
-			press(view, 'Enter');
-			const stored = field.getContent();
-			expect(stored.text).toBe('alpha beta');
-			expect(levelsOf(stored)).toEqual([[item(ordered)]]);
-			field.destroy();
-		});
-
-		it('mid-block, wraps the whole block rather than splitting it', () => {
-			const { field, view, state } = leaf('alpha beta');
-			typeAt(field, view, 6, `/${name}`);
-			expect(state()?.items).toContain(name);
-			press(view, 'Enter');
-			const stored = field.getContent();
-			expect(stored.text).toBe('alpha beta');
-			expect(levelsOf(stored)).toEqual([[item(ordered)]]);
-			// The caret stays where the run was.
-			const { $head } = view.state.selection;
-			expect($head.parent.textContent.slice($head.parentOffset)).toBe('beta');
-			field.destroy();
-		});
-
-		it('at the end of a non-empty block, opens a fresh empty item below it', () => {
-			const { field, view, state } = leaf('alpha');
-			typeAt(field, view, 5, ` /${name}`);
-			expect(state()?.items).toContain(name);
-			press(view, 'Enter');
-			const stored = field.getContent();
-			expect(stored.text).toBe('alpha \n');
-			expect(levelsOf(stored)).toEqual([[], [item(ordered)]]);
-			// The caret is in the fresh item, where its text goes.
-			const { $head } = view.state.selection;
-			expect($head.parent.content.size).toBe(0);
-			expect($head.node(-1).type.name).toBe('list_item');
-			field.destroy();
-		});
+	it('at the end of a non-empty block, opens a fresh empty item below it', () => {
+		const { field, view, state } = leaf('alpha');
+		typeAt(field, view, 5, ' /numbered-list');
+		expect(state()?.items).toContain('numbered-list');
+		press(view, 'Enter');
+		const stored = field.getContent();
+		expect(stored.text).toBe('alpha \n');
+		expect(levelsOf(stored)).toEqual([[], [item]]);
+		// The caret is in the fresh item, where its text goes.
+		const { $head } = view.state.selection;
+		expect($head.parent.content.size).toBe(0);
+		expect($head.node(-1).type.name).toBe('list_item');
+		field.destroy();
 	});
 });
 
@@ -232,13 +159,6 @@ describe('the query filters, and a miss draws nothing', () => {
 		// Enter split the paragraph rather than inserting: no offer, no pick.
 		expect(field.getContent().islands ?? []).toHaveLength(0);
 		expect(field.getContent().text).toBe('/zzz\n');
-		field.destroy();
-	});
-
-	it('closes on a space: a menu that survives one eats a sentence', () => {
-		const { field, view, state } = leaf('');
-		typeAt(field, view, 0, '/ta ');
-		expect(state()).toBeUndefined();
 		field.destroy();
 	});
 

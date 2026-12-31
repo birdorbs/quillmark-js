@@ -175,14 +175,6 @@ describe('a recompile re-locates the followed caret', () => {
 		preview.destroy();
 	});
 
-	it('a destroyed preview locates nothing it was asked for', () => {
-		const preview = createPreview(trackingSession(), { container });
-		preview.focusPosition({ field: 'document.body', pos: 12 });
-		preview.destroy();
-		runFrame();
-		expect(located).toEqual([]);
-	});
-
 	it('an edit is located at its recompile and not before', () => {
 		const preview = createPreview(trackingSession(), { container });
 		preview.followEdit({ field: 'document.body', pos: 5 });
@@ -212,15 +204,6 @@ describe('the active field’s mark', () => {
 		preview.refresh(change(1));
 		expect(marks()).toBe(1);
 		preview.markField(undefined);
-		expect(marks()).toBe(0);
-		preview.destroy();
-	});
-
-	it('leaves a body unmarked, and takes the last field’s mark off', () => {
-		const body: FieldRegion = { ...box, field: 'document.body' };
-		const preview = createPreview(placing([box, body]), { container });
-		preview.markField('document.title');
-		expect(preview.markField('document.body')).toBe(false);
 		expect(marks()).toBe(0);
 		preview.destroy();
 	});

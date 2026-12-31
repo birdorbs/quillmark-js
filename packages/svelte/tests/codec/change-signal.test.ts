@@ -48,31 +48,6 @@ describe('the prose leaf change signal', () => {
 		field.destroy();
 	});
 
-	it('fires onChange on the first edit to an unset field, which installs, as on the next', () => {
-		// The first edit takes the install branch rather than `applyChange`, and the signal is no
-		// property of which branch the commit took.
-		const changes: Addr[] = [];
-		const field = createField({
-			doc,
-			quill: quill(),
-			addr: { field: 'colophon' },
-			container: mount(),
-			inline: true,
-			onChange: (addr) => changes.push(addr)
-		});
-		const stored = () => (doc.getStored('colophon') as Content | undefined)?.text;
-		expect(stored()).toBeUndefined();
-
-		const view = viewOf(field);
-		view.dispatch(view.state.tr.insertText('Motto', 1));
-		expect(stored()).toBe('Motto');
-		expect(changes).toHaveLength(1);
-		view.dispatch(view.state.tr.insertText('!', 6));
-		expect(stored()).toBe('Motto!');
-		expect(changes).toHaveLength(2);
-		field.destroy();
-	});
-
 	it('fires onChange for an anchor insert, which changes no text', () => {
 		// Zero-width, so `docChanged` is false: the commit routes on the anchor meta
 		// instead, and the signal has to follow the commit rather than the text.

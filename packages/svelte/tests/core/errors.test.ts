@@ -29,7 +29,6 @@ describe('reportError', () => {
 		expect(spy).toHaveBeenCalledOnce();
 		expect(String(spy.mock.calls[0][0])).toContain('paint-failed');
 	});
-
 	it('swallows a handler that throws', () => {
 		// The consumer's bug must not become the package's: this runs inside a catch
 		// that has already recovered, and a second throw would undo the recovery.
