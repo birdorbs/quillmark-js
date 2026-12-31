@@ -806,6 +806,13 @@
 	.qm-object-bare .qm-object-prop.figure :global(.qm-number-review) {
 		justify-content: flex-end;
 	}
+	/* A refused cell's message wraps in its column and takes no part in the column's width, so
+	   the table stands as it did and the row's other cells stay in view. */
+	.qm-object-bare .qm-prop-stack > :global(.qm-diag-list) {
+		width: 0;
+		min-width: 100%;
+		overflow-wrap: anywhere;
+	}
 	/* What the row could not hand down stands across it: a diagnostic in the first
 	   column alone would read as that column's. */
 	.qm-object-bare > :global(.qm-diag-list) {
