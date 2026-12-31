@@ -58,7 +58,8 @@ export interface SlashStrings {
 	slashHint: string;
 	/** The same on a touch screen, where it is pressed and the key is a keyboard page away. */
 	slashHintTouch: string;
-	/** A command's row name, by its token: `numbered-list` → `Numbered list`. */
+	/** A command's row name, by its token: `numbered-list` → `Numbered list`. The format bar's style
+	 *  menu names its levels by it too, `heading` and a `subheading` the menu has no row for. */
 	slashName: (command: string) => string;
 	/** What the menu announces as its highlight moves, the caret never leaving the text:
 	 *  the row's name and its 1-based place, `Table, 6 of 6`. */
@@ -355,11 +356,11 @@ const addLink: Command = (state, dispatch) => {
 /**
  * What each command does, keyed by the name the chrome draws and a pick sends back. This table is
  * the vocabulary (§`slashItems`), in menu order, under the words a writer has (`list`,
- * `numbered-list`). `heading` is level 1 and `subheading` level 2, as `# ` and `## ` type them.
+ * `numbered-list`). `heading` is level 1, as `# ` types it; the levels under it are typed or
+ * picked in the format bar.
  */
 export const SLASH_COMMANDS: Record<string, Command> = {
 	heading: toHeading(1),
-	subheading: toHeading(2),
 	list: pickList(false),
 	'numbered-list': pickList(true),
 	// A memo letters a bullet under an item as a subparagraph, the word its writer has.

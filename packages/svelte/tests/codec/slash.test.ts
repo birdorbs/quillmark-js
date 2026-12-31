@@ -77,7 +77,6 @@ describe('the vocabulary is the block shapes a pick fills', () => {
 		typeAt(field, view, 0, '/');
 		expect(state()?.items).toEqual([
 			'heading',
-			'subheading',
 			'list',
 			'numbered-list',
 			'quote',
@@ -306,8 +305,8 @@ describe('a press on the empty line’s hint', () => {
 		const { field, view, state } = leaf('');
 		field.setCaret(0);
 		hint(view).click();
-		type(view, 'subh');
-		expect(state()?.items).toEqual(['subheading']);
+		type(view, 'head');
+		expect(state()?.items).toEqual(['heading']);
 		press(view, 'Enter');
 		expect(view.state.doc.toString()).toBe('doc(heading)');
 		field.destroy();

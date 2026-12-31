@@ -286,15 +286,14 @@ export function openList(scope: HTMLElement): HTMLElement {
 }
 
 /** Pick an option off an enum as a pointer does, the primitive committing on
- *  `pointerup`. `null` picks the reset row, the unset sentinel, found by class: it
- *  stands only under a stored value. A member is found by its value, which the row
+ *  `pointerup`. `null` presses the selected option, which unselects it. A member is found by its value, which the row
  *  carries as `data-value` where its label draws it humanized. */
 export function pick(scope: HTMLElement, text: string | null): void {
 	openList(scope);
 	const row = [...document.querySelectorAll<HTMLElement>('.qm-select-item')].find((el) =>
-		text === null ? el.classList.contains('qm-select-unset') : el.dataset.value === text
+		text === null ? 'selected' in el.dataset : el.dataset.value === text
 	);
-	if (!row) throw new Error(`no option ${text ?? 'unset'} in the open list`);
+	if (!row) throw new Error(`no option ${text ?? 'selected'} in the open list`);
 	row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
 	flushSync();
 }
