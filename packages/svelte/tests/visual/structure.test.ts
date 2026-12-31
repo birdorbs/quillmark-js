@@ -292,6 +292,8 @@ describe('pastedGrid + pastedCell', () => {
 		const cell = (type: string, raw: string, extra: Partial<QuillFieldSchema> = {}) =>
 			pastedCell({ type, ...extra } as QuillFieldSchema, raw);
 		expect(cell('number', ' 1,200.5 ')).toEqual({ value: 1200.5 });
+		expect(cell('integer', '$1,200')).toEqual({ value: 1200 });
+		expect(cell('number', '0,500')).toEqual({ value: 0.5 });
 		expect(cell('number', 'abc')).toBeUndefined();
 		expect(cell('integer', '1.5')).toBeUndefined();
 		expect(cell('number', '')).toEqual({ value: undefined });

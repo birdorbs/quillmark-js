@@ -192,7 +192,8 @@ export interface VisualStrings
 	/** `validation::type_mismatch` and `edit::field_coercion_failed`: the value is not the
 	 *  declared type (`args.expected`, `args.target`). */
 	diagTypeMismatch: (expected: string) => string;
-	/** Either of those on a number typed with commas that spells one without them, `plain`. */
+	/** Either of those on a number, `plain`, with a comma to leave out: one stored as text with its
+	 *  thousands grouped, or one typed with a comma after it. */
 	diagNumberComma: (plain: string) => string;
 	/** Either of those on a number typed with something else in it: `plain` is the number, and
 	 *  `extra` what to leave out, a space where spaces group its thousands, absent where more than

@@ -16,6 +16,7 @@ import {
 import type { TextCap } from '../core/codec/index.js';
 import { ISLAND_SLOT } from '../core/codec/islands.js';
 import { core } from '../core/lifecycle.js';
+import { readNumber } from '../core/number.js';
 import { BIBLIOGRAPHY, hasBibliography, isBibliography, TITLE } from '../core/schema.js';
 
 /** The control a field type maps to. */
@@ -685,7 +686,7 @@ export function pastedCell(sub: QuillFieldSchema, raw: string): { value: unknown
 			value: kind === 'prose' && !optionalCell(sub) ? declaredContent('', false) : undefined
 		};
 	if (kind === 'number') {
-		const n = Number(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text) ? text.replaceAll(',', '') : text);
+		const n = readNumber(text);
 		if (!Number.isFinite(n) || (baseType(sub) === 'integer' && !Number.isInteger(n)))
 			return undefined;
 		return { value: n };

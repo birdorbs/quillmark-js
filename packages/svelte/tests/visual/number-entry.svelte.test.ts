@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // A numeric field's entry grammar (NumberField): plain decimal, an optional sign, and for a
-// `number` a `.`, or a comma that can only be one, and an exponent. A settled entry in it commits
-// as a number and anything else as the raw string, which the boundary's coercion judges.
+// `number` a `.` or a decimal comma, and an exponent, with its thousands grouped or not. A settled
+// entry in it commits as a number and anything else as the raw string, which the boundary's
+// coercion judges.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import NumberField from '$lib/visual/NumberField.svelte';
@@ -121,7 +122,7 @@ describe('a settled entry', () => {
 			'1e3',
 			'11.9',
 			'1.000',
-			'1,500',
+			1500,
 			1000000,
 			'2.5',
 			'1 500',
@@ -141,9 +142,18 @@ describe('a settled entry', () => {
 			'1.000.0',
 			'.',
 			'1,5',
+			'1,50',
+			'1,2345',
 			'-0,125',
+			'0,500',
 			'1234,567',
 			'1,500',
+			'-1,200',
+			'12,345',
+			'1,200.',
+			'1,200e3',
+			'1,200,5',
+			'1.200',
 			'1,500.50',
 			'1,000,000',
 			'1.234,5',
@@ -163,9 +173,18 @@ describe('a settled entry', () => {
 			'1.000.0',
 			'.',
 			1.5,
+			1.5,
+			1.2345,
 			-0.125,
+			0.5,
 			1234.567,
-			'1,500',
+			1500,
+			-1200,
+			12345,
+			1200,
+			1200000,
+			'1,200,5',
+			1.2,
 			1500.5,
 			1000000,
 			1234.5,
@@ -181,9 +200,9 @@ describe('a settled entry', () => {
 describe('an entry with more than its number in it', () => {
 	it('drops a currency sign and spaces at its ends, and no other mark', () => {
 		const { input, commits } = control(false);
-		for (const entry of ['$450', '450 €', '$ 1,250.50', '£-3', '$1,500', '8%', '4$50', '$'])
+		for (const entry of ['$450', '450 €', '$ 1,250.50', '£-3', '$1,200', '8%', '4$50', '$'])
 			type(input, entry);
-		expect(commits).toEqual([450, 450, 1250.5, -3, '$1,500', '8%', '4$50', '$']);
+		expect(commits).toEqual([450, 450, 1250.5, -3, 1200, '8%', '4$50', '$']);
 	});
 
 	it.each([
@@ -191,6 +210,9 @@ describe('an entry with more than its number in it', () => {
 		['0%', false, { plain: '0', extra: '%' }],
 		['$1,200', false, { plain: '1200', extra: ',' }],
 		['1,200%', false, { plain: '1200', extra: '%' }],
+		['0,500%', false, { plain: '0.500', extra: '%' }],
+		['1,200,', false, { plain: '1200', extra: ',' }],
+		['450,', true, { plain: '450', extra: ',' }],
 		['450 USD', false, { plain: '450', extra: 'USD' }],
 		['-$450', false, { plain: '-450', extra: '$' }],
 		['1 200', true, { plain: '1200', extra: ' ' }],
@@ -210,14 +232,14 @@ it('draws the refusal of an entry outside the grammar on its field', () => {
 	const doc = q.seedDocument();
 	const { target } = mountEditor(q, doc);
 	const pages = field(target, 'Pages');
-	type(pages.querySelector('input')!, '1,000');
+	type(pages.querySelector('input')!, '1 000');
 	const row = q
 		.reader(doc)
 		.resolve()
 		.documentCard.fields.find((r: ResolvedField) => r.name === 'pages')!;
 	expect(row.source).toBe('default');
 	const status = () => pages.querySelector('.qm-diag-list')?.textContent?.trim() ?? '';
-	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberComma('1000'));
+	expect(status()).toBe(DEFAULT_VISUAL_STRINGS.diagNumberExtra('1000', ' '));
 
 	// Escape takes the refused entry back, and the refusal with it, writing nothing.
 	const input = pages.querySelector('input')!;

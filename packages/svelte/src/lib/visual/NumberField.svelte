@@ -18,8 +18,8 @@
 
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
- digits. Its marks are read first (`readNumber`), a currency sign at either end goes, and `1,500`
- reads two ways and is refused.
+ digits. Its marks are read first (`readNumber`): a currency sign at either end goes, as does a comma
+ that groups thousands.
  Every character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
  as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid

@@ -101,10 +101,10 @@ describe('a container holding a value its writer refuses', () => {
 	it('lets a neighbour save past an entry it refused, once Escape takes that back', async () => {
 		const { target, doc } = open('box: { title: a, count: 3 }');
 		const box = field(target, 'Box');
-		type(count(box), '1,000');
+		type(count(box), '1 000');
 		typeLeaf(cell(box, 'title'), 'b');
 		await settle();
-		expect(count(box).value).toBe('1,000');
+		expect(count(box).value).toBe('1 000');
 		press(count(box), 'Escape');
 		await settle();
 		expect(count(box).value).toBe('3');
@@ -162,11 +162,11 @@ describe('a container holding a value its writer refuses', () => {
 		openRow(rows, 0);
 		openRow(rows, 1);
 		type(count(rows, 0), 'x');
-		type(count(rows, 1), '1,500');
+		type(count(rows, 1), '1 500');
 		await settle();
-		const { diagTypeMismatch, diagNumberComma, diagInside } = DEFAULT_VISUAL_STRINGS;
+		const { diagTypeMismatch, diagNumberExtra, diagInside } = DEFAULT_VISUAL_STRINGS;
 		const said = () => [...rows.querySelectorAll('.qm-diag-line')].map((l) => l.textContent);
-		expect(said()).toEqual([diagTypeMismatch('integer'), diagNumberComma('1500')]);
+		expect(said()).toEqual([diagTypeMismatch('integer'), diagNumberExtra('1500', ' ')]);
 		expect(count(rows, 0).getAttribute('aria-invalid')).toBe('true');
 		expect(cell(rows, 'title', 0).querySelector('[aria-invalid]')).toBeNull();
 		rows.querySelector<HTMLElement>('.qm-element-summary')!.click();
@@ -183,6 +183,17 @@ describe('a container holding a value its writer refuses', () => {
 		expect(said('1,500')).toBe(diagNumberComma('1500'));
 		expect(said('1,5')).toBe(diagTypeMismatch('integer'));
 		expect(said('1,500.5')).toBe(diagTypeMismatch('integer'));
+	});
+
+	it('reads a comma that groups thousands in a cell of a row and of a table', async () => {
+		const { target, doc } = open('rows: [{ title: a, count: 1 }]\nsums: [{ count: 1 }]');
+		openRow(field(target, 'Rows'), 0);
+		type(count(field(target, 'Rows')), '1,200');
+		type(count(field(target, 'Sums')), '$12,345');
+		await settle();
+		expect(stored(doc, 'rows')).toEqual([{ title: 'a', count: 1200 }]);
+		expect(stored(doc, 'sums')).toEqual([{ count: 12345 }]);
+		expect(target.querySelector('.qm-diag-list')).toBeNull();
 	});
 
 	it('takes the focus to the cell at fault, and to the first once none is', async () => {
