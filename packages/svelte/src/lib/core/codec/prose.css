@@ -875,7 +875,7 @@ li.ProseMirror-selectednode::after {
    box and travels with it. */
 .qm-table-frame {
 	position: relative;
-	width: max-content;
+	width: fit-content;
 }
 .qm-table {
 	border-collapse: separate;
@@ -906,7 +906,6 @@ li.ProseMirror-selectednode::after {
    column's cells, a merged cell there standing over several lines. */
 .qm-table-rail-cell {
 	position: relative;
-	width: 0;
 	height: 0;
 	padding: 0;
 	border: none;
@@ -1113,7 +1112,8 @@ li.ProseMirror-selectednode::after {
 
 /* A weighted table spans the leaf, laid out fixed, so the stored weights are the
    proportions its columns draw, as the page's fractional columns span the text block
-   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width. */
+   (`table-view.ts` §`weigh`). An auto-fit table keeps its content's width, up to
+   the leaf's: past it the cells wrap, and what no wrapping fits scrolls. */
 .qm-table-frame[data-weighted] {
 	width: 100%;
 }
