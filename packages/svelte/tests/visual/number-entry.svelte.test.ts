@@ -7,6 +7,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import NumberField from '$lib/visual/NumberField.svelte';
 import type { ResolvedField } from '@quillmark/wasm';
 import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings';
+import { numberWithin } from '$lib/core/number';
 import { quillFromYaml } from '../helpers/fixtures.js';
 import { field, mountEditor, type, unmountAll } from '../helpers/surface.svelte.js';
 
@@ -158,6 +159,33 @@ describe('a settled entry', () => {
 			'5-3',
 			'9'.repeat(400)
 		]);
+	});
+});
+
+describe('an entry with more than its number in it', () => {
+	it('drops a currency sign and spaces at its ends, and no other mark', () => {
+		const { input, commits } = control(false);
+		for (const entry of ['$450', '450 €', '$ 1,250.50', '£-3', '$1,500', '8%', '4$50', '$'])
+			type(input, entry);
+		expect(commits).toEqual([450, 450, 1250.5, -3, '$1,500', '8%', '4$50', '$']);
+	});
+
+	it.each([
+		['8.875%', false, { plain: '8.875', extra: '%' }],
+		['0%', false, { plain: '0', extra: '%' }],
+		['$1,200', false, { plain: '1200', extra: ',' }],
+		['1,200%', false, { plain: '1200', extra: '%' }],
+		['450 USD', false, { plain: '450', extra: 'USD' }],
+		['-$450', false, { plain: '-450', extra: '$' }],
+		['1 200', true, { plain: '1200', extra: ' ' }],
+		['(450)', true, { plain: '450' }],
+		['No.5', true, { plain: '5', extra: 'No' }],
+		['8.5%', true, undefined],
+		['11.9', true, undefined],
+		['12-14', false, undefined],
+		['ten', false, undefined]
+	])('%s names the number and what to leave out', (entry, integer, held) => {
+		expect(numberWithin(entry, integer)).toEqual(held);
 	});
 });
 

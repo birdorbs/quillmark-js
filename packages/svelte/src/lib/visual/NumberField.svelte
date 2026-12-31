@@ -18,7 +18,8 @@
 
  The entry grammar is plain decimal: an optional sign and digits, and for a `number`
  a `.` and an exponent, the form `String()` gives a value too small or large for
- digits. Its marks are read first (`plainMarks`), and `1,500` reads two ways and is refused.
+ digits. Its marks are read first (`readNumber`), a currency sign at either end goes, and `1,500`
+ reads two ways and is refused.
  Every character lands and the entry is judged when it settles (INVARIANTS §"A number is saved
  as typed or refused").
  `type="text"`, not `type="number"`: a native number input sanitizes an invalid
@@ -38,7 +39,7 @@
 -->
 <script lang="ts">
 	import './controls.css';
-	import { plainMarks } from '../core/number.js';
+	import { readNumber } from '../core/number.js';
 	import { review } from './review.svelte.js';
 
 	interface Props {
@@ -112,14 +113,6 @@
 		else if (value !== committed) unwrittenText = undefined;
 	});
 
-	const whole = $derived(integer ? /^[+-]?\d+$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/);
-
-	/** The number an entry spells, `NaN` where it spells none or could be read as two. */
-	function read(entry: string): number {
-		const plain = plainMarks(entry);
-		return whole.test(plain) ? Number(plain) : NaN;
-	}
-
 	// Where the reverted text differs from the last settled one, a browser fires `change`
 	// on leaving; that one commits nothing. An entry that settled outside the grammar was
 	// handed up as a string and refused, so taking it back settles the value held before it
@@ -176,11 +169,12 @@
 			return;
 		}
 		// Finite as well: a digit run past `Number.MAX_VALUE` reads as `Infinity`.
-		const n = read(entry);
+		const n = readNumber(entry, integer);
 		const refused = !Number.isFinite(n);
 		if (refused && !offered) held = value;
 		offered = refused;
 		if (!offered) committed = n;
+		if (n === value) local = resting;
 		onCommit(offered ? raw : n);
 	}
 </script>
