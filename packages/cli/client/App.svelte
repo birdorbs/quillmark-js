@@ -1742,6 +1742,7 @@
 							type="button"
 							popovertarget="formats"
 							aria-label="More formats"
+							title="More formats"
 							data-testid="formats"
 							disabled={!live?.session && !(keeps && open)}
 						>
