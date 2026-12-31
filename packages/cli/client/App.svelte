@@ -31,7 +31,7 @@
   rather than the link's (`examples.ts`).
 -->
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { flushSync, onMount, tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type {
 		CoreSurface,
@@ -231,6 +231,12 @@
 		shown = 1;
 		void editorRef?.focusField(field);
 		return true;
+	}
+
+	/** Commit what is still being typed, then `mending`: a refused entry is marked by the commit. */
+	function unfit(): boolean {
+		flushSync(commitFocused);
+		return mending();
 	}
 
 	/** Whether the form has nothing to draw: a document card with no field and no body, no card
@@ -506,28 +512,33 @@
 	/**
 	 * The document as the file a reader keeps, named by the reader's name for it, else by
 	 * its ref as the API names it, `invoice-0.1.0.pdf`.
-	 * It renders the compiled snapshot the preview is painting, so the file is the paint. A
-	 * refusal lands in `unemitted`, its own lane beside the compile's.
+	 * It renders once the last edit is compiled, and nothing where that marks a field or the
+	 * engine refuses the document, which the strip over the pages says. A refusal of the file
+	 * lands in `unemitted`, its own lane beside the compile's.
 	 */
 	async function emit(format: 'pdf' | 'docx', verb: typeof emitting): Promise<Emitted | undefined> {
 		const at = open;
-		const session = live?.session;
-		if (!at || !session) return undefined;
+		if (!at || !live?.session) return undefined;
 		const was = unemitted;
 		const stem = stemOf(kept?.name ?? '') || at.ref.replace('@', '-');
 		let file: Emitted | undefined;
 		let failed: Diagnostic[] = [];
 		try {
-			const first = session.pageSize(0);
-			const [artifact] = (await session.render({ format })).artifacts;
-			if (!artifact) throw new Error(`${at.quill.backendId} emitted no ${format}`);
-			const { bytes, mimeType: type } = artifact;
-			file = { bytes, name: `${stem}.${format}`, type, first };
+			await at.ws.flush();
+			await tick();
+			if (open !== at || mending()) return undefined;
+			const artifact = await at.ws.render(format);
+			const session = at.ws.state.session;
+			if (artifact && session) {
+				const { bytes, mimeType: type } = artifact;
+				file = { bytes, name: `${stem}.${format}`, type, first: session.pageSize(0) };
+			}
 		} catch (err) {
 			failed = diagnosticsOf(err);
 		}
 		// A pick while the Worker rendered freed the session, and its refusal is not the next one's.
 		if (open !== at) return file;
+		if (!file) shown = 2;
 		emitting = verb;
 		unemitted = failed;
 		// The editor's diagnostics carry the emit's, and are re-read at a compile.
@@ -536,7 +547,7 @@
 	}
 
 	async function download(format: 'pdf' | 'docx'): Promise<void> {
-		if (mending()) return;
+		if (unfit()) return;
 		const file = await emit(format, 'Download');
 		if (file) save(file.bytes, file.name, file.type);
 	}
@@ -545,7 +556,7 @@
 	let printing = false;
 
 	async function printPdf(ready?: Emitted): Promise<void> {
-		if (printing || (!ready && mending())) return;
+		if (printing || (!ready && unfit())) return;
 		printing = true;
 		const way = wayToPaper();
 		try {
@@ -1140,7 +1151,7 @@
 	function saveFile(): void {
 		const at = open;
 		if (!at || !picked) return;
-		flush();
+		saveNow();
 		const name = kept ? nameOf(kept) : (sentName ?? labelOf(picked.name));
 		save(at.doc.toStored(), fileNameOf(name, at.ref.replace('@', '-')), FILE_TYPE);
 	}
