@@ -683,9 +683,10 @@
 		font-weight: var(--_qm-weight-strong);
 		line-height: var(--_qm-leading-tight);
 	}
-	/* The kind's name on a card whose title the page does not print. */
-	.qm-field-unprinted :global(.qm-prose-placeholder::after) {
+	/* A title the page does not print, blank or typed: black and bold is what prints. */
+	.qm-field-unprinted :global(.qm-control-box) {
 		font-weight: normal;
+		color: var(--_qm-ink-label);
 	}
 	.qm-field-heading :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-tight));
