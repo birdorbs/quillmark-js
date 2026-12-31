@@ -135,6 +135,10 @@ export interface VisualStrings
 	 *  a list mounted with no label. */
 	arrayAddTo: (list: string) => string;
 	arrayRemove: string;
+	/** The button in the header of a table wider than its box, which scrolls it on, and at the
+	 *  far end back to its first column. */
+	tableMore: string;
+	tableBack: string;
 	/** What a line to type a new item into ghosts, an empty list's first and an open matrix's
 	 *  last: the words say what typing there does. */
 	arrayStanding: string;
@@ -501,6 +505,8 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	arrayAdd: 'Add',
 	arrayAddTo: (list) => (list ? `Add to ${list}` : 'Add'),
 	arrayRemove: 'Remove',
+	tableMore: 'More columns',
+	tableBack: 'Back to the first column',
 	arrayStanding: 'Add an item…',
 	arrayRowAction: (action, row) => `${action} ${row}`,
 	arrayCount: (_, max) => `Up to ${max}`,

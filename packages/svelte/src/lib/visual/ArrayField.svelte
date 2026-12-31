@@ -10,7 +10,8 @@
  than a row's text edge, so it reads as the list's and never as a line of the last row;
  an empty list holds it in the same place. Its words are a bare verb under the
  list's label; its accessible name adds the label, for a reader who reaches the chip by
- Tab without passing the label. {@link Field} skips its own label for array controls and hands this component the label track with it. An array declaring
+ Tab without passing the label, and the chip draws that name where a list holds lists, one
+ list's add standing over another's. {@link Field} skips its own label for array controls and hands this component the label track with it. An array declaring
  `max:` disables the chip at the cap and draws the count beside it from the last
  quarter of the cap: a disabled button takes no focus, so a `title` reaches neither a
  screen reader nor a touch user, and the count is the carrier; short of the cap's last
@@ -1201,6 +1202,20 @@
 	 *  and past its start edge, under the pinned handle: what the fade beside each draws on. */
 	let tableOverflow = $state(false);
 	let tableScrolled = $state(false);
+	let scrollerEl: HTMLElement | undefined = $state();
+	/** Scroll the table on by what it shows of its cells, or from its far end back to its start.
+	 *  The button takes no focus: the browser would scroll to its unpinned place at the row's end
+	 *  ahead of the press, and Tab brings each cell into view by itself. */
+	function scrollTable(e: MouseEvent): void {
+		if (!scrollerEl) return;
+		const slab = (e.currentTarget as HTMLElement).offsetWidth;
+		const on = tableOverflow ? scrollerEl.clientWidth - 2 * slab : -scrollerEl.scrollWidth;
+		const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		scrollerEl.scrollBy({
+			left: getComputedStyle(scrollerEl).direction === 'rtl' ? -on : on,
+			behavior: reduce ? 'auto' : 'smooth'
+		});
+	}
 	/** The head row spans every track, so its box is the content width a new row or a
 	 *  longer cell changes. */
 	function trackOverflow(el: HTMLElement): () => void {
@@ -1254,6 +1269,7 @@
 					data-scrolled={tableScrolled ? '' : undefined}
 					style:--table-cols={columns.length}
 					style:--table-tracks={tracks}
+					bind:this={scrollerEl}
 					{@attach trackOverflow}
 				>
 					<!-- The header names the columns, so a cell carries no label of its own: its
@@ -1282,9 +1298,21 @@
 								/>
 							</div>
 						{/each}
-						<span class="qm-array-table-head-end"
-							><Icon name="arrow-right" class="qm-table-more" size={CHEVRON} /></span
-						>
+						<span class="qm-array-table-head-end">
+							{#if tableOverflow || tableScrolled}
+								<button
+									type="button"
+									class={[
+										'qm-icon-btn qm-focus-ring qm-tap-floor qm-table-more',
+										{ back: !tableOverflow }
+									]}
+									aria-label={tableOverflow ? t.strings.tableMore : t.strings.tableBack}
+									tabindex="-1"
+									onmousedown={(e) => e.preventDefault()}
+									onclick={scrollTable}><Icon name="arrow-right" size={CHEVRON} /></button
+								>
+							{/if}
+						</span>
 					</div>
 					{#each rowIds as id, k (id)}
 						{#each insertedAt(k) as { item, after }, n (`${item.id}:${n}`)}{@render addedRow(
@@ -2385,22 +2413,21 @@
 	}
 	/* The columns past the end are named over the remove's track, where the header holds
 	 nothing else: a fade alone reads as the table's edge where the cut falls between
-	 two columns, so a glyph says the table goes on, and the swipe is what follows it. */
+	 two columns, so an arrow says the table goes on and takes it there, and at the far end
+	 back. It is as tall as the header's own line, whatever its target reaches. */
 	.qm-array-table-head-end {
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		color: var(--_qm-ink-label);
 	}
-	.qm-array-table-head-end > :global(.qm-table-more) {
-		opacity: 0;
-		transition: opacity var(--_qm-duration-fast) var(--_qm-ease-reverse);
+	.qm-table-more {
+		width: var(--_qm-tap-min);
+		padding: 0;
+		color: inherit;
 	}
-	.qm-array-table-head-end:dir(rtl) > :global(.qm-table-more) {
+	.qm-table-more:is(.back, :dir(rtl)):not(.back:dir(rtl)) > :global(svg) {
 		scale: -1 1;
-	}
-	.qm-array-table-scroller[data-overflow] .qm-array-table-head-end > :global(.qm-table-more) {
-		opacity: 1;
 	}
 	/* The glyph stands on the row's first line with the cells, however far the slab
 	 stretches under it. */
