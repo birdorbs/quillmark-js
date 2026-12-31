@@ -867,16 +867,16 @@
 	.qm-bibliography.over > .qm-bib-dialog {
 		outline: var(--_qm-ring);
 	}
-	/* As tall as a shut section's pill (`Card`), and filled and square where that is outlined and round:
-	 what it opens stands elsewhere, and it is the tone a reference has in the text. */
+	/* As tall as a shut section's pill (`Card`), and drawn as a reference is in the text
+	 (`core/codec/prose.css`): one opens a work and this opens them all. */
 	.qm-bib-button {
 		display: flex;
 		align-items: center;
 		gap: var(--_qm-space-2);
 		max-width: 100%;
 		border: none;
-		border-radius: 0;
-		background: var(--_qm-surface-pill);
+		border-radius: var(--_qm-radius-inner);
+		background: var(--_qm-surface-hover);
 		padding: calc(var(--_qm-space) + var(--_qm-space-half)) var(--_qm-nest);
 		font: inherit;
 		font-size: var(--_qm-text-body);
