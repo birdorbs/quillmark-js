@@ -11,6 +11,7 @@ import {
 	field,
 	leaf,
 	mountEditor,
+	pick,
 	press,
 	typeLeaf,
 	unmountAll
@@ -42,6 +43,10 @@ schema:
       notify:
         type: boolean
         default: true
+      terms:
+        type: enum
+        values: [net_15, net_30]
+        default: net_30
       ref:
         type: text?
       lines:
@@ -122,6 +127,17 @@ describe('a field written over its default', () => {
 		expect(referenced(leaf(kept), 'aria-describedby')).toEqual([
 			DEFAULT_VISUAL_STRINGS.fieldDefault
 		]);
+	});
+
+	it('offers the way back once, a choice in its list', () => {
+		const target = open(answering('pages: 40', 'terms: net_15'));
+		expect(reset(field(target, 'Pages'))!.dataset.qmTip).toBe(
+			DEFAULT_VISUAL_STRINGS.fieldResetTo('12')
+		);
+		const terms = field(target, 'Terms');
+		expect(reset(terms)).toBeNull();
+		pick(terms, null);
+		expect(row('terms').source).toBe('default');
 	});
 
 	it('takes a reset back on the undo chord', () => {

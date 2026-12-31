@@ -220,6 +220,8 @@ export interface VisualStrings
 	/** The button that unsets a field written over its `default:`; its accessible name
 	 *  is this word and then the field's label. */
 	fieldReset: string;
+	/** The tip on that button: `value` is the default as the field would show it. */
+	fieldResetTo: (value: string) => string;
 
 	// ── Enum control ──────────────────────────────────────────────────────────
 	/** What a choice nobody has made shows, where its quill names no blank. */
@@ -563,6 +565,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	},
 	fieldDefault: '(default)',
 	fieldReset: 'Reset',
+	fieldResetTo: (value) => `Back to ${value}`,
 	enumChoose: 'Choose…',
 	enumUnsetTag: 'Default',
 	enumReset: 'Reset',

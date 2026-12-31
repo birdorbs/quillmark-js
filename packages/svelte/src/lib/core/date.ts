@@ -63,3 +63,10 @@ export function dayExists(date: string): boolean {
 	const at = new Date(Date.UTC(year, month - 1, day));
 	return at.getUTCMonth() === month - 1 && at.getUTCDate() === day;
 }
+
+/** A stored date as the date field's segments draw it; `today`, or any other text, as it is. */
+export function drawnDate(stored: string): string {
+	return stored.replace(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d).*)?$/, (_, year, month, day, time) =>
+		[`${month}/${day}/${year}`, time].filter(Boolean).join(' ')
+	);
+}

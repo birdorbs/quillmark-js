@@ -16,9 +16,9 @@
  The row is the label's: what qualifies a field is said in its box or over the row, so a
  label in half a phone's column has the whole of it to wrap in. That a default is what
  prints is the value's own step off the ink, and in words the control's description alone.
- Once the field is written over a default, the way back stands over the row's end: one
- button for every control, arriving with the field's hover or focus as the guidance marker
- does, and named for its field.
+ Once the field is written over a default, the way back stands over the row's end, arriving
+ with the field's hover or focus as the guidance marker does and named for its field, with a
+ tip saying what it gives back. A choice's is a row in its list and stands nowhere else.
 
  The description describes, it does not name. It is parked in an
  always-present visually-hidden node here and the control carries `aria-describedby`: name then
@@ -68,6 +68,8 @@
 		defaultId?: string;
 		/** Unset the field, where it is written over a `default:` that prints. */
 		onReset?: () => void;
+		/** What that gives back, for the tip on it. */
+		resetTo?: string;
 	}
 	let {
 		label,
@@ -82,7 +84,8 @@
 		countId,
 		defaulted = false,
 		defaultId,
-		onReset
+		onReset,
+		resetTo
 	}: Props = $props();
 
 	const resetId = $props.id();
@@ -132,6 +135,7 @@
 			class="qm-field-reset qm-tap-floor qm-focus-ring"
 			id={resetId}
 			aria-labelledby={id ? `${resetId} ${id}` : undefined}
+			data-qm-tip={resetTo && t.strings.fieldResetTo(resetTo)}
 			onclick={onReset}><span class="qm-field-reset-word">{t.strings.fieldReset}</span></button
 		>
 	{/if}
