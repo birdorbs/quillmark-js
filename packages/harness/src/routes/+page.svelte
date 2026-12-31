@@ -55,13 +55,12 @@
   a quill on disk reaches none of (README §Routes).
 
   `?review` stands another writer's answer over the opened document (`reviewer.ts`): the list
-  `proposalsBetween` makes of it, set once as `review` and cleared once, on Keep. While items
-  are open the workspace paints their projection, and the document stays as it is.
+  `proposalsBetween` makes of it, set once as `review` and left set. While items are open the
+  workspace paints their projection, and the document stays as it is.
 
     seed ─► answer on a copy ─► proposalsBetween(quill, doc, copy) ─► review = items
     onReviewDrawn ─► the bar's count, and ws.editor.onReviewDrawn
-    bar ─► stepReview / answerReview('all', …) ─► onReview per item, the list untouched
-    Keep ─► review = []
+    bar ─► answerReview('all', …) ─► onReview per item, the list untouched
     ⌘Z ─► the newest answers taken back ─► onReview reopen
     the answer card, the review keys ─► the editor's own, on the current item
 -->
@@ -203,7 +202,6 @@
 	// What the editor draws of the list: the bar counts and walks this, not the list itself, so
 	// its count and the page agree.
 	let reviewDrawn = $state<ReviewDrawn | undefined>();
-	const previewing = $derived(now?.review === 'shown' ? (reviewDrawn?.open.length ?? 0) : 0);
 
 	// The live session under `?collab=`, and what the strip says of it.
 	let live: Session | undefined;
@@ -453,16 +451,13 @@
 		lastChangeSource = 'remote';
 		ws?.wrote();
 	}
-	// The review bar, built from the public verbs alone: the reference a host copies.
-	function stepReview(dir: 1 | -1): void {
-		void editorRef?.stepReview(dir);
-	}
-	// Its batch buttons keep the focus where it was, so ⌘Z in the editor takes a batch back.
+	// The review bar, built from the public verbs alone: the reference a host copies. It is a
+	// count and the two answers to the whole list, and stands only while a change is open. The
+	// list stays set once every change is answered, so ⌘Z has an item to draw again. Accept all
+	// passes over a change that meets the reader's own writing, so with only those open it would
+	// do nothing. The buttons keep the focus where it was, so ⌘Z in the editor takes a batch back.
 	function answerAll(action: 'accept' | 'dismiss'): void {
 		editorRef?.answerReview('all', action);
-	}
-	function keepAll(): void {
-		reviewItems = [];
 	}
 	/** On a phone the change is in the editor's pane, so that is the one shown. */
 	function step(way: 'undo' | 'redo'): void {
@@ -475,7 +470,7 @@
 
 	// The render lane, which the preview's canvas paint does not run: a page that paints
 	// can still fail to emit, and the file is where that shows. The file is the
-	// document in hand, a pending edit compiled first, so an open proposal is never in it.
+	// page the preview shows, a pending edit compiled first and every open proposal taken.
 	//
 	// The outcome is read back out on the strip like every other hop, since a harness that
 	// hands over a file and says nothing about it is one instrument short.
@@ -884,51 +879,26 @@
 				></span
 			>
 			<span class="strip-actions">
-				{#if reviewItems}
-					{@const none = opening || !reviewDrawn?.open.length}
+				{#if reviewItems && !opening && reviewDrawn?.open.length}
+					{@const open = reviewDrawn.open}
 					<span class="review-bar" role="group" aria-label="Review">
-						{#if previewing}
-							<span class="qm-readout" data-testid="review-previewing"
-								>Previewing {previewing} {previewing === 1 ? 'change' : 'changes'}</span
-							>
-						{/if}
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-previous"
-							disabled={none}
-							onclick={() => stepReview(-1)}>Previous</button
+						<span data-testid="review-count"
+							>{open.length} suggested {open.length === 1 ? 'change' : 'changes'}</span
 						>
 						<button
 							class="qm-control"
 							type="button"
-							data-testid="review-next"
-							disabled={none}
-							onclick={() => stepReview(1)}>Next</button
+							data-testid="review-reject-all"
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => answerAll('dismiss')}>Reject all</button
 						>
 						<button
 							class="qm-control"
 							type="button"
 							data-testid="review-accept-all"
-							disabled={none}
+							disabled={open.every((id) => reviewDrawn?.outdated.includes(id))}
 							onmousedown={(e) => e.preventDefault()}
 							onclick={() => answerAll('accept')}>Accept all</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-dismiss-all"
-							disabled={none}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={() => answerAll('dismiss')}>Dismiss all</button
-						>
-						<button
-							class="qm-control"
-							type="button"
-							data-testid="review-keep"
-							disabled={!reviewItems.length || !!reviewDrawn?.open.length}
-							onmousedown={(e) => e.preventDefault()}
-							onclick={keepAll}>Keep</button
 						>
 					</span>
 				{/if}
@@ -1179,7 +1149,7 @@
 	/* The review bar's controls stand together, a cluster inside the cluster. */
 	.review-bar {
 		display: flex;
-		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--qmh-space-2);
 	}
 

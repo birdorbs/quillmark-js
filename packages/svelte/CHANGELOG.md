@@ -9,6 +9,8 @@
 - **Requires `@quillmark/wasm` 0.157**, where the bibliography belongs to the document and not to a field. Follow its [migration guide](https://quillmark.dev/migrations/0.156-to-0.157/): a `Quill.yaml` declares `bibliography:` under `document:` where it gave a field `type: bibliography`, and a document holds it as `$bibliography`.
 - **The strings `bibliographyAll` and `refNoEntries` are gone.** New to translate: `refNew`, `bibliographyLabel`, `bibliographyDone`, `bibliographyForm`, `bibliographyCode`, `bibliographyFormless`, `bibliographyUnfinished`, `bibliographyFields`, `bibliographyUntitled`, `bibliographyYear` and `bibliographyCite`.
 - **⌘Z takes back the writer's last edit wherever it was**, where each text and each list kept its own undo. A key pressed in one field can change another, which the editor scrolls to and shows.
+- **A file rendered under an open review is the page the preview shows.** `Workspace.render` gives the page with every open proposal taken while `state.review` is `shown`, where it gave the document without them, so a download or a print matches the preview. The document still holds no proposal until it is accepted: save and share from the document.
+- **Dismiss reads "Reject"**, on the answer card and in the list of shortcuts. The action is still `dismiss` in `onReview`, `answerReview` and `REVIEW_KEYS`, and the string keys `reviewDismiss` and `shortcutReviewDismiss` keep their names. A bar of your own that says "Dismiss all" now parts from the card.
 - **The string `reviewOutdated` is gone**, with the "Changed since proposed" notice it worded. Delete it from your `strings`. A change whose Accept would take the writer's own edit is worded by `reviewReplaces`.
 
 ### New
@@ -26,7 +28,10 @@
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
 - **A caret in a link shows its address**, in a small bar over it. A press on the address opens it, and two buttons edit the link and remove it. ⌘K edits it from the keyboard.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
+- **The answer card docks in a narrow editor.** In an editor under 30rem wide it is a strip along the foot of the pane, where the change is scrolled clear above it and the reason is read whole. A press on an answer while the change is out of view brings the change back, and the next press answers.
+- **The answer card steps.** Two arrows go to the change before and the one after while more than one is open, and move neither the focus nor the caret, so a host's bar needs no Previous and Next.
+- **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas`, `reviewReplaces`, `reviewPrevious` and `reviewNext`. `addCard` is always given a kind.
 
 ### Changed
 

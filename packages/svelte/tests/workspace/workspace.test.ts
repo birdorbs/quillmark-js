@@ -406,28 +406,14 @@ describe('the review projection', () => {
 describe('the file under a review', () => {
 	const PROPOSED = 3;
 
-	it('is the document while a projection is shown, the projection painted after', async () => {
-		const { ws, settled, preview } = open({}, undefined, proposing(PROPOSED));
+	it('is the page the preview shows, every open proposal taken', async () => {
+		const { ws, settled } = open({}, undefined, proposing(PROPOSED));
 		await settled();
-		ws.editor.onReviewDrawn(drawn('proposal'));
-
-		const document = await ws.render('pdf');
-		expect(pagesOf(document!.bytes)).toBe(1);
-		expect(ws.state.session?.pageCount).toBe(PROPOSED);
-		expect(ws.state.review).toBe('shown');
-		expect(preview.refresh).toHaveBeenCalledTimes(2);
-	});
-
-	it('is refused for a document that does not compile, the projection still painted', async () => {
-		const { ws, doc, settled } = open({}, undefined, proposing(PROPOSED));
-		await settled();
-		setPages(quill, doc, LIMIT + 1);
 		ws.editor.onReviewDrawn(drawn('proposal'));
 		expect(ws.state.review).toBe('shown');
 
-		expect(await ws.render('pdf')).toBeUndefined();
-		expect(ws.state.status).toBe('refused');
-		expect(ws.state.session?.pageCount).toBe(PROPOSED);
+		const file = await ws.render('pdf');
+		expect(pagesOf(file!.bytes)).toBe(PROPOSED);
 	});
 });
 

@@ -1270,6 +1270,9 @@
 	const chordOf = (e: KeyboardEvent): string =>
 		`${e.key}:${+e.metaKey}${+e.ctrlKey}${+e.altKey}${+e.shiftKey}`;
 	let answerCard = $state<ReviewCard | undefined>();
+	/** The room at the pane's foot a change is kept clear of: the host's chrome, and the answer
+	 *  card where it docks there. */
+	const reviewFoot = (): number => reviewInset + (answerCard?.foot() ?? 0);
 	const reviewKeys = keydownHandler({
 		[REVIEW_KEYS.accept]: () => answerKey('accept'),
 		[REVIEW_KEYS.dismiss]: () => answerKey('dismiss'),
@@ -2722,7 +2725,7 @@
 		const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 		frame(at, {
 			block: 'center',
-			foot: reviewInset,
+			foot: reviewFoot(),
 			behavior: reduce ? 'instant' : 'smooth',
 			extent
 		});
@@ -2736,7 +2739,7 @@
 	): { top: number; bottom: number } | undefined {
 		if (!whole) return undefined;
 		const { top, bottom } = pane();
-		const room = bottom - reviewInset - top - 2 * (spacePx(rootEl, 1) ?? 0);
+		const room = bottom - reviewFoot() - top - 2 * (spacePx(rootEl, 1) ?? 0);
 		return whole.bottom - whole.top <= room ? whole : undefined;
 	}
 	/** What a change that is a thing draws, which takes the focus as one stop: a row or a card
@@ -2794,7 +2797,7 @@
 		const rects = boxes(els);
 		if (!rects.length) return false;
 		const { top, bottom } = pane();
-		const band = { top, bottom: bottom - reviewInset - (spacePx(rootEl, 1) ?? 0) };
+		const band = { top, bottom: bottom - reviewFoot() - (spacePx(rootEl, 1) ?? 0) };
 		const lowest = Math.max(extent?.bottom ?? -Infinity, ...rects.map((r) => r.bottom));
 		return (framedTop(els, band) ?? top) >= top && lowest <= band.bottom;
 	}
@@ -2803,7 +2806,7 @@
 	function inView(id: string): boolean {
 		if (!rootEl || !boxes([rootEl]).length) return true;
 		const { top, bottom } = pane();
-		return boxes(reviewEls(id)).some((r) => r.bottom > top && r.top < bottom - reviewInset);
+		return boxes(reviewEls(id)).some((r) => r.bottom > top && r.top < bottom - reviewFoot());
 	}
 
 	/** Whether the item `id` is listed in `group`. */
@@ -3210,12 +3213,15 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
+		steps={reviewing.order.length > 1}
+		onStep={(dir) => void step(dir, false)}
 		replaces={reviewReplaces}
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
 		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
-		onAnswer={answerCurrent}
+		onAnswer={(action) =>
+			reviewFoot() > reviewInset ? answerByKey(action) : answerCurrent(action)}
 	/>
 	<div class="qm-visually-hidden" role="status">{reviewPlace || ''}</div>
 	<div class="qm-visually-hidden" role="status">{told}</div>

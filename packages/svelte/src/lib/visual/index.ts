@@ -46,7 +46,7 @@ export type {
 } from './review.js';
 export type { BlockPlace } from '../core/codec/index.js';
 export { proposalsBetween, reviewRevised } from './proposals.js';
-export type { Proposed, ProposalsOpts } from './proposals.js';
+export type { MovedCard, Proposed, ProposalsOpts } from './proposals.js';
 export type { ReviewAction } from '../core/codec/index.js';
 export { REVIEW_KEYS } from '../core/codec/index.js';
 export { reviewKeysHeard } from './hears.js';

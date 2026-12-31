@@ -29,9 +29,20 @@ import {
 } from './structure.js';
 
 /** The review an answer makes: the items the editor draws, the cards it adds or takes out
- *  among them. */
+ *  among them, and the cards it moves, which the editor does not draw. */
 export interface Proposed {
 	items: ReviewItem[];
+	moved: MovedCard[];
+}
+
+/** A card the answer moves among the cards it keeps: where it stood in `base`, and the kept
+ *  card it follows in the answer, none where it leads them. Each is named by its `$id` too where
+ *  it has one. */
+export interface MovedCard {
+	at: number;
+	card?: string;
+	after?: number;
+	afterCard?: string;
 }
 
 type BlockRead = ReturnType<Document['blocks']>[number];
@@ -63,7 +74,8 @@ let minted = 0;
  * keeps, so cards it adds in a run stand in list order; one it takes out is a `remove` item.
  * Paths and card indexes are `base`'s, and an item on a card, after one or taking one out names
  * it by its `$id` too where it has one. A card the answer retypes is listed as taken out and
- * added; one it moves is not listed, nor is a label it gives a card `base` holds, which a host that
+ * added; one it moves is in `moved` and not among the items, for a host to tell the reader of or
+ * to write with `moveCard`. A label it gives a card `base` holds is not listed, which a host that
  * takes the answer writes with `setCardLabel`.
  *
  * `mint`, or `opts.mint`, names each item, and by default names it uniquely for the page.
@@ -312,7 +324,37 @@ export function proposalsBetween(
 			if (note !== undefined) item.note = note;
 			if (group !== undefined) item.group = group;
 		}
-	return { items };
+	const order = [...kept.keys()].sort((a, b) => a - b);
+	const still = new Set(inOrder(order.map((at) => kept.get(at)!)));
+	const moved = order
+		.filter((at) => !still.has(kept.get(at)!))
+		.map((at): MovedCard => {
+			const from = kept.get(at)!;
+			const after = kept.get(order[order.indexOf(at) - 1]);
+			return {
+				at: from,
+				...(baseIds[from] && { card: baseIds[from] }),
+				...(after !== undefined && { after }),
+				...(after !== undefined && baseIds[after] && { afterCard: baseIds[after] })
+			};
+		});
+	return { items, moved };
+}
+
+/** The longest run of `seq` that rises, which is the cards a reordering leaves where they were. */
+function inOrder(seq: readonly number[]): number[] {
+	const best = seq.map(() => 1);
+	const prev = seq.map(() => -1);
+	for (let i = 0; i < seq.length; i++)
+		for (let j = 0; j < i; j++)
+			if (seq[j] < seq[i] && best[j] + 1 > best[i]) {
+				best[i] = best[j] + 1;
+				prev[i] = j;
+			}
+	let at = best.indexOf(Math.max(...best));
+	const run: number[] = [];
+	for (; at >= 0; at = prev[at]) run.unshift(seq[at]);
+	return run;
 }
 
 /** How `proposalsBetween` names and labels the items it makes. */

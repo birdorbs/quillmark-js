@@ -127,6 +127,26 @@ describe('the current change', () => {
 		expect(await r.editor.stepReview(-1, { focus: false })).toBe(order.at(-1));
 	});
 
+	it('steps from the card’s two arrows, the focus left where it was, and draws them only with a change to step to', async () => {
+		const r = batch(spread);
+		await settle();
+		const order = r.drawn.at(-1)!.open;
+		const arrows = () =>
+			r.target.querySelectorAll<HTMLButtonElement>('.qm-review-card-steps button');
+		const input = outside('input');
+		arrows()[1].click();
+		await settle();
+		expect(r.lit.at(-1)).toBe(order[1]);
+		arrows()[0].click();
+		await settle();
+		expect(r.lit.at(-1)).toBe(order[0]);
+		expect(document.activeElement).toBe(input);
+		r.editor.answerReview(order.slice(1), 'dismiss');
+		await settle();
+		expect(arrows()).toHaveLength(0);
+		input.remove();
+	});
+
 	it('moves on to the next open one after every answer, by key, by the card and by the host', async () => {
 		const r = batch(spread);
 		await settle();
