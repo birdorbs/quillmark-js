@@ -69,10 +69,12 @@
  A change to the rows (an insert, a remove, a split, a join, a paste over rows, a move)
  is one step of the document's history, a removal offered on the toast included.
 
- An empty list of lines (any element but an `object`) draws a standing row to type
+ An empty list of lines and an empty table draw a standing row to type
  into, so a list's first line takes no press of the add chip first. The row is not an
  element and draws as one that is not there yet: a row's own box with no remove, holding
- the words `arrayStanding` where its control ghosts words and muted where it cannot. Nothing commits until it holds something, so the field
+ the words `arrayStanding` where its control ghosts words and muted where it cannot. A
+ table's stands under the header, so the box says what a row of it wants, and its cells
+ hold their defaults as an added row's do. Nothing commits until it holds something, so the field
  stays where it was, absent or `[]`, and Enter and Backspace have nothing to act on.
  Its first non-empty edit or paste commits it as the list's first element, keeping its
  id, so the caret stays in the leaf it is typing into.
@@ -388,8 +390,7 @@
 	let standingId = $state(seq.next());
 	// A boolean row is never empty, so a list of them has no row that is not one yet.
 	const standing = $derived(
-		!table &&
-			control !== 'object' &&
+		(table || control !== 'object') &&
 			control !== 'boolean' &&
 			arr.length === 0 &&
 			(max == null || max > 0)
@@ -596,10 +597,14 @@
 		standingId = seq.next();
 		adding = false;
 	}
-	/** An empty list's landing: the standing row where one is drawn, else the add chip. */
-	function focusEmpty(): void {
-		if (onStanding) focusRow(standingId);
-		else addEl?.focus();
+	/** An empty list's landing: the standing row where one is drawn, else the add chip. A finger
+	 *  that pressed the last row's remove lands on the row and in no text of it, which would
+	 *  raise the keyboard. */
+	function focusEmpty(fromRemove = false): void {
+		if (!onStanding) addEl?.focus();
+		else if (fromRemove && globalThis.matchMedia?.('(pointer: coarse)').matches)
+			rowEls[standingId]?.focus({ preventScroll: true });
+		else focusRow(standingId);
 	}
 	/** Splice `value` in at `at` under a fresh id and commit it. Every reshape withdraws
 	 *  the editor's standing undo offer: a restore reinserts at the index its removal left,
@@ -952,7 +957,7 @@
 		fromRemove = false
 	): Promise<void> {
 		if (!(await span.resumes(tick()))) return;
-		if (id === undefined) return focusEmpty();
+		if (id === undefined) return focusEmpty(fromRemove);
 		// A pressed remove lands on a neighbour's rather than in its text, which would raise a
 		// phone's keyboard.
 		if (fromRemove) return focusRemove(id);
@@ -1208,9 +1213,10 @@
 		{/if}
 	</div>
 	<!-- One box: the rows, and the add under them as its last line. An empty list's one line to
-	     type in is a field like any other and draws its own, and where there is none to type in
+	     type in is a field like any other and draws its own, a table's standing under its header
+	     in the box the rows will take, and where there is none to type in
 	     the add stands on the page, a box being where a value goes. -->
-	<div class={['qm-array-tile', { 'qm-tile': !onStanding && !rowless }]}>
+	<div class={['qm-array-tile', { 'qm-tile': !rowless && (table || !onStanding) }]}>
 		<!-- Three lists, one per row shape, because `animate:` is granted only to a keyed
 	     each block's one child: a branch inside the block would stand between them. -->
 		{#if table}
@@ -1263,13 +1269,14 @@
 								after,
 								k
 							)}{/each}
-						<!-- svelte-ignore a11y_no_static_element_interactions -->
+						<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
 						<div
 							class={[
 								'qm-array-row qm-array-table-row qm-wash',
 								{ standing: id === standingId, lifted: drag.lifted(k), carried: drag.carried(k) }
 							]}
 							data-drop={drag.dropSide(k)}
+							tabindex={onStanding ? -1 : undefined}
 							data-qm-index={k}
 							bind:this={rowEls[id]}
 							onkeydowncapture={(e) => onRemoveKey(e, k, cellOf(e.target))}
@@ -1294,7 +1301,11 @@
 								diagnostics={routed.below.get(k)}
 								review={innerReview(k)}
 							/>
-							{@render removeButton(k)}
+							{#if onStanding}
+								<span class="qm-array-table-row-end"></span>
+							{:else}
+								{@render removeButton(k)}
+							{/if}
 						</div>
 					{/each}
 					{#each added as { item }, n (item.id)}{@render addedRow(
@@ -1412,13 +1423,14 @@
 							after,
 							k
 						)}{/each}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
 					<div
 						class={[
 							'qm-array-row qm-wash',
 							{ standing: id === standingId, lifted: drag.lifted(k), carried: drag.carried(k) }
 						]}
 						data-drop={drag.dropSide(k)}
+						tabindex={onStanding ? -1 : undefined}
 						data-qm-index={k}
 						{...removedRow(k)}
 						bind:this={rowEls[id]}
@@ -2134,16 +2146,25 @@
 	 controls is the row that reads as active. The tone is the whole row's, from the
 	 handle's track to the remove's: the slabs the cells scroll under are planes of the
 	 row (`--_slab`), so they take it with the row rather than standing out of it. The
-	 last row closes the table with the rule every row opens with. A touch screen matches
+	 last row closes the table with the rule every row opens with, where an add stands under
+	 it; else the box's own edge closes it. A touch screen matches
 	 `:hover` on the row a scroll starts on, so there the focus alone says it. */
 	.qm-array-row.qm-array-table-row {
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-array-row.qm-array-table-row:focus-within:not(
+	.qm-array-row.qm-array-table-row:focus-within:not(:focus):not(
 			:global([data-qm-pointer] :has(.qm-remove:focus))
 		) {
 		--_slab: var(--_qm-surface-well);
 		background: var(--_qm-surface-well);
+	}
+	/* The row takes the focus itself where a finger removed the last one, and shows nothing. */
+	.qm-array-row.standing:focus {
+		outline: none;
+	}
+	/* The remove's track, held for the row the first edit makes. */
+	.qm-array-table-row-end {
+		width: var(--_qm-tap-min);
 	}
 	/* Over the slabs, which are planes of the row. */
 	.qm-array-row.qm-array-table-row::after {
@@ -2155,7 +2176,9 @@
 			background: var(--_qm-surface-well);
 		}
 	}
-	.qm-array-table-row:last-child > :global(.qm-object-bare)::after {
+	.qm-array-tile:has(> .qm-array-foot:not(.asked))
+		.qm-array-table-row:last-child
+		> :global(.qm-object-bare)::after {
 		content: '';
 		position: absolute;
 		z-index: 2;

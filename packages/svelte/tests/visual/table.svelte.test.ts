@@ -119,7 +119,8 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(removes(t)[0]);
 		removes(t)[0]!.click();
 		await settle();
-		expect(document.activeElement).toBe(addChip(t));
+		expect(rows(q, doc)).toEqual([]);
+		expect(document.activeElement).toBe(nameCell(t, 0));
 	});
 
 	it('writes an added row once a cell of it is changed, and drops one left untouched', async () => {
