@@ -350,6 +350,14 @@ li.ProseMirror-selectednode::after {
 .ProseMirror .qm-atom-display {
 	display: block;
 }
+/* A block has no line before it for a caret, whose typing would land in the text above. The margin
+   is the caret's line after it, which an inline box does not open. */
+.ProseMirror .qm-atom-display.qm-atom-led {
+	display: inline-block;
+	inline-size: 100%;
+	margin-block-end: var(--_qm-space-3);
+	vertical-align: top;
+}
 .ProseMirror .qm-atom-display > [data-qm-island] {
 	display: block;
 	box-sizing: border-box;
@@ -540,7 +548,7 @@ li.ProseMirror-selectednode::after {
    stays: it is the line the arrows reach either by. */
 .ProseMirror
 	.ProseMirror-separator:has(
-		+ :is([data-qm-island='image']:not(.qm-image-inline), .qm-atom-display)
+		+ :is([data-qm-island='image']:not(.qm-image-inline), .qm-atom-display:not(.qm-atom-led))
 	) {
 	display: none !important;
 }

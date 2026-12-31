@@ -33,11 +33,12 @@
 - **A link can be added with nothing selected.** The `/` menu has **Link**, and ⌘K does the same: each asks for an address and puts it in the text as a link.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
 - **The answer card shows a proposal's reason whole**, wrapped inside the card, where it was cut to one line and the rest read on hover. The card stands by its change in an editor of any width.
+- **The answer card's Accept is a tint of the accent** under the card's own ink, where it was the accent solid, which in a dark scheme was the brightest thing on the page. A host's bar steps between changes with `stepReview(dir, { focus: false })`, which moves neither the focus nor the caret.
+- **A floating surface casts a stronger shadow in a dark scheme**, where the one shadow for both schemes did not show.
 - **A proposal in a table is a flat tint.** A cell a proposal changes takes the tint over the whole cell and a row it adds is one band of it, where each cell held a tinted, dashed box of its own. A cell the proposal leaves empty in a row it adds shows nothing.
 - **A record a proposal adds to a list opens.** Its summary opens onto the record it would add, to read and not to write, where a press only selected it.
-- **The answer card steps.** Two arrows go to the change before and the one after while more than one is open, and move neither the focus nor the caret, so a host's bar needs no Previous and Next.
 - **`proposalsBetween` returns `moved`**, the cards the answer moved among those it kept, each by where it stood and the card it now follows. The editor draws no move, so tell the writer or write it with `moveCard`.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas`, `reviewReplaces`, `reviewPrevious` and `reviewNext`. `addCard` is always given a kind.
+- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `arrayRowMenu`, `tableAddAbove`, `tableAddBelow`, `tableAddLeft`, `tableAddRight`, `tableDeleteLine`, `tableDelete`, `linkRefused`, `linkEdit`, `linkUnlink`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
@@ -109,6 +110,8 @@
 - **Tab in a list or between a text's table cells no longer draws the focus ring round the body.** The ring comes up when Tab moves the focus into the text.
 - **A footnote's or an equation's box is no longer cut off by the card below it.**
 - **The `/` menu shows `#` beside Heading only where `#` types a heading**, not where it starts a card.
+- **Where an equation stands says how it is set.** Alone in its paragraph it is centered, and with text beside it, or first in a list item, it is in the line; it follows as its paragraph is edited, and one undo takes back both. `/` has one **Equation** for the two, found by `inline` and `math` as well, and `slashName` is no longer asked for `inline-equation`. An equation in a document that is opened stays as it was written until its paragraph is edited, and one with a label or a numbering of its own stays centered.
+- **Text can be typed in front of a centered equation.** A press to its left or the left arrow puts the caret there, where both went to the text after it or above it.
 - **The `/` menu has no Subheading.** `## ` types one, and the format bar's style menu sets one. `slashName` still answers for `subheading`, which names it there.
 - **`10*20*30` keeps its asterisks.** A single asterisk opens italics only past a word, as an underscore does.
 - **A focused field draws one mark.** A refused field's focus ring no longer covers its red edge, a focused cell in a tall table row had a second dark box under the ring, and an image field's buttons take the editor's ring.

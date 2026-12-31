@@ -200,7 +200,7 @@ describe('an atom the insert menu places', () => {
 	it('an equation takes what is typed, and one undo takes it whole', () => {
 		const { doc, view, destroy } = placed('equation');
 		commit(view, 'a+b');
-		expect(doc.documentCard.body.islands).toMatchObject([{ props: { display: true, tex: 'a+b' } }]);
+		expect(doc.documentCard.body.islands).toMatchObject([{ props: { tex: 'a+b' } }]);
 		undo(view.state, view.dispatch);
 		expect(doc.documentCard.body.islands ?? []).toEqual([]);
 		destroy();

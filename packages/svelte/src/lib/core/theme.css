@@ -279,8 +279,9 @@
 	   Offset-free is the whole of it: an offset states where the light is and no pole
 	   carries that, where a halo states occlusion. Toward black at both poles for the
 	   same reason — a crevice is darker than what surrounds it in a dark room too — so
-	   the cue means one thing whichever way the scale runs. Spent only on what floats. */
-	--_qm-lift: 0 0 12px color-mix(in oklab, #000 16%, transparent);
+	   the cue means one thing whichever way the scale runs, and stronger in dark, where
+	   the ground is most of the way to black already. Spent only on what floats. */
+	--_qm-lift: 0 0 12px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.5));
 	/* What a modal dialog lays over the page. Black in both schemes, as a shadow is. */
 	--_qm-scrim: rgb(0 0 0 / 0.4);
 	/* What a field casts on the page, the one other shadow: enough under the box to say

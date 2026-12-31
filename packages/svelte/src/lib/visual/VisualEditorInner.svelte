@@ -3210,8 +3210,6 @@
 		inset={reviewInset}
 		hidden={typing}
 		{asked}
-		steps={reviewing.order.length > 1}
-		onStep={(dir) => void step(dir, false)}
 		replaces={reviewReplaces}
 		note={reviewing.lit === undefined
 			? undefined

@@ -78,7 +78,6 @@ const SLASH_NAMES: Record<string, string> = {
 	image: 'Image',
 	link: 'Link',
 	equation: 'Equation',
-	'inline-equation': 'Inline equation',
 	footnote: 'Footnote'
 };
 
@@ -107,8 +106,7 @@ export function slashItems(state: EditorState): string[] {
 /** What else a writer types for a command, beside its token and its name. */
 const ALSO: Record<string, readonly string[]> = {
 	image: ['figure', 'picture'],
-	equation: ['math'],
-	'inline-equation': ['math']
+	equation: ['math', 'inline']
 };
 
 /**
@@ -281,25 +279,8 @@ const insertTable: Command = (state, dispatch) => {
 	return true;
 };
 
-/** A display equation with no TeX yet, in a paragraph of its own. */
+/** An equation with no TeX yet, at the caret. Where it stands says how it is set (`equations.ts`). */
 export const insertEquation: Command = (state, dispatch) => {
-	const { $from } = state.selection;
-	const { island_inline, paragraph, island_block } = state.schema.nodes;
-	if (!island_block || !$from.parent.isTextblock || inCaption($from)) return false;
-	const tr = state.tr;
-	const equation = island_inline!.create({
-		id: mintIslandId(state.doc),
-		islandType: 'math',
-		props: { tex: '', display: true }
-	});
-	const at = placeBlock(tr, $from, paragraph!.create(null, equation), false) + 1;
-	tr.setSelection(TextSelection.create(tr.doc, at + 1));
-	dispatch?.(then(tr, { atom: at }));
-	return true;
-};
-
-/** An equation with no TeX yet, in the line at the caret. */
-const insertInlineEquation: Command = (state, dispatch) => {
 	const { $from, empty } = state.selection;
 	if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
 	const equation = state.schema.nodes.island_inline!.create({
@@ -373,6 +354,5 @@ export const SLASH_COMMANDS: Record<string, Command> = {
 	image: insertImage,
 	link: addLink,
 	equation: insertEquation,
-	'inline-equation': insertInlineEquation,
 	footnote: insertFootnote
 };

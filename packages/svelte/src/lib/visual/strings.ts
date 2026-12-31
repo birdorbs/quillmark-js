@@ -85,9 +85,6 @@ export interface VisualStrings
 	/** The answer card's two buttons. */
 	reviewAccept: string;
 	reviewDismiss: string;
-	/** The answer card's two steps, to the change before the current one and the one after. */
-	reviewPrevious: string;
-	reviewNext: string;
 	/** The answer card's accessible name. */
 	reviewProposal: string;
 	/** The answer card's note on a change whose Accept writes over the reader's own writing or
@@ -525,8 +522,6 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	groupReviewed: ', has changes to review',
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Reject',
-	reviewPrevious: 'Previous change',
-	reviewNext: 'Next change',
 	reviewProposal: 'Proposed change',
 	reviewReplaces: 'Replaces your edit',
 	reviewPosition: (at, of, name) => `Change ${at} of ${of}${name ? `, ${name}` : ''}`,
