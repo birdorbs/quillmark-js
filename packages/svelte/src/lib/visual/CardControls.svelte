@@ -34,7 +34,7 @@
 </script>
 
 <div class="qm-card-controls">
-	{#if !sole}<div class="qm-card-reorder">
+	{#if !sole}<div class="qm-card-reorder qm-arrow-pair">
 			<button
 				type="button"
 				class="qm-chip qm-focus-ring"
@@ -68,22 +68,12 @@
 		display: flex;
 		align-items: center;
 	}
-	.qm-card-reorder {
-		display: flex;
-	}
 	/* Squares: the chip's inline pad is for a label. Width and height are one rung
-	 so the hover fill is a square and the glyph sits in the middle. */
+	 so the hover fill is a square. */
 	.qm-card-controls button {
 		width: var(--_qm-tap-min);
 		height: var(--_qm-tap-min);
 		padding: 0;
-	}
-	/* Under a finger all three are drawn at rest, so a step parts the pair that moves from the
-	 press that deletes. */
-	@media (pointer: coarse) {
-		.qm-card-reorder {
-			margin-inline-end: var(--_qm-space-2);
-		}
 	}
 	/* The page at rest is its text: the glyphs come up with the card under the pointer or holding
 	 the focus, and stay where no pointer rests. The glyph fades and never the button, which a tap

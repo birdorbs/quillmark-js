@@ -313,6 +313,25 @@
 	height: var(--_qm-glyph-control);
 }
 
+/* Two arrows that go opposite ways, drawn as one pair: a section's move and a review's step.
+ Under a finger each keeps the whole target, so its glyph stands at the edge the two share and
+ the room left over is outside the pair. */
+:where(.qm-arrow-pair) {
+	display: flex;
+	flex: none;
+}
+@media (pointer: coarse) {
+	:where(.qm-arrow-pair > :first-child) {
+		justify-content: flex-end;
+	}
+	:where(.qm-arrow-pair > :last-child) {
+		justify-content: flex-start;
+	}
+	:where(.qm-arrow-pair svg) {
+		margin-inline: var(--_qm-space-half);
+	}
+}
+
 /* The press floor, for a trigger standing in a line of text or a band of gutter
  rather than in a row of its own, whose drawn box is therefore smaller than the target
  it owes. A target is a region of the screen and a box is paint; separating them is

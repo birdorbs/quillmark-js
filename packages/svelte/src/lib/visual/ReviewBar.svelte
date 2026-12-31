@@ -53,22 +53,24 @@
 		onmousedown={(e) => e.preventDefault()}
 	>
 		{#if of > 1}
-			<button
-				type="button"
-				class="qm-icon-btn qm-focus-ring"
-				aria-label={t.strings.reviewPrevious}
-				title={t.strings.reviewPrevious}
-				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
-				onclick={() => onStep(-1)}><Icon name="chevron-up" size={16} /></button
-			>
-			<button
-				type="button"
-				class="qm-icon-btn qm-focus-ring"
-				aria-label={t.strings.reviewNext}
-				title={t.strings.reviewNext}
-				aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
-				onclick={() => onStep(1)}><Icon name="chevron-down" size={16} /></button
-			>
+			<div class="qm-arrow-pair">
+				<button
+					type="button"
+					class="qm-icon-btn qm-focus-ring"
+					aria-label={t.strings.reviewPrevious}
+					title={t.strings.reviewPrevious}
+					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.previous)}
+					onclick={() => onStep(-1)}><Icon name="chevron-up" /></button
+				>
+				<button
+					type="button"
+					class="qm-icon-btn qm-focus-ring"
+					aria-label={t.strings.reviewNext}
+					title={t.strings.reviewNext}
+					aria-keyshortcuts={keyshortcut(REVIEW_KEYS.next)}
+					onclick={() => onStep(1)}><Icon name="chevron-down" /></button
+				>
+			</div>
 		{/if}
 		<span class="qm-review-bar-count" role="status"
 			>{idle ? t.strings.reviewEdited(of) : t.strings.reviewCount(at, of)}{#if note}
@@ -116,7 +118,6 @@
 	button {
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
 		min-height: var(--_qm-tap-min);
 		border: none;
 		border-radius: var(--_qm-radius-inner);
@@ -131,6 +132,17 @@
 	.qm-icon-btn {
 		min-width: var(--_qm-tap-min);
 		padding: 0;
+	}
+	/* The overhang gives back the target's room at the bar's start and before the count, so the
+	   pair stands near both. The pair is over the count, whose box takes no press. */
+	@media (pointer: coarse) {
+		.qm-review-bar {
+			--_qm-glyph-control: 18px;
+		}
+		.qm-arrow-pair {
+			position: relative;
+			margin-inline: calc((var(--_qm-glyph-control) - var(--_qm-tap-min)) / 2);
+		}
 	}
 	.qm-review-bar-all {
 		padding: var(--_qm-space-half) var(--_qm-space-2);
