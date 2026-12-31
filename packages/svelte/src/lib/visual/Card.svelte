@@ -845,6 +845,8 @@
 		/* What a section holds stands one step in from its name, as an object's cells do from
 		 theirs, so the card's own fields and body are told from it. */
 		padding-inline-start: var(--_qm-nest);
+		/* What the section's line leaves of that step to a list's handle. */
+		--_handle-room: calc(var(--_qm-nest) - var(--_qm-vertical-width));
 	}
 	.qm-group.qm-open .qm-group-panel-inner {
 		overflow-clip-margin: calc(2 * var(--_qm-ring-reach));

@@ -14,7 +14,7 @@
 
 - **A warning repeated across fields names each of them**, up to ten, where it named the first and said how many times it came.
 - **Download and Print carry the number you just typed.** Pressed right after typing, they could send the one before it.
-- **A table keeps to the form's column between phone and desktop widths**, where it stuck out on both sides.
+- **A table keeps to the form's column between phone and desktop widths**, where it stuck out on both sides, and on a phone, where it ran to the screen's edges and left its rows' dots no margin.
 
 ### New
 

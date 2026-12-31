@@ -155,7 +155,7 @@ export interface VisualStrings
 	arrayRemove: string;
 	/** The tip on a row's drag handle, its keys after it. */
 	arrayMove: string;
-	/** The handle of a table's row, before the row's name: it opens the row's menu. */
+	/** The handle of a list's or a table's row, before the row's name: it opens the row's menu. */
 	arrayRowMenu: string;
 	/** The button in the header of a table wider than its box, which scrolls it on, and at the
 	 *  far end back to its first column. */

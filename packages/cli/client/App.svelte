@@ -2416,29 +2416,6 @@
 		}
 	}
 
-	@media (width < 45rem), ((width < 50rem) and (pointer: coarse)) {
-		/* A table of the card's own runs over the editor's gutter to the screen's edges, for its
-		   columns; one inside a section or another field stands in that field's column. The form
-		   fills the screen up to its measure and a gutter each side, and a finger's text is larger,
-		   so its measure is wider. */
-		.pane
-			:global(
-				.qm-section
-					> .qm-fields
-					> .qm-field
-					> *
-					> *
-					> .qm-array
-					> .qm-array-tile:has(> .qm-array-table:not(.empty))
-			) {
-			margin-inline: calc(-1 * var(--qmh-space-4));
-			box-shadow:
-				inset 0 var(--qmh-border-width) 0 var(--qmh-border),
-				inset 0 calc(-1 * var(--qmh-border-width)) 0 var(--qmh-border);
-			border-radius: 0;
-		}
-	}
-
 	/* The workspace's body band: the split, taking everything the head leaves. */
 	.body {
 		position: relative;

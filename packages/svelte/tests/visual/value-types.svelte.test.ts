@@ -10,6 +10,7 @@ import { core, cut, literal } from '../helpers/fixtures.js';
 import {
 	field,
 	mountEditor,
+	removeRow,
 	summaries,
 	type,
 	typeLeaf,
@@ -195,13 +196,13 @@ describe('an array of objects', () => {
 		summaries(arr)[0].click();
 		summaries(arr)[2].click();
 		flushSync();
-		arr.querySelectorAll<HTMLButtonElement>('.qm-remove')[1].click();
+		removeRow(arr, 1);
 		flushSync();
 		const expanded = () => summaries(arr).map((s) => s.getAttribute('aria-expanded'));
 		expect(expanded()).toEqual(['false', 'false']);
 
 		// A remove that leaves one named record leaves it closed, and a press still opens it.
-		arr.querySelectorAll<HTMLButtonElement>('.qm-remove')[1].click();
+		removeRow(arr, 1);
 		flushSync();
 		expect(read(q, doc, 'revisions')).toEqual([{ note: 'Kept' }]);
 		expect(expanded()).toEqual(['false']);
