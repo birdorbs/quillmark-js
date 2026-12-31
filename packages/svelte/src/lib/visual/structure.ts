@@ -911,32 +911,6 @@ export function blankValue(v: unknown): boolean {
 	return Object.keys(v).length === 0;
 }
 
-/** Whether a field holds something, a `default:` it prints included: words past blanks, a figure, a
- *  choice, a switch that is on, or an element or a cell that does. What a shut section's name is
- *  drawn by. */
-export function filled(f: QuillFieldSchema, value: unknown): boolean {
-	const held = value ?? f.default;
-	const cells = (typeof held === 'object' && held !== null ? held : {}) as Record<string, unknown>;
-	switch (controlKind(f)) {
-		case 'boolean':
-			return renderedBoolean(held) === true;
-		case 'object':
-			return Object.entries(f.properties ?? {}).some(([key, sub]) => filled(sub, own(cells, key)));
-		case 'array': {
-			const { items } = f;
-			return Array.isArray(held) && held.some((v) => (items ? filled(items, v) : !blankValue(v)));
-		}
-		case 'matrix':
-			return Object.values(cells).some(matrixHeld);
-		case 'variant':
-			return titleText(held).trim() !== '';
-		case 'prose':
-			return titleText(held).trim() !== '' || !!(cells as Partial<Content>).islands?.length;
-		default:
-			return typeof held === 'string' ? held.trim() !== '' : !blankValue(held);
-	}
-}
-
 /** Whether a field's format lets it stay blank: an optional cell, or a `default:` that is
  *  itself blank. */
 export function mayStayBlank(f: QuillFieldSchema): boolean {
