@@ -226,3 +226,41 @@ schema:
 	expect(status()).toBe('');
 	expect(q.reader(doc).get('pages')).toBeUndefined();
 });
+
+it('takes a refused entry as soon as it reads as a number, its text left as typed', () => {
+	const q = quillFromYaml(`quill:
+  name: mended
+  version: 1.0.0
+  backend: typst
+  description: One number.
+typst:
+  plate_file: plate.typ
+schema:
+  document:
+    fields:
+      rate: { type: number }
+`);
+	const doc = q.seedDocument();
+	const { target } = mountEditor(q, doc);
+	const rate = field(target, 'Rate');
+	const input = rate.querySelector('input')!;
+	const typed = (text: string) => {
+		input.value = text;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	type(input, '8.50%');
+	expect(rate.querySelector('.qm-diag-list')).not.toBeNull();
+	typed('8.50');
+	expect(rate.querySelector('.qm-diag-list')).toBeNull();
+	expect(input.value).toBe('8.50');
+	expect(q.reader(doc).get('rate')).toBe(8.5);
+
+	// Mended, the next entry waits to settle again.
+	typed('8.50%');
+	expect(rate.querySelector('.qm-diag-list')).toBeNull();
+	input.dispatchEvent(new Event('blur'));
+	flushSync();
+	expect(rate.querySelector('.qm-diag-list')).not.toBeNull();
+	expect(input.value).toBe('8.50%');
+});
