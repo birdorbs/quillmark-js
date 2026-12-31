@@ -135,6 +135,24 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(document.activeElement).toBe(nameCell(t, 0));
 	});
 
+	it('takes a row out from a cell by ⌘/Ctrl+Backspace, once the cell has no text before the caret', async () => {
+		const { t, doc, editor } = await three();
+		const chord = { ctrlKey: true, cancelable: true };
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 3 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(3);
+
+		await editor.setCaret({ field: 'document.contributors[1].name', pos: 0 });
+		await settle();
+		press(nameCell(t, 1), 'Backspace', chord);
+		await settle();
+		expect(rows(q, doc)).toHaveLength(2);
+		expect(nameText(t, 1)).toBe('Kelly Kerning');
+		expect(document.activeElement).toBe(nameCell(t, 1));
+	});
+
 	it('names a row the focus landed in unmarked after a press, and marked after a key', async () => {
 		const { t, active } = await three();
 		pointer(removes(t)[0]!);

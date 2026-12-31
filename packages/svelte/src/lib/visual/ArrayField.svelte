@@ -158,6 +158,8 @@
 	/** The disclosure glyph, at the size a panel header's own takes: one
 	 *  disclosure figure per surface, so it is one glyph at one size. */
 	const CHEVRON = 16;
+	/** The keys that move a record or a table's row and remove it, as `aria-keyshortcuts`. */
+	const ROW_KEYS = 'Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace';
 
 	interface Props {
 		value: unknown;
@@ -738,12 +740,30 @@
 			if (span.alive) landed(document.activeElement);
 		})();
 	}
-	/** A collapsed record's remove key, on its summary: the remove is out of the tab order,
-	 *  and the summary is a button, where the key edits nothing. */
-	function onSummaryKey(e: KeyboardEvent, k: number): void {
+	/** The remove key of a row whose remove is out of the tab order: a record's, on its
+	 *  summary, and a table row's, in whichever cell the focus is, caught on the way down since
+	 *  a cell's text claims the key at its start to do nothing with it. */
+	function onRemoveKey(e: KeyboardEvent, k: number, column?: string): void {
 		if (e.key !== 'Backspace' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+		if (e.repeat || e.defaultPrevented || e.isComposing) return;
+		if (table && !caretAtStart(e.target as HTMLElement)) return;
 		e.preventDefault();
-		remove(k, { offer: true });
+		e.stopPropagation();
+		remove(k, { column, offer: true });
+	}
+	/** Whether ⌘/Ctrl+Backspace has no text to take in the control at `target`, where the
+	 *  same chord deletes a word or a line: nothing stands before the caret, or the control
+	 *  holds none. */
+	function caretAtStart(target: HTMLElement): boolean {
+		if (target instanceof HTMLInputElement && target.type === 'text')
+			return !target.value || (target.selectionStart === 0 && target.selectionEnd === 0);
+		const leaf = target.closest<HTMLElement>('.ProseMirror');
+		const sel = leaf?.ownerDocument.getSelection();
+		if (!leaf?.textContent || !sel?.rangeCount) return true;
+		if (!sel.isCollapsed) return false;
+		const before = sel.getRangeAt(0).cloneRange();
+		before.setStart(leaf, 0);
+		return !before.toString() && !before.cloneContents().querySelector('[contenteditable]');
 	}
 	/**
 	 * Move element `k` to slot `to`: one splice of the ids and of the values together, so
@@ -1185,6 +1205,7 @@
 							data-drop={drag.dropSide(k)}
 							data-qm-index={k}
 							bind:this={rowEls[id]}
+							onkeydowncapture={(e) => onRemoveKey(e, k, cellOf(e.target))}
 							onkeydown={(e) => onRowKey(e, k)}
 							onpastecapture={(e) => onRowPaste(e, k)}
 							{...removedRow(k)}
@@ -1198,12 +1219,15 @@
 								properties={items?.properties}
 								label={rowName(k)}
 								contentAt={(path) => readAt([k, ...path])}
-								onCommit={(obj) => commitElement(k, obj)}
+								onCommit={(obj) => {
+									// An entry not yet written settles as its removed row leaves the page.
+									if (ids.includes(id)) commitElement(k, obj);
+								}}
 								onCellKey={(e, column) => onElementKey(e, k, column)}
 								diagnostics={routed.below.get(k)}
 								review={innerReview(k)}
 							/>
-							{@render removeButton(k, true)}
+							{@render removeButton(k)}
 						</div>
 					{/each}
 					{#each added as { item }, n (item.id)}{@render addedRow(
@@ -1250,9 +1274,9 @@
 								class="qm-control-box qm-focus-ring qm-element-summary"
 								aria-expanded={open.has(id)}
 								aria-label={elementName(k)}
-								aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Meta+Backspace Control+Backspace"
+								aria-keyshortcuts={ROW_KEYS}
 								onclick={() => toggleRow(id)}
-								onkeydown={(e) => onSummaryKey(e, k)}
+								onkeydown={(e) => onRemoveKey(e, k)}
 							>
 								<!-- Leading, and it rotates: trailing is the figure for pushing a new
 							     screen, where this unfolds in place. Same glyph, same rotation and
@@ -1536,15 +1560,20 @@
 <!-- The remove, one button wherever a row ends: a scalar row's slab, a record row's
      slab after its reorder pair, a table row's last track. Out of the tab order where the
      row has a key that removes it: Backspace on an emptied line, ⌘/Ctrl+Backspace on a
-     record's summary. A table's filled row has none, nor has a scalar element's, so its
-     remove stays a stop. -->
+     record's summary and in a table's cell with no text before the caret, so Tab goes from
+     a table's last cell to the next row and never to what deletes the one just filled. A
+     scalar element has none, so its remove stays a stop. -->
 {#snippet removeButton(k: number, stop = false)}
 	<button
 		type="button"
 		class="qm-icon-btn qm-row-btn qm-remove qm-focus-ring"
 		data-qm-tip={t.strings.arrayRemove}
 		aria-label={rowAction(t.strings.arrayRemove, k)}
-		aria-keyshortcuts={control === 'object' && !table ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+		aria-keyshortcuts={table
+			? ROW_KEYS
+			: control === 'object'
+				? undefined
+				: 'Alt+ArrowUp Alt+ArrowDown'}
 		tabindex={stop ? undefined : -1}
 		onclick={() => remove(k, { fromRemove: true, offer: true })}><Icon name="x" /></button
 	>
