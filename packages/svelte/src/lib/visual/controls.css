@@ -157,6 +157,12 @@
 	box-shadow: inset 0 0 0 var(--_qm-ring-width) var(--_qm-danger);
 	background-image: linear-gradient(var(--_qm-danger-tint), var(--_qm-danger-tint));
 }
+/* The keyboard's ring stands outside that edge, so the two marks each show whole. */
+:where(
+	:is(.qm-field-stack, .qm-prop-stack):has(> .qm-diag-list .error) :is(.qm-control-box, .qm-input)
+):where(.qm-focus-ring, .qm-focus-ring-within) {
+	outline-offset: 0;
+}
 /* What a form control adds over the box: it does not fill its row on its own. */
 :where(.qm-input) {
 	width: 100%;
