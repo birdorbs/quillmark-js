@@ -158,7 +158,7 @@
 		bodyField?.focusAt(e.clientX, e.clientY);
 	}
 	const title = $derived(titleOf(card.sections));
-	/** The bibliography, a pill on a row of its own (`BibliographyField`). */
+	/** The bibliography, a button on a row of its own (`BibliographyField`). */
 	const works = $derived(
 		card.sections.flatMap((s) => s.fields).find((f) => f.control === 'bibliography')
 	);
