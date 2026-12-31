@@ -3343,7 +3343,7 @@
 			{@const kind = kindTitle(schemaOf(quill)[k], k)}
 			<button
 				type="button"
-				class="qm-add-kind qm-add-affordance qm-tap-floor qm-focus-ring"
+				class="qm-add-kind qm-add-affordance qm-focus-ring"
 				aria-label={merged.addCard(kind)}
 				data-qm-tip={typed ? merged.addCardTyped : undefined}
 				onmousedown={(e) => e.preventDefault()}
@@ -3759,31 +3759,26 @@
 		}
 	}
 	/* No rule runs under these: a rule starts a card, and here there is none yet. */
-	/* The pills stand as tall under a finger as under a pointer, their targets overhanging, and
-	 the lines keep the targets apart. */
+	/* Words with no outline, their first on the column's edge, each as tall as a shut section's
+	 pill or as a target where that is taller. */
 	.qm-add-kinds {
-		--pill: calc(var(--_qm-space) * 7);
 		display: flex;
 		flex-wrap: wrap;
-		gap: max(var(--_qm-space-2), var(--_qm-tap-min) - var(--pill)) var(--_qm-space-2);
+		gap: var(--_qm-space-2) var(--_qm-space-3);
+		margin-inline-start: calc(-1 * var(--_qm-space));
 	}
 	.qm-add-kind {
 		display: inline-flex;
 		align-items: center;
 		max-width: 100%;
-		min-height: var(--pill);
-		padding: var(--_qm-space) var(--_qm-space-3);
-		border: var(--_qm-border-width) solid var(--_qm-divider);
+		min-height: max(var(--_qm-tap-min), calc(var(--_qm-space) * 7));
+		padding: var(--_qm-space);
+		border-radius: var(--_qm-radius-inner);
 		font-size: var(--_qm-text-label);
 		font-weight: var(--_qm-weight-mid);
 		line-height: var(--_qm-leading-tight);
 		text-align: start;
 		overflow-wrap: anywhere;
-	}
-	@media (hover: hover) {
-		.qm-add-kind:hover {
-			border-color: var(--_qm-well-edge-active);
-		}
 	}
 	@media (forced-colors: active) {
 		.qm-add-card::before {
