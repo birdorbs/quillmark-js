@@ -57,7 +57,7 @@ schema:
 		const doc = paper.seedDocument();
 		doc.setBibliography('@book{roe, title = {Kerning}}');
 		const { target } = mountEditor(paper, doc);
-		target.querySelector<HTMLElement>('.qm-bib-pill')!.click();
+		target.querySelector<HTMLElement>('.qm-bib-button')!.click();
 		await settle();
 		expectBelow(target, S.bibliographyLabel);
 	});

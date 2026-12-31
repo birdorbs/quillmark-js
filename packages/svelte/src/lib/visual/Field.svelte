@@ -193,8 +193,8 @@
 	// the field says the value it would hold, so the default goes unsaid meanwhile. A container's
 	// source is its cells' composed, so only a control holding one value says either.
 	const scalar = $derived(!isContainer(field.control));
-	/** Its control is a pill, which says its name and marks what is wrong in what it opens. */
-	const pill = $derived(field.control === 'bibliography');
+	/** Its control is a button, which says its name and marks what is wrong in what it opens. */
+	const opensAway = $derived(field.control === 'bibliography');
 	// A prose leaf commits past the derive (`VisualEditorInner` `proseChanged`), so its
 	// row stands as the last derive left it. The leaf's commit says whether the field is
 	// written since, and holds until the next derive hands a row that answers.
@@ -449,7 +449,7 @@
 	{#if !ownsLabel && !headed}
 		<FieldLabel
 			label={heading?.label ?? label}
-			over={heading ? { kind: heading.kind } : pill ? {} : undefined}
+			over={heading ? { kind: heading.kind } : opensAway ? {} : undefined}
 			controlId={labelable ? domIds.control : undefined}
 			id={domIds.label}
 			descriptionId={domIds.description}
@@ -655,7 +655,7 @@
 		{#if proposed && !worded}
 			<ReviewProposal item={proposed} current={value ?? ghost} />
 		{/if}
-		{#if scalar && !pill}
+		{#if scalar && !opensAway}
 			<DiagnosticList {diagnostics} />
 		{/if}
 	</div>
