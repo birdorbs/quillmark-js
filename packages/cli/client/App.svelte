@@ -217,11 +217,12 @@
 		}
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
-			return {
-				said:
-					surfaced.code === 'paint-failed' ? 'Couldn’t draw the page' : 'The last edit was lost',
-				message: surfaced.message
-			};
+			return surfaced.code === 'paint-failed'
+				? { said: 'Couldn’t draw the page', message: surfaced.message }
+				: {
+						said: 'Your last change wasn’t saved. Type it again.',
+						message: author ? surfaced.message : undefined
+					};
 		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
 		const note = set.find((d) => d.location) ?? set[0]!;
@@ -838,7 +839,12 @@
 		const at = landing(quiver!, parsed.quillRef);
 		if (at) return { parsed, at };
 		swapped = was;
-		thrown = [{ severity: 'error', message: `${parsed.quillRef.split('@')[0]} isn’t served here` }];
+		thrown = [
+			{
+				severity: 'error',
+				message: `The “${quillOf(parsed.quillRef)}” template isn’t available here.`
+			}
+		];
 		parsed.free();
 		return undefined;
 	}
@@ -1385,7 +1391,7 @@
 				const next = catalogOf(quiver);
 				catalog = next;
 				const at = firstOpen(quiver, next);
-				if (!at) throw new Error('there are no quills to open');
+				if (!at) throw new Error('No templates here yet.');
 				if (cancelled) return;
 				if (await bootKept()) return;
 				await pick(at.name, at.version);
@@ -1426,7 +1432,7 @@
 <svelte:document onvisibilitychange={hidden} />
 
 {#snippet unopened(why: 'expired' | 'unopened')}
-	<span class="qm-status" data-testid="bad-link"
+	<span class="qm-status qm-status-error" data-testid="bad-link"
 		>{why === 'expired'
 			? 'That link has expired. Ask for a new one.'
 			: 'That link didn’t open.'}</span
@@ -1504,7 +1510,7 @@
 			{:else if phase.kind === 'failed' && !toFix.length}
 				<!-- The head says the state; what went wrong is a sentence, and it belongs
 				     where the panes were rather than on one line of chrome. -->
-				<span class="qm-status qm-status-error" data-testid="phase">Open failed</span>
+				<span class="qm-status qm-status-error" data-testid="phase">Couldn’t open this</span>
 				{#if held}
 					<!-- The document is not gone with the quill that would not open: it waits
 					     as text for the repack that fixes it. -->
@@ -1524,9 +1530,9 @@
 						: 'Open it and download an editable copy to keep it.'}</span
 				>
 			{:else if badImage}
-				<span class="qm-status" data-testid="bad-image">{badImage}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-image">{badImage}</span>
 			{:else if badFile}
-				<span class="qm-status" data-testid="bad-file">{badFile}</span>
+				<span class="qm-status qm-status-error" data-testid="bad-file">{badFile}</span>
 			{:else if asSent}
 				<span class="qm-status">Your edited copy</span>
 				<button class="qm-control chip" type="button" data-testid="as-sent" onclick={openAsSent}
