@@ -38,7 +38,10 @@
 - **Deleting a card says what went, and offers Undo, in every host.** With `onHistory` set it showed nothing. The message goes after a few seconds there, on a phone too.
 - **A number takes a currency sign and commas between thousands.** `$450` is saved as 450, and `1,200` and `$1,200` as 1200, in a field, in a table's cell, in a paste of spreadsheet cells and in `<Fill>`. A comma before any other count of digits is still a decimal point, so `1,5` is 1.5. Any other extra is named with the number shown, as in "Leave out the %: 8.875.", in a field and in a table's cell.
 - **A year typed as two digits is one of this century.** `27` shows and saves as 2027, where the date was dropped.
-- **A row added at the end of a list or a table is in the document once it holds something.** Left untouched it goes when the focus leaves the list, so a stray press no longer prints an empty line. A record still opens as it is added.
+- **"+ Add" stands below the box it adds to**, on the box's left edge, for every list, table, checklist and the references, where it was the box's last line. The buttons that add a card are the same plain words, with no outline.
+- **A checklist opens a line for a new item when "+ Add" is pressed**, where one always stood in its box. The line closes once the item is added, and has a remove button.
+- **A row added at the end of a list or a table is in the document once it holds something**, so a stray press no longer prints an empty line. Left empty it stays until you remove it, and a second press on "+ Add" goes back to it. A record is still written as it opens.
+- **`arrayAddTo` and `matrixAdd` are accessible names alone.** Every add draws `arrayAdd`, and `matrixAdd` names the button, where it named the line the item is typed in. That line is named by `matrixItemTitle`.
 - **Tab in a form's table goes from cell to cell and row to row**, past the remove button. ⌘/Ctrl+Backspace in a cell with no text before the caret removes the row.
 - **A removed row is named by its own words**, `"Logo suite" removed`, where the notice gave the list's name and a number.
 - **A field that takes several lines stands two lines tall**, so an empty address no longer looks like a one-line box.
@@ -50,7 +53,6 @@
 - **A picture with no width set reads "Automatic".**
 - **A drag handle's tip says "Drag to move"** ahead of its keys, and the button on a rule between two cards is named "Add a section here".
 - **An added checklist item's remove button waits for the pointer or the focus**, as a list row's does. It stays drawn on a touch screen.
-- **Where a list holds lists, each add names its own**: "+ Add to Entries".
 - **The tips card closes from any tip.** Its close button stood only on the last.
 - **On a phone, a gap parts a card's move arrows from its delete.**
 - **In the preset's head, a disabled button dims as a disabled icon does**, and a button in a `.qm-strip` is underlined at rest and as tall as a fingertip on a touch screen.

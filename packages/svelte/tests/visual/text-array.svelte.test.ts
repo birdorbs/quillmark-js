@@ -44,6 +44,29 @@ describe('an array of `text`', () => {
 		expect(read(q, doc, 'errata')).toEqual(seeded);
 	});
 
+	it('keeps the row an add opened once the focus leaves, unwritten, and goes back to it', async () => {
+		const doc = example(q);
+		const { target } = mountEditor(q, doc);
+		const was = doc.toMarkdown();
+		add(target);
+		await settle();
+		const row = rows(target).at(-1)!;
+		expect(document.activeElement).toBe(row);
+
+		const elsewhere = field(target, 'Keywords').querySelector<HTMLElement>('.ProseMirror')!;
+		elsewhere.focus();
+		await new Promise((done) => setTimeout(done));
+		await settle();
+		expect(rows(target).at(-1)).toBe(row);
+		expect(doc.toMarkdown()).toBe(was);
+
+		const count = rows(target).length;
+		add(target);
+		await settle();
+		expect(rows(target)).toHaveLength(count);
+		expect(document.activeElement).toBe(row);
+	});
+
 	it('splits a line on Enter short of its end, the caret at the start of the new row', async () => {
 		const doc = example(q);
 		q.writer(doc).set('errata', ['abcdef', 'ghi']);

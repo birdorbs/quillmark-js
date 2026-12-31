@@ -703,153 +703,156 @@
 {/snippet}
 
 {#snippet list()}
-	<div class={['qm-bib-list', { 'qm-tile': works.length }]} role="group" aria-label={label}>
-		{#each works as part (part.id)}
-			{@const unfold = unfolded.has(part.id)}
-			{@const name = nameOf(part)}
-			{@const title = titleOf(part)}
-			<div class="qm-bib-row" data-qm-part={part.id}>
-				<div class="qm-bib-head">
-					<button
-						type="button"
-						id={`qm-${uid}-${part.id}`}
-						class="qm-control-box qm-focus-ring qm-bib-summary"
-						aria-expanded={unfold}
-						aria-keyshortcuts="Meta+Backspace Control+Backspace"
-						onclick={() => toggle(part)}
-						onkeydown={(e) => onRowKey(e, part)}
-					>
-						<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
-						<span class="qm-bib-words">
-							{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
-						</span>
-					</button>
-					<button
-						type="button"
-						class="qm-icon-btn qm-focus-ring qm-bib-remove"
-						data-qm-tip={t.strings.arrayRemove}
-						aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
-						tabindex="-1"
-						onclick={() => remove(part)}><Icon name="x" /></button
-					>
-				</div>
-				{#if unfold}
-					{@const editing = editingOf(part)}
-					{@const code = !editing || coded.has(part.id)}
-					<div class="qm-bib-entry">
-						{@render sides(
-							`qm-${uid}-${part.id}-why`,
-							'',
-							code,
-							editing ? undefined : part.text,
-							(code) => turnRow(part, code)
-						)}
-						{#if editing && !code}
-							<!-- svelte-ignore a11y_no_static_element_interactions -->
-							<div
-								onfocusout={() => {
-									const faults = faultsOf(editing.now, editing.was);
-									if (faults.length) editings.set(part.id, { ...editing, wrong: faults });
-								}}
-							>
-								<ObjectField
-									value={{ ...editing.now }}
-									properties={propertiesOf(editing.now, editing.was)}
-									flat
-									placed
-									labelledBy={`qm-${uid}-${part.id}`}
-									idBase={`qm-${uid}-${part.id}-source`}
-									contentAt={() => undefined}
-									onCommit={(v) => fill(part, editing, v)}
-									onCellKey={(e) => onFormKey(e, part)}
-									diagnostics={editing.wrong}
-								/>
-							</div>
-						{:else}
-							<textarea
-								class="qm-input qm-focus-ring qm-bib-source"
-								rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
-								spellcheck="false"
-								autocapitalize="off"
-								dir="auto"
-								aria-label={name}
-								value={part.text}
-								oninput={(e) => {
-									coded.add(part.id);
-									edit(part, e.currentTarget.value);
-								}}
-								onblur={settle}></textarea>
-						{/if}
-					</div>
-				{/if}
-			</div>
-		{/each}
-		{#if boxed}
-			<div class="qm-bib-box">
-				{@render sides(
-					`qm-${uid}-why`,
-					t.strings.refNew,
-					coding,
-					!coding || formable ? undefined : draft,
-					turn,
-					refused
-				)}
-				{#if !coding}<ObjectField
-						bind:this={formEl}
-						value={{ ...fields }}
-						properties={propertiesOf(fields, from?.was)}
-						flat
-						placed
-						idBase={`qm-${uid}-source`}
-						contentAt={() => undefined}
-						onCommit={(v) => {
-							fields = { ...NO_SOURCE, ...v };
-							wrong = [];
-						}}
-						onCellKey={onFieldKey}
-						diagnostics={wrong}
-					/>{:else}<textarea
-						bind:this={boxEl}
-						class="qm-input qm-focus-ring"
-						rows={works.length ? 4 : 10}
-						spellcheck="false"
-						autocapitalize="off"
-						dir="auto"
-						placeholder={t.strings.bibliographyGhost}
-						aria-label={t.strings.bibliographyGhost}
-						aria-describedby={note ? noteId : undefined}
-						aria-invalid={refused || undefined}
-						value={draft}
-						oninput={onBoxInput}
-						onkeydown={onBoxKey}></textarea>{/if}
-				<div class="qm-bib-foot">
-					{#if !coding || !blank(draft)}
+	<div class="qm-bib-list" role="group" aria-label={label}>
+		<div class={{ 'qm-tile': works.length }}>
+			{#each works as part (part.id)}
+				{@const unfold = unfolded.has(part.id)}
+				{@const name = nameOf(part)}
+				{@const title = titleOf(part)}
+				<div class="qm-bib-row" data-qm-part={part.id}>
+					<div class="qm-bib-head">
 						<button
 							type="button"
-							class="qm-chip qm-focus-ring"
-							onclick={() => (coding ? take(draft, true) : addFields())}
+							id={`qm-${uid}-${part.id}`}
+							class="qm-control-box qm-focus-ring qm-bib-summary"
+							aria-expanded={unfold}
+							aria-keyshortcuts="Meta+Backspace Control+Backspace"
+							onclick={() => toggle(part)}
+							onkeydown={(e) => onRowKey(e, part)}
 						>
-							{t.strings.arrayAdd}
+							<Icon name="chevron-right" size={CHEVRON} class="qm-disclosure" />
+							<span class="qm-bib-words">
+								{name}{#if title}{' '}<span class="qm-bib-title">{title}</span>{/if}
+							</span>
 						</button>
-					{/if}
-					{#if coding}
-						<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
-							{t.strings.bibliographyFile}
-						</button>
-					{/if}
-					{#if works.length}
-						<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
-							{t.strings.bibliographyCancel}
-						</button>
+						<button
+							type="button"
+							class="qm-icon-btn qm-focus-ring qm-bib-remove"
+							data-qm-tip={t.strings.arrayRemove}
+							aria-label={t.strings.arrayRowAction(t.strings.arrayRemove, name)}
+							tabindex="-1"
+							onclick={() => remove(part)}><Icon name="x" /></button
+						>
+					</div>
+					{#if unfold}
+						{@const editing = editingOf(part)}
+						{@const code = !editing || coded.has(part.id)}
+						<div class="qm-bib-entry">
+							{@render sides(
+								`qm-${uid}-${part.id}-why`,
+								'',
+								code,
+								editing ? undefined : part.text,
+								(code) => turnRow(part, code)
+							)}
+							{#if editing && !code}
+								<!-- svelte-ignore a11y_no_static_element_interactions -->
+								<div
+									onfocusout={() => {
+										const faults = faultsOf(editing.now, editing.was);
+										if (faults.length) editings.set(part.id, { ...editing, wrong: faults });
+									}}
+								>
+									<ObjectField
+										value={{ ...editing.now }}
+										properties={propertiesOf(editing.now, editing.was)}
+										flat
+										placed
+										labelledBy={`qm-${uid}-${part.id}`}
+										idBase={`qm-${uid}-${part.id}-source`}
+										contentAt={() => undefined}
+										onCommit={(v) => fill(part, editing, v)}
+										onCellKey={(e) => onFormKey(e, part)}
+										diagnostics={editing.wrong}
+									/>
+								</div>
+							{:else}
+								<textarea
+									class="qm-input qm-focus-ring qm-bib-source"
+									rows={Math.min(14, Math.max(3, part.text.split('\n').length))}
+									spellcheck="false"
+									autocapitalize="off"
+									dir="auto"
+									aria-label={name}
+									value={part.text}
+									oninput={(e) => {
+										coded.add(part.id);
+										edit(part, e.currentTarget.value);
+									}}
+									onblur={settle}></textarea>
+							{/if}
+						</div>
 					{/if}
 				</div>
-			</div>
-		{:else}
-			<div class="qm-bib-foot">
+			{/each}
+			{#if boxed}
+				<div class="qm-bib-box">
+					{@render sides(
+						`qm-${uid}-why`,
+						t.strings.refNew,
+						coding,
+						!coding || formable ? undefined : draft,
+						turn,
+						refused
+					)}
+					{#if !coding}<ObjectField
+							bind:this={formEl}
+							value={{ ...fields }}
+							properties={propertiesOf(fields, from?.was)}
+							flat
+							placed
+							idBase={`qm-${uid}-source`}
+							contentAt={() => undefined}
+							onCommit={(v) => {
+								fields = { ...NO_SOURCE, ...v };
+								wrong = [];
+							}}
+							onCellKey={onFieldKey}
+							diagnostics={wrong}
+						/>{:else}<textarea
+							bind:this={boxEl}
+							class="qm-input qm-focus-ring"
+							rows={works.length ? 4 : 10}
+							spellcheck="false"
+							autocapitalize="off"
+							dir="auto"
+							placeholder={t.strings.bibliographyGhost}
+							aria-label={t.strings.bibliographyGhost}
+							aria-describedby={note ? noteId : undefined}
+							aria-invalid={refused || undefined}
+							value={draft}
+							oninput={onBoxInput}
+							onkeydown={onBoxKey}></textarea>{/if}
+					<div class="qm-bib-foot">
+						{#if !coding || !blank(draft)}
+							<button
+								type="button"
+								class="qm-chip qm-focus-ring"
+								onclick={() => (coding ? take(draft, true) : addFields())}
+							>
+								{t.strings.arrayAdd}
+							</button>
+						{/if}
+						{#if coding}
+							<button type="button" class="qm-chip qm-focus-ring" onclick={() => fileEl?.click()}>
+								{t.strings.bibliographyFile}
+							</button>
+						{/if}
+						{#if works.length}
+							<button type="button" class="qm-chip qm-focus-ring" onclick={closeBox}>
+								{t.strings.bibliographyCancel}
+							</button>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		</div>
+		{#if !boxed}
+			<div class="qm-add-below">
 				<button
 					bind:this={addEl}
 					type="button"
-					class="qm-chip qm-focus-ring"
+					class="qm-chip qm-focus-ring qm-tap-floor"
 					aria-label={t.strings.arrayAddTo(label)}
 					onclick={openBox}>+ {t.strings.arrayAdd}</button
 				>
@@ -1069,7 +1072,7 @@
 		pointer-events: none;
 	}
 	.qm-bib-row + .qm-bib-row,
-	.qm-bib-row + :is(.qm-bib-foot, .qm-bib-box) {
+	.qm-bib-row + .qm-bib-box {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
 	}
 	.qm-bib-head {
@@ -1171,9 +1174,8 @@
 	.qm-bib-foot > button {
 		font-weight: var(--_qm-weight-mid);
 	}
-	.qm-tile > .qm-bib-foot {
-		margin-inline-start: 0;
-		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
+	.qm-bib-list > .qm-add-below {
+		margin-block-start: var(--_qm-space);
 	}
 	.qm-bib-note {
 		margin: 0;
@@ -1184,9 +1186,6 @@
 		color: var(--_qm-danger);
 	}
 	.qm-bib-note:not(:empty) {
-		padding-block-end: var(--_qm-space-2);
-	}
-	.qm-tile > .qm-bib-note {
-		padding-inline: var(--_qm-space-3);
+		padding-block: var(--_qm-space) var(--_qm-space-2);
 	}
 </style>

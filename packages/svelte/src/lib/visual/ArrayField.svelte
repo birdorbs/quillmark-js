@@ -6,12 +6,9 @@
  ({@link ProseValue}), `object` → a summary row that opens onto a subform, or a
  table's row where the array asks for one and the cells are short, a number, an enum, a
  boolean or a date → that type's own control, everything else → a text input. The add
- chip stands under the rows, where the row it adds lands, on the list's own edge rather
- than a row's text edge, so it reads as the list's and never as a line of the last row;
- an empty list holds it in the same place. Its words are a bare verb under the
- list's label; its accessible name adds the label, for a reader who reaches the chip by
- Tab without passing the label, and the chip draws that name where a list holds lists, one
- list's add standing over another's. {@link Field} skips its own label for array controls and hands this component the label track with it. An array declaring
+ chip stands below the rows' box, on the box's own edge (INVARIANTS §"A box holds
+ content, and the add stands below it"). Its words are a bare verb; its accessible name adds
+ the label, for a reader who reaches the chip by Tab without passing the label. {@link Field} skips its own label for array controls and hands this component the label track with it. An array declaring
  `max:` disables the chip at the cap and draws the count beside it from the last
  quarter of the cap: a disabled button takes no focus, so a `title` reaches neither a
  screen reader nor a touch user, and the count is the carrier; short of the cap's last
@@ -82,8 +79,8 @@
 
  An add after the last element, by the chip or by Enter, opens the same standing row
  there in a list of text or numbers and in a table, since a blank row prints: a line item
- of zeroes, a numbered heading over nothing. It commits once it holds something, its
- remove dismisses it, and it goes when the focus leaves the list. A row put in between two
+ of zeroes, a numbered heading over nothing. It commits once it holds something, stays
+ until its remove dismisses it, and takes the focus back from a further add. A row put in between two
  others commits as it opens, its place being what was asked for, and so does a record.
 
  A scalar element's row is its type's control, and the row's keys are that control's:
@@ -101,11 +98,6 @@
  whole array with the change in it, and a take writes only what the author declared.
  Removing the last row commits `[]`, the empty answer.
 -->
-<script module lang="ts">
-	/** Said to what a list draws: it stands inside a list's row. */
-	const IN_ROW = Symbol('qm.in-row');
-</script>
-
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { keycap, wording } from './strings.js';
@@ -115,7 +107,7 @@
 	// off-tree, so this component renders standalone too.
 	const t = wording();
 	const removed = saysRemoved();
-	import { getContext, onDestroy, setContext, tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import type { Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
 	import { emptyContent } from '../core/codec/index.js';
 	import { createLifespan } from '../core/teardown.js';
@@ -251,13 +243,6 @@
 	const table = $derived(layout === 'table' && control === 'object');
 	/** A list of text or figures stands as one box, its rows parted by the edge they share. */
 	const joined = $derived(control === 'prose' || control === 'number');
-	const inRow = getContext<boolean>(IN_ROW) ?? false;
-	setContext(IN_ROW, true);
-	const holdsList = (sub: QuillFieldSchema | undefined): boolean =>
-		Object.values(sub?.properties ?? {}).some((p) => p.type === 'array' || holdsList(p));
-	/** Whether this list's add can stand over another's: in a list's row, or holding a list in
-	 *  its own. Each then draws the list it adds to. */
-	const nested = $derived(inRow || holdsList(items));
 	const columns = $derived(Object.entries(items?.properties ?? {}));
 	/** A column's track. A cell that fills its width takes a share of what the field has
 	 *  spare, a control of one width (an enum, a date, a number) rests at its content,
@@ -744,47 +729,17 @@
 		adding = true;
 		void focusAfterFlush(standingId, column);
 	}
-	let listEl: HTMLElement | undefined = $state();
-	// The standing row an add opened goes once the focus has left the list, holding nothing. A
-	// press waits for its release, so what it lands on has not moved from under it, and a list
-	// opened off one of the row's cells holds the focus for the row. Undo takes the row back
-	// first, being the last thing asked for.
+	// Undo from the waiting row takes the row back first, being the last thing asked for.
 	$effect(() => {
 		const row = pending ? rowEls[standingId] : undefined;
-		if (!row) return;
-		const doc = row.ownerDocument;
-		let pressed = false;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const look = (): void => {
-			clearTimeout(timer);
-			timer = setTimeout(() => {
-				if (pressed || listEl?.contains(doc.activeElement)) return;
-				if (!row.querySelector('[aria-expanded="true"]')) adding = false;
-			});
-		};
-		const press = (): void => void (pressed = true);
-		const release = (): void => {
-			pressed = false;
-			look();
-		};
-		const heard: [string, () => void][] = [
-			['focusin', look],
-			['focusout', look],
-			['pointerdown', press],
-			['pointerup', release],
-			['pointercancel', release]
-		];
-		for (const [type, hear] of heard) doc.addEventListener(type, hear, true);
-		const answered = answerDraft(
-			row,
-			() => true,
-			() => remove(ids.length)
+		return (
+			row &&
+			answerDraft(
+				row,
+				() => true,
+				() => remove(ids.length)
+			)
 		);
-		return () => {
-			clearTimeout(timer);
-			for (const [type, hear] of heard) doc.removeEventListener(type, hear, true);
-			answered();
-		};
 	});
 	/** Remove element `k`. Focus lands on what took its place: the row below, the one above
 	 *  once the last has gone, and the add affordance once none is left. Clicking the remove
@@ -1249,7 +1204,6 @@
 </script>
 
 <div
-	bind:this={listEl}
 	class={['qm-array', { empty: ids.length === 0 }]}
 	role="group"
 	aria-labelledby={label != null ? labelId : undefined}
@@ -1262,7 +1216,7 @@
 			<span></span>
 		{/if}
 	</div>
-	<!-- One box: the rows, and the add under them as its last line. An empty list's one line to
+	<!-- One box: the rows, the add standing below it. An empty list's one line to
 	     type in is a field like any other and draws its own, a table's standing under its header
 	     in the box the rows will take, and where there is none to type in
 	     the add stands on the page, a box being where a value goes. -->
@@ -1585,36 +1539,29 @@
 					)}{/each}
 			</div>
 		{/if}
-		<div class={['qm-array-foot', { asked: onStanding }]}>
-			{@render addSlot(
-				nested ? t.strings.arrayAddTo(label ?? '') : t.strings.arrayAdd,
-				t.strings.arrayAddTo(label ?? '')
-			)}
-		</div>
 	</div>
+	{#if !onStanding}
+		<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
+		     announces nothing, and disabled is a promise that there is a state in which
+		     you could, so the count says which state. -->
+		<div class="qm-add-below">
+			<button
+				type="button"
+				class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
+				bind:this={addEl}
+				aria-label={t.strings.arrayAddTo(label ?? '')}
+				aria-describedby={counted ? countId : undefined}
+				disabled={atCap}
+				onclick={add}>+ {t.strings.arrayAdd}</button
+			>
+			{#if max != null && counted}
+				<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
+			{/if}
+		</div>
+	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} member />
 </div>
-
-{#snippet addSlot(words: string, name: string)}
-	<!-- The cap is drawn, not parked in a `title`: a disabled chip takes no focus and
-	     announces nothing, and disabled is a promise that there is a state in which
-	     you could, so the count says which state. -->
-	<span class="qm-array-add-slot">
-		<button
-			type="button"
-			class="qm-add-el qm-chip qm-focus-ring qm-tap-floor"
-			bind:this={addEl}
-			aria-label={name}
-			aria-describedby={counted ? countId : undefined}
-			disabled={atCap}
-			onclick={add}>{`+ ${words}`}</button
-		>
-		{#if max != null && counted}
-			<span class="qm-array-count" id={countId}>{t.strings.arrayCount(arr.length, max)}</span>
-		{/if}
-	</span>
-{/snippet}
 
 <!-- A member the review would add, drawn where it would stand as the row's own control holding
      the value, tinted and inert: a table's as a row of its cells under the same headers, a record
@@ -1762,11 +1709,6 @@
 		display: flex;
 		align-items: center;
 	}
-	.qm-array-add-slot {
-		display: inline-flex;
-		align-items: baseline;
-		gap: var(--_qm-space-2);
-	}
 	/* The count reads at the label rung: it is a fact about the field, stated beside the
 	 chip in the register the chip rests at, and never a value. */
 	.qm-array-count {
@@ -1777,23 +1719,6 @@
 	.qm-array-tile {
 		display: flex;
 		flex-direction: column;
-	}
-	/* The add is the box's last line, its `+` on the line the rows' text starts on, the chip's
-	   own inset taken back. An empty list that already draws a line to type in asks there,
-	   once. */
-	.qm-array-foot {
-		display: flex;
-		align-items: center;
-		min-height: var(--_qm-box-line);
-		padding-inline: calc(var(--_qm-space-3) - var(--_qm-space));
-	}
-	.qm-array-tile:not(.qm-tile) > .qm-array-foot {
-		min-height: 0;
-		padding-inline: 0;
-		margin-inline-start: calc(-1 * var(--_qm-space));
-	}
-	.qm-array-foot.asked {
-		display: none;
 	}
 	/* The elements, in a box of their own: the arrival wash blooms here rather than over
 	 the wrapper `Field` hands this component (`washBox`), which is the label's box too.
@@ -1841,10 +1766,8 @@
 	.qm-array-rows[data-default] :global(.qm-toggle[data-state='checked']) {
 		background: var(--_qm-accent-default);
 	}
-	/* A hairline parts one item from the next, and the last from the add: a table's rule, on
-	 every list, since an item that wraps to two lines is otherwise two items. */
-	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row,
-	.qm-tile > .qm-array-rows:not(.qm-array-table) + .qm-array-foot {
+	/* A hairline parts one item from the next: a table's rule, on every list, since an item that wraps to two lines is otherwise two items. */
+	.qm-tile > .qm-array-rows:not(.qm-array-table) > .qm-array-row + .qm-array-row {
 		border-block-start: var(--_qm-border-width) solid var(--_qm-well-edge);
 	}
 	/* A control that draws its own box stands in from the list's. */
@@ -2175,12 +2098,9 @@
 	 unscoped stylesheet in this package, and a box wearing that name takes the island's
 	 hairline whatever this block says. */
 	.qm-array-rows.qm-array-table {
-		padding-block: var(--_qm-space);
+		padding-block: var(--_qm-space) var(--_qm-ring-reach);
 		margin: var(--_qm-border-width);
-		border-radius: calc(var(--_qm-radius) - var(--_qm-border-width));
-		/* The add stands under the last rule, so nothing here meets the box's lower corners. */
-		border-end-start-radius: 0;
-		border-end-end-radius: 0;
+		border-radius: inherit;
 		overflow: clip;
 	}
 	.qm-array-table-scroller {
@@ -2212,8 +2132,7 @@
 	 controls is the row that reads as active. The tone is the whole row's, from the
 	 handle's track to the remove's: the slabs the cells scroll under are planes of the
 	 row (`--_slab`), so they take it with the row rather than standing out of it. The
-	 last row closes the table with the rule every row opens with, where an add stands under
-	 it; else the box's own edge closes it. A touch screen matches
+	 box's own edge closes the last row. A touch screen matches
 	 `:hover` on the row a scroll starts on, so there the focus alone says it. */
 	.qm-array-row.qm-array-table-row {
 		transition: background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
@@ -2223,6 +2142,10 @@
 		) {
 		--_slab: var(--_qm-surface-well);
 		background: var(--_qm-surface-well);
+	}
+	/* The last row's tone runs on to the box's edge, as its slabs do. */
+	.qm-array-row.qm-array-table-row:last-child:not(.carried) {
+		box-shadow: 0 var(--_qm-ring-reach) 0 var(--_slab);
 	}
 	/* The row takes the focus itself where a finger removed the last one, and shows nothing. */
 	.qm-array-row.standing:focus {
@@ -2241,18 +2164,6 @@
 			--_slab: var(--_qm-surface-well);
 			background: var(--_qm-surface-well);
 		}
-	}
-	.qm-array-tile:has(> .qm-array-foot:not(.asked))
-		.qm-array-table-row:last-child
-		> :global(.qm-object-bare)::after {
-		content: '';
-		position: absolute;
-		z-index: 2;
-		inset-inline: 0 calc(-1 * (var(--_qm-space) + var(--_qm-tap-min)));
-		inset-block-end: calc(-0.5 * (var(--_qm-space) + var(--_qm-border-width)));
-		height: var(--_qm-border-width);
-		background: var(--_qm-well-edge);
-		pointer-events: none;
 	}
 	/* A cell's own chrome waits for its row (INVARIANTS §"A field's own chrome waits for
 	 the field"): a picker's chevron and the remove's glyph arrive with the pointer or the
@@ -2473,26 +2384,5 @@
 	.qm-array-table-row > .qm-row-handle::after,
 	.qm-array-table-head-start::after {
 		inset-inline-end: 100%;
-	}
-	/* The label line's own type: size, weight and leading are `.qm-field-label`'s, so
-	 the two read as one register. Inner radius: the chip family is the card's, and this
-	 box is a line of type. The chip's tap floor is given back (`.qm-tap-floor`),
-	 and the padding with it, so the drawn box is the line and the target is the floor.
-	 It is words, so it rests at the label ink in full, where the glyph controls beside a
-	 row rest at the rest rung: a text control's floor is WCAG 1.4.3's 4.5:1, which the
-	 rest rung over the label ink does not clear. At the cap it rests at the family's
-	 disabled rung and the count beside it says why. */
-	.qm-add-el {
-		padding: 0 var(--_qm-space);
-		font-weight: var(--_qm-weight-mid);
-		line-height: var(--_qm-leading-tight);
-		border-radius: var(--_qm-radius-inner);
-		transition:
-			opacity var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse),
-			color var(--_qm-duration-fast) var(--_qm-ease-reverse);
-	}
-	.qm-add-el:disabled {
-		opacity: var(--_qm-opacity-idle);
 	}
 </style>
