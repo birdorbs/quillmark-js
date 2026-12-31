@@ -615,9 +615,10 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	tipsNext: 'Next tip',
 	tipsDismiss: 'Dismiss tips',
 	tipsPosition: (index, count) => `Tip ${index} of ${count}`,
-	unknownKind: () => "This format has no card like this. It won't print, but its text is kept.",
+	unknownKind: () =>
+		"This template doesn't have this section. It won't print, but nothing is lost.",
 	retypeLabel: 'Change to',
-	retypePlaceholder: 'Choose a type…',
+	retypePlaceholder: 'Choose a section…',
 	bodyLabel: 'Body',
 	bodyGhost: 'Write…',
 	bodyPlaceholder: () => undefined
