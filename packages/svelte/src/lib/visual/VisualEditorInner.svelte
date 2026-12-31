@@ -96,6 +96,7 @@
 		membersOf,
 		onField,
 		reviewText,
+		shownAs,
 		valueIn,
 		valueInserting,
 		valueWith,
@@ -121,9 +122,15 @@
 	import type { CardKind, KindCut, SectionCut } from '../core/codec/index.js';
 	import {
 		IdSeq,
+		baseType,
 		controlKind,
 		isContainer,
+		matrixHeld,
+		matrixPrinted,
+		optionalCell,
+		own,
 		schemaAt,
+		VARIANT_DISCRIMINANT,
 		cardSections,
 		kindTitle,
 		documentValues,
@@ -950,6 +957,29 @@
 			const card =
 				key.card === undefined ? model.document : model.cards[cardIndexOf(key.card as CardId)];
 			return card?.values[key.field];
+		},
+		shown(path, steps, value, unset) {
+			const addr = nearestAddrForFieldPath(path);
+			const field = addr && declaredField(addr);
+			if (!field) return undefined;
+			const head = steps.slice(0, -1);
+			const over = schemaAt(field, head);
+			const holder = valueIn(value, head);
+			const last = steps.at(-1);
+			if (over && typeof last === 'string' && controlKind(over) === 'matrix')
+				return matrixHeld(own(matrixPrinted(holder, over), last));
+			const picks = last === VARIANT_DISCRIMINANT;
+			const at = picks ? over : schemaAt(field, steps);
+			const held =
+				(picks && typeof holder === 'string' ? holder : valueIn(value, steps)) ??
+				unset ??
+				at?.default ??
+				(at && baseType(at) === 'boolean' && !optionalCell(at) ? false : undefined);
+			return shownAs(at, held, {
+				on: merged.reviewOn,
+				off: merged.reviewOff,
+				today: merged.dateToday
+			});
 		},
 		leafFor: proseKeyFor,
 		layout: () => [cardLayout(model.document), ...model.cards.map(cardLayout)],
@@ -3127,6 +3157,7 @@
 		note={reviewing.lit === undefined
 			? undefined
 			: reviewing.items.find((i) => i.id === reviewing.lit)?.note}
+		was={reviewing.lit === undefined ? undefined : reviewing.unshown.get(reviewing.lit)}
 		onAnswer={answerCurrent}
 	/>
 	<div class="qm-visually-hidden" role="status">{reviewPlace}</div>

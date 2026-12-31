@@ -5,9 +5,10 @@
 // A proposal carries what it would write, so taking it is the editor's own edit, down the lane a
 // reader's edit takes: what lands is what was drawn, `onChange` reports it, and the reader's undo
 // takes it back.
-import type { Card, Content, PathStep } from '@quillmark/wasm';
+import type { Card, Content, PathStep, QuillFieldSchema } from '@quillmark/wasm';
 import type { DocPath, Landing } from '../core/address.js';
 import { asContent, type BlockPlace, type ReviewAction } from '../core/codec/index.js';
+import { baseType, controlKind, humanize, renderedBoolean } from './structure.js';
 
 /**
  * One proposal. `id` is the host's, unique in the list, and is what every event names.
@@ -347,6 +348,53 @@ export function reviewText(value: unknown, words: { on: string; off: string }): 
 		.filter(([, v]) => v)
 		.map(([key, v]) => `${key}: ${v}`)
 		.join('; ');
+}
+
+/**
+ * A value as the control of `schema` shows it: a choice by its title, a date in the date field's
+ * figures, a switch by its state, a list by its members, anything else by its words. `''` for
+ * nothing, and `undefined` for a bibliography, whose stored text no reader knows it by.
+ */
+export function shownAs(
+	schema: QuillFieldSchema | undefined,
+	value: unknown,
+	words: { on: string; off: string; today: string }
+): string | boolean | undefined {
+	switch (schema && controlKind(schema)) {
+		case 'bibliography':
+			return undefined;
+		case 'boolean':
+			return renderedBoolean(value) ?? '';
+		case 'enum':
+		case 'variant':
+			if (value != null && typeof value === 'object') break;
+			return value ? humanize(String(value)) : (schema!.ui?.blank_title ?? '');
+		case 'date':
+			return value === 'today'
+				? words.today
+				: dateShown(String(value ?? ''), baseType(schema!) === 'datetime');
+		case 'array':
+			if (!Array.isArray(value)) break;
+			return value
+				.map((v) => reviewText(shownAs(schema!.items, v, words), words))
+				.filter(Boolean)
+				.join(', ');
+	}
+	return reviewText(value, words);
+}
+
+/** A stored date in the figures of the date field, whose language is the primitive's English;
+ *  one it cannot read, as stored. */
+function dateShown(stored: string, timed: boolean): string {
+	const at = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(stored);
+	if (!at) return stored;
+	const [year, month, day, hour = 0, minute = 0] = at.slice(1).map((n) => Number(n ?? 0));
+	return new Intl.DateTimeFormat('en', {
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		...(timed && { hour: '2-digit', minute: '2-digit' })
+	}).format(new Date(year, month - 1, day, hour, minute));
 }
 
 /** A proposal a leaf of words draws over its own value: what it would write, and the value its

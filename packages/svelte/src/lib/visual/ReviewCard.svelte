@@ -1,8 +1,9 @@
 <!--
  The answer card: one floating surface on the current change of a review, and the one place a
  change is answered by pointer. A quiet Dismiss and a primary Accept with its key, a note
- where the reader's own writing meets the change, and above them the line the proposal's writer
- gave for it, cut to one line. The change itself is drawn where it
+ where the reader's own writing meets the change, and above them what the place holds now, where
+ its control shows the proposed value alone, and the line the proposal's writer
+ gave for it, each cut to one line. The change itself is drawn where it
  stands, so the card is the same two answers on every change. It carries no position: the count
  is the host's bar's.
 
@@ -51,16 +52,19 @@
 		hidden: boolean;
 		/** The reader's own writing meets the change. */
 		outdated: boolean;
+		/** What the place holds now, where the control over it shows the proposed value alone. */
+		was?: string | boolean;
 		/** Why, as the proposal's writer says it. */
 		note?: string;
 		/** The answer key whose press only brought the card, whose hint says to press it again. */
 		asked?: 'accept' | 'dismiss';
 		onAnswer(action: 'accept' | 'dismiss'): void;
 	}
-	let { id, root, inset, hidden, outdated, note, asked, onAnswer }: Props = $props();
-	const noteId = $props.id();
+	let { id, root, inset, hidden, outdated, was, note, asked, onAnswer }: Props = $props();
+	const uid = $props.id();
 
 	const t = wording();
+	const old = $derived(was === undefined ? undefined : t.strings.reviewWas(was));
 
 	let el = $state<HTMLElement | undefined>();
 	let top = $state(0);
@@ -324,7 +328,7 @@
 	style:left="{left}px"
 	role="group"
 	aria-label={t.strings.reviewProposal}
-	aria-describedby={note ? noteId : undefined}
+	aria-describedby={[old && `${uid}-was`, note && uid].filter(Boolean).join(' ') || undefined}
 	aria-hidden={!shown}
 	inert={!shown}
 	onmousedown={(e) => e.preventDefault()}
@@ -334,7 +338,8 @@
 		else if (!riding) from = undefined;
 	}}
 >
-	{#if note}<p id={noteId} class="qm-review-card-reason" title={note}>{note}</p>{/if}
+	{#if old}<p id="{uid}-was" class="qm-review-card-was" title={old}>{old}</p>{/if}
+	{#if note}<p id={uid} class="qm-review-card-reason" title={note}>{note}</p>{/if}
 	<div class="qm-review-card-answers">
 		{#if outdated}<span class="qm-review-card-note">{t.strings.reviewOutdated}</span>{/if}
 		<button
@@ -451,6 +456,7 @@
 		justify-content: flex-end;
 		gap: var(--_qm-space-half);
 	}
+	.qm-review-card-was,
 	.qm-review-card-reason {
 		max-width: min(24rem, calc(100vw - 4 * var(--_qm-space-2)));
 		margin: 0;
@@ -458,7 +464,9 @@
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-		color: var(--_qm-ink);
+	}
+	.qm-review-card-reason {
+		color: var(--_qm-ink-label);
 	}
 	.qm-review-card-note {
 		padding-inline: var(--_qm-space-2);

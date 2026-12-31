@@ -101,6 +101,9 @@ export interface VisualStrings
 	/** A control under a proposal, described to assistive tech beside its name: the value it
 	 *  shows is the proposed one, and `current` the value the field holds now. */
 	reviewCurrently: (current: string) => string;
+	/** The same on the answer card, of a control that shows the proposed value alone: `Was
+	 *  02/16/2026`. A switch or a tick is `true` or `false`, and `''` is nothing. */
+	reviewWas: (was: string | boolean) => string;
 	/** A switch's two values, as a row words them. */
 	reviewOn: string;
 	reviewOff: string;
@@ -486,6 +489,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	reviewEmpty: 'Empty',
 	reviewNewItem: 'New item',
 	reviewCurrently: (current) => `Proposed change, currently ${current}`,
+	reviewWas: (was) => `Was ${was === '' ? 'empty' : was === true ? 'on' : was || 'off'}`,
 	reviewOn: 'On',
 	reviewOff: 'Off',
 	undoRemoved: (what) => `${what} removed`,

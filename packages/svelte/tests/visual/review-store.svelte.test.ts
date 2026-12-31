@@ -34,6 +34,7 @@ function store(
 		exact: () => true,
 		leafFor: (path) => path,
 		valueAt: () => undefined,
+		shown: () => undefined,
 		nested: () => undefined,
 		layout: () => [
 			{ key: 'document', leaves: [{ key: 'document.title' }, { key: 'document.body' }] }

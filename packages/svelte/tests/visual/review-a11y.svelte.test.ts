@@ -37,11 +37,11 @@ describe('a control under a proposal', () => {
 		await settle();
 		const select = trigger(openField(r.target, documentCard, 'accent'));
 		expect(select.textContent?.trim()).toBe(humanize('slate'));
-		expect(description(select)).toContain(words.reviewCurrently('rust'));
+		expect(description(select)).toContain(words.reviewCurrently(humanize('rust')));
 		r.editor.answerReview(['accent'], 'dismiss');
 		await settle();
 		expect(description(trigger(openField(r.target, documentCard, 'accent')))).not.toContain(
-			words.reviewCurrently('rust')
+			words.reviewCurrently(humanize('rust'))
 		);
 	});
 });

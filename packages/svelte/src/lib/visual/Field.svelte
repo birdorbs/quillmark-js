@@ -639,10 +639,7 @@
 			<ReviewRows entries={nestedReview} />
 		{/if}
 		{#if proposed && !worded}
-			<ReviewProposal
-				item={proposed}
-				current={value ?? ghost ?? (field.control === 'boolean' ? false : undefined)}
-			/>
+			<ReviewProposal item={proposed} current={value ?? ghost} />
 		{/if}
 		{#if scalar && !pill}
 			<DiagnosticList {diagnostics} />
