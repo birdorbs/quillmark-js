@@ -25,10 +25,11 @@
 - **The arrow over a table wider than its box scrolls it**, on to the columns past the edge and back from the last one.
 - **The hint on an empty line opens the menu it names.** A press on "Type / to insert" does what typing `/` does, and shutting the menu leaves no `/` behind. On a touch screen it reads "+ Insert". What is typed after the press narrows the menu, and stays as text where it names nothing. A host's `slashHint: ''` still draws none.
 - **The format bar makes headings.** Its first control says whether the selected lines are Text, a Heading or a Subheading, and sets them.
-- **Strings to translate:** `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
+- **Strings to translate:** `groupEmpty`, `slashHintTouch`, `formatStyle`, `formatText`, `formatStyleMixed`, `formatHeadingLevel`, `formatMore`, `addCardHere`, `addCardTyped`, `diagNumberExtra`, `diagNoSuchDate`, `diagNoTime`, `dateTimeHint`, `enumChoose`, `fieldResetTo`, `undoQuoted`, `arrayMove`, `tableMore`, `tableBack`, `tableDeleteRow`, `tableDeleteColumn`, `tableDelete`, `linkRefused`, `reviewWas` and `reviewReplaces`. `addCard` is always given a kind.
 
 ### Changed
 
+- **A closed section's name says whether anything is in it.** It is gray while nothing in the section is filled in and black once something is, and a screen reader hears "empty". A default that prints counts as filled, and a switch counts while it is on.
 - **The format bar is shorter.** It holds the style menu, Bold, Italic, Underline and Link. Strikethrough, Code, the two lists and the font are in a second row that its **⋯** button shows, and the button is tinted while the selection carries one of them.
 - **On an iPhone or iPad, the format bar no longer comes up over selected text**, where it met the system's own menu. Bold, italic and underline are in that menu under Format. ⌘K and Alt-F10 still raise the bar from a keyboard.
 - **A heading, a figure or an equation pasted into another card leaves its label behind** while the one it was copied from stands. One that was cut or dragged there keeps it.

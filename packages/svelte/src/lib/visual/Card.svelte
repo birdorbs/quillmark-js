@@ -17,6 +17,7 @@
 	import type { LeafRegistry } from './leaves.js';
 	import type { CardModel, FieldModel, FieldSpan, RunTail } from './structure.js';
 	import {
+		filled,
 		placeFields,
 		humanize,
 		initialExpandedGroup,
@@ -342,10 +343,12 @@
 									!isOpen && section.fields.some((f) => ops.diagFor(f.name)?.length)}
 								{@const reviewed =
 									!isOpen && section.fields.some((f) => reviewing.marks(ops.leafKey(f.name)))}
+								{@const blank =
+									!isOpen && !section.fields.some((f) => filled(f.schema, card.values[f.name]))}
 								{@const panelId = ops.panelId(group)}
 								{@const headIds = section.head ? ops.domIds(section.head.name) : undefined}
 								{@const headHint = section.head?.description}
-								<div class={['qm-group', { 'qm-open': isOpen }]}>
+								<div class={['qm-group', { 'qm-open': isOpen, 'qm-blank': blank }]}>
 									<!-- A panel's object, or an object alone in its section, is named by the
 								     header, which takes its label id and parks its description: the field
 								     draws no label of its own to say the section's name twice. -->
@@ -361,6 +364,7 @@
 											onclick={(e) => toggleGroup(group, e)}
 										>
 											{section.label}
+											{#if blank}<span class="qm-visually-hidden">{t.strings.groupEmpty}</span>{/if}
 											{#if flagged}
 												<!-- A closed panel draws none of its fields, so what they would say is
 												     marked on the header that opens them. -->
@@ -783,13 +787,17 @@
 			color var(--_qm-duration-fast) var(--_qm-ease-reverse),
 			background-color var(--_qm-duration-fast) var(--_qm-ease-reverse);
 	}
-	.qm-group:not(.qm-open) .qm-group-header {
-		color: var(--_qm-ink-default);
+	.qm-group-header {
+		color: var(--_qm-ink);
+	}
+	/* Nothing under it is filled in. Under the pointer the fill alone changes, since the ink would
+	 say it is. */
+	.qm-group.qm-blank .qm-group-header {
+		color: var(--_qm-ink-label);
 	}
 	@media (hover: hover) {
 		.qm-group:not(.qm-open) .qm-group-header:hover {
 			background: var(--_qm-surface-hover);
-			color: var(--_qm-ink);
 		}
 	}
 	/* The header row: the press target, and beside it the guidance marker a headed
@@ -814,7 +822,6 @@
 	/* The outline goes and comes at once, and keeps its width so the name holds still. */
 	.qm-group.qm-open .qm-group-header {
 		border-color: transparent;
-		color: var(--_qm-ink);
 	}
 	.qm-group-panel {
 		display: grid;

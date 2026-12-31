@@ -3,6 +3,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { cut } from '../helpers/fixtures.js';
+import { DEFAULT_VISUAL_STRINGS } from '$lib/visual/strings.js';
 import { mountEditor, settle, unmountAll } from '../helpers/surface.svelte.js';
 
 const q = cut(['title', 'contact'], ['credits']);
@@ -54,6 +55,28 @@ describe('a card grouped by top-level objects', () => {
 		const control = list.parentElement!.querySelector<HTMLElement>('[aria-invalid="true"]')!;
 		expect(control.getAttribute('aria-errormessage')).toBe(list.id);
 		expect(control.getAttribute('aria-describedby')?.split(' ')).toContain(list.id);
+	});
+
+	it('says a closed panel is empty, until something in it is filled in', () => {
+		const said = (value: unknown) => {
+			const doc = q.seedDocument();
+			const at = doc.cards.findIndex((c) => c.kind === 'credits');
+			doc.unchecked.storeField({ card: at, field: 'publisher' }, value);
+			const { target } = mountEditor(q, doc);
+			const card = target.querySelectorAll<HTMLElement>('.qm-card')[at + 1];
+			const header = panel(card, 'Publisher').querySelector<HTMLButtonElement>('.qm-group-header')!;
+			const says = () => header.textContent!.includes(DEFAULT_VISUAL_STRINGS.groupEmpty);
+			// The one section open at the mount: shut, it says what its fields no longer show.
+			expect(header.getAttribute('aria-expanded')).toBe('true');
+			expect(says()).toBe(false);
+			header.click();
+			flushSync();
+			const shut = says();
+			unmountAll();
+			return shut;
+		};
+		expect(said({})).toBe(true);
+		expect(said({ name: 'Birdorbs' })).toBe(false);
 	});
 
 	it('opens a closed panel for a landing on a property inside it', async () => {

@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import type { QuillFieldSchema } from '@quillmark/wasm';
 import {
 	fieldModels,
+	filled,
 	groupOrder,
 	groupLabel,
 	groupSections,
@@ -64,6 +65,30 @@ describe('placeFields', () => {
 			['e', 'cell'],
 			['f', 'full']
 		]);
+	});
+});
+
+describe('filled', () => {
+	const party = f({ type: 'object', properties: { name: f({}), paid: f({ type: 'boolean' }) } });
+	const works = f({ type: 'matrix', members: { one: 'One' } });
+	const kinds = f({ type: 'enum', values: ['a'], variants: { a: { note: f({}) } } });
+	it.each<[string, QuillFieldSchema, unknown, boolean]>([
+		['nothing', party, undefined, false],
+		['a cell of blanks', party, { name: '  ' }, false],
+		['a cell of words', party, { name: declaredContent('Birdorbs', false) }, true],
+		['a switch that is off', party, { paid: false }, false],
+		['a switch that is on', party, { paid: true }, true],
+		['a zero', f({ type: 'number' }), 0, true],
+		['a default that prints', f({ default: 'Net 30' }), undefined, true],
+		['a default written over with nothing', f({ default: 'Net 30' }), '', false],
+		['a list of blank rows', f({ type: 'array', items: party }), [{}, { name: '' }], false],
+		['a list with one row filled', f({ type: 'array', items: party }), [{}, { name: 'B' }], true],
+		['a tick', works, { one: true }, true],
+		['no tick', works, {}, false],
+		['a choice', kinds, { value: 'a' }, true],
+		['no choice', kinds, { note: 'left over' }, false]
+	])('%s', (_, schema, value, says) => {
+		expect(filled(schema, value)).toBe(says);
 	});
 });
 

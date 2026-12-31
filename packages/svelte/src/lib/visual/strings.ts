@@ -78,6 +78,9 @@ export interface VisualStrings
 	 *  inside holds a diagnostic: the leading separator is part of the wording. */
 	groupFlagged: string;
 
+	/** The same header where nothing inside is filled in, which its ink says to a reader who sees it. */
+	groupEmpty: string;
+
 	/** The same header where a field inside holds an item of review. */
 	groupReviewed: string;
 
@@ -517,6 +520,7 @@ export const DEFAULT_VISUAL_STRINGS: VisualStrings = {
 	documentTitle: 'Document title',
 	cardAction: (action, card) => `${action}, ${card}`,
 	groupFlagged: ', has an issue',
+	groupEmpty: ', empty',
 	groupReviewed: ', has changes to review',
 	reviewAccept: 'Accept',
 	reviewDismiss: 'Dismiss',
