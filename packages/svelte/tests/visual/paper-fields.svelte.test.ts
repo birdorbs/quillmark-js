@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A paper's fields past its body: an array of `richtext` rows, each holding its equations and its
-// references through an edit, a split and a join, and its bibliography, a pill that opens a dialog.
+// references through an edit, a split and a join, and its bibliography, a button that opens a dialog.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { tick } from 'svelte';
 import { Selection } from 'prosemirror-state';
@@ -89,7 +89,7 @@ describe('a bibliography', () => {
 	const file = (name: string, text: string) =>
 		Object.assign(new File([text], name), { text: () => Promise.resolve(text) });
 
-	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-pill')!;
+	const line = (scope: HTMLElement) => scope.querySelector<HTMLButtonElement>('.qm-bib-button')!;
 
 	function open(source?: string) {
 		const doc = load('One');

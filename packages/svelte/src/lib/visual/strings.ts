@@ -307,7 +307,7 @@ export interface VisualStrings
 	bibliographyCite: string;
 	/** The button that closes the box. */
 	bibliographyCancel: string;
-	/** What the bibliography is called: its pill, and the heading of the dialog it opens. */
+	/** What the bibliography is called: its button, and the heading of the dialog it opens. */
 	bibliographyLabel: string;
 	/** The button that closes the dialog. */
 	bibliographyDone: string;

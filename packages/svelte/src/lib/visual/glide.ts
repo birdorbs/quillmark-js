@@ -55,9 +55,10 @@ function read(root: HTMLElement): Layout {
 		if (!(group instanceof HTMLElement)) continue;
 		const head = group.querySelector<HTMLElement>(':scope > .qm-group-head');
 		const panel = group.querySelector<HTMLElement>(':scope > .qm-group-panel');
+		// The bibliography's button stands in the row with no section to open, and rides as a header.
+		layout.heads.set(head ?? group, spot(head ?? group));
 		if (!head || !panel) continue;
 		layout.groups.set(group, spot(group));
-		layout.heads.set(head, spot(head));
 		layout.panels.set(panel, spot(panel));
 	}
 	return layout;
