@@ -119,6 +119,18 @@
 		inset 0 0 0 var(--_qm-vertical-width) var(--_qm-well-edge-active),
 		var(--_qm-rise);
 }
+/* A record's cell that takes several lines stands two tall, as a field does (`ProseField`). A
+ cell of a table and a row of a list are lines, and stand at one. */
+:where(
+	.qm-object:not(.qm-object-bare)
+		> .qm-object-grid
+		> .qm-object-prop
+		> .qm-prop-stack
+		> .qm-control-box
+		> .ProseMirror[aria-multiline='true']
+) {
+	min-height: calc(2em * var(--_qm-leading-body));
+}
 /* A field of many parts, raised as one box: a list, a table, a matrix. Its label stands
  over it, its parts are lines inside it, and a control inside it that draws a box of its
  own draws the edge alone. */

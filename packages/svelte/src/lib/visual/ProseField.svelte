@@ -345,6 +345,11 @@
 	.qm-prose-block :global(.ProseMirror) {
 		min-height: calc(1em * var(--_qm-leading-body));
 	}
+	/* A box stands two lines tall from the start: one line's height says one line is what
+	 it takes, and Enter is never tried. A record's cell holds the same (`controls.css`). */
+	.qm-prose-block.qm-control-box > :global(.ProseMirror) {
+		min-height: calc(2em * var(--_qm-leading-body));
+	}
 	/* Paper, and the withheld box is what says so. Not `block` alone: `shape` is the
 	 quill's to declare, so a schema spelling it on a richtext field puts a block leaf in
 	 a field row, where this rung would break the height agreement above. */
