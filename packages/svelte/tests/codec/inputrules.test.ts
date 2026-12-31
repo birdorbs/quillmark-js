@@ -25,13 +25,14 @@ function mountView(): EditorView {
 // line start, and with a char typed after the closing delimiter.
 describe('mark input rules fire with exact positions', () => {
 	it.each([
-		['e*e*', 'doc(paragraph("e", em("e")))'],
+		['.*.*', 'doc(paragraph(".", em(".")))'],
 		['a **b**', 'doc(paragraph("a ", strong("b")))'],
 		['x ~~y~~', 'doc(paragraph("x ", strike("y")))'],
 		['x `y`', 'doc(paragraph("x ", code("y")))'],
 		['a *b* c', 'doc(paragraph("a ", em("b"), " c"))'],
 		['a _em_', 'doc(paragraph("a ", em("em")))'],
 		['dunder__init__', 'doc(paragraph("dunder__init__"))'],
+		['10*20*30', 'doc(paragraph("10*20*30"))'],
 		['2 * 3 * 4', 'doc(paragraph("2 * 3 * 4"))'],
 		['a ~~ b ~~', 'doc(paragraph("a ~~ b ~~"))'],
 		['a *b c*', 'doc(paragraph("a ", em("b c")))']

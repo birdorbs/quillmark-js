@@ -64,7 +64,7 @@ import {
  * before the caret, wrap capture group 1 in `markType` and drop the delimiters.
  * `delimLen` is the delimiter length (opening == closing for every rule here).
  * `match[0]` anatomy is `prefix? open captured close`: the em rule's
- * `(?:^|[^*])` guard consumes one non-delimiter prefix char into the match, so
+ * `(?:^|[^\w*])` guard consumes one non-delimiter prefix char into the match, so
  * positions are derived from the known delimiter/capture lengths, never from
  * `indexOf` (which both deletes that prefix char and mis-anchors when it
  * happens to equal the captured text). `[start, end)` spans `match[0]` minus
@@ -259,10 +259,11 @@ function markdownInputRules(schema: Schema): InputRule[] {
 	// Inline marks. Capture between matching delimiters, none beside whitespace on its inner
 	// side, which markdown reads as the character: `2 * 3 * 4` is a sum. Built only where the
 	// schema has the mark: the inline schema omits them, and a `text` one declares none
-	// at all. An underscore pair opens only past a word, so `snake_case_name` stays text.
+	// at all. An underscore pair, or a single asterisk's, opens only past a word, so
+	// `snake_case_name` and `10*20*30` stay text.
 	if (m.strong) rules.push(markInputRule(/\*\*(?!\s)([^*]*[^*\s])\*\*$/, m.strong, 2));
 	if (m.strong) rules.push(markInputRule(/(?:^|[^\w])__(?!\s)([^_]*[^_\s])__$/, m.strong, 2));
-	if (m.em) rules.push(markInputRule(/(?:^|[^*])\*(?!\s)([^*]*[^*\s])\*$/, m.em, 1));
+	if (m.em) rules.push(markInputRule(/(?:^|[^\w*])\*(?!\s)([^*]*[^*\s])\*$/, m.em, 1));
 	if (m.em) rules.push(markInputRule(/(?:^|[^\w])_(?!\s)([^_]*[^_\s])_$/, m.em, 1));
 	if (m.strike) rules.push(markInputRule(/~~(?!\s)([^~]*[^~\s])~~$/, m.strike, 2));
 	if (m.code) rules.push(markInputRule(/`([^`]+)`$/, m.code, 1));
