@@ -1557,10 +1557,6 @@
 						? `No quill “${swapped.asked}” is here, so version ${swapped.opened} is open.`
 						: `Opened in the newest version, ${swapped.opened}.`}</span
 				>
-			{:else if picked && loose.includes(picked.name)}
-				<span class={['qm-status loose', { shown: shown === 2 }]} data-testid="loose"
-					>Not saved. Download to keep it.</span
-				>
 			{:else if repacked && open && open.carry.how !== 'seeded' && open.carry.how !== 'example'}
 				<!-- An open session says so by painting the page, so the only word here is
 				     what a repack did to the document that was already in hand. -->
@@ -2039,17 +2035,6 @@
 		min-width: 0;
 	}
 
-	/* It stands while the reader works, so the site's name and then it give way before the
-	   title does. */
-	.titled:has(+ .state > .loose) {
-		flex-shrink: 0;
-		max-inline-size: 40%;
-	}
-
-	.loose {
-		text-wrap: balance;
-	}
-
 	.whose {
 		display: none;
 	}
@@ -2352,14 +2337,8 @@
 			font-size: var(--qmh-text-title);
 		}
 
-		/* It stands from the first edit on, so it stands under the head only over the page, beside
-		   the Download there: over the form it would push down the field being typed in. */
-		.loose:not(.shown) {
-			display: none;
-		}
-
 		/* Out of the grid, so it takes no row, and still a region a reader hears fill. */
-		.state:is(:empty, :has(> .loose:not(.shown))) {
+		.state:empty {
 			position: absolute;
 		}
 
