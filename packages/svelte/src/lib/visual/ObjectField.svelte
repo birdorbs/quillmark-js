@@ -122,6 +122,8 @@
 		/** Raw keydown off a text or prose cell, for a row whose own keys run through its
 		 * cells: the table's Enter and Backspace ({@link ArrayField}). */
 		onCellKey?: (e: KeyboardEvent, key: string) => void;
+		/** Enter settled a number cell, whose own keydown never leaves it. */
+		onCellEnter?: (key: string) => void;
 		/** The diagnostics routed into this subform, each with its steps still to walk:
 		 * one naming a property draws under that property's control, and one naming
 		 * nothing this subform holds draws at its foot (`diagnostics.ts`). */
@@ -150,6 +152,7 @@
 		flat = false,
 		placed = false,
 		onCellKey,
+		onCellEnter,
 		diagnostics,
 		optionAllowed,
 		enumDisallowed,
@@ -392,7 +395,10 @@
 				<!-- The control and its diagnostics share the control's track, as `Field`'s stack
 				     does: the property's subgrid holds two tracks, so a third child would land on
 				     the control. -->
-				<div class="qm-prop-stack">
+				<div
+					class="qm-prop-stack"
+					data-refused={bare && own?.some((d) => d.severity === 'error') ? '' : undefined}
+				>
 					{#if kind === 'enum'}
 						<EnumField
 							label={named}
@@ -421,6 +427,7 @@
 							fallback={textDefault(sub)}
 							placeholder={ghostOf(key, sub)}
 							onCommit={(v) => commitProp(key, v)}
+							onEnter={onCellEnter ? () => onCellEnter(key) : undefined}
 						/>
 					{:else if kind === 'boolean'}
 						<BooleanField
@@ -568,7 +575,7 @@
 							onCommit={(v) => commitProp(key, v)}
 						/>
 					{/if}
-					<DiagnosticList diagnostics={own} />
+					{#if !bare}<DiagnosticList diagnostics={own} />{/if}
 					{#if !handsDown}
 						<ReviewRows
 							entries={worded ? reviewHere?.filter((e) => !ownItems.includes(e.item)) : reviewHere}
@@ -578,6 +585,17 @@
 			</div>
 		{/each}
 	</div>
+	{#if bare}
+		<!-- A column is too narrow for a sentence, so what is wrong with a cell runs under its
+		     row, the cell keeping the mark. -->
+		{#each entries as [key, sub] (key)}
+			<DiagnosticList
+				diagnostics={routed.below.get(key)?.map((d) => d.diagnostic)}
+				cellOf={() => fieldTitle(key, sub)}
+				stackOf={() => propCells().find((cell) => cell.dataset.qmProp === key)}
+			/>
+		{/each}
+	{/if}
 	<DiagnosticList diagnostics={foot} />
 	<ReviewRows entries={reviewFoot} />
 </div>
@@ -806,16 +824,17 @@
 	.qm-object-bare .qm-object-prop.figure :global(.qm-number-review) {
 		justify-content: flex-end;
 	}
-	/* A refused cell's message wraps in its column and takes no part in the column's width, so
-	   the table stands as it did and the row's other cells stay in view. */
-	.qm-object-bare .qm-prop-stack > :global(.qm-diag-list) {
-		width: 0;
-		min-width: 100%;
-		overflow-wrap: anywhere;
-	}
-	/* What the row could not hand down stands across it: a diagnostic in the first
-	   column alone would read as that column's. */
+	/* A row's messages stand across it, at the width of the table in view, and take no part in
+	   its columns' widths. */
 	.qm-object-bare > :global(.qm-diag-list) {
 		grid-column: 1 / -1;
+		position: sticky;
+		inset-inline-start: 0;
+		width: 0;
+		min-width: min(100%, 100cqi);
+		box-sizing: border-box;
+		padding: var(--_qm-inset-control);
+		padding-block-start: 0;
+		overflow-wrap: anywhere;
 	}
 </style>

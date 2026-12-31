@@ -66,8 +66,12 @@
  button before `click` fires, blurring the editor and collapsing the
  selection the command is supposed to act on.
 
+ A caret in a link raises the surface over the link instead, holding its address, which
+ opens it, and buttons to edit and remove it: the address is nowhere else on the page. The
+ prompt and the commands are the Link button's, acting on the whole link (`linkRange`).
+
  Where the system formats a selection itself (`formatsNatively`), its menu stands over the
- selection and this surface rises for its keys alone.
+ selection and this surface rises for its keys and a link alone.
 
  The keyboard's way in. Alt-F10 over a selection raises the surface at once and puts
  the focus on its first control, which is the only route to the style menu and the font
@@ -106,11 +110,12 @@
 		toggleList,
 		type RangeAnchor,
 		isOffered,
-		justOffered
+		justOffered,
+		rendersHref
 	} from '../core/codec/index.js';
 	import { across } from '../core/codec/anchor.js';
 	import type { ActiveProse } from './leaves.js';
-	import { clearLink, hrefInSelection, normalizeHref, setLink } from './links.js';
+	import { clearLink, hrefInSelection, linkRange, normalizeHref, setLink } from './links.js';
 	import { familyInSelection, setFamily } from './fonts.js';
 	import { spacePx } from '../core/rungs.js';
 	import './controls.css';
@@ -215,6 +220,9 @@
 	/** The surface is being worked from the keyboard: entered by its key, until the focus
 	 *  goes back to the text or anywhere else. */
 	let keyed = false;
+	/** The address of the link the caret is in, which the surface then shows in place of the
+	 *  buttons. */
+	let linked = $state<string | undefined>();
 	let linkPromptOpen = $state(false);
 	/** Whether the selection carried a link when the prompt was raised. */
 	let linkPresent = $state(false);
@@ -264,7 +272,9 @@
 		// a rule), which has nothing to format and is exactly where Escape out of a table
 		// cell lands.
 		const selection = view?.state.selection;
-		const formattable = !!selection && !selection.empty && !(selection instanceof NodeSelection);
+		const link = view && selection?.empty ? linkRange(view.state) : undefined;
+		const formattable =
+			!!link || (!!selection && !selection.empty && !(selection instanceof NodeSelection));
 		// …in a leaf that has formatting at all. A `text` leaf declares no mark types
 		// (`plaintextSchema`, `plainSchema`), so this surface withholds itself over one
 		// entirely, the way it never rises over a form control: the value is literal
@@ -274,7 +284,7 @@
 			!view.hasFocus() ||
 			!formattable ||
 			!hasMarks(view.state.schema) ||
-			!hasText(view)
+			!(link || hasText(view))
 		) {
 			open = false;
 			linkPromptOpen = false;
@@ -282,7 +292,7 @@
 		}
 		// Selected to be typed over, not to be formatted: the bar would cover the page as a card is
 		// added. Its key and a press on the text still raise it.
-		if (wait && selection !== taken && isOffered(selection)) {
+		if (wait && selection && selection !== taken && isOffered(selection)) {
 			open = false;
 			return;
 		}
@@ -294,8 +304,9 @@
 		listable = !!view.state.schema.nodes.list_item;
 		markable = !!view.state.schema.marks.font_family;
 		readState(view);
+		linked = link && hrefInSelection(view.state);
 		surfaceView = view;
-		const { from, to } = view.state.selection;
+		const { from, to } = link ?? view.state.selection;
 		const cell = view.dom.closest('.qm-table-cell');
 		const row = cell?.closest('tr');
 		anchor = row ? across(rangeAnchor(view, from, to), [row, cell!]) : rangeAnchor(view, from, to);
@@ -342,6 +353,10 @@
 	/** The check in flight answers a pointer's release, which raises at once. */
 	let released = false;
 	let settling: ReturnType<typeof setTimeout> | undefined;
+	function caretInLink(): boolean {
+		const state = activeLeafView()?.state;
+		return !!state?.selection.empty && !!linkRange(state);
+	}
 	function deferredSync(): void {
 		if (pending) return;
 		pending = true;
@@ -349,7 +364,10 @@
 			pending = false;
 			const wait = !released;
 			released = false;
-			if (native && !open) return;
+			if (native && !caretInLink()) {
+				if (linked !== undefined) open = false;
+				if (!open) return;
+			}
 			sync(wait);
 		});
 	}
@@ -388,6 +406,7 @@
 	$effect(() => {
 		if (!open) {
 			linkPromptOpen = false;
+			linked = undefined;
 			more = false;
 			keyed = false;
 			entering = false;
@@ -396,7 +415,7 @@
 
 	/** The surface's controls, in the order it draws them. */
 	const stops = (): HTMLElement[] => [
-		...(contentEl?.querySelectorAll<HTMLElement>('button, select, input') ?? [])
+		...(contentEl?.querySelectorAll<HTMLElement>('a, button, select, input') ?? [])
 	];
 	/** The view an action from the surface lands on: the one it rose over, a cell view
 	 *  without the focus being no longer the leaf's `focusedView`. */
@@ -554,8 +573,14 @@
 		const view = promptView;
 		if (!linkPromptOpen || !view) return;
 		view.setProps({
-			decorations: ({ doc, selection: { from, to } }) =>
-				DecorationSet.create(doc, [Decoration.inline(from, to, { class: 'qm-held-selection' })])
+			decorations: (state) => {
+				const range = linkRange(state);
+				return range
+					? DecorationSet.create(state.doc, [
+							Decoration.inline(range.from, range.to, { class: 'qm-held-selection' })
+						])
+					: null;
+			}
 		});
 		return () => {
 			if (!view.isDestroyed) view.setProps({ decorations: undefined });
@@ -589,8 +614,12 @@
 	}
 
 	function removeLink(): void {
+		promptView ??= actedOn();
 		closePrompt(clearLink);
 	}
+
+	/** An address as it is read aloud: without the scheme a browser fills in. */
+	const addressOf = (href: string): string => href.replace(/^(https?:\/\/|mailto:)/i, '');
 
 	function cancelLink(): void {
 		closePrompt();
@@ -724,6 +753,38 @@
 									>
 								{/if}
 							</form>
+						{:else if linked !== undefined}
+							<div class="qm-format-row" role="group" aria-label={t.strings.formatLink}>
+								{#if rendersHref(linked)}
+									<a
+										class="qm-link-address qm-focus-ring"
+										href={linked}
+										target="_blank"
+										rel="noopener noreferrer"
+										onmousedown={keepFocus}>{addressOf(linked)}</a
+									>
+								{:else}
+									<span class="qm-link-address">{linked}</span>
+								{/if}
+								<button
+									type="button"
+									class="qm-icon-btn qm-mark-btn qm-focus-ring"
+									data-qm-tip={t.strings.linkEdit}
+									data-qm-tip-keys={keycap(FIELD_KEYS.link)}
+									aria-label={t.strings.linkEdit}
+									aria-keyshortcuts={keyshortcut(FIELD_KEYS.link)}
+									onmousedown={keepFocus}
+									onclick={() => toggle('link')}><Icon name="pencil" /></button
+								>
+								<button
+									type="button"
+									class="qm-icon-btn qm-mark-btn qm-focus-ring"
+									data-qm-tip={t.strings.linkUnlink}
+									aria-label={t.strings.linkUnlink}
+									onmousedown={keepFocus}
+									onclick={removeLink}><Icon name="unlink" /></button
+								>
+							</div>
 						{:else}
 							<!-- `role="group"`, not `toolbar`: every control here is a tab stop of its
 							     own and the picker keeps its arrows, so the ARIA toolbar contract of one
@@ -889,6 +950,18 @@
 	.qm-font-select {
 		flex: 1 1 0;
 		min-width: 8rem;
+	}
+	.qm-link-address {
+		align-self: center;
+		flex-shrink: 1;
+		max-width: 16rem;
+		padding-inline: var(--_qm-space);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: var(--_qm-text-body);
+		color: var(--_qm-accent);
+		border-radius: var(--_qm-radius-inner);
 	}
 	/* Stretched, so the prompt's buttons stand the input's box line and the face is one
 	   row height rather than a box between two shorter buttons. */

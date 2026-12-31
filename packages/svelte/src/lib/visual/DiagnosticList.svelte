@@ -20,10 +20,12 @@
 
 	interface Props {
 		diagnostics: Diagnostic[] | undefined;
-		/** The label of the cell the diagnostic at `i` is about, where the cell is not drawn. */
+		/** The label of the cell the diagnostic at `i` is about, where the list stands away from it. */
 		cellOf?: (i: number) => string | undefined;
+		/** The box of the control the list is about, where the list stands outside it. */
+		stackOf?: () => HTMLElement | undefined;
 	}
-	let { diagnostics, cellOf }: Props = $props();
+	let { diagnostics, cellOf, stackOf }: Props = $props();
 
 	function said(d: Diagnostic, i: number): string {
 		const text = diagnosticText(d, t.formatDiagnostic, t.strings);
@@ -52,8 +54,10 @@
 	 *  `aria-invalid`, so the state reaches assistive tech with the ring the stack draws
 	 *  (controls.css), and names itself as the control's error message. */
 	function describe(node: HTMLElement) {
-		const stack = node.parentElement;
-		if (!stack?.matches('.qm-field-stack, .qm-prop-stack')) return;
+		const parent = node.parentElement;
+		const stack =
+			stackOf?.() ?? (parent?.matches('.qm-field-stack, .qm-prop-stack') ? parent : undefined);
+		if (!stack) return;
 		const marked = [...stack.querySelectorAll<HTMLElement>(CONTROLS)];
 		for (const el of marked) {
 			if (refused) {

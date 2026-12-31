@@ -72,7 +72,7 @@
 	} from './quiver';
 	import { openRef, type Opened } from './open';
 	import { engineOverSuite, facesFor, fontLabels } from './engine';
-	import { diagnosticsOf, messageOf, placeOf } from './notes';
+	import { diagnosticsOf, messageOf, placeOf, unloaded } from './notes';
 	import { paperOf, wayToPaper } from './print';
 	import { save, stemOf } from './save';
 	import Drawer from './Drawer.svelte';
@@ -88,11 +88,15 @@
 	/** The wasm compiled into this bundle, one of the four the build stamps. */
 	const WASM = __CARRIED__['@quillmark/wasm'];
 
+	/** The page's own refusal of a document whose template it does not serve. */
+	const UNSERVED = 'app::template_unserved';
+
 	type Phase =
 		| { kind: 'booting' }
 		| { kind: 'opening'; ref: string }
 		| { kind: 'ready' }
-		| { kind: 'failed'; message: string };
+		/** `own`: the message is the page's, and not the engine's. */
+		| { kind: 'failed'; message: string; own?: boolean };
 
 	/** The document on screen, and the workspace over it. */
 	interface Mounted extends Opened {
@@ -105,6 +109,8 @@
 		message?: string;
 		at?: string;
 		field?: boolean;
+		/** The preview did not load, and a press asks for it again. */
+		again?: boolean;
 	}
 
 	/** A file the engine wrote, and the size of its first page. */
@@ -199,7 +205,7 @@
 	 * What the strip above the pages stands for. Six failures reach it and one is shown, in
 	 * this order: a render build that trapped, a field that needs fixing, a compile or open the
 	 * engine refused, what a surface reported, an emit that would not write the file. `at` is
-	 * the failure's place, which the author's page alone shows.
+	 * the failure's place, which the author's page alone shows, as it does the engine's words.
 	 */
 	const halt = $derived.by((): Halt | undefined => {
 		if (!open) return undefined;
@@ -218,7 +224,7 @@
 		const refused = live?.refused.length ? live.refused : thrown;
 		if (surfaced && !refused.length)
 			return surfaced.code === 'paint-failed'
-				? { said: 'Couldn’t draw the page', message: surfaced.message }
+				? { said: 'Couldn’t draw the page', message: author ? surfaced.message : undefined }
 				: {
 						said: 'Your last change wasn’t saved. Type it again.',
 						message: author ? surfaced.message : undefined
@@ -226,6 +232,8 @@
 		const set = refused.length ? refused : unemitted;
 		if (!set.length) return undefined;
 		const note = set.find((d) => d.location) ?? set[0]!;
+		const absent = live?.session ? undefined : unloaded(note);
+		if (absent) return { said: absent, message: author ? note.message : undefined, again: true };
 		return {
 			said: !refused.length
 				? `Couldn’t ${emitting === 'Print' ? 'print' : 'download'}`
@@ -233,8 +241,20 @@
 					? 'Couldn’t update the preview'
 					: 'Couldn’t open the preview',
 			at: author && note.location ? placeOf(note.location) : undefined,
-			message: note.message
+			message: author || note.code === UNSERVED ? note.message : undefined
 		};
+	});
+
+	/** Why nothing is open, in the reader's words; the author's page says the engine's too. */
+	const unopenedFor = $derived.by((): string | undefined => {
+		if (open || phase.kind !== 'failed' || phase.own) return undefined;
+		return (thrown[0] && unloaded(thrown[0])) ?? (author ? undefined : 'The page didn’t load.');
+	});
+
+	/** What the reader is not shown, for whoever they ask. */
+	$effect(() => {
+		if (author || phase.kind !== 'failed' || phase.own) return;
+		console.error(phase.message);
 	});
 
 	function fix(field: DocPath | undefined): void {
@@ -408,6 +428,34 @@
 		}
 	}
 
+	/** Open the page: the engine, the quills, then the document the reader had or a new one. */
+	async function boot(): Promise<void> {
+		phase = { kind: 'booting' };
+		try {
+			// `init` instantiates the core and latches the surface the editor's codec
+			// reads synchronously. The quiver needs no core to open, and awaits the
+			// same memoized gate to materialize a quill.
+			[core, quiver] = await Promise.all([init(), openQuiver()]);
+			catalog = catalogOf(quiver);
+			const at = firstOpen(quiver, catalog);
+			if (gone) return;
+			if (!at) {
+				phase = { kind: 'failed', message: 'No templates here yet.', own: true };
+				return;
+			}
+			if (await bootKept()) return;
+			await pick(at.name, at.version);
+		} catch (err) {
+			if (gone) return;
+			thrown = diagnosticsOf(err);
+			phase = { kind: 'failed', message: messageOf(err) };
+		} finally {
+			if (!open) again = boot;
+		}
+	}
+	/** The page is being taken down. */
+	let gone = false;
+
 	/**
 	 * Replace what is mounted with `ref`, over `carry` when the document should cross. The
 	 * surfaces go before the old workspace frees its session, and the old document after.
@@ -433,20 +481,7 @@
 			held = undefined;
 			thrown = [];
 			carried = next.carry.stranded;
-			const ws = createWorkspace<PreviewSession>({
-				engine: renderer(),
-				quill: next.quill,
-				doc: next.doc,
-				editor: () => editorRef,
-				preview: () => previewRef,
-				diagnostics: () => [...carried, ...unemitted],
-				attachments: images,
-				onState: (state) => {
-					if (open?.ws === ws) track(state, open, mine);
-				}
-			});
-			open = { ...next, ws };
-			live = ws.state;
+			stand(next, mine);
 			phase = { kind: 'ready' };
 			// A repack carries only what the reader edited.
 			edited = repacked && carry !== undefined;
@@ -460,8 +495,43 @@
 			thrown = diagnosticsOf(err);
 			carried = [];
 			phase = { kind: 'failed', message: messageOf(err) };
+			again = () => mount(ref, carry);
 		}
 		if (pressed) await refocus();
+	}
+
+	/** Put `next` on screen, with a workspace over it. */
+	function stand(next: Opened, mine: number): void {
+		const ws = createWorkspace<PreviewSession>({
+			engine: renderer(),
+			quill: next.quill,
+			doc: next.doc,
+			editor: () => editorRef,
+			preview: () => previewRef,
+			diagnostics: () => [...carried, ...unemitted],
+			attachments: images,
+			onState: (state) => {
+				if (open?.ws === ws) track(state, open, mine);
+			}
+		});
+		open = { ...next, ws };
+		live = ws.state;
+	}
+
+	/** What opens the page again where nothing is open. */
+	let again: () => Promise<void> = boot;
+	/** Ask again for what did not load. A form that stands keeps its document, its caret and its
+	 *  history, and takes a new workspace. */
+	async function tryAgain(): Promise<void> {
+		if (!open) await again();
+		else {
+			engine = undefined;
+			phase = { kind: 'ready' };
+			const { ws, ...at } = open;
+			stand(at, turn);
+			void ws.dispose();
+		}
+		await refocus();
 	}
 
 	// ── The door ────────────────────────────────────────────────────────────────
@@ -614,8 +684,8 @@
 	async function pick(name: string, version: string): Promise<void> {
 		picked = { name, version };
 		held = undefined;
-		drawer.sayTabDocument(drawer.FRESH);
 		await mount(`${name}@${version}`);
+		if (open) drawer.sayTabDocument(drawer.FRESH);
 	}
 
 	/** `asked` as the quiver resolves it, or undefined where it does not. */
@@ -675,6 +745,7 @@
 		} catch (err) {
 			thrown = diagnosticsOf(err);
 			phase = { kind: 'failed', message: messageOf(err) };
+			again = reload;
 			return;
 		}
 		if (swapped && resolved(quiver, swapped.asked)) swapped = undefined;
@@ -688,7 +759,7 @@
 			const first = next.quills[0];
 			if (first) return pick(first.name, first.versions[0]);
 			thrown = [];
-			phase = { kind: 'failed', message: 'there are no quills to open' };
+			phase = { kind: 'failed', message: 'No templates here yet.', own: true };
 			return;
 		}
 		const [name, version] = at.split('@');
@@ -845,6 +916,7 @@
 		thrown = [
 			{
 				severity: 'error',
+				code: UNSERVED,
 				message: `The “${quillOf(parsed.quillRef)}” template isn’t available here.`
 			}
 		];
@@ -1384,27 +1456,7 @@
 	}
 
 	onMount(() => {
-		let cancelled = false;
-		(async () => {
-			try {
-				// `init` instantiates the core and latches the surface the editor's codec
-				// reads synchronously. The quiver needs no core to open, and awaits the
-				// same memoized gate to materialize a quill.
-				[core, quiver] = await Promise.all([init(), openQuiver()]);
-				const next = catalogOf(quiver);
-				catalog = next;
-				const at = firstOpen(quiver, next);
-				if (!at) throw new Error('No templates here yet.');
-				if (cancelled) return;
-				if (await bootKept()) return;
-				await pick(at.name, at.version);
-			} catch (err) {
-				if (!cancelled) {
-					thrown = diagnosticsOf(err);
-					phase = { kind: 'failed', message: messageOf(err) };
-				}
-			}
-		})();
+		void boot();
 
 		// The repack signal: the dev server's socket where there is one, the loop's stream
 		// otherwise. A deployed page has neither, and nothing to repack.
@@ -1413,7 +1465,7 @@
 		const unfollow = hot ? undefined : followRepacks(() => void reload());
 
 		return () => {
-			cancelled = true;
+			gone = true;
 			hot?.off(REPACKED, reload);
 			unfollow?.();
 			const at = open;
@@ -1510,15 +1562,10 @@
 				<span class="qm-status" data-testid="phase">Opening…</span>
 			{:else if phase.kind === 'opening'}
 				<span class="qm-status" data-testid="phase">Opening{author ? ` ${phase.ref}` : ''}…</span>
-			{:else if phase.kind === 'failed' && !toFix.length}
-				<!-- The head says the state; what went wrong is a sentence, and it belongs
-				     where the panes were rather than on one line of chrome. -->
-				<span class="qm-status qm-status-error" data-testid="phase">Couldn’t open this</span>
-				{#if held}
-					<!-- The document is not gone with the quill that would not open: it waits
-					     as text for the repack that fixes it. -->
-					<span class="qm-status" data-testid="held">Document held</span>
-				{/if}
+			{:else if phase.kind === 'failed' && held}
+				<!-- The document is not gone with the quill that would not open: it waits as text
+				     for the repack that fixes it. -->
+				<span class="qm-status" data-testid="held">Document held</span>
 			{:else if readOnly}
 				{#if badLink}{@render unopened(badLink)}{/if}
 				<span class="qm-status">Open in another tab</span>
@@ -1630,37 +1677,14 @@
 		{/if}
 		{#if open}
 			<!-- The preset draws this only under its threshold, where the split shows one
-			     track. One switch rather than two segments, so neither icon is a dead target:
-			     a tap anywhere flips the pane, and the thumb says which is open. -->
+			     track. The button names the one it goes to. -->
 			<div class="qm-switch">
 				<button
-					class="qm-flip"
+					class="qm-control"
 					type="button"
-					role="switch"
-					aria-label="Preview"
-					aria-checked={shown === 2}
-					title={shown === 2 ? 'Show the editor' : 'Show the preview'}
 					data-testid="show-preview"
-					onclick={() => (shown = shown === 2 ? 1 : 2)}
+					onclick={() => (shown = shown === 2 ? 1 : 2)}>{shown === 2 ? 'Edit' : 'Preview'}</button
 				>
-					<span class="qm-flip-thumb" aria-hidden="true"></span>
-					<span class="qm-flip-cell" aria-hidden="true">
-						<svg viewBox="0 0 24 24"
-							><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" /><path
-								d="M14.5 5.5l3 3"
-							/></svg
-						>
-					</span>
-					<span class="qm-flip-cell" aria-hidden="true">
-						<svg viewBox="0 0 24 24"
-							><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle
-								cx="12"
-								cy="12"
-								r="3"
-							/></svg
-						>
-					</span>
-				</button>
 			</div>
 		{/if}
 		<!-- The verbs: inline where the head has the room, and a menu under the ⋯ where it
@@ -1895,6 +1919,9 @@
 										<span class="qm-readout">{halt.at}</span>
 									{/if}
 									{#if halt.message}<span class="qm-status">{halt.message}</span>{/if}
+									{#if halt.again}
+										<button type="button" data-testid="again" onclick={tryAgain}>Try again</button>
+									{/if}
 								</div>
 							{/if}
 						</div>
@@ -1922,7 +1949,15 @@
 		     the panes had says why, the message where the paint would be and the line of
 		     source it failed at under it. -->
 		<main class="vacant">
-			{#if phase.kind === 'failed'}
+			<div role="status">
+				{#if unopenedFor}<p class="reason" data-testid="unloaded">{unopenedFor}</p>{/if}
+			</div>
+			{#if unopenedFor}
+				<button class="qm-control" type="button" data-testid="again" onclick={tryAgain}
+					>Try again</button
+				>
+			{/if}
+			{#if phase.kind === 'failed' && (author || phase.own)}
 				<p class={['reason', { lines: phase.message.includes('\n') }]} data-testid="reason">
 					{phase.message}
 				</p>

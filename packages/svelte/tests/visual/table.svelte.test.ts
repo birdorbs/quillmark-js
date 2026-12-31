@@ -55,24 +55,28 @@ describe('an array<object> declaring ui.layout: table', () => {
 		expect(row.querySelectorAll('.qm-field-label')).toHaveLength(0);
 	});
 
-	it('inserts a row below on Enter, keeping the column, and removes an empty row on Backspace', async () => {
+	it('goes down the column on Enter and adds a row from the last, which Backspace takes back while empty', async () => {
 		const doc = example(q);
 		const mounted = mountEditor(q, doc);
 		const t = table(mounted.target);
 
+		const drawn = () => t.querySelectorAll('.qm-array-table-row').length;
+		const was = doc.toMarkdown();
+
 		press(nameCell(t, 0), 'Enter');
 		await settle();
-		expect(rows(q, doc)).toHaveLength(3);
-		expect(rows(q, doc)[1]).toEqual({});
-		expect(t.querySelectorAll('.qm-array-table-row')).toHaveLength(3);
-		// Enter keeps its column: the new row's name cell takes the caret.
+		expect(drawn()).toBe(2);
 		expect(document.activeElement).toBe(nameCell(t, 1));
-
-		// Empty in every cell and empty under the caret: a deliberate press removes it.
-		press(nameCell(t, 1), 'Backspace');
+		press(nameCell(t, 1), 'Enter');
 		await settle();
-		expect(rows(q, doc)).toHaveLength(2);
-		expect(rows(q, doc)[1].name).toBe('Jim Helvetica');
+		expect(drawn()).toBe(3);
+		expect(document.activeElement).toBe(nameCell(t, 2));
+
+		press(nameCell(t, 2), 'Backspace');
+		await settle();
+		expect(drawn()).toBe(2);
+		expect(document.activeElement).toBe(nameCell(t, 1));
+		expect(doc.toMarkdown()).toBe(was);
 	});
 
 	const removes = (t: HTMLElement) => [...t.querySelectorAll<HTMLElement>('.qm-remove')];
@@ -164,9 +168,11 @@ describe('an array<object> declaring ui.layout: table', () => {
 	});
 
 	it('goes back up the list on Backspace in an empty row, and on its redo', async () => {
-		const t = table(mountEditor(q, example(q)).target);
-		press(nameCell(t, 0), 'Enter');
-		await settle();
+		const doc = example(q);
+		const [first, last] = rows(q, doc);
+		doc.unchecked.storeField({ field: 'contributors' }, [first, {}, last]);
+		const t = table(mountEditor(q, doc).target);
+		nameCell(t, 1).focus();
 		press(nameCell(t, 1), 'Backspace');
 		await settle();
 		expect(document.activeElement).toBe(nameCell(t, 0));

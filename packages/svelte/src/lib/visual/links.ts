@@ -56,6 +56,32 @@ export function normalizeHref(raw: string): string {
 	return plausible(href, !schemed && !HOST_PORT.test(value)) ? href : '';
 }
 
+/** What a link command writes over: the selection, or the whole of the link a caret is in or
+ *  at an end of. `undefined` for a caret in none. */
+export function linkRange({
+	schema,
+	selection
+}: EditorState): { from: number; to: number } | undefined {
+	const { from, to, empty, $from } = selection;
+	const type = schema.marks.link;
+	if (!type) return undefined;
+	if (!empty) return { from, to };
+	const link = [$from.nodeAfter, $from.nodeBefore]
+		.map((node) => node && type.isInSet(node.marks))
+		.find((mark) => !!mark);
+	if (!link) return undefined;
+	let at: { from: number; to: number } | undefined;
+	let run: { from: number; to: number } | undefined;
+	$from.parent.forEach((node, offset) => {
+		const start = $from.start() + offset;
+		run = link.isInSet(node.marks)
+			? { from: run?.from ?? start, to: start + node.nodeSize }
+			: undefined;
+		if (run && run.from <= from && from <= run.to) at = run;
+	});
+	return at;
+}
+
 /**
  * The href under the selection: the first link mark it touches, `''` where it
  * touches none. A selection may span several links; the prompt holds one value, so
@@ -64,10 +90,10 @@ export function normalizeHref(raw: string): string {
  */
 export function hrefInSelection(state: EditorState): string {
 	const type = state.schema.marks.link;
-	if (!type) return '';
-	const { from, to } = state.selection;
+	const range = linkRange(state);
+	if (!range) return '';
 	let href = '';
-	state.doc.nodesBetween(from, to, (node) => {
+	state.doc.nodesBetween(range.from, range.to, (node) => {
 		if (href) return false;
 		const mark = type.isInSet(node.marks);
 		if (mark) href = String(mark.attrs.href ?? '');
@@ -75,23 +101,26 @@ export function hrefInSelection(state: EditorState): string {
 	return href;
 }
 
-/** Write `href` over the selection, replacing whatever link it already carries. */
+/** Write `href` over the {@link linkRange}, replacing whatever link it already carries. */
 export function setLink(href: string): Command {
 	return (state, dispatch) => {
 		const type = state.schema.marks.link;
-		const { from, to, empty } = state.selection;
-		if (!type || empty || !href) return false;
+		const range = linkRange(state);
+		if (!range || !href) return false;
+		const { from, to } = range;
 		if (dispatch)
 			dispatch(state.tr.removeMark(from, to, type).addMark(from, to, type.create({ href })));
 		return true;
 	};
 }
 
-/** Drop every link the selection carries. */
+/** Drop every link the {@link linkRange} carries. */
 export const clearLink: Command = (state, dispatch) => {
 	const type = state.schema.marks.link;
-	const { from, to, empty } = state.selection;
-	if (!type || empty || !state.doc.rangeHasMark(from, to, type)) return false;
+	const range = linkRange(state);
+	if (!range) return false;
+	const { from, to } = range;
+	if (!state.doc.rangeHasMark(from, to, type)) return false;
 	if (dispatch) dispatch(state.tr.removeMark(from, to, type));
 	return true;
 };
