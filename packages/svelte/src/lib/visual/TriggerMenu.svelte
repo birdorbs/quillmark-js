@@ -229,7 +229,7 @@
 	.qm-trigger-detail,
 	.qm-trigger-end {
 		font-size: var(--_qm-text-label);
-		color: var(--_qm-ink-label);
+		color: var(--_qm-ink-label-raised);
 	}
 	.qm-trigger-end {
 		flex: none;

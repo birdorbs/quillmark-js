@@ -384,9 +384,9 @@
 		inset: auto;
 		margin: var(--qmh-space-half) 0 0;
 		padding: var(--qmh-space);
-		border: var(--qmh-border-width) solid var(--qmh-border);
+		border: var(--qmh-border-width) solid var(--qmh-raised-border);
 		border-radius: var(--qmh-radius);
-		background: var(--qmh-surface);
+		background: var(--qmh-raised);
 		color: inherit;
 		box-shadow: var(--qmh-float);
 	}
@@ -423,7 +423,7 @@
 	}
 
 	.act:hover {
-		background: var(--qmh-surface-hover);
+		background: var(--qmh-raised-hover);
 	}
 
 	@media (pointer: coarse) {

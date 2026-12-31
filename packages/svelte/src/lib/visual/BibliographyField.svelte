@@ -1002,7 +1002,7 @@
 		max-width: none;
 		max-height: min(48rem, 100dvh - 2 * var(--_qm-space-5));
 		padding: 0;
-		border: var(--_qm-border-width) solid var(--_qm-border);
+		border: var(--_qm-border-width) solid var(--_qm-border-raised);
 		border-radius: var(--_qm-radius);
 		background: var(--_qm-page);
 		box-shadow: var(--_qm-lift);

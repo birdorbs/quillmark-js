@@ -65,12 +65,22 @@
 		var(--qmh-surface),
 		color-mix(in oklab, var(--qmh-surface), var(--qmh-ink) 20%)
 	);
-	/* What lifts a thumb off its track, and what floats a menu off the page: the ink,
-	   held faint, so both poles read it as a shadow. */
+	/* A menu's plate, its edge and its row under the pointer: the plate itself in light,
+	   and in dark the surfaces' own raised rung, so a menu in the head and one in a card
+	   are one material. */
+	--qmh-raised: color-mix(in oklab, var(--qmh-surface), #fff 8%);
+	--qmh-raised-border: light-dark(
+		var(--qmh-border),
+		color-mix(in oklab, var(--qmh-raised), var(--qmh-ink) 20%)
+	);
+	--qmh-raised-hover: color-mix(in oklab, var(--qmh-raised), var(--qmh-ink) 8%);
+	/* What lifts a thumb off its track, and what floats a menu off the page. The ink held
+	   faint in light; black in dark, where the ink is pale and would glow. */
 	--qmh-lift:
-		0 1px 2px color-mix(in oklab, var(--qmh-ink) 14%, transparent),
-		0 0 0 0.5px color-mix(in oklab, var(--qmh-ink) 8%, transparent);
-	--qmh-float: 0 8px 24px color-mix(in oklab, var(--qmh-ink) 14%, transparent);
+		0 1px 2px light-dark(color-mix(in oklab, var(--qmh-ink) 14%, transparent), rgb(0 0 0 / 0.4)),
+		0 0 0 0.5px light-dark(color-mix(in oklab, var(--qmh-ink) 8%, transparent), rgb(0 0 0 / 0.2));
+	--qmh-float: 0 8px 24px
+		light-dark(color-mix(in oklab, var(--qmh-ink) 14%, transparent), rgb(0 0 0 / 0.5));
 
 	/* The hue a host spends on a failure. The figures are the surfaces' own, so a
 	   page's status line and a card's diagnostic carry one colour meaning error.

@@ -463,7 +463,7 @@
  too: every floating surface holds its contents one rung in. */
 :where(.qm-menu-surface) {
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
@@ -518,7 +518,7 @@
 	background: var(--_qm-surface-popover);
 	backdrop-filter: blur(var(--_qm-blur));
 	-webkit-backdrop-filter: blur(var(--_qm-blur));
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	box-shadow: var(--_qm-lift);
 	animation: qm-pop-in var(--_qm-duration-fast) var(--_qm-ease-reverse);

@@ -433,7 +433,7 @@
 	}
 	.qm-review-card-dismiss,
 	.qm-review-card-accept.quiet {
-		color: var(--_qm-ink-label);
+		color: var(--_qm-ink-label-raised);
 	}
 	:is(.qm-review-card-dismiss, .qm-review-card-accept.quiet):hover {
 		background: var(--_qm-surface-hover);
@@ -489,7 +489,7 @@
 		overflow-wrap: anywhere;
 	}
 	.qm-review-card-reason {
-		color: var(--_qm-ink-label);
+		color: var(--_qm-ink-label-raised);
 	}
 	.qm-review-card-note {
 		padding-inline: var(--_qm-space-2);

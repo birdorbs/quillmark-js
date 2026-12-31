@@ -307,7 +307,7 @@
 		padding: var(--_qm-space) var(--_qm-space-2);
 		font-size: var(--_qm-text-label);
 		line-height: var(--_qm-leading-body);
-		color: var(--_qm-ink-label);
+		color: var(--_qm-ink-label-raised);
 	}
 	/* The rendered description is the codec's `toDOM` output, one paragraph. `code` takes
 	 the face a leaf gives it (`core/codec/prose.css`) and no chip, the surface being

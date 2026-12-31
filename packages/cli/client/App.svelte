@@ -2276,8 +2276,8 @@
 			margin-block-start: var(--qmh-space);
 			inline-size: var(--qmh-tap);
 			block-size: var(--qmh-tap);
-			border: var(--qmh-border-width) solid var(--qmh-border);
-			background: var(--qmh-surface);
+			border: var(--qmh-border-width) solid var(--qmh-raised-border);
+			background: var(--qmh-raised);
 			box-shadow: var(--qmh-float);
 		}
 

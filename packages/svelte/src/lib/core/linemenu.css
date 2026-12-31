@@ -9,7 +9,7 @@
 	min-width: 10rem;
 	width: max-content;
 	padding: var(--_qm-space);
-	border: var(--_qm-border-width) solid var(--_qm-border);
+	border: var(--_qm-border-width) solid var(--_qm-border-raised);
 	border-radius: var(--_qm-radius);
 	background: var(--_qm-surface-raised);
 	box-shadow: var(--_qm-lift);
@@ -61,7 +61,7 @@
 	gap: var(--_qm-space-half);
 	margin-block-end: var(--_qm-space);
 	padding-block-end: var(--_qm-space);
-	border-block-end: var(--_qm-border-width) solid var(--_qm-border);
+	border-block-end: var(--_qm-border-width) solid var(--_qm-border-raised);
 }
 :where(.qm-line-menu-option) {
 	flex: 1;

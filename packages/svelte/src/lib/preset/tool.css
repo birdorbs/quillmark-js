@@ -338,9 +338,9 @@
 	inset: auto;
 	margin: var(--qmh-space) 0 0;
 	padding: var(--qmh-space);
-	border: var(--qmh-border-width) solid var(--qmh-border);
+	border: var(--qmh-border-width) solid var(--qmh-raised-border);
 	border-radius: var(--qmh-radius);
-	background: var(--qmh-surface);
+	background: var(--qmh-raised);
 	box-shadow: var(--qmh-float);
 }
 
@@ -359,7 +359,7 @@
 
 :is(.qm-menu, .qm-verbs) .qm-dropdown .qm-control:hover,
 .qm-dropdown .qm-control:hover {
-	background: var(--qmh-surface-hover);
+	background: var(--qmh-raised-hover);
 }
 
 /* A link among the verbs: the label rung in the meta ink, inking on hover. */
@@ -486,9 +486,9 @@
 		gap: 0;
 		inline-size: min(var(--qmh-menu), 100vw - var(--qmh-space-4));
 		padding: var(--qmh-space);
-		border: var(--qmh-border-width) solid var(--qmh-border);
+		border: var(--qmh-border-width) solid var(--qmh-raised-border);
 		border-radius: var(--qmh-radius);
-		background: var(--qmh-surface);
+		background: var(--qmh-raised);
 		box-shadow: var(--qmh-float);
 	}
 
@@ -503,7 +503,7 @@
 	}
 
 	.qm-menu .qm-control:hover:not(:disabled) {
-		background: var(--qmh-surface-hover);
+		background: var(--qmh-raised-hover);
 	}
 
 	/* The one the page is for keeps a weight where it loses its outline. */
@@ -545,7 +545,7 @@
 	}
 
 	.qm-menu a:hover {
-		background: var(--qmh-surface-hover);
+		background: var(--qmh-raised-hover);
 	}
 }
 
