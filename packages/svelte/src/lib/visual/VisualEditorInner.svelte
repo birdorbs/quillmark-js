@@ -3229,7 +3229,6 @@
  recovery shell inside <Card> (retype + delete), so its content is neither dropped nor
  trapped. -->
 {#snippet seam(atIndex: number)}
-	{@const only = kinds.length === 1 ? kindTitle(schemaOf(quill)[kinds[0]], kinds[0]) : undefined}
 	{@const above = atIndex > 0 ? model.cards[atIndex - 1] : model.document}
 	{@const bare = !!above?.hasBody}
 	<div class={['qm-add-card', { 'qm-add-card-bare': bare }]}>
@@ -3238,7 +3237,8 @@
 				type="button"
 				class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 				tabindex={bare ? -1 : undefined}
-				aria-label={merged.addCard(only)}
+				aria-label={merged.addCardHere}
+				data-qm-tip={merged.addCardHere}
 				onclick={() => addCard(atIndex, kinds[0], true)}><Icon name="plus" /></button
 			>
 		{:else if kinds.length}
@@ -3251,7 +3251,8 @@
 				<DropdownMenu.Trigger
 					class="qm-add-btn qm-add-affordance qm-tap-floor qm-focus-ring"
 					tabindex={bare ? -1 : undefined}
-					aria-label={merged.addCard(only)}><Icon name="plus" /></DropdownMenu.Trigger
+					aria-label={merged.addCardHere}
+					data-qm-tip={merged.addCardHere}><Icon name="plus" /></DropdownMenu.Trigger
 				>
 				<DropdownMenu.Portal to={rootEl}>
 					<DropdownMenu.Content
